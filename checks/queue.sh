@@ -233,7 +233,11 @@ sp_items() { ! manual || return 0; [ -f "$RD" ] || return 0
   printf '%s\n' "$_sl" | awk -v RD="$RD" '{ p = index($0, " words=\""); if (p) $0 = substr($0, 1, p - 1); for (i = 2; i <= NF; i++) { split($i, a, "="); V[a[1]] = substr($i, length(a[1]) + 2) } }   # FB-1 B6: up to the owner'"'"'s words
     END { if (V["pr"] !~ /^[0-9]+$/) exit; while ((getline l < RD) > 0) { split(l, x, "\t"); if (x[1] == "open" && x[2] == V["pr"]) o = 1 } if (!o) exit
       print "specpr:" V["pr"] "\tnothing\tthe spec published into " V["path"] " waits in pull request #" V["pr"] " (export " V["export"] ") on the code repository · merge it there: DevAgent merges only what ViD accepted · the line closes once the read shows it merged" }'; }
-items() { held_items; q_items; o_items; f_items; c_items; s_items; p_items; u_items; d_items; g_items; h_items; x_items; r_items; sp_items; }
+# PD §2.4: in GitHub auto, each DevAgent declared on the registry issue and neither registered nor dropped (github.sh registry-sync's states,
+# .vid/round/devagents), `devagent-unknown:<token>`, with its move, the setup; it takes no answer and closes once the name is in the registry
+n_items() { ! manual || return 0; [ -f .vid/round/devagents ] || return 0
+  awk -F'\t' '$2 == "unknown" { print "devagent-unknown:" $1 "\tnothing\ta DevAgent named " $1 " started but is not in the registry · add it through the setup, sh checks/planner.sh setup devagent \"<the whole registry>\" --words \"<your words>\"; the line closes once it is registered" }' .vid/round/devagents; }
+items() { held_items; q_items; o_items; f_items; c_items; s_items; p_items; u_items; d_items; g_items; h_items; x_items; r_items; sp_items; n_items; }
 num() { awk -F'\t' -v k="$1" '$1 == k { print $2; exit }' "$Q/ids"; }
 nextq() { n=$(sed -n 's/^questions:.*next Q\([0-9][0-9]*\).*/\1/p' "$RS" | head -n 1); m=$(awk -F'\t' '{ sub(/^Q/, "", $2); if ($2 + 0 > m) m = $2 + 0 } END { print m + 1 }' "$Q/ids"); a=$(awk '/^## Open product questions/ { on = 1; next } on && /^## / { exit } on && /^- Q[0-9]+ / { sub(/^- Q/, ""); sub(/ .*/, ""); if ($0 + 0 > m) m = $0 + 0 } END { print m + 1 }' "$RS"); for x in "$m" "$a"; do [ "${n:-0}" -ge "$x" ] || n=$x; done; echo "$n"; }
 cmd_sync() { items > "$Q/it0" || exit 1; put "$Q/items" < "$Q/it0" || exit 1; : > "$Q/lines"
@@ -572,6 +576,7 @@ cmd_answer() { [ $# -ge 2 ] || die 'usage — answer <Q<n>|<n>:<k>|<key>> [--by 
       ! awk -F'\t' -v k="$k" '$2 == k { f = 1 } END { exit !f }' "$Q/answers" || die "$QT is answered already"
       rec "$k" - "$*" "$BY" answered; echo "door: /vid fix — the owner answered ViD's question $k: $* · draft with that answer" ;;
     specpr:*) die "$QT takes no answer: merge pull request #${k#specpr:} on GitHub; its line closes once the read shows it merged" ;;   # GM-4 K13 (J4)
+    devagent-unknown:*) die "$QT takes no answer: add ${k#devagent-unknown:} through the setup (sh checks/planner.sh setup devagent); its line closes once it is registered" ;;   # PD §2.4
     held:*) r=${k#held:}; v=$1; shift; case $v in a) w=accept ;; b) w="more ${1:-1}"; [ $# -gt 0 ] && shift ;; c) w=limit ;; d) w=amend ;; *) die 'a held row: a, b <N>, c or d' ;; esac
       sh "$HERE/decide.sh" rule "$r" $w --by "$BY" > /dev/null || die "the ruling on $r was refused"; rec "$k" "$v" "$*" "$BY" "${w%% *}"
       [ "$v" != d ] || echo "door: /vid fix — amend ${r%-T[0-9]*} in the owner's words: $*" ;;
@@ -969,7 +974,7 @@ ans() { case $1 in held:*) echo 'a | b <N> | c | d "<words>"' ;; question:*) ech
     production-lost:*) echo 'known <commit>|none "<words>"' ;; production:*) echo 'yes|no|grade "<words>"' ;; grade:*:lost) echo 'again|no "<words>"' ;; grade:*) echo 'row|fix|no|known "<words>"' ;;
     stage:*) echo 'row|fix|no|known "<words>" | later <M> "<words>"' ;; context:window|draft:*) echo 'yes|no "<words>"' ;; hold:*) echo 'continue "<words>"' ;; pduty:*) echo 'known "<words>"' ;;
     close:*/cs:stand-in:*) echo 'limit|again "<words>"' ;; close:*/d1:notreal:*) echo 'again|known|row "<words>"' ;; close:*/d1:notdone:*) echo 'again|known "<words>"' ;;
-    close:*/w1:*) echo 'again "<words>" | close without the walk' ;; close:*) echo 'again|limit "<words>"' ;; trigger:*:critical:*) echo 'decline|done "<words>"' ;; trigger:*) echo 'decline "<words>"' ;; move:*) echo 'done "<words>"' ;; specpr:*) echo 'none: merged on GitHub' ;; *) echo '"<words>"' ;; esac; }
+    close:*/w1:*) echo 'again "<words>" | close without the walk' ;; close:*) echo 'again|limit "<words>"' ;; trigger:*:critical:*) echo 'decline|done "<words>"' ;; trigger:*) echo 'decline "<words>"' ;; move:*) echo 'done "<words>"' ;; specpr:*) echo 'none: merged on GitHub' ;; devagent-unknown:*) echo 'none: added through the setup' ;; *) echo '"<words>"' ;; esac; }
 # FB-3 C5: list --short, the same lines as shown: the open lines of one trigger kind, or of one move kind, on one line, `<Q numbers> TAB
 # trigger:<what>|move:<kind> TAB <the one answer> TAB <count>: <Q n> <subject>, …: <evidence>; …`; a kind of one line as list prints it
 cmd_list() { [ $# -eq 0 ] || { [ $# -eq 1 ] && [ "$1" = --short ]; } || die 'usage — list [--short]'; cmd_scan; cmd_sync > /dev/null

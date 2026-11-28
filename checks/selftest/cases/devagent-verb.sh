@@ -32,11 +32,11 @@ printf '%s\n' "$CM" | grep -q 'loop: alive' || fail 'the skill does not follow a
 ! printf '%s\n' "$CV" | grep -qE 'dm\.sh"? (up|follow)' || fail 'the skill starts or follows a loop with agents: conversation'
 for c in here next start done take; do printf '%s\n' "$CV" | grep -qE "dm\\.sh\"? $c" || fail "the skill's agents: conversation part does not run dm.sh $c"; done
 printf '%s\n' "$CV" | grep -q 'devagent/agents/dev-manager\.md' && printf '%s\n' "$CV" | grep -q 'in the foreground' || fail 'with agents: conversation the skill does not read the dev manager file at each pass, or run its helpers in the foreground'
-# the one question: asked when the note has no agents: line, never when it has one; the recommendation by claude's sign-in
+# the one question: asked when the note has no agents: line, never when it has one; the conversation recommended whatever the sign-in (PD §15)
 Q=$(grep -n '\*\*The mode\.\*\*' "$S" | head -n 1 | cut -d: -f1); [ -n "$Q" ] || fail 'the skill has no step for the mode'
-q=$(sed -n "${Q}p" "$S"); for w in 'has `agents: conversation` or `agents: command`: ask nothing' 'has neither' 'ask once' '`claude auth status`' 'recommend `conversation`'; do printf '%s\n' "$q" | grep -qF "$w" || fail "the mode step does not say: $w"; done
+q=$(sed -n "${Q}p" "$S"); for w in 'has `agents: conversation` or `agents: command`: ask nothing' 'has neither' 'ask once' 'recommend `conversation` whatever'; do printf '%s\n' "$q" | grep -qF "$w" || fail "the mode step does not say: $w"; done
 # what closing the conversation does, said for each way
-grep -qF 'With `agents: command`, closing this conversation' "$S" && grep -qF 'With `agents: conversation`, this conversation is DevAgent: closing it stops DevAgent until the conversation is opened again' "$S" || fail 'the skill does not say what closing the conversation does in each way'
+grep -qF 'With the command line, `agents: command`, closing this conversation' "$S" && grep -qF 'With the default, `agents: conversation`, this conversation is DevAgent: closing it stops DevAgent until the conversation is opened again' "$S" || fail 'the skill does not say what closing the conversation does in each way'
 [ "$(grep -c 'cmd_start dev-manager' "$DM")" = 1 ] && sed -n '/^cmd_loop() {/,/^# check/p' "$DM" | grep -q 'cmd_start dev-manager' || fail 'dm.sh starts a dev manager outside cmd_loop'
 # the default bound: under the 10 minutes a conversation's call may take
 b=$(sed -n 's/.*DM_FOLLOW:-\([0-9][0-9]*\).*/\1/p' "$DM" | head -n 1); [ -n "$b" ] && [ "$b" -lt 600 ] || fail "follow's default bound is not under 600 s: ${b:-none}"

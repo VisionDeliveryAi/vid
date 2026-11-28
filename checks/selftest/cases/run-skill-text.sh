@@ -216,13 +216,20 @@ once 'live copy:` line of `sh checks/queue.sh addresses <N>`' "$K5" "$K4"
 once "a \`vs\` line is a passing requirement's grade at the second commit" "$K8" "$K4"
 once 'An ask out keeps the session from ending at `nothing-left`' "$K8" "$K4"
 for p in 'walk.sh' 'end.sh' 'grade.sh' 'control seed' 'control hold' 'queue.sh addresses' 'land.sh draft' 'close.sh okay'; do ! grep -qF -- "$p" "$R" || fail "the run skill still holds the rule of: $p"; done
-# K10: each row of the run's line table names one skill at most; a row naming none is one K10 keeps as the run's order
+# K10: each row of the run's line table names one skill at most; a row naming none is one K10 keeps as the run's order (PD §2–§6: and the
+# registry's lines and flags, each told to the owner once)
 awk '/^\| Line \| What you do \|/ { on = 1; next } on && !/^\|/ { exit } on && !/^\|---/' "$R" > "$T0"
 while IFS= read -r l; do w=${l#| }; c1=${w%% | *}; c2=${w#* | }
   n=$(printf '%s\n' "$c2" | grep -oE '(^|[^:/])vid-[a-z-]+ skill' | sed 's/^[^v]*//' | sort -u | grep -c . || true)
   [ "$n" -le 1 ] || fail "a row of the run's table names two skills: $c1"
-  if [ "$n" = 0 ]; then case $c1 in '`main-changed`'*|'`update`'|'`flag devagent-quiet <items>: no sign since <UTC>`'*|'`flag devagent-stopped <id>: <why>`'*|'`flag ticket-left <n>: <why>`'*|'`flag <word> <what>`'|'`error <step> …`'|'`lock-lost`'|'`busy: round.sh <what>, since <UTC>, pid <p>`'*|'`stop <why>`'|'`idle`') ;;
+  if [ "$n" = 0 ]; then case $c1 in '`main-changed`'*|'`update`'|'`flag devagent-quiet <items>: no sign since <UTC>`'*|'`flag devagent-stopped <id>: <why>`'*|'`flag ticket-left <n>: <why>`'*|'`registry #<n> made`'*|'`flag devagent-waiting <token>'*|'`flag devagent-retiring <token>'*|'`flag bare-mark <n>'*|'`flag open-tickets <n> <m>'*|'`flag rule-a <token>'*|'`flag devagent-stopped <token> <id>'*|'`flag <word> <what>`'|'`error <step> …`'|'`lock-lost`'|'`busy: round.sh <what>, since <UTC>, pid <p>`'*|'`stop <why>`'|'`idle`') ;;
     *) fail "a row of the run's table names no skill and is not one the run keeps: $c1" ;; esac; fi; done < "$T0"
+# PD §5: the open-tickets row says the `open-tickets:` line of .vid/tw/settings is the owner's to change, and names no command
+# planner.sh's setup refuses: every `planner.sh setup <key>` in it a key the setup takes
+x=$(grep -F '| `flag open-tickets <n> <m>' "$R" || true); [ -n "$x" ] || fail "the run skill's table has no open-tickets row"
+printf '%s\n' "$x" | grep -qF '`open-tickets:` line of `.vid/tw/settings` is the owner'"'"'s to change' || fail "the open-tickets row does not say the open-tickets: line of .vid/tw/settings is the owner's to change"
+KS=$(sed -n 's/^ *case \$K in \([a-z|-]*\)) ;; \*) die "setup \$K: no setup question has that key".*/\1/p' "$CHECKS/planner.sh"); [ -n "$KS" ] || fail "planner.sh's setup keys could not be read"
+for k in $(printf '%s\n' "$x" | grep -oE 'planner\.sh setup [a-z-]+' | sed 's/.* //'); do case "|$KS|" in *"|$k|"*) ;; *) fail "the open-tickets row names planner.sh setup $k, which the setup refuses" ;; esac; done
 # FB-2 A3: the row that tells the owner a ticket DevAgent left, and its way back
 grep -q '^| `flag ticket-left <n>: <why>` (FB-2 A3) | Tell the owner once, in one line: `DevAgent left ticket #<n>: <why>\. When what it needs is in place, /vid:vid-tickets reopen #<n> "<your words>" has it taken up again\.` It stops nothing |' "$R" || fail "the run skill's table has no ticket-left row"
 # review fixes (4d): a nothing-left before the final close is the waiting stop, never the genuine block (the setup hold's bare

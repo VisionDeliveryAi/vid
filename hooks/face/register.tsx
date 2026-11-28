@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { FaceItem, FaceSection, List, ListMarks, ListTodo, Marks, Run, Said, Sitting, Standing, View } from './types'
-import { aloneLine, answerable, asRecommended, atStart, besides, blankMarks, compose, counts, cut, filterList, footLine, isAlone, keyOf, live, marked, merged, mk, modeOf, needsAnswer, parseRun, parseSitting, parseStanding, presetMarks, restorable, running, sendable, shown, startOf, tally, versionNote, waitLines, stuckOn, active } from './model'
+import { aloneLine, answerable, asRecommended, atStart, besides, blankMarks, compose, counts, cut, filterList, footLine, isAlone, keyOf, live, marked, merged, mk, modeOf, needsAnswer, parseRun, parseSitting, parseStanding, presetMarks, restorable, running, sendable, shown, startOf, tally, versionNote, waitLines, stuckOn, active, githubMode } from './model'
 import { answersOf, blankList, dayTime, lineKey, parseList, receipts, sayLine } from './list'
 import { goTo } from './go'
 import { WHOLE, drawList as drawOwners, fits } from './listdraw'
@@ -305,9 +305,20 @@ async function onDesktop($: EngineInterface): Promise<boolean> {
   }
 }
 
-// Opens the panel by itself once per sitting that waits; never with the keys. FB-3 D1: and once a conversation for the backlog.
+// PD §11: the project is in GitHub manual, by the setup's newest github-mode answer; not with no answer or none readable
+async function manual($: EngineInterface): Promise<boolean> {
+  try {
+    const path = `${await $.session.root()}/.vid/plan/setup`
+    return (await exists($, path)) && githubMode(String(await $.fs.read(path))) === 'manual'
+  } catch {
+    return false
+  }
+}
+
+// Opens the panel by itself once per sitting that waits; never with the keys. FB-3 D1: and once a conversation for the backlog,
+// PD §11: in GitHub manual alone.
 async function openIfWaiting($: EngineInterface, v: View): Promise<void> {
-  if (v.standing && !v.problem && v.here && v.ranOpen !== v.here && modeOf(v.standing, v.sitting, blankMarks(), '', v.project, v.run, v.list !== null) === 'run' && (await onDesktop($))) {
+  if (v.standing && !v.problem && v.here && v.ranOpen !== v.here && modeOf(v.standing, v.sitting, blankMarks(), '', v.project, v.run, v.list !== null) === 'run' && (await manual($)) && (await onDesktop($))) {
     await update($, view, cur => ({ ...cur, ranOpen: v.here }))
     await $.ui.open({ id: PANE, title: TITLE })
     return

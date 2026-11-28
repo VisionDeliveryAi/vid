@@ -200,7 +200,7 @@ Yes, I approve this plan as it stands on the page. Publish from it.
 Q1: yes.
 ```
 
-3. **It prints how to start the dev side.** The print begins: *DevAgent, ViD's own dev side, works this project's tickets (you answered GitHub auto). You start it, on this machine; ViD starts nothing and does not wait for it.* Then come three numbered steps: make the dev side's work folder; save the job note, which is printed filled in for this project, at the place it names; and start the dev side, in a conversation of its own or, instead, in the background. Last come one line each for checking the dev side, listing what is alive, reading its time and turns, and stopping it. Each line carries the real path of your install, so you copy and never type a path. Keep this print on screen, or copy it into a file: stops 6, 7, 10 and 17 use it.
+3. **It prints how to start the dev side.** The print begins: *DevAgent, ViD's own dev side, works this project's tickets (you answered GitHub auto). You start it, on this machine; ViD starts nothing and does not wait for it.* Then come three numbered steps: make the dev side's work folder; save the job note, which is printed filled in for this project, at the place it names; and start the dev side, in a conversation of its own, the default, or, the other choice, the command line, in the background. Last come one line each for checking the dev side, listing what is alive, reading its time and turns, and stopping it. Each line carries the real path of your install, so you copy and never type a path. Keep this print on screen, or copy it into a file: stops 6, 7, 10 and 17 use it.
 4. **It publishes the first ticket.**
 
 *Terminal.* Look:
@@ -275,9 +275,9 @@ A job note with a comment on each line also ships with ViD, as an example: `deva
 
 ### Stop 7. Start ViD's DevAgent, in a conversation of its own
 
-There are two ways to start the dev side. ViD prints both, this one first.
+There are two ways to start the dev side. ViD prints both: this one first, the default; then the other choice, the command line.
 
-**The first way: a conversation you can follow.** Open a new Claude Code conversation in the work folder. *Terminal:*
+**The first way, the default: a conversation you can follow.** Open a new Claude Code conversation in the work folder. *Terminal:*
 
 ```bash
 cd <the work folder> && claude
@@ -289,9 +289,9 @@ cd <the work folder> && claude
 /vid:vid-devagent <the job note's path>
 ```
 
-**What it does.** It checks what the dev side needs, starts the dev side's loop, and then follows it for you. The loop itself runs in the background, apart from the conversation. Once a minute it reads the code repository and, when it finds work, starts a fresh agent for it. The conversation shows each pass as it ends, in plain words: which ticket, what the dev side's manager did, and the report it pushed.
+**What it does.** It asks once how the dev side's agents run, and recommends the default: in this conversation, where you see each agent's work. With the default, the conversation is the dev side: it checks what the dev side needs, then works each pass itself, each agent a helper you see at work. With the command line, the other choice, it checks, starts the dev side's loop, and then follows it for you: the loop runs in the background, apart from the conversation, reads the code repository once a minute and, when it finds work, starts a fresh agent for it. Either way the conversation shows each pass as it ends, in plain words: which ticket, what the dev side's manager did, and the report it pushed.
 
-**How to tell it worked.** The conversation shows the check's last line, `ready`, and then the start's one line, `the loop runs, pid …`. After that it shows each pass as it ends. The first pass claims ticket 1.
+**How to tell it worked.** The conversation shows the check's last line, `ready`; with the command line, then the start's one line, `the loop runs, pid …`. After that it shows each pass as it ends. The first pass claims ticket 1.
 
 **What to know about this conversation.** It says these things itself, in a short block at its start:
 
@@ -299,13 +299,13 @@ cd <the work folder> && claude
 |---|---|
 | Type `stop` | The dev side is stopped, and the conversation shows what the stop said. A word typed while it is waiting is read when its wait ends, within nine minutes |
 | Press Esc | Only the waiting ends. The dev side runs on |
-| Close the conversation, or quit Claude Code | Only the view ends. The dev side runs on. Stop it with `stop` here, or with the stop line ViD printed |
-| Type the command again, in the work folder | It follows the loop that is running. If none runs, it starts one, which picks up where the last one stopped |
-| Answer a permission prompt late | Only the view waits. The dev side runs on |
+| Close the conversation, or quit Claude Code | With the default, the dev side stops until you open a conversation in the work folder again and type the command: it picks up where it stopped. With the command line, only the view ends: the dev side runs on. Stop it with `stop` here, or with the stop line ViD printed |
+| Type the command again, in the work folder | With the default, it picks up where it stopped. With the command line, it follows the loop that is running; if none runs, it starts one, which picks up where the last one stopped |
+| Answer a permission prompt late | With the default, the dev side waits for your answer. With the command line, only the view waits: the dev side runs on |
 
-The conversation's own turns run on whatever model your Claude Code uses; they only follow. The agents run on the job note's model.
+The conversation's own turns run on whatever model your Claude Code uses; with the command line they only follow. The agents run on the job note's model.
 
-**The second way: in the background, with no conversation to watch it.** For a run you leave alone, paste the background line ViD printed. *Terminal:*
+**The second way, the other choice, the command line: in the background, with no conversation to watch it.** For a run you leave alone, write `agents: command` at the end of the job note, which this way needs (once the conversation has written the default there, the background line refuses the note), then paste the background line ViD printed. *Terminal:*
 
 ```
 sh <where ViD is installed>/devagent/dev-manager/dm.sh up <the job note>
@@ -317,7 +317,7 @@ It checks, starts the same loop, and returns at once with one line:
 the loop runs, pid <a number>, its output in <the work folder>/dm-loop.log. Stop it with: sh <the path>/dm.sh down <the job note>
 ```
 
-Both ways start one and the same loop. Use one. If you used the second and want to watch after all, open the DevAgent conversation and type the command: it follows the loop that is running.
+The background line starts the same loop as the conversation with the command line. Use one way. If you used the background line and want to watch after all, open the DevAgent conversation and type the command: with `agents: command` in the note, it follows the loop that is running.
 
 **If something is missing,** nothing is started, in either way. Each thing is named, one line each, then a count such as `2 missing`:
 
@@ -634,9 +634,9 @@ The report is not an approval of anything. It is a count.
 stop
 ```
 
-and it shows what the stop said. Or, *terminal:* paste the stop line ViD printed. Either way the loop obeys within a minute: it stops its own agents and test runs, says the stop on GitHub, and ends. The stop line waits up to two minutes and prints `the loop, pid …, ended`. If it prints `the loop, pid …, still runs after … s; it stops at its next tick`, wait a minute and stop again before you tidy.
+and it shows what the stop said: with the default, it lets an agent at work hand back, ends the pass and says the stop on GitHub. With the command line, or, *terminal:* with the stop line ViD printed, the loop obeys within a minute: it stops its own agents and test runs, says the stop on GitHub, and ends. The stop line waits up to two minutes and prints `the loop, pid …, ended`. If it prints `the loop, pid …, still runs after … s; it stops at its next tick`, wait a minute and stop again before you tidy.
 
-Closing the DevAgent conversation does not stop the dev side. It ends only your view of it.
+With the default, closing the DevAgent conversation stops the dev side until you open it again in the work folder. With the command line, closing it ends only your view of it.
 
 **To stop ViD's side.** *Session:* say `pause` to keep reading and deciding while nothing new is published, or end the Claude Code session. A closed session does no harm: ViD's records are saved on a branch of the spec repository.
 

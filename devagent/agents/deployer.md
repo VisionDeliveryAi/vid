@@ -75,5 +75,5 @@ below, whole, in its file; this file says only where to find it and what differs
 ## Hand-back
 
 At most 10 lines: the command you ran last and its last line (`pushed vid-results/deploy-<n>-<k>`, `recovered …`, or the refusal), each duty not done with
-why, each `Question:` you asked, and the record lines you changed. The dev manager comments `vid: started`, `vid: reported <kind>-<k>` and `vid: recovered`
-from it.
+why, each `Question:` you asked, and the record lines you changed. The dev manager marks `vid: started` before it starts you, and comments `vid: reported <kind>-<k>`
+and `vid: recovered` from it.

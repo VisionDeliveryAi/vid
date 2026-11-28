@@ -556,6 +556,7 @@ declared() {
   # both read as numbers (02 is 2, written 2), and no stacks= line is one environment, as the planner and admission read it
   case $M in ''|*[!0-9]*) ;; *) M=$(printf '%s' "$M" | sed 's/^0*//'); M=${M:-0} ;; esac
   OS=$(sed -n 's/^stacks=0*\([0-9][0-9]*\).*/\1/p' .vid/budget 2>/dev/null | head -n 1); OS=${OS:-1}; NM=$M; [ "$OS" != "$M" ] || ! grep -q '^unverified-rows=' .vid/budget 2>/dev/null || NM=''
+  [ -n "$MAN" ] || ! grep -q '^devagent:' .vid/tw/settings 2>/dev/null || NM=''   # PD §6: in GitHub auto, while a registry exists no head report rewrites the budget, so the owner's ceiling stands; GitHub manual as before
   case $NM in ''|*[!0-9]*) ;; *) { grep -vE '^(stacks|unverified-rows)=' .vid/budget 2>/dev/null || true; printf 'stacks=%s\nunverified-rows=%s\n' "$M" "$((60 * M))"; } > "$T/b" || exit 1; put .vid/budget < "$T/b" || exit 1 ;; esac
   echo "declared engines=${E:--} environments=${M:--}"; }
 # the close's reading of one chunk, from the stream: c <engine> <attempt> <name> <status> <first line>; u <row> <transitions>; h <engine> <row> <name>,

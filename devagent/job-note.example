@@ -1,7 +1,10 @@
 # DevAgent's job note: an example with working values. In GitHub auto, /vid:vid-run prints this note filled in for your project.
-# Make the work folder, save the note outside it and outside the project, then open a new Claude Code conversation in the work
-# folder and type /vid:vid-devagent <this note's path>; or start it in the background: sh <plugin>/devagent/dev-manager/dm.sh up <this note's path>
+# Make the work folder and save the note outside it and outside the project. Then start it the default way: open a new Claude Code
+# conversation in the work folder and type /vid:vid-devagent <this note's path>, which asks once how its agents run. Or, the other choice,
+# the command line, in the background: write agents: command at this note's end first, then sh <plugin>/devagent/dev-manager/dm.sh up <this note's path>
 # dm.sh reads only the key: value lines; lines that begin with # are comments.
+# For a project with no DevAgent registry. Where ViD keeps one, each DevAgent starts from the repository and its name instead, with no job note
+# (manifest.example, beside this file, and README.md).
 
 # repo: the code repository DevAgent works on, owner/name, which your gh sign-in can write to.
 repo: your-account/your-product
@@ -21,6 +24,11 @@ agent-turn-limit: 400
 
 # model: left out here, so every agent runs on dm.sh's own default. If you write one, write it exactly as an agent's first message
 # shows it (claude- and the full name); dm.sh check refuses a short name.
+
+# agents: conversation, the default: that conversation is DevAgent's dev manager, where you see each agent's work, and closing it stops
+# DevAgent until it is opened again in the work folder; or agents: command, the command line: each agent a claude -p of its own, the loop
+# running apart from any conversation, which dm.sh up needs. Left out, as here, /vid:vid-devagent asks once, recommending the default.
+# agents: conversation
 
 # deploy: local, for a test alone: DevAgent then deploys staging, the rehearsal and production as copies on this machine, even
 # when the project's hosting names a host. Left out, as here, a project with a host is deployed there by DevAgent's deployer.

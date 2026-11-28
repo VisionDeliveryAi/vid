@@ -309,7 +309,7 @@
 set -u
 IFS='
 '
-usage() { echo 'ViD plan: usage — sh checks/plan.sh gate | home-of | home --brief <f> | check | change <what> "<why>" --trigger <t>[,<t>…] [--evidence <ref>[,<ref>…]] --expect "<one line>" [--alternatives "<one line>"] [--not-needed-by <id>[,<id>…] "<why>"] | args --block <f> --trigger <t> [--evidence <refs>] --expect "<one line>" | strategy <depth-first|breadth-first> --by owner --words "<the owner'"'"'s words>" | start <id> | admit --brief <f> | map [--all] | charged | base <id> | parse [<file>] | redstamp --staged | skeleton | guard --paths - | run-start | canon | warnings <step>… | admit <step>' >&2; exit 2; }
+usage() { echo 'ViD plan: usage — sh checks/plan.sh gate | home-of | home --brief <f> | check | change <what> "<why>" --trigger <t>[,<t>…] [--evidence <ref>[,<ref>…]] --expect "<one line>" [--alternatives "<one line>"] [--not-needed-by <id>[,<id>…] "<why>"] | args --block <f> --trigger <t> [--evidence <refs>] --expect "<one line>" | strategy <depth-first|breadth-first> --by owner --words "<the owner'"'"'s words>" | start <id> | admit --brief <f> | map [--all] | charged | base <id> | parse [<file>] | redstamp --staged | skeleton | guard --paths - | run-start | canon | warnings <step>… | admit <step> | rule-a' >&2; exit 2; }
 top() { git rev-parse --show-toplevel 2>/dev/null || pwd -P; }
 # bound_here <home>: this checkout's branch has a live agent or an unfinished Codex job of the run at <home> bound to it
 # (v0.26.10.3 R8, R10: checks/testenv.sh bound, the one liveness rule; without it, nothing is bound)
@@ -648,6 +648,9 @@ trules() {
     $_s builds on $_b, which is not closed, and its rows $_o are not owed, held or known limits"
   done
   if [ -n "$GAP" ]; then echo "ViD plan: refused — rule B (tickets):$GAP" >&2; refused_ev rule-B "$_s"; return 1; fi
+  # PD §6 (PARALLEL-DEVAGENTS): in GitHub auto, with a registry, rule A refuses nothing here; its warning is rule-a's, per DevAgent, in
+  # round.sh's alarms. GitHub manual as before, whatever the settings hold
+  if ! lmode "$H" manual && grep -q '^devagent:' "$H/.vid/tw/settings" 2>/dev/null; then return 0; fi
   _bud=$(budget); _cf=$TMPD/charged
   # v0.26.10.26.3 (R5): under breadth first, charged rows parked in an unstarted hardening step leave rule A's count, as develop's
   if [ "$(strat)" = breadth-first ]; then
@@ -1280,6 +1283,28 @@ case "${1:-}" in
     [ -n "${2:-}" ] || usage
     need_gate 'admission'
     RESUMING=yes; admit_step "$2" HEAD; exit $? ;;
+  rule-a)   # PD §6 (PARALLEL-DEVAGENTS): read only, with a registry (.vid/tw/settings' devagent: lines), else nothing: one line a DevAgent, in
+    # the registry's order, `<token> TAB <rows> TAB <the ceiling> TAB <name>`: the rows of the started steps it holds that are not accepted,
+    # ruled, owed, paid, held or known limits (rule A's count of tickets), a step held by the holder of its tickets by their newest line of
+    # .vid/decide/holders, so taken work stays charged to its taker, else by its lane's holder (lib.sh devagents, steplane); the ceiling 60,
+    # or the unverified-rows= of .vid/budget a recorded `plan-change what=other` names, the owner's own (a stacks= a head report wrote raises
+    # nothing). round.sh's alarms read it, `flag rule-a <token>` over the ceiling; admission reads it never
+    [ $# -eq 1 ] || usage; need_gate "rule A's warning"; grep -q '^devagent:' "$H/.vid/tw/settings" 2>/dev/null || exit 0
+    load_plan || exit 1; started; trs
+    _b=$(sed -n 's/^unverified-rows=\([0-9][0-9]*\).*/\1/p' "$H/.vid/budget" 2>/dev/null | tail -n 1); _c=60
+    [ -z "$_b" ] || ! events plan-change | grep ' what=other ' | grep -q "unverified-rows=$_b\([^0-9]\|$\)" || _c=$_b
+    _cf=$TMPD/charged; if [ "$(strat)" = breadth-first ]; then
+      awk -F'\t' -v sf="$TMPD/started" 'BEGIN { while ((getline l < sf) > 0) S[l] = 1 } FILENAME == ARGV[1] { if ($1 == "step" && $7 == "hardening" && !($2 in S)) K[$2] = 1; else if ($1 == "row" && ($3 in K)) P[$2] = 1; next } !($1 in P)' "$TMPD/parsed" "$TMPD/charged" > "$TMPD/charged.a"; _cf=$TMPD/charged.a; fi
+    ( cd "$H" && . "$LIBF" && devagents > "$TMPD/da" && while read -r _s; do printf '%s\t%s\n' "$_s" "$(steplane "$_s")"; done < "$TMPD/started" > "$TMPD/sl" ) || exit 1
+    cat "$H/.vid/tw/log" > "$TMPD/lg" 2>/dev/null || : > "$TMPD/lg"; cat "$H/.vid/decide/holders" > "$TMPD/ho" 2>/dev/null || : > "$TMPD/ho"
+    awk -F'\t' -v C="$_c" "$TOK"'
+      FILENAME == ARGV[1] { S[$1] = $2; next }
+      FILENAME == ARGV[2] { n = split($3, a, " "); for (i = 1; i <= n; i++) if (a[i] != "-" && !(a[i] in LH)) LH[a[i]] = $2; O[++k] = $2; NM[$2] = $1; next }
+      FILENAME == ARGV[3] { SL[$1] = $2; next }
+      FILENAME == ARGV[4] { m = split($0, x, " "); if (x[1] == "published") for (i = 3; i <= m; i++) if (x[i] ~ /^step=/) TS[x[2]] = substr(x[i], 6); next }
+      FILENAME == ARGV[5] { split($0, x, " "); if (x[1] == "holder" && (x[2] in TS)) SH[TS[x[2]]] = x[3]; next }
+      !ok(S[$1]) { s = $2; h = ((s in SH) && SH[s] != "-") ? SH[s] : LH[SL[s]]; if (h != "") R[h]++ }
+      END { for (i = 1; i <= k; i++) printf "%s\t%d\t%s\t%s\n", O[i], R[O[i]], C, NM[O[i]] }' "$TMPD/rs" "$TMPD/da" "$TMPD/sl" "$TMPD/lg" "$TMPD/ho" "$_cf"; exit 0 ;;
   admit)
     # GM-4 K1 (J3): admit <step>, read only — the dry admission and the step's publish warnings
     if [ "${2:-}" != --brief ]; then [ $# -eq 2 ] && [ -n "$2" ] || usage; admit_dry "$2"; exit $?; fi

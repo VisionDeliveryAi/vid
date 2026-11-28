@@ -482,6 +482,8 @@ triggers_() {
     END {
       # with exactly one lane, a step naming none is that lane'"'"'s, as the planner reads it
       if (nln == 1) for (i = 1; i <= ns; i++) if (SL[SO[i]] == "-" || SL[SO[i]] == "") SL[SO[i]] = LO1
+      # PD §9.1: <team> and <team>-1 are one lane, as lanealias in lib.sh reads them, so a team that grows from one raises no lane-gone
+      for (i = 1; i <= ns; i++) { s = SO[i]; x = SL[s]; if (x == "" || x == "-" || (x in LN)) continue; b = x; sub(/-1$/, "", b); if (b != x && (b in LN)) SL[s] = b; else if ((x "-1") in LN) SL[s] = x "-1" }
       # the tests: rows of kind row, class planned, moved or owed, not a known limit by its handed state
       for (i = 1; i <= nr; i++) { r = RO[i]; if (RK[r] == "row" && RC[r] ~ /^(planned|moved|owed)$/ && ST[r] != "known-limit") { TEST[r] = 1; U[++nu] = r } }
       # a retired row, when the applied commit'"'"'s rows table gives it kind row and class planned, moved or owed, and it is no known limit

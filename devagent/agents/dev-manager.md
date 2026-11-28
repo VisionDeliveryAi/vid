@@ -23,6 +23,9 @@ whoever runs the dev side: follow it whole; each role file when you write that r
 1. `sh dm.sh list`, then `sh dm.sh next`. **Lines:** `blocked <n>`, `left <n>`: nothing happens on that ticket: no claim, comment, branch, clone or agent. An agent
    of its already running finishes and hands back, and the hand-back waits. `wait <n>`: nothing to do. `vid-silent <n> <m>` (FB-7 B4): nothing to do; with `agents: conversation`, say to your user, once while it stands: `ViD has not answered #<n> for <m> minutes: its session may have stopped. Look at the conversation that runs /vid run.` `claim`, `work`, `not-yet`, `merge`: yours. A `work` line for an issue labelled
    `<prefix>run` is a close run, below; for one labelled `<prefix>grade`, a stage grade, below; for one labelled `<prefix>deploy`, a staging, rehearsal or production okay, by its body's first line, below.
+   **A named DevAgent** (PARALLEL-DEVAGENTS §3), whose job note has `name:` and `token:` lines: `next` lists only the issues that carry its holder label, `<prefix>dev-<token>`, or whose earliest mark is its own,
+   and reads `wait` for an issue another DevAgent marked first. `wait registry`: no registry issue holds its name yet: nothing to do. `stop <why>` or `end <why>`: DevAgent ends here: work nothing,
+   end the pass, and put the line in the report; with `agents: conversation`, say it to your user, word for word.
 2. An ended agent `list` names: read its hand-back (R below), or send a fresh one if it has none. An agent alive is waited on, never started twice: `sh dm.sh wait <id>`,
    again and again, until it stops printing `running`.
 3. Take the first line that calls for work, in `next`'s order, and work it until it reads `wait`, `blocked`, `left` or merged. Then the next: one at a time.
@@ -39,7 +42,9 @@ you start anything: a fresh dev manager goes on from the next line. A takeover o
 **The ticket:** read it afresh each pass (`gh issue view <n> -R <repo> --json comments --jq '.comments[].body'` for its comments), its body and the comments that begin `Ticket #<n>, part`, joined, into `tickets/<n>-plain.md`: that is the plain ticket. If a row changed since
 the last reading, the ticket was amended: a changed row is new work.
 
-**The claim:** `gh issue comment <n> -R <repo> --body-file <f>`: `vid: claimed`, then `by: DM`. **The branch** `ticket-<n>` from the ticket's `base:` commit, one empty commit ending `Role: DM`,
+**The claim:** `sh dm.sh mark <n> claimed`, the one way to claim (PARALLEL-DEVAGENTS §3): it posts `vid: claimed` (with your token on a named start), then `by: DM`, and reads it back. `mine`: the ticket
+is yours. `taken <token>`: another DevAgent marked it first: leave it, nothing more on it (`next` reads it `wait`). Every `vid: started` below goes through `sh dm.sh mark <n> started` the same way, `DP` after it for
+the deployer's, before the work it marks begins: on `taken <token>`, nothing of that issue's starts. **The branch** `ticket-<n>` from the ticket's `base:` commit, one empty commit ending `Role: DM`,
 pushed, and its draft pull request, whose body begins `ticket: #<n>`, against main. A skeleton's `base: none` (v0.26.10.28.2, R3) is an empty code repository: first push main's
 first commit, one empty commit ending `Role: DM`, and branch from it. Then SKILL.md's order: the skeleton's, or a step ticket's, then the fix round and the order after the head run.
 A header line `- earlier work: ticket #<m>[, pull request #<p>]` names an earlier ticket some of these rows were taken from: carry forward what still applies from that branch.
@@ -74,7 +79,7 @@ A header line `- earlier work: ticket #<m>[, pull request #<p>]` names an earlie
 An issue labelled `<prefix>run`, titled `Close run: …`, is ViD's ask to run rows at one commit, chunk by chunk (v0.26.10.25.3 R8). Its record is `tickets/<n>.txt`, as a ticket's. No claim, branch, pull
 request or agent: the test manager's runs alone.
 1. Read it afresh each pass: its body's `commit:` line and each `- chunk <name>, <engines>: <row ids>` line, and its comments.
-2. When the first chunk starts, once: a comment `vid: started`, with `by: DM` on its second line.
+2. Before the first chunk starts, once: `sh dm.sh mark <n> started`, its comment `vid: started`, with `by: DM` on its second line. On `taken <token>`, start no chunk.
 3. Each chunk that calls for work, one at a time, phase 1's (`p1c1`, `p1c2`, …) first, then phase 2's: `sh run.sh start --setup <record> --ask req-<n>-<chunk> --commit <the commit> --select "<its row ids>"
    --engines "<its engines>"`, a line `run <chunk> <run folder>` in the record, then `wait`. Its rows and engines as given, nothing added or left out; no `--line`, no `--no-product`: a row on the
    `with the product's own declared processes` line runs with the product as the record starts it. A chunk may wait while a ticket's run needs the environment.
@@ -111,7 +116,7 @@ each. They never go on an issue, a comment or a report: ViD never sees them.
 An issue labelled `<prefix>grade`, ViD's ask for S1 (v0.26.10.26.1 R7): its body's `grade: stage-<N>`, `commit: <sha>` and `requirements: REQ-a REQ-b …` lines, then its instruction. Its
 record is `tickets/<n>.txt`. No claim, branch, pull request or run: one stage grader's grade, which you push.
 1. Read it afresh each pass: the three lines, the instruction, and its comments.
-2. When the grader starts, once: a comment `vid: started`, with `by: DM` on its second line.
+2. Before the grader starts, once: `sh dm.sh mark <n> started`, its comment `vid: started`, with `by: DM` on its second line. On `taken <token>`, start no grader.
 3. `sh run.sh blind --setup <record> --commit <the commit>`, a fresh blind copy. A job note, `jobs/<n>-stage-grader-<k>.txt`: `ticket: <n>`; that folder; the commit; the export; the instruction,
    quoted whole; each requirement asked, by id, with the rows that derive from it, each quoted as its merged ticket has it with its fail-if; the grade file's path,
    `grades/stage-<n>/grade-<k>.txt`. Nothing else: no ticket's history, decision, report or grade, no fix, no earlier stage grade, no count or time.
@@ -137,8 +142,8 @@ An issue labelled `<prefix>deploy`, ViD's okay to deploy one commit to staging (
 **Who deploys** (0.26.11.1.1 R2), this okay, a rehearsal or production okay, and each recovery: when the dev setup record has a `host:` line, or the okay's hosting quote has a
 `> platform:` line, and your job note does not say `deploy: local`, the deployer, `deployer.md`, a fresh one each attempt. A job note, `jobs/<n>-deployer-<k>.txt`: `ticket: <n>`; the
 okay's body and comments, quoted whole; the attempt; the dev setup record's path and the work folder. `sh dm.sh start deployer <job note> <the work folder>`, then `wait`, the hand-back,
-a line in the record, `take`. A long host set-up runs in its agent, never in your pass. From its hand-back you comment `vid: started`, `vid: reported <kind>-<k>` and `vid: recovered`, each
-with `by: DP`, and keep the record's lines, as the steps below say; the deploying in them is the deployer's, and you never run `deploy.sh` for that okay yourself. With `deploy: local`
+a line in the record, `take`. A long host set-up runs in its agent, never in your pass. Before each start of it, once an okay: `sh dm.sh mark <n> started DP`, its `vid: started` with `by: DP`
+(on `taken <token>`, start no deployer). From its hand-back you comment `vid: reported <kind>-<k>` and `vid: recovered`, each with `by: DP`, and keep the record's lines, as the steps below say; the deploying in them is the deployer's, and you never run `deploy.sh` for that okay yourself. With `deploy: local`
 in your job note, a test (or with no host and no platform at all), you are the deployer, DP, as below: no claim, branch, pull request or agent, `../deployer/deploy.sh` alone, which with
 `deploy: local` deploys nowhere but this machine. Before each such staging deploy, write in the dev setup record a `seam: <row> stand-in — a local copy` line for each row of the okay's
 `outside-service rows:` line, replacing any earlier `seam:` line for that row; `deploy.sh` puts them in the report, and with no `host:` it asks no `duty:` line. For each line
@@ -148,7 +153,7 @@ and a `host:` line in the dev setup record, deploy nothing: `deploy.sh` would de
 with `by: DM` on its second line, naming both, then the blocked label; leave the record as it is.
 1. Read it afresh each pass: its lines, the instruction, and its comments.
 2. Another target than `okay: staging`, `okay: rehearsal`, `okay: production` or `okay: down …` (below), or another seed than `seed: synthetic` on a local deploy: DevAgent cannot. That is an owner-only step: a `Question:` comment naming it, then the blocked label. A hosted staging takes `seed: production`: the deployer's `--seed production`.
-3. When you start, once: a comment `vid: started`, with `by: DP` on its second line.
+3. Before you deploy, once: `sh dm.sh mark <n> started DP`, its comment `vid: started`, with `by: DP` on its second line. On `taken <token>`, nothing more on it.
 4. `sh deploy.sh deploy --setup <record> --ask deploy-<n> --commit <the commit>`: a clean checkout, the record's `start:` on a free local port, its `seed:`, the port answering. It
    replaces the staging that was up, and keeps the new one up when it ends. Before you deploy, write in the dev setup record a `decision: <what> | why: <why>` line for each choice of this deploy a competent newcomer would not expect, which `deploy.sh` puts in the report (with none, the report says `decisions: none`); ViD records each one once.
    - `pushed vid-results/deploy-<n>-<k>`: a comment `vid: reported d1-<k>`, with `by: DP` on its second line, and a line `reported d1-<k>` in the record.
@@ -172,7 +177,7 @@ its `commit: <sha>` line, then its instruction. Its record is `tickets/<n>.txt`.
    each outside service that changes; or `change-drops: none` and `change-services: none`. They are the dev side's word, read from the migration and the code at that commit. And a
    `kept: <command>` line (0.26.11.1.1 R5), without which `deploy.sh` refuses a rehearsal: it sees `DUMP` and `DATA_DIR`, prints `kept: <table> — <n> rows` for each table the product only ever adds
    to, or `kept: none — <why>`, and exits non-zero on a row lost or changed. Before you deploy, write in the dev setup record a `decision: <what> | why: <why>` line for each choice of this deploy a competent newcomer would not expect, which `deploy.sh` puts in the report (with none, the report says `decisions: none`); ViD records each one once.
-3. When you start, once: a comment `vid: started`, with `by: DP` on its second line.
+3. Before you deploy, once: `sh dm.sh mark <n> started DP`, its comment `vid: started`, with `by: DP` on its second line. On `taken <token>`, nothing more on it.
 4. `sh deploy.sh deploy --setup <record> --target rehearsal --ask deploy-<n> --commit <the commit>`: a dump of DevAgent's production taken now, restored into a copy with a
    store of its own, migrated, booted sealed by the record's `sealed-start:` (an internal network and one published port), the port answering. It replaces the rehearsal that
    was up. With no production yet it reports `outcome: no backup yet` and deploys nothing.
@@ -189,7 +194,7 @@ An issue labelled `<prefix>deploy` whose body begins `okay: production`, ViD's o
 `commit: <sha>` line, then its instruction, its `The hosting:` quote and its `Duties:`. Its record is `tickets/<n>.txt`. Who deploys it is D1's **Who deploys**. With `deploy: local` you are DP,
 and production is DevAgent's, a second local instance with its own store; for a hosted project it is the host's, and the deployer's.
 1. Read it afresh each pass: its lines, the instruction, and its comments.
-2. When you start, once: a comment `vid: started`, with `by: DP` on its second line.
+2. Before you deploy, once: `sh dm.sh mark <n> started DP`, its comment `vid: started`, with `by: DP` on its second line. On `taken <token>`, nothing more on it.
 3. `sh deploy.sh deploy --setup <record> --target production --ask deploy-<n> --commit <the commit>`: production backed up first, by the record's `backup:` (before any
    production, `nothing to back up`), the commit checked out, the running production replaced, migrated, started, seeded on its first deploy alone with the record's
    labelled sample data (`production-seed:`), the port answering. It stays up. Before you deploy, write in the dev setup record a `decision: <what> | why: <why>` line for each choice of this deploy a competent newcomer would not expect, which `deploy.sh` puts in the report (with none, the report says `decisions: none`); ViD records each one once.
@@ -208,7 +213,7 @@ and production is DevAgent's, a second local instance with its own store; for a 
 An issue labelled `<prefix>deploy` whose body begins `okay: down staging` or `okay: down production`, ViD's okay, at the owner's word, to take the test
 site down, or the live copy where it is a copy on this machine (FB-2 A4): its `commit:` and `address:` lines, then its instruction. `next` reads it as one
 chunk, dn, worked as D1's. Its record is `tickets/<n>.txt`; with `deploy: local` you are DP, by `../deployer/deploy.sh` alone.
-1. Read it afresh each pass: its lines, the instruction, and its comments. When you start, once: a comment `vid: started`, with `by: DP` on its second line.
+1. Read it afresh each pass: its lines, the instruction, and its comments. Before you take anything down, once: `sh dm.sh mark <n> started DP`, its comment `vid: started`, with `by: DP` on its second line. On `taken <token>`, nothing more on it.
 2. `sh deploy.sh stop --setup <record> --target staging|production --report deploy-<n> --commit <the commit>`: what of that target is live goes, its
    data store, its backups and every report kept; a hosted staging by the record's `host-down:` line, and with none it reports `outcome: failed down`
    and stops nothing. A hosted production it refuses: that is the owner's, on its platform.

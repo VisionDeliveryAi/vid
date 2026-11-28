@@ -1,5 +1,5 @@
 #!/bin/sh
-# Purpose: selftest case — github.sh's allow-list and its login rule (v0.26.10.9 spec R19, R24; §5 github-allow-list; GM-4 K13: spec-stamp's read of the stamp file).
+# Purpose: selftest case — github.sh's allow-list and its login rule (v0.26.10.9 spec R19, R24; §5 github-allow-list; GM-4 K13: spec-stamp's read of the stamp file; PD §2.4: registry-sync's read of the registry issue's comments).
 # Read: every gh call in checks/github.sh goes through ghc, each one's subcommand is on the list (0.26.10.28.1, the first
 # ticket mode's calls removed with it: gh auth status, repo view, label create, issue create|edit|view|list|comment|
 # close, pr view|list|comment, repo create (v0.26.10.12.3 R2), api for milestones and an issue comment's edit
@@ -41,6 +41,9 @@ grep -q "^RESREAD=''" "$GS" && grep -q '\[ "\${RESREAD:-}" = yes \] && \[ -z "\$
 OK="$OK"'|api "repos/\$REPO/pulls/\$1/files\?per_page=100"'
 grep -q "^PRREAD=''" "$GS" && grep -q '\[ "\${PRREAD:-}" = yes \] && \[ -z "\$_fl" \]' "$GS" || fail "a pull request's files are not limited to pr-files' read"
 grep -q "^STAMPREAD=''; SPF=''; SMN=''" "$GS" || fail 'STAMPREAD is not set empty before any call'
+# PD §2.4: registry-sync's read of the registry issue's comments, whole (--paginate), a GET with no field, under REGREAD, which the file sets empty first
+OK="$OK"'|api "repos/\$REPO/issues/\$RN/comments"'
+grep -q "^REGREAD=''" "$GS" && grep -q '\[ "\${REGREAD:-}" = yes \] && \[ -z "\$_fl" \] && \[ -z "\$_in" \] && { \[ -z "\$_m" \] || \[ "\$_m" = GET \]; }' "$GS" || fail "an issue's comments are not limited to registry-sync's read, a GET, under REGREAD set empty first"
 grep -q '"repos/\$REPO/contents/"\*) \[ "\${STAMPREAD:-}" = yes \]' "$GS" || fail "the code repository's contents are not limited to spec-stamp's read"
 grep -q "^REPO=''; SHARE=''; .*SPUB=''" "$GS" || fail 'SPUB is not set empty before any call'
 grep -q "'pr create') \[ \"\${SPUB:-}\" = yes \] || gref" "$GS" || fail 'gh pr create is not limited to spec-publish'

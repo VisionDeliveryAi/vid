@@ -211,10 +211,15 @@ export function stuckOn(standing: Standing, run: Run | null, nowMs: number): { o
   return { on: w?.parts.find(p => p.state === 'now')?.name || w?.now || 'its last step', since: new Date(t).toISOString() }
 }
 
+// FB-7 B6, PD §11: the setup's newest github-mode answer (.vid/plan/setup), '' when it has none
+export function githubMode(setup: string): string {
+  return [...setup.matchAll(/^setup-answered key=github-mode value="([a-z]*)"/gm)].pop()?.[1] ?? ''
+}
+
 // FB-7 B6: a run in GitHub auto is on: RUN-STATE.md says `run: active` and names no other conversation (connect.sh writes its
 // session's id, or `connect-…` where it had none), its head alone, before its first part; and the setup's newest mode is not manual
 export function active(text: string, setup: string, here: string): boolean {
-  if ([...setup.matchAll(/^setup-answered key=github-mode value="([a-z]*)"/gm)].pop()?.[1] === 'manual') return false
+  if (githubMode(setup) === 'manual') return false
   const head = text.split(/^## /m)[0]!
   const of = (k: string) => new RegExp(`^${k}:[ \\t]*(.*)$`, 'm').exec(head)?.[1]!.trim() ?? ''
   const s = of('session')

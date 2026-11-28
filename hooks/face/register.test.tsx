@@ -8,7 +8,7 @@ import { DRAFT, DRAFT_STANDING, ENDED, INTERVIEW, INTERVIEW_F1, INTERVIEW_STANDI
 // prompt. Every test names the requirement it proves.
 
 const ROOT = '/project'
-type World = { clock?: boolean; standing?: string; sitting?: string; run?: string; list?: string; panes?: { id: string; title: string }[]; session?: string; surfaces?: string[]; version?: string; vid?: boolean; drop?: string; unfilled?: boolean }
+type World = { clock?: boolean; standing?: string; sitting?: string; run?: string; list?: string; setup?: string; panes?: { id: string; title: string }[]; session?: string; surfaces?: string[]; version?: string; vid?: boolean; drop?: string; unfilled?: boolean }
 type Log = { submits: string[]; asUser: boolean[]; fills: string[]; modes: string[]; opens: any[]; writes: { path: string; text: string }[]; files: Record<string, string>; notices: string[] }
 
 function world(on: any, w: World, log: Log) {
@@ -18,6 +18,7 @@ function world(on: any, w: World, log: Log) {
   if (w.sitting !== undefined) files[`${ROOT}/.vid/face/sitting.json`] = w.sitting
   if (w.run !== undefined) files[`${ROOT}/.vid/face/run.${sess}`] = w.run
   if (w.list !== undefined) files[`${ROOT}/.vid/face/list.json`] = w.list
+  if (w.setup !== undefined) files[`${ROOT}/.vid/plan/setup`] = w.setup
   const vid = w.vid !== false
   on('session.root', () => ({ value: ROOT }))
   on('session.id', () => ({ value: sess }))
@@ -1086,6 +1087,9 @@ const BACKLOG = {
   done: [item('B1', 'done', 'read the terms', { note: 'read', ended: '2026-11-21T09:00:00Z' }), item('Q1', 'done', 'the old question', { note: 'no longer there', ended: '2026-11-20T09:00:00Z' })],
   doneCount: 14,
 }
+// PD §11: the plan's setup, its github-mode answers in the order given, oldest first
+const SETUP = (...modes: string[]): string =>
+  [...modes.map(m => `setup-answered key=github-mode value="${m}" at=2026-11-20T00:00:00Z\n`), 'setup-answered key=layout value="one" at=2026-11-20T00:00:00Z\n'].join('')
 const withBacklog = (text: string, fn: (s: any) => void = () => undefined): string =>
   edited(text, s => {
     s.backlog = BACKLOG
@@ -1141,7 +1145,8 @@ test('FB-3 D1 no backlog, or an empty one with no parts: the panel as before', a
 })
 
 test('FB-3 D1 it opens once a conversation for the backlog, never with the keys; not outside the desktop app', async ($, on) => {
-  const log = await start($, on, { standing: withBacklog(WORKING_STANDING), run: STOPPED })
+  // PD §11: in GitHub manual, by the setup's newest github-mode answer
+  const log = await start($, on, { standing: withBacklog(WORKING_STANDING), run: STOPPED, setup: SETUP('manual') })
   expect(log.opens).toHaveLength(1)
   expect(log.opens[0].focus).toBeUndefined()
   expect(log.opens[0].title).toBe('ViD')
@@ -1902,11 +1907,48 @@ test('FB-5 A1 a link of the top row scrolls to its section; refused, the panel s
 })
 
 test('FB-5 A1 with a list and an empty backlog it opens by itself, once, never with the keys', async ($, on) => {
-  const log = await start($, on, { standing: edited(WORKING_STANDING, s => { s.backlog = { items: [], done: [], doneCount: 0 } }), run: STOPPED, list: LIST() })
+  // PD §11: in GitHub manual, by the setup's newest github-mode answer
+  const log = await start($, on, { standing: edited(WORKING_STANDING, s => { s.backlog = { items: [], done: [], doneCount: 0 } }), run: STOPPED, list: LIST(), setup: SETUP('auto', 'manual') })
   expect(log.opens).toHaveLength(1)
   expect(log.opens[0].focus).toBeUndefined()
   await $.turn.complete({ answer: 'done', stop: 'stop' } as any).catch(() => undefined)
   expect(log.opens).toHaveLength(1)
+})
+
+// PD §11: GitHub auto does not open GitHub manual's panel by itself
+test('AUTO-PANEL in GitHub auto it does not open by itself for a run; the command opens it', async ($, on) => {
+  const log = await start($, on, { standing: withBacklog(WORKING_STANDING), run: STOPPED, list: LIST(), setup: SETUP('manual', 'auto') })
+  expect(log.opens).toHaveLength(0)
+  await $.tool.call({ tool: 'Bash', input: {} } as any).catch(() => undefined)
+  await $.turn.complete({ answer: 'done', stop: 'stop' } as any).catch(() => undefined)
+  expect(log.opens).toHaveLength(0)
+  const r = await $.command.run({ command: 'vid-panel', args: '' })
+  expect(JSON.stringify(r)).toContain('panel opened')
+  expect(log.opens).toHaveLength(1)
+  expect(log.opens[0].title).toBe('ViD')
+  // the owner's list is made in GitHub auto as before, so the panel the command opens draws it
+  const ui = await $.ui.mount(PANE('desktop'))
+  expect(await texts(ui)).toContain('1 My to do')
+  await ui.unmount()
+})
+
+test('AUTO-PANEL with no github-mode answer it does not open by itself for a run', async ($, on) => {
+  const log = await start($, on, { standing: withBacklog(WORKING_STANDING), run: STOPPED, list: LIST(), setup: SETUP() })
+  expect(log.opens).toHaveLength(0)
+  await $.turn.complete({ answer: 'done', stop: 'stop' } as any).catch(() => undefined)
+  expect(log.opens).toHaveLength(0)
+})
+
+test('AUTO-PANEL with no setup written it does not open by itself for a run', async ($, on) => {
+  const log = await start($, on, { standing: withBacklog(WORKING_STANDING), run: STOPPED, list: LIST() })
+  expect(log.opens).toHaveLength(0)
+})
+
+test('AUTO-PANEL a sitting that waits in GitHub auto opens it by itself as before', async ($, on) => {
+  const log = await start($, on, { standing: withBacklog(INTERVIEW_STANDING), sitting: INTERVIEW, run: RUNNING, setup: SETUP('auto') })
+  expect(log.opens).toHaveLength(1)
+  expect(log.opens[0].title).toBe('Your questions are ready')
+  expect(log.opens[0].focus).toBeUndefined()
 })
 
 test('FB-5 A1 the pages to read stand once, at the foot of the list', async ($, on) => {

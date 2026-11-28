@@ -2,11 +2,15 @@
 # Purpose: the dev side's start, printed for the owner in GitHub auto (v0.26.10.28.8, R4, R10). Run in the project, from the plugin's own
 # checks/ (`sh "${CLAUDE_PLUGIN_ROOT}/checks/devagent-start.sh"`), so the paths it prints are the plugin's real folder.
 #   devagent-start.sh        in GitHub auto (the owner's newest `setup-answered key=github-mode` line of .vid/plan/setup says auto), in order
-#                            (0.26.10.28.8, R12): the line that makes the work folder, with its compaction point (FB-8 E4); the job note, filled in, to save as it is; the first
-#                            way, /vid:vid-devagent '<note>' in a new Claude Code conversation in the work folder, and what closing it does
-#                            with each agents: (0.26.11.1.3, R5), a line the note leaves to that conversation's one question; then the background
-#                            line, dm.sh up, for agents: command; and the lines for check, list, used and down. In GitHub manual (GM-1 S1),
+#                            (0.26.10.28.8, R12): the line that makes the work folder, with its compaction point (FB-8 E4); the job note, filled in, to save as it is; the default
+#                            (PD §15), /vid:vid-devagent '<note>' in a new Claude Code conversation in the work folder, and what closing it does
+#                            with each agents: (0.26.11.1.3, R5), a line the note leaves to that conversation's one question; then the other
+#                            choice, the command line, dm.sh up, with its need of agents: command; and the lines for check, list, used and down. In GitHub manual (GM-1 S1),
 #                            an old team answer (FB-1 C1: retired), or with no answer recorded, it prints nothing. Exit 0
+#                            PD §2.6: with a registry (lib.sh's devagents), the start lines by name in place of the job note: while
+#                            .vid/tw/log holds no `routing` line, the stage holder's alone, with the switch of a DevAgent that runs today
+#                            in both modes (dm.sh down on its old note, then the new start in the same folder; or that conversation
+#                            closed and the new line typed in a new one there); once routing began, every DevAgent's, in the registry's order
 #   devagent-start.sh mode   auto, manual, team (FB-1 C1: an old, retired answer) or none: the owner's recorded answer (a `github-mode:` line written by hand is no answer)
 # It writes nothing, makes no folder and starts nothing. repo: and labels-prefix: are read where ViD reads them (ARCHITECTURE.md's vid-code
 # block, then .vid/tw/settings). model: is devagent/dev-manager/dm.sh's MODEL0, read from that file. The work folder and the note go beside
@@ -35,6 +39,28 @@ B=$(dirname "$P"); [ "$B" != / ] && [ -z "$(invid "$B/$NAME-devagent")" ] || B=$
 B=$(cd "$B" && pwd -P)
 WK=$B/$NAME-devagent; NT=$B/$NAME-devagent-note.txt
 SJ=$WK/.claude/settings.json   # FB-8 E4: the conversation's compaction point, made with the folder, never over a settings file there
+# PD §2.6: a registry, the start lines by name; the old, nameless loop is switched before any other DevAgent starts
+if [ -n "$(devagents)" ]; then RP=${REPO:-'<owner/name>'}; TB=$(printf '\t')
+  starts() { echo "/vid:vid-devagent $RP $(sq "$1")"; echo; echo "Or, the other choice, the command line, for a run with no conversation to watch it: it needs agents: command in that folder's dm-note.txt (made with that line alone when there is none), written there first; then run this one line in that folder:"; echo; echo "sh $(sq "$DM") up $RP $(sq "$1")"; }
+  echo "DevAgent, ViD's own dev side, works this project's tickets (you answered GitHub auto) as the DevAgents of the registry, each by its name. You start each one; ViD starts nothing and does not wait for them."
+  [ -n "$REPO" ] || { echo; echo "The code repository is not recorded yet: write it where <owner/name> stands, before you start."; }
+  if ! grep -q '^routing ' .vid/tw/log 2>/dev/null; then SN=$(devagents | awk -F"$TB" '$4 == 1 { print $1; exit }')
+    cat <<EOF
+
+First $SN alone, the one that does stage work. The other DevAgents' lines come once it has declared itself on the registry issue: run this again then, so the old loop with no name never runs beside named ones.
+
+If DevAgent runs today, switch it to its name in the same folder, $(sq "$WK"):
+- with agents: command, stop it with sh $(sq "$DM") down $(sq "$NT"), then start it with a line below, in that folder;
+- with agents: conversation, close that conversation, then type the line below in a new Claude Code conversation opened in that folder.
+Keep that folder through the switch: its first save under its name carries its notes from there.
+
+Start it in a Claude Code conversation of its own, the default, opened in that folder (or, if no DevAgent ran before, in an empty folder of its own), by typing
+
+EOF
+    starts "$SN"
+  else echo; echo "Each DevAgent's start, in the registry's order: the default, its first line typed in a new Claude Code conversation opened in its own work folder (an empty folder at its first start, its own old one at a restart); or, the other choice, the command line, for a run with no conversation to watch it, run its second line in that folder, which needs agents: command in that folder's dm-note.txt first. The one that does stage work keeps its folder: its deployment records are there."
+    devagents | while IFS="$TB" read -r n tk ln st rest; do echo; echo "$n ($([ "$st" = 1 ] && echo 'stage work, ')lanes: $ln):"; echo; starts "$n"; done; fi
+  exit 0; fi
 TL=86400; AT=10800; AU=500   # the loop's seconds (a day), one agent's seconds (three hours, above the floor of 7200), one agent's turns
 cat <<EOF
 DevAgent, ViD's own dev side, works this project's tickets (you answered GitHub auto). You start it, on this machine; ViD starts nothing and does not wait for it.
@@ -63,15 +89,15 @@ cat <<EOF
 - agent-time-limit: $AT is a default you may change: one agent's seconds, three hours. Keep it generous: an agent stopped twice at its limit leaves its ticket until the owner reopens it, so a low limit costs a ticket's wait, not a restart.
 - agent-turn-limit: $AU is a default you may change: one agent's turns, in the same spirit.
 - model: must be written in exactly this form, the full name an agent's first message shows. Every agent runs on it.
-- agents: is left out: /vid:vid-devagent asks once whether DevAgent's agents run in that conversation (agents: conversation, no sign-in needed, the conversation kept open) or through the claude command (agents: command, signed in, running on its own), and writes your answer in the note. Without that line, dm.sh reads the note as agents: command.
+- agents: is left out: /vid:vid-devagent asks once whether DevAgent's agents run in that conversation, where you see each agent's work (agents: conversation, the default, no sign-in needed, the conversation kept open), or through the command line (agents: command, the claude command signed in, its loop running apart from the conversation), and writes your answer in the note. Without that line, dm.sh reads the note as agents: command.
 
-3. Start it in a Claude Code conversation of its own, the first way: open a new Claude Code conversation in the work folder (cd $(sq "$WK") && claude) and type
+3. Start it in a Claude Code conversation of its own, the default: open a new Claude Code conversation in the work folder (cd $(sq "$WK") && claude) and type
 
 /vid:vid-devagent $(sq "$NT")
 
-It starts DevAgent and shows each pass as it ends; say stop there to stop it. With agents: command, closing that conversation ends only the view: DevAgent runs on. With agents: conversation, that conversation is DevAgent: closing it stops DevAgent until the conversation is opened again, in the work folder, with the same line.
+It starts DevAgent and shows each pass as it ends; say stop there to stop it. With the default, agents: conversation, that conversation is DevAgent: closing it stops DevAgent until the conversation is opened again, in the work folder, with the same line. With the command line, agents: command, closing that conversation ends only the view: DevAgent runs on.
 
-Or, with agents: command, for a run with no conversation to watch it, start it in the background instead: paste this one line into a terminal.
+Or, the other choice, the command line, for a run with no conversation to watch it: it needs agents: command in the note, so write that line at the note's end first (once the conversation has written the default there, up refuses the note); then paste this one line into a terminal.
 
 sh $(sq "$DM") up $(sq "$NT")
 

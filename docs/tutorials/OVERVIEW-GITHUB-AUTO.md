@@ -102,15 +102,15 @@ Product questions are yours, always. The fixed points, in order:
 
 **5. The dev side.** When the run starts, ViD prints what you need to start ViD's DevAgent: a short *job note* (which repository, which work folder, three limits, the model), filled in; where to save it; and the start, in two ways. ViD writes and starts nothing itself.
 
-**The first way, which you can follow.** You make the work folder, save the note, open a new Claude Code conversation in the work folder, and type:
+**The first way, the default, which you can follow.** You make the work folder, save the note, open a new Claude Code conversation in the work folder, and type:
 
 ```
 /vid:vid-devagent <job note>
 ```
 
-It checks what the dev side needs, starts its loop, and then shows each pass as it ends: which ticket, what was done, which report was pushed. The loop itself runs apart from the conversation. Closing the conversation ends only your view; typing `stop` there stops the dev side.
+It asks once how the dev side's agents run, recommending the default: in that conversation, where you see each agent's work. It checks what the dev side needs, then shows each pass as it ends: which ticket, what was done, which report was pushed. With the default, the conversation is the dev side: closing the conversation stops the dev side until you open it again in the work folder, with the same line. With the command line, the other choice, the conversation starts the dev side's loop and follows it, the loop runs apart from the conversation, and closing the conversation ends only your view. Either way, typing `stop` there stops the dev side.
 
-**The second way, for a run you leave alone.** One line in a terminal starts the same loop in the background and returns at once:
+**The second way, the other choice, the command line, for a run you leave alone.** It needs `agents: command` in the job note, written there first. One line in a terminal then starts the loop in the background and returns at once:
 
 ```
 sh <plugin>/devagent/dev-manager/dm.sh up <job note>
@@ -244,7 +244,7 @@ So "in production" in this mode means: the release passed every gate, and the ve
 - **On a PC:** the Linux layer for Windows, WSL2, with Docker Desktop's WSL2 integration switched on. Everything is done inside it. Native Windows is not supported.
 - **A browser on the machine,** for the walk. The walker installs nothing. With no browser it reports that it could not walk, and you choose: walk again once a browser is there, or close the stage without the walk, which is then recorded as a known limit.
 
-**A machine that stays on.** Two things must be alive for work to go on: ViD's session, and the dev side's loop. Neither restarts by itself. The loop ends at the time limit in its job note. It does not end when you close the conversation that follows it.
+**A machine that stays on.** Two things must be alive for work to go on: ViD's session, and the dev side: by default its own conversation, or, with the command line, its loop. Neither restarts by itself. The dev side ends at the time limit in its job note. With the default, closing the conversation stops the dev side too; with the command line, the loop does not end when you close the conversation that follows it.
 
 **Your time.** The spec is yours for about an hour on a product this small. After that you answer questions as they come and rule on findings at each stage's end. No run of the practice product in this mode has been timed, so this guide gives no total. The recorded times above are for other products.
 

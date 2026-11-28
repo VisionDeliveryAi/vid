@@ -7,11 +7,11 @@
 - `test-manager/`: how the tests are set up and run, in Docker.
 - `deployer/deploy.sh`: the deploys ViD's okays ask for.
 
-**Two ways its agents run,** by the job note's `agents:` line:
-- **`agents: command`:** each agent is a `claude -p` of its own, started by DevAgent's loop, which runs on its own, apart from any conversation. It needs the `claude` command signed in.
-- **`agents: conversation`:** DevAgent's own Claude Code conversation is its dev manager, one pass at a time, and runs each agent as a fresh helper. It needs no sign-in of the `claude` command, but the conversation must stay open: closing it stops DevAgent until it is opened again. There is no loop: `up` refuses.
+**Two ways its agents run,** by the job note's `agents:` line (PARALLEL-DEVAGENTS §15):
+- **`agents: conversation`, the default:** DevAgent's own Claude Code conversation is its dev manager, one pass at a time, and runs each agent as a fresh helper, whose work you see there. It needs no sign-in of the `claude` command, but the conversation must stay open: closing it stops DevAgent until it is opened again. There is no loop: `up` refuses.
+- **`agents: command`, the command line, the other choice:** each agent is a `claude -p` of its own, started by DevAgent's loop, which runs on its own, apart from any conversation. It needs the `claude` command signed in.
 
-With no `agents:` line, `/vid:vid-devagent` asks once, recommending the conversation when `claude` is not signed in, and writes the answer in the note; `dm.sh` alone reads such a note as `agents: command`.
+With no `agents:` line, `/vid:vid-devagent` asks once, recommending the conversation, the default, whatever the `claude` command's sign-in, and writes the answer in the note; `dm.sh` alone reads such a note as `agents: command`. So `dm.sh up` from a terminal needs `agents: command` in the note, written there before `up`: once the conversation has written the default there, `up` refuses it.
 
 **What it needs.**
 - With `agents: command`, `claude` on the PATH, signed in. Every agent runs on the job note's `model:`, or on the default `dev-manager/dm.sh` names when it has none.
@@ -23,26 +23,37 @@ With no `agents:` line, `/vid:vid-devagent` asks once, recommending the conversa
 
 **Where its deploys end.** DevAgent deploys staging and production to the project's chosen host, the one its hosting names: its deployer (`devagent/agents/deployer.md`) sets the host up through the host's own command-line tool, which you log in yourself, and `deployer/deploy.sh` deploys there. The rehearsal is a sealed copy on this machine. Local copies of staging and production, with `deploy: local` in the job note, are for a test alone. A hosted deploy also needs `curl`.
 
-**An example job note** with working values is `job-note.example`, beside this file: copy it, fill in your repository and work folder, and save it outside the work folder and the project.
+**An example job note** with working values is `job-note.example`, beside this file: copy it, fill in your repository and work folder, and save it outside the work folder and the project. It is for a project with no DevAgent registry.
+
+**Several DevAgents, by name** (PARALLEL-DEVAGENTS). In GitHub auto, ViD's plan setup can name several DevAgents, each with its lanes and its engineer, one of them doing the stage work. ViD keeps them on the code repository's registry issue, `ViD: the DevAgent registry`; `manifest.example`, beside this file, is an example of its body. Each DevAgent then starts from the repository and its name, with no job note: the default, `/vid:vid-devagent <owner/repo> <name>` in a conversation opened in its own work folder; or, the other choice, the command line, `sh <plugin>/devagent/dev-manager/dm.sh check <owner/repo> <name>` and then `up <owner/repo> <name>` from a terminal in that folder, which needs `agents: command` in that folder's saved answer, the `agents:` line of `dm-note.txt` (made with that line alone when there is none), written there before `up` (`down <owner/repo> <name>` stops it). `/vid:vid-run` prints each line. DevAgent writes its note, `dm-note.txt` in the work folder, from its name's line on the registry issue and reads that line again at each pass; a change there reaches the agents started after it, never one already running, nor the loop's own time limit. It waits while no registry issue holds its name, says once there that it has started, and works only what carries its name: the issues labelled `<prefix>dev-<token>` (the token is the name in lower case, other characters made `-`) and those it marked first. A name the owner drops finishes the work it marked, then signs off on the registry issue and stops. Its notes are on `vid-dev/notes-<token>`, its stopped reports `vid-results/stopped-<token>-<k>`. A job note's start, where a registry issue exists, ends at once and says so. While the code repository has no `main`, DevAgent pushes nothing to it.
+
+**Limits, stated.**
+- During the switch from a job note to the registry, the stage work's DevAgent keeps its work folder: its first save under its name carries its notes from that folder, and the old `vid-dev/notes` branch is not read for it.
+- A name is not a machine. Restart a DevAgent elsewhere only once its engineer has stopped the old one, or knows its machine is gone: the guard against two loops covers one work folder only.
+- A lane moved to another DevAgent starts without the lists its first holder kept (the dev setup's `stand-in:` lines and `known-limits.txt`).
+- Each pass reads at most the 1000 newest open issues of the code repository, as ViD's own read does; while 1000 or more are open, a name the owner drops does not sign off, since an issue past them may hold its mark.
+- An issue's marks are read from its first 100 comments: an issue whose first claim comes after its 100th comment is listed by no DevAgent, and a dropped name that holds one does not sign off. A ticket is claimed minutes after it is published, so this does not arise in practice.
+
+**Access** (words only; nothing here sets it): one machine account per DevAgent; engineers read only on the code repository; `main` protected. Before granting read access, look at what the notes branches expose: the dev setup's `host:` and sign-in lines are in them.
 
 **How to start it.** In GitHub auto, `/vid:vid-run` prints this project's job note, filled in, and the lines below with the
 plugin's real folder. Make the work folder, and save the note where it says. Then start DevAgent in one of two ways.
 
-**In a conversation of its own, the first way.** Open a new Claude Code conversation in the work folder and type
-`/vid:vid-devagent <job note>`. It asks the `agents:` way when the note has none, checks what DevAgent needs, and starts it. Say "stop" there to stop DevAgent.
-- With `agents: command`, it starts the loop and shows each pass as it ends: which ticket, what the dev manager did, and the report it
-  pushed. A stop shows as soon as the loop writes it. Closing the conversation, or quitting Claude Code, ends only the view: DevAgent runs on,
-  as after `up` from a terminal. Typing `/vid:vid-devagent` again in the work folder follows the running loop, or starts one if none runs,
-  picking up where it stopped.
-- With `agents: conversation`, the conversation runs `dm.sh check` and `dm.sh here` once, then works each pass itself, reading
+**In a conversation of its own, the default.** Open a new Claude Code conversation in the work folder and type
+`/vid:vid-devagent <job note>`. It asks the `agents:` way when the note has none, recommending the conversation, checks what DevAgent needs, and starts it. Say "stop" there to stop DevAgent.
+- With the default, `agents: conversation`, the conversation runs `dm.sh check` and `dm.sh here` once, then works each pass itself, reading
   `devagent/agents/dev-manager.md` afresh each time; each agent is a helper it runs in the foreground, whose final message it writes as the hand-back
   before `dm.sh done`. Closing the conversation stops DevAgent until the conversation is opened again; `/vid:vid-devagent` again in the work
   folder picks up where it stopped.
+- With the command line, `agents: command`, it starts the loop and shows each pass as it ends, in three lines: which ticket, what the dev manager did, and the report it
+  pushed. A stop shows as soon as the loop writes it. With the command line, closing the conversation, or quitting Claude Code, ends only the view: DevAgent runs on,
+  as after `up` from a terminal. Typing `/vid:vid-devagent` again in the work folder follows the running loop, or starts one if none runs,
+  picking up where it stopped.
 - A word you type while the conversation waits is read when its wait ends, within 9 minutes. Esc ends only the wait, never DevAgent.
 - A permission prompt for the wait pauses only the view.
 - The conversation's own turns run on your session's model; they only follow. DevAgent's agents run on the note's `model:`.
 
-**In the background, for a run with no conversation to watch it,** with `agents: command`. From any terminal:
+**The other choice, the command line, for a run with no conversation to watch it,** in the background. It needs `agents: command` in the job note: write that line at the note's end before `up`. From any terminal:
 
 ```
 sh <plugin>/devagent/dev-manager/dm.sh check <job note>

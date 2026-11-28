@@ -160,6 +160,7 @@
 #   sh checks/github.sh deploy-ask|grade-ask --stage <N> --commit <c> --title <t> --body-file <f> | run-ask --step <s> --commit <c> --title <t> --body-file <f>
 #   sh checks/github.sh state-save | state-restore [<repo>] | lock-take [<session>] | lock-renew | lock-free
 #   sh checks/github.sh comment <issue> --body-file <f> | label <issue> [--add <l>]… [--remove <l>]… | close <issue> | close --milestone <stage> --commit <sha>
+#   sh checks/github.sh registry-sync | holder-label <token>
 #   sh checks/github.sh share-login | share-create --repo <owner/name> | share-push --repo <owner/name> --project <p> --run <n> <folder> | share-invite --repo <owner/name> --who <login> --shown-write-words --second-yes
 # serves: both (0.26.10.28.7, R6: the share works in every mode; tickets before it)
 set -u
@@ -199,6 +200,7 @@ RESREAD=''   # FB-3 A2: results-fetch's graphql read (A1.4: closing-prs' too), i
 PRREAD=''   # FB-3 A1.4: pr-files' read of a pull request's files, its switch never from the environment
 FOLDREAD=''   # FB-4 B1: spec-folder's read of the folder's names and ids, its switch never from the environment
 STAMPREAD=''; SPF=''; SMN=''   # GM-4 K13: spec-stamp's read of the stamp file, its switch never from the environment
+REGREAD=''   # PD §2.4: registry-sync's read of the registry issue's comments, its switch never from the environment
 SPX=''   # FB-2 B1: spec-publish's flag (gref, keeperr), never from the environment
 # one read a tick (R3): the same three reads as DevAgent's dm.sh next, its own copy
 RPQ='.[] | [.number, .headRefName, .isDraft, .headRefOid, ([.labels[].name] | join(",")), (.body | split("\n") | .[0]), ([.comments[].body | split("\n") | .[0]] | join("\u0001")), (([.comments[] | select(.body | startswith("vid: decision "))] | last | .body) // ""), .updatedAt, (.author.login // "-")] | @tsv'
@@ -260,6 +262,8 @@ ghc() {
           else [ -z "$_fl" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on an issue's sub-issues is allowed as a read alone (a GET, no field), or as tw-post's link of a first post in the form"; fi ;;
         "repos/$REPO/issues/"[0-9]*/dependencies/blocked_by) _q=${_p#repos/$REPO/issues/}; case "${_q%/dependencies/blocked_by}" in *[!0-9]*) gref "not an issue's blocked-by links: '$_p'" ;; esac   # GM-2 T3
           [ "${FORMPOST:-}" = yes ] && [ "$_m" = POST ] && [ "$_fn" = 1 ] && case "$_fv" in issue_id=*[!0-9]*|issue_id=) false ;; issue_id=*) true ;; *) false ;; esac || gref "gh api on an issue's blocked-by links is allowed only as tw-post's link of a first post in the form: -X POST, one field, -F issue_id=<an issue id>" ;;
+        "repos/$REPO/issues/"[0-9]*/comments) case "${_p#repos/$REPO/issues/}" in *[!0-9]*/comments|*/*/comments) gref "not an issue's comments: '$_p'" ;; esac   # PD §2.4: registry-sync's read alone, a GET
+          [ "${REGREAD:-}" = yes ] && [ -z "$_fl" ] && [ -z "$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on an issue's comments is allowed as registry-sync's read alone (a GET, no field)" ;;
         "repos/$REPO/issues/"[0-9]*) case "${_p#repos/$REPO/issues/}" in *[!0-9]*) gref "not an issue: '$_p'" ;; esac   # GM-2 T3: the issue's id, a read alone
           [ -z "$_fl" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on an issue is allowed as a read alone (a GET, no field)" ;;
         # GM-4 K13: the stamp file in the code repository's spec folder, at main's commit, a read alone, in spec-stamp only
@@ -1521,6 +1525,49 @@ $1"; shift ;; esac; done
     ghc issue comment "$n" -R "$REPO" --body-file "$3" > /dev/null || gref "the comment on #$n could not be posted"
     tl=$(mapline ticket number "$n"); [ -n "$tl" ] && ev "ticket issue=$n step=$(kv "$tl" step) kind=$(kv "$tl" kind) state=commented"
     echo "ViD github: commented on #$n"; exit 0 ;;
+
+  registry-sync)   # PD §2.2, §2.4, §2.6 (PARALLEL-DEVAGENTS): in GitHub auto with a registry, under the round's lock (round.sh step and next run it
+    # first). The registry issue, made once the code repository exists (title `ViD: the DevAgent registry`, label <prefix>registry, logged
+    # `registry <n> at=<UTC>`, never published, never closed; one the read shows by its label is taken, never a second made); its comments
+    # read whole (one GET, --paginate, each one's first line); each name's state into .vid/round/devagents, `<token> TAB <state> TAB <name>`:
+    # live (registered, declared after its token's newest `vid: retired`), waiting (registered, not so declared), retiring (dropped, no
+    # `vid: retired` after its newest declaration), retired, unknown (declared, neither registered nor dropped); routing recorded once, at the
+    # stage holder's first declaration, `routing stage=<token> before=<n> at=<UTC>` (<n> the highest issue ViD published or asked before it,
+    # 0 for none); the body, its manifests, rewritten only when it differs from the last written (.vid/tw/registry-body). Prints
+    # `registry #<n> made` and `routing <token> before #<n>`, each once; nothing in GitHub manual, with no registry, or with no code repository
+    [ $# -eq 0 ] || usage; RF=.vid/round/devagents; manual && exit 0; devagents > "$W/da"; [ -s "$W/da" ] || { rm -f "$RF"; exit 0; }
+    tw; mkdir -p .vid/round
+    grep -q "^$REPO " .vid/round/code-url 2>/dev/null || ghc repo view "$REPO" --json url --jq .url > /dev/null 2>&1 || { rm -f "$RF"; exit 0; }
+    RN=$(sed -n 's/^registry \([0-9][0-9]*\) .*/\1/p' .vid/tw/log 2>/dev/null | tail -n 1)
+    [ -n "$RN" ] || { RN=$(awk -F'\t' -v l="${PFX}registry" '$1 == "issue" && index("," $3 ",", "," l ",") { print $2; exit }' .vid/round/read 2>/dev/null); [ -z "$RN" ] || twlog "registry $RN at=$(now)"; }
+    : > "$W/rc"; if [ -n "$RN" ]; then REGREAD=yes ghc api "repos/$REPO/issues/$RN/comments" --paginate --jq '.[] | .body | split("\n") | .[0]' > "$W/rc0" || gref "the registry issue #$RN's comments could not be read"; tr -d '\r' < "$W/rc0" > "$W/rc"; fi
+    # the states: the registry's tokens, then the dropped names not registered again, then each declared token neither
+    awk -F'\t' -v OFS='\t' -v DR=.vid/tw/devagents-dropped -v CF="$W/rc" 'BEGIN { while ((getline l < CF) > 0) { k++
+        if (l ~ /^vid: devagent [^ |]+/) { t = substr(l, 15); sub(/[ |].*$/, "", t); DC[t] = k } else if (l ~ /^vid: retired [^ |]+/) { t = substr(l, 14); sub(/[ |].*$/, "", t); RT[t] = k } } }
+      { O[++n] = $2; NM[$2] = $1; REG[$2] = 1 }
+      END { for (i = 1; i <= n; i++) { t = O[i]; print t, ((t in DC) && DC[t] > RT[t] + 0 ? "live" : "waiting"), NM[t] }
+        while ((getline l < DR) > 0) { split(l, x, "\t"); t = x[2]; if (t == "" || (t in REG) || (t in SD)) continue; SD[t] = 1; print t, ((t in RT) && !((t in DC) && DC[t] > RT[t]) ? "retired" : "retiring"), x[1] }
+        for (t in DC) if (!(t in REG) && !(t in SD) && DC[t] > RT[t] + 0) print t, "unknown", "-" }' "$W/da" > "$W/st"
+    put "$RF" < "$W/st" || exit 1
+    # PD §2.6: routing began, once, at the stage holder's first declaration
+    ST=$(awk -F'\t' '$4 == 1 { print $2; exit }' "$W/da"); RL=$(grep '^routing ' .vid/tw/log 2>/dev/null | head -n 1)
+    if [ -z "$RL" ] && [ -n "$ST" ] && grep -q "^$ST	live	" "$RF"; then BN=$(awk '$1 == "published" || $1 == "asked" { if ($2 ~ /^[0-9]+$/ && $2 + 0 > m) m = $2 + 0 } END { print m + 0 }' .vid/tw/log 2>/dev/null)
+      twlog "routing stage=$ST before=$BN at=$(now)"; RL=$(grep '^routing ' .vid/tw/log | head -n 1); echo "routing $ST before #$BN"; fi
+    # the body: a manifest a registered DevAgent, then each retiring name's, from the body last written (marked retiring, its stage taken off)
+    { echo 'vid: registry'; echo "labels-prefix: $PFX" | sed 's/[[:space:]]*$//'; echo 'devagent-form: 1'
+      [ -z "$RL" ] || printf 'bare-marks: %s before #%s\n' "$(kv "$RL" stage)" "$(kv "$RL" before)"
+      awk -F'\t' '{ printf "devagent: %s | token: %s | engineer: %s%s | time-limit: %s | agent-time-limit: %s | agent-turn-limit: %s%s%s\n", $1, $2, $5, ($4 == 1 ? " | stage" : ""), $7, $8, $9, ($6 == "-" ? "" : " | model: " $6), ($10 == "-" ? "" : " | deploy: " $10) }' "$W/da"
+      awk -F'\t' -v PB=.vid/tw/registry-body 'BEGIN { while ((getline l < PB) > 0) if (l ~ /^devagent: /) { t = l; sub(/^.*\| token: /, "", t); sub(/ .*$/, "", t); P[t] = l } }
+        $2 == "retiring" { l = P[$1]; if (l == "") l = "devagent: " $3 " | token: " $1 " | engineer: - | time-limit: 86400 | agent-time-limit: 10800 | agent-turn-limit: 500"
+          gsub(/ \| (stage|retiring)( \||$)/, " |", l); sub(/ \|$/, "", l); sub(/ \| time-limit: /, " | retiring | time-limit: ", l); print l }' "$RF"; } > "$W/rb"
+    if [ -z "$RN" ]; then ghc label create "${PFX}registry" -R "$REPO" --force --description 'ViD: the DevAgent registry' > /dev/null || gref "the label ${PFX}registry could not be made"
+      RN=$(ghc issue create -R "$REPO" --title 'ViD: the DevAgent registry' --label "${PFX}registry" --body-file "$W/rb" | sed 's|.*/||') && [ -n "$RN" ] || gref 'the registry issue could not be made'
+      twlog "registry $RN at=$(now)"; put .vid/tw/registry-body < "$W/rb" || exit 1; echo "registry #$RN made"; exit 0; fi
+    cmp -s "$W/rb" .vid/tw/registry-body || { ghc issue edit "$RN" -R "$REPO" --body-file "$W/rb" > /dev/null || gref "the registry issue #$RN's body could not be written"; put .vid/tw/registry-body < "$W/rb" || exit 1; }
+    exit 0 ;;
+
+  holder-label)   # PD §2.3: holder-label <token>, the holder label <prefix>dev-<token> made by ghc's label create --force; round.sh's label pass, once a token
+    [ $# -eq 1 ] && [ -n "$1" ] || usage; tw; ghc label create "${PFX}dev-$1" -R "$REPO" --force --description 'ViD: the DevAgent that holds it' > /dev/null || gref "the label ${PFX}dev-$1 could not be made"; exit 0 ;;
 
   label)
     # FB-5 B1.1: on ViD's side --remove blocked takes off each label the call's read shows on it that says a question stops it (lib.sh blkl), the

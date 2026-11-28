@@ -71,7 +71,8 @@ specfiles() { printf '%s\n' PRD.md INVENTORY.md STAGES.md GRADING-CHECKLIST.md A
   sed -n 's/.*|[[:space:]]*golden:[[:space:]]*\([^ |]*\).*/\1/p' INVENTORY.md 2>/dev/null | sort -u; }
 # rkey: the round's refusal key: the plan block, the handed record and the newest tw-sync's main (0.26.10.28.2, R4), so a refusal is tried again once one
 # changes; round.sh's refusals and queue.sh's count of the steps waiting read the one key
-rkey() { { plan_block; cat .vid/tw/handed 2>/dev/null; sed -n 's/^sync main=\([^ ]*\) .*/\1/p' .vid/tw/log 2>/dev/null | tail -n 1; } | cksum | tr -d ' '; }
+# PD §5: and the registry's lines, so a step refused for a lane no DevAgent holds is judged again when the registry changes (none: the key as before)
+rkey() { { plan_block; cat .vid/tw/handed 2>/dev/null; sed -n 's/^sync main=\([^ ]*\) .*/\1/p' .vid/tw/log 2>/dev/null | tail -n 1; grep '^devagent:' .vid/tw/settings 2>/dev/null; } | cksum | tr -d ' '; }
 # stkey (low-1, R3): the stage key, for a start refused for its stage, which waits for its stage and never for main: the plan block, the handed
 # record's candidate, staged and setup-hold lines without their labels (FB-8 E1), the six files of planner.sh's hash and RUN-STATE's stage: and
 # held-after: lines, all the stage admission reads
@@ -198,3 +199,37 @@ lock_free() { [ "$(cut -d' ' -f1 "$1/h" 2>/dev/null)" != "$$" ] || rm -rf "$1"; 
 rs_edit() { _rl=.vid/run-state.lock; lock_take "$_rl" 60 || { echo "ViD: the run record's lock is held by a live process ($(cut -d' ' -f1 "$_rl/h" 2>/dev/null)); RUN-STATE.md not written" >&2; return 1; }
   _rt=.vid/.rs.$$; _rr=1; if "$@" < .vid/RUN-STATE.md > "$_rt" && [ -s "$_rt" ]; then _rr=0; cmp -s "$_rt" .vid/RUN-STATE.md || put .vid/RUN-STATE.md < "$_rt" || _rr=1; fi
   rm -f "$_rt"; lock_free "$_rl"; return $_rr; }
+# PD §0, §2.1, §5, §9.1 (PARALLEL-DEVAGENTS): the DevAgents' names, the registry and the lanes, one reading for every ticket script.
+# dtoken <name>: the name's token, lower-cased, every character not a letter, a digit or - turned into -, at most 40 characters; non-zero
+# and nothing printed when it is empty or holds no letter or digit (a token of dashes alone would read as `-`, no one's). Under LC_ALL=C (PD §0), so the token is the same on every machine: each byte of a letter outside
+# a-z is one -. dm.sh keeps its own, alike
+dtoken() { _dt=$(printf %s "$1" | LC_ALL=C tr 'A-Z' 'a-z' | LC_ALL=C sed 's/[^a-z0-9-]/-/g' | LC_ALL=C cut -c1-40); case $_dt in *[a-z0-9]*) ;; *) return 1 ;; esac; printf '%s\n' "$_dt"; }
+# LANEF: the awk functions of the lanes, prepended to a program that calls lteam(<a team: line>) for each of the settings' team: lines and then
+# lend() once: lalias(<lane>) reads <team> and <team>-1 as one lane, <team> for a team of one, <team>-1 for a larger one, any other lane
+# lower-cased as it is; LN[] the setup's lanes, LO[1..nl] in the settings' order, the default team devagent of one when no team: line is written
+LANEF='function ltrim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+  function lteam(l,   a, nm, p, k, x) { split(substr(l, 6), a, "|"); nm = tolower(ltrim(a[1])); p = ltrim(a[4]); LT++; if (nm == "" || (nm in LP) || p !~ /^[1-9][0-9]*$/) return
+    LP[nm] = p + 0; for (k = 1; k <= LP[nm]; k++) { x = (LP[nm] == 1 ? nm : nm "-" k); LN[x] = 1; LO[++nl] = x } }
+  function lend() { if (!LT) { LP["devagent"] = 1; LN["devagent"] = 1; LO[1] = "devagent"; nl = 1 } }
+  function lalias(x,   b) { x = tolower(ltrim(x)); b = x; if (b ~ /-1$/) b = substr(b, 1, length(b) - 2); if (b in LP) return LP[b] == 1 ? b : b "-1"; return x }'
+# lanealias <lane> (PD §9.1): the lane as every comparison reads it, so a team that grows from one to two renames no lane
+lanealias() { { cat .vid/tw/settings 2>/dev/null || :; } | awk -v x="$1" "$LANEF"'/^team:/ { lteam($0) } END { lend(); print lalias(x) }'; }
+# devagents (PD §2.1): the registry, the settings' devagent: lines, one tab-separated line a DevAgent in the owner's order: name, token,
+# lanes (space-separated, each as lanealias reads it, - for none), stage (1 or 0), engineer, model, time-limit, agent-time-limit,
+# agent-turn-limit, deploy; an empty field -, the limits 86400, 10800 and 500 when not given. Nothing with no registry
+devagents() { { cat .vid/tw/settings 2>/dev/null || :; } | awk -F'|' "$LANEF"'
+    function d(v, x) { return v == "" ? (x == "" ? "-" : x) : v }
+    /^team:/ { lteam($0); next } /^devagent:/ { D[++nd] = substr($0, 10) }
+    END { lend(); for (i = 1; i <= nd; i++) { n = split(D[i], a, "|"); for (j in K) delete K[j]; st = 0
+        for (j = 2; j <= n; j++) { f = ltrim(a[j]); if (f == "stage") st = 1; else if (match(f, /^[a-z-]+:/)) K[substr(f, 1, RLENGTH - 1)] = ltrim(substr(f, RLENGTH + 1)) }
+        m = split(K["lanes"], b, /[ \t]+/); ls = ""; for (j = 1; j <= m; j++) if (b[j] != "" && b[j] != "-") ls = ls (ls == "" ? "" : " ") lalias(b[j])
+        printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", d(ltrim(a[1])), d(ls), st, d(K["engineer"]), d(K["model"]), d(K["time-limit"], 86400),
+          d(K["agent-time-limit"], 10800), d(K["agent-turn-limit"], 500), d(K["deploy"]) } }' |
+  while IFS="$(printf '\t')" read -r _dn _dr; do printf '%s\t%s\t%s\n' "$_dn" "$(dtoken "$_dn" || echo -)" "$_dr"; done; }
+# steplane <step> (PD §5): the step's lane in the plan block, as lanealias reads it; a step that names none (or -) is in the setup's one lane
+# when it has one, else -; nothing for a step the block does not hold
+steplane() { { cat .vid/tw/settings 2>/dev/null || :; printf '\001\n'; plan_block; } | awk -v s="$1" "$LANEF"'
+    $0 == "\001" { b = 1; lend(); next } !b { if (/^team:/) lteam($0); next }
+    /^step[ \t]/ { id = $0; sub(/^step[ \t]+/, "", id); sub(/[ \t]*\|.*/, "", id); if (id != s) next; n = split($0, a, "|"); ln = ""
+      for (i = 2; i <= n; i++) { f = ltrim(a[i]); if (f ~ /^lane:/) ln = ltrim(substr(f, 6)) }
+      if (ln == "" || ln == "-") { if (nl == 1) for (x in LN) ln = x; else ln = "-" } else ln = lalias(ln); print ln; exit }'; }

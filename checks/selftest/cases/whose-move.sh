@@ -93,6 +93,6 @@ sh "$CHECKS/queue.sh" status > "$T/out" 2>&1; grep -q "^waits on: the dev side, 
 # GitHub manual raises none
 noflag; back; VID_CALLER=mode rd step; ! grep -q 'devagent-quiet' "$T/out" && ! grep -q 'devagent-quiet' .vid/decide/flags || fail 'GitHub manual raised it'
 if [ -d "$CHECKS/../skills/vid-run" ]; then F=$CHECKS/../skills/vid-run/SKILL.md
-  grep -q '^| `flag devagent-quiet <items>: no sign since <UTC>` (FB-7 B1) | Tell the owner once, in one line: `No sign from the dev side since <UTC>: it owes <items>\. Start it with /vid:vid-devagent <job note> in a new conversation in its work folder, or in the background with dm\.sh up <job note>, or check that it runs\.` It stops nothing |$' "$F" || fail "vid-run's table has no such devagent-quiet row"
+  grep -q '^| `flag devagent-quiet <items>: no sign since <UTC>` (FB-7 B1) | Tell the owner once, in one line: `No sign from the dev side since <UTC>: it owes <items>\. Start it with /vid:vid-devagent <job note> in a new conversation in its work folder, the default, or with the command line, dm\.sh up <job note> in the background, which needs agents: command in the note, or check that it runs\.` It stops nothing |$' "$F" || fail "vid-run's table has no such devagent-quiet row"
   grep -qF 'Of anything asked of the dev side, say *asked*, never *told* or *under way*, until a sign after it.' "$F" || fail "vid-run does not say how to speak of what is asked"; fi
 echo 'whose-move: ok'

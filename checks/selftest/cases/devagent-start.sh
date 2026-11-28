@@ -46,7 +46,7 @@ for k in time-limit agent-time-limit agent-turn-limit; do grep -q "^- $k: [0-9]*
 grep -q '^- model: must be written in exactly this form' "$T/print" || fail 'no line on the model'"'"'s form'
 NT=$(sed -n 's/^2\. Save this job note, exactly as it is, to \(.*\) (a folder that already exists, .*/\1/p' "$T/print"); [ -n "$NT" ] && [ -d "$(dirname "$NT")" ] || fail "no folder said for the note: $NT"
 case $NT in "$T/p"/*|"$WK"/*) fail "the note goes inside the toy or the work folder: $NT" ;; esac
-# 0.26.10.28.8 (R12): the folder first, the note, then the conversation of its own (the first way), then the background line
+# 0.26.10.28.8 (R12): the folder first, the note, then the conversation of its own (the default, PD §15), then the command line's background line
 Q="'$DM'"; L=$(grep "^mkdir -p '" "$T/print" || true); case $L in "mkdir -p '$WK/.claude' && { [ -e '$WK/.claude/settings.json' ] || printf '"*" > '$WK/.claude/settings.json'; }") ;; *) fail "the folder step: $L" ;; esac   # FB-8 E4: its compaction point with it
 ln() { grep -nxF -- "$1" "$T/print" | head -n 1 | cut -d: -f1; }
 a=$(ln "$L"); b=$(grep -n '^2\. Save this job note' "$T/print" | cut -d: -f1); c=$(ln "/vid:vid-devagent '$NT'"); d=$(ln "sh $Q up '$NT'")
@@ -54,8 +54,8 @@ a=$(ln "$L"); b=$(grep -n '^2\. Save this job note' "$T/print" | cut -d: -f1); c
 grep -q "open a new Claude Code conversation in the work folder" "$T/print" || fail 'the conversation is not said to open in the work folder'
 # 0.26.11.1.3 (R5): the note leaves agents: to the conversation's one question; what closing the conversation does is said for each way
 grep -q '^- agents: is left out: /vid:vid-devagent asks once' "$T/print" || fail 'no line on the agents: question'
-grep -qF 'With agents: command, closing that conversation ends only the view: DevAgent runs on.' "$T/print" && grep -qF 'With agents: conversation, that conversation is DevAgent: closing it stops DevAgent until the conversation is opened again' "$T/print" || fail 'the closing sentence does not name each way'
-grep -qF 'Or, with agents: command, for a run with no conversation to watch it' "$T/print" || fail 'the background line is not said to be for agents: command'
+grep -qF 'With the command line, agents: command, closing that conversation ends only the view: DevAgent runs on.' "$T/print" && grep -qF 'With the default, agents: conversation, that conversation is DevAgent: closing it stops DevAgent until the conversation is opened again' "$T/print" || fail 'the closing sentence does not name each way'
+grep -qF 'Or, the other choice, the command line, for a run with no conversation to watch it: it needs agents: command in the note' "$T/print" || fail 'the background line is not said to be the command line, with its need of agents: command'   # PD §15
 grep -qxF -- "- What it needs, starting nothing: sh $Q check '$NT'" "$T/print" || fail 'no check line'
 grep -qxF -- "- What is alive, in its work folder: cd '$WK' && sh $Q list" "$T/print" || fail 'no list line'
 grep -qxF -- "- The time and turns used so far: cd '$WK' && sh $Q used" "$T/print" || fail 'no used line'

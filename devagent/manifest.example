@@ -1,0 +1,15 @@
+# DevAgent's registry: an example of the registry issue's body (PARALLEL-DEVAGENTS §2.2). ViD's round writes it on the code repository, under
+# the title `ViD: the DevAgent registry` and the label <prefix>registry, from the DevAgents named at the plan's setup; nobody edits it by hand.
+# The body begins at its first line, `vid: registry`; these comment lines are not part of it. Each DevAgent reads its own line, its manifest, at
+# each pass, and starts with: /vid:vid-devagent <owner/repo> <name>, or sh <plugin>/devagent/dev-manager/dm.sh up <owner/repo> <name>.
+# labels-prefix: the prefix of ViD's labels on the repository, empty for none. devagent-form: the body's form, which a DevAgent too old for it refuses.
+# bare-marks: once routing began, whose a bare `vid: claimed` or `vid: started` is (the stage work's DevAgent then), on the issues up to that number.
+# A devagent: line: the name, its token, its engineer, `stage` for the one that does the stage work, `retiring` for one the owner dropped, its
+# limits (the loop's seconds, one agent's seconds, one agent's turns), and model: (the exact name an agent's first message shows) and deploy: local when the setup gives them. No lanes: those reach a
+# DevAgent only as the holder labels, <prefix>dev-<token>, on the issues.
+vid: registry
+labels-prefix: vid:
+devagent-form: 1
+bare-marks: shop-a before #12
+devagent: shop-a | token: shop-a | engineer: your-login | stage | time-limit: 86400 | agent-time-limit: 10800 | agent-turn-limit: 500
+devagent: Shop B | token: shop-b | engineer: another-login | time-limit: 86400 | agent-time-limit: 10800 | agent-turn-limit: 500 | deploy: local

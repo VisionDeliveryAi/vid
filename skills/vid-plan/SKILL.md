@@ -65,11 +65,27 @@ spec). `sh checks/planner.sh` judges it all (its header names each subcommand).
      letters and digits, starting with a letter; *strict* when the team does only its area, *core* when the area is
      its main one but it may help elsewhere. The default is offered, `devagent | the whole product | core | 1`, and
      recorded like any answer once the owner takes it. A team of one person has one lane, its name; a team of *n* has the lanes `<name>-1` … `<name>-<n>`.
+     `<name>` and `<name>-1` read as one lane wherever a lane is read (PD §9.1), so a team that grows from one to two renames no step.
    - **Who works the tickets** (v0.26.10.28.8, R3; FB-1 C1). `github-mode: auto` (ViD's own DevAgent, which the owner
      starts on their machine: GitHub auto) is the one answer this question records. For a team of people, who work the
      tickets by hand (GitHub manual), leave the key unanswered and write the plan and its page as always: GitHub manual is
      entered only through `/vid mode manual`, whose call is the ratification ("The owner's words", below). No default is
      offered: only the owner's answer counts.
+   - **The DevAgents** (PD §2.1), in GitHub auto alone, right after the teams once the owner names GitHub auto: how many
+     DevAgents work the tickets; a name for each (recommend `<system>-<letter>`, and show the token ViD derives from it: the
+     name lower-cased, every character not a letter, a digit or `-` turned into `-`, at most 40 characters; the branch, the
+     label and the marks carry it); each one's lanes, of the teams' lanes (`-` for none), and whether it does stage work
+     (exactly one does: the stage runs, the grades and every okay); its engineer, a GitHub login. Offer the default: one
+     DevAgent, `<system>-a`, every lane, stage work, the owner as engineer. Record the whole registry in one answer, a line a
+     DevAgent separated by newlines: `sh checks/planner.sh setup devagent "<name> | lanes: <lane> … [| stage] | engineer:
+     <login>` and the next lines, then `" --words "<the owner's words>"`; a line may add `| model: <the exact name>`,
+     `| time-limit: <s>`, `| agent-time-limit: <s>`, `| agent-turn-limit: <n>` or `| deploy: local`. It replaces every
+     `devagent:` line, or refuses the whole answer, writing nothing, with a line a name and why: tell the owner those words
+     in plain language and ask again. Ask again, through the same command, whenever the owner changes the registry. A name
+     dropped is not cut off: it finishes the work it has taken and then signs off by itself; its token stays its own for
+     good, so a new name with that token is refused. Stage work stays with its name once a deploy okay has been asked, as
+     its deployment records are in its folder. With no answer, one DevAgent works every lane, started by its job note, as
+     before.
    - **The step size.** `split: journey` (the default: steps by journey, as now) or `split: fine` (finer steps,
      technical ones allowed, by passes/split.md).
    - **The open-ticket limit.** No question: when `open-tickets:` is absent, write `open-tickets: <the number of
@@ -78,7 +94,7 @@ spec). `sh checks/planner.sh` judges it all (its header names each subcommand).
 
    Then the access check, read only: `sh checks/github.sh access`. Tell the owner in plain words what is not ready,
    and write its last line's words after `access: ` as `access: <today's date> <those words>` in the settings, in
-   place of any `access:` line there. `planner.sh check` flags a `team:` line out of form (`setup`).
+   place of any `access:` line there. `planner.sh check` flags a `team:` or a `devagent:` line out of form (`setup`).
 
 ## The rows
 

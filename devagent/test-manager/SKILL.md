@@ -31,7 +31,7 @@ On a step ticket (v0.26.10.24.2 R3, R4, R6), each after the one before:
 5. **The head run,** below. A ticket or regression row that fails sends the builder back once, the same way, and the next head
    gets a new report. What still fails is reported as it stands, for the fixer.
 
-A close run (v0.26.10.25.3 R8), an issue labelled `<prefix>run`: `vid: started` when its first chunk starts; each chunk by `run.sh`, phase 1's first, then phase 2's; `vid: reported <chunk>-<k>` for each
+A close run (v0.26.10.25.3 R8), an issue labelled `<prefix>run`: `vid: started`, by `dm.sh mark`, before its first chunk starts; each chunk by `run.sh`, phase 1's first, then phase 2's; `vid: reported <chunk>-<k>` for each
 report; a chunk again only on ViD's `vid: again <chunk>` (`../agents/dev-manager.md`).
 
 A fix round (v0.26.10.24.3 R3), after that order. A "not yet" naming a row that failed at T3
@@ -176,7 +176,8 @@ next report. Nothing here waits on ViD: what only a person can settle goes to wh
 
 - Every commit carries `Role: <label>`, and every report's first line is `by: <label>`.
 - A comment on GitHub in one of the format's forms (`vid: claimed`, `vid: decide <commit>`, `vid: started`, `vid: reported <chunk>-<k>`) keeps that
-  first line and names its role on the second, `by: <label>`. A question's first line begins `Question:`. Any other comment begins with its label.
+  first line and names its role on the second, `by: <label>`. A mark, `vid: claimed` or `vid: started`, is posted through `sh ../dev-manager/dm.sh mark <n>
+  claimed|started [DP]` alone (PARALLEL-DEVAGENTS §3): it adds a named DevAgent's token and reads the mark back, `mine` or `taken <token>`; on `taken`, the issue is another's. A question's first line begins `Question:`. Any other comment begins with its label.
 - DevAgent reads and writes nothing in a folder of ViD's records, and calls none of ViD's scripts.
 - On GitHub it writes only: the ticket's branch, its draft pull request, `vid-results/*` branches, labelled comments, and
   the blocked label, with its question, on the issue or pull request it works on. It never pushes to main, closes

@@ -25,7 +25,7 @@
 #             skeleton, building on nothing — with a STAGE-0 exactly stage 0's rows left there, else one stage-1 row; no
 #             owed- mark, no seam, no service; stage 0 holds no other step; a step in one stage, building only on steps of its own or
 #             earlier stages); size (P12: a step over rule A's ceiling, plan.sh's budget read the same way, a journey
-#             counted once); standing (P5); unread, golden (P9); setup (a team: line out of form); lane (a lane not the
+#             counted once); standing (P5); unread, golden (P9); setup (a team: line out of form; PD §2.1, a devagent: line); lane (a lane not the
 #             setup's; with more than one lane, a step with none); needs (R10: a row of a step in no `needs <rows> | <steps
 #             or ->` line of the block, or in two; a needs id no row of a step; a needed step no step, the row's own or of
 #             a later stage; a row whose step reaches a step it needs through no builds-on: chain, "only a dashed link")
@@ -107,7 +107,14 @@
 #             .vid/plan/setup, the planner's own record (it writes no event) — until
 #             the first ratify, check flags `setup <key>` for each of layout, team, split, repo, spec-repo (FB-3 B2: with
 #             layout: one in GitHub auto alone, the export being kept in the project in manual) and github-mode that no such event covers; in GitHub manual (GM-1 S1) state-repo too, and github-mode
-#             not under /vid mode's own mark (GM-2 §5's issue-form, issue-parent and plan-page are asked by /vid mode, not flagged here)
+#             not under /vid mode's own mark (GM-2 §5's issue-form, issue-parent and plan-page are asked by /vid mode, not flagged here).
+#             PD §2.1: devagent, the registry, every DevAgent in one answer, its lines separated by newlines, each
+#             `<name> | lanes: <lane> … or - [| stage] | engineer: <login> [| model: <m>] [| time-limit: <s>] [| agent-time-limit: <s>]
+#             [| agent-turn-limit: <n>] [| deploy: local]`, written as the settings' `devagent:` lines in place of every one there, the
+#             record's value the lines joined by " ; "; refused whole, nothing written, a line naming the name and why, for a line out
+#             of form, a token another line has or an earlier answer gave another name, a lane no lane of the setup (lanealias), a lane
+#             held twice, a lane of the teams held by none, no stage holder or two, and stage moved once a deploy okay has been asked;
+#             a name an earlier answer held and this one does not is added to .vid/tw/devagents-dropped, `<name> TAB <token>`
 #   prereq    (v0.26.10.12.3.2, R10) what the skeleton ticket quotes, no PLAN.md needed: one line per gap, exit 0; the page's notes repeat each
 #   placements write <dir> [--again] [--all] [--since <plan hash>] [--block <f> --at <c> --plan-md <f>]   (FB-4 A1) the placements two
 #             independent readers judge (the vid-placement-review skill); a placement is a planned test and the step it stands in, or
@@ -138,6 +145,59 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 MAN=''; ORIG=''; SNAPC=''; AT=''; PMD=''   # GM-1 S3: set in GitHub manual, read at the applied commit; ORIG the project's top once snap moved in
 die() { echo "ViD planner: $*" >&2; exit 2; }
+# DVF (PD §2.1): dform(<a devagent: line, its key left out>), "" for a line in form, else why; it sets DN, the name, DLS, the lanes as
+# written, and DST, 1 for stage work. The form: <name> | lanes: <lane> … or - [| stage] | engineer: <login> [| model: <the exact name a
+# first message shows, as dm.sh's check reads it>] [| time-limit: <s>] [| agent-time-limit: <s>] [| agent-turn-limit: <n>] [| deploy: local]
+DVF='function dtrim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+  function dform(l,   a, n, i, f, k, v, S) { n = split(l, a, "|"); DN = dtrim(a[1]); DLS = ""; DST = 0; split("", S)
+    if (DN == "") return "no name, so no token"
+    for (i = 2; i <= n; i++) { f = dtrim(a[i]); if (f == "stage") { if (DST) return "stage twice"; DST = 1; continue }
+      if (!match(f, /^[a-z-]+:/)) return "\"" f "\" is no field" (i == 2 ? ": a name that holds | is refused" : "")
+      k = substr(f, 1, RLENGTH - 1); v = dtrim(substr(f, RLENGTH + 1)); if (k in S) return "the field " k ": twice"; S[k] = 1
+      if (k == "lanes") { if (v == "") return "lanes: is empty (- for none)"; if (v != "-" && v ~ /(^|[ \t])-([ \t]|$)/) return "lanes: - stands alone, for none"; DLS = v }
+      else if (k == "engineer") { if (v !~ /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$/ || length(v) > 39) return "engineer: \"" v "\" is not a GitHub login" }
+      else if (k == "model") { if (v !~ /^claude-[a-z0-9][a-z0-9.-]*$/) return "model: \"" v "\" is not the exact name a first message shows, as claude-opus-5-5" }
+      else if (k == "time-limit" || k == "agent-time-limit" || k == "agent-turn-limit") { if (v !~ /^[0-9]+$/) return k ": \"" v "\" is not a whole number" }
+      else if (k == "deploy") { if (v != "local") return "deploy: \"" v "\" is not local" }
+      else return "an unknown field \"" k ":\"" }
+    if (!("lanes" in S)) return "no lanes: (- for none)"; if (!("engineer" in S)) return "no engineer:"; return "" }'
+# dvset <the answer> (PD §2.1): the whole registry judged before anything is written. Each line (its devagent: key left out, or not) in
+# form; its token (lib.sh's dtoken) holding a letter or a digit, no other line's, and no other name's that the registry or .vid/tw/devagents-dropped holds (a token is
+# its first name's for good); each lane a lane of the setup, read through lanealias, held once; every lane of the teams held; one stage
+# holder, the one there before once a deploy okay was asked (the log's `asked <n> deploy`, or a staging okay's ask under .vid/decide/stage).
+# Refused: a line `ViD planner: refused — setup devagent <name>: <why>` each, exit 1. Taken: $T/dvl the lines to write, fields trimmed in the
+# owner's order, $T/dvd the names the registry held that this answer does not, `<name> TAB <token>`, and $T/dvv the record's value
+dvset() { TB=$(printf '\t'); printf '%s\n' "$1" | sed 's/^[[:space:]]*devagent:[[:space:]]*//' | grep -v '^[[:space:]]*$' > "$T/dvin" || :
+  while IFS= read -r l; do n=$(printf '%s' "${l%%|*}" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'); t=$(dtoken "$n" || :); printf '%s\t%s\n' "${t:--}" "$l"; done < "$T/dvin" > "$T/dvnew"
+  devagents | cut -f1,2 > "$T/dvold"; { cat .vid/tw/devagents-dropped 2>/dev/null || :; } > "$T/dvdrop"
+  AS=0; { ls .vid/decide/stage/*/*/d1/ask > /dev/null 2>&1 || grep -Eq '^asked [0-9]+ deploy( |$)' .vid/tw/log 2>/dev/null; } && AS=1
+  { cat .vid/tw/settings 2>/dev/null || :; } > "$T/dvs"; OSN=$(devagents | awk -F"$TB" '$4 == 1 { print $1; exit }')
+  OSN="$OSN" awk -F'\t' -v AS="$AS" -v OUT="$T/dvl" -v DRP="$T/dvd" -v VAL="$T/dvv" "$DVF$LANEF"'
+    BEGIN { OSN = ENVIRON["OSN"] }   # PD §0: a name through the environment, never -v, which reads its backslashes as escapes
+    function why(n, w) { print "ViD planner: refused — setup devagent " n ": " w > "/dev/stderr"; bad = 1 }
+    f == 0 { if (/^team:/) lteam($0); next }
+    f == 1 { ON[++no] = $1; OT[no] = $2; OLN[++nold] = $1; OLT[nold] = $2; next }
+    f == 2 { ON[++no] = $1; OT[no] = $2; next }
+    { L[++nn] = substr($0, length($1) + 2); NT[nn] = $1 }
+    END { lend(); for (i = 1; i <= nl; i++) ll = ll (i > 1 ? ", " : "") LO[i]
+      if (!nn) why("(the registry)", "no line: the registry holds one line a DevAgent")
+      for (i = 1; i <= nn; i++) { w = dform(L[i]); NM[i] = DN; if (w != "") { why(DN == "" ? "(no name)" : DN, w); continue }
+        t = NT[i]; if (t !~ /[a-z0-9]/) { why(DN, "its name gives no token: a token holds a letter or a digit, and one of dashes alone reads as no DevAgent at all"); continue }
+        if (t in TK) { why(DN, "its token " t " is the token of " NM[TK[t]] " too: two names that differ only in case, or in the characters turned into -, or past 40 characters"); continue } TK[t] = i
+        for (j = 1; j <= no; j++) if (OT[j] == t && ON[j] != DN) { why(DN, "its token " t " is the token of " ON[j] ", from an earlier answer, for good"); break }
+        if (DST) SN[++ns] = DN
+        if (DLS != "-") { m = split(DLS, B, /[ \t]+/); for (j = 1; j <= m; j++) { if (B[j] == "") continue; c = lalias(B[j])
+          if (!(c in LN)) { why(DN, "lane " B[j] " is no lane of the setup (" ll ")"); continue }
+          if (c in HL) { why(DN, "lane " c " is held twice" (HL[c] == DN ? "" : ", by " HL[c] " too")); continue } HL[c] = DN } }
+        o = DN; nf = split(L[i], A, "|"); for (j = 2; j <= nf; j++) o = o " | " dtrim(A[j]); W[i] = o }
+      if (bad) exit 1   # the registry as a whole is judged once each line stands
+      for (i = 1; i <= nl; i++) if (!(LO[i] in HL)) why("(the registry)", "lane " LO[i] " of the teams is held by no DevAgent")
+      if (nn && !ns) why("(the registry)", "no DevAgent does stage work: one line is marked stage")
+      else if (ns > 1) why("(the registry)", "two DevAgents do stage work (" SN[1] ", " SN[2] "): one line alone is marked stage")
+      else if (ns == 1 && AS && OSN != "" && SN[1] != OSN) why(SN[1], "stage work stays with " OSN " once a deploy okay has been asked: the deployment records are in its folder")
+      if (bad) exit 1
+      for (i = 1; i <= nn; i++) { print "devagent: " W[i] > OUT; v = v (i > 1 ? " ; " : "") W[i]; KEEP[NM[i]] = 1 } print v > VAL
+      printf "" > DRP; for (j = 1; j <= nold; j++) if (!(OLN[j] in KEEP)) print OLN[j] "\t" OLT[j] > DRP }' f=0 "$T/dvs" f=1 "$T/dvold" f=2 "$T/dvdrop" f=3 "$T/dvnew"; }
 hash() { for f in PRD.md INVENTORY.md STAGES.md GRADING-CHECKLIST.md ARCHITECTURE.md PLAN.md; do printf '== %s\n' "$f"; if [ -f "$f" ]; then cat "$f"; fi; done | git hash-object --stdin | cut -c1-12; }
 RV=.vid/plan/review
 # words --words "<…>": OW, the owner's words — one line, not empty
@@ -309,7 +369,7 @@ model() {
     while read -r n s; do [ -f ".vid/tw/out/issue-$n.md" ] || continue
       k=$(awk '/^## / { h = ($0 ~ /^## Header[ \t]*$/); next } h && index($0, "- stage: ") == 1 { v = substr($0, 10); sub(/,.*/, "", v); gsub(/[ \t]/, "", v); print v; exit }' ".vid/tw/out/issue-$n.md")
       case $k in ''|*[!0-9]*) ;; *) echo "$s $k" ;; esac; done > "$T/pubst"; fi
-  awk -v MAN="$MAN" -v FL="$T/flags" -v RW="$T/rows" -v SP="$T/steps" -v SH="$T/shared" -v CEIL="$(ceil)" -v TM="$T/teams" -v LN="$T/lanes" -v NO="$T/notes" '
+  awk -v MAN="$MAN" -v FL="$T/flags" -v RW="$T/rows" -v SP="$T/steps" -v SH="$T/shared" -v CEIL="$(ceil)" -v TM="$T/teams" -v LN="$T/lanes" -v NO="$T/notes" "$DVF"'
     function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
     function on(l, x,   n, a, i) { n = split(l, a, /[ ,]+/); for (i = 1; i <= n; i++) if (a[i] == x) return 1; return 0 }
     # rch <s> <t>: step s reaches step t through a chain of builds-on: links (R5, R10)
@@ -320,6 +380,7 @@ model() {
     function same(p, q,   n, a, i) { n = split(p, a, /[ ,]+/); for (i = 1; i <= n; i++) if (a[i] != "" && !on(q, a[i])) return 0
       n = split(q, a, /[ ,]+/); for (i = 1; i <= n; i++) if (a[i] != "" && !on(p, a[i])) return 0; return 1 }
     # R1, R2: the setup, its team: lines and their lanes
+    f == 0 && /^devagent:/ { w = dform(substr($0, 10)); if (w != "") flag("setup", "\"devagent: " substr(trim(substr($0, 10)), 1, 40) "\"", w); next }   # PD §2.1
     f == 0 { if ($0 !~ /^team:/) next; l = trim(substr($0, 6)); n = split(l, a, "|"); for (i = 1; i <= n; i++) a[i] = trim(a[i]); nm = tolower(a[1])   # GM-3 S2, GM-4 F11: lower-cased, one rule in both modes
       w = (nm == "" ? "no name" : nm !~ /^[a-z][a-z0-9]*$/ ? "the name " nm " is not lower-case letters and digits, starting with a letter" : (nm in tmk) ? "the name " nm " is used twice" : (n != 4 || a[2] == "") ? "not team: <name> | <area> | strict or core | <people>" : a[3] !~ /^(strict|core)$/ ? "\"" a[3] "\" is not strict or core" : a[4] !~ /^[1-9][0-9]*$/ ? "people \"" a[4] "\" is not a whole number of 1 or more" : "")
       if (w != "") { flag("setup", "\"team: " substr(l, 1, 40) "\"", w); next }
@@ -492,6 +553,8 @@ model() {
       if (!nt) { print "devagent\tthe whole product\tcore\t1" > TM; lane["devagent"] = "devagent"; LO[++nl] = "devagent" }
       for (i = 1; i <= nl; i++) { print LO[i] "\t" lane[LO[i]] > LN; ll = ll (i > 1 ? ", " : "") LO[i] } if (ll == "") ll = "none"
       for (i = 1; i <= ns; i++) { s = sorder[i]; x = slane[s]; slane[s] = x = tolower(x)   # GM-3 S2, GM-4 F11: as the names of the setup, in both modes
+        # PD §9.1: <team> and <team>-1 are one lane, as lanealias in lib.sh reads them, the form the setup gives kept
+        if (x != "" && x != "-" && !(x in lane)) { b = x; sub(/-1$/, "", b); if (b != x && (b in lane)) slane[s] = x = b; else if ((x "-1") in lane) slane[s] = x = x "-1" }
         if (x == "" || x == "-") { if (nl > 1) flag("lane", s, "no lane; with " nl " lanes every step names one (" ll ")") } else if (!(x in lane)) flag("lane", s, "lane " x " is no lane of the setup (" ll ")")
         n = split(sfk[s], a, /[ ,]+/); for (j = 1; j <= n; j++) { b = a[j]; if (b == "") continue
           if (!(b in sidx)) flag("step", s, "fakes " b ", which is no step"); else if (b == s) flag("step", s, "fakes itself"); else if (on(sb[s], b)) flag("step", s, "fakes " b ", which it also builds on") } }
@@ -994,11 +1057,11 @@ case "$CMD" in
     echo "planner: ratified, hash $H, in the owner's words" ;;
   setup)   # v0.26.10.26.7 (R11, W-13): one setup answer, as the owner gave it: its key in .vid/tw/settings and setup-answered
     K=${1:-}; V=${2:-}; [ $# -ge 2 ] && shift 2; OW=''; [ "${1:-}" = --words ] && OW=${2:-}
-    [ -n "$K" ] && [ -n "$V" ] && [ -n "$OW" ] || die 'usage — sh checks/planner.sh setup <layout|team|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules> <the answer, or "not yet" for a repository> --words "<the owner'"'"'s words>"'
-    case $K in layout|team|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules) ;; *) die "setup $K: no setup question has that key" ;; esac
+    [ -n "$K" ] && [ -n "$V" ] && [ -n "$OW" ] || die 'usage — sh checks/planner.sh setup <layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules> <the answer, or "not yet" for a repository> --words "<the owner'"'"'s words>"'
+    case $K in layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules) ;; *) die "setup $K: no setup question has that key" ;; esac
     # FB-1 C1: the old team mode is retired
     [ "$K:$V" != github-mode:team ] || die "setup github-mode team: GitHub team is retired: a team of people works the tickets in GitHub manual (/vid mode manual); ViD's own DevAgent, in GitHub auto"
-    case "$K:$V" in layout:separate|layout:one|split:journey|split:fine|team:*|repo:*|spec-repo:*|spec-path:*|spec-stamp:*|spec-publish:vid|spec-publish:hand|github-mode:auto|github-mode:manual|state-repo:*|slack-channels:*|issue-form:*|issue-parent:*|plan-page:*|team-rules:*) ;; *) die "setup $K: $V is no answer to it" ;; esac
+    case "$K:$V" in layout:separate|layout:one|split:journey|split:fine|team:*|devagent:*|repo:*|spec-repo:*|spec-path:*|spec-stamp:*|spec-publish:vid|spec-publish:hand|github-mode:auto|github-mode:manual|state-repo:*|slack-channels:*|issue-form:*|issue-parent:*|plan-page:*|team-rules:*) ;; *) die "setup $K: $V is no answer to it" ;; esac
     # GM-1 S1, GM M2: GitHub manual is entered and left only by /vid mode, which marks its own calls (VID_CALLER=mode)
     # GM-4 F13: and /vid mode's switch to auto (VID_CALLER=mode-auto) records github-mode auto last, as the switch to manual does
     if [ "$K" = github-mode ] && case ${VID_CALLER:-} in mode|mode-auto) false ;; *) true ;; esac && { [ "$V" = manual ] || [ "$(ghmode)" = manual ]; }; then
@@ -1027,6 +1090,7 @@ case "$CMD" in
       # FB-5 B1.7: the rules the team already works to, where they are, as the owner says they were handed; never asked, read by nothing
       team-rules:*) printf %s "$V" | grep -Eq '^(https://[^[:space:]]+|[A-Za-z0-9_.~/-]+)$' || die "setup team-rules: $V is not a path, a link, or none" ;;
     esac
+    [ "$K" != devagent ] || dvset "$V" || exit 1   # PD §2.1: the registry judged whole; $T/dvl its lines, $T/dvd the names dropped, $T/dvv the record's value
     mkdir -p .vid/tw; touch .vid/tw/settings
     grep -q '^labels-prefix:' .vid/tw/settings || echo 'labels-prefix:' >> .vid/tw/settings   # no question asks it; the writer needs the line (the walk)
     case "$K:$V" in
@@ -1034,6 +1098,8 @@ case "$CMD" in
       team:*) V=$(printf '%s\n' "$V" | awk -F'|' -v OFS='|' '{ $1 = tolower($1) } 1')   # GM-3 S2, GM-4 F11: the name lower-cased, in both modes
         grep -q '^setup-answered key=team ' .vid/plan/setup 2>/dev/null || { grep -v '^team:' .vid/tw/settings > "$T/st" || true; put .vid/tw/settings < "$T/st" || exit 1; }   # the first answer replaces a written default
         grep -qxF "team: $V" .vid/tw/settings || echo "team: $V" >> .vid/tw/settings ;;
+      devagent:*) { grep -v '^devagent:' .vid/tw/settings || true; cat "$T/dvl"; } > "$T/st"; put .vid/tw/settings < "$T/st" || exit 1
+        [ ! -s "$T/dvd" ] || { touch .vid/tw/devagents-dropped; grep -vxFf .vid/tw/devagents-dropped "$T/dvd" >> .vid/tw/devagents-dropped || :; }; V=$(cat "$T/dvv") ;;
       *) grep -v "^$K:" .vid/tw/settings > "$T/st" || true; echo "$K: $V" >> "$T/st" || exit 1; put .vid/tw/settings < "$T/st" || exit 1 ;;
     esac
     mkdir -p .vid/plan; printf 'setup-answered key=%s value="%s" words="%s" at=%s\n' "$K" "$(printf %s "$V" | tr '"' "'")" "$(printf %s "$OW" | tr '"' "'")" "$(now)" >> .vid/plan/setup   # the planner's own record: it writes no event (P8)
