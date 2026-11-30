@@ -33,5 +33,13 @@ Only when `slack-channels:` in `.vid/tw/settings` names channels and this sessio
 4. Then advance each channel's mark to the newest message read, so no message is read twice across two calls.
 5. A team ask seen only on Slack is a line for the owner: where it was asked, and that it belongs on its ticket.
 
+**The watch read** (ENGINEERS-WATCH EW-4.1), while `.vid/tw/settings` names an engineer (`watcher:`) or the team lead: after the round read
+the open watch issues are read whole, one paged GET by the watch label with no search, and each registered engineer's open log's
+comments, into `.vid/round/watch`, never into the read: in GitHub auto at the round's step alone (the wait's tick reads none, so a new
+finding wakes no wait), in GitHub manual inside the one read. A finding by a login on no `watcher:` line and not the team lead's is not
+read. Every limited read of open issues leaves the watch issues out by `-label:<prefix>watch`, so a crowded watch never cuts a ticket out
+of the read; the open tickets' states are read by their label, each one on record the list lacks viewed directly. A failed watch read
+keeps the last one whole and is said, `watch unread — <why>`; it is never a line of the read, so no part of the call reads as unread.
+
 Never post to Slack. Nothing read there changes a record, decides, answers or counts as a report, and your reading of a
 message never goes into a ticket or the spec. GitHub is the source of truth.

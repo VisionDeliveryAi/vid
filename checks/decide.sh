@@ -146,6 +146,7 @@ DE='function why(a, b) { return (a == "") ? b : (b == "") ? a : a "; " b }
     if (MAN != "") { if (KD != "reached" && FW == "") { if (gg != "read") SL = "review missing — " ((NONE != "") ? "no merged pull request names this ticket" : (gg == "refused") ? "ViD\047s own review could not be read, " ggid : "ViD\047s own review of this ticket is not made yet"); else if (ol && gs != "read") SL = "review missing — the lines ViD\047s own review left open are not sorted yet" }
       if (RQH != "" && nrq) NOT = 1 }
     else if (KD != "reached" && FW == "") { if (gg != "read") SL = "sort evidence missing — " ((gg == "refused") ? "grade report refused, " ggid : "no grade report"); else if (ol && gs != "read") SL = "sort evidence missing — " ((gs == "refused") ? "sort report refused, " gid : "no sort report"); if (SL != "") NOT = 1 } if (BL != "" || n == 0) NOT = 1
+    if (ARQ != "") NOT = 1   # DR-8.3 (ENGINEERS-WATCH): an architecture question unanswered holds the merge, by ticket
     if (DMS != "") NOT = 1   # 0.26.10.29.5 (DP-1 R8): a description with no Decisions section: a line of the ticket, against no row
     while ((getline l < DMF) > 0) { DML[++ndm] = l; if (DMT == "" && TRU == "") NOT = 1 }   # GM-4 E2: a unit merged under the ticket with no section, a line each
     if (MAN != "" && SL != "") { if (NOT) SL = ""; else { if (NONE == "") print "review" > RVF; NOT = 1 } }   # not yet for another reason: no review is asked
@@ -154,7 +155,7 @@ DE='function why(a, b) { return (a == "") ? b : (b == "") ? a : a "; " b }
     for (i = 1; i <= neg; i++) print eg[i] >> CO
     if (KD != "skeleton" && (nsp || (SPH + 0 && NASK + 0 < split(DECL, w, " ")))) { AL = DECL; nd = split(SE, w, " "); for (j = 1; j <= nd; j++) if (index(" " DECL " ", " " w[j] " ") == 0) AL = AL (AL == "" ? "" : " ") w[j]; print "split — every engine is now asked: " AL >> CO }
     if (an >= 5 && (AH == "" || AH == H)) { print "analyst due — " ae ", " an " cases could not run over " ak " runs" >> CO; if (AH == "") print N "\t" H > ANF }
-    if (SL != "") print SL >> CO; if (DMS != "") print "decisions missing — the pull request\047s description has no Decisions section, nor Decisions: none" >> CO; if (TRU == "") for (i = 1; i <= ndm; i++) print DML[i] >> CO; if (RQH != "" && nrq) { for (i = 1; i <= nrq; i++) print "request " RQL[i] >> CO; print "requests open — each request above asks for one added test, this once: a later ask is not held by it" >> CO } if (NOT && TRU == "") for (i = 1; i <= nsk; i++) print "report left out — vid-results/" SKL[i] >> CO; if (SP) print "Fix the whole harm, not the instance named: name what must not happen, find every other way to it, and fix those too." >> CO
+    if (SL != "") print SL >> CO; naq = split(ARQ, aq, " "); for (j = 1; j <= naq; j++) print "architecture question open — " aq[j] ": its ruling waits" >> CO; if (DMS != "") print "decisions missing — the pull request\047s description has no Decisions section, nor Decisions: none" >> CO; if (TRU == "") for (i = 1; i <= ndm; i++) print DML[i] >> CO; if (RQH != "" && nrq) { for (i = 1; i <= nrq; i++) print "request " RQL[i] >> CO; print "requests open — each request above asks for one added test, this once: a later ask is not held by it" >> CO } if (NOT && TRU == "") for (i = 1; i <= nsk; i++) print "report left out — vid-results/" SKL[i] >> CO; if (SP) print "Fix the whole harm, not the instance named: name what must not happen, find every other way to it, and fix those too." >> CO
     for (i = 1; i <= n0; i++) { split(c0[i], x, " "); if (!(x[1] in drop)) print c0[i] > CN } for (i = 1; i <= na; i++) { split(ad[i], x, " "); if (!(x[1] in drop)) print ad[i] >> CN } close(CN)
     for (k in drop) print k > DR }'
 # GM-4 E4: umap, each line of .vid/decide/unit-merges with its ticket: `<p> TAB <ticket or -> TAB <head> TAB <merge>`. Its ticket is
@@ -163,6 +164,17 @@ DE='function why(a, b) { return (a == "") ? b : (b == "") ? a : a "; " b }
 # [--withdrawn]` prints these lines and writes nothing under .vid/decide but its own scratch
 umap() { _rd=.vid/round/read; [ -f "$_rd" ] || _rd=/dev/null; awk -F'\t' -v L=.vid/tw/log -v KW="${1:-}" 'BEGIN { while ((getline l < L) > 0) { split(l, x, " "); if (x[1] == "published") P[x[2]] = 1; else if (x[1] == "withdrawn" && KW != "--withdrawn") delete P[x[2]] } }
     FILENAME == ARGV[1] { if ($1 == "sub") S[$4] = $2; next } { t = $2; if (!(t in P)) t = (t in S) ? S[t] : "-"; print $1 "\t" t "\t" $3 "\t" $4 }' "$_rd" "$D/unit-merges"; }
+# DR-8.3 (ENGINEERS-WATCH): units, each unit mapped to its ticket, `<unit> TAB <ticket>`: a pull request the read names open or merged with
+# its ticket line, a sub-issue under a ticket in the read's sub lines, a merge on record (merges), a unit's merge (umap)
+units() { _ur=.vid/round/read; [ -f "$_ur" ] || _ur=/dev/null
+  awk -F'\t' '($1 == "open" || $1 == "merged") && $3 ~ /^[0-9]+$/ { print $2 "\t" $3 } $1 == "sub" { print $4 "\t" $2 }' "$_ur"
+  awk -F'\t' '$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ { print $1 "\t" $2 }' "$D/merges" 2>/dev/null || :
+  [ ! -s "$D/unit-merges" ] || umap | awk -F'\t' '$2 ~ /^[0-9]+$/ { print $1 "\t" $2 }'; }
+# arq <ticket>: the keys of the queue's records (.vid/decide/queue/questions, answers) of an unanswered `Question: architecture —` keyed on the
+# ticket, a unit mapped to it, open or merged; the records outlive the comment, so a deleted question holds until it is answered
+arq() { units > "$T/un" || :; awk -F'\t' -v n="$1" -v A="$D/queue/answers" 'BEGIN { M[n] = 1; while ((getline l < A) > 0) { split(l, x, "\t"); X[x[2]] = 1 } }
+    FILENAME == ARGV[1] { if ($2 == n) M[$1] = 1; next }
+    ($2 in M) && index($3, "Question: architecture —") == 1 && $4 != "answered" && !(("question:" $1) in X) { k = k (k == "" ? "" : " ") $1 } END { print k }' "$T/un" "$D/queue/questions" 2>/dev/null || :; }
 cmd_decide() { N=''; P=''; HD=''; POST=''; AT=''; DRY=''; while [ $# -gt 0 ]; do case $1 in --post) POST=1; shift ;; --dry) DRY=1; shift ;; --ticket) N=$2; shift 2 ;; --pr) P=$2; shift 2 ;; --head) HD=$2; shift 2 ;; --at) AT=$2; shift 2 ;; *) die "unknown $1" ;; esac; done
   if [ -n "$AT" ]; then [ -n "$N" ] && [ -z "$P$HD" ] || die 'usage — sh checks/decide.sh decide --ticket <n> --at <commit> [--post]'; HD=$AT; P=step-$N; KP=step-$N
   else [ -n "$N" ] && [ -n "$P" ] && [ -n "$HD" ] && [ -z "$DRY" ] || die 'usage — sh checks/decide.sh decide --ticket <n> --pr <p> --head <commit> [--post] | --ticket <n> --at <commit> [--post]'; KP=pr-$P; fi
@@ -202,7 +214,7 @@ cmd_decide() { N=''; P=''; HD=''; POST=''; AT=''; DRY=''; while [ $# -gt 0 ]; do
   # nothing that decision proved is carried past the amendment
   : > "$T/noc"; if manual && [ -n "$PH" ] && [ -f .vid/tw/log ]; then PW=$(awk -F'\t' -v p="$P" -v h="$PH" '$2 == p && $3 == h { t = $1 } END { print t }' "$D/log")
     [ -z "$PW" ] || awk -v n="$N" -v w="$PW" '$1 == "amended" && $2 == n { a = ""; for (i = 3; i <= NF; i++) if ($i ~ /^at=/) a = substr($i, 4); if (a <= w) next; for (i = 3; i <= NF; i++) if ($i ~ /^(added|restated)=/) { m = split(substr($i, index($i, "=") + 1), q, ","); for (j = 1; j <= m; j++) if (q[j] != "" && q[j] != "-") print q[j] } }' .vid/tw/log > "$T/noc"; fi
-  W=$(now); awk -v N="$N" -v P="$P" -v KP="$KP" -v NCF="$T/noc" -v DMF="$T/dms" -v MAN="$MAN" -v DMT="$DMT" -v TRU="$TRU" -v NONE="$NONE" -v RQH="$RQH" -v RVF="$T/rv" -v H="$H" -v KD="$KD" -v FW="$FW" -v BL="$BL" -v DMS="$DMS" -v DECL="$DECL" -v SPH="$SPH" -v NASK="$NASK" -v AH="$AH" -v SPF="$T/sp" -v ANF="$T/an" -v NOWT="$W" -v RD="$RDD" -v CF="$D/counts" -v LF="$D/limits" -v UF="$D/rulings" -v IF="$T/items" -v SF="$D/state" -v PF="$D/$KP-$PH.rows" -v PH="$PH" -v HF="$D/halted" -v OWF="$T/ow" -v STF="$T/stale" -v HN="$T/hn" -v HX="$T/hx" -v CO="$T/co" -v RO="$T/ro" -v CN="$T/new" -v DR="$T/dr" "$DE" "$E"; [ -z "$DRY" ] || { cat "$T/rv" "$T/dms"; return 0; }; if [ -n "$MAN" ] && [ -z "$PA" ] && [ "$(sed -n 2p "$T/co")" = 'ticket: not yet' ] && gclosed "$N"; then echo "$CLOSEDL" >> "$T/co"; fi; cat "$T/hn" >> "$D/halted"; cat "$T/an" >> "$D/analyst"
+  W=$(now); awk -v N="$N" -v P="$P" -v KP="$KP" -v NCF="$T/noc" -v DMF="$T/dms" -v MAN="$MAN" -v DMT="$DMT" -v TRU="$TRU" -v NONE="$NONE" -v RQH="$RQH" -v RVF="$T/rv" -v H="$H" -v KD="$KD" -v FW="$FW" -v BL="$BL" -v DMS="$DMS" -v DECL="$DECL" -v SPH="$SPH" -v NASK="$NASK" -v AH="$AH" -v SPF="$T/sp" -v ANF="$T/an" -v NOWT="$W" -v RD="$RDD" -v CF="$D/counts" -v LF="$D/limits" -v UF="$D/rulings" -v IF="$T/items" -v SF="$D/state" -v PF="$D/$KP-$PH.rows" -v PH="$PH" -v HF="$D/halted" -v OWF="$T/ow" -v STF="$T/stale" -v HN="$T/hn" -v HX="$T/hx" -v CO="$T/co" -v RO="$T/ro" -v CN="$T/new" -v DR="$T/dr" -v ARQ="$(arq "$N")" "$DE" "$E"; [ -z "$DRY" ] || { cat "$T/rv" "$T/dms"; return 0; }; if [ -n "$MAN" ] && [ -z "$PA" ] && [ "$(sed -n 2p "$T/co")" = 'ticket: not yet' ] && gclosed "$N"; then echo "$CLOSEDL" >> "$T/co"; fi; cat "$T/hn" >> "$D/halted"; cat "$T/an" >> "$D/analyst"
   [ ! -s "$T/hx" ] || { awk -F'\t' 'FILENAME == ARGV[1] { x[$1] = 1; next } !(($2 in x) && $3 == "i")' "$T/hx" "$D/halted" > "$T/h3" || exit 1; put "$D/halted" < "$T/h3" || exit 1; }   # 0.26.11.1.4 (R3): the released rows' i lines, as rule drops a line
   while IFS=$TAB read -r r e; do mkdir -p .vid/tw; grep -q "^engine-split $r " .vid/tw/handed 2>/dev/null || printf 'engine-split %s | stand-in: %s\n' "$r" "$e" >> .vid/tw/handed; done < "$T/sp"   # R11: once a row, never unwritten
   put "$D/counts" < "$T/new" || exit 1; for r in $(cat "$T/dr"); do grep -v "^$r " "$D/limits" > "$T/l" || true; put "$D/limits" < "$T/l" || exit 1; done
@@ -286,6 +298,7 @@ cmd_outside() { N=''; AT=''; WD=''; IDS=''; RW=''; NT=''; u='usage — sh checks
 CMD=${1:-}; [ $# -gt 0 ] && shift
 case $CMD in
   decide) cmd_decide "$@" ;; merged) cmd_merged "$@" ;; rule) cmd_rule "$@" ;; outside) cmd_outside "$@" ;; queue) cmd_queue "$@" ;;
+  units) units ;;   # DR-8.3: read only
   umap) case ${1:-} in ''|--withdrawn) [ ! -f "$D/unit-merges" ] || umap "${1:-}" ;; *) die 'usage — sh checks/decide.sh umap [--withdrawn]' ;; esac ;;   # GM-4 E9
   *) die 'usage — sh checks/decide.sh decide|merged|outside|queue|rule|umap …' ;;
 esac

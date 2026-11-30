@@ -95,6 +95,10 @@ spec). `sh checks/planner.sh` judges it all (its header names each subcommand).
    Then the access check, read only: `sh checks/github.sh access`. Tell the owner in plain words what is not ready,
    and write its last line's words after `access: ` as `access: <today's date> <those words>` in the settings, in
    place of any `access:` line there. `planner.sh check` flags a `team:` or a `devagent:` line out of form (`setup`).
+   **The engineers** (ENGINEERS-WATCH EW-4.2), asked when the owner adds engineers, not at the first setup: every engineer in one answer,
+   a line each, `sh checks/planner.sh setup watcher "<login> | devagent: <name> | modules: <module> … [| project: yes]" --words "<their
+   words>"` (the whole set, as devagent is), and the team lead who rules on the architecture first, `sh checks/planner.sh setup
+   team-lead <login> --words "<their words>"`. With a `watcher:` line ViD reads the watch issues and keeps the engineers' board.
 
 ## The rows
 

@@ -1,0 +1,610 @@
+import type { ConsCard, ConsEntry, ConsFields, Console, Desk, Yes } from './types'
+import { FAMILIES, FAMILY, FLAG_WORDS, KINDS, PRESETS, SIZES, TESTS, andList, askLine, asOf, byDay, carried, checkLine, decidable, decideLine, draftLine, fieldsFor, formLines, hoursOf, markOf, modulesOf, nextProbe, notesChip, openable, pageOf, prOf, probeLine, probeValue, probeWords, routeOf, tabOf, tabsOf, ticketCards, today } from './consolemodel'
+import type { Blk, Font, Pb, Run, Tok } from './consolesvg'
+import { barSeg, boxed, chain, chipx, col, donel, dot, down, dsec, empty, fade, filterChip, fixed, flow, flRow, font, framed, grid, h4, kv, label, line, mono, nchip, ovl, pbtn, pbtnFont, pill2, pre, preFont, row, rule, sans, sc, stepx, strip, svg, tab, tabFont, table, tagd, tagp, text, tile, wbar, wordsOf } from './consolesvg'
+import { WHOLE, fits } from './listdraw'
+
+// EW-6: the DevAgent console, ported from its approved design: every block the panel's own elements cannot draw as the design does
+// is a picture made from the design's markup and CSS (consolesvg.ts), with the desk look's tokens in both themes; what the engineer
+// presses is the panel's own Button over that element's picture (a Button holds only words, so the picture is its shape and the
+// Button's words sit on it), what they type the panel's Input, what they pick from a list the panel's Select, each where the design
+// has it. Each view reads top to bottom, is measured against what the app draws before it is returned and, past it, gives up its
+// oldest entries first and says how many are in the chat.
+
+// The window's edge: a Box's border takes one colour for both themes, so the edge is the design's muted token, faint
+const EDGE = '#9aa8a159'
+
+type Draw = any
+export type DeskKit = { Box: Draw; Text: Draw; Button: Draw; Input: Draw; Select: Draw; pic: (source: string, alt: string) => unknown; cols: number; px: number }
+export type DeskPresses = {
+  // a move: the panel's own store, nothing sent
+  set: (fn: (d: Desk) => Desk) => Promise<void>
+  // an act: one line to the conversation, as the person, then the store as after
+  say: (key: string, text: string, after: (d: Desk) => Desk) => Promise<void>
+}
+
+const famWord = (f: string) => FAMILY[f] ?? f
+const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+const flagWords = (k: ConsCard) => k.flags.map(f => ({ s: `${f.n} ${f.words || FLAG_WORDS[f.n] || ''}`.trim(), agent: f.agent }))
+// a design colour said in the theme's named colours, for the words the panel's own Text draws
+const NAMED: Partial<Record<Tok, string>> = { muted: 'subtle', accent: 'success', ok: 'success', warn: 'warning', hub: 'suggestion' }
+const sizeOf = (rem: number) => (rem <= 0.7 ? 'caption' : rem <= 0.84 ? 'footnote' : 'body')
+
+// The lists' budgets (EW-6); at a lean of k each gives up its oldest half, k times over.
+const most = (n: number, lean: number) => (lean >= 9 ? 0 : Math.floor(n / 2 ** lean))
+
+export function drawConsole(kit: DeskKit, c: Console, d: Desk, on: DeskPresses): unknown {
+  for (let lean = 0; lean <= 9; lean++) {
+    const whole = drawAt(kit, c, d, on, lean)
+    if (fits(whole, WHOLE)) return whole
+  }
+  // never blank: the frame, the tabs and one line
+  return drawAt(kit, c, d, on, -1)
+}
+
+// The one line a console file it cannot draw is said in.
+export function drawProblem(kit: DeskKit, problem: string): unknown {
+  const { Box, pic, px } = kit
+  const w = Math.max(200, px - 40)
+  const b = framed(col([wbar('ViD · DevAgent console', w + 36), framed(line(problem, sans(0.9, 'fg', 600), w, 1.5), { pad: [16, 18, 16, 18] })], 0), { rad: 10, stroke: 'line', fill: 'panel' })
+  const source = svg(b, 1)
+  return <Box flexDirection="column">{pic(source, wordsOf(source).join('\n'))}</Box>
+}
+
+function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number): unknown {
+  const { Box, Text, Button, Input, Select, pic, px } = kit
+  // the window body's width: the pane's, less the body's padding (16px a side) and the edge, with room to spare
+  const W = Math.max(240, Math.floor(px - 48))
+  const wide = W >= 640
+  const auto = c.mode !== 'manual'
+  const tabNow = tabOf(c, d)
+  const card = d.open ? c.cards.find(k => k.id === d.open) ?? null : null
+
+  // a picture, its alt the words it draws
+  let n = 0
+  const P = (b: Blk, key = `p${n++}`) => {
+    const source = svg(b, 0)
+    return (
+      <Box key={key} flexDirection="row" flexShrink={0}>
+        {pic(source, wordsOf(source).join('\n'))}
+      </Box>
+    )
+  }
+  // words in the panel's own Text, in a design font
+  const words = (s: string, f: Font, key?: string) => (
+    <Text key={key} size={sizeOf(f.px / 16)} {...(f.w >= 600 ? { weight: 'semibold' } : {})} {...(f.f === 'm' ? { mono: true } : {})} {...(NAMED[f.c] ? { color: NAMED[f.c] } : {})}>
+      {f.up ? s.toUpperCase() : s}
+    </Text>
+  )
+  // a pressable element: its picture, words and all in the design's colours, and over it the panel's plain Button, which holds
+  // only words: blank ones (figure spaces, as wide as the picture), so it shows nothing of its own and takes the press
+  const unit = (key: string, shape: Blk, press: () => Promise<void>, rows1 = 1) => {
+    const source = svg(shape, 0)
+    const blank = '\u2007'.repeat(Math.max(1, Math.round(shape.w / 7.5)))
+    return (
+      <Box key={`u-${key}`} position="relative" flexShrink={0}>
+        {pic(source, wordsOf(source).join('\n'))}
+        <Box position="absolute" top={0} left={0} right={0} bottom={0} flexDirection="column" alignItems="center" justifyContent="center">
+          <Button key={key} plain onPress={press}>
+            {Array.from({ length: rows1 }, () => blank).join('\n')}
+          </Button>
+        </Box>
+      </Box>
+    )
+  }
+  const moveFn = (fn: (x: Desk) => Desk) => () => on.set(x => ({ ...fn(x), hint: '' }))
+  const pb = (key: string, s: string, k: Pb, press: () => Promise<void>) => unit(key, pbtn(s, k), press)
+  const pbMove = (key: string, s: string, k: Pb, fn: (x: Desk) => Desk) => pb(key, s, k, moveFn(fn))
+  const pbAct = (key: string, s: string, text1: string, after: (x: Desk) => Desk = x => x, k: Pb = '') => pb(key, s, k, () => on.say(d.open || key, text1, after))
+  // a press that cannot act yet: it says what is missing and sends nothing
+  const pbMissing = (key: string, s: string, why: string, k: Pb = '') => pb(key, s, k, () => on.set(x => ({ ...x, hint: why })))
+  const off = (s: string, key: string) => P(pbtn(s, 'off'), key)
+  const rowOf = (key: string, xs: unknown[], gap = 1) => (
+    <Box key={key} flexDirection="row" flexWrap="wrap" gap={gap} alignItems="center">
+      {xs}
+    </Box>
+  )
+  const small = (s: string, tok: Tok = 'fg', rem = 0.85) => text([[s, sans(rem, tok)]], W, 1.55)
+  const more = (k: number, how: 'chat' | 'link' = 'chat', rem = 0.8): Blk => (k > 0 ? line(how === 'chat' ? `${k} more in the chat` : `${k} more ›`, sans(rem, how === 'chat' ? 'muted' : 'accent'), W, 1.5) : empty())
+  const said = (key: string): Blk => {
+    const s = d.said[key]
+    if (!s) return empty()
+    const first = s.text.split('\n')[0]
+    return small(s.how === 'filled' ? `✓ in your message box, for you to send: ${first}` : s.how === 'sending' ? `sending: ${first}` : `✓ sent at ${s.at}: ${first}`, 'muted', 0.8)
+  }
+  const hint = d.hint ? small(d.hint, 'warn', 0.8) : empty()
+  // a line of a box, its leading ticket or step, by its reference and name, in bold as the design draws it
+  const bolded = (l: string, names: string[]): Run[] => {
+    const hit = names.filter(nm => nm.trim() && l.startsWith(nm)).sort((a, b) => b.length - a.length)[0]
+    return hit ? [[hit, sans(0.8, 'fg', 700)], [l.slice(hit.length), sans(0.8)]] : [[l, sans(0.8)]]
+  }
+  const scope = () => text([[`${c.name ? `DevAgent ${c.name}` : 'DevAgent'} · lanes `, mono(0.74, 'accent')], ...c.lanes.flatMap((l, i): Run[] => [[l, mono(0.74, 'accent', 600)], [i < c.lanes.length - 1 ? ', ' : '', mono(0.74, 'accent')]]), [' · its tickets, plus what reaches every lane (a stand-in, a known limit, a repeated class)', mono(0.74, 'accent')]], W, 1.5)
+  // two boxes of one height, side by side (.cols2.eq), or one above the other where narrow
+  // the design's tables need 620px (.mock), so two tables sit side by side only where both have it
+  const pairs = (a: (w: number) => Blk, b: (w: number) => Blk, eq = true, fr = [1, 1], least = 640): Blk => {
+    if (!wide || W < least) return col([a(W), b(W)], 12, W)
+    const gap = 18
+    const total = fr[0] + fr[1]
+    const wa = ((W - gap) * fr[0]) / total, wb = ((W - gap) * fr[1]) / total
+    const A = a(wa), B = b(wb)
+    if (!eq) return row([fixed(A, wa), fixed(B, wb)], gap)
+    return row([fixed(A, wa), fixed(B, wb)], gap)
+  }
+  const eqBoxes = (items: { title: string; lines: Run[][]; warm?: boolean; more?: string }[], fr: number[]): Blk => {
+    const gap = wide ? (items.length > 2 ? 8 : 18) : 12
+    const inner = (it: (typeof items)[number], w: number) => col([h4(it.title, w), it.lines.length ? ovl(it.lines, w, it.more) : line('nothing just now', sans(0.8, 'muted'), w)], 0, w)
+    if (!wide) return col(items.map(it => boxed(w => inner(it, w), W, it.warm)), gap, W)
+    const total = fr.reduce((a, b) => a + b, 0)
+    const ws = fr.map(f => ((W - gap * (fr.length - 1)) * f) / total)
+    const hs = items.map((it, i) => inner(it, ws[i] - 26).h)
+    const H = Math.max(...hs)
+    return row(items.map((it, i) => boxed(w => fixed(inner(it, w), w, H), ws[i], it.warm)), gap)
+  }
+
+  // the window: its bar, and the tab bar on every view
+  const bar = P(wbar(['ViD · DevAgent console', c.name, c.login].filter(Boolean).join(' · '), W + 38), 'bar')
+  const tabs = (
+    <Box key="tabs" flexDirection="column">
+      <Box flexDirection="row" flexWrap="wrap" gap={0}>
+        {tabsOf(c).map(([k, label1]) => {
+          const isOn = k === tabNow
+          return unit(`tab-${k}`, tab(label1, isOn), () => on.set(x => ({ ...x, tab: k, open: '', finding: false, addOpen: false, hint: '' })))
+        })}
+      </Box>
+      {P(rule(W), 'tabline')}
+    </Box>
+  )
+
+  // 1. DevAgent <name>
+  function devagentView(): unknown[] {
+    const nc = notesChip(c)
+    const right = col([line(`as of ${asOf(c.written)}`, mono(0.74, 'muted'), 400, 1.5), nchip(nc.words, nc.warm)], 6)
+    const leftW = wide ? W - right.w - 12 : W
+    const left = col([
+      line(c.name ? `DevAgent ${c.name}` : 'DevAgent', font('h', 1.25, 'fg', 600), leftW, 1.3),
+      text([['lanes ', mono(0.74, 'accent')], ...c.lanes.flatMap((l, i): Run[] => [[l, mono(0.74, 'accent', 600)], [i < c.lanes.length - 2 ? ', ' : i === c.lanes.length - 2 ? ' and ' : '', mono(0.74, 'accent')]]), [' · kept by ', mono(0.74, 'accent')], [c.keeps, mono(0.74, 'accent', 600)], [` · ${c.project}, stage ${c.stage}`, mono(0.74, 'accent')]], leftW, 1.5),
+      c.about ? text([[c.about, sans(1)]], leftW, 1.55) : empty(),
+    ], 2, leftW)
+    const head = wide ? row([fixed(left, leftW), right], 12) : col([left, right], 8, W)
+    const tk = ticketCards(c, most(8, lean))
+    const tickNames = c.tickets.map(t => `#${t.ticket} ${t.step} ${t.title.split(':')[0]}`)
+    // a done rung says its record as the design does: Tests · 4c2e, Untouched ✓, Fault · caught
+    const RUNG: Record<number, string> = { 2: 'Tests', 5: 'Untouched', 7: 'Fault' }
+    const rungWords = (r: Console['tickets'][number]['rungs'][number], i: number) => (!r.note ? r.name : r.note === '✓' ? `${(r.done && RUNG[i]) || r.name} ✓` : `${(r.done && RUNG[i]) || r.name} · ${r.note}`)
+    const cardB = (t: Console['tickets'][number]) => {
+      const cur = t.state !== 'merged'
+      const st = col([
+        row([col([line(`${t.step} · ticket #${t.ticket}${t.pr ? ` · PR #${t.pr}` : ''}`, font('m', 0.7, 'muted', 400, { up: true, ls: 0.05 }), W - 140, 1.4), text([[t.title, font('h', 1.05, 'fg', 700)]], W - 140, 1.35)], 1), tagp(t.state, !cur)], 10, 'start', W - 30, 'between'),
+        empty(1, 4),
+        strip(t.rungs.map((r, i) => ({ s: rungWords(r, i), state: r.done ? 'ok' : r.now ? 'now' : '' })), W - 30, 11),
+        t.facts ? text([[t.facts, sans(0.8)]], W - 30, 1.5) : empty(),
+      ], 4, W - 30)
+      return framed(st, { pad: [12, 14, 12, 14], rad: 9, stroke: cur ? 'accent' : 'line', fill: 'panel', w: W, ...(cur ? { ring: 'accent' as Tok } : {}) })
+    }
+    const agents = c.agents.slice(0, most(5, lean)), runs = c.runs.slice(0, most(5, lean))
+    const log = c.log.slice(0, most(8, lean)), qs = c.questions.slice(0, most(5, lean)), notes = c.standIns.slice(0, most(6, lean))
+    const tables = pairs(
+      w => col([dsec('Agents started', w), table(['Agent', 'Ticket', 'Job', 'Min', 'Outcome'], agents.map(a => ({ cells: [[[a.agent, mono(0.8 * 0.86)]], [[`#${a.ticket}`, sans(0.8)]], [[a.job, sans(0.8)]], [[a.min, sans(0.8)]], [[a.outcome, sans(0.8, a.min === 'running' ? 'muted' : 'fg')]]] })), [1.4, 0.8, 1.8, 0.7, 1.4], w), more(c.agents.length - agents.length)], 0, w),
+      w => col([dsec('Reported runs', w), table(['Report', 'Kind', 'Min', 'Result'], runs.map(r => ({ cells: [[[r.report, mono(0.8 * 0.86)]], [[r.kind, sans(0.8)]], [[r.min, sans(0.8)]], [[r.result, sans(0.8)]]] })), [1.5, 1.4, 0.6, 1.4], w), more(c.runs.length - runs.length)], 0, w),
+      false, [1.3, 1], 1120,
+    )
+    const logq = pairs(
+      w => col([dsec('Log', w), donel(byDay(log).map(g => ({ day: g.day, items: g.items.map(e => ({ t: e.time, s: e.text })) })), c.logMore + c.log.length - log.length > 0 ? `${c.logMore + c.log.length - log.length} more ›` : '', w)], 0, w),
+      w => col([
+        dsec('Questions posted', w),
+        col(qs.map(q => { const p = pill2(q.state, q.state === 'waiting'); return row([p, text([[`#${q.ticket} · ${q.role} `, sans(0.84, 'fg', 700)], [q.text, sans(0.84)]], w - p.w - 6, 1.5)], 6) }), 7, w),
+        c.questionsMore + c.questions.length - qs.length > 0 ? line(`${c.questionsMore + c.questions.length - qs.length} more ›`, sans(0.84, 'accent'), w, 1.5) : empty(),
+        empty(1, 6),
+        text([['A question the work went on from with a default is also a decision: its review lives in Decisions.', sans(1)]], w, 1.55),
+      ], 7, w),
+      false, [1.3, 1],
+    )
+    const stand = col([
+      dsec('Stand-in notes and workarounds', W),
+      col(notes.map(s => { const t = tagd(s.kind, s.kind !== 'stand-in'); return row([t, text([[s.text, sans(0.84)]], W - t.w - 6, 1.5)], 6) }), 7, W),
+      notes.length ? empty() : line('none', sans(0.84, 'muted'), W),
+      more(c.standIns.length - notes.length),
+    ], 0, W)
+    const tiles1 = [
+      P(tile('Tickets held', String(c.counts.held), `${c.counts.open} open`), 'tile-Tickets held'),
+      P(tile('Merged', String(c.counts.merged), `of ${c.counts.mergedOf}`), 'tile-Merged'),
+      P(tile('Agents started', String(c.counts.agents), ''), 'tile-Agents started'),
+      P(tile('Reported runs', String(c.counts.runs), `~${c.counts.testMinutes} test min`), 'tile-Reported runs'),
+      P(tile('Questions', String(c.counts.questions), `${c.counts.answered} answered`), 'tile-Questions'),
+      P(tile('Lost runs', String(c.counts.lost), ''), 'tile-Lost runs'),
+      newTile(),
+    ]
+    return [
+      P(head, 'dhead'),
+      rowOf('counts', tiles1),
+      P(eqBoxes([{ title: 'Happening now', lines: c.now.slice(0, most(8, lean)).map(l => bolded(l, tickNames)) }, { title: 'Expected next', lines: c.next.slice(0, most(8, lean)).map(l => bolded(l, tickNames)) }], [1, 1]), 'boxes'),
+      P(col([dsec('The tickets, from the dev side', W), text([['Each strip is DevAgent’s own order for a ticket: claim, environment, tests first, a run before the product, the builder, the tests-untouched check, the head run, the planted fault, the grade, the ask, the merge.', sans(1)]], W, 1.55)], 4, W), 'tickets-h'),
+      ...tk.map(t => P(cardB(t), `ticket-${t.ticket}`)),
+      c.tickets.length > tk.length ? P(more(c.tickets.length - tk.length), 'tickets-more') : null,
+      P(tables, 'tables'),
+      P(logq, 'logq'),
+      P(stand, 'standIns'),
+    ]
+  }
+  // New for you, the tile on the accent tint that opens Today
+  function newTile(): unknown {
+    return unit('tile-today', tile('New for you', String(c.counts.newForYou), 'Today ›', 'mine'), moveFn(x => ({ ...x, tab: 'today', open: '', finding: false })), 3)
+  }
+
+  // a table's columns, the panel's Buttons in the first ones and the rest one picture
+  const checkedWords = (k: ConsCard) => (k.checkedState === 'none' || !k.checked ? 'none' : k.checked)
+  const cellB = (s: string, w: number, f: Font = sans(0.8)) => framed(text([[s, f]], w - 16, 1.5), { pad: [6, 8, 6, 8], w })
+  const flagCell = (k: ConsCard, w: number) => framed(k.flags.length ? flRow(flagWords(k), w - 16, 2) : line('none', sans(0.8, 'muted'), w - 16), { pad: [6, 8, 6, 8], w })
+  const restOf = (k: ConsCard, cols1: [string, number][], dim: boolean) => {
+    const b = row(cols1.map(([what, w]) => (what === 'flags' ? flagCell(k, w) : cellB(what === 'family' ? famWord(k.family) : what === 'module' ? k.module : what === 'who' ? k.who : what === 'size' ? k.size : checkedWords(k), w, what === 'size' ? font('m', 0.8 * 0.86) : sans(0.8)))), 0)
+    return dim ? fade(b, 0.62) : b
+  }
+  // a row's decision: its id in mono (a dot when new), its words under it, the whole cell pressed to open it
+  const openRow = (k: ConsCard, dim: boolean, w: number) => {
+    const idB = row([line(k.id, mono(0.8 * 0.86), w - 30, 1.5), ...(k.isNew ? [down(dot(3.5, 'accent'), 6)] : [])], 5)
+    const cell = framed(col([idB, text([[k.what, sans(0.8)]], w - 16, 1.5)], 0, w - 16), { pad: [6, 8, 6, 8], w })
+    return unit(`row-${k.id}`, dim ? fade(cell, 0.62) : cell, moveFn(x => ({ ...x, open: k.id, from: tabNow, finding: false, addOpen: false })), Math.max(1, Math.round(cell.h / 20)))
+  }
+  const decisionW = (fixedW: number) => Math.max(160, W - fixedW)
+  const headRow = (lead: [string, number][], rest: [string, number][]) => {
+    const fixedW = lead.reduce((a, [, w]) => a + w, 0) + rest.reduce((a, [, w]) => a + w, 0)
+    const cells = [...lead, ['Decision', Math.max(120, W - fixedW)] as [string, number], ...rest]
+    return table(cells.map(([s]) => s), [], cells.map(([, w]) => w), cells.reduce((a, [, w]) => a + w, 0))
+  }
+
+  // 2. Today
+  function todayView(): unknown[] {
+    const hrs = hoursOf(c, d)
+    const cut = today(c, d)
+    const fit = cut.fit.slice(0, most(cut.fit.length, lean))
+    const dim = lean > 0 ? cut.dim.slice(0, most(5, lean - 1)) : cut.dim
+    const REST: [string, number][] = [['Why check', 160], ['Family', 92], ['Module', 86], ['Size', 58], ['Checked', 84]]
+    const restKeys: [string, number][] = REST.map(([s, w]) => [s === 'Why check' ? 'flags' : s.toLowerCase(), w])
+    const trow = (k: ConsCard, nth: number, dimmed: boolean) => {
+      const rank = fade(cellB(String(nth), 28), dimmed ? 0.62 : 1)
+      const inner = wide ? (
+        <Box key={`trow-${k.id}`} flexDirection="row">
+          {P(rank)}
+          {openRow(k, dimmed, decisionW(28 + REST.reduce((a, [, w]) => a + w, 0)))}
+          {P(restOf(k, restKeys, dimmed))}
+        </Box>
+      ) : (
+        <Box key={`trow-${k.id}`} flexDirection="column">
+          {openRow(k, dimmed, W)}
+          {P(fade(col([k.flags.length ? flRow(flagWords(k), W) : empty(), line(`${nth} · ${famWord(k.family)} · ${k.module} · ${k.size} · ${checkedWords(k)}`, sans(0.76, 'muted'), W)], 3, W), dimmed ? 0.62 : 1))}
+        </Box>
+      )
+      return (
+        <Box key={dimmed ? `dim-${k.id}` : `fit-${k.id}`} flexDirection="column">
+          {inner}
+          {P(rule(W))}
+        </Box>
+      )
+    }
+    const hoursChip = unit('hours', filterChip('I have', `${hrs} hours`), moveFn(x => ({ ...x, hoursOpen: !x.hoursOpen })))
+    return [
+      P(scope(), 'scope'),
+      rowOf('today-chips', [hoursChip, P(filterChip('lanes', c.lanes.join(', ')), 'lanes'), P(filterChip('new since I last checked', String(c.counts.newForYou)), 'new-since')]),
+      d.hoursOpen ? (
+        <Box key="hours-box" flexDirection="column">
+          <Input key="hours-words" rows={1} value={String(hrs)} placeholder="Hours, such as 3" submitLabel="Use these hours" onSubmit={(v: string) => {
+            const h1 = Number(String(v).trim().replace(',', '.'))
+            return on.set(x => (Number.isFinite(h1) && h1 > 0 && h1 <= 1000 ? { ...x, hours: h1, hoursOpen: false, hoursWrong: false } : { ...x, hoursWrong: true }))
+          }} />
+          {d.hoursWrong ? P(small('A number of hours, such as 3 or 1.5.', 'warn', 0.8)) : null}
+        </Box>
+      ) : null,
+      wide ? P(headRow([['#', 28]], REST), 'today-head') : null,
+      ...fit.map((k, i) => trow(k, i + 1, false)),
+      fit.length < cut.fit.length ? P(more(cut.fit.length - fit.length), 'fit-more') : null,
+      P(framed(line(`fits your ${hrs} hours ↑ · below, for when there is more time`, mono(0.7, 'accent'), W - 16, 1.4), { pad: [3, 8, 3, 8], bottom: ['accent', 2], w: W }), 'cut'),
+      ...dim.map((k, i) => trow(k, cut.fit.length + i + 1, true)),
+      cut.fit.length + cut.dim.length ? null : P(small('Nothing in this DevAgent’s scope just now.', 'muted')),
+      P(small('Today is Decisions with one filter already set: this DevAgent’s tickets, plus what reaches every lane, ranked by flag and cut at your hours. A press on a row opens the decision.', 'muted'), 'cap'),
+    ]
+  }
+
+  // 3. Decisions
+  function decisionsView(): unknown[] {
+    const pg = pageOf(c, d)
+    const rows = pg.rows.slice(0, most(pg.rows.length, lean))
+    const REST: [string, number][] = [['Flags', 140], ['Family', 92], ['Module', 84], ['Who', 96], ['Size', 58], ['Checked', 80]]
+    const restKeys: [string, number][] = REST.map(([s, w]) => [s === 'Flags' ? 'flags' : s.toLowerCase(), w])
+    const ticked = d.ticks
+    const tick = (k: ConsCard) => {
+      const is = ticked.includes(k.id)
+      return unit(`tick-${k.id}`, framed(line(is ? '☑' : '☐', sans(1, is ? 'accent' : 'muted'), 30, 1.5), { pad: [6, 7, 6, 7] }), () => on.set(x => ({ ...x, ticks: is ? x.ticks.filter(t => t !== k.id) : [...x.ticks, k.id] })))
+    }
+    const drow = (k: ConsCard) => (
+      <Box key={`drow-${k.id}`} flexDirection="column">
+        {wide ? (
+          <Box flexDirection="row">
+            {tick(k)}
+            {openRow(k, false, decisionW(30 + REST.reduce((a, [, w]) => a + w, 0)))}
+            {P(restOf(k, restKeys, false))}
+          </Box>
+        ) : (
+          <Box flexDirection="row">
+            {tick(k)}
+            <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+              {openRow(k, false, W - 40)}
+              {P(col([k.flags.length ? flRow(flagWords(k), W - 40) : empty(), line(`${famWord(k.family)} · ${k.module} · ${k.who} · ${k.size} · ${checkedWords(k)}`, sans(0.76, 'muted'), W - 40)], 3, W - 40))}
+            </Box>
+          </Box>
+        )}
+        {P(rule(W))}
+      </Box>
+    )
+    // .bulk: the accent bar with its count and its three buttons, drawn in pieces that join, each button its own press
+    const bulkBar = () => {
+      const BH = 38
+      const count = barSeg(line(`${ticked.length} selected`, sans(0.84, 'fg', 700), 300, 1.5), BH, 'first', [0, 8, 0, 10])
+      const seg = (key: string, s: string, press: () => Promise<void>) => unit(key, barSeg(pbtn(s), BH, 'mid', [0, 4, 0, 4]), press)
+      const none = () => on.set(x => ({ ...x, hint: 'Tick a decision first.' }))
+      const used = count.w + ['Log fine', 'Log doubt', 'Clear'].reduce((a, s) => a + barSeg(pbtn(s), BH, 'mid', [0, 4, 0, 4]).w, 0)
+      return (
+        <Box key="bulk" flexDirection="row">
+          {P(count, 'bulk-count')}
+          {seg('log-fine', 'Log fine', ticked.length ? () => on.say('bulk', checkLine('fine', ticked, ''), x => ({ ...x, ticks: [] })) : none)}
+          {seg('log-doubt', 'Log doubt', ticked.length ? () => on.say('bulk', checkLine('doubt', ticked, ''), x => ({ ...x, ticks: [] })) : none)}
+          {seg('clear', 'Clear', moveFn(x => ({ ...x, ticks: [] })))}
+          {P(barSeg(empty(Math.max(8, W - used - 8), 1), BH, 'last', [0, 0, 0, 0]), 'bulk-end')}
+        </Box>
+      )
+    }
+    const sel = (key: string, lab: string, value: string, options: [string, string][], set: (v: string) => (x: Desk) => Desk) => (
+      <Box key={`fb-${key}`} flexDirection="column" gap={0}>
+        {P(line(lab, label(0.68, 'muted', 0.04), 200, 1.4))}
+        <Select key={key} value={value} options={options.map(([v, l]) => ({ value: v, label: l }))} onSelect={(v: string) => on.set(x => ({ ...set(String(v))(x), page: 0, hint: '' }))} />
+      </Box>
+    )
+    return [
+      P(scope(), 'scope'),
+      rowOf('presets', PRESETS.map(([key, w]) => unit(`preset-${key}`, pre(w, d.preset === key), moveFn(x => ({ ...x, preset: key, page: 0 })))), 1),
+      <Box key="fbar" flexDirection="row" flexWrap="wrap" gap={2} alignItems="flex-end">
+        {sel('family', 'Family', d.family || 'any', [['any', 'any'], ...FAMILIES.map(f => [f, famWord(f)] as [string, string])], v => x => ({ ...x, family: v === 'any' ? '' : v }))}
+        {sel('flag', 'Flag', d.flag ? String(d.flag) : 'any', [['any', 'any'], ...Object.keys(FLAG_WORDS).map(k => [k, `${k} ${FLAG_WORDS[Number(k)]}`] as [string, string])], v => x => ({ ...x, flag: v === 'any' ? 0 : Number(v) }))}
+        {sel('module', 'Module', d.module || 'any', [['any', 'any'], ...modulesOf(c).map(m => [m, m] as [string, string])], v => x => ({ ...x, module: v === 'any' ? '' : v }))}
+        {sel('size', 'Size', d.size || 'any', [['any', 'any'], ...SIZES.map(s => [s, s] as [string, string])], v => x => ({ ...x, size: v === 'any' ? '' : v }))}
+        <Box key="fb-search" flexDirection="column" gap={0} flexGrow={1}>
+          {P(line('Search', label(0.68, 'muted', 0.04), 200, 1.4))}
+          <Input key="search" rows={1} value={d.search} placeholder="words or an id, e.g. D-112" onInput={(v: string) => on.set(x => ({ ...x, search: String(v), page: 0 }))} onSubmit={(v: string) => on.set(x => ({ ...x, search: String(v), page: 0 }))} />
+        </Box>
+      </Box>,
+      P(text([[`${pg.shown} of ${c.cards.length}`, sans(0.78, 'muted')], [' · sorted by strongest flag, then your modules, then newest', sans(0.78, 'muted')]], W, 1.5), 'count'),
+      bulkBar(),
+      d.hint ? P(hint, 'hint') : null,
+      d.said.bulk ? P(said('bulk')) : null,
+      wide ? P(headRow([['', 30]], REST), 'dec-head') : null,
+      ...rows.map(drow),
+      rows.length < pg.rows.length ? P(more(pg.rows.length - rows.length), 'rows-more') : null,
+      pg.shown ? null : P(small('No decision matches these filters. Clear one to see more.', 'muted'), 'empty'),
+      pg.pages > 1 ? rowOf('pages', [pg.page > 0 ? pbMove('page-prev', '‹ Previous 25', '', x => ({ ...x, page: pg.page - 1 })) : null, P(line(`page ${pg.page + 1} of ${pg.pages}`, sans(0.78, 'muted'), 200, 1.5)), pg.page < pg.pages - 1 ? pbMove('page-next', 'Next 25 ›', '', x => ({ ...x, page: pg.page + 1 })) : null]) : null,
+    ]
+  }
+
+  // A decision, opened from its row
+  function decisionPage(k: ConsCard): unknown[] {
+    const note = d.note[k.id] ?? ''
+    const decision = d.decision[k.id] ?? ''
+    const trace = k.trace.slice(0, most(12, lean))
+    const two = W >= 640
+    const gap = 18
+    const lw = two ? ((W - gap) * 1.3) / 2.3 : W, rw = two ? W - gap - lw : W
+    const left = col([
+      kv([['why', k.why], ['binds', k.binds], ['held by', k.held], ['undo', k.undo], ['moved', k.moved], ['struggle', k.struggle]], lw),
+      empty(1, 12),
+      boxed(w => col([h4(`For a${/^[aeiou]/.test(famWord(k.family)) ? 'n' : ''} ${famWord(k.family)} decision, ask:`, w), k.questions.length ? table([], k.questions.slice(0, most(8, lean)).map(q => ({ cells: [[[q.q, sans(0.8)]], [[q.a || 'not found', sans(0.8, q.a === 'not found' || !q.a ? 'warn' : 'muted')]]] })), [1.2, 1], w) : line('none for this family', sans(0.8, 'muted'), w)], 0, w), lw),
+    ], 0, lw)
+    const right = col([
+      boxed(w => col([h4('Where it came from, and what builds on it', w), k.trace.length ? chain(trace, w) : line('missing', mono(0.74, 'warn'), w, 1.6), more(k.trace.length - trace.length, 'chat', 0.74)], 0, w), rw),
+      empty(1, 12),
+      flow([tile('Rows', String(k.reach.rows), `${k.reach.onStandIn} on a stand-in`), tile('Merged on it', String(k.reach.merged), ''), tile('Steps to come', String(k.reach.toCome), ''), tile('Modules depend', String(k.reach.modules), '')], rw, 8, 8),
+    ], 0, rw)
+    const decideOn = auto && k.decide.ok
+    const fieldLabel = (bold: string, rest: string) => P(text([[bold + ' ', sans(0.8, 'fg', 600)], [rest, sans(0.8)]], W, 1.5))
+    const sub = [cap1(famWord(k.family)), k.id, k.who ? `decided by ${k.who}` : '', k.when, k.checkedState === 'none' ? 'not checked' : k.checked].filter(Boolean).join(' · ')
+    return [
+      rowOf('backrow', [pbMove('back', '‹ Back to the list', '', x => ({ ...x, open: '', finding: false, tab: x.from || x.tab })), P(line(sub, sans(1), W - 160, 1.5))]),
+      P(text([[k.what, font('h', 1.25, 'fg', 600)]], W, 1.3), 'dtitle'),
+      k.flags.length ? P(flRow(flagWords(k), W), 'flrow') : null,
+      P(two ? row([fixed(left, lw), fixed(right, rw)], gap) : col([left, right], 18, W), 'side'),
+      decideOn ? fieldLabel('Your decision', `what, and why; it goes to DevAgent ${c.name}`) : fieldLabel('A note, or a question', 'optional for Fine and Doubt; your question for Ask'),
+      <Input key={`note-${k.id}`} rows={2} value={note} placeholder="In your own words" onInput={(v: string) => on.set(x => ({ ...x, note: { ...x.note, [k.id]: String(v) } }))} onSubmit={(v: string) => on.set(x => ({ ...x, note: { ...x.note, [k.id]: String(v) } }))} />,
+      rowOf('btnrow', [
+        pbAct('fine', 'Fine', checkLine('fine', [k.id], note), x => ({ ...x, note: { ...x.note, [k.id]: '' } })),
+        pbAct('doubt', 'Doubt', checkLine('doubt', [k.id], note), x => ({ ...x, note: { ...x.note, [k.id]: '' } })),
+        note.trim() ? pbAct('ask', 'Ask', askLine(k.id, note), x => ({ ...x, note: { ...x.note, [k.id]: '' } })) : pbMissing('ask', 'Ask', 'Write your question in the box first, then press Ask.'),
+        pbAct('probe', 'Probe', probeLine(k.id)),
+        !auto ? null : decideOn ? decideButton(k, note, 'warm', true) : off(`Decide · not here: ${k.decide.why || 'not an open ticket of your own DevAgent'}`, 'decide-off'),
+        pbMove('raise', 'Raise a finding', decideOn ? '' : 'warm', x => ({ ...x, finding: true, addOpen: false })),
+      ]),
+      d.hint ? P(hint, 'hint') : null,
+      d.said[k.id] && !carried(k, d.said[k.id].text) ? P(said(k.id), 'said') : null,
+      ...posted(k),
+      P(small('Fine and Doubt log your check with the note. Ask sends your question to your Claude, which answers from the spec, the tickets and the code. Probe starts an experiment in the chat. Decide is offered only on an open ticket your own DevAgent holds. Raise a finding opens the form.', 'muted'), 'cap'),
+    ]
+  }
+
+  // The engineer's decisions posted on the card's ticket, the newest five, and the DevAgent's reply once it took one (DR-4)
+  function posted(k: ConsCard): unknown[] {
+    const shown = k.decisions.slice(0, most(5, lean))
+    const pr = prOf(k)
+    return [
+      ...shown.map((x, i) =>
+        P(
+          pairs(
+            w => boxed(v => col([h4(pr ? `Posted on PR #${pr}` : 'Posted on the ticket', v), chain([`EN: decision ${x.key}`, x.text, `by: ${x.by}`], v)], 0, v), w),
+            w => (x.reply === 'taken' ? boxed(v => col([h4(`DevAgent ${c.name} replied`, v), chain([`DM: taken "EN: decision ${x.key}"`], v), text([[`At the merge, ViD records it in DECISIONS.md; it shows in Decisions with “decided by ${x.by}”, open to anyone’s check.`, sans(1)]], v, 1.55)], 6, v), w) : empty()),
+          ),
+          `posted-${i}`,
+        ),
+      ),
+      k.decisions.length > shown.length ? P(more(k.decisions.length - shown.length), 'posted-more') : null,
+    ]
+  }
+
+  // Decide sends its line only with a decision that says what and why; pressed without one, it says so and sends nothing
+  function decideButton(k: ConsCard, decision: string, kind: Pb, fromNote = false): unknown {
+    return decidable(decision) ? pbAct('decide', 'Decide', decideLine(k.id, decision), x => (fromNote ? { ...x, note: { ...x.note, [k.id]: '' } } : { ...x, decision: { ...x.decision, [k.id]: '' } }), kind) : pbMissing('decide', 'Decide', 'Write the decision first, as: what you decide | why: the reason.', kind)
+  }
+
+  // A finding, opened from the decision's Raise
+  function findingPage(k: ConsCard): unknown[] {
+    const picks: Yes[] = d.who[k.id] ?? ['', '', '', '']
+    const route = routeOf(picks)
+    const f = fieldsFor(c, d, k)
+    const form = c.form && c.form.id === k.id ? c.form : null
+    const edit = (patch: Partial<ConsFields>) => (x: Desk) => ({ ...x, edits: { ...x.edits, [k.id]: { ...(x.edits[k.id] ?? {}), ...patch } } })
+    const mark = (field: keyof ConsFields): Blk => {
+      const m = markOf(c, k.id, field)
+      if (!m) return empty()
+      return line(m.ok ? '✓' : `✗ ${m.why}`, sans(0.76, m.ok ? 'ok' : 'warn'), W, 1.5)
+    }
+    const markP = (field: keyof ConsFields, key: string) => (markOf(c, k.id, field) ? P(mark(field), key) : null)
+    const stage = f.stage || c.board?.counts.stage || c.stage
+    const lbl = (s: string) => P(line(s, label(0.7, 'muted', 0.04), 200, 1.4))
+    const fw = wide ? (W - 24) / 2 : W
+    const textField = (field: 'saw' | 'promise' | 'breaksIf' | 'proposal', bold: string, help: string) => (
+      <Box key={`fld-${field}`} flexDirection="column" gap={0} {...(wide ? { width: Math.floor(fw / 8) } : {})} flexGrow={1} flexShrink={1}>
+        {P(text([[bold + ' ', sans(0.8, 'fg', 600)], [help, sans(0.8)]], fw, 1.5))}
+        <Input key={`field-${field}`} rows={2} value={f[field]} placeholder="In your own words" onInput={(v: string) => on.set(edit({ [field]: String(v) }))} onSubmit={(v: string) => on.set(edit({ [field]: String(v) }))} />
+        {markP(field, `mark-${field}`)}
+      </Box>
+    )
+    const strip1 = form ? row([stepx('drafted', form.state === 'drafted' || form.state === 'checked' ? 'ok' : ''), stepx('checked', form.state === 'checked' ? 'ok' : ''), stepx(`${form.toFix} field${form.toFix === 1 ? '' : 's'} to fix`, form.toFix ? 'on' : 'ok')], 6) : row([stepx('new', '')], 6)
+    const stripAlt = form ? `The form: drafted, ${form.state === 'checked' ? 'checked' : 'not checked'}, ${form.toFix} field${form.toFix === 1 ? '' : 's'} to fix` : 'The form: new'
+    const about = Array.from(new Set([k.id, ...(form ? form.fields.about : []), ...f.about]))
+    const open = openable(c, d, k)
+    const decideHere = route.decide && auto
+    const yesNo = (i: number, v: 'yes' | 'no') => pbMove(`t${i + 1}-${v}`, v, picks[i] === v ? 'on2' : '', x => ({ ...x, who: { ...x.who, [k.id]: picks.map((p, j) => (j === i ? v : p)) as Yes[] } }))
+    const who = [
+      P(text([['Who decides this? ', sans(0.86, 'fg', 600)], ['the decision rights: the first "yes" decides', sans(0.86, 'muted')]], W, 1.5), 'whoh'),
+      ...TESTS.map((t, i) => (
+        <Box key={`whor-${i}`} flexDirection="column">
+          <Box flexDirection="row" flexWrap="wrap" gap={1} alignItems="center">
+            {P(text([[t, sans(0.82)]], wide ? W - 130 : W, 1.5))}
+            {yesNo(i, 'yes')}
+            {yesNo(i, 'no')}
+          </Box>
+          {P(rule(W, 'line', 1, '3 3'))}
+        </Box>
+      )),
+      P(text([[route.line, sans(0.82, 'fg', 600)]], W, 1.5), 'route'),
+      decideHere && k.decide.ok ? <Input key={`decision-${k.id}`} rows={2} value={d.decision[k.id] ?? ''} placeholder="What, then | why: the reason" onInput={(v: string) => on.set(x => ({ ...x, decision: { ...x.decision, [k.id]: String(v) } }))} onSubmit={(v: string) => on.set(x => ({ ...x, decision: { ...x.decision, [k.id]: String(v) } }))} /> : null,
+      decideHere && k.decide.ok ? rowOf('decide-row', [decideButton(k, d.decision[k.id] ?? '', 'warm')]) : decideHere ? rowOf('decide-row', [off(`Decide · not here: ${k.decide.why || 'not an open ticket of your own DevAgent'}`, 'decide-off')]) : null,
+    ]
+    const evidenceChip = () => {
+      const p = k.probes.find(x => probeValue(x) === f.evidence)
+      return P(chipx(p ? probeWords(p) : f.evidence || (k.probes.length ? 'none chosen' : 'none yet: a probe on a log, from the chat')), 'evidence')
+    }
+    const formBody = decideHere && k.decide.ok ? [] : [
+      <Box key="state" flexDirection="row">{pic(svg(strip1, 0), stripAlt)}</Box>,
+      rowOf('kindrow', [lbl('Kind'), ...KINDS.map(x => pbMove(`kind-${x}`, x, f.kind === x ? 'on2' : '', edit({ kind: x }))), markP('kind', 'mark-kind'), lbl('Stage'), pbMove(`stage-${stage}`, stage, f.stage === stage ? 'on2' : '', edit({ stage })), lbl('Hold'), pbMove('hold-no', 'no', f.hold === 'no' ? 'on2' : '', edit({ hold: 'no' })), pbMove('hold-ask', `ask for stage ${stage}`, f.hold === `asked for stage ${stage}` ? 'on2' : '', edit({ hold: `asked for stage ${stage}` })), markP('hold', 'mark-hold')]),
+      <Box key="ff" flexDirection={wide ? 'row' : 'column'} flexWrap="wrap" gap={2}>
+        {textField('saw', 'What you saw', 'in your own words')}
+        {textField('promise', 'Promise', 'what it must do, in product words')}
+        {textField('breaksIf', 'Breaks if', 'the harm, in product words')}
+        {f.kind === 'decision' ? textField('proposal', 'Proposal', 'for a decision: the change you propose') : null}
+      </Box>,
+      rowOf('about', [lbl('About'), ...about.map(a => unit(`about-${a}`, f.about.includes(a) ? chipx(a) : fade(chipx(a), 0.55), moveFn(edit({ about: f.about.includes(a) ? f.about.filter(y => y !== a) : [...f.about, a] })))), pbMove('about-add', '+ add', '', x => ({ ...x, addOpen: !x.addOpen })), markP('about', 'mark-about')]),
+      d.addOpen ? <Input key="about-new" rows={1} value="" placeholder="an id, such as D-020, ROW-33 or ticket #41" submitLabel="Add" onSubmit={(v: string) => on.set(x => ({ ...edit({ about: String(v).trim() && !f.about.includes(String(v).trim()) ? [...f.about, String(v).trim()] : f.about })(x), addOpen: false }))} /> : null,
+      rowOf('evidence-row', [lbl('Evidence'), evidenceChip(), k.probes.length ? pbMove('evidence-next', k.probes.some(p => probeValue(p) === f.evidence) ? 'choose another' : 'choose', '', edit({ evidence: nextProbe(k, f.evidence) })) : null, markP('evidence', 'mark-evidence')]),
+      rowOf('where-row', [lbl('Where'), P(chipx(f.where ? (/^[0-9a-f]{4,40}$/.test(f.where) ? `commit ${f.where}` : f.where) : 'not found', f.where ? 'fg' : 'warn'), 'where'), P(line('carried, never read by ViD', sans(0.8, 'muted'), 300, 1.5)), markP('where', 'mark-where')]),
+      rowOf('same-row', [lbl('Same as'), P(chipx(f.sameAs || 'none'), 'same-as'), markP('sameAs', 'mark-sameAs')]),
+      rowOf('fbtns', [
+        pbAct('draft', 'Draft it for me', draftLine(k.id), x => { const e = { ...x.edits }; delete e[k.id]; return { ...x, edits: e } }),
+        pbAct('check', 'Check', formLines('check', k.id, f)),
+        open.ok ? pbAct('open-issue', 'Open the issue', formLines('open-issue', k.id, f)) : off(`Open the issue · ${open.why}`, 'open-off'),
+      ]),
+      d.hint ? P(hint, 'hint') : null,
+      d.said[k.id] ? P(said(k.id), 'said') : null,
+      P(small('The text boxes are the panel’s own; what you type stays in the panel until you press a button. Draft it for me, Check and Open the issue each send one short line to your Claude, which does the work and updates this page.', 'muted'), 'cap'),
+    ]
+    // the about chips' words: the picture draws them; the Button says them too
+    return [
+      rowOf('backrow', [pbMove('back-finding', '‹ Back to the decision', '', x => ({ ...x, finding: false, addOpen: false })), P(line(`New finding · from ${k.id}`, sans(1), W - 200, 1.5))]),
+      ...who,
+      ...formBody,
+    ]
+  }
+
+  // 4. Project, from the board alone
+  function projectView(): unknown[] {
+    const b = c.board
+    if (!b) return [P(small('The board could not be read at the last refresh.', 'muted'), 'no-board')]
+    const cn = b.counts
+    const begun = b.stages.filter(s => s.state !== 'later'), later = b.stages.filter(s => s.state === 'later')
+    const cur = b.stages.find(s => String(s.n) === cn.stage)
+    const stepNames = b.stages.flatMap(s => s.waves.flatMap(w => w.steps.map(x => `${x.id} ${x.name}`)))
+    const qs = b.questions.slice(0, most(10, lean)), done = b.done.slice(0, most(15, lean))
+    const SEG = ['Steps merged', 'Full run', 'Test site', 'Staging run', 'Walk', 'Closed']
+    const SHIP: [string, string][] = [['1 · Steps', 'built, decided, merged'], ['2 · Full run', 'every row, on main'], ['3 · Test site', 'deployed to staging'], ['4 · Staging run and walk', 'rows on staging, then an AI walks it'], ['5 · Closed', 'a one-page summary'], ['6 · Live', 'only on the owner’s yes']]
+    const right = line(`as of ${b.asOf}`, mono(0.74, 'muted'), 300, 1.5)
+    const lw = wide ? W - right.w - 12 : W
+    const left = col([line(b.title, font('h', 1.25, 'fg', 600), lw, 1.3), line('the whole project · all lanes and DevAgents', mono(0.74, 'accent'), lw, 1.5), b.run ? text([[b.run, sans(1)]], lw, 1.55) : empty()], 2, lw)
+    const tiles1 = flow([
+      tile('Stage now', cn.stage, `of ${cn.stageOf}`), tile('Stages closed', String(cn.stagesClosed), `of ${cn.stages}`), tile('Steps closed', String(cn.stepsClosed), `of ${cn.steps}`),
+      tile('Tickets published', String(cn.tickets), `${cn.ticketsOpen} open`), tile('Pull requests merged', String(cn.merged), ''), tile('Rows accepted', String(cn.rowsAccepted), ''),
+      tile('Waiting on the owner', String(cn.waiting), cn.waitingFirst ? `${cn.waitingFirst} ›` : '', 'own'), tile('DevAgents', String(cn.devagents.length), cn.devagents.join(', '), 'mine'),
+    ], W, 8, 8)
+    const ship = grid(wide ? [1, 1, 1, 1, 1, 1] : [1, 1], 6, W, SHIP.map(([t, w], i) => (cw: number) => framed(col([line(t, sans(0.82, i === 5 ? 'warn' : 'fg', 700), cw - 20, 1.4), text([[w, sans(0.78, 'muted')]], cw - 20, 1.4)], 2), { pad: [8, 10, 8, 10], rad: 7, stroke: i === 5 ? 'warn' : 'line', fill: 'panel', w: cw })))
+    const stageCard = (s: (typeof b.stages)[number]) => {
+      const isCur = cur === s
+      const iw = W - 30
+      const waves = isCur ? s.waves.slice(0, most(s.waves.length, lean)) : []
+      const segs = SEG.map((w, i) => ({ s: i === 0 && isCur && s.facts[0] ? w : w, state: (i < s.rung ? 'ok' : i === s.rung && s.state !== 'closed' ? 'now' : '') as 'ok' | 'now' | '' }))
+      const inner = col([
+        row([col([line(`Stage ${s.n} · ${s.steps} steps`, font('m', 0.7, 'muted', 400, { up: true, ls: 0.05 }), iw - 120, 1.4), text([[s.name, font('h', 1.05, 'fg', 700)]], iw - 120, 1.35)], 1), tagp(s.state, s.state === 'closed')], 10, 'start', iw, 'between'),
+        empty(1, 4),
+        strip(segs, iw, 6, 0.72),
+        s.facts.length ? text(s.facts.flatMap((x, i): Run[] => [[x, sans(0.76, 'muted')], [i < s.facts.length - 1 ? '   ' : '', sans(0.76)]]), iw, 1.5) : empty(),
+        ...waves.map(w => {
+          const gw = iw - 72
+          const per = Math.max(1, Math.floor((gw + 5) / 205))
+          const cw = (gw - 5 * (per - 1)) / per
+          const chips = w.steps.map(x => sc(`${x.id} ${x.name}${x.ticket ? ` · #${x.ticket}` : ''}`, x.state === 'after' ? `after ${x.after}` : x.state, x.state === 'closed' || x.state === 'merged' ? 'ok' : x.state === 'after' ? '' : 'on', cw))
+          const rows: Blk[] = []
+          for (let i = 0; i < chips.length; i += per) rows.push(row(chips.slice(i, i + per), 5))
+          return row([fixed(down(line(`Wave ${w.wave}`, font('m', 0.68, 'muted', 400, { up: true }), 64, 1.4), 6), 64), col(rows, 5, gw)], 8)
+        }),
+        isCur && s.waves.length > waves.length ? more(s.waves.length - waves.length) : empty(),
+      ], 6, iw)
+      return framed(inner, { pad: [12, 14, 12, 14], rad: 9, stroke: isCur ? 'accent' : 'line', fill: 'panel', w: W, ...(isCur ? { ring: 'accent' as Tok } : {}) })
+    }
+    const laterB = later.length ? grid(Array.from({ length: wide ? Math.min(4, later.length) : 1 }, () => 1), 6, W, later.map(s => (cw: number) => framed(col([line(`Stage ${s.n} · ${s.steps} steps`, mono(0.72, 'muted', 500), cw - 20, 1.4), text([[s.name, sans(0.82)]], cw - 20, 1.4)], 0), { pad: [7, 10, 7, 10], rad: 7, stroke: 'line', fill: 'panel', w: cw }))) : empty()
+    const qd = pairs(
+      w => col([dsec('The owner’s questions', w), table(['Q', 'What it asked', 'Ruling'], qs.map(q => ({ cells: [[[q.q, sans(0.8, q.open ? 'warn' : 'fg')]], [[q.asked, sans(0.8, q.open ? 'warn' : 'fg')]], [[q.ruling, sans(0.8, q.open ? 'warn' : 'fg', q.open ? 700 : 400)]]] })), [0.5, 2.2, 1.6], w), more(b.questions.length - qs.length)], 0, w),
+      w => col([dsec('What has been done', w), donel(byDay(done).map(g => ({ day: g.day, items: g.items.map(e => ({ t: e.time, s: e.text })) })), b.doneMore + b.done.length - done.length > 0 ? `${b.doneMore + b.done.length - done.length} more ›` : '', w)], 0, w),
+      false, [1.3, 1], 1120,
+    )
+    return [
+      P(wide ? row([fixed(left, lw), right], 12) : col([left, right], 6, W), 'phead'),
+      P(tiles1, 'pcounts'),
+      P(eqBoxes([{ title: 'Happening now', lines: b.now.slice(0, most(8, lean)).map(l => bolded(l, stepNames)) }, { title: 'Expected next', lines: b.next.slice(0, most(8, lean)).map(l => bolded(l, stepNames)) }, { title: 'Waiting on the owner', lines: b.waitingWords.slice(0, most(8, lean)).map(l => [[l, sans(0.8)]]), warm: true }], [1, 1, 1]), 'pboxes'),
+      P(col([dsec('How each stage ships', W), ship], 0, W), 'ship'),
+      P(dsec('Stages and their steps', W), 'stages-h'),
+      ...begun.map(s => P(stageCard(s), `stage-${s.n}`)),
+      later.length ? P(laterB, 'later') : null,
+      P(qd, 'pq'),
+    ]
+  }
+
+  let body: unknown[]
+  if (lean < 0) body = [P(small('This view is too long for the app to draw. Ask for it in the chat.', 'muted'))]
+  else if (card && d.finding) body = findingPage(card)
+  else if (card) body = decisionPage(card)
+  else if (tabNow === 'devagent') body = devagentView()
+  else if (tabNow === 'today') body = todayView()
+  else if (tabNow === 'decisions') body = decisionsView()
+  else body = projectView()
+  return (
+    <Box flexDirection="column" borderStyle="round" borderColor={EDGE}>
+      {bar}
+      <Box flexDirection="column" gap={1} paddingX={2} paddingY={2}>
+        {tabs}
+        {body}
+      </Box>
+    </Box>
+  )
+}

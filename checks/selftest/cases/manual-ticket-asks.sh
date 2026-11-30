@@ -31,5 +31,5 @@ tw_start S02 || fail 'S02 was refused'; pair step step S02; for t in T2 T4; do g
 tw_post step S02 || fail 'S02 was not posted'; tw_hand 'fix ROW-003 | the saved state lost its line in the close run | close run 4300'; pair fix fix ROW-003
 tw_hand 'reached ROW-004 REQ-001'; pair reached reached
 for x in skeleton:1 step:1 fix:0 reached:0; do [ "$(grep -c "^- $SU$" "$T/${x%:*}.auto" || true)" = "${x#*:}" ] || fail "the ${x%:*} ticket's setup line"; done
-[ "$(paste -sd ' ' "$T/sums")" = '260785559 3201005954 3546900606 940271543' ] || { cp "$T/sums" "$T/out"; fail "GitHub auto's roles or asks changed"; }
+[ "$(paste -sd ' ' "$T/sums")" = '2654207680 2930166181 1508262274 3513011593' ] || { cp "$T/sums" "$T/out"; fail "GitHub auto's roles or asks changed"; }   # ENGINEERS-WATCH DR-7, DR-8.1: the Decisions paragraph widened
 echo 'manual-ticket-asks: ok'

@@ -66,7 +66,9 @@ F=$(awk -F'|' '{ k = $1; gsub(/[ \t]/, "", k); if (k ~ /^STAGE-/) { sub(/^STAGE-
   { notowner | sort | awk -F'\t' '{ s = ($2 ~ /^held:/) ? "the held-row rulings" : "the queue'"'"'s answers"; print "- " $1 " " $2 ": " ($4 == "" ? $3 : $4) " (" s ", by " $5 ")" }'
     grep -E '^- \*\*D-[0-9]+\*\* .*\|[[:space:]]*origin:[[:space:]]*proposal[[:space:]]*(\||$)' DECISIONS.md 2>/dev/null | grep -o '^- \*\*D-[0-9][0-9]*\*\* [^|]*' | sed 's/^- \*\*\(D-[0-9]*\)\*\* /- \1: /; s/[[:space:]]*$/ (DECISIONS.md, origin: proposal)/'; } > "$T/s8"
   if [ -s "$T/s8" ]; then cat "$T/s8"; else echo '- none'; fi
-  printf '\n## 9. The open questions\n\n'; awk -F'\t' '$1 !~ /^(production|production-lost|finding|findings|stage|grade):/ { print "- " $2 ": " $3 " (" $1 ")" }' "$T/k"
+  printf '\n## 9. The open questions\n\n'; awk -F'\t' '$1 !~ /^(production|production-lost|finding|findings|stage|grade|watch):/ { print "- " $2 ": " $3 " (" $1 ")" }' "$T/k"
+  # EW-4.6 (ENGINEERS-WATCH): the watch items, counted open and ruled, holding nothing
+  ! grep -q '^watcher:' .vid/tw/settings 2>/dev/null || printf -- '- the watch: %s open, %s ruled\n' "$(grep -c '^watch:' "$T/k" || true)" "$(awk -F'\t' '$2 ~ /^watch:/ && !($2 in k) { k[$2] = 1; c++ } END { print c + 0 }' "$D/queue/answers" 2>/dev/null || echo 0)"
   awk -v I="$D/queue/ids" 'BEGIN { while ((getline l < I) > 0) { split(l, y, "\t"); O[y[2]] = 1 } } /^## Open product questions/ { on = 1; next } on && /^## / { exit } on && /^- Q[0-9]+ / && !($2 in O) { print "- " $2 ": " substr($0, 1, 120) " (RUN-STATE)" }' "$RS" | tee "$T/rq"   # the session's own
  grep -n '^VID-QUESTION: ' "$(sf PRD.md)" 2>/dev/null | sed 's/^\([0-9]*\):/- PRD.md:\1 /' | cut -c1-160
   [ -s "$T/k" ] || [ -s "$T/rq" ] || grep -q '^VID-QUESTION: ' "$(sf PRD.md)" 2>/dev/null || echo '- none'

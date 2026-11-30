@@ -202,12 +202,36 @@ FOLDREAD=''   # FB-4 B1: spec-folder's read of the folder's names and ids, its s
 STAMPREAD=''; SPF=''; SMN=''   # GM-4 K13: spec-stamp's read of the stamp file, its switch never from the environment
 REGREAD=''   # PD §2.4: registry-sync's read of the registry issue's comments, its switch never from the environment
 SPX=''   # FB-2 B1: spec-publish's flag (gref, keeperr), never from the environment
+WATCHREAD=''   # EW-4.1 (ENGINEERS-WATCH): the watch read's switch, never from the environment
 # one read a tick (R3): the same three reads as DevAgent's dm.sh next, its own copy
 RPQ='.[] | [.number, .headRefName, .isDraft, .headRefOid, ([.labels[].name] | join(",")), (.body | split("\n") | .[0]), ([.comments[].body | split("\n") | .[0]] | join("\u0001")), (([.comments[] | select(.body | startswith("vid: decision "))] | last | .body) // ""), .updatedAt, (.author.login // "-")] | @tsv'
 # FB-5 C2: PBQ, one open pull request's author, commits, reviews and comments, a line each, for round-read's publish lines (pubrev)
 PBQ='def l1: ((.body // "") | split("\n") | .[0] // "" | rtrimstr("\r")); ["a", (.author.login // "-")], (.commits[] | ["c", .committedDate]), (.reviews[] | ["r", (.author.login // "-"), .state, (.submittedAt // ""), l1]), (.comments[] | ["m", (.author.login // "-"), (.viewerDidAuthor // false), .createdAt, l1]) | @tsv'
 RMQ='.[] | [.number, .headRefOid, (.mergeCommit.oid // "-"), (.body | split("\n") | .[0]), ([.comments[].body | split("\n") | .[0]] | join("\u0001"))] | @tsv'
 RIQ='.[] | [.number, ([.labels[].name] | join(",")), ([.comments[].body | split("\n") | .[0]] | join("\u0001")), .updatedAt] | @tsv'
+# EW-0 (ENGINEERS-WATCH): wsr, the search that leaves the watch issues out of a read a limit can cut (the round read, GitHub manual's
+# assigned read): the watch label <prefix>watch, quoted when it holds `:`
+wsr() { case ${PFX}watch in *:*) printf -- '-label:"%swatch"' "$PFX" ;; *) printf -- '-label:%swatch' "$PFX" ;; esac; }
+# EW-4.1 (ENGINEERS-WATCH): the watch read, after the round read (round-read --watch, and --bodies), only while .vid/tw/settings names an
+# engineer (a watcher: line) or the team lead: the open watch issues read whole, one paged GET with no search (no index lag, no limit), and
+# each registered engineer's open log's comments paged. Written whole to .vid/round/watch (put), never to the read: `watch <n> <author>
+# <updatedAt>` and `wbody <n> <line>` for each finding (first line `vid: watch finding`) by a registered login, `unregistered <n> <author>`
+# for one by any other, `wlog <login> <stage> <card id> <fine|doubt|raised>` for each `checked:` line of a registered engineer's own log;
+# the board left out. A read that fails keeps the last .vid/round/watch whole and leaves gh's words in .vid/round/watch-unread, never in the read
+wenc() { printf '%s' "${PFX}watch" | sed 's/%/%25/g; s/:/%3A/g; s/ /%20/g; s/,/%2C/g'; }
+wregs() { sed -n 's/^watcher:[[:space:]]*\([^|[:space:]]*\).*/\1/p; s/^team-lead:[[:space:]]*\([^[:space:]]*\).*/\1/p' .vid/tw/settings 2>/dev/null | tr 'A-Z' 'a-z' | grep . | sort -u; }
+WQ='.[] | select(.pull_request == null) | . as $i | ((.body // "") | split("\n") | map(rtrimstr("\r"))) as $b | if $b[0] == "vid: watch finding" then ("watch\t\($i.number)\t\($i.user.login // "-")\t\($i.updated_at)", ($b[1:][] | "wbody\t\($i.number)\t\(.)")) elif ($b[0] | startswith("vid: watch log ")) then "log\t\($i.number)\t\($i.user.login // "-")\t\($b[0])" else empty end'
+WCQ='.[] | . as $c | (.body // "") | split("\n") | .[] | rtrimstr("\r") | select(startswith("checked: ")) | "\($c.user.login // "-")\t\(.)"'
+wun() { mkdir -p .vid/round; tr '\n\t' '  ' < "$W/e" | cut -c1-200 | put .vid/round/watch-unread; WATCHREAD=''; }
+wread() { wregs > "$W/wr"; [ -s "$W/wr" ] || return 0; WATCHREAD=yes
+  ghc api "repos/$REPO/issues?labels=$(wenc)&state=open&per_page=100" --paginate --jq "$WQ" > "$W/wi" 2> "$W/e" || { wun; return 0; }
+  tr -d '\r' < "$W/wi" > "$W/wj"; : > "$W/wo"
+  awk -F'\t' -v OFS='\t' 'FILENAME == ARGV[1] { R[$0] = 1; next } $1 == "watch" { ok = (tolower($3) in R); if (ok) print; else print "unregistered", $2, $3; next } $1 == "wbody" && ok' "$W/wr" "$W/wj" > "$W/wo"
+  awk -F'\t' 'FILENAME == ARGV[1] { R[$0] = 1; next } $1 == "log" { split($4, w, " "); g = tolower(w[4]); if (w[5] == "stage" && (g in R) && tolower($3) == g) print $2 "\t" g "\t" w[6] }' "$W/wr" "$W/wj" > "$W/wl"
+  while IFS='	' read -r n g st; do ghc api "repos/$REPO/issues/$n/comments" --paginate --jq "$WCQ" > "$W/wc" 2> "$W/e" || { wun; return 0; }
+    tr -d '\r' < "$W/wc" | awk -F'\t' -v OFS='\t' -v g="$g" -v st="$st" 'tolower($1) == g { s = substr($0, length($1) + 2); s = substr(s, 10)
+        if (match(s, / (fine|doubt|raised #[0-9]+)( — |$)/)) { c = substr(s, 1, RSTART - 1); v = substr(s, RSTART + 1, RLENGTH - 1); sub(/ — $/, "", v); sub(/ #[0-9]+$/, "", v); if (c != "") print "wlog", g, st, c, v } }' >> "$W/wo"; done < "$W/wl"
+  mkdir -p .vid/round; put .vid/round/watch < "$W/wo"; rm -f .vid/round/watch-unread; WATCHREAD=''; }
 # ghc: the one way to call gh — the allow-list, checked at every call
 ghc() {
   case "$1 ${2:-}" in
@@ -262,8 +286,10 @@ ghc() {
           else [ -z "$_fl" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on an issue's sub-issues is allowed as a read alone (a GET, no field), or as tw-post's link of a first post in the form"; fi ;;
         "repos/$REPO/issues/"[0-9]*/dependencies/blocked_by) _q=${_p#repos/$REPO/issues/}; case "${_q%/dependencies/blocked_by}" in *[!0-9]*) gref "not an issue's blocked-by links: '$_p'" ;; esac   # GM-2 T3
           [ "${FORMPOST:-}" = yes ] && [ "$_m" = POST ] && [ "$_fn" = 1 ] && case "$_fv" in issue_id=*[!0-9]*|issue_id=) false ;; issue_id=*) true ;; *) false ;; esac || gref "gh api on an issue's blocked-by links is allowed only as tw-post's link of a first post in the form: -X POST, one field, -F issue_id=<an issue id>" ;;
-        "repos/$REPO/issues/"[0-9]*/comments) case "${_p#repos/$REPO/issues/}" in *[!0-9]*/comments|*/*/comments) gref "not an issue's comments: '$_p'" ;; esac   # PD §2.4: registry-sync's read alone, a GET
-          [ "${REGREAD:-}" = yes ] && [ -z "$_fl" ] && [ -z "$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on an issue's comments is allowed as registry-sync's read alone (a GET, no field)" ;;
+        "repos/$REPO/issues?"*)   # EW-4.1: the open watch issues read whole, a GET of this one path alone, in the watch read alone
+          [ "${WATCHREAD:-}" = yes ] && [ "$_p" = "repos/$REPO/issues?labels=$(wenc)&state=open&per_page=100" ] && [ -z "$_fl" ] && [ -z "$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on the issues list is allowed as the watch read's GET of the watch label's open issues alone, not '$_p'" ;;
+        "repos/$REPO/issues/"[0-9]*/comments) case "${_p#repos/$REPO/issues/}" in *[!0-9]*/comments|*/*/comments) gref "not an issue's comments: '$_p'" ;; esac   # PD §2.4: registry-sync's read alone, a GET; EW-4.1: and the watch read's of a log
+          { [ "${REGREAD:-}" = yes ] && [ -z "$_fl" ] && [ -z "$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; }; } || { [ "${WATCHREAD:-}" = yes ] && [ -z "$_fl" ] && [ -z "$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; }; } || gref "gh api on an issue's comments is allowed as registry-sync's read and the watch read's (EW-4.1) alone (a GET, no field)" ;;
         "repos/$REPO/issues/"[0-9]*) case "${_p#repos/$REPO/issues/}" in *[!0-9]*) gref "not an issue: '$_p'" ;; esac   # GM-2 T3: the issue's id, a read alone
           [ -z "$_fl" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on an issue is allowed as a read alone (a GET, no field)" ;;
         # GM-4 K13: the stamp file in the code repository's spec folder, at main's commit, a read alone, in spec-stamp only
@@ -637,9 +663,12 @@ case "$CMD" in
   tw-sync)   # v0.26.10.12.3 (R9): the code repository's main and TW's open tickets
     tw; U=$(ghc repo view "$REPO" --json url --jq .url 2>/dev/null) && [ -n "$U" ] || gref "no access to $REPO: gh repo view $REPO failed"
     M=$(codemain) || gref "the code repository's main could not be read (git ls-remote): nothing recorded"; O=''   # v0.26.10.28.2 (R3): none is an empty repository alone
-    ghc issue list -R "$REPO" --state open --limit 1000 --json number --jq '.[].number' > "$W/on" || gref 'the open issues could not be read'
+    # EW-0 (ENGINEERS-WATCH): the published tickets' states read as tickets reads them, never every open issue: the ticket-labelled list, then a
+    # direct view of each ticket on record the list lacks (its label gone, or the search index behind), so no published ticket drops out
+    ghc issue list -R "$REPO" --label "${PFX}ticket" --state open --limit 1000 --json number --jq '.[].number' > "$W/on" || gref 'the open tickets could not be read'
     # GM-4 E4: an accepted ticket (its merge on record in merges) reads as closed to the writer, its issue open until the step's close
-    for n in $(awk '$1 == "published" { print $2 }' .vid/tw/log 2>/dev/null | sort -un); do grep -q "^withdrawn $n " .vid/tw/log && continue; awk -F'\t' -v n="$n" '$2 == n { f = 1 } END { exit !f }' .vid/decide/merges 2>/dev/null && continue; grep -qx "$n" "$W/on" && O="$O${O:+,}$n"; done
+    for n in $(awk '$1 == "published" { print $2 }' .vid/tw/log 2>/dev/null | sort -un); do grep -q "^withdrawn $n " .vid/tw/log && continue; awk -F'\t' -v n="$n" '$2 == n { f = 1 } END { exit !f }' .vid/decide/merges 2>/dev/null && continue
+      grep -qx "$n" "$W/on" || { ghc issue view "$n" -R "$REPO" --json state,labels --jq '.state + "\t" + ([.labels[].name] | join(","))' > "$W/st" 2> "$W/e" || { ! grep -qi 'could not resolve to an issue' "$W/e" || continue; sed 's/^/    /' "$W/e" >&2; gref "#$n could not be read"; }; [ "$(cut -f1 "$W/st" | tr -d '\r')" = OPEN ] || continue; }; O="$O${O:+,}$n"; done   # one GitHub has no issue of is not open, as tickets reads it
     twlog "sync main=${M:-none} open=${O:--} at=$(now)"; echo "ViD github: synced — main ${M:-none}, open tickets ${O:-none}"; exit 0 ;;
 
   tw-post)   # v0.26.10.12.3 (R3, R7–R9): a written ticket published, or open ticket <n> amended in place
@@ -1399,7 +1428,7 @@ $1"; shift ;; esac; done
     # holds it, a dismissed one none, `after` when it came after that commit and the author's or the viewer's newest answer (a comment or a
     # comment review); `publish <n> said <who> <when> <first line>`, the comments and comment reviews of others after both; newest first. A view
     # that fails is `publish <n> unread <gh's words>`, never an `unread` line: the read is whole. The words are lib.sh pubwords'
-    case ${1:-} in '') ;; --bodies) [ $# -eq 1 ] || usage ;; *) usage ;; esac
+    case ${1:-} in '') ;; --bodies|--watch) [ $# -eq 1 ] || usage ;; *) usage ;; esac   # EW-4.1: --watch, the round read and then the watch read
     if [ "${1:-}" = --bodies ]; then
     CQ='[([.labels[].name] | join(",")), ([.comments[].body | split("\n") | .[0]] | join("\u0001")), .updatedAt, (.stateReason // "")] | @tsv'
     tw; TQ='[.state, ([.assignees[].login] | join(",")), .createdAt] | @tsv'; SQ='.[] | [.number, .state, .title, ([.assignees[].login] | join(","))] | @tsv'
@@ -1419,15 +1448,15 @@ $1"; shift ;; esac; done
         tr -d '\r' < "$W/s" | awk -F'\t' -v OFS='\t' -v r="$r" -v p="$p" 'NF { print "sub", r, p, $1, toupper($2), ($4 == "" ? "-" : $4), $3 }'
         tr -d '\r' < "$W/s" | awk -F'\t' -v r="$r" 'NF { print r " " $1 }' >> "$W/q"; else un sub "$p"; fi; done
     AL=${VID_ASSIGNED_LIMIT:-1000}   # a list as long as the limit may be cut, and says so, as oprs does
-    if ghc issue list -R "$REPO" --assignee @me --state open --limit "$AL" --json number,labels,comments,title --jq "$AQ" > "$W/a" 2> "$W/e"; then
+    if ghc issue list -R "$REPO" --assignee @me --state open --limit "$AL" --search "$(wsr)" --json number,labels,comments,title --jq "$AQ" > "$W/a" 2> "$W/e"; then
       [ "$(grep -c . "$W/a")" -lt "$AL" ] || printf 'unread\tassigned\t-\t%s or more open issues are assigned to the owner: the list may be cut\n' "$AL"
       tr -d '\r' < "$W/a" > "$W/a1"; for n in $(cut -f1 "$W/a1"); do awk -F'\t' -v OFS='\t' -v n="$n" '$1 == n { print "assigned", n, ($2 == "" ? "-" : $2), ($3 == "" ? "-" : $3), $4; exit }' "$W/a1"
         if ghc issue view "$n" -R "$REPO" --json body --jq .body > "$W/ab" 2> "$W/e"; then tr -d '\r' < "$W/ab" | awk -v n="$n" '{ L[NR] = $0 } END { while (NR > 0 && L[NR] == "") NR--; for (i = 1; i <= NR; i++) print "abody\t" n "\t" L[i] }'; else un abody "$n"; fi; done
-    else un assigned -; fi; exit 0; fi
+    else un assigned -; fi; wread; exit 0; fi   # EW-4.1: GitHub manual's one read takes the watch read too
     tw; ghc pr list -R "$REPO" --state open --limit 200 --json number,headRefName,isDraft,headRefOid,labels,body,comments,updatedAt,author --jq "$RPQ" > "$W/o" || gref 'the open pull requests could not be read'
     L=20; while :; do ghc pr list -R "$REPO" --state merged --limit "$L" --search 'sort:updated-desc' --json number,headRefOid,mergeCommit,body,comments --jq "$RMQ" > "$W/m" || gref 'the merged pull requests could not be read'
       [ "$(grep -c . "$W/m")" -ge "$L" ] || break; ! { cat .vid/decide/merged-prs 2>/dev/null; cut -f1 .vid/decide/unit-merges 2>/dev/null; } | grep -qx "$(tail -n 1 "$W/m" | cut -f1)" || break; L=$((L * 10)); done   # GM-4 E5: unit-merges counts
-    ghc issue list -R "$REPO" --state open --limit 1000 --json number,labels,comments,updatedAt --jq "$RIQ" > "$W/i" || gref 'the open issues could not be read'
+    ghc issue list -R "$REPO" --state open --limit 1000 --search "$(wsr)" --json number,labels,comments,updatedAt --jq "$RIQ" > "$W/i" || gref 'the open issues could not be read'   # EW-0: the watch issues left out
     awk -F'\t' -v OFS='\t' '{ t = $6; sub(/^ticket: #/, "", t); sub(/[^0-9].*$/, "", t); if (t == "") t = "-"; n = split($7, c, "\001"); d = 0; e = 0; for (i = 1; i <= n; i++) { if (c[i] == "vid: decide " $4) d = i; if (c[i] == "vid: decision " $4) e = i } print "open", $1, t, $4, $3, $5, d, e, $9, $7, ($10 == "" ? "-" : $10) }' "$W/o"
     awk -F'\t' -v OFS='\t' '{ t = $4; sub(/^ticket: #/, "", t); sub(/[^0-9].*$/, "", t); print "merged", $1, (t == "" ? "-" : t), $2, $3, $5 }' "$W/m"; sed 's/^/issue	/' "$W/i"
     ME=$(ghme); for n in $(pubprs); do if ghc pr view "$n" -R "$REPO" --json author,commits,reviews,comments --jq "$PBQ" > "$W/pv" 2> "$W/e"; then pubrev "$n" < "$W/pv"   # FB-5 C2
@@ -1438,7 +1467,8 @@ $1"; shift ;; esac; done
     # v0.26.10.28.6 (R3): result <id> <commit> for each vid-results/* branch, from the same ls-remote, so the round's wait sees a report with no
     # other change; a failed read gives the last list read, as main does
     if [ -n "$CU" ] && codemain "$CU" > "$W/cm"; then put .vid/round/code-main < "$W/cm"; awk '$2 ~ /^refs\/heads\/vid-results\// { sub(/^refs\/heads\/vid-results\//, "", $2); print $2 "\t" $1 }' "$W/lsr" | sort > "$W/cr"; put .vid/round/code-results < "$W/cr"; else rm -f .vid/round/code-url; fi
-    [ ! -s .vid/round/code-main ] || printf 'main\t%s\n' "$(cat .vid/round/code-main)"; [ ! -s .vid/round/code-results ] || sed 's/^/result	/' .vid/round/code-results; exit 0 ;;
+    [ ! -s .vid/round/code-main ] || printf 'main\t%s\n' "$(cat .vid/round/code-main)"; [ ! -s .vid/round/code-results ] || sed 's/^/result	/' .vid/round/code-results
+    [ "${1:-}" != --watch ] || wread; exit 0 ;;   # EW-4.1
   deploy-ask)   # v0.26.10.26.2 (R1): deploy-ask --stage <N> --commit <c> --title <t> --body-file <f>: a staging okay, D1, an issue labelled <prefix>deploy, logged `asked <n> deploy`; prints its number
     planner; S=''; C=''; TT=''; F=''; while [ $# -ge 2 ]; do case $1 in --stage) S=$2 ;; --commit) C=$2 ;; --title) TT=$2 ;; --body-file) F=$2 ;; *) usage ;; esac; shift 2; done
     [ -n "$S" ] && [ -n "$C" ] && [ -n "$TT" ] && [ -f "$F" ] || usage; ghc label create "${PFX}deploy" -R "$REPO" --force --description 'ViD: a deploy okay' > /dev/null || gref "the label ${PFX}deploy could not be made"
@@ -1566,6 +1596,20 @@ $1"; shift ;; esac; done
     cmp -s "$W/rb" .vid/tw/registry-body || { ghc issue edit "$RN" -R "$REPO" --body-file "$W/rb" > /dev/null || gref "the registry issue #$RN's body could not be written"; put .vid/tw/registry-body < "$W/rb" || exit 1; }
     exit 0 ;;
 
+  board-sync)   # EW-4.7 (ENGINEERS-WATCH): the watch board, one issue of the code repository labelled <prefix>watch, made once and kept, only while
+    # .vid/tw/settings holds a watcher: line: its body next-page.sh board's, rewritten (issue edit --body-file) only when it changed, judged without
+    # its as-of: line, never closed. Its number and the body last written kept in .vid/round/board and board-body, so a call with nothing changed
+    # reads nothing more; with no number on record, the board is found by the watch read's GET. Prints `board #<n> made` or `board #<n> edited`
+    tw; grep -q '^watcher:' .vid/tw/settings 2>/dev/null || exit 0; mkdir -p .vid/round
+    sh "$HERE/next-page.sh" board > "$W/bb" 2> "$W/e" || gref "the board could not be written: $(tail -n 1 "$W/e")"
+    B=$(cat .vid/round/board 2>/dev/null || true); noas() { grep -v '^as-of: ' "$1" 2>/dev/null || true; }
+    if [ -z "$B" ]; then WATCHREAD=yes; BQ='.[] | select(.pull_request == null) | select(((.body // "") | split("\n") | .[0] | rtrimstr("\r")) == "vid: watch board") | .number'
+      ghc api "repos/$REPO/issues?labels=$(wenc)&state=open&per_page=100" --paginate --jq "$BQ" > "$W/bn" 2> "$W/e" || gref "the watch issues could not be read: $(tail -n 1 "$W/e")"; WATCHREAD=''; B=$(sort -n "$W/bn" | head -n 1); fi
+    if [ -z "$B" ]; then ghc label create "${PFX}watch" -R "$REPO" --force > /dev/null 2>&1 || :
+      U=$(ghc issue create -R "$REPO" --title 'ViD: the watch board' --body-file "$W/bb" --label "${PFX}watch") || gref 'the board could not be made'; B=${U##*/}
+      echo "$B" | put .vid/round/board; put .vid/round/board-body < "$W/bb"; echo "board #$B made"; exit 0; fi
+    echo "$B" | put .vid/round/board; [ "$(noas "$W/bb")" != "$(noas .vid/round/board-body)" ] || exit 0
+    ghc issue edit "$B" -R "$REPO" --body-file "$W/bb" > /dev/null || gref "the board #$B could not be edited"; put .vid/round/board-body < "$W/bb"; echo "board #$B edited"; exit 0 ;;
   holder-label)   # PD §2.3: holder-label <token>, the holder label <prefix>dev-<token> made by ghc's label create --force; round.sh's label pass, once a token
     [ $# -eq 1 ] && [ -n "$1" ] || usage; tw; ghc label create "${PFX}dev-$1" -R "$REPO" --force --description 'ViD: the DevAgent that holds it' > /dev/null || gref "the label ${PFX}dev-$1 could not be made"; exit 0 ;;
 

@@ -3,7 +3,7 @@
 # the folder and its .claude/settings.json with autoCompactWindow 300000, the folder's paths holding a space; run again, or over a settings file
 # already there, it changes none. dm.sh here does the same for a folder made before and says it takes effect when the conversation is opened
 # again; a settings file there is left as it is, and nothing is said. The notes hold no .claude/: not a new one, not one the notes repository
-# tracked before, nor one a save cut off had staged; a save that cannot take it out stops and says so; and notes that hold an old one bring it back neither over the folder's own nor into a folder with none. A folder a loop
+# tracked before, nor one a save cut off had staged (a save commits only its list, ENGINEERS-WATCH EW-7.1, so nothing is taken out); and notes that hold an old one bring it back neither over the folder's own nor into a folder with none. A folder a loop
 # works (agents: command) gets none. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
@@ -40,12 +40,10 @@ mkdir -p "$W/tickets"; echo one > "$W/tickets/1.txt"; lp; tree | grep -qx ticket
 N() { git --git-dir="$W/.notes.git" --work-tree="$W" -c user.name=t -c user.email=t@t "$@"; }
 N add -f .claude/settings.json && N commit -qm 'a tracked settings file' && N push -q "$T/code.git" HEAD:refs/heads/vid-dev/notes || fail 'the settings file could not be tracked'; tree | grep -qx .claude/settings.json || fail 'the scene: not on the branch'
 git clone -q -b vid-dev/notes "$T/code.git" "$T/old" 2>/dev/null; lp; ! tree | grep -q '^\.claude/' || fail 'the notes hold a .claude/ tracked before'; [ -f "$W/.claude/settings.json" ] || fail "the save took the folder's own settings"
-# a settings file staged by a save cut off, and changed again since: it is dropped all the same; a removal that fails stops the save and is said
+# a settings file staged by a save cut off, and changed again since: it is dropped all the same
 N reset -q --hard; rm -rf "$W/.claude"; mkdir "$W/.claude"; echo '{ "a": 1 }' > "$W/.claude/settings.json"; N add -f .claude/settings.json && N commit -qm 'tracked' && N push -q "$T/code.git" HEAD:refs/heads/vid-dev/notes || fail 'the scene: tracked'
 echo '{ "b": 1 }' > "$W/.claude/settings.json"; N add -f .claude/settings.json; echo '{ "c": 1 }' > "$W/.claude/settings.json"; P0=$PWD; cd "$W"; lp; cd "$P0"; ! tree | grep -q '^\.claude/' || fail 'the notes hold a .claude/ staged by a save cut off'   # from the work folder, where git compares the file
-GIT=$(command -v git); printf '#!/bin/sh\ncase " $* " in *" rm "*".claude"*) exit 1 ;; esac\nexec "%s" "$@"\n' "$GIT" > "$T/bin/git"; chmod +x "$T/bin/git"
-h0=$("$GIT" -C "$T/code.git" rev-parse refs/heads/vid-dev/notes); echo two > "$W/tickets/1.txt"; lp; rm -f "$T/bin/git"; [ "$(git -C "$T/code.git" rev-parse refs/heads/vid-dev/notes)" = "$h0" ] || fail 'a save whose removal of .claude/ failed went on'
-grep -q 'the notes could not be saved' "$W/dm-report.txt" || fail 'a save that stopped is not said'; echo one > "$W/tickets/1.txt"; lp
+echo one > "$W/tickets/1.txt"; lp
 # notes that hold an old one, brought back: the folder's own stays, and a folder with none gets none
 printf '{ "old": 1 }\n' > "$T/old/.claude/settings.json"; git -C "$T/old" -c user.name=t -c user.email=t@t commit -qam old; git -C "$T/old" push -q -f "$T/code.git" HEAD:refs/heads/vid-dev/notes || fail 'the scene: the old notes'
 for k in own none; do git -C "$T/old" push -q -f "$T/code.git" HEAD:refs/heads/vid-dev/notes; rm -rf "$W"; mkdir -p "$W"; [ $k = none ] || { mkdir "$W/.claude"; cp "$T/own" "$W/.claude/settings.json"; }; lp

@@ -39,6 +39,9 @@ OK="$OK"'|api graphql'
 grep -q "^RESREAD=''" "$GS" && grep -q '\[ "\${RESREAD:-}" = yes \] && \[ -z "\$_m\$_fv\$_in" \] && \[ "\$_fn" = 1 \]' "$GS" || fail 'gh api graphql is not limited to one query, under RESREAD'
 # FB-3 A1.4: pr-files' read of a pull request's files, under PRREAD, which the file sets empty first
 OK="$OK"'|api "repos/\$REPO/pulls/\$1/files\?per_page=100"'
+# EW-4.1 (ENGINEERS-WATCH): the watch read's GET of the watch label's open issues and of a log's comments, under WATCHREAD, which the file sets empty first
+OK="$OK"'|api "repos/\$REPO/issues\?labels=\$\(wenc\)&state=open&per_page=100"|api "repos/\$REPO/issues/\$n/comments"'
+grep -q "^WATCHREAD=''" "$GS" && grep -q '\[ "\${WATCHREAD:-}" = yes \] && \[ "\$_p" = "repos/\$REPO/issues?labels=\$(wenc)&state=open&per_page=100" \]' "$GS" || fail 'the watch issues are not read under WATCHREAD alone, by their one path'
 grep -q "^PRREAD=''" "$GS" && grep -q '\[ "\${PRREAD:-}" = yes \] && \[ -z "\$_fl" \]' "$GS" || fail "a pull request's files are not limited to pr-files' read"
 grep -q "^STAMPREAD=''; SPF=''; SMN=''" "$GS" || fail 'STAMPREAD is not set empty before any call'
 # PD §2.4: registry-sync's read of the registry issue's comments, whole (--paginate), a GET with no field, under REGREAD, which the file sets empty first

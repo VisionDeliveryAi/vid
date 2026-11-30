@@ -1057,11 +1057,11 @@ case "$CMD" in
     echo "planner: ratified, hash $H, in the owner's words" ;;
   setup)   # v0.26.10.26.7 (R11, W-13): one setup answer, as the owner gave it: its key in .vid/tw/settings and setup-answered
     K=${1:-}; V=${2:-}; [ $# -ge 2 ] && shift 2; OW=''; [ "${1:-}" = --words ] && OW=${2:-}
-    [ -n "$K" ] && [ -n "$V" ] && [ -n "$OW" ] || die 'usage — sh checks/planner.sh setup <layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules> <the answer, or "not yet" for a repository> --words "<the owner'"'"'s words>"'
-    case $K in layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules) ;; *) die "setup $K: no setup question has that key" ;; esac
+    [ -n "$K" ] && [ -n "$V" ] && [ -n "$OW" ] || die 'usage — sh checks/planner.sh setup <layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead> <the answer, or "not yet" for a repository> --words "<the owner'"'"'s words>"'
+    case $K in layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead) ;; *) die "setup $K: no setup question has that key" ;; esac
     # FB-1 C1: the old team mode is retired
     [ "$K:$V" != github-mode:team ] || die "setup github-mode team: GitHub team is retired: a team of people works the tickets in GitHub manual (/vid mode manual); ViD's own DevAgent, in GitHub auto"
-    case "$K:$V" in layout:separate|layout:one|split:journey|split:fine|team:*|devagent:*|repo:*|spec-repo:*|spec-path:*|spec-stamp:*|spec-publish:vid|spec-publish:hand|github-mode:auto|github-mode:manual|state-repo:*|slack-channels:*|issue-form:*|issue-parent:*|plan-page:*|team-rules:*) ;; *) die "setup $K: $V is no answer to it" ;; esac
+    case "$K:$V" in layout:separate|layout:one|split:journey|split:fine|team:*|devagent:*|repo:*|spec-repo:*|spec-path:*|spec-stamp:*|spec-publish:vid|spec-publish:hand|github-mode:auto|github-mode:manual|state-repo:*|slack-channels:*|issue-form:*|issue-parent:*|plan-page:*|team-rules:*|watcher:*|team-lead:*) ;; *) die "setup $K: $V is no answer to it" ;; esac
     # GM-1 S1, GM M2: GitHub manual is entered and left only by /vid mode, which marks its own calls (VID_CALLER=mode)
     # GM-4 F13: and /vid mode's switch to auto (VID_CALLER=mode-auto) records github-mode auto last, as the switch to manual does
     if [ "$K" = github-mode ] && case ${VID_CALLER:-} in mode|mode-auto) false ;; *) true ;; esac && { [ "$V" = manual ] || [ "$(ghmode)" = manual ]; }; then
@@ -1089,6 +1089,15 @@ case "$CMD" in
       plan-page:*) case $V in artifact|none) ;; https://*) printf %s "$V" | grep -Eq '^https://[^[:space:]]+$' || die "setup plan-page: $V is not a link" ;; *) die "setup plan-page: $V is not artifact, a link, or none" ;; esac ;;
       # FB-5 B1.7: the rules the team already works to, where they are, as the owner says they were handed; never asked, read by nothing
       team-rules:*) printf %s "$V" | grep -Eq '^(https://[^[:space:]]+|[A-Za-z0-9_.~/-]+)$' || die "setup team-rules: $V is not a path, a link, or none" ;;
+      # EW-4.2 (ENGINEERS-WATCH): the engineers the watch reads, every one in one answer, a line each, `<login> | devagent: <name> | modules:
+      # <module> … [| project: yes]`, written as the settings' watcher: lines in place of every one there; refused whole, nothing written
+      watcher:*) printf '%s\n' "$V" | sed 's/^[[:space:]]*watcher:[[:space:]]*//' | grep -v '^[[:space:]]*$' > "$T/wl0" || die 'setup watcher: no line'
+        : > "$T/wl"; awk -F'|' -v OUT="$T/wl" 'function t(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+          { l = t($1); if (l !~ /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$/) { print "the login \"" l "\" is not a GitHub login"; exit } if (tolower(l) in S) { print "the login " l " is named twice"; exit } S[tolower(l)] = 1
+            dv = ""; md = ""; pj = ""; for (i = 2; i <= NF; i++) { x = t($i); if (x ~ /^devagent:/) dv = t(substr(x, 10)); else if (x ~ /^modules:/) md = t(substr(x, 9)); else if (x == "project: yes") pj = 1; else { print "\"" x "\" is no field of a watcher: line"; exit } }
+            if (dv == "") { print "the line for " l " names no devagent:"; exit } if (md == "") { print "the line for " l " names no modules:"; exit }
+            print l " | devagent: " dv " | modules: " md (pj ? " | project: yes" : "") > OUT }' "$T/wl0" > "$T/ww"; [ ! -s "$T/ww" ] || die "setup watcher: $(head -n 1 "$T/ww")" ;;
+      team-lead:*) printf %s "$V" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$' || die "setup team-lead: $V is not a GitHub login" ;;   # EW-4.2: one login
     esac
     [ "$K" != devagent ] || dvset "$V" || exit 1   # PD §2.1: the registry judged whole; $T/dvl its lines, $T/dvd the names dropped, $T/dvv the record's value
     mkdir -p .vid/tw; touch .vid/tw/settings
@@ -1098,6 +1107,7 @@ case "$CMD" in
       team:*) V=$(printf '%s\n' "$V" | awk -F'|' -v OFS='|' '{ $1 = tolower($1) } 1')   # GM-3 S2, GM-4 F11: the name lower-cased, in both modes
         grep -q '^setup-answered key=team ' .vid/plan/setup 2>/dev/null || { grep -v '^team:' .vid/tw/settings > "$T/st" || true; put .vid/tw/settings < "$T/st" || exit 1; }   # the first answer replaces a written default
         grep -qxF "team: $V" .vid/tw/settings || echo "team: $V" >> .vid/tw/settings ;;
+      watcher:*) { grep -v '^watcher:' .vid/tw/settings || true; sed 's/^/watcher: /' "$T/wl"; } > "$T/st"; put .vid/tw/settings < "$T/st" || exit 1; V=$(paste -sd ';' "$T/wl" | sed 's/;/ ; /g') ;;   # EW-4.2
       devagent:*) { grep -v '^devagent:' .vid/tw/settings || true; cat "$T/dvl"; } > "$T/st"; put .vid/tw/settings < "$T/st" || exit 1
         [ ! -s "$T/dvd" ] || { touch .vid/tw/devagents-dropped; grep -vxFf .vid/tw/devagents-dropped "$T/dvd" >> .vid/tw/devagents-dropped || :; }; V=$(cat "$T/dvv") ;;
       *) grep -v "^$K:" .vid/tw/settings > "$T/st" || true; echo "$K: $V" >> "$T/st" || exit 1; put .vid/tw/settings < "$T/st" || exit 1 ;;

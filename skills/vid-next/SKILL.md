@@ -50,6 +50,8 @@ The call's order, nothing more: every tier, warning, count, check and every move
    - `own-work …`: the `vid-accept-step` skill's move, named as that skill gives it;
    - `walk-stage …`: the `vid-stage-close` skill's move, named as that skill gives it;
    - `read-walk …`: the `vid-stage-close` skill's move, named as that skill gives it;
+   - the read's watch lines (ENGINEERS-WATCH): `watch-hold <n> <N>` and `watch-unregistered <k>`, told at once in one line as vid-run's
+     table says, and `board #<n> made|edited` (the engineers' board, kept at each call while a `watcher:` line stands), said only when unwritten;
    - `write-summary …`: the `vid-stage-close` skill's move, named as that skill gives it (its summary written as that skill says);
    - `planning-analysis …`: the `vid-replan` skill's move, named as that skill gives it;
    - `implement-replan …`: the `vid-replan` skill's move, named as that skill gives it; what its listed line says is missing for its

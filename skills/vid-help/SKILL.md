@@ -60,6 +60,17 @@ Each verb is typed as Claude Code shows it, `/vid:vid-<verb>` (v0.26.10.26.7): t
 | **/vid:vid-share** | Send one run's logs to someone you choose without making them public: a redacted bundle shown to you first, then, on your yes, a private repository in your own account (or an organisation you own) with the person you name invited, or no one; or one file you send by hand. |
 | **/vid:vid-help** | This card. |
 
+## The engineers' commands — present these after the verbs
+
+An engineer keeps one DevAgent running and watches its work, in a watch folder of their own (never a ViD project), from its watch
+note, with the DevAgent console beside the chat. These are the engineers' commands, not the owner's verbs:
+
+| Command | One line |
+|---|---|
+| **/vid:vid-watch** | The watch session's start and observe: `/vid:vid-watch <watch note>` reads GitHub whole into the cards (every decision of the project, five families, its facts and flags, never a score) and opens the DevAgent console; it acts on each line the console sends. |
+| **/vid:vid-watch-trace** | Decide: a card's chain from its record to what builds on it, its reach, its family's questions, the one rule that picks the move, and the experiment written before any probe. |
+| **/vid:vid-watch-act** | Act: a check on the engineer's log, a probe, a decision on an open ticket of their own DevAgent, or a finding on a watch issue, each in its one form, with the tests that say who decides. |
+
 Close with the working sequence, one line: init (once; create-prd runs
 inside it, or standalone before it; test-inventory runs inside it, and
 on demand after any PRD append) → design (when the product has a

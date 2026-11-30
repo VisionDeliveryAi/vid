@@ -196,9 +196,9 @@ git --git-dir="$W/.notes.git" --work-tree="$W" add -f captures/mail.json && git 
 ( cd "$W/clones/dm" && DM_TICK=1 sh "$DM" loop "$W/n3" ); ! git -C "$T/code.git" ls-tree -r --name-only refs/heads/vid-dev/notes | grep -q '^captures/' || fail 'the notes hold a tracked captures/, saved from a subfolder'
 # saved while a pass runs, and at a halt: a pass that is killed loses a tick at most
 rm -f "$W/dm-stop"; cat > "$FC_LOG.script" <<S
-echo mid > "\$DM_WORK/tickets/mid.txt"; n=0; until git -C "$T/code.git" ls-tree -r --name-only refs/heads/vid-dev/notes | grep -q tickets/mid.txt || [ "\$n" -ge 15 ]; do n=\$((n + 1)); sleep 1; done; echo "seen \$n" > "\$DM_WORK/mid-seen"; echo stop > "\$DM_WORK/dm-stop"
+echo mid > "\$DM_WORK/tickets/mid.txt"; n=0; until git -C "$T/code.git" ls-tree -r --name-only refs/heads/vid-dev/notes | grep -q tickets/mid.txt || [ "\$n" -ge 15 ]; do n=\$((n + 1)); sleep 1; done; echo "seen \$n" > "\$DM_WORK/tickets/mid-seen.txt"; echo stop > "\$DM_WORK/dm-stop"
 S
-DM_TICK=1 sh "$DM" loop "$W/n3"; [ -f "$W/mid-seen" ] && ! grep -q 'seen 15' "$W/mid-seen" || fail 'the notes were not saved while the pass ran'; git -C "$T/code.git" show refs/heads/vid-dev/notes:mid-seen 2>/dev/null | grep -q seen || fail 'the notes were not saved at the halt'; rm -f "$W/dm-stop" "$FC_LOG.script" "$W/mid-seen"
+DM_TICK=1 sh "$DM" loop "$W/n3"; [ -f "$W/tickets/mid-seen.txt" ] && ! grep -q 'seen 15' "$W/tickets/mid-seen.txt" || fail 'the notes were not saved while the pass ran'; git -C "$T/code.git" show refs/heads/vid-dev/notes:tickets/mid-seen.txt 2>/dev/null | grep -q seen || fail 'the notes were not saved at the halt'; rm -f "$W/dm-stop" "$FC_LOG.script" "$W/tickets/mid-seen.txt"
 # R3: 3 calls a tick at 5 open and 50 merged
 for i in 1 2 3 4 5; do d=$T/gh/prs/$((900 + i)); mkdir -p "$d/comments"; echo OPEN > "$d/state"; echo false > "$d/draft"; printf 'ticket-x' > "$d/head"; printf 'ticket: #%s\n' "$i" > "$d/body"; done
 i=0; while [ "$i" -lt 50 ]; do i=$((i + 1)); d=$T/gh/prs/$((1000 + i)); mkdir -p "$d/comments"; echo MERGED > "$d/state"; echo false > "$d/draft"; printf 'ticket-y' > "$d/head"; printf 'ticket: #%s\n' "$((5000 + i))" > "$d/body"; done

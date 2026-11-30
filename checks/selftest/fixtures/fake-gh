@@ -60,6 +60,14 @@
 # --paginate the first 100 alone.
 # FB-6 A1.1: `issue view` with --jq CLQ (below): its labels, its comments' first lines, its update and its state's reason (issues/<n>/reason, which
 # `issue close --reason` writes, else COMPLETED), tab-separated; with issues/<n>/view-fail it fails in that file's words.
+# EW-0 (ENGINEERS-WATCH): every `issue list` projection takes the newest --limit issues (30 when none, as gh's) and honours --state,
+# --label, --assignee @me and --search's -label: terms (any other search term refused, exit 64); a list by --label or --search leaves
+# out FAKE_GH_SEARCH_LAG's numbers (a lagging search index). Every list projection (issue list, pr list) cuts each item's comments to
+# the first 100, as gh's JSON does; `issue view`, `pr view` and `api …/comments --paginate` stay whole. An issue's author is
+# issues/<n>/author (FAKE_GH_LOGIN, below). A read no query here names goes through jq (the helpers at isel): `issue list`, `pr list`,
+# `issue view` and `pr view` with --json (closingIssuesReferences among the fields), and the REST GETs of repos/<repo>/issues?labels=
+# <l>&state=open|closed|all&per_page=<k> (never cut by a limit, never lagged), of an issue or pull request (repos/<repo>/issues/<n>) and
+# of its comments (repos/<repo>/issues/<n>/comments, a pull request's too, as GitHub serves them).
 set -u
 IFS='
 '   # a path with a space stays one word
@@ -90,13 +98,13 @@ comments() { # <dir> <jq>
 RPQ='.[] | [.number, .headRefName, .isDraft, .headRefOid, ([.labels[].name] | join(",")), (.body | split("\n") | .[0]), ([.comments[].body | split("\n") | .[0]] | join("\u0001")), (([.comments[] | select(.body | startswith("vid: decision "))] | last | .body) // ""), .updatedAt, (.author.login // "-")] | @tsv'
 # FB-7 B4: the dev manager's own list of open pull requests (devagent/dev-manager/dm.sh): RPQ's columns, then each comment's time, joined as its first lines are
 DMPQ=${RPQ%'] | @tsv'}', ([.comments[] | (.createdAt // "")] | join("\u0001"))] | @tsv'
-ctimes() { for _j in $(ls "$1/comments" 2>/dev/null | sort -n); do echo "$(cat "$1/cat/$_j" 2>/dev/null || date -u '+%Y-%m-%dT%H:%M:%SZ')"; done | awk 'NR > 1 { printf "\001" } { printf "%s", $0 }'; }   # with no time of its own, made now
+ctimes() { for _j in $(ls "$1/comments" 2>/dev/null | sort -n | head -n 100); do echo "$(cat "$1/cat/$_j" 2>/dev/null || date -u '+%Y-%m-%dT%H:%M:%SZ')"; done | awk 'NR > 1 { printf "\001" } { printf "%s", $0 }'; }   # with no time of its own, made now
 RPF='number,headRefName,isDraft,headRefOid,labels,body,comments,updatedAt,author'; PBF='author,commits,reviews,comments'
 # needs <fields, comma-joined> <the call's arguments>
 needs() { _f=$1; shift; _js=,$(opt --json "$@"),; for _x in $(printf '%s\n' "$_f" | tr ',' '\n'); do case $_js in *,"$_x",*) ;; *) die "--json lacks $_x, which the --jq reads: $CMD" 1 ;; esac; done; }
 PBQ='def l1: ((.body // "") | split("\n") | .[0] // "" | rtrimstr("\r")); ["a", (.author.login // "-")], (.commits[] | ["c", .committedDate]), (.reviews[] | ["r", (.author.login // "-"), .state, (.submittedAt // ""), l1]), (.comments[] | ["m", (.author.login // "-"), (.viewerDidAuthor // false), .createdAt, l1]) | @tsv'
 pbq() { [ ! -f "$1/view-fail" ] || die "$(cat "$1/view-fail")" 1; printf 'a\t%s\n' "$(cat "$1/author" 2>/dev/null || echo dev)"; { cat "$1/commits" 2>/dev/null || echo 2026-11-20T08:00:00Z; } | sed 's/^/c	/'; [ ! -f "$1/reviews" ] || sed 's/^/r	/' "$1/reviews"
-  for _j in $(ls "$1/comments" 2>/dev/null | sort -n); do _b=$(cat "$1/cby/$_j" 2>/dev/null || echo toy); printf 'm\t%s\t%s\t%s\t%s\n' "$_b" "$([ "$_b" = toy ] && echo true || echo false)" "$(cat "$1/cat/$_j" 2>/dev/null || echo 2026-11-20T09:00:00Z)" "$(head -n 1 "$1/comments/$_j")"; done; }
+  for _j in $(ls "$1/comments" 2>/dev/null | sort -n); do _b=$(cat "$1/cby/$_j" 2>/dev/null || echo toy); printf 'm\t%s\t%s\t%s\t%s\n' "$_b" "$([ "$_b" = "${FAKE_GH_LOGIN:-toy}" ] && echo true || echo false)" "$(cat "$1/cat/$_j" 2>/dev/null || echo 2026-11-20T09:00:00Z)" "$(head -n 1 "$1/comments/$_j")"; done; }
 RMQ='.[] | [.number, .headRefOid, (.mergeCommit.oid // "-"), (.body | split("\n") | .[0]), ([.comments[].body | split("\n") | .[0]] | join("\u0001"))] | @tsv'
 RIQ='.[] | [.number, ([.labels[].name] | join(",")), ([.comments[].body | split("\n") | .[0]] | join("\u0001")), .updatedAt] | @tsv'
 # PD §2.4: the registry issue's comments, read whole by github.sh registry-sync: each one's first line, in order
@@ -108,11 +116,16 @@ DMIQ='.[] | [.number, ([.labels[].name] | join(",")), ([.comments[].body | split
 # `vid: registry`, their numbers, newest first, as GitHub lists them; DMCQ, an issue's comments' first lines, in order. DMIQ's last column is the body's first
 # line (DMIQ0, the form before, has none), and its list keeps the newest --limit issues, as GitHub's does
 DMIQ0='.[] | [.number, ([.labels[].name] | join(",")), ([.comments[].body | split("\n") | .[0]] | join("\u0001")), .updatedAt, ([(.body // "") | split("\n") | .[] | select(startswith("- chunk ")) | ltrimstr("- chunk ") | split(",") | .[0]] | join(" ")), (([(.body // "") | split("\n") | .[] | select(startswith("- stage: ")) | ltrimstr("- stage: ") | split(",") | .[0]] | .[0]) // "0")] | @tsv'   # the form before PD, its six columns
+# ENGINEERS-WATCH DR-4: dm.sh's two lists gain a last column, each comment's `by:` line when its first line begins `EN: decision ` (else empty),
+# \001-joined as the first lines are (enby); the forms before, DMPQ0 and DMIQ1, are still served
+DMEQ='([.comments[] | if (.body | startswith("EN: decision ")) then ((.body | split("\n") | map(rtrimstr("\r")) | .[1:] | map(select(startswith("by: "))) | .[0]) // "") else "" end] | join("\u0001"))'
+DMPQ0=$DMPQ; DMPQ=${DMPQ%'] | @tsv'}", $DMEQ] | @tsv"; DMIQ1=$DMIQ; DMIQ=${DMIQ%'] | @tsv'}", $DMEQ] | @tsv"
+enby() { for _j in $(ls "$1/comments" 2>/dev/null | sort -n | head -n 100); do if head -n 1 "$1/comments/$_j" | grep -q '^EN: decision '; then
+    awk 'NR > 1 && /^by: / { sub(/\r$/, ""); print; f = 1; exit } END { if (!f) print "" }' "$1/comments/$_j"; else echo; fi; done | awk 'NR > 1 { printf "\001" } { printf "%s", $0 }'; }
 DMRQ='.[] | select(.pull_request == null) | select(((.body // "") | split("\n") | .[0] | rtrimstr("\r")) == "vid: registry") | .number'
 DMCQ='.[] | .body | split("\n") | .[0]'
-# heads <dir> [<k>]: its comments' first lines, joined by \001; with <k>, the first <k> alone, as `gh issue list --json comments` gives the
-# first 100 (PD §3: DMIQ's list)
-heads() { for _j in $(ls "$1/comments" 2>/dev/null | sort -n | head -n "${2:-100000}"); do head -n 1 "$1/comments/$_j"; done | awk 'NR > 1 { printf "\001" } { printf "%s", $0 }'; }
+# heads <dir> [<cut>]: its comments' first lines, \001-joined; a list's are cut to the first 100 (EW-0)
+heads() { for _j in $(ls "$1/comments" 2>/dev/null | sort -n | head -n "${2:-1000000}"); do head -n 1 "$1/comments/$_j"; done | awk 'NR > 1 { printf "\001" } { printf "%s", $0 }'; }
 upd() { cat "$1/updated" 2>/dev/null || date -u '+%Y-%m-%dT%H:%M:%SZ'; }
 wlog() { printf '%s %s\n' "$1" "$2" >> "$F/writes"; }
 # hook <bare repository> <owner/name>: its update hook logs each ref pushed; GM-4 K12: and each push of the lock, a take or a free, in $F/locks
@@ -128,12 +141,101 @@ cdq() { cat "$1/state"; for _j in $(ls "$1/comments" 2>/dev/null | sort -n); do 
   printf '%s\t%s\t%s\t%s\n' "$(sed -n 1p "$1/comments/$_j" | sed "s/$(printf '\r')\$/\\\\r/")" "$(sed -n 2p "$1/comments/$_j" | sed "s/$(printf '\r')\$/\\\\r/")" "$(cat "$1/cby/$_j" 2>/dev/null || echo toy)" "$(cat "$1/cat/$_j" 2>/dev/null || echo 2026-11-20T09:00:00Z)"; done; }
 rpl() { _k=0; for _j in $(ls "$1/comments" 2>/dev/null); do head -n 1 "$1/comments/$_j" | grep -q '^vid: replaced by' && _k=$((_k + 1)); done; printf '%s\t%s\n' "$(cat "$1/state")" "$_k"; }
 asg() { [ -f "$1/assignees" ] && grep -v '^$' "$1/assignees" | paste -sd ',' - || true; }
+# EW-0 (ENGINEERS-WATCH): the login gh is signed in as, FAKE_GH_LOGIN (toy when unset): `auth status` names it, @me is it, `issue
+# create` keeps it as the issue's author (issues/<n>/author) and, when set, `issue comment` and `pr comment` as the comment's (cby/<k>)
+ME=${FAKE_GH_LOGIN:-toy}
+# EW-0: an issue list's choice, as GitHub's list makes it. iargs <the call's arguments> reads --state (open when none), each --label
+# (commas split it), --assignee (@me alone), --search (one or more -label:<name> or -label:"<name>" terms, each leaving out the issues
+# with that label; any other term refused, exit 64) and --limit (30 when none, as gh's). isel prints the issues chosen, the newest
+# --limit of them (the highest numbers: GitHub lists newest first), in number order. A list by --label or --search goes through
+# GitHub's search, so the numbers in FAKE_GH_SEARCH_LAG ("<n> <n>…") are left out of it, and of no other list.
+iargs() { IST=open; ILB=''; INL=''; IAS=''; ISB=''; ILM=30
+  while [ $# -gt 0 ]; do case "$1" in
+    --state|-s) IST=${2:-}; shift 2 ;;
+    --label|-l) ILB="$ILB$(printf '%s' "${2:-}" | tr ',' '\n')
+"; ISB=1; shift 2 ;;
+    --assignee|-a) IAS=${2:-}; [ "$IAS" = @me ] || die 'only --assignee @me is understood' 64; shift 2 ;;
+    --search|-S) ISB=1; set -f
+      for _t in $(printf '%s' "${2:-}" | awk '{ s = s (NR > 1 ? " " : "") $0 } END { n = length(s); t = ""; q = 0; h = 0
+          for (i = 1; i <= n; i++) { c = substr(s, i, 1); if (c == "\"") { q = !q; h = 1; continue }
+            if (!q && (c == " " || c == "\t")) { if (h) print t; t = ""; h = 0; continue } t = t c; h = 1 } if (h) print t }'); do
+        case "$_t" in -label:?*) INL="$INL${_t#-label:}
+" ;; *) die "issue list --search understands -label:<name> terms alone, not: $_t" 64 ;; esac; done; set +f; shift 2 ;;
+    --limit|-L) ILM=${2:-}; shift 2 ;;
+    *) shift ;; esac; done; }
+isel() { for _d in "$F"/issues/*; do [ -f "$_d/state" ] || continue; read -r _s < "$_d/state" || true
+    case $IST in open) [ "$_s" = OPEN ] || continue ;; closed) [ "$_s" = CLOSED ] || continue ;; esac
+    _n=${_d##*/}; if [ -n "$ISB" ]; then case " ${FAKE_GH_SEARCH_LAG:-} " in *" $_n "*) continue ;; esac; fi
+    if [ -n "$ILB$INL" ]; then _ls='
+'; [ ! -f "$_d/labels" ] || while IFS= read -r _x; do _ls="$_ls$_x
+"; done < "$_d/labels"; _ok=1
+      for _x in $ILB; do case $_ls in *"
+$_x
+"*) ;; *) _ok=''; break ;; esac; done
+      for _x in $INL; do case $_ls in *"
+$_x
+"*) _ok=''; break ;; esac; done; [ -n "$_ok" ] || continue; fi
+    if [ -n "$IAS" ]; then _ok=''; [ ! -f "$_d/assignees" ] || while IFS= read -r _x; do [ "$_x" != "$ME" ] || _ok=1; done < "$_d/assignees"; [ -n "$_ok" ] || continue; fi
+    echo "$_n"; done | sort -rn | head -n "$ILM" | sort -n; }
+# EW-0: the reads no query above names, put through jq as gh's --jq is: an issue or a pull request as gh's --json gives it (only the
+# fields --json names) or as the REST API gives it, in lists newest first; a list's comments cut to the first 100, as gh's JSON is,
+# a view's and the REST comments whole. A pull request's closingIssuesReferences are the issues its body closes (`Closes #<n>`,
+# `Fixes #<n>`, `Resolves #<n>`, as GitHub's keywords), a list of {number}. These reads need jq on PATH, and say so when it is not.
+needjq() { command -v jq > /dev/null 2>&1 || die "this read needs jq on PATH, which the stand-in puts its --jq through: gh $*" 64; }
+rf() { if [ -f "$1" ]; then printf '%s' "$1"; else printf /dev/null; fi; }
+jout() { if [ -n "$1" ]; then jq -r -c "$1"; else jq .; fi; }
+# cjson <dir> <cut, 0 for none> <gql|rest>: its comments, a JSON array
+CJQ='$ARGS.named as $a | [range(1; ($a.k | tonumber) + 1) | tostring as $i | $a["i" + $i] as $id | $a["a" + $i] as $by | $a["t" + $i] as $at |
+  if $a.f == "rest" then {id: ($id | tonumber), body: $a["b" + $i], user: {login: $by}, created_at: $at, updated_at: $at, html_url: ($a.u + $id)}
+  else {id: ("IC_" + $id), author: {login: $by}, body: $a["b" + $i], createdAt: $at, url: ($a.u + $id), viewerDidAuthor: ($by == $a.me)} end]'
+cjson() { _cd=$1; _cn=${_cd##*/}; _cc=$2; _cf=$3; set --; _ck=0
+  for _j in $(ls "$_cd/comments" 2>/dev/null | sort -n); do _ck=$((_ck + 1)); [ "$_cc" = 0 ] || [ "$_ck" -le "$_cc" ] || { _ck=$((_ck - 1)); break; }
+    set -- "$@" --rawfile "b$_ck" "$_cd/comments/$_j" --arg "a$_ck" "$(cat "$_cd/cby/$_j" 2>/dev/null || echo toy)" --arg "t$_ck" "$(cat "$_cd/cat/$_j" 2>/dev/null || echo 2026-11-20T09:00:00Z)" --arg "i$_ck" "$((_cn * 1000 + _j))"; done
+  jq -n -c --arg k "$_ck" --arg f "$_cf" --arg me "$ME" --arg u "https://github.com/$REPO/issues/$_cn#issuecomment-" "$@" "$CJQ"; }
+# ijson <issue dir> <cut> <gql|rest>, pjson <pull request dir> <cut> <gql|rest>: one object, on one line
+IJQ='def ls(s): if s == "" then [] else (s | split(",")) end; ("https://github.com/" + $repo + "/issues/" + $n) as $url |
+  if $f == "rest" then {id: (100000 + ($n | tonumber)), number: ($n | tonumber), title: $title, body: $body, state: ($state | ascii_downcase),
+    state_reason: (if $state == "OPEN" then null else ($why | ascii_downcase) end), labels: [ls($labels)[] | {name: .}], user: {login: $au},
+    assignees: [ls($as)[] | {login: .}], comments: ($cs | length), created_at: $cr, updated_at: $upd, html_url: $url}
+  else {number: ($n | tonumber), title: $title, body: $body, state: $state, stateReason: (if $state == "OPEN" then "" else $why end),
+    closed: ($state != "OPEN"), labels: [ls($labels)[] | {name: .}], author: {login: $au}, assignees: [ls($as)[] | {login: .}], comments: $cs,
+    createdAt: $cr, updatedAt: $upd, url: $url} end'
+ijson() { _d=$1; jq -n -c --arg f "$3" --arg n "${_d##*/}" --arg repo "$REPO" --rawfile title "$(rf "$_d/title")" --rawfile body "$(rf "$_d/body")" \
+  --arg state "$(cat "$_d/state")" --arg why "$(cat "$_d/reason" 2>/dev/null || echo COMPLETED)" --arg labels "$(labels_of "$_d")" --arg as "$(asg "$_d")" \
+  --arg upd "$(upd "$_d")" --arg cr "$(cat "$_d/created" 2>/dev/null || echo 2026-11-01T09:00:00Z)" --arg au "$(cat "$_d/author" 2>/dev/null || echo toy)" \
+  --argjson cs "$(cjson "$_d" "$2" "$3")" "$IJQ"; }
+cir() { grep -oiE '(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?):? +#[0-9]+([^0-9]|$)' "$1/body" 2>/dev/null | grep -oE '#[0-9]+' | tr -d '#' | awk '!s[$0]++' |
+  while read -r _i; do [ ! -d "$F/issues/$_i" ] || echo "$_i"; done | paste -sd ',' -; }
+PJQ='def ls(s): if s == "" then [] else (s | split(",")) end; ("https://github.com/" + $repo + "/pull/" + $n) as $url |
+  if $f == "rest" then {id: (100000 + ($n | tonumber)), number: ($n | tonumber), title: $title, body: $body, state: (if $state == "OPEN" then "open" else "closed" end),
+    labels: [ls($labels)[] | {name: .}], user: {login: $au}, comments: ($cs | length), created_at: $cr, updated_at: $upd, html_url: $url,
+    pull_request: {url: ("https://api.github.com/repos/" + $repo + "/pulls/" + $n), html_url: $url}}
+  else {number: ($n | tonumber), title: $title, body: $body, state: $state, headRefName: $head, headRefOid: $oid, baseRefName: $base, isDraft: ($draft == "true"),
+    mergeCommit: (if $merge == "" then null else {oid: $merge} end), labels: [ls($labels)[] | {name: .}], author: {login: $au}, comments: $cs,
+    closingIssuesReferences: [ls($ci)[] | {number: tonumber}], createdAt: $cr, updatedAt: $upd, url: $url,
+    commits: [$cm | split("\u001e")[] | ltrimstr("\n") | select(. != "") | split("\u001f") | {oid: .[0], committedDate: .[1],
+      messageHeadline: (.[2] | split("\n") | .[0]), messageBody: (.[2] | split("\n") | .[1:] | join("\n") | sub("^\n+"; "") | sub("\n+$"; ""))}]} end'
+pjson() { _d=$1; _h=$(cat "$_d/headoid" 2>/dev/null || headsha "$(cat "$_d/head")"); _b=$(headsha "$(cat "$_d/base" 2>/dev/null || echo main)")
+  [ ! -f "$_d/merge" ] || _b=$(git -C "$REMOTE" rev-parse "$(cat "$_d/merge")^1" 2>/dev/null || echo "$_b")
+  if [ -n "$_h" ] && [ -n "$_b" ]; then git -C "$REMOTE" log --reverse --format='%H%x1f%cI%x1f%B%x1e' "$_b..$_h" 2>/dev/null; fi > "$F/pj.$$"
+  jq -n -c --arg f "$3" --arg n "${_d##*/}" --arg repo "$REPO" --rawfile title "$(rf "$_d/title")" --rawfile body "$(rf "$_d/body")" --arg state "$(cat "$_d/state")" \
+  --arg head "$(cat "$_d/head" 2>/dev/null)" --arg oid "$_h" --arg base "$(cat "$_d/base" 2>/dev/null || echo main)" --arg draft "$(cat "$_d/draft" 2>/dev/null || echo false)" \
+  --arg merge "$(cat "$_d/merge" 2>/dev/null)" --arg labels "$(labels_of "$_d")" --arg au "$(cat "$_d/author" 2>/dev/null || echo dev)" --arg ci "$(cir "$_d")" \
+  --arg upd "$(upd "$_d")" --arg cr "$(cat "$_d/created" 2>/dev/null || echo 2026-11-01T09:00:00Z)" --rawfile cm "$F/pj.$$" --argjson cs "$(cjson "$_d" "$2" "$3")" "$PJQ"; _r=$?; rm -f "$F/pj.$$"; return $_r; }
+# gsel <fields> <jq>: the objects on stdin, one a line, as `--json <fields> --jq <jq>` prints them: a list; gone <fields> <jq>: one
+gsel() { jq -s -c --arg F "$1" 'map(with_entries(select(.key as $k | $F | split(",") | index($k))))' | jout "$2"; }
+gone() { jq -c --arg F "$1" 'with_entries(select(.key as $k | $F | split(",") | index($k)))' | jout "$2"; }
+# rpage <jq> <paginate: 1 or empty> <per page>: the REST objects on stdin, one a line, as gh api prints them, the --jq a page at a time
+rpage() { _pf=$F/rp.$$; : > "$_pf"; _pk=0; _pp=0; _r=0
+  while IFS= read -r _o; do printf '%s\n' "$_o" >> "$_pf"; _pk=$((_pk + 1)); [ "$_pk" -ge "$3" ] || continue
+    jq -s -c . "$_pf" | jout "$1" || _r=1; : > "$_pf"; _pk=0; _pp=$((_pp + 1)); [ -n "$2" ] || break; done
+  if [ "$_pk" != 0 ] || [ "$_pp" = 0 ]; then jq -s -c . "$_pf" | jout "$1" || _r=1; fi; rm -f "$_pf"; return $_r; }
 CMD="${1:-} ${2:-}"
 case "$CMD" in
   'auth status')
     [ ! -s "$F/auth-blip" ] || { _bn=$(cat "$F/auth-blip"); [ "$_bn" -le 0 ] || { echo $((_bn - 1)) > "$F/auth-blip"; echo 'error connecting to api.github.com: check your internet connection' >&2; exit 1; }; }; [ -f "$F/auth-fail" ] && { echo 'You are not logged into any GitHub hosts. To log in, run: gh auth login' >&2; exit 1; }
     if [ -f "$F/no-workflow" ]; then sc="'repo', 'read:org'"; else sc="'repo', 'read:org', 'workflow'"; fi
-    printf 'github.com\n  ✓ Logged in to github.com account toy (keyring)\n  - Active account: true\n  - Git operations protocol: https\n  - Token scopes: %s\n' "$sc"; exit 0 ;;
+    printf 'github.com\n  ✓ Logged in to github.com account %s (keyring)\n  - Active account: true\n  - Git operations protocol: https\n  - Token scopes: %s\n' "$ME" "$sc"; exit 0 ;;
   'repo view')
     _rd=$F/repos/$(printf '%s' "${3:-}" | tr '/' '%')
     if [ "${3:-}" != "$REPO" ] && [ -d "$_rd" ]; then
@@ -153,7 +255,7 @@ case "$CMD" in
   'label create') shift 2; chkrepo "$@"; wlog "$REPO" 'label create'; mkdir -p "$F/labels"; : > "$F/labels/$1"; exit 0 ;;
   'issue create')
     shift 2; chkrepo "$@"; wlog "$REPO" 'issue create'; n=$(nxt); d=$F/issues/$n; mkdir -p "$d/comments"
-    printf '%s' "$(opt --title "$@")" > "$d/title"; body_from "$@" > "$d/body"; echo OPEN > "$d/state"
+    printf '%s' "$(opt --title "$@")" > "$d/title"; body_from "$@" > "$d/body"; echo OPEN > "$d/state"; printf '%s\n' "$ME" > "$d/author"   # EW-0
     # with FAKEGH_CREATED_NOW set, the issue's creation time is the moment it is made, as GitHub gives it (a read inside the call that
     # posted it reads it new); without it, the default date below, which cases with older tickets rely on
     [ -z "${FAKEGH_CREATED_NOW:-}" ] || date -u '+%Y-%m-%dT%H:%M:%SZ' > "$d/created"
@@ -169,7 +271,7 @@ case "$CMD" in
     exit 0 ;;
   'issue comment'|'pr comment')
     n=$3; shift 3; chkrepo "$@"; wlog "$REPO" "comment $n"; d=$F/issues/$n; [ -d "$d" ] || d=$F/prs/$n; [ -d "$d" ] || die "no issue or pull request $n"
-    mkdir -p "$d/comments"; k=$(( $(ls "$d/comments" | grep -c . || true) + 1 )); body_from "$@" > "$d/comments/$k"; echo "https://github.com/$REPO/issues/$n#issuecomment-$((n * 1000 + k))"; exit 0 ;;
+    mkdir -p "$d/comments"; k=$(( $(ls "$d/comments" | grep -c . || true) + 1 )); body_from "$@" > "$d/comments/$k"; [ -z "${FAKE_GH_LOGIN:-}" ] || { mkdir -p "$d/cby"; printf '%s\n' "$ME" > "$d/cby/$k"; }; echo "https://github.com/$REPO/issues/$n#issuecomment-$((n * 1000 + k))"; exit 0 ;;
   'issue close') n=$3; wlog "$REPO" "issue close $n"; [ -d "$F/issues/$n" ] || die "no issue $n"; echo CLOSED > "$F/issues/$n/state"; case "$(opt --reason "$@")" in 'not planned') echo NOT_PLANNED ;; duplicate) echo DUPLICATE ;; *) echo COMPLETED ;; esac > "$F/issues/$n/reason"; exit 0 ;;   # FB-6 A1.1
   'issue reopen') n=$3; wlog "$REPO" "issue reopen $n"; [ -d "$F/issues/$n" ] || die "no issue $n"; echo OPEN > "$F/issues/$n/state"; exit 0 ;;
   'issue view')
@@ -183,22 +285,18 @@ case "$CMD" in
       "$RPL") rpl "$d" ;;
       "$CDQ") cdq "$d" ;;
       .comments*) comments "$d" "$q" ;;
-      *) die "unknown --jq for issue view: $q" 64 ;;
+      *) _js=$(opt --json "$@"); [ -n "$_js" ] || die "unknown --jq for issue view: $q" 64; needjq "$@"; ijson "$d" 0 gql | gone "$_js" "$q" || exit 1 ;;   # EW-0
     esac; exit 0 ;;
-  'issue list')
-    shift 2; chkrepo "$@"; l=$(opt --label "$@"); st=$(opt --state "$@"); q=$(opt --jq "$@")
-    if [ "$q" = "$AQ" ]; then [ "$(opt --assignee "$@")" = @me ] || die 'only --assignee @me is understood' 64
-      for d in $(ls -d "$F"/issues/* 2>/dev/null); do [ "$(cat "$d/state")" = OPEN ] && grep -qx toy "$d/assignees" 2>/dev/null || continue; printf '%s\t%s\t%s\t%s\n' "${d##*/}" "$(labels_of "$d")" "$(heads "$d")" "$(cat "$d/title")"; done | sort -n | head -n "$(opt --limit "$@")"; exit 0; fi
-    if [ "$q" = "$RIQ" ]; then for d in $(ls -d "$F"/issues/* 2>/dev/null | sort -t/ -k1,1); do [ "$(cat "$d/state")" = OPEN ] || continue; printf '%s\t%s\t%s\t%s\n' "${d##*/}" "$(labels_of "$d")" "$(heads "$d")" "$(upd "$d")"; done | sort -n; exit 0; fi
-    if [ "$q" = "$DMIQ" ] || [ "$q" = "$DMIQ0" ]; then _lm=$(opt --limit "$@"); for d in $(ls -d "$F"/issues/* 2>/dev/null); do [ "$(cat "$d/state")" = OPEN ] || continue; printf '%s\t%s\t%s\t%s\t%s\t%s%s\n' "${d##*/}" "$(labels_of "$d")" "$(heads "$d" 100)" "$(upd "$d")" "$(sed -n 's/^- chunk \([^,]*\),.*/\1/p' "$d/body" | paste -sd ' ' -)" "$(sed -n 's/^- stage: \([^,]*\).*/\1/p' "$d/body" | head -n 1 | grep . || echo 0)" "$([ "$q" = "$DMIQ0" ] || printf '\t'; [ "$q" = "$DMIQ0" ] || head -n 1 "$d/body")"; done | sort -rn | head -n "${_lm:-100000}" | sort -n; exit 0; fi
-    if [ "$q" = '.[] | [.number, .state] | @tsv' ]; then for d in $(ls -d "$F"/issues/* 2>/dev/null); do   # GM-3 S1: github.sh tickets
-        [ "$st" != open ] || [ "$(cat "$d/state")" = OPEN ] || continue; [ "$st" != closed ] || [ "$(cat "$d/state")" = CLOSED ] || continue
-        [ -z "$l" ] || grep -qxF "$l" "$d/labels" 2>/dev/null || continue; printf '%s\t%s\n' "${d##*/}" "$(cat "$d/state")"; done | sort -n | head -n "$(opt --limit "$@")"; exit 0; fi
-    [ "$q" = '.[].number' ] || die "unknown --jq for issue list: $q" 64
-    for d in $(ls -d "$F"/issues/* 2>/dev/null | sort -t/ -k1); do n=${d##*/}
-      [ "$st" = open ] && [ "$(cat "$d/state")" != OPEN ] && continue
-      [ -n "$l" ] && ! grep -qxF "$l" "$d/labels" 2>/dev/null && continue
-      echo "$n"; done | sort -n; exit 0 ;;
+  'issue list')   # EW-0: every projection on iargs/isel's choice
+    shift 2; chkrepo "$@"; q=$(opt --jq "$@"); iargs "$@"
+    if [ "$q" = "$AQ" ]; then [ -n "$IAS" ] || die 'only --assignee @me is understood' 64
+      for n in $(isel); do d=$F/issues/$n; printf '%s\t%s\t%s\t%s\n' "$n" "$(labels_of "$d")" "$(heads "$d" 100)" "$(cat "$d/title")"; done; exit 0; fi
+    if [ "$q" = "$RIQ" ]; then for n in $(isel); do d=$F/issues/$n; printf '%s\t%s\t%s\t%s\n' "$n" "$(labels_of "$d")" "$(heads "$d" 100)" "$(upd "$d")"; done; exit 0; fi
+    if [ "$q" = "$DMIQ" ] || [ "$q" = "$DMIQ1" ] || [ "$q" = "$DMIQ0" ]; then for n in $(isel); do d=$F/issues/$n; printf '%s\t%s\t%s\t%s\t%s\t%s%s\n' "$n" "$(labels_of "$d")" "$(heads "$d" 100)" "$(upd "$d")" "$(sed -n 's/^- chunk \([^,]*\),.*/\1/p' "$d/body" | paste -sd ' ' -)" "$(sed -n 's/^- stage: \([^,]*\).*/\1/p' "$d/body" | head -n 1 | grep . || echo 0)" "$([ "$q" = "$DMIQ0" ] || printf '\t'; [ "$q" = "$DMIQ0" ] || head -n 1 "$d/body"; [ "$q" != "$DMIQ" ] || printf '\t%s' "$(enby "$d")")"; done; exit 0; fi
+    if [ "$q" = '.[] | [.number, .state] | @tsv' ]; then for n in $(isel); do printf '%s\t%s\n' "$n" "$(cat "$F/issues/$n/state")"; done; exit 0; fi   # GM-3 S1: github.sh tickets
+    if [ "$q" = '.[].number' ]; then isel; exit 0; fi
+    _js=$(opt --json "$@"); [ -n "$_js" ] || die "unknown --jq for issue list: $q" 64; needjq "$@"
+    for n in $(isel | sort -rn); do ijson "$F/issues/$n" 100 gql; done | gsel "$_js" "$q" || exit 1; exit 0 ;;
   'pr create')
     shift 2; chkrepo "$@"; wlog "$REPO" 'pr create'; h=$(opt --head "$@"); [ -n "$(headsha "$h")" ] || die "no branch $h on the remote"
     n=$(nxt); d=$F/prs/$n; mkdir -p "$d/comments"; printf '%s' "$(opt --title "$@")" > "$d/title"; body_from "$@" > "$d/body"
@@ -219,14 +317,19 @@ case "$CMD" in
       '.commits[].oid') b=$(headsha "$(cat "$d/base")"); h=$(cat "$d/headoid" 2>/dev/null || headsha "$(cat "$d/head")"); [ -f "$d/merge" ] && b=$(git -C "$REMOTE" rev-parse "$(cat "$d/merge")^1")
         git -C "$REMOTE" rev-list --reverse "$b..$h" ;;
       '[.headRefOid, .headRefName, .isDraft] | @tsv') h=$(cat "$d/headoid" 2>/dev/null || headsha "$(cat "$d/head")"); printf '%s\t%s\t%s\n' "$h" "$(cat "$d/head")" "$(cat "$d/draft")" ;;
-      *) die "unknown --jq for pr view: $q" 64 ;;
+      *) _js=$(opt --json "$@"); [ -n "$_js" ] || die "unknown --jq for pr view: $q" 64; needjq "$@"; pjson "$d" 0 gql | gone "$_js" "$q" || exit 1 ;;   # EW-0
     esac; exit 0 ;;
   'pr list')
     shift 2; chkrepo "$@"; q=$(opt --jq "$@")
-    if [ "$q" = "$RPQ" ] || [ "$q" = "$DMPQ" ]; then needs "$RPF" "$@"; for d in $(ls -d "$F"/prs/* 2>/dev/null); do [ "$(cat "$d/state")" = OPEN ] || continue; h=$(cat "$d/headoid" 2>/dev/null || headsha "$(cat "$d/head")"); b=''; for _j in $(ls "$d/comments" 2>/dev/null | sort -n); do head -n 1 "$d/comments/$_j" | grep -q '^vid: decision ' && b=$(awk '{ printf "%s%s", (NR > 1 ? "\\n" : ""), $0 }' "$d/comments/$_j"); done
-        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "${d##*/}" "$(cat "$d/head")" "$(cat "$d/draft")" "$h" "$(labels_of "$d")" "$(head -n 1 "$d/body")" "$(heads "$d")" "$b" "$(upd "$d")" "$(cat "$d/author" 2>/dev/null || echo dev)$([ "$q" = "$RPQ" ] || printf '\t%s' "$(ctimes "$d")")"; done | sort -n; exit 0; fi
-    if [ "$q" = "$RMQ" ] || [ "$q" = "$DMMQ" ]; then for d in $(ls -d "$F"/prs/* 2>/dev/null); do [ "$(cat "$d/state")" = MERGED ] || continue; printf '%s\t%s\t%s\t%s\t%s\n' "${d##*/}" "$(cat "$d/headoid" 2>/dev/null || headsha "$(cat "$d/head")")" "$(cat "$d/merge" 2>/dev/null || echo -)" "$(head -n 1 "$d/body")" "$(heads "$d")"; done | sort -rn | head -n "$(opt --limit "$@")"; exit 0; fi
-    [ "$q" = '.[] | [.number, .headRefName, .state, .isDraft, .headRefOid, (.mergeCommit.oid // "-")] | @tsv' ] || die "unknown --jq for pr list: $q" 64
+    if [ "$q" = "$RPQ" ] || [ "$q" = "$DMPQ" ] || [ "$q" = "$DMPQ0" ]; then needs "$RPF" "$@"; for d in $(ls -d "$F"/prs/* 2>/dev/null); do [ "$(cat "$d/state")" = OPEN ] || continue; h=$(cat "$d/headoid" 2>/dev/null || headsha "$(cat "$d/head")"); b=''; for _j in $(ls "$d/comments" 2>/dev/null | sort -n | head -n 100); do head -n 1 "$d/comments/$_j" | grep -q '^vid: decision ' && b=$(awk '{ printf "%s%s", (NR > 1 ? "\\n" : ""), $0 }' "$d/comments/$_j"); done
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "${d##*/}" "$(cat "$d/head")" "$(cat "$d/draft")" "$h" "$(labels_of "$d")" "$(head -n 1 "$d/body")" "$(heads "$d" 100)" "$b" "$(upd "$d")" "$(cat "$d/author" 2>/dev/null || echo dev)$([ "$q" = "$RPQ" ] || printf '\t%s' "$(ctimes "$d")"; [ "$q" != "$DMPQ" ] || printf '\t%s' "$(enby "$d")")"; done | sort -n; exit 0; fi
+    if [ "$q" = "$RMQ" ] || [ "$q" = "$DMMQ" ]; then for d in $(ls -d "$F"/prs/* 2>/dev/null); do [ "$(cat "$d/state")" = MERGED ] || continue; printf '%s\t%s\t%s\t%s\t%s\n' "${d##*/}" "$(cat "$d/headoid" 2>/dev/null || headsha "$(cat "$d/head")")" "$(cat "$d/merge" 2>/dev/null || echo -)" "$(head -n 1 "$d/body")" "$(heads "$d" 100)"; done | sort -rn | head -n "$(opt --limit "$@")"; exit 0; fi
+    if [ "$q" != '.[] | [.number, .headRefName, .state, .isDraft, .headRefOid, (.mergeCommit.oid // "-")] | @tsv' ]; then   # EW-0: any other, through jq
+      _js=$(opt --json "$@"); [ -n "$_js" ] || die "unknown --jq for pr list: $q" 64; ! has --search "$@" || die "pr list --search is understood with the queries above alone: $q" 64; needjq "$@"
+      _st=$(opt --state "$@"); _hd=$(opt --head "$@"); _lb=$(opt --label "$@"); _lm=$(opt --limit "$@")
+      for d in "$F"/prs/*; do [ -f "$d/state" ] || continue; case "${_st:-open}" in open) [ "$(cat "$d/state")" = OPEN ] ;; closed) [ "$(cat "$d/state")" = CLOSED ] ;; merged) [ "$(cat "$d/state")" = MERGED ] ;; *) : ;; esac || continue
+        [ -z "$_hd" ] || [ "$(cat "$d/head")" = "$_hd" ] || continue; [ -z "$_lb" ] || grep -qxF "$_lb" "$d/labels" 2>/dev/null || continue; echo "${d##*/}"; done | sort -rn | head -n "${_lm:-30}" > "$F/pl.$$"
+      for n in $(cat "$F/pl.$$"); do pjson "$F/prs/$n" 100 gql; done | gsel "$_js" "$q"; _r=$?; rm -f "$F/pl.$$"; exit $_r; fi
     for d in $(ls -d "$F"/prs/* 2>/dev/null); do n=${d##*/}; h=$(cat "$d/headoid" 2>/dev/null || headsha "$(cat "$d/head")")
       printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$n" "$(cat "$d/head")" "$(cat "$d/state")" "$(cat "$d/draft")" "$h" "$(cat "$d/merge" 2>/dev/null || echo -)"; done | sort -n; exit 0 ;;
   'pr checks')
@@ -283,21 +386,34 @@ case "$CMD" in
     [ -d "$F/issues/${c#I_}" ] && [ -d "$F/issues/${p#I_}" ] || die 'no such issue for addSubIssue'
     wlog "$REPO" 'api graphql addSubIssue'; printf '%s' "${p#I_}" > "$F/issues/${c#I_}/parent"; echo "{\"data\":{\"addSubIssue\":{\"issue\":{\"number\":${p#I_}}}}}"; exit 0 ;;
   api\ *)
-    shift; X=POST; path=''; jq=''; set -- "$@"; T=''; DE=''; ST=''; BF=''
-    FLD=''; XSET=''; NF_=0; SI=''; II=''; IN=''; PG=''; while [ $# -gt 0 ]; do case "$1" in -X) X=$2; XSET=1; shift 2 ;; --jq) jq=$2; shift 2 ;; --input) IN=$2; shift 2 ;; --paginate) PG=1; shift ;; -f|-F) FLD=1; NF_=$((NF_ + 1)); case "$2" in title=*) T=${2#title=} ;; description=*) DE=${2#description=} ;; state=*) ST=${2#state=} ;; body=@*) BF=${2#body=@} ;; sub_issue_id=*) SI=${2#sub_issue_id=} ;; issue_id=*) II=${2#issue_id=} ;; esac; shift 2 ;; *) path=$1; shift ;; esac; done
+    shift; X=POST; path=''; jq=''; set -- "$@"; T=''; DE=''; ST=''; BF=''; PG=''
+    FLD=''; XSET=''; NF_=0; SI=''; II=''; IN=''; while [ $# -gt 0 ]; do case "$1" in -X) X=$2; XSET=1; shift 2 ;; --jq) jq=$2; shift 2 ;; --input) IN=$2; shift 2 ;; --paginate) PG=1; shift ;; -f|-F) FLD=1; NF_=$((NF_ + 1)); case "$2" in title=*) T=${2#title=} ;; description=*) DE=${2#description=} ;; state=*) ST=${2#state=} ;; body=@*) BF=${2#body=@} ;; sub_issue_id=*) SI=${2#sub_issue_id=} ;; issue_id=*) II=${2#issue_id=} ;; esac; shift 2 ;; *) path=$1; shift ;; esac; done
+    # iss <id>: the issue number of an issue id (GM-2 T11: 100000 + n), or nothing when no such issue is here
     # page (PD §3): with --paginate every item, else the first page alone, 100, as GitHub's API serves a GET with no paging
     page() { if [ -n "$PG" ]; then cat; else head -n 100; fi; }
-    # iss <id>: the issue number of an issue id (GM-2 T11: 100000 + n), or nothing when no such issue is here
     iss() { case "$1" in ''|*[!0-9]*) return 0 ;; esac; [ "$1" -gt 100000 ] && [ -d "$F/issues/$(($1 - 100000))" ] && echo $(($1 - 100000)); return 0; }
     case "$path" in
-      "repos/$REPO/issues?state=open&per_page=100")   # PD §3: the open issues read whole, a GET alone, with --jq DMRQ
-        [ -z "$FLD" ] && { [ -z "$XSET" ] || [ "$X" = GET ]; } || die 'the issues are read with GET alone' 64; [ "$jq" = "$DMRQ" ] || die "unknown --jq for the issues: $jq" 64
-        # the open issues newest first, paged (page) before the registry's filter, as GitHub's list is
-        for d in $(ls -d "$F"/issues/* 2>/dev/null); do [ "$(cat "$d/state")" = OPEN ] && echo "${d##*/}"; done | sort -rn | page | while read -r _n; do [ "$(head -n 1 "$F/issues/$_n/body" | tr -d '\r')" = 'vid: registry' ] && echo "$_n"; done | sort -rn ;;
-      "repos/$REPO/issues/"[0-9]*/comments)   # PD §3: an issue's comments read whole, a GET alone, with --jq DMCQ (CMQ, ViD's round, is the same form)
-        n=${path#repos/$REPO/issues/}; n=${n%/comments}; case "$n" in ''|*[!0-9]*) die "unknown api path $path" 64 ;; esac; [ -d "$F/issues/$n" ] || die 'Not Found (HTTP 404)' 1
-        [ -z "$FLD" ] && { [ -z "$XSET" ] || [ "$X" = GET ]; } || die 'the comments are read with GET alone' 64; [ "$jq" = "$DMCQ" ] || die "unknown --jq for the comments: $jq" 64
-        for _j in $(ls "$F/issues/$n/comments" 2>/dev/null | sort -n); do head -n 1 "$F/issues/$n/comments/$_j" | tr -d '\r'; done | page ;;
+      "repos/$REPO/issues?"*)   # PD §3: the open issues read whole, a GET alone, with --jq DMRQ; EW-0: any other list of issues through jq
+        [ -z "$FLD" ] && { [ -z "$XSET" ] || [ "$X" = GET ]; } || die 'the issues are read with GET alone' 64
+        if [ "$path" = "repos/$REPO/issues?state=open&per_page=100" ] && [ "$jq" = "$DMRQ" ]; then
+          for d in $(ls -d "$F"/issues/* 2>/dev/null); do [ "$(cat "$d/state")" = OPEN ] && echo "${d##*/}"; done | sort -rn | page | while read -r _n; do [ "$(head -n 1 "$F/issues/$_n/body" | tr -d '\r')" = 'vid: registry' ] && echo "$_n"; done; exit 0; fi
+        # EW-0: the REST list, newest first, issues and pull requests alike as GitHub lists them, by its labels (every one named), state
+        # (open when none; a merged pull request is closed) and per_page (30 when none); never cut by a limit, never lagged
+        needjq "$@"; _rl=''; _rs=open; _rp=30
+        for _kv in $(printf '%s' "${path#*\?}" | tr '&' '\n'); do case "$_kv" in
+          labels=*) _rl=$(printf '%s' "${_kv#labels=}" | sed 's/%3[Aa]/:/g; s/%2[Cc]/,/g; s/%20/ /g; s/%25/%/g' | tr ',' '\n') ;;
+          state=open|state=closed|state=all) _rs=${_kv#state=} ;; per_page=[0-9]*) _rp=${_kv#per_page=} ;;
+          *) die "the issues list understands labels, state and per_page alone, not: $_kv" 64 ;; esac; done
+        for d in "$F"/issues/* "$F"/prs/*; do [ -f "$d/state" ] || continue; _s=$(cat "$d/state"); case $_rs in open) [ "$_s" = OPEN ] || continue ;; closed) [ "$_s" != OPEN ] || continue ;; esac
+          _ok=1; for _x in $_rl; do grep -qxF "$_x" "$d/labels" 2>/dev/null || { _ok=''; break; }; done; [ -n "$_ok" ] || continue
+          printf '%s %s\n' "${d##*/}" "${d%/*}"; done | sort -rn | while IFS=' ' read -r n _k; do case $_k in */prs) pjson "$F/prs/$n" 0 rest ;; *) ijson "$F/issues/$n" 0 rest ;; esac; done | rpage "$jq" "$PG" "$_rp" || exit 1 ;;
+      "repos/$REPO/issues/"[0-9]*/comments|"repos/$REPO/issues/"[0-9]*/comments\?per_page=[0-9]*)   # PD §3: an issue's comments read whole, a GET alone, with --jq DMCQ (CMQ, ViD's round, is the same form)
+        _rp=30; case "$path" in *\?per_page=*) _rp=${path##*per_page=}; path=${path%\?per_page=*} ;; esac
+        n=${path#repos/$REPO/issues/}; n=${n%/comments}; case "$n" in ''|*[!0-9]*) die "unknown api path $path" 64 ;; esac
+        d=$F/issues/$n; [ -d "$d" ] || d=$F/prs/$n; [ -d "$d" ] || die 'Not Found (HTTP 404)' 1   # EW-0: a pull request's comments too, as GitHub serves them here
+        [ -z "$FLD" ] && { [ -z "$XSET" ] || [ "$X" = GET ]; } || die 'the comments are read with GET alone' 64
+        if [ "$jq" = "$DMCQ" ]; then for _j in $(ls "$d/comments" 2>/dev/null | sort -n); do head -n 1 "$d/comments/$_j" | tr -d '\r'; done | page; exit 0; fi
+        needjq "$@"; cjson "$d" 0 rest | jq -c '.[]' | rpage "$jq" "$PG" "$_rp" || exit 1 ;;   # EW-0: any other --jq, the REST comments whole
       "repos/$REPO/issues/"*/sub_issues)   # GM-1 S10: a GET; GM-2 T11: or a POST of one field, sub_issue_id
         n=${path#repos/$REPO/issues/}; n=${n%/sub_issues}; [ -d "$F/issues/$n" ] || die "no issue $n" 1
         if [ "$X" = POST ] && [ -n "$XSET" ]; then [ "$NF_" = 1 ] && [ -n "$SI" ] || die "a sub-issue is added with one field, sub_issue_id" 64
@@ -311,9 +427,10 @@ case "$CMD" in
         b=$(iss "$II"); [ -n "$b" ] || die "no issue with the id $II" 1; ! grep -qx "$b" "$F/issues/$n/blocked-by" 2>/dev/null || die "issue $n is blocked by $b already" 1
         wlog "$REPO" "blocked-by $n $b"; echo "$b" >> "$F/issues/$n/blocked-by"; echo "{\"number\":$b}" ;;
       "repos/$REPO/issues/"[0-9]*)   # GM-2 T11: an issue's id, a GET alone
-        n=${path#repos/$REPO/issues/}; case "$n" in *[!0-9]*) die "unknown api path $path" 64 ;; esac; [ -d "$F/issues/$n" ] || die "no issue $n" 1
-        [ -z "$FLD" ] && { [ -z "$XSET" ] || [ "$X" = GET ]; } || die "an issue is read with GET alone" 64; [ "$jq" = .id ] || die "unknown --jq for an issue: $jq" 64
-        echo $((100000 + n)) ;;
+        n=${path#repos/$REPO/issues/}; case "$n" in *[!0-9]*) die "unknown api path $path" 64 ;; esac; [ -d "$F/issues/$n" ] || { [ "$jq" != .id ] && [ -d "$F/prs/$n" ]; } || die "no issue $n" 1
+        [ -z "$FLD" ] && { [ -z "$XSET" ] || [ "$X" = GET ]; } || die "an issue is read with GET alone" 64
+        if [ "$jq" = .id ]; then echo $((100000 + n)); else needjq "$@"   # EW-0: any other --jq, the REST issue (a pull request's too, as GitHub serves it here)
+          if [ -d "$F/issues/$n" ]; then ijson "$F/issues/$n" 0 rest; else pjson "$F/prs/$n" 0 rest; fi | jout "$jq" || exit 1; fi ;;
       "repos/$REPO/pulls/"*/files|"repos/$REPO/pulls/"*|"repos/$REPO/contents/"*)   # IR I1: GETs alone
         [ -z "$FLD" ] && { [ -z "$XSET" ] || [ "$X" = GET ]; } || die "$path is read with GET alone" 64
         case "$path" in

@@ -36,6 +36,8 @@ else the vid-connect skill's start first and its end after, however the call end
 
 ## The rules
 
+- **A watch finding** (`watch:<n>`, ENGINEERS-WATCH) is an engineer's finding for the owner's ruling: sort it as a finding, its kind's
+  rulings its choices; it holds no stage close unless the owner gated it (`ask own --for`).
 - **My to do** (`todo`): only the owner can do or decide it, they can do it now, and nothing is left to prepare for that answer. A decision
   is summed up so that no document need be opened, with its choices (one to three), and what ViD would choose and why when ViD has a view.
   Two decisions on one thing are one line with two asks. A message is written out, ready to send. A document's choices come one at a time.

@@ -92,3 +92,157 @@ export const LIST_DATA = {
     { name: 'Tickets of no step in the plan', kind: 'other', area: '', words: '1 ticket', releases: [{ n: -1, name: '', words: '', tracks: [{ name: '', cards: [card('S99', 'Signs', { state: 'taken', ticket: 44 })] }] }] },
   ],
 }
+
+// EW-6: the DevAgent console's file, .vid-watch/console.json, as checks/watch.sh writes it (format 1), made up from the
+// console's design: DevAgent s, kept by ben, lanes notify and jobs, a job board at stage 2, the design's example rows word for word. Cards in rank order. Test data only.
+const RUNGS = ['Claimed', 'Environment', 'Tests first', 'Red run', 'Builder', 'Tests untouched', 'Head run', 'Planted fault', 'Grade', 'Ask', 'Merged']
+const rungs = (done: number, notes: Record<number, string> = {}, now = true) => RUNGS.map((name, i) => ({ name, done: i < done, now: now && i === done, note: notes[i] ?? '' }))
+const NONE = 'not found'
+export const ccard = (id: string, family: string, what: string, more: object = {}) => ({
+  id, family, what, who: 'builder', why: NONE, when: 'stage 2', binds: NONE, held: NONE, undo: NONE, moved: NONE, overlaps: NONE, struggle: NONE, checked: 'none',
+  flags: [] as { n: number; words: string; agent: boolean }[], module: 'jobs', size: 'read', isNew: false, mine: true, thisDevAgent: true, allLanes: false,
+  checkedState: 'none', decide: { ok: false, why: 'not on an open ticket of DevAgent s' }, questions: [] as { q: string; a: string }[], trace: [] as string[],
+  reach: { rows: 0, onStandIn: 0, merged: 0, toCome: 0, modules: 0 }, ...more,
+})
+const fl = (n: number, words: string, agent = false) => ({ n, words, agent })
+export const CONSOLE_DATA = {
+  format: 1, written: '2026-11-28T06:10:00Z', mode: 'auto', name: 's', login: 'ben', lanes: ['notify', 'jobs'], keeps: 'ben', project: 'job board', stage: '2',
+  about: 'It works the tickets ViD publishes for its lanes: one dev manager, and a fresh agent for every other role (test author, builder, analyst, grader, fixer). Its records go back to ViD on GitHub.', projectRight: true,
+  notes: { saved: '2026-11-28T06:02:00Z', behind: false, why: '' },
+  counts: { held: 3, open: 1, merged: 2, mergedOf: 3, agents: 14, runs: 9, testMinutes: 70, questions: 6, answered: 5, lost: 0, newForYou: 9 },
+  now: ['#79 S2.5 Mail to applicants: its tests are written and 7 failed first, as they should; the builder is turning them green.', '#70 S2.3 Job alerts merged at 05:41; 2 decisions recorded.'],
+  next: ['#79: the test-untouched check, the head run, a planted fault, the grade, then the ask.', 'Once #79 merges, ViD publishes S2.7 Applicant inbox, in lane notify, for s.'],
+  tickets: [
+    { step: 'S2.5', ticket: 79, pr: 80, title: 'Mail to applicants: told within a minute, also when the provider is slow', state: 'building', rungs: rungs(4, { 2: '4c2e', 3: '7 red' }), facts: '9 rows. 2 questions, both answered from the spec. Base 9c1e04a.' },
+    { step: 'S2.3', ticket: 70, pr: 71, title: "Job alerts: an applicant's saved search sends new matches daily", state: 'merged', rungs: rungs(11, { 2: '7a10', 3: '5 red', 4: 'b3e2', 5: '✓', 6: '61 passed', 7: 'caught', 8: '1 note it', 9: 'accepted', 10: '3f2a' }, false), facts: 'Its grade\'s one "note it" line is in Decisions. Regression rows: stage 1\'s twelve.' },
+    { step: 'S2.2', ticket: 66, pr: 67, title: 'Saved searches: an applicant keeps up to 20', state: 'merged', rungs: rungs(11, { 2: '2d91', 3: '4 red', 4: '51c0', 5: '✓', 6: '48 passed', 7: 'caught', 8: 'clean', 9: 'accepted', 10: '8be4' }, false), facts: '' },
+  ],
+  agents: [
+    { agent: 'builder-14', ticket: 79, job: 'make 7 red rows green', min: 'running', outcome: 'at work' },
+    { agent: 'test-author-13', ticket: 79, job: '9 rows, tests first', min: '22.4', outcome: '4c2e · 2 questions' },
+    { agent: 'grader-12', ticket: 70, job: 'two-reader grade', min: '9.8', outcome: '1 note it' },
+    { agent: 'builder-11', ticket: 70, job: 'make 5 red rows green', min: '31.0', outcome: 'b3e2' },
+  ],
+  runs: [
+    { report: 'pr-80-4c2e-1', kind: '#79 red run', min: '~6', result: '7 red, as expected' },
+    { report: 'pr-71-3f2a-2', kind: '#70 planted fault', min: '~4', result: 'caught' },
+    { report: 'pr-71-3f2a-1', kind: '#70 head run', min: '~9', result: '61 passed' },
+  ],
+  log: [
+    { day: '28 Nov', time: '05:41', text: '#70 merged (PR #71); 2 decisions recorded' },
+    { day: '28 Nov', time: '04:37', text: '#79 claimed; test author started' },
+    { day: '28 Nov', time: '03:50', text: '#70 accepted at 3f2a' },
+    { day: '27 Nov', time: '22:10', text: '#70 asked: head 61 passed, fault caught' },
+  ],
+  logMore: 8,
+  questions: [
+    { state: 'waiting', ticket: 79, role: 'TA', text: 'How long may a mail wait before the applicant is told? The work goes on with one minute.' },
+    { state: 'answered', ticket: 79, role: 'BU ×2', text: "The provider's retry rule; the sender's address. Answered from the spec." },
+  ],
+  questionsMore: 3,
+  standIns: [
+    { kind: 'stand-in', text: 'The mail provider answers from recorded replies; the real provider is never called in tests.' },
+    { kind: 'workaround', text: 'One test environment at a time on this machine (environments: 1).' },
+    { kind: 'change', text: 'The test copy moved out of a synced folder at 27 Nov 12:52; runs work again.' },
+  ],
+  hours: 3,
+  cards: [
+    ccard('si ROW-33@#57', 'T', 'Mail provider answers are recorded, not real', { who: 'test author', module: 'notify', size: 'probe', isNew: true, allLanes: true, flags: [fl(1, 'stand-in')], checked: 'ana: doubt', checkedState: 'doubt' }),
+    ccard('D-112', 'B', 'Mail queued in a table, sent by a job every 5 seconds', {
+      isNew: true, flags: [fl(1, 'stand-in'), fl(6, 'no reason'), fl(7, 'moved'), fl(10, 'costly to undo', true)], when: 'recorded at the merge of #57', why: 'not given',
+      binds: 'ROW-31, ROW-33 · modules notify, jobs · everything depends on jobs', held: 'ROW-31 passed at #57; ROW-33 passed only against a stand-in', undo: 'a new stored table; no rollback named (the agent\'s reading)',
+      moved: '"send at once" dropped before the merge; overlaps D-020, the spec\'s mail decision', overlaps: 'D-020', struggle: '4 heads, 1 not yet, 1 grader finding on ROW-33',
+      decide: { ok: false, why: '#57 is merged' }, commit: '3f2a',
+      questions: [{ q: 'Is the reason sound against the alternatives?', a: 'no reason recorded' }, { q: "Does it fit the spec's decisions on the same items?", a: 'overlaps D-020' }, { q: 'Is it held by a row?', a: 'partly: ROW-33 only against a stand-in' }, { q: 'Can it be undone?', a: 'no rollback named' }],
+      trace: ['D-112    DECISIONS.md · dev-side · ticket 41', ' ← commit 3f2a   Role: builder', ' ← PR #57        4 heads · head 2 dropped "send at once"', ' ← ticket #41    step 2.3 · ROW-31, ROW-33', ' ← REQ-9         "told within a minute" · answer A-031', ' ↔ D-020         overlaps · module notify', ' → ticket #48    step 3.1 · open'],
+      reach: { rows: 2, onStandIn: 1, merged: 1, toCome: 2, modules: 6 },
+      probes: [{ link: 'https://example.com/acme/jobs/issues/90#probe-1', attempt: 1, observed: 'confirmed', on: "ben's log" }],
+    }),
+    ccard('ac#64', 'A', 'Client address taken from a forwarded header', { who: 'grader, 2 tickets', module: 'all', isNew: true, thisDevAgent: false, allLanes: true, flags: [fl(4, 'repeats')] }),
+    ccard('si ROW-51@#72', 'T', 'Payment provider accepts any amount format', { who: 'test author', module: 'payments', size: 'real', isNew: true, mine: false, thisDevAgent: false, allLanes: true, flags: [fl(1, 'stand-in')] }),
+    ccard('ac#61 ROW-40', 'A', 'Known limit: search over 500 results', { who: 'ViD, at head 2', module: 'search', size: 'real', mine: false, thisDevAgent: false, allLanes: true, flags: [fl(2, 'accepted short'), fl(9, 'too small', true)] }),
+    ccard('q#41:3', 'P', "A closed employer's posts stay visible", { who: 'builder, a default', flags: [fl(3, 'defaulted')] }),
+    ccard('pr#63.1', 'B', 'Sessions signed with a key from settings', { who: 'builder, open PR', module: 'sign-in', isNew: true, mine: false, thisDevAgent: false, flags: [fl(5, 'wide'), fl(10, 'costly to undo', true)], decide: { ok: false, why: '#62 is held by DevAgent t' } }),
+    ccard('D-121', 'P', 'Saved searches expire after 90 days', { who: 'a default, owner skipped', flags: [fl(3, 'defaulted')] }),
+    ccard('D-097', 'B', 'Search results cached per query for 60 s', { module: 'search', mine: false, thisDevAgent: false, flags: [fl(8, 'struggled')], checked: 'ben: fine', checkedState: 'fine' }),
+    ccard('D-020', 'P', "Mail goes out through the provider's queue", { who: 'spec, answer A-031', module: 'notify', flags: [fl(7, 'moved')], checked: 'cara: fine', checkedState: 'fine' }),
+    ccard('pr#80.1', 'B', 'Mail retries: the builder retries a failed send once, at once', { who: '', module: 'notify', flags: [fl(6, 'no reason')], when: 'ticket #79, open, held by DevAgent s', decide: { ok: true, why: '' } }),
+  ],
+  board: {
+    title: 'Job board · the build', run: 'ViD runs it in ticket mode, GitHub auto: ViD plans and writes the tickets, DevAgent builds them, ViD decides each pull request. 7 stages; a step is one ticket and its pull request.', asOf: '28 Nov, 06:10 UTC',
+    counts: { stage: '2', stageOf: '0–6', stagesClosed: 1, stages: 7, stepsClosed: 14, steps: 41, tickets: 22, ticketsOpen: 3, merged: 20, rowsAccepted: 96, waiting: 1, waitingFirst: 'Q14', devagents: ['s', 't', 'u'] },
+    now: ['S2.5 Mail to applicants (#79) is being built: 9 rows, tests written, 7 failed first as they should', 'S2.6 Search limits (#81) asks; ViD decides its head 3c1e', "Stage 1's staging run is under way on the test site"],
+    next: ['ViD decides #81; #79 asks once its tests pass', 'Once S2.5 merges, S2.7 and S2.8 can open', 'Stage 1 closes after its staging run and walk'],
+    waitingWords: ["1 question, Q14: first in the owner's questions below."],
+    stages: [
+      { n: 0, name: 'Walking skeleton', state: 'closed', steps: 3, rung: 6, facts: ['candidate 4 · a1b2c3d', 'full run #18 green', 'staging run #20 · 12/12', 'walk findings 2, later', 'known limits 1', 'regressions 0'], waves: [] },
+      { n: 1, name: 'Search jobs', state: 'closing', steps: 6, rung: 3, facts: ['candidate 3 · 9c1e04a', 'full run #74 green', 'test-site deploy #75 passed', 'staging run #76 under way'], waves: [] },
+      {
+        n: 2, name: 'Applicants hear back', state: 'building', steps: 8, rung: 0, facts: [],
+        waves: [
+          { wave: 1, steps: [{ id: 'S2.1', name: 'Applicant profile', ticket: 64, state: 'closed', after: '' }, { id: 'S2.2', name: 'Saved searches', ticket: 66, state: 'closed', after: '' }, { id: 'S2.3', name: 'Job alerts', ticket: 70, state: 'merged', after: '' }, { id: 'S2.4', name: 'Apply in one step', ticket: 72, state: 'closed', after: '' }] },
+          { wave: 2, steps: [{ id: 'S2.5', name: 'Mail to applicants', ticket: 79, state: 'building', after: '' }, { id: 'S2.6', name: 'Search limits', ticket: 81, state: 'asking', after: '' }, { id: 'S2.7', name: 'Applicant inbox', ticket: null, state: 'after', after: 'S2.5' }] },
+          { wave: 3, steps: [{ id: 'S2.8', name: 'Employer replies', ticket: null, state: 'after', after: 'S2.5' }] },
+        ],
+      },
+      { n: 3, name: 'Signing in', state: 'later', steps: 6, rung: 0, facts: [], waves: [] },
+      { n: 4, name: 'Employers post jobs', state: 'later', steps: 7, rung: 0, facts: [], waves: [] },
+      { n: 5, name: 'Payments', state: 'later', steps: 5, rung: 0, facts: [], waves: [] },
+      { n: 6, name: 'Live operation', state: 'later', steps: 4, rung: 0, facts: [], waves: [] },
+    ],
+    questions: [
+      { q: 'Q14', asked: 'Reports over 500 rows: cut them, or page them?', ruling: 'waiting', open: true },
+      { q: 'Q13', asked: 'A search over 500 results is slow on test data: a known limit?', ruling: 'known limit, as recommended', open: false },
+      { q: 'Q12', asked: 'A job post whose employer closed their account: keep it visible?', ruling: "hidden at once · in the owner's place, can be undone", open: false },
+      { q: 'Q11', asked: 'Draft 9: two new rows for mail to applicants', ruling: 'yes, land it', open: false },
+    ],
+    done: [
+      { day: '28 Nov', time: '05:41', text: '#70 (S2.3) merged · 2 decisions recorded' },
+      { day: '28 Nov', time: '04:20', text: 'Stage 1 full run green; test-site deploy passed' },
+      { day: '28 Nov', time: '02:10', text: 'S2.4 closed: its close run had no red' },
+      { day: '27 Nov', time: '23:52', text: 'Draft 9 landed' },
+      { day: '27 Nov', time: '21:40', text: '#72 (S2.4) accepted and merged' },
+    ],
+    doneMore: 11,
+  },
+  form: null as null | object,
+}
+
+// EW-6: the finding form of the design's finding page, as checks/watch.sh form writes it after a check
+export const DESIGN_FORM = {
+  id: 'D-112', state: 'checked', toFix: 1,
+  fields: { kind: 'decision', stage: '2', hold: 'no', about: ['D-112', 'D-020', 'ROW-33', 'ticket #41'], saw: 'nothing restarts the mail job after a deploy, see jobs/mail_worker', promise: 'an applicant is told within a minute, also when the mail provider is slow', breaksIf: 'mail waits in the queue after a deploy, and nobody is told', proposal: "send through the provider's queue, as D-020 says", evidence: 'https://example.com/acme/jobs/issues/90#probe-1 confirmed', where: '3f2a', sameAs: 'none' },
+  marks: { saw: { ok: false, why: 'a file path belongs in "where"; say it in product words here' }, promise: { ok: true, why: '' }, breaksIf: { ok: true, why: '' }, proposal: { ok: true, why: '' } },
+}
+// EW-6: the decision the design's Decide screen posts, and the DevAgent's reply
+export const DESIGN_DECISION = { key: 'ben-2026-11-28T06:12Z', text: 'Retry a failed send three times, after 2, 4 and 8 seconds, then queue it for the next run | why: the provider asks for backoff, and one immediate retry fails the same way', by: 'ben', reply: 'taken' }
+
+// EW-6: the console at real-data size: 30 tickets, 200 log entries, 40 questions, 600 cards (one with a trace of 40 links), 9 stages
+// with 80 steps, 60 owner's questions, every word long enough to count.
+export function consoleAtSize(): typeof CONSOLE_DATA {
+  const c = JSON.parse(JSON.stringify(CONSOLE_DATA))
+  const words = (i: number, what: string) => `${what} ${i}: words of the size a real record carries, a sentence long and then some more of it`
+  c.tickets = Array.from({ length: 30 }, (_, i) => ({ step: `S${Math.floor(i / 8)}.${i % 8}`, ticket: 100 + i, pr: i % 3 ? 200 + i : null, title: words(i, 'Ticket'), state: i < 4 ? 'building' : 'merged', rungs: rungs(i < 4 ? 5 : 11, { 2: 'a1b2', 3: '7 red', 10: 'c3d4' }, i < 4), facts: words(i, 'Facts') }))
+  c.agents = Array.from({ length: 40 }, (_, i) => ({ agent: `builder-${i}`, ticket: 100 + i, job: words(i, 'Job'), min: '12.5', outcome: words(i, 'Outcome') }))
+  c.runs = Array.from({ length: 40 }, (_, i) => ({ report: `pr-${200 + i}-a1b2-1`, kind: `#${100 + i} head run`, min: '~9', result: words(i, 'Result') }))
+  c.log = Array.from({ length: 200 }, (_, i) => ({ day: `${28 - Math.floor(i / 20)} Nov`, time: '05:41', text: words(i, 'Log entry') }))
+  c.questions = Array.from({ length: 40 }, (_, i) => ({ state: i % 2 ? 'answered' : 'waiting', ticket: 100 + i, role: 'TA', text: words(i, 'Question') }))
+  c.standIns = Array.from({ length: 20 }, (_, i) => ({ kind: 'stand-in', text: words(i, 'Stand-in') }))
+  const fams = ['P', 'B', 'T', 'A', 'O'], sizes = ['read', 'probe', 'real'], mods = ['notify', 'jobs', 'search', 'sign-in', 'payments', 'reports', 'billing', 'admin']
+  c.cards = Array.from({ length: 600 }, (_, i) =>
+    ccard(`D-${String(1000 + i)}`, fams[i % 5], words(i, 'A decision'), {
+      who: 'builder', why: words(i, 'Why'), binds: words(i, 'Binds'), held: words(i, 'Held'), module: mods[i % 8], size: sizes[i % 3], isNew: i % 4 === 0,
+      thisDevAgent: i % 2 === 0, allLanes: i % 7 === 0, flags: [fl(1 + (i % 8), 'stand-in'), fl(9 + (i % 3), 'too small', true), fl(2, 'accepted short')],
+      checked: i % 5 ? 'none' : 'ana: doubt', checkedState: i % 5 ? 'none' : 'doubt', decide: { ok: i % 3 === 0, why: i % 3 ? '#57 is merged' : '' },
+      questions: [1, 2, 3, 4].map(k => ({ q: words(k, 'Question'), a: words(k, 'Answer') })),
+      trace: Array.from({ length: i === 0 ? 40 : 7 }, (_, k) => `← link ${k}  ${words(k, 'a source')}`), reach: { rows: 4, onStandIn: 1, merged: 2, toCome: 3, modules: 5 },
+    }),
+  )
+  c.board.stages = Array.from({ length: 9 }, (_, n) => ({
+    n, name: words(n, 'Stage'), state: n < 2 ? 'closed' : n === 2 ? 'building' : 'later', steps: n === 2 ? 80 : 9, rung: n < 2 ? 6 : 0, facts: [words(n, 'Fact'), words(n, 'Another fact')],
+    waves: n === 2 ? Array.from({ length: 8 }, (_, w) => ({ wave: w + 1, steps: Array.from({ length: 10 }, (_, k) => ({ id: `S2.${w * 10 + k}`, name: words(k, 'Step'), ticket: 300 + w * 10 + k, state: ['closed', 'merged', 'building', 'asking', 'after'][k % 5], after: k % 5 === 4 ? 'S2.1' : '' })) })) : [],
+  }))
+  c.board.questions = Array.from({ length: 60 }, (_, i) => ({ q: `Q${60 - i}`, asked: words(i, 'Asked'), ruling: i % 4 ? words(i, 'Ruling') : 'waiting', open: i % 4 === 0 }))
+  c.board.done = Array.from({ length: 120 }, (_, i) => ({ day: `${28 - Math.floor(i / 10)} Nov`, time: '04:20', text: words(i, 'Done') }))
+  return c
+}

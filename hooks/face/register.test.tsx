@@ -1,14 +1,14 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import { goTo } from './go'
-import { DRAFT, DRAFT_STANDING, ENDED, INTERVIEW, INTERVIEW_F1, INTERVIEW_STANDING, PAUSE1_47, PAUSE1_STANDING, PAUSE2, PAUSE2_STANDING, DESIGN_STANDING, WORKING_STANDING, LIST_DATA } from './samples'
+import { CONSOLE_DATA, DESIGN_DECISION, DESIGN_FORM, consoleAtSize, DRAFT, DRAFT_STANDING, ENDED, INTERVIEW, INTERVIEW_F1, INTERVIEW_STANDING, PAUSE1_47, PAUSE1_STANDING, PAUSE2, PAUSE2_STANDING, DESIGN_STANDING, WORKING_STANDING, LIST_DATA } from './samples'
 
 // ViD's face (0.26.10.29): the panel drawn as the desktop app draws it. Each
 // hook here stands for the engine: the project's files, the session, the
 // prompt. Every test names the requirement it proves.
 
 const ROOT = '/project'
-type World = { clock?: boolean; standing?: string; sitting?: string; run?: string; list?: string; setup?: string; panes?: { id: string; title: string }[]; session?: string; surfaces?: string[]; version?: string; vid?: boolean; drop?: string; unfilled?: boolean }
+type World = { clock?: boolean; standing?: string; sitting?: string; run?: string; list?: string; setup?: string; console?: string; prd?: boolean; panes?: { id: string; title: string }[]; session?: string; surfaces?: string[]; version?: string; vid?: boolean; drop?: string; unfilled?: boolean }
 type Log = { submits: string[]; asUser: boolean[]; fills: string[]; modes: string[]; opens: any[]; writes: { path: string; text: string }[]; files: Record<string, string>; notices: string[] }
 
 function world(on: any, w: World, log: Log) {
@@ -19,6 +19,9 @@ function world(on: any, w: World, log: Log) {
   if (w.run !== undefined) files[`${ROOT}/.vid/face/run.${sess}`] = w.run
   if (w.list !== undefined) files[`${ROOT}/.vid/face/list.json`] = w.list
   if (w.setup !== undefined) files[`${ROOT}/.vid/plan/setup`] = w.setup
+  // EW-6: the console's file, in a watch folder
+  if (w.console !== undefined) files[`${ROOT}/.vid-watch/console.json`] = w.console
+  if (w.prd) files[`${ROOT}/PRD.md`] = '# A product\n'
   const vid = w.vid !== false
   on('session.root', () => ({ value: ROOT }))
   on('session.id', () => ({ value: sess }))
@@ -1998,4 +2001,1012 @@ test('FB-5 A1 what was weighed and left out, with no stop before the next', asyn
   const ui = await $.ui.mount(PANE('desktop'))
   expect((await drawn(ui)).all).toContain('Weighed and left out: a new plan, since nothing is accepted; more steps; a fine.')
   await ui.unmount()
+})
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// EW-6: the DevAgent console, in a watch session alone (a folder with no .vid and no PRD.md, holding .vid-watch/console.json).
+// The console is the approved design's pictures, with the panel's Buttons, Inputs and Selects where the design has its controls:
+// what it says is read from both, the words its Texts and Buttons draw and the words its pictures draw (each picture's alt).
+const CONS = (fn: (c: any) => void = () => undefined): string => edited(JSON.stringify(CONSOLE_DATA), fn)
+const watching = (fn?: (c: any) => void, w: World = {}): World => ({ vid: false, console: CONS(fn), ...w })
+const BAR = 'ViD · DevAgent console · s · ben'
+const keysOf = async (ui: any, type: string): Promise<string[]> => (await ui.findAll({ type })).map((b: any) => String(b.props?.key ?? b.key ?? ''))
+// every word the console draws, in its order: Text and Button words, and each picture's words, a line each
+const walkWords = (x: any, out: string[] = []): string[] => {
+  if (x === null || x === undefined || typeof x === 'boolean') return out
+  if (typeof x === 'string' || typeof x === 'number') {
+    out.push(String(x))
+    return out
+  }
+  if (Array.isArray(x)) {
+    x.forEach(y => walkWords(y, out))
+    return out
+  }
+  const p = x.props ?? {}
+  if (typeof p.source === 'string' && typeof p.alt === 'string') {
+    out.push(...p.alt.split('\n').filter((s: string) => s.trim()))
+    return out
+  }
+  const kids = x.children ?? p.children
+  if ((kids === undefined || (Array.isArray(kids) && !kids.length)) && typeof p.label === 'string') out.push(p.label)
+  walkWords(kids, out)
+  return out
+}
+const treeOf = async ($: any, cols = 120) => ($ as any).ui.render(PANE('desktop', cols) as any)
+const seen = async ($: any, cols = 120) => {
+  const all = walkWords(await treeOf($, cols))
+  // words a Button draws in two Texts, or a picture in two lines, read as one: one space between words
+  const one = (t: string) => t.replace(/\s+/g, ' ').trim()
+  const joined = one(all.join(' '))
+  return { all, joined, at: (t: string) => all.findIndex(x => x.includes(t)), has: (t: string) => joined.includes(one(t)) }
+}
+// every picture the console draws, its source and its alt
+const picsOf = (x: any, out: { source: string; alt: string }[] = []): { source: string; alt: string }[] => {
+  if (!x || typeof x !== 'object') return out
+  if (Array.isArray(x)) {
+    x.forEach(y => picsOf(y, out))
+    return out
+  }
+  const p = x.props ?? {}
+  if (typeof p.source === 'string') out.push({ source: p.source, alt: String(p.alt ?? '') })
+  picsOf(x.children ?? p.children, out)
+  return out
+}
+const tab = async ($: any, name: string) => {
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await ui.press({ key: `tab-${name}` })
+  await ui.unmount()
+}
+const openCard = async (ui: any, id: string) => {
+  await ui.press({ key: 'tab-decisions' })
+  await ui.press({ key: 'preset-all' })
+  await ui.press({ key: `row-${id}` })
+}
+const countLine = async ($: any): Promise<string> => (await seen($)).all.find(t => / of \d+ · sorted by strongest flag/.test(t)) ?? ''
+const rowsShown = async (ui: any): Promise<string[]> => (await keysOf(ui, 'Button')).filter(k => k.startsWith('row-')).map(k => k.slice(4))
+const MINE = ['si ROW-33@#57', 'D-112', 'ac#64', 'si ROW-51@#72', 'ac#61 ROW-40', 'q#41:3', 'D-121', 'D-020', 'pr#80.1']
+
+test('EW-6 the console opens by itself once in a watch folder, titled for the DevAgent; Watch with no name; never on the terminal', async ($, on) => {
+  const log = await start($, on, watching())
+  expect(log.opens).toHaveLength(1)
+  expect(log.opens[0].title).toBe('DevAgent s')
+  expect(log.opens[0].focus).toBeUndefined()
+  await $.tool.call({ tool: 'Bash', input: {} } as any).catch(() => undefined)
+  await $.turn.complete({ answer: 'done', stop: 'stop' } as any).catch(() => undefined)
+  expect(log.opens).toHaveLength(1)
+  expect((await seen($)).all.includes(BAR)).toBe(true)
+  expect(log.writes).toHaveLength(0)
+})
+
+test('EW-6 with no DevAgent name the console opens titled Watch', async ($, on) => {
+  const log = await start($, on, watching(c => (c.name = '')))
+  expect(log.opens.map(o => o.title)).toEqual(['Watch'])
+})
+
+test('EW-6 the console does not open by itself outside the desktop app', async ($, on) => {
+  const log = await start($, on, watching(undefined, { surfaces: ['terminal'] }))
+  expect(log.opens).toHaveLength(0)
+})
+
+const ownersPanel = async ($: any, log: Log) => {
+  expect(log.opens.some(o => /DevAgent/.test(o.title ?? ''))).toBe(false)
+  expect((await seen($)).has('DevAgent console')).toBe(false)
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  expect((await keysOf(ui, 'Button')).some(k => k.startsWith('tab-'))).toBe(false)
+  await ui.unmount()
+}
+
+test('EW-6 a ViD project folder (.vid) holding a console file draws the owner’s panel, never the console', async ($, on) => {
+  await ownersPanel($, await start($, on, { console: CONS() }))
+})
+
+test('EW-6 a ViD project folder (PRD.md) holding a console file draws the owner’s panel, never the console', async ($, on) => {
+  await ownersPanel($, await start($, on, { vid: false, prd: true, console: CONS() }))
+})
+
+test('EW-6 with no console file nothing of the console shows', async ($, on) => {
+  const log = await start($, on, { vid: false })
+  expect(log.opens).toHaveLength(0)
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  expect(await ui.find({ type: 'Text', text: 'No ViD project here' })).toBeDefined()
+  await ui.unmount()
+  expect((await seen($)).has('DevAgent console')).toBe(false)
+})
+
+test('EW-6 a console file it cannot read is said in one line, never drawn half', async ($, on) => {
+  const log = await start($, on, { vid: false, console: '{"format":1,' })
+  expect((await seen($)).all.includes('The console’s file could not be read.')).toBe(true)
+  let ui = await $.ui.mount(PANE('desktop', 120))
+  expect((await keysOf(ui, 'Button')).some(k => k.startsWith('tab-'))).toBe(false)
+  await ui.unmount()
+  log.files[`${ROOT}/.vid-watch/console.json`] = CONS(c => (c.format = 2))
+  await reread($)
+  expect((await seen($)).all.includes('The console’s file is of format 2; this panel reads format 1.')).toBe(true)
+})
+
+test('EW-6 the four tabs in the design’s order, Project only with the project right', async ($, on) => {
+  const log = await start($, on, watching())
+  let ui = await $.ui.mount(PANE('desktop', 120))
+  expect((await keysOf(ui, 'Button')).filter(k => k.startsWith('tab-'))).toEqual(['tab-devagent', 'tab-today', 'tab-decisions', 'tab-project'])
+  const { all } = await seen($)
+  expect(['DevAgent s', 'Today', 'Decisions', 'Project'].map(t => all.indexOf(t))).toEqual([...['DevAgent s', 'Today', 'Decisions', 'Project'].map(t => all.indexOf(t))].sort((a, b) => a - b))
+  // every view carries the same tab bar and the window's bar
+  for (const name of ['today', 'decisions', 'project', 'devagent']) {
+    await ui.press({ key: `tab-${name}` })
+    expect((await keysOf(ui, 'Button')).filter(k => k.startsWith('tab-'))).toEqual(['tab-devagent', 'tab-today', 'tab-decisions', 'tab-project'])
+    expect((await seen($)).all.includes(BAR)).toBe(true)
+  }
+  await ui.unmount()
+  log.files[`${ROOT}/.vid-watch/console.json`] = CONS(c => (c.projectRight = false))
+  await reread($)
+  ui = await $.ui.mount(PANE('desktop', 120))
+  expect((await keysOf(ui, 'Button')).filter(k => k.startsWith('tab-'))).toEqual(['tab-devagent', 'tab-today', 'tab-decisions'])
+  await ui.unmount()
+  expect(log.submits).toHaveLength(0)
+})
+
+test('EW-6 in GitHub manual there is no DevAgent tab and no Decide; it opens on Today', async ($, on) => {
+  await start($, on, watching(c => (c.mode = 'manual')))
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  expect((await keysOf(ui, 'Button')).filter(k => k.startsWith('tab-'))).toEqual(['tab-today', 'tab-decisions', 'tab-project'])
+  expect((await seen($)).has('I have 3 hours')).toBe(true)
+  await openCard(ui, 'pr#80.1')
+  expect((await keysOf(ui, 'Button')).includes('decide')).toBe(false)
+  expect((await seen($)).all.some(t => t.startsWith('Decide'))).toBe(false)
+  await ui.press({ key: 'raise' })
+  for (const k of [1, 2, 3, 4]) await ui.press({ key: `t${k}-no` })
+  expect((await keysOf(ui, 'Button')).includes('decide')).toBe(false)
+  expect((await seen($)).all.some(t => t.startsWith('Decide'))).toBe(false)
+  await ui.unmount()
+})
+
+test('EW-6 DevAgent: the head, the seven tiles, both boxes, the ticket cards and their rungs, the tables, the log, the questions and the notes', async ($, on) => {
+  const log = await start($, on, watching())
+  const { all, at, has } = await seen($)
+  // the head
+  for (const t of ['DevAgent s', 'lanes notify and jobs · kept by ben · job board, stage 2', CONSOLE_DATA.about, 'as of 28 Nov, 06:10 UTC', 'notes on GitHub: saved 06:02 ✓']) expect([t, has(t)]).toEqual([t, true])
+  // the seven tiles, in order, the last opening Today
+  const tiles = ['Tickets held', 'Merged', 'Agents started', 'Reported runs', 'Questions', 'Lost runs', 'New for you']
+  expect(tiles.map(t => all.indexOf(t)).every((x, i, a) => x >= 0 && (i === 0 || x > a[i - 1]))).toBe(true)
+  for (const t of ['1 open', 'of 3', '~70 test min', '5 answered', 'Today ›']) expect([t, all.includes(t)]).toEqual([t, true])
+  // both boxes, in order
+  expect(at('HAPPENING NOW')).toBeLessThan(at('EXPECTED NEXT'))
+  for (const t of [...CONSOLE_DATA.now, ...CONSOLE_DATA.next]) expect([t, has(t)]).toEqual([t, true])
+  // the ticket cards: open first, eleven rungs each, each rung's record as the design says it
+  expect(at('S2.5 · TICKET #79 · PR #80')).toBeLessThan(at('S2.3 · TICKET #70 · PR #71'))
+  for (const t of ['building', 'Claimed', 'Tests · 4c2e', 'Red run · 7 red', 'Tests untouched', 'Builder · b3e2', 'Untouched ✓', 'Head run · 61 passed', 'Fault · caught', 'Grade · 1 note it', 'Ask · accepted', 'Merged · 3f2a', '9 rows. 2 questions, both answered from the spec. Base 9c1e04a.']) expect([t, has(t)]).toEqual([t, true])
+  // the tables, the log by day, the questions and the notes
+  for (const t of ['AGENTS STARTED', 'REPORTED RUNS', 'builder-14', 'running', 'pr-80-4c2e-1', '7 red, as expected', 'LOG', '28 NOV', '27 NOV', '05:41', '#70 merged (PR #71); 2 decisions recorded', '8 more ›', 'QUESTIONS POSTED', 'WAITING', 'ANSWERED', '#79 · TA', '3 more ›', 'STAND-IN NOTES AND WORKAROUNDS', 'stand-in', 'workaround', 'change', CONSOLE_DATA.standIns[2].text]) expect([t, has(t)]).toEqual([t, true])
+  expect(has('A question the work went on from with a default is also a decision: its review lives in Decisions.')).toBe(true)
+  // the tile opens Today, with no line sent
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await ui.press({ key: 'tile-today' })
+  await ui.unmount()
+  expect((await seen($)).has('I have 3 hours')).toBe(true)
+  expect(log.submits).toHaveLength(0)
+})
+
+test('EW-6 DevAgent: the notes chip turns warm with the reason while the notes are not saved', async ($, on) => {
+  await start($, on, watching(c => (c.notes = { saved: '2026-11-27T22:00:00Z', behind: true, why: 'the notes branch was refused' })))
+  expect((await seen($)).has('notes on GitHub: saved 27 Nov 22:00 · not saved since: the notes branch was refused')).toBe(true)
+})
+
+test('EW-6 Today: the ranking from the file, the cut at 3 hours after the third row, five dimmed rows; the hours kept in the panel', async ($, on) => {
+  const log = await start($, on, watching())
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await ui.press({ key: 'tab-today' })
+  const { all, at, has } = await seen($)
+  expect(has('DevAgent s · lanes notify, jobs · its tickets, plus what reaches every lane (a stand-in, a known limit, a repeated class)')).toBe(true)
+  for (const t of ['I have 3 hours', 'lanes notify, jobs', 'new since I last checked 9']) expect([t, has(t)]).toEqual([t, true])
+  // this DevAgent's tickets plus what reaches every lane, in the file's order: three above the cut, five dimmed, no more
+  expect(await rowsShown(ui)).toEqual(MINE.slice(0, 8))
+  const cut = at('fits your 3 hours ↑ · below, for when there is more time')
+  expect(cut).toBeGreaterThan(at('Client address taken'))
+  expect(cut).toBeLessThan(at('Payment provider'))
+  for (const id of MINE.slice(3, 8)) expect(await ui.find({ type: 'Box', key: `dim-${id}` })).toBeDefined()
+  for (const id of MINE.slice(0, 3)) expect(await ui.find({ type: 'Box', key: `dim-${id}` })).toBeUndefined()
+  // the columns: rank, decision, why check, family, module, size, checked
+  for (const t of ['#', 'Decision', 'Why check', 'Family', 'Module', 'Size', 'Checked', 'ana: doubt', '1 stand-in', '6 no reason', '7 moved', '10 costly to undo']) expect([t, all.includes(t)]).toEqual([t, true])
+  // the hours: a one-line box, kept in the panel, no line sent
+  await ui.press({ key: 'hours' })
+  const box: any = await ui.find({ type: 'Input', key: 'hours-words' })
+  expect(box?.props?.rows ?? 1).toBe(1)
+  await ui.input({ key: 'hours-words', text: '20' })
+  expect((await seen($)).has('I have 20 hours')).toBe(true)
+  expect(await rowsShown(ui)).toEqual(MINE)
+  await ui.unmount()
+  expect(log.submits).toHaveLength(0)
+  expect(log.writes).toHaveLength(0)
+})
+
+test('EW-6 Decisions: the saved filters, the field filters and the search narrow the list together; the count; the empty line', async ($, on) => {
+  const log = await start($, on, watching())
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await ui.press({ key: 'tab-decisions' })
+  expect(await countLine($)).toBe('9 of 11 · sorted by strongest flag, then your modules, then newest')
+  expect((await keysOf(ui, 'Button')).filter(k => k.startsWith('preset-'))).toEqual(['preset-mine', 'preset-unchecked', 'preset-doubt', 'preset-new', 'preset-all'])
+  expect((await seen($)).all.filter(t => ['This DevAgent', 'Not checked', 'Doubts open', 'New since I last checked', 'All lanes'].includes(t))).toHaveLength(5)
+  const each: [string, string[]][] = [
+    ['preset-all', CONSOLE_DATA.cards.map(c => c.id)],
+    ['preset-doubt', ['si ROW-33@#57']],
+    ['preset-new', ['si ROW-33@#57', 'D-112', 'ac#64', 'si ROW-51@#72']],
+    ['preset-unchecked', ['D-112', 'ac#64', 'si ROW-51@#72', 'ac#61 ROW-40', 'q#41:3', 'D-121', 'pr#80.1']],
+    ['preset-mine', MINE],
+  ]
+  for (const [k, ids] of each) {
+    await ui.press({ key: k })
+    expect([k, await rowsShown(ui)]).toEqual([k, ids])
+  }
+  // the design's four field filters, each a list to pick one from, `any` first
+  expect(await keysOf(ui, 'Select')).toEqual(['family', 'flag', 'module', 'size'])
+  const family: any = await ui.find({ type: 'Select', key: 'family' })
+  expect(family.props.options.map((o: any) => o.label)).toEqual(['any', 'product', 'build', 'test', 'acceptance', 'owner’s'])
+  const flag: any = await ui.find({ type: 'Select', key: 'flag' })
+  expect(flag.props.options.map((o: any) => o.label).slice(0, 3)).toEqual(['any', '1 stand-in', '2 accepted short'])
+  await ui.select({ key: 'family', value: 'B' })
+  expect(await rowsShown(ui)).toEqual(['D-112', 'pr#80.1'])
+  await ui.select({ key: 'flag', value: '6' })
+  expect(await rowsShown(ui)).toEqual(['D-112', 'pr#80.1'])
+  await ui.select({ key: 'module', value: 'notify' })
+  expect(await rowsShown(ui)).toEqual(['pr#80.1'])
+  await ui.select({ key: 'module', value: 'any' })
+  await ui.select({ key: 'size', value: 'read' })
+  expect(await rowsShown(ui)).toEqual(['D-112', 'pr#80.1'])
+  const search: any = await ui.find({ type: 'Input', key: 'search' })
+  expect(search?.props?.rows).toBe(1)
+  await ui.input({ key: 'search', text: 'retries' })
+  expect(await rowsShown(ui)).toEqual(['pr#80.1'])
+  expect(await countLine($)).toBe('1 of 11 · sorted by strongest flag, then your modules, then newest')
+  await ui.input({ key: 'search', text: 'D-112' })
+  expect(await rowsShown(ui)).toEqual(['D-112'])
+  await ui.input({ key: 'search', text: 'nothing like this' })
+  expect(await rowsShown(ui)).toEqual([])
+  expect((await seen($)).has('No decision matches these filters. Clear one to see more.')).toBe(true)
+  await ui.unmount()
+  expect(log.submits).toHaveLength(0)
+})
+
+test('EW-6 Decisions: 25 rows a page, the page’s buttons send nothing; two ticks and Log fine send one line naming both ids', async ($, on) => {
+  const log = await start($, on, watching(c => Object.assign(c, { cards: consoleAtSize().cards })))
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await ui.press({ key: 'tab-decisions' })
+  await ui.press({ key: 'preset-all' })
+  const first = await rowsShown(ui)
+  expect(first).toHaveLength(25)
+  expect(first[0]).toBe('D-1000')
+  await ui.press({ key: 'page-next' })
+  const second = await rowsShown(ui)
+  expect(second).toHaveLength(25)
+  expect(second[0]).toBe('D-1025')
+  await ui.press({ key: 'page-prev' })
+  expect((await rowsShown(ui))[0]).toBe('D-1000')
+  expect(log.submits).toHaveLength(0)
+  // the ticks: kept in the panel; the bulk bar, as the design draws it, counts them
+  expect((await seen($)).all.includes('0 selected')).toBe(true)
+  await ui.press({ key: 'tick-D-1001' })
+  expect((await seen($)).all.includes('1 selected')).toBe(true)
+  await ui.press({ key: 'tick-D-1003' })
+  expect((await seen($)).all.includes('☑')).toBe(true)
+  expect((await seen($)).all.includes('2 selected')).toBe(true)
+  expect(log.submits).toHaveLength(0)
+  await ui.press({ key: 'log-fine' })
+  expect(log.submits).toEqual(['watch fine D-1001 D-1003'])
+  expect(log.asUser).toEqual([true])
+  expect((await seen($)).all.includes('0 selected')).toBe(true)
+  await ui.press({ key: 'tick-D-1002' })
+  await ui.press({ key: 'tick-D-1004' })
+  await ui.press({ key: 'clear' })
+  expect((await seen($)).all.includes('0 selected')).toBe(true)
+  // with nothing ticked, Log fine says so and sends nothing
+  await ui.press({ key: 'log-fine' })
+  expect(log.submits).toHaveLength(1)
+  await ui.unmount()
+  expect(log.writes).toHaveLength(0)
+})
+
+test('EW-6 a row opens its decision with no line sent; Back returns to the list with its filters kept', async ($, on) => {
+  const log = await start($, on, watching())
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await ui.press({ key: 'tab-decisions' })
+  await ui.select({ key: 'family', value: 'B' })
+  const before = await countLine($)
+  await ui.press({ key: 'row-D-112' })
+  const { all, has } = await seen($)
+  expect(log.submits).toHaveLength(0)
+  for (const t of ['‹ Back to the list', 'Build · D-112 · decided by builder · recorded at the merge of #57 · not checked', 'Mail queued in a table, sent by a job every 5 seconds', 'FOR A BUILD DECISION, ASK:', 'Is it held by a row?', 'partly: ROW-33 only against a stand-in', 'WHERE IT CAME FROM, AND WHAT BUILDS ON IT', '← commit 3f2a   Role: builder', 'Rows', '1 on a stand-in', 'Merged on it', 'Steps to come', 'Modules depend', 'why', 'not given']) expect([t, has(t)]).toEqual([t, true])
+  expect(all.includes('overlaps')).toBe(false)
+  const note: any = await ui.find({ type: 'Input', key: 'note-D-112' })
+  expect([note?.props?.rows, note?.props?.placeholder, note?.props?.submitLabel]).toEqual([2, 'In your own words', undefined])
+  expect(has('A note, or a question optional for Fine and Doubt; your question for Ask')).toBe(true)
+  await ui.press({ key: 'back' })
+  expect(await countLine($)).toBe(before)
+  expect(await rowsShown(ui)).toEqual(['D-112', 'pr#80.1'])
+  await ui.unmount()
+  expect(log.submits).toHaveLength(0)
+})
+
+test('EW-6 Decide is drawn off on another DevAgent’s or a merged ticket, and on with its own', async ($, on) => {
+  await start($, on, watching())
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  for (const [id, why] of [['D-112', '#57 is merged'], ['pr#63.1', '#62 is held by DevAgent t']]) {
+    await openCard(ui, id)
+    expect((await keysOf(ui, 'Button')).includes('decide')).toBe(false)
+    expect((await seen($)).all.includes(`Decide · not here: ${why}`)).toBe(true)
+    await ui.press({ key: 'back' })
+  }
+  await openCard(ui, 'pr#80.1')
+  expect((await keysOf(ui, 'Button')).includes('decide')).toBe(true)
+  expect((await seen($)).has('Your decision what, and why; it goes to DevAgent s')).toBe(true)
+  expect(await ui.find({ type: 'Input', key: 'note-pr#80.1' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('EW-6 Fine, Doubt, Ask, Probe and Decide each send their one line, as the person', async ($, on) => {
+  const log = await start($, on, watching())
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await openCard(ui, 'pr#80.1')
+  expect((await keysOf(ui, 'Button')).filter(k => ['fine', 'doubt', 'ask', 'probe', 'decide', 'raise'].includes(k))).toEqual(['fine', 'doubt', 'ask', 'probe', 'decide', 'raise'])
+  await ui.input({ key: 'note-pr#80.1', text: 'the record answers it' })
+  expect(log.submits).toHaveLength(0)
+  await ui.press({ key: 'fine' })
+  expect(log.submits).toEqual(['watch fine pr#80.1 — the record answers it'])
+  await ui.input({ key: 'note-pr#80.1', text: 'not settled yet' })
+  await ui.press({ key: 'doubt' })
+  expect(log.submits[1]).toBe('watch doubt pr#80.1 — not settled yet')
+  await ui.input({ key: 'note-pr#80.1', text: 'Does the spec give a retry count?' })
+  await ui.press({ key: 'ask' })
+  expect(log.submits[2]).toBe('watch ask pr#80.1 — Does the spec give a retry count?')
+  await ui.press({ key: 'probe' })
+  expect(log.submits[3]).toBe('watch probe pr#80.1')
+  await ui.input({ key: 'note-pr#80.1', text: 'Retry three times, after 2, 4 and 8 seconds | why: the provider asks for backoff' })
+  await ui.press({ key: 'decide' })
+  expect(log.submits[4]).toBe('watch decide pr#80.1 — Retry three times, after 2, 4 and 8 seconds | why: the provider asks for backoff')
+  expect(log.submits).toHaveLength(5)
+  expect(log.asUser).toEqual([true, true, true, true, true])
+  await ui.unmount()
+  expect(log.writes).toHaveLength(0)
+})
+
+test('EW-6 the finding page: four noes offer Decide, a yes names who decides; Draft and Check send their lines with the fields', async ($, on) => {
+  const log = await start($, on, watching())
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await openCard(ui, 'pr#80.1')
+  await ui.press({ key: 'raise' })
+  let s = await seen($)
+  for (const t of ['‹ Back to the decision', 'New finding · from pr#80.1', 'Who decides this?']) expect([t, s.has(t)]).toEqual([t, true])
+  for (const k of [1, 2, 3, 4]) await ui.press({ key: `t${k}-no` })
+  expect((await keysOf(ui, 'Button')).includes('decide')).toBe(true)
+  await ui.press({ key: 't2-yes' })
+  expect((await seen($)).all.some(t => t.startsWith('The owner decides (T2): this is a finding.'))).toBe(true)
+  expect((await keysOf(ui, 'Button')).includes('decide')).toBe(false)
+  await ui.press({ key: 'back-finding' })
+  await ui.press({ key: 'back' })
+  // on merged work, four noes still draw Decide off
+  await openCard(ui, 'D-112')
+  await ui.press({ key: 'raise' })
+  for (const k of [1, 2, 3, 4]) await ui.press({ key: `t${k}-no` })
+  expect((await keysOf(ui, 'Button')).includes('decide')).toBe(false)
+  expect((await seen($)).all.includes('Decide · not here: #57 is merged')).toBe(true)
+  await ui.press({ key: 't1-yes' })
+  expect(log.submits).toHaveLength(0)
+  await ui.press({ key: 'draft' })
+  expect(log.submits).toEqual(['watch draft D-112'])
+  await ui.press({ key: 'kind-defect' })
+  await ui.input({ key: 'field-saw', text: 'mail waits after a deploy' })
+  await ui.input({ key: 'field-promise', text: 'an applicant is told within a minute' })
+  await ui.input({ key: 'field-breaksIf', text: 'nobody is told' })
+  expect(log.submits).toHaveLength(1)
+  await ui.press({ key: 'check' })
+  expect(log.submits).toHaveLength(2)
+  const lines = log.submits[1].split('\n')
+  expect(lines[0]).toBe('watch check D-112')
+  expect(lines.slice(1).map(l => l.split(':')[0])).toEqual(['kind', 'stage', 'about', 'promise', 'breaks-if', 'saw', 'where', 'evidence', 'proposal', 'same-as', 'hold'])
+  for (const l of ['kind: defect', 'saw: mail waits after a deploy', 'breaks-if: nobody is told', 'about: D-112', 'hold: no', 'where: 3f2a']) expect([l, lines.includes(l)]).toEqual([l, true])
+  // Open the issue is off until a check has passed every field
+  expect((await keysOf(ui, 'Button')).includes('open-issue')).toBe(false)
+  expect((await seen($)).all.some(t => t.startsWith('Open the issue · '))).toBe(true)
+  await ui.unmount()
+  expect(log.writes).toHaveLength(0)
+})
+
+test('EW-6 the finding page: the marks from the file show ✓ or ✗ beside each field; Open the issue opens only once every field passed', async ($, on) => {
+  const fields = { kind: 'defect', stage: '2', hold: 'no', about: ['D-112', 'ROW-33'], saw: 'nothing restarts the mail job, see jobs/mail_worker', promise: 'an applicant is told within a minute', breaksIf: 'mail waits after a deploy', proposal: '', evidence: 'probe on ben’s log, attempt 1: confirmed', where: 'commit 3f2a', sameAs: 'none' }
+  const ok = { ok: true, why: '' }
+  const log = await start($, on, watching(c => (c.form = { id: 'D-112', state: 'checked', toFix: 1, fields, marks: { kind: ok, saw: { ok: false, why: 'a file path belongs in where; say it in product words here' }, promise: ok, breaksIf: ok } })))
+  let ui = await $.ui.mount(PANE('desktop', 120))
+  await openCard(ui, 'D-112')
+  await ui.press({ key: 'raise' })
+  const s = await seen($)
+  expect(s.all.includes('✗ a file path belongs in where; say it in product words here')).toBe(true)
+  expect(s.all.filter(t => t === '✓').length).toBeGreaterThan(1)
+  expect(s.all.includes('Open the issue · 1 field to fix')).toBe(true)
+  expect((await keysOf(ui, 'Button')).includes('open-issue')).toBe(false)
+  const saw: any = await ui.find({ type: 'Input', key: 'field-saw' })
+  expect(saw?.props?.value).toBe(fields.saw)
+  const strip = picsOf(await treeOf($)).map(p => p.alt).find(a => a.startsWith('The form:'))
+  expect(strip).toBe('The form: drafted, checked, 1 field to fix')
+  await ui.unmount()
+  log.files[`${ROOT}/.vid-watch/console.json`] = CONS(c => (c.form = { id: 'D-112', state: 'checked', toFix: 0, fields: { ...fields, saw: 'nothing restarts the mail job after a deploy' }, marks: { kind: ok, saw: ok, promise: ok, breaksIf: ok } }))
+  await reread($)
+  ui = await $.ui.mount(PANE('desktop', 120))
+  expect((await keysOf(ui, 'Button')).includes('open-issue')).toBe(true)
+  await ui.press({ key: 'open-issue' })
+  expect(log.submits).toHaveLength(1)
+  expect(log.submits[0].split('\n')[0]).toBe('watch open-issue D-112')
+  expect(log.submits[0]).toContain('\nsaw: nothing restarts the mail job after a deploy\n')
+  expect(log.submits[0]).toContain('\nabout: D-112, ROW-33\n')
+  await ui.unmount()
+})
+
+test('EW-6 typing goes through Input alone, and what is typed stays in the panel until a press', async ($, on) => {
+  const log = await start($, on, watching())
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  const inputs: Record<string, string[]> = {}
+  inputs.devagent = await keysOf(ui, 'Input')
+  await ui.press({ key: 'tab-today' })
+  await ui.press({ key: 'hours' })
+  inputs.today = await keysOf(ui, 'Input')
+  await ui.press({ key: 'tab-decisions' })
+  await ui.press({ key: 'preset-all' })
+  await ui.press({ key: 'tick-D-112' })
+  await ui.press({ key: 'tick-D-121' })
+  inputs.decisions = await keysOf(ui, 'Input')
+  await ui.press({ key: 'row-pr#80.1' })
+  inputs.decision = await keysOf(ui, 'Input')
+  await ui.input({ key: 'note-pr#80.1', text: 'kept words' })
+  await ui.press({ key: 'raise' })
+  await ui.press({ key: 'about-add' })
+  inputs.finding = await keysOf(ui, 'Input')
+  await ui.press({ key: 'tab-project' })
+  inputs.project = await keysOf(ui, 'Input')
+  expect(inputs).toEqual({ devagent: [], today: ['hours-words'], decisions: ['search'], decision: ['note-pr#80.1'], finding: ['field-saw', 'field-promise', 'field-breaksIf', 'about-new'], project: [] })
+  // a tab goes to its view; the decision opened again still holds the words; nothing was sent or written
+  await ui.press({ key: 'tab-decisions' })
+  expect(await ui.find({ type: 'Input', key: 'note-pr#80.1' })).toBeUndefined()
+  await ui.press({ key: 'row-pr#80.1' })
+  const note: any = await ui.find({ type: 'Input', key: 'note-pr#80.1' })
+  expect(note?.props?.value).toBe('kept words')
+  expect(log.submits).toHaveLength(0)
+  expect(log.writes).toHaveLength(0)
+  await ui.unmount()
+})
+
+test('EW-6 Project: the head, the tiles, the three boxes, how a stage ships, the stages and steps, the questions and what has been done', async ($, on) => {
+  const log = await start($, on, watching())
+  await tab($, 'project')
+  const { at, has } = await seen($)
+  for (const t of ['Job board · the build', CONSOLE_DATA.board.run, 'as of 28 Nov, 06:10 UTC', 'Stage now', 'of 0–6', 'Stages closed', 'of 7', 'Steps closed', 'of 41', 'Tickets published', '3 open', 'Pull requests merged', 'Rows accepted', 'Waiting on the owner', 'Q14 ›', 'DevAgents', 's, t, u', 'HAPPENING NOW', 'EXPECTED NEXT', 'WAITING ON THE OWNER', 'HOW EACH STAGE SHIPS', '6 · Live', 'STAGES AND THEIR STEPS', 'Walking skeleton', 'S2.7 Applicant inbox', 'AFTER S2.5', 'Signing in', 'Live operation', 'THE OWNER’S QUESTIONS', 'Reports over 500 rows: cut them, or page them?', 'WHAT HAS BEEN DONE', '11 more ›']) expect([t, has(t)]).toEqual([t, true])
+  expect(at('HAPPENING NOW')).toBeLessThan(at('EXPECTED NEXT'))
+  expect(log.submits).toHaveLength(0)
+})
+
+// at real-data size, each view in a case of its own (the kit gives a case five seconds, and a busy machine needs them)
+const atSize = async ($: any, on: any) => start($, on, { vid: false, console: JSON.stringify(consoleAtSize()) })
+const checkAtSize = async ($: any, name: string, budget: (all: string[], ui: any) => Promise<void>) => {
+  const bad: string[] = []
+  for (const cols of [120, 56]) {
+    const tree = await treeOf($, cols)
+    const m = measure(tree)
+    console.log(`EW-6: ${name}, ${cols} columns: ${m.pieces} pieces, ${m.deep} deep, ${m.chars} characters`)
+    if (!inBounds(tree)) bad.push(`${name}-${cols}`)
+    for (const p of picsOf(tree)) if (p.source.length > 131072) bad.push(`${name}-${cols} picture of ${p.source.length}`)
+  }
+  const { all } = await seen($)
+  expect([name, all.includes('ViD · DevAgent console · s · ben')]).toEqual([name, true])
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await budget(all, ui)
+  await ui.unmount()
+  expect(bad).toEqual([])
+}
+const pressAll = async ($: any, keys: string[]) => {
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  for (const k of keys) await ui.press({ key: k })
+  await ui.unmount()
+}
+
+test('EW-6 at real-data size DevAgent stays within what the app draws, inside its budgets', async ($, on) => {
+  const log = await atSize($, on)
+  await checkAtSize($, 'devagent', async all => {
+    expect(all.filter(t => /^S\d+\.\d+ · ticket #\d+/i.test(t)).length).toBeLessThanOrEqual(8)
+    expect(all.filter(t => /Log entry \d+:/.test(t)).length).toBeLessThanOrEqual(8)
+    expect(all.filter(t => /Question \d+:/.test(t)).length).toBeLessThanOrEqual(5)
+    expect(all.filter(t => /Stand-in \d+:/.test(t)).length).toBeLessThanOrEqual(6)
+    expect(all.filter(t => /^builder-\d+$/.test(t)).length).toBeLessThanOrEqual(5)
+    expect(all.filter(t => /^pr-\d+-a1b2-1$/.test(t)).length).toBeLessThanOrEqual(5)
+  })
+  expect([log.submits, log.writes]).toEqual([[], []])
+})
+
+test('EW-6 at real-data size Today stays within what the app draws, at its hours', async ($, on) => {
+  const log = await atSize($, on)
+  await tab($, 'today')
+  await checkAtSize($, 'today', async (_, ui) => expect((await rowsShown(ui)).length).toBeGreaterThan(0))
+  expect([log.submits, log.writes]).toEqual([[], []])
+})
+
+test('EW-6 at real-data size Today stays within what the app draws, at 400 hours', async ($, on) => {
+  const log = await atSize($, on)
+  await tab($, 'today')
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await ui.press({ key: 'hours' })
+  await ui.input({ key: 'hours-words', text: '400' })
+  await ui.unmount()
+  await checkAtSize($, 'today-400-hours', async (_, ui2) => expect((await rowsShown(ui2)).length).toBeGreaterThan(0))
+  expect([log.submits, log.writes]).toEqual([[], []])
+})
+
+test('EW-6 at real-data size Decisions and a decision stay within what the app draws', async ($, on) => {
+  const log = await atSize($, on)
+  await tab($, 'decisions')
+  await checkAtSize($, 'decisions', async (_, ui) => expect((await rowsShown(ui)).length).toBeLessThanOrEqual(25))
+  await pressAll($, ['preset-all', 'row-D-1000'])
+  await checkAtSize($, 'decision', async all => {
+    expect(all.filter(t => t.startsWith('← link ')).length).toBeLessThanOrEqual(12)
+    expect(all.includes('28 more in the chat')).toBe(true)
+  })
+  expect([log.submits, log.writes]).toEqual([[], []])
+})
+
+test('EW-6 at real-data size the finding page and Project stay within what the app draws', async ($, on) => {
+  const log = await atSize($, on)
+  await pressAll($, ['tab-decisions', 'preset-all', 'row-D-1000', 'raise'])
+  await checkAtSize($, 'finding', async all => expect(all.some(t => t.includes('Who decides this?'))).toBe(true))
+  await tab($, 'project')
+  await checkAtSize($, 'project', async all => {
+    expect(all.filter(t => /Done \d+:/.test(t)).length).toBeLessThanOrEqual(15)
+    expect(all.filter(t => /Asked \d+:/.test(t)).length).toBeLessThanOrEqual(10)
+  })
+  expect([log.submits, log.writes]).toEqual([[], []])
+})
+
+// EW-6 (the card's decisions, probes and commit): what lane C's file carries for a card, drawn where the design draws it
+const KEY = 'ben-2026-11-28T06:12:41Z'
+const DEC = 'Retry three times, after 2, 4 and 8 seconds | why: the provider asks for backoff'
+const withCard = (id: string, more: object) => (c: any) => {
+  const k = c.cards.find((x: any) => x.id === id)
+  Object.assign(k, more)
+}
+
+test('EW-6 a decision posted on the card is drawn as posted, and the DevAgent’s reply once it is taken', async ($, on) => {
+  const log = await start($, on, watching(withCard('pr#80.1', { decisions: [{ key: KEY, text: DEC, by: 'ben', reply: '' }] })))
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await openCard(ui, 'pr#80.1')
+  await ui.unmount()
+  let s = await seen($)
+  for (const t of ['POSTED ON PR #80', `EN: decision ${KEY}`, DEC, 'by: ben']) expect([t, s.has(t)]).toEqual([t, true])
+  expect(s.has('REPLIED')).toBe(false)
+  log.files[`${ROOT}/.vid-watch/console.json`] = CONS(withCard('pr#80.1', { decisions: [{ key: KEY, text: DEC, by: 'ben', reply: 'taken' }] }))
+  await reread($)
+  s = await seen($)
+  expect(s.has('DEVAGENT S REPLIED')).toBe(true)
+  expect(s.has(`DM: taken "EN: decision ${KEY}"`)).toBe(true)
+  expect(s.at('POSTED ON PR #80')).toBeLessThan(s.at('DEVAGENT S REPLIED'))
+  expect(log.submits).toHaveLength(0)
+})
+
+test('EW-6 the line Decide sent is shown until the file carries that decision', async ($, on) => {
+  const log = await start($, on, watching())
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await openCard(ui, 'pr#80.1')
+  await ui.input({ key: 'note-pr#80.1', text: DEC })
+  await ui.press({ key: 'decide' })
+  await ui.unmount()
+  expect(log.submits).toEqual([`watch decide pr#80.1 — ${DEC}`])
+  expect((await seen($)).all.some(t => t.startsWith('✓ sent at '))).toBe(true)
+  log.files[`${ROOT}/.vid-watch/console.json`] = CONS(withCard('pr#80.1', { decisions: [{ key: KEY, text: DEC, by: 'ben', reply: '' }] }))
+  await reread($)
+  const s = await seen($)
+  expect(s.all.some(t => t.startsWith('✓ sent at '))).toBe(false)
+  expect(s.has('POSTED ON PR #80')).toBe(true)
+})
+
+test('EW-6 the finding’s evidence offers the card’s probes, newest first, and choose another cycles them; where shows the card’s commit', async ($, on) => {
+  const probes = [
+    { link: 'https://example.com/issues/5#probe-2', attempt: 2, observed: 'refuted', on: 'ana’s log' },
+    { link: 'https://example.com/issues/5#probe-1', attempt: 1, observed: 'confirmed', on: 'ben’s log' },
+  ]
+  const log = await start($, on, watching(withCard('D-112', { probes, commit: '3f2a9c1' })))
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await openCard(ui, 'D-112')
+  await ui.press({ key: 'raise' })
+  expect((await seen($)).has('commit 3f2a9c1')).toBe(true)
+  await ui.press({ key: 'evidence-next' })
+  expect((await seen($)).has('probe on ana’s log, attempt 2: refuted')).toBe(true)
+  expect((await seen($)).all.includes('choose another')).toBe(true)
+  await ui.press({ key: 'evidence-next' })
+  expect((await seen($)).has('probe on ben’s log, attempt 1: confirmed')).toBe(true)
+  await ui.press({ key: 'evidence-next' })
+  expect((await seen($)).has('probe on ana’s log, attempt 2: refuted')).toBe(true)
+  expect(log.submits).toHaveLength(0)
+  await ui.press({ key: 'check' })
+  const lines = log.submits[0].split('\n')
+  expect(lines).toContain('evidence: https://example.com/issues/5#probe-2 refuted')
+  expect(lines).toContain('where: 3f2a9c1')
+  await ui.unmount()
+})
+
+test('EW-6 a card with no commit shows where as not found; a file without the three fields still draws', async ($, on) => {
+  await start($, on, watching())
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await openCard(ui, 'q#41:3')
+  expect((await seen($)).has('POSTED ON')).toBe(false)
+  await ui.press({ key: 'raise' })
+  await ui.unmount()
+  const s = await seen($)
+  expect(s.all.includes('not found')).toBe(true)
+  expect(s.has('Who decides this?')).toBe(true)
+  expect(s.all.some(t => /undefined|NaN/.test(t))).toBe(false)
+})
+
+test('EW-6 at real-data size a decision with many posted decisions and probes stays within what the app draws', async ($, on) => {
+  const big = consoleAtSize()
+  Object.assign(big.cards[0], {
+    decisions: Array.from({ length: 30 }, (_, i) => ({ key: `ben-2026-11-28T06:${String(i).padStart(2, '0')}:00Z`, text: `${DEC} ${i}`, by: 'ben', reply: i % 2 ? 'taken' : '' })),
+    probes: Array.from({ length: 40 }, (_, i) => ({ link: `https://example.com/issues/5#probe-${40 - i}`, attempt: 40 - i, observed: 'confirmed', on: 'ben’s log' })),
+    commit: '3f2a9c1',
+  })
+  await start($, on, { vid: false, console: JSON.stringify(big) })
+  let ui = await $.ui.mount(PANE('desktop', 120))
+  await openCard(ui, 'D-1000')
+  await ui.unmount()
+  for (const cols of [120, 56]) expect([cols, inBounds(await treeOf($, cols))]).toEqual([cols, true])
+  expect((await seen($)).all.filter(t => t.startsWith('EN: decision ')).length).toBeLessThanOrEqual(5)
+  ui = await $.ui.mount(PANE('desktop', 120))
+  await ui.press({ key: 'raise' })
+  await ui.press({ key: 'evidence-next' })
+  await ui.unmount()
+  for (const cols of [120, 56]) expect([cols, inBounds(await treeOf($, cols))]).toEqual([cols, true])
+})
+
+// EW-6, the look: the console is the approved design's own look, its pictures in the design's tokens in both themes, each design
+// element drawn in its view, and what the engineer presses the panel's Button over that element's picture
+const LIGHT_TOKENS = { bg: '#f6f7f5', panel: '#ffffff', fg: '#1d2420', muted: '#5b6660', line: '#d9dfdb', accent: '#1f6f5c', 'accent-soft': '#e3f0ec', warn: '#9a5b00', 'warn-soft': '#fbf0de', ok: '#2e7d4f', 'ok-soft': '#e2f2e8', hub: '#2b4a7a', 'hub-soft': '#e6ecf6' }
+const DARK_TOKENS = { bg: '#141917', panel: '#1b221f', fg: '#e4ebe7', muted: '#9aa8a1', line: '#2f3a35', accent: '#5fc2a6', 'accent-soft': '#1d332c', warn: '#e0a54a', 'warn-soft': '#3a2d17', ok: '#6fcf97', 'ok-soft': '#1b3326', hub: '#8fb0e6', 'hub-soft': '#1e2a3d' }
+// the design's views, each reached as the engineer reaches it, from the design's own example data
+const VIEWS: [string, (ui: any) => Promise<void>][] = [
+  ['devagent', async () => undefined],
+  ['today', async ui => ui.press({ key: 'tab-today' })],
+  ['decisions', async ui => ui.press({ key: 'tab-decisions' })],
+  ['decision', async ui => openCard(ui, 'D-112')],
+  ['decide', async ui => {
+    await openCard(ui, 'pr#80.1')
+    await ui.input({ key: 'note-pr#80.1', text: DESIGN_DECISION.text })
+  }],
+  ['finding', async ui => {
+    await openCard(ui, 'D-112')
+    await ui.press({ key: 'raise' })
+    await ui.press({ key: 't1-no' })
+    await ui.press({ key: 't2-yes' })
+  }],
+  ['project', async ui => ui.press({ key: 'tab-project' })],
+]
+const designWorld = () => watching(c => {
+  c.form = DESIGN_FORM
+  c.cards.find((k: any) => k.id === 'pr#80.1').decisions = [DESIGN_DECISION]
+})
+const eachView = async ($: any, fn: (name: string, tree: any) => Promise<void>) => {
+  for (const [name, go] of VIEWS) {
+    const ui = await $.ui.mount(PANE('desktop', 120))
+    await ui.press({ key: 'tab-devagent' })
+    await go(ui)
+    await ui.unmount()
+    await fn(name, await treeOf($))
+    if (name === 'decide' || name === 'finding' || name === 'decision') {
+      const back = await $.ui.mount(PANE('desktop', 120))
+      if (name === 'finding') await back.press({ key: 'back-finding' })
+      await back.press({ key: 'back' })
+      await back.unmount()
+    }
+  }
+}
+// the pressable elements of the design, each the panel's Button over its picture
+const PRESSABLE = /^(tab-|preset-|tick-|t\d-(yes|no)$|kind-|stage-|hold-|about-|page-|fine$|doubt$|ask$|probe$|decide$|raise$|back$|back-finding$|draft$|check$|open-issue$|log-fine$|log-doubt$|clear$|hours$|evidence-next$)/
+const pressables = (x: any, under: boolean, out: { key: string; on: boolean }[] = []) => {
+  if (!x || typeof x !== 'object') return out
+  if (Array.isArray(x)) {
+    x.forEach(y => pressables(y, under, out))
+    return out
+  }
+  const p = x.props ?? {}
+  const kids = x.children ?? p.children ?? []
+  const key = String(p.key ?? x.key ?? '')
+  if (x.type === 'Button' && PRESSABLE.test(key)) out.push({ key, on: under })
+  // a Box holding a picture and, beside it, the Button laid over it
+  const holds = Array.isArray(kids) && kids.some((k: any) => k && typeof k === 'object' && typeof (k.props ?? {}).source === 'string')
+  pressables(kids, under || (x.type === 'Box' && p.position === 'relative' && holds), out)
+  return out
+}
+
+test('EW-6 look: every picture carries the design’s tokens, light by default and dark under prefers-color-scheme', async ($, on) => {
+  await start($, on, designWorld())
+  const missing: string[] = []
+  await eachView($, async (name, tree) => {
+    const pics = picsOf(tree)
+    expect([name, pics.length > 3]).toEqual([name, true])
+    for (const p of pics) {
+      const [light, dark] = p.source.split('@media (prefers-color-scheme: dark)')
+      if (dark === undefined) {
+        missing.push(`${name}: a picture with no dark block`)
+        continue
+      }
+      for (const [k, v] of Object.entries(LIGHT_TOKENS)) if (!light.includes(`--${k}:${v}`)) missing.push(`${name}: light ${k}`)
+      for (const [k, v] of Object.entries(DARK_TOKENS)) if (!dark.includes(`--${k}:${v}`)) missing.push(`${name}: dark ${k}`)
+      for (const fam of ['"IBM Plex Sans",system-ui', '"IBM Plex Mono",ui-monospace', '"Fraunces",Georgia']) if (!p.source.includes(fam)) missing.push(`${name}: ${fam}`)
+    }
+  })
+  expect(Array.from(new Set(missing))).toEqual([])
+})
+
+test('EW-6 look: each element the design draws is a picture in its view, as the design draws it', async ($, on) => {
+  await start($, on, designWorld())
+  const has = (pics: { source: string; alt: string }[], words: string, part: RegExp) => pics.some(p => p.alt.includes(words) && part.test(p.source))
+  const seenIn: Record<string, string[]> = {}
+  await eachView($, async (name, tree) => {
+    const pics = picsOf(tree)
+    const want: [string, boolean][] = [
+      // the window's bar: its three dots and its line, on the page's background
+      ['window bar', has(pics, 'ViD · DevAgent console · s · ben', /(<circle[^>]*r="4.5"[^>]*class="fl"\/>.*){3}/)],
+      // the tab bar: the current tab over its accent line
+      ['current tab', pics.some(p => /height="2" class="fa"/.test(p.source) && ['DevAgent s', 'Today', 'Decisions', 'Project'].includes(p.alt))],
+    ]
+    if (name === 'devagent') want.push(
+      ['New for you on the accent tint', has(pics, 'New for you', /class="fA sa"/)],
+      ['a count tile', has(pics, 'Tickets held', /rx="8" class="fb sl"/)],
+      ['the framed boxes', has(pics, 'HAPPENING NOW', /class="fb sl"/) && has(pics, 'EXPECTED NEXT', /class="fb sl"/)],
+      ['the current ticket card, ringed in the accent', has(pics, 'S2.5 · TICKET #79 · PR #80', /class="fp sa"/)],
+      ['its eleven rungs, each a top border by its state', pics.some(p => p.alt.includes('S2.5 · TICKET #79') && (p.source.match(/height="4" class="f[aol]"/g) ?? []).length === 11)],
+      ['the state pill', has(pics, 'building', /class="fA"/)],
+      ['the notes chip', has(pics, 'notes on GitHub: saved 06:02 ✓', /class="fO"/)],
+      ['the log by day, a dot an entry', has(pics, '28 NOV', /<circle[^>]*class="fo"/)],
+      ['the questions’ state pills', has(pics, 'WAITING', /class="fW"/)],
+      ['the stand-ins’ kind chips', has(pics, 'workaround', /class="fA"/)],
+    )
+    if (name === 'today') want.push(
+      ['the scope line in the accent, mono', has(pics, 'its tickets, plus what reaches every lane', /class="zm fa"/)],
+      ['the filter chips', has(pics, 'lanes notify, jobs', /rx="6" class="fb sl"/)],
+      ['a flag chip on the hub tint', has(pics, '1 stand-in', /class="fH"/)],
+      ['the agent’s reading, dashed in the warm colour', has(pics, '10 costly to undo', /class=" sw"[^>]*stroke-dasharray/)],
+      ['the cut line over its accent border', has(pics, 'fits your 3 hours', /height="2" class="fa"/)],
+      ['the dimmed rows', pics.some(p => /opacity="0.62"/.test(p.source))],
+      ['the table’s header', has(pics, 'Why check', /class="fb"/)],
+    )
+    if (name === 'decisions') want.push(
+      ['the saved filters as pills', pics.filter(p => ['This DevAgent', 'Not checked', 'Doubts open', 'New since I last checked', 'All lanes'].includes(p.alt) && /rx="1[0-9.]*" class="f[ba] s[la]"/.test(p.source)).length === 5],
+      ['the field filters’ labels', has(pics, 'FAMILY', /class="zm fu"/) && has(pics, 'SEARCH', /class="zm fu"/)],
+      ['the result line', has(pics, '9 of 11', /class="zs fu"/)],
+      ['the table’s header', has(pics, 'Who', /class="fb"/)],
+    )
+    if (name === 'decision') want.push(
+      ['the title in the serif', has(pics, 'Mail queued in a table', /class="zh fg"/)],
+      ['the fields, their keys in mono', has(pics, 'held by', /class="zm fu"/)],
+      ['not given in the warm colour', has(pics, 'not given', /class="zs fw"[^>]*>not given/)],
+      ['the chain of the trace in mono', has(pics, '← commit 3f2a', /class="zm fg"/)],
+      ['the reach tiles', has(pics, 'Modules depend', /class="fb sl"/)],
+      ['Decide drawn off', has(pics, 'Decide · not here: #57 is merged', /opacity="0.55"/)],
+    )
+    if (name === 'decide') want.push(
+      ['Posted on PR #80', has(pics, 'POSTED ON PR #80', /class="zm fg"/)],
+      ['DevAgent s replied', has(pics, 'DEVAGENT S REPLIED', /DM: taken/)],
+    )
+    if (name === 'finding') want.push(
+      ['the form’s state', has(pics, '1 field to fix', /class="fA sa"/)],
+      ['who decides, a line under each test', pics.filter(p => /stroke-dasharray="3 3"/.test(p.source)).length === 4],
+      ['a mark beside a field', has(pics, '✗ a file path belongs in "where"', /class="zs fw"/)],
+      ['the picked values', has(pics, 'commit 3f2a', /rx="6" class="fb sl"/)],
+    )
+    if (name === 'project') want.push(
+      ['Waiting on the owner on the warm tint', has(pics, 'Waiting on the owner', /class="fW sw"/)],
+      ['how each stage ships, the last warm', has(pics, '6 · Live', /class="fp sw"/)],
+      ['the current stage’s card', has(pics, 'Applicants hear back', /class="fp sa"/)],
+      ['the six-rung strip', pics.some(p => p.alt.includes('Applicants hear back') && (p.source.match(/height="4" class="f[aol]"/g) ?? []).length >= 6)],
+      ['the step chips, a left border by state', has(pics, 'S2.5 Mail to applicants', /width="4" height="[\d.]+" rx="4" class="fa"/)],
+      ['the later stages', has(pics, 'Live operation', /rx="7" class="fp sl"/)],
+      ['the open question in the warm colour', has(pics, 'Reports over 500 rows', /class="zs fw"[^>]*>Reports/)],
+    )
+    seenIn[name] = want.filter(([, ok]) => !ok).map(([what]) => what)
+  })
+  expect(seenIn).toEqual({ devagent: [], today: [], decisions: [], decision: [], decide: [], finding: [], project: [] })
+})
+
+test('EW-6 look: what the engineer presses is the panel’s Button laid over that element’s picture', async ($, on) => {
+  await start($, on, designWorld())
+  const bare: string[] = []
+  let all = 0
+  await eachView($, async (name, tree) => {
+    const ps = pressables(tree, false)
+    all += ps.length
+    for (const p of ps) if (!p.on) bare.push(`${name}: ${p.key}`)
+  })
+  expect(all).toBeGreaterThan(40)
+  expect(bare).toEqual([])
+})
+
+// (that console.tsx draws with none of the owner's panel colours is the case face-console-look's: the kit reads no file)
+
+// The preview: each view's drawn tree, written out for the preview pages (ew-console-preview.py turns them into pages)
+// (the kit passes no environment and writes no file, so the trees are printed on every run, a line each)
+const preview = (name: string, tree: any) => console.log(`EW6-PREVIEW ${name} ${JSON.stringify(tree)}`)
+test('EW-6 preview: the design’s views, from the design’s example data', async ($, on) => {
+  await start($, on, designWorld())
+  let n = 0
+  await eachView($, async (name, tree) => {
+    preview(name, tree)
+    n++
+  })
+  expect(n).toBe(7)
+})
+const previewAtSize = async ($: any, on: any, steps: [string, (ui: any) => Promise<void>][]) => {
+  const big = consoleAtSize()
+  big.form = { ...DESIGN_FORM, id: 'D-1000' }
+  await start($, on, { vid: false, console: JSON.stringify(big) })
+  for (const [name, go] of steps) {
+    const ui = await $.ui.mount(PANE('desktop', 120))
+    await go(ui)
+    await ui.unmount()
+    preview(`big-${name}`, await treeOf($))
+  }
+}
+test('EW-6 preview: DevAgent, Today and Decisions at real-data size', async ($, on) => {
+  await previewAtSize($, on, [['devagent', async () => undefined], ['today', async ui => ui.press({ key: 'tab-today' })], ['decisions', async ui => ui.press({ key: 'tab-decisions' })]])
+})
+test('EW-6 preview: a decision, the finding page and Project at real-data size', async ($, on) => {
+  await previewAtSize($, on, [['decision', async ui => openCard(ui, 'D-1000')], ['finding', async ui => ui.press({ key: 'raise' })], ['project', async ui => ui.press({ key: 'tab-project' })]])
+})
+
+// EW-6, the look, from the lead's comparison with the design page
+test('EW-6 look: the bulk bar is drawn as the design draws it, also with nothing ticked', async ($, on) => {
+  const log = await start($, on, watching())
+  await tab($, 'decisions')
+  const pics = picsOf(await treeOf($))
+  expect(pics.some(p => p.alt.includes('0 selected') && /class="fA sa"/.test(p.source))).toBe(true)
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  expect((await keysOf(ui, 'Button')).filter(k => ['log-fine', 'log-doubt', 'clear'].includes(k))).toEqual(['log-fine', 'log-doubt', 'clear'])
+  await ui.press({ key: 'log-fine' })
+  await ui.unmount()
+  expect(log.submits).toHaveLength(0)
+})
+
+// the words a Button draws itself
+const buttonWords = (x: any, out: { key: string; words: string }[] = []): { key: string; words: string }[] => {
+  if (!x || typeof x !== 'object') return out
+  if (Array.isArray(x)) {
+    x.forEach(y => buttonWords(y, out))
+    return out
+  }
+  const p = x.props ?? {}
+  const kids = x.children ?? p.children ?? []
+  if (x.type === 'Button') out.push({ key: String(p.key ?? x.key ?? ''), words: (walkWords(kids).join('') || String(p.label ?? '')).trim() })
+  else buttonWords(kids, out)
+  return out
+}
+
+test('EW-6 look: a pressable picture carries its words in the design’s colours, and the Button laid over it shows none', async ($, on) => {
+  await start($, on, designWorld())
+  const worded: string[] = []
+  await eachView($, async (name, tree) => {
+    for (const b of buttonWords(tree)) if ((PRESSABLE.test(b.key) || b.key.startsWith('row-') || b.key === 'tile-today') && b.words) worded.push(`${name}: ${b.key} says ${b.words}`)
+  })
+  expect(worded).toEqual([])
+  // the picked saved filter: the accent fill, its words in the panel's colour (.pre.on)
+  await tab($, 'decisions')
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await ui.press({ key: 'preset-mine' })
+  await ui.unmount()
+  const pics = picsOf(await treeOf($))
+  expect(pics.some(p => p.alt === 'This DevAgent' && /class="fa sa"/.test(p.source) && /class="zs fp"[^>]*>This DevAgent</.test(p.source))).toBe(true)
+  // a row's decision: its id in mono, its words under it, in the picture
+  expect(pics.some(p => /class="zm fg"[^>]*>D-112</.test(p.source) && p.alt.includes('Mail queued in a table'))).toBe(true)
+})
+
+test('EW-6 look: Happening now and Expected next bold the ticket’s reference and name, as the design does', async ($, on) => {
+  await start($, on, designWorld())
+  const src = picsOf(await treeOf($)).map(p => p.source).join('\n')
+  expect(src).toMatch(/font-weight="700">#79 S2\.5 Mail to applicants</)
+  expect(src).toMatch(/font-weight="700">#70 S2\.3 Job alerts</)
+})
+
+test('EW-6 look: a value not given is drawn in the warm colour, as the design draws it', async ($, on) => {
+  await start($, on, designWorld())
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await openCard(ui, 'D-112')
+  await ui.unmount()
+  expect(picsOf(await treeOf($)).some(p => /class="zs fw"[^>]*>not given</.test(p.source))).toBe(true)
+})
+
+test('EW-6 look: the text boxes have no button of their own; what is typed is kept as it is typed', async ($, on) => {
+  await start($, on, designWorld())
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  const boxes: any[] = []
+  await ui.press({ key: 'tab-decisions' })
+  boxes.push(await ui.find({ type: 'Input', key: 'search' }))
+  await ui.press({ key: 'row-D-112' })
+  boxes.push(await ui.find({ type: 'Input', key: 'note-D-112' }))
+  await ui.press({ key: 'raise' })
+  for (const k of ['field-saw', 'field-promise', 'field-breaksIf', 'field-proposal']) boxes.push(await ui.find({ type: 'Input', key: k }))
+  await ui.unmount()
+  expect(boxes.map(b => [b?.props?.key, b?.props?.submitLabel])).toEqual([['search', undefined], ['note-D-112', undefined], ['field-saw', undefined], ['field-promise', undefined], ['field-breaksIf', undefined], ['field-proposal', undefined]])
+})
+
+// the preview at the narrow width too, so a picture's words are seen to wrap, never clip
+test('EW-6 preview: the design’s views at 56 columns', async ($, on) => {
+  await start($, on, designWorld())
+  let n = 0
+  for (const [name, go] of VIEWS) {
+    const ui = await $.ui.mount(PANE('desktop', 56))
+    await ui.press({ key: 'tab-devagent' })
+    await go(ui)
+    await ui.unmount()
+    preview(`${name}-56`, await treeOf($, 56))
+    const back = await $.ui.mount(PANE('desktop', 56))
+    if (name === 'finding') await back.press({ key: 'back-finding' })
+    if (['decide', 'finding', 'decision'].includes(name)) await back.press({ key: 'back' })
+    await back.unmount()
+    n++
+  }
+  expect(n).toBe(7)
+})
+
+test('EW-6 Today: the hours box is drawn only once its chip is pressed, and closes once used', async ($, on) => {
+  const log = await start($, on, watching())
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await ui.press({ key: 'tab-today' })
+  expect(await keysOf(ui, 'Input')).toEqual([])
+  await ui.press({ key: 'hours' })
+  expect(await keysOf(ui, 'Input')).toEqual(['hours-words'])
+  await ui.input({ key: 'hours-words', text: '4' })
+  expect(await keysOf(ui, 'Input')).toEqual([])
+  await ui.unmount()
+  expect((await seen($)).has('I have 4 hours')).toBe(true)
+  expect(log.submits).toHaveLength(0)
+})
+
+test('EW-6 in GitHub manual Today and Decisions are scoped by the watcher’s modules alone, with what reaches every lane', async ($, on) => {
+  await start($, on, watching(c => {
+    c.mode = 'manual'
+    for (const k of c.cards) k.thisDevAgent = false
+    c.cards.find((k: any) => k.id === 'D-020').mine = false
+  }))
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await ui.press({ key: 'tab-today' })
+  await ui.press({ key: 'hours' })
+  await ui.input({ key: 'hours-words', text: '40' })
+  // mine or reaching every lane: in the watcher's modules (jobs, notify), or flags 1, 2, 4
+  const scoped = ['si ROW-33@#57', 'D-112', 'ac#64', 'si ROW-51@#72', 'ac#61 ROW-40', 'q#41:3', 'D-121', 'pr#80.1']
+  expect(await rowsShown(ui)).toEqual(scoped)
+  await ui.press({ key: 'tab-decisions' })
+  await ui.press({ key: 'preset-mine' })
+  expect(await rowsShown(ui)).toEqual(scoped)
+  await ui.unmount()
+})
+
+test('EW-6 the vid-panel command in a watch folder opens the pane titled for the DevAgent', async ($, on) => {
+  const log = await start($, on, watching())
+  expect(log.opens.map(o => o.title)).toEqual(['DevAgent s'])
+  await $.command.run({ command: 'vid-panel', args: '' })
+  expect(log.opens.map(o => o.title)).toEqual(['DevAgent s', 'DevAgent s'])
+})
+
+test('EW-6 a line the app does not take goes into the message box, exactly', async ($, on) => {
+  const log = await start($, on, watching(undefined, { drop: 'busy' }))
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await openCard(ui, 'pr#80.1')
+  await ui.press({ key: 'probe' })
+  await ui.unmount()
+  expect(log.submits).toEqual(['watch probe pr#80.1'])
+  expect([log.fills, log.modes]).toEqual([['watch probe pr#80.1'], ['append']])
+  const s = await seen($)
+  expect(s.all.includes('✓ in your message box, for you to send: watch probe pr#80.1')).toBe(true)
+  expect(s.has('The app did not take the line')).toBe(false)
+})
+
+test('EW-6 a line neither the app nor the message box takes is not kept as sent, and the console says so', async ($, on) => {
+  const log = await start($, on, watching(undefined, { drop: 'busy', unfilled: true }))
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await openCard(ui, 'pr#80.1')
+  await ui.press({ key: 'probe' })
+  await ui.unmount()
+  expect(log.fills).toEqual(['watch probe pr#80.1'])
+  const s = await seen($)
+  expect(s.has('The app did not take the line. Press again, or say it in the chat.')).toBe(true)
+  expect(s.all.some(t => /^(✓ |sending: )/.test(t))).toBe(false)
 })

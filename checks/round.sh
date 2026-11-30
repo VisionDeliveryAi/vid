@@ -109,11 +109,25 @@ stray() { for n in $(tickets); do grep -qE "^(published|asked) $n " "$LOG" 2>/de
 renew() { rc=0; gh_ lock-renew > "$L/e" 2>&1 || rc=$?; [ "$rc" != 3 ] || { echo 'lock-lost'; exit 3; }; [ "$rc" = 0 ] || fail lock-renew "$(tail -n 1 "$L/e")"; }
 # GM-4 F3: rd_, the one read into .vid/round/read, with --bodies in GitHub manual (E4: the sub-issues a merge there is mapped by); read_, the
 # round's own, a failure its error
-rd_() { RB=''; ! manual || RB=--bodies; gh_ round-read $RB > "$L/rd" 2> "$L/e" && put "$L/read" < "$L/rd"; }
+# EW-4.1: rd_ --watch, the step's read, the watch read after it (.vid/round/watch); the wait's tick reads none, so a new finding wakes no wait
+rd_() { RB=${1:-}; ! manual || RB=--bodies; gh_ round-read $RB > "$L/rd" 2> "$L/e" && put "$L/read" < "$L/rd"; }
 # FB-4 B1: folder_, in GitHub manual with one repository, the read of the folder's names and ids (github.sh spec-folder, .vid/round/folder); one that
 # fails is said and stops nothing
 folder_() { manual && [ "$(skey layout)" = one ] || return 0; gh_ spec-folder > /dev/null 2> "$L/fe" || echo "ViD round: the folder's read failed, and the call goes on without it: $(tail -n 1 "$L/fe")" >&2; }
-read_() { rd_ || fail round-read "$(tail -n 1 "$L/e")"; }
+read_() { rd_ "$@" || fail round-read "$(tail -n 1 "$L/e")"; }
+# EW-4.7: bsync_, github.sh board-sync while a watcher: line stands: its line (`board #<n> made|edited`), a failure one line that stops nothing
+bsync_() { grep -q '^watcher:' .vid/tw/settings 2>/dev/null || return 0; gh_ board-sync 2> "$L/be" || echo "board unwritten — $(tail -n 1 "$L/be")"; }
+# EW-4.1, EW-4.2, EW-4.6 (ENGINEERS-WATCH): wsay_, from the read and .vid/round/watch, the lines vid-run and vid-next tell the owner at once:
+# `watch unread — <why>` when the watch read failed; `watch-unregistered <k>`, the findings by logins on no watcher: or team-lead: line,
+# said once while that count stands; `watch-hold <n> <N>` once for each finding not ruled whose body says `hold: asked for stage <N>`.
+# Kept in .vid/round/watch-said
+wsay_() { [ -f "$L/watch" ] || [ -f "$L/watch-unread" ] || return 0; touch "$L/watch-said"
+  [ ! -s "$L/watch-unread" ] || echo "watch unread — $(cat "$L/watch-unread")"
+  k=$(awk -F'\t' '$1 == "unregistered"' "$L/watch" 2>/dev/null | grep -c . || true); o=$(sed -n 's/^unregistered //p' "$L/watch-said" | head -n 1)
+  { grep -v '^unregistered ' "$L/watch-said" || true; [ "$k" = 0 ] || echo "unregistered $k"; } > "$L/ws"; [ "$k" = 0 ] || [ "$k" = "$o" ] || echo "watch-unregistered $k"
+  awk -F'\t' -v A="$D/queue/answers" -v S="$L/ws" 'BEGIN { while ((getline l < A) > 0) { split(l, x, "\t"); X[x[2]] = 1 } while ((getline l < S) > 0) if (l ~ /^hold /) H[substr(l, 6)] = 1; close(S) }
+    $1 == "wbody" && $3 ~ /^hold: asked for stage [0-9]+$/ && !(("watch:" $2) in X) && !($2 in H) { H[$2] = 1; n = $3; sub(/^hold: asked for stage /, "", n); print "watch-hold " $2 " " n; print "hold " $2 >> S }' "$L/watch" 2>/dev/null
+  put "$L/watch-said" < "$L/ws" || exit 1; }
 # what is new from the dev side: unanswered asks, unrecorded merges, blocked questions
 # GM-4 E1: in GitHub manual (MA) the asks are the tickets', `ask #<n> <commit>` (lib.sh tasks_; FB-5 B1.4: on a step's own pull request too); a merge in unit-merges
 # is recorded (E4)
@@ -121,7 +135,7 @@ sig_() { { [ -z "$(man_)" ] || tasks_ "$L/read" | awk -F'\t' '{ print "ask #" $1
   function cnt(h, p,   c, i, n, k) { n = split(h, c, "\001"); for (i = 1; i <= n; i++) if (c[i] ~ p) k++; return k + 0 }
   $1 == "issue" && (index("," $3 ",", RUN) || index("," $3 ",", GRD) || index("," $3 ",", DPL)) { print "reported", $2, cnt($4, "^vid: reported ") }
   $1 == "issue" { q = cnt($4, "^(Question:|[A-Z][A-Z]: [Qq]uestion)"); if (q) print "qs", $2, q } $1 == "open" { q = cnt($10, "^(Question:|[A-Z][A-Z]: [Qq]uestion)"); if (q) print "qs", $2, q }
-  !MA && ($1 == "issue" || $1 == "open" || $1 == "merged") { nc = split($1 == "issue" ? $4 : $1 == "open" ? $10 : $6, nt, "\001"); for (i = 1; i <= nc; i++) if (nt[i] ~ /^[A-Z][A-Z]: / && nt[i] !~ /^(RM: |[A-Z][A-Z]: [Qq]uestion|DM: left: )/) print "note #" $2, i, nt[i] }
+  !MA && ($1 == "issue" || $1 == "open" || $1 == "merged") { nc = split($1 == "issue" ? $4 : $1 == "open" ? $10 : $6, nt, "\001"); for (i = 1; i <= nc; i++) if (nt[i] ~ /^[A-Z][A-Z]: / && nt[i] !~ /^(RM: |EN: |DM: taken |DM: not taken |DM: decision from |[A-Z][A-Z]: [Qq]uestion|DM: left: )/) print "note #" $2, i, nt[i] }   # DR-5: the EN: lines of an engineer and the replies to them are no notes
   $1 == "main" { print "main", $2 }
   NR == 1 { while ((getline l < RSK) > 0) { split(l, x, "\t"); RS_[x[1]] = 1 } }
   $1 == "result" && ($2 ~ /^stopped-/ || ST || ($2 in RS_)) { print "result", $2, $3 }' RUN=",${PX}run," GRD=",${PX}grade," DPL=",${PX}deploy," RSK="$L/reports-skipped" ST="$(grep -q '^devagent-stopped ' "$D/flags" 2>/dev/null && echo 1)" "$L/read"; }   # v0.26.10.28.2 (R4): the code repository's main, so a wait notices it
@@ -212,11 +226,18 @@ ask() { t=$1; p=$2; H=$3; h=$(printf %s "$H" | cut -c1-12); m=${4:-ask}
 # `on <n>` for a question's issue or pull request, `ticket <n>` for a finding's ticket. `ruled` holds the two files' line counts; an older
 # one-number form that matches their sum reads as nothing new, and any other as everything new. Only the lines there now are read, and
 # ruled_ saves these counts, so a line written while the step runs, by its own decisions or by an answer, is the next step's
-touch_() { a1=$(wc -l < "$D/rulings" | tr -d ' '); a2=$(cat "$D/queue/answers" 2>/dev/null | wc -l | tr -d ' '); set -- $(cat "$D/ruled" 2>/dev/null || echo 0)
-  if [ $# -ge 2 ]; then r0=$1; q0=$2; elif [ "${1:-0}" = $((a1 + a2)) ]; then r0=$a1; q0=$a2; else r0=0; q0=0; fi
+# DR-8.3 (ENGINEERS-WATCH): a third count, the architecture questions newly recorded (.vid/decide/queue/arch), each `on <n>` as an answer is;
+# and, in GitHub manual, where a decision is the ticket's, each `on <n>` of a unit mapped to its ticket (decide.sh units) is `on <ticket>` too
+touch_() { a1=$(wc -l < "$D/rulings" | tr -d ' '); a2=$(cat "$D/queue/answers" 2>/dev/null | wc -l | tr -d ' '); a3=$(cat "$D/queue/arch" 2>/dev/null | wc -l | tr -d ' '); set -- $(cat "$D/ruled" 2>/dev/null || echo 0)
+  w0=${3:-0}; if [ $# -ge 2 ]; then r0=$1; q0=$2; elif [ "${1:-0}" = $((a1 + a2)) ]; then r0=$a1; q0=$a2; else r0=0; q0=0; fi
   { [ "$r0" -ge "$a1" ] || sed -n "$((r0 + 1)),${a1}p" "$D/rulings" | awk -F'\t' 'NF >= 2 && $2 != "" { print "row\t" $2 }'
-    [ "$q0" -ge "$a2" ] || sed -n "$((q0 + 1)),${a2}p" "$D/queue/answers" 2>/dev/null | awk -F'\t' '{ n = split($2, x, ":"); if (x[1] == "held") print "row\t" substr($2, 6); else if (x[1] == "question" && n >= 2) print "on\t" x[2]; else if ((x[1] == "finding" || x[1] == "findings") && n >= 2) print "ticket\t" x[2] }'; } > "$L/touch"
-  printf '%s %s\n' "$a1" "$a2" > "$L/ru" || exit 1; }
+    [ "$q0" -ge "$a2" ] || sed -n "$((q0 + 1)),${a2}p" "$D/queue/answers" 2>/dev/null | awk -F'\t' '{ n = split($2, x, ":"); if (x[1] == "held") print "row\t" substr($2, 6); else if (x[1] == "question" && n >= 2) print "on\t" x[2]; else if ((x[1] == "finding" || x[1] == "findings") && n >= 2) print "ticket\t" x[2] }'
+    [ "$w0" -ge "$a3" ] || sed -n "$((w0 + 1)),${a3}p" "$D/queue/arch" | awk '{ split($1, x, ":"); if (x[1] != "") print "on\t" x[1] }'; } > "$L/touch0"
+  : > "$L/un"; ! manual || sh "$HERE/decide.sh" units > "$L/un" 2>/dev/null || : > "$L/un"   # GitHub auto matches a pull request itself (its step's hit)
+  awk -F'\t' 'FILENAME == ARGV[1] { U[$1] = $2; next } { print } $1 == "on" && ($2 in U) && U[$2] != $2 { print "on\t" U[$2] }' "$L/un" "$L/touch0" > "$L/touch"
+  printf '%s %s %s\n' "$a1" "$a2" "$a3" > "$L/ru" || exit 1; }
+# DR-8.3: qscan_, the queue's scan of this read before the step decides its asks, so a question read with its ask holds that decision
+qscan_() { sh "$HERE/queue.sh" scan > /dev/null 2> "$L/e" || fail queue "$(tail -n 1 "$L/e")"; }
 ruled_() { put "$D/ruled" < "$L/ru" || exit 1; }
 # the step close (v0.26.10.25.3, R8, R10): owed once a step's tickets have all merged, asked by next, decided at every step
 cl() { sh "$HERE/close.sh" "$@" 2> "$L/e" || fail close "$(tail -n 1 "$L/e")"; }
@@ -320,7 +341,7 @@ stopped_() { s=$(git --git-dir=.vid/code for-each-ref --sort=-refname --sort=-co
 # grade and okay ViD asked (ask_), open and not blocked, whose record is neither done, passed, closed nor with the owner (an open line of the queue)
 owes_() { awk -F'\t' -v T=",${PX}ticket," -v PX="$PX" -v R=" $(onrec | tr '\n' ' ') " -v O=" $(open_ | tr '\n' ' ') " -v D="$D" "$BLKL"'
     function held(f,   l, x, h, o) { while ((getline l < (f ".rows")) > 0) { split(l, x, "\t"); if (x[3] == "held") h = 1; else if (x[3] !~ /^(accepted|owed|passing|known limit|accepted by ruling|its state stands)$/) o = 1 } close(f ".rows")
-      while ((getline l < (f ".txt")) > 0) if (l ~ /^decisions missing/) o = 1; close(f ".txt"); return h && !o }
+      while ((getline l < (f ".txt")) > 0) { if (l ~ /^decisions missing/) o = 1; if (index(l, "architecture question open — ") == 1) h = 1 } close(f ".txt"); return h && !o }   # DR-8.3: a head held for an architecture question alone is not owed
     $1 == "open" && $3 != "-" { if (blkl($6, PX) != "" || $7 + 0 > $8 + 0 || $8 + 0 > 0 && held(D "/pr-" $2 "-" substr($4, 1, 12))) V[$3] = 1 }
     $1 == "merged" { V[$3] = 1 }
     $1 == "issue" && index(O, " " $2 " ") && (index(R, " " $2 " ") || index("," $3 ",", T)) && blkl($3, PX) == "" { w = 0; m = split($4, c, "\001"); for (i = 1; i <= m; i++) { if (c[i] ~ /^DM: left: /) w = 1; else if (c[i] == "vid: reopened at the owner'"'"'s word") w = 0 } if (!w) I[$2] = 1 }
@@ -373,7 +394,7 @@ named_() { [ -s "$L/hn" ] || holders_
 # dev_ <what it owes>: the dev side's sign in .vid/round/dev, `<UTC> TAB <what it owes>` and a `<what> TAB <value>` line for each thing only it makes
 # (a pull request's head and draft state, a merge, a report's commit, its comments' first lines on an issue or a pull request). The time is when a
 # line new or changed was first seen, or, with nothing owed, now. One no longer read keeps its line: an issue ViD closes is no sign
-dev_() { awk -F'\t' -v OFS='\t' 'function its(h,   c, i, n, k) { n = split(h, c, "\001"); for (i = 1; i <= n; i++) if (c[i] ~ /^(vid: (claimed|started|reported|lost|decide|recovered|stopped)( |$)|[A-Z][A-Z]: |Question:)/ && c[i] !~ /^RM: /) k = k "\001" c[i]; return k }
+dev_() { awk -F'\t' -v OFS='\t' 'function its(h,   c, i, n, k) { n = split(h, c, "\001"); for (i = 1; i <= n; i++) if (c[i] ~ /^(vid: (claimed|started|reported|lost|decide|recovered|stopped)( |$)|[A-Z][A-Z]: |Question:)/ && c[i] !~ /^(RM|EN): /) k = k "\001" c[i]; return k }   # DR-5: the EN: line of an engineer is no sign of the dev side
     FNR == NR { if ($1 == "publish") X[$2] = 1; next }
     $1 == "open" && $3 != "-" && !($2 in X) { print "open " $2, $4 " " $5 } $1 == "merged" && $3 != "-" { print "merged " $2, 1 } $1 == "result" { print "result " $2, $3 }
     $1 == "open" || $1 == "issue" || $1 == "merged" { k = its($1 == "issue" ? $4 : $1 == "open" ? $10 : $6); if (k != "") print "said " $2, k }' "$L/read" "$L/read" > "$L/dv"
@@ -438,9 +459,10 @@ fetch_() { gh_ results-fetch > /dev/null 2> "$L/e" || fail results-fetch "$(tail
 # seen_ (FB-7 B7), at a step's end, once its save is made: what is new now kept as seen, and the notes of that same list the last one lacks printed, each once
 seen_() { sig_ | grep -v '^ask ' > "$L/sn" || true; grep '^note ' "$L/sn" | while IFS= read -r l; do grep -qxF -- "$l" "$L/seen" 2>/dev/null || printf '%s\n' "$l"; done > "$L/nt"; [ ! -s "$L/nt" ] || { cat "$L/nt"; DID=1; }
   put "$L/seen" < "$L/sn" || exit 1; }
-cmd_step() { prog on "ViD's own work"; FT=''; renew; read_; sig_ > "$L/now"; cmp -s "$L/now" "$L/seen" || fetch_
+cmd_step() { prog on "ViD's own work"; FT=''; renew; read_ --watch; sig_ > "$L/now"; cmp -s "$L/now" "$L/seen" || fetch_; wsay_
   manual || stray   # GM-4 E5: it guards the round's own publishing, which GitHub manual's call does not do
   regsync_; lpass_   # PD §2.2, §2.3: the registry issue first, then the label pass
+  manual || bsync_   # EW-4.7: the watch board, after the registry's sync, in GitHub auto (in GitHub manual at the call's read)
   # v0.26.10.28.2 (R4): `main-changed` when the code repository's main differs from the last step's (never at the first), so vid-run runs next
   MN=$(grep '^main ' "$L/now" || true); MS=$(grep '^main ' "$L/seen" 2>/dev/null || true); [ -z "$MN" ] || [ -z "$MS" ] || [ "$MN" = "$MS" ] || { ev "round-main-changed main=${MN#main }"; echo main-changed; DID=1; }
   # an ask, or a ruling or answer made since the last step: rule leaves no comment, so a decided head it touches is decided again (R4,
@@ -448,8 +470,8 @@ cmd_step() { prog on "ViD's own work"; FT=''; renew; read_; sig_ > "$L/now"; cmp
   # on results fetched first, and posted only when the decision changed)
   # GM-4 E5: in GitHub manual the merges are E4's, a ticket closed early is told (E6), and nothing is decided: each ticket owed a
   # decision is a `decide` line for round.sh accept (E13)
-  if manual; then prasks_; umerged_; prec_ || fail merged "$PE"; touch_; mdec_; uask_; ruled_; else
-  merged_; outside_; reopen_; touch_; awk -F'\t' -v OFS='\t' -v D="$D" -v TF="$L/touch" -v W=" $(wdn | tr '\n' ' ') " 'BEGIN { while ((getline l < TF) > 0) { split(l, x, "\t"); if (x[1] == "row") { R[x[2]] = 1; b = x[2]; sub(/-T[0-9]+$/, "", b); R[b] = 1 } else if (x[1] == "on") O[x[2]] = 1; else K[x[2]] = 1 } }
+  if manual; then prasks_; umerged_; prec_ || fail merged "$PE"; qscan_; touch_; mdec_; uask_; ruled_; else
+  merged_; outside_; reopen_; qscan_; touch_; awk -F'\t' -v OFS='\t' -v D="$D" -v TF="$L/touch" -v W=" $(wdn | tr '\n' ' ') " 'BEGIN { while ((getline l < TF) > 0) { split(l, x, "\t"); if (x[1] == "row") { R[x[2]] = 1; b = x[2]; sub(/-T[0-9]+$/, "", b); R[b] = 1 } else if (x[1] == "on") O[x[2]] = 1; else K[x[2]] = 1 } }
     function hit(p, t, h,   f, l, y, r, b, n, i) { if ((p in O) || (t in O) || (t in K)) return 1; f = D "/pr-" p "-" h ".rows"; while ((getline l < f) > 0) { split(l, y, "\t"); r = y[1]; b = r; sub(/-T[0-9]+$/, "", b); if ((r in R) || (b in R)) { close(f); return 1 } } close(f)
       # the head evidence too: a row a landing reset out of the rows file can still stand in its grade lines
       f = ".vid/results/pr-" p "-" h ".txt"; while ((getline l < f) > 0) { gsub(/[^A-Za-z0-9-]+/, " ", l); n = split(l, y, " "); for (i = 1; i <= n; i++) if (y[i] in R) { close(f); return 1 } } close(f); return 0 }
@@ -578,7 +600,7 @@ cmd_accept() { OS=''; OW=''; RS=''; RW=''; TS=''; TL=''; n=''; c=''; k=0; while 
       h=$(printf %.12s "$C"); if [ -n "$NT" ]; then outs --ticket "$n" --at "$C" --note "$NT"; else outs --ticket "$n" --at "$C"; fi; done 4< "$L/td"
     outf; return 0; fi
   case $n in ''|*[!0-9]*) acuse ;; esac; [ -z "$OS" ] || [ -n "$c" ] || acuse
-  renew; read_; fetch_
+  renew; read_; fetch_; qscan_
   if manual; then prasks_; umerged_; fi   # GM-4 E4: the units merged since the last step, so the Decisions-section gate reads them; FB-5 B1.4: and the asks on its own pull requests
   outp "$n" || { echo "refused #$n no published ticket that is not withdrawn"; return 0; }
   # FB-3 A4: the ticket accepted outside ViD, at a commit of main, by the owner's words, in both modes; nothing is posted
@@ -647,5 +669,5 @@ cmd_accept() { OS=''; OW=''; RS=''; RW=''; TS=''; TL=''; n=''; c=''; k=0; while 
   if [ "$a" != "$b" ] || [ -n "$AP" ]; then echo "decided #$n $h $TL"; weak_ "$D/posted-step-$n-$h" "#$n" "$h"; fi
   if [ "$TL" = 'ticket: accepted' ]; then if [ -z "$PA" ]; then echo "accepted #$n $h"; else cat "$L/rec"; fi; fi; lacks_ "$n" "$C"; DID=1; }
 CMD=${1:-}
-cmd_read() { [ $# -eq 0 ] || { echo 'usage: sh checks/round.sh read' >&2; exit 2; }; prog on 'Reading GitHub'; rd_ || { rneed 'a look at the chat: GitHub could not be read'; sed 's/^/    /' "$L/e" >&2; echo 'ViD round: the read failed (the lines above) — .vid/round/read is as it was' >&2; exit 1; }; folder_; prog on 'Working out what changed'; }
+cmd_read() { [ $# -eq 0 ] || { echo 'usage: sh checks/round.sh read' >&2; exit 2; }; prog on 'Reading GitHub'; rd_ || { rneed 'a look at the chat: GitHub could not be read'; sed 's/^/    /' "$L/e" >&2; echo 'ViD round: the read failed (the lines above) — .vid/round/read is as it was' >&2; exit 1; }; ! manual || { wsay_; bsync_; }; folder_; prog on 'Working out what changed'; }
 case $CMD in wait) cmd_wait ;; step) cmd_step ;; next) cmd_next ;; asks) cmd_asks ;; accept) shift; cmd_accept "$@" ;; read) shift; cmd_read "$@" ;; *) echo 'usage: sh checks/round.sh wait|step|next|asks|accept <ticket> [<commit>]|accept <ticket> <commit> --outside "<words>"|accept --rows "<ids>" --outside "<words>"|accept --tickets "<n>[@<commit>] …" --outside "<words>"|read' >&2; exit 2 ;; esac

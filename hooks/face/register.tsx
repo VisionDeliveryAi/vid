@@ -1,12 +1,15 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { FaceItem, FaceSection, List, ListMarks, ListTodo, Marks, Run, Said, Sitting, Standing, View } from './types'
+import type { Console, Desk, FaceItem, FaceSection, List, ListMarks, ListTodo, Marks, Run, Said, Sitting, Standing, View } from './types'
 import { aloneLine, answerable, asRecommended, atStart, besides, blankMarks, compose, counts, cut, filterList, footLine, isAlone, keyOf, live, marked, merged, mk, modeOf, needsAnswer, parseRun, parseSitting, parseStanding, presetMarks, restorable, running, sendable, shown, startOf, tally, versionNote, waitLines, stuckOn, active, githubMode } from './model'
 import { answersOf, blankList, dayTime, lineKey, parseList, receipts, sayLine } from './list'
 import { goTo } from './go'
 import { WHOLE, drawList as drawOwners, fits } from './listdraw'
 import { recordStop } from './recorder'
+import { drawConsole, drawProblem } from './console'
+import type { DeskPresses } from './console'
+import { blankDesk, parseConsole, titleOf } from './consolemodel'
 
 // ViD's face, step 1a (0.26.10.29): the panel in the Claude desktop app for
 // the map of the nine stops and the four PRD sittings. It reads the two
@@ -39,6 +42,9 @@ const MOVING_MS = 4000
 const marks = atom({ plugin: 'vid', key: 'marks' } as const, {}, { shape: 'face-marks-1' })
 // FB-5 A1: what the owner pressed on the list
 const pressed = atom({ plugin: 'vid', key: 'list' } as const, blankList(), { shape: 'face-list-1' })
+// EW-6: the DevAgent console's own: the file as read and everything the engineer moves or types, never written to a file
+const desk = atom({ plugin: 'vid', key: 'desk' } as const, blankDesk(), { shape: 'face-desk-1' })
+const WATCH = '.vid-watch/console.json'
 
 async function exists($: EngineInterface, path: string): Promise<boolean> {
   try {
@@ -132,6 +138,8 @@ async function refresh($: EngineInterface): Promise<View> {
   // FB-5 A1: a long list is not drawn again every few seconds: only when something it reads changed, or a movement ends
   if (nowMs - moved.at < 4 * MOVING_MS || JSON.stringify({ ...before, now: 0 }) !== JSON.stringify({ ...next, now: 0 })) await update($, view, () => next)
   if (list) await refreshPressed($, list)
+  // EW-6: the console's file, in a folder that is no ViD project alone
+  await readDesk($, root, project)
   // marks made on one sitting never appear on another: a new sitting drops the rest
   if (sitting) {
     const key = keyOf(sitting)
@@ -143,6 +151,61 @@ async function refresh($: EngineInterface): Promise<View> {
     }
   }
   return next
+}
+
+// EW-6: the console's file, read whole; one it cannot draw is said in one line. In a ViD project's folder none is read.
+async function readDesk($: EngineInterface, root: string, project: boolean): Promise<void> {
+  let file: Console | null = null
+  let problem = ''
+  if (!project && (await exists($, `${root}/${WATCH}`))) {
+    try {
+      const p = parseConsole(String(await $.fs.read(`${root}/${WATCH}`)))
+      file = p.value
+      problem = p.problem
+    } catch {
+      problem = 'The console’s file could not be read.'
+    }
+  }
+  const cur = await read($, desk)
+  if (JSON.stringify([cur.file, cur.problem]) !== JSON.stringify([file, problem])) await update($, desk, d => ({ ...d, file, problem }))
+}
+
+const consoleHere = (v: View, d: Desk): boolean => !v.project && (d.file !== null || d.problem !== '')
+
+// EW-6: a press that moves keeps it in the store; one that acts sends its one line as the person's, and, refused, puts it in the
+// message box; refused there too, the line is not kept as sent and the press says so.
+function deskPresses($: EngineInterface): DeskPresses {
+  return {
+    set: async fn => {
+      await update($, desk, fn)
+    },
+    say: async (key, text, after) => {
+      const t = new Date()
+      const at = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0')
+      await update($, desk, d => ({ ...after(d), hint: '', said: { ...d.said, [key]: { at, text, how: 'sending' } } }))
+      let how = 'sent'
+      try {
+        const r = await $.prompt.submit({ text, asUser: true })
+        if (r && typeof r === 'object' && 'drop' in r && r.drop !== undefined) how = ''
+      } catch {
+        how = ''
+      }
+      if (!how) {
+        try {
+          const r = await $.prompt.fill({ text, mode: 'append' })
+          how = r && typeof r === 'object' && 'isFilled' in r && (r as { isFilled: unknown }).isFilled === false ? '' : 'filled'
+        } catch {
+          how = ''
+        }
+      }
+      await update($, desk, d => {
+        const said = { ...d.said }
+        if (how) said[key] = { at, text, how }
+        else delete said[key]
+        return { ...d, said, hint: how ? '' : 'The app did not take the line. Press again, or say it in the chat.' }
+      })
+    },
+  }
 }
 
 // The store is shared by every conversation in the project: a send any of them
@@ -318,6 +381,16 @@ async function manual($: EngineInterface): Promise<boolean> {
 // Opens the panel by itself once per sitting that waits; never with the keys. FB-3 D1: and once a conversation for the backlog,
 // PD §11: in GitHub manual alone.
 async function openIfWaiting($: EngineInterface, v: View): Promise<void> {
+  // EW-6: in a watch folder the console opens by itself once a conversation, titled for its DevAgent
+  const d = await read($, desk)
+  if (consoleHere(v, d)) {
+    const here = v.here || '-'
+    if (d.opened !== here && (await onDesktop($))) {
+      await update($, desk, cur => ({ ...cur, opened: here }))
+      await $.ui.open({ id: PANE, title: titleOf(d.file) })
+    }
+    return
+  }
   if (v.standing && !v.problem && v.here && v.ranOpen !== v.here && modeOf(v.standing, v.sitting, blankMarks(), '', v.project, v.run, v.list !== null) === 'run' && (await manual($)) && (await onDesktop($))) {
     await update($, view, cur => ({ ...cur, ranOpen: v.here }))
     await $.ui.open({ id: PANE, title: TITLE })
@@ -335,6 +408,7 @@ async function openIfWaiting($: EngineInterface, v: View): Promise<void> {
 // usability (P12): when no sitting waits on the person (none written, or this one sent), an open pane is titled ViD
 async function retitle($: EngineInterface, v: View): Promise<void> {
   try {
+    if (consoleHere(v, await read($, desk))) return
     const m = v.sitting ? marksOf(v.sitting, (await read($, marks))[keyOf(v.sitting)]) : blankMarks()
     if (modeOf(v.standing, v.sitting, m, v.problem, v.project, v.run, v.list !== null) === 'sitting') return
     const pane = (await $.ui.panes()).find(x => x.id === PANE)
@@ -477,6 +551,11 @@ export const register: Register = on => {
   on('command.run', { command: 'vid-panel' }, async $ => {
     if (!(await onDesktop($))) return { text: "ViD's panel is in the Claude desktop app only. Here, everything ViD asks is in the chat." }
     const v = await refresh($)
+    const d = await read($, desk)
+    if (consoleHere(v, d)) {
+      await $.ui.open({ id: PANE, title: titleOf(d.file) })
+      return { text: "ViD's panel opened." }
+    }
     const waiting = v.sitting && modeOf(v.standing, v.sitting, marksOf(v.sitting, (await read($, marks))[keyOf(v.sitting)]), v.problem, v.project, v.run, v.list !== null) === 'sitting'
     await $.ui.open({ id: PANE, title: waiting && v.sitting?.ready ? v.sitting.ready : TITLE })
     return { text: "ViD's panel opened." }
@@ -488,6 +567,14 @@ export const register: Register = on => {
     const Svg = $.ui.resolve(e).Svg as unknown as (p: { source: string; alt: string }) => unknown
     const pic = (source: string, alt: string) => <Svg source={source} alt={alt} />
     const v = await read($, view)
+    // EW-6: in a watch folder the console alone, nothing of the owner's panel
+    const dk = await read($, desk)
+    if (consoleHere(v, dk)) {
+      const dc = e.props.bodyColumns ?? 44
+      const Select = $.ui.resolve(e).Select as unknown
+      const kit = { Box, Text, Button, Input, Select, pic, cols: dc, px: Math.max(240, Math.min(848, (dc - 4) * 8)) }
+      return dk.file ? drawConsole(kit, dk.file, dk, deskPresses($)) : drawProblem(kit, dk.problem)
+    }
     const all = await read($, marks)
     const s = v.sitting
     const key = s ? keyOf(s) : ''

@@ -11,6 +11,7 @@
 #                      `list .vid/face/list.json`. No lock, no sync. A sort that cannot be read is refused, the list as it was; a
 #                      plan that cannot be read keeps the plan and the teams last written, says so under the counts, exit 1
 #   text [<lines file>]    GitHub manual: the plan and each team as text, a step a line
+#   board                  (EW-4.7, ENGINEERS-WATCH) the watch board's body, printed, for github.sh board-sync; read only, in both modes
 # The plan and the teams (GitHub manual's, as the plan page was). A step is on one card, in its lane's team and its release; a step
 # of a lane no team holds, and a ticket of a step the plan no longer holds, each in a section of its own after the teams. Accepted:
 # it has a ticket, each of its tickets has an acceptance recorded, and none of its tests was reset by a landing since; with no ticket,
@@ -297,12 +298,66 @@ make() {
   # a plan that could not be read: the plan and the teams last written stand
   if [ -n "$NOP" ] && [ -f "$LJ" ] && grep -q '^"plan":' "$LJ" && grep -q '^"teams":.*}$' "$LJ"; then grep -E '^"(plan|teams)":' "$LJ" > "$T/board"; fi; }
 
+# EW-4.7 (ENGINEERS-WATCH): board, the watch board's body (`vid: watch board`, the form line for line), printed, for github.sh board-sync: from the
+# records next-page.sh reads for the owner's panel in GitHub manual (the sort's items, the plan's steps, STAGES.md, the accepted records, the
+# log), in both modes. Questions carry the ruling in ViD's words (the answer's result), never the owner's own. Past GitHub's body limit (65,536
+# characters) the oldest answered question lines go first, then the oldest done lines. as-of: is the time of the call
+board() { lread "$T/bs" planner steps || ref 'the plan could not be read'; PXB=$(skey labels-prefix); MD=auto; ! manual || MD=manual
+  SR=$(skey spec-repo); SP=$(skey spec-path); [ "$(skey layout)" != one ] || SR=$(skey repo)
+  sh "$HERE/queue.sh" keys > "$T/qk" 2>/dev/null || : > "$T/qk"; { cat "$D/merges" 2>/dev/null || :; } > "$T/mg"; { cat .vid/tw/handed 2>/dev/null || :; } > "$T/hd"
+  { cat "$LOG" 2>/dev/null || :; } > "$T/lg"; { cat "$RD" 2>/dev/null || :; } > "$T/rd"; { cat "$QD/ids" 2>/dev/null || :; } > "$T/ids"; { cat "$QD/answers" 2>/dev/null || :; } > "$T/an"
+  { cat "$QD/questions" 2>/dev/null || :; } > "$T/qq"; { cat "$QD/own" 2>/dev/null || :; } > "$T/ow"; { if manual; then _ba=$(applied); [ -z "$_ba" ] || git show "$_ba:./STAGES.md" 2>/dev/null; else cat STAGES.md 2>/dev/null; fi; } > "$T/stg" || :; grep -E '^step-start ' .vid/metrics-events 2>/dev/null > "$T/ss" || :
+  { devagents 2>/dev/null | cut -f1 | while read -r _n; do dtoken "$_n"; done; } | paste -sd ' ' - > "$T/dv"
+  { printf 'vid: watch board\nlabels-prefix: %s\nmode: %s\nas-of: %s\nspec: %s %s\n' "$PXB" "$MD" "$(now)" "${SR:--}" "${SP:--}"
+  grep '^watcher:' .vid/tw/settings 2>/dev/null || :; grep '^team-lead:' .vid/tw/settings 2>/dev/null | head -n 1 || :
+  if [ "$MD" = auto ]; then echo 'run: ViD decides each ask and records each merge at its round; the DevAgents build the tickets'; else echo 'run: ViD reads at each call the owner makes; the team builds the tickets'; fi
+  awk -F'\t' -v CS="$(sed -n 's/^stage:[[:space:]]*\([0-9][0-9]*\).*/\1/p' .vid/RUN-STATE.md 2>/dev/null | head -n 1)" -v DV="$(cat "$T/dv")" -v SD="$D/stage" -v TB="$T" '
+    function rd(f, a,   l, k) { k = 0; while ((getline l < f) > 0) a[++k] = l; close(f); return k }
+    function ex(f) { if ((getline _x < f) >= 0) { close(f); return 1 } return 0 }
+    function cut1(s) { gsub(/[|\t\r\n]/, " ", s); return s }
+    BEGIN { ns = rd(TB "/bs", S); for (i = 1; i <= ns; i++) { split(S[i], x, "\t"); id[i] = x[1]; nm[x[1]] = x[2]; sg[x[1]] = x[3]; bo[x[1]] = x[5]; mo[x[1]] = x[7]; if (!(x[3] in SN)) { SN[x[3]] = 1; SO[++nst] = x[3] } }
+      nh = rd(TB "/hd", H); for (i = 1; i <= nh; i++) { split(H[i], x, " "); if (x[1] == "closed") CL[x[2]] = 1; else if (x[1] == "stage-closed") SC[x[2]] = 1; else if (x[1] == "candidate") CA[x[2]] = 1; else if (x[1] == "row") RW[x[2]] = x[3] }
+      nl = rd(TB "/lg", G); for (i = 1; i <= nl; i++) { split(G[i], x, " "); at = ""; st = ""; for (j = 3; j in x; j++) { if (x[j] ~ /^at=/) at = substr(x[j], 4); if (x[j] ~ /^step=/) st = substr(x[j], 6) }
+          if (x[1] == "published") { PB[x[2]] = 1; delete WD[x[2]]; if (st != "") { TK[st] = x[2]; TS[x[2]] = st } } else if (x[1] == "withdrawn") WD[x[2]] = 1 }
+      nm2 = rd(TB "/mg", M); for (i = 1; i <= nm2; i++) { split(M[i], x, "\t"); if (x[2] ~ /^[0-9]+$/) MG[x[2]] = 1 }
+      nr = rd(TB "/rd", RR); for (i = 1; i <= nr; i++) { split(RR[i], x, "\t"); if (x[1] == "open" && x[3] != "-") { PR[x[3]] = x[2]; if (x[7] + 0 > x[8] + 0) AS[x[3]] = 1 } }
+      nn = rd(TB "/ss", SS); for (i = 1; i <= nn; i++) if (match(SS[i], / step=[^ ]+/)) STA[substr(SS[i], RSTART + 6, RLENGTH - 6)] = 1
+      ng = rd(TB "/stg", GS); for (i = 1; i <= ng; i++) { l = GS[i]; if (l !~ /^[ \t|]*STAGE-[0-9]+/) continue; n2 = split(l, y, "|"); k = ""; w = ""; for (j = 1; j <= n2; j++) { v = y[j]; gsub(/^[ \t]+|[ \t]+$/, "", v); if (v == "") continue; if (k == "") { k = v; sub(/^STAGE-0*/, "", k); if (k == "") k = 0 } else if (w == "") w = v } if (k != "") SNM[k] = w } }
+    END { first = ""; last = ""; for (i = 1; i <= nst; i++) { s = SO[i]; if (s !~ /^[0-9]+$/) continue; if (first == "" || s + 0 < first + 0) first = s; if (last == "" || s + 0 > last + 0) last = s }
+      sc = 0; for (i = 1; i <= nst; i++) if (SO[i] in SC) sc++; cs = 0; for (i = 1; i <= ns; i++) if (id[i] in CL) cs++
+      tk = 0; to = 0; for (t in PB) if (!(t in WD)) { tk++; if (!(t in MG)) to++ } mk = 0; for (t in MG) mk++; ra = 0; for (r in RW) if (RW[r] ~ /^(accepted|accepted-by-ruling|paid|known-limit)$/) ra++
+      wt = 0; while ((getline l < (TB "/qk")) > 0) wt++; close(TB "/qk")
+      printf "counts: stage %s of %s-%s | stages closed %d of %d | steps closed %d of %d | tickets %d (%d open) | merged %d | rows accepted %d | waiting %d | devagents %s\n", (CS == "" ? "-" : CS), first, last, sc, nst, cs, ns, tk, to, mk, ra, wt, (DV == "" ? "-" : DV)
+      k = 0; for (i = 1; i <= ns && k < 5; i++) { s = id[i]; t = TK[s]; if (t == "" || (t in WD) || (t in MG) || (s in CL)) continue; k++; print "now: " s " " cut1(nm[s]) ", ticket #" t ((t in AS) ? ", its head asked" : (t in PR) ? ", pull request #" PR[t] " open" : ", being built") }
+      k = 0; for (i = 1; i <= ns && k < 5; i++) { s = id[i]; if ((s in TK) || (s in STA) || (s in CL)) continue; k++; print "next: " s " " cut1(nm[s]) }
+      for (i = 1; i <= nst; i++) { s = SO[i]; st = (s in SC) ? "closed" : (s in CA) ? "closing" : (s == CS) ? "building" : "later"; n0 = 0; c0 = 0; for (j = 1; j <= ns; j++) if (sg[id[j]] == s) { n0++; if (id[j] in CL) c0++ }
+        rg = 0; if (s in SC) rg = 6; else { c = ""; for (j = 1; j <= 99; j++) if (ex(SD "/" s "/" j "/named")) c = j; if (c != "") { rg = 1; F = SD "/" s "/" c; if (ex(F "/passed")) rg = 2; if (ex(F "/d1/passed")) rg = 3; if (ex(F "/cs/passed")) rg = 4; if (ex(SD "/" s "/s1")) rg = 5 } }
+        print "stage: " s " | " cut1(SNM[s] == "" ? "Stage " s : SNM[s]) " | " st " | " rg " | steps " c0 " of " n0 " closed" }
+      for (i = 1; i <= ns; i++) { s = id[i]; w = 1; n2 = split(bo[s], b, /[ ,]+/); for (j = 1; j <= n2; j++) if ((b[j] in WV) && sg[b[j]] == sg[s] && WV[b[j]] + 1 > w) w = WV[b[j]] + 1; WV[s] = w; t = TK[s]
+        st = (s in CL) ? "closed" : (t != "" && (t in MG)) ? "merged" : (t != "" && (t in AS)) ? "asking" : (t != "" && !(t in WD)) ? "building" : "after"
+        print "step: " s " | stage " sg[s] " | " cut1(nm[s]) " | modules: " (mo[s] == "" ? "-" : mo[s]) " | builds-on: " (bo[s] == "" || bo[s] == "-" ? "-" : bo[s]) " | wave " w " | " st " | #" (t == "" ? "-" : t) " | #" ((t != "" && (t in PR)) ? PR[t] : "-") }
+    }' /dev/null; } > "$T/b1"
+  # item: each open finding item of the owner's list, its stage, the queue's words and the watch findings that are its evidence
+  awk -F'\t' -v SF="$T/bs" -v LG="$T/lg" 'BEGIN { while ((getline l < SF) > 0) { split(l, x, "\t"); G[x[1]] = x[3] } while ((getline l < LG) > 0) { split(l, x, " "); if (x[1] == "published") for (j = 3; j in x; j++) if (x[j] ~ /^step=/) TS[x[2]] = substr(x[j], 6) } }
+    $1 ~ /^(finding|findings|stage|grade|watch):/ { split($1, k, ":"); w = $3; gsub(/[|\r\n]/, " ", w); s = "-"; if (k[1] == "stage") s = k[2]; else if (k[1] == "finding" || k[1] == "findings") s = (k[2] in TS) ? G[TS[k[2]]] : "-"; else if (k[1] == "watch" && match(w, / · stage [0-9]+ /)) s = substr(w, RSTART + 9, RLENGTH - 10)
+      e = ""; if (match(w, / · evidence:( #[0-9]+)+/)) { e = substr(w, RSTART + 13, RLENGTH - 13) } print "item: " $1 " | stage " s " | " w " | evidence:" (e == "" ? " -" : e) }' "$T/qk" > "$T/bi"
+  # question: each line of the owner's queue, by its Q number: what it asked, and the ruling in ViD's words (the answer's result), or waiting
+  awk -F'\t' -v QK="$T/qk" -v AN="$T/an" -v QQ="$T/qq" -v OW="$T/ow" 'BEGIN { while ((getline l < QK) > 0) { split(l, x, "\t"); W[x[1]] = x[3] } while ((getline l < AN) > 0) { split(l, x, "\t"); R[x[2]] = x[6] } while ((getline l < QQ) > 0) { split(l, x, "\t"); QW["question:" x[1]] = x[3] } while ((getline l < OW) > 0) { split(l, x, "\t"); QW["own:" x[1]] = x[4] } }
+    { k = $1; q = $2; a = (k in W) ? W[k] : (k in QW) ? QW[k] : k; gsub(/[|\r\n]/, " ", a); r = (k in W) ? "waiting" : (k in R) ? R[k] : "closed"; gsub(/[|\r\n]/, " ", r); n = q; sub(/^Q/, "", n); print n "\t" ((k in W) ? 1 : 0) "\tquestion: " q " | " a " | " r }' "$T/ids" | sort -t"$TAB" -k1,1n > "$T/bq"
+  { awk '$1 == "published" || $1 == "withdrawn" { at = ""; st = ""; for (j = 3; j <= NF; j++) { if ($j ~ /^at=/) at = substr($j, 4); if ($j ~ /^step=/) st = substr($j, 6) } print "done: " at " | ticket #" $2 " " $1 (st != "" && $1 == "published" ? " for " st : "") }' "$T/lg"; } > "$T/bd"
+  # the limit: the oldest answered questions go first, then the oldest done lines
+  while [ $(( $(cat "$T/b1" "$T/bi" | wc -c) + $(cut -f3- "$T/bq" | wc -c) + $(wc -c < "$T/bd") )) -gt 65536 ]; do
+    if grep -q "^[0-9]*${TAB}0${TAB}" "$T/bq"; then awk -F'\t' '$2 == 0 && !d { d = 1; next } { print }' "$T/bq" > "$T/bq2"; mv "$T/bq2" "$T/bq"
+    elif [ -s "$T/bd" ]; then sed 1d "$T/bd" > "$T/bd2"; mv "$T/bd2" "$T/bd"; else break; fi; done
+  cat "$T/b1" "$T/bi"; cut -f3- "$T/bq"; cat "$T/bd"; }
+
 LN=${2:-.vid/next/lines}
 case "${1:-}" in
+  board) [ $# -eq 1 ] || die 'usage — sh checks/next-page.sh board'; board ;;   # EW-4.7
   write) [ $# -le 2 ] || die 'usage — sh checks/next-page.sh write|text [<lines file>]'; [ $# -lt 2 ] || [ -f "$2" ] || ref "no lines file at $2"
     make "$LN"; mkdir -p .vid/face || ref 'cannot write .vid/face'; cat "$T/head" "$T/board" | put "$LJ" || ref "$LJ could not be written"; echo "list $LJ"; [ -z "$NOP" ] || exit 1 ;;
   text) [ $# -le 2 ] || die 'usage — sh checks/next-page.sh write|text [<lines file>]'; [ $# -lt 2 ] || [ -f "$2" ] || ref "no lines file at $2"
     manual || ref 'the plan and the teams are GitHub manual'"'"'s (lib.sh manual)'
     make "$LN"; [ -z "$NOP" ] || exit 1; cat "$T/text" ;;
-  *) die 'usage — sh checks/next-page.sh write|text [<lines file>]' ;;
+  *) die 'usage — sh checks/next-page.sh write|text [<lines file>] | board' ;;
 esac

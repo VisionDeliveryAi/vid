@@ -32,7 +32,7 @@ stage's findings, the vid-answer skill's.
 |---|---|
 | `refused stage <N>: <what is missing>` | Say the reason as it stands: a row failing, the stage's run or grade not passed, closed already at its commit, no candidate due, no walk due or none to read, the handed record naming no engines yet |
 | `walk-brief <N> <folder>`, `walk-started <N> <pid>` | The walk's brief is written and its walker started by `walk.sh start`, a session of its own: say so in one line. Nothing waits for it; its walk is read once it ends |
-| `facts <N> <k> at <path>`, then `summary <N>` | Write the summary beside those facts, as the `summary <N>` row below says |
+| `facts <N> <k> at <path>`, then `summary <N>` | Write the summary beside those facts, as the `summary <N>` row below says; with a `watch` fact (ENGINEERS-WATCH EW-4.8), its line `watch: checked … — P …; findings …` word for word, and the watch items open and ruled, none of which holds the close |
 
 A stage's close waits for the test-site tests of its own steps, an outside service among them with its step's stage (FB-4 A2),
 never for a test of the practice release or of production, which those runs prove, nor again for an outside service the

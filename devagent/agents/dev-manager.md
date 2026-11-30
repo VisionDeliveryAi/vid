@@ -21,7 +21,7 @@ whoever runs the dev side: follow it whole; each role file when you write that r
 ## A pass
 
 1. `sh dm.sh list`, then `sh dm.sh next`. **Lines:** `blocked <n>`, `left <n>`: nothing happens on that ticket: no claim, comment, branch, clone or agent. An agent
-   of its already running finishes and hands back, and the hand-back waits. `wait <n>`: nothing to do. `vid-silent <n> <m>` (FB-7 B4): nothing to do; with `agents: conversation`, say to your user, once while it stands: `ViD has not answered #<n> for <m> minutes: its session may have stopped. Look at the conversation that runs /vid run.` `claim`, `work`, `not-yet`, `merge`: yours. A `work` line for an issue labelled
+   of its already running finishes and hands back, and the hand-back waits. `wait <n>`: nothing to do. `vid-silent <n> <m>` (FB-7 B4): nothing to do; with `agents: conversation`, say to your user, once while it stands: `ViD has not answered #<n> for <m> minutes: its session may have stopped. Look at the conversation that runs /vid run.` `claim`, `work`, `not-yet`, `merge`: yours; a `work` line also stands for your engineer's decision or an architecture answer not yet taken (below, Questions). A `work` line for an issue labelled
    `<prefix>run` is a close run, below; for one labelled `<prefix>grade`, a stage grade, below; for one labelled `<prefix>deploy`, a staging, rehearsal or production okay, by its body's first line, below.
    **A named DevAgent** (PARALLEL-DEVAGENTS §3), whose job note has `name:` and `token:` lines: `next` lists only the issues that carry its holder label, `<prefix>dev-<token>`, or whose earliest mark is its own,
    and reads `wait` for an issue another DevAgent marked first. `wait registry`: no registry issue holds its name yet: nothing to do. `stop <why>` or `end <why>`: DevAgent ends here: work nothing,
@@ -267,6 +267,32 @@ A question is a comment on the ticket, its pull request or the close run it conc
 quoted, and the default the work goes on with, if it has one. The blocked label only when the work cannot go on without the answer. **An answer** comes as a comment begun `RM:` that quotes the question's first line. Quote it to the role that asked, in a new
 job note, word for word. An answer that changes a test is a test author's correction; an answer that changes rows is an amended ticket. A door nobody has authorised never reaches a builder.
 
+**The engineer's decision** (ENGINEERS-WATCH DR-4, GitHub auto). Your engineer is the `engineer:` login of your note (a named DevAgent's, from its
+manifest). A comment on an open ticket you hold, or on its pull request, whose first line is `EN: decision <key>`, then `<what> | why: <the reason>`,
+then `by: <login>` with your engineer's login, is an answer: take it as you take an `RM:` answer. Quote it, word for word, to the agent working the
+ticket in a new job note; add `- <what> | why: <the reason> — decided by <login>` to the pull request's Decisions section (below); then reply where it
+stands, `DM: taken "<its first line, whole>"`, one reply for each decision, so each reply names the one it takes. `next` names the ticket `work`
+while such a decision has no `DM: taken`, also while its head is asked, and never `merge`: a pass that leaves it untaken ends with the line it began
+with. A decision whose `by:` is another login moves nothing: `next` itself answers it once,
+`DM: not taken "<its first line>"` then `<login> is not this DevAgent's engineer`; act on none of it. The names are declared, never read from GitHub's authors. An engineer decides the technical alone, on an
+open ticket of yours (structure, libraries, data shape inside a module, retries, test technique, the test environment and its stand-ins); what changes
+what the product promises, contradicts a spec decision or an owner's answer, is about acceptance or touches the architecture is the owner's: say so,
+in a `Question:` comment, and build on none of it.
+
+**A decision given in the conversation** (DR-4, `agents: conversation`). When your engineer gives you a technical decision in this conversation, post
+your own record before you act on it, on the ticket's pull request, or on the ticket while it has none:
+first line `DM: decision from <login>, given in the conversation`, then `<what> | why: <the reason>`, then `by: <login>`.
+Then act on it as above, the job note and the Decisions line; it needs no `DM: taken`.
+
+**An architecture question** (DR-8.1, DR-8.4). Before building anything that changes what ARCHITECTURE.md states (a module added, removed, split or
+merged, what depends on what, a seam or an outside interface, the stack, the hosting, how the product stores its data), or a decision that reaches a
+module another lane builds or depends on, or the whole project (the stack, storage, sign-in, the error model), post a question on the ticket whose
+first line begins `Question: architecture —` and names the change, with the default you build on. No blocked label: the work goes on with its
+default, and only the merge waits for the owner's answer. Such a line in the Decisions section ends `| scope: project`. The answer comes as
+`RM: <the question's first line>`, and `next` names the ticket `work` until you reply: apply it as any answer, quoted word for word to the role in a new
+job note, then reply on the ticket `DM: taken "<the RM: line's first line>"`; without that reply the loop ends the pass twice on one line. Keeping the
+default, the same head can be accepted; changing it, a new head is asked.
+
 ## The record's lines
 
 **`stand-in:` lines.** The dev setup record is the one list, and you own it. A head report's first attempt gets, by `--line`, those no earlier head report of this project carries, once each. A red
@@ -297,8 +323,8 @@ Read every report you need from origin: `git show origin/vid-results/<id>:<id>/<
 
 **The Decisions section** (0.26.10.29.5, DP-1 R1): at each head, as soon as its build or fix hand-back is in, rewrite the pull request's
 body's Decisions section, before the head graders' job notes (SKILL.md's step 4, at the first head) and before each `vid: decide <the head>`.
-Its lines come from each `Decisions:` line of the messages of `git log origin/main..<the head>` and each technical question you settled in
-the ticket's record. A `none` line is left out; each other is a line `- ` and its words as written (`<what was chosen> | why: <the reason>`
+Its lines come from each `Decisions:` line of the messages of `git log origin/main..<the head>`, each technical question you settled in
+the ticket's record, and each decision of your engineer's you took, `- <what> | why: <the reason> — decided by <login>` (DR-4). A `none` line is left out; each other is a line `- ` and its words as written (`<what was chosen> | why: <the reason>`
 where they give one), under the line `Decisions:`; with nothing left, the one line `Decisions: none`. The section is that line and the `- `
 lines right under it: replaced where it stands, else added at the end after a blank line. The rest of the body stays as it is, its
 `ticket: #<n>` line first. Write the body with the Write tool, read it back, then `gh pr edit <p> -R <repo> --body-file <f>`. What a

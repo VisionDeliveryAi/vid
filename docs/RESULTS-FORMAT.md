@@ -435,7 +435,8 @@ zero `covers:` makes its rule row fail unless its test could not run, and a rete
 - **A claim** is a comment on the ticket whose first line is `vid: claimed`.
 - **A pull request** names its ticket: its body begins `ticket: #<n>`.
 - **Its Decisions section:** the body holds a line `Decisions:` and under it one line a technical decision of the branch,
-  `- <what was chosen> | why: <the reason>`, a line that bears on many areas of the product ending `| scope: project`; or the one
+  `- <what was chosen> | why: <the reason>`, a line whose scope is another lane (a module another lane builds or depends on) or the
+  project (the stack, storage, sign-in, the error model) ending `| scope: project`; or the one
   line `Decisions: none`. ViD records each line in its DECISIONS.md when the pull request merges, marked `origin: dev-side`, in the
   dev side's words (a `|` in them written `/`), and a pull request with no section is not accepted.
 - **An empty code repository:** a skeleton ticket whose header says `base: none` was written while the code repository had no
@@ -452,3 +453,62 @@ zero `covers:` makes its rule row fail unless its test could not run, and a rete
   commit — …`, with what is missing: push the report and ask again. A test the newest amendment of the ticket adds or restates counts the ticket's
   evidence only from reports made after that amendment.
 - **A started run or grade:** on a run or grade ask's issue, the role the ask names comments `vid: started` when it starts.
+- **An architecture question** *(ENGINEERS-WATCH DR-8)*: a decision that changes anything ARCHITECTURE.md states (a module added,
+  removed, split or merged, what depends on what, a seam or an outside interface, the stack, the hosting, how the product stores its
+  data), or whose scope is another lane or the project, is asked before it is built: a comment on the ticket whose first line begins
+  `Question: architecture —`, with the default the work builds on. The work goes on with that default; the merge waits: ViD's decision
+  reads `not yet`, `architecture question open — <n>:<k>: its ruling waits`, until it is answered, posted as `RM: <the question's
+  first line>` and the words. Applying it, the dev manager replies `DM: taken "<the RM: line's first line>"`.
+
+## The engineers' watch *(ENGINEERS-WATCH)*
+
+The engineers' forms, on the code repository, in both GitHub modes. A watch issue carries the watch label, `<prefix>watch`, and never a
+ticket, run, grade, deploy, registry or holder label.
+
+- **A finding** *(EW-3)*, one an issue, opened with the watch label once the watch's check passes it; its field lines in this order,
+  `ruling:` last and only the team lead's, on kind evidence alone:
+
+  ```
+  vid: watch finding
+  kind: defect | gap | rule | decision | question | evidence
+  stage: <N>
+  about: <card ids, ROW/REQ ids, ticket #n>
+  promise: <what it must do or never do, in product words>
+  breaks-if: <the harm, in product words>
+  saw: <product words>
+  where: <commit, file — carried, never read by ViD>
+  evidence: <probe link> confirmed|refuted|inconclusive
+  proposal: <for a decision: the change proposed, in product words>
+  same-as: <key, watch #m, or none>
+  hold: no | asked for stage <N>
+  ruling: <words>
+  ```
+
+  No code and no path outside `where:`; a defect or rule carries evidence, a gap `promise:` and `breaks-if:`, a decision `proposal:`.
+  ViD reads a finding only by a login on a `watcher:` line or the `team-lead:`, and answers it with at most three RM: comments: at the
+  ruling (in ViD's words), at the landing (the draft, its commit, its rows) and at the close, which closes the issue.
+- **A log**, one an engineer and a stage: an issue whose body is the one line `vid: watch log <login> stage <N>`. **A check** is one line
+  of a comment on it, `checked: <card id> fine|doubt|raised #<n> — <one line>` (`raised #<n>` only with raised), several lines a comment.
+- **A probe comment**, on the engineer's log or on the finding it supports: first line `vid: probe <card id> attempt <k>`, then the
+  experiment's lines as written before the run, `commit:`, `environment:`, `run:`, the script in a fenced block, and the last line
+  `observed: <commit> confirmed|refuted|inconclusive — <summary>`. Anyone repeats it and posts attempt k+1; ViD never reads or runs it.
+- **The board**, one issue, first line `vid: watch board`, kept by ViD alone (RECORDS.md's row).
+
+## The engineers' decisions *(ENGINEERS-WATCH DR-4, GitHub auto)*
+
+- **An engineer's decision** on an open ticket their own DevAgent holds, or on its pull request:
+
+  ```
+  EN: decision <login>-<UTC to the second>[-<k>]
+  <what> | why: <the reason>
+  by: <login>
+  ```
+
+  `-<k>` when that key is on the pull request or ticket already. DevAgent takes one only when `by:` is its manifest's `engineer:`.
+- **The dev manager's replies:** `DM: taken "<the decision's first line whole>"` when it takes one (also when it applies an architecture
+  answer, quoting the RM: line's first line); `DM: not taken "<the first line whole>"` then `<login> is not this DevAgent's engineer`,
+  once, for one from anyone else, holding nothing; `DM: decision from <login>, given in the conversation` then the same two lines, for a
+  decision given in its conversation, which needs no taking. A decision taken is a line of the pull request's Decisions section,
+  `- <what> | why: <the reason> — decided by <login>`, recorded by ViD at the merge like any other.
+- **ViD reads these as the engineer's:** a line beginning `EN: ` is no note and no sign of the dev side; `DM: taken `, `DM: not taken `
+  and `DM: decision from ` lines are no notes. ViD rules on none of it: its decision at each head judges the rows.

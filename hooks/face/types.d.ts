@@ -156,12 +156,130 @@ export type View = {
   moved: { from: number; to: number; at: number }
 }
 
+// EW-6: the DevAgent console's file, .vid-watch/console.json (format 1), as checks/watch.sh writes it; every field set by the
+// panel's reader (consolemodel.ts), every list possibly empty
+export type ConsFlag = { n: number; words: string; agent: boolean }
+export type ConsRung = { name: string; done: boolean; now: boolean; note: string }
+export type ConsTicket = { step: string; ticket: number; pr: number | null; title: string; state: string; rungs: ConsRung[]; facts: string }
+export type ConsCard = {
+  id: string
+  family: string
+  what: string
+  who: string
+  why: string
+  when: string
+  binds: string
+  held: string
+  undo: string
+  moved: string
+  overlaps: string
+  struggle: string
+  checked: string
+  flags: ConsFlag[]
+  module: string
+  size: string
+  isNew: boolean
+  mine: boolean
+  thisDevAgent: boolean
+  allLanes: boolean
+  checkedState: string
+  decide: { ok: boolean; why: string }
+  questions: { q: string; a: string }[]
+  trace: string[]
+  reach: { rows: number; onStandIn: number; merged: number; toCome: number; modules: number }
+  // the engineer's EN: decisions posted on its ticket, with the DevAgent's reply; the probes on the logs, newest first; its commit
+  decisions: { key: string; text: string; by: string; reply: string }[]
+  probes: { link: string; attempt: number; observed: string; on: string }[]
+  commit: string
+}
+export type ConsEntry = { day: string; time: string; text: string }
+export type ConsStep = { id: string; name: string; ticket: number | null; state: string; after: string }
+export type ConsStage = { n: number; name: string; state: string; steps: number; rung: number; facts: string[]; waves: { wave: number; steps: ConsStep[] }[] }
+export type ConsBoard = {
+  title: string
+  run: string
+  asOf: string
+  counts: { stage: string; stageOf: string; stagesClosed: number; stages: number; stepsClosed: number; steps: number; tickets: number; ticketsOpen: number; merged: number; rowsAccepted: number; waiting: number; waitingFirst: string; devagents: string[] }
+  now: string[]
+  next: string[]
+  waitingWords: string[]
+  stages: ConsStage[]
+  questions: { q: string; asked: string; ruling: string; open: boolean }[]
+  done: ConsEntry[]
+  doneMore: number
+}
+export type ConsFields = { kind: string; stage: string; hold: string; about: string[]; saw: string; promise: string; breaksIf: string; proposal: string; evidence: string; where: string; sameAs: string }
+export type ConsForm = { id: string; state: string; toFix: number; fields: ConsFields; marks: Record<string, { ok: boolean; why: string }> }
+export type Console = {
+  format: number
+  written: string
+  mode: string
+  name: string
+  login: string
+  lanes: string[]
+  keeps: string
+  project: string
+  stage: string
+  about: string
+  projectRight: boolean
+  notes: { saved: string; behind: boolean; why: string }
+  counts: { held: number; open: number; merged: number; mergedOf: number; agents: number; runs: number; testMinutes: number; questions: number; answered: number; lost: number; newForYou: number }
+  now: string[]
+  next: string[]
+  tickets: ConsTicket[]
+  agents: { agent: string; ticket: number; job: string; min: string; outcome: string }[]
+  runs: { report: string; kind: string; min: string; result: string }[]
+  log: ConsEntry[]
+  logMore: number
+  questions: { state: string; ticket: number; role: string; text: string }[]
+  questionsMore: number
+  standIns: { kind: string; text: string }[]
+  hours: number
+  cards: ConsCard[]
+  board: ConsBoard | null
+  form: ConsForm | null
+}
+// EW-6: what the console keeps of its own, never written to a file: the tab, the decision open and its finding page, the filters,
+// the search, the page, the ticks, the hours and every text typed, by card id; the lines it sent, by card id
+export type Yes = '' | 'yes' | 'no'
+export type Desk = {
+  // the file as last read, null for none; why it cannot be drawn, "" for nothing wrong; the conversation it opened by itself in
+  file: Console | null
+  problem: string
+  opened: string
+  tab: string
+  open: string
+  from: string
+  finding: boolean
+  preset: string
+  family: string
+  flag: number
+  module: string
+  size: string
+  search: string
+  page: number
+  ticks: string[]
+  bulk: string
+  hours: number
+  hoursOpen: boolean
+  hoursWrong: boolean
+  note: Record<string, string>
+  decision: Record<string, string>
+  who: Record<string, Yes[]>
+  edits: Record<string, Partial<ConsFields>>
+  addOpen: boolean
+  said: Record<string, { at: string; text: string; how: string }>
+  // what a press could not send yet, and why, "" for none
+  hint: string
+}
+
 declare module 'claude-code' {
   interface PluginState {
     vid: {
       view: Shaped<View>
       marks: Shaped<Record<string, Marks>>
       list: Shaped<ListMarks>
+      desk: Shaped<Desk>
     }
   }
 }

@@ -989,6 +989,50 @@ Added by PARALLEL-DEVAGENTS (several DevAgents on one ViD system), each in GitHu
   while routing `devagent-stopped <token> <id>`, `devagent-quiet <token> <items>`, `ticket-hours <n> <token>`; the events' `on=` with its
   spaces as `-`.
 
+### ENGINEERS-WATCH's records *(EW)*
+
+Added by ENGINEERS-WATCH (the engineers' watch loop and the DevAgent console), in both GitHub modes and only while `.vid/tw/settings`
+names an engineer (a `watcher:` line) or the team lead; with none, nothing of these is written and the round's GitHub calls are as before.
+
+- **`.vid/tw/settings`' `watcher:` and `team-lead:` lines** *(EW-4.2)*, `checks/planner.sh setup watcher` (every engineer in one answer,
+  `watcher: <login> | devagent: <name> | modules: <module> … [| project: yes]` a line, in place of every one there) and `setup team-lead`
+  (`team-lead: <login>`, one): who the watch read reads. Routing, not security.
+- **`.vid/round/watch`** *(EW-4.1)*, `checks/github.sh round-read --watch` (the step's read in GitHub auto) and `--bodies` (GitHub manual's
+  one read), written whole by `put`, never into the read, never by the wait's tick: `watch <n> <author> <updatedAt>` and `wbody <n>
+  <line>` for each finding by a registered login, `unregistered <n> <author>` for one by any other, `wlog <login> <stage> <card id>
+  <fine|doubt|raised>` for each `checked:` line of a registered engineer's own log. A read that fails keeps it whole and leaves gh's words in
+  **`.vid/round/watch-unread`**, never in the read (removed at the next read that succeeds); the round says `watch unread — <why>`. `checks/queue.sh` (the `watch:<n>` items, the lead's ruling, the status's watch line) and the board read it.
+- **`.vid/round/watch-said`** *(EW-4.2, EW-4.6)*, `checks/round.sh`: `unregistered <k>`, the count last said, and `hold <n>`, each
+  `watch-hold` said, so each is said once.
+- **`.vid/decide/watch/<n>/`** *(EW-4.3 to EW-4.8)*, `checks/queue.sh`: `ruled`, the finding's `watch` and `wbody` lines as they stood at
+  the ruling (later edits ignored); `rm`, the RM: comments posted on the issue, a kind a line (`ruling`, `landing`, `close`, `known`),
+  three at most; `known`, the time it was answered `RM: known since <date>` with no item; `proposal.md`, a decision's copy of its proposal
+  with the owner's words of what to take, the path `/vid:vid-incorporate` is given. **`.vid/decide/watch/known-at`**: `<words> TAB <UTC>`,
+  each promise ruled known and when, for the date of `RM: known since`. A known ruling also appends `watch: <promise>` to
+  `.vid/tw/known-findings`.
+- **`.vid/decide/queue/own`'s fifth column** *(EW-4.6)*, `checks/queue.sh ask own … --for watch:<n>`: the watch finding the question holds
+  for; its item leaves the list, and the answer is posted on that issue as an RM:.
+- **`.vid/decide/queue/arch`** *(DR-8.1, DR-8.3)*, `checks/queue.sh`'s scan: the key of each `Question: architecture —` when first
+  recorded (recorded `asked` at once); `.vid/decide/ruled` gains a third count, its lines read, so the step re-decides its ticket.
+- **The watch board** *(EW-4.7)*, `checks/github.sh board-sync` from `checks/next-page.sh board`: one issue of the code repository labelled
+  `<prefix>watch`, first line `vid: watch board`, then `labels-prefix:`, `mode:`, `as-of:`, `spec:`, the `watcher:` lines, `team-lead:`,
+  `run:`, `counts:`, `now:` and `next:` (five at most), a `stage:` line a stage, a `step:` line every plan step, an `item:` line each
+  open finding item, a `question:` line each Q line (the ruling in ViD's words, or waiting), `done:` lines; never closed, edited only when
+  it changed without its `as-of:`; past 65,536 characters the oldest answered questions go first, then the oldest done lines.
+  **`.vid/round/board`** its number, **`.vid/round/board-body`** the body last written.
+- **The watch issues' own forms** *(EW-3, lane C's `checks/watch.sh`)*: a finding (`vid: watch finding`, docs/RESULTS-FORMAT.md), a log
+  (`vid: watch log <login> stage <N>`, its comments `checked: <card id> fine|doubt|raised #<n> — <one line>` and the probes); ViD reads
+  them and writes only its RM: comments and closes.
+- **The engineer's watch folder** *(EW-0, EW-1, EW-6)*, never a ViD project and nothing of ViD's records: **`watch-note.txt`**, the
+  engineer's (`repo:`, `login:`, `devagent:`, `environment:`, nothing else, no secret); **`.vid-watch/`**, `checks/watch.sh`'s: the cards,
+  the engineer's agent's readings (flags 9 to 11, sizes, unrecorded decisions), never posted, the code cache, and `console.json`, the
+  console's file, written whole by `checks/watch.sh` and read by the panel.
+- **DevAgent's records of the watch** *(EW-7, DR-4, lane A's `devagent/dev-manager/dm.sh`)*, in DevAgent's work folder: `dm-notes.failed`,
+  the tickets told of a standing failed notes save; `dm-notes.ticket`, the ticket the current pass works, for that notice. Its comments on
+  GitHub: `vid: notes not saved <token or -> — <reason>` and `vid: notes saved <token or ->` on its tickets; its replies to an engineer's
+  `EN: decision <key>` (docs/RESULTS-FORMAT.md): `DM: taken "<first line>"`, `DM: not taken "<first line>"` and `DM: decision from
+  <login>, given in the conversation`. ViD reads none of these as the dev side's notes, and an `EN:` line as no sign (DR-5).
+
 ### DESIGN-BRIEF.md
 
 The ```` ```vid-design-manifest ```` block, one row per surface × state:

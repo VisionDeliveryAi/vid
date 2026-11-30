@@ -131,6 +131,11 @@ cmd_draft() { WHY=''; PL=''; FOR=''; RPL=''; RV=''; MP=''; while [ $# -ge 2 ]; d
   if [ -n "$RPL" ]; then O=$DR/$RPL; [ -f "$O/base" ] || die "--replaces $RPL: no draft $RPL"; for z in landed declined replaced; do [ ! -f "$O/$z" ] || ref "--replaces $RPL: draft $RPL is $z already"; done; fi
   CH=''; for f in $SPEC; do [ -z "$(git status --porcelain -- "$f" 2>/dev/null)" ] || CH="$CH $f"; done
   [ -n "$CH" ] || ref 'no spec file differs from HEAD: draft the change in the working tree first'
+  # DR-8.5 (ENGINEERS-WATCH): a draft made for an architecture question (--for question:<n>:<k>, its record a `Question: architecture —`)
+  # changes both ARCHITECTURE.md and DECISIONS.md, landed in its one landing as any draft is
+  for k in $(printf '%s\n' "$FOR" | tr ',' ' '); do case $k in question:*) ;; *) continue ;; esac
+    awk -F'\t' -v i="${k#question:}" '$1 == i && index($3, "Question: architecture —") == 1 { f = 1 } END { exit !f }' .vid/decide/queue/questions 2>/dev/null || continue
+    for f in ARCHITECTURE.md DECISIONS.md; do case " $CH " in *" $f "*) ;; *) ref "the draft answers the architecture question ${k#question:}: it changes ARCHITECTURE.md and DECISIONS.md both, and $f is unchanged" ;; esac; done; done
   case " $CH " in *' PLAN.md '*) [ -z "$MAN" ] || ref 'GitHub manual: the draft changes PLAN.md, and a landed PLAN.md change would end the ratification: the standing and class lines the change needs come with the analysis (/vid next planning-analysis); put PLAN.md back as HEAD holds it and draft again' ;; esac
   mkdir -p "$DR"; n=$(( $(ls "$DR" 2>/dev/null | grep -E '^[0-9]+$' | sort -n | tail -n 1 | grep . || echo 0) + 1 )); X=$DR/$n; mkdir -p "$X/files"
   git rev-parse HEAD > "$X/base"; printf '%s\n' "${WHY:-a change to the spec}" > "$X/why"; [ -z "$MP" ] || cp "$MP" "$X/map"; [ -z "$FOR" ] || printf '%s\n' "$FOR" | tr ',' '\n' | grep . > "$X/for"; [ -z "$PL" ] || pblock "$PL" > "$X/plan" 2>/dev/null; [ -z "$PL" ] || [ -s "$X/plan" ] || cp "$PL" "$X/plan"

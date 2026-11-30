@@ -143,7 +143,7 @@ A draft through the door, the vid-fix skill's ticket-mode branch: no stage event
 text, the rows ratified (§4), the map whole, `check`, the plan block as it will stand in a file (the step each new row
 goes in, or a new step). Then the whole-set review in delta mode by a fresh agent, its output (`none`, or
 `finding <row id> | <why>` lines) in a file. Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running. Then
-`sh checks/land.sh draft --review <file> --why "/vid incorporate: <the owner's words>" --map <file> --plan <block>`
+`sh checks/land.sh draft --review <file> --why "/vid incorporate: <the owner's words>" --map <file> --plan <block>`, with `--for watch:<n>` added when the source is a watch finding's proposal (its door names it)
 (refused, it names the check and keeps the tree); the door's ask and landing take it from there. The hand-back is the
 door's: "the incorporation is draft <n>, asked as Q<k>", and that the owner's yes lands it.
 

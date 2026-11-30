@@ -153,6 +153,14 @@ cmd_list() { if lalive; then echo "loop: alive, pid $LP, for $(mins "$W/dm-loop.
 DMPQ='.[] | [.number, .headRefName, .isDraft, .headRefOid, ([.labels[].name] | join(",")), (.body | split("\n") | .[0]), ([.comments[].body | split("\n") | .[0]] | join("\u0001")), (([.comments[] | select(.body | startswith("vid: decision "))] | last | .body) // ""), .updatedAt, (.author.login // "-"), ([.comments[] | (.createdAt // "")] | join("\u0001"))] | @tsv'
 DMMQ='.[] | [.number, .headRefOid, (.mergeCommit.oid // "-"), (.body | split("\n") | .[0])] | @tsv'
 DMIQ='.[] | [.number, ([.labels[].name] | join(",")), ([.comments[].body | split("\n") | .[0]] | join("\u0001")), .updatedAt, ([(.body // "") | split("\n") | .[] | select(startswith("- chunk ")) | ltrimstr("- chunk ") | split(",") | .[0]] | join(" ")), (([(.body // "") | split("\n") | .[] | select(startswith("- stage: ")) | ltrimstr("- stage: ") | split(",") | .[0]] | .[0]) // "0"), ((.body // "") | split("\n") | .[0])] | @tsv'
+# wsr (ENGINEERS-WATCH EW-0): the search that leaves the watch issues out of the two open-issue reads a limit cuts, next's list and the stop's read,
+# the watch label <prefix>watch quoted when it holds `:`; the registry's two complete reads cut nothing and take none
+wsr() { case ${P}watch in *:*) printf -- '-label:"%swatch"' "$P" ;; *) printf -- '-label:%swatch' "$P" ;; esac; }
+# ENGINEERS-WATCH DR-4: DMPQ and DMIQ gain a last column, each comment's `by:` line when its first line begins `EN: decision ` (else empty),
+# \001-joined in the order of their first lines; DMWQ, a comment's first line and that `by:` line, for the whole read before a merge
+DMEQ='([.comments[] | if (.body | startswith("EN: decision ")) then ((.body | split("\n") | map(rtrimstr("\r")) | .[1:] | map(select(startswith("by: "))) | .[0]) // "") else "" end] | join("\u0001"))'
+DMPQ=${DMPQ%'] | @tsv'}", $DMEQ] | @tsv"; DMIQ=${DMIQ%'] | @tsv'}", $DMEQ] | @tsv"
+DMWQ='.[] | [((.body // "") | split("\n") | .[0]), (if ((.body // "") | startswith("EN: decision ")) then ((.body | split("\n") | map(rtrimstr("\r")) | .[1:] | map(select(startswith("by: "))) | .[0]) // "") else "" end)] | @tsv'
 # PD §3: the registry issue among the open issues, read whole (DMRQ: their numbers), and an issue's comments' first lines, read whole (DMCQ); DMIQ's
 # last column is each issue's body's first line, which a job-note start reads for a registry issue
 DMRQ='.[] | select(.pull_request == null) | select(((.body // "") | split("\n") | .[0] | rtrimstr("\r")) == "vid: registry") | .number'
@@ -222,7 +230,27 @@ runl() { case ",$(printf '%s' "$I" | cut -f2)," in *",${P}blocked,"*) echo block
     END { if (c[1] == "d2" && q > v) { print "work"; exit } while ((getline l < rec) > 0) { split(l, x, " "); if (x[1] == "lost") { L[x[2]] = x[3]; U[x[2] " " x[3]] = 1 } if (x[1] == "said" && x[2] == "lost") delete U[x[3] " " x[4]] }
       for (u in U) { split(u, y, " "); if (y[1] ~ /^p[0-9]+c([0-9]+|x)$/) { print "work"; exit } }
       for (i = 1; i <= m; i++) if (!((c[i] in L) && L[c[i]] == A[i] + 0) && (!r[i] || a[i] > r[i])) { print "work"; exit } print "wait" }'; }
-cmd_next() { TK=$(key token); if [ -n "$TK" ]; then reg || return 0; fi; RT=$(key retiring); MI=0; WN=''; R=$(key repo); P=$(key labels-prefix); [ -n "$R" ] || die "no repo: in $N"; o=''; VS=''; say() { o=1; echo "$1 $n"; }; F=$W/.next.$$; gh pr list -R "$R" --state open --limit 200 --json number,headRefName,isDraft,headRefOid,labels,body,comments,updatedAt,author --jq "$DMPQ" > "$F.o" && gh pr list -R "$R" --state merged --limit 20 --search 'sort:updated-desc' --json number,headRefOid,mergeCommit,body --jq "$DMMQ" > "$F.m" && gh issue list -R "$R" --state open --limit 1000 --json number,labels,comments,updatedAt,body --jq "$DMIQ" > "$F.i" || { rm -f "$F".?; die 'the repository could not be read'; }
+# ens [<pull request>] (DR-4, DR-8.4): from `<where> TAB <first line> TAB <by: line>` on stdin, the comments of a ticket and its pull request, a
+# line `U <first line>` for each `EN: decision` whose by: login is the manifest's engineer: and each `RM: Question: architecture —` answer that no
+# `DM: taken "<its first line>"` names, and a line `N <where> <first line> <login>` for each `EN: decision` by anyone else that no
+# `DM: not taken "<its first line>"` answers. Names are declared, never read from GitHub's authors; a DevAgent with no engineer: (a job note's
+# start) takes and answers none
+ens() { LC_ALL=C awk -F'\t' -v eg="$(key engineer)" '{ gsub(/\r$|\\r$/, "", $2); w[NR] = $1; f[NR] = $2; b[NR] = $3
+    if (index($2, "DM: taken \"") == 1 && substr($2, length($2)) == "\"") t[substr($2, 12, length($2) - 12)] = 1
+    if (index($2, "DM: not taken \"") == 1 && substr($2, length($2)) == "\"") x[substr($2, 16, length($2) - 16)] = 1 }
+  END { for (i = 1; i <= NR; i++) { if (index(f[i], "EN: decision ") == 1) { if (eg == "") continue; by = b[i]; sub(/^by:[ ]*/, "", by); sub(/[ \t]+$/, "", by)
+      if (by == eg) { if (!(f[i] in t)) print "U\t" f[i] } else if (!(f[i] in x)) print "N\t" w[i] "\t" f[i] "\t" (by == "" ? "-" : by) }
+    else if (index(f[i], "RM: Question: architecture —") == 1 && !(f[i] in t)) print "U\t" f[i] } }'; }
+# enl <n> <issue row> [<pull request> <its row>]: next's lists of them, as ens reads them
+enl() { printf '%s\n' "$2" | awk -F'\t' -v w="$1" '{ m = split($3, a, "\001"); split($8, b, "\001"); for (i = 1; i <= m; i++) print w "\t" a[i] "\t" b[i] }'
+  [ -z "${3:-}" ] || printf '%s\n' "$4" | awk -F'\t' -v w="$3" '{ m = split($7, a, "\001"); split($12, b, "\001"); for (i = 1; i <= m; i++) print w "\t" a[i] "\t" b[i] }'; }
+# enw <n>: an issue's or pull request's comments read whole, as ens reads them (a list's stop at 100 an issue)
+enw() { n_w=$(gh api "repos/$R/issues/$1/comments" --paginate --jq "$DMWQ") || return 1; printf '%s\n' "$n_w" | awk -v w="$1" '{ print w "\t" $0 }'; }
+# ent <ens's lines>: the `DM: not taken` answers, by next itself, once each: posted only when the comments read whole hold none
+ent() { printf '%s\n' "$1" | awk -F'\t' '$1 == "N"' | while IFS="$(printf '\t')" read -r _ w l by; do
+    gh api "repos/$R/issues/$w/comments" --paginate --jq "$DMCQ" 2>/dev/null | tr -d '\r' | grep -qxF "DM: not taken \"$l\"" && continue
+    printf 'DM: not taken "%s"\n%s is not this DevAgent'"'"'s engineer\n' "$l" "$by" > "$W/.ent.$$"; gh issue comment "$w" -R "$R" --body-file "$W/.ent.$$" > /dev/null 2>&1 || echo "$(now) the DM: not taken answer could not be posted on #$w" >> "$W/dm-report.txt"; rm -f "$W/.ent.$$"; done; }
+cmd_next() { TK=$(key token); if [ -n "$TK" ]; then reg || return 0; fi; RT=$(key retiring); MI=0; WN=''; R=$(key repo); P=$(key labels-prefix); [ -n "$R" ] || die "no repo: in $N"; o=''; VS=''; say() { o=1; echo "$1 $n"; }; F=$W/.next.$$; gh pr list -R "$R" --state open --limit 200 --json number,headRefName,isDraft,headRefOid,labels,body,comments,updatedAt,author --jq "$DMPQ" > "$F.o" && gh pr list -R "$R" --state merged --limit 20 --search 'sort:updated-desc' --json number,headRefOid,mergeCommit,body --jq "$DMMQ" > "$F.m" && gh issue list -R "$R" --state open --limit 1000 --search "$(wsr)" --json number,labels,comments,updatedAt,body --jq "$DMIQ" > "$F.i" || { rm -f "$F".?; die 'the repository could not be read'; }
   # PD §3: a job note's start where ViD keeps a registry ends; past a full list, the open issues are read whole for it
   if [ -z "$TK" ]; then x=$(awk -F'\t' '{ sub(/\r$/, "", $7) } $7 == "vid: registry" { print $1; exit }' "$F.i"); if [ -z "$x" ] && [ "$(wc -l < "$F.i")" -ge 1000 ]; then x=$(gh api "repos/$R/issues?state=open&per_page=100" --paginate --jq "$DMRQ") || { rm -f "$F".?; die 'the repository could not be read'; }; fi
     [ -z "$x" ] || { rm -f "$F".?; echo "end this project has a DevAgent registry: start with $R <name>"; return 0; }; fi
@@ -239,12 +267,18 @@ cmd_next() { TK=$(key token); if [ -n "$TK" ]; then reg || return 0; fi; RT=$(ke
     # FB-2 A3: left while the record holds `left:` and no `vid: reopened at the owner's word` comes after the newest `DM: left:` comment (with none, after none)
     ! grep -q '^left:' "$W/tickets/$n.txt" 2>/dev/null || printf '%s\n' "$I" | cut -f3 | tr '\001' '\n' | awk '/^DM: left: / { r = 0 } $0 == "vid: reopened at the owner'"'"'s word" { r = 1 } END { exit !r }' || { say left; continue; }
     if [ -n "$TK" ]; then [ -n "$e" ] || { say claim; continue; }; else printf '%s\n' "$I" | cut -f3 | tr '\001' '\n' | grep -qx 'vid: claimed' || { say claim; continue; }; fi
+    # DR-4, DR-8.4: an untaken decision of its engineer, or an architecture answer not taken, is work, also while a head is asked; another's is answered and holds nothing
+    # one that looks untaken in the lists (their comments stop at 100) is read again from the ticket's and the pull request's comments whole
+    EX=$(enl "$n" "$I" "$PN" "$L" | ens); if printf '%s\n' "$EX" | grep -q '^U'; then n_a=$(enw "$n") && n_b=$([ -z "$PN" ] || enw "$PN") || { rm -f "$F".?; die "#$n's or #$PN's comments could not be read whole"; }
+      EX=$(printf '%s\n%s\n' "$n_a" "$n_b" | ens); fi; ent "$EX"; ! printf '%s\n' "$EX" | grep -q '^U' || { say work; continue; }
     [ -n "$PN" ] || { say work; continue; }
     printf '%s\n' "$L" | cut -f7 | tr '\001' '\n' > "$F.c"; d=$(grep -nx "vid: decide $H" "$F.c" | tail -n 1 | cut -d: -f1); e=$(grep -nx "vid: decision $H" "$F.c" | tail -n 1 | cut -d: -f1)
     if [ -z "$d$e" ]; then say work
     elif [ "${d:-0}" -gt "${e:-0}" ]; then u=wait; m=$(silent); [ -z "$m" ] || VS="${VS}vid-silent $n $m
 "
-    else b=$(printf '%s\n' "$L" | cut -f8 | awk '{ gsub(/\\n/, "\n") } 1'); if [ "$(printf '%s\n' "$b" | sed -n 2p)" = 'ticket: accepted' ]; then say merge; continue
+    else b=$(printf '%s\n' "$L" | cut -f8 | awk '{ gsub(/\\n/, "\n") } 1'); if [ "$(printf '%s\n' "$b" | sed -n 2p)" = 'ticket: accepted' ]; then
+        # DR-4: before merge, the pull request's and its ticket's comments read whole: an untaken decision past a list's 100 is work
+        n_a=$(enw "$PN") && n_b=$(enw "$n") || { rm -f "$F".?; die "#$PN's or #$n's comments could not be read whole"; }; EX=$(printf '%s\n%s\n' "$n_a" "$n_b" | ens); ent "$EX"; if printf '%s\n' "$EX" | grep -q '^U'; then say work; else say merge; fi; continue
       elif printf '%s\n' "$b" | sed -e '1,2d' -e 's/^[^ ]* //' | grep -qE '^(failing|evidence missing)' || printf '%s\n' "$b" | sed '1,2d' | grep -q '^decisions missing'; then say not-yet; continue; else u=wait; fi; fi   # 0.26.10.29.5 (DP-1 R1): a missing Decisions section is a same-head route too
     [ -n "$d$e" ] || continue; for i in $(agents); do a=$W/agents/$i; [ "$(cat "$a/ticket")" = "$n" ] && alive "$a" && u=work; done; say $u; done
   # PD §2.1: the sign-off only with every open issue read (under the list's 1000, as ViD's round read), none whose earliest mark is its own, its work issues'
@@ -290,20 +324,57 @@ said() { C=$W/clones/dm; U=$(git -C "$C" remote get-url origin 2>/dev/null) || {
     && c=$(git -C "$C" -c user.name='DevAgent DM' -c user.email=dev@devagent.invalid commit-tree "$t" -m "$id" -m 'Role: DM') && git -C "$C" push -q "$U" "$c:refs/heads/vid-results/$id" 2>/dev/null \
     || echo "$(now) the stopped report could not be pushed" >> "$W/dm-report.txt"; fi
   R=$(key repo); P=$(key labels-prefix); [ -n "$R" ] || return 0
-  gh issue list -R "$R" --state open --limit 1000 --json number,labels,comments,updatedAt,body --jq "$DMIQ" > "$W/.said.$$" 2>/dev/null || { rm -f "$W/.said.$$"; echo "$(now) the open issues could not be read to say the stop" >> "$W/dm-report.txt"; return 0; }
+  gh issue list -R "$R" --state open --limit 1000 --search "$(wsr)" --json number,labels,comments,updatedAt,body --jq "$DMIQ" > "$W/.said.$$" 2>/dev/null || { rm -f "$W/.said.$$"; echo "$(now) the open issues could not be read to say the stop" >> "$W/dm-report.txt"; return 0; }
   printf 'vid: stopped %s\nby: DM\n' "$1" > "$W/.said.$$.c"
   for n in $(if [ -n "$TK" ]; then awk -F'\t' -v l=",${P}ticket," -v u=",${P}run," -v g=",${P}grade," -v y=",${P}deploy," '(index("," $2 ",", l) || index("," $2 ",", u) || index("," $2 ",", g) || index("," $2 ",", y)) { print $1 }' "$W/.said.$$" | while read -r x; do
       [ "$(awk -F'\t' -v n="$x" '$1 == n { print $3 }' "$W/.said.$$" | tr '\001' '\n' | emark "$x")" != "$TK" ] || echo "$x"; done
     else awk -F'\t' -v l=",${P}ticket," -v u=",${P}run," -v g=",${P}grade," -v y=",${P}deploy," '(index("," $2 ",", l) || index("," $2 ",", u) || index("," $2 ",", g) || index("," $2 ",", y)) { m = split($3, c, "\001"); for (i = 1; i <= m; i++) if (c[i] == "vid: claimed" || c[i] == "vid: started") { print $1; break } }' "$W/.said.$$"; fi); do
     gh issue comment "$n" -R "$R" --body-file "$W/.said.$$.c" > /dev/null 2>&1 || echo "$(now) the stop could not be said on #$n" >> "$W/dm-report.txt"; done; rm -f "$W/.said.$$" "$W/.said.$$.c"; }
-# the work folder less what is rebuilt, on vid-dev/notes of the code repository (v0.26.10.25.1 R9), so a lost folder comes back: saved each tick of a pass, at its end and at a halt, a commit only when something changed
+# DevAgent's own records on vid-dev/notes of the code repository (v0.26.10.25.1 R9), so a lost folder comes back: saved each tick of a pass, at its end and at a halt, a commit only when something changed
 # PD §3: a named start's on vid-dev/notes-<token>; PD §2.4: nothing while the code repository has no main
-notes_save() { U=$(git -C "$W/clones/dm" remote get-url origin 2>/dev/null) || return 0; hasmain "$U" || return 0; NB=$(nbr); NG=$W/.notes.git; ng() { git --git-dir="$NG" --work-tree="$W" "$@"; }; if [ ! -d "$NG" ]; then git init -q --bare "$NG" 2>/dev/null; git --git-dir="$NG" fetch -q "$U" "+refs/heads/$NB:refs/heads/notes" 2>/dev/null || true; git --git-dir="$NG" config core.bare false; git --git-dir="$NG" symbolic-ref HEAD refs/heads/notes; fi
-  # 0.26.11.1.1 (R2): the exclusions written at every save, an older notes repository's too; captures/, the real answers a staging gave, is never committed, nor .claude/, this machine's settings (FB-8 E4), which notes_back drops too
-  mkdir -p "$NG/info"; printf 'agents/\nclones/\nruns/\nblind/\ncaptures/\n.claude/\n.notes.git/\ndm-stop\ndm-loop.*\n.next.*\n' > "$NG/info/exclude"; ng rm -r -q --cached --ignore-unmatch -- ':(top)captures' > /dev/null 2>&1 || true
-  ng rm -r -q -f --cached --ignore-unmatch -- ':(top).claude' > /dev/null 2>&1 || { echo "$(now) the notes could not be saved: .claude/ could not be taken out of them" >> "$W/dm-report.txt"; return 0; }
-  ng add -A --ignore-errors > /dev/null 2>&1 || true; ng -c user.name='DevAgent DM' -c user.email=dev@devagent.invalid commit -qm 'dev notes' -m 'Role: DM' > /dev/null 2>&1 || return 0; ng push -q "$U" "HEAD:refs/heads/$NB" 2>/dev/null || echo "$(now) the notes could not be saved" >> "$W/dm-report.txt"; }
-notes_back() { [ ! -f "$W/dev-setup.txt" ] && [ ! -d "$W/tickets" ] || return 0; U=$(gh repo view "${RN:-$(key repo)}" --json url --jq .url) || return 0; NB=$(nbr); T=$W/.notes.back; git clone -q --single-branch -b "$NB" "$U" "$T" 2>/dev/null || { rm -rf "$T"; return 0; }; rm -rf "$T/.git" "$T/.claude"; cp -R "$T/." "$W/"; rm -rf "$T"; echo "$(now) the notes came back from $NB" >> "$W/dm-report.txt"; }
+# nlist <folder> (ENGINEERS-WATCH EW-7.1): the records a save commits and notes_back restores, one path a line, the one list: the job note, the
+# registry's number, the dev setup record, agents.txt, tickets/, known-limits.txt, dm-report.txt (a save keeps its newest lines, under 1 MB), and the
+# deployer's state, production/, staging/ and rehearsal/: their markers (live, down, hosted) and, of each instance folder those name, commit, prev,
+# backup, addr and port, never a checkout, data, a backup, a dump or a log. Nothing else is ever committed; a record a role file adds joins the list here
+nlist() { ( cd "$1" 2>/dev/null || exit 0; for f in dm-note.txt dm-registry.txt dev-setup.txt agents.txt known-limits.txt dm-report.txt; do [ ! -f "$f" ] || echo "$f"; done
+  [ ! -d tickets ] || find tickets -type f | LC_ALL=C sort
+  for s in production staging rehearsal; do for m in live down hosted; do [ ! -f "$s/$m" ] || echo "$s/$m"; done
+    cat "$s/live" "$s/down" "$s/hosted" 2>/dev/null | tr -d '\r' | LC_ALL=C sort -u | while IFS= read -r i; do case $i in ''|.*|*/*) continue ;; esac
+      for x in commit prev backup addr port; do [ ! -f "$s/$i/$x" ] || echo "$s/$i/$x"; done; done; done ); }
+# EW-7.1: the save is made on the notes head as GitHub holds it, fetched before each save, so a refused commit never stays in the history; a listed
+# file over 1 MB is left out of that save, its message `dev notes — left out: <file>`. EW-7.2: a save refused, or that left a file out, is said once on
+# the open ticket the pass works (ntell); the next whole save is heard on each ticket told (nsaved). Its index is made afresh from the list at each save
+notes_save() { U=$(git -C "$W/clones/dm" remote get-url origin 2>/dev/null) || return 0; hasmain "$U" || return 0; NB=$(nbr); NG=$W/.notes.git; ng() { git --git-dir="$NG" --work-tree="$W" "$@"; }
+  [ -d "$NG" ] || { git init -q --bare "$NG" && git --git-dir="$NG" config core.bare false && git --git-dir="$NG" symbolic-ref HEAD refs/heads/notes; } 2>/dev/null || { ntell 'the local notes repository could not be made'; return 0; }   # as before: its HEAD the notes, kept at what GitHub holds
+  n_h=$(git ls-remote "$U" "refs/heads/$NB" 2>/dev/null) || { ntell 'the notes head could not be read'; return 0; }; n_h=$(printf '%s\n' "$n_h" | cut -f1 | head -n 1)
+  if [ -n "$n_h" ]; then ng fetch -q "$U" "+refs/heads/$NB:refs/remotes/notes" 2> /dev/null || { ntell 'the notes head could not be fetched'; return 0; }; fi
+  rm -f "$NG/index"; n_lo=''; nlist "$W" > "$NG/save-list"
+  while IFS= read -r n_f; do [ -f "$W/$n_f" ] || continue; n_z=$(wc -c < "$W/$n_f" 2> /dev/null | tr -d ' '); n_b=''
+    if [ "$n_f" = dm-report.txt ] && [ "${n_z:-0}" -gt 1048575 ]; then n_b=$(tail -c 1048575 "$W/$n_f" | sed 1d | ng hash-object -w --stdin) || n_b=''
+    elif [ "${n_z:-0}" -gt 1048576 ]; then n_lo="${n_lo:+$n_lo, }$n_f"; continue; else n_b=$(ng hash-object -w -- "$W/$n_f") || n_b=''; fi
+    [ -n "$n_b" ] && ng update-index --add --cacheinfo "100644,$n_b,$n_f" || { rm -f "$NG/save-list"; ntell "$n_f could not be put in the notes"; return 0; }; done < "$NG/save-list"
+  n_t=$(ng write-tree) || n_t=''; rm -f "$NG/save-list"; [ -n "$n_t" ] || { ntell 'the notes tree could not be written'; return 0; }; n_r=''
+  if { [ -n "$n_h" ] && [ "$(ng rev-parse "$n_h^{tree}" 2> /dev/null)" = "$n_t" ]; } || { [ -z "$n_h" ] && [ -z "$(ng ls-tree "$n_t")" ]; }; then n_c=$n_h
+  else n_m='dev notes'; [ -z "$n_lo" ] || n_m="dev notes — left out: $n_lo"; n_c=$(ng -c user.name='DevAgent DM' -c user.email=dev@devagent.invalid commit-tree "$n_t" ${n_h:+-p "$n_h"} -m "$n_m" -m 'Role: DM') || { ntell 'the notes commit could not be made'; return 0; }
+    n_e=$(ng push -q "$U" "$n_c:refs/heads/$NB" 2>&1) || { n_r=$(printf '%s\n' "$n_e" | sed -n 's/^remote: *//p' | grep . | tail -n 1); [ -n "$n_r" ] || n_r=$(printf '%s\n' "$n_e" | grep . | tail -n 1); n_r=${n_r:-the push was refused}; }; fi
+  [ -n "$n_r" ] || [ -z "$n_c" ] || ng update-ref refs/heads/notes "$n_c" 2> /dev/null || true
+  if [ -n "$n_r" ]; then ntell "$n_r"; elif [ -n "$n_lo" ]; then ntell "left out: $n_lo"; else nsaved; fi; return 0; }
+ntok() { n_o=$(key token); echo "${n_o:--}"; }
+# ntell <reason>: dm-report.txt's line; then `vid: notes not saved <token> — <reason>` on the pass's ticket (dm-notes.ticket, the newest claim or
+# work line's) while it is open, once while the failure stands: dm-notes.failed holds the tickets told. With no open ticket, nothing is posted
+ntell() { echo "$(now) the notes could not be saved: $1" >> "$W/dm-report.txt"; n_k=$(cat "$W/dm-notes.ticket" 2>/dev/null || true); case $n_k in ''|*[!0-9]*) return 0 ;; esac
+  ! grep -qx "$n_k" "$W/dm-notes.failed" 2>/dev/null || return 0; [ "$(gh issue view "$n_k" -R "$(key repo)" --json state --jq .state 2>/dev/null)" = OPEN ] || return 0
+  printf 'vid: notes not saved %s — %s\nby: DM\n' "$(ntok)" "$1" > "$W/.nns.$$"; if gh issue comment "$n_k" -R "$(key repo)" --body-file "$W/.nns.$$" > /dev/null 2>&1; then echo "$n_k" >> "$W/dm-notes.failed"
+  else echo "$(now) the notes not saved could not be said on #$n_k" >> "$W/dm-report.txt"; fi; rm -f "$W/.nns.$$"; }
+# nsaved: a whole save, `vid: notes saved <token>` on each ticket told, open or closed, and dm-notes.failed cleared (a ticket not reached kept)
+nsaved() { [ -s "$W/dm-notes.failed" ] || { rm -f "$W/dm-notes.failed"; return 0; }; printf 'vid: notes saved %s\nby: DM\n' "$(ntok)" > "$W/.nns.$$"; : > "$W/.nnf.$$"
+  sort -nu "$W/dm-notes.failed" | while IFS= read -r n_k; do gh issue comment "$n_k" -R "$(key repo)" --body-file "$W/.nns.$$" > /dev/null 2>&1 || echo "$n_k" >> "$W/.nnf.$$"; done
+  if [ -s "$W/.nnf.$$" ]; then mv "$W/.nnf.$$" "$W/dm-notes.failed"; else rm -f "$W/.nnf.$$" "$W/dm-notes.failed"; fi; rm -f "$W/.nns.$$"; }
+# pt <next's lines>: the pass's ticket, the first claim or work line's, kept in dm-notes.ticket for ntell
+pt() { n_k=$(printf '%s\n' "$1" | sed -nE 's/^(claim|work) ([0-9]+)$/\2/p' | head -n 1); [ -z "$n_k" ] || echo "$n_k" > "$W/dm-notes.ticket"; }
+# notes_back (EW-7.1): a lost folder's list back from its notes branch, nothing off it
+notes_back() { [ ! -f "$W/dev-setup.txt" ] && [ ! -d "$W/tickets" ] || return 0; U=$(gh repo view "${RN:-$(key repo)}" --json url --jq .url) || return 0; NB=$(nbr); T=$W/.notes.back; git clone -q --single-branch -b "$NB" "$U" "$T" 2>/dev/null || { rm -rf "$T"; return 0; }
+  nlist "$T" | while IFS= read -r f; do mkdir -p "$W/$(dirname "$f")"; cp "$T/$f" "$W/$f"; done; rm -rf "$T"; echo "$(now) the notes came back from $NB" >> "$W/dm-report.txt"; }
 clone_dm() { C=$W/clones/dm; [ -d "$C" ] || { mkdir -p "$W/clones"; git clone -q "$(gh repo view "${RN:-$(key repo)}" --json url --jq .url)" "$C" || die 'the repository could not be cloned'; }; }
 cmd_loop() { T0=$(date +%s); echo "$T0" > "$W/dm-loop.start"; IDLE=$T0; DM=''; BEGAN=''; SAME=0; NR=''; NV=0; C=$W/clones/dm; trap 'halt "stopped by a signal"' TERM INT
   if [ -n "$(key token)" ]; then q=$(mktemp); cp "$N" "$q"; notes_back; cat "$q" > "$N"; rm -f "$q"; else notes_back; fi; clone_dm; TF=$(key token); TL=$(key time-limit)   # PD §3: a named start's read once, so a manifest changed never stops the loop; a job note's at every tick, as before
@@ -316,7 +387,7 @@ cmd_loop() { T0=$(date +%s); echo "$T0" > "$W/dm-loop.start"; IDLE=$T0; DM=''; B
     X=$(cmd_next) || { sleep "${DM_TICK:-60}"; continue; }; silences "$X"; NV=$(($(date +%s) + ${DM_IDLE_TICK:-300})); A=$(calls "$X")
     if [ -n "$DM" ]; then ended "$W/agents/$DM" || true; : > "$W/agents/$DM/taken"; notes_save; if [ -n "$A" ] && [ "$(sig "$A")" = "$BEGAN" ]; then SAME=$((SAME + 1)); else SAME=0; fi; DM=''; IDLE=$(date +%s); [ "$SAME" -lt 2 ] || halt "a pass ended twice with the line it began with: $A"; fi
     S=$(printf '%s\n' "$X" | sed -n 's/^stop //p' | head -n 1); [ -z "$S" ] || halt "$S"; S=$(printf '%s\n' "$X" | sed -n 's/^end //p' | head -n 1); [ -z "$S" ] || haltq "$S"   # PD §3, between passes alone
-    if [ -n "$A" ]; then BEGAN=$(sig "$A"); q=$(mktemp); DM=$(cmd_start dev-manager "$N" "$C" 2> "$q") || { e=$(cat "$q"); rm -f "$q"; sm=$(printf '%s\n' "$e" | sed -n 's/^dm\.sh: dev-manager-[0-9]* showed \(.*\), not .*: stopped$/\1/p' | tail -n 1)   # R6: this start's own words, the model its first message showed
+    if [ -n "$A" ]; then BEGAN=$(sig "$A"); pt "$A"; q=$(mktemp); DM=$(cmd_start dev-manager "$N" "$C" 2> "$q") || { e=$(cat "$q"); rm -f "$q"; sm=$(printf '%s\n' "$e" | sed -n 's/^dm\.sh: dev-manager-[0-9]* showed \(.*\), not .*: stopped$/\1/p' | tail -n 1)   # R6: this start's own words, the model its first message showed
       [ -z "$sm" ] && halt "no dev manager could start${e:+: $(printf '%s' "$e" | tail -n 1 | sed 's/^dm\.sh: //')}" || halt "no dev manager could start: its first message showed the model $sm, not $(mfix "$sm")"; }; rm -f "$q"; IDLE=$(date +%s)
     elif printf '%s\n' "$X" | grep -q '^wait '; then IDLE=$(date +%s)
     elif [ $(($(date +%s) - IDLE)) -ge "${DM_IDLE:-600}" ]; then NR=$(($(date +%s) + ${DM_IDLE_TICK:-300})); fi
@@ -455,7 +526,7 @@ cmd_follow() { m=${1:-}; if [ -z "$m" ]; then k=$(fpasses 0 cut | tail -n 1); if
   # (and only when no stop line was written since the mark: an error the loop recovered from is no reason for its stop)
   if [ -z "$LA" ] && [ -z "$MORE" ]; then echo 'loop: not running'; l=$(tail -n 1 "$W/dm-loop.log" 2>/dev/null | cut -c1-300); [ -n "$(fhalts 0 "$n" "$S0" stops)" ] || case $l in 'dm.sh: '*) echo "  last words of its log: $l" ;; esac; fi; echo "mark: $K:$NL:$S0"; }
 case $CMD in
-  loop) cmd_loop ;; check) cmd_check "$@" ;; up) cmd_up "$@" ;; down) cmd_down ;; next) if [ "${1:-}" = --wait ]; then next_wait; else cmd_next; fi; csave ;; mark) r=0; cmd_mark "$@" || r=$?; csave; exit "$r" ;; start) cmd_start "$@" ;; wait) cmd_wait "$@" ;; list) cmd_list ;; here) cmd_here "$@" ;; 'done') cmd_done "$@"; csave ;; stopped) cmd_stopped "$@" ;;
+  loop) cmd_loop ;; check) cmd_check "$@" ;; up) cmd_up "$@" ;; down) cmd_down ;; next) if [ "${1:-}" = --wait ]; then X=$(next_wait) || exit 1; else X=$(cmd_next) || exit 1; fi; printf '%s\n' "$X"; ! conv "$N" || pt "$X"; csave ;; mark) r=0; cmd_mark "$@" || r=$?; csave; exit "$r" ;; start) cmd_start "$@" ;; wait) cmd_wait "$@" ;; list) cmd_list ;; here) cmd_here "$@" ;; 'done') cmd_done "$@"; csave ;; stopped) cmd_stopped "$@" ;;
   take) A=$(folder "${1:-}"); ended "$A" || die "${1:-} is still alive"; cat "$A/handback"; : > "$A/taken"; csave ;;
   stop) A=$(folder "${1:-}"); stop_ "$A"; : > "$A/taken"; echo "$(now) stopped ${A##*/}: what it started for a look may still stand" >> "$W/dm-report.txt" ;;
   used) cmd_used ;; follow) cmd_follow "$@" ;;

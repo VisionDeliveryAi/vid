@@ -65,6 +65,17 @@ owner's words, and is acted on at once:
 - findings: `<finding> fix|row|known|no`, one by one; `known` reaches every later ticket, and `fix` and `row` print a `door:` line: SP drafts the new row the finding needs, whose ticket's red shows the defect;
 - a close: `again` or `limit`; for a row red again after its fix, `again` is another fix ticket;
 - a draft (v0.26.10.25.5): `yes "<their words>"` lands it, `no` declines it;
+- a watch finding (ENGINEERS-WATCH EW-4.5, `watch:<n>`, an engineer's finding on a watch issue), by its kind: a defect `fix`, `row`,
+  `known` or `no`; a gap or a rule `row`, `known` or `no`; a decision `incorporate "<what to take>"` (ViD keeps the owner's copy of the
+  proposal and prints `door: /vid:vid-incorporate <its path>`), `keep "<why>"` or `no`; a question, the owner's answer, posted back; any
+  of them `later <a stage not yet closed>`; evidence takes none (it shows on the item its `about:` names and closes with it). `fix` and
+  `row` print a `door:` line drafted `--for watch:<n>`. ViD posts at most three RM: comments on the issue, in its own words: at the
+  ruling, at the landing, at the close. A finding saying `hold: asked for stage <N>` (the round's `watch-hold <n> <N>`) holds nothing
+  until the owner says so: then `sh checks/queue.sh ask own "<the finding>" --gates "<the stage's rows>" --for watch:<n>` replaces the
+  item, and its answer is posted on the issue;
+- an architecture question (ENGINEERS-WATCH DR-8, `Question: architecture —`): the owner's alone (never `--by RM` or `--by stand-in`);
+  the team lead's ruling, when there is one, shows as ViD's recommendation; in GitHub auto `there` only once its comment is gone. The
+  answer prints a `door:` line: the draft changes ARCHITECTURE.md and DECISIONS.md both;
 - a trigger a call raised (GM-4 F4): `decline "<words>"`, and for a critical one `done "<words>"`; a move it raised: `done "<words>"`.
 
 **An answer under the owner's delegation** (v0.26.10.28.8). When the owner has told you, in their own words, to answer in their place (every question, or one kind), each answer you give that way is `sh checks/queue.sh answer Q<n> --by delegate …`, never the bare form: the bare form records the owner's own answer, given in their own words. An answer the spec gives stays `--by RM`. Under delegation the owner's alone stays refused: the production yes, a question on a production okay, what production runs, and "close without the walk". The status's delegated answers list each one, so the owner can read them back: every answer not given by the owner, by RM, a delegate or a stand-in, held-row rulings included, read from the same records as the stage summary's facts and the completion report's section 8 (0.26.10.29.5, DP-1 R4).
