@@ -21,7 +21,7 @@ This is ViD's *GitHub auto* mode: ViD builds your product through GitHub. Every 
 7. Closed a stage, and said yes to the release.
 8. The product running on your machine.
 
-**The lab folder,** `github-auto-lab/`, beside this file, holds the paragraph you start from (`seed.md`), the prepared answers for the spec (`answers.md`), and, in its `README.md`, the job note that ViD prints for the dev side, read line by line.
+**The lab folder,** `github-auto-lab/`, beside this file, holds the paragraph you start from (`seed.md`), the prepared answers for the spec (`answers.md`), and, in its `README.md`, the DevAgent's line on the registry issue, read line by line, and the job note of a project that names no DevAgents.
 
 **How this tutorial was made. Read this before you start.** This tutorial has not been walked from end to end. Nobody has yet taken JobDigest search through GitHub auto. Every stop is written from one of three sources, and says which:
 
@@ -39,7 +39,7 @@ Where no recorded run shows a step, the stop says so in a line that begins *Not 
 
 ### What you need
 
-- **Claude Code,** signed in, with ViD installed (the two lines below this list, typed inside Claude Code). The dev side's agents are Claude Code sessions with no window, so the `claude` command must also be on your path and signed in. Stop 7 checks it.
+- **Claude Code,** signed in, with ViD installed (the two lines below this list, typed inside Claude Code). By default the dev side's agents run in a Claude Code conversation of its own; only the command line, the other choice, also needs the `claude` command on your path and signed in. Stop 7 checks it.
 - **git,** and the **GitHub command line,** `gh`, signed in (`gh auth login`; with HTTPS also `gh auth setup-git`) to an account where you may create two private repositories.
 - **Docker,** installed and running. The dev side will not start without it, and normally runs the tests in it.
 - **A browser installed on the machine.** ViD's walker drives it at stop 13 and installs nothing itself. In the small recorded run it drove Google Chrome.
@@ -70,7 +70,7 @@ export REPO=$ACCOUNT/jobdigest-search
 export PROJECT=$HOME/jobdigest-search
 ```
 
-`PROJECT` is the folder where ViD keeps the spec. The dev side's work folder is another folder, outside it; ViD proposes one at stop 5.
+`PROJECT` is the folder where ViD keeps the spec. One more, `T`, the first ticket's number, is set at stop 5, from what GitHub shows: the registry issue may come first and take number 1. The dev side's work folder is another folder, outside it; ViD proposes one at stop 5.
 
 **One rule for the whole tutorial,** the same as in local auto: when ViD offers more or less, choose less.
 
@@ -153,10 +153,10 @@ In the larger recorded run the code repository started empty in this way, and th
 
 *Session,* the same: the run is planning.
 
-**The setup questions.** Before it plans, ViD asks four things, once. Answer in one message, with your account's name:
+**The setup questions.** Before it plans, ViD asks five things, once. Answer in one message, with your account's name:
 
 ```
-The code repository is <your account>/jobdigest-search, and the spec repository is separate: <your account>/jobdigest-search-spec. ViD's own DevAgent works the tickets: this is GitHub auto. One team, your default: devagent, the whole product, one person. Steps by journey, your default.
+The code repository is <your account>/jobdigest-search, and the spec repository is separate: <your account>/jobdigest-search-spec. ViD's own DevAgent works the tickets: this is GitHub auto. One team, your default: devagent, the whole product, one person. One DevAgent, your default: jobdigest-search-a, every lane and the stage work, with me as its engineer. Steps by journey, your default.
 ```
 
 | It asks | What your answer means |
@@ -164,6 +164,7 @@ The code repository is <your account>/jobdigest-search, and the spec repository 
 | Where the code lives and the specs go | Two repositories. Neither exists yet; naming them is your yes for ViD to make them, private and empty, at stop 5 |
 | The teams | One team named `devagent` |
 | Who works the tickets | ViD's own DevAgent, which is GitHub auto, or an outside team's, which is GitHub manual. Your answer is what makes ViD print the dev side's start at stop 5 |
+| The DevAgents | One, named `jobdigest-search-a`. ViD shows the token it makes from the name, which the DevAgent's label and marks on GitHub carry. It holds every lane and the stage work, and you are its engineer. Your answer is what makes ViD print its start line by name at stop 5 |
 | The step size | Steps by journey, the default. The other choice is finer steps |
 
 ViD then checks, read only, what it can reach on GitHub, and tells you what is not ready. It may say that the two repositories cannot be reached. That is expected at this stop.
@@ -200,20 +201,27 @@ Yes, I approve this plan as it stands on the page. Publish from it.
 Q1: yes.
 ```
 
-3. **It prints how to start the dev side.** The print begins: *DevAgent, ViD's own dev side, works this project's tickets (you answered GitHub auto). You start it, on this machine; ViD starts nothing and does not wait for it.* Then come three numbered steps: make the dev side's work folder; save the job note, which is printed filled in for this project, at the place it names; and start the dev side, in a conversation of its own, the default, or, the other choice, the command line, in the background. Last come one line each for checking the dev side, listing what is alive, reading its time and turns, and stopping it. Each line carries the real path of your install, so you copy and never type a path. Keep this print on screen, or copy it into a file: stops 6, 7, 10 and 17 use it.
+3. **It prints how to start the dev side.** The print begins: *DevAgent, ViD's own dev side, works this project's tickets (you answered GitHub auto) as the DevAgents of the registry, each by its name. You start each one; ViD starts nothing and does not wait for them.* Then comes the start of the one that does stage work, first and alone; with one DevAgent, it is the only one. A paragraph that begins *If DevAgent runs today, switch it to its name in the same folder* is for a DevAgent already run from a job note: skip it, but note the folder it names. Then the default, typed in a Claude Code conversation of its own *opened in that folder (or, if no DevAgent ran before, in an empty folder of its own)*: `/vid:vid-devagent <your account>/jobdigest-search 'jobdigest-search-a'`, the name quoted as printed. Last comes the other choice, the command line, `sh <the path>/dm.sh up <your account>/jobdigest-search 'jobdigest-search-a'`, which needs `agents: command` in the work folder first. Each line carries the real path of your install, so you copy and never type a path. Keep this print on screen, or copy it into a file: stops 6 and 7 use it.
+
+   Until the DevAgent starts, at stop 7, ViD says once that `jobdigest-search-a` is registered but has not started, with its start line. Nothing is wrong.
 4. **It publishes the first ticket.**
 
 *Terminal.* Look:
 
 ```bash
 gh issue list -R $REPO
-gh issue view 1 -R $REPO
 ```
 
-**How to tell it worked.** There is one open issue, labelled `ticket`. It is long, and it begins with a header:
+**How to tell it worked.** There are two open issues: `ViD: the DevAgent registry`, labelled `registry`, which stop 6 reads; and the ticket, labelled `ticket`. Set `T` to the ticket's number, *terminal:* `export T=<its number>`. Once the DevAgent has declared itself, at stop 7, its tickets also carry the label with its name, `dev-jobdigest-search-a`. Look at the ticket:
+
+```bash
+gh issue view $T -R $REPO
+```
+
+It is long, and it begins with a header:
 
 ```
-- number: 1
+- number: <the ticket's number>
 - kind: skeleton
 - step: …
 - stage: …
@@ -225,7 +233,7 @@ gh issue view 1 -R $REPO
 
 `base: none` means the code repository is empty. The ticket says so in words: *The code repository is empty: start main with your first commit, then work from it.* `export` is the version of the spec the ticket quotes. The rows are the ones your plan gave the skeleton.
 
-In both recorded runs the first ticket was on GitHub three minutes after the run started. *Not seen in a recorded run:* the repositories being made from nothing (in the small recorded run the spec repository already existed), and the print of the job note and the lines, which is quoted here from the script that prints it.
+In both recorded runs the first ticket was on GitHub three minutes after the run started. *Not seen in a recorded run:* the repositories being made from nothing (in the small recorded run the spec repository already existed), and the print of the start lines, which is quoted here from the script that prints it.
 
 **Nothing happens to this ticket yet.** Nobody is there to work it. That is the next part. The run does not wait for the dev side: it goes on reading GitHub.
 
@@ -235,43 +243,49 @@ In both recorded runs the first ticket was on GitHub three minutes after the run
 
 ViD's DevAgent ships inside ViD, in a folder named `devagent/`. It is started on its own, by you. ViD has told you how, in the print of stop 5.
 
-### Stop 6. Make the work folder, and save the job note
+### Stop 6. Make the work folder, and find the registry issue
 
-ViD chose two places, both beside your project folder and outside it: a work folder for the dev side, named after the project with `-devagent` added, and a file for the job note, named the same with `-devagent-note.txt`. The print names both in full.
-
-**The work folder.** *Terminal.* Make it, with the step ViD printed:
+**The work folder.** The dev side needs a folder of its own, empty, outside your project folder. The print of stop 5 names one in its switch paragraph, beside your project folder: the project's name with `-devagent` added. *Terminal.* Make it:
 
 ```bash
 mkdir -p <the work folder, as printed>
 ```
 
-**The job note.** The job note is a few lines that tell the dev side its repository, its work folder, its limits and its model. ViD printed it as a block, under the words *Save this job note, exactly as it is, to …*. Save the block as a file at the path it names, with any editor. For this project it reads:
+**The registry issue.** There is no job note to save. What the dev side needs to know, ViD keeps on the code repository, in the issue `ViD: the DevAgent registry`, which you saw at stop 5. *Terminal:*
+
+```bash
+gh issue list -R $REPO --label registry
+gh issue view <its number> -R $REPO
+```
+
+Its body begins `vid: registry`, and has one `devagent:` line for each DevAgent. For this project it reads:
 
 ```
-repo: <your account>/jobdigest-search
+vid: registry
 labels-prefix:
-work: <the folder that holds your project>/jobdigest-search-devagent
-time-limit: 86400
-agent-time-limit: 10800
-agent-turn-limit: 500
-model: claude-opus-5-5
+devagent-form: 1
+devagent: jobdigest-search-a | token: jobdigest-search-a | engineer: <your account> | stage | time-limit: 86400 | agent-time-limit: 10800 | agent-turn-limit: 500
 ```
 
-| Line | What it is |
+| Part | What it is |
 |---|---|
-| `repo:` | The code repository, as account/name. ViD fills it in from your answer at stop 4 |
-| `labels-prefix:` | A prefix for ViD's labels. Yours has none. The line must be there, with nothing after the colon |
-| `work:` | The dev side's work folder, as a full path: the folder you have just made |
-| `time-limit:` | The loop stops itself after this many seconds. 86400 is one day |
+| `labels-prefix:` | A prefix for ViD's labels. Yours has none |
+| `devagent:` and `token:` | The DevAgent's name, and the token ViD made from it, which its label and its marks on GitHub carry |
+| `engineer:` | Who keeps it running: you, by your answer at stop 4 |
+| `stage` | This DevAgent does the stage work: the stage runs, the reviews and the deploys |
+| `time-limit:` | The dev side stops itself after this many seconds. 86400 is one day |
 | `agent-time-limit:` | One agent is stopped after this many seconds. 10800 is three hours |
 | `agent-turn-limit:` | One agent ends after this many turns |
-| `model:` | The model every agent of the dev side runs on, written exactly as an agent's first message shows it. A short name such as `opus` is refused |
 
-**About the three numbers.** Each is a default you may change, and ViD says so under the note. The agent limit is generous on purpose, in ViD's own words: *an agent stopped twice at its limit leaves its ticket until the owner reopens it, so a low limit costs a ticket's wait, not a restart.* Leave the numbers as printed for this product.
+Once the DevAgent has declared itself, at stop 7, a line `bare-marks: …` appears under `devagent-form:`: ViD's own bookkeeping, nothing for you.
 
-A job note with a comment on each line also ships with ViD, as an example: `devagent/job-note.example`. Its numbers are smaller examples. The lab's `README.md` reads the note line by line.
+The dev side reads its line at every pass. Nobody edits the issue by hand: to change a line, answer the setup's DevAgents question again, and ViD writes the issue. A new agent limit or model reaches the agents started after; a new `time-limit:` needs the dev side started again. A `model:` part appears only when you gave one; otherwise every agent runs on the dev side's own default.
 
-*Not seen in a recorded run:* the printed note. In the recorded runs the job note was written by hand, and none of them is on record.
+**About the three numbers.** Each is a default you may change. The agent limit is generous on purpose, in ViD's own words: *an agent stopped twice at its limit leaves its ticket until the owner reopens it, so a low limit costs a ticket's wait, not a restart.* Leave the numbers as they are for this product.
+
+An example of the registry issue's body ships with ViD: `devagent/manifest.example`. The lab's `README.md` reads the line part by part. A project that names no DevAgents is started from a job note instead, which ViD prints at stop 5; the lab's `README.md` reads that too.
+
+*Not seen in a recorded run:* the registry issue. No recorded run shows it.
 
 ### Stop 7. Start ViD's DevAgent, in a conversation of its own
 
@@ -283,15 +297,17 @@ There are two ways to start the dev side. ViD prints both: this one first, the d
 cd <the work folder> && claude
 ```
 
-*The DevAgent conversation.* Type the command ViD printed, with the path of the note you saved:
+*The DevAgent conversation.* Type the line ViD printed, with your repository and the DevAgent's name:
 
 ```
-/vid:vid-devagent <the job note's path>
+/vid:vid-devagent <your account>/jobdigest-search 'jobdigest-search-a'
 ```
+
+Open the conversation in the work folder and nowhere else: with a start by name, the folder the conversation is opened in becomes the DevAgent's work folder.
 
 **What it does.** It asks once how the dev side's agents run, and recommends the default: in this conversation, where you see each agent's work. With the default, the conversation is the dev side: it checks what the dev side needs, then works each pass itself, each agent a helper you see at work. With the command line, the other choice, it checks, starts the dev side's loop, and then follows it for you: the loop runs in the background, apart from the conversation, reads the code repository once a minute and, when it finds work, starts a fresh agent for it. Either way the conversation shows each pass as it ends, in plain words: which ticket, what the dev side's manager did, and the report it pushed.
 
-**How to tell it worked.** The conversation shows the check's last line, `ready`; with the command line, then the start's one line, `the loop runs, pid …`. After that it shows each pass as it ends. The first pass claims ticket 1.
+**How to tell it worked.** The conversation shows the check's last line, `ready`; with the command line, then the start's one line, `the loop runs, pid …`. The dev side then declares itself on the registry issue, once, with a comment `vid: devagent jobdigest-search-a | engineer: <your account>`. After that it shows each pass as it ends. The first pass claims the first ticket, `$T`.
 
 **What to know about this conversation.** It says these things itself, in a short block at its start:
 
@@ -299,25 +315,26 @@ cd <the work folder> && claude
 |---|---|
 | Type `stop` | The dev side is stopped, and the conversation shows what the stop said. A word typed while it is waiting is read when its wait ends, within nine minutes |
 | Press Esc | Only the waiting ends. The dev side runs on |
-| Close the conversation, or quit Claude Code | With the default, the dev side stops until you open a conversation in the work folder again and type the command: it picks up where it stopped. With the command line, only the view ends: the dev side runs on. Stop it with `stop` here, or with the stop line ViD printed |
+| Close the conversation, or quit Claude Code | With the default, the dev side stops until you open a conversation in the work folder again and type the command: it picks up where it stopped. With the command line, only the view ends: the dev side runs on. Stop it with `stop` here, or, in the work folder, with `dm.sh down` (stop 17) |
 | Type the command again, in the work folder | With the default, it picks up where it stopped. With the command line, it follows the loop that is running; if none runs, it starts one, which picks up where the last one stopped |
 | Answer a permission prompt late | With the default, the dev side waits for your answer. With the command line, only the view waits: the dev side runs on |
 
-The conversation's own turns run on whatever model your Claude Code uses; with the command line they only follow. The agents run on the job note's model.
+The conversation's own turns run on whatever model your Claude Code uses; with the command line they only follow. The agents run on the registry's model, or the dev side's own default.
 
-**The second way, the other choice, the command line: in the background, with no conversation to watch it.** For a run you leave alone, write `agents: command` at the end of the job note, which this way needs (once the conversation has written the default there, the background line refuses the note), then paste the background line ViD printed. *Terminal:*
+**The second way, the other choice, the command line: in the background, with no conversation to watch it.** For a run you leave alone, write `agents: command` in the work folder's `dm-note.txt`, which this way needs: a file of that one line when there is none yet. Then, in the work folder, paste the background line ViD printed. *Terminal:*
 
 ```
-sh <where ViD is installed>/devagent/dev-manager/dm.sh up <the job note>
+cd <the work folder>
+sh <where ViD is installed>/devagent/dev-manager/dm.sh up <your account>/jobdigest-search 'jobdigest-search-a'
 ```
 
 It checks, starts the same loop, and returns at once with one line:
 
 ```
-the loop runs, pid <a number>, its output in <the work folder>/dm-loop.log. Stop it with: sh <the path>/dm.sh down <the job note>
+the loop runs, pid <a number>, its output in <the work folder>/dm-loop.log. Stop it with: sh <the path>/dm.sh down <your account>/jobdigest-search 'jobdigest-search-a', in <the work folder>
 ```
 
-The background line starts the same loop as the conversation with the command line. Use one way. If you used the background line and want to watch after all, open the DevAgent conversation and type the command: with `agents: command` in the note, it follows the loop that is running.
+The background line starts the same loop as the conversation with the command line. Use one way. If you used the background line and want to watch after all, open the DevAgent conversation in the work folder and type the line: with `agents: command` in the folder, it follows the loop that is running.
 
 **If something is missing,** nothing is started, in either way. Each thing is named, one line each, then a count such as `2 missing`:
 
@@ -327,14 +344,14 @@ The background line starts the same loop as the conversation with the command li
 | `missing: claude signed in (claude auth status)` | Run `claude` once in a terminal and sign in |
 | `unchecked: claude's sign-in, …` | Your `claude` cannot show its sign-in without a model turn. Not counted as missing. Make sure yourself that `claude` starts signed in |
 | `missing: gh signed in (gh auth status)` | `gh auth login` |
-| `missing: write access to …, the note's repo:` | The `repo:` line is wrong, or stop 3 was skipped |
+| `missing: write access to <the repository> (gh gives …)` | The code repository you named at stop 4 is wrong, or not reachable with your sign-in |
 | `missing: Docker answering (docker info)` | Start Docker |
-| `missing: the job note's …` | A line of the note is absent, or a limit is not a whole number |
-| `missing: the job note's model:, the exact name a first message shows, as …` | The `model:` line holds a short or mistyped name. Write the name the line gives |
-| `missing: the work folder …` | The work folder was not made. Do the first step of stop 6 |
-| `missing: a work folder outside ViD's records: …` | The work folder is inside the project folder. Change the `work:` line, and make the new folder |
+| `missing: the registry's model: for <the name>, the exact name a first message shows, as …` | The setup gave a short or mistyped model. Give the name the line gives, at the setup's DevAgents question |
+| `missing: the work folder's agents:, conversation or command (not '…')` | The `agents:` line of `dm-note.txt` holds something else. Write `conversation` or `command` |
+| `missing: a work folder outside ViD's records: …` | The conversation was opened inside the project folder. Open it in the work folder of stop 6, and type the line there |
+| `waiting: no registry issue on … holds <the name> yet` | Not a stop: the dev side waits and looks again. ViD's run has not written the registry yet, or the name is mistyped: check it against the print |
 
-Mend what is named and start again. To check without starting anything, at any time, paste the check line ViD printed: it names what is missing in the same words, and ends `ready` when nothing is.
+Mend what is named and start again. To check without starting anything, at any time, in the work folder, *terminal:* `sh <where ViD is installed>/devagent/dev-manager/dm.sh check <your account>/jobdigest-search 'jobdigest-search-a'`. It names what is missing in the same words, and ends `ready` when nothing is.
 
 *Not seen in a recorded run:* the conversation way is new, and no recorded run shows it. The background command, its check and its stop have been proved in ViD's own test cases, with fakes in place of the real tools; no recorded run shows them with real tools either. In the small recorded run the same loop was started by hand in another way; in the larger one the dev side ran as one long session. If the start does not behave as written here, the table at the end says what to look at.
 
@@ -349,7 +366,7 @@ From here the two sides work without you. Your part is to look, and to answer.
 *Terminal.* Look at the ticket and at the pull requests:
 
 ```bash
-gh issue view 1 -R $REPO --comments
+gh issue view $T -R $REPO --comments
 gh pr list -R $REPO
 ```
 
@@ -359,9 +376,9 @@ The DevAgent conversation tells you each pass as it ends. GitHub shows the same 
 
 | What appears | What it is |
 |---|---|
-| A comment `vid: claimed`, with `by: DM` under it | The dev side's manager has taken the ticket |
-| A first commit on `main`, then a branch `ticket-1` | The empty repository is started, and the ticket's branch made |
-| A draft pull request whose description begins `ticket: #1` | Where the work will be |
+| A comment `vid: claimed jobdigest-search-a`, with `by: DM` under it | The dev side's manager has taken the ticket |
+| A first commit on `main`, then a branch `ticket-<the ticket's number>` | The empty repository is started, and the ticket's branch made |
+| A draft pull request whose description begins `ticket: #<the ticket's number>` | Where the work will be |
 | Comments that begin `Question:` | The dev side asks what the spec does not say, and names the value it will go on with |
 | Comments that begin `RM:` | ViD answers a question from the spec |
 | Branches named `vid-results/…` | Reports: one branch for each test run and each review |
@@ -374,7 +391,7 @@ Every comment carries your GitHub name, because both sides use your sign-in. Tel
 
 **If the decision reads `ticket: not yet`,** nothing is wrong. Each row short of accepted carries its reason. The dev side sends what is missing, or fixes what is named, and asks again. You do nothing, with two exceptions: a row that reads `held` or `question open` waits for you, and it is in your session as a numbered line (stop 9).
 
-**How to tell it worked.** `gh pr list -R $REPO --state merged` shows the pull request, and `gh issue view 1 -R $REPO` shows the ticket closed.
+**How to tell it worked.** `gh pr list -R $REPO --state merged` shows the pull request, and `gh issue view $T -R $REPO` shows the ticket closed.
 
 *Not seen in a recorded run with these exact words.* The records of the recorded runs give times and counts for a ticket, not its comments; the forms above are the ones the dev side's instructions and ViD's scripts use. In the small recorded run the skeleton ticket was published at 21:24, the dev side asked five questions by 21:41, opened its pull request at 21:46, and merged at 22:05, after ViD accepted it: 41 minutes. In the larger recorded run the first two steps took 2 hours 10 minutes and 3 hours 50 minutes from published to merged.
 
@@ -382,7 +399,7 @@ Every comment carries your GitHub name, because both sides use your sign-in. Tel
 
 *Session.* While a ticket is worked, numbered lines appear in ViD's session. Each stays until you answer it. Answer by the number, in your own message. You can answer several in one message.
 
-**A question from the dev side.** When the spec answers it, ViD answers on the ticket and you are not asked. When only you can say, it becomes a `Q` line, and the ticket gets this comment:
+**A question from the dev side.** When the spec answers it, ViD answers on the ticket and you are not asked. A question that begins `Question: architecture —` is the exception: it is always yours, ViD never answers it, and its ticket does not merge until you have answered. When only you can say, it becomes a `Q` line, and the ticket gets this comment:
 
 > RM: this question waits on the lead (Q2); go on with what it does not block.
 
@@ -447,7 +464,7 @@ Further down, four lines are worth finding:
 
 One line begins `estimate:` and says there is none. In this mode ViD gives no estimate of the time left: the dev side's pace is its own.
 
-**The dev side.** If you started it the first way, the DevAgent conversation is your view: it shows each pass as it ends. For a look at this moment, paste the two lines ViD printed for it. *Terminal:* the `list` line and the `used` line.
+**The dev side.** If you started it the first way, the DevAgent conversation is your view: it shows each pass as it ends. For a look at this moment, *terminal,* in the work folder: `sh <where ViD is installed>/devagent/dev-manager/dm.sh list`, and `… used`. Their `loop:` lines are the command line's: with the default there is no loop, and `loop: not running` is normal.
 
 `list` begins with the loop, then names what is alive:
 
@@ -464,18 +481,18 @@ loop: <seconds so far> s of <the time limit> s
 agents: <seconds> s, <turns> turns; <n> ended, <k> running
 ```
 
-**When the loop stops, you are told.** The loop stops at its time limit, when you stop it, and in two rarer cases below. With nothing to do it does not stop: it stays, and reads the repository every five minutes. When it stops, three things happen: the DevAgent conversation shows the stop with its words; a comment `vid: stopped <why>` is written on each open issue the dev side was working; and ViD tells you in its session that the dev side stopped, why, and how to start it again.
+**When the dev side stops, you are told.** With the default, the conversation stops the same way as the loop, at its time limit or on `stop`, and is told the same three ways. The loop stops at its time limit, when you stop it, and in two rarer cases below. With nothing to do it does not stop: it stays, and reads the repository every five minutes. When it stops, three things happen: the DevAgent conversation shows the stop with its words; a comment `vid: stopped <why>` is written on each open issue the dev side was working; and ViD tells you in its session that the dev side stopped, why, and how to start it again.
 
 | The reason it gives | What happened | What to do |
 |---|---|---|
 | `the time limit: <seconds>s` | The loop reached `time-limit:` | Start it again |
 | `the stop file: …` | You stopped it (stop 17) | |
 | `a pass ended twice with the line it began with: …` | Two tries moved nothing on one ticket | Read that ticket's last comments, then start it again |
-| `no dev manager could start: …` | The first agent could not be started. When the cause is the model, the line names the model the agent showed and the `model:` line to write | Mend what it names, start it again |
+| `no dev manager could start: …` | The first agent could not be started. When the cause is the model, the line names the model the agent showed and where to give the right one: the setup's DevAgents question (a job note's start: the `model:` line) | Mend what it names, start it again |
 
 To start it again, do what you did at stop 7: type the command in the DevAgent conversation, or paste the background line. Either picks up where the loop stopped: its state is on the repository and in the work folder.
 
-**Three more lines ViD may say,** each once, none of which stops anything: that no dev side has answered for some hours, when tickets are open and none is claimed; that nothing has moved on an open ticket for two hours; and that a ticket has been open for more than eight hours.
+**Four more lines ViD may say,** each once, none of which stops anything: that no dev side has answered for some hours, when tickets are open and none is claimed; that nothing has moved on an open ticket for two hours; that a ticket has been open for more than eight hours; and that a DevAgent is registered but has not started, with its start line.
 
 *Not seen in a recorded run:* `list`, `used`, the stopped comment and ViD's line about it. In the small recorded run, before a stop was announced in this way, a loop with a four-hour limit stopped with work still to do, and a test run that ViD had asked for waited until the loop was started again.
 
@@ -489,7 +506,7 @@ A merged ticket is not a closed step. After a step's last ticket merges, ViD ask
 gh issue list -R $REPO --label run --state all
 ```
 
-The issue is titled `Close run: …` and lists the rows in groups, called chunks. The dev side comments `vid: started`, runs each chunk, pushes each as a report, and comments `vid: reported <chunk>-<attempt>` after each. You do nothing.
+The issue is titled `Close run: …` and lists the rows in groups, called chunks. The dev side comments `vid: started jobdigest-search-a`, runs each chunk, pushes each as a report, and comments `vid: reported <chunk>-<attempt>` after each. You do nothing.
 
 **How to tell it worked.** ViD says in the session that the step closed on a run in every browser the product is tested in, and the issue is closed. The next step's ticket is published.
 
@@ -634,13 +651,13 @@ The report is not an approval of anything. It is a count.
 stop
 ```
 
-and it shows what the stop said: with the default, it lets an agent at work hand back, ends the pass and says the stop on GitHub. With the command line, or, *terminal:* with the stop line ViD printed, the loop obeys within a minute: it stops its own agents and test runs, says the stop on GitHub, and ends. The stop line waits up to two minutes and prints `the loop, pid …, ended`. If it prints `the loop, pid …, still runs after … s; it stops at its next tick`, wait a minute and stop again before you tidy.
+and it shows what the stop said: with the default, it lets an agent at work hand back, ends the pass and says the stop on GitHub. With the command line, or, *terminal,* in the work folder, with `sh <where ViD is installed>/devagent/dev-manager/dm.sh down <your account>/jobdigest-search 'jobdigest-search-a'`, the loop obeys within a minute: it stops its own agents and test runs, says the stop on GitHub, and ends. The stop line waits up to two minutes and prints `the loop, pid …, ended`. If it prints `the loop, pid …, still runs after … s; it stops at its next tick`, wait a minute and stop again before you tidy.
 
 With the default, closing the DevAgent conversation stops the dev side until you open it again in the work folder. With the command line, closing it ends only your view of it.
 
 **To stop ViD's side.** *Session:* say `pause` to keep reading and deciding while nothing new is published, or end the Claude Code session. A closed session does no harm: ViD's records are saved on a branch of the spec repository.
 
-**To resume.** The dev side: as at stop 7, the command in the DevAgent conversation, or the background line. ViD's side, *session,* in the project folder:
+**To resume.** The dev side: as at stop 7, the line in the DevAgent conversation, or the background line, in the work folder. ViD's side, *session,* in the project folder:
 
 ```
 /vid:vid-run
@@ -655,7 +672,7 @@ Each side picks up from its records. Neither restarts by itself.
 - **On the code repository:** the closed issues, the merged pull requests, and many branches named `vid-results/…`, one for each report. They are the record. Leave them.
 - **On the spec repository:** the spec on `main`, and ViD's own records on other branches.
 
-To tidy for good: delete the two repositories on GitHub, and the project folder, the work folder and the job note. Deleting a repository is permanent; check the name twice.
+To tidy for good: delete the two repositories on GitHub, and the project folder and the work folder. Deleting a repository is permanent; check the name twice.
 
 ---
 
@@ -680,12 +697,13 @@ You have also seen the contract a team would work to. If you later hand the buil
 | The background line says `a loop runs already in …` | The loop is running | Nothing. To watch it, type the command in the DevAgent conversation: it follows the loop that runs |
 | The start says `another dm.sh up is starting a loop … remove …/.up.lock` | An earlier start was interrupted | Remove the folder it names, if no start is running, and start again |
 | The start says `the loop did not start` | The loop ended in its first seconds | Read `dm-loop.log` in the work folder |
-| The DevAgent conversation says it is not in the work folder, and stops | The command was typed in a conversation opened somewhere else | It gives the line that opens the right one. Paste it, then type the command there |
-| A ticket sits unclaimed | The dev side was not started, or it stopped | Stop 10: the `list` line says whether the loop is alive. Start it as at stop 7 |
+| The DevAgent conversation says it is not in the work folder, and stops | A job note's start, for a project that names no DevAgents, typed in a conversation opened somewhere else. A start by name takes the conversation's folder as its work folder instead: open it in the work folder of stop 6 | It gives the line that opens the right one. Paste it, then type the command there |
+| The DevAgent conversation says *this project has a DevAgent registry: start with `<owner/repo> <name>`* | A job note's path was typed | Type the line by name, as printed at stop 5 |
+| A ticket sits unclaimed | The dev side was not started, or it stopped. ViD's line that a DevAgent is registered but has not started names it | The DevAgent conversation shows whether it runs; with the command line, `dm.sh list` in the work folder, stop 10. Start it as at stop 7 |
 | ViD says the dev side stopped, or that no dev side has answered | The same | The same |
-| The stop reads `no dev manager could start: …` | The first agent could not be started | The line names the cause. For a model, write the `model:` line it gives. Otherwise read `dm-loop.log` in the work folder |
+| The stop reads `no dev manager could start: …` | The first agent could not be started | The line names the cause. For a model, give the name it shows at the setup's DevAgents question (a job note's start: write the `model:` line). Otherwise read `dm-loop.log` in the work folder |
 | You typed `/vid:vid-deploy` and it refused | In GitHub auto, deploys go through the run; in GitHub manual, through `/vid:vid-next` | Answer the run's own questions; stops 12 and 15 |
-| Many lines of `agents.txt`, in the work folder, end with `time-limit` | Agents are being stopped at `agent-time-limit:` | Raise it in the job note, stop the dev side, and start it again |
+| Many lines of `agents.txt`, in the work folder, end with `time-limit` | Agents are being stopped at `agent-time-limit:` | Ask ViD to raise the DevAgent's `agent-time-limit:`, at the setup's DevAgents question: the next agents take it, with no restart |
 | The session is idle at its prompt | It ended its turn, or everything waits on you | Answer what is open, or `/vid:vid-run` |
 | A question sits unanswered on a ticket | It is a `Q` line in your session | Ask ViD which questions are open. The status gives only their count; ViD's records hold each line with its number. Answer by the number |
 | The walk comes back "not done" | The walker could drive no browser, or could not reach the test site | Stop 13: `again`, or, with no browser, `close without the walk` |
@@ -697,7 +715,7 @@ You have also seen the contract a team would work to. If you later hand the buil
 
 ## Your own product
 
-The practice product was chosen to be small. For your own, two habits carry over from local auto, and three things are new.
+The practice product was chosen to be small. For your own, two habits carry over from local auto, and four things are new.
 
 **The same as in local auto:**
 
@@ -708,7 +726,8 @@ The practice product was chosen to be small. For your own, two habits carry over
 
 3. **Stages.** A product with more than one stage is built stage by stage. Each stage ends as Part 5 does, and the next waits until the first test site has passed once. A technical stage 0 is the skeleton alone, with a test site and no release.
 4. **Products that send email or wait for a clock.** The walker has a browser and nothing else. In the small recorded run the first two walks could not finish, because the test site gave no inbox and no way to reach the next day. The third finished only after the people running that run had given the test site both, and had added their addresses to the walker's brief, by hand. ViD's instructions give no way to do either. For such a product, expect the walk to come back "not done" for a reason that `again` alone does not mend, and report it.
-5. **The limits in the job note.** A larger product needs a longer `time-limit:`, or a habit of starting the dev side again when ViD says it stopped.
+5. **The limits on the registry issue.** A larger product needs a longer `time-limit:`, given at the setup's DevAgents question and taken when the dev side is started again, or a habit of starting the dev side again when ViD says it stopped.
+6. **Several DevAgents.** For a larger product, name more than one at the setup, each with its lanes and its engineer. Each is started by its own line, in its own folder; the one that does stage work starts first, and ViD prints the others' lines once it has declared itself. An engineer may watch a DevAgent's work with `/vid:vid-watch` and the DevAgent console; ViD's README says how.
 
 **And when you have a team:** keep the product side exactly as it is, and let your developers take the tickets. That is GitHub manual mode, and it has its own overview and tutorial.
 
@@ -732,7 +751,7 @@ The practice product was chosen to be small. For your own, two habits carry over
 
 | You type | When |
 |---|---|
-| `/vid:vid-devagent <the job note's path>` | To start the dev side and follow it; again at any time, to follow a loop that is running or to start it after a stop |
+| `/vid:vid-devagent <owner/repo> <name>`, as printed | To start the dev side and follow it; again at any time, to follow a loop that is running or to start it after a stop |
 | `stop` | To stop the dev side |
 
 **In the terminal**
@@ -740,9 +759,9 @@ The practice product was chosen to be small. For your own, two habits carry over
 | You type | What it does |
 |---|---|
 | `claude`, in the work folder | Opens the DevAgent conversation |
-| The start line ViD printed, the background way | Starts the dev side with nothing to watch |
-| The check line ViD printed | Says what the dev side lacks; ends `ready` |
-| The `list` line ViD printed | Whether the loop is alive, and the agents and runs alive now |
-| The `used` line ViD printed | Time and turns so far |
-| The stop line ViD printed | Stops the dev side |
+| The command line ViD printed, `dm.sh up <owner/repo> <name>`, in the work folder | Starts the dev side with nothing to watch |
+| `dm.sh check <owner/repo> <name>`, in the work folder | Says what the dev side lacks; ends `ready` |
+| `dm.sh list`, in the work folder | Whether the loop is alive, and the agents and runs alive now |
+| `dm.sh used`, in the work folder | Time and turns so far |
+| `dm.sh down <owner/repo> <name>`, in the work folder | Stops the dev side's loop |
 | `gh issue list -R $REPO`, `gh pr list -R $REPO` | What is open on GitHub |

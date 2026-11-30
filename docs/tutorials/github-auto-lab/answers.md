@@ -191,12 +191,12 @@ No run of this product in GitHub auto has been recorded, so this file holds no p
 
 | What reaches you | The form of the answer | In the tutorial |
 |---|---|---|
-| The plan's four setup questions | One message: the two repositories; ViD's own DevAgent works the tickets; one team (the default); steps by journey (the default) | Stop 4 |
+| The plan's five setup questions | One message: the two repositories; ViD's own DevAgent works the tickets; one team (the default); one DevAgent, `jobdigest-search-a` (the default); steps by journey (the default) | Stop 4 |
 | The plan page | "Yes, I approve this plan as it stands on the page. Publish from it." | Stop 4 |
 | A question from the dev side | `Q<n>: <your answer, in a sentence>` | Stop 9 |
 | A ticket's findings | `fix`, `row`, `known` or `no`, for each | Stop 9 |
 | A held row | The letter ViD recommends: `Q<n>: a` | Stop 9 |
-| The job note and the start that ViD prints | Make the work folder, save the note as a file, then type `/vid:vid-devagent <the note's path>` in a new Claude Code conversation in the work folder | Stops 6 and 7 |
+| The start line that ViD prints | Make an empty work folder, then type `/vid:vid-devagent <your account>/jobdigest-search 'jobdigest-search-a'` in a new Claude Code conversation there | Stops 6 and 7 |
 | A stage's findings | `row "<your words>"`, `known`, `later <stage>` or `no`, for each | Stop 13 |
 | The production question | `Q<n>: yes.` | Stop 15 |
 

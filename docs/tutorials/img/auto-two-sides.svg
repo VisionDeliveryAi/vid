@@ -29,9 +29,9 @@
 <text x="362" y="300" text-anchor="start" style="fill:#5a6875;font-size:13px;font-weight:400;font-family:system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Comments: claims, questions,</text>
 <text x="362" y="317" text-anchor="start" style="fill:#5a6875;font-size:13px;font-weight:400;font-family:system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">decisions.</text>
 <rect x="684" y="42" width="300" height="110" rx="3" style="fill:#ffffff;stroke:#d6dce2" stroke-width="1"/>
-<text x="696" y="64" text-anchor="start" style="fill:#16202a;font-size:14px;font-weight:600;font-family:system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">The loop, started by you</text>
-<text x="696" y="84" text-anchor="start" style="fill:#5a6875;font-size:13px;font-weight:400;font-family:system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">From a conversation that follows it,</text>
-<text x="696" y="101" text-anchor="start" style="fill:#5a6875;font-size:13px;font-weight:400;font-family:system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">or in the background.</text>
+<text x="696" y="64" text-anchor="start" style="fill:#16202a;font-size:14px;font-weight:600;font-family:system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">DevAgent, started by you</text>
+<text x="696" y="84" text-anchor="start" style="fill:#5a6875;font-size:13px;font-weight:400;font-family:system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">In a conversation of its own,</text>
+<text x="696" y="101" text-anchor="start" style="fill:#5a6875;font-size:13px;font-weight:400;font-family:system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">or from the command line.</text>
 <text x="696" y="121" text-anchor="start" style="fill:#5a6875;font-size:13px;font-weight:400;font-family:system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Reads the repository once a minute.</text>
 <rect x="684" y="164" width="300" height="170" rx="3" style="fill:#ffffff;stroke:#d6dce2" stroke-width="1"/>
 <text x="696" y="186" text-anchor="start" style="fill:#16202a;font-size:14px;font-weight:600;font-family:system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Its agents, one role each</text>
@@ -47,5 +47,5 @@
 <line x1="682" y1="300" x2="652" y2="300" style="stroke:#0b5c7a" stroke-width="1.5" marker-end="url(#ah)"/>
 <line x1="348" y1="300" x2="318" y2="300" style="stroke:#0b5c7a" stroke-width="1.5" marker-end="url(#ah)"/>
 <rect x="16" y="352" width="968" height="40" rx="3" style="fill:#ffffff;stroke:#d6dce2" stroke-width="1"/>
-<text x="500" y="377" text-anchor="middle" style="fill:#5a6875;font-size:13px;font-weight:400;font-family:system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Both sides run on your machine. They meet only on GitHub. You talk to ViD, never to the dev side.</text>
+<text x="500" y="377" text-anchor="middle" style="fill:#5a6875;font-size:13px;font-weight:400;font-family:system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Both sides run on your machine. They meet only on GitHub. You talk to ViD; to the dev side only as its engineer.</text>
 </svg>

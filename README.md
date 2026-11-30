@@ -49,10 +49,12 @@ verb is a slash command of the plugin, `/vid:vid-<verb>`: type `/vid` to see the
 - **local auto** — ViD builds the whole product itself, on your machine, with no dev team: `/vid:vid-init`, then `/vid:vid-develop`.
 - **GitHub auto** — ViD builds your product through GitHub, with no outside team. Every piece of work is a ticket and a pull
   request you can read, nothing merges without ViD's acceptance, and ViD's own DevAgent does the building, on your machine,
-  started by you: `/vid:vid-init`, then `/vid:vid-run`, which plans first. The run prints DevAgent's job note, filled in, and
-  two ways to start it: first, in a new Claude Code conversation in its work folder, `/vid:vid-devagent <job note>`, which
-  shows each piece of DevAgent's work as it ends; or in the background, `sh <plugin>/devagent/dev-manager/dm.sh up <job note>`
-  (devagent/README.md says more).
+  started by you: `/vid:vid-init`, then `/vid:vid-run`, which plans first and asks for the DevAgents: one by default, or
+  several, each with its lanes and its engineer. The run prints each one's start line by name: by default, in a new Claude
+  Code conversation in its own work folder, `/vid:vid-devagent <owner/repo> <name>`, where you see each agent's work; or, the
+  other choice, the command line, `sh <plugin>/devagent/dev-manager/dm.sh up <owner/repo> <name>` in that folder, which
+  needs `agents: command` there first. A project that names no DevAgents starts its one from a job note the run prints:
+  `/vid:vid-devagent <job note>`, or `sh <plugin>/devagent/dev-manager/dm.sh up <job note>` (devagent/README.md says more).
   Where its deploys end, today: DevAgent deploys staging, the rehearsal and production only as local copies on its own
   machine. A deploy to a real host is done by your own team, in GitHub manual, or comes in a later release.
 - **GitHub manual** — ViD writes GitHub tickets for a team of people, who build, test and merge them by hand, and you make each
@@ -74,9 +76,9 @@ project, check that your install works, as below.
   `gh auth setup-git`, or SSH).
 - Docker Desktop, installed and running — ViD's test harness is
   Docker-only; a project's ledger cannot run without it.
-- For GitHub auto: DevAgent's agents run in its own Claude Code conversation (`agents: conversation` in
-  its job note), which must stay open, or through the `claude` command, signed in (`agents: command`), which
-  runs on its own; and, for a product with screens in either GitHub mode, a browser already on the machine ViD runs on, for ViD's walk through
+- For GitHub auto: DevAgent's agents run in its own Claude Code conversation, by default (`agents: conversation`,
+  saved in each DevAgent's work folder, or in its job note), which must stay open and needs no `claude` sign-in,
+  or through the `claude` command, signed in (`agents: command`), which runs on its own; and, for a product with screens in either GitHub mode, a browser already on the machine ViD runs on, for ViD's walk through
   the screens (a container image that holds one, or an installed browser). ViD never installs one.
 - **On a PC:** native Windows (Git Bash) works, but ViD's checks are
   slower there, since starting a process is slow on Windows. ViD checks
@@ -95,7 +97,7 @@ The three commands in the Install section above.
 An install is checked the way ViD checks anything: the judges prove they
 convict, and one real init completes. Three steps, in order:
 
-1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.11.4.0**.
+1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.11.4.1**.
 2. **Court self-test.** Ask Claude: *"Run ViD's court self-test suite —
    `checks/selftest/run.sh` under the installed plugin root — and report
    the verdict line."* Expected: every case that ran convicts, `selftest:
@@ -266,9 +268,10 @@ plugin is `vid`, and each verb is one of its skills.
   runs the tickets through to the end. It decides each ask, records each merge,
   re-plans, publishes the next tickets, and asks you only what it must, each as a
   numbered question.
-- **vid-devagent** (`/vid:vid-devagent <job note>`): GitHub auto's dev side, started in a Claude
-  Code conversation of its own, opened in DevAgent's work folder. It starts DevAgent and shows each
-  piece of its work as it ends, and its stop as soon as it comes. With `agents: command`, closing the
+- **vid-devagent** (`/vid:vid-devagent <owner/repo> <name>`, or `<job note>` where no DevAgents are
+  named): GitHub auto's dev side, started in a Claude Code conversation of its own, opened in that
+  DevAgent's work folder. By default the conversation is DevAgent and shows each agent's work; it
+  shows each piece of its work as it ends, and its stop as soon as it comes. With `agents: command`, closing the
   conversation leaves DevAgent running; with `agents: conversation`, closing it stops DevAgent until
   the conversation is opened again.
 - **vid-help** (`/vid:vid-help`): the installed version, read live from the plugin, and the
@@ -295,9 +298,26 @@ place where you see what is open, in numbered sections: My to do, one
 question open at a time, Waiting, Changed, The rest, and, in GitHub manual,
 The plan and one section for each team. An answer you press there goes into
 the chat as your own words. The steps of a long call show above the sections
-as they happen, and the panel opens once a conversation. `/vid:vid-sort`
+as they happen. In GitHub manual the panel opens by itself once a conversation;
+in GitHub auto only when a sitting waits on you, or with `/vid-panel`. `/vid:vid-sort`
 sorts the list again when you ask. The terminal, VS Code and the mobile app
 show no panel: there `/vid:vid-answer backlog` says the same sections as text.
+
+### The engineers' watch and the DevAgent console
+
+An engineer is a person on the team who keeps one DevAgent running and watches
+its work, in GitHub auto or GitHub manual, from a watch folder of their own
+(never a ViD project) and its watch note. `/vid:vid-watch <watch note>` reads
+GitHub into cards, one for each decision of the project with its facts and
+flags, never a score, and opens the DevAgent console beside the chat: the
+DevAgent tab (in GitHub auto), Today, Decisions, and Project for an engineer
+with the project right (`project: yes`, or the team lead). `/vid:vid-watch-trace`
+decides about a card and `/vid:vid-watch-act` acts on it: a check on the
+engineer's log, a probe, a technical decision for their own DevAgent, or a
+finding. Findings come to your list as `watch:<n>` items. You add the engineers,
+and the team lead who rules on the architecture first, at the plan's setup. The
+console never opens in your own session, and these are the engineers' commands,
+not your verbs.
 
 ## What's in the box
 
@@ -307,6 +327,8 @@ skills/     the verbs, and the internal skills develop uses (build,
             skeleton)
 agents/     the agent roles ViD's verbs spawn: builder, fixer, grader,
             test author, test analyst
+devagent/   DevAgent, GitHub auto's dev side, with its job-note and
+            registry examples
 templates/  PRD, BASELINE, DECISIONS, ARCHITECTURE, DEPLOYMENT,
             INVENTORY, GRADING-CHECKLIST, RUN-STATE, SUMMARY, ANSWERERS
             (ticket mode), the CLAUDE.md law file, the go-live note, the
@@ -315,7 +337,8 @@ checks/     the courts and tools: commit hooks, the PRD, inventory,
             design, import and census courts, the test manager
             (test.sh) and test environments, the plan and brief records,
             Codex jobs, evidence, metrics and progress, the observer and
-            watchdog, the deploy gates, ticket mode's GitHub adapter
+            watchdog, the deploy gates, the engineers' watch (watch.sh),
+            ticket mode's GitHub adapter
             (github.sh, the one file that calls gh) and the page renderer
             (page.sh), and
             selftest/ (a known-bad fixture per court, the judge proven to
@@ -323,7 +346,8 @@ checks/     the courts and tools: commit hooks, the PRD, inventory,
 hooks/      plugin hooks: the session and agent record, the death
             record, the re-entry page and compulsory re-read after a
             compaction, the builders' context limit, bounded waits,
-            Codex protected paths
+            Codex protected paths, ViD's panel and the DevAgent console
+            (face/)
 viewer/     the project viewer (view.sh, the page, its data contract)
 seed/       the library a run learns into: ships with the
             stack-agnostic extractor contract and class catalog
@@ -339,7 +363,8 @@ seed/       the library a run learns into: ships with the
   test binds the checkers. The system can't regress on anything you
   corrected.
 - **Two channels.** Product questions go to you, immediately; technical
-  questions are decided and logged, never asked.
+  questions are decided and logged, never asked; in ticket mode an
+  architecture question is yours.
 - **The repo is the architecture.** Scaffold before building: models
   conform to the code around them.
 - **Records, not memory.** A long run outlives any one conversation. The

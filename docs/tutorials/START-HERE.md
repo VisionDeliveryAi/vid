@@ -15,13 +15,13 @@ This page is the map. It gives the idea, the three ways to run ViD, and which do
 3. **The product is built until the tests pass.** The tests are written from the spec, and the building is done, by ViD's own agents or by your developers. Where ViD's own agents build, each test is first seen to fail.
 4. **Independent reviewers check the result.** They read the product against each fail-if and try to break it. What they find comes to you, and you rule on each line.
 
-Your work is at the start, where you answer and approve, and at the end, where you judge. In between, the only thing that reaches you is a question about the product.
+Your work is at the start, where you answer and approve, and at the end, where you judge. In between, the only thing that reaches you is a question about the product, or, in GitHub auto and GitHub manual, one about its architecture.
 
 ---
 
 ## What is the same in every mode
 
-- **The spec is yours.** Product questions are always put to you. Technical choices are made for you and written down where you can read and overrule them.
+- **The spec is yours.** Product questions are always put to you. Technical choices are made for you and written down where you can read and overrule them. In GitHub auto and GitHub manual, a question about the architecture is yours too.
 - **Nothing is edited after you approve it.** A change is added to the spec as a new dated line. Anyone can see later what was promised, and when.
 - **Tests come first.** A test that has been seen to fail can be believed when it passes. Your own developers, in GitHub manual, may send that failing run; it is not asked.
 - **A passing build is not the end.** An independent review follows every build. In one practice run every test passed, and the review still found a serious fault that none of them could see.
@@ -57,6 +57,8 @@ The spec is the same in all three. What changes is who builds, and where the rec
 
 - [ViD in GitHub auto mode: an overview](OVERVIEW-GITHUB-AUTO.md): the two sides with GitHub between them, what you decide, how a run goes, and where the mode ends today.
 - [ViD in GitHub auto mode: the hands-on tutorial](TUTORIAL-GITHUB-AUTO.md): the same small practice product as in local auto, from one paragraph to a product built through tickets by ViD's own DevAgent. Written from ViD's scripts and from recorded runs; not yet walked from end to end.
+
+**You are an engineer who keeps a DevAgent running for a team.** ViD's own README, in the section on the engineers' watch and the DevAgent console, says how to watch its work.
 
 ---
 

@@ -35,7 +35,7 @@ In local auto, one Claude Code session does everything, and the record of the wo
 
 Three things follow, and they are the ones to remember.
 
-- **You talk to one side only.** You answer and rule in ViD's session. The dev side takes no questions and no orders from you: you start it, you can follow what it does, and you can stop it.
+- **You talk to one side only.** You answer and rule in ViD's session. The dev side takes no questions and no orders from you as the owner: you start it, you can follow what it does, and you can stop it. As its engineer (you, by default), you may give it a technical decision; ViD's README says how.
 - **Nothing merges without ViD's acceptance.** The dev side cannot report "done". For each test condition it must send runs: as a rule, a test that failed before the code existed and passes after it; where no such first run is possible, a deliberate break that the test is seen to catch. ViD decides from those runs, and only its acceptance lets a pull request merge.
 - **Both sides run on your machine.** GitHub holds the record. The agents, the tests and the running product are on your machine, and it has to stay on.
 
@@ -78,13 +78,13 @@ Product questions are yours, always. The fixed points, in order:
 
 ### What is not yours
 
-- **Technical choices.** ViD makes them at the spec and writes each in `DECISIONS.md`. The dev side settles its own technical questions and writes them in its records.
+- **Technical choices.** ViD makes them at the spec and writes each in `DECISIONS.md`. The dev side, with its engineer, settles its own technical questions and writes them in its records. The product and the architecture stay yours.
 - **The pull requests.** You do not review or approve them. The dev side merges a pull request when ViD's decision for that exact commit says `ticket: accepted`, and at no other time.
 - **Starting test runs and deploys.** ViD asks for each on an issue. The dev side does it and reports.
 
 ### What you never see
 
-- **The dev side's agents at work.** They are Claude Code sessions with no window. You see each pass as it ends, in the conversation that follows the dev side; what the agents put on GitHub; and a few plain files in the dev side's work folder. If its test setup has a question for whoever runs it, the question is in its report file there.
+- **The dev side's agents at work, unless you follow them.** By default they work as helpers in the dev side's own conversation, where you can follow each one; with the command line they are Claude Code sessions with no window, and the conversation shows each pass as it ends. You also see what the agents put on GitHub, and a few plain files in the dev side's work folder. If its test setup has a question for whoever runs it, the question is in its report file there.
 - **The code, unless you look.** It is in the code repository, and you may read it. ViD's product side never does: it decides from test results alone.
 - **A percentage.** The status counts rows by state. It gives no score and, in this mode, no estimate of the time left.
 
@@ -96,24 +96,24 @@ Product questions are yours, always. The fixed points, in order:
 
 **2. Two repositories, made by ViD.** You create nothing on GitHub. You name a code repository and a spec repository at the plan's setup, and ViD makes both, private and empty, when the run starts.
 
-**3. The plan.** You type `/vid:vid-run`. No plan is approved yet, so the run plans first. ViD asks where the code lives, whether ViD's own DevAgent or an outside team works the tickets (here: ViD's own), who is on the team (here: the default, one team named `devagent`), and how fine the steps should be. It writes the plan as *steps*, each a handful of rows that belong together, and shows you one page. The first step is always the *skeleton*: the thinnest working product, with its test setup. Your yes approves the plan and allows ViD to publish from it.
+**3. The plan.** You type `/vid:vid-run`. No plan is approved yet, so the run plans first. ViD asks where the code lives, whether ViD's own DevAgent or an outside team works the tickets (here: ViD's own), who is on the team (here: the default, one team named `devagent`), how many DevAgents work the tickets (here: the default, one), and how fine the steps should be. It writes the plan as *steps*, each a handful of rows that belong together, and shows you one page. The first step is always the *skeleton*: the thinnest working product, with its test setup. Your yes approves the plan and allows ViD to publish from it.
 
 **4. The run.** On your yes the same session goes on into the run. It stays open until the end. It makes the two private repositories, publishes the spec in the spec repository, and publishes the first ticket on the code repository. In both recorded runs the first ticket was on GitHub three minutes after the run started. While nothing is new, the session waits inside a quiet command and uses no model.
 
-**5. The dev side.** When the run starts, ViD prints what you need to start ViD's DevAgent: a short *job note* (which repository, which work folder, three limits, the model), filled in; where to save it; and the start, in two ways. ViD writes and starts nothing itself.
+**5. The dev side.** When the run starts, ViD prints each DevAgent's start line, by its name, in two ways. Its limits and model are on one issue of the code repository, the *registry*, which ViD keeps. ViD writes no file for it and starts nothing itself. With several DevAgents, each holds its own lanes and its own tickets, under a label with its name; the one that does stage work starts first, and ViD prints the others' lines once it has declared itself on the registry issue. A project that names no DevAgents is started from a short *job note* instead, which ViD prints.
 
-**The first way, the default, which you can follow.** You make the work folder, save the note, open a new Claude Code conversation in the work folder, and type:
+**The first way, the default, which you can follow.** You make an empty work folder, open a new Claude Code conversation in it, and type:
 
 ```
-/vid:vid-devagent <job note>
+/vid:vid-devagent <owner/repo> <name>
 ```
 
 It asks once how the dev side's agents run, recommending the default: in that conversation, where you see each agent's work. It checks what the dev side needs, then shows each pass as it ends: which ticket, what was done, which report was pushed. With the default, the conversation is the dev side: closing the conversation stops the dev side until you open it again in the work folder, with the same line. With the command line, the other choice, the conversation starts the dev side's loop and follows it, the loop runs apart from the conversation, and closing the conversation ends only your view. Either way, typing `stop` there stops the dev side.
 
-**The second way, the other choice, the command line, for a run you leave alone.** It needs `agents: command` in the job note, written there first. One line in a terminal then starts the loop in the background and returns at once:
+**The second way, the other choice, the command line, for a run you leave alone.** It needs `agents: command` in the work folder's `dm-note.txt`, written there first. One line in a terminal, in that folder, then starts the loop in the background and returns at once:
 
 ```
-sh <plugin>/devagent/dev-manager/dm.sh up <job note>
+sh <plugin>/devagent/dev-manager/dm.sh up <owner/repo> <name>
 ```
 
 **6. Ticket by ticket.** For each ticket the dev side claims it, writes the tests first, shows that they fail, builds, runs every row, has two fresh readers review the work, and asks ViD for its decision. The first ticket, the skeleton, has no failing run: there is no product yet for a test to fail against in a useful way, so a deliberate break stands in for it. ViD answers on the pull request. On `ticket: accepted` the dev side merges, and ViD publishes the next ticket the plan allows. In the small recorded run the skeleton ticket went from published to merged in 41 minutes. In the larger recorded run the first two steps took 2 hours 10 minutes and 3 hours 50 minutes.
@@ -177,9 +177,11 @@ Everything that waits on you is one numbered line, `Q1`, `Q2`, …, in ViD's ses
 | **A drafted change to the spec** | Your own correction or feature, or a change one of your answers needs, counted before anything is written | Your yes or your no |
 | **A stage's findings** | From the stage's review and the walk | For each: a new row, known, later (with the stage), or no |
 | **The production question** | What the release changes, and "Deploy to production? yes or no" | Your yes, your no, or first a review of the whole product |
+| **An architecture question** | One the dev side raised, `Question: architecture —`. ViD never answers it; a team lead's ruling, when there is one, shows as ViD's recommendation. Its ticket does not merge until you answer | Your words |
+| **An engineer's finding,** `watch:<n>` | Only with engineers set up: what an engineer watching a DevAgent found | By its kind: fix, a new row, known or no; for a decision, take it, keep the current one, or no; or later |
 | **One housekeeping question** | Whether ViD may set the point at which its own long session is compacted | Either answer is fine |
 
-A question never stops another ticket. It stops its own ticket only when the work cannot go on without the answer; otherwise the dev side names the value it goes on with, and goes on.
+A question never stops another ticket. It stops its own ticket only when the work cannot go on without the answer, or when it is an architecture question; otherwise the dev side names the value it goes on with, and goes on.
 
 **Three things you can say at any time:**
 
@@ -238,13 +240,13 @@ So "in production" in this mode means: the release passed every gate, and the ve
 
 **Installed, before you start:**
 
-- **Claude Code,** signed in, with ViD installed. The dev side's agents run with no window, so the `claude` command itself must be on your path and signed in.
+- **Claude Code,** signed in, with ViD installed. By default the dev side's agents run in its own conversation; with the command line they run with no window, and the `claude` command itself must then be on your path and signed in.
 - **git,** and the **GitHub command line,** `gh`, signed in to an account that may create private repositories.
 - **Docker,** running. The dev side will not start without it, and normally runs the tests in it.
 - **On a PC:** the Linux layer for Windows, WSL2, with Docker Desktop's WSL2 integration switched on. Everything is done inside it. Native Windows is not supported.
 - **A browser on the machine,** for the walk. The walker installs nothing. With no browser it reports that it could not walk, and you choose: walk again once a browser is there, or close the stage without the walk, which is then recorded as a known limit.
 
-**A machine that stays on.** Two things must be alive for work to go on: ViD's session, and the dev side: by default its own conversation, or, with the command line, its loop. Neither restarts by itself. The dev side ends at the time limit in its job note. With the default, closing the conversation stops the dev side too; with the command line, the loop does not end when you close the conversation that follows it.
+**A machine that stays on.** Two things must be alive for work to go on: ViD's session, and the dev side: by default its own conversation, or, with the command line, its loop. Neither restarts by itself. The dev side ends at the time limit on the registry issue. With the default, closing the conversation stops the dev side too; with the command line, the loop does not end when you close the conversation that follows it.
 
 **Your time.** The spec is yours for about an hour on a product this small. After that you answer questions as they come and rule on findings at each stage's end. No run of the practice product in this mode has been timed, so this guide gives no total. The recorded times above are for other products.
 
@@ -252,10 +254,10 @@ So "in production" in this mode means: the release passed every gate, and the ve
 
 ## 10. What to expect, honestly
 
-- **The dev side stops at its time limit.** The job note gives the loop a limit in seconds. At the limit it stops its agents and itself. It says so in the conversation that follows it, in a comment `vid: stopped` on each issue it was working, and in a report that ViD reads. ViD then tells you in one line that the dev side stopped, why, and how to start it again. Starting it again picks up from its records. In the small recorded run a loop with a four-hour limit stopped with work still to do, and a test run that ViD had asked for was not made until the loop was started again.
+- **The dev side stops at its time limit.** The registry issue gives each DevAgent a limit in seconds. At the limit it stops its agents and itself. It says so in the conversation that follows it, in a comment `vid: stopped` on each issue it was working, and in a report that ViD reads. ViD then tells you in one line which DevAgent stopped, why, and how to start it again. Starting it again picks up from its records. In the small recorded run a loop with a four-hour limit stopped with work still to do, and a test run that ViD had asked for was not made until the loop was started again.
 - **A dev side that was never started** leaves the tickets unclaimed. After two hours with tickets open and none claimed, ViD tells you that no dev side has answered.
 - **A session that dies stays dead.** If ViD's session ends, nothing is read or decided until you type `/vid:vid-run` again. It picks up from its records, which are saved on a branch of the spec repository.
-- **The start has been proved in ViD's own test cases only.** In the recorded runs the dev side ran as the same loop, started by hand in another way, or as one long session. No recorded run shows the conversation that follows the dev side, or the background command, with real tools.
+- **The start has been proved in ViD's own test cases only.** In the recorded runs the dev side ran as the same loop, started by hand in another way, or as one long session. No recorded run shows the conversation that follows the dev side, or the background command, with real tools; nor a run with several DevAgents, or the DevAgent console.
 - **The browsers.** Nothing checks the browsers the dev side tests in against the ones your spec names. In the larger recorded run the dev side left one out.
 - **A walk that cannot finish.** A walker has a browser and nothing else. A journey that goes through an email, or waits for the next day, needs help that the test site has to give. In the small recorded run the first two walks came back "not done" for that reason, and the third finished only after the test site had been given an inbox and a clock by hand.
 - **Expect "not yet".** A first decision does not always accept everything, and that is the method working. In the larger recorded run, 11 defects were stopped before a merge in the first two steps: 4 failing rows and 7 weak tests.
@@ -274,9 +276,11 @@ So "in production" in this mode means: the release passed every gate, and the ve
 | Skeleton | Walking skeleton | The first step: the thinnest working product, with its test setup |
 | Stage | Release, increment | A part of the product that is usable and whole |
 | Ticket | Issue | An issue ViD opens, asking for a step's rows |
-| DevAgent | The development team | In tickets and labels: whoever works a ticket. ViD's DevAgent is the dev side that ships with ViD, in the folder `devagent/` |
+| DevAgent | The development team | In tickets and labels: whoever works a ticket. ViD's DevAgent is the dev side that ships with ViD, in the folder `devagent/`: one or several, each by its name |
 | The dev side | | Here: ViD's DevAgent. Started by you, apart from ViD's session |
-| Job note | Configuration file | A few lines that tell the dev side its repository, its work folder, its limits and its model. ViD prints it, filled in; an example ships as `devagent/job-note.example` |
+| Registry | | The DevAgents named at the plan's setup, each with its lanes and its engineer. ViD keeps them on one issue of the code repository, `ViD: the DevAgent registry`, which each DevAgent reads at every pass |
+| Engineer | | The person who keeps one DevAgent running, you by default. An engineer may watch its work with `/vid:vid-watch` and the DevAgent console |
+| Job note | Configuration file | For a project that names no DevAgents: a few lines that tell the dev side its repository, its work folder, its limits and its model. ViD prints it, filled in; an example ships as `devagent/job-note.example` |
 | Decision | | ViD's comment on a pull request: the ticket's state and each row's |
 | Held | Escalated | A row that failed more than once and waits for you |
 | Step close | Regression run | A step's rows run again at the merged commit |

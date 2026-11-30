@@ -15,19 +15,26 @@ for f in "$M" "$H" "$R/devagent/README.md"; do [ -f "$f" ] || continue; b=${f#"$
 # the three modes, each with what it is for and the verb that starts it
 # 0.26.10.28.8 (R1, R2): GitHub auto's start is DevAgent's, the same in both, and neither names the old folder (its name built from two pieces, so this line cannot match itself)
 S='sh <plugin>/devagent/dev-manager/dm.sh up <job note>'; O=stand; O=${O}in/
-grep -i '\*\*GitHub auto\*\*' "$H" | grep -qF "$S" && grep -A 4 -i '\*\*GitHub auto\*\*' "$M" | grep -qF "$S" || fail "GitHub auto does not give its start as $S in both"
+# DOCS-REFRESH §5: the README's GitHub auto bullet read whole, to the next bullet, in place of fixed windows (the start by name comes first)
+ga() { awk '/^- \*\*GitHub auto\*\*/ { f = 1; print; next } f && /^- \*\*/ { exit } f' "$M"; }
+grep -i '\*\*GitHub auto\*\*' "$H" | grep -qF "$S" && ga | grep -qF "$S" || fail "GitHub auto does not give its start as $S in both"
 ! grep -qF "$O" "$M" "$H" || fail "the README or the help card names $O"
 # 0.26.10.28.8 (R12): the conversation of its own first, /vid:vid-devagent <job note>, then the background line; the help card's row
 V2='/vid:vid-devagent <job note>'; fst() { awk -v a="$V2" -v b="$S" 'index($0, a) && !i { i = NR } index($0, b) && !j { j = NR } END { exit !(i && j && i <= j) }'; }
 grep -i '\*\*GitHub auto\*\*' "$H" | fst || fail "the help card's GitHub auto line does not offer $V2 before the background line"
-grep -A 6 -i '\*\*GitHub auto\*\*' "$M" | fst || fail "the README's GitHub auto does not offer $V2 before the background line"
+ga | fst || fail "the README's GitHub auto does not offer $V2 before the background line"
+# DOCS-REFRESH §5: the start by name, the conversation before the command line, in the README's bullet and the help card's line
+NV='/vid:vid-devagent <owner/repo> <name>'; NS='dm.sh up <owner/repo> <name>'
+nfst() { tr '\n' ' ' | awk -v a="$NV" -v b="$NS" '{ i = index($0, a); j = index($0, b); exit !(i && j && i < j) }'; }
+ga | nfst || fail "the README's GitHub auto does not offer $NV before $NS"
+grep -i '\*\*GitHub auto\*\*' "$H" | nfst || fail "the help card's GitHub auto line does not offer $NV before $NS"
 grep -q '^| \*\*/vid:vid-devagent\*\* |' "$H" || fail 'the help card has no /vid:vid-devagent row'
 W='a decision record or proposal the owner names: the map, the amendment, one yes'; grep -q '^| \*\*/vid:vid-incorporate\*\* | '"$W"' |' "$H" && grep -qF -- '(`/vid:vid-incorporate`): '"$W" "$M" || fail 'the help card or the README does not list /vid:vid-incorporate (IR I7)'
 # before: in the text read as one line, the verb's first place ahead of the background line's first place
 bef() { tr '\n' ' ' | awk '{ i = index($0, "/vid:vid-devagent"); j = index($0, "dm.sh up"); exit !(i && j && i < j) }'; }
 D=$R/devagent/README.md; [ ! -f "$D" ] || { bef < "$D" || fail "devagent/README.md does not offer /vid:vid-devagent before dm.sh up"; }
 J=$R/devagent/job-note.example; [ ! -f "$J" ] || { sed -n 1,4p "$J" | bef || fail "job-note.example's head does not offer /vid:vid-devagent before dm.sh up"; }
-grep -A 4 -i '\*\*GitHub auto\*\*' "$M" | grep -qi 'nothing merges without' && grep -A 4 -i '\*\*GitHub auto\*\*' "$M" | grep -q 'DevAgent' || fail 'the README does not say what GitHub auto is for'
+ga | grep -qi 'nothing merges without' && ga | grep -q 'DevAgent' || fail 'the README does not say what GitHub auto is for'
 ! grep -qi 'GitHub team' "$H" "$M" || fail 'the help card or the README names GitHub team (FB-1 C1: retired)'
 for m in 'local auto' 'GitHub auto' 'GitHub manual'; do grep -qi "\*\*$m\*\*" "$H" || fail "the help card does not name $m"
   l=$(grep -i "\*\*$m\*\*" "$H" | head -n 1); printf '%s\n' "$l" | grep -qE '/vid:vid-(init|develop|plan|run)' || fail "the help card's $m line names no verb that starts it"

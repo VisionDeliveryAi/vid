@@ -10,21 +10,47 @@ The product is the smallest useful one, the same as in the local auto lab: a sin
 |---|---|
 | `seed.md` | The paragraph you paste when ViD asks what you want to build, and why it is this small |
 | `answers.md` | The answer for every sitting of the spec, in order, each under ViD's own question. They were recorded in a run of this product in local auto mode; the spec is written the same way in every mode. Its last section gives the form of the answers the rest of the tutorial needs |
-| This file, below | The job note that ViD prints for the dev side when the run starts, read line by line. The same note ships with ViD as an example, `devagent/job-note.example` |
+| This file, below | The DevAgent's line on the registry issue, which ViD writes when the run starts, read part by part; and the job note of a project that names no DevAgents, read line by line. Examples of both ship with ViD: `devagent/manifest.example` and `devagent/job-note.example` |
 
 There is no code here and no design. In this mode ViD's dev side writes the code; for this product you tell ViD you bring no design, and the page is built plain.
 
 ## Before you start
 
-- Claude Code, signed in, with ViD installed. The `claude` command must also be on your path and signed in: the dev side's agents are Claude Code sessions with no window.
+- Claude Code, signed in, with ViD installed. By default the dev side's agents run in a Claude Code conversation of its own; with the command line, the other choice, they are sessions with no window, and the `claude` command must also be on your path and signed in.
 - git, and the GitHub command line, `gh`, signed in to an account where you may create two private repositories.
 - Docker, installed and running: the dev side will not start without it, and normally runs the tests in it.
 - A browser installed on the machine, for the walk of the test site.
 - On a PC: WSL2, with Docker Desktop's WSL2 integration switched on. Everything is done inside it.
 
-## The job note, line by line
+## The registry line, part by part
 
-When the run starts, ViD prints the job note filled in for your project, says where to save it, and prints how to start the dev side. You save what ViD printed. A job note looks like this:
+At the plan's setup you name the DevAgents: for this lab, one, `jobdigest-search-a`, the default. When the run starts, ViD writes them on one issue of the code repository, `ViD: the DevAgent registry`, and prints each DevAgent's start line by name. You save nothing: the dev side reads its line on the issue at every pass, and nobody edits it by hand. For this lab the issue's body reads:
+
+```
+vid: registry
+labels-prefix:
+devagent-form: 1
+devagent: jobdigest-search-a | token: jobdigest-search-a | engineer: your-account | stage | time-limit: 86400 | agent-time-limit: 10800 | agent-turn-limit: 500
+```
+
+| Part | Its key | What it is | Where its value comes from |
+|---|---|---|---|
+| 1 | `vid: registry` | The issue's first line, by which the dev side finds it | ViD |
+| 2 | `labels-prefix:` | A prefix for the labels ViD puts on its issues. It may be empty | The plan's setup. Empty unless you gave a prefix |
+| 3 | `devagent-form:` | The form of the body, which a dev side too old for it refuses | ViD |
+| 4 | `devagent:` | The DevAgent's name | Your answer to the plan's setup |
+| 5 | `token:` | The name made safe for labels and marks: its label is `dev-<token>`, its claims `vid: claimed <token>` | ViD, from the name, shown to you at the setup |
+| 6 | `engineer:` | The GitHub account of the person who keeps it running | Your answer; you, by default |
+| 7 | `stage` | Present for the one DevAgent that does the stage work: the stage runs, the reviews and the deploys | Your answer |
+| 8 | `time-limit:` | The dev side stops itself after this many seconds. 86400 is one day | A default, which you may change at the setup |
+| 9 | `agent-time-limit:` | One agent is stopped after this many seconds. 10800 is three hours | A default, generous on purpose |
+| 10 | `agent-turn-limit:` | One agent ends after this many turns | A default, which you may change at the setup |
+
+A `model:` part, and `deploy: local`, appear only when the setup gave them; with no `model:`, every agent runs on the dev side's own default. Once the DevAgent has declared itself, a line `bare-marks: …` appears under `devagent-form:`: ViD's own bookkeeping. A change is a new answer to the setup's DevAgents question: a new agent limit or model reaches the agents started after, and a new `time-limit:` needs the dev side started again. The example that ships with ViD, `devagent/manifest.example`, shows two DevAgents.
+
+## The job note, for a project that names no DevAgents
+
+When the plan's setup names no DevAgents, ViD prints a job note filled in for your project instead, says where to save it, and prints how to start the dev side. You save what ViD printed. A job note looks like this:
 
 ```
 repo: your-account/jobdigest-search
@@ -48,7 +74,7 @@ model: claude-opus-5-5
 
 The numbers here are the defaults ViD prints. An example that ships with ViD, `devagent/job-note.example`, has a comment on each line and smaller numbers. Lines that begin with `#` are comments, and the dev side reads only the lines of the form `key: value`.
 
-**About the agent limit.** It is generous on purpose. An agent stopped at its limit is replaced once; if the second is stopped too, the dev side leaves the ticket and does not take it up again by itself. So a low limit costs a ticket, not a restart. What is recorded about the loop's own limit: in a recorded run a loop with a four-hour limit stopped at that limit with work still to do. When the loop stops, the stop is said on GitHub and in ViD's session, and the next start picks up from the records; a run that ViD asked for while the loop was down is not made until then.
+**About the agent limit,** on the registry line or in a job note. It is generous on purpose. An agent stopped at its limit is replaced once; if the second is stopped too, the dev side leaves the ticket and does not take it up again by itself. So a low limit costs a ticket, not a restart. What is recorded about the loop's own limit: in a recorded run a loop with a four-hour limit stopped at that limit with work still to do. When the loop stops, the stop is said on GitHub and in ViD's session, and the next start picks up from the records; a run that ViD asked for while the loop was down is not made until then.
 
 ## How to use the answers
 

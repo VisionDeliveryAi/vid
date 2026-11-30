@@ -529,6 +529,8 @@ What comes to you, and stays until you answer it:
 
 **A ticket your team finished and you accepted outside ViD** is recorded in your words, `/vid:vid-accept-step <ticket> <commit of main> accepted "<your words>"`; ViD posts nothing, and its step's close is owed as any.
 
+**The engineers.** An engineer on your team may watch the work from a watch folder of their own, with `/vid:vid-watch` and the DevAgent console beside their chat; in GitHub manual the console has no DevAgent tab. Once you have set up their `watcher:` lines at the plan's setup, their findings come to My to do as `watch:<n>` items. An architecture question your team posts, `Question: architecture —`, is yours alone, engineers or not, and that ticket is not accepted until you answer it.
+
 While a call runs, its parts show above the panel's sections, as they happen. There is nothing to pause or to continue: nothing goes out but what a move you name sends, and nothing is read or decided between your calls. Call `/vid:vid-next` whenever you want ViD to read what your team has sent.
 
 A session can be closed or lost without harm. ViD keeps its lock and its records in its own state repository, and each call restores them.
