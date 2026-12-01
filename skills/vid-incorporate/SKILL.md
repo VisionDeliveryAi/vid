@@ -35,6 +35,15 @@ In GitHub auto it may also be a GitHub link, a file at a commit or a pull reques
 a file: pass each to `check` with its own `--record`, and each new decision line's `why:` holds the one it rests on. In GitHub manual never call `record-read` and never
 read a file of the team's repositories: the record is the owner's copy, a path, nothing else.
 
+**A hub file is a record in every mode** (ECOSYSTEM EC-3.5): a file of the hub the `vid-ecosystem` block's `ecosystem:`
+names, at a commit. It is the stated exception to "never read a file of the team's repositories": the hub is the
+ecosystem owner's repository, not a team's (decision D-G). Its cite is its blob link at that commit:
+`sh checks/incorporate.sh cite https://github.com/<hub>/blob/<40 hex>/<path>` prints the link, and refuses a branch
+link, another repository or a commit the mirror does not hold. Read the file from the mirror, never from GitHub:
+`git --git-dir=.vid/hub.git show <commit>:<path>` in both GitHub modes, `git -C <clone> show <commit>:<path>` in develop
+(the clone `.vid/ecosystem`'s `clone:` names). For a `hub-pending <main12> <path>` item the commit is the one its
+`pending` record of `.vid/hub/log` cites (its last field: the main, or for a deleted file main's last commit holding it).
+
 **The owner's words** say what the record is and what to take. Keep them verbatim: they go into the draft's `--why`
 (GitHub auto, GitHub manual) or each commit's `Owner: "<words>"` trailer (develop). The owner asked for the
 incorporation, so every incorporation waits for their yes, technical or not.
@@ -85,6 +94,13 @@ decisions, PRD) and its counts; the rows' lines (their changes and their `left:`
   the source, `(/vid incorporate)`, the answers block with the owner's answer, the items in the PRD's grammar, the
   wording lens, the whole-set review in delta mode and its findings record, and the placement in STAGES.md a new
   pilot feature needs. Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running. A record that changes no promise appends nothing to the PRD.
+- **A pin added or moved** (a `consumes:` line of the `vid-ecosystem` block, EC-2.3, EC-10.1) is an architecture change,
+  the owner's: ARCHITECTURE.md and DECISIONS.md change in the same landing. The decision line's `applies-to:` names the
+  rows and requirements the pin bears on; its text names the `via` seams (a seam id is no label). Each seam row the
+  `via` names is amended in the same amendment: its purpose names the interface and version it now carries (`<id>
+  v<n>`, or `outside/<name>`), its `probe:` back to `owed` (or `unreachable-risk(credentials not-yet)` where the row's
+  `credentials:` is `not-yet`), unpaid until the next staging pass. A row left naming the old version is an `eco-seam`
+  line at the next read.
 - **The check.** Before the map is shown, and again before each landing:
   `sh checks/incorporate.sh check <map> --record <cite> [--record <cite>…] [--base <commit>] [--text]`. It refuses,
   naming each place, when a change is not on the map (DECISIONS.md by D-id, INVENTORY.md by row id, PRD.md by REQ id,
@@ -110,6 +126,10 @@ CHANGED, ORPHANED and UNCHANGED; and ratifies with its own questions, never one 
 - Under tickets (GitHub auto and GitHub manual) and before the code skeleton, append mode stops after the
   ratification as it says: the rows are written `owed: spec-only — ticket` (or `— first stage`, or the owed form the
   inventory routes a row to, such as a deploy gate's), nothing materialised or run in ViD's repository.
+- In develop, which has no planner, a pin added or moved that names a package brings its row here (EC-11): one row per
+  consumed package, asserting that the release installed of `<package>` is at least `<lowest release>`, in the
+  schema's form, `owed: spec-only — ticket`, `| origin: plan pin <package>` last; a package with a row gets none, a
+  moved lowest release amends that row's text, a removed pin retires it. In the ticket modes the planner adds it.
 - Append mode's own PRD records (its findings, and an open question it routes to the owner) are its own appends, not a
   promise the record changes: each gets a `PRD.md` change line on the map, by its id where it has one.
 
@@ -154,6 +174,14 @@ ticket-mode branch says it (no plan block: no `--plan`, placing the rows is `/vi
 `sh checks/land.sh draft --review <file> --why "/vid incorporate: <the owner's words>" --map <file>`. Nothing is
 posted to GitHub; the change's `spec` lines show with it. The hand-back names the draft, and /vid:vid-next, where the
 change waits as pending once landed.
+
+### A hub file landed
+
+When the record was a `hub-pending` item, its landing closes it, in every mode, once the amendment lands (develop:
+after its commits; GitHub auto and GitHub manual: once the door lands the draft on the owner's yes):
+`sh checks/ecosystem.sh judged <main12> --answered <path>`, the main and path of the item. In the ticket modes
+vid-replan then re-plans what the change leaves. Leaving an item instead takes the owner's own words, recorded with it:
+`sh checks/ecosystem.sh judged <main12> --drop <path> "<the owner's words>"`.
 
 ## 6. Hand back
 

@@ -120,6 +120,10 @@
 #   (0 to it with STAGE-0, v0.26.10.8 R2)
 #   (RUN-STATE's `stage:`; checks/stages.sh scope) — started or not, with
 #   no exception for a pull-forward — `refused … by=stage`.
+#   ECOSYSTEM (EC-4.3): in develop and GitHub auto a new step is then refused while one of its stage's `outside:` lines
+#   (STAGES.md) is unmet, `refused … by=outside`, its words checks/ecosystem.sh status's — `<step> waits on the hub: <id> v<n> not
+#   published (hub <main12>)` or `gate <system>/<id> not met (hub <main12>)`; a status that cannot be read refuses too. With no
+#   `outside:` line in STAGES.md ecosystem.sh is never run. In GitHub manual no hold: the publish warning `outside` (warnings).
 #   map [--all]        the currency map checks/evidence.sh reads (`<row>
 #                      <step> <paths>`): the block's rows, and every row that
 #                      ever belonged to a started step (rebuilt from
@@ -292,7 +296,7 @@
 #   or a known limit) is as it was.
 # GM-4 K9 (J2) — the publish warnings, one helper:
 #   warnings <step>…   read only, at the top of ViD's repository, in both GitHub modes: for each step named, in that order, the
-#                      lines GM M12 requires, `warning publish <step> <limit|stage-ahead|not-taken> <the numbers> <the risk>`
+#                      lines GM M12 requires, `warning publish <step> <limit|stage-ahead|not-taken|outside> <the numbers> <the risk>`
 #                      tab-separated, in next.sh's form and with its predicates, moved here: limit, the open tickets of the
 #                      read (.vid/round/read's `ticket` lines OPEN; with none, GitHub auto's read, the published tickets its
 #                      `issue` lines hold open) and this one over .vid/tw/settings' open-tickets:;
@@ -301,7 +305,9 @@
 #                      stage's tests not accepted (accepted, accepted by ruling, owed or paid; held is not) counted;
 #                      not-taken, the published tickets open 7 days after their creation with no `vid: claimed` comment,
 #                      assignee or sub-issue, none of it unread. Exit 0, no line when none is due; 1 a step the plan lacks
-#                      or a read that failed, no line. It records and posts nothing. In GitHub auto `start` keeps its own holds
+#                      or a read that failed, no line. It records and posts nothing. In GitHub auto `start` keeps its own holds.
+#                      ECOSYSTEM (EC-4.3), in GitHub manual alone: outside, the step's stage has an unmet `outside:` line (its
+#                      ecosystem.sh status lines, `; `-joined, as the numbers), asked only when STAGES.md holds such a line
 #   canon              stdin's plan block in the admission's canonical form (runs of space one space, each step's rows a
 #                      sorted set): planner.sh's ratified compares the block to the newest recorded plan through it.
 # Usage: sh checks/plan.sh gate | home-of | home --brief <f> | check | change <what> "<why>" [--trigger … --expect … ] [--not-needed-by <ids> "<why>"] | strategy <s> --by owner --words "<…>" | start <id> | admit --brief <f> | map [--all] | charged | base <id> | parse [<file>] | redstamp --staged | skeleton | guard --paths - | run-start | warnings <step>… | admit <step>
@@ -547,7 +553,7 @@ budget() {
   echo "$_b"
 }
 # v0.9.6.2 (3.4, R4): an admission refusal is recorded at the home —
-# `refused phase=admission by=<dirty-currency|rule-B|rule-A|unrecorded-plan|no-step|rows-not-of-step|stage> attempt=<UTC time plus 4 hex> step=<id>`
+# `refused phase=admission by=<dirty-currency|rule-B|rule-A|unrecorded-plan|no-step|rows-not-of-step|stage|outside> attempt=<UTC time plus 4 hex> step=<id>`
 refused_ev() {
   [ -z "${DRY:-}" ] || return 0   # GM-4 K1 (J3): admit's dry admission records no refusal
   mkdir -p "$H/.vid" 2>/dev/null || return 0
@@ -724,6 +730,10 @@ rules() {
   fi
   return 0
 }
+# EC-4.3 (ECOSYSTEM): eco_unmet <step>, the step's stage's unmet `outside:` lines (checks/ecosystem.sh status at the home, `unmet `
+# cut off), nothing when STAGES.md holds no `outside:` line (ecosystem.sh not run); non-zero when the status cannot be read
+eco_unmet() { grep -qE '^[[:space:]]*outside:' "$H/STAGES.md" 2>/dev/null || return 0
+  ( cd "$H" && sh "${LIBF%/lib.sh}/ecosystem.sh" status "$1" ) > "$TMPD/eco" 2> "$TMPD/eco.e" || return 1; sed -n 's/^unmet //p' "$TMPD/eco"; }
 # admit_step <step> <tree-ish>: the admission (start, admit)
 admit_step() {
   _s=$1; _at=$2; _nh=''
@@ -768,6 +778,9 @@ admit_step() {
     # v0.26.10.24 (R4): `start` on a started step is recorded, outside ticket mode, for the commit guard
     if [ "${RESUMING:-}" = yes ] && ! tickets_mode; then printf 'step-resumed step=%s plan=%s at=%s\n' "$_s" "$PLANHASH" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >> "$H/.vid/metrics-events"; fi
     echo "ViD plan: $_s already started — admitted (a started step is never refused again)"; return 0; fi
+  # EC-4.3 (ECOSYSTEM): in develop and GitHub auto, an unmet outside: line of the step's stage holds it (GitHub manual: a warning)
+  if [ -z "$_nh" ]; then _eu=$(eco_unmet "$_s") || { echo "ViD plan: refused — the hub's hold cannot be read (checks/ecosystem.sh status $_s): $(head -n 1 "$TMPD/eco.e")" >&2; refused_ev outside "$_s"; return 1; }
+    if [ -n "$_eu" ]; then echo "ViD plan: refused — $_s waits on the hub: $(printf '%s\n' "$_eu" | paste -sd ';' - | sed 's/;/; /g'). A step of a stage whose outside: line is unmet starts once the hub has it, read again." >&2; refused_ev outside "$_s"; return 1; fi; fi
   _bf=$(strat)
   # v0.9.7.2 (3.5, R7): the graded gate — every admission of a new step under breadth first, a split of charged rows too
   if [ -z "$_nh" ] && [ "$_bf" = breadth-first ]; then graded_gate "$_s" || return 1; fi
@@ -1014,6 +1027,9 @@ warnings_() { (
     if [ -f "$RDF" ]; then awk -F'\t' -v OFS='\t' '$1 == "unread" { print "U", $2, $3 } $1 == "issue" { print "ISS", $2, $3, $4 } $1 == "sub" { print "SUB", $2 }' "$RDF"
       awk -F'\t' '$1 == "ticket" { print $2 "\t" $3 "\t" $4 "\t" $5 }' "$RDF" | while IFS="$TB" read -r n s a c; do printf 'TK\t%s\t%s\t%s\t%s\n' "$n" "$s" "$a" "$(epoch "$c")"; done; fi
     for _ws; do printf 'WANT\t%s\n' "$_ws"; done
+    # EC-4.3 (ECOSYSTEM): in GitHub manual, each step's unmet outside: lines (ecosystem.sh status), asked only when STAGES.md holds one
+    if manual && grep -qE '^[[:space:]]*outside:' STAGES.md 2> /dev/null; then for _ws; do sh "$HERE/ecosystem.sh" status "$_ws" > "$WD/eco" || exit 1
+      [ ! -s "$WD/eco" ] || printf 'OUT\t%s\t%s\n' "$_ws" "$(sed -n 's/^unmet //p' "$WD/eco" | paste -sd ';' - | sed 's/;/; /g')"; done; fi
   } > "$WD/f"
   awk -F'\t' -v OFS='\t' '
     function num(s) { return s ~ /^[0-9]+$/ }
@@ -1028,7 +1044,7 @@ warnings_() { (
     $1 == "U" { UN[$2, $3] = 1; UP[$2] = 1; next }
     $1 == "ISS" { IH[$2] = $4; ISO[$2] = 1; next } $1 == "SUB" { HASSUB[$2] = 1; next }
     $1 == "TK" { TKS[$2] = $3; TKA[$2] = $4; TKE[$2] = $5; HTK = 1; if ($3 == "OPEN") OPEN++; next }
-    $1 == "WANT" { WO[++nw] = $2; next }
+    $1 == "WANT" { WO[++nw] = $2; next } $1 == "OUT" { OUT[$2] = $3; next }
     END {
       # the tests: rows of kind row, class planned, moved or owed, not a known limit by its handed state
       for (i = 1; i <= nr; i++) { r = RO[i]; if (RK[r] == "row" && RC[r] ~ /^(planned|moved|owed)$/ && ST[r] != "known-limit") TEST[r] = 1 }
@@ -1046,7 +1062,8 @@ warnings_() { (
         if (LIM != "" && OPEN + 1 > LIM + 0) print "warning", "publish", s, "limit", (OPEN + 0) " open tickets, " (OPEN + 1) " with this one, over open-tickets: " LIM, "work spread, the plan fixed early"
         g = PSTG[s]
         if (lo != "" && g != "" && g + 0 > lo + 0) { c = 0; for (r in TEST) if (RG[r] == lo && !acc(ST[r])) c++; print "warning", "publish", s, "stage-ahead", "stage " g ", ahead of stage " lo ", the lowest active stage, whose " c " tests are not yet accepted", "half-built work in a release, lost learning" }
-        if (nst) print "warning", "publish", s, "not-taken", nst " published tickets not taken 7 days after their creation: " st, "a stale ticket" } }' "$WD/f"
+        if (nst) print "warning", "publish", s, "not-taken", nst " published tickets not taken 7 days after their creation: " st, "a stale ticket"
+        if (s in OUT) print "warning", "publish", s, "outside", OUT[s], "work built before another system has what it needs" } }' "$WD/f"
 ) }
 # GM-4 K1 (J3): admit_dry <step>, read only — whether the step may start, as `start` would judge it now (the gate, then the
 # admission, DRY: no start, no refusal, nothing else recorded; git's index never refreshed), one line `admit <step> ok|held

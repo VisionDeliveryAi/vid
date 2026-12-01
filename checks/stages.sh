@@ -8,6 +8,9 @@
 #   split: REQ-x[ REQ-y …] -> STAGE-<n>             requirements a split feature puts in another stage
 #   row: <ROW|RULE|DIF|EXC|SUP>-x -> STAGE-<n>       a row placed (a ROW whose items span stages; a census row later)
 #   needs: FEAT-a needs FEAT-b — <source>          an ordering edge, with its source
+#   outside: STAGE-<n> needs <id> v<n> published — <cite>   EC-4.1 (ECOSYSTEM): a stage held until a version of another
+#   outside: STAGE-<n> needs gate <system>/<id> met — <cite>  system's interface is published, or its gate met, on the
+#                                                  hub (checks/ecosystem.sh status); the court reads its form and its stage
 #   rules: by-origin                               0.26.10.29.4 (phase 4 R2): at most once; a census row is placed by
 #                                                  its origin: (below). vid-stage writes it only while no stage is
 #                                                  closed or deployed; without it, the reading before it
@@ -181,6 +184,7 @@ resolve() {
         # 0.26.10.29.4 (phase 4 R2): census rows placed by their origin
         if (t ~ /^rules:/) { x = t; sub(/^rules:[ \t]*/, "", x); if (x != "by-origin") { err("rules: line does not parse (rules: by-origin): \047" t "\047"); continue }
           if (BYO) { err("rules: by-origin is declared twice"); continue } BYO = 1; continue }
+        if (t ~ /^outside:/) continue   # EC-4.1 (ECOSYSTEM): judged after resolve, by the parser of ecosystem.sh (check)
         err("line does not parse: \047" t "\047") }
       LO = (0 in SD) ? 0 : 1
       for (s = LO; s <= K; s++) if (!(s in SD)) err("no STAGE-" s ": stages run " LO ".." K ", once each")
@@ -295,6 +299,12 @@ case "$CMD" in
     load "$_cw"
     [ "$HASST" = yes ] || exit 0
     resolve
+    # EC-4.1 (ECOSYSTEM): an outside: line, `outside: STAGE-n needs <id> v<n> published — <cite>` or `outside: STAGE-n needs gate
+    # <system>/<id> met — <cite>`, by its form and on a stage the block holds — ecosystem.sh's parser, one refusal a bad line
+    if grep -q '^[[:space:]]*outside:' "$T/stages"; then
+      if [ -f "$HERE/ecosystem.sh" ]; then sh "$HERE/ecosystem.sh" parse outside "$T/STAGES.md" 2>&1 | awk -v p="unread $T/STAGES.md:" 'index($0, p) == 1 { print "err STAGES.md:" substr($0, length(p) + 1) }' >> "$T/table"
+      else echo 'err an outside: line is read by checks/ecosystem.sh, which is not in checks/' >> "$T/table"; fi
+    fi
     # v0.26.10.8 (R2): stage 0 is offered at init's cut only — its line comes and goes only with STAGES.md itself
     if [ "$_cw" = index ] && src head STAGES.md "$T/STAGES.head"; then
       H0=no; I0=no; has0 "$T/STAGES.head" && H0=yes; has0 "$T/STAGES.md" && I0=yes

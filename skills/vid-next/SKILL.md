@@ -28,7 +28,10 @@ The call's order, nothing more: every tier, warning, count, check and every move
      - Invoke the `vid-grade` skill (the Skill tool): the grade asks' lines those printed;
      - `sh "${CLAUDE_PLUGIN_ROOT}/checks/round.sh" asks`: the owed asks, okays and stage close, the step's close among them, each said as its skill says.
 3. **Read.** Invoke the `vid-read` skill.
-4. **Triggers, warnings, moves.** Invoke the `vid-triggers` skill.
+4. **Triggers, warnings, moves.** Invoke the `vid-triggers` skill. In a system of an ecosystem its lines hold the hub's too (ECOSYSTEM
+   EC-3.7): `context hub-changed` and `context hub-proposal` are judged at this call, each by the command its line names
+   (`ecosystem.sh judged`, `judged-pr`), shown at every call until judged, and `context hub-baseline` is said once; `hub-pending`,
+   `eco-due`, `eco-index`, `eco-provides` and `eco-seam` are triggers in their tiers.
 5. **Show.** The lines as `next.sh triggers --short` printed them. With no move named, `sh "${CLAUDE_PLUGIN_ROOT}/checks/next-move.sh" call`:
    it keeps what was shown in the owner's queue and prints the re-plan's question when one is due: a `proposal due` line, its yes the
    move it names. No list is said in the chat: the panel has it, once sorted (step 7).

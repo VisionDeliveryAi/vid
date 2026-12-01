@@ -2,7 +2,9 @@
 # Purpose: ViD's round (v0.26.10.25.1 R4, R5, R10): what the run manager does that needs no judgement, so a long session spends almost nothing
 # while nothing is new. It reads no code, runs nothing and starts no agent. The session, skills/vid-run, does what does need judgement.
 #   wait   R3's read each VID_WAIT_TICK seconds (60), with no model. Prints `new` as soon as something is new from the dev side, or `timeout` after
-#          VID_WAIT_MAX seconds (540); either way it renews the lock. ViD's own posts never end a wait.
+#          VID_WAIT_MAX seconds (540); either way it renews the lock. ViD's own posts never end a wait. ECOSYSTEM (EC-3.2, EC-4.4): in a project
+#          in an ecosystem (a vid-ecosystem block, or .vid/ecosystem) each tick also makes one GET on the hub, its main (github.sh hub-list
+#          --main), which joins the signature, so a hub merge ends a wait `new`; the hub is never read further there.
 #   step   renews the lock; reads; fetches if anything is new; stops on an open ticket issue the log does not hold; records each merge, closes its
 #          ticket's issue, and writes the interim `closed <step>` when it was the step's last open ticket; withdraws a ticket closed outside ViD
 #          (`closed-outside <n> …`, 8.1b R1) and reopens a closed step a reopened ticket reaches (`step-reopened <s> #<n>`, or `closed-stage-rows
@@ -15,6 +17,12 @@
 #          can start) or `idle`, and `progress:`. FB-1 B5: in GitHub auto, `retry spec-publish <12>` in place of both while
 #          .vid/tw/spec-owed holds a folder publish left unfinished. FB-7 D2: so too `retry tickets`, while .vid/round/retry-tickets
 #          stands (a ticket was refused for a file being written; next clears it) and the writer's gate is open.
+#          ECOSYSTEM (EC-3.1, EC-3.7, EC-4.4), in a project in an ecosystem: the hub's read (checks/ecosystem.sh read) right after the code
+#          repository's, then the signature, the fetch and the watch's lines; its lines kept in .vid/round/eco; `hub-changed <main>` and
+#          `hub-proposal #<n> <head12>` printed as main-changed is, at every step while unjudged, `hub-baseline <main12>` as the read gives it,
+#          and each standing line (hub-pending, eco-due, eco-index, eco-provides, eco-seam, unread) once, when the read before lacked it; the
+#          hub's main in the signature (a hub move alone fetches no results); a step refused while its stage has an unmet `outside:` line
+#          (ecosystem.sh status) is work left, so no `nothing-left` while a step waits on the hub. With neither, no ecosystem.sh, no hub call.
 #   next   renews the lock; nothing if the run is stopped, which a recorded pause is; the export (0.26.10.29.5, DP-1 R2: before the owed asks),
 #          then with layout: one its publish into the code repository's folder (GM-4 K13, github.sh spec-publish; FB-1 B5: a failed
 #          GitHub call there `failed spec-publish <12>: …`, recorded under no key);
@@ -27,6 +35,8 @@
 #          was, names the failure and exits 1. It prints nothing when the read succeeds, and writes nothing under .vid/ but .vid/round/
 #          (FB-4 B1: in GitHub manual with layout: one, the folder's names and ids among it, github.sh spec-folder; that one failing is said and stops nothing)
 #          (FB-3 D2: and its part in .vid/face, where a call named its parts; the read done, the next part, for next.sh triggers writes nothing).
+#          ECOSYSTEM (EC-3.1): then, in a project in an ecosystem, the hub's read (step's), its lines in .vid/round/eco for next.sh triggers; one
+#          that fails is said on stderr and stops nothing.
 #   asks   (GM-4 E5) next's first part alone: renews the lock, reads, the export, then the owed asks, okays and stage close; next calls it,
 #          so GitHub auto is unchanged (a stage close ends next there). In GitHub manual no export (a write to the spec repository, done only
 #          inside a move the owner names, GM-2 T1); the owed asks, okays and stage close as in GitHub auto (GM-4 K11: the stage's too).
@@ -78,7 +88,8 @@
 # An error names its step and exits 1; a lost lock prints `lock-lost` and exits 3; an open ticket the log does not hold prints `stop stray …` and exits 4, in step and in next, and nothing more is written.
 # `stand-in: on` in .vid/tw/settings, off by default and never written by ViD: a held row with only its evidence missing is accepted, a held weak
 # test ruled a known limit, each --by stand-in, a line in .vid/tw/stood-in-answers.txt. A held product failure waits, switch or no switch.
-# Settings: ticket-hours: (8), quiet-hours: (1), open-tickets:. Records: .vid/decide/merged-prs, refused, flags, accepted-log, saved; .vid/round/, not.
+# Settings: ticket-hours: (8), quiet-hours: (1), open-tickets:. Records: .vid/decide/merged-prs, refused, flags, accepted-log, saved; .vid/round/, not
+# (ECOSYSTEM: .vid/round/eco, the hub read's lines, and .vid/round/hub-tick, the hub main the signature holds, among it).
 # serves: tickets (0.26.10.28.4, M9)
 set -u
 LC_ALL=C; export LC_ALL
@@ -115,6 +126,21 @@ rd_() { RB=${1:-}; ! manual || RB=--bodies; gh_ round-read $RB > "$L/rd" 2> "$L/
 # fails is said and stops nothing
 folder_() { manual && [ "$(skey layout)" = one ] || return 0; gh_ spec-folder > /dev/null 2> "$L/fe" || echo "ViD round: the folder's read failed, and the call goes on without it: $(tail -n 1 "$L/fe")" >&2; }
 read_() { rd_ "$@" || fail round-read "$(tail -n 1 "$L/e")"; }
+# EC-3.1, EC-3.7 (ECOSYSTEM): hub_, the hub's read (checks/ecosystem.sh read) in step and read, after the code repository's and never
+# inside rd_, which the wait's tick runs; only in a project in an ecosystem (lib.sh econ), else no call at all. Its lines kept whole in
+# .vid/round/eco (next.sh triggers reads them; HR set); the standing lines a read before it lacked in $L/eco-new. One that fails is said
+# on stderr and stops nothing, .vid/round/eco as it was. EC-4.4: the main it read (.vid/hub/seen's), or, when it fails, the main
+# the tick's GET lists, in .vid/round/hub-tick, the signature's one source in step and wait alike
+HR=''; hub_() { econ || return 0; [ -f "$L/eco" ] && cp "$L/eco" "$L/eco-was" || : > "$L/eco-was"
+  sh "$HERE/ecosystem.sh" read > "$L/eh" 2> "$L/ee" || { echo "ViD round: the hub's read failed, and the call goes on without it: $(tail -n 1 "$L/ee")" >&2; htick_; return 0; }
+  awk -F'\t' '$1 == "main" { print $2; exit }' .vid/hub/seen > "$L/hub-tick" 2> /dev/null || : > "$L/hub-tick"
+  put "$L/eco" < "$L/eh" || exit 1; HR=1
+  grep -E '^(hub-pending|eco-due|eco-index|eco-provides|eco-seam|unread)( |$)' "$L/eh" | while IFS= read -r l; do grep -qxF -- "$l" "$L/eco-was" || printf '%s\n' "$l"; done > "$L/eco-new" || :; }
+# EC-4.4: hsig_, the hub's main in the signature, so a hub merge wakes a waiting run: .vid/round/hub-tick, which the step's read and
+# the wait's tick both write (htick_, github.sh hub-list --main, one GET; one that fails keeps the last main), else .vid/hub/seen's main;
+# with no ecosystem, no line
+hsig_() { econ || return 0; m=$(cat "$L/hub-tick" 2>/dev/null); [ -n "$m" ] || m=$(awk -F'\t' '$1 == "main" { print $2; exit }' .vid/hub/seen 2>/dev/null); [ -z "$m" ] || echo "hub $m"; }
+htick_() { econ || return 0; gh_ hub-list --main 2> /dev/null | awk -F'\t' '$1 == "main" { print $2; exit }' > "$L/hub-tick.n"; if [ -s "$L/hub-tick.n" ]; then mv "$L/hub-tick.n" "$L/hub-tick"; else rm -f "$L/hub-tick.n"; fi; }
 # EW-4.7: bsync_, github.sh board-sync while a watcher: line stands: its line (`board #<n> made|edited`), a failure one line that stops nothing
 bsync_() { grep -q '^watcher:' .vid/tw/settings 2>/dev/null || return 0; gh_ board-sync 2> "$L/be" || echo "board unwritten — $(tail -n 1 "$L/be")"; }
 # EW-4.1, EW-4.2, EW-4.6 (ENGINEERS-WATCH): wsay_, from the read and .vid/round/watch, the lines vid-run and vid-next tell the owner at once:
@@ -131,7 +157,7 @@ wsay_() { [ -f "$L/watch" ] || [ -f "$L/watch-unread" ] || return 0; touch "$L/w
 # what is new from the dev side: unanswered asks, unrecorded merges, blocked questions
 # GM-4 E1: in GitHub manual (MA) the asks are the tickets', `ask #<n> <commit>` (lib.sh tasks_; FB-5 B1.4: on a step's own pull request too); a merge in unit-merges
 # is recorded (E4)
-sig_() { { [ -z "$(man_)" ] || tasks_ "$L/read" | awk -F'\t' '{ print "ask #" $1, $2, $3 }'; }; pubs_; awk -F'\t' -v M="$D/merged-prs" -v U="$D/unit-merges" -v MA="$(man_)" -v PX="$PX" -v W=" $(wdn | tr '\n' ' ') " "$BLKL"'BEGIN { while ((getline l < M) > 0) m[l] = 1; while ((getline l < U) > 0) { split(l, x, "\t"); m[x[1]] = 1 } } !MA && $1 == "open" && $7 + 0 > $8 + 0 && index(W, " " $3 " ") == 0 { print "ask", $2, $4 } $1 == "merged" && !($2 in m) { print "merged", $2 } $1 == "issue" && blkl($3, PX) != "" { print "question", $2 } $1 == "open" && blkl($6, PX) != "" { print "question", $2 }
+sig_() { hsig_; { [ -z "$(man_)" ] || tasks_ "$L/read" | awk -F'\t' '{ print "ask #" $1, $2, $3 }'; }; pubs_; awk -F'\t' -v M="$D/merged-prs" -v U="$D/unit-merges" -v MA="$(man_)" -v PX="$PX" -v W=" $(wdn | tr '\n' ' ') " "$BLKL"'BEGIN { while ((getline l < M) > 0) m[l] = 1; while ((getline l < U) > 0) { split(l, x, "\t"); m[x[1]] = 1 } } !MA && $1 == "open" && $7 + 0 > $8 + 0 && index(W, " " $3 " ") == 0 { print "ask", $2, $4 } $1 == "merged" && !($2 in m) { print "merged", $2 } $1 == "issue" && blkl($3, PX) != "" { print "question", $2 } $1 == "open" && blkl($6, PX) != "" { print "question", $2 }
   function cnt(h, p,   c, i, n, k) { n = split(h, c, "\001"); for (i = 1; i <= n; i++) if (c[i] ~ p) k++; return k + 0 }
   $1 == "issue" && (index("," $3 ",", RUN) || index("," $3 ",", GRD) || index("," $3 ",", DPL)) { print "reported", $2, cnt($4, "^vid: reported ") }
   $1 == "issue" { q = cnt($4, "^(Question:|[A-Z][A-Z]: [Qq]uestion)"); if (q) print "qs", $2, q } $1 == "open" { q = cnt($10, "^(Question:|[A-Z][A-Z]: [Qq]uestion)"); if (q) print "qs", $2, q }
@@ -454,17 +480,23 @@ rskeep() { cat > "$L/rs" || return 1; skeep now "$NW" || return 1; skeep held "$
 state_() { H=$(held_ | sort -u | paste -sd ' ' -); NW="accepted=$A open=$(open_ | grep -c .)"; rs_edit rskeep || exit 1; }
 # v0.26.10.28.6 (R6): a wait records its start and its limit in .vid/round/wait, and removes it at its end, so the watcher counts it as activity;
 # one a signal ends may leave it, and the watcher reads it as nothing past the limit and its margin
-cmd_wait() { T=${VID_WAIT_TICK:-60}; t0=$(date +%s); M=$((${VID_WAIT_MAX:-540} - t0 + W0)); printf 'start=%s\nmax=%s\n' "$t0" "$M" > "$L/wait" || exit 1; trap 'rm -f "$L/wait"; lock_free "$L/lock"' EXIT; while :; do read_; sig_ > "$L/now"; if ! cmp -s "$L/now" "$L/seen"; then r=new; break; fi; [ $(($(date +%s) - t0 + T)) -le "$M" ] || { r=timeout; break; }; sleep "$T"; done; renew; echo "$r"; }
+cmd_wait() { T=${VID_WAIT_TICK:-60}; t0=$(date +%s); M=$((${VID_WAIT_MAX:-540} - t0 + W0)); printf 'start=%s\nmax=%s\n' "$t0" "$M" > "$L/wait" || exit 1; trap 'rm -f "$L/wait"; lock_free "$L/lock"' EXIT; while :; do read_; htick_; sig_ > "$L/now"; if ! cmp -s "$L/now" "$L/seen"; then r=new; break; fi; [ $(($(date +%s) - t0 + T)) -le "$M" ] || { r=timeout; break; }; sleep "$T"; done; renew; echo "$r"; }
 fetch_() { gh_ results-fetch > /dev/null 2> "$L/e" || fail results-fetch "$(tail -n 1 "$L/e")"; FT=1; }
 # seen_ (FB-7 B7), at a step's end, once its save is made: what is new now kept as seen, and the notes of that same list the last one lacks printed, each once
 seen_() { sig_ | grep -v '^ask ' > "$L/sn" || true; grep '^note ' "$L/sn" | while IFS= read -r l; do grep -qxF -- "$l" "$L/seen" 2>/dev/null || printf '%s\n' "$l"; done > "$L/nt"; [ ! -s "$L/nt" ] || { cat "$L/nt"; DID=1; }
   put "$L/seen" < "$L/sn" || exit 1; }
-cmd_step() { prog on "ViD's own work"; FT=''; renew; read_ --watch; sig_ > "$L/now"; cmp -s "$L/now" "$L/seen" || fetch_; wsay_
+# EC-3.1 (ECOSYSTEM, §13): the step's order — the read, the hub's read, the signature, the fetch, wsay_; csig_, the signature but its hub line
+# against the last step's, so a hub move alone fetches no results
+csig_() { [ -f "$L/seen" ] || return 1; grep -v '^hub ' "$L/now" > "$L/n1" || :; grep -v '^hub ' "$L/seen" > "$L/s1" || :; cmp -s "$L/n1" "$L/s1"; }
+cmd_step() { prog on "ViD's own work"; FT=''; renew; read_ --watch; hub_; sig_ > "$L/now"; csig_ || fetch_; wsay_
   manual || stray   # GM-4 E5: it guards the round's own publishing, which GitHub manual's call does not do
   regsync_; lpass_   # PD §2.2, §2.3: the registry issue first, then the label pass
   manual || bsync_   # EW-4.7: the watch board, after the registry's sync, in GitHub auto (in GitHub manual at the call's read)
   # v0.26.10.28.2 (R4): `main-changed` when the code repository's main differs from the last step's (never at the first), so vid-run runs next
   MN=$(grep '^main ' "$L/now" || true); MS=$(grep '^main ' "$L/seen" 2>/dev/null || true); [ -z "$MN" ] || [ -z "$MS" ] || [ "$MN" = "$MS" ] || { ev "round-main-changed main=${MN#main }"; echo main-changed; DID=1; }
+  # EC-3.7 (ECOSYSTEM): `hub-changed <main>` and `hub-proposal #<n> <head12>`, as main-changed, so vid-run goes on to judge (while unjudged,
+  # every step); `hub-baseline <main12>` as the read says it; each standing line once, when this read has it and the one before did not
+  if [ -n "$HR" ]; then grep -E '^hub-baseline ' "$L/eh" || :; ! grep -E '^(hub-changed|hub-proposal) ' "$L/eh" || DID=1; [ ! -s "$L/eco-new" ] || { cat "$L/eco-new"; DID=1; }; fi
   # an ask, or a ruling or answer made since the last step: rule leaves no comment, so a decided head it touches is decided again (R4,
   # v0.26.10.28.6: only the open pull requests it touches, by their head's rows, their ticket, or the issue or pull request asked on;
   # on results fetched first, and posted only when the decision changed)
@@ -495,7 +527,10 @@ cmd_step() { prog on "ViD's own work"; FT=''; renew; read_ --watch; sig_ > "$L/n
   alarms; state_; gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"; seen_; rm -f .vid/round-errors
   # PD §5: while routing, a step of a lane no DevAgent holds is work left, refused or not
   left=''; KR=''; KS=''; NH=''; ! routing_ || { [ -s "$L/sh" ] || holders_; NH=1; }
-  for s in $(plan_steps); do started "$s" && continue; [ -z "$NH" ] || [ "$(awk -F'\t' -v s="$s" '$1 == s { print $2 }' "$L/sh")" != - ] || { left=1; continue; }; refused "start $s" || left=1; done
+  # EC-4.4 (ECOSYSTEM): and a refused step whose stage has an unmet outside: line (ecosystem.sh status prints `unmet`), so the round never ends
+  # nothing-left while a step waits on the hub; asked only when STAGES.md holds an outside: line (lib.sh ecout)
+  for s in $(plan_steps); do started "$s" && continue; [ -z "$NH" ] || [ "$(awk -F'\t' -v s="$s" '$1 == s { print $2 }' "$L/sh")" != - ] || { left=1; continue; }
+    if refused "start $s"; then ! ecout || ! sh "$HERE/ecosystem.sh" status "$s" 2> /dev/null | grep -q '^unmet ' || left=1; else left=1; fi; done
   # FB-1 B5: in GitHub auto, while .vid/tw/spec-owed holds a folder publish left unfinished (and not refused since), `retry spec-publish
   # <12>` in place of idle and nothing-left, so /vid run goes on to next, which tries it again
   SO=''; if ! manual && [ -s .vid/tw/spec-owed ] && [ "$(skey layout)" = one ]; then SO=$(head -n 1 .vid/tw/spec-owed); X12=$(awk '$1 == "export" { v = $2 } END { print substr(v, 1, 12) }' "$LOG" 2>/dev/null); ! refused "spec-publish $X12" || SO=''; fi
@@ -669,5 +704,5 @@ cmd_accept() { OS=''; OW=''; RS=''; RW=''; TS=''; TL=''; n=''; c=''; k=0; while 
   if [ "$a" != "$b" ] || [ -n "$AP" ]; then echo "decided #$n $h $TL"; weak_ "$D/posted-step-$n-$h" "#$n" "$h"; fi
   if [ "$TL" = 'ticket: accepted' ]; then if [ -z "$PA" ]; then echo "accepted #$n $h"; else cat "$L/rec"; fi; fi; lacks_ "$n" "$C"; DID=1; }
 CMD=${1:-}
-cmd_read() { [ $# -eq 0 ] || { echo 'usage: sh checks/round.sh read' >&2; exit 2; }; prog on 'Reading GitHub'; rd_ || { rneed 'a look at the chat: GitHub could not be read'; sed 's/^/    /' "$L/e" >&2; echo 'ViD round: the read failed (the lines above) — .vid/round/read is as it was' >&2; exit 1; }; ! manual || { wsay_; bsync_; }; folder_; prog on 'Working out what changed'; }
+cmd_read() { [ $# -eq 0 ] || { echo 'usage: sh checks/round.sh read' >&2; exit 2; }; prog on 'Reading GitHub'; rd_ || { rneed 'a look at the chat: GitHub could not be read'; sed 's/^/    /' "$L/e" >&2; echo 'ViD round: the read failed (the lines above) — .vid/round/read is as it was' >&2; exit 1; }; hub_; ! manual || { wsay_; bsync_; }; folder_; prog on 'Working out what changed'; }
 case $CMD in wait) cmd_wait ;; step) cmd_step ;; next) cmd_next ;; asks) cmd_asks ;; accept) shift; cmd_accept "$@" ;; read) shift; cmd_read "$@" ;; *) echo 'usage: sh checks/round.sh wait|step|next|asks|accept <ticket> [<commit>]|accept <ticket> <commit> --outside "<words>"|accept --rows "<ids>" --outside "<words>"|accept --tickets "<n>[@<commit>] …" --outside "<words>"|read' >&2; exit 2 ;; esac

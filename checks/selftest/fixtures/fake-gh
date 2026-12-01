@@ -68,6 +68,19 @@
 # `issue view` and `pr view` with --json (closingIssuesReferences among the fields), and the REST GETs of repos/<repo>/issues?labels=
 # <l>&state=open|closed|all&per_page=<k> (never cut by a limit, never lagged), of an issue or pull request (repos/<repo>/issues/<n>) and
 # of its comments (repos/<repo>/issues/<n>/comments, a pull request's too, as GitHub serves them).
+# ECOSYSTEM (EC-3, EC-6, EC-8): a repository the fake made (repos/<owner%name>/ holding `remote`, the path of its bare repository),
+# or one a fixture lays out the same way (fixtures/eco-hub.sh's hub), is served whole when a call names it (--repo or -R
+# <owner/name>, or an api path repos/<owner/name>/…; never repo view, create or clone): its issues, pull requests, comments, counter
+# and git data in its own folder as the code repository's are in $FAKEGH, the call log and the write log still $FAKEGH's. Each such
+# call first sets refs/pull/<n>/head of its bare repository to each open pull request's branch, as GitHub keeps them; `pr create`
+# makes refs/pull/<n>/head; `pr merge <n> --merge --match-head-commit <sha> [--admin]` (--admin taken and ignored) makes the
+# merge commit and moves the bare repository's main by a fetch, not a push, so the write log holds the merge and no push. The
+# reads log, $FAKEGH/reads: `<owner/name> GET <path>` a line per api GET of such a repository, and `<owner/name> url` a line per
+# `repo view <it> --json url` (the address a fetch is made from, asked before each fetch), so a case counts its GETs and fetches.
+# Two GETs (any method, field or input refused): repos/<repo>/commits/main, --jq .sha its main's commit (else {"sha": …}); and
+# repos/<repo>/pulls?state=open&per_page=100, the open pull requests newest first, each {number, state, head {sha, ref}, base
+# {sha, ref}} (base.sha the base branch's tip), in pages of 100: with --paginate every page, each through the --jq (or printed as
+# its JSON array) as gh joins them, else the first page alone.
 set -u
 IFS='
 '   # a path with a space stays one word
@@ -78,6 +91,19 @@ die() { echo "fake gh: $*" >&2; exit "${2:-1}"; }
 nxt() { _n=$(cat "$F/next" 2>/dev/null || echo 0); _n=$((_n + 1)); echo "$_n" > "$F/next"; echo "$_n"; }
 REPO=$(cat "$F/repo" 2>/dev/null || echo owner/code)
 REMOTE=$(cat "$F/remote" 2>/dev/null || echo '')
+# ECOSYSTEM: the repository a call names (hubr), served from its own folder when the fake made it (TOP, $FAKEGH's top, stays)
+TOP=$F; HUBCALL=''
+# pullsync <folder> <bare repository>: refs/pull/<n>/head set to each open pull request's branch, one update-ref for all
+pullsync() { [ -d "$1/prs" ] || return 0; _pf=$TOP/.ps.$$
+  for _d in "$1"/prs/*; do [ -f "$_d/state" ] && [ "$(cat "$_d/state")" = OPEN ] || continue; printf '%s %s\n' "${_d##*/}" "$(cat "$_d/head")"; done > "$_pf"
+  [ ! -s "$_pf" ] || git --git-dir="$2" for-each-ref --format='%(refname) %(objectname)' refs/heads/ refs/pull/ | awk -v L="$_pf" '{ R[$1] = $2 }
+    END { while ((getline l < L) > 0) { split(l, a, " "); h = R["refs/heads/" a[2]]; p = "refs/pull/" a[1] "/head"; if (h != "" && R[p] != h) print "update " p " " h } }' | git --git-dir="$2" update-ref --stdin; rm -f "$_pf"; }
+hubr() { _hn=''; _hv=''; for _a in "$@"; do if [ -n "$_hv" ]; then _hn=$_a; break; fi
+    case "$_a" in --repo|-R) _hv=1 ;; repos/*/*) _x=${_a#repos/}; _o=${_x%%/*}; _x=${_x#*/}; _hn=$_o/${_x%%[/?]*}; break ;; esac; done; printf '%s' "$_hn"; }
+case "${1:-} ${2:-}" in 'repo view'|'repo create'|'repo clone'|'auth status') ;; *)
+  _hn=$(hubr "$@"); _hd=$F/repos/$(printf '%s' "$_hn" | tr '/' '%')
+  if [ -n "$_hn" ] && [ "$_hn" != "$REPO" ] && [ -f "$_hd/remote" ]; then F=$_hd; REPO=$_hn; REMOTE=$(cat "$_hd/remote"); HUBCALL=1; pullsync "$F" "$REMOTE"; fi ;;
+esac
 # opt <name> <args…>: the value after --name (or -name), else empty
 opt() { _o=$1; shift; while [ $# -gt 0 ]; do [ "$1" = "$_o" ] && { printf '%s' "${2:-}"; return 0; }; shift; done; return 0; }
 has() { _o=$1; shift; for _a in "$@"; do [ "$_a" = "$_o" ] && return 0; done; return 1; }
@@ -127,7 +153,7 @@ DMCQ='.[] | .body | split("\n") | .[0]'
 # heads <dir> [<cut>]: its comments' first lines, \001-joined; a list's are cut to the first 100 (EW-0)
 heads() { for _j in $(ls "$1/comments" 2>/dev/null | sort -n | head -n "${2:-1000000}"); do head -n 1 "$1/comments/$_j"; done | awk 'NR > 1 { printf "\001" } { printf "%s", $0 }'; }
 upd() { cat "$1/updated" 2>/dev/null || date -u '+%Y-%m-%dT%H:%M:%SZ'; }
-wlog() { printf '%s %s\n' "$1" "$2" >> "$F/writes"; }
+wlog() { printf '%s %s\n' "$1" "$2" >> "$TOP/writes"; }
 # hook <bare repository> <owner/name>: its update hook logs each ref pushed; GM-4 K12: and each push of the lock, a take or a free, in $F/locks
 hook() { mkdir -p "$1/hooks"; { printf '#!/bin/sh\nprintf "%%s push %%s\\n" %s "$1" >> %s\n' "'$2'" "'$F/writes'"
   printf '[ "$1" = refs/heads/vid-state/lock ] || exit 0\ncase $3 in *[!0]*) w=taken ;; *) w=freed ;; esac\nprintf "%%s %%s\\n" %s "$w" >> %s\n' "'$2'" "'$F/locks'"; } > "$1/hooks/update"; chmod +x "$1/hooks/update"; }
@@ -239,7 +265,7 @@ case "$CMD" in
   'repo view')
     _rd=$F/repos/$(printf '%s' "${3:-}" | tr '/' '%')
     if [ "${3:-}" != "$REPO" ] && [ -d "$_rd" ]; then
-      case "$(opt --json "$@")" in url) cat "$_rd/remote" ;; isPrivate) cat "$_rd/private" ;; viewerPermission) cat "$_rd/perm" 2>/dev/null || echo ADMIN ;; *) printf '%s\n' "${3#*/}" ;; esac; exit 0; fi
+      case "$(opt --json "$@")" in url) printf '%s url\n' "$3" >> "$F/reads"; pullsync "$_rd" "$(cat "$_rd/remote")"; cat "$_rd/remote" ;; isPrivate) cat "$_rd/private" ;; viewerPermission) cat "$_rd/perm" 2>/dev/null || echo ADMIN ;; *) printf '%s\n' "${3#*/}" ;; esac; exit 0; fi
     [ "${3:-}" = "$REPO" ] && [ ! -f "$F/no-code" ] || die "Could not resolve to a Repository with the name '${3:-}'." 1
     # its code repository honours a filter, as GitHub does, unless $FAKEGH/no-filter (0.26.10.28.4, M5)
     case "$(opt --json "$@")" in url) git -C "$REMOTE" config uploadpack.allowFilter "$([ -f "$F/no-filter" ] && echo false || echo true)" 2>/dev/null || true; printf '%s\n' "$REMOTE" ;; isPrivate) cat "$F/code-private" 2>/dev/null || echo true ;; viewerPermission) cat "$F/perm" 2>/dev/null || echo ADMIN ;; *) printf '%s\n' "${REPO#*/}" ;; esac; exit 0 ;;
@@ -302,6 +328,7 @@ case "$CMD" in
     n=$(nxt); d=$F/prs/$n; mkdir -p "$d/comments"; printf '%s' "$(opt --title "$@")" > "$d/title"; body_from "$@" > "$d/body"
     printf '%s' "$h" > "$d/head"; b=$(opt --base "$@"); printf '%s' "${b:-main}" > "$d/base"; echo OPEN > "$d/state"
     if has --draft "$@"; then echo true > "$d/draft"; else echo false > "$d/draft"; fi
+    [ -z "$HUBCALL" ] || git --git-dir="$REMOTE" update-ref "refs/pull/$n/head" "$(headsha "$h")"   # ECOSYSTEM: as GitHub keeps it
     echo "https://github.com/$REPO/pull/$n"; exit 0 ;;
   'pr close') n=$3; shift 3; chkrepo "$@"; wlog "$REPO" "pr close $n"; d=$F/prs/$n; [ -d "$d" ] || die "no pull request $n"; [ "$(cat "$d/state")" != MERGED ] || die "pull request $n is merged"; echo CLOSED > "$d/state"; exit 0 ;;
   'pr edit') n=$3; wlog "$REPO" "pr edit $n"; shift 3; d=$F/prs/$n; [ -d "$d" ] || die "no pull request $n"; body_from "$@" > "$d/body"; exit 0 ;;
@@ -346,7 +373,8 @@ case "$CMD" in
     h=$(headsha "$(cat "$d/head")"); m=$(opt --match-head-commit "$@")
     [ -z "$m" ] || [ "$m" = "$h" ] || die "Head branch was modified. Review and try the merge again." 1
     w=$(mktemp -d); git clone -q "$REMOTE" "$w/c" 2>/dev/null; ( cd "$w/c" && git checkout -q main && git fetch -q origin "refs/heads/$(cat "$d/head")" &&
-      git -c user.email=gh@fake -c user.name=fake merge -q --no-ff -m "Merge pull request #$n from $REPO/$(cat "$d/head")" -m "$(opt --body "$@")" FETCH_HEAD && git push -q origin main ) || { rm -rf "$w"; die 'the merge failed'; }
+      git -c user.email=gh@fake -c user.name=fake merge -q --no-ff -m "Merge pull request #$n from $REPO/$(cat "$d/head")" -m "$(opt --body "$@")" FETCH_HEAD &&
+      if [ -n "$HUBCALL" ]; then git --git-dir="$REMOTE" fetch -q "$w/c" '+refs/heads/main:refs/heads/main'; else git push -q origin main; fi ) || { rm -rf "$w"; die 'the merge failed'; }
     git -C "$REMOTE" rev-parse refs/heads/main > "$d/merge"; printf '%s\n' "$h" > "$d/headoid"; echo MERGED > "$d/state"; rm -rf "$w"
     for i in $(grep -oiE 'closes #[0-9]+' "$d/body" | grep -oE '[0-9]+'); do [ -d "$F/issues/$i" ] && echo CLOSED > "$F/issues/$i/state"; done
     exit 0 ;;
@@ -388,6 +416,8 @@ case "$CMD" in
   api\ *)
     shift; X=POST; path=''; jq=''; set -- "$@"; T=''; DE=''; ST=''; BF=''; PG=''
     FLD=''; XSET=''; NF_=0; SI=''; II=''; IN=''; while [ $# -gt 0 ]; do case "$1" in -X) X=$2; XSET=1; shift 2 ;; --jq) jq=$2; shift 2 ;; --input) IN=$2; shift 2 ;; --paginate) PG=1; shift ;; -f|-F) FLD=1; NF_=$((NF_ + 1)); case "$2" in title=*) T=${2#title=} ;; description=*) DE=${2#description=} ;; state=*) ST=${2#state=} ;; body=@*) BF=${2#body=@} ;; sub_issue_id=*) SI=${2#sub_issue_id=} ;; issue_id=*) II=${2#issue_id=} ;; esac; shift 2 ;; *) path=$1; shift ;; esac; done
+    # ECOSYSTEM: each GET of a repository the fake made, in the reads log
+    [ -z "$HUBCALL" ] || [ -n "$FLD$IN" ] || { [ -n "$XSET" ] && [ "$X" != GET ]; } || printf '%s GET %s\n' "$REPO" "$path" >> "$TOP/reads"
     # iss <id>: the issue number of an issue id (GM-2 T11: 100000 + n), or nothing when no such issue is here
     # page (PD §3): with --paginate every item, else the first page alone, 100, as GitHub's API serves a GET with no paging
     page() { if [ -n "$PG" ]; then cat; else head -n 100; fi; }
@@ -497,6 +527,17 @@ case "$CMD" in
       "repos/$REPO/issues/comments/"*)   # an issue comment's edit (v0.26.10.12.3 fix 3): its id is <issue> * 1000 + <k>
         wlog "$REPO" 'api comment edit'; i=${path##*/}; c=$F/issues/$((i / 1000))/comments/$((i % 1000)); [ "$X" = PATCH ] && [ -f "$c" ] && [ -f "$BF" ] || die "no comment $i to edit, or not -X PATCH -F body=@<file>"
         cp "$BF" "$c"; echo "{\"id\":$i}" ;;
+      "repos/$REPO/commits/main")   # ECOSYSTEM: the main's commit, a GET alone
+        [ -z "$FLD" ] && [ -z "$IN" ] && { [ -z "$XSET" ] || [ "$X" = GET ]; } || die 'a commit is read with GET alone' 64
+        s=$(headsha main); [ -n "$s" ] || die 'No commit found for SHA: main (HTTP 422)' 1
+        case "$jq" in .sha) echo "$s" ;; '') printf '{"sha":"%s"}\n' "$s" ;; *) needjq "$@"; printf '{"sha":"%s"}\n' "$s" | jout "$jq" || exit 1 ;; esac ;;
+      "repos/$REPO/pulls?state=open&per_page=100")   # ECOSYSTEM: the open pull requests, newest first, in pages of 100, a GET alone
+        [ -z "$FLD" ] && [ -z "$IN" ] && { [ -z "$XSET" ] || [ "$X" = GET ]; } || die 'the pull requests are read with GET alone' 64; needjq "$@"
+        for n in $(ls "$F/prs" 2>/dev/null | grep -x '[0-9][0-9]*' | sort -rn); do d=$F/prs/$n; [ "$(cat "$d/state")" = OPEN ] || continue
+          printf '%s\t%s\t%s\n' "$n" "$(cat "$d/head")" "$(cat "$d/base" 2>/dev/null || echo main)"; done > "$TOP/pl.$$"
+        git --git-dir="$REMOTE" for-each-ref --format='%(refname:lstrip=2) %(objectname)' refs/heads/ | awk -v L="$TOP/pl.$$" '{ R[$1] = $2 }
+          END { while ((getline l < L) > 0) { split(l, a, "\t"); print a[1] "\t" R[a[2]] "\t" a[2] "\t" R[a[3]] "\t" a[3] } }' |
+          jq -R -c 'split("\t") | {number: (.[0] | tonumber), state: "open", head: {sha: .[1], ref: .[2]}, base: {sha: .[3], ref: .[4]}}' | rpage "$jq" "$PG" 100; _r=$?; rm -f "$TOP/pl.$$"; [ "$_r" = 0 ] || exit 1 ;;
       *) die "unknown api path $path" 64 ;;
     esac; exit 0 ;;
   *) die "unknown call: gh $*" 64 ;;

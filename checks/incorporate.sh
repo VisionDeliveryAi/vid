@@ -2,9 +2,13 @@
 # Purpose: /vid incorporate's helper (IR I1, I2, I4): the record's cite, the mark on a replaced decision line, and the check
 # of an amendment against its map. Run at the top of ViD's repository (the project, in develop). It reads git and the spec
 # files; it writes only DECISIONS.md (mark), with what checks/decisions.sh apply writes for the one line it labels.
-#   cite <path>
+#   cite <path> | cite <hub link>
 #       IR I1: the record's cite, `<path>@<12-hex HEAD>`, for a path (from the top of the repository) committed and
-#       unchanged in the tree, staged or not, a regular file (a symlink is refused); else refused.
+#       unchanged in the tree, staged or not, a regular file (a symlink is refused); else refused. EC-3.5 (ECOSYSTEM): a
+#       hub file, `https://github.com/<hub>/blob/<40 hex>/<path>`, into the hub the vid-ecosystem block names (else
+#       .vid/ecosystem's hub:), at a commit the mirror holds (.vid/hub.git in both GitHub modes; in develop the owner's
+#       clone, .vid/ecosystem's clone:, or .vid/hub.git), the path a file there: the link itself is the cite. A branch
+#       link, another repository, a commit the mirror lacks or a path not a file there is refused.
 #   mark <old D-id> <new D-id> [--label "<label>"]
 #       IR I2: puts ` | replaced-by: <new>` in the old line's rule part, right before ` | why:`, or adds <new> to the mark
 #       it has, after the ids there; no other word of the line changes. When the old line has no label the commit hook's
@@ -27,7 +31,9 @@
 #       taken off): each added, changed or removed row or item needs a change line naming its id; the other files are placed file by file. Each new or changed
 #       row derives from requirement ids, never a D-id (a ROW in derived-from, any other kind in its origin); each new
 #       row, any kind, carries `origin: incorporation <YYYY-MM-DD> D-NNN` naming a new decision line (a rule row then
-#       names its requirement ids, `… D-NNN REQ-NNN`; a ROW nothing more); each new decision line
+#       names its requirement ids, `… D-NNN REQ-NNN`; a ROW nothing more), or, develop's pin row (EC-11.2), a ROW
+#       `origin: plan pin <package>` for a package the working tree's vid-ecosystem block pins, its text naming the
+#       package and its lowest release; each new decision line
 #       is named by a new row's origin, of any kind, or by a `left:` line. --text, the first part in develop and GitHub manual: the
 #       spec text alone, so INVENTORY.md is as <commit> holds it and the rows' rules wait for the rows. Prints `map: <c>
 #       changes, <l> left, <o> open`; refused, it prints each difference on a line of its own.
@@ -36,7 +42,7 @@
 set -eu
 LC_ALL=C; export LC_ALL
 HERE=$(cd "$(dirname "$0")" && pwd)
-usage() { echo 'ViD incorporate: usage — sh checks/incorporate.sh cite <path> | mark <old D-id> <new D-id> [--label "<label>"] | check <map> --record <cite> [--record <cite>…] [--base <commit>] [--text]' >&2; exit 2; }
+usage() { echo 'ViD incorporate: usage — sh checks/incorporate.sh cite <path>|<hub link> | mark <old D-id> <new D-id> [--label "<label>"] | check <map> --record <cite> [--record <cite>…] [--base <commit>] [--text]' >&2; exit 2; }
 refuse() { echo "ViD incorporate: refused — $*" >&2; exit 1; }
 [ $# -ge 1 ] || usage
 CMD=$1; shift
@@ -87,10 +93,35 @@ cmd_mark() {
   echo "mark: $OLD $(printf '%s\n' "$nl" | tr '|' '\n' | sed -n 's/^[ \t]*\(replaced-by:.*[^ \t]\)[ \t]*$/\1/p')${LABELLED:+ (labelled first: $LABELLED)}"
 }
 
+# cite_hub <link>: EC-3.5 (ECOSYSTEM), a hub file as the record, read from the mirror; the link printed as the cite
+cite_hub() {
+  l=$1
+  printf '%s\n' "$l" | grep -qE '^https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/blob/[^/ ]+/[^ ?#]+$' || refuse "$l is no blob link (https://github.com/<owner>/<repo>/blob/<commit>/<path>)"
+  r=${l#https://github.com/}; repo=$(printf '%s\n' "$r" | cut -d/ -f1-2); c=$(printf '%s\n' "$r" | cut -d/ -f4); fp=$(printf '%s\n' "$r" | cut -d/ -f5-)
+  hub=$( { [ ! -f ARCHITECTURE.md ] || tr -d '\r' < ARCHITECTURE.md | sed -n '/^```vid-ecosystem[[:space:]]*$/,/^```[[:space:]]*$/p' | sed -n 's/^[[:space:]]*ecosystem:[[:space:]]*//p'
+    [ ! -f .vid/ecosystem ] || tr -d '\r' < .vid/ecosystem | sed -n 's/^hub:[[:space:]]*//p'; } | head -n 1 | sed 's/[[:space:]]*$//')
+  [ -n "$hub" ] || refuse "$l: no hub is named (the vid-ecosystem block's ecosystem:), and a GitHub link is a record only into the hub"
+  [ "$(printf '%s' "$repo" | tr 'A-Z' 'a-z')" = "$(printf '%s' "$hub" | tr 'A-Z' 'a-z')" ] || refuse "$l is a link into $repo, not into the hub $hub"
+  printf '%s\n' "$c" | grep -qE '^[0-9a-f]{40}$' || refuse "$l names $c, not a 40-hex commit: the cite names a commit, never a branch"
+  case "/$fp/" in */../*|*/./*|*//*) refuse "$l: its path is not a path of the hub" ;; esac
+  # the mirror: .vid/hub.git in both GitHub modes; in develop the owner's clone, then .vid/hub.git (impact and accept fetch there)
+  cl=''; ms=hub
+  if [ "$(sed -n 's/^mode:[[:space:]]*//p' .vid/RUN-STATE.md 2>/dev/null | head -n 1 | sed 's/[[:space:]]*$//')" != tickets ]; then
+    cl=$(sed -n 's/^clone:[[:space:]]*//p' .vid/ecosystem 2>/dev/null | head -n 1 | sed 's/[[:space:]]*$//')
+    case "$cl" in '') ;; /*) ms='clone hub' ;; *) cl=$(pwd -P)/$cl; ms='clone hub' ;; esac; fi
+  mg() { _w=$1; shift; if [ "$_w" = clone ]; then [ -d "$cl" ] && git -C "$cl" "$@"; else [ -d .vid/hub.git ] && git --git-dir=.vid/hub.git "$@"; fi; }
+  for g in $ms; do
+    mg "$g" cat-file -e "$c^{commit}" 2>/dev/null || continue
+    [ "$(mg "$g" cat-file -t "$c:$fp" 2>/dev/null)" = blob ] || refuse "$fp is no file of the hub at $(printf %.12s "$c")"
+    echo "$l"; return 0; done
+  refuse "the mirror holds no commit $(printf %.12s "$c"): sh checks/ecosystem.sh read fetches the hub's main (in develop, the owner refreshes the clone)"
+}
+
 cmd_cite() {
   [ $# -eq 1 ] && [ -n "$1" ] || usage
   p=$1
   [ "$(git rev-parse --show-toplevel 2>/dev/null)" = "$(pwd -P)" ] || refuse 'run it at the top of the repository'
+  case "$p" in https://*|http://*) cite_hub "$p"; return ;; esac
   case "$p" in /*|../*|*/../*|*/..) refuse "$p: name the record by its path from the top of the repository" ;; esac
   [ ! -L "$p" ] || refuse "$p is a symlink: the record is a committed regular file"
   [ -n "$(git ls-files -- "$p")" ] && [ -f "$p" ] || refuse "$p is not committed: commit the record, on the owner's word, before it is read"
@@ -194,9 +225,11 @@ cmd_check() {
       function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
       { st = $1; v = $2; gsub(/\002/, "\t", v); n = split(v, f, "|"); a = tr(f[1]); id = (a ~ /^[A-Z]+-[0-9]+$/) ? a : tr(f[2]); og = ""
         for (i = 3; i <= n; i++) { x = tr(f[i]); if (x ~ /^origin:/) og = x }
-        print st, id, (id ~ /^ROW-/ ? tr(f[7]) : ""), og }' > "$T/rows"
-    awk -F'\t' -v OFS='\t' -v ND="$T/newd" '
-      BEGIN { while ((getline l < ND) > 0) N[l] = 1 }
+        print st, id, (id ~ /^ROW-/ ? tr(f[7]) : ""), og, (id ~ /^ROW-/ ? tr(f[6]) : "") }' > "$T/rows"
+    # EC-11.2: the packages the working tree's vid-ecosystem block pins, `<package><TAB><lowest release>` a line
+    { [ -f ARCHITECTURE.md ] && sh "$HERE/ecosystem.sh" parse block ARCHITECTURE.md 2>/dev/null || :; } | awk -F'\t' -v OFS='\t' '$1 == "consumes" { print $4, $5 }' > "$T/pins"
+    awk -F'\t' -v OFS='\t' -v ND="$T/newd" -v PF="$T/pins" '
+      BEGIN { while ((getline l < ND) > 0) N[l] = 1; while ((getline l < PF) > 0) { split(l, q, "\t"); P[q[1]] = q[2] } }
       function did(src, id,   m, a, k, dd, rq) { m = split(src, a, /[ ,]+/); dd = ""; rq = 0
         for (k = 1; k <= m; k++) { if (a[k] ~ /^D-[0-9]+$/) dd = dd " " a[k]; else if (a[k] ~ /^[A-Z]+-[0-9]+$/) rq++ }
         if (dd != "") { print "bad", id " derives from a decision id (" substr(dd, 2) "): a row derives from requirements"; return -1 }
@@ -205,6 +238,12 @@ cmd_check() {
         tail = ""; d = ""; if (inc) { n = split(og, t, /[ ,]+/); d = t[4]; for (k = 5; k <= n; k++) tail = tail " " t[k]; tail = substr(tail, 2) }
         else if (og != "") { tail = og; sub(/^origin:[ \t]*/, "", tail) }
         if (st == "changed") { did((id ~ /^ROW-/) ? $3 : tail, id); next }
+        if (og ~ /^origin: plan pin [^ \t]+$/) { pk = og; sub(/^origin: plan pin /, "", pk)
+          if (id !~ /^ROW-/) { print "bad", id ": origin: plan pin is a ROW'"'"'s, asserting a pinned package'"'"'s installed release (EC-11)"; next }
+          if (!(pk in P)) { print "bad", id "'"'"'s origin names " pk ", which no consumes: line of ARCHITECTURE.md'"'"'s vid-ecosystem block pins"; next }
+          if (!index($5, pk) || !index($5, P[pk])) { print "bad", id " (origin: plan pin " pk ") does not assert the installed release of " pk " is at least " P[pk]; next }
+          if (did($3, id) == 0) print "bad", id " derives from no requirement id"
+          next }
         if (!inc) { print "bad", id " carries no origin: incorporation <YYYY-MM-DD> D-NNN" (og == "" ? "" : " (it has \"" og "\")"); next }
         if (id ~ /^ROW-/ && tail != "") { print "bad", id "'"'"'s origin goes past its decision (" tail "): a row names its requirements in derived-from"; next }
         rq = did((id ~ /^ROW-/) ? $3 : tail, id)

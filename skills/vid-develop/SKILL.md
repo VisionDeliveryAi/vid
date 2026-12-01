@@ -34,6 +34,15 @@ whenever a session takes over the run. Claude Code restores after a
 compaction only the skills that were invoked, never a file that was only
 read.
 
+**The hub (ECOSYSTEM EC-3.1).** In a system of an ecosystem (ARCHITECTURE.md
+holds a ```` ```vid-ecosystem ```` block, or `.vid/ecosystem` stands), run
+`sh checks/ecosystem.sh read` at the run's start, right after the internal
+skills, and again at each stage close. It reads the owner's clone named in
+`.vid/ecosystem` and makes no network call. Tell the owner its lines at the
+start, and put them in the close's summary. A relevant change of the hub is
+answered through the vid-incorporate skill: inside a run its rows join the
+plan under `scope-change`.
+
 **The run's state from the first minute (v0.9.5 3.2, R2).** Right after the
 stage event, write `.vid/RUN-STATE.md` (from `${CLAUDE_PLUGIN_ROOT}/templates/RUN-STATE.md`, or
 rewrite the keys of the one a takeover finds) with `run: active`,
@@ -426,6 +435,12 @@ built is not a ViD finding.
 > - `run: waiting`, when everything left waits on an open `Q<n>`;
 > - `run: stopped <reason>`, for a genuine block or when the owner asked
 >   to pause;
+> - `run: stopped outside-wait <id> v<n>` or `run: stopped outside-wait gate <system>/<id>`
+>   (ECOSYSTEM EC-4.4), when every step left is refused `by=outside`: its
+>   stage needs what the hub has not published or met. Record it, tell the
+>   owner in one line what the hub lacks, and stop.
+>   The run does not go on by itself. The owner's resume is a run start, so
+>   the hub is read again from the clone the owner refreshed;
 > - completion, computed by `sh checks/metrics.sh completion --record`.
 >
 > A report, the end of a slice or the end of your plan is not a reason to
@@ -1080,7 +1095,9 @@ today.
    `.vid/SLICE-REPORTS.md` (counts: what the stage holds, the full run for
    stages 1 to N, the deploy debt with what each owed row needs, the
    pull-forwards, open questions, what the next stage holds) and sets
-   `stage: N+1` (the final stage: no next stage).
+   `stage: N+1` (the final stage: no next stage). In a system of an
+   ecosystem, `sh checks/ecosystem.sh read`'s lines go in that summary
+   (EC-3.1).
 2. **The staging step (v0.26.10.8 R8, R10).** With the standing staging
    authorization on, develop's own staging deploy, right now ("Staging at
    each close", below). Without it, nothing changes: tell the owner in one

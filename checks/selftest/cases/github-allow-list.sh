@@ -1,5 +1,5 @@
 #!/bin/sh
-# Purpose: selftest case — github.sh's allow-list and its login rule (v0.26.10.9 spec R19, R24; §5 github-allow-list; GM-4 K13: spec-stamp's read of the stamp file; PD §2.4: registry-sync's read of the registry issue's comments).
+# Purpose: selftest case — github.sh's allow-list and its login rule (v0.26.10.9 spec R19, R24; §5 github-allow-list; GM-4 K13: spec-stamp's read of the stamp file; PD §2.4: registry-sync's read of the registry issue's comments; EC-8.4: gh pr merge, accept's on the hub alone).
 # Read: every gh call in checks/github.sh goes through ghc, each one's subcommand is on the list (0.26.10.28.1, the first
 # ticket mode's calls removed with it: gh auth status, repo view, label create, issue create|edit|view|list|comment|
 # close, pr view|list|comment, repo create (v0.26.10.12.3 R2), api for milestones and an issue comment's edit
@@ -49,6 +49,13 @@ OK="$OK"'|api "repos/\$REPO/issues/\$RN/comments"'
 grep -q "^REGREAD=''" "$GS" && grep -q '\[ "\${REGREAD:-}" = yes \] && \[ -z "\$_fl" \] && \[ -z "\$_in" \] && { \[ -z "\$_m" \] || \[ "\$_m" = GET \]; }' "$GS" || fail "an issue's comments are not limited to registry-sync's read, a GET, under REGREAD set empty first"
 grep -q '"repos/\$REPO/contents/"\*) \[ "\${STAMPREAD:-}" = yes \]' "$GS" || fail "the code repository's contents are not limited to spec-stamp's read"
 grep -q "^REPO=''; SHARE=''; .*SPUB=''" "$GS" || fail 'SPUB is not set empty before any call'
+# EC-6.3 (ECOSYSTEM): the hub's two listing GETs and the read of a hub pull request's comments, each under its switch, which the file
+# sets empty first; every call naming the hub goes to the hub's own allow-list (hubok), which refuses all but its subcommands' forms
+OK="$OK"'|api "repos/\$HUB/commits/main"|api "repos/\$HUB/pulls\?state=open&per_page=100"|api "repos/\$HUB/issues/\$1/comments"'
+grep -q "^HUBLIST=''; HUBFETCH=''; HUBREAD=''; HUBPOST=''; ECOPUB=''; ECOACC=''" "$GS" && grep -q 'if hubcall "\$@"; then hubok "\$@"; else' "$GS" || fail "the hub's calls are not limited to its own allow-list, under switches set empty first"
+# EC-8.4: gh pr merge, accept's merge on the hub alone (hub-merge), inside the hub's allow-list under ECOACC
+OK="$OK"'|pr merge'
+grep -q "'pr merge') \[ \"\${ECOACC:-}\" = yes \]" "$GS" && ! grep -v '^[[:space:]]*#' "$GS" | grep 'ghc pr merge' | grep -qv -- '--repo "\$HUB" --merge --match-head-commit' || fail 'gh pr merge is not limited to the hub, under ECOACC, at a head'
 grep -q "'pr create') \[ \"\${SPUB:-}\" = yes \] || gref" "$GS" || fail 'gh pr create is not limited to spec-publish'
 grep -q "'pr close') \[ \"\${SPUB:-}\" = yes \] || gref" "$GS" || fail 'gh pr close is not limited to spec-publish'
 grep -v '^[[:space:]]*#' "$GS" | grep -oE 'ghc [a-z"-][^ ]* [^ ]*' | sed 's/^ghc //' | awk '{ print $1 " " $2 }' | sort -u > "$T/calls"

@@ -41,5 +41,9 @@ read. Every limited read of open issues leaves the watch issues out by `-label:<
 of the read; the open tickets' states are read by their label, each one on record the list lacks viewed directly. A failed watch read
 keeps the last one whole and is said, `watch unread — <why>`; it is never a line of the read, so no part of the call reads as unread.
 
+**The hub** (ECOSYSTEM EC-3.1), in a system of an ecosystem (a `vid-ecosystem` block in ARCHITECTURE.md, or `.vid/ecosystem`): right
+after the round read, `round.sh` reads the hub too (`checks/ecosystem.sh read`, two GETs on the hub and no fetch while nothing moved),
+its lines kept in `.vid/round/eco` for the vid-triggers skill; a hub read that fails is said and stops nothing.
+
 Never post to Slack. Nothing read there changes a record, decides, answers or counts as a report, and your reading of a
 message never goes into a ticket or the spec. GitHub is the source of truth.

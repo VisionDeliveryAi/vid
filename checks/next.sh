@@ -83,6 +83,9 @@
 #                  have one; its evidence the ticket, its days out and the median, in whole days)
 #       minor:     reached-open added-inactive reset-inactive record, and (FB-3 C5) to-place-active stage-to-correct, each of a row the
 #                  owner accepted as to place in their words, so it asks nothing; planning-analysis takes each in
+#       ECOSYSTEM (EC-3.6, EC-3.7): the hub read's standing lines, as round.sh keeps them in .vid/round/eco, each a trigger: critical
+#                  eco-due <id> v<n> (its date); important hub-pending <path> (the hub's main12), eco-index index.md, eco-provides
+#                  <id> v<n>, eco-seam <SEAM-id> (its why); minor unread <path>:<line> (its why). With no such file, none
 #     quiet <tier> <what> <subject> <evidence> <unchanged|declined|minor>   raised, counted, not shown (GM-2 T9)
 #     tiers critical=<n> important=<n> unchanged=<n> minor=<n> declined=<n>   every raised trigger counted once
 #     withdrawn <#n> <why>               (GM-3 U2) an ask a landing in GitHub manual withdrew (.vid/next/withdrawn, written by
@@ -103,6 +106,10 @@
 #     context team-reports <why>          (FB-3 A3) in GitHub manual, the text telling the team what its reports hold is not the one handed
 #     context folder <words>              (FB-4 B1) in GitHub manual with one repository, the commit the folder's spec is of, when not the applied
 #                                         version, or that it is of none or not on main (.vid/round/folder); none while its publish is open or owed
+#     context hub-changed <main> <the command that judges it>   (ECOSYSTEM EC-3.7) in GitHub manual, from .vid/round/eco: the hub's
+#                                         main not judged; context hub-proposal #<n> <head12> <the command that judges it>, a hub pull
+#                                         request this system has not judged; context hub-baseline <main12> <words>, the baseline taken.
+#                                         At every call while the read holds them, outside the tiers and the re-plan (GitHub auto's step prints them)
 #     context publish <#n> <words>        (FB-5 C2) in GitHub manual, what stands on each open pull request of the owner's own, or logged as a
 #                                         publish (the read's publish lines, lib.sh pubwords), at every call
 #     context proposal due <what it covers and touches, by count>   (FB-3 C5) implement-replan's own proposal due and not made (or stale)
@@ -445,6 +452,19 @@ triggers_() {
   if [ -n "$MN" ] && [ ! -f .vid/tw/spec-owed ] && ! grep -q "^AO${TAB}spec-publish${TAB}" "$T/f"; then foldersay | awk -F'\t' '$1 ~ /^(differs|none|absent)$/ { print "FLD\t" $2 }' > "$T/fld"
     [ ! -s "$T/fld" ] || awk -F'\t' -v L="$LOG" 'BEGIN { while ((getline l < L) > 0) if (l ~ /^spec-published /) { p = index(l, " words=\""); if (p) l = substr(l, 1, p - 1); v = ""; n = (l ~ / by=hand( |$)/) ? 0 : split(l, w, " "); for (i = 2; i <= n; i++) if (w[i] ~ /^pr=/) v = substr(w[i], 4) } }
       $1 == "open" && v != "" && $2 == v { f = 1 } END { exit !f }' "$([ -f "$RD" ] && echo "$RD" || echo /dev/null)" || cat "$T/fld" >> "$T/f"; fi
+  # EC-3.7 (ECOSYSTEM): the hub read's standing lines (round.sh's .vid/round/eco), `ECO <tier> <what> <subject> <evidence>`; in GitHub
+  # manual its hub-changed, hub-proposal and hub-baseline too, `HUB <what> <its fields…>`, context lines of every call while the read
+  # holds them (judged at this call; outside the tiers and the re-plan), which GitHub auto's step prints itself
+  [ ! -f .vid/round/eco ] || awk -v OFS='\t' -v MN="$MN" '{ w = $1; r = $0; sub(/^[^ ]+ /, "", r) }
+    MN && w == "hub-changed" { print "HUB", w, $2, "sh checks/ecosystem.sh judged " $2 " [--pending <path> …] [--drop <path> \"<words>\"]" }
+    MN && w == "hub-proposal" { print "HUB", w, $2, $3, "sh checks/ecosystem.sh judged-pr " $2 " " $3 " fine|breaks \"<why>\"" }
+    MN && w == "hub-baseline" { print "HUB", w, $2, "the hub'"'"'s main taken as this system'"'"'s baseline; nothing before it is listed" }
+    w == "eco-due" { print "ECO", "critical", w, $2 " " $3, "a version a pin names, due " $4 }
+    w == "hub-pending" { print "ECO", "important", w, $3, "the hub at " $2 ": a relevant merged change not yet answered" }
+    w == "eco-index" { print "ECO", "important", w, "index.md", "the hub'"'"'s index.md differs from ecosystem.sh index" }
+    w == "eco-provides" { print "ECO", "important", w, $2 " " $3, "a REQ row it names differs from its defined-at commit" }
+    w == "eco-seam" { e = r; sub(/^[^ ]+ /, "", e); print "ECO", "important", w, $2, e }
+    w == "unread" { e = r; sub(/^[^ ]+ (— )?/, "", e); print "ECO", "minor", w, $2, e }' .vid/round/eco >> "$T/f"
   awk -F'\t' -v OFS='\t' -v WR="$HERE/writer.sh" -v MN="$MN" "$BLKL"'
     function num(s) { return s ~ /^[0-9]+$/ }
     function abr(r) { return ST[r] ~ /^accepted[- ]by[- ]ruling$/ }   # FB-3 A4
@@ -463,6 +483,7 @@ triggers_() {
     $1 == "ST" { SO[++ns] = $2; SL[$2] = (MN ? tolower($3) : $3); SR[$2] = $4; m = split($4, a, " "); for (i = 1; i <= m; i++) if (!(a[i] in STEP)) STEP[a[i]] = $2; next }
     $1 == "PUB" { TO[++nt] = $2; TS[$2] = $3; TR[$2] = $4; PS[$3] = 1; m = split($4, a, " "); for (i = 1; i <= m; i++) IN[a[i]] = add(IN[a[i]], $2); next }
     $1 == "TEAM" { TM[++nm] = $2; TL[$2] = $4; if ($3 == 1) { LN[$2] = 1; LO1 = $2; nln++ } else for (i = 1; i <= $3; i++) { LN[$2 "-" i] = 1; LO1 = $2 "-" i; nln++ } next }
+    $1 == "ECO" { trig($2, $3, $4, $5); next }
     $1 == "ITEM" { TG["critical"] = TG["critical"] "trigger\tcritical\t" $2 "\t" $3 "\tthe owner item " $3 " in .vid/decide, unanswered\n"; CI++; next }
     $1 == "PX" { PX = $2; next } $1 == "NOW" { NOW = $2; next }
     $1 == "PW" { PWL[$4] = PWL[$4] substr($0, 4) "\n"; next }
@@ -477,7 +498,7 @@ triggers_() {
     $1 == "WD" { if (!($2 in WDS)) WDO[++nwd] = $2; WDS[$2] = $3; next }
     $1 == "OW" { OWK = $2; next } $1 == "CA" { CAO[++nca] = $2; CAC[nca] = substr($3, 1, 12); next } $1 == "CU" { CUO[++ncu] = $2 "\t" $3 "\t" $4 "\t" $5; next } $1 == "SS" { SSO[++nss] = $2 "\t" $3; next }
     $1 == "CLZ" { CLO[++ncl] = "#" $2 "\t" $3; next }
-    $1 == "RSK" { RSO[++nrs] = $2 "\t" $3; next } $1 == "TRP" { TRP = $2; next } $1 == "FLD" { FLD = $2; next } $1 == "PBW" { PBL[++npb] = "#" $2 "\t" $3; next }
+    $1 == "RSK" { RSO[++nrs] = $2 "\t" $3; next } $1 == "TRP" { TRP = $2; next } $1 == "FLD" { FLD = $2; next } $1 == "HUB" { hbx = $2; for (hbi = 3; hbi <= NF; hbi++) hbx = hbx "\t" $hbi; HBL[++nhb] = hbx; next } $1 == "PBW" { PBL[++npb] = "#" $2 "\t" $3; next }
     $1 == "SM" { if (!(($2, $3) in SMS)) { SMS[$2, $3] = 1; SMK[++nsm] = $2; SMN[nsm] = $3; SMC[nsm] = $4 } next }
     END {
       # with exactly one lane, a step naming none is that lane'"'"'s, as the planner reads it
@@ -544,6 +565,7 @@ triggers_() {
       for (i = 1; i <= nrs; i++) print "context", "report", RSO[i]   # FB-3 A2
       if (TRP != "") print "context", "team-reports", TRP   # FB-3 A3
       if (FLD != "") print "context", "folder", FLD   # FB-4 B1
+      for (i = 1; i <= nhb; i++) print "context", HBL[i]   # EC-3.7 (ECOSYSTEM)
       for (i = 1; i <= npb; i++) print "context", "publish", PBL[i]   # FB-5 C2
       # FB-3 C5 (g): what the own proposal, due and not made, would cover and touch, by count (next-move.sh asks it)
       if (RYS == "own" && RYO == "due") { ot = 0; tt = 0; tr_ = 0

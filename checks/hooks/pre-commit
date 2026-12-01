@@ -467,11 +467,14 @@ if [ -f checks/imports.sh ]; then court imports sh checks/imports.sh; fi
 if [ -f checks/seams.sh ]; then court seams sh checks/seams.sh; fi
 # v0.26.10.5 (R4): the stage court, silent while the index holds no STAGES.md; it rides the quick gate, untimed
 if [ -f checks/stages.sh ]; then court stages sh checks/stages.sh; fi
+# EC-2.2 (ECOSYSTEM): the ecosystem court, the staged ARCHITECTURE.md's vid-ecosystem block by its form alone, offline; run only
+# when ARCHITECTURE.md is staged, silent with no block
+if [ -f checks/ecosystem.sh ] && printf '%s\n' "$JUDGED" | grep -qxF ARCHITECTURE.md; then court ecosystem sh checks/ecosystem.sh court; fi
 settle
 F_placement=$(sec placement); F_conformance=$(sec conformance)
 if [ -f "$TD/imports.run" ]; then F_imports=$(sec imports); fi
 if [ -f "$TD/seams.run" ]; then F_seams=$(sec seams); fi
-replay placement conformance imports seams stages
+replay placement conformance imports seams stages ecosystem
 refuse_failed
 # the PRD court's memo (3.9): its key is checks/ as staged, PRD.md and the seed
 # file, each by the sha256 of its bytes on disk; no skip and no memo when any

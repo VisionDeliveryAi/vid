@@ -11,6 +11,8 @@
 # fail-closed design-join) and stay outside this rule so a visual correction
 # can keep changing design/ and code in the same commit (CLAUDE.md design law).
 # v0.26.10.5 (R3): STAGES.md's vid-stages block — the stage cut — is law; the stage cards around it are not.
+# EC-2.1 (ECOSYSTEM): ARCHITECTURE.md's vid-ecosystem block — the system's pin to the hub — is law; a change to it is a
+# standalone law commit, landing where ARCHITECTURE.md lands today.
 CLAUDE.md vid-placement
 BASELINE.md vid-allowed-extensions
 BASELINE.md vid-forbidden
@@ -18,3 +20,4 @@ ARCHITECTURE.md seam-table
 INVENTORY.md vid-inventory
 docker-compose.test.yml whole
 STAGES.md vid-stages
+ARCHITECTURE.md vid-ecosystem

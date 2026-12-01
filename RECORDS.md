@@ -1033,6 +1033,59 @@ names an engineer (a `watcher:` line) or the team lead; with none, nothing of th
   `EN: decision <key>` (docs/RESULTS-FORMAT.md): `DM: taken "<first line>"`, `DM: not taken "<first line>"` and `DM: decision from
   <login>, given in the conversation`. ViD reads none of these as the dev side's notes, and an `EN:` line as no sign (DR-5).
 
+### ECOSYSTEM's records *(EC)*
+
+Added by ECOSYSTEM (ViD above one system, through the hub, `docs/specs/ECOSYSTEM.md`), in every mode, only for a system whose
+ARCHITECTURE.md holds a `vid-ecosystem` block, or a folder with `.vid/ecosystem`; with neither, nothing of these is written and no
+call is made. Their writers: `checks/ecosystem.sh` writes `.vid/hub/` (`seen`, `log`) and `.vid/round/hub`; `checks/github.sh hub-fetch` fetches into
+`.vid/hub.git` and `github.sh state-restore` restores `.vid/hub/seen` and `log` from the saved records; `checks/round.sh` writes
+`.vid/round/eco` and `.vid/round/hub-tick`; `.vid/ecosystem` is the owner's. The hub itself is read through a local mirror and never
+written by them.
+
+- **`.vid/ecosystem`** *(EC-2.5, EC-9.1)*, the owner's, by hand: `key: value` lines, `clone: <path>` (develop's local clone of the
+  hub, relative to the project's top or absolute; the owner fetches it) and, in the ecosystem folder, `hub: <owner/repo>`;
+  *(EC-8.4)* `bypass: yes` when the owner is the hub ruleset's bypass actor: `checks/ecosystem.sh accept` then merges with
+  `--admin` and says so.
+- **`.vid/hub/seen`** *(EC-3.2)*, `checks/ecosystem.sh read`, whole at each read that found something moved: tab lines, `main
+  <40 hex>` (the hub's main at the newest listing; develop: the clone's main), then `pr <n> <head 40 hex> <base 40 hex>` a line per
+  open pull request (GitHub modes alone), in number order. A read whose listing equals it, the mirror holding every commit of it, is
+  quiet: nothing fetched, `.vid/round/hub` not written.
+- **`.vid/hub/log`** *(EC-3.3, EC-3.4)*, `checks/ecosystem.sh` alone (`read`, `judged`, `baseline`, and the hub's other
+  subcommands), appended: tab lines, the UTC time first (`YYYY-MM-DDTHH:MM:SSZ`), then `baseline <main>` (join's, or a system's
+  first read with none), `judged <main>`, `pending <main> <path> <cited commit>` (the commit holding the blob cited: the main, or
+  for a deleted path the first parent of the commit that deleted it, along main's first-parent history), `answered <main> <path>`,
+  `drop <main> <path> <the owner's words>`, `judged-pr <n> <head> fine|breaks <why>`, `posted <n> <head>`, `accepted <n> <head>
+  <words>`; commits whole. The newest `baseline` or `judged` main is the last judged commit; a `pending` stands, as the read's
+  `hub-pending <main12> <path>` line, until an `answered` or `drop` of the same main and path.
+- **`.vid/hub/seen` and `.vid/hub/log` are saved with the records** (`checks/github.sh state-save`, `state-restore`); a
+  restore from a save lacking one removes it, as with the other records.
+- **`.vid/hub.git`** *(EC-3.3)*, `checks/github.sh hub-fetch` (the read's fetch; `impact` and `accept` in every mode): a bare
+  mirror of the hub, `refs/hub/main` its main as last fetched and `refs/hub/pr/<n>` each open pull request's head; **not a
+  record:** never saved, fetched again. Develop reads the owner's clone instead.
+- **`.vid/round/hub`** *(EC-3.3)*, `checks/ecosystem.sh read`, whole, at each read that found something moved; **local scratch,
+  never saved**, read by the session that judges: its form in its own header — `hub <owner/repo> <UTC>`; `main <last judged>
+  <main>` and a `file <A|M|D> <path>` line per file changed on main since; `pr <n> <head> <base>` and its `file` lines (its head
+  against its base) for each open pull request whose head this system has not judged; the pages folder left out; then each
+  difference under `== diff main` or `== diff pr <n>`.
+- **`.vid/round/eco`** *(EC-3.1, EC-3.7)*, `checks/round.sh` (step and read, GitHub modes), whole at each hub read that succeeds;
+  **local scratch, never saved**: the read's lines as `checks/ecosystem.sh read` prints them, one a line; `checks/next.sh triggers`
+  reads them as triggers (`eco-due` critical; `hub-pending`, `eco-index`, `eco-provides`, `eco-seam` important; `unread` minor). A
+  read that fails leaves it as it was.
+- **`.vid/round/hub-tick`** *(EC-3.1, EC-4.4)*, the hub's main the round's signature holds, in step and wait alike: written by the
+  step's hub read (the main it read, or, when that read fails, its one GET, `checks/github.sh hub-list --main`) and by `checks/round.sh
+  wait`'s tick (that GET); a GET that fails keeps the last main; **local scratch, never saved**; the signature's `hub <main>` line
+  takes it over `.vid/hub/seen`'s main, which serves while it is empty.
+- **The ecosystem court's refusal** *(EC-2.2)*: `checks/hooks/pre-commit` runs `checks/ecosystem.sh court` when ARCHITECTURE.md is
+  in the commit; each bad line of the `vid-ecosystem` block prints `ECOSYSTEM  <path>:<line> — <why>`, and the `refused` event
+  names `ecosystem` among its courts.
+- **`planner.sh check`'s `pin` flags** *(EC-11)*: `pin <package> — a consumed package with no row …` (a package the block pins
+  with no row of `origin: plan pin <package>`), `pin <package> — <row> does not name its lowest release <release>`, `pin <row>
+  — <package> already has a pin row, <row>`, and (EC-11.3, a pin removed retires its row) `pin <row> — no consumes: line of
+  ARCHITECTURE.md's vid-ecosystem block pins <package>; …`, the block there or not. In develop `checks/incorporate.sh check` takes such a row as the door appends it.
+- **The admission's hold on the hub** *(EC-4.3)*: `checks/plan.sh` refuses a new step while `checks/ecosystem.sh status <step>`
+  prints an unmet `outside:` line (develop and GitHub auto), event `refused phase=admission by=outside step=<id>`; its words
+  `<step> waits on the hub: <the status lines>`.
+
 ### DESIGN-BRIEF.md
 
 The ```` ```vid-design-manifest ```` block, one row per surface × state:
@@ -1463,7 +1516,7 @@ field. A writer that builds keys or a type at run time names them in a
 | `red-observed` | *(2)* `row=<ROW-id> report=<receipt> case=<case id> assertion="<the failing assertion>"`; *(29)* ticket mode: `row=<ROW-id>` `pr=<n> commit=<code sha, 12>` *(not written from 0.26.10.28.1)* — the row's cases failing in the dev team's CI report for the tests-first commit; no receipt, no stamp | vid-develop; *(29)* `checks/ticket.sh import` (old ticket mode, removed in 0.26.10.28.1) | a new row's test observed failing on its real check, before its `proved-red:` stamp; *(29)* in ticket mode, at the import of the tests-first commit's CI report |
 | `re-verdict` | `slice=<N> round=<r> breached=<k>` | vid-develop | a re-verdict round |
 | `regressions` | `slice=<N> n=<k>` | vid-develop | at slice close |
-| `refused` | *(4)* `phase=pre-commit\|commit-msg\|admission by=<court or rule> attempt=<the UTC time plus 4 hex> [step=<id>]` | `checks/hooks/pre-commit` (`by=` every reason of the attempt, comma-separated (FB-4 C2): the courts that refused, and `protected-paths`, `law-dirty`, `law-standalone`, `purpose-header`, `decisions-enforced`, `decisions-promissory`, *(18)* `decisions-label`, `index-copy`, `red-stamp`, `prd-grammar`, `selftest`; *(25)* `stages` among the courts; `append-review`, a new append section holding rows with no record of its delta review, 0.26.10.29.3 R3; `arm-accepted`, an arm marked kept whose review row says the owner accepted it narrower, FB-4 C1); `checks/hooks/commit-msg` (comma-separated as well: `decisions`, `tests-by`, *(25)* `stages`; `owner`, a human answer added with no `Owner:` trailer, 0.26.10.29.3 R2); `checks/plan.sh` (`rule-A`, `rule-B`, `dirty-currency`, `unrecorded-plan`, `no-step`, `rows-not-of-step`, *(17)* `graded`, *(25)* `stage`, with `step=`) | every refusal of a commit or an admission, at the run's home |
+| `refused` | *(4)* `phase=pre-commit\|commit-msg\|admission by=<court or rule> attempt=<the UTC time plus 4 hex> [step=<id>]` | `checks/hooks/pre-commit` (`by=` every reason of the attempt, comma-separated (FB-4 C2): the courts that refused, and `protected-paths`, `law-dirty`, `law-standalone`, `purpose-header`, `decisions-enforced`, `decisions-promissory`, *(18)* `decisions-label`, `index-copy`, `red-stamp`, `prd-grammar`, `selftest`; *(25)* `stages` among the courts; *(EC)* `ecosystem`, the block's court; `append-review`, a new append section holding rows with no record of its delta review, 0.26.10.29.3 R3; `arm-accepted`, an arm marked kept whose review row says the owner accepted it narrower, FB-4 C1); `checks/hooks/commit-msg` (comma-separated as well: `decisions`, `tests-by`, *(25)* `stages`; `owner`, a human answer added with no `Owner:` trailer, 0.26.10.29.3 R2); `checks/plan.sh` (`rule-A`, `rule-B`, `dirty-currency`, `unrecorded-plan`, `no-step`, `rows-not-of-step`, *(17)* `graded`, *(25)* `stage`, *(EC)* `outside`, with `step=`) | every refusal of a commit or an admission, at the run's home |
 | `reissued` | `row=<ROW-id> why=<answer id>` *(8)* `[rounds=<N>]` — the owner's allowance: the row is held, reason rounds, once N distinct briefs breach it with no KEPT | vid-develop | an owner ruling releases a held row |
 | `reverted` | `row=<ROW-id>` | (legacy, 0.9.2) | no longer written; wipes as 0.9.2 read it |
 | `rows-paid` | `slice=<N> n=<k>` | vid-develop | at slice close |

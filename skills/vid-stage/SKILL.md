@@ -436,7 +436,10 @@ Counts only; no scores, no percentages.
    STAGE-0` line for each of its rows; `split:` lines for a split feature's requirements; `row:` lines
    placing a row whose requirements span stages, or a rule row placed
    later; `screen:` lines, below; `needs:` lines, each with its source; the line `rules: by-origin`,
-   once at most, below). No placeholder survives.
+   once at most, below). No placeholder survives. In a system of an ecosystem a stage that needs what another system
+   publishes says so in an `outside:` line (ECOSYSTEM EC-4.1, `outside: STAGE-n needs <id> v<n> published — <cite>` or
+   `… needs gate <system>/<id> met — <cite>`), which holds that stage's steps until the hub has it; a one-stage system that must
+   wait so writes this one-stage STAGES.md (EC-4.5).
    **The `screen:` lines** (0.26.11.1.2, R8): one `screen: <screen id> -> STAGE-<n>` line for each screen whose states' requirements fall in different stages, naming the stage that first builds the screen; a row testing that screen (its subject, or its marker before `/`) then waits for that stage, and a `row:` line may place it later, or in stage 0, never earlier. When the move leaves a requirement whose every row sits in a later stage, the cut moves that requirement to the screen's stage too, with a `split:` line.
    **The `rules: by-origin` line** (0.26.10.29.4 phase 4 R2): write it,
    creating STAGES.md or re-cutting, only when no stage is closed or

@@ -284,7 +284,11 @@ Fill every template; no placeholder survives. Specifics that matter:
   enforced; report-only is for retrofits). The ```vid-hosting block
   (`vid-staging-setup` Part 1's answers, above) goes in its "Where it runs"
   section — never a credential; the pre-commit hook refuses any access
-  shape but `cli-login <platform>`, `env <NAME>` or `none`.
+  shape but `cli-login <platform>`, `env <NAME>` or `none`. At this step ask
+  the join question: does this system join an ecosystem's hub, the one
+  repository another system shares interfaces through? A yes is
+  `/vid:vid-ecosystem join`, run after the spec commit, which writes the
+  `vid-ecosystem` block through its door; init writes no block itself.
 - **CLAUDE.md** — from `templates/CLAUDE.project.md`: 3-line project summary,
   placement prose ("new X goes in Y") plus a `vid-placement` block that
   matches the scaffold exactly.

@@ -8,7 +8,12 @@
 # repository>/issues/comments/<id>, tw-post's amendment, fix 3); GM-2 T3, for tw-post's first post in GitHub manual's form: a read
 # of an issue's id (repos/<repo>/issues/<n>, a GET), and -X POST of one field to repos/<repo>/issues/<p>/sub_issues (sub_issue_id)
 # and to repos/<repo>/issues/<n>/dependencies/blocked_by (issue_id), no other method, endpoint or field. FB-3 A2: gh api graphql, one read-only
-# query of one repository, in results-fetch alone. 0.26.10.28.1 (9.1 C1, stage 9 S2): the first ticket
+# query of one repository, in results-fetch alone. ECOSYSTEM (EC-6.3): the hub, a repository of the adapter (the vid-ecosystem
+# block's ecosystem:, else .vid/ecosystem's hub:), with its own allow-list (hubok): every call naming it goes there, each inside its
+# subcommand's switch — the two listing GETs (repos/<hub>/commits/main, repos/<hub>/pulls?state=open&per_page=100), gh repo view
+# <hub> --json url (the fetch's address), the GET of a hub pull request's comments, gh pr comment on the hub; for eco-propose, the
+# git data POSTs (repos/<hub>/git/blobs|trees|commits|refs) and gh pr create; for accept, gh pr merge <n> --merge
+# --match-head-commit <sha> [--admin]. 0.26.10.28.1 (9.1 C1, stage 9 S2): the first ticket
 # mode's subcommands (publish, pull, run-full, session, clone, next-ticket, claim, push, review, merge) are removed,
 # with the calls only they made. The code repository is the vid-code block's repo: (ARCHITECTURE.md), else
 # .vid/tw/settings' repo:.
@@ -140,6 +145,25 @@
 # GM-3 S1: tickets [<folder>], read only, the published tickets on the allowed issue list and view calls (its lines at the subcommand); spec-fetch,
 # read only, the spec repository's main fetched into ViD's copy, .vid/spec.git (specgit), nothing pushed (FB-3 B2: xlocal, from refs/vid/export, no network).
 # FB-3 E1: ticket-decided <n>, read only, a ticket's state and its newest accepting decision comment, one allowed issue view.
+# ECOSYSTEM (EC-3, EC-6.3, EC-7, EC-8), the hub's subcommands, in every mode (develop's impact #<n> and accept included), each on
+# the hub alone, refused when no hub is named:
+#   hub-list [--main]   `main TAB <40 hex>`, then `pr TAB <n> TAB <head 40 hex> TAB <base 40 hex>` a line per open pull request,
+#                in number order, every page read; with --main the first line alone, one GET. Printed only when both reads are whole
+#   hub-fetch [<n> …]   the hub's main into .vid/hub.git's refs/hub/main and each named pull request's head (refs/pull/<n>/head, as
+#                GitHub keeps it) into refs/hub/pr/<n>; .vid/hub.git made bare when missing; one fetch, no other ref touched
+#   hub-comments <n>   every page of a hub pull request's comments, `comment TAB <author> TAB <its lines joined by " / ">` a line
+#   hub-comment <n> --body-file <f>   one comment on a hub pull request
+#   hub-merge <n> <head 40 hex> --words "<the owner's words>" [--admin]   EC-8.4, accept's alone (checks/ecosystem.sh accept passes
+#                the owner's words): refused without non-empty words, naming accept's door; else gh pr merge <n> --repo <hub> --merge
+#                --match-head-commit <head> [--admin], under ECOACC; GitHub refuses it when the pull request's head is no longer <head>
+#   eco-propose [--breaks "<why>"] <candidate folder> "<words>"   EC-6.1, in the GitHub modes (develop: refused, the hand form is
+#                ecosystem.sh lay): the hub's main fetched; ecosystem.sh check and impact run on the candidate; a hard break impact
+#                flags, or a judged break (--breaks, this system's own judgement of it), opens nothing unless the owner's words name
+#                it (a version by `<id> v<n>`, a line that does not parse by its path, a judged break by the system); then, under
+#                ECOPUB, the files and the page pages/vid-eco-<system>-<n>.html (ecosystem.sh lay) as git blobs, one tree on main's (as
+#                .vid/hub.git makes it here), one commit, the branch vid-eco/<system>-<n> (<n> past every such branch on the hub and
+#                every such page on its main), the pull request into main, and impact's result its first comment. Nothing pushed from
+#                this machine, nothing merged
 # The planner's setup (v0.26.10.12.3.1 R3), read only — gh auth status and gh repo view alone:
 #   access       one line each: `access gh — signed in` (or not, then it stops); for repo: and, in both layouts (GM-4 J5; FB-3 B2: but
 #                with layout: one in GitHub manual), spec-repo: of .vid/tw/settings — not set yet, reached (its permission, private or
@@ -161,6 +185,7 @@
 #   sh checks/github.sh state-save | state-restore [<repo>] | lock-take [<session>] | lock-renew | lock-free
 #   sh checks/github.sh comment <issue> --body-file <f> | label <issue> [--add <l>]… [--remove <l>]… | close <issue> | close --milestone <stage> --commit <sha>
 #   sh checks/github.sh registry-sync | holder-label <token>
+#   sh checks/github.sh hub-list [--main] | hub-fetch [<n> …] | hub-comments <n> | hub-comment <n> --body-file <f> | hub-merge <n> <head> --words "<words>" [--admin] | eco-propose [--breaks "<why>"] <candidate folder> "<words>"
 #   sh checks/github.sh share-login | share-create --repo <owner/name> | share-push --repo <owner/name> --project <p> --run <n> <folder> | share-invite --repo <owner/name> --who <login> --shown-write-words --second-yes
 # serves: both (0.26.10.28.7, R6: the share works in every mode; tickets before it)
 set -u
@@ -203,6 +228,36 @@ STAMPREAD=''; SPF=''; SMN=''   # GM-4 K13: spec-stamp's read of the stamp file, 
 REGREAD=''   # PD §2.4: registry-sync's read of the registry issue's comments, its switch never from the environment
 SPX=''   # FB-2 B1: spec-publish's flag (gref, keeperr), never from the environment
 WATCHREAD=''   # EW-4.1 (ENGINEERS-WATCH): the watch read's switch, never from the environment
+# EC-6.3 (ECOSYSTEM): the hub's switches, never from the environment: HUBLIST (hub-list), HUBFETCH (hub-fetch), HUBREAD (hub-comments),
+# HUBPOST (hub-comment); ECOPUB eco-propose's writes; ECOACC hub-merge's, accept's merge (EC-8.4)
+HUBLIST=''; HUBFETCH=''; HUBREAD=''; HUBPOST=''; ECOPUB=''; ECOACC=''
+# hubname: the hub, the vid-ecosystem block's ecosystem: (ARCHITECTURE.md), else .vid/ecosystem's hub: (the ecosystem folder);
+# empty when neither names one — then no call is the hub's
+hubname() { _h=''; [ ! -f ARCHITECTURE.md ] || _h=$(tr -d '\r' < ARCHITECTURE.md | sed -n '/^```vid-ecosystem[[:space:]]*$/,/^```[[:space:]]*$/p' | sed -n 's/^[[:space:]]*ecosystem:[[:space:]]*//p' | head -n 1 | sed 's/[[:space:]]*$//')
+  [ -n "$_h" ] || [ ! -f .vid/ecosystem ] || _h=$(tr -d '\r' < .vid/ecosystem | sed -n 's/^hub:[[:space:]]*//p' | head -n 1 | sed 's/[[:space:]]*$//'); printf '%s\n' "$_h" | grep -E '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$' || true; }
+HUB=$(hubname)
+lc() { printf '%s' "$1" | tr 'A-Z' 'a-z'; }
+# hubcall <gh arguments…>: the call names the hub (an argument that is it, or an api path under repos/<hub>), letter case aside
+hubcall() { [ -n "$HUB" ] || return 1; _hl=$(lc "$HUB"); for _a in "$@"; do case $(lc "$_a") in "$_hl"|"repos/$_hl/"*|"repos/$_hl?"*) return 0 ;; esac; done; return 1; }
+# hubok <gh arguments…>: EC-6.3, the hub's own allow-list — every call that names the hub, each in its exact form inside its switch
+hubok() { _hl=$(lc "$HUB"); hx() { [ "$(lc "${1:-}")" = "$_hl" ]; }; hn() { case ${1:-} in ''|*[!0-9]*) return 1 ;; esac; }
+  case "$1 ${2:-}" in
+    'repo view') [ "${HUBFETCH:-}" = yes ] && [ $# -eq 7 ] && hx "$3" && [ "$4" = --json ] && [ "$5" = url ] && [ "$6" = --jq ] && [ "$7" = .url ] || gref "gh repo view on the hub is allowed as hub-fetch's read of its address alone (EC-6.3)" ;;
+    'pr comment') { [ "${HUBPOST:-}" = yes ] || [ "${ECOPUB:-}" = yes ] || [ "${ECOACC:-}" = yes ]; } && [ $# -eq 7 ] && hn "$3" && [ "$4" = --repo ] && hx "$5" && [ "$6" = --body-file ] || gref "gh pr comment on the hub is allowed in hub-comment, eco-propose and accept alone, as pr comment <n> --repo <hub> --body-file <f> (EC-6.3)" ;;
+    'pr create') [ "${ECOPUB:-}" = yes ] && [ $# -eq 12 ] && [ "$3" = --repo ] && hx "$4" && [ "$5" = --head ] && case $6 in vid-eco/?*) true ;; *) false ;; esac && [ "$7" = --base ] && [ "$8" = main ] && [ "$9" = --title ] && [ "${11}" = --body-file ] || gref "gh pr create on the hub is allowed in eco-propose alone, as pr create --repo <hub> --head vid-eco/<…> --base main --title <t> --body-file <f> (EC-6.1)" ;;
+    'pr merge') [ "${ECOACC:-}" = yes ] && { [ $# -eq 8 ] || { [ $# -eq 9 ] && [ "$9" = --admin ]; }; } && hn "$3" && [ "$4" = --repo ] && hx "$5" && [ "$6" = --merge ] && [ "$7" = --match-head-commit ] && [ ${#8} -eq 40 ] && case $8 in *[!0-9a-f]*) false ;; *) true ;; esac || gref "gh pr merge on the hub is allowed in accept alone, as pr merge <n> --repo <hub> --merge --match-head-commit <40 hex> [--admin] (EC-8.4)" ;;
+    api\ *) _p=''; _s=''; _m=''; _fl=''; _in=''; _pg=''; for _a in "$@"; do if [ -n "$_s" ]; then [ "$_s" = X ] && _m=$_a; [ "$_s" = I ] && _in=$_a; _s=''; continue; fi
+        case "$_a" in api) ;; -X) _s=X ;; --jq) _s=q ;; --input) _s=I ;; -f|-F) _s=f; _fl=1 ;; --paginate) _pg=1 ;; -*) gref "gh api on the hub does not take $_a (EC-6.3)" ;; *) [ -z "$_p" ] || gref 'gh api on the hub takes one path'; _p=$_a ;; esac; done
+      [ -z "$_s" ] || gref 'gh api on the hub: an option with no value'; _gt=''; [ -z "$_fl$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } && _gt=1
+      case $(lc "$_p") in
+        "repos/$_hl/commits/main") [ "${HUBLIST:-}" = yes ] && [ -n "$_gt" ] && [ -z "$_pg" ] || gref "gh api on the hub's main is allowed as hub-list's GET alone (EC-3.2)" ;;
+        "repos/$_hl/pulls?state=open&per_page=100") [ "${HUBLIST:-}" = yes ] && [ -n "$_gt" ] && [ -n "$_pg" ] || gref "gh api on the hub's pull requests is allowed as hub-list's GET of every page alone (EC-3.2)" ;;
+        "repos/$_hl/issues/"*/comments) _q=${_p#*/issues/}; hn "${_q%/comments}" && [ "${HUBREAD:-}" = yes ] && [ -n "$_gt" ] || gref "gh api on a hub pull request's comments is allowed as hub-comments' GET alone (EC-7, EC-8)" ;;
+        "repos/$_hl/git/blobs"|"repos/$_hl/git/trees"|"repos/$_hl/git/commits"|"repos/$_hl/git/refs") [ "${ECOPUB:-}" = yes ] && [ "$_m" = POST ] && [ -z "$_fl" ] && [ -n "$_in" ] || gref "gh api on the hub's git data is allowed in eco-propose alone: -X POST --input <file>, no field (EC-6.1)" ;;
+        *) gref "gh api on the hub is allowed for its main, its open pull requests, a pull request's comments and eco-propose's git data alone, not '$_p' (EC-6.3)" ;;
+      esac ;;
+    *) gref "gh $1 ${2:-} on the hub is not on its allow-list (EC-6.3)" ;;
+  esac; }
 # one read a tick (R3): the same three reads as DevAgent's dm.sh next, its own copy
 RPQ='.[] | [.number, .headRefName, .isDraft, .headRefOid, ([.labels[].name] | join(",")), (.body | split("\n") | .[0]), ([.comments[].body | split("\n") | .[0]] | join("\u0001")), (([.comments[] | select(.body | startswith("vid: decision "))] | last | .body) // ""), .updatedAt, (.author.login // "-")] | @tsv'
 # FB-5 C2: PBQ, one open pull request's author, commits, reviews and comments, a line each, for round-read's publish lines (pubrev)
@@ -234,6 +289,7 @@ wread() { wregs > "$W/wr"; [ -s "$W/wr" ] || return 0; WATCHREAD=yes
   mkdir -p .vid/round; put .vid/round/watch < "$W/wo"; rm -f .vid/round/watch-unread; WATCHREAD=''; }
 # ghc: the one way to call gh — the allow-list, checked at every call
 ghc() {
+  if hubcall "$@"; then hubok "$@"; else   # EC-6.3: a call naming the hub is the hub's allow-list's alone
   case "$1 ${2:-}" in
     'auth status'|'repo view'|'label create'|'issue create'|'issue edit'|'issue view'|'issue list'|'issue comment'|'issue close'|'issue reopen'|'pr view'|'pr list'|'pr comment') ;;   # GM-4 K1 (E6): issue reopen, tw-reopen's alone
     'pr create') [ "${SPUB:-}" = yes ] || gref "gh pr create is allowed in spec-publish alone (GM-4 K13): the folder's pull request" ;;
@@ -297,7 +353,7 @@ ghc() {
         "repos/$REPO/issues/comments/"[0-9]*) case "${_p##*/}" in *[!0-9]*) gref "not an issue comment: '$_p'" ;; esac
         [ "$_m" = PATCH ] || gref "gh api on an issue comment is allowed for its edit alone (-X PATCH)" ;; *) gref "gh api is allowed for the milestone, sub-issue and issue comment edit endpoints, the sub-issues read, and GitHub manual's issue id read and its sub-issue and blocked-by links only, not '$_p'" ;; esac; fi ;;
     *) gref "gh $1 ${2:-} is not on the allow-list" ;;
-  esac
+  esac; fi
   for _a in "$@"; do case "$_a" in token|--with-*) gref 'a token is never asked for, printed, passed or stored' ;; esac; done
   if [ "${SPX:-}" = yes ]; then keeperr gh "$@"; return; fi   # FB-2 B1: in spec-publish, its reply kept
   gh "$@"
@@ -1492,6 +1548,8 @@ $1"; shift ;; esac; done
     # here, the parent of this save, is another, another folder saved meanwhile and nothing is saved over it. The run's own save names none
     [ -z "${VID_SAVE_AT:-}" ] || [ "${T0:-none}" = "$VID_SAVE_AT" ] || gref "the saved records' head (${T0:-none}) is not the one this call checked ($VID_SAVE_AT): nothing saved over them"
     for f in RUN-STATE.md budget metrics-events decide tw plans plan next VID-FINDINGS.md; do [ ! -e ".vid/$f" ] || cp -R ".vid/$f" "$RP/$f"; done; rm -rf "$RP"/decide/tmp.*; mkdir "$RP/results"; cp .vid/results/*.txt "$RP/results/" 2>/dev/null
+    # EC-3.4 (ECOSYSTEM): the hub's two records, .vid/hub/seen and .vid/hub/log; never the mirror, .vid/hub.git (fetched again)
+    for f in seen log; do [ ! -f ".vid/hub/$f" ] || { mkdir -p "$RP/hub" && cp ".vid/hub/$f" "$RP/hub/$f"; } || gref "the hub's $f could not be copied"; done
     # GM-4 F3 (I2), GM-2 T12: in GitHub manual alone, the one read and the read before it, alone of .vid/round/, for the call page's
     # what is new after a restore; GM-4 §1: in GitHub auto, whose round read changes every tick and has no page that reads the one
     # before, nothing of .vid/round/ is saved, as before. Copied into the save's scratch folder by its own name ($W/sr, RP), so the copy
@@ -1513,6 +1571,8 @@ $1"; shift ;; esac; done
     gn git fetch -q "$W/rt/home.bundle" '+refs/vid/*:refs/vid/*' || gref 'the refs under refs/vid could not be restored from the bundle'   # GM-3 S2 (GM M15)
     # FB-1 A1: the commit checks are not switched on here: the connect's hooks step, after the restore in every start, does it once they pass
     mkdir -p .vid; for f in RUN-STATE.md budget metrics-events decide tw plans plan next results VID-FINDINGS.md; do if [ ! -e "$W/rt/$f" ]; then rm -rf ".vid/$f"; elif [ -d "$W/rt/$f" ]; then putd ".vid/$f" "$W/rt/$f" || exit 1; else put ".vid/$f" < "$W/rt/$f" || exit 1; fi; done
+    # EC-3.4 (ECOSYSTEM): the hub's two records as saved, one the save lacks removed; the mirror is not restored (the next read fetches it)
+    for f in seen log; do if [ -f "$W/rt/hub/$f" ]; then { mkdir -p .vid/hub && put ".vid/hub/$f" < "$W/rt/hub/$f"; } || exit 1; else rm -f ".vid/hub/$f"; fi; done
     # GM-4 F3 (I2), GM-2 T12: in GitHub manual alone, the one read and the read before it, as one pair: a save that holds round/ gives
     # both back (one it lacks removed); a save with no round/ leaves .vid/round/ as it is, and nothing else of .vid/round/ is ever
     # touched. GM-4 §1: in GitHub auto the restore leaves .vid/round/ as before
@@ -1709,6 +1769,99 @@ $1"; shift ;; esac; done
     if [ "$SORG" = yes ]; then ghc api -X PUT "repos/$SREPO/collaborators/$WHO" -f permission=pull > /dev/null || gref "$WHO could not be invited"; A=read
     else ghc api -X PUT "repos/$SREPO/collaborators/$WHO" > /dev/null || gref "$WHO could not be invited"; A=write; fi
     echo "ViD share: $WHO invited to $SREPO, $A access; to take it away: the repository's Settings, then Collaborators, then Remove"; exit 0 ;;
+
+  eco-propose)   # ECOSYSTEM EC-6.1, EC-6.3: a hub change proposed — a new hub branch by git data calls, one pull request, impact's result its first comment
+    BRK=''; [ "${1:-}" != --breaks ] || { BRK=$(printf '%s' "${2:-}" | tr '\t\r\n' '   '); [ -n "$BRK" ] || usage; shift 2; }
+    [ $# -eq 2 ] && [ -n "$2" ] || usage; CF=$1; WD=$(printf '%s' "$2" | tr '\t\r\n' '   ')
+    [ -n "$HUB" ] || gref "no hub is named: the vid-ecosystem block's ecosystem: (ARCHITECTURE.md), or .vid/ecosystem's hub:"
+    [ -d "$CF" ] || gref "no candidate folder $CF"
+    # EC-6.4, §12: develop proposes by the hand form alone
+    [ "$(sed -n 's/^mode:[[:space:]]*//p' .vid/RUN-STATE.md 2>/dev/null | head -n 1 | sed 's/[[:space:]]*$//')" = tickets ] ||
+      gref "in develop ViD writes nothing to the hub: the hand form, sh checks/ecosystem.sh lay <candidate folder> <dir>, lays the files and the page out, and a person opens the pull request (EC-6.4)"
+    ES=$(tr -d '\r' < ARCHITECTURE.md 2>/dev/null | sed -n '/^```vid-ecosystem[[:space:]]*$/,/^```[[:space:]]*$/p' | sed -n 's/^[[:space:]]*system:[[:space:]]*//p' | head -n 1 | sed 's/[[:space:]]*$//'); ES=${ES:-ecosystem}
+    printf '%s\n' "$ES" | grep -qE '^[A-Za-z0-9][A-Za-z0-9_-]*$' || gref "the block's system: '$ES' is not a name a branch takes"
+    auth
+    # the hub's main as it is now, into .vid/hub.git; the candidate is checked and its impact read against it
+    sh "$0" hub-fetch > /dev/null 2> "$W/e" || gref "the hub could not be fetched into .vid/hub.git: $(sed 's/^ViD github: refused — //' "$W/e" | head -n 1) — nothing opened"
+    HG() { git --git-dir=.vid/hub.git "$@"; }
+    M=$(HG rev-parse -q --verify 'refs/hub/main^{commit}') || gref "the hub's main is not in .vid/hub.git — nothing opened"; M12=$(printf '%s' "$M" | cut -c1-12)
+    CK=0; sh "$HERE/ecosystem.sh" check "$CF" > "$W/ck" 2>&1 || CK=1
+    sh "$HERE/ecosystem.sh" impact "$CF" > "$W/imp" 2> "$W/e" || gref "$(sed 's/^ViD ecosystem: refused — //' "$W/e" | head -n 1) — nothing opened"
+    grep -q '^file ' "$W/imp" || gref "the candidate changes nothing on the hub's main ($M12): nothing to propose"
+    # EC-6.1: a hard break (impact's flag of EC-5.2's), or a judged break, opens nothing without the owner's words naming it: each
+    # version by `<id> v<n>`, a line that does not parse by its path, a judged break by the system that judged it
+    awk '/^hard-break / { s = substr($0, 12); i = index(s, " — "); if (i) s = substr(s, 1, i - 1); sub(/:[0-9]+$/, "", s); print s }' "$W/imp" | sort -u > "$W/hb"
+    [ "$CK" = 0 ] || [ -s "$W/hb" ] || gref "ecosystem.sh check refuses the candidate: $(grep . "$W/ck" | head -n 3 | sed 's/^ViD ecosystem: refused — //' | paste -sd ';' - | sed 's/;/; /g') — nothing opened"
+    : > "$W/un"; while IFS= read -r b; do printf '%s' "$WD" | grep -qF -- "$b" || echo "$b" >> "$W/un"; done < "$W/hb"
+    [ -z "$BRK" ] || printf '%s' "$WD" | grep -qF -- "$ES" || echo "$ES, judged: $BRK" >> "$W/un"
+    [ ! -s "$W/un" ] || gref "a break opens nothing without the owner's words naming it, and these words do not name $(paste -sd ';' "$W/un" | sed 's/;/; /g') — nothing opened"
+    # the number: past every branch vid-eco/<system>-<k> on the hub and every page of this system's on its main
+    HUBFETCH=yes; U=$(ghc repo view "$HUB" --json url --jq .url 2> "$W/e") && [ -n "$U" ] || gref "no access to the hub $HUB: $(ghwhy "$W/e") — nothing opened"; HUBFETCH=''
+    gn git ls-remote "$U" 'refs/heads/vid-eco/*' > "$W/br" 2> "$W/e" || gref "the hub's branches could not be read: $(ghwhy "$W/e") — nothing opened"
+    K=$({ sed -n "s#^[0-9a-f]*	refs/heads/vid-eco/$ES-\([0-9][0-9]*\)\$#\1#p" "$W/br"; HG ls-tree --name-only "$M" pages/ | sed -n "s#^pages/vid-eco-$ES-\([0-9][0-9]*\)\.html\$#\1#p"; } | sort -n | tail -n 1)
+    K=$(( ${K:-0} + 1 )); BR=vid-eco/$ES-$K; PG=pages/vid-eco-$ES-$K.html
+    sh "$HERE/ecosystem.sh" lay --n "$K" "$CF" "$W/lay" > /dev/null 2> "$W/e" || gref "the files and the page could not be laid out: $(sed 's/^ViD ecosystem: refused — //' "$W/e" | head -n 1) — nothing opened"
+    (cd "$W/lay" && find . -type f) | sed 's#^\./##' | LC_ALL=C sort > "$W/lf"
+    # each file a blob, what GitHub names it the file's own; one tree, main's with them, as the mirror makes it here; one commit on main
+    ECOPUB=yes; egd() { ghc api -X POST "repos/$HUB/git/$1" --input "$W/pj" --jq "$2" 2> "$W/gde"; }
+    rm -f "$W/hix"; GIT_INDEX_FILE=$W/hix HG read-tree "$M" || gref "the hub's main could not be read from .vid/hub.git — nothing opened"; : > "$W/ent"
+    while IFS= read -r p; do b=$(HG hash-object -w -- "$W/lay/$p") || gref "$p could not be read — nothing opened"
+      { printf '{"content":"'; base64 < "$W/lay/$p" | tr -d '\n\r'; printf '","encoding":"base64"}\n'; } > "$W/pj"
+      r=$(egd blobs .sha) || gref "$p could not be sent: $(ghwhy "$W/gde") — no branch names what was sent; nothing opened"
+      [ "$r" = "$b" ] || gref "$p could not be sent as itself (GitHub made $r, not $b) — nothing opened"
+      GIT_INDEX_FILE=$W/hix HG update-index --add --cacheinfo "100644,$b,$p" || gref "$p could not be put in the tree — nothing opened"; printf '%s\t%s\n' "$p" "$b" >> "$W/ent"; done < "$W/lf"
+    TE=$(GIT_INDEX_FILE=$W/hix HG write-tree) || gref 'the tree could not be made here — nothing opened'
+    { printf '{"base_tree":"%s","tree":[\n' "$(HG rev-parse "$M^{tree}")"; awk -F'\t' '{ L[NR] = sprintf("{\"path\":\"%s\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"%s\"}", $1, $2) } END { for (i = 1; i <= NR; i++) print L[i] (i < NR ? "," : "") }' "$W/ent"; printf ']}\n'; } > "$W/pj"
+    TOP=$(egd trees .sha) || gref "the tree could not be made: $(ghwhy "$W/gde") — nothing opened"
+    [ "$TOP" = "$TE" ] || gref "the tree could not be made as the candidate holds it (GitHub made $TOP, not $TE) — nothing opened"
+    printf '{"message":"ViD %s: a hub change, %s","tree":"%s","parents":["%s"],"author":{"name":"ViD","email":"vid@export.invalid"}}\n' "$ES" "$BR" "$TOP" "$M" > "$W/pj"
+    PC=$(egd commits .sha) && [ -n "$PC" ] || gref "the commit could not be made: $(ghwhy "$W/gde") — nothing opened"
+    printf '{"ref":"refs/heads/%s","sha":"%s"}\n' "$BR" "$PC" > "$W/pj"
+    egd refs .ref > /dev/null || gref "the branch $BR could not be made: $(ghwhy "$W/gde") — nothing opened; the next call takes the next number"
+    { printf "vid: %s proposes this hub change, from %s into main at %s. ViD pushed nothing from its machine and merges nothing here: the ecosystem owner accepts it or not (/vid:vid-ecosystem accept #<n>).\n\n" "$ES" "$BR" "$M12"
+      printf "The owner's words: %s\n\n" "$WD"; [ -z "$BRK" ] || printf 'Judged by %s to break: %s\n\n' "$ES" "$BRK"
+      printf "The files: %s. The page: %s. What it touches (impact) is the first comment.\n" "$(grep -v '^pages/' "$W/lf" | paste -sd ';' - | sed 's/;/, /g')" "$PG"; } > "$W/pb"
+    P=$(ghc pr create --repo "$HUB" --head "$BR" --base main --title "ViD $ES: $(printf '%s' "$WD" | cut -c1-80)" --body-file "$W/pb" 2> "$W/e" | num_of_url) && [ -n "$P" ] ||
+      gref "the branch $BR is made, but its pull request could not be: $(ghwhy "$W/e") — open it by hand from $BR into main, with impact's result as its first comment"
+    ghc pr comment "$P" --repo "$HUB" --body-file "$W/imp" > /dev/null 2> "$W/e" || gref "pull request #$P is open, but impact's result could not be its first comment: $(ghwhy "$W/e") — post it by hand"
+    ECOPUB=''; echo "ViD github: proposed on $HUB: pull request #$P from $BR (head $(printf '%s' "$PC" | cut -c1-12)), with $PG; impact's result its first comment. Nothing pushed from this machine, nothing merged."; exit 0 ;;
+
+  hub-list|hub-fetch|hub-comments|hub-comment|hub-merge)   # ECOSYSTEM (EC-3, EC-6.3, EC-8.4): the hub's calls, each on the hub alone, in every mode
+    [ -n "$HUB" ] || gref "no hub is named: the vid-ecosystem block's ecosystem: (ARCHITECTURE.md), or .vid/ecosystem's hub:"
+    case $CMD in
+      hub-list) case $# in 0) ;; 1) [ "$1" = --main ] || usage ;; *) usage ;; esac; auth; HUBLIST=yes
+        M=$(ghc api "repos/$HUB/commits/main" --jq .sha 2> "$W/e") || gref "the hub's main could not be read: $(ghwhy "$W/e")"
+        [ ${#M} -eq 40 ] && case $M in *[!0-9a-f]*) false ;; *) true ;; esac || gref "the hub's main is not a commit: '$M'"
+        printf 'main\t%s\n' "$M" > "$W/hl"
+        if [ $# -eq 0 ]; then ghc api "repos/$HUB/pulls?state=open&per_page=100" --paginate --jq '.[] | [.number, .head.sha, .base.sha] | @tsv' > "$W/hp" 2> "$W/e" || gref "the hub's open pull requests could not be read: $(ghwhy "$W/e")"
+          tr -d '\r' < "$W/hp" | awk -F'\t' 'function hx(s) { return length(s) == 40 && s !~ /[^0-9a-f]/ } NF != 3 || $1 !~ /^[0-9]+$/ || !hx($2) || !hx($3) { bad = 1; exit } { print "pr\t" $0 } END { exit bad }' > "$W/hq" ||
+            gref "the hub's open pull requests came back in a form not read: $(head -n 1 "$W/hp")"
+          sort -t "$(printf '\t')" -k2,2n -u "$W/hq" >> "$W/hl"; fi
+        HUBLIST=''; cat "$W/hl"; exit 0 ;;
+      hub-fetch) for n; do case $n in ''|*[!0-9]*) usage ;; esac; done; auth; HUBFETCH=yes
+        U=$(ghc repo view "$HUB" --json url --jq .url 2> "$W/e") && [ -n "$U" ] || gref "no access to the hub $HUB: $(ghwhy "$W/e")"; HUBFETCH=''
+        [ -d .vid/hub.git ] || { mkdir -p .vid && git init -q --bare .vid/hub.git; } || gref '.vid/hub.git could not be made'
+        RS='+refs/heads/main:refs/hub/main'; for n; do RS="$RS
++refs/pull/$n/head:refs/hub/pr/$n"; done
+        gn git --git-dir=.vid/hub.git fetch -q --no-tags "$U" $RS 2> "$W/e" || gref "the hub could not be fetched into .vid/hub.git: $(ghwhy "$W/e")"
+        echo "ViD github: the hub fetched into .vid/hub.git, its main $(git --git-dir=.vid/hub.git rev-parse refs/hub/main | cut -c1-12)$([ $# -eq 0 ] || printf ' and pull request(s) %s' "$(printf '%s ' "$@" | sed 's/ $//')")"; exit 0 ;;
+      hub-comments) [ $# -eq 1 ] && case $1 in ''|*[!0-9]*) false ;; *) true ;; esac || usage; auth; HUBREAD=yes
+        ghc api "repos/$HUB/issues/$1/comments" --paginate --jq '.[] | ["comment", (.user.login // "-"), ((.body // "") | sub("[\r\n]+$"; "") | split("\n") | map(rtrimstr("\r")) | join(" / "))] | @tsv' > "$W/hc" 2> "$W/e" ||
+          gref "the comments of the hub's #$1 could not be read: $(ghwhy "$W/e")"
+        HUBREAD=''; cat "$W/hc"; exit 0 ;;
+      hub-comment) [ $# -eq 3 ] && case $1 in ''|*[!0-9]*) false ;; *) true ;; esac && [ "$2" = --body-file ] && [ -f "$3" ] || usage; auth; HUBPOST=yes
+        ghc pr comment "$1" --repo "$HUB" --body-file "$3" > /dev/null 2> "$W/e" || gref "the comment on the hub's #$1 could not be posted: $(ghwhy "$W/e")"
+        HUBPOST=''; echo "ViD github: commented on $HUB #$1"; exit 0 ;;
+      hub-merge)   # EC-8.4: accept's alone, at exactly the head named, with the owner's words accept took
+        [ $# -ge 2 ] || usage; HN=$1; HH=$2; shift 2; HW=''; HA=''
+        while [ $# -gt 0 ]; do case $1 in --words) [ $# -ge 2 ] || usage; HW=$2; shift 2 ;; --admin) [ -z "$HA" ] || usage; HA=--admin; shift ;; *) usage ;; esac; done
+        case $HN in ''|*[!0-9]*) usage ;; esac; [ ${#HH} -eq 40 ] && case $HH in *[!0-9a-f]*) false ;; *) true ;; esac || usage
+        [ -n "$(printf '%s' "$HW" | tr -d '[:space:]')" ] || gref "a merge on the hub is accept's alone, with the owner's words — sh checks/ecosystem.sh accept #$HN $(printf %.12s "$HH") \"<words>\" — nothing merged"
+        auth; ECOACC=yes
+        if [ -n "$HA" ]; then ghc pr merge "$HN" --repo "$HUB" --merge --match-head-commit "$HH" --admin > /dev/null 2> "$W/e"
+        else ghc pr merge "$HN" --repo "$HUB" --merge --match-head-commit "$HH" > /dev/null 2> "$W/e"; fi || gref "the hub's #$HN was not merged at $(printf %.12s "$HH"): $(ghwhy "$W/e")"
+        ECOACC=''; echo "ViD github: merged $HUB #$HN at $(printf %.12s "$HH")$([ -z "$HA" ] || printf ' (--admin)')"; exit 0 ;;
+    esac ;;
 
   *) usage ;;
 esac

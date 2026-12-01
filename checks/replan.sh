@@ -153,8 +153,9 @@ die() { echo "ViD replan: $*" >&2; exit 2; }
 ref() { echo "ViD replan: refused — $*" >&2; exit 1; }
 usage() { die 'usage — sh checks/replan.sh scope [<kind> [<subject>]]… [without #<n> <id> | without <step>]… | check <block> | analyse [--candidate <dir>] [<kind> [<subject>]]… [without …]… | hash | apply --words "<words>" [--review <file>] | ready | own'; }
 SPECF='PRD.md INVENTORY.md STAGES.md GRADING-CHECKLIST.md ARCHITECTURE.md PLAN.md'
-# the trigger kinds next.sh triggers raises (its header's list)
-KINDS='reset-taken retired-taken blocked close-twice close-shrink lane-gone to-place-active added-active stage-to-correct reset-not-taken reached-closed team-added team-dropped not-taken team-no-lane reached-open added-inactive reset-inactive record'
+# the trigger kinds next.sh triggers raises (its header's list); ECOSYSTEM (EC-3.7): and the hub read's standing lines (a subject of
+# two words, `I-07 v1`, passed as one argument)
+KINDS='reset-taken retired-taken blocked close-twice close-shrink lane-gone to-place-active added-active stage-to-correct reset-not-taken reached-closed team-added team-dropped not-taken team-no-lane reached-open added-inactive reset-inactive record hub-pending eco-due eco-index eco-provides eco-seam'
 TRIM='function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }'
 KEY="$TRIM"' function key(l,   a, k) { split(l, a, "|"); k = tr(a[1]); return (k ~ /^(rule|difference|exception|suppression|hostility|seam)$/) ? tr(a[2]) : k }'
 sha() { if command -v shasum > /dev/null 2>&1; then shasum -a 256; else sha256sum; fi | cut -c1-12; }

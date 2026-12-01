@@ -72,7 +72,15 @@ specfiles() { printf '%s\n' PRD.md INVENTORY.md STAGES.md GRADING-CHECKLIST.md A
 # rkey: the round's refusal key: the plan block, the handed record and the newest tw-sync's main (0.26.10.28.2, R4), so a refusal is tried again once one
 # changes; round.sh's refusals and queue.sh's count of the steps waiting read the one key
 # PD §5: and the registry's lines, so a step refused for a lane no DevAgent holds is judged again when the registry changes (none: the key as before)
-rkey() { { plan_block; cat .vid/tw/handed 2>/dev/null; sed -n 's/^sync main=\([^ ]*\) .*/\1/p' .vid/tw/log 2>/dev/null | tail -n 1; grep '^devagent:' .vid/tw/settings 2>/dev/null; } | cksum | tr -d ' '; }
+# EC-4.4 (ECOSYSTEM): and the hub's main as last seen (.vid/hub/seen's `main` line), so a refusal waiting on the hub is judged again once it
+# moves (none: the key as before)
+rkey() { { plan_block; cat .vid/tw/handed 2>/dev/null; sed -n 's/^sync main=\([^ ]*\) .*/\1/p' .vid/tw/log 2>/dev/null | tail -n 1; grep '^devagent:' .vid/tw/settings 2>/dev/null || :
+  awk -F'\t' '$1 == "main" { print "hub " $2; exit }' .vid/hub/seen 2>/dev/null || :; } | cksum | tr -d ' '; }
+# econ (ECOSYSTEM EC-3.1): the project is in an ecosystem — ARCHITECTURE.md holds a ```vid-ecosystem block, or .vid/ecosystem stands; with
+# neither the round runs no ecosystem.sh and makes no call on the hub. ecout (EC-4.4): STAGES.md holds an `outside:` line; with none no
+# step waits on the hub and ecosystem.sh status is never asked
+econ() { [ -f .vid/ecosystem ] || grep -q '^```vid-ecosystem[[:space:]]*$' ARCHITECTURE.md 2>/dev/null; }
+ecout() { grep -qE '^[[:space:]]*outside:' STAGES.md 2>/dev/null; }
 # stkey (low-1, R3): the stage key, for a start refused for its stage, which waits for its stage and never for main: the plan block, the handed
 # record's candidate, staged and setup-hold lines without their labels (FB-8 E1), the six files of planner.sh's hash and RUN-STATE's stage: and
 # held-after: lines, all the stage admission reads

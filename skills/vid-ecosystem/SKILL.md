@@ -1,0 +1,138 @@
+---
+name: vid-ecosystem
+description: ViD above one system, through the ecosystem's hub — one GitHub repository of plain files the ecosystem owner governs — the owner's in any mode (local auto, GitHub auto, GitHub manual). `read` shows what moved on the hub and what stands unanswered; `define`, in the owner's ecosystem folder, reconciles full local ViD projects' law files, drafts the system landscape and, on the owner's yes, proposes the hub's first shared files; `join`, in a system's own session, writes the system's block through the mode's door, records the hub's main it read and proposes its systems/<name>/ folder; `propose` checks a hub change and opens it as a pull request, or lays it out by hand; `impact #<n>` shows what a proposed change breaks, system by system; `accept #<n>` shows its consequences and merges it on the owner's words at the head shown. ViD creates no repository and reads no system's code. Use when the owner says "vid ecosystem", or types /vid:vid-ecosystem read, define, join, propose, impact or accept.
+---
+
+# /vid:vid-ecosystem
+
+One verb for ViD above one system (docs/specs/ECOSYSTEM.md). The hub is one GitHub repository of plain files, the ecosystem's,
+governed by its owner; it is not a ViD project. ViD reads six forms of it and no other (`interfaces/<id>/interface.md`,
+`systems/<name>/system.md` and `index.md`, `outside/<name>.md`, `decisions/E-NNN.md`, ECOSYSTEM.md's person lines); it writes to it
+only by a pull request (`propose`) and merges in it only by `accept`. A system's pin is the `vid-ecosystem` block of its
+ARCHITECTURE.md; a stage's need of the hub is an `outside:` line of STAGES.md's `vid-stages` block.
+
+Every script line below is `sh "${CLAUDE_PLUGIN_ROOT}/checks/ecosystem.sh" …` (written `ecosystem.sh …`) or
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" …` (written `github.sh …`), run at the top of the folder the part names. Each prints
+what it did or why it refused; show the owner its lines as they are, never a summary in their place.
+
+The hub is made by the owner, by hand, with its GitHub settings; ViD creates no repository, opens no App, workflow or nightly job,
+and reads no system's code nor any repository but the hub and the system's own. In develop no run makes a GitHub call; `impact #<n>`
+and `accept` are the stated exceptions, each on the owner's own command, to the hub alone.
+
+## read — what moved on the hub, and what stands
+
+`ecosystem.sh read`, in a system's own folder: two GETs when nothing moved (none in develop, which reads the owner's clone named in
+`.vid/ecosystem`'s `clone:`), a fetch into `.vid/hub.git` and `.vid/round/hub` written when something did. In GitHub auto and GitHub
+manual the round's read runs it already (`round.sh step`, `round.sh read`); in develop, vid-develop runs it at the run's start and
+at each stage close. Here it is the owner's command, at any time. Its lines:
+- `hub-changed <main>`: judge `.vid/round/hub` against this system's own spec, once, and record it — `ecosystem.sh judged <main>`
+  for nothing relevant, `--pending <path>` for each file that is, `--drop <path> "<the owner's words>"` to leave one. A relevant file
+  stands as `hub-pending <main12> <path>` until the owner answers it through vid-incorporate (the hub file at that commit is the
+  record, cited as its blob link), whose landing runs `ecosystem.sh judged <main> --answered <path>`.
+- `hub-proposal #<n> <head12>`: judge the proposal (impact, below) and record `ecosystem.sh judged-pr #<n> <head> fine|breaks
+  "<why>"`.
+- The standing lines, `hub-pending`, `eco-due` (critical), `eco-index`, `eco-provides`, `eco-seam`, and `unread <path>:<line>`:
+  items of the owner's list, never the dev side's.
+
+`ecosystem.sh landscape [<commit>]` draws the system landscape from the hub's files at one commit (the hub's main when none): show
+its Mermaid diagram on the page or in the chat. It is drawn on demand and never committed.
+
+## define — in the owner's ecosystem folder
+
+`/vid:vid-ecosystem define <project folder> <project folder> …`, run in the owner's ecosystem folder: a local clone of the hub the
+owner has already made, with `.vid/ecosystem` naming it (`hub: <owner/repo>`, `clone: .`). With no hub it stops and says so, and
+makes nothing: no file, no folder, no proposal; ViD creates no repository. `ecosystem.sh landscape` refuses there with no hub named
+or no clone of it — that refusal is define's stop.
+
+Its inputs are full local ViD projects, not exports (an export leaves out INVENTORY.md and STAGES.md). Read their law files alone:
+PRD.md, ARCHITECTURE.md, DECISIONS.md, INVENTORY.md's seam rows and STAGES.md's cards — never code. A missing file is listed and
+asked about, never guessed.
+1. **Reconcile.** Each system's outbound seams and stated needs against what another's requirements provide. List each mismatch,
+   by its kind:
+   - a need no one provides;
+   - an offer no one uses;
+   - two sides naming, versioning or directing one interface differently (another name, another version, the call the other way);
+   - one decision written differently in two systems.
+2. **Draft at one level, the system landscape:** the systems, one box each; the outside systems; the people who use more than one
+   system; the interfaces as arrows, each with its provider, its defining rows and its first version; the cross-system decisions.
+   No container or component of any system: that stays inside each system.
+3. **Review and ratify.** One fresh agent checks the draft against the specs, as vid-row-review does for the rows ViD adds: spawn it
+   (the Agent tool, general-purpose, no model override) with the draft and those law files verbatim, and nothing else; run it in the
+   foreground and wait for it. Each mismatch it or the reconcile found becomes a question to the owner with a recommendation, all on
+   one page; the owner answers there or in the chat.
+4. **Write,** on the owner's yes alone: the shared files go up as proposals (propose, below), each through impact and accept:
+   ECOSYSTEM.md with its people (`person | <role> | uses: <system> <system>…`), the decisions, the outside systems, and each interface
+   file at `drafted` for its provider. Define writes no systems/<name>/ folder and nothing into any system; each system joins in its
+   own session.
+
+## join — in a system's own session
+
+`/vid:vid-ecosystem join`, in the system's own folder, in its mode. The owner's merge of its folder makes the system a member.
+1. **The block, through the mode's door.** Writing the `vid-ecosystem` block is an architecture change, the owner's: draft it from
+   the reconcile of this one system against the hub (its `provides:` lines from PRD.md's rows, its `consumes:` pins each citing the
+   hub file at a commit, `via` its seam rows), and land it through the door the mode has for the owner's architecture changes — in the
+   GitHub modes the landing (`land.sh draft`, then the owner's yes), in develop vid-incorporate's develop landing. ARCHITECTURE.md
+   and DECISIONS.md change together; each `via` seam row is amended in the same landing (its purpose names the pin's `<id> v<n>`,
+   its `probe:` back to `owed`, or `unreachable-risk(credentials not-yet)`), and each pinned package gets its row asserting the
+   installed release.
+2. **The baseline.** `ecosystem.sh baseline` records the hub's main it read as `baseline <main>` in `.vid/hub/log`: the first read
+   lists every change after it.
+3. **The folder proposed.** `ecosystem.sh index` writes `systems/<name>/index.md` as it is generated now, into a candidate folder;
+   propose it (below). A provider's ViD takes its interface files over at its join, in the same proposal.
+4. **The list,** shown to the owner: the interface files the session judges relevant to this system; the seams with no `via` (a
+   seam row no pin names, which may be a pin not written yet); a missing STAGES.md (a one-stage system that must hold on an
+   `outside:` line writes a one-stage STAGES.md at its stage sitting) or INVENTORY.md. Each is asked about, never guessed.
+
+## propose — a hub change
+
+A candidate folder of hub paths the session writes: `ecosystem.sh index` for `systems/<name>/index.md`; the provider's
+`interfaces/<id>/interface.md` from the block, PRD.md's rows at its `defined-at` commit and the product manager's words; a
+`system.md` gate line; a steward's `outside/<name>.md` notice. Then:
+1. `ecosystem.sh check <folder>`: a refusal (a pinned version retired, removed or shortened; a line that does not parse) is fixed
+   in the folder, never sent.
+2. `ecosystem.sh impact <folder>`: judge it for this system, and name the others it names. A judged break, in any system, opens
+   nothing without the owner's words naming it.
+3. Send it: GitHub auto, `github.sh eco-propose <folder> "<words>"` (one branch `vid-eco/<system>-<n>`, one pull request, its page in
+   `pages/`, impact's result its first comment; nothing pushed from this machine, nothing merged); GitHub manual, the same on the
+   owner's words, or with `spec-publish: hand` the hand form; develop, the hand form, `ecosystem.sh lay <folder> <dir>`, and a person
+   opens the pull request from what it laid out.
+
+## impact — what a proposed change breaks
+
+`/vid:vid-ecosystem impact #<n>`: `ecosystem.sh impact #<n>` lists the hub's pull request, fetches it into `.vid/hub.git` (develop
+too, never the owner's clone) and reads its comments: the systems it names mechanically (each pin, cite and `outside:` line on what
+changed; a gate's change names who waits on it), the hard breaks, and each system's verdict from the comments naming the current
+head alone — a system that has not judged is `not judged`, never fine. Judge it for this system against its own spec and record
+`ecosystem.sh judged-pr #<n> <head> fine|breaks "<why>"`; in GitHub auto that posts the verdict, in GitHub manual it records alone
+and `/vid:vid-ecosystem impact #<n> post` posts it at the owner's command. A moved head is judged again.
+
+## accept — the ecosystem owner's verb
+
+`/vid:vid-ecosystem accept #<n>`: `ecosystem.sh accept #<n>` fetches into `.vid/hub.git` (in develop too), reads every page of the
+pull request's comments, and runs check and impact at its current head against the hub's main as fetched. Show its page whole: what
+the change is (a new interface, a new major version, an additive change, a notice, a gate, a join, a retirement) and whether the
+merge is a ratification; each system breaks, fine or not judged, and what it must do by when; check's result; whether an interface
+change carries its team's `changes/<release>.md` (nothing is refused for it). It ends with the line to authorize it:
+`/vid:vid-ecosystem accept #<n> <head12> "<your words>"`.
+
+The owner's words and that head: `ecosystem.sh accept #<n> <head12> "<the owner's words>"`. It lists the hub's main again just before
+the merge: a main moved since the check, or a moved head, is refused and the page shown again; a hard break is refused until the pull
+request changes. Else it merges at exactly that head (`github.sh hub-merge`, with `--admin` while `.vid/ecosystem` says `bypass: yes`,
+the owner being the ruleset's bypass actor), posts the owner's words and the consequences on the pull request, and records
+`accepted`. Never pass words the owner did not give, and never a head the owner did not name. ViD merges in the hub through this
+verb alone. The accept is the ecosystem owner's ratification of the hub; it changes no system's spec: each system adopts a hub change
+only through its own door (read, above).
+
+## Decision rights
+
+- Every change to the block is an architecture change, the owner's: a pin, a `provides:` line or an `outside:` line lands only
+  through the owner's door — vid-incorporate of a hub file, join, or the answer to an architecture question — with ARCHITECTURE.md
+  and DECISIONS.md changed together, the decision's `applies-to:` naming the rows and requirements the pin bears on (its `via` seams
+  named in its text), and those rows amended.
+- The dev side never changes the block, a pin or an `outside:` line, and never writes to the hub, but for one file: an engineer of
+  the provider's team adds `interfaces/<id>/changes/<release>.md`, the team's schema difference, as a commit to the hub pull request
+  that proposes the change. A DevAgent writes nothing to the hub. A DevAgent or engineer who needs another version, a new interface
+  or another provider posts `Question: architecture —` on its ticket, and the merge waits for the owner's ruling; an `outside:` hold
+  thought wrong is raised as a stage's hold.
+- ViD's own lines — `hub-pending`, `eco-due`, `eco-index`, `eco-provides` and `eco-seam` — are the owner's items, never the dev
+  side's.

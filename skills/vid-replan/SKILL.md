@@ -82,7 +82,11 @@ The order:
    too. Correct each finding you agree with, check again, and its one second round. `analyse` refuses a candidate with placements
    listed and no result, and never for a finding; one you do not take up is left, its reason in the change's line, else told to the owner with the page.
 4. **The analysis.** `sh "${CLAUDE_PLUGIN_ROOT}/checks/replan.sh" analyse <the move's arguments>`. On exit 1, each line it
-   printed names a breach or a gap: correct the candidate, never a rule, and run it again. On exit 0, tell the owner in plain
+   printed names a breach or a gap: correct the candidate, never a rule, and run it again. A `consumes:` pin of the
+   `vid-ecosystem` block added since the last plan, naming a package, gets its row as the planner appends protection rows (ECOSYSTEM
+   EC-11: one row asserting the installed release is at least the pin's, `| origin: plan pin <package>`), flagged `pin <package>` by
+   `planner.sh check` until it has one; the hub's lines (`hub-pending`, `eco-due`, `eco-index`, `eco-provides`, `eco-seam`) are kinds it
+   takes, like any trigger's. On exit 0, tell the owner in plain
    words what `.vid/pages/REPLAN-PAGE.html` shows: each ticket's top-ups, each added test in the inventory's own words, the new or
    split steps and which the apply publishes, what moves, the warnings, what it leaves alone and why, what the two readers of the placements found, and the review's findings, counts only, never a score.
    Say that nothing is recorded or posted, and that `/vid next implement-replan "<their words>"` applies it as shown,

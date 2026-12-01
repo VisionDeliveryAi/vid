@@ -17,13 +17,15 @@
        <row id> | limit: A-NNN
        standing <rehearsal|sign-in|fields|work> | <row ids, or none: <why>>
      The rows ViD adds go into INVENTORY.md's rows block, in the schema's own form, the next free number of the
-       class, `| origin: plan <item id>` last, and nothing else of the inventory changes:
+       class, `| origin: plan <item id>` last (a pin row's `| origin: plan pin <package>`), and nothing else of the inventory changes:
        hostility | HOS-<n> | <attempt> | protects: <item> | disable: the guard that protects <item> | owed: spec-only — ticket | origin: plan <item>
          for an effective pilot T0 requirement or invariant that no hostility row protects;
        ROW-<n> | behavior | <item> | n/a | n/a | <promise>. Fails if <fail-if> | <item> | owed: paid by /vid deploy gate <1|2|3> — <what it observes> | origin: plan <item>
          the rehearsal row (gate 1) and the two sign-in rows (gates 2 and 3);
        rule | RULE-<n> | <statement> | sites: <the places, in words> | 1 | owed: spec-only — ticket | origin: plan <item>
-         the two census rows.
+         the two census rows;
+       ROW-<n> | behavior | <package> | (process) | n/a | The release of <package> installed in the system's own environment is at least <lowest>. Fails if the installed release of <package> is lower than <lowest>. | <its via seams> | owed: spec-only — ticket | origin: plan pin <package>
+         the pin row, one per package a consumes: line of the vid-ecosystem block pins (EC-11).
      The standing lines name the rows that make each promise, the inventory's or ViD's, or say none: and why:
        rehearsal — when the PRD keeps data, a row owed to the rehearsal: the kept data survives the move to a new
          version (never none: while it keeps data);

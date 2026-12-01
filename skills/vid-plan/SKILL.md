@@ -114,6 +114,17 @@ class, `| origin: plan <item id>` last (templates/PLAN.md's comment has each for
   one hostility row: its attempt is the forbidden act and what must not
   follow, observed, derived from the item, never invented; `disable: the
   guard that protects <item>`; `owed: spec-only — ticket`.
+- **Pin rows** (ECOSYSTEM EC-11), in the same pass. For each package a
+  `consumes:` line of ARCHITECTURE.md's `vid-ecosystem` block names that
+  no row's `| origin: plan pin <package>` names (`check` flags `pin
+  <package>`), one ROW asserting the release installed of the package is at
+  least the pin's lowest release:
+  `ROW-<n> | behavior | <package> | (process) | n/a | The release of <package> installed in the system's own environment is at least <lowest release>. Fails if the installed release of <package> is lower than <lowest release>. | <the seams its via: names> | owed: spec-only — ticket | origin: plan pin <package>`.
+  The team's test author writes its test, reading the installed release in
+  the system's own environment; ViD reads no code for it. A second pin of
+  the same package adds no row (`check` flags a second one); a pin moved to
+  a new lowest release amends its row's text (`check` flags the row until it
+  names it); an outside system's pin names no package and has no row.
 - **The standing rows.** PLAN.md's four standing lines, one of each kind,
   name the rows that make its promise, or say `none:` and why; where no row
   does, PL appends one:
@@ -129,7 +140,8 @@ class, `| origin: plan <item id>` last (templates/PLAN.md's comment has each for
   - `standing work` — when it routes work to queues or schedules, a rule
     row: every routed task and every schedule has a consumer (a rule's
     census in words, tier 1, `owed: spec-only — ticket`).
-- **Each row PL appends** names one effective pilot REQ- or INV-; a ROW's
+- **Each row PL appends** names one effective pilot REQ- or INV- (a pin row
+  its package instead); a ROW's
   promise and "Fails if" sentence say, in plain words, what someone who
   can't read code would observe if it broke, and where — never "does not
   work". PL changes only its own `origin: plan` rows, never another.

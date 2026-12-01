@@ -17,7 +17,8 @@
 #             ceiling, as plan.sh change asks for a candidate and the plan it replaces). form,
 #             inventory (P1: a PLAN.md line out of form; a class line for no row; a repeated id; an `origin: plan` row
 #             of no kind and form ViD adds; inside a repository, INVENTORY.md changed since HEAD outside its origin:
-#             plan rows); protection (P2); class, moved, answer (P3: a row in no step but a known limit, a later-phase
+#             plan rows); protection (P2); pin (EC-11: a package a consumes: line of ARCHITECTURE.md's vid-ecosystem
+#             block names with no row of `origin: plan pin <package>`, a row not naming its lowest release, a second such row); class, moved, answer (P3: a row in no step but a known limit, a later-phase
 #             row or a record; one of those in a step; a bad moved: or A-NNN; a vid-steps block left in PLAN.md); step,
 #             module (P10: an id of rows: or protected: no planned row, a transition; a fakes: naming no step, itself or a step it builds on; a modules: or
 #             shared: token no Module of ARCHITECTURE.md, `shared: -` apart; no name, modules or rows; an unknown field;
@@ -502,8 +503,12 @@ model() {
         for (i = 1; i <= n; i++) { if (a[i] == "") continue; c++; named[a[i]] = 1; if (!(a[i] in rkind) || rkind[a[i]] != "row") flag("standing", k, a[i] " is no planned row") }
         if (!c) flag("standing", k, "the line names no planned row and says no none:") }
       for (i = 1; i <= nr; i++) { id = order[i]; if (!(id in ad)) continue; it = ad[id]
-        if (!(it in kind) || phase[it] == "later") flag("form", id, "origin: plan names " it ", no effective pilot REQ- or INV- of PRD.md")
         c = " · " rc[id] " · "
+        # EC-11 (ECOSYSTEM): a pin row, `origin: plan pin <package>`, names a consumed package, not an item; its own form here,
+        # its package against the vid-ecosystem block after this pass
+        if (it ~ /^pin /) { if (id !~ /^ROW-/) flag("form", id, "an origin: plan pin row is a ROW")
+          else if (index(c, " · test: owed: spec-only — ticket · ") == 0) flag("form", id, "an origin: plan pin row whose test field is not owed: spec-only — ticket"); continue }
+        if (!(it in kind) || phase[it] == "later") flag("form", id, "origin: plan names " it ", no effective pilot REQ- or INV- of PRD.md")
         if (id ~ /^HOS-/) { if (ritem[id] != it || tier[it] != "T0" || index(c, " · protects: " it " · ") == 0) flag("form", id, "an origin: plan hostility row protects its own item, one must-never-happen item, alone")
           if (index(c, " · disable: ") == 0 || index(c, " · disable:  · ") > 0) flag("form", id, "an origin: plan hostility row with no disable:") }
         if (id ~ /^(HOS|RULE)-/ && index(c, " · test: owed: spec-only — ticket · ") == 0) flag("form", id, "an origin: plan row whose test field is not owed: spec-only — ticket")
@@ -614,6 +619,26 @@ model() {
     for k in $KS; do grep -q "^setup-answered key=$k " .vid/plan/setup 2>/dev/null && continue
       [ "$k" != spec-repo ] || ! noxr || continue   # FB-3 B2
       echo "setup $k — no answer of the owner's is recorded: ask it, then sh checks/planner.sh setup $k <the answer> --words \"<their words>\"" >> "$T/fl0"; done; fi
+  # EC-11 (ECOSYSTEM): the pin rows — for each package a consumes: line of ARCHITECTURE.md's vid-ecosystem block names, one row
+  # whose origin is `plan pin <package>` and whose text names each lowest release the block pins it at (a moved pin amends the
+  # row); `pin <package>` while none does, as `protection <item>`, and `pin <row>` for a second row of one package; EC-11.3, a pin
+  # removed retires its row: `pin <row>` for a pin row whose package no consumes: line pins, the block there or not. Silent with
+  # neither the block (checks/ecosystem.sh's parser reads it) nor a pin row
+  : > "$T/pins"; if [ -f ARCHITECTURE.md ] && [ -f "$HERE/ecosystem.sh" ] && grep -q '^```vid-ecosystem' ARCHITECTURE.md; then
+    sh "$HERE/ecosystem.sh" parse block ARCHITECTURE.md 2> /dev/null | awk -F'\t' '$1 == "consumes" { print $4 "\t" $5 }' > "$T/pins" || : > "$T/pins"; fi
+  block vid-inventory INVENTORY.md 2> /dev/null | grep -E '[|][[:space:]]*origin: plan pin [^|[:space:]]+[[:space:]]*$' > "$T/pinrows" || : > "$T/pinrows"
+  if [ -s "$T/pins" ] || [ -s "$T/pinrows" ]; then
+    awk -F'\t' -v PR="$T/pinrows" '
+      # names(t, r): the text t names the release r whole (no digit, letter or dot joined to it, a full stop after it allowed)
+      function names(t, r,   i, b, a, n) { while ((i = index(t, r)) > 0) { b = (i == 1) ? "" : substr(t, i - 1, 1); a = substr(t, i + length(r), 1); n = substr(t, i + length(r) + 1, 1)
+          if (b !~ /[0-9A-Za-z.]/ && a !~ /[0-9A-Za-z_-]/ && !(a == "." && n ~ /[0-9A-Za-z]/)) return 1; t = substr(t, i + 1) } return 0 }
+      BEGIN { while ((getline l < PR) > 0) { id = l; sub(/^[ \t]+/, "", id); sub(/[ \t]*\|.*/, "", id); p = l; sub(/^.*origin: plan pin[ \t]+/, "", p); sub(/[ \t]+$/, "", p)
+          if (p in R) { print "pin " id " — " p " already has a pin row, " R[p]; continue }; R[p] = id; TX[p] = l; RO[++nro] = p } }
+      { PK[$1] = 1 }
+      !($1 in R) { if (!(($1, "") in SAID)) print "pin " $1 " — a consumed package with no row asserting its installed release (| origin: plan pin " $1 ")"; SAID[$1, ""] = 1; next }
+      !names(TX[$1], $2) && !(($1, $2) in SAID) { print "pin " $1 " — " R[$1] " does not name its lowest release " $2; SAID[$1, $2] = 1 }
+      END { for (i = 1; i <= nro; i++) if (!(RO[i] in PK)) print "pin " R[RO[i]] " — no consumes: line of ARCHITECTURE.md'"'"'s vid-ecosystem block pins " RO[i] "; a pin removed retires its row" }' "$T/pins" >> "$T/fl0"
+  fi
   # FB-3 C2: the stage court on the STAGES.md read here, each refusal a flag, so no page or ratification takes a cut it refuses (not
   # run for a reading of the rows, the teams or the steps alone, which prints no flag)
   case $CMD in rows|teams|steps|placements) ;; *) [ ! -f STAGES.md ] || sh "$HERE/stages.sh" check --work 2> /dev/null > "$T/sco" || sed -n 's/^STAGES  /stages STAGES.md — /p' "$T/sco" >> "$T/fl0" ;; esac
