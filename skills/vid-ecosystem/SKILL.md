@@ -44,7 +44,7 @@ owner has already made, with `.vid/ecosystem` naming it (`hub: <owner/repo>`, `c
 makes nothing: no file, no folder, no proposal; ViD creates no repository. `ecosystem.sh landscape` refuses there with no hub named
 or no clone of it — that refusal is define's stop.
 
-Its inputs are full local ViD projects, not exports (an export leaves out INVENTORY.md and STAGES.md). Read their law files alone:
+Its inputs are full local ViD projects, not exports (an export leaves out ViD's records and its plan). Read their law files alone:
 PRD.md, ARCHITECTURE.md, DECISIONS.md, INVENTORY.md's seam rows and STAGES.md's cards — never code. A missing file is listed and
 asked about, never guessed.
 1. **Reconcile.** Each system's outbound seams and stated needs against what another's requirements provide. List each mismatch,

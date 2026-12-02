@@ -9,7 +9,7 @@
 # unfinished (exit 5, FB-1 B5) with a line that carries GitHub's reply; a tree GitHub makes whose folder is not what the export holds,
 # caught by the read back, ends it with a refusal (exit 1, no line logged) naming the tree and the export's own file. Nothing is posted
 # (no branch, no pull request). Then the branch read's `git ls-remote`, the open pull requests' read
-# (`gh pr list --head`), the pull request's create, the standing branch's move, the publish ticket's label and its issue each fail
+# (`gh pr list --head`, FP-P1 F-42: before the commit, so nothing is made), the pull request's create, the standing branch's move, the publish ticket's label and its issue each fail
 # once: exit 5. Each exit 5 leaves .vid/tw/spec-owed holding the export and one spec-failed line with the export and the words; the
 # call again, with GitHub answering, publishes, makes the ticket and removes the marker. For a second export, main's fetch into
 # .vid/code failing while GitHub has main: exit 5 too, whether or not .vid/code holds an older main (FB-3 B1), and (FB-2 B1) with the git ls-remote of main failing as well, the
@@ -81,7 +81,7 @@ touch "$T/fail-lsbranch"; sp; [ ! -f "$T/fail-lsbranch" ] || fail 'the scene is 
 ! posted || fail 'a failed publish posted a branch or a pull request'
 # after the branch is made: the open pull requests' read, then the pull request's create, then the standing branch's move
 touch "$T/fail-prlist"; sp; [ ! -f "$T/fail-prlist" ] || fail 'the scene is wrong: no read of the open pull requests'; u "a failed read of the open pull requests" 'GitObject prlist refused for the self-test'
-git --git-dir="$C" rev-parse -q --verify "refs/heads/vid-spec/$E12" > /dev/null || fail 'the scene is wrong: the branch was not left standing'
+! git --git-dir="$C" rev-parse -q --verify "refs/heads/vid-spec/$E12" > /dev/null || fail 'a failed read of the open pull requests left a branch: FP-P1 F-42 reads them before the commit'
 touch "$T/fail-prcreate"; sp; [ ! -f "$T/fail-prcreate" ] || fail 'the scene is wrong: no pull request was asked for'; u "a failed pull request" 'GitObject prcreate refused for the self-test'
 ! grep -q '^spec-published ' .vid/tw/log || fail 'a publish with no pull request was logged'
 touch "$T/fail-move"; sp; [ ! -f "$T/fail-move" ] || fail 'the scene is wrong: no move was made'; u 'a failed move of the branch' 'GitObject move refused for the self-test (HTTP 422)'

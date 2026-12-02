@@ -281,7 +281,7 @@ bp3() { cat <<'AWK'
         setw(c, z, "Role: " PRL[p, i] ", commit " short(PCO[p, i]), why, t, p, TROWS[t], TMOD[t], PLAST[p]); if (why == "") CWHY[c] = "not given"; CCOM[c] = PCO[p, i]; if (PSEC[p]) CMOV[c] = "dropped: in commit " short(PCO[p, i]) ", not in the description"; CTXT[c] = y } } }
   # P: each Question: comment on a ticket or its pull request, keyed <n>:<k> as ViD's queue keys it, with any RM: answer
   for (n in CNN) { if (!(n in TK) && !(n in PS)) continue; t = (n in TK) ? n : PT[n]
-    for (k = 1; k <= CNN[n]; k++) { y = fline(CB[n, k]); if (!(y ~ /^Question:/ || y ~ /^[A-Z][A-Z]: [Qq]uestion/) || y ~ /^RM: /) continue
+    for (k = 1; k <= CNN[n]; k++) { y = fline(CB[n, k]); if (!isq(y)) continue
       an = ""; at = ""; for (j = 1; j <= CNN[n]; j++) if (fline(CB[n, j]) == "RM: " y) { an = CB[n, j]; at = CC[n, j] }
       c = newcard("q#" n ":" k, "P"); m = split(CB[n, k], g, "\036"); rl = ""; df = ""; for (j = 1; j <= m; j++) { if (rl == "" && match(g[j], /(^|[^A-Z])(TA|BU|FX|TM|AN|DM|GR|SR|DP)([^A-Z]|$)/)) { rl = substr(g[j], RSTART, RLENGTH); gsub(/[^A-Z]/, "", rl) } if (df == "" && match(g[j], /[Dd]efault: /)) df = substr(g[j], RSTART + RLENGTH) }
       r = rowsof(y); setw(c, y, CA[n, k] (rl != "" ? " (" rl ")" : ""), df, t, (n in PS) ? n : TPR[t], (r != "" ? r : TROWS[t]), TMOD[t], mx(CC[n, k], at))
@@ -471,7 +471,7 @@ function runof(x,   t, p) { if (x ~ /^red-/) { t = x; sub(/^red-/, "", t); sub(/
     return "#" t (x ~ /^grade/ ? " grade" : x ~ /^sort/ ? " sort" : " head run") } return "" }
 function runres(x,   n, i, y, o) { o = ""; if (x ~ /^grade/) { n = 0; for (i = 1; i <= RLN[x, "grade.txt"]; i++) if (RL[x, i] ~ /^finding: /) n++; return n " findings" }
   if (x ~ /^sort/) return RLN[x, "sorted.txt"] - 2 " lines sorted"; for (i = 1; i <= RLN[x, "results.txt"]; i++) { y = RL[x, i]; if (y ~ /^stand-in: /) o = "a stand-in"; if (y ~ /^rows: /) o = y } return (o == "" ? "reported" : o) }
-function qof(n,   k, y, an, j, g, m, rl) { for (k = 1; k <= CNN[n]; k++) { y = fline(CB[n, k]); if (!(y ~ /^Question:/ || y ~ /^[A-Z][A-Z]: [Qq]uestion/) || y ~ /^RM: /) continue
+function qof(n,   k, y, an, j, g, m, rl) { for (k = 1; k <= CNN[n]; k++) { y = fline(CB[n, k]); if (!isq(y)) continue
     an = 0; for (j = 1; j <= CNN[n]; j++) if (fline(CB[n, j]) == "RM: " y) an = 1; nq++; if (an) nqa++; NQ++; QS_[NQ] = (an ? "answered" : "waiting"); QT_[NQ] = (n in TK) ? n : PT[n]
     m = split(CB[n, k], g, "\036"); rl = ""; for (j = 1; j <= m; j++) if (rl == "" && match(g[j], /(^|[^A-Z])(TA|BU|FX|TM|AN|DM)([^A-Z]|$)/)) { rl = substr(g[j], RSTART, RLENGTH); gsub(/[^A-Z]/, "", rl) } QR_[NQ] = rl; QX_[NQ] = y } }
 function logof(n,   k, y) { for (k = 1; k <= CNN[n]; k++) { y = fline(CB[n, k]); if (y ~ /^(vid|DM): / && y !~ /^vid: (watch|probe)/) { NL++; LT[NL] = CC[n, k]; LG[NL] = "#" n " " y } } }
@@ -516,7 +516,9 @@ function formj(   i, k, f, a, n, fk) { if (FMID == "") { J(",\"form\":null"); re
   J("},\"marks\":{"); for (i = 1; i <= FMKN; i++) { f = FMKO[i]; fk = (f == "breaks-if") ? "breaksIf" : (f == "same-as") ? "sameAs" : f; J((i > 1 ? "," : "") "\"" fk "\":{\"ok\":" jb(FMK[f]) ",\"why\":" js(FMW[f]) "}") } J("}}") }
 AWK
 }
-BP=$(bp1; bp2; bp3; bp4; bp5; bp6)
+# FP-P3 R6: lib.sh's one question test, isq, read from the lib.sh beside this script (as next.sh reads writer.sh's ptr), never copied
+QUESF=$(sed -n "s/^QUESF='\(.*\)'\$/\1/p" "$(dirname "$0")/lib.sh" 2>/dev/null); [ -n "$QUESF" ] || die "lib.sh's question test (QUESF) could not be read beside this script"
+BP=$(printf '%s\n' "$QUESF"; bp1; bp2; bp3; bp4; bp5; bp6)
 # the build, and the modes that read what it keeps
 ins() { for f in readings sigs; do [ -f "$W/$f" ] || : > "$W/$f"; done; FF=''; [ ! -f "$W/form" ] || FF=$W/form
   [ -f "$RD/subs" ] || : > "$RD/subs"; [ -f "$RD/rtimes" ] || : > "$RD/rtimes"; [ -f "$RD/dtimes" ] || : > "$RD/dtimes"; set -- "$RD/meta" "$RD/subs" "$RD/rtimes" "$RD/dtimes" "$RD/issues" "$RD/comments" "$RD/prs" "$RD/reports" "$RD/notes" "$RD/spec" "$W/readings" "$W/sigs" $FF; printf '%s\n' "$@"; }

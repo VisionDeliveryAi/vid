@@ -11,7 +11,8 @@
 # as the body, no form= and no words= on its line, no form record (GM-4 F6: the form comes from the setup alone, so a post with
 # no issue-form: is part 1 in either mode, never refused for it; GM-4 K1: --words is taken in either mode). The switch
 # (fixtures/manual.sh's toy, those three keys unanswered) asks issue-form, issue-parent and plan-page; answered, it makes the
-# missing spec repository private (`spec-repo <name> created`) and pushes nothing to it. Env: CHECKS.
+# missing spec repository private (`spec-repo <name> created`) and pushes nothing to it, nor writes to the code repository
+# (FP-P1 F-45: but team-plan's tree, commit and refs/heads/vid-plan on the code repository). Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); T0=$T; trap 'rm -rf "$T0"' EXIT
@@ -78,5 +79,5 @@ mn_switch --applied "$AP" --words 'yes, ratify'; cp "$T/mo" "$T/out"
 grep -q '^spec-repo owner/code-spec created ' .vid/tw/log || fail 'the switch did not make the missing spec repository'
 [ "$(gh repo view owner/code-spec --json isPrivate --jq .isPrivate)" = true ] || fail 'the spec repository is not private'
 ! grep -q '^owner/code-spec push' "$FAKEGH/writes" || fail 'the switch exported to the spec repository'
-! grep -q '^owner/code ' "$FAKEGH/writes" || fail 'the switch wrote to the code repository'
+! grep '^owner/code ' "$FAKEGH/writes" | grep -qvxE 'owner/code git (tree|commit|ref refs/heads/vid-plan|ref move refs/heads/vid-plan)' || fail "the switch wrote to the code repository, beyond team-plan's tree, commit and refs/heads/vid-plan"
 exit 0

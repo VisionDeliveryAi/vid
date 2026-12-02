@@ -3,7 +3,8 @@
 # tickets #1 and #2: a new ticket #3 is published by hand and added to the register, #2 is amended by hand (its earlier writing's
 # comments marked replaced), and #1 is dropped from the register, while the plan changes. The re-take takes #3 over, brings #2 to its
 # newest writing (an `amended` line), lists #1 and keeps it, and records the plan change as a scope-change with its evidence
-# commit:<HEAD>, in .vid/plans/decisions/. Env: CHECKS.
+# commit:<HEAD>, in .vid/plans/decisions/. FP-P1 F-45 (§14 design 3): with a copy of the plan by team in .vid/face/team-plan.md
+# changed since the switch, the take-stock prints its end's team-plan line (`made` with the file's link, or `written`). Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/planner-toy.sh"; . "$CHECKS/selftest/fixtures/tickets.sh"; . "$CHECKS/selftest/fixtures/manual.sh"
@@ -20,9 +21,11 @@ gh_replaced "$N2"; mn_ticket "$N2" S02 step ROW-001 ROW-005 > "$T/t2b"; gh_writi
 cp ".vid/tw/out/issue-$N4.md" "$T/t4rec"; printf 'And another, after the switch.\n' >> "$FAKEGH/issues/$N4/body"
 printf '%s S02\n%s S03\n%s S04\n' "$N2" "$N3" "$N4" > "$T/register"
 sed 's/^step S05 | name: synonym-aware search/step S05 | name: synonym-aware search, its own step/' "$T/plan.blk" > "$T/b" && mv "$T/b" "$T/plan.blk"
+mkdir -p .vid/face; printf '# The plan by team\n\nDrawn at 2026-12-01T09:00:00Z.\n\n- step: S05, its own step\n' > .vid/face/team-plan.md
 mn_switch --words 'yes, the re-take'
 [ "$MN_RC" = 0 ] || fail "the re-take exited $MN_RC"
 grep -qx 'mode: GitHub manual, re-taken' "$T/mo" || fail 'the call did not say it re-took stock'
+grep -qxE 'team-plan (made [0-9a-f]{12} https://github.com/owner/code/blob/vid-plan/TEAM-PLAN.md|written [0-9a-f]{12})' "$T/mo" || fail "the take-stock did not print its end's team-plan line"
 grep -q "^published $N3 .* taken-over=" .vid/tw/log && cmp -s ".vid/tw/out/issue-$N3.md" "$T/t3" || fail "the new register ticket #$N3 is not taken over"
 grep -q "^amended $N2 .* taken-over=" .vid/tw/log && cmp -s ".vid/tw/out/issue-$N2.md" "$T/t2b" || fail "#$N2 is not brought to its newest writing"
 grep -q "^newer $N2 " "$T/mo" || fail "#$N2's newer writing is not listed"

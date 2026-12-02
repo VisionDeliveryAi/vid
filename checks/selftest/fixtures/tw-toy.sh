@@ -10,7 +10,7 @@
 # labelled a stand-in; `tw_closed <step> [<state>]` closes a step, its rows with no state accepted or <state> (0.26.10.29.2, R9); `tw_ratify <words>` reviews, pages and ratifies the plan again with its publish-approved event;
 # `tw_start <step>` admits a step (plan.sh start); `tw_close <n>` closes issue n in the fake gh; `tw_post <write
 # args…>` writes a ticket and posts it, `amend <n>` in place (its file in $TW_F, its number in $TW_N); `tw_skel`, the
-# skeleton's round (below). Reads only files under checks/. Env: CHECKS, T.
+# skeleton's round (below); `tw_ready [<step>…]` makes steps ready for the round's readiness hold (FP-P3 R7.5, below). Reads only files under checks/. Env: CHECKS, T.
 . "$CHECKS/selftest/fixtures/planner-toy.sh"
 . "$CHECKS/selftest/fixtures/tickets.sh"
 tw_toy() {
@@ -42,3 +42,10 @@ tw_post() { TW_F=$(sh "$CHECKS/writer.sh" write "$@" 2> "$T/werr") || return 1; 
 tw_skel() { sh "$CHECKS/github.sh" spec-setup > "$T/sk" 2>&1 && sh "$CHECKS/github.sh" tw-sync >> "$T/sk" 2>&1 && tw_start S01 && tw_post skeleton || return 1
   tw_hand 'engines chromium firefox'; tw_hand 'row ROW-003 accepted'; tw_hand 'row ROW-004 accepted'; tw_hand 'closed S01'; tw_hand 'candidate 0'; tw_hand 'staged 0'
   tw_close "$TW_N"; sh "$CHECKS/github.sh" tw-sync >> "$T/sk" 2>&1; }
+# FP-P3 R7.5: tw_ready [<step>…]: each step (default: every step of the recorded plan not started) read as the readiness pass would
+# find nothing but its own modules, and each finding plan.sh ready adds itself settled none, so the round's readiness hold passes it
+tw_ready() { [ $# -gt 0 ] || set -- $(sh "$CHECKS/plan.sh" parse 2>/dev/null | awk -F'\t' '$1 == "step" { print $2 }')
+  for _s in "$@"; do grep -q "^step-start .* step=$_s " .vid/metrics-events 2>/dev/null && continue
+    printf 'modules | %s\n' "$(sh "$CHECKS/plan.sh" parse 2>/dev/null | awk -F'\t' -v s="$_s" '$1 == "step" && $2 == s { print $4 }')" > "$T/tw-ready"
+    sh "$CHECKS/plan.sh" ready "$_s" read "$T/tw-ready" > /dev/null 2>&1 || return 1
+    for _k in $(sh "$CHECKS/plan.sh" ready "$_s" 2>/dev/null | sed -n 's/^open \([0-9]*\) .*/\1/p'); do sh "$CHECKS/plan.sh" ready "$_s" settle "$_k" none 'the self-test toy' > /dev/null 2>&1 || return 1; done; done; }

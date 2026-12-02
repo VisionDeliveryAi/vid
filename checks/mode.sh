@@ -78,7 +78,7 @@
 #   recorded, the page; (8) the `place` flags recorded in .vid/tw/to-place in the --to-place words, any other flag a refusal,
 #   then planner.sh ratify in the --words; (9) on a switch, github-mode manual through planner.sh setup and the `mode
 #   name=manual from=<auto|team|none> words=` event. On every path the records are saved and the lock freed
-#   once taken. A refused switch changes no mode; the next call goes on from what it wrote.
+#   once taken, and the end's `team-plan` line printed (FP-P1 F-45). A refused switch changes no mode; the next call goes on from what it wrote.
 # Prints one line per thing recorded: taken-over <n> <step> <body|comments>, from-body <n>, not-taken-over <n> <why>, newer <n>
 #   <hash>, kept <n> not in the register, register <n> <its step> writing <its step>, differs <n> <row>, to-place <row> <kind>;
 #   looks-accepted #<n> <step> <commit or -> <why> (FB-3 E1, GitHub manual alone: a closed ticket on record, not accepted; it ends nothing),
@@ -103,12 +103,15 @@ usage() { sed -n 's/^# Usage: /usage: /p' "$0" >&2; exit 2; }
 gh_() { sh "$HERE/github.sh" "$@"; }; pl() { sh "$HERE/planner.sh" "$@"; }
 # FB-3 D2: the take-stock's progress beside the chat (lib.sh prog): PN, its parts are named; PST, what a stop needs
 PN=''; PST='a look at the chat, which says why it stopped'
-# done_ <rc>: the end of every path once the lock is taken: the records saved, the lock freed and the call's stage ended (connect.sh end)
+# done_ <rc>: the end of every path once the lock is taken: the records saved, the lock freed and the call's stage ended (connect.sh end),
+# the end's team-plan line printed (FP-P1 F-45: in GitHub manual, the plan by team written to the branch vid-plan)
 done_() { rc=$1; trap - EXIT INT TERM
   [ "$rc" = 0 ] || [ ! -f "$W/tp0" ] || put .vid/tw/to-place < "$W/tp0"
   [ "$rc" != 0 ] || prog on 'Saving the records'
   if [ -n "$LK" ]; then
-    sh "$HERE/connect.sh" end > "$W/lf" 2>&1 || { sed 's/^/    /' "$W/lf" >&2; echo 'ViD mode: the records could not be saved or the lock freed (the lines above)' >&2; [ "$rc" != 0 ] || rc=1; }
+    # FP-P1 F-45: the end's output kept, but its team-plan line, printed (a failed end prints it all, above)
+    if sh "$HERE/connect.sh" end > "$W/lf" 2>&1; then grep '^team-plan ' "$W/lf" || :
+    else sed 's/^/    /' "$W/lf" >&2; echo 'ViD mode: the records could not be saved or the lock freed (the lines above)' >&2; [ "$rc" != 0 ] || rc=1; fi
   # stopped while connect.sh held a lock it had taken for this call (its lock-session written since), that lock is freed
   elif [ -n "${LS0+x}" ] && [ "$(cat .vid/lock-session 2>/dev/null || true)" != "$LS0" ] && [ -s .vid/lock-session ]; then sh "$HERE/github.sh" lock-free > /dev/null 2>&1 || :; fi
   [ -z "$PN" ] || if [ "$rc" = 0 ]; then prog 'done'; else prog stop "$PST"; fi

@@ -14,6 +14,7 @@ rd() { RC=0; sh "$CHECKS/round.sh" "$@" > "$T/out" 2>&1 || RC=$?; }; ok() { grep
 sh "$GS" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=29'; sh "$GS" lock-take t > "$T/out" 2>&1 || fail 'no lock'
 tw_hand 'candidate 1'   # v0.26.10.26.1: a later stage's candidate, so S01's close stays a step close, C1, as this case proves (stage 0 names none)
 # next: the skeleton published and saved; a step refused, once
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; [ "$RC" = 0 ] || fail 'next failed'; ok '^published 1$'; ok '^refused start S02'; git -C "$SR" rev-parse -q --verify refs/heads/vid-state/records > /dev/null || fail 'no save after the post'; rd next; no '^refused start S02'; no '^published'
 # a stray ticket stops the step and names it
 n=$(gh issue create -R $R --title x --body y --label ticket | sed 's/.*\///'); rd step; [ "$RC" = 4 ] && grep -q "stop stray: #$n" "$T/out" || fail 'a stray ticket did not stop the step'; rd next; [ "$RC" = 4 ] && ! grep -q '^published' "$T/out" || fail 'next published past a stray ticket'; gh issue close "$n" -R $R
@@ -62,6 +63,7 @@ sed -i.b 's/^run:.*/run: stopped owner asked to pause/' .vid/RUN-STATE.md; rm -f
 # nothing-left: no ticket open, and each step started or refused
 # v0.26.10.27.3: withdrawn by ViD first (a plant, as a plan change writes it), so the round does not read them as closed outside (8.1b R1)
 for x in "$N" "$N2"; do printf 'withdrawn %s decision=self-test at=2026-11-10T00:00:00Z\n' "$x" >> .vid/tw/log; done
+tw_ready || fail 'the steps left were not made ready again after the re-plan (FP-P3 R7.5)'
 gh issue close "$N" -R $R; gh issue close "$N2" -R $R; for p in "$P2" "$P3"; do echo CLOSED > "$T/gh/prs/$p/state"; done; rd next; rd step; ok '^nothing-left$'
 # v0.26.10.27.2: an owner's grade ask out holds nothing-left back; lost, it waits on the owner and holds nothing
 { grep -v '^close-wait-minutes:' .vid/tw/settings; echo 'close-wait-minutes: 600'; } > "$T/st"; cat "$T/st" > .vid/tw/settings

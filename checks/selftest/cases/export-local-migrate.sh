@@ -10,7 +10,9 @@
 # GitHub auto with two repositories a spec repository put back to an older commit, or a new one, gets what it got before: an export on
 # its own main, never the line the project kept; a switch to GitHub manual after that joins the two, no export lost, by
 # one commit, the same when made again. Before any GitHub manual an equal state-repo: and spec-repo: stop no export; (4b) back in GitHub auto after a manual
-# with no apply, a new spec repository gets the whole line, and (4c) the spec repository as ViD left it the kept exports as they are. Env: CHECKS.
+# with no apply, a new spec repository gets the whole line, and (4c) the spec repository as ViD left it the kept exports as they are,
+# with one export on them. FP-P1 F-45: GitHub manual's export holds TEAM-PLAN.md and GitHub auto's does not, so the first export
+# after each switch adds or drops that file alone. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -36,7 +38,11 @@ quiet() { ! grep -q 'code-spec' "$FAKEGH/log" || { cp "$FAKEGH/log" "$T/out"; fa
 drop; [ "$RC" != 0 ] && grep -q '^spec-repo:' .vid/tw/settings || fail 'the key was dropped before the exports moved into the project'
 x spec-fetch; same 'in place'; quiet 'the update in place'
 drop; [ "$RC" = 0 ] && ! grep -q '^spec-repo:' .vid/tw/settings || fail "the key could not be dropped once the exports were in the project ($RC)"
-x spec-export; same 'in place, exported'; quiet 'the next export'; grep -q 'changes nothing' "$T/out" || fail 'the same spec was exported again'
+# FP-P1 F-45 (§14 design 6): GitHub manual's export holds TEAM-PLAN.md, which GitHub auto's lacks: the first export in GitHub manual is
+# E2 and that file alone, on the line; the next changes nothing
+x spec-export; quiet 'the next export'; E2M=$(newx); [ "$(git rev-parse -q --verify $XR || true)" = "$E2M" ] && [ "$(git --git-dir=.vid/spec.git rev-parse refs/heads/main)" = "$E2M" ] && [ "$(git rev-parse "$E2M^")" = "$E2" ] && [ "$(git diff --name-status "$E2" "$E2M" | paste -sd ' ' -)" = "$(printf 'A\tTEAM-PLAN.md')" ] || fail "in place, exported: the export is not E2 and TEAM-PLAN.md alone on the line"
+[ "$(rm_)" = "$E2" ] || fail "in place, exported: the spec repository's main moved"
+x spec-export; quiet 'the export after'; grep -q 'changes nothing' "$T/out" || fail 'the same spec was exported again'
 # (2) an old save, no copy, the key set
 cd "$T/copy"; rm -rf .vid/spec.git; x spec-fetch; same 'an old save'; grep -q 'code-spec' "$FAKEGH/log" || fail 'the scene is wrong: the line came from elsewhere'; x spec-fetch; quiet 'the call after the one fetch'
 # (3) the key gone already; and neither
@@ -59,9 +65,10 @@ mode auto; x spec-export; for c in "$B1" "$B2"; do git --git-dir="$SR" merge-bas
 # (4c) the plain way back, the spec repository as ViD left it: the local line pushed whole, its newest itself with the spec unchanged
 T=$T0/plain; mkdir "$T"; tw_toy "$T/toy" > /dev/null; printf 'layout: one\nstate-repo: owner/vid-state\n' >> .vid/tw/settings; mode auto; x spec-setup; D1=$(newx); SR=$FAKEGH/repos/owner%code-spec/remote.git
 echo 'Two.' >> PRD.md; g commit -qam 'two'; git rev-parse HEAD > .vid/tw/applied; mode manual; x spec-export; D2=$(newx); echo 'Three.' >> PRD.md; g commit -qam 'three'; git rev-parse HEAD > .vid/tw/applied; x spec-export; D3=$(newx)
-mode auto; x spec-export; [ "$(rm_)" = "$D3" ] && grep -q "^export $D3 from=.* state=pushed " .vid/tw/log || fail 'the plain way back did not push the newest kept export as it is'
+# FP-P1 F-45: the kept exports hold TEAM-PLAN.md, GitHub auto's lacks it: the way back pushes the line with one export on D3, that file gone
+mode auto; x spec-export; D4=$(newx); [ "$(rm_)" = "$D4" ] && [ "$(git --git-dir="$SR" rev-parse "$D4^")" = "$D3" ] && [ "$(git --git-dir="$SR" diff --name-status "$D3" "$D4" | paste -sd ' ' -)" = "$(printf 'D\tTEAM-PLAN.md')" ] && grep -q "^export $D4 from=.* state=pushed " .vid/tw/log || fail 'the plain way back did not push the kept line with one export on it, TEAM-PLAN.md alone gone'
 for c in "$D1" "$D2"; do git --git-dir="$SR" merge-base --is-ancestor "$c" "$D3" || fail "the plain way back left out the export $c"; done
-echo 'Four.' >> PRD.md; g commit -qam 'four'; x spec-export; [ "$(git --git-dir="$SR" rev-parse "$(rm_)^")" = "$D3" ] || fail 'the export after the way back does not follow the kept line'
+echo 'Four.' >> PRD.md; g commit -qam 'four'; x spec-export; [ "$(git --git-dir="$SR" rev-parse "$(rm_)^")" = "$D4" ] || fail 'the export after the way back does not follow the kept line'
 # (5) GitHub auto and two repositories: what is pushed follows the spec repository's main alone
 T=$T0/sep; mkdir "$T"; tw_toy "$T/toy" > /dev/null; mode auto; x spec-setup; A1=$(newx); SR=$FAKEGH/repos/owner%code-spec/remote.git
 echo 'Two.' >> PRD.md; g commit -qam 'two'; x spec-export; A2=$(newx); git --git-dir="$SR" update-ref refs/heads/main "$A1"

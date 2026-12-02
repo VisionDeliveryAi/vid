@@ -65,6 +65,7 @@ sh "$CHECKS/devagent-start.sh" > "$T/start" 2>&1 || fail 'devagent-start.sh fail
 mkdir -p "$T/ws"; awk '/^```$/ { f = !f; next } f' "$T/start" | sed "s#^work: .*#work: $T/ws#" > "$T/note"; echo 'agents: conversation' >> "$T/note"
 grep -qx 'repo: owner/code' "$T/note" || fail "no job note printed with no registry: $(cat "$T/start")"
 dv s here "$T/note"; [ "$RC" = 0 ] || fail "here with the job note failed ($RC)"
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; N1=$(sed -n 's/^published \([0-9]*\)$/\1/p' "$T/out" | head -n 1); [ -n "$N1" ] || fail 'the skeleton was not published'
 grep -qx -- '- base: none' ".vid/tw/out/issue-$N1.md" || fail "the skeleton's base is not none: $(grep -- '- base:' ".vid/tw/out/issue-$N1.md")"
 nx s; [ "$(cat "$T/out")" = "claim $N1" ] || fail "the nameless DevAgent does not read claim $N1"; mk s "$N1" claimed; [ "$(cat "$T/out")" = mine ] || fail 'the nameless claim did not read mine'

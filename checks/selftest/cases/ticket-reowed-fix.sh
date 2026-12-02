@@ -19,6 +19,7 @@ pub() { awk -v x="$1" '$1 == "published" && index($0, x) { n = $2 } END { print 
 owedc() { cp .vid/tw/handed "$T/hs"; grep -v '^candidate 0 ' "$T/hs" > .vid/tw/handed; sh "$CHECKS/close.sh" owed > "$T/out" 2>&1; cat "$T/hs" > .vid/tw/handed; }
 no() { ! grep -q -- "$1" "$T/out" || fail "a line: $1"; }; mg() { printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$M" "$M" >> .vid/decide/merges; echo "$1" >> .vid/decide/merged-prs; }
 # a reached ticket, closed outside: the ruling pending again, then its row in a new ticket listing it
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 tw_hand 'reached ROW-003 REQ-001'; rd next; R1=$(pub ' kind=reached '); [ -n "$R1" ] || fail "the reached ticket was not published: $(cat "$T/out")"
 gh issue close "$R1" -R $R > /dev/null; rd step; ok "^closed-outside $R1 S01\$"; owedc; no '^close S01$'   # not asked again without the ruling's work
 sh "$CHECKS/writer.sh" pending > "$T/out" 2>&1; ok '^ROW-003 S01$'

@@ -11,10 +11,23 @@
 # the folder, no lock taken and no run stage; a start refused for its mode (outside ticket mode) or at the lock (another
 # session's) refreshes nothing and leaves the folder as it was (F2's order: the mode, the spec repository, the restore, the lock,
 # then the refresh); in GitHub auto it opens the
-# run's stage in place of the call's, writes run: active and the session, and starts the watcher. Env: CHECKS.
+# run's stage in place of the call's, writes run: active and the session, and starts the watcher, which the case stops after its last
+# end and in its clean-up (FP-P2 CASE-1). Env: CHECKS.
 set -eu
 unset VID_CALLER CLAUDE_CODE_SESSION_ID 2>/dev/null || true
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d)
+# FP-P2 CASE-1: the case stops its own watcher. wstop, at the project's top level: sh checks/observe.sh stop, the loop's processes (its own:
+# the case started the loop) collected again and again from before the stop until the loop is gone, then each waited for (at most 30 s);
+# rmall <dir>: the removal tried again, a second apart, until the folder is gone (at most 30 s)
+kids() { ps -Ao pid=,ppid= | awk -v r="$1" '{ P[$1] = $2 } END { do { c = 0; for (p in P) if (!(p in K) && (P[p] == r || (P[p] in K))) { K[p] = 1; c = 1 } } while (c); for (p in K) print p }'; }
+wstop() { _lp=$(sed -n 1p .vid/observer.pid 2>/dev/null || true); : > "$T/wk"
+  if [ -n "$_lp" ] && kill -0 "$_lp" 2>/dev/null; then kids "$_lp" >> "$T/wk"
+    ( _n=0; while kill -0 "$_lp" 2>/dev/null && [ "$_n" -lt 150 ]; do kids "$_lp" >> "$T/wk"; sleep 0.2; _n=$((_n + 1)); done ) & _cp=$!
+    sh checks/observe.sh stop > /dev/null 2>&1 || :; wait "$_cp" 2>/dev/null || :
+  else sh checks/observe.sh stop > /dev/null 2>&1 || :; fi
+  _n=0; for _p in $(sort -u "$T/wk"); do while kill -0 "$_p" 2>/dev/null && [ "$_n" -lt 150 ]; do sleep 0.2; _n=$((_n + 1)); done; done; }
+rmall() { _n=0; until rm -rf "$1" 2>/dev/null && [ ! -e "$1" ]; do _n=$((_n + 1)); [ "$_n" -lt 30 ] || return 1; sleep 1; done; }
+trap 'if cd "$T/p" 2>/dev/null; then wstop; fi; cd /; rmall "$T"' EXIT
 . "$CHECKS/selftest/fixtures/planner-toy.sh"; . "$CHECKS/selftest/fixtures/tickets.sh"; . "$CHECKS/selftest/fixtures/manual.sh"
 fail() { echo "connect-shared: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 C() { RC=0; sh "$CHECKS/connect.sh" "$@" > "$T/out" 2>&1 || RC=$?; }
@@ -80,5 +93,5 @@ grep -q '^stage name=run state=start session=sess-run ' .vid/metrics-events || f
 [ "$(opens)" = "$K" ] || fail "the run's start opened the call's stage too"
 grep -qx 'run: active' .vid/RUN-STATE.md && grep -qx 'session: sess-run' .vid/RUN-STATE.md || fail "the run's start did not write run: active and the session"
 grep -q 'watcher \(started\|running\)' "$T/out" || fail "the run's start did not start the watcher"
-C end; rm -f .vid/observer.pid
+C end; wstop
 echo 'connect-shared: ok'

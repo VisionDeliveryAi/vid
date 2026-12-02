@@ -70,7 +70,7 @@ grep -qF "the loop stopped: $W" "$T/wk/dm-report.txt" 2>/dev/null || fail "a job
 # with the name: the kept note from the manifest, the declaration once
 reg 1 "toy-a | token: toy-a | engineer: ann | $lim: 500" "$LS" "toy-c | token: toy-c | engineer: cal | retiring | $lim: 500" "toy-d | token: toy-d | engineer: dee | time-limit: 600 | agent-time-limit: 10800 | agent-turn-limit: 500" \
   "toy-m | token: toy-m | engineer: mo | $lim: 500 | model: claude-toy-1"; g issue edit 2 -R owner/code --body-file "$T/reg"
-nx a; [ "$(cat "$T/out")" = none ] || fail "toy-a's first next with its manifest: $(cat "$T/out")"
+nx a; [ "$(cat "$T/out")" = "$(printf 'none\nunlabelled 1')" ] || fail "toy-a's first next with its manifest: $(cat "$T/out")"   # FP-P4 §9: #1, an open ticket with no DevAgent's label and no mark
 [ "$(kv a name)" = toy-a ] && [ "$(kv a token)" = toy-a ] && [ "$(kv a repo)" = owner/code ] && [ "$(kv a work)" = "$T/wa" ] && [ "$(kv a engineer)" = ann ] && [ "$(kv a agent-turn-limit)" = 500 ] && [ "$(kv a labels-prefix)" = vid: ] && [ "$(kv a agents)" = conversation ] || fail "the kept note is not the manifest's: $(cat "$T/wa/dm-note.txt")"
 nx a; [ "$(cnt 2 'vid: devagent toy-a | engineer: ann')" = 1 ] || fail "toy-a's declaration is posted $(cnt 2 'vid: devagent toy-a | engineer: ann') times"
 reg 1 "toy-a | token: toy-a | engineer: ann | $lim: 300" "$LS" "toy-c | token: toy-c | engineer: cal | retiring | $lim: 500" "toy-d | token: toy-d | engineer: dee | time-limit: 600 | agent-time-limit: 10800 | agent-turn-limit: 500" \

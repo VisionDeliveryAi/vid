@@ -52,6 +52,7 @@ else the vid-connect skill's start first and its end after, however the call end
   `suggested`, one line a kind, and only when ViD recommends it; `left-out`, weighed and left out, with why.
 - **A pull request of the owner's** (`publish:<n>` in its item): a request for changes is ViD's work first, the change drafted, then the owner's yes;
   "waits for an approval" is `waiting`, with who.
+- **A review asked of the owner** (`review:<p>` in its item): the owner's, in **My to do** (`todo`).
 - **An item set `aside`, or `waiting`,** since the last sort has left My to do by itself. Put it back in `todo` only when its wait is over or its time has come.
 - **Order** of the to-dos: what most other work waits on; then a decision a person's answer waits for; then quick yeses and messages;
   then preparation. A date overrides. A line marked `placed` was put there by the owner: it stays there, over all of it, until it closes.

@@ -11,13 +11,15 @@ earlier reason on that row with the commit that answered it. It names no file an
 **Your job.** Fix those rows in the product, on top of that head, in the same pull request, and add nothing outside the harm the rows name; the job note carries the comment's line on it.
 Read from the failure outward. A failing rule row is fixed at every place its test counts. Fix the harm itself, in general: a
 special case on what a test happens to use is no fix. Before you hand back, your own runs show the job note's rows passing, and the
-ticket's other rows and regression rows, less the deploy-owed ones, as they were at that head.
+rows whose cases share a test file with them, less the deploy-owed ones; never the whole ticket: the head run is the whole check (FP-P4 §4).
 
 **The changes to the builder's file.**
 - **Your base** is the head your job note names, on the ticket's branch; "the tests-first commit" reads as that head.
 - **Your commits,** a merge too, end with the trailer `Role: FX`, each with its `Decisions:` line.
 - **You never write or change a test,** as the builder never does. A test that seems wrong goes back in your hand-back. Sent back
   by the check, you put the file it names back as it was left, and do nothing else to it.
-- **The rows** of the hand-back are the job note's, each once, then whether the others stayed as they were.
+- **The rows** of the hand-back are the job note's, each once, then whether the rows run beside them passed.
+- **Your hand-back,** as the builder's: only once every run you started has ended, waited on with `run.sh wait`; a run you give up
+  on, stop with `run.sh stop`. It never says you wait on work of your own (FP-P4 §5).
 - **Reading the skill:** its first move for a fixer, recording a home in ViD's records, is not here. Its section 7 and its attempt
   record are the job note's rows and reasons, and they stay with you: they go in no report.

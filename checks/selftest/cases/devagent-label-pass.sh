@@ -32,6 +32,7 @@ setl() { sed "$1" .vid/tw/settings > "$T/s" && cat "$T/s" > .vid/tw/settings; }
 SR=$(mk 'a stage run' run); rd step; RN=$(sed -n 's/^registry \([0-9][0-9]*\) at=.*/\1/p' .vid/tw/log); [ -n "$RN" ] || fail 'no registry issue'; is "$SR" '' 'before routing'
 for x in s a b c; do say "$RN" "vid: devagent $x | engineer: eng-$x"; done; rd step; grep -q '^routing stage=s ' .vid/tw/log || fail 'routing did not begin'; is "$SR" s 'a stage run'
 # next publishes S02 and S03, each labelled by its lane when next returns
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; X=$(sed -n 's/^published \([0-9]*\)$/\1/p' "$T/out" | head -n 1); Y=$(sed -n 's/^published \([0-9]*\)$/\1/p' "$T/out" | sed -n 2p); [ -n "$Y" ] || fail 'S02 and S03 not both published'
 [ "$(sed -n "s/^published $X .*step=\([^ ]*\).*/\1/p" .vid/tw/log)" = S02 ] || { Z=$X; X=$Y; Y=$Z; }
 is "$X" a 'S02, lane web'; is "$Y" b 'S03, lane api'; grep -q "^holder $X a at=" .vid/decide/holders && grep -q "^holder $Y b at=" .vid/decide/holders || fail 'the moves are not recorded'

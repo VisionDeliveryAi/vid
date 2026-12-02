@@ -3,7 +3,8 @@
 # fake gh, a project with no RUN-STATE and three tickets: #1 published by hand in the project's own form, every part a comment;
 # #2 posted by ViD, part 1 its body; #3 amended once, its older writing's comments marked replaced. The switch records each at its
 # newest writing (the text joined from GitHub equal to that writing, #2 listed as taken over from its body), records and ratifies
-# the plan, records the mode last, and the fake's write log shows writes to state-repo: alone, its lock freed. Env: CHECKS.
+# the plan, records the mode last, and the fake's write log shows writes to state-repo: alone (FP-P1 F-45: but team-plan's tree, commit and refs/heads/vid-plan on the code repository), its
+# lock freed. Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/planner-toy.sh"; . "$CHECKS/selftest/fixtures/tickets.sh"; . "$CHECKS/selftest/fixtures/manual.sh"
@@ -29,7 +30,7 @@ grep -q 'taken-over=body' .vid/tw/log && grep -q 'taken-over=comments' .vid/tw/l
 sh "$CHECKS/planner.sh" ratified > "$T/out" 2>&1 || { cat "$T/out" >&2; fail 'the plan is not ratified after the switch'; }
 [ "$(sh -c '. "$1/lib.sh"; ghmode' x "$CHECKS")" = manual ] || fail 'github-mode is not manual'
 grep -q '^plan-change ' .vid/metrics-events && ls .vid/plans/decisions/*.why > /dev/null 2>&1 || fail 'the plan change is not recorded in .vid/plans/decisions/'
-[ -s "$FAKEGH/writes" ] || fail 'the write log is empty: the lock and the records went nowhere'
-grep -v '^owner/vid-state ' "$FAKEGH/writes" > "$T/w" && { cat "$T/w" >&2; fail 'a write went to a repository but state-repo:'; }
+grep -q '^owner/vid-state ' "$FAKEGH/writes" 2>/dev/null || fail 'the write log holds no write to state-repo:, so the lock and the records went nowhere'
+grep -v '^owner/vid-state ' "$FAKEGH/writes" | grep -vxE 'owner/code git (tree|commit|ref refs/heads/vid-plan|ref move refs/heads/vid-plan)' > "$T/w" && { cat "$T/w" >&2; fail "a write went to a repository but state-repo:, beyond team-plan's tree, commit and refs/heads/vid-plan"; }
 [ -z "$(mn_lock)" ] || fail 'the lock is held after the switch'
 echo 'mode-switch-take-over: ok'

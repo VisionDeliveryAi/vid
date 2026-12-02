@@ -12,6 +12,9 @@
 #                           stamp in dm-loop.pid; refused while that loop lives; a dm-stop left from before is removed; it returns at once
 #   dm.sh down [<job note>] writes dm-stop, which the loop obeys at its next tick, and waits at most 120 seconds for the recorded loop to end; it stops nothing else
 #   dm.sh next              one line a ticket, close run (an issue labelled <prefix>run), stage grade (<prefix>grade, v0.26.10.26.1 R7) or deploy okay (<prefix>deploy: staging, v0.26.10.26.2 R8; rehearsal or production, v0.26.10.27.1 R8), the run, grade and deploy issues first, then the tickets by the stage their body's `- stage: <N>` names (none is 0), each by number (FB-8 E2): blocked, left (FB-2 A3: until a reopen after its newest `DM: left:`), claim, work, not-yet, merge or wait, then its number; `none` when no line
+#                           FP-P4: `quiet <n>` (§6) for an issue whose newest `vid: quiet` follows the dev side's newest sign there, in its place; `release <n>` (§10) for a
+#                           named DevAgent's own ticket with a `vid: move` newer than its newest `vid: released`; `unlabelled <k>` (§9) after a named DevAgent's `none`, the
+#                           open tickets with no DevAgent's label and no mark. An issue whose list gives 100 comments, the list's cut, is read whole for these and its marks
 #   dm.sh next --wait       (FB-8 E4) the conversation's quiet wait: next read again each DM_TICK seconds (60), for at most DM_NEXT (540, under the 10 minutes a
 #                           conversation's call may take); its lines, at the first that calls for work or a vid-silent line not said yet, else at its time
 #   dm.sh start <role> <job note> <clone>   a fresh claude -p on the role's file and a kept copy of the note, nothing else; prints the agent's id. 0.26.11.1.1 (R2): the role deployer, DP, a builder's tools.
@@ -27,7 +30,8 @@
 #   dm.sh take <id>         prints the hand-back and marks it taken
 #   dm.sh stop <id>         stops that agent, by its recorded pid
 #   dm.sh list              whether the loop lives (its pid and minutes) and each live dev manager (0.26.10.28.8, R5), then what is alive,
-#                           each ended agent whose hand-back nobody has taken, each live run; `none` when nothing of those
+#                           each ended agent whose hand-back nobody has taken, each live run, then `gone <folder>` for each run with no result whose process is gone
+#                           (FP-P4 §5: the first `run.sh wait` on it retires it); `none` when nothing of those
 #   dm.sh used              the loop's seconds, of its time limit, and the agents' seconds and turns so far (v0.26.10.28.3 R3)
 #   dm.sh follow [<mark>]   (0.26.10.28.8 R12) read only, in the work folder: the passes that ended and the loop's stops since the mark, as they
 #                           come, at most 540 seconds a call; with no mark, the mark now. /vid:vid-devagent shows them in a conversation
@@ -40,8 +44,9 @@
 #                           own marks alone, then its sign-off, `vid: retired <token>`); `stop <why>` and `end <why>` end it (the loop says a stop
 #                           where ViD reads it, an end it does not). Its notes are on vid-dev/notes-<token>, its stopped reports
 #                           vid-results/stopped-<token>-<k>. A job note's start (no registry) is as before, and ends where a registry issue exists
-#   dm.sh mark <n> claimed|started [DM|DP]   (PARALLEL-DEVAGENTS §3) the one way a dev manager marks an issue: the mark posted, with its token on a named
-#                           start, then read back: `mine` when the earliest mark is its own, else `taken <token>` and exit 1; a claim refused while retiring
+#   dm.sh mark <n> claimed|started|released [DM|DP]   (PARALLEL-DEVAGENTS §3) the one way a dev manager marks an issue: the mark posted, with its token on a named
+#                           start, then read back: `mine` when the earliest mark is its own, else `taken <token>` and exit 1; a claim refused while retiring. FP-P4 §10:
+#                           `released`, the release of a moved ticket, read back as `released`; the marks after the newest `vid: released` alone count
 # The job note's head, `key: value`: repo: (owner/name), labels-prefix:, work: (the work folder, where this copies it, dm-note.txt), time-limit: (the
 # loop's seconds), agent-time-limit: (one agent's seconds: past them the loop's tick or `wait` stops it by its pid), agent-turn-limit: (one agent's turns,
 # its --max-turns), model: (every agent's, MODEL0 below when it has none, v0.26.10.28.3 R4). The dollar keys before 0.26.10.28.3 are refused by check, up, loop
@@ -51,6 +56,7 @@
 # note, log, hand-back, pid and start; a conversation's agent, `mode` and no pid, its end its done/ alone. agents.txt: role, ticket, model, seconds, turns, tab between, a line an ended agent, and `time-limit` after them for one stopped at its time limit.
 # FB-7 B4: `next` ends with `vid-silent <n> <minutes>` for each ticket whose `vid: decide` at its pull request's head has had no decision for over 30 minutes. The loop
 # writes it to dm-report.txt once while it stands (dm-loop.silent: the tickets said), and follow shows it beside the stops; nothing is stopped or posted.
+# FP-P4 §9: an `unlabelled <k>` line the same, once while it stands (dm-loop.unlabelled), and follow shows it as `unlabelled: …`.
 # Shorter times, for the self-test: DM_TICK 60, DM_IDLE 600, DM_IDLE_TICK 300, DM_QUIET 1200, DM_WAIT 200, DM_FIRST 30, DM_DOWN 120. DM_AGENT_CLAUDE: a stand-in for claude, for every role but the dev manager.
 # serves: dev side (0.26.10.28.4, M9)
 set -eu
@@ -148,7 +154,11 @@ cmd_list() { if lalive; then echo "loop: alive, pid $LP, for $(mins "$W/dm-loop.
   for i in $(agents); do a=$W/agents/$i; case ${a##*/} in dev-manager-*) ! alive "$a" || echo "dev manager: ${a##*/}, alive, for $(mins "$a/start") min" ;; esac; done
   o=''; for i in $(agents); do a=$W/agents/$i; case $i in dev-manager-*) continue ;; esac; if runs "$a"; then echo "alive $i ticket $(cat "$a/ticket") clone $(cat "$a/clone")"; o=1
     else ended "$a" || true; [ -f "$a/taken" ] || { echo "ended $i ticket $(cat "$a/ticket") $([ -s "$a/handback" ] && echo "hand-back $a/handback" || echo 'no hand-back')"; o=1; }; fi; done
-  for r in "$W"/runs/*/; do [ -f "$r/pid" ] && [ ! -f "$r/exit" ] && alive "${r%/}" || continue; echo "run ${r%/}"; o=1; done; [ -n "$o" ] || echo none; }
+  # FP-P4 §5: a run with a pid, no exit and its process gone is `gone <folder>`, after the live ones, as run.sh's wait reads it gone
+  G=''; for r in "$W"/runs/*/; do [ -f "$r/pid" ] && [ ! -f "$r/exit" ] || continue; o=1; if rsame "${r%/}"; then echo "run ${r%/}"; else G="$G${r%/}
+"; fi; done; printf '%s' "$G" | while IFS= read -r g; do echo "gone $g"; done; [ -n "$o" ] || echo none; }
+# rsame <run folder> (FP-P4 §5): its pid lives, and is the process its start stamp names when it has one, as run.sh's own `same` reads it
+rsame() { _rp=$(cat "$1/pid" 2>/dev/null) || return 1; kill -0 "$_rp" 2>/dev/null || return 1; [ ! -f "$1/lstart" ] || sh "$ROOT/devagent/test-manager/run.sh" is "$_rp" "$1/lstart"; }
 # next: one line a ticket, from gh, the record, the agents. The newest of `vid: decide <head>` and `vid: decision <head>` for the pull request's head says what is due; anything for another head is no answer
 DMPQ='.[] | [.number, .headRefName, .isDraft, .headRefOid, ([.labels[].name] | join(",")), (.body | split("\n") | .[0]), ([.comments[].body | split("\n") | .[0]] | join("\u0001")), (([.comments[] | select(.body | startswith("vid: decision "))] | last | .body) // ""), .updatedAt, (.author.login // "-"), ([.comments[] | (.createdAt // "")] | join("\u0001"))] | @tsv'
 DMMQ='.[] | [.number, .headRefOid, (.mergeCommit.oid // "-"), (.body | split("\n") | .[0])] | @tsv'
@@ -167,8 +177,17 @@ DMRQ='.[] | select(.pull_request == null) | select(((.body // "") | split("\n") 
 DMCQ='.[] | .body | split("\n") | .[0]'
 # emark <n> (PD §0, §3): from an issue's comments' first lines on stdin, the token of its earliest mark: a named mark's own; a bare one, the bare-mark
 # token's on an issue numbered at most the registry's `before`, else `-`, no one's; nothing when it has no mark
-emark() { DMB="$(key bare-marks)" awk -v n="$1" 'BEGIN { b = ENVIRON["DMB"] } { sub(/\r$/, "") } /^vid: (claimed|started)( [a-z0-9-]+)?$/ { if (NF == 3) { print $3; exit } split(b, x, " "); w = x[3]; sub(/^#/, "", w)
-    print ((x[1] != "" && x[2] == "before" && n + 0 <= w + 0) ? x[1] : "-"); exit }'; }
+# FP-P4 §10: only the marks after the issue's newest `vid: released` are read: with none after it, the issue is untaken
+emark() { DMB="$(key bare-marks)" awk -v n="$1" 'BEGIN { b = ENVIRON["DMB"] } { sub(/\r$/, "") } /^vid: released( [a-z0-9-]+)?$/ { e = ""; next }
+    e == "" && /^vid: (claimed|started)( [a-z0-9-]+)?$/ { if (NF == 3) e = $3; else { split(b, x, " "); w = x[3]; sub(/^#/, "", w); e = ((x[1] != "" && x[2] == "before" && n + 0 <= w + 0) ? x[1] : "-") } }
+    END { if (e != "") print e }'; }
+# mvst (FP-P4 §10): from an issue's comments' first lines on stdin, two words: the token of a `vid: move <token>` newer than the newest `vid: released`
+# (a release asked), and the token of the newest move while no mark follows the newest release (the move's target, the one DevAgent that may claim it); `-` for none
+mvst() { awk '{ sub(/\r$/, "") } /^vid: move [a-z0-9-]+$/ { m = $3; mn = NR } /^vid: released( [a-z0-9-]+)?$/ { r = NR; k = 0 } /^vid: (claimed|started)( [a-z0-9-]+)?$/ { k = 1 }
+    END { print ((mn > r) ? m : "-"), ((m != "" && !k) ? m : "-") }'; }
+# quietp (FP-P4 §6): from an issue's comments' first lines on stdin, true when its newest `vid: quiet` comes after the dev side's newest sign there, as ViD's
+# round reads a sign of the dev side: a mark, a report, a loss, an ask, a recovery or a stop of ViD's forms, a two-letter role's line but RM's and EN's, a question
+quietp() { awk '{ sub(/\r$/, "") } $0 == "vid: quiet" { q = NR } /^(vid: (claimed|started|reported|lost|decide|recovered|stopped)( |$)|[A-Z][A-Z]: |Question:)/ && !/^(RM|EN): / { d = NR } END { exit !(q > d) }'; }
 # kfix [<agents>] (PD §3): the kept note's own keys for a named start, repo:, name:, token: and work:, with the manifest's keys it holds; the folder's
 # agents: line kept, or the one given when it has none. Refused in a folder another name's kept note holds; a job note's copy there gives way
 kfix() { a=$(sed -n 's/^agents: *//p' "$N" 2>/dev/null | head -n 1 | sed 's/[[:space:]]*$//'); a=${a:-${1:-}}; o=$(sed -n 's/^token: *//p' "$N" 2>/dev/null | head -n 1)
@@ -209,10 +228,13 @@ signoff() { [ "$RS" = 1 ] || { printf 'vid: retired %s\nby: DM\n' "$TK" > "$W/.r
 # mark <n> claimed|started [DM|DP] (PD §3): the one way a dev manager marks an issue: `vid: claimed <token>` or `vid: started <token>` (bare on a job
 # note's start), then `by: DM` or `by: DP`; then the issue's comments read back: `mine` when the earliest mark is its own, else `taken <token>` and exit 1,
 # with nothing more posted. A claim is refused while the manifest says retiring
-cmd_mark() { u='usage: dm.sh mark <n> claimed|started [DM|DP]'; n=${1:-}; k=${2:-}; b=${3:-DM}; case $n in ''|*[!0-9]*) die "$u" ;; esac; case $k in claimed|started) ;; *) die "$u" ;; esac; case $b in DM|DP) ;; *) die "$u" ;; esac
+cmd_mark() { u='usage: dm.sh mark <n> claimed|started|released [DM|DP]'; n=${1:-}; k=${2:-}; b=${3:-DM}; case $n in ''|*[!0-9]*) die "$u" ;; esac; case $k in claimed|started|released) ;; *) die "$u" ;; esac; case $b in DM|DP) ;; *) die "$u" ;; esac
   R=$(key repo); [ -n "$R" ] || die "no repo: in $N"; TK=$(key token)
   if [ -n "$TK" ]; then x=$(reg) || die "no mark on #$n: ${x:-the registry issue could not be read}"; [ "$k" != claimed ] || [ "$(key retiring)" != yes ] || die "$(key name) is retiring: it takes nothing new, so no claim on #$n"; fi
   f=$W/.mark.$$; printf 'vid: %s%s\nby: %s\n' "$k" "${TK:+ $TK}" "$b" > "$f"; gh issue comment "$n" -R "$R" --body-file "$f" > /dev/null || { rm -f "$f"; die "the mark could not be posted on #$n"; }; rm -f "$f"
+  # FP-P4 §10: a release read back, `released`, once the issue holds it
+  if [ "$k" = released ]; then i=0; while [ "$i" -lt 3 ]; do [ "$i" = 0 ] || sleep 2; i=$((i + 1)); c=$(gh api "repos/$R/issues/$n/comments" --paginate --jq "$DMCQ") || die "#$n's comments could not be read back"
+      printf '%s\n' "$c" | tr -d '\r' | grep -qxF "vid: released${TK:+ $TK}" && { echo released; return 0; }; done; echo "not released: #$n does not show the release"; return 1; fi
   i=0; e=''; while [ "$i" -lt 3 ] && [ -z "$e" ]; do [ "$i" = 0 ] || sleep 2; i=$((i + 1)); c=$(gh api "repos/$R/issues/$n/comments" --paginate --jq "$DMCQ") || die "#$n's comments could not be read back"; e=$(printf '%s\n' "$c" | emark "$n"); done
   if [ -z "$TK" ] && [ "$e" = - ]; then echo mine; return 0; fi; if [ -n "$TK" ] && [ "$e" = "$TK" ]; then echo mine; return 0; fi; echo "taken ${e:--}"; return 1; }
 # runl: a close run's line (v0.26.10.25.3 R8): blocked by its label; work while a chunk of its body has no `vid: reported <chunk>-<k>`, or a `vid: again <chunk>`
@@ -255,14 +277,24 @@ cmd_next() { TK=$(key token); if [ -n "$TK" ]; then reg || return 0; fi; RT=$(ke
   if [ -z "$TK" ]; then x=$(awk -F'\t' '{ sub(/\r$/, "", $7) } $7 == "vid: registry" { print $1; exit }' "$F.i"); if [ -z "$x" ] && [ "$(wc -l < "$F.i")" -ge 1000 ]; then x=$(gh api "repos/$R/issues?state=open&per_page=100" --paginate --jq "$DMRQ") || { rm -f "$F".?; die 'the repository could not be read'; }; fi
     [ -z "$x" ] || { rm -f "$F".?; echo "end this project has a DevAgent registry: start with $R <name>"; return 0; }; fi
   for n in $(awk -F'\t' -v l=",${P}ticket," -v r=",${P}run," -v g=",${P}grade," -v y=",${P}deploy," 'index("," $2 ",", l) || index("," $2 ",", r) || index("," $2 ",", g) || index("," $2 ",", y) { a = index("," $2 ",", r) || index("," $2 ",", g) || index("," $2 ",", y); print (a ? 0 : 1), (a ? 0 : $6 + 0), $1 }' "$F.i" | sort -k1,1n -k2,2n -k3,3n | cut -d ' ' -f 3); do WN="$WN $n"; I=$(awk -F'\t' -v n="$n" '$1 == n' "$F.i")
+    # FP-P4 §6, §10: the comments' first lines, read whole when the list gives 100, its cut; QT: an unanswered `vid: quiet`; MP, MT: mvst's two words
+    CL=$(printf '%s\n' "$I" | cut -f3 | tr '\001' '\n'); [ "$(printf '%s\n' "$I" | cut -f3 | awk -F'\001' '{ print NF }')" -lt 100 ] || CL=$(gh api "repos/$R/issues/$n/comments" --paginate --jq "$DMCQ") || { rm -f "$F".?; die "#$n's comments could not be read whole"; }
+    QT=''; ! printf '%s\n' "$CL" | quietp || QT=1; MP=-; MT=-
     # PD §3: a named start lists an issue with its holder label or whose earliest mark is its own (retiring: its own marks alone); another's mark is wait
-    if [ -n "$TK" ]; then e=$(printf '%s\n' "$I" | cut -f3 | tr '\001' '\n' | emark "$n"); [ "$e" != "$TK" ] || MI=$((MI + 1)); case ",$(printf '%s' "$I" | cut -f2)," in *",${P}dev-$TK,"*) h=1 ;; *) h='' ;; esac
-      if [ "$RT" = yes ]; then [ "$e" = "$TK" ] || continue; elif [ -z "$h" ] && [ "$e" != "$TK" ]; then continue; fi; [ -z "$e" ] || [ "$e" = "$TK" ] || { say wait; continue; }; fi
+    if [ -n "$TK" ]; then e=$(printf '%s\n' "$CL" | emark "$n"); [ "$e" != "$TK" ] || MI=$((MI + 1)); case ",$(printf '%s' "$I" | cut -f2)," in *",${P}dev-$TK,"*) h=1 ;; *) h='' ;; esac
+      if [ "$RT" = yes ]; then [ "$e" = "$TK" ] || continue; elif [ -z "$h" ] && [ "$e" != "$TK" ]; then continue; fi; [ -z "$e" ] || [ "$e" = "$TK" ] || { say wait; continue; }
+      # FP-P4 §10: a move with no mark after the newest release is its target's alone to claim
+      x=$(printf '%s\n' "$CL" | mvst); MP=${x% *}; MT=${x#* }; [ "$MT" = - ] || [ "$MT" = "$TK" ] || { say wait; continue; }; fi
+    # FP-P4 §6: an unanswered `vid: quiet` on a close run, grade or okay, before its own line
+    case ",$(printf '%s' "$I" | cut -f2)," in *",${P}run,"*|*",${P}grade,"*|*",${P}deploy,"*) [ -z "$QT" ] || { say quiet; continue; } ;; esac
     case ",$(printf '%s' "$I" | cut -f2)," in *",${P}run,"*) say "$(runl)"; continue ;; *",${P}grade,"*) I=$(printf '%s\n' "$I" | awk -F'\t' -v OFS='\t' '{ $5 = "s1"; print }'); say "$(runl)"; continue ;;
       *",${P}deploy,"*) b=$(gh issue view "$n" -R "$R" --json body --jq .body) || { rm -f "$F".?; die "the okay #$n could not be read"; }
         case $(printf '%s\n' "$b" | head -n 1) in 'okay: rehearsal') ck=rh ;; 'okay: production') ck=d2 ;; 'okay: down '*) ck=dn ;; *) ck=d1 ;; esac   # FB-2 A4: a take-down, dn
         I=$(printf '%s\n' "$I" | awk -F'\t' -v OFS='\t' -v k="$ck" '{ $5 = k; print }'); say "$(runl)"; continue ;; esac
     awk -F'\t' -v n="$n" '$4 ~ ("^ticket: #" n "([^0-9]|$)") { f = 1 } END { exit !f }' "$F.m" && continue; L=$(awk -F'\t' -v n="$n" '$6 ~ ("^ticket: #" n "([^0-9]|$)")' "$F.o" | head -n 1); PN=$(printf '%s' "$L" | cut -f1); H=$(printf '%s' "$L" | cut -f4)
+    # FP-P4 §10: its own ticket that ViD moved, a `vid: move` newer than its newest release, is released; FP-P4 §6: then an unanswered `vid: quiet`,
+    # but for a ticket accepted at its pull request's head, whose merge line wins (FP-P4 §2: accepted means merge now)
+    [ -z "$TK" ] || [ "$MP" = - ] || [ "$MP" = "$TK" ] || [ "$e" != "$TK" ] || { say release; continue; }; [ -z "$QT" ] || accd || { say quiet; continue; }
     case ",$(printf '%s' "$I" | cut -f2)," in *",${P}blocked,"*) say blocked; continue ;; esac
     # FB-2 A3: left while the record holds `left:` and no `vid: reopened at the owner's word` comes after the newest `DM: left:` comment (with none, after none)
     ! grep -q '^left:' "$W/tickets/$n.txt" 2>/dev/null || printf '%s\n' "$I" | cut -f3 | tr '\001' '\n' | awk '/^DM: left: / { r = 0 } $0 == "vid: reopened at the owner'"'"'s word" { r = 1 } END { exit !r }' || { say left; continue; }
@@ -283,7 +315,14 @@ cmd_next() { TK=$(key token); if [ -n "$TK" ]; then reg || return 0; fi; RT=$(ke
     [ -n "$d$e" ] || continue; for i in $(agents); do a=$W/agents/$i; [ "$(cat "$a/ticket")" = "$n" ] && alive "$a" && u=work; done; say $u; done
   # PD §2.1: the sign-off only with every open issue read (under the list's 1000, as ViD's round read), none whose earliest mark is its own, its work issues'
   # comments read whole (ownall), and no pass running
-  FL=$(wc -l < "$F.i" | tr -d ' '); rm -f "$F".?; if [ -n "$TK" ] && [ "$RT" = yes ] && [ "$MI" = 0 ] && [ "$FL" -lt 1000 ] && ! busy && ! ownall; then signoff; return 0; fi; [ -n "$o" ] || echo none; printf %s "$VS"; }
+  # FP-P4 §9: a named DevAgent with nothing listed counts the open tickets with no DevAgent's label and no mark: `unlabelled <k>` after `none`
+  UL=0; if [ -n "$TK" ] && [ -z "$o" ]; then UL=$(awk -F'\t' -v l=",${P}ticket," -v d=",${P}dev-" 'index("," $2 ",", l) && !index("," $2, d) { print $1 }' "$F.i" | while read -r x; do
+      [ -n "$(awk -F'\t' -v n="$x" '$1 == n { print $3 }' "$F.i" | tr '\001' '\n' | emark "$x")" ] || echo "$x"; done | wc -l | tr -d ' '); fi
+  FL=$(wc -l < "$F.i" | tr -d ' '); rm -f "$F".?; if [ -n "$TK" ] && [ "$RT" = yes ] && [ "$MI" = 0 ] && [ "$FL" -lt 1000 ] && ! busy && ! ownall; then signoff; return 0; fi; [ -n "$o" ] || { echo none; [ "$UL" = 0 ] || echo "unlabelled $UL"; }; printf %s "$VS"; }
+# accd (FP-P4 §2, §6): in next, the ticket's pull request's newest decision is `ticket: accepted` for its head H, with no `vid: decide` of that head after it
+accd() { [ -n "$PN" ] || return 1; _ab=$(printf '%s\n' "$L" | cut -f8 | awk '{ gsub(/\\n/, "\n") } 1')
+  [ "$(printf '%s\n' "$_ab" | sed -n 1p)" = "vid: decision $H" ] && [ "$(printf '%s\n' "$_ab" | sed -n 2p)" = 'ticket: accepted' ] || return 1
+  printf '%s\n' "$L" | cut -f7 | tr '\001' '\n' | awk -v d="vid: decide $H" -v e="vid: decision $H" '$0 == d { x = NR } $0 == e { y = NR } END { exit !(y > x) }'; }
 # ownall (PD §2.1): before a sign-off, each open work issue next listed (WN) read whole, its comments paged, as the list gives an issue's first
 # 100 alone: true when one's earliest mark is its own
 ownall() { for n in $WN; do c=$(gh api "repos/$R/issues/$n/comments" --paginate --jq "$DMCQ") || die "#$n's comments could not be read"; [ "$(printf '%s\n' "$c" | emark "$n")" != "$TK" ] || return 0; done; return 1; }
@@ -291,10 +330,13 @@ ownall() { for n in $WN; do c=$(gh api "repos/$R/issues/$n/comments" --paginate 
 silent() { t=$(printf '%s\n' "$L" | cut -f11 | tr '\001' '\n' | sed -n "$(awk -v e="${e:-0}" -v k="vid: decide $H" 'NR > e && $0 == k { print NR; exit }' "$F.c")p")
   [ -n "$t" ] || return 0; z=$(date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$t" +%s 2>/dev/null || date -u -d "$t" +%s 2>/dev/null) || return 0; z=$(($(date +%s) - z)); [ "$z" -le 1800 ] || echo $((z / 60)); }
 # silences <next's lines> (FB-7 B4): the loop's word of it in dm-report.txt, once while it stands
-silences() { f=$W/dm-loop.silent; v=$(printf '%s\n' "$1" | sed -n 's/^vid-silent //p'); [ -n "$v" ] || { rm -f "$f"; return 0; }
+silences() { f=$W/dm-loop.unlabelled; v=$(printf '%s\n' "$1" | sed -n 's/^unlabelled //p' | head -n 1)   # FP-P4 §9: the unlabelled line, once while it stands
+  if [ -z "$v" ]; then rm -f "$f"; elif [ ! -f "$f" ]; then echo "$(now) $v tickets carry no DevAgent's label: ViD labels them from its running /vid run, which may not be running." >> "$W/dm-report.txt"; : > "$f"; fi
+  f=$W/dm-loop.silent; v=$(printf '%s\n' "$1" | sed -n 's/^vid-silent //p'); [ -n "$v" ] || { rm -f "$f"; return 0; }
   printf '%s\n' "$v" | while read -r n m; do grep -qx "$n" "$f" 2>/dev/null || echo "$(now) ViD has not answered #$n for $m minutes: its session may have stopped. Look at the conversation that runs /vid run." >> "$W/dm-report.txt"; done
   printf '%s\n' "$v" | cut -d' ' -f1 > "$f"; }
-calls() { printf '%s\n' "$1" | grep -E '^(claim|work|not-yet|merge) ' | head -n 1 || true; }
+# calls <next's lines>: the first line that calls for work; FP-P4 §2: a merge line before any other; FP-P4 §6, §10: quiet and release call for work
+calls() { { printf '%s\n' "$1" | grep -E '^merge ' || true; printf '%s\n' "$1" | grep -E '^(claim|work|not-yet|merge|quiet|release) ' || true; } | head -n 1; }
 # newsilent <next's lines> (FB-8 E4): a vid-silent ticket the wait has not returned yet is among them; those that stand are kept where the loop keeps its own, dm-loop.silent
 newsilent() { f=$W/dm-loop.silent; v=$(printf '%s\n' "$1" | sed -n 's/^vid-silent \([0-9]*\) .*/\1/p'); [ -n "$v" ] || { rm -f "$f"; return 1; }; r1=1; for n in $v; do grep -qx "$n" "$f" 2>/dev/null || r1=0; done; printf '%s\n' "$v" > "$f"; return "$r1"; }
 # next_wait (FB-8 E4): a read that fails is tried again at the next tick, as the loop tries it; the last one failing is the wait's failure
@@ -498,8 +540,8 @@ fpasses() { ls "$W/agents" 2>/dev/null | sed -n 's/^dev-manager-\([0-9][0-9]*\)$
 rlines() { if [ -f "$W/dm-report.txt" ]; then wc -l < "$W/dm-report.txt" | tr -d ' '; else echo 0; fi; }
 # fhalts <after> <to> <since>: the numbers of the stop lines of dm-report.txt past line <after>, up to line <to>, written at <since> (UTC) or later:
 # a fresh work folder's loop brings back the saved dm-report.txt after the mark was taken, and its old stops are not this loop's.
-# With a fourth argument the stop lines alone; with none, ViD's silences too (FB-7 B4)
-fhalts() { [ -f "$W/dm-report.txt" ] || return 0; awk -v a="$1" -v b="$2" -v s="$3" -v o="${4:-}" 'NR > a && NR <= b && $1 >= s && (index($0, " the loop stopped: ") || o == "" && index($0, $1 " ViD has not answered #") == 1) { print NR }' "$W/dm-report.txt"; }
+# With a fourth argument the stop lines alone; with none, ViD's silences (FB-7 B4) and the unlabelled lines (FP-P4 §9) too
+fhalts() { [ -f "$W/dm-report.txt" ] || return 0; awk -v a="$1" -v b="$2" -v s="$3" -v o="${4:-}" -v u=" tickets carry no DevAgent" 'NR > a && NR <= b && $1 >= s && (index($0, " the loop stopped: ") || o == "" && (index($0, $1 " ViD has not answered #") == 1 || $2 ~ /^[0-9]+$/ && index($0, $1 " " $2 u) == 1)) { print NR }' "$W/dm-report.txt"; }
 tks() { grep -E '^[0-9]+$' | sort -nu | sed 's/^/#/' | paste -sd ',' - | sed 's/,/, /g'; }
 # fpass <dev manager's folder>: its end is the loop's taken, else the halt's write-up (done); with no hand-back there, the halt cut it off
 fpass() { a=$1; E=$a/taken; v=ended; [ -e "$E" ] || { E=$a/done; [ -s "$a/handback" ] || v='cut off by the stop'; }
@@ -519,7 +561,7 @@ cmd_follow() { m=${1:-}; if [ -z "$m" ]; then k=$(fpasses 0 cut | tail -n 1); if
   # the loop gone: everything it wrote before it ended is read again (a halt written just before it), and a pass its halt cut off is shown too
   LA=1; lalive || { LA=''; P=$(fpasses "$K" cut); n=$(rlines); H=$(fhalts "$NL" "$n" "$S0"); }
   MORE=''; c=0; for k in $P; do c=$((c + 1)); [ "$c" -le 5 ] || break; fpass "$W/agents/dev-manager-$k"; K=$k; done; [ "$c" -le 5 ] || { echo 'and more passes: the next call shows them'; MORE=1; }
-  c=0; for h in $H; do c=$((c + 1)); [ "$c" -le 5 ] || break; l=$(sed -n "${h}p" "$W/dm-report.txt"); case $l in *' the loop stopped: '*) echo "stop: $l" ;; *) echo "vid-silent: $l" ;; esac; NL=$h; done; [ "$c" -le 5 ] || { echo 'and more stops: the next call shows them'; MORE=1; }
+  c=0; for h in $H; do c=$((c + 1)); [ "$c" -le 5 ] || break; l=$(sed -n "${h}p" "$W/dm-report.txt"); case $l in *' the loop stopped: '*) echo "stop: $l" ;; *" tickets carry no DevAgent's label: "*) echo "unlabelled: $l" ;; *) echo "vid-silent: $l" ;; esac; NL=$h; done; [ "$c" -le 5 ] || { echo 'and more stops: the next call shows them'; MORE=1; }
   [ "$c" -gt 5 ] || NL=$n
   # a loop that ended on dm.sh's own refusal (a clone that failed at its start, say) writes no stop line: its log's last line says why.
   # Said only once nothing is held back, so a call that stops at its cap is followed by the next, which returns at once

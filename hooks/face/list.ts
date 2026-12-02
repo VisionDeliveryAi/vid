@@ -63,6 +63,8 @@ export function parseList(text: string): Parsed<List> {
       todo: rows(o.todo, t => ({ n: str(t.n), ids: strs(t.ids), title: str(t.title), do: str(t.do), isNew: t.isNew === true, new: str(t.new), what: str(t.what), asks: rows(t.asks, ask), then: str(t.then), details: str(t.details) })),
       waiting: rows(o.waiting, w => ({ who: str(w.who), what: str(w.what), since: str(w.since), details: str(w.details) })),
       changed: strs(o.changed),
+      asks: rows(o.asks, a => ({ what: str(a.what), command: str(a.command) })),
+      pieceAsks: strs(o.pieceAsks),
       rest: {
         vid: strs(rest.vid),
         later: rows(rest.later, l => ({ when: str(l.when), what: str(l.what) })),

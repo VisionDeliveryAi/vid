@@ -55,7 +55,7 @@ spec). `sh checks/planner.sh` judges it all (its header names each subcommand).
      With one repository, ViD's own publish into the folder comes with `vid-spec-publish`: each export mirrored into the
      folder by a pull request the team merges. The code repository as `repo: <owner>/<name>`; with `separate`, and
      with `one` in GitHub auto alone, `spec-repo:` (default `<repo>-spec`), ViD's own export (FB-3 B2: in GitHub manual with one
-     repository the export is kept in the project, so ask it only once the owner names GitHub auto); with `one`, `spec-path: <folder>` (default `docs/specs`), the folder ViD tells the team's spec from (FB-4 B1), and
+     repository the export is kept in the project, so ask it only once the owner names GitHub auto); with `one`, `spec-path: <folder>`, with no default: ask the owner where the team keeps ViD's spec (the folder of an earlier ViD stamp file, if the team has one; `docs/specs` if none), the folder ViD tells the team's spec from (FB-4 B1), and
      `spec-stamp: <a file in the folder>` (the file the publish sets to the export it holds, or `none`), and
      `spec-publish: vid|hand` (FB-3 B1: `vid`, the default, ViD's own pull request; `hand`, in GitHub manual the team publishes by its own
      process, and ViD lays the files out and reads the team's pull request); an empty
@@ -71,6 +71,7 @@ spec). `sh checks/planner.sh` judges it all (its header names each subcommand).
      tickets by hand (GitHub manual), leave the key unanswered and write the plan and its page as always: GitHub manual is
      entered only through `/vid mode manual`, whose call is the ratification ("The owner's words", below). No default is
      offered: only the owner's answer counts.
+   - **The team's title rule** (FP-P1 F-38), in GitHub manual when the team checks its issue titles: ask the rule in the owner's words, write it as an extended regular expression and record it with `sh checks/planner.sh setup title-rule '<expression>' --words "<their words>"`, which refuses one that does not compile and refuses while no `issue-form:` is set.
    - **The DevAgents** (PD §2.1), in GitHub auto alone, right after the teams once the owner names GitHub auto: how many
      DevAgents work the tickets; a name for each (recommend `<system>-<letter>`, and show the token ViD derives from it: the
      name lower-cased, every character not a letter, a digit or `-` turned into `-`, at most 40 characters; the branch, the
@@ -223,9 +224,11 @@ outside services and test differences of its modules, or its work goes into the 
 With `split: fine`, split the drafted steps by passes/split.md: a fresh agent (the Agent tool, general-purpose, no
 model override) receives what it lists and returns the split block, which you check and own. Read the page's notes and,
 for each, change the plan or say in the prose why it stands.
-Aim at about 30 rows a step, a journey counted once (rule A's ceiling stays 60; the page notes a step over 40). A
-protected row, a protection (hostility) row and a row of a must-never-happen (T0) item sit in the earliest step their
-needs allow, never held back to group a topic; the note on rows held late shows where one is not.
+Aim near 10 rows a step, a journey counted once; 15 is the line not to cross, and the page notes a step over it.
+Under 5 rows a step costs a ticket's fixed cost whatever it holds: fold it into a neighbour its needs allow. Rule A's
+ceiling (rows built and not yet settled at once) stays as it is. A protected row, a protection (hostility) row and a
+row of a must-never-happen (T0) item sit in the earliest step their needs allow, never held back to group a topic; the
+note on rows held late shows where one is not.
 The note that a step's needs lines only repeat its `builds-on:`: read its rows one by one. The note on rows held 10 or
 more steps late: move them, or say in the prose why they stand. The split's agent is a helper. Run every helper in the
 foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running.

@@ -50,6 +50,7 @@ printf 'plan-change what=other hash=%s decision=d-owner why="the owner sets the 
 setl 's/^open-tickets:.*/open-tickets: 3/'; printf 'devagent: A | lanes: a-1 a-2 | stage | engineer: e-a\ndevagent: B | lanes: b-1 b-2 | engineer: e-b\ndevagent: C | lanes: c-1 c-2 | engineer: e-c\n' >> .vid/tw/settings
 rd step; RN=$(sed -n 's/^registry \([0-9][0-9]*\) at=.*/\1/p' .vid/tw/log); for x in a b c; do say "$RN" "vid: devagent $x | engineer: e-$x"; done
 # three under the ceiling: every step admitted (rule A, at 7, would refuse the third), no flag
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; [ "$(pub)" = 'S01 S02 S06 S08' ] || fail "not every step admitted: $(pub)"; no 'rule A'; rd step; no '^flag rule-a'
 [ "$(ra a)" = '3 7' ] && [ "$(ra b)" = '3 7' ] && [ "$(ra c)" = '4 7' ] || fail "rule-a reads a $(ra a), b $(ra b), c $(ra c)"
 # one over: admitted, flagged once, alone

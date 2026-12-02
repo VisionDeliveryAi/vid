@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: selftest case — ViD's own state repository (GM-1 S2 step 2, M15; its case mode-state-repo). With no state-repo: answered
 # the switch asks it (exit 3, `ask state-repo`) and writes nothing; once the owner's answer is recorded, the switch makes it private
-# and completes, the lock and the records in it alone; FB-2 A1: it is made through vid-connect's start (its `connect state-repo:`
+# and completes, the lock and the records in it alone (FP-P1 F-45: but team-plan's tree, commit and refs/heads/vid-plan on the code repository); FB-2 A1: it is made through vid-connect's start (its `connect state-repo:`
 # step on the switch's output, the switch making none itself first). A state-repo: naming the spec repository is refused at the setup, and a
 # settings file that names it anyway is refused by the switch, nothing written. Env: CHECKS.
 set -eu
@@ -21,7 +21,7 @@ mn_switch --applied "$AP" --words 'yes, ratify'
 [ "$MN_RC" = 0 ] || fail "with state-repo answered the switch exited $MN_RC"
 grep -q '^connect state-repo: ' "$T/mo" || fail 'the state repository was not made through the connect (no connect state-repo: step)'
 [ "$(gh repo view owner/vid-state --json isPrivate --jq .isPrivate)" = true ] || fail 'the state repository was not made private'
-grep -v '^owner/vid-state ' "$FAKEGH/writes" > "$T/w" && { cat "$T/w" >&2; fail 'a write went to a repository but state-repo:'; }
+grep -v '^owner/vid-state ' "$FAKEGH/writes" | grep -vxE 'owner/code git (tree|commit|ref refs/heads/vid-plan|ref move refs/heads/vid-plan)' > "$T/w" && { cat "$T/w" >&2; fail "a write went to a repository but state-repo:, beyond team-plan's tree, commit and refs/heads/vid-plan"; }
 mn_project "$T/q"; grep -v '^state-repo:' .vid/tw/settings > "$T/s"; echo 'state-repo: Owner/Code-Spec' >> "$T/s"; mv "$T/s" .vid/tw/settings
 N1=$(gh_issue 'Skeleton'); mn_ticket "$N1" S01 skeleton ROW-003 ROW-004 > "$T/t1"; gh_writing "$N1" "$T/t1" body 2; printf '%s S01\n' "$N1" > "$T/register"; gh_wclear
 mn_switch --applied "$AP" --words 'yes, ratify'

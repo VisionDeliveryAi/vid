@@ -36,7 +36,7 @@
 #             the home step (the most of its other rows, the earliest on a tie) of one of its items, in its stage or before;
 #             v0.26.10.12.3.2: a step with a builds-on: whose every needs line names exactly those steps (R7); a step's rows 10
 #             or more places in the block after the last step their needs line names, a `-` line naming the block's first (R8);
-#             a step over 40 rows, a journey counted once (R9); FB-4 A2: the seams paid at staging only because no credentials were held
+#             FP-P3 R8: a step not started and not the skeleton over 15 rows, or under 5 (a journey counted once); FB-4 A2: the seams paid at staging only because no credentials were held
 #   rows [--short]   the rows table, tab-separated after a `#` header line: id, kind (row, tr or record), parent,
 #             items, stage, class, marks, promise, fail-if, class text, carried (`name: value` joined by ` · `), golden
 #             (the set's path, or -); --short cuts each promise to 80 characters. PLAN.md may be absent
@@ -104,7 +104,8 @@
 #             repository, never repo: or spec-repo: (FB-3 B2: with layout: one the old spec repository may be it, asked before
 #             the switch to manual too; and outside GitHub auto spec-repo "not yet" is refused while pushed exports are not moved into the project)) or slack-channels (names, comma-separated, or none); GM-2 (§5): issue-form (a path in
 #             ViD's repository, from its top, no .., never one of the spec export's own files), issue-parent (an issue number, or
-#             none) or plan-page (artifact, its link once made, or none), or team-rules (FB-5 B1.7: where the team's own rules for its reports are, a path or a link, or none; never asked); written to .vid/tw/settings, and `setup-answered key=` in
+#             none) or plan-page (artifact, its link once made, or none), or team-rules (FB-5 B1.7: where the team's own rules for its reports are, a path or a link, or none; never asked), or title-rule (FP-P1 F-38: the team's title rule, an extended regular
+#             expression every ticket title ViD posts in GitHub manual matches; refused when grep -E cannot read it, or while no issue-form: is set); written to .vid/tw/settings, and `setup-answered key=` in
 #             .vid/plan/setup, the planner's own record (it writes no event) — until
 #             the first ratify, check flags `setup <key>` for each of layout, team, split, repo, spec-repo (FB-3 B2: with
 #             layout: one in GitHub auto alone, the export being kept in the project in manual) and github-mode that no such event covers; in GitHub manual (GM-1 S1) state-repo too, and github-mode
@@ -370,6 +371,10 @@ model() {
     while read -r n s; do [ -f ".vid/tw/out/issue-$n.md" ] || continue
       k=$(awk '/^## / { h = ($0 ~ /^## Header[ \t]*$/); next } h && index($0, "- stage: ") == 1 { v = substr($0, 10); sub(/,.*/, "", v); gsub(/[ \t]/, "", v); print v; exit }' ".vid/tw/out/issue-$n.md")
       case $k in ''|*[!0-9]*) ;; *) echo "$s $k" ;; esac; done > "$T/pubst"; fi
+  # FP-P3 R8: the started steps, as the ticket writer reads them (writer.sh's started): a step-start event names it; in GitHub
+  # manual a published or amended ticket of the step too
+  { awk '$1 == "step-start" { for (i = 2; i <= NF; i++) if (index($i, "step=") == 1) print substr($i, 6) }' .vid/metrics-events 2>/dev/null || :
+    [ -z "$MAN" ] || awk '$1 == "published" || $1 == "amended" { for (i = 3; i <= NF; i++) if (index($i, "step=") == 1) print substr($i, 6) }' .vid/tw/log 2>/dev/null || :; } > "$T/started"   # GM-3 U4, GM M2: as writer.sh's started, a ticket the switch took over has no step-start event
   awk -v MAN="$MAN" -v FL="$T/flags" -v RW="$T/rows" -v SP="$T/steps" -v SH="$T/shared" -v CEIL="$(ceil)" -v TM="$T/teams" -v LN="$T/lanes" -v NO="$T/notes" "$DVF"'
     function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
     function on(l, x,   n, a, i) { n = split(l, a, /[ ,]+/); for (i = 1; i <= n; i++) if (a[i] == x) return 1; return 0 }
@@ -452,6 +457,7 @@ model() {
       next }
     f == 8 { mod[$0] = 1; next }
     f == 9 { if (!($1 in PSG)) PSG[$1] = $2; next }
+    f == 10 { STD[$1] = 1; next }   # FP-P3 R8: the started steps
     END {
       for (i = 1; i <= nr; i++) { id = order[i]; if (rkind[id] != "row" || !M[id, "protection"] || rstage[id] == "later") continue
         n = split(ritem[id], a, " "); for (j = 1; j <= n; j++) { x = a[j]; prot[x] = prot[x] (prot[x] == "" ? "" : " ") id } }
@@ -583,20 +589,22 @@ model() {
           if (h == "" || h == s || sst[h] + 0 > sst[s] + 0 || rch(s, h)) continue; if (h in HO) HO[h] = HO[h] ", " a[j]; else { HO[h] = a[j]; HL[++nh] = h } }
         for (j = 1; j <= nh; j++) o = o (j > 1 ? "; " : "") HL[j] " (" HO[HL[j]] (on(sfk[s], HL[j]) ? "; only a dashed link" : "") ")"
         if (nh) print r " in " s " does not build on " o > NO }
-      # v0.26.10.12.3.2: per step, needs lines that only repeat its builds-on (R7); rows held 10 or more places late (R8); over 40 rows (R9)
+      # v0.26.10.12.3.2: per step, needs lines that only repeat its builds-on (R7); rows held 10 or more places late (R8); FP-P3 R8: a
+      # step not started and not the skeleton over 15 rows, or of 1 to 4 (one of none is flagged already), a journey counted once
       for (i = 1; i <= ns; i++) { s = sorder[i]; n = split(srows[s], a, " "); c = 0; cp = 0; h = 0; o = ""
         for (j = 1; j <= n; j++) { r = a[j]; if (!(r in nd)) continue; c++; if (same(nd[r], sb[s])) cp++; w = 1; m = split(nd[r], mb, /[ ,]+/)
           for (p = 1; p <= m; p++) if ((mb[p] in sidx) && sidx[mb[p]] > w) w = sidx[mb[p]]; if (i - w >= 10) o = o (h++ ? ", " : "") r }
         x = sb[s]; gsub(/[ ,]+/, ", ", x); if (x != "" && c && cp == c) print s ": every needs line repeats its builds-on (" x "); read its rows one by one" > NO
         if (h) print s ": " h " rows sit 10 or more steps after the last step they need: " o > NO
-        if (cnt[s] > 40) print s ": " cnt[s] " rows, over 40; the aim is about 30" > NO }
+        if (!ssk[s] && !(s in STD) && cnt[s] > 15) print s ": " cnt[s] " rows, over 15; the aim is near 10" > NO
+        if (!ssk[s] && !(s in STD) && cnt[s] && cnt[s] < 5) print s ": " cnt[s] " rows, under 5; fold it into a neighbour unless its needs forbid" > NO }
       # FB-4 A2: the seams that are staging only because no credentials were held, one note for all
       o = ""; for (i = 1; i <= nr; i++) { id = order[i]; if (M[id, "seam"] && cls[id] ~ /^(moved|owed)$/ && index(" · " rc[id] " · ", " · probe: unreachable-risk(credentials not-yet) · ")) o = o (o == "" ? "" : ", ") id }
       if (o != "") print o ": outside services checked on the test site only because no credentials were held; if the developers can reach one, say so: it goes with the step that builds it" > NO
       for (i = 1; i <= nr; i++) { id = order[i]; t = rkind[id]; if (t == "tr") { pj = rpar[id]; st = rstage[pj]; c = ""; ct = "with its journey" } else { st = rstage[id]; c = cls[id]; ct = ctext[id] }
         print id "\t" t "\t" rpar[id] "\t" ritem[id] "\t" st "\t" c "\t" rmarks[id] "\t" rp[id] "\t" rf[id] "\t" ct "\t" rc[id] "\t" rg[id] > RW }
       for (i = 1; i <= ns; i++) { s = sorder[i]; print s "\t" sn[s] "\t" sst[s] "\t" srows[s] "\t" sb[s] "\t" ssk[s] "\t" smod[s] "\t" skind[s] "\t" slane[s] "\t" cnt[s] "\t" sfk[s] "\t" gd[s] + 0 > SP }; print shv > SH
-    }' f=0 "$T/set" f=1 "$T/items" f=2 "$T/answers" f=3 "$T/stages" f=4 "$T/stageof" f=5 "$T/irows" f=6 "$T/rowsblk" f=7 "$T/stepsblk" f=8 "$T/mods" f=9 "$T/pubst"
+    }' f=0 "$T/set" f=1 "$T/items" f=2 "$T/answers" f=3 "$T/stages" f=4 "$T/stageof" f=5 "$T/irows" f=6 "$T/rowsblk" f=7 "$T/stepsblk" f=8 "$T/mods" f=9 "$T/pubst" f=10 "$T/started"
   touch "$T/flags" "$T/rows" "$T/steps" "$T/shared" "$T/teams" "$T/lanes" "$T/notes"
   cat "$T/iflags" "$T/flags" > "$T/fl0"
   if [ -f PLAN.md ] && grep -q '^```vid-steps' PLAN.md; then echo "form PLAN.md — a vid-steps block; the steps are RUN-STATE's plan block, in develop's form" >> "$T/fl0"; fi
@@ -750,7 +758,9 @@ setuppage() { L=$(sk layout); R=$(sk repo); S=$(sk spec-repo); X=$(sk split); A=
   # (vid-spec-publish) fills by a pull request; ViD's private spec repository keeps its export, as with two, and in GitHub manual the
   # project does (FB-3 B2, GM M15)
   XS="The spec repository (ViD's own export):** ${S:-not set yet}"; if noxr && { manual || [ -z "$S" ]; }; then XS="ViD's own export:** kept in this project, saved with ViD's records"; fi
-  if [ "$L" = one ]; then printf -- '- **Where the code lives and the specs go:** one repository: the team reads the specs in its folder %s, which %s; %s.\n- **The code repository:** %s\n- **%s\n' "$(sk spec-path | grep . || echo 'docs/specs (the default)')" "$(if [ "$(sk spec-publish)" = hand ] && noxr; then printf 'the team\n  fills from each export by its own process, and vid-spec-publish lays out and reads'; else printf 'ViD'"'"'s own\n  publish, vid-spec-publish, fills from each export by a pull request for the team to merge'; fi)" "$(if [ -n "$(sk spec-stamp)" ]; then echo "its stamp file, $(sk spec-stamp), names the export there"; else echo 'no stamp file is set'; fi)" "${R:-not set yet}" "$XS"
+  # FP-P1 F-40, GM M16 (nothing goes to the team but as the owner names it): in GitHub manual, before the first publish, no
+  # folder is a default: it is asked before that publish
+  if [ "$L" = one ]; then printf -- '- **Where the code lives and the specs go:** one repository: the team reads the specs in its folder %s, which %s; %s.\n- **The code repository:** %s\n- **%s\n' "$(if [ -z "$(sk spec-path)" ] && manual && ! grep -q '^spec-published ' .vid/tw/log 2>/dev/null; then echo '(not set yet: asked before the first publish)'; else sk spec-path | grep . || echo 'docs/specs (the default)'; fi)" "$(if [ "$(sk spec-publish)" = hand ] && noxr; then printf 'the team\n  fills from each export by its own process, and vid-spec-publish lays out and reads'; else printf 'ViD'"'"'s own\n  publish, vid-spec-publish, fills from each export by a pull request for the team to merge'; fi)" "$(if [ -n "$(sk spec-stamp)" ]; then echo "its stamp file, $(sk spec-stamp), names the export there"; else echo 'no stamp file is set'; fi)" "${R:-not set yet}" "$XS"
   else printf -- '- **Where the code lives and the specs go:** separate repositories, the code and ViD'"'"'s private spec repository%s.\n- **The code repository:** %s\n- **The spec repository:** %s\n' "$([ -n "$L" ] || echo ' (the default)')" "${R:-not set yet}" "${S:-not set yet}"; fi
   case $(sk github-mode) in auto) G='ViD'"'"'s own DevAgent, which you start (github-mode: auto)' ;; manual) G='a team of people, by hand, through /vid next (github-mode: manual)' ;; *) G='not asked yet' ;; esac   # v0.26.10.28.8 (R3); GM-1 S1; FB-1 C1: no team
   printf -- '- **Who works the tickets:** %s\n' "$G"
@@ -1082,11 +1092,11 @@ case "$CMD" in
     echo "planner: ratified, hash $H, in the owner's words" ;;
   setup)   # v0.26.10.26.7 (R11, W-13): one setup answer, as the owner gave it: its key in .vid/tw/settings and setup-answered
     K=${1:-}; V=${2:-}; [ $# -ge 2 ] && shift 2; OW=''; [ "${1:-}" = --words ] && OW=${2:-}
-    [ -n "$K" ] && [ -n "$V" ] && [ -n "$OW" ] || die 'usage — sh checks/planner.sh setup <layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead> <the answer, or "not yet" for a repository> --words "<the owner'"'"'s words>"'
-    case $K in layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead) ;; *) die "setup $K: no setup question has that key" ;; esac
+    [ -n "$K" ] && [ -n "$V" ] && [ -n "$OW" ] || die 'usage — sh checks/planner.sh setup <layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead|title-rule> <the answer, or "not yet" for a repository> --words "<the owner'"'"'s words>"'
+    case $K in layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead|title-rule) ;; *) die "setup $K: no setup question has that key" ;; esac
     # FB-1 C1: the old team mode is retired
     [ "$K:$V" != github-mode:team ] || die "setup github-mode team: GitHub team is retired: a team of people works the tickets in GitHub manual (/vid mode manual); ViD's own DevAgent, in GitHub auto"
-    case "$K:$V" in layout:separate|layout:one|split:journey|split:fine|team:*|devagent:*|repo:*|spec-repo:*|spec-path:*|spec-stamp:*|spec-publish:vid|spec-publish:hand|github-mode:auto|github-mode:manual|state-repo:*|slack-channels:*|issue-form:*|issue-parent:*|plan-page:*|team-rules:*|watcher:*|team-lead:*) ;; *) die "setup $K: $V is no answer to it" ;; esac
+    case "$K:$V" in layout:separate|layout:one|split:journey|split:fine|team:*|devagent:*|repo:*|spec-repo:*|spec-path:*|spec-stamp:*|spec-publish:vid|spec-publish:hand|github-mode:auto|github-mode:manual|state-repo:*|slack-channels:*|issue-form:*|issue-parent:*|plan-page:*|team-rules:*|watcher:*|team-lead:*|title-rule:*) ;; *) die "setup $K: $V is no answer to it" ;; esac
     # GM-1 S1, GM M2: GitHub manual is entered and left only by /vid mode, which marks its own calls (VID_CALLER=mode)
     # GM-4 F13: and /vid mode's switch to auto (VID_CALLER=mode-auto) records github-mode auto last, as the switch to manual does
     if [ "$K" = github-mode ] && case ${VID_CALLER:-} in mode|mode-auto) false ;; *) true ;; esac && { [ "$V" = manual ] || [ "$(ghmode)" = manual ]; }; then
@@ -1109,7 +1119,7 @@ case "$CMD" in
       # GM-2 (§5): the issue form, a file of ViD's repository the export carries beside the spec; the parent issue; the plan page
       issue-form:*) printf %s "$V" | grep -Eq '^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$' || die "setup issue-form: $V is not a path in ViD's repository (letters, digits, . _ - and /, from its top)"
         case /$V/ in */../*|*/./*) die "setup issue-form: $V is not a plain path (no . or .. in it)" ;; esac
-        case $V in PRD.md|DECISIONS.md|BASELINE.md|ARCHITECTURE.md|GRADING-CHECKLIST.md|TEST-DIFFERENCES.md|INVENTORY.md|STAGES.md|PLAN.md|design|design/*) die "setup issue-form: $V is one of the spec's own files; the form is a file of its own" ;; esac ;;
+        case $V in PRD.md|DECISIONS.md|BASELINE.md|ARCHITECTURE.md|GRADING-CHECKLIST.md|TEST-DIFFERENCES.md|TEAM-PLAN.md|INVENTORY.md|STAGES.md|PLAN.md|design|design/*) die "setup issue-form: $V is one of the spec's own files; the form is a file of its own" ;; esac ;;
       issue-parent:*) [ "$V" = none ] || printf %s "$V" | grep -Eq '^[1-9][0-9]*$' || die "setup issue-parent: $V is not an issue number, or none" ;;
       plan-page:*) case $V in artifact|none) ;; https://*) printf %s "$V" | grep -Eq '^https://[^[:space:]]+$' || die "setup plan-page: $V is not a link" ;; *) die "setup plan-page: $V is not artifact, a link, or none" ;; esac ;;
       # FB-5 B1.7: the rules the team already works to, where they are, as the owner says they were handed; never asked, read by nothing
@@ -1123,6 +1133,10 @@ case "$CMD" in
             if (dv == "") { print "the line for " l " names no devagent:"; exit } if (md == "") { print "the line for " l " names no modules:"; exit }
             print l " | devagent: " dv " | modules: " md (pj ? " | project: yes" : "") > OUT }' "$T/wl0" > "$T/ww"; [ ! -s "$T/ww" ] || die "setup watcher: $(head -n 1 "$T/ww")" ;;
       team-lead:*) printf %s "$V" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$' || die "setup team-lead: $V is not a GitHub login" ;;   # EW-4.2: one login
+      # FP-P1 F-38: the team's title rule, an extended regular expression every ticket title ViD posts in GitHub manual matches;
+      # one grep -E cannot compile, or a rule while the setup names no issue-form: (a fix or reached ticket takes its title from the form alone), refused
+      title-rule:*) _rc=0; printf 'x\n' | grep -Eq -- "$V" 2> /dev/null || _rc=$?; [ "$_rc" -le 1 ] || die "setup title-rule: $V is not an extended regular expression grep -E can read"
+        [ -n "$(skey issue-form)" ] || die "setup title-rule: the setup names no issue-form:, and a fix or reached ticket takes its title from the form alone: set issue-form: first" ;;
     esac
     [ "$K" != devagent ] || dvset "$V" || exit 1   # PD §2.1: the registry judged whole; $T/dvl its lines, $T/dvd the names dropped, $T/dvv the record's value
     mkdir -p .vid/tw; touch .vid/tw/settings
@@ -1131,11 +1145,13 @@ case "$CMD" in
       repo:'not yet'|spec-repo:'not yet'|spec-stamp:none|team-rules:none) grep -v "^$K:" .vid/tw/settings > "$T/st" || true; put .vid/tw/settings < "$T/st" || exit 1 ;;   # a written default goes; no stamp, no key
       team:*) V=$(printf '%s\n' "$V" | awk -F'|' -v OFS='|' '{ $1 = tolower($1) } 1')   # GM-3 S2, GM-4 F11: the name lower-cased, in both modes
         grep -q '^setup-answered key=team ' .vid/plan/setup 2>/dev/null || { grep -v '^team:' .vid/tw/settings > "$T/st" || true; put .vid/tw/settings < "$T/st" || exit 1; }   # the first answer replaces a written default
-        grep -qxF "team: $V" .vid/tw/settings || echo "team: $V" >> .vid/tw/settings ;;
+        # FP-P1 F-36: a name already set replaces that team's line, in its place; a new name is added last
+        awk -v L="team: $V" -v n="$(printf '%s\n' "$V" | awk -F'|' '{ x = $1; gsub(/^[ \t]+|[ \t]+$/, "", x); print x; exit }')" '/^team:/ { x = substr($0, 6); sub(/[|].*/, "", x); gsub(/^[ \t]+|[ \t]+$/, "", x); if (tolower(x) == n) { if (!d) print L; d = 1; next } } { print } END { if (!d) print L }' .vid/tw/settings > "$T/st" || exit 1
+        put .vid/tw/settings < "$T/st" || exit 1 ;;
       watcher:*) { grep -v '^watcher:' .vid/tw/settings || true; sed 's/^/watcher: /' "$T/wl"; } > "$T/st"; put .vid/tw/settings < "$T/st" || exit 1; V=$(paste -sd ';' "$T/wl" | sed 's/;/ ; /g') ;;   # EW-4.2
       devagent:*) { grep -v '^devagent:' .vid/tw/settings || true; cat "$T/dvl"; } > "$T/st"; put .vid/tw/settings < "$T/st" || exit 1
         [ ! -s "$T/dvd" ] || { touch .vid/tw/devagents-dropped; grep -vxFf .vid/tw/devagents-dropped "$T/dvd" >> .vid/tw/devagents-dropped || :; }; V=$(cat "$T/dvv") ;;
-      *) grep -v "^$K:" .vid/tw/settings > "$T/st" || true; echo "$K: $V" >> "$T/st" || exit 1; put .vid/tw/settings < "$T/st" || exit 1 ;;
+      *) grep -v "^$K:" .vid/tw/settings > "$T/st" || true; printf '%s: %s\n' "$K" "$V" >> "$T/st" || exit 1; put .vid/tw/settings < "$T/st" || exit 1 ;;   # FP-P1 F-38: printf, so a backslash is kept byte for byte
     esac
     mkdir -p .vid/plan; printf 'setup-answered key=%s value="%s" words="%s" at=%s\n' "$K" "$(printf %s "$V" | tr '"' "'")" "$(printf %s "$OW" | tr '"' "'")" "$(now)" >> .vid/plan/setup   # the planner's own record: it writes no event (P8)
     echo "planner: setup $K answered, in the owner's words" ;;

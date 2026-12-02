@@ -23,6 +23,7 @@ sh "$GS" spec-export > "$T/out" 2>&1 || fail 'the export failed'
 gh_wclear; RC=0; sh "$GS" spec-publish > "$T/out" 2>&1 || RC=$?
 [ "$RC" = 0 ] && [ "$(grep -c . "$T/out")" = 1 ] && grep -q 'no main' "$T/out" || fail "with no main spec-publish did not exit 0 with one line naming it ($RC)"
 [ ! -s "$FAKEGH/writes" ] && ! grep -q '^spec-published ' .vid/tw/log || fail 'with no main spec-publish posted or logged'
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; [ "$RC" = 0 ] || fail "next on an empty code repository exited $RC"; no '^error spec-publish'; ok '^refused new skeleton'
 # main made: the folder published, then the skeleton
 git -C "$T/d" checkout -q -b main; git -C "$T/d" -c user.name=a -c user.email=a@b commit -q --allow-empty -m 'the first commit'; git -C "$T/d" push -q origin main 2>/dev/null

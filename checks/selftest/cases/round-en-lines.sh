@@ -11,6 +11,7 @@ fail() { echo "round-en-lines: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 tw_toy "$T/toy"; GS=$CHECKS/github.sh; R=owner/code
 rd() { RC=0; sh "$CHECKS/round.sh" "$@" > "$T/out" 2>&1 || RC=$?; }
 sh "$GS" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=33'; sh "$GS" lock-take t > "$T/out" 2>&1 || fail 'no lock'
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; [ "$RC" = 0 ] || fail "next failed: $RC"; grep -q '^published 1$' "$T/out" || fail 'the ticket was not published'
 rd step; [ "$RC" = 0 ] || fail "the step failed: $RC"
 OLD=2020-01-01T00:00:00Z; back() { awk -F'\t' -v OFS='\t' -v u="$OLD" 'NR == 1 { $1 = u } { print }' .vid/round/dev > "$T/dv"; cat "$T/dv" > .vid/round/dev; }

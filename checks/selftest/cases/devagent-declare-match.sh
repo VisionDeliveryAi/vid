@@ -41,6 +41,7 @@ say "$RN" 'vid: retired zed'; rd step; ok '^flag devagent-retired zed'; no '^fla
 printf 'devagent: zed | lanes: - | engineer: eng-z\n' >> .vid/tw/settings; rd step; ok '^flag devagent-waiting zed'
 say "$RN" 'vid: devagent zed | engineer: eng-z'; rd step; no '^flag devagent-'; grep -q 'flag-cleared word=devagent-waiting on=zed' .vid/metrics-events || fail 'zed did not become live'
 # bare marks: on a ticket published after the switch, flagged once; on work published before it, never
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; N=$(sed -n 's/^published \([0-9]*\)$/\1/p' "$T/out" | head -n 1); [ -n "$N" ] || fail 'nothing published after the switch'
 say "$N" 'vid: claimed'; say "$SR" 'vid: started'; rd step; ok "^flag bare-mark $N"; no "^flag bare-mark $SR"; rd step; no '^flag bare-mark'
 exit 0

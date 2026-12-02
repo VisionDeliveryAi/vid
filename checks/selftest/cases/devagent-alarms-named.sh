@@ -2,7 +2,8 @@
 # Purpose: selftest case — stop and silence per DevAgent (PARALLEL-DEVAGENTS §4), checks/round.sh's alarms while routing, on TW's toy and
 # the fake gh: a stopped while b reports, `devagent-stopped a <id>` stands, a later report on b's ticket does not clear it and one on a's
 # does; the tokens a and a-1, each stopped once, each read as its own (stopped-a-1-1 is a-1's, never a's); b owing and silent past
-# quiet-hours while a gives a sign, `devagent-quiet b <items>` alone; a ticket moved to c five hours after its publish, with ticket-hours:
+# quiet-hours while a gives a sign, `devagent-quiet b <items>` alone, its raise posting one `vid: quiet` (two lines) on b's ticket, none
+# while it stands, one again once it clears and rises anew (FP-P4 §6); a ticket moved to c five hours after its publish, with ticket-hours:
 # 8, no flag at hour 9 and `ticket-hours <n> c` at hour 14; a bare stopped-7 committed before routing began not flagged as the stage holder's,
 # a bare stopped-8 committed after it flagged as a's. Env: CHECKS.
 set -eu
@@ -25,6 +26,7 @@ send() { rm -rf "$T/x"; mkdir -p "$T/x/$1"; printf '%s\n' "$2" > "$T/x/$1/result
   GIT_COMMITTER_DATE="$3" GIT_AUTHOR_DATE="$3" git -C "$T/x" -c user.name=a -c user.email=a@b commit -qm "$1"; git -C "$T/x" push -q -f "$T/code.git" "HEAD:refs/heads/vid-results/$1" 2>/dev/null; }
 ago() { s=$(( $(date +%s) - $1 * 3600 )); date -u -r "$s" '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date -u -d "@$s" '+%Y-%m-%dT%H:%M:%SZ'; }
 rd step; RN=$(sed -n 's/^registry \([0-9][0-9]*\) at=.*/\1/p' .vid/tw/log); for x in a b a-1 c; do say "$RN" "vid: devagent $x | engineer: eng-$x"; done; rd step; grep -q '^routing stage=a ' .vid/tw/log || fail 'routing did not begin'
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; X=$(sed -n 's/^published \([0-9]*\) .*step=S02 .*/\1/p' .vid/tw/log); Y=$(sed -n 's/^published \([0-9]*\) .*step=S03 .*/\1/p' .vid/tw/log); [ -n "$X" ] && [ -n "$Y" ] || fail 'S02 and S03 not both published'
 grep -qx dev-a "$T/gh/issues/$X/labels" && grep -qx dev-b "$T/gh/issues/$Y/labels" || fail 'the tickets are not labelled a and b'
 # a stopped while b reports: a's stop stands, b's report clears nothing
@@ -39,6 +41,14 @@ grep -qx 'devagent-stopped a-1 stopped-a-1-1' .vid/decide/flags || fail "a-1's s
 # b owes and is silent past quiet-hours while a gives a sign: b alone is quiet
 for t in a b; do awk -F'\t' -v OFS='\t' 'NR == 1 { $1 = "2020-01-01T00:00:00Z" } { print }' ".vid/round/dev-$t" > "$T/dv" && cat "$T/dv" > ".vid/round/dev-$t" || fail "no sign file for $t"; done
 say "$X" 'DM: working on it'; rd step; ok "^flag devagent-quiet b #$Y: no sign since 2020-01-01T00:00:00Z"; no '^flag devagent-quiet a'
+# FP-P4 §6, while routing: the step that raises b's flag posts one `vid: quiet` on b's owed ticket, none on a's; none while it stands; one again on a new raise
+qs() { grep -lx 'vid: quiet' "$T/gh/issues/$1/comments"/* 2>/dev/null | grep -c . || true; }
+[ "$(qs "$Y")" = 1 ] || fail "the raise posted $(qs "$Y") vid: quiet comments on #$Y, not 1"; [ "$(qs "$X")" = 0 ] || fail "a vid: quiet on a's #$X"
+f=$(grep -lx 'vid: quiet' "$T/gh/issues/$Y/comments"/*); [ "$(sed -n 2p "$f")" = 'no sign from the dev side since 2020-01-01T00:00:00Z' ] || fail "its second line: $(sed -n 2p "$f")"
+rd step; grep -qx "devagent-quiet b #$Y" .vid/decide/flags || fail "b's flag does not stand"; [ "$(qs "$Y")" = 1 ] || fail "posted again on #$Y while b's flag stands"
+say "$Y" 'DM: back on it'; rd step; ! grep -q '^devagent-quiet b ' .vid/decide/flags || fail "b's sign did not clear its flag"
+awk -F'\t' -v OFS='\t' 'NR == 1 { $1 = "2020-01-01T00:00:00Z" } { print }' .vid/round/dev-b > "$T/dv" && cat "$T/dv" > .vid/round/dev-b
+rd step; ok "^flag devagent-quiet b #$Y: "; [ "$(qs "$Y")" = 2 ] || fail "b's second raise left $(qs "$Y") vid: quiet comments on #$Y, not 2"
 # Y moved to c five hours after its publish: judged from the move, flagged with its holder at hour 14 alone
 setl 's/^devagent: b | lanes: api /devagent: b | lanes: - /; s/^devagent: c | lanes: - /devagent: c | lanes: api /'; rd step; grep -q "^holder $Y c at=" .vid/decide/holders || fail 'the move to c is not recorded'
 tm() { sed "s/^\(published $Y .*\) at=.*/\1 at=$(ago "$1")/" .vid/tw/log > "$T/l" && cat "$T/l" > .vid/tw/log; awk -v n="$Y" -v a="$(ago "$2")" '$1 == "holder" && $2 == n { $4 = "at=" a } { print }' .vid/decide/holders > "$T/h" && cat "$T/h" > .vid/decide/holders; }

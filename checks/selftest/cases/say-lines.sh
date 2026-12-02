@@ -15,6 +15,7 @@ rd() { RC=0; sh "$CHECKS/round.sh" "$@" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] 
 q() { sh "$QS" "$@" > "$T/out" 2>&1 || fail "queue.sh $* failed"; }
 says() { [ "$(grep -cF -- "$W" "$T/out")" = "$1" ] || fail "$2: not $1 say line(s)"; }
 sh "$GS" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=33'; sh "$GS" lock-take t > "$T/out" 2>&1 || fail 'no lock'
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; grep -q '^published 1$' "$T/out" || fail 'no ticket 1'
 # the first step is an hourly update's: its words once, not at the next
 rd step; grep -qx update "$T/out" || fail 'the first step printed no update'; says 1 'the update'; grep -qF -- "${W}the status, whole" "$T/out" || fail 'the update'"'"'s say line does not name the status'

@@ -50,7 +50,7 @@ for f in INVENTORY.md DECISIONS.md PRD.md BASELINE.md ARCHITECTURE.md GRADING-CH
 # the export
 sh "$CHECKS/github.sh" spec-export > "$T/out" 2>&1 || fail 'the export failed in manual'
 SG=.vid/spec.git; E1=$(git --git-dir="$SG" rev-parse refs/heads/main)
-for f in PRD.md DECISIONS.md BASELINE.md ARCHITECTURE.md GRADING-CHECKLIST.md; do
+for f in PRD.md DECISIONS.md BASELINE.md ARCHITECTURE.md GRADING-CHECKLIST.md INVENTORY.md STAGES.md; do   # FP-P1 F-43: the test list and the stages too
   [ "$(git --git-dir="$SG" rev-parse "$E1:$f" 2>/dev/null)" = "$(git rev-parse "$AP:$f")" ] || fail "the export's $f is not the applied commit's"; done
 git --git-dir="$SG" show "$E1:TEST-DIFFERENCES.md" > "$T/td" 2>/dev/null || fail 'the export holds no TEST-DIFFERENCES.md'
 grep -q 'DIF-003' "$T/td" || fail 'TEST-DIFFERENCES.md misses the applied difference rows'

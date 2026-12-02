@@ -6,7 +6,8 @@
 # step's stage is its ticket's header's in GitHub manual alone (D4, GM-3 S2). In GitHub manual (GM M16): round.sh step's `walk 1` is
 # listed by the call as the move `walk-stage 1`, nothing starts until it is named, then the walker starts by walk.sh start and the
 # call does not wait for it; with nothing left, end.sh complete writes the completion report and leaves RUN-STATE's run: line and
-# its event out (decided for the owner). Env: CHECKS.
+# its event out (decided for the owner). FP-P2 REC-1: in GitHub auto, on a copy, the round's save after the stage's close refused
+# (another folder saved first) is the round's `error state-save`, exit 1, with a round-error event. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T0=$(mktemp -d); trap 'rm -rf "$T0"' EXIT; T=$T0/auto-t; mkdir -p "$T"; MO=auto
@@ -35,6 +36,25 @@ proj() { MO=$2; tw_toy "$1"; printf '#!/bin/sh\nprintf 200\n' > "$T/bin/curl"; c
   tk 2 skeleton S01 ROW-003,ROW-004 '' 0; mg 2; tk 3 step S02 ROW-001 '' 1; mg 3; tk 4 step S03 ROW-006,SEAM-001,RULE-001 'SEAM-001=seam RULE-001=rule' 1; mg 4; tk 5 step S04 ROW-002 '' 1; mg 5
   for r in ROW-003 ROW-004 ROW-001 ROW-006 ROW-002 RULE-001; do tw_hand "row $r accepted"; done; tw_hand 'row SEAM-001 owed'; tw_hand 'closed S01'
   mkdir -p design/screens; echo '<html>the saved search canvas</html>' > 'design/screens/S01 Subscribe.dc.html'; mkwalker "$T/walker"; }
+# closesave (FP-P2 REC-1), on a copy X of the project at the summary written: X takes GitHub's lock and saves; at the first save of the
+# head and the lock after X's round closes the stage (its stage-closed line in the handed record), a git shim lets Y, a copy of X, restore
+# and save first; X's save after the close is refused by rule 1, and round.sh asks prints `error state-save` with the refusal's words, exits 1 and
+# records round-error step=state-save. The lock freed and the saved records removed after, so the project goes on as before
+closesave() { X=$T/x; Y=$T/y; rm -rf "$X" "$Y"; cp -R . "$X"; SRP=$T/gh/repos/owner%code-spec/remote.git; RG=$(command -v git); mkdir -p "$T/xshim"
+  ( cd "$X" && CLAUDE_CODE_SESSION_ID=x-sess sh "$GS" lock-take x-sess && CLAUDE_CODE_SESSION_ID=x-sess sh "$GS" state-save ) > "$T/out" 2>&1 || fail "$MO: the copy could not take the lock or save"
+  cp -R "$X" "$Y"; : > "$T/xshim/armed"
+  cat > "$T/xshim/git" <<G
+#!/bin/sh
+case "\$*" in "ls-remote "*refs/heads/vid-state/records*refs/heads/vid-state/lock) if [ -f "$T/xshim/armed" ] && grep -q '^stage-closed 1 ' .vid/tw/handed 2>/dev/null; then rm -f "$T/xshim/armed"
+  ( cd "$Y" && sh "$GS" state-restore && echo 'note by=self-test-y' >> .vid/metrics-events && sh "$GS" state-save ) > "$T/xshim/y.out" 2>&1; fi ;; esac
+exec "$RG" "\$@"
+G
+  chmod +x "$T/xshim/git"
+  RC=0; ( cd "$X" && PATH="$T/xshim:$PATH" CLAUDE_CODE_SESSION_ID=x-sess sh "$CHECKS/round.sh" asks ) > "$T/out" 2>&1 || RC=$?
+  [ ! -f "$T/xshim/armed" ] && grep -q '^stage-closed 1 ' "$X/.vid/tw/handed" || fail "$MO: the round did not close the stage, or Y never saved first: $(cat "$T/xshim/y.out" 2>/dev/null)"
+  [ "$RC" = 1 ] && grep -q '^error state-save ' "$T/out" && grep -q 'nothing is saved over its records' "$T/out" || fail "$MO: the round's save after the close, refused, is no error state-save ($RC)"
+  grep -q '^round-error step=state-save ' "$X/.vid/metrics-events" || fail "$MO: no round-error step=state-save event"
+  ( cd "$X" && CLAUDE_CODE_SESSION_ID=x-sess sh "$GS" lock-free ) > /dev/null 2>&1 || :; git --git-dir="$SRP" update-ref -d refs/heads/vid-state/records 2>/dev/null || :; rm -rf "$X" "$Y"; }
 # the verb, in mode <mode>
 verb() { proj "$T/$1" "$1"; n0=$(nis); K=.vid/decide/stage/1/1; VID_WALKER=$T/walker VID_WALK_TMP=$T/wk WALK_ARGS=$T/args; export VID_WALKER VID_WALK_TMP WALK_ARGS
   tw_hand 'row ROW-006 failing'; cs stage 1; [ "$RC" = 1 ] || fail "$MO: a stage not due exited $RC"; ok '^refused stage 1: no candidate is due: .*row ROW-006 failing'
@@ -52,6 +72,7 @@ verb() { proj "$T/$1" "$1"; n0=$(nis); K=.vid/decide/stage/1/1; VID_WALKER=$T/wa
   cs stage 1; [ "$RC" = 0 ] || fail "$MO: the walk's read exited $RC"; ok '^w1 done$'
   cs stage 1; [ "$RC" = 0 ] || fail "$MO: the summary's facts exited $RC"; ok '^facts 1 [0-9]* at '; ok '^summary 1$'; [ -s "$K/facts.txt" ] && [ ! -f "$K/summary.md" ] || fail "$MO: the facts were not written, or a summary was"
   { printf 'Went back: '; awk -F'\t' '$1 == "went-back" { printf "%s; ", $3 }' "$K/facts.txt"; printf '\nDecided for you: '; awk -F'\t' '$1 == "decided" { printf "%s; ", $2 }' "$K/facts.txt"; echo; } > "$K/summary.md"
+  [ "$MO" != auto ] || closesave   # FP-P2 REC-1: the round's save after a stage's close, refused, is the round's error
   cs stage 1; [ "$RC" = 0 ] || fail "$MO: the close exited $RC"; ok '^stage-closed 1 at [0-9a-f]*$'; grep -q '^stage-closed 1 | stand-in: RM at ' .vid/tw/handed || fail "$MO: no stage-closed line"
   cs stage 1; [ "$RC" = 1 ] || fail "$MO: a closed stage exited $RC"; ok '^refused stage 1: closed already'
   # D4: a published step's stage is its ticket header's in GitHub manual, the plan's rule in GitHub auto

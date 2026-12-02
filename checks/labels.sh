@@ -9,7 +9,9 @@
 #       architecture file with a Module column (a dotted label read as a path). A file that is absent gives nothing.
 #   label_bad <items file>   decision lines on standard input; prints each one the hook refuses — four spaces and the
 #       line, then each reason on its own line, six spaces in: no label, more than one, `scope:` other than project,
-#       `applies-to:` naming nothing or an item no brief joins on (a DIF id while no row carries a divergence: field).
+#       `applies-to:` naming nothing or an item no brief joins on (a DIF id while no row carries a divergence: field). FP-P2 F-46: the
+#       reason for an item of no kind the court accepts (a PRD's CON- or INV- id, a D- id, a screen code no row marks) ends with
+#       what to do: name the ROW, REQ or RULE ids, screen codes or module ids it bears on instead, or use | scope: project.
 # serves: both
 label_items() {
   { [ -f "$1" ] && sed -n '/^```vid-inventory/,/^```$/p' "$1" | sed '1d;$d' | awk -F'|' '
@@ -42,7 +44,7 @@ label_bad() {
         if (x in J) continue
         if (x ~ /^DIF-[0-9]+$/ && !dif) bad = bad "\n      " x ": no INVENTORY row carries a divergence: field, so nothing could join a DIF label"
         else if (x ~ /^(ROW|REQ|RULE|DIF)-[0-9]+$/) bad = bad "\n      " x ": not an id a brief joins on (INVENTORY row ids, their derived-from REQ ids, rule-row ids, divergence: DIF ids)"
-        else bad = bad "\n      " x ": not a screen code any INVENTORY row marks, nor a ROW, RULE, REQ or DIF id, nor a module id of ARCHITECTURE.md" }
+        else bad = bad "\n      " x ": not a screen code any INVENTORY row marks, nor a ROW, RULE, REQ or DIF id, nor a module id of ARCHITECTURE.md: name the ROW, REQ or RULE ids, screen codes or module ids it bears on instead, or use | scope: project" }
       if (!k2) bad = "\n      applies-to: names nothing"
       if (bad != "") print "    " line bad }'
 }

@@ -59,6 +59,10 @@ The call's order, nothing more: every tier, warning, count, check and every move
    - `planning-analysis …`: the `vid-replan` skill's move, named as that skill gives it;
    - `implement-replan …`: the `vid-replan` skill's move, named as that skill gives it; what its listed line says is missing for its
      posts (the `needs` lines of `replan.sh`) is said with it, with each command, before the owner's yes (FB-4 A3).
+     A `team-first-lanes <name> | <area>` line its apply prints is said: the team gets its first steps in the new plan, its
+     area as the setup holds it; offer to set the area, which the owner's words do with
+     `sh "${CLAUDE_PLUGIN_ROOT}/checks/planner.sh" setup team "<name> | <area> | <strict|core> | <people>" --words "<their words>"`
+     (it replaces that team's line).
 
    Invoke each named move's skill (the Skill tool) first, unless this call has invoked it already. Never pass a move the owner did not name, and never words that are not theirs. Say each line it prints, in plain words:
    what was done; what was refused, at which step and in what words; what is shown again and why (not done: the owner names
@@ -77,4 +81,11 @@ The call's order, nothing more: every tier, warning, count, check and every move
 **After the call,** once vid-connect's end has saved the records and freed the lock: when it made a re-plan proposal, the
 `vid-replan` skill's show of it, its section "The re-plan page". Where there is no panel, `/vid:vid-answer backlog` (`sh checks/queue.sh backlog`) says the list, when the owner asks.
 
-Nothing goes to the code repository, the spec repository or Slack but what a move named in the call posts.
+**The team's copy.** Say the end's `team-plan` line as vid-connect's end says it, its link with a `made` line. In a call whose
+end said `team-plan made`, `team-plan written` or `team-plan unwritten`, the plan by team changed: name its page,
+`.vid/pages/team-plan.html`, the same plan as the team reads it on the branch `vid-plan`, for the owner to share; with
+`unwritten` the branch is behind, and the page is the way to share it. It is published as a private page only on the owner's
+word, as every page is.
+
+Nothing goes to the code repository, the spec repository or Slack but what a move named in the call posts, and the plan by
+team, which vid-connect's end writes to the code repository's branch `vid-plan`.

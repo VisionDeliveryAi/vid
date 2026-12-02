@@ -15,16 +15,17 @@ tw_skel || fail 'the skeleton round failed'; sh "$GS" state-save > "$T/out" 2>&1
 saved() { git --git-dir="$SR" show refs/heads/vid-state/records:tw/log 2>/dev/null; }; lock() { git --git-dir="$SR" show refs/heads/vid-state/lock:lock 2>/dev/null | sed -n 's/^session: //p'; }
 issues() { ls "$T/gh/issues" | grep -c .; }
 # a git that, once each, reads no lock (as if read just before another call took it), fails the read of the saved records' head, or
-# (armed with a ticket's number) lets folder B save between a hand-call's check of the saved head and its save: at the second
-# read of that head once the ticket's amendment is in the log; and a gh whose next issue comment fails
+# (armed with a ticket's number) lets folder B restore and save just before a hand-call's save reads the saved head: at the first
+# read of that head once the ticket's amendment is in the log, the save's own (FP-P2 REC-1: the save checks the head itself, so the
+# hand-call's own pre-check is cut); and a gh whose next issue comment fails
 RG=$(command -v git); mkdir -p "$T/shim"; cat > "$T/shim/git" <<EOF
 #!/bin/sh
 if [ "\$1" = ls-remote ] && [ "\${3:-}" = refs/heads/vid-state/lock ] && [ -f "$T/shim/empty-lock" ]; then rm -f "$T/shim/empty-lock"; exit 0; fi
 # a failed read fails both of github.sh's tries (FIX-BATCH-T2 OW-1: a read that fails once with 128 is tried again)
 if [ "\$1" = ls-remote ] && [ "\${3:-}" = refs/heads/vid-state/records ] && [ -f "$T/shim/fail-records" ]; then if [ -f "$T/shim/fail-records.1" ]; then rm -f "$T/shim/fail-records" "$T/shim/fail-records.1"; else : > "$T/shim/fail-records.1"; fi; exit 128; fi
 if [ "\$1" = ls-remote ] && [ "\${3:-}" = refs/heads/vid-state/records ] && [ -f "$T/shim/move-head" ] && grep -q "^amended \$(cat "$T/shim/move-head") " .vid/tw/log 2>/dev/null; then
-  echo x >> "$T/shim/moves"; if [ "\$(grep -c . "$T/shim/moves")" = 2 ]; then rm -f "$T/shim/move-head"
-    ( cd "$T/b" && echo 'note by=self-test-2' >> .vid/metrics-events && sh "$CHECKS/github.sh" state-save ) > "$T/shim/moved.out" 2>&1; fi; fi
+  echo x >> "$T/shim/moves"; if [ "\$(grep -c . "$T/shim/moves")" = 1 ]; then rm -f "$T/shim/move-head"
+    ( cd "$T/b" && sh "$CHECKS/github.sh" state-restore && echo 'note by=self-test-2' >> .vid/metrics-events && sh "$CHECKS/github.sh" state-save ) > "$T/shim/moved.out" 2>&1; fi; fi
 exec "$RG" "\$@"
 EOF
 printf '#!/bin/sh\nif [ "$1 $2" = "issue comment" ] && [ -f "%s/shim/fail-comment" ]; then rm -f "%s/shim/fail-comment"; echo "fake gh: the comment failed" >&2; exit 1; fi\nexec "%s/bin/gh" "$@"\n' "$T" "$T" "$T" > "$T/shim/gh"; chmod +x "$T/shim/git" "$T/shim/gh"
@@ -68,9 +69,10 @@ sh "$CHECKS/plan.sh" change rows 'ROW-013 waits for S04' --trigger scope-change 
 : > "$T/shim/fail-comment"; RC=0; PATH="$T/shim:$PATH" CLAUDE_CODE_SESSION_ID=run-a sh "$GS" tw-hand write amend "$N" > "$T/out" 2>&1 || RC=$?
 [ "$RC" = 1 ] && [ ! -f "$T/shim/fail-comment" ] && ! grep -q "^amended $N " .vid/tw/log || fail "a failed amendment was recorded, or the comment never failed: $(cat "$T/out")"
 grep -q 'may already be changed' "$T/out" && ! grep -q 'nothing posted' "$T/out" || fail "a hand-call that changed the issue says: $(tail -n 1 "$T/out")"
-# folder B saves between the hand-call's check of the saved head and its save: the save refuses, and B's records stand
+# folder B restores and saves just before the hand-call's save reads the saved head: the save refuses, and B's records stand
 echo "$N" > "$T/shim/move-head"; RC=0; PATH="$T/shim:$PATH" CLAUDE_CODE_SESSION_ID=run-a sh "$GS" tw-hand write amend "$N" > "$T/out" 2>&1 || RC=$?
 grep -q "^amended $N " .vid/tw/log && [ ! -f "$T/shim/move-head" ] || fail "the amendment was not posted, or the saved head never moved: $(cat "$T/out")"
 git --git-dir="$SR" show refs/heads/vid-state/records:metrics-events | grep -q 'note by=self-test-2' || fail 'a hand-call saved over the records another folder saved between its check and its save'
 [ "$RC" = 1 ] || fail 'a hand-call whose save was refused reported success'
+grep -q 'posted, but another folder saved meanwhile: nothing is saved over its records, and the post is in this folder alone' "$T/out" || fail "a hand-call whose save another folder's save refused does not say so: $(tail -n 1 "$T/out")"
 exit 0

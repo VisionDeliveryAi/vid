@@ -38,6 +38,9 @@
 # pr-<p>-<head12>.rows (row, journey, state, what stands under a hold, fault, line, undone, t3, what it has failed as on this pull request, w or p, 1 when a later head must shrink past it, the same before this head; tab), last-pr-<p>
 # v0.26.10.24.7: a row's state comes from runs alone. halted (pull request, row, i for an inconclusive fault): rows held until a ruling, by the shrink or an inconclusive fault;
 # 0.26.11.1.4 (R3): an inconclusive fault's hold also until a later head that proves the row (accepted or passing), its line dropped then
+# FP-P4 §8: an inconclusive fault is evidence missing, counted by its report as one that could not run is; held only at the count's limit,
+# its halt (i) written then; the proof that releases it drops its count too. §12: a row so released at a head leaves `held` in the handed
+# record as a failing row does
 # (head), record (the rows truly on the handed record, merged or there before a decision: a row held or failing beside them is not).
 # v0.26.10.25.3: the evidence's engine lines, the split line and engine-split in .vid/tw/handed once a row (R11), analyst due once a ticket (R12):
 # analyst (ticket, head12: the head whose decision says it).
@@ -125,12 +128,13 @@ DE='function why(a, b) { return (a == "") ? b : (b == "") ? a : a "; " b }
       if (S == "") { if (prod || weak) S = "failing"; else if (mr != "") S = "evidence missing"; else if (BL != "") S = "question open"
         else if (t[i] == "owed") S = (ki[i] != "regression" || index(re[i], "retested")) ? "owed" : "its state stands"
         else if (ki[i] == "regression" || ki[i] == "retested") S = "passing"
-        else if (MAN != "" || rd[i] == "red" || (rd[i] == "unrun" && t[i] == "passed") || fv == "proven" || (KD == "skeleton" && anyp)) S = "accepted"; else { S = "evidence missing"; if (fv == "inconclusive") { ih = 1; mr = "fault inconclusive, " hid } else mr = "no red and no proven fault" } }
+        else if (MAN != "" || rd[i] == "red" || (rd[i] == "unrun" && t[i] == "passed") || fv == "proven" || (KD == "skeleton" && anyp)) S = "accepted"; else { S = "evidence missing"; if (fv == "inconclusive") { ih = 1; mr = "fault inconclusive, " hid; K = K " " hid } else mr = "no red and no proven fault" } }
       L = (R in lim) ? lim[R] : 2; wash = (cnt[R] + 0 >= L && sf[R] == "held"); ruled = (S == "known limit" || S == "accepted by ruling"); s0 = sb[R]; fst = (S == "failing" && (s0 == "" || (prod && !index(s0, "p")))); fp = (fst && sf[R] != "held")
       if (!ruled) { if (S == "failing") { if (!(R " " H in have)) { have[R " " H] = 1; cnt[R]++; ad[++na] = R " " H } } else if (S == "evidence missing") { nk = split(K, kk, " "); for (j = 1; j <= nk; j++) if (!(R " " kk[j] in have)) { have[R " " kk[j]] = 1; cnt[R]++; ev[R]++; ad[++na] = R " " kk[j] } } }
-      if ((S == "accepted" || S == "passing") && (R in hal) && hal[R] == 2) { delete hal[R]; print R > HX }   # 0.26.11.1.4 (R3): a head that proves the row releases its inconclusive halt
-      if ((S == "accepted" || S == "passing" || S == "accepted by ruling") && !wash && !(R in hal)) { cnt[R] = 0; drop[R] = 1 }
-      FI = S; if (ih && !(R in hal)) { hal[R] = 2; print P "\t" R "\ti" >> HN } if (!ruled && S != "its state stands" && ((((S == "evidence missing" && sf[R] != "held") ? ev[R] : cnt[R]) + 0 >= L && !fp) || heldby(R, B) || (R in hal))) FI = "held"
+      rl = 0; if ((S == "accepted" || S == "passing") && (R in hal) && hal[R] == 2) { delete hal[R]; print R > HX; rl = 1 }   # 0.26.11.1.4 (R3): a head that proves the row releases its inconclusive halt; FP-P4 §8: and drops its count
+      if ((S == "accepted" || S == "passing" || S == "accepted by ruling") && (!wash || rl) && !(R in hal)) { cnt[R] = 0; ev[R] = 0; drop[R] = 1 }
+      atl = ((((S == "evidence missing" && sf[R] != "held") ? ev[R] : cnt[R]) + 0 >= L) && !fp); FI = S; if (!ruled && S != "its state stands" && (atl || heldby(R, B) || (R in hal))) FI = "held"
+      if (ih && atl && !(R in hal)) { hal[R] = 2; print P "\t" R "\ti" >> HN }   # FP-P4 §8: an inconclusive fault counts as evidence missing; held only at the limit of its own count, recorded then as its halt (line check: never for a hold by another row)
       if (S == "failing") TX = "failing, a " (prod ? "product failure" : "weak test") " — " why(fr, mr) (weak ? sibs(B) : "") earlier(R); else if (S == "evidence missing") TX = S " — " mr; else TX = S
       if ((R in hal) && hal[R] == 1) TX = "held — it did not shrink — " TX; else if (FI == "held") TX = (S == "failing" || S == "evidence missing" || S == "question open") ? "held — " TX : "held — it passes at this head, and waits on an answer"
       FIa[i] = FI; TXa[i] = TX; Sa[i] = S; pa[i] = prod; ua[i] = undo; Ba[i] = B; s0a[i] = s0; se[i] = s0 ((S == "failing" && !index(s0, prod ? "p" : "w")) ? (prod ? "p" : "w") : ""); fs[i] = (S == "failing" && (PH != H || (R in was) || (pf[R] != "failing" && pf[R] != "held"))); mv = (S == "failing" && prod && !index(s0, "p") && ((R in was) || (R in ls))); if (S == "failing" && !mv) { nn++; rs[i] = 1 } }
@@ -223,10 +227,11 @@ cmd_decide() { N=''; P=''; HD=''; POST=''; AT=''; DRY=''; while [ $# -gt 0 ]; do
   { cut -f1,3 "$T/ro" | while IFS=$TAB read -r r s; do printf '%s\t%s\t%s\t%s\t%s\n' "$W" "$P" "$H" "$r" "$s"; done; } >> "$D/log"
   awk -F'\t' -v P="$P" -v H="$H" -v W="$W" 'FILENAME == ARGV[1] { n[$1] = $3 "\t" $4 "\t" P "\t" H "\t" W; next } !($1 in n) { print } END { for (r in n) print r "\t" n[r] }' "$T/ro" "$D/state" > "$T/s" || exit 1; put "$D/state" < "$T/s" || exit 1
   awk -F'\t' '$7 == 1 { print $1 }' "$T/ro" | while read -r r; do printf '%s\t%s\tundone\ta later head failed it\tdecide\n' "$W" "$r" >> "$D/rulings"; [ "$(word "${r%-T[0-9]*}")" != accepted-by-ruling ] || hset "${r%-T[0-9]*}" failing; done
-  # the handed record: a held row at once; a recorded row to failing, and back when accepted again (FB-5 B1.4: at a pull request's head, at its merge)
+  # the handed record: a held row at once; a recorded row to failing, and back when accepted again (FB-5 B1.4: at a pull request's head, at its merge); FP-P4 §12 (review r1): a row held on the record with no row or transition held at this head leaves held, failing while one
+  # lacks evidence or fails, as a failing one once all pass
   awk -F'\t' '{ s[$2] = s[$2] " " $3 } END { for (b in s) print b "\t" s[b] }' "$T/ro" | while IFS=$TAB read -r b ss; do grep -qxF "$b" "$T/ow" && case $OWN in *" $b "*) false ;; *) true ;; esac && continue; w=$(word "$b"); case $w in ''|held|failing|accepted-by-ruling|known-limit) ;; *) onrec "$b" || echo "$b" >> "$D/record" ;; esac
-    case " $ss " in *' held '*) hset "$b" held ;; *' failing '*) [ -z "$w" ] || hset "$b" failing ;; *'evidence missing'*|*'question open'*) ;;
-      *) [ "$w" = failing ] && [ -z "$PA" ] || continue; if ! onrec "$b"; then hdrop "$b"; else case $ss in *owed*) [ "$w" = paid ] || hset "$b" owed ;; *) hset "$b" accepted ;; esac; fi ;; esac; done
+    case " $ss " in *' held '*) hset "$b" held ;; *' failing '*) [ -z "$w" ] || hset "$b" failing ;; *'evidence missing'*|*'question open'*) [ "$w" != held ] || hset "$b" failing ;;
+      *) { [ "$w" = failing ] || [ "$w" = held ]; } && [ -z "$PA" ] || continue; if ! onrec "$b"; then hdrop "$b"; else case $ss in *owed*) [ "$w" = paid ] || hset "$b" owed ;; *) hset "$b" accepted ;; esac; fi ;; esac; done
   if [ -n "$POST" ] && ! cmp -s "$D/posted-$KP-$H" "$T/co"; then
     # FB-5 B1.4: on the pull request asked on; its request lines on the ticket too, the first time they are asked
     if [ -n "$PA" ]; then if [ -z "$RQ" ] && grep '^request ' "$T/co" > "$T/rql"; then sh "$HERE/github.sh" comment "$N" --body-file "$T/rql" > /dev/null || die 'the requests could not be posted on the ticket'; fi; sh "$HERE/github.sh" decide-post "$PA" "$T/co" > /dev/null || die 'the decision could not be posted'

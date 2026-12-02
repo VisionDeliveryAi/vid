@@ -7,7 +7,8 @@
 # (the dry run's, in its scratch copy, goes through). 0.26.11.1.4 (R5, R6): with the rename aside refused twice and then let through, the
 # roll-back and the state-restore retry it and .vid/decide is restored; the stub drops mvr's -f before it reads its arguments. So for
 # the rename in refused twice (3t); for the rename back, the rename in refused every time and the rename back twice (3b), .vid/decide
-# whole as before; and for the next start's rename of the old folder back, refused twice (r). Env: CHECKS.
+# whole as before; and for the next start's rename of the old folder back, refused twice (r). FP-P2 OW-5: the landing killed in its
+# roll-back leaves its mark, .vid/landing/, and land.sh recover rolls it back before the save. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -73,6 +74,9 @@ ld k; [ "$RC" != 0 ] || fail 'a roll-back killed between its renames went on'; [
 old1 before || fail "the roll-back's old folder is not whole"
 rm -f "$T/nr"; PATH="$T/stub:$PATH" STOP=r sh "$LS" > "$T/out" 2>&1 || true; is before || fail "land.sh's next start, its rename refused twice, did not rename the old folder back"
 [ "$(cat "$T/nr" 2>/dev/null)" = 3 ] || fail "land.sh's next start tried the rename back $(cat "$T/nr" 2>/dev/null) times, not 3"; [ -z "$(ls -d .vid/.old.* 2>/dev/null)" ] || fail 'the old folder is still beside it'
+# FP-P2 OW-5: the landing killed in its roll-back left its mark, .vid/landing/, so the save below would refuse: it is recovered first
+VID_LAND_QUIET=1 sh "$LS" recover > "$T/out" 2>&1 || fail 'the landing killed in its roll-back was not recovered'; [ ! -e .vid/landing ] || fail 'the recovery left .vid/landing'
+is before || fail 'after the recovery .vid/decide is not as before the landing'
 git reset -q -- ARCHITECTURE.md 2>/dev/null || true; git checkout -q -- ARCHITECTURE.md 2>/dev/null || true
 # github.sh state-restore: saved, then changed, then restored with each step failed
 sh "$GS" state-save > "$T/out" 2>&1 || fail 'state-save failed'; sum .vid/decide > "$T/saved"

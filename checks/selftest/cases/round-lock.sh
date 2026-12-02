@@ -15,6 +15,7 @@ fail() { echo "round-lock: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 tw_toy "$T/toy"; GS=$CHECKS/github.sh; RO=$CHECKS/round.sh; R=owner/code
 rd() { RC=0; sh "$RO" "$@" > "$T/out" 2>&1 || RC=$?; }
 sh "$GS" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=33'; sh "$GS" lock-take t > "$T/out" 2>&1 || fail 'no lock'
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; grep -q '^published 1$' "$T/out" || fail 'next'; rd step
 # the shims: with HANG set, gh hangs in a list while $T/hang is there; with RACE set, the first look at GitHub's lock is followed by $T/race's command
 mkdir -p "$T/shim"; RG=$(command -v git); RH=$(command -v gh)

@@ -68,6 +68,7 @@
 #   question, when one is due.
 #   Exit 0; 1 when the call's lines cannot be made or kept, or a save fails; 2 a usage error, before anything.
 #   GM-4 F5, K1: the apply posts through github.sh tw-hand itself; the `post` entry made for it is cut
+# FP-P2 OW-5: call first rolls back a landing stopped from outside (lib.sh landing_recover); a failed recovery ends the call with its line.
 # Usage: sh checks/next-move.sh call [<move> [-- <move>]…] | shell <page>
 # serves: tickets
 set -u
@@ -106,7 +107,7 @@ iframe { display: block; border: 0; width: 100%; height: 100%; }
 </html>
 HTML
     put "$D/replan-shell.html" < "$W/sh" || exit 1; echo "shell $D/replan-shell.html"; exit 0 ;;
-  call) shift ;;
+  call) shift; landing_recover ;;   # FP-P2 OW-5: a landing stopped from outside rolled back first (lib.sh)
   *) usage ;;
 esac
 # FB-3 D2: a call that ends on a failure leaves the part it was at stopped, with what it needs (PST), kept by the connect's end; on its
@@ -195,7 +196,8 @@ rback() { awk -v n0="$1" 'NR > n0 && ($1 == "amended" || $1 == "withdrawn" || $1
 # GM-4 K1 (J1): amend, withdraw and reopen through tw-hand; done once the log holds the act, though a later part of it failed
 mv_tick() { _l=$1; _d=$2; N=${MS#\#}; hand "$MK" "$N" --words "$(arg 3)"
   logged "$_l" "$N" || { no 'the ticket path' "$(lastl)"; return 0; }
-  if [ "$HRC" = 0 ]; then echo "done $MK $MS: $_d in the owner's words"; else echo "done $MK $MS: $_d and recorded; then refused: $(lastl)"; fi; }
+  if [ "$HRC" = 0 ]; then echo "done $MK $MS: $_d in the owner's words"; else echo "done $MK $MS: $_d and recorded; then refused: $(lastl)"; fi
+  grep '^left #[0-9]' "$W/so" || :; }   # FP-P1 F-39: what an amendment left in the body, as tw-hand says it
 mv_team() { N=${MS%% *}; N=${N#\#}; ID=$(arg 3); AN=$(arg 4); WD=$(arg 5); NA=$(grep -c '' .vid/next/team-answers 2> /dev/null || echo 0); PRC=0
   sh "$HERE/team-change.sh" "$N" "$ID" "$AN" "$WD" > "$W/so" 2>&1 || PRC=$?
   awk -F'\t' -v n0="$NA" -v n="$N" -v id="$ID" 'NR > n0 && $1 == n && $3 == id { f = 1 } END { exit !f }' .vid/next/team-answers 2> /dev/null || { no 'the team change' "$(grep -v '^[[:space:]]*$' "$W/so" | tail -n 1)"; return 0; }

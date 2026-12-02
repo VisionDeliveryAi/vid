@@ -50,6 +50,8 @@ pt_rs 's/^\(step S04 | name: \)limits,/\1damn limits,/'; grep -q '^step S04 | na
 sh "$CHECKS/plan.sh" change other "S04's name as the toy plants it" --trigger initial --expect 'the names as written' > "$T/out" 2>&1 || fail "S04's name could not be recorded"
 g commit -qam 'owner words and records planted'; tw_ratify 'Yes, with D-005' || fail 'the toy was not ratified again'
 tw_skel || fail 'the skeleton round failed'; tw_closed S02; tw_closed S03; tw_start S04 || fail 'S04 was refused'
+# FP-P3 R1: these decisions name REQ-006 alone, so S04's ticket would quote each as an index line; named for S04, each is quoted in full
+sh "$W" name S04 D-005,D-006,D-007,D-008,D-013,D-014,D-042,D-056 > "$T/out" 2>&1 || fail 'the decisions could not be named for S04'
 F=$(sh "$W" write step S04 2> "$T/werr") || fail "S04's ticket was refused"
 grep -qxF '> ROW-002 | behavior | REQ-006 | anonymous | n/a | A subscriber can keep up to ten saved searches, and an eleventh is refused with a message that states the limit of ten. | REQ-006 | origin: REQ-006' "$F" || fail 'ROW-002 is not quoted without its prerequisite note'
 grep -q 'owed: prerequisite' "$F" && fail 'a prerequisite note is written'

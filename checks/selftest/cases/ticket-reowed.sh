@@ -15,6 +15,7 @@ due() { sh "$CHECKS/writer.sh" due > "$T/out" 2>&1 || fail "due failed: $(cat "$
 sh "$GS" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=29'; sh "$GS" lock-take t > "$T/out" 2>&1 || fail 'no lock'
 tw_hand 'candidate 1'
 # the skeleton closed outside: new skeleton, written and published again
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; [ "$RC" = 0 ] || fail "next failed: $(cat "$T/out")"; ok '^published 1$'; due; no '^new skeleton'
 gh issue close 1 -R $R > /dev/null; rd step; ok '^closed-outside 1 S01$'; due; ok '^new skeleton$'
 rd next; ok '^published [0-9]'; N1=$(sed -n 's/^published \([0-9]*\)$/\1/p' "$T/out" | head -n 1); grep -q "^published $N1 kind=skeleton " .vid/tw/log || fail 'no new skeleton published'; due; no '^new skeleton'

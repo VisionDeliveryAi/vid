@@ -138,7 +138,7 @@ A fault is proven when, under the fault, the faulted row's test fails on its ass
 both passed at this head's T3. A control may name the faulted row or its journey: then the row's cases fail on their assertion, none errors, and at least one other case of the row passes under the fault, or the fault is inconclusive, `no case of its own passed under the fault`. The skeleton's fault has no control. A protection row's failure carries the line
 `vid-forbidden-effect: <row id>`, on a line of its own, white space around it ignored; it marks evidence of the forbidden effect itself, never a mismatched error word. A faulted row's test that still passes cannot see its row, and the row fails. A fault
 that cannot be planted, a test that errors or is skipped, a control that fails and a missing forbidden-effect line
-leave the fault inconclusive, which is no verdict and no count: a row with a red, or a proven fault, is accepted without it, and a row with neither is held. A proven fault stands until a later fault on that row reads proven or not proven, or the row is retested: an inconclusive fault, a failing head and a head where the row needs no fault take nothing away. A journey's fault proves the transitions it failed, and says nothing of the others.
+leave the fault inconclusive, which is no verdict: a row with a red, or a proven fault, is accepted without it. A row with neither reads `evidence missing — fault inconclusive, <report>`, counted by its report as a test that could not run is, and is held only at the count's limit; a later head that proves the row releases that hold and its count. A proven fault stands until a later fault on that row reads proven or not proven, or the row is retested: an inconclusive fault, a failing head and a head where the row needs no fault take nothing away. A journey's fault proves the transitions it failed, and says nothing of the others.
 
 ## GitHub manual: the team's own results
 
@@ -453,6 +453,14 @@ zero `covers:` makes its rule row fail unless its test could not run, and a rete
   commit — …`, with what is missing: push the report and ask again. A test the newest amendment of the ticket adds or restates counts the ticket's
   evidence only from reports made after that amendment.
 - **A started run or grade:** on a run or grade ask's issue, the role the ask names comments `vid: started` when it starts.
+- **Quiet:** when ViD finds the dev side has owed something with no sign of it for `quiet-hours:`, it comments on each issue
+  of what is owed, once a raise, two lines: `vid: quiet`, then `no sign from the dev side since <UTC>`. The dev manager answers it with
+  a comment whose first line is `DM: awake — <what the ticket waits on now>`, with `by: DM` on its second line; that comment is a sign of
+  the dev side.
+- **A move:** when a plan change moves a taken ticket's step to another lane, ViD comments on the ticket, once a move,
+  `vid: move <the new DevAgent's token>`, then `by: RM`. The DevAgent holding it stops its work there, closes its own pull request,
+  deletes its branch, and comments `vid: released <its own token>`, then `by: DM`. The marks after the newest `vid: released` alone
+  name the ticket's holder; until a mark follows it, only the DevAgent the move names may claim it.
 - **An architecture question** *(ENGINEERS-WATCH DR-8)*: a decision that changes anything ARCHITECTURE.md states (a module added,
   removed, split or merged, what depends on what, a seam or an outside interface, the stack, the hosting, how the product stores its
   data), or whose scope is another lane or the project, is asked before it is built: a comment on the ticket whose first line begins

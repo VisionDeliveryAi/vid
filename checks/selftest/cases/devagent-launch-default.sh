@@ -6,7 +6,8 @@
 # one (before routing and after), calls the conversation the default and dm.sh up the command line, with its need of agents: command;
 # job-note.example, vid-run's stop and quiet lines (the named ones too) and vid-help say the same; vid-help and the two GitHub auto tutorials
 # say that with the default closing the conversation stops DevAgent; no text says closing it leaves DevAgent running, but of the command
-# line. Skips where skills/, docs/ or devagent/ is absent. Env: CHECKS.
+# line; the GitHub auto tutorial's stop 7 says the DevAgent takes only tickets carrying its label, put on by ViD's running session, and its
+# trouble table names a DevAgent declared while no run reads it (FP-P1 §10, F-41). Skips where skills/, docs/ or devagent/ is absent. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 P=$(cd "$CHECKS/.." && pwd -P)
@@ -87,5 +88,9 @@ open 'vid-help' "$HL"
 # the tutorials: with the default, closing the conversation stops the dev side
 holds 'TUTORIAL-GITHUB-AUTO.md' "$(cat "$TU")" '| Close the conversation, or quit Claude Code | With the default, the dev side stops' 'With the default, closing the DevAgent conversation stops the dev side'
 holds 'OVERVIEW-GITHUB-AUTO.md' "$(recs "$OV")" 'With the default, closing the conversation stops the dev side'
+# FP-P1 §10 (F-41): stop 7 says the DevAgent takes only tickets its label is on, which ViD's running session puts there; the trouble
+# table has the row for a DevAgent declared while no run reads it
+holds "TUTORIAL-GITHUB-AUTO.md's stop 7" "$(recs "$TU" | grep -F '**How to tell it worked.** The conversation shows the check' || true)" 'It takes only tickets carrying its label, `dev-jobdigest-search-a`, which ViD'"'"'s run puts on them after it reads the declaration. Keep the run of stop 3 going in its own conversation.'
+holds "TUTORIAL-GITHUB-AUTO.md's trouble table" "$(cat "$TU")" '| The DevAgent declared itself but claims nothing, and the ticket carries no `dev-<name>` label | ViD'"'"'s run is not running, so it has not read the declaration | `/vid:vid-run` in the project'"'"'s folder; the label comes at its next round |'
 open 'TUTORIAL-GITHUB-AUTO.md' "$TU"; open 'OVERVIEW-GITHUB-AUTO.md' "$OV"
 echo 'devagent-launch-default: ok'

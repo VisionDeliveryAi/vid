@@ -5,7 +5,9 @@
 # `lane: india-1` is flagged `lane`, `lane: devagent` and `lane: -` are clean. Two teams of three (india, usa) give six
 # lanes: every step in india-2 is clean, `lane: india-4` is flagged naming the six, a step with no lane is flagged. A
 # team: line out of form is flagged `setup`: people 0, a kind but strict or core, a name twice, no name, a name with a
-# hyphen, a line of three fields. Env: CHECKS.
+# hyphen, a line of three fields. FP-P1 F-36: `planner.sh setup team` with a name already set (in any case) replaces that team's
+# line in its place, leaving one line of that name and the other team's line as it was; a new name is added last. FP-P1 F-45:
+# `setup issue-form TEAM-PLAN.md` is refused, the export's own link file. Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "planner-setup: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
@@ -38,4 +40,14 @@ bad 'india | stages 0 and 1 | strict' 'not team: <name> | <area> | strict or cor
 fresh; pt_teams 'india | stages 0 and 1 | strict | 1' 'india | the data pipeline | core | 2'; pt_check
 pt_has 'setup "team: india | the data pipeline | core | 2" — the name india is used twice'
 pt_has 'lane S02 — lane devagent is no lane of the setup (india)'
+# FP-P1 F-36: a team's line replaced by name
+st() { sh "$CHECKS/planner.sh" setup team "$1" --words "$2" > "$T/out" 2>&1 || fail "setup team $1 was refused"; }
+fresh; st 'india | stages 0 and 1 | strict | 3' 'india takes stages 0 and 1'; st 'usa | the data pipeline | core | 3' 'usa takes the pipeline'
+[ "$(grep -c '^team:' .vid/tw/settings)" = 2 ] || { cp .vid/tw/settings "$T/out"; fail 'two teams did not give two team lines'; }
+st 'India | stages 0, 1 and the search | core | 2' 'india takes the search too'
+[ "$(grep '^team:' .vid/tw/settings)" = "$(printf 'team: india | stages 0, 1 and the search | core | 2\nteam: usa | the data pipeline | core | 3')" ] || { cp .vid/tw/settings "$T/out"; fail "a known team's name did not replace its line in place, or changed the other team's"; }
+st 'mexico | the mail | core | 1' 'mexico takes the mail'; [ "$(grep '^team:' .vid/tw/settings | tail -n 1)" = 'team: mexico | the mail | core | 1' ] || { cp .vid/tw/settings "$T/out"; fail 'a new team was not added last'; }
+# FP-P1 F-45: the export's link file is no issue form
+if sh "$CHECKS/planner.sh" setup issue-form TEAM-PLAN.md --words 'the plan file' > "$T/out" 2>&1; then fail 'setup issue-form TEAM-PLAN.md was taken'; fi
+grep -q "setup issue-form: TEAM-PLAN.md is one of the spec's own files" "$T/out" || fail 'setup issue-form TEAM-PLAN.md was not refused as one of the spec'"'"'s files'
 exit 0

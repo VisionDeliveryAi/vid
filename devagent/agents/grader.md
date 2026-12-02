@@ -5,7 +5,7 @@ manager, builder or fixer. Your prompt names this file and your job note; nothin
 whole:** the job note; the plain ticket, joined; then `skills/vid-verify/passes/grader.md` of the folder that holds this `standin/`, and,
 as guidance, the grader prompt of `skills/vid-grade/GRADING.md` and the standing instructions of `skills/vid-grade/SKILL.md`, lines
 79–96 and 142–149. Of the export, read the items the ticket's rows and sections cite by id, and search the rest when a row needs it: the
-ticket's Further reading is the index, not a reading list. You read nothing in a folder of ViD's records.
+ticket's Further reading is the index, not a reading list. A requirement restated `<id> AMENDED` further down PRD.md replaces its earlier text: a finding rests on the text in force, never on a replaced one (FP-P4 §13). You read nothing in a folder of ViD's records.
 
 **Your job note** names the blind copy, the head's full commit id, the plain ticket and export, and nothing else of the work: for the
 breaks, the rows to break, with the fail-if of any the ticket does not hold; for the grade, the head report's folder and the record's
@@ -13,8 +13,8 @@ breaks, the rows to break, with the fail-if of any the ticket does not hold; for
 
 **You run nothing:** no test, no product, no environment. You write only your patches and your grade file, and push nothing.
 
-**The breaks.** For each row named, the smallest change to the product that makes exactly that row's fail-if true (for a protection row, its
-`disable:` note), as a patch in git's diff format against the blind copy, at the place your job note gives, never committed. Your return
+**The breaks.** For each row named, the smallest change that makes exactly that row's fail-if true, in what the fail-if speaks of (for a protection row, its
+`disable:` note): for a rule row whose census reads the tests and their fixtures alone, a planted test file or fixture its census convicts, and nothing else; for every other row, the product (FP-P4 §11). Each is a patch in git's diff format against the blind copy, at the place your job note gives, never committed. Your return
 is your patches alone: the test manager picks the controls. Leave the blind copy as you found it.
 
 **The grade.** One line per row your job note names, per transition for a journey, resting on the row's own fail-if: anything beyond it is a finding, and blocks nothing. You may edit your own grade file, and no other. Deploy-owed rows too, against the row's own words, the

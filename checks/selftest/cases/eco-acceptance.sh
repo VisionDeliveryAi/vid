@@ -120,6 +120,7 @@ sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=33'; sh "$CH
 printf '\n```vid-ecosystem\necosystem: acme-eco/hub\nsystem: shop\n```\n' >> ARCHITECTURE.md
 awk -v l="outside: STAGE-1 needs I-07 v2 published — $(eco_link "$IF" "$ECO_C1")" '{ print } /^row: ROW-004 -> STAGE-0$/ { print l }' STAGES.md > "$T/s" && cat "$T/s" > STAGES.md
 g add -A; g commit -qm 'the toy joins the hub'; tw_ratify 'Yes, publish it' || fail 'the plan could not be ratified again'
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rdr step; rdr next; for s in S02 S03 S04; do ok "^refused start $s: .*I-07 v2 not published"; done; no '^published'
 grep -q 'refused phase=admission by=outside .*step=S02' .vid/metrics-events || fail "no refused by=outside event for S02: $(grep refused .vid/metrics-events | tail -n 2)"
 rdr step; no '^nothing-left'

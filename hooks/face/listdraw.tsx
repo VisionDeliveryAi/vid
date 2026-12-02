@@ -266,7 +266,7 @@ function drawAt(lean: number, kit: Kit, l: List, m: ListMarks, on: Presses): unk
       </Box>
     )
   }
-  const nothing = l.todo.length === 0 && !unsorted
+  const nothing = l.todo.length === 0 && l.asks.length === 0 && !unsorted
   const todo = [
     notSorted,
     nothing ? (
@@ -275,6 +275,18 @@ function drawAt(lean: number, kit: Kit, l: List, m: ListMarks, on: Presses): unk
       </Text>
     ) : null,
     ...l.todo.map(line),
+    // FP-P1 F-34 panel: the asks of the call's lines, shown, never an item
+    group(
+      'Asked of ViD on GitHub',
+      l.asks.map((a, i) =>
+        bullet(`ask-${i}`, [
+          <Text key="what">{a.what}</Text>,
+          a.command ? (
+            <Box key="command">{small(a.command)}</Box>
+          ) : null,
+        ]),
+      ),
+    ),
   ]
 
   // 2. Waiting
@@ -292,7 +304,8 @@ function drawAt(lean: number, kit: Kit, l: List, m: ListMarks, on: Presses): unk
     )),
     l.waiting.some(w => w.details) ? press('waiting-details', m.shown['waiting'] ? '▾ Details' : '▸ Details', () => on.show('waiting')) : null,
     ...(m.shown['waiting'] ? l.waiting.filter(w => w.details).map((w, i) => <Box key={`wait-d-${i}`}>{small(`${w.who}: ${w.details}`)}</Box>) : []),
-    l.waiting.length ? null : small(l.state === 'none' ? 'Not sorted yet.' : 'You wait on nobody.'),
+    group("Asked on a piece; ViD decides at the step's ticket", l.pieceAsks.map((x, i) => bullet(`pask-${i}`, <Text>{x}</Text>))),
+    l.waiting.length || l.pieceAsks.length ? null : small(l.state === 'none' ? 'Not sorted yet.' : 'You wait on nobody.'),
   ]
 
   // 3. Changed

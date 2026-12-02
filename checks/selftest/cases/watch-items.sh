@@ -15,6 +15,7 @@ fail() { echo "watch-items: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 tw_toy "$T/toy"; GS=$CHECKS/github.sh; QS=$CHECKS/queue.sh; R=owner/code
 rd() { RC=0; sh "$CHECKS/round.sh" "$@" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "round.sh $* failed: $RC"; }; ok() { grep -q "$1" "$T/out" || fail "no line: $1"; }; no() { ! grep -q "$1" "$T/out" || fail "a line: $1"; }
 sh "$GS" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=29'; sh "$GS" lock-take t > "$T/out" 2>&1 || fail 'no lock'
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; ok '^published 1$'
 sh "$CHECKS/planner.sh" setup watcher 'eng | devagent: alpha | modules: jobs' --words 'eng watches the jobs' > "$T/out" 2>&1 || fail 'setup watcher was refused'
 # wf <author> <kind> <promise> [<field: value>…]: a finding opened with the watch label, its number in WN

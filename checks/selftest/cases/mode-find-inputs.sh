@@ -12,7 +12,8 @@
 # changed and not committed is refused, never overwritten (fix 6); the H is the export's pushed line's, never an unchanged one's
 # (fix 1); a re-take with no input flag prints the recorded applied commit and RUN-STATE's plan with where each is recorded (fix 5); a list at its limit is read again, larger, and only past the cap
 # is it a need. A failed read of the labelled issues or of the spec repository is a refusal to run
-# again, never a need; every write of every run goes to the state repository alone (fix 4). Env: CHECKS.
+# again, never a need; every write of every run goes to the state repository alone (fix 4)
+# (FP-P1 F-45: but team-plan's tree, commit and refs/heads/vid-plan on the code repository). Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/planner-toy.sh"; . "$CHECKS/selftest/fixtures/tickets.sh"; . "$CHECKS/selftest/fixtures/manual.sh"
@@ -142,5 +143,5 @@ RC=0; VID_TICKETS_LIMIT=2 VID_TICKETS_CAP=4 sh "$CHECKS/mode.sh" manual --review
 
 # every write since the fixture's clear, by the found runs and the refused alike, went to the state repository
 # alone, never to the code or the spec repository (GM M2)
-grep -v '^owner/vid-state ' "$FAKEGH/writes" > "$T/w" && { cat "$T/w" >&2; fail 'the switch wrote to a repository other than the state repository (the lines above)'; }
+grep -v '^owner/vid-state ' "$FAKEGH/writes" | grep -vxE 'owner/code git (tree|commit|ref refs/heads/vid-plan|ref move refs/heads/vid-plan)' > "$T/w" && { cat "$T/w" >&2; fail "the switch wrote to a repository other than the state repository, beyond team-plan's tree, commit and refs/heads/vid-plan (the lines above)"; }
 echo 'mode-find-inputs: ok'

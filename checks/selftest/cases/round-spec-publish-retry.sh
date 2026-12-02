@@ -28,6 +28,7 @@ WRAP
 chmod +x "$T/bin/gh"
 sh "$GS" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=33'; sh "$GS" lock-take t > "$T/out" 2>&1 || fail 'no lock'
 # the tree call fails once: a failed call, no refusal, the marker
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 touch "$T/fail-trees"; rd next; [ "$RC" = 0 ] || fail "next with a failed tree call exited $RC"; X=$(x12)
 [ ! -f "$T/fail-trees" ] || fail 'the scene is wrong: the tree call was never made'
 ok "^failed spec-publish $X: "; no '^refused spec-publish'; no '^error spec-publish'

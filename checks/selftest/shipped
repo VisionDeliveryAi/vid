@@ -121,6 +121,7 @@ currency-modules.sh
 currency-tests.sh
 cycle-verbs.sh
 death-record.sh
+decisions-add.sh
 decisions-replaced-mark.sh
 delegated-answer-cannot-withdraw.sh
 deploy-gates.sh
@@ -138,6 +139,10 @@ design-mod.sh
 design-pins.sh
 design-question.sh
 devagent-conversation.sh
+devagent-fixer-scope.sh
+devagent-grader-rule.sh
+devagent-red-scoped.sh
+devagent-setup-measure.sh
 direct-refused.sh
 door-once.sh
 dp-r1-devagent-text.sh
@@ -318,8 +323,11 @@ inventory.sh
 journey-transitions.sh
 json-reader.sh
 land-background-text.sh
+land-draft-hook-lines.sh
+land-draft-new-row-label.sh
 land-one-step.sh
 land-recut-new-req-open-stage.sh
+land-stopped-recover.sh
 late-removal-under-delegated-answer.sh
 law-dirty.sh
 law-rule.sh
@@ -331,6 +339,7 @@ lock-free-default.sh
 logs-kept.sh
 manual-admit-unheld.sh
 manual-amend-form.sh
+manual-amend-left-said.sh
 manual-amend-owed.sh
 manual-amend-part-body.sh
 manual-amend-taken-over.sh
@@ -350,6 +359,7 @@ manual-finder-kept.sh
 manual-form-fill.sh
 manual-form-links.sh
 manual-form-refusals.sh
+manual-title-rule.sh
 manual-grade-first.sh
 manual-landed-evidence.sh
 manual-merges.sh
@@ -463,12 +473,14 @@ plan-decision-unparsed.sh
 plan-grammar.sh
 plan-lane-reason.sh
 plan-mode-read.sh
+plan-ready.sh
 plan-row-order.sh
 plan-struck-row.sh
 plan-warnings-auto.sh
 plan-warnings.sh
 planner-mode-rulings.sh
 planner-setup-layout-one.sh
+planner-size.sh
 prd-094-acquits.sh
 prd-094-consolidate.sh
 prd-094-doors.sh
@@ -512,6 +524,7 @@ proved-red-join.sh
 publish-home.sh
 publish-lock-held.sh
 publish-lock.sh
+queue-question-forms.sh
 queue-section-foreign.sh
 quiet-notice.sh
 quiet-open-questions.sh
@@ -559,6 +572,8 @@ reviewers-asked-once.sh
 role-required.sh
 role-test-author.sh
 round-due-one-path.sh
+round-read-pages.sh
+round-ready-hold.sh
 round-spec-publish-one.sh
 row-id-spelling.sh
 row-review-once.sh
@@ -574,6 +589,7 @@ run-skill-text.sh
 run-triggers-auto.sh
 scorecard-coherent-label.sh
 scorecard-counted.sh
+scratch-copy-leaves-out.sh
 seam-not-yet.sh
 seams-discovery.sh
 seams-service-name.sh
@@ -589,11 +605,13 @@ skip-add.sh
 slice-tripwires.sh
 slot-memory.sh
 sort-prove-real.sh
+spec-publish-ask-folder.sh
 spec-publish-one.sh
 spec-publish-place.sh
 spec-publish-queue.sh
 spec-publish-reply.sh
 spec-publish-retry.sh
+spec-publish-titles.sh
 stage-close-verb.sh
 stage-pairing.sh
 stages-counts-journeys.sh
@@ -607,7 +625,9 @@ stages-rule-tier0-stays.sh
 standalone-seed-travels.sh
 started-and-moved.sh
 state-lock-empty-repo.sh
+state-restore-keeps.sh
 state-round-read.sh
+state-save-guard.sh
 status-plan-changes.sh
 step-base.sh
 step-close-verb.sh
@@ -645,7 +665,12 @@ timing.sh
 topology.sh
 tripwire-close.sh
 tripwire-gated.sh
+tw-amend-rows-only.sh
+tw-decisions-index.sh
+tw-exception-rows.sh
 tw-hand-spec-publish.sh
+tw-known-filter.sh
+tw-note.sh
 unchanged-answer-and-mechanism.sh
 upgrade.sh
 verdict-classes.sh
@@ -1012,6 +1037,7 @@ results-form.sh
 results-rows.sh
 results-close.sh
 decide-hold.sh
+decide-inconclusive.sh
 decide-rows.sh
 devagent-dm.sh
 devagent-stage-run.sh
@@ -1028,6 +1054,7 @@ round-step.sh
 state-roundtrip.sh
 state-lock.sh
 windows-forms.sh
+queue-held-released.sh
 queue-sync.sh
 close-stage.sh
 close-step.sh
@@ -1129,6 +1156,7 @@ ticket-reowed-fix.sh
 ticket-reowed-stage.sh
 tw-tell.sh
 tw-hand.sh
+tw-hand-progress-now.sh
 tw-fix-moved.sh
 design-brief-demands.sh
 devagent-setup-question.sh
@@ -1161,6 +1189,7 @@ github-auth-words.sh
 devagent-dm-space.sh
 devagent-decide-place.sh
 writer-due-one.sh
+writer-inputs.sh
 writer-no-engines.sh
 writer-one-rules.sh
 writer-ptr.sh
@@ -1194,6 +1223,7 @@ auto-unchanged.sh
 backlog-assigned.sh
 backlog-auto.sh
 backlog-fed.sh
+review-requested.sh
 backlog-own.sh
 backlog-saved.sh
 engines-asked.sh
@@ -1247,6 +1277,7 @@ arm-accepted-narrower-refused.sh
 commit-msg-says-every-reason.sh
 failif-counted-once.sh
 folder-is.sh
+folder-is-own-publish.sh
 hook-gate-and-lanes.sh
 hook-law-dirty-no-courts.sh
 hook-purpose-every-file.sh
@@ -1355,6 +1386,12 @@ devagent-manual-budget.sh
 watch-lane-dm.sh
 devagent-notes-list.sh
 devagent-en-decision.sh
+devagent-merge-now.sh
+devagent-dm-routes.sh
+devagent-run-gone.sh
+devagent-quiet-line.sh
+devagent-unlabelled.sh
+devagent-release.sh
 dev-manager-en.sh
 watch-lane.sh
 round-en-lines.sh
@@ -1369,3 +1406,12 @@ watch-texts.sh
 face-console-look.sh
 watch-acceptance.sh
 watch-close.sh
+panel-asks.sh
+replan-apply-progress.sh
+team-plan-copy.sh
+team-plan-branch.sh
+vid-fix-door-effective.sh
+round-quiet-post.sh
+round-flag-steady.sh
+round-refused-once.sh
+round-move.sh

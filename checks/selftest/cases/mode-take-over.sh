@@ -12,7 +12,8 @@
 # row, the step left with none taken out and its place in another step's builds-on and needs line taken by its own builds-on,
 # that step's fakes: losing the step it now builds on, and the page shows them; the step's rows are to place. A rerun with the same flags finds the take-over commit recorded and
 # goes on: no second commit, no --take-over asked. The switch completes; the later row and the retirement are still pending;
-# and the records restored into an empty folder hold refs/vid/applied/1 (GM M15). Env: CHECKS.
+# and the records restored into an empty folder hold refs/vid/applied/1 (GM M15); every write goes to state-repo: alone
+# (FP-P1 F-45: but team-plan's tree, commit and refs/heads/vid-plan on the code repository). Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/planner-toy.sh"; . "$CHECKS/selftest/fixtures/tickets.sh"; . "$CHECKS/selftest/fixtures/manual.sh"
@@ -94,7 +95,7 @@ sh "$CHECKS/next.sh" pending > "$T/pd" 2>&1 || { cat "$T/pd" >&2; fail 'next.sh 
 grep -q '^pending	added	ROW-024$' "$T/pd" || { cat "$T/pd" >&2; fail 'ROW-024, added after the tickets were written, is no longer pending'; }
 grep -q '^pending	retired	ROW-023$' "$T/pd" || { cat "$T/pd" >&2; fail "ROW-023's retirement is no longer pending"; }
 grep -q 'ROW-022' "$T/pd" && { cat "$T/pd" >&2; fail 'ROW-022, taken over, reads as pending'; }
-grep -v '^owner/vid-state ' "$FAKEGH/writes" > "$T/w" && { cat "$T/w" >&2; fail 'a write went to a repository but state-repo:'; }
+grep -v '^owner/vid-state ' "$FAKEGH/writes" | grep -vxE 'owner/code git (tree|commit|ref refs/heads/vid-plan|ref move refs/heads/vid-plan)' > "$T/w" && { cat "$T/w" >&2; fail "a write went to a repository but state-repo:, beyond team-plan's tree, commit and refs/heads/vid-plan"; }
 [ -z "$(mn_lock)" ] || fail 'the lock is held after the switch'
 
 # 6. the records restored into an empty folder hold the take-over commit (GM M15)

@@ -12,7 +12,9 @@
 # {blocked-by} and {fakes} lines are both `none`: the team edits its blocked-by line; S01 is posted; S03 gains ROW-011 and is
 # amended: the team's blocked-by line stands, the {not-yet-ticketed} line is refilled `none`, the {fakes} line stays `none`, no line
 # reads S01's ticket, and the notice names {blocked-by} as left. The team's copy of S03's {tests} line right before
-# the original ties with it, so both stand as they were and the notice names {tests} as left too. Env: CHECKS.
+# the original ties with it, so both stand as they were and the notice names {tests} as left too. FP-P1 F-39: each amendment's output
+# says what it left, `left #<n> {name}` for S02 and `left #<n> {tests}, {blocked-by}` for S03, and neither notice names a line not
+# in the body (each kind its amendment fills was filled at its first post). Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -47,6 +49,8 @@ am_comment "$N" 'vid: amended' > "$T/am"; cp "$T/am" "$T/out"
 grep -q '^- added: ROW-002 ' "$T/am" || fail 'the notice does not name ROW-002 as added'
 grep -q '{name}' "$T/am" || fail 'the notice does not name the {name} line the team changed'
 ! grep -q '{tests}' "$T/am" || fail 'the notice names the {tests} line, which ViD refilled'
+grep -qx "left #$N {name}" "$T/post" || { cp "$T/post" "$T/out"; fail "the amend's output does not say left #$N {name}"; }
+! grep -q 'Not in the body' "$T/am" || fail 'the notice names a line not in the body, though none was empty at the first post'
 # the records
 FH=$(git rev-parse HEAD:forms/issue.md)
 grep -qE "^amended $N .* parts=[0-9]+ at=[^ ]+ form=$FH added=ROW-002 words=\"Yes, amend #$N\"\$" .vid/tw/log || { grep "^amended $N " .vid/tw/log > "$T/out"; fail 'the amended line is not amended … form= added=ROW-002 words='; }
@@ -72,4 +76,6 @@ grep -qx 'none (we wait on the API key)' "$D3/body" || fail "the team's blocked-
 [ "$(grep -cxF "$OT3" "$D3/body")" = 2 ] || fail "the {tests} line or its team copy right before it was refilled, though the two tie"
 am_comment "$N3" 'vid: amended' > "$T/am3"; cp "$T/am3" "$T/out"
 grep -q '{blocked-by}' "$T/am3" && grep -q '{tests}' "$T/am3" && ! grep -q '{fakes}\|{not-yet-ticketed}' "$T/am3" || fail "S03's notice does not name {blocked-by} and {tests} alone as left"
+grep -qx "left #$N3 {tests}, {blocked-by}" "$T/post" || { cp "$T/post" "$T/out"; fail "the amend's output does not say left #$N3 {tests}, {blocked-by}"; }
+! grep -q 'Not in the body' "$T/am3" || fail "S03's notice names a line not in the body, though its amendment fills no kind empty at its first post"
 exit 0

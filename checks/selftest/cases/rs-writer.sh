@@ -19,13 +19,13 @@ nothing() { cat > /dev/null; }; RC=0; rs_edit nothing || RC=$?; [ "$RC" = 1 ] &&
 # the landing's roll-back, with land.sh's own text: its plan block alone
 eval "$(sed -n "/^PCX='/p" "$CHECKS/land.sh")"; [ -n "${PCX:-}" ] || fail "land.sh has no PCX"
 printf '\n## Notes\n\n```vid-plan\nstep S9 | name: old | modules: z | builds-on: - | rows: ROW-009\n```\n' >> .vid/RUN-STATE.md   # a prose fence, no plan
-eval "$(sed -n "/^  awk '\/^## \/ { t = /p" "$CHECKS/land.sh" | sed 's/^  //; s/ || exit 1$//; s|\$T/bk-planblk|$T/bk-planblk|')"
+eval "$(sed -n "/^ *awk '\/^## \/ { t = /p" "$CHECKS/land.sh" | sed 's/^ *//; s/ || return 1$//; s|\$M/bk-planblk|$T/bk-planblk|')"   # FP-P2 OW-5: the line in land.sh's mark_, its backups in $M
 printf 'step S1 | name: one | modules: a | builds-on: - | rows: ROW-001 ROW-021\n' > "$T/newplan"; rs_edit awk -v P="$T/newplan" "$PCX" || fail 'the plan change failed'
 grep -q 'ROW-021' .vid/RUN-STATE.md || fail 'the plan change did not land'
 rs_edit sed 's/^run:.*/run: stopped owner asked to pause/' || fail "another writer's update failed"
 rs_edit awk -v P="$T/bk-planblk" "$PCX" || fail 'the roll-back failed'
 ! grep -q 'ROW-021' .vid/RUN-STATE.md && grep -qx 'run: stopped owner asked to pause' .vid/RUN-STATE.md && grep -q '^step S9 ' .vid/RUN-STATE.md && grep -q '^step S1 ' .vid/RUN-STATE.md || fail "the roll-back lost another writer's update, or kept the landing's: $(grep -E '^run:|ROW-021' .vid/RUN-STATE.md | tr '\n' ' ')"
-grep -qF 'for f in "$HAND" "$LOG" .vid/metrics-events; do put "$f" < "$T/bk-$(basename "$f")"' "$CHECKS/land.sh" && grep -qF 'rs_edit awk -v P="$T/bk-planblk" "$PCX"' "$CHECKS/land.sh" || fail 'land.sh still restores the whole record'
+grep -qF 'for f in "$HAND" "$LOG" .vid/metrics-events; do put "$f" < "$1/bk-$(basename "$f")"' "$CHECKS/land.sh" && grep -qF 'rs_edit awk -v P="$1/bk-planblk" "$PCX"' "$CHECKS/land.sh" || fail 'land.sh still restores the whole record'
 # the ticket side's writers go through rs_edit, none writes RUN-STATE.md itself; FB-2 C3: close.sh's writes are checked across it and
 # its parts, its rs_edit in close-end.sh, the part that holds the stage close
 CP=$(for f in "$CHECKS"/close-*.sh; do b=${f##*/}; printf '%s ' "${b%.sh}"; done)

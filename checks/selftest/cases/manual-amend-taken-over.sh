@@ -9,7 +9,8 @@
 # record is made. At the next call (next.sh read, next.sh changes) nothing is listed for the ticket. S03
 # posted and taken over the same way; the team takes ROW-006 out of its body and adds a line naming ROW-011 (a test of S04). Both
 # are listed. The yes to ROW-011 (checks/team-change.sh, as lane E's move will call it) amends S03: its notice names ROW-011 as the
-# team's own addition; at the next call ROW-006's removal, unanswered, is still listed as dropped. Env: CHECKS.
+# team's own addition; at the next call ROW-006's removal, unanswered, is still listed as dropped. FP-P1 F-39: each notice says the
+# body is left as it stands, its tests those of its part comments, and S02's amendment prints `left #<n> body`. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -30,6 +31,9 @@ head -n 1 "$T/am" | grep -qF "vid: amended. Cause: the owner's own move: S02 gai
 ! grep -qi 'plan change' "$T/am" || fail 'the notice names a plan change as its cause'
 ! grep -q 'restated\|changed rows' "$T/am" || fail 'the notice reads kept tests as restated'
 cmp -s "$T/b0" "$D/body" || { diff "$T/b0" "$D/body" > "$T/out" || :; fail 'the body of a ticket taken over from comments changed'; }
+LS="This issue's body is left as it stands: ViD keeps no record of what it wrote there, so its test lists can be older than this amendment. The ticket's tests are those of its part comments."
+grep -qxF "$LS" "$T/am" || fail 'the notice does not say the body of a ticket taken over is left as it stands'
+grep -qx "left #$N body" "$T/post" || { cp "$T/post" "$T/out"; fail "the amend's output does not say left #$N body"; }
 [ -s ".vid/tw/body/issue-$N" ] || fail 'the kept body record was not made'
 # the next call
 am_read || { cat "$T/rd" "$T/ch" > "$T/out"; fail 'next.sh read or changes failed'; }
@@ -41,7 +45,8 @@ fm_team_edit "$N3" 's/ROW-006, //g'; printf 'Also ROW-011, the team adds it.\n' 
 am_read || { cat "$T/rd" "$T/ch" > "$T/out"; fail 'next.sh read or changes failed for S03'; }
 awk -F'\t' -v n="$N3" '$1 == "dropped" && $2 == n && $3 == "ROW-006"' "$T/ch" | grep -q . && awk -F'\t' -v n="$N3" '$1 == "added" && $2 == n && $3 == "ROW-011"' "$T/ch" | grep -q . || { cp "$T/ch" "$T/out"; fail "the team's two changes on #$N3 are not both listed"; }
 sh "$CHECKS/team-change.sh" "$N3" ROW-011 yes "Yes, S03 takes ROW-011" > "$T/out" 2>&1 || fail 'the yes to ROW-011 failed'
-am_comment "$N3" 'vid: amended' | grep -q "^- added: ROW-011 .*the team's own addition" || fail "the notice does not name ROW-011 as the team's own addition on the taken-over ticket"
+am_comment "$N3" 'vid: amended' > "$T/am3"; grep -q "^- added: ROW-011 .*the team's own addition" "$T/am3" || fail "the notice does not name ROW-011 as the team's own addition on the taken-over ticket"
+grep -qxF "$LS" "$T/am3" || fail "S03's notice does not say its body is left as it stands"
 am_read || { cat "$T/rd" "$T/ch" > "$T/out"; fail 'next.sh read or changes failed after the yes'; }
 awk -F'\t' -v n="$N3" '$1 == "dropped" && $2 == n && $3 == "ROW-006"' "$T/ch" | grep -q . || { cp "$T/ch" "$T/out"; fail "ROW-006's unanswered removal from #$N3 is no longer listed after the amendment"; }
 exit 0

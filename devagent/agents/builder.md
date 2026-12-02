@@ -41,3 +41,5 @@ accepts or refuses, with neither behind it: neither is built. Other technical co
 `devagent/test-manager/`: `sh run.sh start --setup <the record> --here <your clone> --select "<runner words>"` prints the run folder;
 `sh run.sh wait <run folder>`, at most 200 seconds a call, until it stops printing `running`; then read the result's `cases:` line
 and the cases file it names. It runs your clone as it stands, in the primary engine, in the test manager's environment; it pushes nothing.
+Hand back only once every run you started has ended, waited on with `run.sh wait`; a run you give up on, stop with `run.sh stop`.
+Your hand-back never says you wait on work of your own (FP-P4 §5).

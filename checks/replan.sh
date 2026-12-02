@@ -3,7 +3,8 @@
 # checked against the re-plan rules, the proposal and its page, and the apply move on the owner's one yes. Run at the top of ViD's
 # repository, in GitHub manual alone (lib.sh manual). All but apply record nothing and post nothing: no event, no plan change,
 # nothing under .vid/plan/ or .vid/plans/, no call to GitHub; analyse writes only .vid/next/proposal/ (whole) and its page, .vid/pages/REPLAN-PAGE.html. The rules are read where they stand
-# (skills/vid-replan/SKILL.md says where); this script holds the checks.
+# (skills/vid-replan/SKILL.md says where); this script holds the checks. Its two scratch copies take .vid/ by lib.sh's one list (vid_scratch,
+# FP-P2 F-052), the share bundles and the live locks left out.
 #   scope [<kind> [<subject>]]… [without #<n> <id> | without <step>]…
 #              FB-4 A3, A4: first, before every other read, what the analysis and its apply need, met or missing, one line each, none of
 #              which refuses (what refuses, refuses after the list, in its own words): `needs <what> <met|missing> <analysis|apply>
@@ -102,6 +103,12 @@
 #              the proposal did not show (its ticket closed since the read) is left owed, named, exit 3, for the next call's publish move. A post that fails stays
 #              owed (`owed amend #<n>` or `owed publish <S>`, exit 3), for the next call; steps 1 to 5 stand. The proposal is then
 #              kept as .vid/next/applied-proposal
+#              FP-P1 F-36: its progress beside the chat, a `prog now` line under the part that stands: `The new plan is recorded`
+#              once steps 1 to 5 stand; `The spec is sent to the team: pull request #<p>` (or `The spec's publish is owed: <why>`);
+#              before each post `Ticket <i> of <N>: <#n or step>, <amending|publishing|follow-up>`, N the posts it makes, the same
+#              words handed to tw-hand in VID_PROG_NOW. Once the plan is recorded, the owner's list written again (next-page.sh
+#              write; its failure fails nothing), and `team-first-lanes <name> | <area>` for each team of the setup the new plan
+#              gives a step and the plan before gave none (planner.sh steps, before and after; its lane read as next-page reads it)
 #   ready      for the call's listing (U6): `apply\t<analysis|own|analyse|none>\t<the block hash, the pending lines, why, or ->`
 #              (analysis: a fresh analysis to apply; own: the apply's own proposal, nothing pending adding a test; analyse: the
 #              analysis is needed first, why; none: nothing pending), with own `own\t<fresh|due|refused>\t<why or ->` (FB-3 C5: its
@@ -536,18 +543,28 @@ apply_() { WD=''; RVF=''; while [ $# -gt 0 ]; do case $1 in --words) [ $# -ge 2 
   BR=$(git symbolic-ref -q --short HEAD || true); if [ -n "$BR" ]; then git -C "$SC" checkout -q -B "$BR" HEAD 2>/dev/null; fi
   for k in core.hooksPath user.name user.email; do v=$(git config --get "$k" || true); [ -z "$v" ] || git -C "$SC" config "$k" "$v"; done
   [ ! -d checks ] || cp -R checks "$SC/"
-  mkdir -p "$SC/.vid"; for e in .vid/* .vid/.[!.]*; do [ -e "$e" ] || continue; case ${e#.vid/} in code|spec.git|results|*.lock|*.lock.steal) continue ;; esac; cp -R "$e" "$SC/.vid/"; done
+  vid_scratch "$SC" || ref "no scratch copy of .vid/ for the dry run: nothing applied"   # FP-P2 F-052: lib.sh's one list
   rm -rf "$SC/.vid/next"/.proposal.*
   ( cd "$SC" && steps15 ) > "$T/dry" 2> "$T/drye" || { sed 's/^/    /' "$T/drye" >&2; ref "the dry run of the apply's steps 1 to 5 refused: $(grep -v '^ ' "$T/drye" | tail -n 1): nothing applied"; }
   # the apply: steps 1 to 5 (rolled back whole if one fails), then the posts, inside the call's stage (GM-4 F2: none of its own)
   for f in .vid/tw/applied .vid/tw/applied.log .vid/tw/to-place .vid/next/team-answers .vid/RUN-STATE.md .vid/metrics-events; do if [ -f "$f" ]; then cp "$f" "$T/bk.$(echo "$f" | tr / _)"; fi; done
   mkdir -p .vid/plan .vid/plans; cp -R .vid/plan "$T/bk-plan"; cp -R .vid/plans "$T/bk-plans"; H0=$(git rev-parse HEAD)
+  TFR=''; sh "$HERE/planner.sh" steps > "$T/tf0" 2> /dev/null && sh "$HERE/planner.sh" teams > "$T/tft" 2> /dev/null || TFR=no   # FP-P1 F-36
   if ! steps15 > "$T/real" 2> "$T/reale"; then sed 's/^/    /' "$T/reale" >&2
     for f in .vid/tw/applied .vid/tw/applied.log .vid/tw/to-place .vid/next/team-answers .vid/RUN-STATE.md .vid/metrics-events; do b=$T/bk.$(echo "$f" | tr / _); if [ -f "$b" ]; then put "$f" < "$b"; else rm -f "$f"; fi; done
     rm -rf .vid/plan .vid/plans; cp -R "$T/bk-plan" .vid/plan; cp -R "$T/bk-plans" .vid/plans
     [ "$(git rev-parse HEAD)" = "$H0" ] || { git reset -q --soft "$H0"; git reset -q -- PLAN.md; git checkout -q "$H0" -- PLAN.md 2>/dev/null || :; }
     die "the apply's steps refused after its dry run passed: rolled back, nothing applied"; fi
   cat "$T/real"
+  # FP-P1 F-36: the plan recorded, said; the owner's list written again at once (its failure fails nothing); each team the new plan
+  # gives its first steps, named with its area, for the owner to set (the vid-next skill)
+  prog now 'The new plan is recorded'; sh "$HERE/next-page.sh" write > /dev/null 2>&1 || :
+  [ -n "$TFR" ] || ! sh "$HERE/planner.sh" steps > "$T/tf1" 2> /dev/null || awk -F'\t' -v TT="$T/tft" -v B="$T/tf0" '
+    function team(l,   t) { if ((l == "" || l == "-") && nl == 1) return one; t = l; if (t in TM) return t; sub(/-[0-9]+$/, "", t); return (t in TM) ? t : "" }
+    BEGIN { while ((getline x < TT) > 0) { split(x, a, "\t"); if (a[1] == "") continue; TM[a[1]] = 1; AR[a[1]] = a[2]; TO[++nt] = a[1]; nl += (a[4] + 0 > 0 ? a[4] : 1); one = a[1] }
+      while ((getline x < B) > 0) { split(x, a, "\t"); t = team(a[9]); if (t != "") HAD[t] = 1 } }
+    { t = team($9); if (t != "") HAS[t] = 1 }
+    END { for (i = 1; i <= nt; i++) if ((TO[i] in HAS) && !(TO[i] in HAD)) print "team-first-lanes " TO[i] " | " AR[TO[i]] }' "$T/tf1" || :
   # 6. the posts, each through the one ticket path (GM-4 F5, K1: github.sh tw-hand, which makes its own preparation, the export, the
   # sync, the read and the handovers, under the call's lock, and prints a publish's warnings), each on the owner's words; in order, each open ticket
   # owed amended, the apply its cause, each follow-up of a closed ticket's reset or reached rows, then each new step the proposal
@@ -563,18 +580,26 @@ apply_() { WD=''; RVF=''; while [ $# -gt 0 ]; do case $1 in --words) [ $# -ge 2 
       if [ -z "$SX" ]; then SPH='the export made no export line'
       # FB-1 B6: the apply's words recorded on the spec-published line
       elif sh "$HERE/github.sh" spec-publish --words "$WD" "$SX" > "$T/sp" 2>&1; then echo "done spec-publish $(printf %.12s "$SX")"; grep -v '^[[:space:]]*$' "$T/sp" | sed 's/^/    /'
+        _sp=$(sed -n "s/^spec-published pr=\([0-9][0-9]*\) export=$(printf %.12s "$SX") .*/\1/p" .vid/tw/log 2> /dev/null | tail -n 1)   # FP-P1 F-36
+        # FP-P1 F-36: sent names its pull request; an exit 0 with none for this export (no main yet) sent nothing, in spec-publish's words
+        if [ -n "$_sp" ]; then prog now "The spec is sent to the team: pull request #$_sp"
+        else prog now "The spec is not sent: $(grep -v '^[[:space:]]*$' "$T/sp" | tail -n 1 | sed 's/^ViD github: //')"; fi
       else SPH="spec-publish $(printf %.12s "$SX"): $(grep -v '^[[:space:]]*$' "$T/sp" | tail -n 1)"; fi
     else SPH="the export: $(grep -v '^[[:space:]]*$' "$T/sx" | tail -n 1)"; fi
-    [ -z "$SPH" ] || { RCP=3; echo "owed $SPH"; case $SPH in spec-publish*) ;; *) echo 'owed spec-publish: the export did not go out' ;; esac
+    [ -z "$SPH" ] || { RCP=3; echo "owed $SPH"; prog now "The spec's publish is owed: $SPH"; case $SPH in spec-publish*) ;; *) echo 'owed spec-publish: the export did not go out' ;; esac
       printf '%s\n' "$SPH" > "$P/spec-publish"; }; fi   # GM-4 K13: kept with the proposal applied, so the next call shows the owed publish
   post() { if [ -n "$SPH" ]; then RCP=3; echo "owed $1 $2: held, the spec not in the code repository's folder yet ($SPH)"; return 0; fi
-    _pk=$1; _ps=$2; shift 2; _pr=0; sh "$HERE/github.sh" tw-hand "$_pk" "${_ps#\#}" --words "$WD" "$@" > "$T/po" 2>&1 || _pr=$?
+    _pk=$1; _ps=$2; shift 2; _pr=0; PGI=$((PGI + 1)); _pw="Ticket $PGI of $PGN: $_ps, $PGW"; prog now "$_pw"   # FP-P1 F-36
+    VID_PROG_NOW=$_pw sh "$HERE/github.sh" tw-hand "$_pk" "${_ps#\#}" --words "$WD" "$@" > "$T/po" 2>&1 || _pr=$?
     if [ "$_pr" = 0 ]; then echo "done $_pk $_ps"; else RCP=3; echo "owed $_pk $_ps: $(grep -v '^[[:space:]]*$' "$T/po" | tail -n 1)"; fi
     grep -v '^[[:space:]]*$' "$T/po" | sed 's/^/    /'; }
-  for n in $(cut -f1 "$P/amend" | sort -un); do if grep -qx "amend $n" "$T/due"; then post amend "#$n" --cause "$CA"; else echo "amend #$n: not owed now"; fi; done
+  # FP-P1 F-36: N, the posts it makes: each amendment, follow-up and new step owed
+  PGI=0; PGN=$( { for n in $(cut -f1 "$P/amend" | sort -un); do if grep -qx "amend $n" "$T/due"; then echo "$n"; fi; done
+    while IFS="$TAB" read -r s _r; do if [ -n "$s" ] && grep -qx "new step $s" "$T/due"; then echo "$s"; fi; done < "$P/followup"; cat "$P/publish" 2> /dev/null; } | grep -c . || :)
+  PGW=amending; for n in $(cut -f1 "$P/amend" | sort -un); do if grep -qx "amend $n" "$T/due"; then post amend "#$n" --cause "$CA"; else echo "amend #$n: not owed now"; fi; done
   awk -F'\t' '$1 == "amend" { print $2 }' "$T/due" | sort -un | while read -r n; do grep -q "^$n$TAB" "$P/amend" || echo "left owed amend #$n: the proposal did not show it"; done
-  while IFS="$TAB" read -r s _r; do [ -n "$s" ] || continue; if grep -qx "new step $s" "$T/due"; then post publish "$s"; else echo "follow-up $s: not owed now"; fi; done < "$P/followup"
-  while IFS= read -r s; do [ -n "$s" ] || continue; post publish "$s"; done < "$P/publish"
+  PGW=follow-up; while IFS="$TAB" read -r s _r; do [ -n "$s" ] || continue; if grep -qx "new step $s" "$T/due"; then post publish "$s"; else echo "follow-up $s: not owed now"; fi; done < "$P/followup"
+  PGW=publishing; while IFS= read -r s; do [ -n "$s" ] || continue; post publish "$s"; done < "$P/publish"
   # each follow-up due owes after the sync that the proposal did not show (its ticket closed meanwhile) is left
   # owed, named, for the next call's publish move
   for s in $(sed -n 's/^new step //p' "$T/due"); do grep -q "^published [0-9]* .*step=$s " .vid/tw/log || continue; ! grep -q "^$s$TAB" "$P/followup" || continue; grep -qx "$s" "$P/publish" && continue
@@ -692,7 +717,7 @@ awk -F'\t' -v OFS='\t' -v RS_="$T/rs" 'BEGIN { while ((getline l < RS_) > 0) { s
 awk '/^(size|builds) / { k = $1; id = $2; w = $0; p = index(w, " \342\200\224 "); print k "\t" id "\t" substr(w, p + 5) }' "$T/jo" > "$PD/warnings"
 if [ -s "$PD/publish" ]; then
   SC=$T/sc; git clone -q -c core.longpaths=true --no-hardlinks . "$SC" 2> "$T/e" || fail_ "no scratch copy for the new steps' warnings: $(tail -n 1 "$T/e")"
-  mkdir -p "$SC/.vid"; for e in .vid/* .vid/.[!.]*; do [ -e "$e" ] || continue; case ${e#.vid/} in code|spec.git|results|*.lock|*.lock.steal|.proposal.*) continue ;; esac; cp -R "$e" "$SC/.vid/"; done
+  vid_scratch "$SC" '.proposal.*' || fail_ "no scratch copy of .vid/ for the new steps' warnings"   # FP-P2 F-052: lib.sh's one list
   rm -rf "$SC/.vid/next/proposal" "$SC/.vid/next/candidate" "$SC/.vid/next"/.proposal.*; printf '%s\n' "$HD" > "$SC/.vid/tw/applied"; cp "$T/cpm" "$SC/PLAN.md"
   awk -v NB="$C/block" 'BEGIN { while ((getline l < NB) > 0) K[++k] = l } /^## The plan/ { s = 1 } s && !d && /^```vid-plan[ \t]*$/ { print; for (i = 1; i <= k; i++) print K[i]; b = 1; d = 1; next } b && /^```[ \t]*$/ { b = 0 } !b { print }' .vid/RUN-STATE.md > "$SC/.vid/RUN-STATE.md"
   ( cd "$SC" && sh "$HERE/next.sh" triggers ) > "$T/m12" 2> "$T/e" || { sed 's/^/    /' "$T/e" >&2; fail_ "the new steps' warnings could not be read (next.sh triggers on a scratch copy holding the candidate)"; }

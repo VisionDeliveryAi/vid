@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import { goTo } from './go'
+import { parseList } from './list'
 import { CONSOLE_DATA, DESIGN_DECISION, DESIGN_FORM, consoleAtSize, DRAFT, DRAFT_STANDING, ENDED, INTERVIEW, INTERVIEW_F1, INTERVIEW_STANDING, PAUSE1_47, PAUSE1_STANDING, PAUSE2, PAUSE2_STANDING, DESIGN_STANDING, WORKING_STANDING, LIST_DATA } from './samples'
 
 // ViD's face (0.26.10.29): the panel drawn as the desktop app draws it. Each
@@ -3009,4 +3010,60 @@ test('EW-6 a line neither the app nor the message box takes is not kept as sent,
   const s = await seen($)
   expect(s.has('The app did not take the line. Press again, or say it in the chat.')).toBe(true)
   expect(s.all.some(t => /^(✓ |sending: )/.test(t))).toBe(false)
+})
+
+// --- FP-P1 §2 (F-34 panel): the asks of GitHub, drawn from the call's lines; no item, no answer ---------------------------
+
+const ASKS = (l: any) => {
+  l.asks = [{ what: 'Ticket #31 asks ViD to decide whether its work is done, at commit abc123def456.', command: '/vid:vid-accept-step 31 abc123def456' }]
+  l.pieceAsks = ['Pull request #44 asks for a decision at fedcba987654: its step is S02, ticket #31']
+}
+
+test('FP-P1 F-34 the asks: a group at the end of My to do, the command under each; the piece asks at the end of Waiting', async ($, on) => {
+  await start($, on, listed(ASKS))
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  const { all, at } = await drawn(ui)
+  const mine = at('Asked of ViD on GitHub'), piece = at("Asked on a piece; ViD decides at the step's ticket")
+  expect(mine).toBeGreaterThan(at('How long a loan lasts'))
+  expect(mine).toBeLessThan(all.lastIndexOf('Waiting'))
+  expect(at('Ticket #31 asks ViD to decide whether its work is done, at commit abc123def456.')).toBeGreaterThan(mine)
+  expect(at('/vid:vid-accept-step 31 abc123def456')).toBeGreaterThan(mine)
+  expect(piece).toBeGreaterThan(at('Say which books go first.'))
+  expect(piece).toBeLessThan(all.lastIndexOf('Changed'))
+  expect(at('Pull request #44 asks for a decision at fedcba987654: its step is S02, ticket #31')).toBeGreaterThan(piece)
+  // the count of My to do counts the sort's items alone
+  expect(all).toContain('3, only you can do, in order')
+  await ui.unmount()
+})
+
+test('FP-P1 F-34 My to do is not empty while an ask stands, nor Waiting while a piece asks', async ($, on) => {
+  const log = await start($, on, listed(l => { ASKS(l); l.todo = []; l.waiting = [] }))
+  const ui = await $.ui.mount(PANE('desktop'))
+  let d = await drawn(ui)
+  expect(d.has('Nothing is yours now')).toBe(false)
+  expect(d.has('You wait on nobody.')).toBe(false)
+  expect(d.has('Ticket #31 asks ViD')).toBe(true)
+  expect(d.has('Pull request #44 asks')).toBe(true)
+  log.files[`${ROOT}/.vid/face/list.json`] = LIST(l => { l.todo = []; l.waiting = []; l.asks = []; l.pieceAsks = [] })
+  await reread($)
+  d = await drawn(ui)
+  expect(d.has('Nothing is yours now')).toBe(true)
+  expect(d.has('You wait on nobody.')).toBe(true)
+  expect(d.has('Asked of ViD on GitHub')).toBe(false)
+  expect(d.has('Asked on a piece')).toBe(false)
+  await ui.unmount()
+})
+
+test('FP-P1 F-34 a list written before the asks (no such keys) reads as none and is drawn as it was', async ($, on) => {
+  const old = LIST(l => { delete l.asks; delete l.pieceAsks })
+  const p = parseList(old)
+  expect(p.problem).toBe('')
+  expect([p.value?.asks, p.value?.pieceAsks]).toEqual([[], []])
+  await start($, on, listed(undefined, { list: old }))
+  const ui = await $.ui.mount(PANE('desktop'))
+  const d = await drawn(ui)
+  expect(d.all).toContain('How long a loan lasts')
+  expect(d.has('Asked of ViD on GitHub')).toBe(false)
+  expect(d.all.some(t => /undefined|NaN/.test(t))).toBe(false)
+  await ui.unmount()
 })

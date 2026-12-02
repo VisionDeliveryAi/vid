@@ -30,7 +30,8 @@
 #                    commit the ask's; one line for each requirement the ask names, none other, none twice, each pass, partial, facade or absent with its reason; findings tagged bug or rule
 #   run.sh sort --setup <record> --ask sort-pr-<n>-<head12> --lines <to-sort.txt> --file <sorted.txt>     pushes it alone, by: SR first, its commit on origin, its lines those of to-sort.txt one for one
 #   run.sh wait <run folder>     at most 200 seconds; prints the result, or `running` and the log's last line; a run gone with no result whose supervisor
-#                    file holds a fork failure says it was lost to the host's process limit (v0.26.10.28.2, R1)
+#                    file holds a fork failure says it was lost to the host's process limit (v0.26.10.28.2, R1). A run gone with no result is
+#                    retired by the wait that finds it: its line written as its result and 3 as its exit (FP-P4 §5)
 #   run.sh slot take <record> <name> run|instance <folder> [<predecessor>] | slot free <name> <folder>     the machine's test environments (v0.26.10.28.2, R1, below), for deploy.sh
 #   run.sh stop <run folder>     stops that run, by its pid
 # `start` is `run`, detached: it prints the run folder. Exit, and wait's exit: 0 pushed, or an own run ended; 1 not run; 2 no results report
@@ -92,7 +93,9 @@ case $CMD in
       if [ -f "$1/exit" ]; then cat "$1/result"; exit "$(cat "$1/exit")"; fi
       # v0.26.10.28.2 (R1): a supervisor that could not fork dies, its fork error in its supervisor file: the cause is said
       same "$1" || [ -f "$1/exit" ] || { c=$(grep -Ei 'fork(: retry)?: resource temporarily unavailable|fork failed|cannot fork|dofork|errno 11' "$1/supervisor" 2>/dev/null | head -n 1 | cut -c1-160 || true)
-        [ -z "$c" ] || c=": lost to the host's process limit ($c)"; echo "stopped: the run at $1 is gone, with no result$c"; exit 3; }
+        [ -z "$c" ] || c=": lost to the host's process limit ($c)"; m="stopped: the run at $1 is gone, with no result$c"
+        # FP-P4 §5: a run with a pid gone with no result is retired by this wait: the line its result, 3 its exit, so it is ended and dm.sh list names it no more
+        [ ! -f "$1/pid" ] || { printf '%s\n' "$m" > "$1/result" && echo 3 > "$1/exit"; } || true; echo "$m"; exit 3; }
       sleep 2; n=$((n + 2)); done
     echo "running: $(tail -n 1 "$1/log" 2>/dev/null || true)"; exit 75 ;;
   stop) [ -f "${1:-}/pid" ] || die "no run at ${1:-}"; [ ! -f "$1/exit" ] || die "the run at $1 has ended"; same "$1" || die "the run at $1 is gone: its pid is not its start"; kill -s TERM "$(cat "$1/pid")"; exit 0 ;;

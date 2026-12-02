@@ -68,6 +68,9 @@ export type Marks = {
 export type ListAsk = { ask: string; about: string; choose: number; why: string; choices: string[]; message: string }
 export type ListTodo = { n: string; ids: string[]; title: string; do: string; isNew: boolean; new: string; what: string; asks: ListAsk[]; then: string; details: string }
 export type ListWait = { who: string; what: string; since: string; details: string }
+// FP-P1 F-34 panel: an ask of ViD on GitHub as the call's lines held it (a ticket's, with the command that decides it); shown, never
+// held: no item and no answer. A list written before them has neither key, read as none.
+export type ListGhAsk = { what: string; command: string }
 export type ListRest = {
   vid: string[]
   later: { when: string; what: string }[]
@@ -114,6 +117,8 @@ export type List = {
   todo: ListTodo[]
   waiting: ListWait[]
   changed: string[]
+  asks: ListGhAsk[]
+  pieceAsks: string[]
   rest: ListRest
   plan: { releases: ListRelease[]; hold: { open: number; others: number; built: number; rows: ListHold[] } }
   teams: ListTeam[]

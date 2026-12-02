@@ -16,6 +16,7 @@ TT=$T; T=$TT/a; mkdir "$T"; tw_toy "$T/toy"
 sh "$CHECKS/github.sh" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=33'; sh "$CHECKS/github.sh" lock-take t > "$T/out" 2>&1 || fail 'no lock'
 rt() { grep -qx 'retry tickets' "$T/out"; }
 rd step; printf '\n<!-- a draft being written -->\n' >> INVENTORY.md
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; grep -q '^refused new skeleton: .*INVENTORY\.md has an uncommitted change$' "$T/out" || fail 'the skeleton is not refused for the draft'; if grep -q '^published' "$T/out"; then fail 'a ticket went out with the draft in the folder'; fi
 for n in 1 2; do rd step; if rt; then fail 'a step says retry tickets with the draft in the folder'; fi; done; grep -qx idle "$T/out" || fail 'the step with the draft in the folder is not idle'
 git checkout -q HEAD -- INVENTORY.md
@@ -27,6 +28,7 @@ mkdir -p checks; cp "$CHECKS/stages.sh" "$CHECKS/prd.sh" checks/
 kept() { grep -c "^new step $1 " .vid/decide/refused 2>/dev/null || true; }
 evs() { grep -c '^round-refused what=new-step-' .vid/metrics-events || true; }
 sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=33'; sh "$CHECKS/github.sh" lock-take t > "$T/out" 2>&1 || fail 'no lock'
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 # a true refusal, the spec files clean (no publish-approved event): kept, said once, not tried again; a new handed line tries it again
 grep '^publish-approved ' .vid/metrics-events > "$T/pa"; grep -v '^publish-approved ' .vid/metrics-events > "$T/me"; cat "$T/me" > .vid/metrics-events
 rd next; grep -q '^refused new step S02: .*no publish-approved event' "$T/out" || fail 'a true refusal of S02 is not said'

@@ -46,8 +46,12 @@
 #   FB-3 D2, the call's progress beside the chat (lib.sh prog): once the lock is held, start names the call's parts, but /vid run's
 #                   start, which clears an earlier call's, and /vid mode's own call, whose parts mode.sh names; a start that ends after
 #                   it leaves the part stopped, with what it needs; end clears them, a stop apart
-#   end             the call's stage ended (when the start opened it), the records saved and the lock freed, one line each; the lock
-#                   is freed even when the save fails (exit 1)
+#   end             the call's stage ended (when the start opened it), in GitHub manual the plan by team written (FP-P1 F-45: github.sh
+#                   team-plan, its `team-plan made|written|unwritten` line as it prints it, a failure stopping nothing), the records saved
+#                   and the lock freed, one line each; the lock is freed even when the save fails (exit 1)
+# FP-P2 OW-5: the start, after the mode and before the repositories and the restore, rolls back a landing stopped from outside first
+# (lib.sh landing_recover: land.sh recover when .vid/landing/ exists); a failed recovery ends the start with its line. FP-P2 REC-2: the
+# records line names .vid/replaced/<time> when the restore kept this folder's earlier records there.
 # Usage: sh connect.sh start [--yes] [--run] [--state <owner/name>] | hooks | refresh-no "<words>" | end
 # serves: tickets
 set -u
@@ -110,6 +114,7 @@ case ${1:-} in
       [ -z "$RUN" ] || { echo 'connect mode: this project is in GitHub manual: call /vid next; no lock is held'; exit 1; }
       [ -n "$(skey state-repo)" ] || { echo "connect mode: GitHub manual keeps ViD's lock and records in its own state repository (GM M15), and .vid/tw/settings names no state-repo: — answer it (sh checks/planner.sh setup state-repo <owner/name> --words \"<their words>\"); nothing restored, taken or saved"; exit 1; }
     fi
+    landing_recover   # FP-P2 OW-5: after the mode, before the restore: a landing stopped from outside rolled back first (lib.sh)
     # GM-2 T10, GM-4 F2; FB-2 A1: each repository the settings name and the log has no line for under the name they hold now (a renamed
     # one made too), made private and empty or checked: the code repository, the spec repository (both layouts, GM-4 J5; none with one repository in GitHub manual, FB-3 B2), the state repository
     for k in repo spec-repo state-repo; do n=$(skey "$k"); [ -n "$n" ] || continue
@@ -168,6 +173,10 @@ case ${1:-} in
   refresh-no) [ -n "${2:-}" ] || { echo 'usage: sh connect.sh refresh-no "<the owner'"'"'s words>"' >&2; exit 2; }
     mkdir -p .vid/next; printf '%s at=%s\n' "$2" "$(now)" > "$W/n"; put .vid/next/refresh-no < "$W/n"; echo 'connect refresh: the owner said no; recorded'; exit 0 ;;
   end) rc=0; [ -n "$MC" ] || prog on 'Saving the records'; if [ -s "$CS" ]; then if stend; then echo "connect stage: the call's stage ended"; else echo "connect stage: the end of the call's stage was not recorded"; rc=1; fi; fi
+    # FP-P1 F-45 (§14 design 3): in GitHub manual, the plan by team written to the code repository's branch vid-plan before the save
+    # (github.sh team-plan), its one line said; a failure stops nothing
+    if manual; then gh_ team-plan > "$W/o" 2>&1 || { grep -q '^team-plan ' "$W/o" || { _tw=$(tail -n 1 "$W/o" | sed 's/^ViD github: refused — //'); echo "team-plan unwritten — ${_tw:-no reply}" > "$W/o"; }; }
+      grep '^team-plan ' "$W/o" || :; fi
     gh_ state-save > "$W/o" 2>&1 || { sed 's/^/    /' "$W/o" >&2; rc=1; }; say records
     gh_ lock-free > "$W/o" 2>&1 || rc=1; say lock
     # FB-3 D2: no parts left, a stop apart

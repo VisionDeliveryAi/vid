@@ -42,8 +42,10 @@ P=$K/vid-plan/SKILL.md
 # PD §2.1 and §9.1: its setup's DevAgent question and the lane alias added on purpose, so the sentence moved down sixteen lines, its own words the same
 # ENGINEERS-WATCH EW-4.2: the engineers' setup answers added on purpose, so the sentence moved down four lines, its own words the same
 # ECOSYSTEM EC-11: the pin rows' paragraph added on purpose, so the sentence moved down twelve lines, its own words the same
-[ "$(sed -n '1,309p' "$P" | cksum)" = '2392725507 29687' ] && [ "$(sed -n '315,$p' "$P" | cksum)" = '1354024254 1774' ] || fail "vid-plan changed outside its sentence on the page"
-sed -n '308,312p' "$P" | tr '\n' ' ' > "$T/s"
+# FP-P1 F-38 and F-40, FP-P3 R8: the title-rule question, spec-path: with no default and the step size changed on purpose, so the
+# sentence moved down three lines, its own words the same
+[ "$(sed -n '1,312p' "$P" | cksum)" = '282529594 30358' ] && [ "$(sed -n '318,$p' "$P" | cksum)" = '1354024254 1774' ] || fail "vid-plan changed outside its sentence on the page"
+sed -n '311,315p' "$P" | tr '\n' ' ' > "$T/s"
 grep -qF 'sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh" plan' "$T/s" && grep -qF 'do what its lines say' "$T/s" || fail "vid-plan's sentence does not send the page through pages.sh plan"
 grep -qiE 'publish it|private artifact' "$T/s" && fail 'vid-plan still tells the session to publish by itself'
 V=$K/vid-view/SKILL.md

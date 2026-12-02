@@ -7,8 +7,8 @@
 # map is required there and refused on any other draft; the draft adds the module, a stack line to BASELINE.md, a decision line
 # labelled with the new module and with ingest (S02's), one new row in a new step and a line of PLAN.md. The map is kept beside the
 # review, its counts in the count and the ask's line (`map: <c> changes, <l> left, <o> open`). On the yes it lands in four commits,
-# in order: ARCHITECTURE.md and BASELINE.md; DECISIONS.md; INVENTORY.md; PLAN.md. Then the writer owes S02's open ticket its
-# amendment and, once the new step is admitted, one new step ticket for the new row; the closed ticket is untouched. Env: CHECKS.
+# in order: ARCHITECTURE.md and BASELINE.md; INVENTORY.md; PLAN.md; DECISIONS.md (FP-P2 §11.2: the decisions last). Then the writer owes S02's
+# open ticket a note (FP-P3 R3: a decision on its module, no row changed) and, once the new step is admitted, one new step ticket for the new row; the closed ticket is untouched. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -64,15 +64,15 @@ ld count 2; ok '^map: 5 changes, 1 left, 1 open$'
 RC=0; sh "$QS" ask draft 2 > "$T/out" 2>&1 || RC=$?; QN=$(sed -n 's/^asked \(Q[0-9]*\) draft 2$/\1/p' "$T/out"); [ -n "$QN" ] || fail 'the incorporation was not asked'
 grep -q "^- $QN · .*draft 2 by SP: /vid incorporate: this is a decision, take all of it · .*; map: 5 changes, 1 left, 1 open. Land it?" .vid/RUN-STATE.md || fail "the ask's line: $(grep "^- $QN" .vid/RUN-STATE.md)"
 H1=$(git rev-parse HEAD); RC=0; sh "$QS" answer "$QN" yes 'Yes, land it' > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "the yes did not land it ($RC)"
-[ "$(git log --format=%s "$H1..HEAD" | paste -sd '|' -)" = "Land draft 2, the plan file: $W|Land draft 2, the law: $W|Land draft 2, the PRD: $W|Land draft 2, the architecture: $W" ] || fail "the commits: $(git log --oneline "$H1..HEAD")"
-[ "$(git log --reverse --format=%H "$H1..HEAD" | while read -r c; do git diff-tree --no-commit-id --name-only -r "$c" | paste -sd ' ' -; done | paste -sd '|' -)" = 'ARCHITECTURE.md BASELINE.md|DECISIONS.md|INVENTORY.md|PLAN.md' ] || fail "the commits' files: $(git log --stat --oneline "$H1..HEAD")"
+[ "$(git log --format=%s "$H1..HEAD" | paste -sd '|' -)" = "Land draft 2, the decisions: $W|Land draft 2, the plan file: $W|Land draft 2, the law: $W|Land draft 2, the architecture: $W" ] || fail "the commits: $(git log --oneline "$H1..HEAD")"
+[ "$(git log --reverse --format=%H "$H1..HEAD" | while read -r c; do git diff-tree --no-commit-id --name-only -r "$c" | paste -sd ' ' -; done | paste -sd '|' -)" = 'ARCHITECTURE.md BASELINE.md|INVENTORY.md|PLAN.md|DECISIONS.md' ] || fail "the commits' files: $(git log --stat --oneline "$H1..HEAD")"
 grep -qxF -- "$D5" DECISIONS.md && grep -q '^| feedlog |' ARCHITECTURE.md && grep -q '^| log |' BASELINE.md || fail 'the landed files lack the change'
 sh "$CHECKS/writer.sh" gate > "$T/out" 2>&1 || fail 'the gate is shut after the landing'
-# the writer: S02's open ticket owes its amendment (it quotes the new decision); the new row its own step ticket; #N1 untouched
+# the writer: S02's open ticket owes a note (it quotes the new decision, no row of it changed: FP-P3 R3); the new row its own step ticket; #N1 untouched
 sh "$CHECKS/github.sh" spec-export > /dev/null 2>&1 || fail 'no export'; sh "$CHECKS/writer.sh" due > "$T/out" 2>&1 || fail 'due failed'
-ok "^amend $N2$"; ! grep -qE "^(amend|withdraw) $N1( |\$)" "$T/out" || fail "the closed ticket #$N1 is owed something: $(cat "$T/out")"
+ok "^note $N2$"; ! grep -qE "^(amend|note|withdraw) $N1( |\$)" "$T/out" || fail "the closed ticket #$N1 is owed something: $(cat "$T/out")"
 tw_start S06 || fail "S06 was refused: $(cat "$T/start")"; sh "$CHECKS/writer.sh" due > "$T/out" 2>&1 || fail 'due failed'
-ok "^amend $N2$"; ok '^new step S06$'; [ "$(grep -c '^new ' "$T/out")" = 1 ] || fail "more than one new ticket owed: $(cat "$T/out")"
+ok "^note $N2$"; ok '^new step S06$'; [ "$(grep -c '^new ' "$T/out")" = 1 ] || fail "more than one new ticket owed: $(cat "$T/out")"
 sh "$CHECKS/writer.sh" write amend "$N2" > "$T/out" 2>&1 || fail 'the amendment was refused'; grep -qF "D-005" ".vid/tw/out/amend-$N2.md" || fail "S02's amendment does not quote the new decision"
 case ",$(sed -n 1p ".vid/tw/out/amend-$N2.meta" | tr ' ' '\n' | sed -n 's/^rows=//p')," in *,ROW-021,*) fail 'the open ticket gains the new row' ;; esac
 tw_post step S06 || fail "the new step's ticket: $(cat "$T/werr")"; [ "$(sed -n 1p "${TW_F%.md}.meta" | tr ' ' '\n' | sed -n 's/^rows=//p')" = ROW-021 ] || fail "the new step ticket's rows: $(sed -n 1p "${TW_F%.md}.meta")"

@@ -4,7 +4,7 @@
 # `looks-accepted #<n> <step> <commit or -> <why>` line for a ticket on record, not withdrawn and not accepted, whose issue is closed: the
 # newest comment whose first line is `vid: decision <commit>` and whose second is `ticket: accepted`, its commit, its author and its date;
 # else `closed, no decision comment`. None for an open ticket, one accepted on record or one withdrawn. One read a ticket. The call ends
-# as it would, its mode recorded, and writes nothing of it. `round.sh accept --tickets` with no words is refused and writes nothing; on the
+# as it would, its mode recorded, and writes nothing of it (FP-P1 F-45: but team-plan's tree, commit and refs/heads/vid-plan on the code repository). `round.sh accept --tickets` with no words is refused and writes nothing; on the
 # owner's words both are recorded, and the next take-stock lists neither. One GitHub cannot read is a refusal in GitHub's words, to run
 # again. The take-stock in GitHub auto lists none. The skill asks once, after the call has ended. Env: CHECKS.
 set -eu
@@ -35,7 +35,7 @@ gh_wclear; : > "$FAKEGH/log"; mn_switch --applied "$AP" --words 'yes, ratify'; [
 two 'the switch'; grep -qx 'mode: GitHub manual, recorded' "$T/mo" || fail 'the switch did not record its mode'
 [ "$(grep -c "issue view $N1 .*vid: decision " "$FAKEGH/log")" = 1 ] || fail "#$N1's comments were not read for it in one read"; ! grep -q "issue view $N4 .*vid: decision " "$FAKEGH/log" || fail 'a ticket accepted on record was read for it'
 [ "$(kept)" = "$k0" ] || fail 'the switch wrote a record of an acceptance'
-! grep -q '^owner/code ' "$FAKEGH/writes" || fail 'something was posted on the code repository'
+! grep '^owner/code ' "$FAKEGH/writes" | grep -qvxE 'owner/code git (tree|commit|ref refs/heads/vid-plan|ref move refs/heads/vid-plan)' || fail "something was posted on the code repository, beyond team-plan's tree, commit and refs/heads/vid-plan"
 : > "$FAKEGH/log"; retake; [ "$MN_RC" = 0 ] || fail "the re-take exited $MN_RC"; two 'the re-take'; grep -qx 'mode: GitHub manual, re-taken' "$T/mo" || fail 'the re-take did not go on'
 ! grep -q "issue view $N3 .*vid: decision " "$FAKEGH/log" || fail 'a ticket the register shows open was read for it'; [ "$(kept)" = "$k0" ] || fail 'the re-take wrote a record of an acceptance'
 # one that cannot be read: refused in GitHub's words

@@ -19,6 +19,7 @@ In ticket mode the guidance's words mean:
   differences), or merge into a neighbour: a step always holds rows. **"So nobody waits on day one"** means the first
   steps after the skeleton: stage 0 holds the skeleton alone, and admission holds stage 1 until stage 0 has its candidate.
 - **Solid** is `builds-on:`, **dashed** is `fakes:`, a **lane** is a lane of the setup.
+- **Target size** (point 4) is near 10 rows; 15 is the line not to cross, and a step kept whole (point 6) stops at 15.
 - **The last two bullets** become: the page is written again, and the prose says, for each drafted step split, what it
   became and the size of each part, and names the steps left whole with the reason.
 

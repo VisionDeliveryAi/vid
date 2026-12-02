@@ -27,6 +27,7 @@ cp .vid/tw/handed "$T/h0"; tw_hand 'row ROW-004 retired'; L=$(grep -n '^row ROW-
 RC=0; sh "$W" write fix ROW-003 > "$T/out" 2>&1 || RC=$?; [ "$RC" != 0 ] || fail 'the writer accepted a handed row ROW-004 retired'
 grep -qF "line $L: out of form" "$T/out" || fail "the retired line was not refused as out of form (exit $RC)"
 cat "$T/h0" > .vid/tw/handed
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; F=$(sed -n 's/^published \([0-9]*\)$/\1/p' "$T/out"); [ -n "$F" ] && grep -q "^published $F kind=fix step=S01 rows=ROW-003 " .vid/tw/log || fail 'the fix ticket was not published'
 ! grep -q "^published $F .*retired=" .vid/tw/log || fail "the fix ticket's log line holds retired=: $(grep "^published $F " .vid/tw/log)"
 ! grep -qi 'retire' "$T/gh/issues/$F/body" || fail "the fix ticket holds the word retired: $(grep -in 'retire' "$T/gh/issues/$F/body")"

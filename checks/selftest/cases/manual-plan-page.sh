@@ -5,7 +5,7 @@
 # issued, S04 with a limit warning. `next-page.sh write` with the call's lines (next.sh triggers' real count lines, then the §5 forms
 # a call hands on) prints `list .vid/face/list.json`; every step is on one card, in its own team, release and track, each issued one
 # with its ticket's link, state and pieces, no warning on a card; each count is next.sh triggers' own, and the write changes no file
-# of the project but the panel's own, in .vid/face. A second write, with #4 published for a step the plan no longer holds (S99), #5 published for S05 and
+# of the project but the panel's own, in .vid/face, and the team's copy's page (FP-P1 F-45: .vid/pages/team-plan.html). A second write, with #4 published for a step the plan no longer holds (S99), #5 published for S05 and
 # not in the read, and S04's lane one no team of the setup gives (gamma-1): #4 is under the tickets of no step, S05's card says #5
 # was not read, and S04 is under the lanes no team holds. Env: CHECKS.
 set -eu
@@ -14,7 +14,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/planner-toy.sh"; . "$CHECKS/selftest/fixtures/plan-page.sh"
 fail() { echo "manual-plan-page: $*" >&2; cat "$T/pw" >&2 2>/dev/null; exit 1; }
 pp_toy "$T/toy"; pp_scene
-sums() { find . -type f ! -path './.vid/face/*' -exec cksum {} + | sort; }   # .git too
+sums() { find . -type f ! -path './.vid/face/*' ! -path './.vid/pages/team-plan.html' -exec cksum {} + | sort; }   # .git too
 sums > "$T/before"
 pp_write "$T/trig"
 [ "$PP_RC" = 0 ] || fail "next-page.sh write failed ($PP_RC)"

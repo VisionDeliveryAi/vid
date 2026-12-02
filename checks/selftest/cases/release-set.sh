@@ -48,6 +48,10 @@ skills/vid-create-prd/selftest/fixtures/engineering-choice/PRD.md|the owner said
 skills/vid-verify/SKILL.md|a v0.7 grader silently skipped 1 of 47
 docs/tutorials/local-auto-lab/ten-requirements/answers.md|Its decisions 5 (flood limit on confirmation emails)
 checks/selftest/cases/tutorials-scrub.sh|internal decision	As decision 12 says.
+checks/selftest/cases/review-requested.sh|holds `review 41 alice - <title>` and
+checks/selftest/cases/review-requested.sh|`review 42 bob CHANGES_REQUESTED <title>`, no line for #43
+checks/selftest/cases/tw-decisions-index.sh|as the owner: "six sharp, and no later than a quarter past six"
+checks/selftest/cases/tw-decisions-index.sh|! grep -q 'owner: "\|six sharp' "$T/d"
 X
 # the deny-list's allowed lines: the founder's attribution and the official repository's address, named without a name
 cat > "$T/allowed" <<'X'

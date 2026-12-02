@@ -2,10 +2,9 @@
 # Purpose: selftest case — DevAgent sorts before it asks (0.26.11.1.4, R7). The test manager's sort step comes before its ask
 # step, at the first head once the head grade holds a line left to sort, and no line has the sort wait for a decision's
 # `sort evidence missing`; its `test it` lines keep the decision's one test-author pass. The dev manager's ask waits for the
-# sort report when the grade holds a line to sort; its merge first sends each `test it` line no test author has taken to a
-# test author, then the head report alone at the new head, back to asking, and merges only on that head's decision; the
-# not-yet route for `sort evidence missing` stays. The results format's sort paragraph says the sort runs at the ticket's
-# first head, and keeps its `finding: real` lines. Skips where devagent/ or docs/ is absent (a project's layout). Env: CHECKS.
+# sort report when the grade holds a line to sort; at its merge the `test it` lines no test author has taken are told on the
+# ticket, `TM: not taken at acceptance`, and never built (FP-P4 §2); the not-yet route for `sort evidence missing` stays.
+# The results format's sort paragraph says the sort runs at the ticket's first head, and keeps its `finding: real` lines. Skips where devagent/ or docs/ is absent (a project's layout). Env: CHECKS.
 set -eu
 R=$CHECKS/..
 TM=$R/devagent/test-manager/SKILL.md; DM=$R/devagent/agents/dev-manager.md; RF=$R/docs/RESULTS-FORMAT.md
@@ -23,9 +22,11 @@ for w in 'at the first head, once the head grade holds a line left to sort' 'bef
 # the dev manager: the ask's precondition, the merge's step, the not-yet route kept
 A=$(grep '^\*\*The reached rows,\*\*' "$DM" || true)
 printf '%s' "$A" | grep -qF 'and its sort report, when the grade holds a line to sort' || fail "the ask's precondition lacks the sort report"
-M=$(awk '/^\*\*The merge,\*\*/ { on = 1 } on && /^$/ { exit } on' "$DM" | tr '\n' ' ')
-for w in 'each `test it` line no test author has taken' 'then the head report alone at the new head' 'the ticket goes back to asking' 'it merges only on the decision of that head'; do
+M=$(awk '/^\*\*The merge,\*\*/ { on = 1 } on && /^\*\*A "not yet"\*\*/ { exit } on' "$DM" | tr '\n' ' ')
+for w in '**The `test it` lines no test author has taken,**' 'are not built after acceptance' '`TM: not taken at acceptance`'; do
   printf '%s' "$M" | grep -qF -- "$w" || fail "the merge lacks: $w"; done
+for w in 'to one test author in one job' 'it merges only on the decision of that head'; do
+  ! printf '%s' "$M" | grep -qF -- "$w" || fail "the merge still sends its test it lines to a test author: $w"; done
 grep -q '^- `sort evidence missing`: ' "$DM" || fail 'the not-yet route for sort evidence missing is gone'
 # the results format's sort paragraph
 ! grep -qF "After the ticket's first decision" "$RF" || fail 'the format still sorts after the first decision'

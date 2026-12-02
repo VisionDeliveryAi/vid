@@ -26,6 +26,9 @@
 # or the grade ask's lines in vid-next. Reads skills/: skipped in a project's layout. Env: CHECKS.
 # FB-2 A2: step 0's none, with no ratified line in .vid/plan/ratified, invokes the vid-plan skill and does its sitting, the owner's yes its
 # GitHub manual route through the vid-mode skill, then step 1; it no longer ends naming /vid:vid-plan.
+# FP-P1 F-45 (§14 design 2, 3, 5): vid-next names the team's page, .vid/pages/team-plan.html, published only on the owner's word, in a
+# call whose end said `team-plan made`, `written` or `unwritten` (the copy changed with any of the three); vid-connect's end says
+# any team-plan line, the `team-plan made` line with its link and the `team-plan unwritten` line.
 set -eu
 S=$CHECKS/../skills; [ -d "$S/vid-run" ] || { echo 'next-skill-text: no skills/ beside checks/ (a project layout)'; exit 77; }
 fail() { echo "next-skill-text: $*" >&2; exit 1; }
@@ -125,4 +128,11 @@ for f in '`walk-started' '`done write-summary' '`stage-closed' 'later-work-off' 
 # review fix (4d, S0): a process calls a skill by invoking it; step 2 invokes each skill on its line, step 6 each move's skill
 for k in vid-accept-step vid-step-close vid-stage-close vid-deploy vid-grade; do printf '%s\n' "$S2" | grep -F "\`$k\`" | grep -qF "Invoke the \`$k\` skill" || fail "vid-next's step 2 names $k without invoking it"; done
 awk '/^6\. \*\*/ { on = 1 } on && /^7\. \*\*/ { exit } on' "$N" | grep -qF "Invoke each named move's skill" || fail "vid-next's step 6 does not invoke each named move's skill"
+# FP-P1 F-45: the team's page in vid-next, the team-plan lines in vid-connect's end
+tn=$(awk '/^\*\*The team.s copy\.\*\*/ { on = 1 } on && /^$/ { exit } on' "$N" | tr '\n' ' ')
+for k in '.vid/pages/team-plan.html' "only on the owner's word" '`team-plan made`' '`team-plan written`' '`team-plan unwritten`'; do
+  printf '%s\n' "$tn" | grep -qF -- "$k" || fail "vid-next does not name the team's page, in a call whose end changed the plan by team (any of the three lines), published only on the owner's word: $k"; done
+ce=$(awk '/^## The end/ { on = 1; next } on && /^## / { exit } on' "$C" | tr '\n' ' ')
+for k in '`team-plan made <commit> <link>`' 'link, for the owner to pass to the team' '`team-plan unwritten —' 'say any `team-plan` line'; do
+  printf '%s\n' "$ce" | grep -qF -- "$k" || fail "vid-connect's end does not say: $k"; done
 echo 'next-skill-text: ok'

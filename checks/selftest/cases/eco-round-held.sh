@@ -48,6 +48,7 @@ g add -A; g commit -qm 'the toy joins the hub'; tw_ratify 'Yes, publish it' || f
 rd step; grep -qx 'read' "$T/eco-calls" 2>/dev/null || fail "the step ran no hub read: $(cat "$T/eco-calls" 2>/dev/null)"
 ok '^eco-index$'   # EC-3.7: the bare standing line (Desk's index not on the hub), new at this read, printed by the step
 M0=$(git --git-dir="$ECO_BARE" rev-parse refs/heads/main); grep -qx "hub $M0" .vid/round/seen || fail "the signature does not hold the hub's main: $(grep '^hub' .vid/round/seen || echo none)"
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; for s in S02 S03 S04; do ok "^refused start $s: .*gate orders/G-1 not met"; done; no '^published'
 K0=$(rkey_); grep -q "^start S02 $K0\$" .vid/decide/refused || fail "S02's refusal is not kept under the refusal key: $(cat .vid/decide/refused)"
 rd step; no '^nothing-left'

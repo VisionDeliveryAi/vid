@@ -90,14 +90,27 @@
 #                     section added after the merge is recorded. In GitHub manual no export (GM-2 T1: only inside a move the
 #                     owner names). It also waits while an analysis's proposal is fresh (.vid/next/proposal, its target HEAD), as
 #                     it waits on a draft, so its commit never stales the proposal (GM-3 U4): `decisions wait proposal`.
+#   add <step> [--replaces <D-m>] "<what>" "<why>" <ids>…
+#                     FP-P3 R7.4: ViD's technical decision settling a readiness finding (plan.sh ready), run by the run manager at
+#                     the top of ViD's repository: appends `- **D-<n>** <what> (<ids>) | why: <why> | enforced: readiness <step> |
+#                     applies-to: <label> | origin: vid`, numbered by next, each `|` in the words written `/`. The ids are named in
+#                     the text, so the writer's whole-id test quotes it in full in every ticket holding one of them; the label holds
+#                     those of them the commit hook joins on at HEAD (labels.sh), else the step's modules it joins on (record's
+#                     form), never `scope: project`: with neither, refused. With --replaces, D-m is then marked replaced by it
+#                     (incorporate.sh mark, the mark's one writer). Both in one commit of DECISIONS.md alone, then the spec export in
+#                     GitHub auto, as record. Refused before anything is written (exit 1): an id that is no id of HEAD's inventory, a
+#                     D-m DECISIONS.md lacks, a step the plan lacks, other changes staged, DECISIONS.md or a law file holding changes
+#                     HEAD does not; a mark or a commit refused leaves DECISIONS.md as HEAD has it. While a draft of land.sh or a
+#                     fresh proposal waits, as record waits: `decisions wait draft=<n>` (`proposal`), nothing written, exit 3.
+#                     Prints `decision D-<n>`; `decisions export failed: <why>` after it when the export failed.
 # Reads the working tree; writes only DECISIONS.md, the record (apply), the brief
-# (propose), the reservations (next) and the event. Usage: sh checks/decisions.sh propose [--all] | apply [<file>] [--no-commit] | next [--try <try>] | section <file> | record
+# (propose), the reservations (next) and the event. Usage: sh checks/decisions.sh propose [--all] | apply [<file>] [--no-commit] | next [--try <try>] | section <file> | record | add <step> [--replaces <D-m>] "<what>" "<why>" <ids>…
 # serves: both (0.26.10.28.4, M9)
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd); . "$HERE/lib.sh"   # 0.26.10.28.4 (9.3 R4): the lock, lib.sh beside this file
 IFS='
 '
-usage() { echo "ViD decisions: usage — sh checks/decisions.sh propose [--all] | apply [<file>] [--no-commit] | next [--try <try>] | section <file> | record" >&2; exit 2; }
+usage() { echo "ViD decisions: usage — sh checks/decisions.sh propose [--all] | apply [<file>] [--no-commit] | next [--try <try>] | section <file> | record | add <step> [--replaces <D-m>] \"<what>\" \"<why>\" <ids>…" >&2; exit 2; }
 refuse() { echo "ViD decisions: refused — $*" >&2; exit 1; }
 [ $# -ge 1 ] || usage
 CMD=$1; shift
@@ -177,6 +190,16 @@ inv_read() {
   return 0
 }
 
+# record's and add's holds (FP-P3 R7.4: moved out of record, unchanged). lawheld, FB-7 D2: the law files changed and not staged, or
+# untracked, which the commit's hook would refuse (its rule 2a, the same two reads): a draft being written in the folder, which is no
+# refusal of the decisions
+lawheld() { git rev-parse -q --verify HEAD:checks > /dev/null 2>&1 || return 0; set -- checks design DESIGN-BRIEF.md
+  for _f in $(grep -v '^#' checks/lawfiles 2>/dev/null | awk 'NF { print $1 }'); do set -- "$@" "$_f"; done
+  { git diff --name-only -- "$@"; git ls-files --others --exclude-standard -- checks/ design/; } 2>/dev/null | sort -u | paste -sd ' ' -; }
+# and, the commit refused, the spec files that differ from HEAD: a half-written one a court refuses, or one saved with Windows line
+# endings, which git calls no change where they are pinned, so an .md is compared as it is
+specheld() { { git status --porcelain -- $(specfiles) | cut -c4-; for _f in $(specfiles); do case $_f in *.md) [ ! -f "$_f" ] || [ "$(git hash-object --no-filters -- "$_f")" = "$(git rev-parse -q --verify "HEAD:$_f")" ] || echo "$_f" ;; esac; done; } 2>/dev/null | sort -u | paste -sd ' ' -; }
+
 case "$CMD" in
   propose)
     ALL=no; [ "${1:-}" = --all ] && ALL=yes
@@ -241,14 +264,6 @@ case "$CMD" in
     # one <key> <lines file> <what>: the lines numbered and appended, one commit of DECISIONS.md alone; its event and its line;
     # refused for now, nothing recorded and tried again next time, while other changes are staged or DECISIONS.md holds changes HEAD
     # does not, so the commit holds DECISIONS.md alone and only these lines
-    # FB-7 D2: or while the commit's hook would refuse it for law files changed and not staged, or untracked (its rule 2a, the same two
-    # reads): a draft being written in the folder, which is no refusal of the decisions
-    lawheld() { git rev-parse -q --verify HEAD:checks > /dev/null 2>&1 || return 0; set -- checks design DESIGN-BRIEF.md
-      for _f in $(grep -v '^#' checks/lawfiles 2>/dev/null | awk 'NF { print $1 }'); do set -- "$@" "$_f"; done
-      { git diff --name-only -- "$@"; git ls-files --others --exclude-standard -- checks/ design/; } 2>/dev/null | sort -u | paste -sd ' ' -; }
-    # and, the commit refused, the spec files that differ from HEAD: a half-written one a court refuses, or one saved with Windows line
-    # endings, which git calls no change where they are pinned, so an .md is compared as it is
-    specheld() { { git status --porcelain -- $(specfiles) | cut -c4-; for _f in $(specfiles); do case $_f in *.md) [ ! -f "$_f" ] || [ "$(git hash-object --no-filters -- "$_f")" = "$(git rev-parse -q --verify "HEAD:$_f")" ] || echo "$_f" ;; esac; done; } 2>/dev/null | sort -u | paste -sd ' ' -; }
     one() { _o=$(git diff --cached --name-only 2>/dev/null | grep -vxF DECISIONS.md || true)
       if [ -n "$_o" ] || ! git diff --quiet HEAD -- DECISIONS.md 2>/dev/null; then echo "decisions unread $1: $( [ -n "$_o" ] && echo "other changes are staged ($(printf '%s' "$_o" | paste -sd ' ' -))" || echo 'DECISIONS.md holds changes HEAD does not')"; return 0; fi
       _o=$(lawheld); if [ -n "$_o" ]; then echo "decisions unread $1: $_o hold changes HEAD does not"; return 0; fi
@@ -294,6 +309,52 @@ case "$CMD" in
       if [ -s "$TMPD/ln" ]; then one "deploy=$_id" "$TMPD/ln" "deploy report $_id"; else ev "decisions-recorded deploy=$_id n=0"; fi; done
     # the export at once, so a grade asked after this round reads these lines
     if [ -n "$CM" ] && ! manual; then sh "$HERE/github.sh" spec-export > "$TMPD/x" 2>&1 || { echo "decisions export failed: $(tail -n 1 "$TMPD/x")"; }; fi
+    exit 0 ;;
+  add)   # FP-P3 R7.4: ViD's technical decision on a readiness finding, one commit of DECISIONS.md alone (header)
+    [ $# -ge 4 ] || usage
+    AS=$1; shift; REP=''
+    if [ "$1" = --replaces ]; then [ $# -ge 5 ] || usage; REP=$2; shift 2
+      case "$REP" in D-[0-9]*) case "$REP" in *[!0-9D-]*|D-*-*) usage ;; esac ;; *) usage ;; esac; fi
+    AW=$1; AY=$2; shift 2; [ $# -ge 1 ] || usage
+    [ -n "$AW" ] && [ -n "$AY" ] || refuse 'a decision needs its words and its why'
+    [ -f .vid/RUN-STATE.md ] || refuse 'add runs at the top of ViD'"'"'s repository (no .vid/RUN-STATE.md)'
+    # every id a row of the inventory at HEAD (any kind: its first field, or the second on a kind's line), each once, in the order given
+    git show HEAD:INVENTORY.md > "$TMPD/hi" 2>/dev/null || : > "$TMPD/hi"; git show HEAD:ARCHITECTURE.md > "$TMPD/ha" 2>/dev/null || : > "$TMPD/ha"
+    sed -n '/^```vid-inventory/,/^```$/p' "$TMPD/hi" | sed '1d;$d' | awk -F'|' '{ k = $1; gsub(/^[ \t]+|[ \t]+$/, "", k)
+      if (k ~ /^(rule|difference|exception|suppression|hostility|seam)$/) { k = $2; gsub(/^[ \t]+|[ \t]+$/, "", k) } if (k ~ /^[A-Z]+-[0-9]+$/) print k }' | sort -u > "$TMPD/iids"
+    : > "$TMPD/aids"; for _i in "$@"; do grep -qxF -- "$_i" "$TMPD/aids" || printf '%s\n' "$_i" >> "$TMPD/aids"; done
+    _o=$(grep -vxF -f "$TMPD/iids" "$TMPD/aids" | paste -sd ' ' -)
+    [ -z "$_o" ] || refuse "not a row of the inventory at HEAD: $_o — a readiness decision names the step's rows"
+    [ -z "$REP" ] || grep -qE "^- \*\*$REP\*\*( |\$)" DECISIONS.md || refuse "DECISIONS.md holds no line $REP to replace"
+    # the step's modules, as record's items() reads them (backticks stripped, dots as slashes)
+    plan_block | awk -F'|' -v s="$AS" 'function nm(x) { gsub(/^[ \t`]+|[ \t`]+$/, "", x); gsub(/\./, "/", x); sub(/\/+$/, "", x); return x }
+      { h = $1; gsub(/^[ \t]+|[ \t]+$/, "", h); split(h, w, /[ \t]+/); if (w[1] != "step" || w[2] != s) next; f = 1
+        for (k = 2; k <= NF; k++) { x = $k; gsub(/^[ \t]+|[ \t]+$/, "", x); if (x ~ /^modules:/) { n = split(substr(x, 9), a, /[ ,\t]+/); for (i = 1; i <= n; i++) if (a[i] != "") print nm(a[i]) } } }
+      END { exit !f }' > "$TMPD/smods" || refuse "$AS is no step of the plan in .vid/RUN-STATE.md"
+    # the label: the ids the hook joins on (labels.sh at HEAD), else the step's modules it joins on; never scope: project
+    label_items "$TMPD/hi" "$TMPD/ha" > "$TMPD/hj"
+    _lab=$(awk 'FILENAME == ARGV[1] { J[$0] = 1; next } ($0 in J) && !s[$0]++' "$TMPD/hj" "$TMPD/aids" | paste -sd , - | sed 's/,/, /g')
+    [ -n "$_lab" ] || _lab=$(awk 'FILENAME == ARGV[1] { J[$0] = 1; next } ($0 in J) && !s[$0]++' "$TMPD/hj" "$TMPD/smods" | paste -sd , - | sed 's/,/, /g')
+    [ -n "$_lab" ] || refuse "no label: none of $(paste -sd ' ' "$TMPD/aids") nor step $AS's modules is an item the commit hook joins on"
+    # waits, as record waits: a draft of land.sh not settled, or a fresh analysis's proposal; exit 3, nothing written
+    for _d in $(ls .vid/decide/drafts 2>/dev/null | grep -E '^[0-9]+$' | sort -n); do _x=.vid/decide/drafts/$_d
+      [ -f "$_x/base" ] && [ ! -f "$_x/landed" ] && [ ! -f "$_x/declined" ] && [ ! -f "$_x/replaced" ] || continue; echo "decisions wait draft=$_d"; exit 3; done
+    if [ -f .vid/next/proposal/target ] && [ "$(head -n 1 .vid/next/proposal/target)" = "$(git rev-parse -q --verify HEAD 2>/dev/null)" ]; then echo 'decisions wait proposal'; exit 3; fi
+    # the commit holds DECISIONS.md alone and only this change
+    _o=$(git diff --cached --name-only 2>/dev/null | grep -vxF DECISIONS.md || true)
+    [ -z "$_o" ] || refuse "other changes are staged ($(printf '%s' "$_o" | paste -sd ' ' -)); the decision is its own commit"
+    git diff --quiet HEAD -- DECISIONS.md 2>/dev/null || refuse 'DECISIONS.md holds changes HEAD does not'
+    _o=$(lawheld); [ -z "$_o" ] || refuse "$_o hold changes HEAD does not; the commit's hook would refuse the decision"
+    _w=$(printf '%s' "$AW" | tr '|\n' '/ '); _y=$(printf '%s' "$AY" | tr '|\n' '/ '); _ids=$(paste -sd , "$TMPD/aids" | sed 's/,/, /g')
+    ID=$(sh "$HERE/decisions.sh" next) || refuse 'no decision number could be reserved'
+    [ -z "$(tail -c 1 DECISIONS.md)" ] || echo >> DECISIONS.md
+    printf -- '- **%s** %s (%s) | why: %s | enforced: readiness %s | applies-to: %s | origin: vid\n' "$ID" "$_w" "$_ids" "$_y" "$AS" "$_lab" >> DECISIONS.md
+    if [ -n "$REP" ]; then sh "$HERE/incorporate.sh" mark "$REP" "$ID" > "$TMPD/mk" 2>&1 || { git checkout -q HEAD -- DECISIONS.md; refuse "the mark on $REP was refused: $(tail -n 1 "$TMPD/mk")"; }; fi
+    git add DECISIONS.md
+    if ! printf 'decisions: ViD'"'"'s technical decision %s for step %s (readiness)\n\nREQs: none\nDecisions: %s — %s (origin: vid, enforced: readiness %s)%s\nSeams: none\n' "$ID" "$AS" "$ID" "$_w" "$AS" "${REP:+; $REP replaced by $ID}" | git commit -q -F - -- DECISIONS.md > "$TMPD/co" 2>&1; then
+      git checkout -q HEAD -- DECISIONS.md; refuse "the commit was refused: $(grep -m 1 '^ViD ' "$TMPD/co" || head -n 1 "$TMPD/co")"; fi
+    echo "decision $ID"
+    if ! manual; then sh "$HERE/github.sh" spec-export > "$TMPD/x" 2>&1 || echo "decisions export failed: $(tail -n 1 "$TMPD/x")"; fi
     exit 0 ;;
   apply) ;;
   *) usage ;;

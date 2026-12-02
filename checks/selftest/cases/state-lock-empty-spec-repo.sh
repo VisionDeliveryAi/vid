@@ -39,5 +39,5 @@ X=$(awk '$1 == "export" { v = $2 } END { print v }' .vid/tw/log); M1=$(git --git
 [ "$M1" = "$X" ] || fail "the spec repository's main is not the logged export"
 [ "$(git --git-dir="$SR" rev-parse "$M1^")" = "$M0" ] || fail 'the first export is not a fast-forward of the placeholder main'
 [ "$(git --git-dir="$SR" rev-parse "$M1:PRD.md")" = "$(git rev-parse HEAD:PRD.md)" ] || fail "the export's tree does not hold PRD.md as HEAD does"
-git --git-dir="$SR" ls-tree -r --name-only "$M1" > "$T/tr"; while read -r f; do case $f in PRD.md|DECISIONS.md|BASELINE.md|ARCHITECTURE.md|GRADING-CHECKLIST.md|TEST-DIFFERENCES.md|design/*) ;; *) fail "the export's tree holds $f, no export's path" ;; esac; done < "$T/tr"
+git --git-dir="$SR" ls-tree -r --name-only "$M1" > "$T/tr"; while read -r f; do case $f in PRD.md|DECISIONS.md|BASELINE.md|ARCHITECTURE.md|GRADING-CHECKLIST.md|INVENTORY.md|STAGES.md|TEST-DIFFERENCES.md|design/*) ;; *) fail "the export's tree holds $f, no export's path" ;; esac; done < "$T/tr"
 echo 'state-lock-empty-spec-repo: ok'

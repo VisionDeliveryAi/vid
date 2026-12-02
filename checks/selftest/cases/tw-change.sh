@@ -6,8 +6,8 @@
 # `amend 3` and `new step S06`, no row in both; S06 withdrawn (its rows to S07), then S05 renamed — `withdraw 4` with
 # the withdrawing change, the issue closed with a comment naming it, not the newer one, `withdrawn` logged, and S07's
 # ticket new; tw-close refuses a ticket due does not owe, the merged skeleton's and an open one's (F20); rows added to the started S02 — `amend 2`; an
-# amended row in an open ticket — `amend 2`, its earlier results named as not counting; a changed decision — every open
-# ticket quoting it amended at the new export, which its header names; an amended row of a closed ticket — `new step
+# amended row in an open ticket — `amend 2`, its earlier results for that row named as not counting; a changed decision — every
+# open ticket quoting it owes a note (FP-P3 R3), and amended at the owner's word it is re-pointed at the new export, which its header names; an amended row of a closed ticket — `new step
 # S03`, holding that row alone; a row a ruling reached in an open ticket — that ticket amended with the changed
 # requirement quoted; one in no open ticket — into the next ticket TW writes, or `new reached`, a ticket of its own; a
 # later ruling on a row already listed (REQ-001 reworded) sends it out again, that ruling's requirement quoted. A
@@ -69,11 +69,11 @@ chg rows 'ROW-002 joins S02' step:S02 'S02 holds the limit'; due; owes 'amend 2'
 # an amended row in an open ticket
 sed 's/one digest a day, holding only jobs/one digest each morning, holding only jobs/' INVENTORY.md > "$T/i" && cat "$T/i" > INVENTORY.md; g commit -qam 'ROW-001 amended'
 tw_ratify 'Yes, ROW-001 amended' || fail 'the amended row was not ratified'; due; owes 'amend 2'; ! grep -q 'amend 3' "$T/due" || fail 'an untouched ticket is owed an amendment'
-amend 2; grep -q 'one digest each morning' "$TW_F" && grep -rq 'Earlier results for its changed rows do not count' "$T/gh/issues/2/comments" || fail "the amended row's ticket is not re-pointed"
+amend 2; grep -q 'one digest each morning' "$TW_F" && grep -rq 'Earlier results for ROW-001 do not count; the others stand.' "$T/gh/issues/2/comments" || fail "the amended row's ticket is not re-pointed"
 # a changed decision re-points every open ticket quoting it, at the new export
 sed 's/the mail provider is the one the owner named/the mail provider is the one the owner chose/' DECISIONS.md > "$T/d" && cat "$T/d" > DECISIONS.md
 awk 'BEGIN { for (i = 1; i <= 700; i++) printf "- **D-%d** every page keeps one plain wording for the same thing, so readers learn it once and trust it after that | why: a large decision set | enforced: convention\n", 100 + i }' >> DECISIONS.md; g commit -qam 'D-001, and decisions enough for parts'
-due; owes 'amend 2'; owes 'amend 3'; amend 3; E=$(git -C "$T/gh/repos/owner%code-spec/remote.git" rev-parse refs/heads/main)
+due; owes 'note 2'; owes 'note 3'; amend 3; E=$(git -C "$T/gh/repos/owner%code-spec/remote.git" rev-parse refs/heads/main)
 grep -qx -- "- export: $E" "$TW_F" && grep -q 'the owner chose' "$TW_F" && grep -q "^- amended: at the spec export $E" "$TW_F" || fail '#3 is not re-pointed at the new export'
 amend 2; tw_post amend "$S7" || fail "#$S7 could not be amended"
 # an amended row of a closed ticket goes out again; a closed ticket is never amended

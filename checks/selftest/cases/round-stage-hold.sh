@@ -19,6 +19,7 @@ ev() { grep -c '^refused phase=admission by=stage ' .vid/metrics-events || true;
 sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=33'; sh "$CHECKS/github.sh" lock-take t > "$T/out" 2>&1 || fail 'no lock'
 awk '{ print } /^stage: 0$/ { print "held-after: 0" }' .vid/RUN-STATE.md > "$T/rs" && cat "$T/rs" > .vid/RUN-STATE.md; grep -qx 'held-after: 0' .vid/RUN-STATE.md || fail 'no held-after line'
 # the hold: the three stage-1 steps refused for their stage
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; for s in S02 S03 S04; do ok "^refused start $s: .*holds rows outside stages"; done; no '^published'; E1=$(ev); [ "$E1" -ge 3 ] || fail "$E1 stage refusals, not 3"
 rd next; [ "$(ev)" = "$E1" ] || fail 'an unchanged round tried a refused step again'; no '^refused start'
 # main moves: the round's own tw-sync logs it, and no step refused for its stage is tried again

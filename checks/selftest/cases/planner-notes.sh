@@ -8,7 +8,9 @@
 # a plan with neither. v0.26.10.12.3.2 (R7): a step whose needs lines name exactly its
 # builds-on is noted, in any order; one naming a further step, one line naming less, and one building on nothing are not;
 # `check` stays clean. R8: rows 10 places after the last step they need are noted, one note per step, the latest of
-# several steps counting and a `-` line counting as the block's first step; rows 9 places after are not. R9: a step of 41 rows, a journey counted once, is noted; one of 40 is not.
+# several steps counting and a `-` line counting as the block's first step; rows 9 places after are not. R9, as FP-P3 R8 has it:
+# a step of 41 rows, a journey counted once, is noted over 15, and one of 40 (planner-size.sh holds the line at 15 and 5). FP-P3
+# R8: the toy's S05, one row and not started, is noted under 5; started, it is not, and the page says "none".
 # R10: `prereq`, with no PLAN.md too, and the page name BASELINE.md's ## Stack and ARCHITECTURE.md's vid-hosting block, each
 # missing and each empty; with both they name nothing; a gap leaves `check` and `ratify` as they were. Env: CHECKS.
 set -eu
@@ -21,18 +23,20 @@ fresh() { cd "$T"; rm -rf toy; pt_toy "$T/toy"; printf '## Stack\n\n- one web fr
 pl() { sh "$CHECKS/planner.sh" "$@" > "$T/out" 2>&1; }
 notes() { pl page || fail 'page failed'; sed -n '/^## Notes$/,/^## /p' .vid/plan/PLAN-PAGE.md | grep '^- ' || true; }
 AH="- stage 2: 1 step can start, by its links, before an earlier stage's last step is done: S05 (wave 3); admission's stage rule holds a step of stage 2 until stage 1 has its candidate"
-fresh; [ "$(notes)" = "$AH" ] || fail "the toy's notes are not the one ahead-of-order note: $(notes)"
+U5='- S05: 1 rows, under 5; fold it into a neighbour unless its needs forbid'   # FP-P3 R8
+fresh; [ "$(notes)" = "$(printf '%s\n%s' "$AH" "$U5")" ] || fail "the toy's notes are not the one ahead-of-order note: $(notes)"
 # ROW-005 into S03, which builds on S01 alone
 pt_rs 's/^\(step S02 .*\)ROW-005 /\1/'; pt_rs 's/^\(step S03 .*rows: \)/\1ROW-005 /'
 JN='- ROW-005 in S03 does not build on S02 (REQ-001, INV-001)'
-[ "$(notes)" = "$(printf '%s\n%s' "$AH" "$JN")" ] || fail "the journey note is not as expected: $(notes)"
+[ "$(notes)" = "$(printf '%s\n%s\n%s' "$AH" "$JN" "$U5")" ] || fail "the journey note is not as expected: $(notes)"
 pt_check; [ "$PT_RC" -eq 0 ] && grep -q '^planner: clean' "$T/out" || fail 'a note flags the plan'
 grep -qE 'does not build on S02|can start' "$T/out" && fail 'check prints a note'
 pt_record; printf 'none\n' > "$T/none"; pl review --in "$T/none"; pl page; pl ratify --words 'yes, with the notes' || fail 'ratify is refused with both notes standing'
 pl ratified || fail 'ratified fails with both notes standing'
 pt_rs 's/^\(step S03 .*\)$/\1 | fakes: S02/'; notes | grep -qxF -- '- ROW-005 in S03 does not build on S02 (REQ-001, INV-001; only a dashed link)' || fail 'the dashed link is not said'
-# a plan with neither: S05 waits for S04
-fresh; pt_rs 's/^\(step S05 .*builds-on: \)S02/\1S04/'; [ "$(notes)" = '- none' ] || fail "a plan with no note does not say none: $(notes)"
+# a plan with neither: S05 waits for S04; started (FP-P3 R8), it is not noted under 5 either
+fresh; pt_rs 's/^\(step S05 .*builds-on: \)S02/\1S04/'; [ "$(notes)" = "$U5" ] || fail "a plan with neither note holds another: $(notes)"
+printf 'step-start step=S05 plan=0 at=2026-11-30T09:00:00Z\n' >> .vid/metrics-events; [ "$(notes)" = '- none' ] || fail "a plan with no note does not say none: $(notes)"
 # R7: S05's needs repeat its builds-on; S04's name a further step, then the same two in another order
 fresh; pt_rs 's/^needs ROW-017 | -$/needs ROW-017 | S02/'; pt_rs 's/^\(needs ROW-002 .*\) | -$/\1 | S01 S02 S03/'
 notes | grep -qxF -- '- S05: every needs line repeats its builds-on (S02); read its rows one by one' || fail "S05's copied needs are not noted: $(notes)"
@@ -51,9 +55,9 @@ notes | grep -qxF -- '- S11: 1 rows sit 10 or more steps after the last step the
 # R9: S05 gets 40 rows more, ROW-017 among its 41; then ROW-004 (a journey of three transitions) for ROW-017, still 41
 fresh; i=101; while [ $i -le 140 ]; do echo "rule | RULE-$i | a rule | sites: every page | 1 | owed: spec-only — ticket | origin: REQ-002"; i=$((i + 1)); done > "$T/r"
 sed "/^rule | RULE-005 /r $T/r" INVENTORY.md > I.x && cat I.x > INVENTORY.md; rm I.x; pt_rs 's/^\(step S05 .*rows: ROW-017\) /\1 RULE-101..RULE-140 /'
-notes | grep -qxF -- '- S05: 41 rows, over 40; the aim is about 30' || fail "a 41-row step is not noted: $(notes)"
-pt_rs 's/^\(step S01 .*\)ROW-004 /\1/; s/^\(step S05 .*rows: \)ROW-017/\1ROW-004/'; notes | grep -qxF -- '- S05: 41 rows, over 40; the aim is about 30' || fail "a journey is not counted once: $(notes)"
-pt_rs 's/^\(step S05 .*rows: \)ROW-004 /\1/'; notes | grep -q 'over 40' && fail "a 40-row step is noted: $(notes)"
+notes | grep -qxF -- '- S05: 41 rows, over 15; the aim is near 10' || fail "a 41-row step is not noted: $(notes)"
+pt_rs 's/^\(step S01 .*\)ROW-004 /\1/; s/^\(step S05 .*rows: \)ROW-017/\1ROW-004/'; notes | grep -qxF -- '- S05: 41 rows, over 15; the aim is near 10' || fail "a journey is not counted once: $(notes)"
+pt_rs 's/^\(step S05 .*rows: \)ROW-004 /\1/'; notes | grep -qxF -- '- S05: 40 rows, over 15; the aim is near 10' || fail "a 40-row step is not noted over 15: $(notes)"
 # R10
 SG="the stack: BASELINE.md's \`## Stack\` section is missing or empty; the skeleton ticket quotes it"; HG="the hosting: ARCHITECTURE.md's \`vid-hosting\` block is missing or empty; the skeleton ticket quotes it"
 pq() { PQ=$(sh "$CHECKS/planner.sh" prereq 2>&1) || fail "prereq did not exit 0: $PQ"; }

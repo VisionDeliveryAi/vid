@@ -2,7 +2,7 @@
 # Purpose: selftest case — a ticket just published owes nothing, and an amendment says what it changes (FB-7 C4). On TW's toy with the
 # skeleton's rows planned ROW-004 ROW-003: the skeleton's rows landed, its step's fresh ticket lists them in the plan's order and
 # `writer.sh due` owes nothing right after it is published (an amendment, with nothing changed, before). With S02's ticket open, a rule
-# row newly accepted and then a decision the ticket quotes: the amendment's comment says `Rows to run again: RULE-001 added; none left
+# row newly accepted and then a decision the ticket quotes (a note owed, FP-P3 R3, the amendment made at the owner's word): its comment says `Rows to run again: RULE-001 added; none left
 # out.` beside the rows it holds; the row failing and another decision: `none added; RULE-001 left out.`; a third decision, the
 # list the same: no such line. Env: CHECKS.
 set -eu
@@ -24,7 +24,7 @@ due; [ ! -s "$T/due" ] || fail "a ticket just published owes, with nothing chang
 N1=$TW_N; tw_close "$N1"; tw_hand 'row ROW-003 accepted'; tw_hand 'row ROW-004 accepted'; due
 # an amendment says which rows to run again came and went
 tw_start S02 || fail 'S02 was refused'; tw_post step S02 || fail "S02's ticket failed"; N2=$TW_N
-dec() { printf -- '- **D-%s** S02 shows the saved state in one line | why: short | enforced: convention\n' "$1" >> DECISIONS.md; g commit -qam "D-$1"; due; grep -qx "amend $N2" "$T/due" || fail "the decision D-$1 owes #$N2 no amendment: $(paste -sd ';' "$T/due")"; tw_post amend "$N2" || fail "#$N2 could not be amended"; said "$N2" > "$T/sd"; }
+dec() { printf -- '- **D-%s** S02 shows the saved state in one line | why: short | enforced: convention\n' "$1" >> DECISIONS.md; g commit -qam "D-$1"; due; grep -qx "note $N2" "$T/due" || fail "the decision D-$1 owes #$N2 no note: $(paste -sd ';' "$T/due")"; tw_post amend "$N2" || fail "#$N2 could not be amended"; said "$N2" > "$T/sd"; }
 tw_hand 'row RULE-001 accepted'; dec 005
 grep -qxF 'Rows to run again: RULE-001 added; none left out.' "$T/sd" || fail "the amendment does not say the row to run again it adds: $(cat "$T/sd")"
 tw_hand 'row RULE-001 failing'; dec 006

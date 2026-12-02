@@ -19,6 +19,7 @@ With no `agents:` line, `/vid:vid-devagent` asks once, recommending the conversa
 - Docker, running.
 - git.
 - A ViD project in ticket mode whose run is going: `/vid:vid-run` publishes the tickets and decides on what this side returns.
+- The work folder on the machine's own disk, outside any synced folder: a push from a synced folder can fail. On Windows, DevAgent runs inside WSL, not through `wsl.exe` calls from Windows: a run that one such call starts ends with it.
 - A work folder outside that project, holding a job note. The note's head is `key: value` lines: `repo:` (owner/name), `labels-prefix:`, `work:` (the work folder), `time-limit:` (the loop's seconds), `agent-time-limit:` (one agent's seconds), `agent-turn-limit:` (one agent's turns), `agents:` (`conversation` or `command`) and, if another model is wanted, `model:`. The head of `dev-manager/dm.sh` describes each.
 
 **Where its deploys end.** DevAgent deploys staging and production to the project's chosen host, the one its hosting names: its deployer (`devagent/agents/deployer.md`) sets the host up through the host's own command-line tool, which you log in yourself, and `deployer/deploy.sh` deploys there. The rehearsal is a sealed copy on this machine. Local copies of staging and production, with `deploy: local` in the job note, are for a test alone. A hosted deploy also needs `curl`.

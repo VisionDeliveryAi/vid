@@ -24,6 +24,7 @@ edits() { grep -c "^gh issue edit $RN " "$T/gh/log" || true; }
 cp .vid/plan/setup "$T/setup"; printf 'setup-answered key=github-mode value="manual" words="the toy" at=2026-11-03T09:01:00Z\n' >> .vid/plan/setup
 sh "$GS" registry-sync > "$T/out" 2>&1 || fail 'registry-sync failed in GitHub manual'; ! grep -q 'issue create' "$T/gh/writes" && ! grep -q '^registry ' .vid/tw/log || fail 'a registry issue was made in GitHub manual'; cp "$T/setup" .vid/plan/setup
 # one round makes it: its label, its body, its log line; the skeleton is published as before
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; ok '^published '; RN=$(sed -n 's/^registry \([0-9][0-9]*\) at=.*/\1/p' .vid/tw/log); [ -n "$RN" ] || fail 'no registry line in the log'
 [ "$(sed -n 's/^registry \([0-9][0-9]*\) at=.*/\1/p' .vid/tw/log | grep -c .)" = 1 ] || fail 'the registry is logged twice'
 ! grep -q "^published $RN " .vid/tw/log || fail 'the registry issue is logged published'

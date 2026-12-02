@@ -6,7 +6,7 @@
 # each once (a grader the rule parts, the line up to ' | why:', the mark included), and the check says ok. The ticket
 # writer's: S02's open ticket (#2) quotes D-005, which bears on one of its rows, and D-007; D-006, labelled for a row of
 # another step, replaces part of D-005. Nothing is owed until D-005 gains its mark; then, the spec exported as every
-# changed spec is, writer.sh due owes amend 2, and the amendment's Decisions quote D-005 with its mark, then D-006, then
+# changed spec is, writer.sh due owes note 2 (FP-P3 R3: no row changed); amended at the owner's word, the ticket's Decisions quote D-005 with its mark, then D-006, then
 # D-007, each once. A chain: D-402 is marked by D-404 and D-006 by D-008, neither joining the rows on its own; each brief
 # (the grader's rule text included) and the ticket quote it once, right after the line it replaces. Env: CHECKS.
 set -eu
@@ -72,7 +72,7 @@ sed 's#^\(- \*\*D-005\*\* a job read from two feeds is merged by its title alone
 sed 's#^\(- \*\*D-006\*\* a job read from two feeds is merged by its title and its employer\) | why:#\1 | replaced-by: D-008 | why:#' DECISIONS.md > D.x && cat D.x > DECISIONS.md && rm D.x
 g commit -qam 'D-005 and D-006 marked'
 sh "$GS" spec-export > /dev/null 2>&1; sh "$GS" tw-sync > /dev/null 2>&1
-sh "$W" due > "$T/due" 2>&1 || fail 'due failed'; grep -qx 'amend 2' "$T/due" || fail 'a newly marked line quoted by an open ticket owes no amendment'
+sh "$W" due > "$T/due" 2>&1 || fail 'due failed'; grep -qx 'note 2' "$T/due" || fail 'a newly marked line quoted by an open ticket owes no note (FP-P3 R3)'
 tw_post amend 2 || fail 'the amendment was refused'
 sec "$TW_F" Decisions > "$T/d1"
 o=$(ids "$T/d1" | tr ' ' '\n' | grep -E '^D-00[567]$' | tr '\n' ' '); [ "$o" = 'D-005 D-006 D-007 ' ] || fail "the ticket does not quote D-005, then D-006, then D-007, once each: $o"

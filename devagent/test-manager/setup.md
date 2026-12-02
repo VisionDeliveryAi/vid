@@ -30,6 +30,7 @@ never only because the cases grew (v0.26.10.28.2, R5).
    the outside services the rows name, and which need a fake in the tests.
 2. **Choose how the tests run:** in containers, or directly on the machine. The harness rules apply either way:
    - nothing is installed or fetched when a run starts;
+   - nothing binds a fixed host port, so two environments can run at once (FP-P4 §3);
    - each service is ready before what uses it, with a readiness check, never a fixed sleep, and nothing waits for a
      service it does not use;
    - the product is one thing, started the way it will be previewed, and the tests reach it from outside, never as a
@@ -44,6 +45,11 @@ never only because the cases grew (v0.26.10.28.2, R5).
    again when the product first starts, when the environment can run more than one. Otherwise one environment.
    - **Measure:** the heaviest selection there is, once, in one environment: peak memory, the engine's total memory,
      what other work uses now, the median case seconds.
+   - **On the red run** (FP-P4 §3): when your job note gives a red report's command, word for word, because its selection is
+     the one you would measure, the measure rides on it. Start that run with `run.sh start` as given, read the memory while it
+     runs as you would in a measuring run of your own, write `measured:` from it, and hand back once it has ended, with its
+     folder. You run no measuring run of your own. Any other selection, or a measure due for another reason (a run killed for
+     memory or lost, a change of machine), is measured as above.
    - **Pick:** how many environments fit, at most 3, keeping 2 GB of memory free. `environments:` is this work folder's; the machine's own cap,
      `max-environments:` (v0.26.10.28.2, R1), is whoever runs the dev side's to set, and a setup pass never raises it.
    - **Prove,** only when that is 2 or 3: the measured selection twice at once, overlapping, one per environment. Both
@@ -126,3 +132,5 @@ measure, pick and prove figures, or the reason for one environment; the question
 ## Return
 
 The record's path and at most 10 lines: the choice, the engines, the environments, and anything left to ask, a line each with its default.
+Hand back only once every run you started has ended, waited on with `run.sh wait`; a run you give up on, stop with `run.sh stop`.
+Your hand-back never says you wait on work of your own (FP-P4 §5).

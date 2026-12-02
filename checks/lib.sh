@@ -1,6 +1,6 @@
 #!/bin/sh
 # Purpose: the ticket side's shared helpers (0.26.10.28.4, 9.3 R3, R4, M3, M4), each once: put, the settings reader, the plan-block reader, the
-# row-range expander, date to seconds, the timestamp, the answers not given by the owner (0.26.10.29.5, DP-1 R4), the event writer and the lock. Each of the 13 ticket scripts, and decisions.sh, loads it from
+# row-range expander, date to seconds, the timestamp, the answers not given by the owner (0.26.10.29.5, DP-1 R4), the event writer, the lock, the scratch copy's list (FP-P2 F-052) and the stopped landing's recovery (FP-P2 OW-5). Each of the 13 ticket scripts, and decisions.sh, loads it from
 # beside itself, `. "$HERE/lib.sh"`, after setting HERE; loaded, it defines these, sets one trap (mustread's, below) and runs nothing else. plan.sh
 # and develop's own scripts keep their own.
 # serves: tickets
@@ -9,6 +9,18 @@
 mvr() { _mn=1; until mv -f "$1" "$2"; do [ "$_mn" -lt 5 ] || return 1; _mn=$((_mn + 1)); sleep 1; done; }
 # put <file>: stdin into a dot file beside it, then renamed in through mvr, so a record is replaced whole and never emptied first (0.26.10.28.1, F3)
 put() { _p=$(dirname "$1")/.put.$$.$(basename "$1"); cat > "$_p" && mvr "$_p" "$1"; }
+# vid_scratch <dest> [<one more name pattern>] (FP-P2 F-052): .vid/ copied into <dest>/.vid for a dry run's or a re-plan check's scratch repository,
+# by the one list of what such a copy leaves out: code, spec.git, results, shares (every share bundle, which no dry run reads), landing (a
+# stopped landing's mark), replaced (the records a restore kept aside) and the live locks (*.lock, *.lock.steal). The pattern given leaves
+# out its names too (replan.sh's second copy, .proposal.*). Run at the project's top level
+vid_scratch() { mkdir -p "$1/.vid" || return 1; for _se in .vid/* .vid/.[!.]*; do [ -e "$_se" ] || continue
+  case ${_se#.vid/} in code|spec.git|results|shares|landing|replaced|*.lock|*.lock.steal) continue ;; esac
+  if [ -n "${2:-}" ]; then case ${_se#.vid/} in $2) continue ;; esac; fi; cp -R "$_se" "$1/.vid/" || return 1; done; }
+# landing_recover (FP-P2 OW-5): one file test, .vid/landing/ in the folder it runs in; only when it exists, land.sh recover beside this file,
+# which rolls back a landing stopped from outside (or leaves a running one); a failed recovery ends the entry with its line. Called at the
+# top of the named entries alone (connect.sh start, round.sh, queue.sh answer, github.sh tw-hand, next-move.sh call, land.sh <n> and
+# draft), never on this file's loading, so never part way through a command, inside a git hook or under the watcher
+landing_recover() { [ -d .vid/landing ] || return 0; sh "$HERE/land.sh" recover || exit 1; }
 # skey <key>: .vid/tw/settings' value of `<key>:`, its trailing space trimmed; twkey, the same
 skey() { sed -n "s/^$1:[[:space:]]*//p" .vid/tw/settings 2>/dev/null | head -n 1 | sed 's/[[:space:]]*$//'; }
 twkey() { skey "$1"; }
@@ -50,10 +62,26 @@ folderis() { manual && [ "$(skey layout)" = one ] && [ -s .vid/round/folder ] &&
     $1 == "X" && NF == 5 && B[$3] == $2 && ++N[$4, $5] == n { E[$5] = 1 }
     function sig(c,   i, s) { s = ""; for (i = 1; i <= n; i++) s = s " " I[c, F[i]]; return s }
     END { for (c in E) if (c in K) OK[sig(c)] = 1; r = ""; for (i = 1; i <= k; i++) if (sig(O[i]) in OK) r = r " " O[i]; print (r == "" ? "none" : "is" r) }'; }
+# FP-P1 F-43: fownd, after ViD's own publish into this folder (the log's newest spec-published line for it, not by=hand), the folder read
+# against that export itself, each of its files by name and id, one missing counted, before holds is taken: while it differs, one
+# `differs` line, never --applied: its pull request open in the read (.vid/round/read), not merged yet; else the files that differ.
+# Returns 1, saying nothing, with no such publish or with the folder equal to it. The export's names are read raw (-z), as the folder's
+# read holds them, never in git's quoted form
+fownd() { _ol=$(sed -n '/^spec-published /{s/ words=".*//;p;}' .vid/tw/log 2>/dev/null | awk -v p="path=$_fp" '{ for (i = 2; i <= NF; i++) if ($i == p) l = $0 } END { print l }')
+  case $_ol in ''|*' by=hand'*) return 1 ;; esac
+  _oe=$(printf '%s\n' "$_ol" | sed -n 's/.* export=\([0-9a-f]*\) .*/\1/p'); _op=$(printf '%s\n' "$_ol" | sed -n 's/^spec-published pr=\([0-9]*\) .*/\1/p')
+  _og=.vid/spec.git; [ -d "$_og" ] || _og=$(git rev-parse --git-dir); _ox=$(git --git-dir="$_og" rev-parse -q --verify "$_oe^{commit}" 2>/dev/null) || return 1
+  _od=$(git --git-dir="$_og" ls-tree -r -z "$_ox" | tr '\000' '\n' | awk -F'\t' 'FILENAME == ARGV[1] { if (FNR > 1) F[$2] = $1; next } { split($1, m, " "); if (F[$2] != m[3]) print $2 }' .vid/round/folder - | paste -sd , - | sed 's/,/, /g')
+  [ -n "$_od" ] || return 1
+  if [ -n "$_op" ] && awk -F'\t' -v p="$_op" '$1 == "open" && $2 == p { f = 1 } END { exit !f }' .vid/round/read 2>/dev/null; then
+    printf 'differs\t%s on main: pull request #%s (export %s) is not merged yet\n' "$_fp" "$_op" "$_oe"
+  else printf "differs\t%s on main: %s: changed since ViD's publish of export %s\n" "$_fp" "$_od" "$_oe"; fi; }
 # foldersay [<commit>]: what folderis says, in words, `<holds|differs|is|none|absent> TAB <words>`, the folder first: holds, the commit (the
 # applied one when not given) is of them, or is a take-over commit (kept under refs/vid/applied/) made on one of them; differs, it is not; is, no commit to compare with
+# (FP-P1 F-43: fownd first, so after ViD's own publish a folder not equal to it is never offered --applied)
 foldersay() { _fc=${1-$(applied)}; _fr=$(folderis "$_fc"); _fp=$(folderpath); [ -z "$_fc" ] || _fc=$(git rev-parse -q --verify "$_fc^{commit}" 2>/dev/null) || _fc=''
-  case $_fr in '') return 0 ;;
+  [ -n "$_fr" ] || return 0; ! fownd || return 0
+  case $_fr in
     none) printf "none\t%s on main holds no one commit's spec: its files are of more than one commit, or changed there\n" "$_fp"; return 0 ;;
     absent) printf 'absent\t%s is not on main, or holds no PRD.md there: if the team reads the spec in another folder, sh checks/planner.sh setup spec-path <folder> --words "<their words>" names it\n' "$_fp"; return 0 ;; esac
   _fr=${_fr#is }; _fn=$(printf %.12s "$_fr"); _fw="the spec of $_fn"; [ "${_fr##* }" = "$_fr" ] || _fw="the spec of $_fn (the newest of $(echo "$_fr" | wc -w | tr -d ' ') commits with the same files, the oldest $(printf %.12s "${_fr##* }"))"
@@ -106,6 +134,11 @@ blkl() { printf '%s\n' "$1" | awk -v px="$2" "$BLKL"'{ print blkl($0, px) }'; }
 ASKF='function askd(h,   c, n, i, y, k) { n = split(h, c, "\001"); AK = ""; AKD = 0; k = 0
     for (i = 1; i <= n; i++) { y = c[i]; if (y !~ /^vid: decide [0-9a-f]/) continue; sub(/(\\r|\r|[ \t])*$/, "", y); sub(/^vid: decide /, "", y); if (y ~ /^[0-9a-f]+$/ && length(y) >= 7 && length(y) <= 40) { AK = y; k = i } }
     if (AK == "") return 0; for (i = k + 1; i <= n; i++) if (index(c[i], "vid: decision " AK) == 1) AKD = 1; return 1 }'
+# QUESF (FP-P3 R6): the awk function isq(<a comment's first line, as the read holds it>), 1 when the comment is a question, the one test of
+# it: after leading spaces and the marks #, *, _ and >, the line begins `Question` or `Questions`, in any case, and then anything but a
+# letter; or two capitals, a colon, a space and `question`, in any case. A line beginning `RM: ` (ViD's answer) is never one. Prepended to
+# an awk program; watch.sh reads this line from the lib.sh beside it, so it stays one line with no single quote
+QUESF='function isq(x,   y) { if (x ~ /^RM: /) return 0; y = x; sub(/^[ \t#*_>]+/, "", y); if (y ~ /^RM: /) return 0; if (tolower(y) ~ /^questions?([^a-z]|$)/) return 1; return (y ~ /^[A-Z][A-Z]: / && tolower(substr(y, 5)) ~ /^question/) ? 1 : 0 }'
 # askall_ <read> (GM-4 E1, FB-5 B1.4, GitHub manual): the newest ask of each place a ticket is asked at, `<n> TAB <its commit, as it is asked> TAB <- or
 # the pull request> TAB <1 answered, or 0> TAB <- or its head>`: the issue of a published ticket not withdrawn, and each pull request whose
 # ticket line is such a ticket, an open one, or a merged one this read is the first to show (in neither unit-merges nor merged-prs) or that

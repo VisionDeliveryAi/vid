@@ -6,11 +6,21 @@
 # kept by the connect at the call's start), the log (.vid/tw/log), the plan's steps and the setup's teams as the planner reads them
 # (planner.sh steps and teams, GM-4 F10), STAGES.md's release names, the accepted records (.vid/decide/accepted-at and merges, the
 # landings' resets in rulings, the handed record's rows) and the call's lines (next.sh triggers), kept in .vid/next/lines. It judges
-# and sorts nothing: what stands in sections 1 to 4 is queue.sh's, and it counts nothing the call's lines count.
+# and sorts nothing: what stands in sections 1 to 4 is queue.sh's, and it counts nothing the call's lines count. The asks of the call's
+# lines (FP-P1 F-34 panel), in GitHub manual alone: each `context ask` line an entry of `asks` ({what, command}), each `context
+# unit-ask` line one of `pieceAsks`; shown, never held: no queue item, no answer. GitHub auto writes both empty.
 #   write [<lines file>]   the list, written whole by a rename; the lines .vid/next/lines by default, none kept is no lines; prints
 #                      `list .vid/face/list.json`. No lock, no sync. A sort that cannot be read is refused, the list as it was; a
-#                      plan that cannot be read keeps the plan and the teams last written, says so under the counts, exit 1
+#                      plan that cannot be read keeps the plan and the teams last written, says so under the counts, exit 1.
+#                      GitHub manual (FP-P1 F-45): beside the list, the team's copy .vid/face/team-plan.md by a rename and its
+#                      page .vid/pages/team-plan.html (page.sh); a plan that cannot be read leaves both as they were
 #   text [<lines file>]    GitHub manual: the plan and each team as text, a step a line
+# The team's copy (FP-P1 F-45, GitHub manual alone): Markdown drawn in make's one pass from the values that fill the list's plan and
+# teams, for the team (github.sh team-plan writes it to the branch vid-plan): a head (the title, a `Drawn at <time>.` line, the
+# third), then the plan and each team in the panel's order, headings and labelled lines (`- who: <value>`), no table, so a value
+# holding `|` stands as it is. Every field of the plan and the teams is there in its shown form, but a team's kind (it places the
+# section) and the owner's alone, left out: a `Since your last call:` note and the release words of the sort (`plan.releases[].words`).
+# ViD's own words in it never address the owner; values are written as they stand.
 #   board                  (EW-4.7, ENGINEERS-WATCH) the watch board's body, printed, for github.sh board-sync; read only, in both modes
 # The plan and the teams (GitHub manual's, as the plan page was). A step is on one card, in its lane's team and its release; a step
 # of a lane no team holds, and a ticket of a step the plan no longer holds, each in a section of its own after the teams. Accepted:
@@ -72,13 +82,33 @@ inputs() { NOP=''
   awk -F'\t' '$1 == "PUB" && $6 != "" { print $2 "\t" $6 }' "$T/f" | while IFS="$TAB" read -r n c; do printf 'PE\t%s\t%s\n' "$n" "$(epoch "$c")"; done > "$T/pe"; cat "$T/pe" >> "$T/f"
   printf 'CFG\trepo\t%s\nCFG\tpx\t%s\nCFG\tnow\t%s\n' "$(skey repo)" "$(skey labels-prefix)" "$(date -u +%s)" >> "$T/f"; }
 
-# make <lines file>: $T/head (the sort's part of the list, one line), $T/board (the plan, then the teams, a line each) and $T/text
+# make <lines file>: $T/head (the sort's part of the list, one line), $T/board (the plan, then the teams, a line each), $T/text
+# and, in GitHub manual with the plan read, $T/tp (the team's copy)
 make() {
   [ -f .vid/tw/settings ] || ref 'this is no ticket-mode project: there is no .vid/tw/settings here'
   if ! sh "$HERE/queue.sh" sorted > "$T/sorted" 2> "$T/err"; then sed 's/^/    /' "$T/err" >&2; ref 'the sort could not be read (queue.sh sorted); the list is as it was'; fi
-  inputs "$1"; : > "$T/text"
-  awk -F'\t' -v HD="$T/head" -v BD="$T/board" -v TX="$T/text" "$BLKL"'
+  inputs "$1"; : > "$T/text"; rm -f "$T/tp"
+  awk -F'\t' -v HD="$T/head" -v BD="$T/board" -v TX="$T/text" -v TP="$T/tp" "$BLKL"'
     function js(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); gsub(/\t/, " ", s); gsub(/[\001-\037]/, "", s); return "\"" s "\"" }
+    # FP-P1 F-45, the team copy: mdv a value as it stands (no tab, no control character), mdl a labelled line added, mdb a heading
+    # and its lines, mdk a link (its words alone with no address), mdc a card
+    function mdv(s) { gsub(/\t/, " ", s); gsub(/[\001-\037]/, "", s); return s }
+    function mdl(f, k, v) { return f (f == "" ? "" : "\n") "- " k ": " v }
+    function mdb(h, f) { print "\n" h (f == "" ? "" : "\n\n" f) > TP }
+    function mdk(w, u) { return u == "" ? w : "[" w "](" u ")" }
+    function mdc(s,   f, i, x, u, a) {
+      f = ""; if (FLAG[s] != "") f = mdl(f, "flag", FLAG[s]); f = mdl(f, "state", SAY[ST[s]])
+      f = mdl(f, "ticket", MAIN[s] == "" ? "none" : mdk("#" MAIN[s], REPO == "" ? "" : "https://github.com/" REPO "/issues/" MAIN[s]))
+      f = mdl(f, "pieces", DN[s] " of " PC[s] " done"); if (WHO[s] != "") f = mdl(f, "who", mdv(WHO[s]))
+      f = mdl(mdl(f, "pull requests ready", RDY[s]), "pull requests in draft", DRF[s])
+      x = ""; for (i = 1; i <= NPL[s]; i++) x = x (i > 1 ? ", " : "") mdk("#" PLN[s, i], REPO == "" ? "" : "https://github.com/" REPO "/pull/" PLN[s, i]) (PLD[s, i] ? " draft" : "")
+      f = mdl(f, "pull requests", x == "" ? "none" : x)
+      if (day(WHEN[s]) != "") f = mdl(f, "sent", day(WHEN[s])); f = mdl(f, "days since sent", DAYS[s])
+      x = ""; for (i = 1; i <= NON[s]; i++) x = x (i > 1 ? "; " : "") mdv(SNM[ON[s, i]]); f = mdl(f, "builds on", x == "" ? "nothing that is not accepted" : x)
+      f = mdl(f, "holds up", pl(HU[s] + 0, "later step"))
+      u = split(TIDS[s], a, " "); x = ""; for (i = 1; i <= u; i++) x = x (i > 1 ? " " : ": ") a[i]; f = mdl(f, "tests", NT[s] + 0 x)
+      for (i = 1; i <= NN[s]; i++) if (index(NOTE[s, i], "Since your last call:") != 1) f = mdl(f, "note", mdv(NOTE[s, i]))
+      mdb("**" mdv(SID[s]) " · " mdv(SNM[s]) "**", f) }
     function pl(n, w) { return n " " w (n == 1 ? "" : "s") }
     function add(a, x) { return a == "" ? x : a "," x }
     function list(a, n,   i, s) { s = ""; for (i = 1; i <= n; i++) s = s (i == 1 ? "" : i == n ? " and " : ", ") a[i]; return s }
@@ -183,6 +213,9 @@ make() {
       else if (t == "counted") CTD[$3, $4] = 1
       else if (t == "unread") UX[++nux] = $3 ($4 == "" || $4 == "-" ? "" : " " $4) ": " $5
       else if (t == "context" && $3 == "report") RPX[++nrp] = $5   # FB-3 A2
+      # FP-P1 F-34 panel: the asks the call printed, shown and never held (no item, no answer)
+      else if (t == "context" && $3 == "ask") { x = $4; sub(/^#/, "", x); ASKW[++nask] = "Ticket #" x " asks ViD to decide whether its work is done, at commit " $5 "."; ASKC[nask] = $6 }
+      else if (t == "context" && $3 == "unit-ask") { x = $4; sub(/^#/, "", x); PASK[++npask] = "Pull request #" x " asks for a decision at " $6 ": " $7 }
       else if (t == "tiers") { for (i = 3; i <= NF; i++) { split($i, kv, "="); TIER[kv[1]] = kv[2] } }
       else if (t == "move" && $3 == "team-change") { s = $4; sub(/^#/, "", s); split(s, a, " "); TC[++ntc] = a[1] SUBSEP a[2] }
       next }
@@ -232,6 +265,7 @@ make() {
         ng = 0; split("", GS); for (i = 1; i <= ns; i++) { g = gs(SO[i]); if (!(g in GS)) { GS[g] = 1; GL[++ng] = g } }
         for (i = 1; i < ng; i++) for (j = i + 1; j <= ng; j++) if (GL[j] != -1 && (GL[i] == -1 || GL[j] < GL[i])) { x = GL[i]; GL[i] = GL[j]; GL[j] = x }
         print "5. The plan: " pl(ng, "release") ", " pl(ns + 0, "step") ", " pl(ntm, "team") > TX
+        print "# " mdv(TITLE) ": the plan by team\n\nDrawn at " NOWT ".\n\nViD rewrites this file at the owner\047s calls, from its records: nothing in it is to be edited here.\n\n## The plan\n\n- in all: " pl(ng, "release") ", " pl(ns + 0, "step") ", " pl(ntm, "team") > TP
         plan = "{\"releases\":["
         for (gi = 1; gi <= ng; gi++) { g = GL[gi]; split("", CC); nn = 0; fl = ""; nfl = 0; bs = ""; box = ""
           for (i = 1; i <= ns; i++) { s = SO[i]; if (gs(s) != g) continue; nn++; CC[ST[s]]++; if (ST[s] == "nobody" && FLAG[s] != "") { fl = fl (fl == "" ? "" : ", ") FLAG[s]; nfl++ } if (BLK[s] && ST[s] != "accepted") bs = bs (bs == "" ? "" : "; ") SNM[s]
@@ -246,12 +280,18 @@ make() {
           st = ""; if (CC["nobody"]) st = CC["nobody"] " sent and nobody has " (CC["nobody"] == 1 ? "it" : "them") (nfl ? "; " fl (nfl == 1 ? " waits" : " wait") " on nothing" : "") "."
           if (bs != "") st = st (st == "" ? "" : " ") "Blocked: " bs "."
           plan = plan (gi > 1 ? "," : "") "{\"n\":" g ",\"name\":" js(gn(g)) ",\"accepted\":" CC["accepted"] + 0 ",\"steps\":[" box "],\"say\":" js(say) ",\"stuck\":" js(st) ",\"words\":" js(g in RW ? RW[g] : "") "}"
-          print rname(g) ": " CC["accepted"] + 0 " of " pl(nn, "step") " accepted." (say == "" || say == "All accepted." ? "" : " " say) (st == "" ? "" : " " st) (g in RW ? " " RW[g] : "") > TX }
+          print rname(g) ": " CC["accepted"] + 0 " of " pl(nn, "step") " accepted." (say == "" || say == "All accepted." ? "" : " " say) (st == "" ? "" : " " st) (g in RW ? " " RW[g] : "") > TX
+          # the team copy: the release, then a block a step; the release words (RW) are the owner'"'"'s alone
+          mf = mdl("", "accepted", CC["accepted"] + 0 " of " pl(nn, "step")); if (say != "") mf = mdl(mf, "where it stands", mdv(say)); if (st != "") mf = mdl(mf, "stuck", mdv(st)); mdb("### " mdv(rname(g)), mf)
+          for (i = 1; i <= ns; i++) { s = SO[i]; if (gs(s) != g) continue; mf = mdl(mdl("", "state", SAY[ST[s]]), "pieces done", FILL[s] "%"); if (FLAG[s] != "") mf = mdl(mf, "flag", FLAG[s]); mdb("#### " mdv(s) " · " mdv(SNM[s]), mf) } }
         plan = plan "],\"hold\":{\"open\":" open + 0 ",\"others\":" others + 0 ",\"built\":" built + 0 ",\"rows\":["
+        mf = mdl(mdl(mdl("", "steps not accepted", open + 0), "other steps not accepted", others + 0), "of those, building on the steps below", built + 0); if (!nhr) mf = mdl(mf, "steps that hold the rest up", "none"); mdb("### What holds the rest up", mf)
         if (nhr) print "What holds the rest up: " pl(nhr, "step") "; " pl(open, "step") " not accepted, and " built + 0 " of the other " others + 0 " build on " (nhr == 1 ? "it" : "them") "." > TX
         for (i = 1; i <= nhr; i++) { s = HR[i]
           plan = plan (i > 1 ? "," : "") "{\"flag\":" js(FLAG[s]) ",\"id\":" js(s) ",\"name\":" js(SNM[s]) ",\"who\":" js(WHO[s]) ",\"done\":" DN[s] ",\"pieces\":" PC[s] ",\"state\":" js(ST[s]) ",\"days\":" DAYS[s] ",\"by\":" HU[s] + 0 "}"
-          print FLAG[s] ". " SNM[s] " (" s "): " (WHO[s] != "" ? WHO[s] : ST[s] == "unsent" ? "not sent yet" : ST[s] == "nobody" ? "nobody has it, " pl(DAYS[s], "day") : SW[ST[s]]) (PC[s] ? ", " DN[s] " of " pl(PC[s], "piece") " done" : "") "; " HU[s] + 0 " build on it" > TX }
+          print FLAG[s] ". " SNM[s] " (" s "): " (WHO[s] != "" ? WHO[s] : ST[s] == "unsent" ? "not sent yet" : ST[s] == "nobody" ? "nobody has it, " pl(DAYS[s], "day") : SW[ST[s]]) (PC[s] ? ", " DN[s] " of " pl(PC[s], "piece") " done" : "") "; " HU[s] + 0 " build on it" > TX
+          mf = ""; if (WHO[s] != "") mf = mdl(mf, "who", mdv(WHO[s])); mf = mdl(mdl(mdl(mdl(mf, "pieces", DN[s] " of " PC[s] " done"), "state", SAY[ST[s]]), "days since sent", DAYS[s]), "steps that build on it", HU[s] + 0)
+          mdb("#### " FLAG[s] " · " mdv(s) " · " mdv(SNM[s]), mf) }
         plan = plan "]}}"
         # the teams, each its releases, each the tracks of the team; a lane no team holds, then a ticket of no step, after
         teams = ""; for (i = 1; i <= ns; i++) STT[SO[i]] = (SL[SO[i]] in LT) ? LT[SL[SO[i]]] : ""
@@ -260,13 +300,16 @@ make() {
           if (ti > ntm && !nn) continue
           tn = (ti <= ntm ? nm(tm) : ti == ntm + 1 ? "Lanes no team of the setup holds" : "Tickets of no step in the plan"); tw = (ti == ntm + 2 ? pl(nn, "ticket") : tally(A, nn)); rel = ""
           print ++sec + 5 ". " (ti <= ntm ? "Team " : "") tn ": " tw > TX
-          if (ti == ntm + 2) { cs = ""; for (i = 1; i <= nn; i++) { cs = add(cs, card(A[i])); tline(A[i]) } rel = "{\"n\":-1,\"name\":\"\",\"words\":\"\",\"tracks\":[{\"name\":\"\",\"cards\":[" cs "]}]}" }
+          mf = ""; if (ti <= ntm && TAR[tm] != "-" && TAR[tm] != "") mf = mdl(mf, "area", mdv(TAR[tm])); mdb("## " mdv((ti <= ntm ? "Team " : "") tn), mdl(mf, "in all", mdv(tw)))
+          if (ti == ntm + 2) { cs = ""; for (i = 1; i <= nn; i++) { cs = add(cs, card(A[i])); tline(A[i]); mdc(A[i]) } rel = "{\"n\":-1,\"name\":\"\",\"words\":\"\",\"tracks\":[{\"name\":\"\",\"cards\":[" cs "]}]}" }
           else for (gi = 1; gi <= ng; gi++) { g = GL[gi]; split("", G_); n = 0; for (i = 1; i <= nn; i++) if (gs(A[i]) == g) G_[++n] = A[i]
             if (!n) continue
-            print "  " rname(g) ": " tally(G_, n) > TX; trk = ""; nlg = 0; split("", LG)
+            print "  " rname(g) ": " tally(G_, n) > TX; trk = ""; nlg = 0; split("", LG); mdb("### " mdv(rname(g)), mdl("", "in all", mdv(tally(G_, n))))
             if (ti <= ntm) { nlg = NL[tm]; for (j = 1; j <= nlg; j++) LO_[j] = LS[tm, j] } else for (i = 1; i <= n; i++) if (!(SL[G_[i]] in LG)) { LG[SL[G_[i]]] = 1; LO_[++nlg] = SL[G_[i]] }
-            for (j = 1; j <= nlg; j++) { cs = ""; for (i = 1; i <= n; i++) if (SL[G_[i]] == LO_[j]) { cs = add(cs, card(G_[i])); tline(G_[i]) }
-              trk = add(trk, "{\"name\":" js(ti > ntm ? "lane " LO_[j] : NL[tm] == 1 ? nm(tm) : nm(tm) ", track " j) ",\"cards\":[" cs "]}") }
+            for (j = 1; j <= nlg; j++) { cs = ""; tkn_ = (ti > ntm ? "lane " LO_[j] : NL[tm] == 1 ? nm(tm) : nm(tm) ", track " j); k2_ = 0; for (i = 1; i <= n; i++) if (SL[G_[i]] == LO_[j]) k2_++
+              mdb("#### " mdv(tkn_), k2_ ? "" : mdl("", "steps", "none"))
+              for (i = 1; i <= n; i++) if (SL[G_[i]] == LO_[j]) { cs = add(cs, card(G_[i])); tline(G_[i]); mdc(G_[i]) }
+              trk = add(trk, "{\"name\":" js(tkn_) ",\"cards\":[" cs "]}") }
             rel = add(rel, "{\"n\":" g ",\"name\":" js(gn(g)) ",\"words\":" js(tally(G_, n)) ",\"tracks\":[" trk "]}") }
           teams = add(teams, "{\"name\":" js(tn) ",\"kind\":" js(ti > ntm ? "other" : "team") ",\"area\":" js(ti > ntm || TAR[tm] == "-" ? "" : TAR[tm]) ",\"words\":" js(tw) ",\"releases\":[" rel "]}") }
         teams = "[" teams "]" }
@@ -292,7 +335,8 @@ make() {
       if (nrp) { x = ""; for (i = 1; i <= nrp; i++) x = x (i > 1 ? "; " : "") RPX[i]; cnt = add(cnt, "{\"n\":" nrp ",\"words\":" js("of the team\047s report branches left out, and nothing of them counted: " x) "}") }
       if (NOPLAN) cnt = add(cnt, "{\"n\":1,\"words\":\"plan could not be read: the plan and the teams are as last worked out\"}")
       print "{\"format\":1,\"written\":" js(NOWT) ",\"title\":" js(TITLE) ",\"state\":" js(STATE == "" ? "none" : STATE) ",\"sortedAt\":" js(SAT) ",\"unsorted\":" nun + 0 "," > HD
-      print "\"todo\":[" todo "],\"waiting\":[" wait "],\"changed\":[" chg "]," > HD
+      ask = ""; for (i = 1; i <= nask; i++) ask = add(ask, "{\"what\":" js(ASKW[i]) ",\"command\":" js(ASKC[i]) "}"); pask = ""; for (i = 1; i <= npask; i++) pask = add(pask, js(PASK[i]))
+      print "\"todo\":[" todo "],\"waiting\":[" wait "],\"changed\":[" chg "],\"asks\":[" ask "],\"pieceAsks\":[" pask "]," > HD
       print "\"rest\":{\"vid\":[" R["vid"] "],\"later\":[" R["later"] "],\"team\":[" R["team"] "],\"suggested\":[" R["suggested"] "],\"leftOut\":[" R["left-out"] "],\"holds\":[" hold "],\"counts\":[" cnt "]}," > HD
     }' "$T/f"
   # a plan that could not be read: the plan and the teams last written stand
@@ -355,7 +399,12 @@ LN=${2:-.vid/next/lines}
 case "${1:-}" in
   board) [ $# -eq 1 ] || die 'usage — sh checks/next-page.sh board'; board ;;   # EW-4.7
   write) [ $# -le 2 ] || die 'usage — sh checks/next-page.sh write|text [<lines file>]'; [ $# -lt 2 ] || [ -f "$2" ] || ref "no lines file at $2"
-    make "$LN"; mkdir -p .vid/face || ref 'cannot write .vid/face'; cat "$T/head" "$T/board" | put "$LJ" || ref "$LJ could not be written"; echo "list $LJ"; [ -z "$NOP" ] || exit 1 ;;
+    make "$LN"; mkdir -p .vid/face || ref 'cannot write .vid/face'
+    # FP-P1 F-45: the team's copy and its page, made before anything is written; none in GitHub auto, or from a plan not read
+    [ ! -f "$T/tp" ] || sh "$HERE/page.sh" "$T/tp" --out "$T/tp.html" > /dev/null || ref 'the page of the team'"'"'s copy could not be made (page.sh)'
+    cat "$T/head" "$T/board" | put "$LJ" || ref "$LJ could not be written"
+    if [ -f "$T/tp" ]; then { put .vid/face/team-plan.md < "$T/tp" && mkdir -p .vid/pages && put .vid/pages/team-plan.html < "$T/tp.html"; } || ref 'the team'"'"'s copy could not be written'; fi
+    echo "list $LJ"; [ -z "$NOP" ] || exit 1 ;;
   text) [ $# -le 2 ] || die 'usage — sh checks/next-page.sh write|text [<lines file>]'; [ $# -lt 2 ] || [ -f "$2" ] || ref "no lines file at $2"
     manual || ref 'the plan and the teams are GitHub manual'"'"'s (lib.sh manual)'
     make "$LN"; [ -z "$NOP" ] || exit 1; cat "$T/text" ;;

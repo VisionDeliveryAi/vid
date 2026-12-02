@@ -1,5 +1,5 @@
 #!/bin/sh
-# Purpose: selftest case — github.sh's allow-list and its login rule (v0.26.10.9 spec R19, R24; §5 github-allow-list; GM-4 K13: spec-stamp's read of the stamp file; PD §2.4: registry-sync's read of the registry issue's comments; EC-8.4: gh pr merge, accept's on the hub alone).
+# Purpose: selftest case — github.sh's allow-list and its login rule (v0.26.10.9 spec R19, R24; §5 github-allow-list; GM-4 K13: spec-stamp's read of the stamp file; PD §2.4: registry-sync's read of the registry issue's comments; EC-8.4: gh pr merge, accept's on the hub alone; FP-P1 F-45: team-plan's four requests, under TPLAN alone).
 # Read: every gh call in checks/github.sh goes through ghc, each one's subcommand is on the list (0.26.10.28.1, the first
 # ticket mode's calls removed with it: gh auth status, repo view, label create, issue create|edit|view|list|comment|
 # close, pr view|list|comment, repo create (v0.26.10.12.3 R2), api for milestones and an issue comment's edit
@@ -28,6 +28,8 @@ OK="$OK"'|api user|api "users/\$WHO"|api "orgs/\$SOWN/memberships/\$LOGIN"|api "
 OK="$OK"'|issue reopen|pr create'
 # FB-1 B1: pr close, spec-publish's alone, for an older folder pull request it replaces, under SPUB as pr create is
 OK="$OK"'|pr close'
+# FP-P1 F-42: pr edit, spec-publish's alone, a reused folder pull request given this publish's title and body, under SPUB as pr create is
+OK="$OK"'|pr edit'
 # GM-4 K13: spec-stamp's one read, a GET of the stamp file on the code repository's main, under STAMPREAD, which the file sets empty first
 OK="$OK"'|api "repos/\$REPO/contents/\$SPF\?ref=\$SMN"'
 # FB-3 B1: the publish's read of the folder's names and ids, a GET of a tree, under SPUB
@@ -47,6 +49,9 @@ grep -q "^STAMPREAD=''; SPF=''; SMN=''" "$GS" || fail 'STAMPREAD is not set empt
 # PD §2.4: registry-sync's read of the registry issue's comments, whole (--paginate), a GET with no field, under REGREAD, which the file sets empty first
 OK="$OK"'|api "repos/\$REPO/issues/\$RN/comments"'
 grep -q "^REGREAD=''" "$GS" && grep -q '\[ "\${REGREAD:-}" = yes \] && \[ -z "\$_fl" \] && \[ -z "\$_in" \] && { \[ -z "\$_m" \] || \[ "\$_m" = GET \]; }' "$GS" || fail "an issue's comments are not limited to registry-sync's read, a GET, under REGREAD set empty first"
+# FP-P3 R4: the round read's page read of an item's comments at the list's cap, whole (--paginate), a GET with no field, under PAGEREAD, which the file sets empty first
+OK="$OK"'|api "repos/\$REPO/issues/\$AN/comments"'
+grep -q "^PAGEREAD=''" "$GS" && grep -q '\[ "\${PAGEREAD:-}" = yes \] && \[ -z "\$_fl" \] && \[ -z "\$_in" \] && { \[ -z "\$_m" \] || \[ "\$_m" = GET \]; }' "$GS" || fail "an issue's comments are not limited to the round read's page read, a GET, under PAGEREAD set empty first"
 grep -q '"repos/\$REPO/contents/"\*) \[ "\${STAMPREAD:-}" = yes \]' "$GS" || fail "the code repository's contents are not limited to spec-stamp's read"
 grep -q "^REPO=''; SHARE=''; .*SPUB=''" "$GS" || fail 'SPUB is not set empty before any call'
 # EC-6.3 (ECOSYSTEM): the hub's two listing GETs and the read of a hub pull request's comments, each under its switch, which the file
@@ -56,8 +61,33 @@ grep -q "^HUBLIST=''; HUBFETCH=''; HUBREAD=''; HUBPOST=''; ECOPUB=''; ECOACC=''"
 # EC-8.4: gh pr merge, accept's merge on the hub alone (hub-merge), inside the hub's allow-list under ECOACC
 OK="$OK"'|pr merge'
 grep -q "'pr merge') \[ \"\${ECOACC:-}\" = yes \]" "$GS" && ! grep -v '^[[:space:]]*#' "$GS" | grep 'ghc pr merge' | grep -qv -- '--repo "\$HUB" --merge --match-head-commit' || fail 'gh pr merge is not limited to the hub, under ECOACC, at a head'
+# FP-P1 F-44: the read's pull requests asking the owner's review, one pr list call, allowed on the code repository alone
+grep -q "'pr list') case \" \$\* \" in \*' review-requested:@me '\*) \[ -n \"\$REPO\" \] && \[ \"\${3:-}\" = -R \] && \[ \"\${4:-}\" = \"\$REPO\" \] || gref" "$GS" &&
+  [ "$(grep -v '^[[:space:]]*#' "$GS" | grep -c 'ghc pr list .*review-requested:@me')" = 1 ] && grep -q "ghc pr list -R \"\$REPO\" --state open --search 'review-requested:@me' " "$GS" || fail "the review read is not one pr list call allowed on the code repository alone"
 grep -q "'pr create') \[ \"\${SPUB:-}\" = yes \] || gref" "$GS" || fail 'gh pr create is not limited to spec-publish'
+# FP-P1 F-45 (§14 design 4): team-plan's requests, under TPLAN, which the file sets empty first: the GET of heads/vid-plan, POSTs of
+# git/trees and git/commits, a POST of git/refs whose body names refs/heads/vid-plan alone and an unforced PATCH of heads/vid-plan; each
+# allowed under TPLAN alone, and a PATCH of another ref, a ref POST of another name, a forced PATCH and a blob, refused. ghc run alone
+OK="$OK"'|api "repos/\$REPO/git/ref/heads/vid-plan"'
+grep -q "^REPO=''; SHARE=''; .*TPLAN=''" "$GS" || fail 'TPLAN is not set empty before any call'
+{ sed -n '/^gref() {/p' "$GS"; sed -n '/^ghc() {/,/^}/p' "$GS"; } > "$T/ghc.sh"; mkdir -p "$T/sb"; printf '#!/bin/sh\nexit 0\n' > "$T/sb/gh"; chmod +x "$T/sb/gh"
+X40=0123456789abcdef0123456789abcdef01234567
+printf '{"ref":"refs/heads/vid-plan","sha":"%s"}\n' "$X40" > "$T/rok"; printf '{"ref":"refs/heads/main","sha":"%s"}\n' "$X40" > "$T/rmain"
+printf '{"sha":"%s","force":false}\n' "$X40" > "$T/pok"; printf '{"sha":"%s","force":true}\n' "$X40" > "$T/pforce"; printf '{"tree":[]}\n' > "$T/tj"
+# tpg <switches> <gh api arguments, a space apart>: 0 when ghc lets the call through
+tpg() { _sw=$1; shift; ( PATH="$T/sb:$PATH"; REPO=owner/code; SHARE=''; RECREAD=''; SPUB=''; TPLAN=''; eval "$_sw"; . "$T/ghc.sh"; IFS=' '; set -- api $*; ghc "$@" ) > /dev/null 2>&1; }
+for x in "repos/owner/code/git/ref/heads/vid-plan --jq .object.sha" "-X POST repos/owner/code/git/trees --input $T/tj --jq .sha" "-X POST repos/owner/code/git/commits --input $T/tj --jq .sha" \
+  "-X POST repos/owner/code/git/refs --input $T/rok --jq .ref" "-X PATCH repos/owner/code/git/refs/heads/vid-plan --input $T/pok --jq .ref"; do
+  tpg TPLAN=yes "$x" || fail "team-plan's request was refused: gh api $x"; done
+for x in "repos/owner/code/git/ref/heads/vid-plan --jq .object.sha" "-X PATCH repos/owner/code/git/refs/heads/vid-plan --input $T/pok --jq .ref"; do
+  if tpg : "$x"; then fail "team-plan's request was let through outside team-plan: gh api $x"; fi
+  if tpg SPUB=yes "$x"; then fail "team-plan's request was let through in spec-publish: gh api $x"; fi; done
+for x in "-X PATCH repos/owner/code/git/refs/heads/main --input $T/pok --jq .ref" "-X POST repos/owner/code/git/refs --input $T/rmain --jq .ref" \
+  "-X PATCH repos/owner/code/git/refs/heads/vid-plan --input $T/pforce --jq .ref" "-X POST repos/owner/code/git/blobs --input $T/tj --jq .sha" \
+  "repos/owner/code/git/ref/heads/main --jq .object.sha" "-X DELETE repos/owner/code/git/refs/heads/vid-plan"; do
+  if tpg TPLAN=yes "$x"; then fail "team-plan was let through: gh api $x"; fi; done
 grep -q "'pr close') \[ \"\${SPUB:-}\" = yes \] || gref" "$GS" || fail 'gh pr close is not limited to spec-publish'
+grep -q "'pr edit') \[ \"\${SPUB:-}\" = yes \] || gref" "$GS" || fail 'gh pr edit is not limited to spec-publish'
 grep -v '^[[:space:]]*#' "$GS" | grep -oE 'ghc [a-z"-][^ ]* [^ ]*' | sed 's/^ghc //' | awk '{ print $1 " " $2 }' | sort -u > "$T/calls"
 [ -s "$T/calls" ] || fail 'no ghc call found — the case reads nothing'
 while IFS= read -r c; do printf '%s\n' "$c" | grep -qxE "$OK" || fail "a gh call off the list: ghc $c"; done < "$T/calls"

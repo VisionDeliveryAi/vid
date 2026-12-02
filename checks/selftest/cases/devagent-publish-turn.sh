@@ -46,6 +46,7 @@ B
   setl "s/^open-tickets:.*/open-tickets: $2/"; printf "$3" >> .vid/tw/settings; rd step; RN=$(sed -n 's/^registry \([0-9][0-9]*\) at=.*/\1/p' .vid/tw/log); [ -n "$RN" ] || fail 'no registry issue'; }
 # three DevAgents, open-tickets: 3: one step each; lane c-2 held by none, refused once, judged again on a registry change
 six one 3 'devagent: A | lanes: a-1 a-2 | stage | engineer: e-a\ndevagent: B | lanes: b-1 b-2 | engineer: e-b\ndevagent: C | lanes: c-1 | engineer: e-c\n'
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 for x in a b c; do say "$RN" "vid: devagent $x | engineer: e-$x"; done; rd next; [ "$(pub)" = 'S01 S02 S06 S08' ] || fail "published in turn: $(pub), not S02 S06 S08"
 ok '^refused start S09: no DevAgent holds lane c-2'; ! grep -q 'step=S09 ' .vid/tw/log || fail 'a step of a lane held by none was published'
 rd next; no '^refused start S09'; no '^published'; rd step; no '^nothing-left'
@@ -54,6 +55,7 @@ tw_hand 'fix ROW-003 | ROW-003: ROW-003 in chromium | close #9 of S01: req-9-p1c
 [ "$(grep -c '^published .* kind=step ' .vid/tw/log)" = 3 ] || fail 'a new step went out at the limit'
 # one live, two not declared: the live one takes its two and the others wait, work left; declared, the two holding none first
 six two 2 'devagent: A | lanes: a-1 a-2 | stage | engineer: e-a\ndevagent: B | lanes: b-1 b-2 | engineer: e-b\ndevagent: C | lanes: c-1 c-2 | engineer: e-c\n'
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 say "$RN" 'vid: devagent a | engineer: e-a'; rd next; [ "$(pub)" = 'S01 S02 S03' ] || fail "the live one did not take its two alone: $(pub)"; rd step; no '^nothing-left'
 for x in b c; do say "$RN" "vid: devagent $x | engineer: e-$x"; done; setl 's/^open-tickets:.*/open-tickets: 4/'; rd next; [ "$(pub)" = 'S01 S02 S03 S06 S08' ] || fail "the two holding none were not served first: $(pub)"
 setl 's/^open-tickets:.*/open-tickets: 1/'; rd step; ok '^flag open-tickets 1 3: only 1 tickets may be open at once, for 3 DevAgents'; rd step; no '^flag open-tickets'
@@ -61,5 +63,6 @@ setl 's/^open-tickets:.*/open-tickets: 1/'; rd step; ok '^flag open-tickets 1 3:
 T=$T0/three; mkdir -p "$T"; tw_toy "$T/toy"; pt_rs 's/ | lane: devagent//'; sh "$CHECKS/plan.sh" change other 'no lanes named' --trigger scope-change --evidence step:S02 --expect 'one lane' > "$T/out" 2>&1 || fail 'the plan change was refused'; tw_ratify 'Yes, publish it' || fail 'not ratified'
 sh "$GS" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=29'; sh "$GS" lock-take t > "$T/out" 2>&1 || fail 'no lock'
 printf 'devagent: s | lanes: devagent | stage | engineer: e-s\n' >> .vid/tw/settings; rd step; RN=$(sed -n 's/^registry \([0-9][0-9]*\) at=.*/\1/p' .vid/tw/log); say "$RN" 'vid: devagent s | engineer: e-s'
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; N=$(sed -n 's/^published \([0-9]*\)$/\1/p' "$T/out" | head -n 1); [ -n "$N" ] || fail 'the one-lane plan published nothing'; grep -qx dev-s "$T/gh/issues/$N/labels" || fail "the skeleton is not its one holder's: $(cat "$T/gh/issues/$N/labels")"
 exit 0

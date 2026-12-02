@@ -1,6 +1,7 @@
 #!/bin/sh
 # Purpose: selftest case — a publish is its export, its folder and its stamp (GM-4 K13: "the stamp does not name the export
-# published" never holds). On the form fixture's toy (fixtures/form.sh) with `layout: one`, spec-path: left out (docs/specs) and no
+# published" never holds). On the form fixture's toy (fixtures/form.sh) with `layout: one`, spec-path: left out, the first publish
+# is refused (FP-P1 F-40: GitHub manual asks for the folder; spec-publish-ask-folder); with spec-path: docs/specs and no
 # stamp: `github.sh spec-publish` logs `spec-published pr=<n> export=<12 hex> path=docs/specs stamp=- at=`. The same export, with
 # spec-path: upstream/vid: published again, the branch holding upstream/vid/PRD.md, the line path=upstream/vid. The same export,
 # with spec-stamp: STAMP added: published again, upstream/vid/STAMP naming the export commit, the line stamp=STAMP; then called
@@ -16,7 +17,8 @@ set_() { grep -v '^layout:\|^spec-path:\|^spec-stamp:' .vid/tw/settings > "$T/s"
 sp() { RC=0; sh "$GS" spec-publish > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "spec-publish exited $RC ($1)"; }
 set_ ''; sh "$GS" spec-export > "$T/out" 2>&1 || fail 'the export failed'
 E=$(git --git-dir=.vid/spec.git rev-parse "$(awk '$1 == "export" { v = $2 } END { print v }' .vid/tw/log)^{commit}"); E12=$(printf %.12s "$E"); B=refs/heads/vid-spec/$E12
-sp 'the first publish'; grep '^spec-published ' .vid/tw/log | tail -n 1 | grep -qE "^spec-published pr=[0-9]+ export=$E12 path=docs/specs stamp=- at=" || fail "the line does not name the folder and no stamp: $(grep '^spec-published ' .vid/tw/log | tail -n 1)"
+RC=0; sh "$GS" spec-publish > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] || fail "a first publish with no spec-path: was not refused ($RC)"
+set_ 'spec-path: docs/specs\n'; sp 'the first publish'; grep '^spec-published ' .vid/tw/log | tail -n 1 | grep -qE "^spec-published pr=[0-9]+ export=$E12 path=docs/specs stamp=- at=" || fail "the line does not name the folder and no stamp: $(grep '^spec-published ' .vid/tw/log | tail -n 1)"
 git --git-dir="$C" cat-file -e "$B:docs/specs/PRD.md" || fail 'docs/specs does not hold the export'
 set_ 'spec-path: upstream/vid\n'; sp 'a changed folder'
 grep '^spec-published ' .vid/tw/log | tail -n 1 | grep -q " export=$E12 path=upstream/vid stamp=- " || fail 'the same export was not published again into the changed folder'

@@ -12,6 +12,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "watch-lane: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 tw_toy "$T/toy"; GS=$CHECKS/github.sh; TB=$(printf '\t')
 sh "$GS" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=33'; sh "$GS" lock-take t > "$T/out" 2>&1 || fail 'no lock'
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 sh "$CHECKS/round.sh" next > "$T/out" 2>&1 || fail 'next failed'; grep -q '^published 1$' "$T/out" || fail 'the ticket was not published'
 # watch <from> <to> <label>: open watch issues, each with a question, a note and a claim (made in the fake's own form, as fast as it reads them)
 watch() { i=$1; while [ "$i" -le "$2" ]; do d=$FAKEGH/issues/$i; mkdir -p "$d/comments"; printf 'a finding\n' > "$d/title"; printf 'vid: watch finding\nkind: question\n' > "$d/body"

@@ -46,8 +46,8 @@ ViD keeps its work in a folder of plain text files, under git, on your machine. 
 | File | What it holds | Who writes it | Do your developers see it? |
 |---|---|---|---|
 | `PRD.md` | The product spec: what the product is for, its users, and its requirements | ViD with you, in an interview | Yes |
-| `INVENTORY.md` | The test inventory, in effect a requirements traceability matrix: every row (test condition) the product will ever be checked against | ViD, from the PRD; you approve it | Only a ticket's own rows, inside that ticket |
-| `STAGES.md` | The cut of the product into stages (releases), each one usable on its own | ViD proposes; you choose | Its stage names, in tickets |
+| `INVENTORY.md` | The test inventory, in effect a requirements traceability matrix: every row (test condition) the product will ever be checked against | ViD, from the PRD; you approve it | Yes: the whole list, published with the spec, and each ticket quotes its own rows |
+| `STAGES.md` | The cut of the product into stages (releases), each one usable on its own | ViD proposes; you choose | Yes |
 | `DECISIONS.md` | Technical decisions ViD made and logged, with reasons | ViD | Yes |
 | `BASELINE.md` | The stack and the fixed constraints | ViD with you | Yes |
 | `ARCHITECTURE.md` | The modules, what each owns, and where the product runs | ViD with you | Yes |
@@ -60,6 +60,11 @@ ViD keeps its work in a folder of plain text files, under git, on your machine. 
 
 - **The spec repository** is private and is ViD's. Its main branch holds the files marked "Yes" above, and `TEST-DIFFERENCES.md`, the list of known differences between tests and production. Your developers read it and never write to it. With one repository (`layout: one`) there is none: the spec goes into a folder of the code repository, published by ViD's pull request or by your own process, and ViD keeps its own line of exports in the project, saved with its records.
 - **The code repository** is your team's. ViD opens issues and writes comments there, and never pushes code to it.
+  One branch of it is ViD's own: `vid-plan` holds one file, `TEAM-PLAN.md`, the plan by team as your panel shows it (each release,
+  step and team, every card's state, ticket, pull requests and tests), rewritten at your calls, never merged, with no pull
+  request. The spec your team reads holds a short `TEAM-PLAN.md` that links to it. If GitHub refuses the write (a rule
+  protecting every branch, say), your call says so in one line and goes on; the team sees the last version written. The same plan
+  is kept as a page, `.vid/pages/team-plan.html`, which you can share.
 - **ViD's own state repository,** a third one, private too, holds ViD's lock and its saved records. It is neither of the other two, and your developers never need it.
 
 ### 2.1 A requirement, read closely

@@ -29,6 +29,7 @@ ask "$P2" ROW-001 "$H2"; rd step; ok "^decided $P2 "
 # a plan change plans S02 again as S07: the round withdraws #N2 and tells its pull request
 pt_rs 's/^step S02 | name: new jobs only, each listed once/step S07 | name: new jobs only, listed once each/'; pt_rs 's/builds-on: S02 S03/builds-on: S07 S03/; s/builds-on: S02 |/builds-on: S07 |/'
 D=$(chg other 'S02 planned again as S07' step:S02 'S07 goes out instead'); [ -n "$D" ] || fail 'no decision for the change'
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; ok "^withdrawn $N2\$"; N7=$(awk '$1 == "published" && / step=S07 / { print $2 }' .vid/tw/log | tail -n 1); [ -n "$N7" ] || fail "S07's ticket was not published: $(cat "$T/out")"
 c=$(grep -rl "^vid: withdrawn by plan change $D" "$T/gh/prs/$P2/comments" 2>/dev/null | head -n 1); [ -n "$c" ] || fail "#$N2's pull request has no comment naming the plan change"
 grep -q "^- ROW-001 (.*): to step S07" "$c" || fail "the pull request's comment does not say ROW-001 went to S07: $(cat "$c")"

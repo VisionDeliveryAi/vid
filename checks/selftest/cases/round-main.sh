@@ -14,6 +14,7 @@ git clone -q "$T/e.git" "$T/d" 2>/dev/null; git -C "$T/d" checkout -q -b other; 
 rd() { RC=0; sh "$CHECKS/round.sh" "$@" > "$T/out" 2>&1 || RC=$?; }; ok() { grep -q "$1" "$T/out" || fail "no line: $1"; }; no() { ! grep -q "$1" "$T/out" || fail "a line: $1"; }
 sh "$GS" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=33'; sh "$GS" lock-take t > "$T/out" 2>&1 || fail 'no lock'
 # heads but no main: the skeleton refused once, and not tried again while nothing changes
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; [ "$RC" = 0 ] || fail "next failed: $RC"; ok '^refused new skeleton'; no '^published'; grep -q '^sync main=absent ' .vid/tw/log || fail 'the sync is not main=absent'
 rd step; [ "$RC" = 0 ] || fail "the first step failed: $RC"; no '^main-changed'
 rd next; no '^refused new skeleton'; no '^published'

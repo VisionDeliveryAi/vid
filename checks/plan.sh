@@ -310,12 +310,37 @@
 #                      ecosystem.sh status lines, `; `-joined, as the numbers), asked only when STAGES.md holds such a line
 #   canon              stdin's plan block in the admission's canonical form (runs of space one space, each step's rows a
 #                      sorted set): planner.sh's ratified compares the block to the newest recorded plan through it.
-# Usage: sh checks/plan.sh gate | home-of | home --brief <f> | check | change <what> "<why>" [--trigger … --expect … ] [--not-needed-by <ids> "<why>"] | strategy <s> --by owner --words "<…>" | start <id> | admit --brief <f> | map [--all] | charged | base <id> | parse [<file>] | redstamp --staged | skeleton | guard --paths - | run-start | warnings <step>… | admit <step>
+# FP-P3 R7.2 — readiness before a step's first ticket, at the top of ViD's repository (the home), in either mode; .vid/plan/ready
+#   appended to, one line each. Read at the applied commit (lib.sh's), against the newest recorded plan (.vid/plans/<hash>.plan).
+#   ready <step> read <file>   the readiness agent's lines (skills/vid-tickets/passes/readiness.md), checked: `number <row> |
+#                      product|technical | <words>`, `contradiction <id> <id> <row> … | product|technical | <words>`, `world <row> |
+#                      <what is not built> | <the step or stage, or none>`, `modules | <module> …` exactly once; every id a row of the
+#                      inventory, an item or answer of PRD.md's machine blocks or a decision of DECISIONS.md; a number or world line
+#                      names one row of the step, a contradiction at least one among its ids; every module one of ARCHITECTURE.md's
+#                      table. A refusal names each line and word (`line <k>: <why> — <word>`), records nothing, exit 1. Else records
+#                      `read <step> line=<12> spec=<12> <row>=<12>,… at=<t>` (the step's line in the recorded plan, its rows and lane
+#                      aside; R7.1's fingerprint, writer.sh inputs <step> --hash; each row's inventory line, as the writer's rhash) and
+#                      one `finding <step> <k> <kind> <ids> | <the line's words>` per line, k numbered on from the step's last
+#                      finding, one the step has already (the same text) not added again; and two of its own: `seam <SEAM-id> | probe: owed` for each seam row of the step whose inventory line
+#                      holds `probe: owed`, and `modules | <the agent's modules not in the step's modules:>` when there are any.
+#   ready <step> settle <k> <how> <ref> "<words>"   `settled <step> <k> <how> <ref> at=<t> | <words>`, words required, the how
+#                      checked: decision <D-n> (in DECISIONS.md at HEAD, naming one of the finding's rows whole or in its applies-to:);
+#                      question own:<id> (the queue's own question; a first settlement only: the finding waits until the owner
+#                      answers, then is open until settled again with door or none); door <n> (a `land-landed draft=<n>` event);
+#                      plan <decision> (a plan-change event with that decision=; for a seam finding, in the recorded plan the step
+#                      builds on a step holding the seam row and a row tested at its head: one with no seam or owed- mark in
+#                      planner.sh rows, the seam row itself when placed `place: dev`); `settle <k> none "<words>"` (ref `-`). A
+#                      finding settled already, or asked and then settled other than by door or none, is refused.
+#   ready <step>       `ready <step>` (exit 0), or one line per thing missing (exit 3): `unread <rows>` (no read, or a row added or
+#                      changed since the newest read), `unread step-line`, `unread spec` (the fingerprint differs), `open <k> <kind>
+#                      <ids>`, `waiting <k> own:<id>`. A finding none of whose inventory ids is still a row of the step is not counted.
+#   ready due          `ready-due <step>` for at most the first 3 steps of the recorded plan, in its order, not started and not ready.
+# Usage: sh checks/plan.sh gate | home-of | home --brief <f> | check | change <what> "<why>" [--trigger … --expect … ] [--not-needed-by <ids> "<why>"] | strategy <s> --by owner --words "<…>" | start <id> | admit --brief <f> | map [--all] | charged | base <id> | parse [<file>] | redstamp --staged | skeleton | guard --paths - | run-start | warnings <step>… | admit <step> | ready <step> [read <file> | settle <k> <how> [<ref>] "<words>"] | ready due
 # serves: both (0.26.10.28.4, M9)
 set -u
 IFS='
 '
-usage() { echo 'ViD plan: usage — sh checks/plan.sh gate | home-of | home --brief <f> | check | change <what> "<why>" --trigger <t>[,<t>…] [--evidence <ref>[,<ref>…]] --expect "<one line>" [--alternatives "<one line>"] [--not-needed-by <id>[,<id>…] "<why>"] | args --block <f> --trigger <t> [--evidence <refs>] --expect "<one line>" | strategy <depth-first|breadth-first> --by owner --words "<the owner'"'"'s words>" | start <id> | admit --brief <f> | map [--all] | charged | base <id> | parse [<file>] | redstamp --staged | skeleton | guard --paths - | run-start | canon | warnings <step>… | admit <step> | rule-a' >&2; exit 2; }
+usage() { echo 'ViD plan: usage — sh checks/plan.sh gate | home-of | home --brief <f> | check | change <what> "<why>" --trigger <t>[,<t>…] [--evidence <ref>[,<ref>…]] --expect "<one line>" [--alternatives "<one line>"] [--not-needed-by <id>[,<id>…] "<why>"] | args --block <f> --trigger <t> [--evidence <refs>] --expect "<one line>" | strategy <depth-first|breadth-first> --by owner --words "<the owner'"'"'s words>" | start <id> | admit --brief <f> | map [--all] | charged | base <id> | parse [<file>] | redstamp --staged | skeleton | guard --paths - | run-start | canon | warnings <step>… | admit <step> | rule-a | ready <step> [read <file> | settle <k> <how> [<ref>] "<words>"] | ready due' >&2; exit 2; }
 top() { git rev-parse --show-toplevel 2>/dev/null || pwd -P; }
 # bound_here <home>: this checkout's branch has a live agent or an unfinished Codex job of the run at <home> bound to it
 # (v0.26.10.3 R8, R10: checks/testenv.sh bound, the one liveness rule; without it, nothing is bound)
@@ -1090,6 +1115,165 @@ need_gate() { # $1=what: inside the gate H is set; ambiguous, refused; outside, 
   echo "ViD plan: note — ${G#off } — $1 is off (a 0.9.5 run, or not develop)."; exit 0
 }
 
+# FP-P3 R7.2: readiness before a step's first ticket — the record .vid/plan/ready, at the top of ViD's repository (the home)
+# rd_load: the newest recorded plan parsed ($TMPD/rp), the inventory's lines at the applied commit ($TMPD/ri, `<id> TAB <line>`),
+# the ids a finding may name ($TMPD/rids), the architecture's modules ($TMPD/rmods), the started steps ($TMPD/rst)
+rd_load() {
+  tmpd; RF=$H/.vid/plan/ready; RAT=$(lmode "$H" applied 2>/dev/null); [ -n "$RAT" ] || RAT=HEAD
+  RPH=$(events plan-change | tail -n 1 | awk "$AWKAT"' { print kv("hash") }')
+  [ -n "$RPH" ] && [ -f "$H/.vid/plans/$RPH.plan" ] || { echo 'ViD plan: refused — no recorded plan (sh checks/plan.sh change create …)' >&2; return 1; }
+  parse_block "$H/.vid/plans/$RPH.plan" '' > "$TMPD/rp" 2> /dev/null || { echo "ViD plan: refused — the recorded plan $RPH does not parse" >&2; return 1; }
+  git -C "$H" show "$RAT:INVENTORY.md" 2> /dev/null | awk '/^```vid-inventory/ { b = 1; next } /^```/ { b = 0; next } b' | awk -F'|' '{ k = $1; gsub(/^[ \t]+|[ \t]+$/, "", k)
+    if (k ~ /^(rule|difference|exception|suppression|hostility|seam)$/) { k = $2; gsub(/^[ \t]+|[ \t]+$/, "", k) } if (k ~ /^[A-Z]+-[0-9]+$/ && !(k in S)) { S[k] = 1; print k "\t" $0 } }' > "$TMPD/ri"
+  { cut -f1 "$TMPD/ri"
+    git -C "$H" show "$RAT:PRD.md" 2> /dev/null | awk '/^```vid-prd/ { b = 1; next } /^```/ { b = 0; next } b' | awk -F'|' '{ k = $1; sub(/[ \t]+AMENDED[ \t]*$/, "", k); gsub(/^[ \t]+|[ \t]+$/, "", k); if (k ~ /^[A-Z]+-[0-9]+$/) print k }'
+    git -C "$H" show "$RAT:DECISIONS.md" 2> /dev/null | sed -n 's/^- \*\*\(D-[0-9][0-9]*\)\*\*.*/\1/p'; } | sort -u > "$TMPD/rids"
+  git -C "$H" show "$RAT:ARCHITECTURE.md" > "$TMPD/rarch" 2> /dev/null || : > "$TMPD/rarch"
+  ( . "${LIBF%/lib.sh}/labels.sh"; label_items /dev/null "$TMPD/rarch" ) > "$TMPD/rmods"
+  events step-start | awk "$AWKAT"' { print kv("step") }' | sort -u > "$TMPD/rst"
+}
+rd_nm() { awk '{ n = split($0, a, /[ ,\t]+/); for (i = 1; i <= n; i++) { x = a[i]; gsub(/`/, "", x); gsub(/\./, "/", x); sub(/\/+$/, "", x); if (x != "") print x } }'; }
+rd_has() { awk -F'\t' -v s="$1" '$1 == "step" && $2 == s { f = 1 } END { exit !f }' "$TMPD/rp"; }
+rd_rows() { awk -F'\t' -v s="$1" '$1 == "row" && $3 == s { print $2 }' "$TMPD/rp"; }
+rd_mods() { awk -F'\t' -v s="$1" '$1 == "step" && $2 == s { print $4 }' "$TMPD/rp" | rd_nm; }
+# rd_line <step>: the hash of its line in the recorded plan, its rows and lane aside (its name, modules, builds-on and kind)
+rd_line() { awk -F'\t' -v s="$1" '$1 == "step" && $2 == s { print $3 "\t" $4 "\t" $5 "\t" $7 }' "$TMPD/rp" | h256; }
+rd_rhash() { awk -F'\t' -v r="$1" '$1 == r { print substr($0, length(r) + 2); exit }' "$TMPD/ri" | git hash-object --stdin | cut -c1-12; }
+# rd_spec <step>: R7.1's fingerprint, the writer's own (writer.sh inputs <step> --hash)
+rd_spec() { ( cd "$H" && sh "${LIBF%/lib.sh}/writer.sh" inputs "$1" --hash ) 2> /dev/null | tail -n 1 | cut -c1-12; }
+rd_now() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
+# rd_state <step>: what the step lacks, one line each, or `ready <step>`
+rd_state() {
+  rd_rows "$1" | awk '!s[$0]++' > "$TMPD/srows"   # in the plan's order
+  RL=$(awk -v s="$1" '$1 == "read" && $2 == s { l = $0 } END { print l }' "$RF" 2> /dev/null)
+  : > "$TMPD/miss"
+  if [ -z "$RL" ]; then printf 'unread %s\n' "$(paste -sd ' ' "$TMPD/srows")" >> "$TMPD/miss"
+  else
+    printf '%s\n' "$RL" | tr ' ' '\n' | grep -E '^[A-Z]+-[0-9]+=' | tr ',' '\n' | tr '=' '\t' > "$TMPD/rh"
+    for _r in $(cat "$TMPD/srows"); do [ "$(awk -F'\t' -v r="$_r" '$1 == r { print $2; exit }' "$TMPD/rh")" = "$(rd_rhash "$_r")" ] || echo "$_r"; done > "$TMPD/un"
+    [ ! -s "$TMPD/un" ] || printf 'unread %s\n' "$(paste -sd ' ' "$TMPD/un")" >> "$TMPD/miss"
+    [ "$(evkv "$RL" line)" = "$(rd_line "$1")" ] || echo 'unread step-line' >> "$TMPD/miss"
+    _sp=$(evkv "$RL" spec); { [ -n "$_sp" ] && [ "$_sp" = "$(rd_spec "$1")" ]; } || echo 'unread spec' >> "$TMPD/miss"
+  fi
+  # each finding still counted (a row of the step among its ids, or none at all), by its settlements
+  Q=$H/.vid/decide/queue
+  awk -v s="$1" -v RS0="$TMPD/srows" -v OWN="$Q/own" -v ANS="$Q/answers" '
+    BEGIN { while ((getline l < RS0) > 0) R[l] = 1; while ((getline l < OWN) > 0) { split(l, x, "\t"); if (x[1] != "") O[x[1]] = 1 }
+      while ((getline l < ANS) > 0) { split(l, x, "\t"); A[x[2]] = 1 } }
+    $1 == "finding" && $2 == s { k = $3; h = $0; sub(/[ \t]*\|.*$/, "", h); n = split(h, w, " "); ids = ""; inv = 0; in_ = 0
+      for (i = 5; i <= n; i++) { ids = ids " " w[i]; if (w[i] ~ /^[A-Z]+-[0-9]+$/ && w[i] !~ /^(D|A)-/) { inv = 1; if (w[i] in R) in_ = 1 } }
+      if (!(k in K)) { K[k] = 1; KO[++nk] = k } KIND[k] = $4; IDS[k] = ids; CNT[k] = (!inv || in_); next }
+    $1 == "settled" && $2 == s { k = $3; if ($4 == "question") Qn[k] = $5; else F[k] = 1 }
+    END { for (j = 1; j <= nk; j++) { k = KO[j]; if (!CNT[k] || (k in F)) continue
+        if (k in Qn) { if (!(Qn[k] in A)) { print "waiting " k " " Qn[k]; continue } }
+        print "open " k " " KIND[k] IDS[k] } }' "$RF" 2> /dev/null >> "$TMPD/miss"
+  if [ -s "$TMPD/miss" ]; then cat "$TMPD/miss"; return 3; fi
+  echo "ready $1"; return 0
+}
+# rd_read <step> <file>: the agent's lines checked, then recorded; a refusal names each line and word, and records nothing
+rd_read() {
+  S=$1; [ -f "$2" ] || { echo "ViD plan: refused — no file $2 (the readiness agent's lines, saved unchanged)" >&2; return 1; }
+  rd_rows "$S" | awk '!s[$0]++' > "$TMPD/srows"; rd_mods "$S" | sort -u > "$TMPD/smods"
+  tr -d '\r' < "$2" | awk -F'|' -v SR="$TMPD/srows" -v ID="$TMPD/rids" -v MO="$TMPD/rmods" -v s="$S" -v OUT="$TMPD/rf" -v MX="$TMPD/rmx" '
+    function tr(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
+    function bad(m, w) { print "line " NR ": " m " — " w; B = 1 }
+    function nm(x) { gsub(/`/, "", x); gsub(/\./, "/", x); sub(/\/+$/, "", x); return x }
+    function rest(from,   i, o) { o = ""; for (i = from; i <= NF; i++) o = o (i > from ? "|" : "") $i; return tr(o) }
+    BEGIN { while ((getline l < SR) > 0) R[l] = 1; while ((getline l < ID) > 0) I[l] = 1; while ((getline l < MO) > 0) M[l] = 1 }
+    /^[ \t]*$/ { next }
+    { h = tr($1); n = split(h, w, /[ \t]+/); kd = w[1]
+      if (kd == "modules") { if (n > 1) { bad("a modules line is `modules | <module> …`", w[2]); next }
+        if (nmod++) { bad("a second modules line: the read names the modules once", "modules"); next }
+        if (NF != 2 || tr($2) == "") { bad("a modules line names the modules the rows need", "modules"); next }
+        m = split(tr($2), a, /[ ,\t]+/); for (i = 1; i <= m; i++) { x = nm(a[i]); if (x == "") continue; if (!(x in M)) bad("no module of the architecture'"'"'s table", a[i]); else MODS[x] = 1 }
+        next }
+      if (kd != "number" && kd != "contradiction" && kd != "world") { bad("an unknown kind (number, contradiction, world, modules)", kd == "" ? $0 : kd); next }
+      ok = 1; ins = 0; for (i = 2; i <= n; i++) { if (!(w[i] in I)) { bad("no row of the inventory, requirement, answer or decision", w[i]); ok = 0 } if (w[i] in R) ins = 1 }
+      if (!ok) next
+      if (kd == "contradiction") { if (n < 4) { bad("a contradiction names two texts, then the step'"'"'s rows that rest on them", h); next } }
+      else if (n != 2) { bad("a " kd " line names one row", h); next }
+      if (!ins) { bad("names no row of step " s, h); next }
+      if (kd == "world") { if (NF < 3 || tr($2) == "" || rest(3) == "") { bad("a world line is `world <row> | <what is not built> | <the step or stage that builds it, or none>`", h); next } }
+      else { c = tr($2); if (c != "product" && c != "technical") { bad("product or technical", c == "" ? "(nothing)" : c); next } if (rest(3) == "") { bad("the words say what the spec does not give", h); next } }
+      F[++nf] = kd " " substr(h, length(kd) + 2) " | " rest(2) }
+    END { if (!nmod && !B) { print "line " NR + 1 ": no modules line — the read names the modules the rows need once"; B = 1 }
+      if (B) exit 1
+      for (i = 1; i <= nf; i++) print F[i] > OUT
+      for (x in MODS) print x > MX }' > "$TMPD/rerr" || { echo "ViD plan: refused — the readiness lines of $S do not hold:" >&2; sed 's/^/    /' "$TMPD/rerr" >&2; return 1; }
+  touch "$TMPD/rf" "$TMPD/rmx"
+  # the two findings it adds itself: each seam row of the step whose inventory line holds `probe: owed`; the agent's modules not the step's
+  for _r in $(grep '^SEAM-' "$TMPD/srows"); do awk -F'\t' -v r="$_r" '$1 == r { print $2 }' "$TMPD/ri" | grep -qE '\|[[:space:]]*probe:[[:space:]]*owed[[:space:]]*(\||$)' && printf 'seam %s | probe: owed\n' "$_r"; done >> "$TMPD/rf"
+  _x=$(sort -u "$TMPD/rmx" | grep -vxF -f "$TMPD/smods" | paste -sd ' ' -); [ -z "$_x" ] || printf 'modules | %s\n' "$_x" >> "$TMPD/rf"
+  _sp=$(rd_spec "$S"); [ -n "$_sp" ] || { echo "ViD plan: refused — the fingerprint of $S could not be read (sh checks/writer.sh inputs $S --hash)" >&2; return 1; }
+  _hs=$(for _r in $(cat "$TMPD/srows"); do printf '%s=%s\n' "$_r" "$(rd_rhash "$_r")"; done | paste -sd , -)
+  K0=$(awk -v s="$S" '$1 == "finding" && $2 == s && $3 + 0 > m { m = $3 + 0 } END { print m + 0 }' "$RF" 2> /dev/null); K0=${K0:-0}
+  mkdir -p "$H/.vid/plan"; _t=$(rd_now)
+  { printf 'read %s line=%s spec=%s %s at=%s\n' "$S" "$(rd_line "$S")" "$_sp" "$_hs" "$_t"
+    # a finding the step has already (the same kind, ids and words, settled or not) is not added again: a read again finds the same gaps
+    awk -v s="$S" -v k="$K0" -v RF="$RF" 'BEGIN { while ((getline l < RF) > 0) { split(l, x, " "); if (x[1] == "finding" && x[2] == s) { t = l; sub(/^finding [^ ]+ [^ ]+ /, "", t); E[t] = 1 } } }
+      !($0 in E) { E[$0] = 1; printf "finding %s %d %s\n", s, ++k, $0 }' "$TMPD/rf"; } >> "$RF"
+  echo "ViD plan: read $S recorded — $(awk -v s="$S" -v k="$K0" '$1 == "finding" && $2 == s && $3 + 0 > k' "$RF" | grep -c . | tr -d ' ') new findings"
+}
+# rd_settle <step> <k> <how> <ref> <words>: checked, then `settled <step> <k> <how> <ref> at=<t> | <words>`
+rd_settle() {
+  S=$1; K=$2; HW=$3; RFX=$4; WD=$5
+  case "$K" in ''|*[!0-9]*) echo "ViD plan: refused — '$K' is no finding number" >&2; return 1 ;; esac
+  [ -n "$(printf '%s' "$WD" | tr -d ' \t')" ] || { echo 'ViD plan: refused — a settlement needs its words: why it is settled so' >&2; return 1; }
+  FL=$(awk -v s="$S" -v k="$K" '$1 == "finding" && $2 == s && $3 == k { print; exit }' "$RF" 2> /dev/null)
+  [ -n "$FL" ] || { echo "ViD plan: refused — step $S has no finding $K in .vid/plan/ready" >&2; return 1; }
+  FK=$(printf '%s\n' "$FL" | awk '{ print $4 }'); cut -f1 "$TMPD/ri" > "$TMPD/riids"
+  FR=$(printf '%s\n' "$FL" | sed 's/[[:space:]]*|.*$//' | awk '{ for (i = 5; i <= NF; i++) print $i }' | grep -xF -f "$TMPD/riids" || true)
+  PRV=$(awk -v s="$S" -v k="$K" '$1 == "settled" && $2 == s && $3 == k { print $4 }' "$RF" 2> /dev/null)
+  # FP-P3 R7.2: a question is a first settlement only — door or none settles the finding once the owner's question has its answer
+  case "$PRV" in '') ;; question) case $HW in door|none) ;; *) echo "ViD plan: refused — finding $K of $S was asked of the owner: once answered, door <n> or none settles it" >&2; return 1 ;; esac
+      QID=$(awk -v s="$S" -v k="$K" '$1 == "settled" && $2 == s && $3 == k && $4 == "question" { q = $5 } END { print q }' "$RF" 2> /dev/null)
+      awk -F'\t' -v q="$QID" '$2 == q { f = 1 } END { exit !f }' "$H/.vid/decide/queue/answers" 2> /dev/null || { echo "ViD plan: refused — finding $K of $S waits for the owner's answer to $QID: door <n> or none settles it once answered" >&2; return 1; } ;;
+    *) echo "ViD plan: refused — finding $K of $S is settled already" >&2; return 1 ;; esac
+  case "$HW" in
+    decision)
+      git -C "$H" show HEAD:DECISIONS.md 2> /dev/null | grep -E "^- \*\*$RFX\*\*( |\$)" > "$TMPD/dl" || { echo "ViD plan: refused — DECISIONS.md at HEAD holds no $RFX" >&2; return 1; }
+      [ -n "$FR" ] && printf '%s\n' "$FR" | awk -v DL="$TMPD/dl" 'function whole(s, id,   p, q, b, a) { q = s; while ((p = index(q, id)) > 0) { b = (p > 1) ? substr(q, p - 1, 1) : ""; a = substr(q, p + length(id), 1); if (b !~ /[A-Za-z0-9_-]/ && a !~ /[A-Za-z0-9_-]/) return 1; q = substr(q, p + 1) } return 0 }
+        BEGIN { getline d < DL; n = split(d, f, "|"); lab = ""; for (i = 2; i <= n; i++) { x = f[i]; sub(/^[ \t]+/, "", x); if (x ~ /^applies-to:/) { sub(/^applies-to:[ \t]*/, "", x); m = split(x, a, /[ ,]+/); for (j = 1; j <= m; j++) L[a[j]] = 1 } } }
+        { if (($0 in L) || whole(d, $0)) f0 = 1 } END { exit !f0 }' || { echo "ViD plan: refused — $RFX names none of finding $K's rows${FR:+ ($(printf '%s\n' "$FR" | paste -sd ' ' -))}, whole or in its applies-to:" >&2; return 1; } ;;
+    question)
+      case "$RFX" in own:?*) ;; *) echo "ViD plan: refused — a question settlement names the owner's question, own:<id>" >&2; return 1 ;; esac
+      awk -F'\t' -v i="${RFX#own:}" '$1 == i { f = 1 } END { exit !f }' "$H/.vid/decide/queue/own" 2> /dev/null || { echo "ViD plan: refused — the queue holds no own question $RFX (sh checks/queue.sh ask own …)" >&2; return 1; } ;;
+    door)
+      case "$RFX" in ''|*[!0-9]*) echo "ViD plan: refused — door names a draft's number" >&2; return 1 ;; esac
+      events land-landed | grep -qE "^land-landed draft=$RFX( |\$)" || { echo "ViD plan: refused — draft $RFX has not landed (no land-landed draft=$RFX event)" >&2; return 1; } ;;
+    plan)
+      events plan-change | awk "$AWKAT"' kv("decision") == d { f = 1 } END { exit !f }' d="$RFX" || { echo "ViD plan: refused — no plan change recorded with decision=$RFX" >&2; return 1; }
+      if [ "$FK" = seam ]; then rd_seam "$S" "$(printf '%s\n' "$FL" | awk '{ print $5 }')" || return 1; fi ;;
+    none) RFX=- ;;
+    *) echo "ViD plan: refused — '$HW' is no way to settle (decision, question, door, plan, none)" >&2; return 1 ;;
+  esac
+  printf 'settled %s %s %s %s at=%s | %s\n' "$S" "$K" "$HW" "$RFX" "$(rd_now)" "$(printf '%s' "$WD" | tr '\n' ' ')" >> "$RF"
+  echo "ViD plan: finding $K of $S settled — $HW $RFX"
+}
+# rd_seam <step> <seam>: in the recorded plan the step builds on a step that holds the seam row and a row tested at its head (no seam or
+# owed- mark: an ordinary row, or the seam row itself placed `place: dev`, its service mark)
+rd_seam() {
+  ( cd "$H" && sh "${LIBF%/lib.sh}/planner.sh" rows ) > "$TMPD/prow0" 2> "$TMPD/prow.err" || { echo "ViD plan: refused — the plan's rows cannot be read (checks/planner.sh rows): $(head -n 1 "$TMPD/prow.err")" >&2; return 1; }
+  sed '/^#/d' "$TMPD/prow0" > "$TMPD/prow"
+  for _b in $(awk -F'\t' -v s="$1" '$1 == "step" && $2 == s { print $5 }' "$TMPD/rp" | tr ' ' '\n' | grep -v '^-*$'); do
+    rd_rows "$_b" > "$TMPD/br"; grep -qxF "$2" "$TMPD/br" || continue
+    awk -F'\t' -v BR="$TMPD/br" 'BEGIN { while ((getline l < BR) > 0) B[l] = 1 } ($1 in B) && $2 == "row" && $7 !~ /(^| )(seam|owed-[a-z]+)( |$)/ { f = 1 } END { exit !f }' "$TMPD/prow" && return 0; done
+  echo "ViD plan: refused — in the recorded plan $1 builds on no step holding $2 and a row tested at its head (a row with no seam or owed- mark, or $2 itself placed place: dev)" >&2; return 1
+}
+ready_() {
+  H=$(home_of 2> /dev/null) || H=$(top); rd_load || return 1
+  if [ "$1" = due ]; then [ $# -eq 1 ] || usage; _n=0
+    for _s in $(awk -F'\t' '$1 == "step" { print $2 }' "$TMPD/rp"); do grep -qxF "$_s" "$TMPD/rst" && continue
+      rd_state "$_s" > /dev/null && continue; echo "ready-due $_s"; _n=$((_n + 1)); [ "$_n" -lt 3 ] || break; done; return 0; fi
+  rd_has "$1" || { echo "ViD plan: refused — no step $1 in the recorded plan $RPH" >&2; return 1; }
+  case "${2:-}" in
+    '') [ $# -eq 1 ] || usage; rd_state "$1"; return $? ;;
+    read) [ $# -eq 3 ] || usage; rd_read "$1" "$3"; return $? ;;
+    settle) [ $# -ge 5 ] || usage; if [ "$4" = none ]; then [ $# -eq 5 ] || usage; rd_settle "$1" "$3" none - "$5"; else [ $# -eq 6 ] || usage; rd_settle "$1" "$3" "$4" "$5" "$6"; fi; return $? ;;
+    *) usage ;;
+  esac
+}
+
 case "${1:-}" in
   args)   # FIX-BATCH-T3 (F-35): decide_args read only, as change runs it, the block given standing for RUN-STATE's
     shift; BLK=''; TRIG=''; EVID=''; EXPECT=''; ALTS=''; ARGERR=''
@@ -1184,6 +1368,7 @@ case "${1:-}" in
     printf 'strategy set=%s by=owner decision=%s at=%s\n' "$SS" "$DID" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >> "$H/.vid/metrics-events"
     echo "ViD plan: strategy $SS, set by the owner — decision $DID (.vid/plans/decisions/$DID.why)"
     exit 0 ;;
+  ready) shift; [ $# -ge 1 ] || usage; ready_ "$@"; exit $? ;;   # FP-P3 R7.2: readiness before a step's first ticket
   warnings) shift; [ $# -ge 1 ] || usage; warnings_ "$@"; exit $? ;;   # GM-4 K9 (J2): read only, GM M12's publish warnings
   canon) canon; exit 0 ;;   # 0.26.10.29.2 (R1): stdin's plan block in the admission's canonical form, for planner.sh's ratified, shared not copied
   parse)

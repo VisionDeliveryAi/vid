@@ -6,7 +6,7 @@
 # outside the quoted sections; a step's name: naming a file (after a recorded rename); a fix's reason holding code and a
 # runner command; PL's own row (HOS-005, origin: plan) whose free text names a file and a command, while its schema
 # words (n/a, protects:, disable:, owed:, origin:) pass; a line over 60,000 bytes; in Further reading, a quoted path
-# outside the export (web/app.py, INVENTORY.md), while an exported one passes. tw-post posts nothing the check
+# outside the export (web/app.py, PLAN.md), while an exported one passes (INVENTORY.md among them since FP-P1 F-43). tw-post posts nothing the check
 # refuses: the fake gh sees no issue write. An item taken out (the asks' T4, a section) is named. Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -35,7 +35,8 @@ plant 'a quoted line outside the quoted sections' '> see notes.txt for it'; has 
 fr() { awk -v l="$1" '{ print } $0 == "## Further reading" { getline; print; print l }' "$P" > "$T/p.md"; ck "$T/p.md"; }
 fr '> PRD.md'; [ "$RC" = 0 ] || fail 'an exported path in Further reading was refused'
 fr '> web/app.py'; [ "$RC" = 1 ] && grep -q 'a path outside the export [0-9a-f]* — web/app.py' "$T/out" || fail 'a path outside the export passed in Further reading'
-fr '> INVENTORY.md'; [ "$RC" = 1 ] && grep -q 'a path outside the export [0-9a-f]* — INVENTORY.md' "$T/out" || fail 'INVENTORY.md, never exported, passed in Further reading'
+fr '> PLAN.md'; [ "$RC" = 1 ] && grep -q 'a path outside the export [0-9a-f]* — PLAN.md' "$T/out" || fail 'PLAN.md, never exported, passed in Further reading'
+fr '> INVENTORY.md'; [ "$RC" = 0 ] || fail 'INVENTORY.md, exported whole since FP-P1 F-43, was refused in Further reading'
 plant 'a line over 60,000 bytes' "$(awk 'BEGIN { for (i = 0; i < 61000; i++) printf "a" }')"; has 'is longer than a part of 60,000 bytes can hold'
 # tw-post posts nothing refused
 plant 'the post' '- edit web/app.py'; N0=$(grep -c '^gh issue \(create\|edit\|comment\)' "$T/gh/log" || true)

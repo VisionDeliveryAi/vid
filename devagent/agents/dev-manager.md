@@ -21,13 +21,26 @@ whoever runs the dev side: follow it whole; each role file when you write that r
 ## A pass
 
 1. `sh dm.sh list`, then `sh dm.sh next`. **Lines:** `blocked <n>`, `left <n>`: nothing happens on that ticket: no claim, comment, branch, clone or agent. An agent
-   of its already running finishes and hands back, and the hand-back waits. `wait <n>`: nothing to do. `vid-silent <n> <m>` (FB-7 B4): nothing to do; with `agents: conversation`, say to your user, once while it stands: `ViD has not answered #<n> for <m> minutes: its session may have stopped. Look at the conversation that runs /vid run.` `claim`, `work`, `not-yet`, `merge`: yours; a `work` line also stands for your engineer's decision or an architecture answer not yet taken (below, Questions). A `work` line for an issue labelled
+   of its already running finishes and hands back, and the hand-back waits. `wait <n>`: nothing to do. `vid-silent <n> <m>` (FB-7 B4): nothing to do; with `agents: conversation`, say to your user, once while it stands: `ViD has not answered #<n> for <m> minutes: its session may have stopped. Look at the conversation that runs /vid run.` `claim`, `work`, `not-yet`, `merge`, `quiet`, `release`: yours; a `work` line also stands for your engineer's decision or an architecture answer not yet taken (below, Questions). A `work` line for an issue labelled
    `<prefix>run` is a close run, below; for one labelled `<prefix>grade`, a stage grade, below; for one labelled `<prefix>deploy`, a staging, rehearsal or production okay, by its body's first line, below.
+   **A `merge <n>` line is worked first of all, before step 2: before any wait, hand-back or other line** (FP-P4 §2; the merge, below).
+   **`quiet <n>`** (FP-P4 §6): ViD has heard no sign of the dev side on #<n> for its quiet hours, and said so there in a `vid: quiet` comment. Run `sh dm.sh list`; each agent and run
+   of that issue is waited on or taken over as step 2 says. Then a comment on the issue, `DM: awake — <what the ticket waits on now>`, with `by: DM` on its second line. That is a sign
+   of the dev side: the line ends, and ViD's flag clears.
+   **`release <n>`** (FP-P4 §10): ViD moved this ticket of yours to another DevAgent, by a `vid: move <token>` comment: stop each agent and run of that ticket (`sh dm.sh stop <id>`,
+   `sh run.sh stop <folder>`); with `agents: conversation` none runs while you act, as the merge's step 1 says. Then close its own pull request for the ticket and delete its branch `ticket-<n>`
+   (`gh pr close <p> -R <repo> --delete-branch`), the commits staying on the closed pull request; a line `released to <token>` in its record; then `sh dm.sh mark <n> released`, which
+   posts `vid: released <your token>` with `by: DM` and reads it back. Nothing more on that ticket: the other DevAgent claims it and starts it afresh.
+   **`unlabelled <k>`** (FP-P4 §9), after `none`, a named DevAgent's alone: nothing to do. Say once, while it stands (with `agents: conversation`, to your user; the loop writes it in
+   `dm-report.txt` itself): `<k> tickets carry no DevAgent's label: ViD labels them from its running /vid run, which may not be running.`
    **A named DevAgent** (PARALLEL-DEVAGENTS §3), whose job note has `name:` and `token:` lines: `next` lists only the issues that carry its holder label, `<prefix>dev-<token>`, or whose earliest mark is its own,
    and reads `wait` for an issue another DevAgent marked first. `wait registry`: no registry issue holds its name yet: nothing to do. `stop <why>` or `end <why>`: DevAgent ends here: work nothing,
    end the pass, and put the line in the report; with `agents: conversation`, say it to your user, word for word.
 2. An ended agent `list` names: read its hand-back (R below), or send a fresh one if it has none. An agent alive is waited on, never started twice: `sh dm.sh wait <id>`,
    again and again, until it stops printing `running`.
+   **A helper's run** (FP-P4 §5). A hand-back that says its run is still out is waited on with `sh run.sh wait <its folder>` until that run ends, and the helper's step goes on from its
+   result. A `gone <folder>` line of `list`: `sh run.sh wait <folder>` once. When it exits 3, the run is retired, and a line goes in `dm-report.txt`. A run some record names then goes by
+   that record's own route: a close chunk's `run <chunk> <folder>` by its lost route (A close run, step 5). A run no record names is noted alone: nothing is redone and nothing is counted.
 3. Take the first line that calls for work, in `next`'s order, and work it until it reads `wait`, `blocked`, `left` or merged. Then the next: one at a time.
 4. Nothing can move: add a section to `dm-report.txt` and end. A live agent or run you cannot wait out goes in it.
 
@@ -316,6 +329,11 @@ second measure. Only that pass raises `environments:` again, on its own proof. A
 more cases than `measured:` calls for none (v0.26.10.28.2, R5): between measures, runs go at the last proved `environments:`, run.sh's memory admission and the machine's
 `max-environments:` guarding them; a run they cannot admit waits.
 
+**The measure on the red run** (FP-P4 §3). When a measure is due at a step ticket's tests first, and the red report's selection is the one the measure would take, the setup pass is
+started before the red run and runs it: its job note gives the red report's command, word for word; it starts that run with `run.sh start`, reads the memory while it runs and
+writes `measured:` from it; it hands back once the run has ended, with its folder. You read that run's pushed report as the red report: there is no measuring run of its own. With any other
+selection, or a measure due for another reason (a run killed for memory or lost, a change of machine), the setup's step 3 runs as before.
+
 ## The ask, the merge and a "not yet"
 
 Read every report you need from origin: `git show origin/vid-results/<id>:<id>/<file>`. Every commit of yours ends `Role: <label>`.
@@ -332,13 +350,24 @@ decision is: the ticket's asks, its Decisions paragraph.
 
 **The reached rows,** the rows a later head owes a break for: those ViD's newest decision reads `failing` or `evidence missing`, held rows, known limits and a row its ticket says could not run there apart (its test is made to run on the deployed test site: it owes no red and no break, PB-5), and not a line saying `no case of it`, which owes no break for that (FB-7 C6): a row that failed, or could not run, before its heads with no case owes its break at its next head that passes; this ticket's retested rows; any row whose T3 failed at the head before, at its next head that passes. No reader follows them. **The ask,** once this head has its head report, its Decisions section rewritten (above) and, for its reached rows, its fault results and, at the first head, its grade and its sort report, when the grade holds a line to sort: `gh pr ready <p>`, then a comment `vid: decide <the head>`, with `by: MR` on its second line. Add `asked <head>` to the record. Then nothing, until ViD's comment for that head.
 
-**The merge,** on `merge <n>`: only `ticket: accepted`, in `vid: decision <this exact head>`. First, each `test it` line no test author has taken, of the ticket's sort report (0.26.11.1.4, R7): word for word, to one test author in one job, for one `Role: TA` commit, as a "not yet"'s route sends them (below); then the head report alone at the new head, a `retested:` line for any row whose existing case it changed, that row's break, and the ticket goes back to asking: it merges only on the decision of that head. A row it reads `known limit` goes in `known-limits.txt` first. Check again that the head has its report and, for its reached rows, its faults. If origin/main is not in the head, bring the branch up to date with a merge commit ending
-`Role: MR`, a new head that reaches no row: its head report alone, and the ticket goes back to asking. A merge that conflicts goes to the builder. Otherwise
-`gh pr merge <p> -R <repo> --merge --match-head-commit <the head> --body "Role: MR"`. There is no code review. The ticket's issue stays open. Then clean up: the ticket's clones, once no agent is in them, and `blind/`.
+**The merge,** on `merge <n>`: only `ticket: accepted`, in `vid: decision <this exact head>`. Accepted means merge now (FP-P4 §2): the ticket grows no more.
+1. **Stop the ticket's work, first.** Every agent and run of that ticket still going is stopped (`sh dm.sh stop <id>`, `sh run.sh stop <folder>`), with a line `stopped at acceptance <id>`
+   in the record for each. An ended one's hand-back is taken (`sh dm.sh take <id>`) and not acted on. With `agents: conversation` each helper runs in your foreground, so none is
+   running while you act here; `dm.sh stop` is for the command line's agents.
+2. **Merge the accepted head now:** a row it reads `known limit` goes in `known-limits.txt` first. Check again that the head has its report and, for its reached rows, its faults. Then
+   `gh pr merge <p> -R <repo> --merge --match-head-commit <the head> --body "Role: MR"`, without merging main in first: GitHub merges a branch behind main when nothing conflicts.
+   There is no code review. The ticket's issue stays open. Then clean up: the ticket's clones, once no agent is in them, and `blind/`.
+3. **A new head only when GitHub refuses:** the merge conflicts with main, or the repository requires the branch to be up to date. Then merge main into the branch with a commit
+   ending `Role: MR`. A conflict goes to one builder, whose job note is the conflicting files alone: resolve them, build nothing new, ask nothing. Then the head report at the new head,
+   and the ask. A row failing there is the merge's: one fixer, whose job note says so, and nothing else.
+4. **The `test it` lines no test author has taken,** of the ticket's sort report, are not built after acceptance: they go on the ticket in one comment, `TM: not taken at acceptance` on
+   its first line, then one line each, word for word, and in the record. ViD's decision in GitHub auto does not wait on them.
+
+An engineer's decision at an accepted head (above) is still taken and built: a new head and a new ask.
 
 **A "not yet"** on `not-yet <n>`: a line a row, for this exact head. `sort evidence missing` goes first of all, by its route below: the sort reads the grade's lines, which no later head changes. Then a line naming `its test could not run`, before any report at this head for another line's sake: its job note quotes the case's first line from the report, and it goes by the door table to a test author, the setup or a builder, never the fixer. Then the same-head routes, then the ask again:
 - `sort evidence missing`: what its words name: a grade, or SKILL.md's sort, once a ticket. With no failing row in the decision, each `test it` line to a test author, then the head report alone, a `retested:` line for any row whose existing case it changed, that row's break, and the ask. With one, the lines wait for the first route below. A line it left out goes on the ticket as a `Question:` comment naming its row, with no label;
-- `evidence missing`: the test manager reports again at this head, by what the line names. A line saying `no case of it`: with the row's test on the branch, the ticket's list is read again and the head report run again whole, at this head; with none there, one test author writes it, then the head report at the new head;
+- `evidence missing`: the test manager reports again at this head, by what the line names, a `fault inconclusive` among them (FP-P4 §8). A line saying `no case of it`: with the row's test on the branch, the ticket's list is read again and the head report run again whole, at this head; with none there, one test author writes it, then the head report at the new head;
 - `decisions missing`: rewrite the pull request's Decisions section, as above, from this head's branch commits and your settled questions; no agent, no new head (0.26.10.29.5, DP-1 R1).
 
 Only when none of those is left, the routes that make a new head, each after the one before, then T3 whole and the reached rows' breaks:

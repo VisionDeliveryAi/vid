@@ -6,7 +6,7 @@
 # I-07 v1 >= feed-client 1.2.0 via SEAM-002, SEAM-002's purpose naming I-07 v1 and the pin's row (EC-11) placed in S02 (where planner.sh knows a pin's origin, lane A's; before it, no pin row). Then the
 # answer to an architecture question moves the pin to v2 >= 2.0.0: the block, a decision line labelled with ingest that names
 # SEAM-002 in its text, SEAM-002's purpose naming I-07 v2 with its probe unpaid, the pin row's release. Its yes lands three commits,
-# in order: ARCHITECTURE.md; DECISIONS.md; INVENTORY.md; SEAM-002 and the pin row are reset (.vid/decide/landed). Where
+# in order: ARCHITECTURE.md; INVENTORY.md; DECISIONS.md (FP-P2 §11.2: the decisions last); SEAM-002 and the pin row are reset (.vid/decide/landed). Where
 # skills/ is beside checks/, the vid-ecosystem skill states EC-10's rights: every block change the owner's, through the door; the
 # dev side never changes the block and writes to the hub one file alone, an engineer's changes/<release>.md, a DevAgent nothing;
 # a DevAgent's need is `Question: architecture —`; ViD's standing lines are the owner's. Env: CHECKS.
@@ -49,8 +49,8 @@ printf '%s\n' "$D5" >> DECISIONS.md
 grep -q '^seam | SEAM-002 | .* through I-07 v2 | .* | probe: unreachable-risk(credentials not-yet) |' INVENTORY.md && { [ -z "$PR" ] || grep -q '^ROW-030 | .* release 2\.0\.0 or later' INVENTORY.md; } || fail 'the scene is wrong: the rows were not amended'
 ld draft --review "$T/rv" --why 'the architecture answer: the job feed moves to I-07 v2'; [ "$RC" = 0 ] || fail "the pin's move was not drafted ($RC)"
 H1=$(git rev-parse HEAD); ld 2 --words 'Yes, move to v2'; [ "$RC" = 0 ] || fail "the pin's move did not land ($RC)"
-[ "$(git log --reverse --format=%H "$H1..HEAD" | while read -r c; do git diff-tree --no-commit-id --name-only -r "$c" | paste -sd ' ' -; done | paste -sd '|' -)" = 'ARCHITECTURE.md|DECISIONS.md|INVENTORY.md' ] ||
-  fail "the landing's commits are not ARCHITECTURE.md, DECISIONS.md, INVENTORY.md in order: $(git log --stat --oneline "$H1..HEAD")"
+[ "$(git log --reverse --format=%H "$H1..HEAD" | while read -r c; do git diff-tree --no-commit-id --name-only -r "$c" | paste -sd ' ' -; done | paste -sd '|' -)" = 'ARCHITECTURE.md|INVENTORY.md|DECISIONS.md' ] ||
+  fail "the landing's commits are not ARCHITECTURE.md, INVENTORY.md, DECISIONS.md in order: $(git log --stat --oneline "$H1..HEAD")"
 grep -q "^consumes: I-07 v2 >= feed-client 2.0.0 via SEAM-002 — $(LK "$C2")\$" ARCHITECTURE.md && grep -qxF -- "$D5" DECISIONS.md || fail 'the landed files lack the move'
 for r in SEAM-002 $PR; do grep -q "^$r " .vid/decide/landed || fail "$r is not reset by the landing: $(cat .vid/decide/landed)"; done
 

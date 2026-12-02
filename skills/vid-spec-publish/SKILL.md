@@ -11,17 +11,27 @@ the entry refuses, posting nothing, and the command says so. Every ticket names 
 export is kept in the project in GitHub manual (FB-3 B2: the commits of `refs/vid/export`, saved with the records; no spec repository
 is asked, made, read or pushed); in GitHub auto it stays in the private spec repository, where DevAgent reads it.
 
-**What it sends**, with `layout: one`: the export commit's spec tree, the newest export when none is named, put into
-`spec-path:` (default `docs/specs`) on the code repository through GitHub's git data API, on main's tree as ViD's fetched copy
+**What it sends**, with `layout: one`: the export commit's spec tree (in GitHub manual with `TEAM-PLAN.md` among its files, a
+short file linking to the plan by team on the code repository's branch `vid-plan`, published once with the spec and changed only
+when `repo:` changes; the branch itself is vid-connect's end's), the newest export when none is named, put into
+`spec-path:` on the code repository through GitHub's git data API, on main's tree as ViD's fetched copy
 (`.vid/code`) records it; the stamp file `spec-stamp:` (optional, a file inside the folder) set to the export commit; a branch
-`vid-spec/<12 hex>`, its pull request and a publish ticket naming it. It changes only files ViD put there (FB-3 B1): every file of
+`vid-spec/<12 hex>`, its pull request and a publish ticket naming it. The commit's first line and the pull request's title are
+`docs(spec): the spec at export <12 hex>, into <folder>`, the publish ticket's `docs(spec): merge the spec at export <12 hex> into <folder>`,
+and the commit's message ends with `Issue: #<the publish ticket>` (FP-P1 F-42; the form is fixed, whatever title rule the team keeps).
+When that last step fails the publish stands as made and one line says the commit does not name its ticket; nothing is owed. A
+republish of the same export into a changed folder reuses its pull request and ticket and gives both this publish's title and body. It changes only files ViD put there (FB-3 B1): every file of
 the folder the export lacks stays, and a file the spec dropped is deleted only while main holds it as an earlier publish of ViD's
 put it there. Nothing outside the folder is sent: an entry that would
 fall outside it is refused, and nothing is posted. It reads and sends no code, and pushes nothing from this machine: the one
 request to GitHub the run's never-push names as its exception. The team merges the pull request; ViD merges nothing. Its record
 is the log line `spec-published pr=<n> export=<12 hex> path=<folder> stamp=<file|-> at=<time> words="<the owner's words>"`, the
 words there only when given; an export published already is said so, and
-nothing more is sent. A newer publish closes each older folder pull request still open, and its publish ticket, each with one
+nothing more is sent. In GitHub manual the first publish asks for the folder (FP-P1 F-40): once the code repository has a main, a
+setup with no `spec-path:` and no earlier `spec-published` line is refused, nothing posted, naming
+`sh checks/planner.sh setup spec-path <folder> --words "<their words>"` (and `spec-stamp <file>` if the team keeps one); ask the
+owner where the team keeps ViD's spec. A project that published already, with no `spec-path:`, goes on into `docs/specs`, where it
+published, and GitHub auto publishes there while the key is missing. A newer publish closes each older folder pull request still open, and its publish ticket, each with one
 comment naming the new pull request (a merged one, and its ticket, left as they are), logged `spec-replaced pr=<old> by=<new> …`.
 
 **When the team publishes by its own process** (FB-3 B1: the setup's `spec-publish: hand`, in GitHub manual; `vid` while missing, and in GitHub auto ViD publishes whatever it says): the

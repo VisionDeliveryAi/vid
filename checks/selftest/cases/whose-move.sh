@@ -15,6 +15,7 @@ fail() { echo "whose-move: $*" >&2; cat "$T/out" >&2 2>/dev/null; cat .vid/round
 tw_toy "$T/toy"; GS=$CHECKS/github.sh; R=owner/code
 rd() { RC=0; sh "$CHECKS/round.sh" "$@" > "$T/out" 2>&1 || RC=$?; }; st() { rd step; [ "$RC" = 0 ] || fail "the step failed: $RC"; }
 sh "$GS" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=33'; sh "$GS" lock-take t > "$T/out" 2>&1 || fail 'no lock'
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; grep -q '^published 1$' "$T/out" || fail 'next'; st
 OLD=2020-01-01T00:00:00Z
 # back [<UTC>]: the dev side's last sign set to then, what it owes and its signs as they are

@@ -15,6 +15,7 @@ tw_toy "$T/toy"; GS=$CHECKS/github.sh; R=owner/code
 rd() { RC=0; sh "$CHECKS/round.sh" "$@" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "round.sh $1: $RC"; }
 wt() { VID_WAIT_TICK=1 VID_WAIT_MAX=2 rd wait; }
 sh "$GS" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=33'; sh "$GS" lock-take t > "$T/out" 2>&1 || fail 'no lock'
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; grep -q '^published 1$' "$T/out" || fail 'next'; rd step; wt; grep -qx timeout "$T/out" || fail 'a wait with nothing new did not time out'
 say() { printf '%s\nby: x\n\nthe rest\n' "$2" > "$T/c"; gh "$3" comment "$1" -R $R --body-file "$T/c" > /dev/null; }
 G=$T/g; git clone -q "$T/code.git" "$G" 2>/dev/null; git -C "$G" checkout -q -b ticket-1; git -C "$G" -c user.name=a -c user.email=a@b commit -q --allow-empty -m t; git -C "$G" push -q origin ticket-1 2>/dev/null

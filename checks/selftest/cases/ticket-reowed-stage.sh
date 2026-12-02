@@ -16,6 +16,7 @@ tw_skel || fail 'the skeleton round failed'; M=$(git --git-dir="$T/code.git" rev
 sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=29'; sh "$GS" lock-take t > "$T/out" 2>&1 || fail 'no lock'
 # stage 0 closed: its candidate, line and record
 tw_hand "stage-closed 0 | stand-in: RM at $(printf %.12s "$M") candidate 1"; mkdir -p .vid/decide/stage/0/1; printf '%s\n' "$M" > .vid/decide/stage/0/1/commit; : > .vid/decide/stage/0/1/named; : > .vid/decide/stage/0/1/done
+tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; rd step; snap() { { grep -E '^(candidate|stage-closed|closed) ' .vid/tw/handed; find .vid/decide/stage/0 -type f | sort | while IFS= read -r f; do echo "== $f"; cat "$f"; done; } > "$1"; }; snap "$T/before"   # each record's contents too
 # a correction ticket of S01 holding a landed row, closed outside: its row goes out again
 r1=$(sed -n '/^```vid-plan/,/^```$/p' .vid/RUN-STATE.md | awk -F' [|] ' '$1 == "step S01" { for (i = 2; i <= NF; i++) if ($i ~ /^rows: /) { sub(/^rows: /, "", $i); split($i, a, " "); print a[1] } }')

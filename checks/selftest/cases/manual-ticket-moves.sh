@@ -12,7 +12,9 @@
 # copy of S02's tests line under its requirements line; the call also names `amend "#<S03's>"` then `team-change "#<S03's>" ROW-006
 # no`. After each such move the call's read holds the issue as GitHub holds it: S02's body exactly, S04's ticket closed; the team
 # change on S03, whose evidence is the whole body its amendment changed, is shown again and not done, and named again at the next
-# call it is done on the evidence of the body GitHub holds. Env: CHECKS.
+# call it is done on the evidence of the body GitHub holds. FP-P1 F-39: the amend move's output carries tw-hand's `left #<S03's>
+# {tests}, {tests:row}` line, its tests lines changed by the team and so left (convicts a move that prints only its own `done`
+# line). Env: CHECKS.
 set -eu
 unset VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -68,6 +70,7 @@ grep -q "^$N5${TB}added${TB}ROW-019${TB}[0-9a-f]\{40\}${TB}no${TB}.*${TB}No, ROW
 # read as closed, or left out, never as open
 ! grep -q "^ticket${TB}$N4${TB}OPEN${TB}" .vid/round/read || fail "the call's read holds the withdrawn #$N4 as open"
 grep -q "^done amend #$N3" "$T/out" || fail "the amend move of #$N3 is not reported done"
+grep -qx "left #$N3 {tests}, {tests:row}" "$T/out" || fail "the amend move of #$N3 does not carry tw-hand's left #$N3 line (its tests lines, changed by the team, left)"
 grep -q "^again team-change #$N3 ROW-006" "$T/out" || fail "the team change on #$N3, its evidence changed by the amendment before it, is not shown again"
 ! grep -q "^$N3${TB}dropped${TB}ROW-006${TB}" .vid/next/team-answers 2>/dev/null || fail "the team change on #$N3 was answered on the body before its amendment"
 call team-change "#$N3" ROW-006 no "No, ROW-006 stays"; [ "$RC" = 0 ] || fail "the call exited $RC"
