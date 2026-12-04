@@ -61,7 +61,8 @@
 #     spec <file> <n> lines               (IR I6) after the pending lines
 #     differ <n> <id>
 #     added <n> <id> <step, - or pending-only> <evidence>    dropped <n> <id> <step or -> <evidence>   (GM-2 §5) the evidence: for added,
-#                                         the hash of the body lines naming the id; for dropped, the hash of the whole body
+#                                         the hash of the body lines naming the id; for dropped (BL-B1 R8), 12 hex of
+#                                         `dropped<TAB><n><TAB><id>`, what the drop is about; an answer of the whole body's hash still covers it
 #     unread <part> <n or -> <why>        what could not be read, from next-read or here; nothing is counted from it. The rows
 #                                         table read through lib.sh's mustread: a failed read stops triggers, exit 1, never an empty list
 #   triggers, in this order:
@@ -121,8 +122,10 @@
 #                                         important trigger is raised and not declined; implement-replan as replan.sh ready gives it
 #                                         (`apply analysis`, a fresh proposal; `apply own`, its own, nothing pending adding a test;
 #                                         each line carries the proposal's fingerprint, rpfp_, so its hash changes
-#                                         with what the apply would do; FB-4 A3: what its posts lack, engines or settings,
-#                                         last, `; missing for its posts: …`, outside its hash;
+#                                         with what the apply would do (BL-B1 R5: replan.sh content alone); outside its
+#                                         hash, the proposal's hash as its page shows it (`; the proposal its page shows: <h>`),
+#                                         BL-B1 R7.2 how long its posts should take (`; its <k> posts expected: about <m> min`,
+#                                         postsexp_), then FB-4 A3: what its posts lack, engines or settings, last, `; missing for its posts: …`;
 #                                         else not listed, and planning-analysis says why; FB-3 C5: its own proposal due and not
 #                                         made, the same words at every call, naming it makes and shows it; one that could not be made
 #                                         is not listed while the same reason stands), read when anything is pending or
@@ -278,18 +281,22 @@ changes_() {
       named "$T/p1" | sort > "$T/was"
     else awk -F'\t' -v n="$n" '$1 == n { m = split($3, a, " "); for (i = 1; i <= m; i++) print a[i] }' "$T/pub" | sort -u > "$T/was"; fi
     comm -23 "$T/was" "$T/bn" | sed 's/^/dropped	/' >> "$T/ch"
-    # the evidence (GM-2 T7, §5): for an added id the hash of the body lines that name it, for a dropped one the hash of the whole body
+    # the evidence (GM-2 T7, §5): for an added id the hash of the body lines that name it; BL-B1 R8 (B1-DROP): for a dropped one what
+    # the drop is about, 12 hex of `dropped<TAB><n><TAB><id>`, never the body's other words, so a rewording or a sub-issue never
+    # brings an answered drop back
     rm -rf "$T/ev"; mkdir -p "$T/ev"
-    awk -F'\t' -v B="$T/b" -v D="$T/ev" 'BEGIN { while ((getline l < B) > 0) L[++nl] = l } { k++; f = sprintf("%s/%06d", D, k); printf "" > f
+    awk -F'\t' -v B="$T/b" -v D="$T/ev" -v n="$n" 'BEGIN { while ((getline l < B) > 0) L[++nl] = l } { k++; f = sprintf("%s/%06d", D, k); printf "" > f
         if ($1 == "added") for (i = 1; i <= nl; i++) { m = split(L[i], w, /[^A-Za-z0-9_-]+/); for (j = 1; j <= m; j++) if (w[j] == $2) { print L[i] > f; break } }
+        if ($1 == "dropped") printf "dropped\t%s\t%s", n, $2 > f
         close(f) }' "$T/ch"
     HB=$(git hash-object "$T/b"); ls "$T/ev" | sed "s#^#$T/ev/#" | git hash-object --stdin-paths > "$T/evh"
     # printed unless an answer covers it with the same evidence, or a move of ViD's took the id out of this ticket (a `moved` line);
-    # an added id found only in the working tree's inventory is pending-only
+    # an added id found only in the working tree's inventory is pending-only. BL-B1 R8.2: an answer to a drop recorded before R8, the
+    # whole body's hash (HB) its evidence, still covers it while that hash matches
     awk -F'\t' -v n="$n" -v OFS='\t' -v HB="$HB" -v EH="$T/evh" -v AOK="$([ -f "$T/aok" ] && echo 1)" '
       FILENAME == ARGV[1] { S[$1] = $2; next } FILENAME == ARGV[2] { if ($1 == n) { if ($2 == "moved") MV[$3] = 1; else AN[$2, $3, $4] = 1 } next }
       FILENAME == ARGV[3] { AI[$1] = 1; next } FILENAME == ARGV[4] { WI[$1] = 1; next }
-      { getline h < EH; e = ($1 == "added") ? h : HB; if (($1, $2, e) in AN || ($2 in MV)) next
+      { getline h < EH; e = ($1 == "added") ? h : substr(h, 1, 12); if (($1, $2, e) in AN || ($1 == "dropped" && ($1, $2, HB) in AN) || ($2 in MV)) next
         st = ($1 == "added" && AOK && ($2 in WI) && !($2 in AI)) ? "pending-only" : (($2 in S) ? S[$2] : "-"); print $1, n, $2, st, e }' "$T/stepof" "$T/ta" "$T/aids" "$T/wids" "$T/ch"
   done; }
 
@@ -308,20 +315,20 @@ arows_() { : > "$T/arows"; A=$(applied); [ -n "$A" ] || return 0; AD=$T/ap; rm -
 # in GitHub manual as it reads them there; none, devagent of one)
 teams_() { mustread "$T/pteams" planner teams; awk -F'\t' 'NF >= 4 { print $1 "\t" $4 "\tteam: " $1 " | " $2 " | " $3 " | " $4 }' "$T/pteams"; }
 
-# rpfp_ <analysis|own>: GM-3 U6, the fingerprint implement-replan's line carries, so its hash changes with
-# what the apply would do: 12 hex of git hash-object over HEAD, replan.sh hash (what a proposal reads: the applied commit, the plan,
-# the tickets' log lines, the to-place list, the team's answers, the read's ticket states and bodies), .vid/tw/handed, and for an
-# analysis its proposal's files that say what the apply does, and the open-tickets limit and an analysis's
-# warnings with their counts of days left out (never its triggers or page). The own
-# proposal is made from exactly those reads, so the same reads give the same fingerprint, made yet or not
-rpfp_() { { printf '== target\n'; git rev-parse HEAD; printf '== reads\n'; sh "$HERE/replan.sh" hash 2> /dev/null || echo unread
-    printf '== handed\n'; cat "$HAND" 2> /dev/null || :
-    # the open-tickets limit, a setting outside HEAD that the proposal's limit warnings read (own and analysis alike)
-    printf '== limit\n'; grep '^open-tickets:' .vid/tw/settings 2> /dev/null || :
-    if [ "$1" = analysis ]; then for _f in made target hash block PLAN.md changes amend publish followup taken-out team-in moves review placements left args; do
-      printf '== %s\n' "$_f"; cat ".vid/next/proposal/$_f" 2> /dev/null || :; done
-      # and its warnings, each count of days left out (as ekeys_ leaves them out), so a call later reads the same
-      printf '== warnings\n'; sed -E 's/[0-9]+ days?( ago)?//g' .vid/next/proposal/warnings 2> /dev/null || :; fi; } | git hash-object --stdin | cut -c1-12; }
+# rpfp_: GM-3 U6, the fingerprint implement-replan's line carries, so its hash changes with what the apply would do; BL-B1 R5 (F-52):
+# with that alone, 12 hex of git hash-object over replan.sh content (the proposal's files that say what the apply posts and records,
+# its warnings with their counts of days left out, the files the export publishes and the analysis reads at its target, the settings
+# the export reads, .vid/tw/handed and the open-tickets limit). HEAD, the made, target and hash files and replan.sh hash are in none,
+# so a proposal analysed again with the same content keeps its fingerprint, and the owner's yes
+rpfp_() { { sh "$HERE/replan.sh" content 2> /dev/null || echo unread; } | git hash-object --stdin | cut -c1-12; }
+
+# postsexp_ <posts file> (BL-B1 R7.2): `its <k> post(s) expected: about <m> min`, the newest amend and publish seconds of .vid/tw/took
+# times the posts of each kind, or `… expected: no earlier one to go by` when a kind it posts has none on record
+# (lib.sh took, the one reader of .vid/tw/took, BL-B1 R7.3)
+postsexp_() { _xa=$(awk -F'\t' 'NF && $1 == "amend" { n++ } END { print n + 0 }' "$1"); _xn=$(awk -F'\t' 'NF && $1 != "amend" { n++ } END { print n + 0 }' "$1")
+  [ $((_xa + _xn)) -gt 0 ] || return 0; _xw="its $((_xa + _xn)) post$([ $((_xa + _xn)) -eq 1 ] || echo s) expected:"; _xs=$(took last amend); _xp=$(took last publish)
+  if { [ "$_xa" -gt 0 ] && [ -z "$_xs" ]; } || { [ "$_xn" -gt 0 ] && [ -z "$_xp" ]; }; then echo "$_xw no earlier one to go by"
+  else echo "$_xw about $(( (_xa * ${_xs:-0} + _xn * ${_xp:-0} + 59) / 60 )) min"; fi; }
 
 # GM-4 K11 (L1): ownwork_, `on` or `off`, the newest own-work line of the setup
 ownwork_() { _o=$(sed -n 's/^setup-answered key=own-work value="\([a-z]*\)".*/\1/p' .vid/plan/setup 2> /dev/null | tail -n 1); [ "$_o" = on ] && echo on || echo off; }
@@ -383,9 +390,11 @@ triggers_() {
   if manual && [ -z "${VID_NEXT_NOREADY:-}" ] && { [ -s "$T/pend" ] || [ -s "$T/spec" ] || [ -d .vid/next/proposal ]; }; then
     if VID_NEXT_NOREADY=1 sh "$HERE/replan.sh" ready > "$T/rdy" 2> "$T/rdye"; then sed 's/^/RDY	/' "$T/rdy" >> "$T/f"
       # the fingerprint of the proposal implement-replan would apply, carried in its line (rpfp_)
-      _k=$(awk -F'\t' '$1 == "apply" { print $2; exit }' "$T/rdy"); case $_k in analysis|own) printf 'RDY\tfp\t%s\n' "$(rpfp_ "$_k")" >> "$T/f" ;; esac
+      _k=$(awk -F'\t' '$1 == "apply" { print $2; exit }' "$T/rdy"); case $_k in analysis|own) printf 'RDY\tfp\t%s\n' "$(rpfp_)" >> "$T/f" ;; esac
       # GM-4 proof D3: and the analysis's proposal as its page shows it (.vid/next/proposal/hash), so the owner can match the two
       [ "$_k" != analysis ] || printf 'RDY\tph\t%s\n' "$(cat .vid/next/proposal/hash 2> /dev/null)" >> "$T/f"
+      # BL-B1: a content kept as listed (.vid/next/listed-content), so a yes met by the due line may apply (next-move.sh)
+      if [ -s .vid/next/listed-content ] && [ -f .vid/next/proposal/target ]; then printf 'RDY\tlc\tkept\n' >> "$T/f"; fi
     else printf 'RDY\tfailed\t%s\n' "$(grep -v '^[[:space:]]*$' "$T/rdye" | tail -n 1 | sed 's/^ViD replan: //' | tr '\t' ' ')" >> "$T/f"; fi; fi
   # GM-4 K11: own work's switch, and each unanswered ask (lib.sh tasks_; FB-5 B1.4: a step's own pull request's too); E10: the step tickets out too long
   printf 'OW\t%s\n' "$(ownwork_)" >> "$T/f"; tasks_ "$RD" > "$T/tas"; sed 's/^/CA	/' "$T/tas" >> "$T/f"; if manual; then closed_ >> "$T/f"; fi; slow_ >> "$T/f"
@@ -478,7 +487,7 @@ triggers_() {
     $1 == "C" { REC[++nc] = $2; next }
     $1 == "SP" { NSP++; next }
     $1 == "TP" { TP[$2] = $3; ntp++; if (!($2 in PO)) { PO[$2] = ++np; PL[np] = $2 } next }
-    $1 == "RDY" { if ($2 == "apply") { RYS = $3; RYW = $4 } else if ($2 == "review") RYV = $3; else if ($2 == "failed") RYF = $3; else if ($2 == "fp") RYP = $3; else if ($2 == "ph") RYH = $3; else if ($2 == "own") { RYO = $3; RYX = $4 } next }
+    $1 == "RDY" { if ($2 == "apply") { RYS = $3; RYW = $4 } else if ($2 == "review") RYV = $3; else if ($2 == "failed") RYF = $3; else if ($2 == "fp") RYP = $3; else if ($2 == "ph") RYH = $3; else if ($2 == "lc") RYL = $3; else if ($2 == "own") { RYO = $3; RYX = $4 } next }
     $1 == "HS" { HS[$2] = $3; next } $1 == "PST" { PSTG[$2] = $3; next }
     $1 == "ST" { SO[++ns] = $2; SL[$2] = (MN ? tolower($3) : $3); SR[$2] = $4; m = split($4, a, " "); for (i = 1; i <= m; i++) if (!(a[i] in STEP)) STEP[a[i]] = $2; next }
     $1 == "PUB" { TO[++nt] = $2; TS[$2] = $3; TR[$2] = $4; PS[$3] = 1; m = split($4, a, " "); for (i = 1; i <= m; i++) IN[a[i]] = add(IN[a[i]], $2); next }
@@ -611,15 +620,23 @@ triggers_() {
       pa = (NPI || NSP) ? "the pending changes, " (NPI + 0) " rows, " (NSP + 0) " spec files" : ""; if (ntp) pa = (pa == "" ? "" : pa "; ") ntp " tests to place"
       pnt = (RYS == "analyse") ? "implement-replan needs it first: " RYW : (RYS == "own" && RYO == "refused") ? "implement-replan is not listed, its own proposal could not be made: " RYX : (RYF != "" ? "implement-replan is not listed, replan.sh ready refused: " RYF : "")
       if (MN) print "move", "planning-analysis", "-", "@", pa, pnt
-      if (RYS == "analysis") print "move", "implement-replan", "-", "@", "applies the analysis'"'"'s proposal " RYH ", the plan " RYW ", as its page shows (its fingerprint " RYP "); needs your words"
-      # FB-3 C5 (g): no proposal of its own made, or a stale one: the move makes it, in words that hold nothing that changes by itself
-      else if (RYS == "own" && RYO == "due") print "move", "implement-replan", "-", "@", "makes its own proposal for the pending changes, nothing in them adding a test, shows its page and applies nothing; named again, it applies what was shown; needs your words"
+      # BL-B1 R5: the proposal'"'"'s own hash is said after the move'"'"'s hash (below), so a proposal analysed again with the same content keeps it
+      if (RYS == "analysis") print "move", "implement-replan", "-", "@", "applies the analysis'"'"'s proposal, the plan " RYW ", as its page shows (its fingerprint " RYP "); needs your words"
+      # FB-3 C5 (g): no proposal of its own made, or a stale one: the move makes it, in words that hold nothing that changes by itself;
+      # BL-B1: with a content kept as listed, the yes applies the proposal made again when it does the same
+      else if (RYS == "own" && RYO == "due") print "move", "implement-replan", "-", "@", (RYL == "kept" ? "makes its own proposal for the pending changes again, nothing in them adding a test, and applies it if it does the same as what was listed, else shows its page and applies nothing" : "makes its own proposal for the pending changes, nothing in them adding a test, shows its page and applies nothing") "; named again, it applies what was shown; needs your words"
       else if (RYS == "own" && RYO != "refused") print "move", "implement-replan", "-", "@", "applies the pending changes with its own proposal " RYP ", nothing in them adding a test: " RYW (RYV == "needed" ? "; the rows ViD'"'"'s planner adds need a fresh agent'"'"'s review first" : "") "; needs your words"
     }' "$T/f" > "$T/o"
   tiers_ "$T/o" > "$T/o2"; hashmoves "$T/o2" > "$T/o3"
   # FB-4 A3: what the apply's posts need and lack (replan.sh ready's needs lines), on implement-replan's line and not in its hash, so
   # these words refuse no yes (its fingerprint, rpfp_, holds the handed record as before)
-  awk -F'\t' -v OFS='\t' -v RD="$T/rdy" 'BEGIN { while ((getline l < RD) > 0) { split(l, a, "\t"); if (a[1] == "needs") n = n (n == "" ? "" : "; ") a[6] } }
+  # BL-B1 R5: and, outside its hash too, the proposal's hash as its page shows it (.vid/next/proposal/hash), so the owner can match the two
+  # BL-B1 R7.2: and how long its posts should take, the newest amend and publish seconds of .vid/tw/took times the proposal's posts of each
+  # kind (a follow-up is a publish), outside its hash as the rest is
+  _es=''; if grep -Eq "^move${TAB}implement-replan${TAB}.*(applies the analysis|with its own proposal)" "$T/o3" && [ -f .vid/next/proposal/posts ]; then _es=$(postsexp_ .vid/next/proposal/posts); fi
+  awk -F'\t' -v OFS='\t' -v ES="$_es" -v RD="$T/rdy" -v PH="$(awk -F'\t' '$1 == "RDY" && $2 == "ph" { print $3; exit }' "$T/f")" 'BEGIN { while ((getline l < RD) > 0) { split(l, a, "\t"); if (a[1] == "needs") n = n (n == "" ? "" : "; ") a[6] } }
+    $1 == "move" && $2 == "implement-replan" && PH != "" && index($5, "applies the analysis") == 1 { $5 = $5 "; the proposal its page shows: " PH }
+    $1 == "move" && $2 == "implement-replan" && ES != "" { $5 = $5 "; " ES }
     n != "" && $1 == "move" && $2 == "implement-replan" { $5 = $5 "; missing for its posts: " n } { print }' "$T/o3"; }
 # short_ <lines file> (FB-3 C5): the call's lines as shown, one line a kind: the counted lines of a kind, the triggers of a tier and what,
 # the quiet lines of a tier, what and state, the sub-issues of a ticket and the warnings of a move's kind and limit (after the moves),

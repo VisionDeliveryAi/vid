@@ -36,7 +36,8 @@
 #          once, tried again also after .vid/plan/ready changes. A started step's follow-up, fix and reached tickets are never held so.
 #   step   FP-P3 R7.5, in GitHub auto: `ready-due <step>` for each step `plan.sh ready due` names, each once until what `plan.sh ready <step>`
 #          prints changes (.vid/round/ready-due); something new. A step refused and not ready is work left (no `nothing-left`), unless
-#          all it lacks is the owner's answer to an own question (`waiting`).
+#          all it lacks is the owner's answer to an own question (`waiting`). BL-B2 R6: every step's readiness is read once a call, by
+#          `plan.sh ready due --states` (scratch .vid/round/rds); a step it does not hold is read by `plan.sh ready <step>` as before.
 #   read   (GM-4 F3) the one read of GitHub, github.sh round-read, written whole to .vid/round/read (lib.sh put); in GitHub manual with
 #          --bodies, the ticket bodies, sub-issues and assignees after it, as /vid next reads them. A read that fails leaves the file as it
 #          was, names the failure and exits 1. It prints nothing when the read succeeds, and writes nothing under .vid/ but .vid/round/
@@ -194,11 +195,11 @@ holders_() { devagents > "$L/da"; { cut -f2 "$L/da"; sed -n 's/^devagent: .*| to
   awk -F'\t' 'FILENAME == ARGV[1] { n = split($3, a, " "); for (i = 1; i <= n; i++) if (a[i] != "-" && !(a[i] in H)) H[a[i]] = $2; next } { print $1 "\t" (($2 in H) ? H[$2] : "-") }' "$L/da" "$L/sl" > "$L/sh"
   for a in "$D"/close/*/ask "$D"/close/*/*/ask; do [ -f "$a" ] || continue; s=${a#"$D"/close/}; s=${s%%/*}; i=$(sed -n "s/^issue$TAB//p" "$a" | head -n 1); [ -z "$i" ] || printf '%s\t%s\n' "$i" "$s"; done > "$L/ca"
   : > "$L/mv"; BK="${RTK:-}" ST="$(awk -F'\t' '$4 == 1 { print $2; exit }' "$L/da")" awk -F'\t' -v OFS='\t' -v PX="$PX" -v O=" $(onrec | tr '\n' ' ') " -v BB="${RTB:-0}" -v LG="$LOG" -v SH="$L/sh" -v CA="$L/ca" -v TF="$L/tks" -v MVF="$L/mv" -v SR="$D/step-holders" -v SL="$L/sl" '
-    BEGIN { BK = ENVIRON["BK"]; ST = ENVIRON["ST"]; while ((getline l < SR) > 0) if (split(l, x, "\t") >= 3) { OL[x[1]] = x[2]; OH[x[1]] = x[3] } while ((getline l < SL) > 0) { split(l, x, "\t"); CL[x[1]] = x[2] } while ((getline l < TF) > 0) RT[l] = 1; while ((getline l < LG) > 0) { n = split(l, x, " "); if (x[1] == "published") for (i = 3; i <= n; i++) if (x[i] ~ /^step=/) PS[x[2]] = substr(x[i], 6) }
+    BEGIN { BK = ENVIRON["BK"]; ST = ENVIRON["ST"]; while ((getline l < SR) > 0) if (split(l, x, "\t") >= 3) { OL[x[1]] = x[2]; OH[x[1]] = x[3] } while ((getline l < SL) > 0) { split(l, x, "\t"); CL[x[1]] = x[2] } while ((getline l < TF) > 0) RTS[l] = 1; while ((getline l < LG) > 0) { n = split(l, x, " "); if (x[1] == "published") for (i = 3; i <= n; i++) if (x[i] ~ /^step=/) PS[x[2]] = substr(x[i], 6) }
       while ((getline l < SH) > 0) { split(l, x, "\t"); SHD[x[1]] = x[2] } while ((getline l < CA) > 0) { split(l, x, "\t"); CS[x[1]] = x[2] } }
     $1 != "issue" { next }
     { L = "," $3 ","; t = index(O, " " $2 " ") || index(L, "," PX "ticket,"); r = index(L, "," PX "run,"); g = index(L, "," PX "grade,"); d = index(L, "," PX "deploy,"); if (!(t || r || g || d)) next
-      cur = ""; m = split($3, lb, ","); for (i = 1; i <= m; i++) if (index(lb[i], PX "dev-") == 1 && (substr(lb[i], length(PX) + 5) in RT)) cur = cur (cur == "" ? "" : ",") substr(lb[i], length(PX) + 5)
+      cur = ""; m = split($3, lb, ","); for (i = 1; i <= m; i++) if (index(lb[i], PX "dev-") == 1 && (substr(lb[i], length(PX) + 5) in RTS)) cur = cur (cur == "" ? "" : ",") substr(lb[i], length(PX) + 5)
       # FP-P4 §10: only the marks after the newest `vid: released` count; mv, the newest `vid: move <t>` after it; rl, the releases
       h = ""; mv = "-"; rl = 0; k = split($4, c, "\001"); for (i = 1; i <= k; i++) { y = c[i]; sub(/(\\r|\r|[ \t])*$/, "", y)
         if (y ~ /^vid: released( |$)/) { h = ""; mv = "-"; rl++; continue } if (y ~ /^vid: move [^ ]/) { mv = substr(y, 11); sub(/ .*$/, "", mv); continue }
@@ -261,7 +262,11 @@ refused() { keys; grep -qxF -e "$1 $KR" -e "$1 $KS" -e "$1 $KY" "$D/refused"; }
 # waits on the owner alone
 rhold_() { _ro=$(sh "$HERE/plan.sh" ready "$1" 2>&1) && [ "$_ro" = "ready $1" ] && return 0
   refuse "start $1" "not ready — $(printf '%s\n' "$_ro" | paste -sd ';' - | sed 's/;/; /g' | cut -c1-200)" ready; return 1; }
-rst_() { _ro=$(sh "$HERE/plan.sh" ready "$1" 2>&1) && return 0; printf '%s\n' "$_ro" | grep -qv '^waiting ' && return 1; return 2; }
+rst_() { _ro=$(rdq_ "$1") && return 0; printf '%s\n' "$_ro" | grep -qv '^waiting ' && return 1; return 2; }
+# BL-B2 R6: rdq_ <step>, what plan.sh ready <step> prints (2>&1) and its exit, from the step's lines in $L/rds (plan.sh ready due --states,
+# run once by step); a step they do not hold (past the walk, or round's plan or started steps differ), or R5 refused, plan.sh ready itself
+rdq_() { awk -F'\t' -v s="$1" '$1 == "state" && $2 == s { f = 1 } END { exit !f }' "$L/rds" 2> /dev/null || { sh "$HERE/plan.sh" ready "$1" 2>&1; return; }
+  awk -F'\t' -v s="$1" '$1 == "state" && $2 == s { e = $3; print substr($0, length($1 $2 $3) + 4) } END { exit e }' "$L/rds"; }
 # FB-7 D2: a refusal for a file being written now is printed and not kept: the file put back or committed, the next step says `retry tickets`
 # FP-P4 §7: its event, `round-refused what=<what> why=<the reason, spaces as ->`, only when that step's newest such event names another reason,
 # or none; the refused file keeps its lines as before, since the retry reads them
@@ -529,7 +534,10 @@ rskeep() { cat > "$L/rs" || return 1; skeep now "$NW" || return 1; skeep held "$
 state_() { H=$(held_ | sort -u | paste -sd ' ' -); NW="accepted=$A open=$(open_ | grep -c .)"; rs_edit rskeep || exit 1; }
 # v0.26.10.28.6 (R6): a wait records its start and its limit in .vid/round/wait, and removes it at its end, so the watcher counts it as activity;
 # one a signal ends may leave it, and the watcher reads it as nothing past the limit and its margin
-cmd_wait() { T=${VID_WAIT_TICK:-60}; t0=$(date +%s); M=$((${VID_WAIT_MAX:-540} - t0 + W0)); printf 'start=%s\nmax=%s\n' "$t0" "$M" > "$L/wait" || exit 1; trap 'rm -f "$L/wait"; lock_free "$L/lock"' EXIT; while :; do read_; htick_; sig_ > "$L/now"; if ! cmp -s "$L/now" "$L/seen"; then r=new; break; fi; [ $(($(date +%s) - t0 + T)) -le "$M" ] || { r=timeout; break; }; sleep "$T"; done; renew; echo "$r"; }
+# BL-B5: at the wait's start, before its first read, ViD's console's file (next-page.sh console, GitHub auto alone: wait refuses in GitHub
+# manual), so a round whose next saved nothing still reaches it; a write that failed is said once, `console failed — <why>`
+cmd_wait() { if [ "$(ghmode)" = auto ] && [ -f "$HERE/next-page.sh" ]; then sh "$HERE/next-page.sh" console > /dev/null 2>&1 || :; [ ! -s .vid/console.failed ] || echo "console failed — $(sed -n '1s/^[^ ]* //p' .vid/console.failed)"; fi
+  T=${VID_WAIT_TICK:-60}; t0=$(date +%s); M=$((${VID_WAIT_MAX:-540} - t0 + W0)); printf 'start=%s\nmax=%s\n' "$t0" "$M" > "$L/wait" || exit 1; trap 'rm -f "$L/wait"; lock_free "$L/lock"' EXIT; while :; do read_; htick_; sig_ > "$L/now"; if ! cmp -s "$L/now" "$L/seen"; then r=new; break; fi; [ $(($(date +%s) - t0 + T)) -le "$M" ] || { r=timeout; break; }; sleep "$T"; done; renew; echo "$r"; }
 fetch_() { gh_ results-fetch > /dev/null 2> "$L/e" || fail results-fetch "$(tail -n 1 "$L/e")"; FT=1; }
 # seen_ (FB-7 B7), at a step's end, once its save is made: what is new now kept as seen, and the notes of that same list the last one lacks printed, each once
 seen_() { sig_ | grep -v '^ask ' > "$L/sn" || true; grep '^note ' "$L/sn" | while IFS= read -r l; do grep -qxF -- "$l" "$L/seen" 2>/dev/null || printf '%s\n' "$l"; done > "$L/nt"; [ ! -s "$L/nt" ] || { cat "$L/nt"; DID=1; }
@@ -576,6 +584,8 @@ cmd_step() { prog on "ViD's own work"; FT=''; renew; read_ --watch; hub_; sig_ >
   alarms; state_; gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"; seen_; rm -f .vid/round-errors
   # PD §5: while routing, a step of a lane no DevAgent holds is work left, refused or not
   left=''; KR=''; KS=''; NH=''; ! routing_ || { [ -s "$L/sh" ] || holders_; NH=1; }
+  # BL-B2 R6: in GitHub auto, readiness read once (R5, naming the steps .vid/round/ready-due keeps) for rst_, the ready-due lines and the drop
+  RDS=''; : > "$L/rds"; manual || { sh "$HERE/plan.sh" ready due --states $(cut -d' ' -f1 "$L/ready-due" 2> /dev/null) > "$L/rds" 2> /dev/null && RDS=1 || : > "$L/rds"; }
   # EC-4.4 (ECOSYSTEM): and a refused step whose stage has an unmet outside: line (ecosystem.sh status prints `unmet`), so the round never ends
   # nothing-left while a step waits on the hub; asked only when STAGES.md holds an outside: line (lib.sh ecout)
   for s in $(plan_steps); do started "$s" && continue; [ -z "$NH" ] || [ "$(awk -F'\t' -v s="$s" '$1 == s { print $2 }' "$L/sh")" != - ] || { left=1; continue; }
@@ -587,11 +597,11 @@ cmd_step() { prog on "ViD's own work"; FT=''; renew; read_ --watch; hub_; sig_ >
   # (.vid/round/ready-due keeps `<step> <the print's cksum>`); something new, so /vid run reads the step and runs next after it. A step
   # not listed keeps its line only while still in the plan, not started and not ready (outside the first three); once ready, started
   # or gone its line is dropped, so the same print said again later (unread spec after a second change) is said again
-  if ! manual; then sh "$HERE/plan.sh" ready due > "$L/rdd" 2> /dev/null || : > "$L/rdd"; : > "$L/rdk"
-    while read -r _w _s <&3; do [ "$_w" = ready-due ] || continue; _k="$_s $(sh "$HERE/plan.sh" ready "$_s" 2>&1 | cksum | tr -d ' ')"; echo "$_k" >> "$L/rdk"
+  if ! manual; then if [ -n "$RDS" ]; then grep '^ready-due ' "$L/rds" > "$L/rdd" || :; else sh "$HERE/plan.sh" ready due > "$L/rdd" 2> /dev/null || : > "$L/rdd"; fi; : > "$L/rdk"
+    while read -r _w _s <&3; do [ "$_w" = ready-due ] || continue; _k="$_s $(rdq_ "$_s" | cksum | tr -d ' ')"; echo "$_k" >> "$L/rdk"
       grep -qxF -- "$_k" "$L/ready-due" 2> /dev/null || { echo "ready-due $_s"; DID=1; }; done 3< "$L/rdd"
     plan_steps > "$L/rdp"; { awk 'FILENAME == ARGV[1] { N[$1] = 1; next } !($1 in N)' "$L/rdk" "$L/ready-due" 2> /dev/null | while read -r _s _c; do
-        if grep -qxF -- "$_s" "$L/rdp" && ! started "$_s" && ! sh "$HERE/plan.sh" ready "$_s" > /dev/null 2>&1 < /dev/null; then echo "$_s $_c"; fi; done; cat "$L/rdk"; } | put "$L/ready-due" || exit 1; fi
+        if grep -qxF -- "$_s" "$L/rdp" && ! started "$_s" && ! rdq_ "$_s" > /dev/null 2>&1 < /dev/null; then echo "$_s $_c"; fi; done; cat "$L/rdk"; } | put "$L/ready-due" || exit 1; fi
   # FB-1 B5: in GitHub auto, while .vid/tw/spec-owed holds a folder publish left unfinished (and not refused since), `retry spec-publish
   # <12>` in place of idle and nothing-left, so /vid run goes on to next, which tries it again
   SO=''; if ! manual && [ -s .vid/tw/spec-owed ] && [ "$(skey layout)" = one ]; then SO=$(head -n 1 .vid/tw/spec-owed); X12=$(awk '$1 == "export" { v = $2 } END { print substr(v, 1, 12) }' "$LOG" 2>/dev/null); ! refused "spec-publish $X12" || SO=''; fi

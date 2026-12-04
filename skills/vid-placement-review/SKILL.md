@@ -24,7 +24,7 @@ says so, and nothing is done. Say the counts and each finding that stands with i
 3. **The second readers.** For each part whose reader gave a finding, all in parallel, spawn a fresh agent the same way with
    skills/vid-placement-review/passes/refuter.md, skills/vid-placement-review/passes/reader.md for the rules, that part's file and its
    findings (and the `left` file). Save each output as `<dir>/part-<k>.refuter`. A part with no finding needs none.
-   Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running.
+   Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
    Where the session holds ViD's lock, `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" lock-renew` before each set of agents: a lock goes cold in 900 seconds, and two rounds take 12 to 26 minutes.
 4. **The result.** `sh "${CLAUDE_PLUGIN_ROOT}/checks/planner.sh" placements result <dir> <args>`. A refusal names the part and the line
    out of form: that reader is spawned again with the same files, told nothing of its first output, and `result` run again; a refused

@@ -93,7 +93,7 @@ decisions, PRD) and its counts; the rows' lines (their changes and their `left:`
   or fail-if, a cost, what users see), append it to PRD.md exactly as /vid:vid-add's §2 does: a dated heading naming
   the source, `(/vid incorporate)`, the answers block with the owner's answer, the items in the PRD's grammar, the
   wording lens, the whole-set review in delta mode and its findings record, and the placement in STAGES.md a new
-  pilot feature needs. Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running. A record that changes no promise appends nothing to the PRD.
+  pilot feature needs. Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes. A record that changes no promise appends nothing to the PRD.
 - **A pin added or moved** (a `consumes:` line of the `vid-ecosystem` block, EC-2.3, EC-10.1) is an architecture change,
   the owner's: ARCHITECTURE.md and DECISIONS.md change in the same landing. The decision line's `applies-to:` names the
   rows and requirements the pin bears on; its text names the `via` seams (a seam id is no label). Each seam row the
@@ -162,7 +162,7 @@ Outside a develop run, in /vid:vid-add's order, so no law file is left dirty und
 A draft through the door, the vid-fix skill's ticket-mode branch: no stage event, nothing committed. In the working tree: the spec
 text, the rows ratified (§4), the map whole, `check`, the plan block as it will stand in a file (the step each new row
 goes in, or a new step). Then the whole-set review in delta mode by a fresh agent, its output (`none`, or
-`finding <row id> | <why>` lines) in a file. Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running. Then
+`finding <row id> | <why>` lines) in a file. Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes. Then
 `sh checks/land.sh draft --review <file> --why "/vid incorporate: <the owner's words>" --map <file> --plan <block>`, with `--for watch:<n>` added when the source is a watch finding's proposal (its door names it)
 (refused, it names the check and keeps the tree); the door's ask and landing take it from there. The hand-back is the
 door's: "the incorporation is draft <n>, asked as Q<k>", and that the owner's yes lands it.

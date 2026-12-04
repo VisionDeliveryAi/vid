@@ -1,4 +1,4 @@
-import type { ConsBoard, ConsCard, ConsEntry, ConsFields, ConsForm, ConsStage, ConsTicket, Console, Desk, Yes } from './types'
+import type { ConsBoard, ConsCard, ConsEntry, ConsFields, ConsForm, ConsStage, ConsTicket, Console, Desk, VidPage, VidParts, Yes } from './types'
 
 // EW-6: the DevAgent console's model. It reads the file checks/watch.sh writes (.vid-watch/console.json, format 1), every
 // field set so nothing undefined is drawn; it keeps the ranking the file gives (the cards come in rank order) and computes
@@ -111,7 +111,7 @@ export function parseConsole(text: string): { value: Console | null; problem: st
       log: arr(x.log).map(entry), logMore: num(x.logMore),
       questions: arr(x.questions).map(q => ({ state: str(q?.state), ticket: num(q?.ticket), role: str(q?.role), text: str(q?.text) })), questionsMore: num(x.questionsMore),
       standIns: arr(x.standIns).map(s => ({ kind: str(s?.kind), text: str(s?.text) })),
-      hours: num(x.hours) > 0 ? num(x.hours) : 2, cards: arr(x.cards).map(cardOf), board: boardOf(x.board), form: formOf(x.form),
+      hours: num(x.hours) > 0 ? num(x.hours) : 2, cards: arr(x.cards).map(cardOf), board: boardOf(x.board), form: formOf(x.form), vid: vidOf(x),
     },
   }
 }
@@ -124,6 +124,9 @@ export const blankDesk = (): Desk => ({
 // The tabs the console draws, in the design's order: no DevAgent tab in GitHub manual, Project only with the project right.
 export function tabsOf(c: Console): [string, string][] {
   const out: [string, string][] = []
+  // BL-B5: ViD's console: Decisions and Project, with no DevAgent and no Today (one DevAgent's own), and its records' tab
+  // the owner's order: Project, Decisions, Findings and summaries, then DevAgents, one tab holding every registered DevAgent
+  if (c.vid) return [...(c.projectRight ? [['project', 'Project'] as [string, string]] : []), ['decisions', 'Decisions'], ['records', 'Findings and summaries'], ...(c.vid.devagents.length ? [['devagents', 'DevAgents'] as [string, string]] : [])]
   if (c.mode !== 'manual') out.push(['devagent', c.name ? `DevAgent ${c.name}` : 'DevAgent'])
   out.push(['today', 'Today'], ['decisions', 'Decisions'])
   if (c.projectRight) out.push(['project', 'Project'])
@@ -276,4 +279,88 @@ export function byDay(xs: ConsEntry[]): { day: string; items: ConsEntry[] }[] {
 export function ticketCards(c: Console, most = 8): ConsTicket[] {
   const open = c.tickets.filter(t => t.state !== 'merged'), merged = c.tickets.filter(t => t.state === 'merged')
   return [...open, ...merged].slice(0, most)
+}
+
+// BL-B5: ViD's console, the file checks/next-page.sh console writes (.vid/face/console.json): the DevAgent console's own file, format 1,
+// with kind vid and ViD's records beside it (its title, why the board is null, the findings page, the re-plans, each stage's summary
+// from its newest candidate, the completion report with its outcome); a DevAgent's file has none of them, read as null
+const pageOf_ = (x: any): VidPage | null => (x && typeof x === 'object' && !Array.isArray(x) ? { md: str(x.md), path: str(x.path) } : null)
+function vidOf(x: any): VidParts | null {
+  if (x.kind !== 'vid') return null
+  const co = x.completion && typeof x.completion === 'object' ? x.completion : null
+  return {
+    title: str(x.title), boardWhy: str(x.boardWhy), findings: pageOf_(x.findings),
+    replans: arr(x.replans).map(r => ({ at: str(r?.at), what: str(r?.what), why: str(r?.why) })),
+    stages: arr(x.stages).map(g => ({ n: num(g?.n), name: str(g?.name), candidate: num(g?.candidate), md: str(g?.md), path: str(g?.path) })),
+    completion: co ? { md: str(co.md), outcome: str(co.outcome) || 'unknown', path: str(co.path) } : null,
+    // each registered DevAgent's own console, read by the same reader as a DevAgent's file; one of kind vid, or unreadable, is none
+    devagents: arr(x.devagents).map(g => {
+      const p = g && typeof g === 'object' && g.file && typeof g.file === 'object' && !Array.isArray(g.file) ? parseConsole(JSON.stringify(g.file)) : null
+      const file = p && p.value && !p.value.vid ? p.value : null
+      return { name: str(g?.name), file, why: str(g?.why) || (p && !file ? p.problem || 'its console file is not a DevAgent’s' : '') }
+    }).filter(g => g.name),
+  }
+}
+// ViD's console starts at every decision, with no DevAgent's own filter
+export const blankVidDesk = (): Desk => ({ ...blankDesk(), preset: 'all' })
+export const vidTitle = (c: Console | null): string => `ViD · ${c && c.vid && c.vid.title ? c.vid.title : 'this project'}`
+
+// V3.5: the Markdown the console draws, a small subset: headings # to ####, paragraphs, `- ` items nested by indent, `|` tables as rows
+// of cells (the separator row skipped), **bold**, `code` and links [words](url) drawn as their words; any other line is plain text as
+// it stands. A block a line of the record (a table row, an item, a heading, a line of text), each with the record's line it ends on,
+// so a page cut at a block says how many lines are left. Blank lines make no block.
+export type MdBlock = { kind: 'h' | 'p' | 'li' | 'th' | 'tr'; level: number; text: string; cells: string[]; last: number }
+export type Span = { t: string; b: boolean; code: boolean }
+const SEP = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
+const cellsOf = (l: string): string[] => {
+  let t = l.trim()
+  if (t.startsWith('|')) t = t.slice(1)
+  if (t.endsWith('|') && !t.endsWith('\\|')) t = t.slice(0, -1)
+  return t.split(/(?<!\\)\|/).map(c => c.trim())
+}
+export function mdLines(md: string): string[] {
+  const ls = md.split('\n')
+  if (ls.length && ls[ls.length - 1] === '') ls.pop()
+  return ls
+}
+export function mdBlocks(md: string): MdBlock[] {
+  const ls = mdLines(md)
+  const out: MdBlock[] = []
+  for (let i = 0; i < ls.length; i++) {
+    const l = ls[i].replace(/\r$/, '')
+    if (!l.trim()) continue
+    const h = /^(#{1,4}) +(.*)$/.exec(l)
+    if (h) {
+      out.push({ kind: 'h', level: h[1].length, text: h[2], cells: [], last: i })
+      continue
+    }
+    const li = /^([ \t]*)- (.*)$/.exec(l)
+    if (li) {
+      out.push({ kind: 'li', level: Math.floor(li[1].replace(/\t/g, '  ').length / 2), text: li[2], cells: [], last: i })
+      continue
+    }
+    if (l.trim().startsWith('|')) {
+      if (SEP.test(l) && l.includes('-')) continue
+      const head = i + 1 < ls.length && ls[i + 1].trim().startsWith('|') && SEP.test(ls[i + 1]) && ls[i + 1].includes('-')
+      out.push({ kind: head ? 'th' : 'tr', level: 0, text: l, cells: cellsOf(l), last: i })
+      continue
+    }
+    out.push({ kind: 'p', level: 0, text: l, cells: [], last: i })
+  }
+  return out
+}
+// the words of a line in their looks: **bold**, `code`, and a link's words alone
+export function spans(s: string): Span[] {
+  const out: Span[] = []
+  const re = /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\(([^)\s]*)\)/g
+  let at = 0
+  for (let m = re.exec(s); m; m = re.exec(s)) {
+    if (m.index > at) out.push({ t: s.slice(at, m.index), b: false, code: false })
+    if (m[1] !== undefined) out.push({ t: m[1], b: true, code: false })
+    else if (m[2] !== undefined) out.push({ t: m[2], b: false, code: true })
+    else out.push({ t: m[3], b: false, code: false })
+    at = m.index + m[0].length
+  }
+  if (at < s.length) out.push({ t: s.slice(at), b: false, code: false })
+  return out
 }

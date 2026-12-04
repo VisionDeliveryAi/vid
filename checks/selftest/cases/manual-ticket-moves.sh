@@ -11,8 +11,8 @@
 # S03 is posted in GitHub auto first (its body ViD's part 1) and the team takes ROW-006 out of it; the team pastes a
 # copy of S02's tests line under its requirements line; the call also names `amend "#<S03's>"` then `team-change "#<S03's>" ROW-006
 # no`. After each such move the call's read holds the issue as GitHub holds it: S02's body exactly, S04's ticket closed; the team
-# change on S03, whose evidence is the whole body its amendment changed, is shown again and not done, and named again at the next
-# call it is done on the evidence of the body GitHub holds. FP-P1 F-39: the amend move's output carries tw-hand's `left #<S03's>
+# change on S03 is done in the same call though its amendment changed the body before it, its evidence what the drop is about
+# (BL-B1 R8), 12 hex of `dropped<TAB><S03's><TAB>ROW-006`, never the body's other words. FP-P1 F-39: the amend move's output carries tw-hand's `left #<S03's>
 # {tests}, {tests:row}` line, its tests lines changed by the team and so left (convicts a move that prints only its own `done`
 # line). Env: CHECKS.
 set -eu
@@ -63,18 +63,14 @@ grep -q "^done withdraw #$N4" "$T/out" || fail "the withdraw move of #$N4 is not
 grep -q "^withdrawn $N4 .* words=\"Yes, withdraw #$N4\"\$" .vid/tw/log && [ "$(cat "$FAKEGH/issues/$N4/state")" = CLOSED ] || fail "#$N4 was not withdrawn in the owner's words"
 grep -q "^done team-change #$N5 ROW-019" "$T/out" || fail "the team-change move on #$N5 is not reported done"
 grep -q "^$N5${TB}added${TB}ROW-019${TB}[0-9a-f]\{40\}${TB}no${TB}.*${TB}No, ROW-019 stays with S03\$" .vid/next/team-answers 2>/dev/null || fail "the team change's no is not recorded in the owner's words"
-# the withdrawn ticket read as closed or left out; S03's part-1 body amended (its first line changed on GitHub), so the team's
-# drop of ROW-006, whose evidence is the whole body, changed within the call: shown again, not done, and done at the next call on
-# the evidence of the body GitHub holds
+# the withdrawn ticket read as closed or left out; S03's part-1 body amended (its first line changed on GitHub): the team's drop of
+# ROW-006, its evidence what the drop is about (BL-B1 R8), is done in the same call, the body's other words no part of it
 # GM-4 F3: the one read, made afresh before each later move, lists the published tickets not withdrawn; so the withdrawn #N4 is
 # read as closed, or left out, never as open
 ! grep -q "^ticket${TB}$N4${TB}OPEN${TB}" .vid/round/read || fail "the call's read holds the withdrawn #$N4 as open"
 grep -q "^done amend #$N3" "$T/out" || fail "the amend move of #$N3 is not reported done"
 grep -qx "left #$N3 {tests}, {tests:row}" "$T/out" || fail "the amend move of #$N3 does not carry tw-hand's left #$N3 line (its tests lines, changed by the team, left)"
-grep -q "^again team-change #$N3 ROW-006" "$T/out" || fail "the team change on #$N3, its evidence changed by the amendment before it, is not shown again"
-! grep -q "^$N3${TB}dropped${TB}ROW-006${TB}" .vid/next/team-answers 2>/dev/null || fail "the team change on #$N3 was answered on the body before its amendment"
-call team-change "#$N3" ROW-006 no "No, ROW-006 stays"; [ "$RC" = 0 ] || fail "the call exited $RC"
-grep -q "^done team-change #$N3 ROW-006" "$T/out" || fail "the team change on #$N3, named again as shown, is not done"
-H3=$(awk '{ L[NR] = $0 } END { while (NR > 0 && L[NR] == "") NR--; for (i = 1; i <= NR; i++) print L[i] }' "$FAKEGH/issues/$N3/body" | git hash-object --stdin)
-grep -q "^$N3${TB}dropped${TB}ROW-006${TB}$H3${TB}no${TB}" .vid/next/team-answers || { cp .vid/next/team-answers "$T/out"; fail "the no on #$N3 is not recorded on the evidence of the body GitHub holds ($H3)"; }
+H3=$(printf 'dropped\t%s\tROW-006' "$N3" | git hash-object --stdin | cut -c1-12)
+grep -q "^done team-change #$N3 ROW-006" "$T/out" || fail "the team change on #$N3, the body amended before it, is not done in the same call"
+grep -q "^$N3${TB}dropped${TB}ROW-006${TB}$H3${TB}no${TB}" .vid/next/team-answers || { cp .vid/next/team-answers "$T/out"; fail "the no on #$N3 is not recorded on the evidence of what the drop is about ($H3)"; }
 exit 0

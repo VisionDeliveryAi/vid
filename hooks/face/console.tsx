@@ -1,5 +1,6 @@
 import type { ConsCard, ConsEntry, ConsFields, Console, Desk, Yes } from './types'
-import { FAMILIES, FAMILY, FLAG_WORDS, KINDS, PRESETS, SIZES, TESTS, andList, askLine, asOf, byDay, carried, checkLine, decidable, decideLine, draftLine, fieldsFor, formLines, hoursOf, markOf, modulesOf, nextProbe, notesChip, openable, pageOf, prOf, probeLine, probeValue, probeWords, routeOf, tabOf, tabsOf, ticketCards, today } from './consolemodel'
+import { FAMILIES, FAMILY, FLAG_WORDS, KINDS, PRESETS, SIZES, TESTS, andList, askLine, asOf, byDay, carried, checkLine, decidable, decideLine, draftLine, fieldsFor, formLines, hoursOf, markOf, mdBlocks, modulesOf, nextProbe, notesChip, openable, pageOf, prOf, probeLine, probeValue, probeWords, routeOf, spans, tabOf, tabsOf, ticketCards, today } from './consolemodel'
+import type { MdBlock } from './consolemodel'
 import type { Blk, Font, Pb, Run, Tok } from './consolesvg'
 import { barSeg, boxed, chain, chipx, col, donel, dot, down, dsec, empty, fade, filterChip, fixed, flow, flRow, font, framed, grid, h4, kv, label, line, mono, nchip, ovl, pbtn, pbtnFont, pill2, pre, preFont, row, rule, sans, sc, stepx, strip, svg, tab, tabFont, table, tagd, tagp, text, tile, wbar, wordsOf } from './consolesvg'
 import { WHOLE, fits } from './listdraw'
@@ -43,10 +44,10 @@ export function drawConsole(kit: DeskKit, c: Console, d: Desk, on: DeskPresses):
 }
 
 // The one line a console file it cannot draw is said in.
-export function drawProblem(kit: DeskKit, problem: string): unknown {
+export function drawProblem(kit: DeskKit, problem: string, title = 'ViD · DevAgent console'): unknown {
   const { Box, pic, px } = kit
   const w = Math.max(200, px - 40)
-  const b = framed(col([wbar('ViD · DevAgent console', w + 36), framed(line(problem, sans(0.9, 'fg', 600), w, 1.5), { pad: [16, 18, 16, 18] })], 0), { rad: 10, stroke: 'line', fill: 'panel' })
+  const b = framed(col([wbar(title, w + 36), framed(line(problem, sans(0.9, 'fg', 600), w, 1.5), { pad: [16, 18, 16, 18] })], 0), { rad: 10, stroke: 'line', fill: 'panel' })
   const source = svg(b, 1)
   return <Box flexDirection="column">{pic(source, wordsOf(source).join('\n'))}</Box>
 }
@@ -57,6 +58,8 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
   const W = Math.max(240, Math.floor(px - 48))
   const wide = W >= 640
   const auto = c.mode !== 'manual'
+  // BL-B5: ViD's console, the same drawing fed from ViD's records; what belongs to one DevAgent alone is left out of it
+  const vid = c.vid
   const tabNow = tabOf(c, d)
   const card = d.open ? c.cards.find(k => k.id === d.open) ?? null : null
 
@@ -142,7 +145,7 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
   }
 
   // the window: its bar, and the tab bar on every view
-  const bar = P(wbar(['ViD · DevAgent console', c.name, c.login].filter(Boolean).join(' · '), W + 38), 'bar')
+  const bar = P(wbar((vid ? ['ViD · ViD console', c.project] : ['ViD · DevAgent console', c.name, c.login]).filter(Boolean).join(' · '), W + 38), 'bar')
   const tabs = (
     <Box key="tabs" flexDirection="column">
       <Box flexDirection="row" flexWrap="wrap" gap={0}>
@@ -155,8 +158,8 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
     </Box>
   )
 
-  // 1. DevAgent <name>
-  function devagentView(): unknown[] {
+  // 1. DevAgent <name>: this console's own DevAgent, or in ViD's console the one chosen in its DevAgents tab (inVid: no Today to open)
+  function devagentView(c: Console, inVid = false): unknown[] {
     const nc = notesChip(c)
     const right = col([line(`as of ${asOf(c.written)}`, mono(0.74, 'muted'), 400, 1.5), nchip(nc.words, nc.warm)], 6)
     const leftW = wide ? W - right.w - 12 : W
@@ -212,7 +215,7 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
       P(tile('Reported runs', String(c.counts.runs), `~${c.counts.testMinutes} test min`), 'tile-Reported runs'),
       P(tile('Questions', String(c.counts.questions), `${c.counts.answered} answered`), 'tile-Questions'),
       P(tile('Lost runs', String(c.counts.lost), ''), 'tile-Lost runs'),
-      newTile(),
+      inVid ? null : newTile(),
     ]
     return [
       P(head, 'dhead'),
@@ -225,6 +228,14 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
       P(logq, 'logq'),
       P(stand, 'standIns'),
     ]
+  }
+  // ViD's console, its DevAgents tab: a chip for each registered DevAgent, and the one chosen drawn as its own console draws its tab
+  function devagentsView(): unknown[] {
+    const das = vid!.devagents
+    const pick = das.find(g => g.name === d.da) ?? das.find(g => g.file) ?? das[0]
+    const chips = rowOf('da-chips', das.map(g => unit(`da-${g.name}`, pre(`DevAgent ${g.name}`, g === pick), moveFn(x => ({ ...x, da: g.name })))), 1)
+    if (!pick.file) return [chips, P(small(`DevAgent ${pick.name} has sent no console to ViD yet${pick.why ? `: ${pick.why}` : ''}.`, 'muted'), 'da-none')]
+    return [chips, P(rule(W), 'da-rule'), ...devagentView(pick.file, true)]
   }
   // New for you, the tile on the accent tint that opens Today
   function newTile(): unknown {
@@ -312,6 +323,8 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
     const restKeys: [string, number][] = REST.map(([s, w]) => [s === 'Flags' ? 'flags' : s.toLowerCase(), w])
     const ticked = d.ticks
     const tick = (k: ConsCard) => {
+      // BL-B5: ViD's console logs no check: its column kept, empty, so each row draws as the DevAgent console's
+      if (vid) return P(empty(30, 1), `gutter-${k.id}`)
       const is = ticked.includes(k.id)
       return unit(`tick-${k.id}`, framed(line(is ? '☑' : '☐', sans(1, is ? 'accent' : 'muted'), 30, 1.5), { pad: [6, 7, 6, 7] }), () => on.set(x => ({ ...x, ticks: is ? x.ticks.filter(t => t !== k.id) : [...x.ticks, k.id] })))
     }
@@ -359,8 +372,8 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
       </Box>
     )
     return [
-      P(scope(), 'scope'),
-      rowOf('presets', PRESETS.map(([key, w]) => unit(`preset-${key}`, pre(w, d.preset === key), moveFn(x => ({ ...x, preset: key, page: 0 })))), 1),
+      vid ? null : P(scope(), 'scope'),
+      rowOf('presets', PRESETS.filter(([key]) => !vid || key === 'all').map(([key, w]) => unit(`preset-${key}`, pre(w, d.preset === key), moveFn(x => ({ ...x, preset: key, page: 0 })))), 1),
       <Box key="fbar" flexDirection="row" flexWrap="wrap" gap={2} alignItems="flex-end">
         {sel('family', 'Family', d.family || 'any', [['any', 'any'], ...FAMILIES.map(f => [f, famWord(f)] as [string, string])], v => x => ({ ...x, family: v === 'any' ? '' : v }))}
         {sel('flag', 'Flag', d.flag ? String(d.flag) : 'any', [['any', 'any'], ...Object.keys(FLAG_WORDS).map(k => [k, `${k} ${FLAG_WORDS[Number(k)]}`] as [string, string])], v => x => ({ ...x, flag: v === 'any' ? 0 : Number(v) }))}
@@ -372,7 +385,7 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
         </Box>
       </Box>,
       P(text([[`${pg.shown} of ${c.cards.length}`, sans(0.78, 'muted')], [' · sorted by strongest flag, then your modules, then newest', sans(0.78, 'muted')]], W, 1.5), 'count'),
-      bulkBar(),
+      vid ? null : bulkBar(),
       d.hint ? P(hint, 'hint') : null,
       d.said.bulk ? P(said('bulk')) : null,
       wide ? P(headRow([['', 30]], REST), 'dec-head') : null,
@@ -409,20 +422,23 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
       P(text([[k.what, font('h', 1.25, 'fg', 600)]], W, 1.3), 'dtitle'),
       k.flags.length ? P(flRow(flagWords(k), W), 'flrow') : null,
       P(two ? row([fixed(left, lw), fixed(right, rw)], gap) : col([left, right], 18, W), 'side'),
-      decideOn ? fieldLabel('Your decision', `what, and why; it goes to DevAgent ${c.name}`) : fieldLabel('A note, or a question', 'optional for Fine and Doubt; your question for Ask'),
-      <Input key={`note-${k.id}`} rows={2} value={note} placeholder="In your own words" onInput={(v: string) => on.set(x => ({ ...x, note: { ...x.note, [k.id]: String(v) } }))} onSubmit={(v: string) => on.set(x => ({ ...x, note: { ...x.note, [k.id]: String(v) } }))} />,
-      rowOf('btnrow', [
-        pbAct('fine', 'Fine', checkLine('fine', [k.id], note), x => ({ ...x, note: { ...x.note, [k.id]: '' } })),
-        pbAct('doubt', 'Doubt', checkLine('doubt', [k.id], note), x => ({ ...x, note: { ...x.note, [k.id]: '' } })),
-        note.trim() ? pbAct('ask', 'Ask', askLine(k.id, note), x => ({ ...x, note: { ...x.note, [k.id]: '' } })) : pbMissing('ask', 'Ask', 'Write your question in the box first, then press Ask.'),
-        pbAct('probe', 'Probe', probeLine(k.id)),
-        !auto ? null : decideOn ? decideButton(k, note, 'warm', true) : off(`Decide · not here: ${k.decide.why || 'not an open ticket of your own DevAgent'}`, 'decide-off'),
-        pbMove('raise', 'Raise a finding', decideOn ? '' : 'warm', x => ({ ...x, finding: true, addOpen: false })),
+      // BL-B5: an engineer's check, question, probe and finding are a DevAgent's: ViD's console offers none of them, nor their note
+      ...(vid ? [] : [
+        decideOn ? fieldLabel('Your decision', `what, and why; it goes to DevAgent ${c.name}`) : fieldLabel('A note, or a question', 'optional for Fine and Doubt; your question for Ask'),
+        <Input key={`note-${k.id}`} rows={2} value={note} placeholder="In your own words" onInput={(v: string) => on.set(x => ({ ...x, note: { ...x.note, [k.id]: String(v) } }))} onSubmit={(v: string) => on.set(x => ({ ...x, note: { ...x.note, [k.id]: String(v) } }))} />,
+        rowOf('btnrow', [
+          pbAct('fine', 'Fine', checkLine('fine', [k.id], note), x => ({ ...x, note: { ...x.note, [k.id]: '' } })),
+          pbAct('doubt', 'Doubt', checkLine('doubt', [k.id], note), x => ({ ...x, note: { ...x.note, [k.id]: '' } })),
+          note.trim() ? pbAct('ask', 'Ask', askLine(k.id, note), x => ({ ...x, note: { ...x.note, [k.id]: '' } })) : pbMissing('ask', 'Ask', 'Write your question in the box first, then press Ask.'),
+          pbAct('probe', 'Probe', probeLine(k.id)),
+          !auto ? null : decideOn ? decideButton(k, note, 'warm', true) : off(`Decide · not here: ${k.decide.why || 'not an open ticket of your own DevAgent'}`, 'decide-off'),
+          pbMove('raise', 'Raise a finding', decideOn ? '' : 'warm', x => ({ ...x, finding: true, addOpen: false })),
+        ]),
       ]),
       d.hint ? P(hint, 'hint') : null,
       d.said[k.id] && !carried(k, d.said[k.id].text) ? P(said(k.id), 'said') : null,
       ...posted(k),
-      P(small('Fine and Doubt log your check with the note. Ask sends your question to your Claude, which answers from the spec, the tickets and the code. Probe starts an experiment in the chat. Decide is offered only on an open ticket your own DevAgent holds. Raise a finding opens the form.', 'muted'), 'cap'),
+      vid ? null : P(small('Fine and Doubt log your check with the note. Ask sends your question to your Claude, which answers from the spec, the tickets and the code. Probe starts an experiment in the chat. Decide is offered only on an open ticket your own DevAgent holds. Raise a finding opens the form.', 'muted'), 'cap'),
     ]
   }
 
@@ -590,13 +606,98 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
     ]
   }
 
+  // BL-B5: ViD's own records, its one tab of its own: what waits on the owner, the completion report, each stage's summary, newest
+  // first; each record's Markdown drawn with this console's parts (a heading as a section's or a box's head, a line as the view's text,
+  // an item as a box's bullet, a table as its tables), cut at its oldest blocks first as every list here is, with the page's path
+  function recordsView(): unknown[] {
+    const v = vid!
+    const pages: { key: string; title: string; md: string; path: string; tag: string }[] = []
+    if (v.findings) pages.push({ key: 'findings', title: 'What waits on the owner', md: v.findings.md, path: v.findings.path, tag: '' })
+    if (v.completion) pages.push({ key: 'completion', title: 'The completion report', md: v.completion.md, path: v.completion.path, tag: v.completion.outcome })
+    for (const g of v.stages) pages.push({ key: `summary-${g.n}`, title: `Stage ${g.n}${g.name ? ` · ${g.name}` : ''} · candidate ${g.candidate}`, md: g.md, path: g.path, tag: '' })
+    if (!pages.length) return [P(small('Nothing waits on the owner, and no stage has closed yet.', 'muted'), 'no-records')]
+    const runsOf = (s: string, base: Font): Run[] => spans(s).map((x): Run => [x.t, x.b ? { ...base, w: 700 } : x.code ? mono(0.8 * 0.86) : base])
+    // a line too long for one picture in pieces of whole words, one under the other
+    const pieces = (s: string): string[] => {
+      const out: string[] = []
+      let rest = s
+      while (rest.length > 3000) {
+        const at = rest.lastIndexOf(' ', 3000)
+        const cut1 = at > 0 ? at : 3000
+        out.push(rest.slice(0, cut1))
+        rest = rest.slice(cut1)
+      }
+      out.push(rest)
+      return out
+    }
+    const blocksB = (bl: MdBlock[]): Blk[] => {
+      const out: Blk[] = []
+      for (let i = 0; i < bl.length; i++) {
+        const b = bl[i]
+        if (b.kind === 'h') out.push(b.level <= 2 ? dsec(b.text, W) : h4(b.text, W))
+        else if (b.kind === 'li') {
+          const pad = Math.min(Math.floor(W / 2), 18 * b.level)
+          for (const s of pieces(b.text)) out.push(pad ? row([empty(pad, 1), ovl([runsOf(s, sans(0.85))], W - pad)], 0) : ovl([runsOf(s, sans(0.85))], W))
+        } else if (b.kind === 'th' || b.kind === 'tr') {
+          // a table: its head and up to twenty of its rows a picture, every cell as its tables draw one
+          const head = b.kind === 'th' ? b.cells : []
+          let j = b.kind === 'th' ? i + 1 : i
+          const rows: string[][] = []
+          while (j < bl.length && bl[j].kind === 'tr') rows.push(bl[j++].cells)
+          const n1 = Math.max(1, head.length, ...rows.map(r => r.length))
+          const fr = Array.from({ length: n1 }, () => 1)
+          const cellOf = (t: string): Run[] => runsOf(t, sans(0.8))
+          // a row with a cell too long for one picture is drawn as its cells, one under the other, each under its column's head and in
+          // pieces of whole words, every word of it drawn; the rows around it in their tables
+          let headDone = false, run: string[][] = []
+          const flush = () => {
+            for (let r = 0; r < run.length; r += 20) {
+              out.push(table(headDone ? [] : head, run.slice(r, r + 20).map(x => ({ cells: Array.from({ length: n1 }, (_, k) => cellOf(x[k] ?? '')) })), fr, W))
+              headDone = true
+            }
+            run = []
+          }
+          if (!rows.length) out.push(table(head, [], fr, W))
+          for (const x of rows) {
+            if (!x.some(t => t.length > 3000)) {
+              run.push(x)
+              continue
+            }
+            flush()
+            // every column of the table, a cell the row has not drawn empty under its head
+            for (let k = 0; k < n1; k++) {
+              if (head[k]) out.push(h4(head[k], W))
+              for (const s1 of pieces(x[k] ?? '')) out.push(text(cellOf(s1), W, 1.5))
+            }
+          }
+          flush()
+          i = j - 1
+        } else for (const s of pieces(b.text)) out.push(text(runsOf(s, sans(0.85)), W, 1.55))
+      }
+      return out
+    }
+    return pages.flatMap(pg => {
+      const bl = mdBlocks(pg.md)
+      const all = blocksB(bl)
+      const shown = all.slice(0, most(all.length, lean))
+      const headB = col([row([dsec(pg.title, W - (pg.tag ? 120 : 0)), ...(pg.tag ? [down(tagp(pg.tag, pg.tag === 'met'), 12)] : [])], 10, 'start', W, 'between'), line(pg.path, mono(0.74, 'muted'), W, 1.5)], 0, W)
+      return [
+        P(headB, `${pg.key}-head`),
+        ...shown.map((b, i) => P(b, `${pg.key}-${i}`)),
+        shown.length < all.length ? P(small(`${all.length - shown.length} more parts · the whole page: ${pg.path}`, 'muted', 0.8), `${pg.key}-more`) : null,
+      ]
+    })
+  }
+
   let body: unknown[]
   if (lean < 0) body = [P(small('This view is too long for the app to draw. Ask for it in the chat.', 'muted'))]
   else if (card && d.finding) body = findingPage(card)
   else if (card) body = decisionPage(card)
-  else if (tabNow === 'devagent') body = devagentView()
+  else if (tabNow === 'devagent') body = devagentView(c)
+  else if (tabNow === 'devagents' && vid && vid.devagents.length) body = devagentsView()
   else if (tabNow === 'today') body = todayView()
   else if (tabNow === 'decisions') body = decisionsView()
+  else if (tabNow === 'records' && vid) body = recordsView()
   else body = projectView()
   return (
     <Box flexDirection="column" borderStyle="round" borderColor={EDGE}>

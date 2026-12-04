@@ -14,7 +14,7 @@ review and the rounds are the caller's script's: `planner.sh review --in <file>`
    --at HEAD` (vid-replan, and implement-replan's `--review`). With no row printed there is nothing to review: say so, spawn none,
    and the caller's script records that itself.
 2. **The reviewer.** Spawn a fresh agent (the Agent tool, general-purpose, no model override: it runs on the session's, claude-opus-5-5) with skills/vid-plan/passes/row-review.md, PRD.md, PLAN.md and those rows verbatim, and nothing else: it judges the rows ViD appended alone, the inventory's being the owner's, ratified.
-   Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running.
+   Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
 3. **The file.** Save its output, as it gave it and never edited, where the caller names: under `.vid/plan/` (vid-plan, vid-mode),
    `.vid/next/candidate/review` for the vid-replan skill, or the file implement-replan's `--review` names. Hand back the file's path and its
    count of `finding` lines, never a score.

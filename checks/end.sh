@@ -2,7 +2,8 @@
 # Purpose: the end of a ticket-mode run, computed (v0.26.10.27.4, stage 8.3, R2, R3). Completion is read from ViD's records alone, never
 # asserted: close.sh endconds gives each unmet condition (1 the final stage's newest candidate closed, none due; 2 every row decided;
 # 3 every live requirement's newest grade current, no grade ask out; 4 no ticket open; 5 no question open; 6 every finding ruled).
-#   complete           writes the completion report, .vid/decide/completion.md, met or unmet; only a met one also writes `run: complete`
+#   complete           writes the completion report, .vid/decide/completion.md, met or unmet, and beside it (BL-B5) its outcome in one
+#                      line, .vid/decide/completion.outcome, `met` or `unmet <n>`; only a met one also writes `run: complete`
 #                      in RUN-STATE and the event `run state=complete`. Prints `complete`, or `unmet <n>` then each unmet condition
 #                      GM-4 K4 (decided for the owner): in GitHub manual the report alone, met or unmet: no `run: complete` and no event
 #   complete --check   the same computation, writing nothing (the watcher's, R5): exit 0 when complete, 1 with the first unmet line
@@ -74,6 +75,8 @@ F=$(awk -F'|' '{ k = $1; gsub(/[ \t]/, "", k); if (k ~ /^STAGE-/) { sub(/^STAGE-
   [ -s "$T/k" ] || [ -s "$T/rq" ] || grep -q '^VID-QUESTION: ' "$(sf PRD.md)" 2>/dev/null || echo '- none'
 } > "$T/report" || exit 1
 put "$D/completion.md" < "$T/report" || exit 1
+# BL-B5: the report's own outcome beside it, one line by the same rename: met (its exit line `complete`) or unmet <n> (its exit line)
+if [ "$RC" = 0 ]; then echo met; else echo "unmet $(grep -c . "$T/u")"; fi | put "$D/completion.outcome" || exit 1
 # GM-4 K4 (decided for the owner): in GitHub manual the report alone; `run: complete` shuts the plan's gate (plan.sh), and there the owner may
 # still change the spec through the door at any later call, so neither it nor its event is written
 if [ "$RC" = 0 ]; then manual || { rs_edit sed 's/^run:.*/run: complete/' || exit 1; ev 'run state=complete'; }; echo complete

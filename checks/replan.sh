@@ -44,7 +44,10 @@
 #              that ticket, or added to another), recorded after the ticket's newest published or amended line, or a landed re-cut
 #              moved its stage and the candidate names it taken out (only the first field of a taken-out line is read) into a step
 #              of its HEAD stage, never into no step; a row named taken out that no re-cut moved is a breach too. The top-up of an open
-#              ticket (its step's rows the step's open tickets' rows= do not hold, on its newest ticket) is a size warning when
+#              ticket (BL-B1 R1, writer.sh amendset's one rule: its step's rows no ticket of the step held, the log read as writer.sh lgof
+#              reads it, that the handed record does not hold accepted, known limits apart, on the step's newest open step or skeleton
+#              ticket alone; a row the open tickets' rows= lack that it leaves out is a `held` warning, `held #<n> — <row> — #<m> holds
+#              it, <closed[ and accepted]|withdrawn|open>` or `held #<n> — <row> — accepted`) is a size warning when
 #              `writer.sh topup <added> <tests>` flags it, the one rule (GM-2 T6; its case manual-topup-size); a top-up row sharing no requirement (the rows table's items at
 #              HEAD) and no module (a row's module: field; the step's modules: in the ratified block, never the candidate's) with
 #              the ticket's rows is a builds warning, the
@@ -53,7 +56,8 @@
 #              its PLAN.md when it differs from HEAD's, has a line in changes whose triggers are plan.sh change's (TRIGGERS, read
 #              from plan.sh), with an evidence reference in a form plan.sh change takes for any trigger but initial and unknown,
 #              and an expected effect. Rules 3 and 5 restrict nothing the check can count
-#   analyse [--candidate <dir>] [<kind> [<subject>]]… [without #<n> <id> | without <step>]…   scope's reads, then the candidate
+#   analyse [--candidate <dir>] [<kind> [<subject>]]… [without #<n> <id> | without <step>]…   (BL-B1 R7: its first output `expected:
+#              …`, lib.sh took, and an `analysis` line of .vid/tw/took once the proposal is kept) scope's reads, then the candidate
 #              (the folder, .vid/next/candidate by default; its block required) checked as check checks it, and refused (exit 1,
 #              each line named, nothing written) on a breach and on these: a team-in addition not in its ticket's step (U5: in by
 #              default, out only by `without`; round 2: one whose ticket is no open published ticket, in no step), a team-out one put there, a `without <step>` naming no new step of the candidate,
@@ -63,16 +67,20 @@
 #              proposal needs none). Refused too while HEAD's spec files differ from the
 #              working tree's (the analysis targets HEAD). Then .vid/next/proposal/ written whole, and its page rendered
 #              (checks/page.sh) to .vid/pages/REPLAN-PAGE.html
-#   hash       the hash the apply recomputes and compares (exit 0, 12 hex): over the applied commit, the newest recorded plan
-#              (the newest plan-change's hash=), of .vid/tw/log only its ticket lines (published, amended, withdrawn: exactly that
-#              set, so a line of a later kind, phase 4's asked lines among them, never stales a proposal), .vid/tw/to-place,
-#              .vid/next/team-answers, and of the call's read
-#              (.vid/round/read) only each published ticket's state (its `ticket` line's number and state) and its `body` lines,
-#              so the team's other work between the two calls never stales it
+#   hash       the hash the apply recomputes and compares (exit 0, 12 hex; BL-B1 R3): over what can change the proposal, each a part
+#              (parts_): the applied commit, the newest recorded plan (the newest plan-change's hash=), of .vid/tw/log only its ticket
+#              lines (published, amended, withdrawn: exactly that set, so a line of a later kind, phase 4's asked lines among them, never
+#              stales a proposal), .vid/tw/to-place, .vid/next/team-answers, of the call's read (.vid/round/read) each published ticket's
+#              number and state, and the lines next.sh changes gives (kind, ticket, id, and step or pending-only), their evidence left
+#              out, read from next.sh changes itself. A description's other words, its sub-issues, assignees and comments are in none,
+#              so a rewording or the team's other work between the two calls never stales it. The analysis keeps each part's hash in
+#              the proposal's hash-parts, with HEAD and the files it reads at HEAD (atfiles_); a stale proposal is named part by part
+#   content    (BL-B1 R5) the kept proposal's content, `<item>\t<12 hex>` a line (content_): what the apply posts and records, the
+#              handed record and the settings read now; implement-replan's fingerprint (next.sh rpfp_) is its git hash-object, 12 hex
 #   apply --words "<the owner's words>" [--review <file>]   GM-3 U4, the apply move (U6 wires it as `/vid next implement-replan
 #              "<words>"`). First, FB-4 A3, each need of the apply that is missing, a `needs` line as scope prints it, which refuses
 #              nothing: a post that cannot be made stays owed. The proposal: .vid/next/proposal/ when the analysis made it (made: analysis) and it is fresh (its hash
-#              hash prints now, its target HEAD), else refused, exit 4, "analyse again"; with none, or the apply's own, and nothing
+#              hash prints now, its target HEAD), else refused, exit 4, "analyse again", each part changed named (stale_, BL-B1 R3.2); with none, or the apply's own, and nothing
 #              pending that adds a test (no added or moved-stage row, no pending-only team addition, no breach of the plan as ratified
 #              with its retired rows taken out, a row newly to place among them), the apply's own (made: own, `own` below), kept while
 #              fresh; made (or made again) by the apply itself, it is shown, never applied: refused, exit 4, "shown again";
@@ -92,9 +100,10 @@
 #              recorded plan); (5) planner.sh review --in the proposal's review, each new finding answered keep in the owner's
 #              words, planner.sh page, planner.sh ratify; 4 and 5 are land.sh's one landing step (`land.sh step`, GM-4 F9). A step
 #              that fails rolls 1 to 5 back whole. (6) the posts, each through the one ticket path (GM-4 F5, K1: github.sh
-#              tw-hand amend <n>|publish <step> --words "<the words>", its preparation its own: the export at the new applied
+#              tw-hand amend <n> [<n>…]|publish <step> --words "<the words>", its preparation its own: the export at the new applied
 #              version, the sync, the round's read, the handovers): each ticket the proposal's amend names that writer.sh due
-#              owes, amended with the apply as its cause (--cause); GM-4 K13 (J4): with layout: one, before any post, the
+#              owes, amended with the apply as its cause (--cause), BL-B1 R6: all in one tw-hand amend call, one preparation; BL-B1
+#              R7: before the posts, `expected: …` for them all (lib.sh took: the newest amend and publish times the posts of each); GM-4 K13 (J4): with layout: one, before any post, the
 #              export and github.sh spec-publish --words <the apply's words> <that export commit> (FB-1 B6: the words on its line; it
 #              does nothing more when its export, folder and stamp
 #              are published already), `done spec-publish <12 hex>`; a refused publish or export is `owed spec-publish …`, exit 3, and holds
@@ -106,21 +115,23 @@
 #              FP-P1 F-36: its progress beside the chat, a `prog now` line under the part that stands: `The new plan is recorded`
 #              once steps 1 to 5 stand; `The spec is sent to the team: pull request #<p>` (or `The spec's publish is owed: <why>`);
 #              before each post `Ticket <i> of <N>: <#n or step>, <amending|publishing|follow-up>`, N the posts it makes, the same
-#              words handed to tw-hand in VID_PROG_NOW. Once the plan is recorded, the owner's list written again (next-page.sh
+#              words handed to tw-hand in VID_PROG_NOW (the amendments' lines, one a ticket, in VID_PROG_EACH). Once the plan is recorded, the owner's list written again (next-page.sh
 #              write; its failure fails nothing), and `team-first-lanes <name> | <area>` for each team of the setup the new plan
 #              gives a step and the plan before gave none (planner.sh steps, before and after; its lane read as next-page reads it)
 #   ready      for the call's listing (U6): `apply\t<analysis|own|analyse|none>\t<the block hash, the pending lines, why, or ->`
 #              (analysis: a fresh analysis to apply; own: the apply's own proposal, nothing pending adding a test; analyse: the
-#              analysis is needed first, why; none: nothing pending), with own `own\t<fresh|due|refused>\t<why or ->` (FB-3 C5: its
+#              analysis is needed first, why: BL-B1 R3.2, for a stale analysis each part changed named, as stale_ says it; none: nothing pending), with own `own\t<fresh|due|refused>\t<why or ->` (FB-3 C5: its
 #              proposal made and fresh; not made, or stale; not to be made, .vid/next/own-refused's reason while what the making read
 #              stands), then `review\t<needed|none>`, then, with the apply or its own proposal's making listed, its missing engines and
 #              settings `needs` lines (FB-4 A3), said with the move before the owner's yes. Records nothing
-#   own        the apply's own proposal written into .vid/next/proposal/ (as analyse writes one, made: own; took: the seconds it
-#              took, FB-3 C5); refused when anything pending adds a test, or nothing is pending, or it cannot be made (its first
+#   own        the apply's own proposal written into .vid/next/proposal/ (as analyse writes one, made: own; the seconds it took
+#              an `own` line of .vid/tw/took, FB-3 C5, BL-B1 R7); its first output `expected: …` (lib.sh took); refused when anything pending adds a test, or nothing is pending, or it cannot be made (its first
 #              refusal line, kept in .vid/next/own-refused with a hash of what the making read). Records and posts nothing
+#   page       (BL-B1 R2) the page written again from .vid/next/proposal/ as it stands, and rendered; refused when the proposal's
+#              target is not HEAD. Records and posts nothing
 #   The proposal gains (GM-3 U4) made (`analysis` or `own`), review-hash (git hash-object of review, as the page shows it), followup (`<step>\t<rows,>`: each follow-up of a closed ticket the
-#   apply will publish, writer.sh due --why's followup lines at the target), and amend lines of kind reached and quoted (its why
-#   lines at the target: a reset row as restated, a reached row, a retired one, a writing whose quoted text changed)
+#   apply will publish, writer.sh due --why's followup lines at the target), and amend lines of kind reset, reached and retired (its why
+#   lines at the target, BL-B1 R4.2; text a ticket only quotes owes none)
 # The candidate's files (the conversation writes them, skills/vid-replan/SKILL.md), tab-separated:
 #   block      the plan block, in the plan grammar (planner.sh, plan.sh), as the plan is ratified with the changes made
 #   PLAN.md    the PLAN.md the candidate needs, when it differs from HEAD's (standing and class lines; a retired row's lines out)
@@ -132,21 +143,23 @@
 #   placement/ FB-4 A1: the two readers' folder (planner.sh placements), its result the one the proposal keeps
 # The proposal, .vid/next/proposal/ (the apply's input, GM-3 U4), tab-separated, each file present, empty when it has nothing:
 #   block, PLAN.md (the candidate's, else HEAD's), review (the candidate's, or `none` when no row is added), changes (the
-#   candidate's); target (HEAD, the full commit); hash (as `hash` prints it at the analysis); block-hash (the block's lines, their
+#   candidate's); target (HEAD, the full commit); hash (as `hash` prints it at the analysis); hash-parts (BL-B1 R3: `<part>\t<12 hex>`, each part
+#   of the hash, with HEAD and the files read at HEAD, parts_ all); block-hash (the block's lines, their
 #   trailing space trimmed, through SHA-256, 12 hex: the plan's hash once the block is RUN-STATE's); args (`kind\t<kind>\t<subject
 #   or ->`, `without\t#<n> <id>`, `without\t<step>`); pending (next.sh pending's lines); triggers (`<tier>\t<what>\t<subject>\t
-#   <evidence>`, each covered); amend (`<n>\t<added|restated|retired>\t<row>`: added, the ticket's top-up; restated, next.sh
-#   differ <n> <target>; retired, a row of its rows= HEAD's inventory lacks); publish (`<step>` a line: each step the ratified
+#   <evidence>`, each covered); amend (`<n>\t<added|reset|reached|retired>\t<row>`, BL-B1 R4.2: added, the ticket's
+#   top-up by R1's rule; reset, reached and retired, writer.sh due --why's why lines at the target); posts (BL-B1 R4.4: `amend\t#<n>`,
+#   `publish\t<step>`, `followup\t<step>`, exactly what the apply posts); content (BL-B1 R5.2: content_'s lines, `<item>\t<12 hex>`); publish (`<step>` a line: each step the ratified
 #   block lacks that holds a pending reset, added, reached or moved-stage row, unless named without); taken-out (`<row>\t<n>\t
 #   <step>`); team-in (`<n>\t<row>\t<evidence>`: recorded as a yes by the apply, U5); moves (`<row>\t<from step or ->\t<to step or
 #   ->`); warnings (`<kind>\t<subject>\t<why>`: size, builds, and each published step's GM M12 warnings, limit, stage-ahead and
 #   not-taken, as next.sh triggers gives them on a scratch copy holding the candidate with HEAD applied); left (`<kind>\t<subject>
 #   \t<why>`: no-step, other-stage (a re-cut-moved row left in ticket n, subject `<row> #<n>`), kept (a to-place row the plan still
-#   leaves, its words; FB-4 A1b: in no step, or in the step of another stage the ratified plan has it in), trigger, team (`#<n> <id>`, without), step (without)); placements (FB-4 A1: the candidate's placement/result, empty with none); REPLAN-PAGE.md (the page's markdown)
-# Exit: scope, hash, ready 0; check 0 clean (warnings printed or not), 1 a breach; analyse and own 0 written, 1 refused (named);
+#   leaves, its words; FB-4 A1b: in no step, or in the step of another stage the ratified plan has it in), trigger, team (`#<n> <id>`, without), step (without)); placements (FB-4 A1: the candidate's placement/result, empty with none); REPLAN-PAGE.md (the page's markdown, BL-B1 R2: rpw_ below)
+# Exit: scope, hash, content, ready 0; check 0 clean (warnings printed or not), 1 a breach; analyse, own and page 0 written, 1 refused (named);
 # apply 0 applied and every post out, 3 applied with a post left owed, 1 refused (named, nothing recorded), 4 the proposal stale
 # (analyse again); 2 usage, or a read that failed (named).
-# Usage: sh checks/replan.sh scope [<args>] | check <block> | analyse [--candidate <dir>] [<args>] | hash | apply --words "<words>" [--review <file>] | ready | own
+# Usage: sh checks/replan.sh scope [<args>] | check <block> | analyse [--candidate <dir>] [<args>] | hash | content | apply --words "<words>" [--review <file>] | ready | own | page
 # serves: tickets
 set -eu
 LC_ALL=C; export LC_ALL
@@ -158,7 +171,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; trap 'exit 1' INT TERM
 TAB=$(printf '\t')
 die() { echo "ViD replan: $*" >&2; exit 2; }
 ref() { echo "ViD replan: refused — $*" >&2; exit 1; }
-usage() { die 'usage — sh checks/replan.sh scope [<kind> [<subject>]]… [without #<n> <id> | without <step>]… | check <block> | analyse [--candidate <dir>] [<kind> [<subject>]]… [without …]… | hash | apply --words "<words>" [--review <file>] | ready | own'; }
+usage() { die 'usage — sh checks/replan.sh scope [<kind> [<subject>]]… [without #<n> <id> | without <step>]… | check <block> | analyse [--candidate <dir>] [<kind> [<subject>]]… [without …]… | hash | content | apply --words "<words>" [--review <file>] | ready | own | page'; }
 SPECF='PRD.md INVENTORY.md STAGES.md GRADING-CHECKLIST.md ARCHITECTURE.md PLAN.md'
 # the trigger kinds next.sh triggers raises (its header's list); ECOSYSTEM (EC-3.7): and the hub read's standing lines (a subject of
 # two words, `I-07 v1`, passed as one argument)
@@ -167,11 +180,60 @@ TRIM='function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }'
 KEY="$TRIM"' function key(l,   a, k) { split(l, a, "|"); k = tr(a[1]); return (k ~ /^(rule|difference|exception|suppression|hostility|seam)$/) ? tr(a[2]) : k }'
 sha() { if command -v shasum > /dev/null 2>&1; then shasum -a 256; else sha256sum; fi | cut -c1-12; }
 
-# hash_: the apply's hash (GM-3 U3)
-hash_() { { printf '== applied\n'; applied; printf '== plan\n'; grep '^plan-change ' .vid/metrics-events 2>/dev/null | tail -n 1 | sed -n 's/^plan-change what=[^ ]* hash=\([0-9a-f]*\) .*/\1/p'
-    printf '== log\n'; awk '$1 == "published" || $1 == "amended" || $1 == "withdrawn"' .vid/tw/log 2>/dev/null || :; printf '== to-place\n'; cat .vid/tw/to-place 2>/dev/null || :
-    printf '== team-answers\n'; cat .vid/next/team-answers 2>/dev/null || :
-    printf '== read\n'; awk -F'\t' '$1 == "ticket" { print "ticket\t" $2 "\t" $3 } $1 == "body"' .vid/round/read 2>/dev/null || :; } | git hash-object --stdin | cut -c1-12; }
+h12_() { git hash-object --stdin | cut -c1-12; }
+# atfiles_ <commit> <a rows table> (BL-B1 R3.2, R5.1): the files the analysis reads at HEAD, at that commit: the spec files (SPECF, PLAN.md
+# among them), the export's sources (lib.sh's EXPORTP, the one list github.sh spec-export copies) and the golden sets the rows table
+# cites, and the issue form issue-form: names (the export publishes it), `at <path>\t<12 hex>` a line, sorted: the path's blob (a folder's tree) there, 000000000000 when it has none
+atfiles_() { { printf '%s\n' $SPECF $EXPORTP; skey issue-form; awk -F'\t' '!/^#/ && $12 != "" && $12 != "-" { print $12 }' "$2" 2>/dev/null; } | sed 's#/$##' | grep . | LC_ALL=C sort -u |
+    while IFS= read -r _p; do _b=$(git rev-parse -q --verify "$1:$_p" 2>/dev/null) || _b=000000000000; printf 'at %s\t%.12s\n' "$_p" "$_b"; done; }
+# parts_ [all] (BL-B1 R3, F-51): what a proposal reads that can change it, one part a line, `<part>\t<12 hex>`, sorted: applied (the
+# applied commit), plan (the newest recorded plan's hash), log #<n> (each ticket's published, amended and withdrawn lines of .vid/tw/log:
+# exactly that set, so a line of a later kind never stales a proposal), to-place (.vid/tw/to-place), team-answers (.vid/next/team-answers),
+# state #<n> (each published ticket's number and state in the call's read, .vid/round/read), and tests #<n> (the lines next.sh changes
+# gives for ticket n, kind, ticket, id and step or pending-only, their evidence left out; changes, any line of no ticket); a description's
+# other words, its sub-issues, assignees and comments are in none. With all (needs reads_), HEAD and files at HEAD (atfiles_ at HEAD) too
+parts_() { _pd=$T/parts; rm -rf "$_pd"; mkdir -p "$_pd"
+  applied > "$_pd/applied" 2>/dev/null || :
+  grep '^plan-change ' .vid/metrics-events 2>/dev/null | tail -n 1 | sed -n 's/^plan-change what=[^ ]* hash=\([0-9a-f]*\) .*/\1/p' > "$_pd/plan"
+  awk -v D="$_pd" '$1 == "published" || $1 == "amended" || $1 == "withdrawn" { f = D "/log #" $2; print >> f; close(f) }' .vid/tw/log 2>/dev/null || :
+  { cat .vid/tw/to-place 2>/dev/null || :; } > "$_pd/to-place"; { cat .vid/next/team-answers 2>/dev/null || :; } > "$_pd/team-answers"
+  awk -F'\t' -v D="$_pd" '$1 == "ticket" { f = D "/state #" $2; print $2 "\t" $3 > f; close(f) }' .vid/round/read 2>/dev/null || :
+  : > "$_pd/changes"; if nx_ chg changes; then awk -F'\t' -v D="$_pd" '($1 == "added" || $1 == "dropped") && $2 ~ /^[0-9]+$/ { f = D "/tests #" $2; print $1 "\t" $2 "\t" $3 "\t" $4 >> f; close(f); next }
+      { f = D "/changes"; print >> f; close(f) }' "$T/chg"; else echo unread > "$_pd/changes"; fi
+  if [ "${1:-}" = all ]; then git rev-parse -q --verify HEAD^{commit} > "$_pd/HEAD" 2>/dev/null || :; atfiles_ HEAD "$T/rh" > "$_pd/files at HEAD"; fi
+  ls "$_pd" | LC_ALL=C sort | while IFS= read -r _f; do printf '%s\t%s\n' "$_f" "$(h12_ < "$_pd/$_f")"; done; }
+# hash_: the apply's hash (GM-3 U3; BL-B1 R3): the parts but HEAD and the files at HEAD, through git hash-object, 12 hex
+hash_() { parts_ | h12_; }
+# stale_ (BL-B1 R3.2; needs reads_): why .vid/next/proposal is stale, one line: each part changed since its hash-parts, in plain words,
+# then either that HEAD alone moved and analysing again gives the same proposal, or that this may change the proposal
+stale_() { parts_ all > "$T/pnow"
+  [ -f .vid/next/proposal/hash-parts ] || { echo 'the proposal keeps no parts to compare (an earlier ViD made it); this may change the proposal'; return 0; }
+  awk -F'\t' -v RD=.vid/round/read 'BEGIN { while ((getline l < RD) > 0) { split(l, a, "\t"); if (a[1] == "ticket") S[a[2]] = a[3] } }
+    FILENAME == ARGV[1] { O[$1] = $2; PO[$1] = 1; K[++n] = $1; next } { N[$1] = $2; PN[$1] = 1; if (!($1 in PO)) K[++n] = $1 }
+    END { for (i = 1; i <= n; i++) { k = K[i]; if ((k in PO) && (k in PN) && O[k] == N[k]) continue; t = k; sub(/^[a-z-]+ /, "", t)
+        if (k == "HEAD") w = "HEAD moved"; else if (k == "files at HEAD") w = "the files the proposal reads at HEAD changed"; else if (k == "applied") w = "the applied version changed"
+        else if (k == "plan") w = "the recorded plan changed"; else if (k == "to-place") w = "the to-place list changed"; else if (k == "team-answers") w = "the team" "\047" "s answers changed"
+        else if (k ~ /^log #/) w = t " was published, amended or withdrawn"; else if (k ~ /^tests #/) w = "ticket " t "\047" "s tests changed"
+        else if (k ~ /^state #/) { m = substr(t, 2); w = (!(k in PN)) ? t " left the read" : (S[m] == "CLOSED") ? t " closed" : (k in PO) ? t " reopened" : t " is new to the read" }
+        else w = "the team" "\047" "s changes read otherwise"
+        o = o (o == "" ? "" : ", ") w; c[k == "HEAD" ? "h" : "x"]++ }
+      if (c["x"] == 0 && c["h"]) print "the proposal is stale: HEAD moved but nothing the proposal reads did: analysing again gives the same proposal, and your yes stands"
+      else print "the proposal is stale: " (o == "" ? "its target is not HEAD" : o) "; this may change the proposal" }' .vid/next/proposal/hash-parts "$T/pnow"; }
+
+# content_ <proposal folder> (BL-B1 R5.1, F-52): what the apply posts and records, `<item>\t<12 hex>` a line: each of the proposal's files
+# block PLAN.md changes amend posts publish followup taken-out team-in moves review placements left args, its warnings with their counts
+# of days left out; at <path>, each file the export publishes and the analysis reads at its target (atfiles_: the export's sources,
+# the spec files, the golden sets), taken from the folder's own content once written, since a commit's files never change; issue-form
+# and repo, the settings spec-export reads (the issue form's path and its blob at the target, and repo:, which TEAM-PLAN.md is made
+# from; TEST-DIFFERENCES.md's input, INVENTORY.md, is an at line); handed (.vid/tw/handed); limit (the open-tickets limit). HEAD, the
+# made, target and hash files and replan.sh hash are in none, so a proposal analysed again with the same content has the same lines
+content_() { _cd=$1; _tg=$(cat "$_cd/target" 2>/dev/null)
+  for _f in block PLAN.md changes amend posts publish followup taken-out team-in moves review placements left args; do printf '%s\t%s\n' "$_f" "$({ cat "$_cd/$_f" 2>/dev/null || :; } | h12_)"; done
+  printf 'warnings\t%s\n' "$({ sed -E 's/[0-9]+ days?( ago)?//g' "$_cd/warnings" 2>/dev/null || :; } | h12_)"
+  if [ -s "$_cd/content" ]; then grep '^at ' "$_cd/content" || :; elif [ -n "$_tg" ]; then atfiles_ "$_tg" "${2:-/dev/null}"; fi
+  _xf=$(skey issue-form); printf 'issue-form\t%s\n' "$(printf '%s\t%s\n' "$_xf" "$( [ -z "$_xf" ] || git rev-parse -q --verify "$_tg:$_xf" 2>/dev/null || :)" | h12_)"
+  printf 'repo\t%s\n' "$(skey repo | h12_)"; printf 'handed\t%s\n' "$({ cat .vid/tw/handed 2>/dev/null || :; } | h12_)"
+  printf 'limit\t%s\n' "$({ grep '^open-tickets:' .vid/tw/settings 2>/dev/null || :; } | h12_)"; }
 
 # BP: a plan block parsed, one line a step, `<id>\t<rows>\t<its fields, each trimmed, lists expanded and sorted, sorted by
 # name>\t<modules>`, and `<shared:|protected:>\t\t<its value, sorted>\t`; needs lines are the rows' and are not compared
@@ -188,12 +250,12 @@ BP="$RNG$TRIM"'
     o = ""; for (i = 1; i <= nk; i++) o = o " | " K[i]; print id "\t" rows "\t" substr(o, 4) "\t" mods; next }
   l ~ /^(shared|protected):/ { k = l; sub(/:.*/, "", k); v = l; sub(/^[^:]*:/, "", v); print k ":\t\t" srt(ex(v)) "\t" }'
 
-# tickets_ <out>: each open published ticket, `<n>\t<step>\t<rows, space-separated>\t<its at=>`: its newest published or amended log line,
-# not withdrawn, not CLOSED in the call's read
+# tickets_ <out>: each open published ticket, `<n>\t<step>\t<rows, space-separated>\t<its at=>\t<its kind=>`: its newest published or
+# amended log line, not withdrawn, not CLOSED in the call's read
 tickets_() { awk -v RD=.vid/round/read 'BEGIN { while ((getline l < RD) > 0) { split(l, a, "\t"); if (a[1] == "ticket" && a[3] == "CLOSED") C[a[2]] = 1 } }
     $1 == "withdrawn" { W[$2] = 1 } ($1 == "published" || $1 == "amended") { L[$2] = $0 }
-    END { for (n in L) if (!(n in W) && !(n in C)) { s = ""; r = ""; t = ""; m = split(L[n], f, " "); for (j = 3; j <= m; j++) { if (f[j] ~ /^step=/) s = substr(f[j], 6); if (f[j] ~ /^rows=/) r = substr(f[j], 6); if (f[j] ~ /^at=/ && t == "") t = substr(f[j], 4) }
-      gsub(/,/, " ", r); print n "\t" s "\t" r "\t" t } }' .vid/tw/log 2>/dev/null | sort -n > "$1"; }
+    END { for (n in L) if (!(n in W) && !(n in C)) { s = ""; r = ""; t = ""; k = ""; m = split(L[n], f, " "); for (j = 3; j <= m; j++) { if (f[j] ~ /^step=/) s = substr(f[j], 6); if (f[j] ~ /^rows=/) r = substr(f[j], 6); if (f[j] ~ /^at=/ && t == "") t = substr(f[j], 4); if (f[j] ~ /^kind=/) k = substr(f[j], 6) }
+      gsub(/,/, " ", r); print n "\t" s "\t" r "\t" t "\t" k } }' .vid/tw/log 2>/dev/null | sort -n > "$1"; }
 
 # reads_: the reads every subcommand but hash shares, into $T: rh, ra (the rows tables at HEAD and at the applied commit), md
 # (`<id>\t<module>` at HEAD), tk (tickets_), rb (the ratified block), rs (it parsed), hpm (HEAD's PLAN.md)
@@ -228,8 +290,18 @@ judge() {
   for f in changes left taken-out; do if [ -f "$D/$f" ]; then tr -d '\r' < "$D/$f" > "$T/c-$f"; else : > "$T/c-$f"; fi; done
   awk -F'\t' '$5 == "yes"' .vid/next/team-answers > "$T/ta" 2>/dev/null || : > "$T/ta"
   TRIGS=$(sed -n "s/^TRIGGERS='\(.*\)'\$/\1/p" "$HERE/plan.sh" | head -n 1); [ -n "$TRIGS" ] || die "plan.sh's triggers could not be read"
+  # BL-B1 R1 (F-48): the top-up's one rule, writer.sh amendset's: what each step's tickets held (the log as writer.sh lgof reads it: a ticket
+  # withdrawn closed outside, or with kept=, as never published), `<n>\t<step>\t<rows,>`; each ticket withdrawn; the rows the handed record
+  # holds accepted, its newest state of each (accepted or accepted-by-ruling), and those it holds a known limit; the tickets ViD's records
+  # hold accepted (.vid/decide/merges)
+  awk '$1 == "withdrawn" && ($3 == "decision=closed-outside" || / kept=/) { print $2 }' .vid/tw/log 2>/dev/null | sort -u > "$T/cow"
+  awk -v C="$T/cow" 'BEGIN { while ((getline l < C) > 0) W[l] = 1 } ($1 == "published" || $1 == "amended") && !($2 in W) { s = ""; r = ""; for (i = 3; i <= NF; i++) { if ($i ~ /^step=/) s = substr($i, 6); if ($i ~ /^rows=/) r = substr($i, 6) } print $2 "\t" s "\t" r }' .vid/tw/log > "$T/hl" 2>/dev/null || : > "$T/hl"
+  awk '$1 == "withdrawn" { print $2 }' .vid/tw/log 2>/dev/null | sort -u > "$T/wdn"
+  { sed 's/[ \t]*|[ \t]*stand-in.*$//' .vid/tw/handed 2>/dev/null || :; } | awk '$1 == "row" && NF >= 3 { S[$2] = $3 } END { for (r in S) print r "\t" S[r] }' > "$T/hst"
+  awk -F'\t' 'NF >= 4 && $4 != "" { print $2 }' .vid/decide/merges 2>/dev/null | sort -u > "$T/mac"
   awk -F'\t' -v PK="$T/pk" -v CS="$T/cs" -v RSF="$T/rs" -v TK="$T/tk" -v RH="$T/rh" -v RA="$T/ra" -v MD="$T/md" -v TA="$T/ta" \
-    -v LF="$T/c-left" -v TO="$T/c-taken-out" -v CH="$T/c-changes" -v PMD="$PMD" -v TRIGS="$TRIGS" -v SIDE="$T/side" -v TP=.vid/tw/to-place -v PST="$T/pst" '
+    -v LF="$T/c-left" -v TO="$T/c-taken-out" -v CH="$T/c-changes" -v PMD="$PMD" -v TRIGS="$TRIGS" -v SIDE="$T/side" -v TP=.vid/tw/to-place -v PST="$T/pst" \
+    -v HL="$T/hl" -v WDN="$T/wdn" -v HST="$T/hst" -v MAC="$T/mac" '
     function has(l, x,   m, a, j) { m = split(l, a, " "); for (j = 1; j <= m; j++) if (a[j] == x) return 1; return 0 }
     function cnt(l,   a) { return split(l, a, " ") }
     function br(rule, id, why) { B[rule] = B[rule] rule " " id " \342\200\224 " why "\n" }
@@ -240,12 +312,19 @@ judge() {
       rd(PST, "pst"); for (i = 1; i <= N["pst"]; i++) { split(L["pst", i], a, "\t"); pst[a[1]] = a[3] }
       rd(CS, "cs"); for (i = 1; i <= N["cs"]; i++) { split(L["cs", i], a, "\t"); s = a[1]; if (s ~ /:$/) { cx[s] = a[3]; continue } CO[++nc] = s; cst[s] = 1; crow[s] = a[2]; cnm[s] = a[3]; cmo[s] = a[4]; m = split(a[2], r, " "); for (j = 1; j <= m; j++) cin[r[j]] = s }
       rd(RSF, "rs"); for (i = 1; i <= N["rs"]; i++) { split(L["rs", i], a, "\t"); s = a[1]; if (s ~ /:$/) { rx[s] = a[3]; continue } RO[++nr] = s; rst[s] = 1; rnm[s] = a[3]; rmo[s] = a[4]; m = split(a[2], r, " "); for (j = 1; j <= m; j++) rin[r[j]] = s }
-      rd(TK, "tk"); for (i = 1; i <= N["tk"]; i++) { split(L["tk", i], a, "\t"); n = a[1]; TO_[++nt] = n; tst[n] = a[2]; trw[n] = a[3]; tat[n] = a[4]; if (!(a[2] in stk) || n + 0 > stk[a[2]] + 0) stk[a[2]] = n; ur[a[2]] = ur[a[2]] " " a[3]
+      rd(TK, "tk"); for (i = 1; i <= N["tk"]; i++) { split(L["tk", i], a, "\t"); n = a[1]; TO_[++nt] = n; tst[n] = a[2]; trw[n] = a[3]; tat[n] = a[4]; ur[a[2]] = ur[a[2]] " " a[3]; opn_[n] = 1
+        # BL-B1 R1: the top-up goes to the newest open step or skeleton ticket of the step alone, never a fix or reached one
+        if (a[5] ~ /^(step|skeleton)$/ && (!(a[2] in stk) || n + 0 > stk[a[2]] + 0)) stk[a[2]] = n
         m = split(a[3], r, " "); for (j = 1; j <= m; j++) tko[r[j], a[2]] = n }
-      rd(RH, "rh"); for (i = 1; i <= N["rh"]; i++) { if (L["rh", i] ~ /^#/) continue; split(L["rh", i], a, "\t"); hk[a[1]] = a[2]; hit[a[1]] = a[4]; hst[a[1]] = a[5] }
+      rd(RH, "rh"); for (i = 1; i <= N["rh"]; i++) { if (L["rh", i] ~ /^#/) continue; split(L["rh", i], a, "\t"); hk[a[1]] = a[2]; hit[a[1]] = a[4]; hst[a[1]] = a[5]; hcl[a[1]] = a[6] }
       rd(RA, "ra"); for (i = 1; i <= N["ra"]; i++) { if (L["ra", i] ~ /^#/) continue; split(L["ra", i], a, "\t"); ast[a[1]] = a[5]; AO[++na] = a[1] }
       for (i = 1; i <= na; i++) { x = AO[i]; if (x !~ /^SEAM-/ && (x in hst) && hk[x] == "row" && hst[x] ~ /^[0-9]+$/ && ast[x] ~ /^[0-9]+$/ && hst[x] != ast[x]) { mv[x] = 1; print "moved\t" x "\t" ast[x] "\t" hst[x] > SIDE } }
       rd(MD, "md"); for (i = 1; i <= N["md"]; i++) { split(L["md", i], a, "\t"); mod[a[1]] = a[2] }
+      # BL-B1 R1: what the tickets of each step held (newest holder of each row), withdrawn, accepted rows, known limits and accepted tickets
+      rd(HL, "hl"); for (i = 1; i <= N["hl"]; i++) { split(L["hl", i], a, "\t"); m = split(a[3], r, ","); for (j = 1; j <= m; j++) if (r[j] != "" && r[j] != "-" && (!((a[2], r[j]) in hld) || a[1] + 0 > hld[a[2], r[j]] + 0)) hld[a[2], r[j]] = a[1] }
+      rd(WDN, "wdn"); for (i = 1; i <= N["wdn"]; i++) wdn[L["wdn", i]] = 1
+      rd(HST, "hst"); for (i = 1; i <= N["hst"]; i++) { split(L["hst", i], a, "\t"); if (a[2] ~ /^accepted(-by-ruling)?$/) acc[a[1]] = 1; if (a[2] == "known-limit") lim[a[1]] = 1 }
+      rd(MAC, "mac"); for (i = 1; i <= N["mac"]; i++) mac[L["mac", i]] = 1
       rd(TA, "ta"); for (i = 1; i <= N["ta"]; i++) { split(L["ta", i], a, "\t"); YN[i] = a[1]; YK[i] = a[2]; YI[i] = a[3]; YT[i] = a[6] }
       rd(LF, "lf"); for (i = 1; i <= N["lf"]; i++) { split(L["lf", i], a, "\t"); if (a[1] == "no-step") lft[a[2]] = 1 }
       rd(TO, "to"); for (i = 1; i <= N["to"]; i++) { x = L["to", i]; split(x, q_, "\t"); x = q_[1]; gsub(/[ \t]/, "", x); if (x != "") out[x] = 1 }
@@ -276,7 +355,13 @@ judge() {
         if (!(x in mv)) br("rule-2", x, "named taken out, but no landed re-cut moved its stage")
         else if (n != "" && cin[x] == s) br("rule-4", x, "named taken out, yet still in step " s " of #" n) }
       for (s in stk) { if (!(s in cst)) continue; n = stk[s]; add = ""; k = 0; m = split(crow[s], r, " ")
-        for (j = 1; j <= m; j++) { x = r[j]; if (has(ur[s], x) || hk[x] != "row") continue; add = add " " x; k++; print "topup\t" n "\t" x "\t" s > SIDE }
+        # BL-B1 R1 (F-48), the rule of writer.sh amendset: a row no ticket of the step held and the handed record does not hold accepted, a known
+        # limit apart; one the old top-up would have added and the rule leaves out is a held warning
+        for (j = 1; j <= m; j++) { x = r[j]; if (has(ur[s], x) || hk[x] != "row") continue
+          if ((s, x) in hld) { q = hld[s, x]; wn("held", "#" n, x " \342\200\224 #" q " holds it, " ((q in wdn) ? "withdrawn" : (q in opn_) ? "open" : "closed" ((q in mac) ? " and accepted" : ""))); continue }
+          if (x in acc) { wn("held", "#" n, x " \342\200\224 accepted"); continue }
+          if ((x in lim) || hcl[x] ~ /^(limit|later|record)$/) continue
+          add = add " " x; k++; print "topup\t" n "\t" x "\t" s > SIDE }
         if (!k) continue; t = cnt(trw[n])
         print "size\t" n "\t" k "\t" t "\t" s > SIDE
         rq = ""; md = " " rmo[s] " "; q = split(trw[n], tr_, " "); for (j = 1; j <= q; j++) { y = tr_[j]; if (!(y in hit)) continue; z = split(hit[y], ia, " "); for (e = 1; e <= z; e++) if (!has(rq, ia[e])) rq = rq " " ia[e]; if (mod[y] != "") md = md mod[y] " " }
@@ -406,7 +491,7 @@ scope_() {
 # ---- GM-3 U4: the apply move ----
 one() { printf '%s' "$1" | tr '\t\n\r' '   ' | tr '"' "'" | sed 's/^ *//; s/ *$//'; }
 # owned_ <out>: what the apply owes at the target, from the writer read there (VID_WRITER_AT=HEAD; GM-4 F7: due's own reasons,
-# writer.sh due --why): `amend\t<n>\t<kind>\t<row or ->` (kind reset, reached, retired or writing: its `why` lines) for each open
+# writer.sh due --why): `amend\t<n>\t<kind>\t<row or ->` (kind reset, reached or retired: its `why` lines, BL-B1 R4.2) for each open
 # ticket, and `followup\t<step>\t<rows,>`; the tickets the call's read shows closed read as closed (VID_WRITER_CLOSED), since no
 # sync is taken before the apply's own; needs reads_
 owned_() { : > "$1"; VID_WRITER_CLOSED=$(awk -F'\t' '$1 == "ticket" && $3 == "CLOSED" { print $2 }' .vid/round/read 2>/dev/null | paste -sd ' ' -); export VID_WRITER_CLOSED
@@ -416,11 +501,11 @@ owned_() { : > "$1"; VID_WRITER_CLOSED=$(awk -F'\t' '$1 == "ticket" && $3 == "CL
 # ownblock_ <out>: the plan as ratified ($T/rb) with the retired rows taken out (rows HEAD's rows table lacks), from rows:, needs and
 # protected:; $T/oret the retired rows, $T/ochg each step changed; a step left with no row refuses (exit 1: it needs the analysis)
 ownblock_() { grep -v '^#' "$T/rh" | cut -f1 > "$T/hid"; : > "$T/oret"; : > "$T/ochg"
-  awk -v H="$T/hid" -v RT="$T/oret" -v CG="$T/ochg" 'BEGIN { while ((getline l < H) > 0) I[l] = 1 }
+  awk -v H="$T/hid" -v RTF="$T/oret" -v CG="$T/ochg" 'BEGIN { while ((getline l < H) > 0) I[l] = 1 }
     function kp(t) { return (t ~ /\.\./ || (t in I)) }
     /^[ \t]*step[ \t]/ { n = split($0, f, "|"); id = f[1]; sub(/^[ \t]*step[ \t]+/, "", id); gsub(/[ \t]+$/, "", id); c = 0
       for (i = 2; i <= n; i++) if (f[i] ~ /^[ \t]*rows:/) { m = split(f[i], t, /[ \t,]+/); v = " rows:"; k = 0
-        for (j = 1; j <= m; j++) { if (t[j] == "" || t[j] == "rows:") continue; if (kp(t[j])) { v = v " " t[j]; k++ } else { print t[j] > RT; c = 1 } }
+        for (j = 1; j <= m; j++) { if (t[j] == "" || t[j] == "rows:") continue; if (kp(t[j])) { v = v " " t[j]; k++ } else { print t[j] > RTF; c = 1 } }
         f[i] = v (i < n ? " " : "") ; if (!k) { print "empty " id > CG; exit 1 } }
       if (c) { print id > CG; o = f[1]; for (i = 2; i <= n; i++) o = o "|" f[i]; print o } else print; next }
     /^[ \t]*needs[ \t]/ { p = index($0, "|"); m = split(substr($0, 1, p - 1), t, /[ \t,]+/); v = ""; c = 0; for (j = 1; j <= m; j++) { if (t[j] == "" || t[j] == "needs") continue; if (kp(t[j])) v = v " " t[j]; else c = 1 }
@@ -447,19 +532,199 @@ ownkey_() { { echo "$HD"; applied; grep '^plan-change ' .vid/metrics-events 2>/d
     awk -F'\t' '$1 == "ticket" && $3 == "CLOSED" { print $2 }' .vid/round/read 2>/dev/null || :; git --git-dir=.vid/spec.git for-each-ref --format='%(objectname) %(refname)' 2>/dev/null || :; } | git hash-object --stdin; }
 # own_: the apply's own proposal (GM-3 U4, no analysis): the plan as ratified, the retired rows taken out, each changed step's change,
 # written through analyse itself, so it has every file of the proposal's form; made own; its review `pending` while one is needed
-own_() { [ -s "$T/oc/block" ] || ownblock_ "$T/oc/block" || ref 'a step would hold no row once its retired rows leave: the plan needs the analysis'
+own_() { took say own 1   # BL-B1 R7: its first output, what it should take
+  [ -s "$T/oc/block" ] || ownblock_ "$T/oc/block" || ref 'a step would hold no row once its retired rows leave: the plan needs the analysis'
   S12=$(printf %.12s "$HD"); : > "$T/oc/changes"; for s in $(grep -v '^empty ' "$T/ochg"); do printf '%s\tscope-change\tcommit:%s\tthe retired tests %s leave the plan; each ticket keeps them listed, marked retired\n' "$s" "$S12" "$(paste -sd ' ' "$T/oret")" >> "$T/oc/changes"; done
   printf 'none\n' > "$T/oc/review"; S0=$(date -u +%s); VID_REPLAN_OWN=1 sh "$0" analyse --candidate "$T/oc" > "$T/oa" 2>&1 || { sed 's/^/    /' "$T/oa" >&2; _w=$(grep -v '^[[:space:]]*$' "$T/oa" | head -n 1 | sed 's/^[[:space:]]*//' | tr '\t' ' ')
     # FB-3 C5 (e): kept, with what it read, so the call leaves the move out while the same reason stands
     [ -z "$_w" ] || { mkdir -p .vid/next; printf '%s\t%s\n' "$(ownkey_)" "$_w" | put .vid/next/own-refused || :; }
     ref "the apply's own proposal could not be made: ${_w:-it was stopped}"; }
-  rm -f .vid/next/own-refused; echo "$(( $(date -u +%s) - S0 ))" > .vid/next/proposal/took   # FB-3 C5 (g): the seconds it took
+  rm -f .vid/next/own-refused; took add own $(( $(date -u +%s) - S0 ))   # FB-3 C5 (g), BL-B1 R7: the seconds it took, in .vid/tw/took
   printf 'own\n' > .vid/next/proposal/made; [ "$REV" != needed ] || { printf 'pending\n' > .vid/next/proposal/review; git hash-object .vid/next/proposal/review > .vid/next/proposal/review-hash; }; }
-# rpage_: the page's review section written again from the proposal's review, the page rendered, and the review's hash kept as shown
-rpage_() { _p=.vid/next/proposal; awk '/^## The review of the tests ViD adds/ { exit } { print }' "$_p/REPLAN-PAGE.md" > "$T/rp" || return 0
-  { cat "$T/rp"; printf '## The review of the tests ViD adds\n\n'
-    if grep -qx none "$_p/review"; then printf 'None to show.\n'; elif grep -qx pending "$_p/review"; then printf 'A fresh agent reviews them before the apply.\n'; else sed 's/^finding /- /' "$_p/review"; printf '\nYour words to the apply answer each finding shown here as kept.\n'; fi; } > "$_p/REPLAN-PAGE.md"
+# rpage_: the page's reviewers' paragraph written again in place from the proposal's review (BL-B1 R2.8: the same form, every part
+# before and after it kept), the page rendered, and the review's hash kept as shown
+rpage_() { _p=.vid/next/proposal; [ -f "$_p/REPLAN-PAGE.md" ] || return 0; pwprep_ "$_p" && rsaid_ "$_p" > "$T/pw.said" || return 0
+  awk -v S="$T/pw.said" 'BEGIN { getline sd < S } /^## / { k = 0 } k { next } { print } $0 == "## What the reviewers said" { print ""; print sd; print ""; k = 1 }' "$_p/REPLAN-PAGE.md" > "$T/rp" && cat "$T/rp" > "$_p/REPLAN-PAGE.md"
   sh "$HERE/page.sh" "$_p/REPLAN-PAGE.md" --out .vid/pages/REPLAN-PAGE.html > /dev/null 2>&1 || :; git hash-object "$_p/review" > "$_p/review-hash"; }
+# ---- BL-B1 R2 (F-49): the re-plan page, the plain page the owner approved ----
+# Drawn from a proposal's files (<dir>) and the rows tables at the applied commit ($T/ra) and at HEAD ($T/rh); the analysis, the
+# apply's own proposal (through analyse) and `page` write it through rpw_ alone, and rpage_ writes its reviewers' paragraph again in
+# place. ViD's own text on it (headings, labels, its sentences) uses none of ViD's own terms; a test's or the spec's words are shown
+# as they are. Every test, step and ticket id is shown after its words in page.sh's grey form, `{ref: <id>}`. Needs reads_.
+# pwprep_ <dir>: $T/pw.wh, $T/pw.wa (`<id>\t<words>`: its promise, else its fail-if, at HEAD and at the applied commit), $T/pw.cs (the
+# proposal's plan parsed by BP) and $T/pw.nm (`<step>\t<name>\t<lane>`, the proposal's plan first, then the ratified one's)
+pwprep_() { for _x in h a; do awk -F'\t' '!/^#/ && $1 != "" { print $1 "\t" ($8 != "" ? $8 : $9) }' "$T/r$_x" > "$T/pw.w$_x"; done
+  awk "$BP" "$1/block" > "$T/pw.cs" || return 1
+  awk -F'\t' 'function fv(s, k,   m, a, j) { m = split(s, a, / \| /); for (j = 1; j <= m; j++) if (index(a[j], k ": ") == 1) return substr(a[j], length(k) + 3); return "" }
+    $1 !~ /:$/ && !($1 in S) { S[$1] = 1; print $1 "\t" fv($3, "name") "\t" fv($3, "lane") }' "$T/pw.cs" "$T/rs" > "$T/pw.nm"; }
+# IDW: idw(s), each id in a sentence (`#<n>`, a step, a test or an item) drawn grey, page.sh's {ref: }, its punctuation kept outside
+IDW='function idw(s,   m, a, j, o, t, b, c) { m = split(s, a, " "); o = ""; for (j = 1; j <= m; j++) { t = a[j]; b = ""; c = ""; while (t ~ /^[(]/) { b = b "("; t = substr(t, 2) }
+    while (t ~ /[.,;:)]$/) { c = substr(t, length(t)) c; t = substr(t, 1, length(t) - 1) } if (t ~ /^(#[0-9]+|S[0-9]+|[A-Z]+-[0-9]+)$/) t = "{ref: " t "}"; o = o (j > 1 ? " " : "") b t c } return o }'
+# rsaid_ <dir> [pending]: the reviewers' paragraph, one line: the two readers' result of the placements, then the review of the tests
+# ViD adds (pending: the review not made yet, as the apply's own proposal has it until --review). Needs pwprep_
+rsaid_() { _o=''; if [ -n "${VID_REPLAN_OWN:-}" ] || [ "$(cat "$1/made" 2>/dev/null)" = own ]; then _o=1; fi
+  awk -F'\t' -v PL="$1/placements" -v RV="$1/review" -v WH="$T/pw.wh" -v NM="$T/pw.nm" -v OWN="$_o" -v PEND="${2:-}" "$IDW"'
+    function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    function tw(x) { return ((x in W) ? W[x] " " : "") "{ref: " x "}" }
+    function st(x) { x = tr(x); return (x == "" || x == "-" || x == "none") ? "no step" : (((x in N) && N[x] != "") ? N[x] " " : "") "{ref: " x "}" }
+    function ids(s,   m, a, j, o) { m = split(s, a, /[ ,]+/); o = ""; for (j = 1; j <= m; j++) if (a[j] != "") o = o (o == "" ? "" : ", ") tw(a[j]); return o }
+    function kv(l, k) { return match(l, " " k "=[^ ]*") ? substr(l, RSTART + length(k) + 2, RLENGTH - length(k) - 2) : "0" }
+    BEGIN { while ((getline l < WH) > 0) { split(l, a, "\t"); W[a[1]] = a[2] } while ((getline l < NM) > 0) { split(l, a, "\t"); N[a[1]] = a[2] }
+      while ((getline l < PL) > 0) { if (l ~ /^placed /) P = l; else { split(l, a, "\t"); if (a[1] == "finding") F[++nf] = l } }
+      if (P != "") { o = "Two readers checked where the tests go: " kv(P, "listed") " read, " kv(P, "right") " in the right step, " kv(P, "unjudged") " not judged; of their findings " kv(P, "stands") " stand, " kv(P, "partly") " stand in part and " kv(P, "refuted") " were disproved."
+        for (i = 1; i <= nf; i++) { split(F[i], a, "\t"); o = o " " ids(a[4]) " in " st(a[5]) ": they would put it in " st(a[8]) (a[2] == "partly" ? ", in part" : "") "; " idw(tr(a[10])) "; the second reader: " idw(tr(a[11])) "." }
+        if (nf) o = o " A finding refuses nothing: your words to the apply answer each one." }
+      else o = (OWN ? "This proposal places no test anew" : "No test is placed anew") ", so the two readers had nothing to check."
+      n = 0; z = 0; while ((getline l < RV) > 0) { l = tr(l); if (l == "") continue; if (l == "none") { z = 1; continue } if (l == "pending") { PEND = 1; continue }
+        if (l ~ /^finding /) { sub(/^finding /, "", l); p = index(l, "|"); x = tr(substr(l, 1, p - 1)); R[++n] = tw(x) ": " idw(tr(substr(l, p + 1))) } }
+      if (PEND != "") o = o " A fresh agent reviews the tests ViD adds before the apply."
+      else if (n) { o = o " The review of the tests ViD adds found: "; for (i = 1; i <= n; i++) o = o (i > 1 ? "; " : "") R[i]; o = o ". Your words to the apply keep each finding shown here." }
+      else o = o " The review of the tests ViD adds has nothing to show."
+      print o }' < /dev/null; }
+# ownc_ <at>: the applied commit in force at that time (.vid/tw/applied.log), as the writer's ownc reads it: a ticket's own commit
+ownc_() { awk -F'\t' -v t="$1" 'NF >= 2 { if (f == "") f = $1; if ($2 <= t) c = $1 } END { print (c != "" ? c : f) }' .vid/tw/applied.log 2>/dev/null | grep . || echo "$A"; }
+# rpw_ <dir>: <dir>/REPLAN-PAGE.md written whole, in R2's order: the status line, in short, the counts, by kind of change, by ticket,
+# steps moving teams, left for later, what the reviewers said, heads-ups, what applying does, the footer
+rpw_() { _d=$1; pwprep_ "$_d" || return 1
+  # what a test comes from: impact from the applied commit to HEAD (a reached line names the items), the items' titles at HEAD
+  git show HEAD:PRD.md > "$T/pw.prd" 2>/dev/null || : > "$T/pw.prd"; git show HEAD:INVENTORY.md > "$T/pw.inv" 2>/dev/null || : > "$T/pw.inv"
+  sh "$HERE/inventory.sh" impact --base "$A" --prd "$T/pw.prd" --inventory "$T/pw.inv" --detail --tickets > "$T/pw.imp" 2> "$T/e" || return 1
+  { sh "$HERE/prd.sh" --effective "$T/pw.prd" 2>/dev/null | awk -F'|' '{ k = $1; gsub(/[ \t]/, "", k); sub(/AMENDED$/, "", k); t = $4; gsub(/^[ \t]+|[ \t]+$/, "", t); if (k != "" && t != "") print k "\t" t }'
+    git show HEAD:DECISIONS.md 2>/dev/null | sed -n 's/^- \*\*\(D-[0-9]*\)\*\* *\([^|]*\).*/\1	\2/p' | sed 's/[[:space:]]*$//'; } > "$T/pw.tt"
+  # a follow-up's tests: reworded or to re-check as due sorts them, by impact from the own commit of the closed ticket that last held each
+  : > "$T/pw.fk"; if [ -s "$_d/followup" ]; then
+    awk '$1 == "withdrawn" { W[$2] = 1 } $1 == "published" || $1 == "amended" { r = ""; t = ""; for (j = 3; j <= NF; j++) { if ($j ~ /^rows=/) r = substr($j, 6); if ($j ~ /^at=/ && t == "") t = substr($j, 4) }
+        m = split(r, a, ","); for (j = 1; j <= m; j++) { N[a[j]] = $2; AT[a[j]] = t } } END { for (x in N) if (!(N[x] in W)) print x "\t" AT[x] }' .vid/tw/log 2>/dev/null > "$T/pw.fh"
+    for _r in $(cut -f2 "$_d/followup" | tr ',' ' '); do _c=$(ownc_ "$(awk -F'\t' -v r="$_r" '$1 == r { print $2 }' "$T/pw.fh")")
+      [ -f "$T/pw.fi.$_c" ] || sh "$HERE/inventory.sh" impact --base "$_c" --prd "$T/pw.prd" --inventory "$T/pw.inv" --detail --tickets > "$T/pw.fi.$_c" 2>/dev/null || : > "$T/pw.fi.$_c"
+      awk -F'\t' -v r="$_r" -v OFS='\t' '$2 == r && $3 != "transition" && ($1 == "reset" || $1 == "reached") && !f { print r, $1, $3; f = 1 } END { if (!f) print r, "reached", "" }' "$T/pw.fi.$_c" >> "$T/pw.fk"; done; fi
+  # a retired test's words: at the applied commit, else at its ticket's own commit, else from the ticket's recorded writing
+  : > "$T/pw.rw"; awk -F'\t' '$2 == "retired"' "$_d/amend" > "$T/pw.rt"; while IFS="$TAB" read -r _n _k _r; do
+    ! awk -F'\t' -v r="$_r" '$1 == r { f = 1 } END { exit !f }' "$T/pw.wa" || continue; _w=''
+    _c=$(ownc_ "$(awk -F'\t' -v n="$_n" '$1 == n { print $4 }' "$T/tk")"); lread "$T/pw.oc" planner rows --at "$_c" 2>/dev/null || _w=''; [ ! -f "$T/pw.oc" ] || _w=$(awk -F'\t' -v r="$_r" '$1 == r { print ($8 != "" ? $8 : $9); exit }' "$T/pw.oc")
+    # the recorded line, `> <its inventory fields>`: keyed as KEY keys a row (the id second for the rule, difference, exception,
+    # suppression, hostility and seam kinds), its words the field planner.sh rows reads them from (a ROW's promise before Fails if; a
+    # difference's paying-step: when it has one, else its sixth field, as planner.sh keeps it)
+    [ -n "$_w" ] || _w=$(awk -v r="$_r" 'index($0, "> ") != 1 { next } { n = split(substr($0, 3), a, "|"); for (i = 1; i <= n; i++) gsub(/^[ \t]+|[ \t]+$/, "", a[i]); k = a[1]
+        if (k ~ /^(rule|difference|exception|suppression|hostility|seam)$/) { if (a[2] != r) next; f = (k == "seam") ? 4 : (k == "difference") ? 6 : 3 } else { if (k != r) next; f = 6 }
+        w = a[f]; if (k == "difference") for (i = 7; i <= n; i++) if (a[i] ~ /^paying-step:/) { w = a[i]; sub(/^paying-step:[ \t]*/, "", w) }
+        p = index(w, " Fails if "); if (p > 1) w = substr(w, 1, p - 1); print w; exit }' ".vid/tw/out/issue-$_n.md" 2>/dev/null)
+    [ -z "$_w" ] || printf '%s\t%s\n' "$_r" "$_w" >> "$T/pw.rw"; done < "$T/pw.rt"
+  # the posts (BL-B1 R4.4): the proposal's posts, `<amend|publish|followup>\t<#n or step>`, which every analysis writes; a proposal
+  # without one was made before them and is analysed again
+  [ -f "$_d/posts" ] || { echo "the proposal has no posts list (.vid/next/proposal/posts): it was made before the list was kept; analyse again" > "$T/e"; return 1; }
+  awk -F'\t' -v OFS='\t' '$1 ~ /^(amend|publish|followup)$/ { x = $2; sub(/^#/, "", x); print $1, x }' "$_d/posts" > "$T/pw.ps"
+  # how long the posts should take (R7): the newest amend and publish runs' seconds times the posts of each kind
+  _na=$(grep -c '^amend' "$T/pw.ps" || :); _nn=$(grep -vc '^amend' "$T/pw.ps" || :); _sa=$(took last amend); _sp=$(took last publish)   # lib.sh took, the one reader (BL-B1 R7.3)
+  _est=''   # nothing to post: no estimate
+  if [ $((_na + _nn)) -gt 0 ]; then if { [ "$_na" -gt 0 ] && [ -z "$_sa" ]; } || { [ "$_nn" -gt 0 ] && [ -z "$_sp" ]; }; then _est='how long they take cannot be told yet: no earlier one to go by'
+    else _m=$(( (_na * ${_sa:-0} + _nn * ${_sp:-0} + 59) / 60 )); [ "$_m" -ge 1 ] || _m=1; _est="they should take about $_m min"; fi; fi
+  _pe=''; [ -z "${VID_REPLAN_OWN:-}" ] || [ "${REV:-}" != needed ] || _pe=pending; rsaid_ "$_d" $_pe > "$T/pw.said" || return 1
+  _o=''; if [ -n "${VID_REPLAN_OWN:-}" ] || [ "$(cat "$_d/made" 2>/dev/null)" = own ]; then _o=1; fi
+  awk -F'\t' -v CS="$T/pw.cs" -v RSF="$T/rs" -v TK="$T/tk" -v WH="$T/pw.wh" -v WA="$T/pw.wa" -v NM="$T/pw.nm" -v AM="$_d/amend" -v PB="$_d/publish" \
+    -v FU="$_d/followup" -v FK="$T/pw.fk" -v WN="$_d/warnings" -v LF="$_d/left" -v CH="$_d/changes" -v PL="$_d/placements" -v PS="$T/pw.ps" -v IMP="$T/pw.imp" \
+    -v TT="$T/pw.tt" -v RW="$T/pw.rw" -v RD=.vid/round/read -v SAID="$T/pw.said" -v EST="$_est" -v LAY="$(skey layout)" -v BH="$(cat "$_d/block-hash" 2>/dev/null)" -v PH="$(cat "$_d/hash" 2>/dev/null)" "$IDW"'
+    function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    function ref(x) { return "{ref: " x "}" }
+    function wd(x) { return (x in W) ? W[x] : (x in RWd) ? RWd[x] : (x in WAd) ? WAd[x] : "" }
+    function tw(x,   w) { w = wd(x); return (w != "" ? w " " : "") ref(x) }
+    function sw(s) { return ((s in NMn) && NMn[s] != "" ? NMn[s] " " : "") ref(s) }
+    # ViD'"'"'s own words in a why: its terms said plainly, and each id in it drawn grey
+    function plain(s) { gsub(/topped up/, "added to", s); gsub(/top-ups?/, "addition", s); gsub(/pending/, "waiting", s); gsub(/triggers?/, "reason", s); sub(/[.]+$/, "", s); return idw(s) }
+    function holder(n,   h) { h = (n in AS) ? AS[n] : ""; return (h == "" || h == "-") ? "no one yet" : h }
+    # a ticket key: <n> a published ticket, S:<step> a new step'"'"'s ticket, F:<step> a follow-up of a step
+    function tstep(k) { return (k ~ /^[SF]:/) ? substr(k, 3) : TS[k] }
+    function tanc(k) { return (k ~ /^S:/) ? "step-" substr(k, 3) : (k ~ /^F:/) ? "followup-" substr(k, 3) : "ticket-" k }
+    function tlab(k,   s) { s = tstep(k); if (k ~ /^S:/) return "[new ticket, " NMn[s] "](#" tanc(k) ") " ref(s); if (k ~ /^F:/) return "[follow-up ticket, " NMn[s] "](#" tanc(k) ") " ref(s); return "[" NMn[s] "](#" tanc(k) ") " ref("#" k " · " s) }
+    function from(r, s, it,   m, a, j, o) { m = split(it, a, /[ ,]+/); o = ""; for (j = 1; j <= m; j++) if (a[j] != "") o = o (o == "" ? "" : "; ") ((a[j] in TTl) ? TTl[a[j]] " " : "") ref(a[j]); if (o == "" && (s in CHE)) o = CHE[s]; return o }
+    function add(k, r, t, what, it) { if ((t, r, k) in SEEN) return; SEEN[t, r, k] = 1; ++ne; EK[ne] = k; ER[ne] = r; ET[ne] = t; EI[ne] = it; EW[ne] = what; CNT[k]++; if (!(t in CARD)) { CARD[t] = 1; if (t ~ /^[SF]:/) NEWC[++nn] = t; else PUBC[++np] = t } }
+    function card(k) { if (!(k in CARD)) { CARD[k] = 1; if (k ~ /^[SF]:/) NEWC[++nn] = k; else PUBC[++np] = k } }
+    function count(n, word, anc) { return (n > 0) ? "[" n " " word "](#" anc ")" : "0 " word }
+    BEGIN {
+      while ((getline l < WH) > 0) { split(l, a, "\t"); W[a[1]] = a[2] } while ((getline l < WA) > 0) { split(l, a, "\t"); WAd[a[1]] = a[2] }
+      while ((getline l < RW) > 0) { split(l, a, "\t"); RWd[a[1]] = a[2] } while ((getline l < TT) > 0) { split(l, a, "\t"); TTl[a[1]] = a[2] }
+      while ((getline l < NM) > 0) { split(l, a, "\t"); NMn[a[1]] = a[2] }
+      while ((getline l < CS) > 0) { split(l, a, "\t"); if (a[1] ~ /:$/) continue; CO[++nc] = a[1]; CR[a[1]] = a[2]; LC[a[1]] = (match(a[3], /lane: [^|]*/) ? tr(substr(a[3], RSTART + 6, RLENGTH - 6)) : "") }
+      while ((getline l < RSF) > 0) { split(l, a, "\t"); if (a[1] ~ /:$/) continue; LR[a[1]] = (match(a[3], /lane: [^|]*/) ? tr(substr(a[3], RSTART + 6, RLENGTH - 6)) : ""); INR[a[1]] = 1 }
+      while ((getline l < TK) > 0) { split(l, a, "\t"); TS[a[1]] = a[2]; if (!(a[2] in NT) || a[1] + 0 > NT[a[2]] + 0) NT[a[2]] = a[1] }
+      while ((getline l < RD) > 0) { split(l, a, "\t"); if (a[1] == "ticket") AS[a[2]] = a[4] }
+      while ((getline l < IMP) > 0) { split(l, a, "\t"); if (a[1] == "reached" && a[3] != "transition") IMI[a[2]] = a[3] }
+      while ((getline l < CH) > 0) { split(l, a, "\t"); s = tr(a[1]); if (s == "") continue; if (tr(a[3]) != "" && tr(a[3]) != "-") CHE[s] = tr(a[3]); if (tr(a[4]) != "") CHX[s] = tr(a[4]) }
+      while ((getline l < PS) > 0) { split(l, a, "\t"); k = (a[1] == "amend") ? a[2] : (a[1] == "publish") ? "S:" a[2] : "F:" a[2]; POST[k] = 1; PO[++npo] = k }
+      while ((getline l < PL) > 0) { split(l, a, "\t"); if (a[1] != "finding") continue; m = split(a[4], q, /[ ,]+/); for (j = 1; j <= m; j++) if (q[j] != "" && tr(a[8]) != "" && tr(a[8]) != "none") BETTER[q[j]] = tr(a[8]) }
+      # by kind: the amend lines (added new, reset reworded, reached to re-check, retired retired), a new step'"'"'s rows, a follow-up'"'"'s
+      while ((getline l < AM) > 0) { split(l, a, "\t"); k = (a[2] == "added") ? "new" : (a[2] == "reset") ? "reworded" : (a[2] == "reached") ? "recheck" : (a[2] == "retired") ? "retired" : ""
+        if (k == "") continue; card(a[1]); if (a[3] != "" && a[3] != "-") add(k, a[3], a[1], (k == "new") ? "added to this ticket" : "", IMI[a[3]]) }
+      while ((getline l < PB) > 0) { s = tr(l); if (s == "") continue; card("S:" s); m = split(CR[s], q, " "); for (j = 1; j <= m; j++) add("new", q[j], "S:" s, "in the new ticket of its step", "") }
+      while ((getline l < FK) > 0) { split(l, a, "\t"); FKK[a[1]] = (a[2] == "reset") ? "reworded" : "recheck"; FKI[a[1]] = a[3] }
+      while ((getline l < FU) > 0) { split(l, a, "\t"); s = tr(a[1]); if (s == "") continue; card("F:" s); m = split(a[2], q, /[ ,]+/); for (j = 1; j <= m; j++) if (q[j] != "") add((q[j] in FKK) ? FKK[q[j]] : "recheck", q[j], "F:" s, "", FKI[q[j]]) }
+      for (i = 1; i <= ne; i++) { r = ER[i]; s = tstep(ET[i]); EF[i] = from(r, s, EI[i]); f = (ET[i] ~ /^F:/) ? "; it goes out again in a follow-up ticket of its step" : ""
+        if (EK[i] == "reworded") EW[i] = "its words change" f; else if (EK[i] == "recheck") EW[i] = "its words are unchanged; " (EF[i] != "" ? EF[i] : "what it comes from") " changed" f
+        else if (EK[i] == "retired") EW[i] = "it is no longer in the spec; the ticket keeps it, marked retired" }
+      # steps moving teams: each step of both plans whose lane differs
+      for (i = 1; i <= nc; i++) { s = CO[i]; if ((s in INR) && LR[s] != LC[s]) MV[++nm] = s }
+      # left for later: each test the proposal leaves, with why
+      while ((getline l < LF) > 0) { split(l, a, "\t"); k = a[1]; x = tr(a[2]); y = tr(a[3]); if (k == "trigger" || x == "") continue
+        if (k == "step") { m = split(CR[x], q, " "); for (j = 1; j <= m; j++) { LT[++nl] = q[j]; LY[nl] = "its new step " sw(x) " is not published now, in your words" } continue }
+        if (k == "team") { split(x, q, " "); LT[++nl] = q[2]; LY[nl] = "the team" "\047" "s addition to " ref(q[1]) ", left out in your words"; continue }
+        if (k == "other-stage") { split(x, q, " "); x = q[1] }
+        LT[++nl] = x; LY[nl] = plain(y) }
+      nk = split("new reworded recheck retired", KO, " "); split("New|Reworded|To re-check|Retired", KH, "|"); split("new|reworded|to re-check|retired", KW, "|")
+      for (i = 1; i <= nk; i++) tot += CNT[KO[i]]
+      # the page
+      print "# The re-plan proposal\n"
+      print "Nothing is sent to the team yet: your words to `implement-replan \"<your words>\"` send it, as shown here, and nothing else.\n"
+      print "## In short\n"
+      o = ""; for (i = 1; i <= nk; i++) o = o (i > 1 ? ", " : "") (CNT[KO[i]] + 0) " " KW[i]
+      print "- **Tests changing:** " (tot + 0) ": " o "."
+      nnew = 0; for (i = 1; i <= npo; i++) if (PO[i] ~ /^[SF]:/) nnew++
+      print "- **Posts:** " (npo ? "the apply posts to " npo " ticket" (npo > 1 ? "s" : "") ", " nnew " of them new; " EST "." : "the apply posts to no ticket.")
+      print "- **Steps moving teams:** " (nm + 0) "."
+      print "- **Tests left for later:** " (nl + 0) ".\n"
+      o = ""; for (i = 1; i <= nk; i++) o = o (i > 1 ? " · " : "") count(CNT[KO[i]] + 0, KW[i], "kind-" KO[i])
+      print o " · " count(nm + 0, "steps moving teams", "steps-moving-teams") " · " count(nl + 0, "left for later", "left-for-later") "\n"
+      print "## By kind of change\n"; if (!tot) print "No test changes.\n"
+      for (i = 1; i <= nk; i++) { if (!CNT[KO[i]]) continue; print "{at: kind-" KO[i] "}\n### " KH[i] "\n"
+        for (j = 1; j <= ne; j++) if (EK[j] == KO[i]) print "- " tw(ER[j]) " — on " tlab(ET[j]) ": " EW[j] "." ((EK[j] != "recheck" && EF[j] != "") ? " Comes from: " EF[j] "." : "")
+        print "" }
+      print "## By ticket\n"; if (!np && !nn) print "No ticket changes.\n"
+      # published tickets by number, then the new ones by step, in the plan'"'"'s order
+      for (i = 2; i <= np; i++) { x = PUBC[i]; for (j = i - 1; j >= 1 && PUBC[j] + 0 > x + 0; j--) PUBC[j + 1] = PUBC[j]; PUBC[j + 1] = x }
+      nq = 0; for (i = 1; i <= np; i++) Q[++nq] = PUBC[i]; for (c = 1; c <= nc; c++) for (i = 1; i <= nn; i++) if (substr(NEWC[i], 3) == CO[c]) Q[++nq] = NEWC[i]
+      for (i = 1; i <= nn; i++) { f = 0; for (j = 1; j <= nq; j++) if (Q[j] == NEWC[i]) f = 1; if (!f) Q[++nq] = NEWC[i] }
+      for (i = 1; i <= nq; i++) { k = Q[i]; s = tstep(k)
+        print "{at: " tanc(k) "}\n### " ((k ~ /^S:/) ? "New ticket: " sw(s) : (k ~ /^F:/) ? "Follow-up ticket: " sw(s) : "Ticket: " NMn[s] " " ref("#" k " · " s)) "\n"
+        print "- **Team:** " ((s in LC) && LC[s] != "" ? LC[s] : (LR[s] != "" ? LR[s] : "not named")) ". **Held by:** " ((k ~ /^[SF]:/) ? "no one yet" : holder(k)) "."
+        if (s in CHX) print "- **The plan" "\047" "s change here:** " CHX[s] "."
+        for (j = 1; j <= ne; j++) { if (ET[j] != k) continue; r = ER[j]
+          if (EK[j] == "new") print "- New: " tw(r) "."
+          else if (EK[j] == "reworded") print "- Reworded: **Before:** " ((r in WAd) ? WAd[r] : "not in the spec the team has") " **Now:** " ((r in W) ? W[r] : "no longer in the spec") " " ref(r)
+          else if (EK[j] == "recheck") print "- To re-check: " tw(r) " — " EW[j] "."
+          else print "- Retired: " tw(r) "." }
+        print "- " ((k in POST) ? ((k ~ /^[SF]:/) ? "The apply publishes this ticket." : "The apply posts to this ticket.") : ((k ~ /^[SF]:/) ? "The apply does not publish this ticket now." : "The apply does not post to this ticket.")) "\n" }
+      print "## Steps moving teams\n"
+      if (nm) { print "| Step | Held by | The plan showed | The plan will show |\n|---|---|---|---|"; for (i = 1; i <= nm; i++) { s = MV[i]; print "| " sw(s) " | " ((s in NT) ? holder(NT[s]) : "no one yet") " | " (LR[s] != "" ? LR[s] : "no team") " | " (LC[s] != "" ? LC[s] : "no team") " |" } print "" }
+      else print "None.\n"
+      print "## Left for later\n"; if (!nl) print "None.\n"
+      for (i = 1; i <= nl; i++) print "- " tw(LT[i]) " — " LY[i] "." ((LT[i] in BETTER) ? " The two readers would put it in " sw(BETTER[LT[i]]) "." : "")
+      if (nl) print ""
+      getline sd < SAID; print "## What the reviewers said\n\n" sd "\n"
+      print "## Heads-ups\n"; nh = 0
+      split("size|builds|held|limit|stage-ahead|not-taken|outside|withdraw", HK, "|"); split("A large ticket|Built apart|Not asked again|Over the open-ticket limit|Ahead of its stage|Not taken yet|Waits on another system|A ticket withdrawn", HL, "|")
+      for (i = 1; i <= 8; i++) LAB[HK[i]] = HL[i]
+      while ((getline l < WN) > 0) { split(l, a, "\t"); k = tr(a[1]); if (k == "") continue; x = tr(a[2]); y = tr(a[3]); nh++; lb = (k in LAB) ? LAB[k] : k; gsub(/-/, " ", lb)
+        p = index(y, " \342\200\224 ")
+        if (k == "held" && p) print "- **" lb "** on " ref(x) ": " tw(substr(y, 1, p - 1)) " — " plain(substr(y, p + 5)) "."
+        else if (k == "builds" && (p = index(y, "with its rows: "))) print "- **" lb "**: " tw(x) " shares no requirement and no module with the other tests of its ticket: " plain(substr(y, p + 15)) "."
+        else print "- **" lb "** " ref(x) ": " plain(y) "." }
+      if (!nh) print "None."
+      print "\n## What applying does\n"; n = 0
+      print ++n ". The new plan is recorded."
+      if (LAY == "one") print ++n ". The spec goes to the team" "\047" "s repository folder, as one pull request, before any ticket."
+      for (i = 1; i <= npo; i++) { k = PO[i]; s = tstep(k); if (k ~ /^[SF]:/) print ++n ". A " ((k ~ /^F:/) ? "follow-up" : "new") " ticket is published for " sw(s) "."; else print ++n ". The ticket " tlab(k) " gets its update." }
+      if (npo) print ++n ". " toupper(substr(EST, 1, 1)) substr(EST, 2) "."; else print ++n ". No ticket is posted to."
+      print ++n ". Nothing else is touched: no other ticket and no code; the tests left for later wait on the list to place.\n"
+      print ref("proposal " PH " · plan " BH) }' < /dev/null > "$_d/REPLAN-PAGE.md"; }
 # rcheck <file>: a review's form, `none` alone or `finding <row ViD added> | <why>` lines (planner.sh review --in's)
 rcheck() { awk -v AD="$T/added" "$KEY"' BEGIN { while ((getline l < AD) > 0) { k = key(l); if (k != "") A[k] = 1 } } /^[ \t]*$/ { next } { n++ } /^[ \t]*none[ \t]*$/ { z++; next }
     /^finding [^ |]+ *\|/ { x = $2; if (!(x in A)) { print x " is no row ViD added"; exit } next } { print "a line out of form: " substr($0, 1, 60); exit } END { if (!n) print "it is empty"; else if (z && n > 1) print "none with findings" }' "$1"; }
@@ -520,7 +785,7 @@ apply_() { WD=''; RVF=''; while [ $# -gt 0 ]; do case $1 in --words) [ $# -ge 2 
   ! manual || needs_ apply | awk -F'\t' '$3 == "missing"'   # FB-4 A3: what its posts need and lack, first; none refuses
   reads_; P=.vid/next/proposal; M=$(made_)
   # which proposal: a fresh analysis; else, with nothing pending that adds a test, the apply's own (kept while fresh, so a review shown stays)
-  if [ "$M" = analysis ]; then fresh_ || { echo "ViD replan: refused — the proposal is stale: HEAD or what it reads changed since the analysis ($(printf %.12s "$(cat "$P/target" 2>/dev/null)") then, $(printf %.12s "$HD") now): analyse again, /vid next planning-analysis" >&2; exit 4; }
+  if [ "$M" = analysis ]; then fresh_ || { echo "ViD replan: refused — $(stale_) (the analysis at $(printf %.12s "$(cat "$P/target" 2>/dev/null)"), HEAD $(printf %.12s "$HD") now): analyse again, /vid next planning-analysis" >&2; exit 4; }
   else scope_; adds_; [ ! -s "$T/adds" ] || { sed 's/^/    /' "$T/adds" >&2; ref "something pending adds a test (above): the apply needs a fresh analysis first, /vid next planning-analysis"; }
     [ -s "$T/pend" ] || ref 'nothing is pending: the applied version is the newest spec, and there is nothing to apply'
     # the apply's own proposal is never applied unseen: made (or made again) here, it is shown, and refused
@@ -566,9 +831,9 @@ apply_() { WD=''; RVF=''; while [ $# -gt 0 ]; do case $1 in --words) [ $# -ge 2 
     { t = team($9); if (t != "") HAS[t] = 1 }
     END { for (i = 1; i <= nt; i++) if ((TO[i] in HAS) && !(TO[i] in HAD)) print "team-first-lanes " TO[i] " | " AR[TO[i]] }' "$T/tf1" || :
   # 6. the posts, each through the one ticket path (GM-4 F5, K1: github.sh tw-hand, which makes its own preparation, the export, the
-  # sync, the read and the handovers, under the call's lock, and prints a publish's warnings), each on the owner's words; in order, each open ticket
-  # owed amended, the apply its cause, each follow-up of a closed ticket's reset or reached rows, then each new step the proposal
-  # publishes; a post tw-hand refuses or holds stays owed
+  # sync, the read and the handovers, under the call's lock, and prints a publish's warnings), each on the owner's words; in order, the
+  # open tickets owed amended, all in one call (BL-B1 R6), the apply its cause, each follow-up of a closed ticket's reset or reached rows,
+  # then each new step the proposal publishes; a post tw-hand refuses or holds stays owed
   RCP=0; CA="the re-plan applied on the owner's yes, the plan $(cat "$P/block-hash")"
   sh "$HERE/github.sh" tw-sync > "$T/sy" 2>&1 || :; sh "$HERE/writer.sh" due > "$T/due" 2> "$T/e" || : > "$T/due"
   # GM-4 K13 (J4): with one repository (layout: one) the spec goes first into the code repository's folder: the export at the new
@@ -596,7 +861,22 @@ apply_() { WD=''; RVF=''; while [ $# -gt 0 ]; do case $1 in --words) [ $# -ge 2 
   # FP-P1 F-36: N, the posts it makes: each amendment, follow-up and new step owed
   PGI=0; PGN=$( { for n in $(cut -f1 "$P/amend" | sort -un); do if grep -qx "amend $n" "$T/due"; then echo "$n"; fi; done
     while IFS="$TAB" read -r s _r; do if [ -n "$s" ] && grep -qx "new step $s" "$T/due"; then echo "$s"; fi; done < "$P/followup"; cat "$P/publish" 2> /dev/null; } | grep -c . || :)
-  PGW=amending; for n in $(cut -f1 "$P/amend" | sort -un); do if grep -qx "amend $n" "$T/due"; then post amend "#$n" --cause "$CA"; else echo "amend #$n: not owed now"; fi; done
+  # BL-B1 R7: first, how long the posts should take (lib.sh took): the newest amend's and publish's seconds times the posts of each kind
+  AO=$(for n in $(cut -f1 "$P/amend" | sort -un); do if grep -qx "amend $n" "$T/due"; then printf ' %s' "$n"; fi; done); AON=$(printf '%s\n' $AO | grep -c . || :)
+  [ -n "$SPH" ] || took say amend "$AON" publish $((PGN - AON))
+  for n in $(cut -f1 "$P/amend" | sort -un); do case " $AO " in *" $n "*) ;; *) echo "amend #$n: not owed now" ;; esac; done
+  # BL-B1 R6 (F-54): the owed amendments in one tw-hand call, one preparation; each ticket its progress line (VID_PROG_EACH), and done
+  # when the call exits 0 or names it amended, else owed with the line that names it
+  if [ -n "$AO" ] && [ -n "$SPH" ]; then for n in $AO; do RCP=3; echo "owed amend #$n: held, the spec not in the code repository's folder yet ($SPH)"; done
+  elif [ -n "$AO" ]; then _pe=''; for n in $AO; do PGI=$((PGI + 1)); _pe="$_pe${_pe:+
+}Ticket $PGI of $PGN: #$n, amending"; done; prog now "$(printf '%s\n' "$_pe" | sed -n 1p)"   # FP-P1 F-36
+    _hl=$({ cat .vid/tw/log 2> /dev/null || :; } | wc -l | tr -d ' ')   # the log's lines before the call: a ticket is done once it holds its amendment
+    _pr=0; VID_PROG_EACH=$_pe sh "$HERE/github.sh" tw-hand amend $AO --words "$WD" --cause "$CA" > "$T/po" 2>&1 || _pr=$?
+    # each ticket by what was amended, the log's `amended <n>` lines since; a refused one's reason, indented or not (a partial refusal
+    # prints its lines indented)
+    for n in $AO; do if [ "$_pr" = 0 ] || awk -v n0="$_hl" -v n="$n" 'NR > n0 && $1 == "amended" && $2 == n { f = 1 } END { exit !f }' .vid/tw/log 2> /dev/null; then echo "done amend #$n"
+      else RCP=3; _w=$(sed -n "s/^[[:space:]]*ViD github: #$n not amended: //p" "$T/po" | tail -n 1); echo "owed amend #$n: ${_w:-$(grep -v '^[[:space:]]*$' "$T/po" | tail -n 1)}"; fi; done
+    grep -v '^[[:space:]]*$' "$T/po" | sed 's/^/    /'; fi
   awk -F'\t' '$1 == "amend" { print $2 }' "$T/due" | sort -un | while read -r n; do grep -q "^$n$TAB" "$P/amend" || echo "left owed amend #$n: the proposal did not show it"; done
   PGW=follow-up; while IFS="$TAB" read -r s _r; do [ -n "$s" ] || continue; if grep -qx "new step $s" "$T/due"; then post publish "$s"; else echo "follow-up $s: not owed now"; fi; done < "$P/followup"
   PGW=publishing; while IFS= read -r s; do [ -n "$s" ] || continue; post publish "$s"; done < "$P/publish"
@@ -611,7 +891,7 @@ apply_() { WD=''; RVF=''; while [ $# -gt 0 ]; do case $1 in --words) [ $# -ge 2 
 # ready: for the call's listing (U6), one line `apply <analysis|own|analyse|none>\t<why or the block hash or ->`, then `review <needed|none>`
 ready_() { reads_
   if [ "$(made_)" = analysis ] && fresh_; then printf 'apply\tanalysis\t%s\n' "$(cat .vid/next/proposal/block-hash)"
-  elif [ "$(made_)" = analysis ]; then printf 'apply\tanalyse\tthe proposal is stale: HEAD or what it reads changed since the analysis\n'
+  elif [ "$(made_)" = analysis ]; then printf 'apply\tanalyse\t%s\n' "$(stale_ | tr '\t' ' ')"   # BL-B1 R3.2: each part changed, named
   else scope_; adds_; if [ -s "$T/adds" ]; then printf 'apply\tanalyse\t%s\n' "$(paste -sd ';' "$T/adds" | sed 's/;/; /g')"
     elif [ ! -s "$T/pend" ]; then printf 'apply\tnone\t-\n'; else printf 'apply\town\t%s\n' "$(cut -f2,3 "$T/pend" | tr '\t' ' ' | paste -sd ',' - | sed 's/,/, /g')"
       # FB-3 C5 (e, g): its own proposal fresh, due, or not to be made for a reason that stands
@@ -635,17 +915,26 @@ case $sub in
     awk -F'\t' -v OFS='\t' '{ r = $3; gsub(/ /, ",", r); print "ticket", "#" $1, $2, (r == "" ? "-" : r) }' "$T/tk"
     printf 'review\t%s\n' "$REV"; exit 0 ;;
 
+  # BL-B1 R5: the kept proposal's content, as the apply would post and record it now (its handed record and settings read live)
+  content) [ $# -eq 0 ] || usage; manual || ref 'the re-plan runs in GitHub manual alone'; [ -f .vid/next/proposal/target ] || ref 'no proposal is kept (.vid/next/proposal)'
+    content_ .vid/next/proposal; exit 0 ;;
   analyse) ;;
   apply) parseargs; apply_ "$@" ;;
   # FB-4 A3: with implement-replan listed, what its posts need and lack
   ready) [ $# -eq 0 ] || usage; parseargs; ready_ > "$T/rdo"; cat "$T/rdo"; ! grep -q "^apply${TAB}\(analysis\|own\)$TAB" "$T/rdo" || grep -q "^own${TAB}refused" "$T/rdo" || needs_ apply | awk -F'\t' '$3 == "missing" && $2 ~ /^(engines|settings)$/'; exit 0 ;;
   own) [ $# -eq 0 ] || usage; parseargs; reads_; scope_; adds_; [ ! -s "$T/adds" ] || { sed 's/^/    /' "$T/adds" >&2; ref 'something pending adds a test (above): the apply needs the analysis'; }
     [ -s "$T/pend" ] || ref 'nothing is pending'; own_; echo "ViD replan: the apply's own proposal is in .vid/next/proposal/ — the plan block $(cat .vid/next/proposal/block-hash); nothing recorded or posted"; exit 0 ;;
+  page) [ $# -eq 0 ] || usage; reads_; P=.vid/next/proposal; [ -f "$P/block" ] || ref 'no proposal: .vid/next/proposal/ holds none (the analysis makes it)'
+    [ "$(cat "$P/target" 2>/dev/null)" = "$HD" ] || ref "the proposal's target is not HEAD: analyse again, /vid next planning-analysis"
+    rpw_ "$P" || { sed 's/^/    /' "$T/e" >&2 2>/dev/null; ref 'the page could not be written'; }
+    sh "$HERE/page.sh" "$P/REPLAN-PAGE.md" --out .vid/pages/REPLAN-PAGE.html > "$T/pg" 2>&1 || { sed 's/^/    /' "$T/pg" >&2; ref 'the page could not be rendered'; }
+    echo "page .vid/pages/REPLAN-PAGE.html"; exit 0 ;;
   *) usage ;;
 esac
 
 # analyse
-parseargs "$@"; reads_; scope_
+# BL-B1 R7: its first output, what it should take (lib.sh took); the apply's own proposal (VID_REPLAN_OWN) says its own in own_
+parseargs "$@"; [ -n "${VID_REPLAN_OWN:-}" ] || { took say analysis 1; AS0=$(date -u +%s); }; reads_; scope_
 C=$CAND; [ -f "$C/block" ] || ref "no candidate: $C/block is missing (the conversation writes the candidate there, skills/vid-replan/SKILL.md)"
 judge "$C/block"; : > "$T/bad"
 # U5: a pending-only team addition in its ticket's step by default, out only by `without`
@@ -683,22 +972,17 @@ fail_() { rm -rf "$PD"; ref "$1"; }
 cp "$C/block" "$PD/block"; cp "$T/cpm" "$PD/PLAN.md"; cp "$T/c-changes" "$PD/changes"
 if [ "$REV" = needed ]; then tr -d '\r' < "$C/review" > "$PD/review"; else printf 'none\n' > "$PD/review"; fi
 if [ -z "${VID_REPLAN_OWN:-}" ] && [ -f "$C/placement/result" ]; then cp "$C/placement/result" "$PD/placements"; else : > "$PD/placements"; fi   # FB-4 A1
-printf '%s\n' "$HD" > "$PD/target"; hash_ > "$PD/hash"; sed 's/[[:space:]]*$//' "$C/block" | sha > "$PD/block-hash"
+printf '%s\n' "$HD" > "$PD/target"; hash_ > "$PD/hash"; parts_ all > "$PD/hash-parts"; sed 's/[[:space:]]*$//' "$C/block" | sha > "$PD/block-hash"
 { awk -F'\t' -v OFS='\t' '{ print "kind", $1, ($2 == "" ? "-" : $2) }' "$T/kinds"; awk -F'\t' -v OFS='\t' '{ print "without", $2 }' "$T/wo"; } > "$PD/args"
 cp "$T/pend" "$PD/pending"; cp "$T/trg" "$PD/triggers"
-# amend: each open ticket's top-up, restated and retired rows
-: > "$PD/amend"; while IFS="$TAB" read -r n s rows _at; do
-  awk -F'\t' -v n="$n" -v OFS='\t' '$1 == "topup" && $2 == n { print n, "added", $3 }' "$T/side" >> "$PD/amend"
-  sh "$HERE/next.sh" differ "$n" "$HD" > "$T/df" 2> "$T/e" || { sed 's/^/    /' "$T/e" >&2; fail_ "what #$n quotes could not be compared with HEAD (next.sh differ $n)"; }
-  for r in $rows; do if ! awk -F'\t' -v r="$r" '$1 == r { f = 1 } END { exit !f }' "$T/rh"; then printf '%s\tretired\t%s\n' "$n" "$r" >> "$T/ret"; fi; done
-  awk -F'\t' -v n="$n" -v OFS='\t' -v RT="$T/ret" 'BEGIN { while ((getline l < RT) > 0) { split(l, a, "\t"); if (a[1] == n) R[a[3]] = 1 } } $1 == "differ" && $2 == n && !($3 in R) { print n, "restated", $3 }' "$T/df" >> "$PD/amend"
-  [ ! -f "$T/ret" ] || { awk -F'\t' -v n="$n" '$1 == n' "$T/ret" >> "$PD/amend"; rm -f "$T/ret"; }
-done < "$T/tk"
-# GM-3 U4: what the apply owes at the target beyond the top-ups and quotes (writer.sh due --why): a reset row as restated, a
-# reached row, a retired one, a writing whose quoted text changed (quoted -); and each follow-up of a closed ticket, in followup
+# amend (BL-B1 R4.2): each open ticket's top-up (added, R1's rule, judge's topup lines), then what the apply owes at the target
+# (writer.sh due --why's why lines): a row reset, reached or retired since the ticket's own commit; text a ticket only quotes owes
+# none, so nothing here compares its quotes. And each follow-up of a closed ticket, in followup
+: > "$PD/amend"; while IFS="$TAB" read -r n _s _rows _at _k; do
+  awk -F'\t' -v n="$n" -v OFS='\t' '$1 == "topup" && $2 == n { print n, "added", $3 }' "$T/side" >> "$PD/amend"; done < "$T/tk"
 owned_ "$T/ow"
 awk -F'\t' -v OFS='\t' -v AM="$PD/amend" 'BEGIN { while ((getline l < AM) > 0) { split(l, a, "\t"); H[a[1], a[3]] = 1 } }
-  $1 == "amend" { k = ($3 == "reset") ? "restated" : ($3 == "writing") ? "quoted" : $3; if (k == "quoted" || !(($2, $4) in H)) { print $2, k, $4; H[$2, $4] = 1 } }' "$T/ow" >> "$PD/amend"
+  $1 == "amend" && $3 ~ /^(reset|reached|retired)$/ && !(($2, $4) in H) { print $2, $3, $4; H[$2, $4] = 1 }' "$T/ow" >> "$PD/amend"
 awk -F'\t' -v OFS='\t' '$1 == "followup" { print $2, $3 }' "$T/ow" > "$PD/followup"; printf 'analysis\n' > "$PD/made"; git hash-object "$PD/review" > "$PD/review-hash"   # the review as the page shows it
 # publish: each new step holding a pending change, unless named without
 awk -F'\t' -v CS="$T/cs" -v RSF="$T/rs" -v WO="$T/wo" -v SD="$T/side" 'BEGIN { while ((getline l < RSF) > 0) { split(l, a, "\t"); rst[a[1]] = 1 }
@@ -706,6 +990,9 @@ awk -F'\t' -v CS="$T/cs" -v RSF="$T/rs" -v WO="$T/wo" -v SD="$T/side" 'BEGIN { w
     while ((getline l < SD) > 0) { split(l, a, "\t"); if (a[1] == "moved") P[a[2]] = 1 } }
   $1 == "pending" && $2 ~ /^(reset|added|reached|moved-stage)$/ { P[$3] = 1 }
   END { while ((getline l < CS) > 0) { split(l, a, "\t"); s = a[1]; if (s ~ /:$/ || (s in rst) || (s in w)) continue; m = split(a[2], r, " "); for (j = 1; j <= m; j++) if (r[j] in P) { print s; break } } }' "$T/pend" > "$PD/publish"
+# posts (BL-B1 R4.4): what the apply posts, `amend\t#<n>` for each ticket of an amend line, `publish\t<step>` for each step of publish
+# (the candidate's new steps, without applied), `followup\t<step>` for each follow-up due --why owes; the page names exactly these
+{ cut -f1 "$PD/amend" | awk 'NF && !s[$0]++ { print "amend\t#" $0 }'; awk 'NF { print "publish\t" $0 }' "$PD/publish"; awk -F'\t' 'NF { print "followup\t" $1 }' "$PD/followup"; } > "$PD/posts"
 awk -F'\t' -v OFS='\t' -v TK="$T/tk" 'BEGIN { while ((getline l < TK) > 0) { split(l, a, "\t"); m = split(a[3], r, " "); for (j = 1; j <= m; j++) n[r[j]] = a[1] } }
   NF && $0 !~ /^[ \t]*$/ { x = $1; gsub(/[ \t]/, "", x); if (x != "") print x, n[x], "" }' "$T/c-taken-out" > "$T/to1"
 awk -F'\t' -v OFS='\t' -v CS="$T/cs" 'BEGIN { while ((getline l < CS) > 0) { split(l, a, "\t"); m = split(a[2], r, " "); for (j = 1; j <= m; j++) s[r[j]] = a[1] } } { print $1, $2, s[$1] }' "$T/to1" > "$PD/taken-out"
@@ -714,7 +1001,7 @@ awk -F'\t' -v OFS='\t' -v RS_="$T/rs" 'BEGIN { while ((getline l < RS_) > 0) { s
   $1 !~ /:$/ { m = split($2, r, " "); for (j = 1; j <= m; j++) { x = r[j]; t[x] = $1; if (f[x] != $1) print x, ((x in f) ? f[x] : "-"), $1 } }
   END { for (x in f) if (!(x in t)) print x, f[x], "-" }' "$T/cs" | sort > "$PD/moves"
 # warnings: the check's, then each published step's GM M12 warnings on a scratch copy: the candidate's block in RUN-STATE, HEAD applied
-awk '/^(size|builds) / { k = $1; id = $2; w = $0; p = index(w, " \342\200\224 "); print k "\t" id "\t" substr(w, p + 5) }' "$T/jo" > "$PD/warnings"
+awk '/^(size|builds|held) / { k = $1; id = $2; w = $0; p = index(w, " \342\200\224 "); print k "\t" id "\t" substr(w, p + 5) }' "$T/jo" > "$PD/warnings"
 if [ -s "$PD/publish" ]; then
   SC=$T/sc; git clone -q -c core.longpaths=true --no-hardlinks . "$SC" 2> "$T/e" || fail_ "no scratch copy for the new steps' warnings: $(tail -n 1 "$T/e")"
   vid_scratch "$SC" '.proposal.*' || fail_ "no scratch copy of .vid/ for the new steps' warnings"   # FP-P2 F-052: lib.sh's one list
@@ -733,58 +1020,14 @@ fi
   awk -F'\t' -v OFS='\t' '{ print "team", "#" $1 " " $2, "left out in the owner" "\047" "s words: without #" $1 " " $2 }' "$T/tout"
   awk -F'\t' -v OFS='\t' '$1 == "step" { print "step", $2, "not published by the apply, in the owner" "\047" "s words: without " $2 }' "$T/wo"; } > "$PD/left"
 
-# FB-4 A5: which step is the first to set up which data store, the planner's own list for the candidate
-sh "$HERE/planner.sh" setsup --block "$C/block" --at HEAD > "$T/su" 2> "$T/e" || { sed 's/^/    /' "$T/e" >&2; fail_ "what each step is the first to set up could not be read (planner.sh setsup)"; }
-# the page, in plain words
-BH=$(cat "$PD/block-hash"); PH=$(cat "$PD/hash")
-{ printf '# The re-plan proposal\n\n'
-  printf 'How the plan would take in what is waiting. Nothing is recorded or posted: your words to `implement-replan` do it, as shown here, and nothing else.\n\n'
-  printf -- '- **The plan block:** %s (its hash; the apply'"'"'s page shows it too)\n- **The proposal:** %s (if anything it reads changes before the apply, analyse again)\n' "$BH" "$PH"
-  printf -- '- **The spec the team would get:** %s; **the team has now:** %s\n\n' "$(printf %.12s "$HD")" "$(printf %.12s "$A")"
-  printf '## Each ticket'"'"'s top-ups\n\n'
-  # FB-3 E3: each added test's promise, the inventory's own words at the target ($T/rh), a line each after its ticket's or its step's line
-  if [ -s "$PD/amend" ]; then awk -F'\t' -v TK="$T/tk" -v RH="$T/rh" 'BEGIN { while ((getline l < TK) > 0) { split(l, a, "\t"); st[a[1]] = a[2]; t[a[1]] = a[3] } while ((getline l < RH) > 0) { split(l, a, "\t"); PR[a[1]] = (a[8] != "" ? a[8] : a[9]) } }
-      { k = $1; O[k] = 1; if ($2 == "added") { A[k] = A[k] ", " $3; WD[k] = WD[k] "\t  - " $3 ": " PR[$3] } else if ($2 == "restated") R[k] = R[k] ", " $3; else if ($2 == "reached") H[k] = H[k] ", " $3; else if ($2 == "quoted") Q[k] = 1; else X[k] = X[k] ", " $3 }
-      END { for (k in O) { l = "- **#" k "** (step " st[k] "):"; if (A[k] != "") l = l " adds " substr(A[k], 3) ";"; if (R[k] != "") l = l " restates " substr(R[k], 3) ";"; if (H[k] != "") l = l " reaches " substr(H[k], 3) " (a requirement they check changed);"; if (Q[k]) l = l " its quoted text changes;"; if (X[k] != "") l = l " marks retired " substr(X[k], 3) ";"
-        sub(/;$/, ".", l); m = split(t[k], r, " "); nx = split(substr(X[k], 3), xr, ", "); if (m && nx == m) l = l " Only retired tests are left in it: it stays; withdrawing it is the withdraw move, in your words."; print l WD[k] } }' "$PD/amend" | sort | tr '\t' '\n'
-  else printf 'No published ticket changes.\n'; fi
-  [ ! -s "$PD/followup" ] || { printf '\n## Follow-ups of closed tickets\n\nA reset or reached test of a closed ticket goes out in a follow-up ticket of its step holding exactly those tests; the apply publishes it.\n\n'
-    awk -F'\t' '{ r = $2; gsub(/,/, ", ", r); print "- **" $1 "**: " r }' "$PD/followup"; }
-  printf '\n## New or split steps\n\n'
-  awk -F'\t' -v RS_="$T/rs" -v PB="$PD/publish" -v W="$PD/warnings" -v WO="$T/wo" -v RH="$T/rh" -v PE="$T/pend" -v AM="$PD/amend" '
-    function words(all,   i) { for (i = 1; i <= m; i++) if (all || ((w[i] in AD) && !(w[i] in TU))) print "  - " w[i] ": " PR[w[i]] }
-    BEGIN { while ((getline l < RH) > 0) { split(l, a, "\t"); PR[a[1]] = (a[8] != "" ? a[8] : a[9]) }
-      while ((getline l < PE) > 0) { split(l, a, "\t"); if (a[1] == "pending" && a[2] == "added") AD[a[3]] = 1 } while ((getline l < AM) > 0) { split(l, a, "\t"); if (a[2] == "added") TU[a[3]] = 1 }
-      while ((getline l < RS_) > 0) { split(l, a, "\t"); rn[a[1]] = a[3]; RO[++nr] = a[1] }
-      while ((getline l < PB) > 0) P[l] = 1; while ((getline l < W) > 0) { split(l, a, "\t"); WW[a[2]] = WW[a[2]] " " a[1] ": " a[3] "." }
-      while ((getline l < WO) > 0) { split(l, a, "\t"); if (a[1] == "step") X[a[2]] = 1 } }
-    $1 !~ /:$/ { C[$1] = 1; r = $2; m = split(r, w, " "); gsub(/ /, ", ", r); if (!($1 in rn)) { print "- **" $1 "** (new" (($1 in P) ? "; the apply publishes it" : (($1 in X) ? "; not published by the apply: you left it out" : "; published later, by its publish move")) "): its tests " r "." (WW[$1] != "" ? " Warnings:" WW[$1] : ""); words(1); n++ }
-      else if (rn[$1] != $3) { print "- **" $1 "** (changed): its tests " r "."; words(0); n++ } }
-    END { for (i = 1; i <= nr; i++) if (!(RO[i] in C) && RO[i] !~ /:$/) { print "- **" RO[i] "** (no longer in the plan)"; n++ } if (!n) print "No step is new, split or changed." }' "$T/cs"
-  printf '\n## What moves\n\n'
-  if [ -s "$PD/moves" ]; then awk -F'\t' '{ if ($2 == "-") print "- " $1 ": into " $3 " (new to the plan)"; else if ($3 == "-") print "- " $1 ": out of " $2 ", into no step"; else print "- " $1 ": from " $2 " to " $3 }' "$PD/moves"; else printf 'No test moves.\n'; fi
-  [ ! -s "$PD/taken-out" ] || awk -F'\t' '{ print "- " $1 ": taken out of #" $2 " into " $3 ", its new stage after the landed re-cut; your words to the apply are your words for it" }' "$PD/taken-out"
-  [ ! -s "$T/su" ] || { printf '\n## What each step is the first to set up\n\nFrom the owned data of ARCHITECTURE.md'"'"'s seam table and the steps'"'"' modules, as the plan would be.\n\n'
-    awk -F'\t' '{ printf "- %s: %s (%s)\n", ($1 == "-" ? "in no step" : "**" $1 "**"), $3, $2 }' "$T/su"; }
-  printf '\n## Where the tests go: what two readers found\n\n'   # FB-4 A1, as the plan page shows it
-  if [ -s "$PD/placements" ]; then sh "$HERE/planner.sh" placements show "$C/placement" --block "$C/block" --at HEAD --plan-md "$T/cpm" 2> "$T/e" || fail_ "the two readers' result could not be shown: $(tail -n 1 "$T/e")"; printf '\nYour words to the apply answer each finding shown here.\n'
-  elif [ -n "${VID_REPLAN_OWN:-}" ]; then echo '- not reviewed: this proposal places no test'; else echo '- not reviewed: no placement to read'; fi
-  printf '\n## The warnings\n\nEach is shown, never a refusal: your words to the apply are your words past them.\n\n'
-  if [ -s "$PD/warnings" ]; then awk -F'\t' '{ print "- **" $1 "** " $2 ": " $3 }' "$PD/warnings"; else printf 'None.\n'; fi
-  printf '\n## What it leaves alone, and why\n\n'
-  if [ -s "$PD/left" ]; then awk -F'\t' '{ k = $1; s = $2; if (k == "no-step") k = "in no step"; else if (k == "other-stage") k = "left in its ticket"; else if (k == "kept") k = "to place"; else if (k == "team") k = "the team" "\047" "s addition"; else if (k == "step") k = "the new step"; print "- " k " " s ": " $3 }' "$PD/left"; else printf 'Nothing.\n'; fi
-  printf '\n## The triggers it covers\n\n'
-  if [ -s "$PD/triggers" ]; then awk -F'\t' -v LF="$PD/left" 'BEGIN { while ((getline l < LF) > 0) { split(l, a, "\t"); if (a[1] == "trigger") W[a[2]] = a[3]; if (a[1] == "kept") K["to-place-active " a[2]] = K["stage-to-correct " a[2]] = 1 } }
-      { k = $2 " " $3; print "- " $1 ", " k " (" $4 "): " ((k in W) ? "left alone: " W[k] : (k in K) ? "left as it is" : "taken in by the changes below") }' "$PD/triggers"; else printf 'None.\n'; fi
-  [ ! -s "$PD/team-in" ] || { printf '\n## The team'"'"'s additions it takes in\n\n'; awk -F'\t' '{ print "- " $2 " in #" $1 ", as the team added it: the apply records your yes to it" }' "$PD/team-in"; }
-  printf '\n## The changes\n\n'
-  if [ -s "$PD/changes" ]; then printf '| What | Trigger | Evidence | Expected effect |\n|---|---|---|---|\n'; awk -F'\t' '{ for (i = 1; i <= 4; i++) gsub(/\|/, "/", $i); print "| " $1 " | " $2 " | " $3 " | " $4 " |" }' "$PD/changes"; else printf 'No plan change.\n'; fi
-  printf '\n## What is pending\n\n'
-  if [ -s "$PD/pending" ]; then awk -F'\t' '$1 == "pending" { print "- " $2 ": " $3 } $1 == "spec" { print "- " $2 " changed (" $3 " lines)" } $1 != "pending" && $1 != "spec" { print "- " $0 }' "$PD/pending"; else printf 'Nothing.\n'; fi
-  printf '\n## The review of the tests ViD adds\n\n'
-  if grep -qx none "$PD/review"; then printf 'None to show.\n'; else sed 's/^finding /- /' "$PD/review"; printf '\nYour words to the apply answer each finding shown here as kept.\n'; fi
-} > "$PD/REPLAN-PAGE.md"
+# BL-B1 R5.2: what the apply posts and records, item by item; written beside it, then put in place, since content_ keeps a proposal's
+# own content's `at` lines once its content file is there, and the file a redirection makes is there before content_ writes a line
+content_ "$PD" "$T/rh" > "$T/pcontent" || fail_ "the proposal's content could not be read (replan.sh content)"; cp "$T/pcontent" "$PD/content"
+
+# the page (BL-B1 R2), in plain words
+BH=$(cat "$PD/block-hash"); PH=$(cat "$PD/hash"); rpw_ "$PD" || { sed 's/^/    /' "$T/e" >&2 2>/dev/null; fail_ 'the page could not be written'; }
 rm -rf .vid/next/proposal; mv "$PD" .vid/next/proposal
 sh "$HERE/page.sh" .vid/next/proposal/REPLAN-PAGE.md --out .vid/pages/REPLAN-PAGE.html > "$T/pg" 2>&1 || { sed 's/^/    /' "$T/pg" >&2; rm -rf .vid/next/proposal; ref 'the page could not be written — no proposal kept'; }
+[ -n "${VID_REPLAN_OWN:-}" ] || took add analysis $(( $(date -u +%s) - AS0 ))   # BL-B1 R7
 echo "ViD replan: the proposal is in .vid/next/proposal/ — the plan block $BH, the proposal $PH; nothing recorded or posted"
 echo "page .vid/pages/REPLAN-PAGE.html"

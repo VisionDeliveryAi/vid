@@ -22,12 +22,16 @@ always needs the owner's word, and the owner's yes at gate 3.
 **Version skew (v0.26.10.7 R17; v0.26.10.8 R13).** Read `checks/records-version` first.
 If it is absent or below 28, the project's checks/ predates this plugin:
 tell the owner it needs the refresh and stop before either deploy. The
-refresh is vid-fix's: first run `sh
-"${CLAUDE_PLUGIN_ROOT}/checks/local-changes.sh"` from the project's top
-level and show the owner its list, since the copy overwrites it; then copy
-`${CLAUDE_PLUGIN_ROOT}/checks/` over `./checks/` and commit it alone with
-`VID_ROLE=fix`, its subject `Refresh checks/ to VID <version>`. The refresh
-is the owner's choice.
+refresh (BL-B6, B-22) is `sh "${CLAUDE_PLUGIN_ROOT}/checks/refresh.sh"`,
+the plugin's copy, from the project's top level: it lists the project's
+local edits under `checks/` that its copy overwrites and, when it lists
+any, waits for the owner's yes to them (exit 3; on that yes run it again
+with `--yes`); it commits checks/ alone, its subject `Refresh checks/ to
+VID <version>`. The refresh is the owner's choice. Then, the floor met,
+run `sh "${CLAUDE_PLUGIN_ROOT}/checks/refresh.sh" --check`: when it does
+not print `refresh: current`, tell the owner in plain words that the
+project's checks/ is older than the installed plugin, and offer the
+refresh; on their yes run it, and on their no go on.
 
 **The progress record (v0.9.5 3.10).** A gate that pays a deploy-owed row
 changes row states outside any slice, so the verb's report — whenever it
@@ -209,7 +213,7 @@ commit (vid-fix, "Recording a correction already made").
 contract tests, or a fixer, runs `sh checks/plan.sh home --brief <its
 brief file>` as its first act, as its brief's header names, so its test
 runs publish at the project and its hand-back is read here.
-Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running.
+Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
 
 ## Stages — what deploy ships (v0.26.10.5 R11–R15)
 

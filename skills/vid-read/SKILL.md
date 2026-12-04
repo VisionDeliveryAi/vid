@@ -45,5 +45,6 @@ keeps the last one whole and is said, `watch unread — <why>`; it is never a li
 after the round read, `round.sh` reads the hub too (`checks/ecosystem.sh read`, two GETs on the hub and no fetch while nothing moved),
 its lines kept in `.vid/round/eco` for the vid-triggers skill; a hub read that fails is said and stops nothing.
 
-Never post to Slack. Nothing read there changes a record, decides, answers or counts as a report, and your reading of a
-message never goes into a ticket or the spec. GitHub is the source of truth.
+Never post to Slack: a post is the vid-slack skill's alone, on the owner's own `send S-<n>`.
+Nothing read there changes a record, decides, answers or counts as a report, and your reading of a message never goes into a
+ticket or the spec. GitHub is the source of truth.

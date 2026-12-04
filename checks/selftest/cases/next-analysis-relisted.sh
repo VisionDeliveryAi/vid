@@ -5,7 +5,7 @@
 # once, "changed since the listing". vid-next's call, after the analysis and before vid-connect's end, makes the call's listing
 # again from the new proposal (`next-move.sh call` with no move). On the re-plan toy (fixtures/manual.sh's mn_replan_toy):
 # `planning-analysis` checked, the analysis written, then the listing made again: its implement-replan line names the proposal
-# its page shows (.vid/next/proposal/hash, on REPLAN-PAGE.html), and the next call's `implement-replan "<words>"` is not shown
+# its page shows (.vid/next/proposal/hash, on REPLAN-PAGE.html; BL-B1 R5: after the move's hash, `the proposal its page shows: <h>`), and the next call's `implement-replan "<words>"` is not shown
 # again but done. Reads skills/vid-next for its half; that half is skipped in a project's layout. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
@@ -39,7 +39,7 @@ grep -q "$PH" .vid/pages/REPLAN-PAGE.html || fail 'the proposal page does not sh
 call; [ "$RC" = 0 ] || fail "the listing made again exited $RC"
 # FB-5 A1: the call prints no list; what it offers stands in the owner's queue
 sh "$CHECKS/queue.sh" list --short > "$T/out" 2>&1 || fail 'the queue could not be listed'
-grep "implement-replan" "$T/out" | grep -q "applies the analysis's proposal $PH" || fail "the listing made again does not offer implement-replan with the proposal its page shows ($PH)"
+grep "implement-replan" "$T/out" | grep -q "applies the analysis's proposal, .*; the proposal its page shows: $PH" || fail "the listing made again does not offer implement-replan with the proposal its page shows ($PH)"
 # the analysis's own instruction, the next call
 call implement-replan 'Yes, apply the re-plan as its page shows' --review "$T/mrv"
 ! grep -q '^again implement-replan' "$T/out" || fail 'implement-replan, named as the analysis said, was shown again'

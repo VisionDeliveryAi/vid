@@ -321,7 +321,10 @@ path>.tmp`, then `mv` it into place. The path is outside your worktree,
 where your Write and Edit tools may not reach (rehearsal R-1). Every
 row of your brief once: `brief:`, `branch:`, `commit:`, then `ROW-… |
 pass | <the receipt that shows it passing>` or `ROW-… | not | <receipt
-or none> | <reason and evidence>`. One receipt per line: a pass names
+or none> | <reason and evidence>`. `commit:` is always your branch's
+head as it stands when you hand back, whatever you committed: your base
+when you committed nothing, never `none` (BL-B6, B-19). One receipt per
+line: a pass names
 the one receipt where every case and shape the row needs passed; a row
 that needs two passes and passed in only one is `not`. When one request
 publishes an inline and a deployed receipt, name the one that credits
@@ -338,7 +341,8 @@ exists.
 **Unfinished work:** before you hand it back, save it: `sh checks/brief.sh
 save <your brief>`, from your worktree. It publishes a continuation
 package — never a commit, a stash or an index — or refuses, naming the
-paths, and leaves your work as it was.
+paths, and leaves your work as it was. Work you could not commit is saved
+this way and handed back with its rows `not`.
 
 **Your final message** is at most 2,500 characters: its first line is
 `return: <the path>`, then only what the run manager must act on.

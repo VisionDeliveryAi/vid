@@ -18,7 +18,8 @@
 # small mark. usability (B12, B13): a line `{chapter: N}` begins a chapter of a book: its addresses carry its number
 # (`cN-…`, the chapter itself `chapter-N`), a link inside it finds its own address first, `[[contents]]` lists its
 # own headings, each `##` section is folded when the book opens, and a question card keeps its words but no choice, note or copy button:
-# nothing is answered in a book. A page is a book by the directive read, never by a text search.
+# nothing is answered in a book. A page is a book by the directive read, never by a text search. BL-B1 R2 (F-49): `{ref: …}`, an
+# id shown after its words, small and grey, always (unlike {id: }, which is hidden).
 # Usage: sh checks/page.sh <markdown> [--out <file>]
 # serves: tickets (0.26.10.28.4, M9)
 set -eu
@@ -56,6 +57,7 @@ a { color: var(--accent); }
 details.fold { border: 1px solid var(--line); border-radius: 6px; padding: .2em .8em; margin: .6em 0; background: var(--card); } details.fold > summary { cursor: pointer; font-weight: 600; padding: .3em 0; }
 details.fold details.fold { background: var(--bg); }
 nav.contents ul { padding-left: 1.2em; } .note { border: 1px solid var(--accent); border-left-width: 4px; border-radius: 6px; padding: .6em 1em; margin: 1em 0; background: var(--rec); }
+.vid-ref { color: var(--mute); font: .8em ui-monospace, SFMono-Regular, Menlo, monospace; margin-left: .2em; }
 .mark { color: var(--accent); font-size: .8em; vertical-align: super; } .vid-id { display: none; } body.show-ids .vid-id { display: inline; color: var(--mute); font: .8em ui-monospace, SFMono-Regular, Menlo, monospace; margin-left: .3em; }
 </style>
 </head><body><main>
@@ -66,9 +68,10 @@ awk '
     while ((p = index(s, "`")) > 0) { q = index(substr(s, p + 1), "`"); if (!q) break; o = o bold(substr(s, 1, p - 1)) "<code>" substr(s, p + 1, q - 1) "</code>"; s = substr(s, p + q + 1) }
     return o bold(s) }
   function bold(s,   o, p, q) { s = links(ext(s)); o = ""; while ((p = index(s, "**")) > 0) { q = index(substr(s, p + 2), "**"); if (!q) break; o = o substr(s, 1, p - 1) "<strong>" substr(s, p + 2, q - 1) "</strong>"; s = substr(s, p + q + 3) } return o s }
-  # usability (B8): ids drawn hidden, and the small mark
+  # usability (B8): ids drawn hidden, and the small mark; BL-B1 R2: {ref: } drawn small and grey
   function ext(s,   p) {
     while (match(s, /\{id: [^}]*\}/)) s = substr(s, 1, RSTART - 1) "<span class=\"vid-id\">" substr(s, RSTART + 5, RLENGTH - 6) "</span>" substr(s, RSTART + RLENGTH)
+    while (match(s, /\{ref: [^}]*\}/)) s = substr(s, 1, RSTART - 1) "<span class=\"vid-ref\">" substr(s, RSTART + 6, RLENGTH - 7) "</span>" substr(s, RSTART + RLENGTH)
     while ((p = index(s, "{!}")) > 0) s = substr(s, 1, p - 1) "<span class=\"mark\" title=\"Waiting on you\">&#9679;</span>" substr(s, p + 3)
     return s }
   # usability (B8): links, read outside code (a link in a code span is not a link): one to an address inside the page

@@ -114,11 +114,8 @@ rdgh() { N=$W/read.new; rm -rf "$N"; mkdir -p "$N"; NOW=$(utc); BWHY=''
 # EW-1 the build: one program over the read (and the engineer's readings), in three modes: build writes the cards (rank order,
 # a card a line), each card's trace and reach, and the console's file; trace and reach print one argument's chain or counts
 bp1() { cat <<'AWK'
-function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
 function nz(s) { sub(/\+00:00$/, "Z", s); return s }
 function mx(a, b) { return (a "" > b "") ? a : b }
-function hasw(l, x) { return index(" " l " ", " " x " ") > 0 }
-function addw(l, x) { if (x == "" || hasw(l, x)) return l; return (l == "" ? x : l " " x) }
 function rowsof(s,   o, t) { o = ""; while (match(s, /(ROW|RULE)-[0-9]+/)) { o = addw(o, substr(s, RSTART, RLENGTH)); s = substr(s, RSTART + RLENGTH) } return o }
 function fline(b,   a) { split(b, a, "\036"); return a[1] }
 function short(c) { return substr(c, 1, 12) }
@@ -131,13 +128,8 @@ function dparse(p,   k, y, s, m, g, j, r) { for (k = 1; k <= CNN[p]; k++) { y = 
 function byof(s) { if (!match(s, /decided by [A-Za-z0-9-]+/)) return ""; return substr(s, RSTART + 11, RLENGTH - 11) }
 function nodec(s) { sub(/ *— *decided by [A-Za-z0-9-]+ *$/, "", s); return s }
 # newer <report> <report>: by the report's own time (its branch's commit in .vid-watch/code.git, in seconds), then its attempt, never its name
-function newer(a, b,   ka, kb) { if (RT[a] + 0 != RT[b] + 0) return RT[a] + 0 > RT[b] + 0; ka = a; sub(/.*-/, "", ka); kb = b; sub(/.*-/, "", kb); return ka + 0 > kb + 0 }
+function newer(a, b,   ka, kb) { if (RTM[a] + 0 != RTM[b] + 0) return RTM[a] + 0 > RTM[b] + 0; ka = a; sub(/.*-/, "", ka); kb = b; sub(/.*-/, "", kb); return ka + 0 > kb + 0 }
 function nwords(l,   a) { return (l == "") ? 0 : split(l, a, " ") }
-function js(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); gsub(/[\t\036\037\r\n]/, " ", s); gsub(/[\001-\010\013\014\016-\035]/, "", s); return "\"" s "\"" }
-function jb(x) { return x ? "true" : "false" }
-function mon(m) { return substr("JanFebMarAprMayJunJulAugSepOctNovDec", (m - 1) * 3 + 1, 3) }
-function dayof(t) { return (t == "") ? "" : ((substr(t, 9, 2) + 0) " " mon(substr(t, 6, 2) + 0)) }
-function timeof(t) { return substr(t, 12, 5) }
 function deps(mods,   a, n, i, o, d, b, m, j) { o = ""; n = split(mods, a, " "); for (i = 1; i <= n; i++) { d = DEP[a[i]]; m = split(d, b, " "); for (j = 1; j <= m; j++) if (!hasw(mods, b[j])) o = addw(o, b[j]) } return o }
 function wideall(mods,   a, n, i) { n = split(mods, a, " "); for (i = 1; i <= n; i++) if (hasw(DEP[a[i]], "all")) return 1; return 0 }
 # a step's dependents, every step that builds on it at any depth (the board's step lines and the tickets' own)
@@ -158,7 +150,7 @@ BEGIN { FS = "\t" }
 { f = FILENAME; sub(/.*\//, "", f) }
 f == "meta" { M[$1] = $2; next }
 f == "subs" { SUBP[$1] = $2; next }
-f == "rtimes" { RT[$1] = $2; next }
+f == "rtimes" { RTM[$1] = $2; next }
 f == "dtimes" { DTM[$1] = $2; next }
 f == "issues" { s = $1; n = $2; B = $9; if (s == "ticket") { TK[n] = 1; TKS[n] = $3; TKL[n] = $5; TKB[n] = B; TKU[n] = $7 } else if (s == "watch") { WI[n] = 1; WIA[n] = $4; WIB[n] = B; WIS[n] = $3 } else if (s == "registry") REGB = B; else if (s == "board") { BOB = B; BON = n } next }
 f == "comments" { n = $1; k = $2 + 0; CA[n, k] = $3; CC[n, k] = nz($4); CU[n, k] = $5; CB[n, k] = $6; if (k > CNN[n]) CNN[n] = k; next }
@@ -177,18 +169,8 @@ END { NOW = M["now"]; LOGIN = M["login"]; DEV = M["dev"]; PFX = M["prefix"]; MOD
   # the registry: each DevAgent's token and engineer
   n = split(REGB, a, "\036"); for (i = 1; i <= n; i++) if (a[i] ~ /^devagent: /) { m = split(a[i], g, / [|] /); nm = g[1]; sub(/^devagent: */, "", nm)
       for (j = 2; j <= m; j++) { if (g[j] ~ /^token: /) DTOK[nm] = substr(g[j], 8); if (g[j] ~ /^engineer: /) DENG[nm] = substr(g[j], 11) } }
-  # the board (EW-4.7): its lines, line for line
-  NBQ = 0; NBS = 0; NBST = 0; NBD = 0; NBN = 0; NBX = 0; NBI = 0
-  n = split(BOB, a, "\036"); for (i = 1; i <= n; i++) { x = a[i]; k = x; sub(/:.*/, "", k); v = substr(x, length(k) + 3)
-    if (k == "watcher") { m = split(v, g, / [|] /); lg = tr(g[1]); WL[lg] = 1; for (j = 2; j <= m; j++) { if (g[j] ~ /^devagent: /) WDV[lg] = substr(g[j], 11); if (g[j] ~ /^modules: /) WMD[lg] = tr(substr(g[j], 10)); if (tr(g[j]) == "project: yes") WPJ[lg] = 1 } }
-    else if (k == "team-lead") LEAD = tr(v); else if (k == "run") BRUN = v; else if (k == "as-of") BASOF = v; else if (k == "counts") BCNT = v
-    else if (k == "now") BNOW[++NBN] = v; else if (k == "next") BNX[++NBX] = v; else if (k == "item") BIT[++NBI] = v
-    else if (k == "stage") { m = split(v, g, / [|] /); NBST++; BSN[NBST] = tr(g[1]); BSNM[NBST] = tr(g[2]); BSS[NBST] = tr(g[3]); BSR[NBST] = tr(g[4]); BSF[NBST] = tr(g[5]) }
-    else if (k == "step") { m = split(v, g, / [|] /); id = tr(g[1]); NBS++; BSI[NBS] = id; BSTG[id] = tr(g[2]); sub(/^stage /, "", BSTG[id]); BSNA[id] = tr(g[3])
-      x = tr(g[4]); sub(/^modules: */, "", x); STMOD[id] = x; x = tr(g[5]); sub(/^builds-on: */, "", x); gsub(/,/, " ", x); if (x != "-") BO[id] = tr(x); else BO[id] = ""
-      x = tr(g[6]); sub(/^wave /, "", x); BSW[id] = x; BSSt[id] = tr(g[7]); x = tr(g[8]); sub(/^#/, "", x); BST[id] = (x == "-" ? "" : x); x = tr(g[9]); sub(/^#/, "", x); BSP[id] = (x == "-" ? "" : x) }
-    else if (k == "question") { m = split(v, g, / [|] /); NBQ++; BQ[NBQ] = tr(g[1]); BQA[NBQ] = tr(g[2]); BQR[NBQ] = tr(g[3]) }
-    else if (k == "done") { m = split(v, g, / [|] /); NBD++; BDT[NBD] = tr(g[1]); BDW[NBD] = tr(g[2]) } }
+  # the board (EW-4.7): its lines, line for line, by the one parse (lib/board.awk, BL-B5)
+  bdparse(BOB)
   if (MODE == "") MODE = "auto"; MYMODS = WMD[LOGIN]; HL = PFX "dev-" MYTOK
   # the tickets: the body and its parts, the step line, the module table, the answers, the decisions quoted
   for (t in TK) { b = TKB[t]; for (k = 1; k <= CNN[t]; k++) if (index(fline(CB[t, k]), "Ticket #" t ", part") == 1) b = b "\036" CB[t, k]
@@ -419,7 +401,6 @@ AWK
 }
 bp6() { cat <<'AWK'
 # EW-6: the console's file, its common form, written whole (the shell renames it into place)
-function jarr(s, sep,   a, n, i, o) { if (s == "") return "[]"; n = split(s, a, sep); o = ""; for (i = 1; i <= n; i++) o = o (i > 1 ? "," : "") js(a[i]); return "[" o "]" }
 function J(s) { printf "%s", s > OUTJ }
 function rolew(r) { return (r == "TA" ? "test-author" : r == "BU" ? "builder" : r == "FX" ? "fixer" : r == "TM" ? "test-manager" : r == "AN" ? "analyst" : r == "GR" ? "grader" : r == "SR" ? "sorter" : r == "DP" ? "deployer" : tolower(r)) }
 function nrec(t, re,   i, f) { f = "tickets/" t ".txt"; for (i = 1; i <= NTN[f]; i++) if (NTL[f, i] ~ re) return 1; return 0 }
@@ -490,26 +471,7 @@ function cardj(c,   o, i, n, a, k, t, p, e, y, x, rp, z) { o = "{\"id\":" js(CI[
       split(CB[e, i], a, "\036"); o = o (k++ ? "," : "") "{\"key\":" js(substr(y, 14)) ",\"text\":" js(a[2]) ",\"by\":" js(x) ",\"reply\":" js(rp) "}" } }
   o = o "],\"probes\":["; k = 0; for (i = PBN[CI[c]]; i >= 1; i--) o = o (k++ ? "," : "") "{\"link\":" js(PBL[CI[c], i]) ",\"attempt\":" (PBK[CI[c], i] + 0) ",\"observed\":" js(PBO[CI[c], i]) ",\"on\":" js(PBW[CI[c], i]) "}"
   return o "],\"commit\":" js(CCOM[c]) "}" }
-function boardj(   i, j, k, n, a, g, s, y, o, w, ws, ow) { if (BON == "") { J(",\"board\":null"); return }
-  n = split(BCNT, a, / [|] /); for (i = 1; i <= n; i++) { y = tr(a[i])
-    if (y ~ /^stage /) { split(y, g, " "); BC["stage"] = g[2]; BC["stageOf"] = g[4]; sub(/-/, "–", BC["stageOf"]) }
-    else if (y ~ /^stages closed /) { split(y, g, " "); BC["stagesClosed"] = g[3]; BC["stages"] = g[5] } else if (y ~ /^steps closed /) { split(y, g, " "); BC["stepsClosed"] = g[3]; BC["steps"] = g[5] }
-    else if (y ~ /^tickets /) { split(y, g, /[ ()]+/); BC["tickets"] = g[2]; BC["ticketsOpen"] = g[3] } else if (y ~ /^merged /) BC["merged"] = substr(y, 8); else if (y ~ /^rows accepted /) BC["rowsAccepted"] = substr(y, 15)
-    else if (y ~ /^waiting /) BC["waiting"] = substr(y, 9); else if (y ~ /^devagents /) BC["devagents"] = substr(y, 11) }
-  wf = ""; for (i = 1; i <= NBQ; i++) if (BQR[i] == "waiting" && wf == "") wf = BQ[i]
-  J(",\"board\":{\"title\":" js(M["repo"]) ",\"run\":" js(BRUN) ",\"asOf\":" js(BASOF) ",\"counts\":{\"stage\":" js(BC["stage"]) ",\"stageOf\":" js(BC["stageOf"]))
-  for (k = 1; k <= 8; k++) { split("stagesClosed stages stepsClosed steps tickets ticketsOpen merged rowsAccepted waiting", g, " "); J(",\"" g[k] "\":" (BC[g[k]] + 0)) }
-  J(",\"waiting\":" (BC["waiting"] + 0) ",\"waitingFirst\":" js(wf) ",\"devagents\":" jarr(BC["devagents"], " ") "}")
-  o = ""; for (i = 1; i <= NBN; i++) o = o (i > 1 ? "\001" : "") BNOW[i]; J(",\"now\":" jarr(o, "\001")); o = ""; for (i = 1; i <= NBX; i++) o = o (i > 1 ? "\001" : "") BNX[i]; J(",\"next\":" jarr(o, "\001"))
-  o = ""; for (i = 1; i <= NBQ; i++) if (BQR[i] == "waiting") o = o (o == "" ? "" : "\001") BQ[i] " " BQA[i]; for (i = 1; i <= NBI; i++) { split(BIT[i], g, / [|] /); o = o (o == "" ? "" : "\001") tr(g[3]) } J(",\"waitingWords\":" jarr(o, "\001"))
-  J(",\"stages\":["); for (i = 1; i <= NBST; i++) { s = BSN[i]; k = 0; for (j = 1; j <= NBS; j++) if (BSTG[BSI[j]] == s) k++
-    w = BSS[i]; J((i > 1 ? "," : "") "{\"n\":" (s + 0) ",\"name\":" js(BSNM[i]) ",\"state\":" js(w) ",\"steps\":" k ",\"rung\":" (BSR[i] + 0) ",\"facts\":" jarr(BSF[i], "; ") ",\"waves\":[")
-    ws = ""; for (j = 1; j <= NBS; j++) if (BSTG[BSI[j]] == s && !hasw(ws, BSW[BSI[j]])) ws = addw(ws, BSW[BSI[j]]); n = split(ws, a, " ")
-    for (k = 1; k <= n; k++) { J((k > 1 ? "," : "") "{\"wave\":" (a[k] + 0) ",\"steps\":["); ow = 0
-      for (j = 1; j <= NBS; j++) { y = BSI[j]; if (BSTG[y] != s || BSW[y] != a[k]) continue; split(BO[y], g, " ")
-        J((ow++ ? "," : "") "{\"id\":" js(y) ",\"name\":" js(BSNA[y]) ",\"ticket\":" (BST[y] == "" ? "null" : BST[y]) ",\"state\":" js(BSSt[y]) ",\"after\":" js(BSSt[y] == "after" ? g[1] : "") "}") } J("]}") } J("]}") } J("]")
-  J(",\"questions\":["); for (i = 1; i <= NBQ; i++) J((i > 1 ? "," : "") "{\"q\":" js(BQ[i]) ",\"asked\":" js(BQA[i]) ",\"ruling\":" js(BQR[i]) ",\"open\":" jb(BQR[i] == "waiting") "}")
-  J("],\"done\":["); for (i = NBD; i >= 1; i--) J((i < NBD ? "," : "") "{\"day\":" js(dayof(BDT[i])) ",\"time\":" js(timeof(BDT[i])) ",\"text\":" js(BDW[i]) "}"); J("],\"doneMore\":0}") }
+function boardj() { if (BON == "") { J(",\"board\":null"); return } J(",\"board\":" bdjson(M["repo"])) }
 function formj(   i, k, f, a, n, fk) { if (FMID == "") { J(",\"form\":null"); return } k = 0; for (i = 1; i <= FMKN; i++) if (!FMK[FMKO[i]]) k++
   J(",\"form\":{\"id\":" js(FMID) ",\"state\":" js(FMS) ",\"toFix\":" k ",\"fields\":{"); n = split("kind stage hold about saw promise breaks-if proposal evidence where same-as", a, " ")
   for (i = 1; i <= n; i++) { f = a[i]; fk = (f == "breaks-if") ? "breaksIf" : (f == "same-as") ? "sameAs" : f; J((i > 1 ? "," : "") "\"" fk "\":" (f == "about" ? jarr(FMF[f], ", ") : js(FMF[f]))) }
@@ -518,7 +480,9 @@ AWK
 }
 # FP-P3 R6: lib.sh's one question test, isq, read from the lib.sh beside this script (as next.sh reads writer.sh's ptr), never copied
 QUESF=$(sed -n "s/^QUESF='\(.*\)'\$/\1/p" "$(dirname "$0")/lib.sh" 2>/dev/null); [ -n "$QUESF" ] || die "lib.sh's question test (QUESF) could not be read beside this script"
-BP=$(printf '%s\n' "$QUESF"; bp1; bp2; bp3; bp4; bp5; bp6)
+# BL-B5: the board's one parse and the helpers it shares, lib/board.awk beside this script, read whole (next-page.sh console reads it too)
+BDA=$(dirname "$0")/lib/board.awk; [ -f "$BDA" ] || die "the board's parse (lib/board.awk) could not be read beside this script"
+BP=$(printf '%s\n' "$QUESF"; cat "$BDA"; bp1; bp2; bp3; bp4; bp5; bp6)
 # the build, and the modes that read what it keeps
 ins() { for f in readings sigs; do [ -f "$W/$f" ] || : > "$W/$f"; done; FF=''; [ ! -f "$W/form" ] || FF=$W/form
   [ -f "$RD/subs" ] || : > "$RD/subs"; [ -f "$RD/rtimes" ] || : > "$RD/rtimes"; [ -f "$RD/dtimes" ] || : > "$RD/dtimes"; set -- "$RD/meta" "$RD/subs" "$RD/rtimes" "$RD/dtimes" "$RD/issues" "$RD/comments" "$RD/prs" "$RD/reports" "$RD/notes" "$RD/spec" "$W/readings" "$W/sigs" $FF; printf '%s\n' "$@"; }

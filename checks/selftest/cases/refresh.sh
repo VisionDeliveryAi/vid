@@ -2,7 +2,10 @@
 # Purpose: selftest case — the one refresh (v0.26.10.26.7, R1, W-1), checks/refresh.sh. A folder with no checks/ is refreshed and its
 # commit holds checks/ alone; a second run says current. A committed checks/ whose records version is this one's but whose files differ
 # is not current, and is refreshed. A local edit committed since the last refresh is listed and waits for the yes (exit 3, nothing
-# copied); --yes copies. A project's own added case is never compared, listed or removed. Env: CHECKS.
+# copied); --yes copies. A project's own added case is never compared, listed or removed. BL-B6 (B-22): `--check` on a current
+# project prints `refresh: current`, exit 0; on a stale one it prints the stale paths, exits 5 and leaves checks/, the index and
+# HEAD as they were; a project whose HEAD matches the plugin but whose working tree holds an older file is stale to both forms,
+# and the refresh, its yes given to the listed edit, leaves that file as the plugin's. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -43,4 +46,21 @@ mkdir -p "$T/hk3"; printf '#!/bin/sh\necho "a stub court refuses" >&2; exit 1\n'
 rf; [ "$RC" = 4 ] && grep -q '^refresh: the commit was refused' "$T/out" || fail "a refused commit: exit $RC"; [ -z "$(git diff --cached --name-only)" ] && [ ! -e checks ] && [ -z "$(git status --porcelain)" ] || fail 'the refused copy was left in the tree'
 git config core.hooksPath "$T/hk"; rf; [ "$RC" = 0 ] && grep -q '^refresh: refreshed ' "$T/out" || fail "after a refused commit, the next run: $(tail -n 1 "$T/out") ($RC)"
 git log -1 --format=%B | grep -qx 'REQs: none' && git log -1 --format=%B | grep -qx 'Seams: none' && git log -1 --format=%B | grep -q '^Decisions: none' || fail "the refresh commit's template: $(git log -1 --format=%B)"
+# --check (BL-B6, B-22): read-only; current says so, stale names the files, exits 5 and changes nothing
+cd "$T/p1"; rf --check; [ "$RC" = 0 ] && grep -qx 'refresh: current' "$T/out" || fail "--check on a current project: exit $RC"
+printf '#!/bin/sh\necho old\n' > checks/land.sh; git add checks/land.sh; git -c core.hooksPath=/dev/null commit -qm 'an older land.sh'
+H=$(git rev-parse HEAD); IX=$(git write-tree); WT=$(git status --porcelain)
+rf --check; [ "$RC" = 5 ] || fail "--check on a stale project: exit $RC, not 5"; grep -qx 'stale land.sh' "$T/out" || fail '--check: land.sh not named'
+tail -n 1 "$T/out" | grep -q "^refresh: the project's checks/ differs from the installed plugin's" || fail "--check: the last line is $(tail -n 1 "$T/out")"
+[ "$(git rev-parse HEAD)" = "$H" ] && [ "$(git write-tree)" = "$IX" ] && [ "$(git status --porcelain)" = "$WT" ] || fail '--check changed HEAD, the index or the tree'
+grep -qx 'echo old' checks/land.sh || fail '--check copied land.sh'
+git reset -q --hard HEAD~1; rf --check; [ "$RC" = 0 ] || fail "--check after the reset: exit $RC"
+# HEAD matches the plugin, the working tree holds an older file: stale to both forms; the refresh, on its yes, puts it back
+printf '#!/bin/sh\necho old\n' > checks/land.sh; H=$(git rev-parse HEAD)
+rf --check; [ "$RC" = 5 ] && grep -qx 'stale land.sh' "$T/out" || fail "--check on a working-tree-only difference: exit $RC"
+rf; [ "$RC" = 3 ] || fail "a working-tree-only difference: exit $RC, not 3"; grep -q '^uncommitted .*checks/land.sh' "$T/out" || fail 'the working-tree edit is not listed'
+grep -qx 'echo old' checks/land.sh || fail 'the edit was overwritten before the yes'
+rf --yes; [ "$RC" = 0 ] || fail "--yes on a working-tree-only difference: exit $RC"; cmp -s checks/land.sh "$CHECKS/land.sh" || fail '--yes left the older land.sh'
+[ "$(git rev-parse HEAD)" = "$H" ] && [ -z "$(git status --porcelain)" ] || fail 'the working-tree repair left a change or a commit'
+rf --check; [ "$RC" = 0 ] || fail "--check after the repair: exit $RC"
 echo 'refresh: ok'

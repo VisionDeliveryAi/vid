@@ -443,7 +443,7 @@ INVENTORY.md and GRADING-CHECKLIST.md. Its rounds, its second reader and
 its record follow vid-create-prd: "Reviews converge", "The second
 reader" and "While a pass runs" (in "Pass mechanics"), and "The findings
 record" — never a rule of this skill's own.
-Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running.
+Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
 
 **ViD repairs what it wrote, the test list included.** Every repair is
 read again by the pass's next round in `mode: delta`, so none goes unread:

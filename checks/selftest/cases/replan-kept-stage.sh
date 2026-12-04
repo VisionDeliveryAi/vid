@@ -2,7 +2,7 @@
 # Purpose: selftest case — a test left in another stage's step is said, and kept (FB-4 A1b). On the form fixture's toy
 # (fixtures/form.sh) in GitHub manual, ROW-022 and ROW-023, of stage 2, planned in S04, of stage 1, accepted to place there in the owner's words
 # (.vid/tw/to-place, other-stage); S05, of stage 2, posted, so its trigger is raised; ROW-012 reworded and landed. The analysis of the
-# plan as it stands lists ROW-022 as kept, with its words, in left and on the page, its trigger `left as it is`; the apply ends
+# plan as it stands lists ROW-022 as kept, with its words, in left and on the page, left for later (BL-B1 R2); the apply ends
 # (exit 0), keeps the row on the list with its words, and the plan is ratified. A candidate that moves it into S05, a step of its own stage,
 # lists it as kept no more, and its apply takes it off the list; ROW-023, which that candidate leaves in no step with why, is on the list
 # after the apply as no-step, in the apply's words, and the plan is ratified. Env: CHECKS.
@@ -32,8 +32,7 @@ C=$T/c1; mkdir -p "$C"; blk > "$C/block"; printf 'none\n' > "$C/review"; placed 
 sh "$CHECKS/replan.sh" analyse --candidate "$C" > "$T/out" 2>&1 || fail 'the analysis was refused'
 grep -q "^important${TB}\|^minor${TB}" "$P/triggers" && grep -q "${TB}to-place-active${TB}ROW-022${TB}" "$P/triggers" || { cp "$P/triggers" "$T/out"; fail 'the toy raises no to-place-active trigger of ROW-022'; }
 grep "^kept${TB}ROW-022${TB}" "$P/left" | grep -q 'leave it in S04' || { cp "$P/left" "$T/out"; fail 'ROW-022, left in a step of another stage, is in no line of left'; }
-cp "$P/REPLAN-PAGE.md" "$T/out"; awk '/^## What it leaves alone/ { on = 1; next } on && /^## / { exit } on' "$P/REPLAN-PAGE.md" | grep 'ROW-022' | grep -q 'leave it in S04' || fail 'the page does not list ROW-022 among what it leaves alone'
-awk '/^## The triggers it covers/ { on = 1; next } on && /^## / { exit } on' "$P/REPLAN-PAGE.md" | grep 'to-place-active ROW-022' | grep -q 'left as it is$' || fail "ROW-022's trigger does not read left as it is"
+cp "$P/REPLAN-PAGE.md" "$T/out"; awk '/^## Left for later$/ { on = 1; next } on && /^## / { exit } on' "$P/REPLAN-PAGE.md" | grep -F '{ref: ROW-022}' | grep -q 'A search names the synonym it used\..* leave it in {ref: S04}' || fail 'the page does not list ROW-022, in its words, among the tests left for later'
 RC=0; sh "$CHECKS/replan.sh" apply --words 'Yes, apply it' > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "the apply exited $RC"
 cmp -s "$T/tp0" .vid/tw/to-place || { cat .vid/tw/to-place > "$T/out"; fail 'the apply does not keep ROW-022 and ROW-023 on the list with their words'; }
 sh "$CHECKS/planner.sh" ratified > "$T/out" 2>&1 || fail 'the plan is not ratified after the apply'

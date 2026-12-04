@@ -57,16 +57,18 @@ refresh and stop before building; so too a project holding STAGES.md
 whose checks/ is below 25 (v0.26.10.5: the stage court and the stage
 close are 25's), and one whose STAGES.md holds STAGE-0 with checks/ below
 28 (v0.26.10.8: stage 0, the setup hold and the standing staging
-authorization are 28's). The refresh (v0.9.8.1 R5): first run
-`sh "${CLAUDE_PLUGIN_ROOT}/checks/local-changes.sh"` from the project's top
-level and show the owner its list — the project's commits under `checks/`
-since the last refresh, and its uncommitted changes there — since the copy
-overwrites them; each is carried over or dropped on purpose. Then copy
-`${CLAUDE_PLUGIN_ROOT}/checks/` changes over `./checks/` and commit it alone
-with `VID_ROLE=fix`, its subject `Refresh checks/ to VID <version>` (the
-next refresh's list counts from it). Record
-the stop as `run: stopped checks/ needs the refresh` (the four legal
-stops, below).
+authorization are 28's). Record the stop as `run: stopped checks/ needs
+the refresh` (the four legal stops, below). The refresh (v0.9.8.1 R5;
+BL-B6, B-22) is `sh "${CLAUDE_PLUGIN_ROOT}/checks/refresh.sh"`, the
+plugin's copy, from the project's top level: it lists the project's local
+edits under `checks/` that its copy overwrites and, when it lists any,
+waits for the owner's yes to them (exit 3; on that yes run it again with
+`--yes`); it commits checks/ alone, its subject `Refresh checks/ to VID
+<version>`. Then, the floors met, run `sh
+"${CLAUDE_PLUGIN_ROOT}/checks/refresh.sh" --check`: when it does not print
+`refresh: current`, tell the owner in plain words that the project's
+checks/ is older than the installed plugin, and offer the refresh; on
+their yes run it, and on their no go on.
 **The WSL notice (0.26.11.1.3, R2).** Then, before any court runs, `sh
 "${CLAUDE_PLUGIN_ROOT}/checks/lib/wsl.sh" notice`. It prints nothing except
 once on a native Windows shell with no answer recorded for this PC: there
@@ -571,7 +573,9 @@ builders and fixers run in their own worktree with `vid-build` preloaded.
 the Agent tool's model and effort; the effective values are recorded at
 the return. The prompt is the repository path and the brief file, nothing
 else of this session. Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its
-result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running.
+result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is
+running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for
+that report, but do nothing that needs a helper's result before the report comes.
 
 ```
 role: builder|fixer|grader|test-author    slice: <N>    step: <id>   (builder, fixer)
@@ -713,8 +717,10 @@ a supervised job, under the same brief, rules, courts and evidence:
    run's shared ledger. Wait for its one line, `job <try> exit=<n>
    return=<path|missing>`, in bounded calls; nothing streams to you, and no
    message reaches a running job — a correction goes into a successor brief. Run every helper in the foreground
-   (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up,
-   while one, or a command you started in the background, is running.
+   (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a
+   wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such
+   option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that
+   needs a helper's result before the report comes.
 3. on its line: `sh checks/brief.sh return <the path> --agent codex:<try>`,
    then `sh checks/job.sh status <try>` (a `coordination fault` line is an
    incident: fix its cause) and `sh checks/job.sh clean <try>`;

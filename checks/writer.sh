@@ -65,11 +65,13 @@
 #   topup <added> <tests>   (GM-2 T6) the size flag, the one rule the listing and the amendment read: printed, exit 0, when more
 #             than 5 tests are added, or more than a fifth of the <tests> a ticket held at its last writing; else nothing
 #   fresh <file> [<n>]   exit 1, one line per thing moved since the file was written (github.sh tw-post asks it first):
-#             the plan's recorded hash, the newest export, or its ticket work (new, or the amendment of #n) not owed now
+#             the plan's recorded hash, the newest export, or its ticket work (new, or the amendment of #n) not owed now; BL-B1 R6:
+#             with <n>, what is owed read for ticket n alone
 #   pending   (v0.26.10.26.7, R9) the reached rows of rulings no open ticket holds yet, `<row> <step>` a line (`-` in no step)
 #   where <n>  (0.26.10.29.2, R3, R11) where each row of ticket n went, `- <row> (<promise>): <where>` a line, for its withdrawal's comment
 #   cause <n>  (0.26.10.29.2, R11) the `Cause:` lines an amendment of ticket n would name, for a withdrawal no plan change made
-#   handovers  (0.26.10.29.2, R3) the handovers what due owes will make, `<n> TAB w|a TAB <rows>` a line, for github.sh tw-handovers
+#   handovers [<n>…]  (0.26.10.29.2, R3) the handovers what due owes will make, `<n> TAB w|a TAB <rows>` a line, for github.sh tw-handovers;
+#             BL-B1 R6 (F-54): with tickets named, computed for those and for each open ticket holding a row one of them gains alone
 #   0.26.10.29.2 (R3): a ticket holding a row a plan change took out of an earlier ticket (withdrawn, or amended while its pull request was
 #             open) names that ticket in its header, `- earlier work: ticket #<n>[, pull request #<p>]`, on every kind; asks and title stay
 #   name <step> <D-id,…>   (0.26.10.29.5, DP-1 R5) RM names decisions for every ticket of a step, its fix tickets included: `<step> <ids>`
@@ -79,9 +81,9 @@
 #   GM-3 U4, in GitHub manual: a ticket's own commit is the applied commit in force when its newest writing was recorded (its log
 #             line's at=, read in .vid/tw/applied.log: the newest line set at or before it, else the first, else the applied commit).
 #             due also owes `amend <n>` for an open ticket when, between its own commit and the applied commit, inventory.sh impact
-#             sorts one of its rows reset or reached, the inventory no longer holds one (retired), or today's writer's writing of it
-#             differs at the two commits (the hash of that writing at each, qat); an older writer's
-#             wording is never owed. A retired test stays listed in its ticket's Rows, marked retired, leaves its rows= for a
+#             sorts one of its rows reset or reached, or the inventory no longer holds one (retired). BL-B1 R4: text
+#             the ticket only quotes never owes one; it is refreshed the next time the ticket is amended for one of these, or for its
+#             rows (GM-2 T6), as an amendment is written at the applied commit. A retired test stays listed in its ticket's Rows, marked retired, leaves its rows= for a
 #             `retired=` field of the meta and log line, and the notice names it `- retired:`; a reached one `- reached:`. A test landed
 #             after a ticket was published stays in it (no landed id leaves it, none owes a follow-up). A step whose tickets are
 #             closed owes `new step <S>`, a follow-up holding exactly the rows impact sorts reset or reached since the own commit
@@ -90,15 +92,15 @@
 #             with only retired tests, once amended, owes `withdraw <n> retired=<ids>`, the owner's move.
 #   due --why   (GM-4 F7: one due rule set, its reasons printed by due itself, no subcommand of their own) due's lines, then, in
 #             GitHub manual alone (GM M5: a landed test kept in its ticket, restated), what the rules above owe since each ticket's
-#             own commit: `why <n> reset|reached|retired <row>` and `why <n> writing -` for each open ticket n, `followup <step>
+#             own commit: `why <n> reset|reached|retired <row>` for each open ticket n (BL-B1 R4: no `writing` line), `followup <step>
 #             <rows,>` for each step owed a follow-up; in GitHub auto, due's lines alone. Read at VID_WRITER_AT when set, so the
 #             analysis sees what the apply will owe at its target, and with VID_WRITER_CLOSED (ticket numbers, space-separated: those
 #             the call's read shows closed) read as no longer open
-# Usage: sh checks/writer.sh gate | write skeleton|step <S>|fix <row>|reached|amend <n> [--cause "<line>"]|note <n> | topup <added> <tests> | check <file> | parts <f> <n> <dir> | due [--why] | pending | fresh <file> [<n>] | where <n> | cause <n> | handovers | name <step> <D-id,…> | inputs <step> [--hash] | ptr
+# Usage: sh checks/writer.sh gate | write skeleton|step <S>|fix <row>|reached|amend <n> [--cause "<line>"]|note <n> | topup <added> <tests> | check <file> | parts <f> <n> <dir> | due [--why] | pending | fresh <file> [<n>] | where <n> | cause <n> | handovers [<n>…] | name <step> <D-id,…> | inputs <step> [--hash] | ptr
 # serves: tickets (0.26.10.28.4, M9)
 set -eu
 LC_ALL=C; export LC_ALL
-HERE=$(cd "$(dirname "$0")" && pwd); QAT=''
+HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib.sh"   # 0.26.10.28.4 (9.3 R3): the shared helpers, lib.sh beside this file
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 die() { echo "ViD writer: $*" >&2; exit 2; }
@@ -167,7 +169,7 @@ AT=HEAD; AN=HEAD
 load() {
   [ -f PRD.md ] && [ -f INVENTORY.md ] || die "no PRD.md or INVENTORY.md here — run at the top of ViD's repository"
   AT=$(applied)
-  # GM-3 U4: VID_WRITER_AT, the commit read in place of the applied one (writer.sh's own qat, what is owed); GM-4 F7: in either mode,
+  # GM-3 U4: VID_WRITER_AT, the commit read in place of the applied one (what is owed there); GM-4 F7: in either mode,
   # as only a caller analysing an apply sets it
   AT=${VID_WRITER_AT:-$AT}
   if manual; then AN='the applied commit'; [ -n "$AT" ] && git cat-file -e "$AT^{commit}" 2>/dev/null || die "GitHub manual: .vid/tw/applied names no commit of this repository${AT:+ ($AT)}; /vid mode manual records the applied version the team has"; fi   # GM-2 T1
@@ -222,7 +224,12 @@ tk() { awk -v n="$1" '($1 == "published" || $1 == "amended") && $2 == n { l = $0
 opn() { awk "$KV"' $1 == "sync" { split("", O); m = split(kv("open"), a, ","); for (i = 1; i <= m; i++) if (a[i] ~ /^[0-9]+$/) O[a[i]] = 1 }
     $1 == "published" { O[$2] = 1 } $1 == "withdrawn" { W[$2] = 1 } END { for (t in O) if (!(t in W)) print t }' "$T/lg" | sort -n | { if [ -n "${VID_WRITER_CLOSED:-}" ]; then grep -vxF -f "$T/vwc"; else cat; fi; } || :; }
 fld() { printf '%s\n' "$1" | tr ' ' '\n' | sed -n "s/^$2=//p" | head -n 1; }
-rowsof() { awk "$KV"' ($1 == "published" || $1 == "amended") && kv("step") == s { print kv("rows") }' s="$1" "$T/lg" | tr ',' '\n' | grep -v '^-*$' | sort -u; }
+rowsof() { awk "$KV"' ($1 == "published" || $1 == "amended") && kv("step") == s { print kv("rows") }' s="$1" "${2:-$T/lg}" | tr ',' '\n' | grep -v '^-*$' | sort -u; }
+# BL-B1 R1 (F-48), GitHub manual: newst <step>, the step's newest open step or skeleton ticket, the one a row no ticket held goes to;
+# acc <row>, the handed record holds the row accepted (either accepted state)
+newst() { [ -f "$T/ns.$1" ] || opn | awk -v s="$1" "$KV"' FILENAME == ARGV[1] { O[$1] = 1; next } ($1 == "published" || $1 == "amended") && ($2 in O) { L[$2] = $0 }
+    END { for (n in L) { $0 = L[n]; if (kv("step") == s && kv("kind") ~ /^(step|skeleton)$/ && n + 0 > m + 0) m = n } print m }' - "$T/lg" > "$T/ns.$1"; cat "$T/ns.$1"; }
+acc() { case $(state "$1") in accepted|accepted-by-ruling) true ;; *) false ;; esac; }
 srows() { awk -F'\t' -v s="$1" '$1 == s { print $5 }' "$T/steps" | tr ' ' '\n' | grep -v '^$' || true; }
 rline() { awk -F'|' "$TR"' { k = tr($1); id = (k ~ /^(rule|difference|exception|suppression|hostility|seam)$/) ? tr($2) : k } id == r { print; exit }' r="$1" "$T/inv"; }
 rhash() { rline "$1" | git hash-object --stdin | cut -c1-12; }
@@ -381,8 +388,7 @@ stack() { printf 'The stack, decided at init:\n\n'; { git show "$AT:BASELINE.md"
 noeng() { ref "no engines line in .vid/tw/handed: the skeleton's head report declares them first, or the owner names them with the engines move (vid-accept-step's, through results.sh declare)"; }
 # PB-5: cu, `yes` for a fix ticket of rows that could not run there (a fix line holds such rows alone)
 cu() { case "; ${WHY:-}" in *': could not run there: '*) echo yes ;; esac; }
-# FB-3 C5: QAT, set in qat alone, whose hash reads neither the engines nor the reading: there each stands in when none is on record
-engines() { set -- $(sv eng); [ $# -gt 0 ] || [ -z "$QAT" ] || set -- none; [ $# -gt 0 ] || noeng; printf '\n## Engines\n\n- primary: %s\n' "$1"; shift
+engines() { set -- $(sv eng); [ $# -gt 0 ] || noeng; printf '\n## Engines\n\n- primary: %s\n' "$1"; shift
   if [ -n "$(cu)" ]; then for e; do printf -- '- also: %s\n' "$e"; done; printf '\nEvery engine is asked: a row could not run on the deployed test site.\n'   # PB-5
   elif grep -q '^split' "$T/st"; then for e; do printf -- '- also: %s\n' "$e"; done; printf '\nEvery engine is asked: a row has failed in one engine and passed in another.\n'
   else printf '\nThe primary alone is asked: no row has yet failed in one engine and passed in another.\n'; fi; }
@@ -402,7 +408,7 @@ xpaths() { git --git-dir=.vid/spec.git ls-tree -r -z --name-only "$1" > "$T/xz" 
 # where github.sh spec-publish mirrors the export, and, while the round's read shows the newest folder pull request (the log's
 # spec-published line) open, that pull request, the team asked to merge it first; else, and in GitHub auto, where DevAgent reads the
 # spec repository (K13), the spec repository
-reading() { xpaths "$EXP" > "$T/xr" || [ -n "$QAT" ] || ref "the export $EXP is not in .vid/spec.git: sh checks/github.sh spec-export"
+reading() { xpaths "$EXP" > "$T/xr" || ref "the export $EXP is not in .vid/spec.git: sh checks/github.sh spec-export"
   if [ "$(twkey layout)" = one ] && manual; then _sf=$(twkey spec-path); _sf=${_sf:-docs/specs}; _sf=${_sf%/}   # GM-4 K13
     _sp=$(fld "$(grep '^spec-published ' "$T/lg" | tail -n 1)" pr)
     if [ -n "$_sp" ] && awk -F'\t' -v p="$_sp" '$1 == "open" && $2 == p { f = 1 } END { exit !f }' .vid/round/read 2>/dev/null; then
@@ -531,7 +537,7 @@ asks() {
 qhash() { awk '/^## / { s = substr($0, 4); next } s == "Header" && /^- (kind|step|rows|earlier work):/ { print; next } s ~ /^(The step|Rows|Requirements|Decisions|Rules that bear on these rows|Laws|Non-goals|Rows a ruling reached|Grading checklist and records|Golden sets|The stack and hosting)$/' "$1" | git hash-object --stdin | cut -c1-12; }
 # regtell (FB-7 C4, GitHub auto): an amendment whose regression list is not the ticket's as it stands says so in its comment, by the rows
 # added and left out; GitHub manual's comment names the tests its move changed alone (GM-2 T5)
-regtell() { [ -n "$AMW" ] && [ -z "$QAT" ] && ! manual || return 0
+regtell() { [ -n "$AMW" ] && ! manual || return 0
   awk '/^## / { on = ($0 == "## Regression rows"); next } on && /^- / { print $2 }' ".vid/tw/out/issue-$NUM.md" > "$T/rg0" 2>/dev/null || :; awk '/^- / { print $2 }' "$T/reg" > "$T/rg1"
   _a=$(grep -vxF -f "$T/rg0" "$T/rg1" | paste -sd ' ' -); _l=$(grep -vxF -f "$T/rg1" "$T/rg0" | paste -sd ' ' -); [ -z "$_a$_l" ] || printf '\nRows to run again: %s added; %s left out.\n' "${_a:-none}" "${_l:-none}" >> "$T/tell"; }
 # ticket <file>: the ticket of K, S, $T/ids, NUM, BASE, EXP, WHY, FIXL, REACH, RUL and AMW, and its meta
@@ -726,7 +732,8 @@ EOF
   esac
   [ -n "$S" ] && started "$S" || ref "step ${S:-(none)} was never admitted (no step-start event): sh checks/plan.sh start ${S:-<step>}"; }
 # amendset <n>: open ticket n written again — its kind, step, base and number; a step's rows as the plan now holds them
-# (its rows still in the step, and the step's rows no ticket of it has held); the reached rows and rulings it lists, and
+# (its rows still in the step, and the step's rows no ticket of it has held; BL-B1 R1, in GitHub manual: neither accepted, and
+# only in the step's newest open step or skeleton ticket); the reached rows and rulings it lists, and
 # those of its rows an unlisted ruling reached; AMW names each plan change after its last writing's plan that changed
 # its step's rows, else the export
 amendset() {
@@ -735,8 +742,12 @@ amendset() {
   FU=''; [ "$K" != step ] || FU=$(fup "$S" "$1")
   [ "$BASE" != none ] || { _b=$(awk "$KV"' $1 == "sync" { v = kv("main") } END { print v }' "$T/lg"); case $_b in ''|*[!0-9a-f]*) ;; *) BASE=$_b ;; esac; }   # v0.26.10.28.2 (R3): main started since
   stl "$1" > "$T/st1"; fld "$L" rows | tr , '\n' | grep -vxF -f "$T/st1" > "$T/ids0" || true   # R4: a landed id leaves a ticket published before its landing
-  if [ "$K" = step ] || [ "$K" = skeleton ]; then srows "$S" > "$T/sr"; rowsof "$S" > "$T/all"
-    { grep -xF -f "$T/sr" "$T/ids0" || true; grep -vxF -f "$T/all" "$T/sr" | grep -vxF -f "$T/st1" | while IFS= read -r r; do lim "$r" || echo "$r"; done; } > "$T/keep"
+  if [ "$K" = step ] || [ "$K" = skeleton ]; then srows "$S" > "$T/sr"
+    # BL-B1 R1 (F-48; GM-2 T6, GM M5): in GitHub manual, one rule with the re-plan's top-up: a row goes in only when no ticket of the step held it
+    # (the log read as lgof reads it) and the handed record does not hold it accepted, and only into the step's newest open step or
+    # skeleton ticket; GitHub auto's rule stands
+    if manual; then rowsof "$S" "$(lgof "$S")" > "$T/all"; [ "$1" = "$(newst "$S")" ] || cp "$T/sr" "$T/all"; else rowsof "$S" > "$T/all"; fi
+    { grep -xF -f "$T/sr" "$T/ids0" || true; grep -vxF -f "$T/all" "$T/sr" | grep -vxF -f "$T/st1" | while IFS= read -r r; do lim "$r" || { manual && acc "$r"; } || echo "$r"; done; } > "$T/keep"   # GM M5: a row the handed record holds accepted stays out
     grep -xF -f "$T/keep" "$T/sr" > "$T/ids" || true
   else # 0.26.10.29.2 (R11): a fix or reached ticket drops the rows a plan change moved out of the step that held them at its last
     # writing (or into no step), amended and told; the step that now holds them owes them, with R3's `- earlier work:` line
@@ -821,21 +832,13 @@ mimp() { [ ! -f "$T/mi.$1" ] || return 0
   awk -F'\t' '($1 == "reset" || $1 == "reached") && $3 != "transition" { print $1 "\t" $2 }' "$T/mi0" > "$T/mi.$1"; }
 # mowed <n> <its log line>: what open ticket n is owed since its own commit (the applied commit in force at its line's at=), one line
 # each: `<reset|reached> <row>` for each of its rows impact sorts so (a field it does not quote included), `retired <row>` for each
-# the inventory at AT no longer holds, `writing -` when today's writer's writing of it differs at the two commits; nothing when its
-# own commit is AT. Both writings are today's writer's, so an older writer's wording is never owed. Kept per ticket in $T/mw.<n>, so
-# due and its --why read it once
+# the inventory at AT no longer holds; nothing when its own commit is AT. BL-B1 R4: the ticket is never written at the
+# two commits, as quoted text alone owes nothing. Kept per ticket in $T/mw.<n>, so due and its --why read it once
 mowed() { [ -f "$T/mw.$1" ] || { mowed0 "$1" "$2" > "$T/mw.$1.t" && mv "$T/mw.$1.t" "$T/mw.$1"; } || exit 2; cat "$T/mw.$1"; }
 mowed0() { _oc=$(ownc "$(fld "$2" at)"); [ -n "$_oc" ] && [ "$_oc" != "$AT" ] && git cat-file -e "$_oc^{commit}" 2>/dev/null || return 0
   fld "$2" rows | tr , '\n' | grep -v '^-*$' > "$T/mr" || true; mimp "$_oc"
   awk -F'\t' -v R="$T/mr" 'BEGIN { while ((getline l < R) > 0) W[l] = 1 } ($2 in W) { print $1 " " $2 }' "$T/mi.$_oc"
-  while IFS= read -r _r; do awk -F'\t' -v r="$_r" '$1 == r { f = 1 } END { exit !f }' "$T/rows" || echo "retired $_r"; done < "$T/mr"
-  _q0=$(qat "$1" "$_oc") || die "#$1's writing at its own commit $_oc could not be made"
-  _q1=$(qat "$1" "$AT") || die "#$1's writing at $AT could not be made"
-  [ "$_q0" = "$_q1" ] || echo 'writing -'; }
-# qat <n> <commit>: the hash of today's writing of open ticket n with every quote read at <commit> (GM-3 U4), in a subshell of its
-# own scratch folder, so the caller's loaded files stand
-qat() { ( T=$T/qat.$1.$2; mkdir -p "$T"; VID_WRITER_AT=$2; QAT=1; load; EXP=$(awk '$1 == "export" { v = $2 } END { print v }' "$T/lg")
-  NOTELL=1; : > "$T/tell"; amendset "$1" > /dev/null; ticket "$T/q.md"; qhash "$T/q.md" ); }
+  while IFS= read -r _r; do awk -F'\t' -v r="$_r" '$1 == r { f = 1 } END { exit !f }' "$T/rows" || echo "retired $_r"; done < "$T/mr"; }
 # why_: due --why's GM M5 lines (GM-4 F7), after due's own: each open ticket's mowed lines, `why <n> <kind> <row>`, then
 # `followup <step> <rows,>` for each started step whose newest step ticket is closed and that mfollow owes rows
 why_() { manual || return 0
@@ -864,9 +867,18 @@ rowchg() { _m=$(sed -n 1p "$T/re.meta"); [ "$(fset "$_m" rows)" = "$(fset "$2" r
 tkq() { awk -v n="$1" '($1 == "published" || $1 == "amended" || $1 == "noted") && $2 == n { l = $0 } END { print l }' "$T/lg"; }
 # due: what the round owes (R7, R9); R2 (0.26.10.28.6): a fix ticket whose every row is a known limit, with no pull request
 # naming it, `withdraw <n> limits=<rows>`; with one, nothing, so it merges
+# BL-B1 R6 (F-54): with DUEL set (handovers or fresh limited to named tickets), due computes the open tickets of $T/duen alone and
+# none of its new lines; duen prints the open tickets it computes
+duen() { if [ -n "${DUEL:-}" ]; then opn | grep -xF -f "$T/duen" || :; else opn; fi; }
+# dueset <n>…: $T/duen, the open tickets an amendment of those named computes: each named one open, and each open ticket holding a
+# row one of them gains (whose handover is logged before they are written); DUEL set. For the named tickets the lines equal due's
+dueset() { EXP=$(awk '$1 == "export" { v = $2 } END { print v }' "$T/lg"); opn > "$T/dso"; : > "$T/duen"; : > "$T/gain"
+  for _n; do grep -qx "$_n" "$T/dso" || continue; echo "$_n" >> "$T/duen"; ( NOTELL=1; amendset "$_n" ) > /dev/null 2>&1 || continue
+    fld "$(tk "$_n")" rows | tr , '\n' > "$T/dsr"; grep -vxF -f "$T/dsr" "$T/ids" >> "$T/gain" || :; done
+  if [ -s "$T/gain" ]; then for _m in $(cat "$T/dso"); do grep -qx "$_m" "$T/duen" && continue; ! fld "$(tk "$_m")" rows | tr , '\n' | grep -qxF -f "$T/gain" || echo "$_m" >> "$T/duen"; done; fi; DUEL=1; }
 due() {
   EXP=$(awk '$1 == "export" { v = $2 } END { print v }' "$T/lg"); : > "$T/due"; : > "$T/ho"
-  for n in $(opn); do L=$(tk "$n"); k=$(fld "$L" kind); s=$(fld "$L" step)
+  for n in $(duen); do L=$(tk "$n"); k=$(fld "$L" kind); s=$(fld "$L" step)
     # GM-3 U4: in GitHub manual a ticket whose tests are all retired stays, amended: never withdrawn for it
     _ar=''; if manual; then _ar=1; for _r in $(fld "$L" rows | tr , ' '); do [ "$_r" = - ] && continue; ! awk -F'\t' -v r="$_r" '$1 == r { f = 1 } END { exit !f }' "$T/rows" || _ar=''; done
       [ -n "$(fld "$L" rows | tr -d ',-')$(fld "$L" retired)" ] || _ar=''; fi
@@ -880,7 +892,7 @@ due() {
     if [ "$rc" = 4 ]; then x=$(paste -sd , "$T/ids0"); if prn "$n"; then grep -qx "told $n limits=$x at=.*" "$T/lg" || echo "tell $n limits=$x"; else echo "withdraw $n limits=$x"; fi
     elif [ "$rc" = 3 ]; then wd "$n" "$s"
     # GM-2 T5, T6: in GitHub manual an amendment is owed only when the plan's rows differ from the log line's; never a withdrawal for size
-    # GM-3 U4: and when, since its own commit, mowed names a row reset, reached or retired, or its writing differs
+    # GM-3 U4: and when, since its own commit, mowed names a row reset, reached or retired (BL-B1 R4: never for quoted text alone)
     elif manual; then if [ "$rc" = 0 ] && { [ "$(sort -u "$T/ids")" != "$(fld "$L" rows | tr , '\n' | grep -v '^-*$' | sort -u)" ] || [ -n "$(mowed "$n" "$L")" ]; }; then
         if fld "$L" rows | tr , '\n' | grep -v '^-*$' | grep -qvxF -f "$T/ids"; then echo "2 amend $n"; printf '%s\ta\t%s\n' "$n" "$(fld "$L" rows | tr , '\n' | grep -v '^-*$' | grep -vxF -f "$T/ids" | paste -sd , -)" >> "$T/ho"; else echo "3 amend $n"; fi; fi
     # 0.26.10.29.2 (R11): a step or skeleton ticket that lost more than half of the rows it held at its last writing is withdrawn, not
@@ -894,6 +906,7 @@ due() {
   # 0.26.10.29.2 (R3): $T/ho, the handovers these lines will make, `<n> TAB w|a TAB <rows>` (a withdrawal's every row, an
   # amendment's lost rows), for `handovers`: github.sh tw-handovers logs them before any ticket is written, so their order never matters
   { grep '^withdraw ' "$T/dt" || true; } | grep -v ' limits=\| retired=' | while read -r _w n _x; do printf '%s\tw\t%s\n' "$n" "$(fld "$(tk "$n")" rows)" >> "$T/ho"; done
+  [ -z "${DUEL:-}" ] || return 0   # BL-B1 R6: limited, the named tickets' lines alone
   awk -F'\t' '{ print $1 "\t" $6 }' "$T/steps" | while IFS='	' read -r s kd; do started "$s" || continue
     if ! awk "$KV"' $1 == "published" && kv("step") == s && kv("kind") ~ /^(step|skeleton)$/ { f = 1 } END { exit !f }' s="$s" "$(lgof "$s")"; then
       if [ "$kd" = skeleton ]; then echo 'new skeleton'; else echo "new step $s"; fi
@@ -946,6 +959,8 @@ fresh() {
   if [ "$(fld "$M" kind)" = note ]; then [ "$2" = "$(fld "$M" ticket)" ] || echo "the ticket work moved: $1 was written as the note of #$(fld "$M" ticket), not posted as one"
   elif [ "$NB" != pending ]; then w="amend $NB"; [ "$2" = "$NB" ] || echo "the ticket work moved: $1 was written as the amendment of #$NB, not posted as one"
   elif [ -n "$2" ]; then echo "the ticket work moved: $1 was written as a new ticket, not the amendment of #$2"; fi
+  # BL-B1 R6 (F-54): the work of ticket <n> read by due of that ticket alone
+  if [ -n "$2" ]; then printf '%s\n' "$2" > "$T/duen"; DUEL=1; fi
   ( due ) > "$T/dn" 2>&1 || true; grep -qxF "$w" "$T/dn" || { case $w in amend\ *) grep -qxF "note ${w#amend }" "$T/dn" ;; *) false ;; esac; } || echo "the ticket work moved: $1 was written for '$w', which the round no longer owes (due: $(paste -sd ';' "$T/dn" | sed 's/^$/nothing/'))"; }
 # FP-P3 R7.1: inputs <step> [--hash], the readiness pass's material for a step started or not, read as a ticket of it reads it: the
 # step's line, its rows' inventory lines (the plan's rows of the step less known limits, as a step ticket holds them), the requirements
@@ -989,7 +1004,8 @@ case "$CMD" in
   topup) for _v in "${1:-x}" "${2:-x}"; do case $_v in *[!0-9]*) die 'usage — sh checks/writer.sh topup <added> <tests>' ;; esac; done   # GM-2 T6: the size flag, one rule
     if [ "$1" -gt 5 ]; then echo "$1 added, more than 5"; elif [ $(($1 * 5)) -gt "$2" ]; then echo "$1 added to $2, more than a fifth"; fi ;;
   where) load; where_ "${1:-}" ;;   # 0.26.10.29.2 (R3, R11)
-  handovers) load; due > /dev/null; cat "$T/ho" ;;   # 0.26.10.29.2 (R3)
+  handovers) for _a; do case $_a in ''|*[!0-9]*) die 'usage — sh checks/writer.sh handovers [<n>…]' ;; esac; done
+    load; [ $# -eq 0 ] || dueset "$@"; due > /dev/null; cat "$T/ho" ;;   # 0.26.10.29.2 (R3); BL-B1 R6: of the tickets named alone
   cause) load; EXP=$(awk '$1 == "export" { v = $2 } END { print v }' "$T/lg"); : > "$T/tell"; ( amendset "${1:-}" ) > /dev/null 2>&1 || true; grep '^Cause: ' "$T/tell" || true ;;   # 0.26.10.29.2 (R11): an amendment's causes, for a withdrawal no plan change made
   name) load; NS=${1:-}; NI=${2:-}; [ -n "$NS" ] && [ -n "$NI" ] || die 'usage — sh checks/writer.sh name <step> <D-id,…>'   # 0.26.10.29.5 (DP-1 R5)
     awk -F'\t' -v s="$NS" '$1 == s { f = 1 } END { exit !f }' "$T/steps" || ref "$NS is no step of the recorded plan $PH"

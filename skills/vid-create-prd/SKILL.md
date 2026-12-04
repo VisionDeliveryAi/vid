@@ -189,7 +189,7 @@ sitting's order (0.26.10.29.6, S1; § The court gate, "Every pause"):
    `${CLAUDE_PLUGIN_ROOT}/skills/vid-create-prd/scorecard-reader.md` as
    its whole brief, the candidates file, and PRD.md. It writes its lines
    to `.vid/scorecard-reader.txt` and spawns nothing.
-   Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running.
+   Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
    If it cannot read
    its input whole, say so and show the counted half alone; never split
    it. **The scorecard waits for its reader** (0.26.10.29.3 phase 2, R7):
@@ -1063,7 +1063,7 @@ ViD repairs nothing it says, and it stays one round, no loop.
   pass file and every input as a path, never their contents (an input
   that is not yet a file, such as a re-read round's rows, is written to
   a file beside the brief and named).
-  Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running.
+  Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
   Start the fresh agent on that
   brief and, in the same message, in the background:
 

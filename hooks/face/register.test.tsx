@@ -9,8 +9,8 @@ import { CONSOLE_DATA, DESIGN_DECISION, DESIGN_FORM, consoleAtSize, DRAFT, DRAFT
 // prompt. Every test names the requirement it proves.
 
 const ROOT = '/project'
-type World = { clock?: boolean; standing?: string; sitting?: string; run?: string; list?: string; setup?: string; console?: string; prd?: boolean; panes?: { id: string; title: string }[]; session?: string; surfaces?: string[]; version?: string; vid?: boolean; drop?: string; unfilled?: boolean }
-type Log = { submits: string[]; asUser: boolean[]; fills: string[]; modes: string[]; opens: any[]; writes: { path: string; text: string }[]; files: Record<string, string>; notices: string[] }
+type World = { clock?: boolean; standing?: string; sitting?: string; run?: string; list?: string; setup?: string; console?: string; vconsole?: string; prd?: boolean; panes?: { id: string; title: string }[]; session?: string; surfaces?: string[]; version?: string; vid?: boolean; drop?: string; unfilled?: boolean }
+type Log = { vid: boolean; submits: string[]; asUser: boolean[]; fills: string[]; modes: string[]; opens: any[]; writes: { path: string; text: string }[]; files: Record<string, string>; notices: string[] }
 
 function world(on: any, w: World, log: Log) {
   const files = log.files
@@ -22,13 +22,16 @@ function world(on: any, w: World, log: Log) {
   if (w.setup !== undefined) files[`${ROOT}/.vid/plan/setup`] = w.setup
   // EW-6: the console's file, in a watch folder
   if (w.console !== undefined) files[`${ROOT}/.vid-watch/console.json`] = w.console
+  // BL-B5: ViD's console's file, in a ViD project
+  if (w.vconsole !== undefined) files[`${ROOT}/.vid/face/console.json`] = w.vconsole
   if (w.prd) files[`${ROOT}/PRD.md`] = '# A product\n'
-  const vid = w.vid !== false
+  // BL-B5: a test may make the folder no ViD project once started, to draw the DevAgent console from the same world
+  log.vid = w.vid !== false
   on('session.root', () => ({ value: ROOT }))
   on('session.id', () => ({ value: sess }))
   on('session.surfaces', () => ({ value: w.surfaces ?? ['desktop'] }))
   on('session.version', () => ({ value: { version: w.version ?? '2.1.321', base: w.version ?? '2.1.321' } }))
-  on('fs.exists', (_: any, e: any) => ({ value: e.path in files || (vid && e.path === `${ROOT}/.vid`) }))
+  on('fs.exists', (_: any, e: any) => ({ value: e.path in files || (log.vid && e.path === `${ROOT}/.vid`) }))
   on('fs.read', (_: any, e: any) => (e.path in files ? { value: files[e.path] } : { error: 'ENOENT' }))
   on('fs.write', (_: any, e: any) => {
     files[e.path] = e.text
@@ -77,7 +80,7 @@ const PANE = (surface: 'desktop' | 'terminal' | 'vscode' | 'mobile', columns = 6
     props: { title: 'ViD', isFocused: false, bodyColumns: columns, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} },
   }) as const
 
-const newLog = (): Log => ({ submits: [], asUser: [], fills: [], modes: [], opens: [], writes: [], files: {}, notices: [] })
+const newLog = (): Log => ({ vid: true, submits: [], asUser: [], fills: [], modes: [], opens: [], writes: [], files: {}, notices: [] })
 
 async function start($: any, on: any, w: World, store: Record<string, unknown> = {}) {
   const log = newLog()
@@ -3066,4 +3069,467 @@ test('FP-P1 F-34 a list written before the asks (no such keys) reads as none and
   expect(d.has('Asked of ViD on GitHub')).toBe(false)
   expect(d.all.some(t => /undefined|NaN/.test(t))).toBe(false)
   await ui.unmount()
+})
+
+// ---- BL-B5: ViD's console in GitHub auto: the DevAgent console's own drawing, fed from ViD's records -------------------------------
+const VFIND = [
+  '# ViD: what waits on the owner',
+  '',
+  'Rows, by each one’s newest decision: 1 held.',
+  '',
+  '## Held',
+  '',
+  '### ROW-004',
+  '',
+  '- step-3, at a1b2c3: evidence missing',
+  '  - the nested record line',
+  '',
+  '## Findings',
+  '',
+  '| Severity | Tag | Finding |',
+  '|---|---|---|',
+  '| high | ROW-004 | the **bold run** and [the link words](https://example.invalid/x) |',
+  '',
+].join('\n')
+// the cards as checks/next-page.sh console writes them from ViD's records: the fields a record gives, the others left out (empty)
+const VCARDS = [
+  { id: 'ac#41', family: 'A', what: '#41 at a1b2c3d4e5f6: ticket: #40 · S2.1 · the inbox', who: 'ViD (vid: decision at a1b2c3d4e5f6)', why: 'ROW-003 held: evidence missing; ROW-004 accepted', when: '2026-12-02T09:00:00Z', module: '', moved: '' },
+  { id: 'P-0007', family: 'B', what: 'the inbox step split in two', who: 'ViD (a re-plan: split)', why: 'trigger: a step too large · evidence: 14 rows', when: '2026-12-01T10:00:00Z', module: '', moved: '' },
+  { id: 'ROW-003 ruling 1', family: 'O', what: 'ROW-003 accepted', who: 'the owner (a held row’s ruling)', why: 'accept it, its tests pass', when: '2026-11-30T10:00:00Z', module: '', moved: '' },
+  { id: 'own Q2', family: 'O', what: 'How long does a loan last?', who: 'waiting on the owner', why: '', when: '', module: '', moved: '' },
+  { id: 'D-001', family: 'P', what: 'Amounts are kept in whole cents.', who: 'the spec (DECISIONS.md)', why: 'no rounding drift', when: '', module: 'ledger', moved: '' },
+  { id: 'D-002', family: 'B', what: 'The inbox reads the queue in pages of 50.', who: 'the dev side', why: '', when: '', module: 'inbox', moved: 'replaced by D-003' },
+]
+const VID_FILE = (fn: (f: any) => void = () => undefined): string =>
+  edited(
+    JSON.stringify({
+      format: 1, kind: 'vid', written: '2026-12-03T06:10:00Z', title: 'Lending desk',
+      mode: 'auto', name: '', login: '', lanes: [], keeps: '', project: 'Lending desk', stage: '', about: '', projectRight: true,
+      notes: { saved: '', behind: false, why: '' }, counts: { held: 0, open: 0, merged: 0, mergedOf: 0, agents: 0, runs: 0, testMinutes: 0, questions: 0, answered: 0, lost: 0, newForYou: 0 },
+      now: [], next: [], tickets: [], agents: [], runs: [], log: [], logMore: 0, questions: [], questionsMore: 0, standIns: [], hours: 0, form: null, cards: VCARDS,
+      board: JSON.parse(JSON.stringify(CONSOLE_DATA.board)), boardWhy: '',
+      findings: { md: VFIND, path: '/project/.vid/decide/queue.html' },
+      replans: [
+        { at: '2026-12-02T10:00:00Z', what: 'split', why: 'the inbox step split in two' },
+        { at: '2026-12-01T10:00:00Z', what: 'rows', why: 'two rows moved to stage 3' },
+      ],
+      stages: [
+        { n: 2, name: 'Applications', candidate: 2, md: '# Stage 2, closed\n\nThe summary of stage two.\n', path: '/project/.vid/decide/stage/2/2/summary.md' },
+        { n: 1, name: 'Signing in', candidate: 1, md: '# Stage 1, closed\n\nThe summary of stage one.\n', path: '/project/.vid/decide/stage/1/1/summary.md' },
+      ],
+      completion: { md: '# The completion report\n\n## 2. Completion\n\nComplete: every condition holds.\n', outcome: 'met', path: '/project/.vid/decide/completion.md' },
+    }),
+    fn,
+  )
+// the DevAgents registered with the project, in the registry's order: one whose console has not reached ViD, one with its own
+const VDEVS = [
+  { name: 't', file: null, why: 'its console is written only in its engineer’s watch folder' },
+  { name: 's', file: JSON.parse(JSON.stringify(CONSOLE_DATA)), why: '' },
+]
+// the same file as a DevAgent's: no kind, so none of ViD's own
+const AS_DEVAGENT = (fn: (f: any) => void = () => undefined) => VID_FILE(f => { delete f.kind; fn(f) })
+const AUTO = SETUP('manual', 'auto')
+const vidWorld = (fn?: (f: any) => void, w: World = {}): World => ({ setup: AUTO, vconsole: VID_FILE(fn), ...w })
+const VBAR = 'ViD · ViD console · Lending desk'
+const vpress = async ($: any, ...keys: string[]) => {
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  for (const key of keys) await ui.press({ key })
+  await ui.unmount()
+}
+
+test('BL-B5 in GitHub auto with its file the console opens by itself once a conversation, titled ViD · the title', async ($, on) => {
+  const log = await start($, on, vidWorld())
+  expect(log.opens.map(o => o.title)).toEqual(['ViD · Lending desk'])
+  expect(log.opens[0].focus).toBeUndefined()
+  await $.tool.call({ tool: 'Bash', input: {} } as any).catch(() => undefined)
+  await $.turn.complete({ answer: 'done', stop: 'stop' } as any).catch(() => undefined)
+  expect(log.opens).toHaveLength(1)
+  expect((await seen($)).all.includes(VBAR)).toBe(true)
+  expect([log.submits, log.fills, log.writes]).toEqual([[], [], []])
+})
+
+test('BL-B5 the console does not open by itself outside the desktop app', async ($, on) => {
+  const log = await start($, on, vidWorld(undefined, { surfaces: ['terminal'] }))
+  expect(log.opens).toHaveLength(0)
+})
+
+const noVid = async ($: any) => {
+  expect((await seen($)).has('ViD console')).toBe(false)
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  expect((await keysOf(ui, 'Button')).some(k => k.startsWith('tab-'))).toBe(false)
+  await ui.unmount()
+}
+
+test('BL-B5 in GitHub manual with a file present there is no console: the owner’s panel opens as today', async ($, on) => {
+  const log = await start($, on, { standing: withBacklog(WORKING_STANDING), run: STOPPED, list: LIST(), setup: SETUP('auto', 'manual'), vconsole: VID_FILE() })
+  expect(log.opens.map(o => o.title)).toEqual(['ViD'])
+  await noVid($)
+  const ui = await $.ui.mount(PANE('desktop'))
+  expect(await texts(ui)).toContain('1 My to do')
+  await ui.unmount()
+})
+
+test('BL-B5 with no github-mode answer, or none written, there is no console', async ($, on) => {
+  const log = await start($, on, { vconsole: VID_FILE(), setup: SETUP() })
+  expect(log.opens).toHaveLength(0)
+  await noVid($)
+  log.files[`${ROOT}/.vid/plan/setup`] = 'setup-answered key=github-mode value="the toy" words="x" at=2026-11-19T09:00:00Z\n'
+  await reread($)
+  await noVid($)
+})
+
+test('BL-B5 in GitHub auto with no file nothing of it shows, and /vid-panel draws the owner’s list', async ($, on) => {
+  const log = await start($, on, { standing: withBacklog(WORKING_STANDING), run: STOPPED, list: LIST(), setup: AUTO })
+  expect(log.opens).toHaveLength(0)
+  await reread($)
+  expect(log.opens.map(o => o.title)).toEqual(['ViD'])
+  await noVid($)
+  const ui = await $.ui.mount(PANE('desktop'))
+  expect(await texts(ui)).toContain('1 My to do')
+  await ui.unmount()
+})
+
+test('BL-B5 a sitting that waits in GitHub auto draws the owner’s panel; once answered, the console again', async ($, on) => {
+  const log = await start($, on, vidWorld(undefined, { standing: withBacklog(INTERVIEW_STANDING), sitting: INTERVIEW, run: RUNNING }))
+  expect(log.opens.map(o => o.title)).toEqual(['Your questions are ready'])
+  await noVid($)
+  log.files[`${ROOT}/.vid/face/sitting.json`] = edited(INTERVIEW, s => { s.state = 'ended'; s.ended = '2026-11-16T01:00:00Z' })
+  await reread($)
+  expect((await seen($)).all.includes(VBAR)).toBe(true)
+  expect(log.opens[log.opens.length - 1].title).toBe('ViD · Lending desk')
+})
+
+test('BL-B5 /vid-panel in GitHub auto opens the console', async ($, on) => {
+  const log = await start($, on, vidWorld(undefined, { surfaces: ['desktop'] }))
+  const r = await reread($)
+  expect(JSON.stringify(r)).toContain('panel opened')
+  expect(log.opens.map(o => o.title)).toEqual(['ViD · Lending desk', 'ViD · Lending desk'])
+  expect((await seen($)).all.includes(VBAR)).toBe(true)
+})
+
+test('BL-B5 a folder that is no ViD project, with the DevAgent console’s file, still draws the DevAgent console', async ($, on) => {
+  const log = await start($, on, watching(undefined, { vconsole: VID_FILE(), setup: AUTO }))
+  expect(log.opens.map(o => o.title)).toEqual(['DevAgent s'])
+  expect((await seen($)).all.includes(BAR)).toBe(true)
+  expect((await seen($)).has('ViD console')).toBe(false)
+})
+
+test('BL-B5 its tabs: Project, Decisions, Findings and summaries, then DevAgents while the file has any; no Today; Project first', async ($, on) => {
+  const log = await start($, on, vidWorld())
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  const tabs = ['tab-project', 'tab-decisions', 'tab-records']
+  expect((await keysOf(ui, 'Button')).filter(k => k.startsWith('tab-'))).toEqual(tabs)
+  // it opens on Project: the stage cards drawn, no decision's row
+  expect([(await seen($)).has('Findings and summaries'), (await keysOf(ui, 'Button')).some(k => k.startsWith('row-'))]).toEqual([true, false])
+  for (const k of ['tab-decisions', 'tab-records', 'tab-project']) {
+    await ui.press({ key: k })
+    expect((await keysOf(ui, 'Button')).filter(x => x.startsWith('tab-'))).toEqual(tabs)
+  }
+  await ui.unmount()
+  expect([log.submits, log.fills, log.writes]).toEqual([[], [], []])
+  // with DevAgents registered, one tab for them, last
+  log.files[`${ROOT}/.vid/face/console.json`] = VID_FILE(f => (f.devagents = VDEVS))
+  await reread($)
+  let u = await $.ui.mount(PANE('desktop', 120))
+  expect((await keysOf(u, 'Button')).filter(k => k.startsWith('tab-'))).toEqual([...tabs, 'tab-devagents'])
+  await u.unmount()
+  // with no project right, no Project tab, as the DevAgent console's: it opens on Decisions
+  log.files[`${ROOT}/.vid/face/console.json`] = VID_FILE(f => (f.projectRight = false))
+  await reread($)
+  u = await $.ui.mount(PANE('desktop', 120))
+  expect([(await keysOf(u, 'Button')).filter(k => k.startsWith('tab-')), (await keysOf(u, 'Button')).some(k => k.startsWith('row-'))]).toEqual([['tab-decisions', 'tab-records'], true])
+  await u.unmount()
+})
+
+test('BL-B5 Decisions: every card of the file, at All lanes, with no This DevAgent and no DevAgent’s scope line', async ($, on) => {
+  await start($, on, vidWorld())
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await ui.press({ key: 'tab-decisions' })
+  const keys = await keysOf(ui, 'Button')
+  await ui.unmount()
+  expect([keys.includes('preset-mine'), keys.includes('preset-all')]).toEqual([false, true])
+  const s = await seen($)
+  for (const k of VCARDS) for (const t of [k.id, k.what]) expect([t, s.has(t)]).toEqual([t, true])
+  expect([s.has('This DevAgent'), s.has('DevAgent · lanes'), s.has('its tickets, plus what reaches every lane')]).toEqual([false, false, false])
+})
+
+// the coordinator's ruling (3 Dec): an engineer's checks of a DevAgent's work are the DevAgent's alone, and no ViD skill reads their lines
+const WATCH_PRESSES = /(^|-)(fine|doubt|ask|probe|raise|decide|clear|unchecked|new|mine)$|^tick-/
+const WATCH_WORDS = ['This DevAgent', 'Not checked', 'Doubts open', 'New since I last checked', 'Log fine', 'Log doubt', 'selected', 'Fine and Doubt', 'Raise a finding', 'A note, or a question']
+test('BL-B5 no press that sends a watch line and no preset of an engineer’s checks: in Decisions and on a decision opened', async ($, on) => {
+  const log = await start($, on, vidWorld())
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await ui.press({ key: 'tab-decisions' })
+  const list = await keysOf(ui, 'Button')
+  const listSeen = await seen($)
+  await openCard(ui, 'ac#41')
+  const page = await keysOf(ui, 'Button')
+  const inputs = (await ui.findAll({ type: 'Input' })).length
+  await ui.unmount()
+  const s = await seen($)
+  for (const t of ['ac#41', VCARDS[0].what, VCARDS[0].who, VCARDS[0].why]) expect([t, s.has(t)]).toEqual([t, true])
+  expect([list.filter(k => WATCH_PRESSES.test(k)), list.filter(k => k.startsWith('preset-')), WATCH_WORDS.filter(t => listSeen.has(t))]).toEqual([[], ['preset-all'], []])
+  expect([page.filter(k => WATCH_PRESSES.test(k)), inputs, WATCH_WORDS.filter(t => s.has(t)), s.joined.includes('Decide')]).toEqual([[], 0, [], false])
+  expect([log.submits, log.fills, log.writes]).toEqual([[], [], []])
+})
+
+// the same drawing: ViD's console and a DevAgent's, given the same file, draw the same pictures but for the bar, the tabs, the DevAgent's
+// scope line and its own preset; the DevAgent console read from its own folder once the folder is no ViD project
+// (in order and one for one, each drawing's pictures but those named as its own: the same sources, the same
+// count, in the same order; 'same' or where the first differs)
+// a skip reads a picture's words, its source and the words of the picture before it
+type Skip = (alt: string, source: string, prev: string) => boolean
+const sameAsDevAgent = async ($: any, on: any, vidKeys: string[], devKeys: string[], vskip: Skip, dskip: Skip, vfn?: (f: any) => void, dfile = AS_DEVAGENT()) => {
+  const log = await start($, on, vidWorld(vfn, { console: dfile }))
+  await vpress($, ...vidKeys)
+  const vid = await Promise.all([120, 56].map(async cols => picsOf(await treeOf($, cols))))
+  log.vid = false
+  await reread($)
+  await vpress($, ...devKeys)
+  const dev = await Promise.all([120, 56].map(async cols => picsOf(await treeOf($, cols))))
+  expect((await seen($)).all.some(t => t.startsWith('ViD · DevAgent console'))).toBe(true)
+  return [0, 1].map(i => {
+    const v = vid[i].filter((p, k, a) => !vskip(p.alt, p.source, a[k - 1]?.alt ?? '')), w = dev[i].filter((p, k, a) => !dskip(p.alt, p.source, a[k - 1]?.alt ?? ''))
+    const at = Array.from({ length: Math.max(v.length, w.length) }, (_, k) => k).find(k => v[k]?.source !== w[k]?.source)
+    if (at === undefined) return v.length > 3 ? 'same' : `only ${v.length} pictures`
+    return `${[120, 56][i]} columns, picture ${at + 1} of ${v.length} and ${w.length}: ${(v[at]?.alt ?? 'none').slice(0, 50)} | ${(w[at]?.alt ?? 'none').slice(0, 50)}`
+  })
+}
+const TABPICS = /^(Decisions|Project|Findings and summaries|DevAgent|Today)\b/
+
+test('BL-B5 Project: the DevAgent console’s Project view itself, picture for picture, from the same board', async ($, on) => {
+  const d = await sameAsDevAgent($, on, ['tab-project'], ['tab-project'], a => a.startsWith('ViD · ViD console') || TABPICS.test(a), a => a.startsWith('ViD · DevAgent console') || TABPICS.test(a))
+  expect(JSON.stringify(d)).toBe(JSON.stringify(['same', 'same']))
+})
+
+test('BL-B5 DevAgents: a chip for each registered DevAgent in the registry’s order; the first with a console chosen; one with none says so', async ($, on) => {
+  const log = await start($, on, vidWorld(f => (f.devagents = VDEVS)))
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await ui.press({ key: 'tab-devagents' })
+  expect((await keysOf(ui, 'Button')).filter(k => k.startsWith('da-'))).toEqual(['da-t', 'da-s'])
+  let s = await seen($)
+  expect([s.has('lanes notify and jobs'), s.has('has sent no console to ViD yet')]).toEqual([true, false])
+  await ui.press({ key: 'da-t' })
+  s = await seen($)
+  expect([s.has('DevAgent t has sent no console to ViD yet: its console is written only in its engineer’s watch folder.'), s.has('lanes notify and jobs')]).toEqual([true, false])
+  await ui.press({ key: 'da-s' })
+  expect((await seen($)).has('lanes notify and jobs')).toBe(true)
+  await ui.unmount()
+  expect([log.submits, log.fills, log.writes]).toEqual([[], [], []])
+  // none with a console: the first, and its line
+  log.files[`${ROOT}/.vid/face/console.json`] = VID_FILE(f => (f.devagents = [VDEVS[0]]))
+  await reread($)
+  expect((await seen($)).has('DevAgent t has sent no console to ViD yet')).toBe(true)
+})
+
+test('BL-B5 DevAgents: the chosen DevAgent drawn picture for picture as its own console’s DevAgent view, but the New for you tile', async ($, on) => {
+  // the tabs and the chips by their exact words, so the view's own head (DevAgent s · lanes …) is never left out; a picture of no words
+  // (a rule) left out of both
+  const VTAB = ['', 'Project', 'Decisions', 'Findings and summaries', 'DevAgents', 'DevAgent s', 'DevAgent t'], DTAB = ['', 'DevAgent s', 'Today', 'Decisions', 'Project']
+  const d = await sameAsDevAgent($, on, ['tab-devagents', 'da-s'], [], a => VTAB.includes(a) || a.startsWith('ViD · ViD console'), a => DTAB.includes(a) || a.startsWith('ViD · DevAgent console') || a.startsWith('New for you'), f => (f.devagents = VDEVS), CONS())
+  expect(JSON.stringify(d)).toBe(JSON.stringify(['same', 'same']))
+})
+
+test('BL-B5 Decisions: the DevAgent console’s Decisions view at All lanes, picture for picture, but its scope line and what logs checks', async ($, on) => {
+  // but for what logs an engineer's checks, the DevAgent's alone: its presets, each row's tick and the bulk bar (its last piece, of no
+  // words, after Clear); the ticks' column stays on both sides, empty in ViD's (a picture of no words, 30 wide), so it is left out of
+  // both; every other picture of no words, each row's separator among them, counted in order
+  const DEV_ONLY = /^(This DevAgent|Not checked|Doubts open|New since I last checked|DevAgent · lanes|[☐☑]|\d+ selected|Log fine|Log doubt|Clear)/
+  const gutter = (a: string, src: string) => a === '' && /^<svg [^>]*width="3[02]" /.test(src)
+  const d = await sameAsDevAgent($, on, ['tab-decisions'], ['tab-decisions', 'preset-all'], (a, src) => gutter(a, src) || a.startsWith('ViD · ViD console') || TABPICS.test(a), (a, _src, prev) => (a === '' && prev === 'Clear') || a.startsWith('ViD · DevAgent console') || TABPICS.test(a) || DEV_ONLY.test(a))
+  expect(JSON.stringify(d)).toBe(JSON.stringify(['same', 'same']))
+})
+
+test('BL-B5 Findings and summaries: what waits on the owner, the completion report with its outcome, each stage’s summary, each with its path', async ($, on) => {
+  const log = await start($, on, vidWorld())
+  await vpress($, 'tab-records')
+  // a section's head is drawn in capitals, as every head of this console's: read without case
+  const low = async () => {
+    const j = (await seen($)).joined.toLowerCase()
+    return { has: (t: string) => j.includes(t.toLowerCase()), at: (t: string) => j.indexOf(t.toLowerCase()) }
+  }
+  let s = await low()
+  for (const t of ['What waits on the owner', '/project/.vid/decide/queue.html', 'ROW-004', 'The completion report', 'met', '/project/.vid/decide/completion.md', 'Complete: every condition holds.', 'Stage 2 · Applications · candidate 2', 'The summary of stage two.', '/project/.vid/decide/stage/2/2/summary.md', 'Stage 1 · Signing in · candidate 1', 'The summary of stage one.']) expect([t, s.has(t)]).toEqual([t, true])
+  expect([s.at('What waits on the owner') < s.at('The completion report'), s.at('The completion report') < s.at('Stage 2 · Applications · candidate 2'), s.at('Stage 2 · Applications · candidate 2') < s.at('Stage 1 · Signing in · candidate 1')]).toEqual([true, true, true])
+  log.files[`${ROOT}/.vid/face/console.json`] = VID_FILE(f => { f.completion.outcome = 'unmet 3'; f.stages[0].name = '' })
+  await reread($)
+  s = await low()
+  expect([s.has('unmet 3'), s.has('Stage 2 · candidate 2')]).toEqual([true, true])
+  log.files[`${ROOT}/.vid/face/console.json`] = VID_FILE(f => { f.findings = null; f.stages = []; f.completion = null })
+  await reread($)
+  expect((await seen($)).has('Nothing waits on the owner, and no stage has closed yet.')).toBe(true)
+  expect([log.submits, log.fills, log.writes]).toEqual([[], [], []])
+})
+
+test('BL-B5 a file that cannot be read, of another format, or not of kind vid, is said in one line', async ($, on) => {
+  const log = await start($, on, vidWorld(undefined, { vconsole: '{"format":1,' }))
+  expect((await seen($)).all.includes('The console’s file could not be read.')).toBe(true)
+  log.files[`${ROOT}/.vid/face/console.json`] = VID_FILE(f => (f.format = 2))
+  await reread($)
+  expect((await seen($)).all.includes('The console’s file is of format 2; this panel reads format 1.')).toBe(true)
+  log.files[`${ROOT}/.vid/face/console.json`] = AS_DEVAGENT()
+  await reread($)
+  const s = await seen($)
+  expect([s.all.includes('ViD’s console file is not of kind vid.'), s.all.includes('ViD · ViD console')]).toEqual([true, true])
+})
+
+// at real-data size: each view within what the app draws (APP_DRAWS), and each picture within what it draws of one
+const W60 = (i: number, what: string) => `${what} ${i}: words of the size a real record carries, a sentence long and then some more of it`
+const nest6 = (k: number) => Array.from({ length: 6 }, (_, d) => `${'  '.repeat(d)}- ${W60(k * 10 + d, 'Nested')}`)
+const VID_AT_SIZE = (): string => {
+  const big = consoleAtSize()
+  const held = Array.from({ length: 40 }, (_, i) => [`### ROW-${100 + i}`, '', `- step-${i}, at a1b2c3: ${W60(i, 'evidence missing')}`, `- step-${i}, at d4e5f6: ${W60(i, 'answered')}`, ...nest6(i), ''].join('\n'))
+  const finds = Array.from({ length: 300 }, (_, i) => `| ${['high', 'medium', 'low'][i % 3]} | ROW-${i} | ${W60(i, 'A finding')} |`)
+  const findings = ['# ViD: what waits on the owner', '', '## Held', '', ...held, '', '## Findings', '', '| Severity | Tag | Finding |', '|---|---|---|', ...finds, ''].join('\n')
+  const summary = (n: number) => [`# Stage ${n}`, '', ...Array.from({ length: 52 }, (_, i) => (i % 9 === 0 ? `## Part ${i}` : `- ${W60(i, 'Summary line')}`)), ...nest6(n), ''].join('\n')
+  const report = ['# The completion report', '', ...Array.from({ length: 192 }, (_, i) => (i % 20 === 0 ? `## ${i / 20 + 1}. Part` : `- ${W60(i, 'Report line')}`)), ''].join('\n')
+  const cards = Array.from({ length: 450 }, (_, i) => ({ id: `ROW-${i}`, family: 'AAAAOBP'[i % 7], what: W60(i, 'A decision'), who: 'ViD (its newest decision on the row)', why: W60(i, 'Why'), when: `2026-11-${String(30 - (i % 28)).padStart(2, '0')}T10:00:00Z`, module: '', moved: '' }))
+  return VID_FILE(f => {
+    f.board = big.board
+    f.cards = cards
+    f.findings = { md: findings, path: '/project/.vid/decide/queue.html' }
+    f.stages = Array.from({ length: 9 }, (_, i) => ({ n: 8 - i, name: W60(8 - i, 'Stage'), candidate: 1, md: summary(8 - i), path: `/project/.vid/decide/stage/${8 - i}/1/summary.md` }))
+    f.completion = { md: report, outcome: 'unmet 2', path: '/project/.vid/decide/completion.md' }
+  })
+}
+for (const name of ['decisions', 'project', 'records']) {
+  test(`BL-B5 at real-data size ${name} stays within what the app draws`, async ($, on) => {
+    await start($, on, vidWorld(undefined, { vconsole: VID_AT_SIZE() }))
+    await vpress($, `tab-${name}`)
+    const bad: string[] = []
+    for (const cols of [120, 56]) {
+      const tree = await treeOf($, cols)
+      const m = measure(tree)
+      console.log(`BL-B5: ${name}, ${cols} columns: ${m.pieces} pieces, ${m.deep} deep, ${m.chars} characters`)
+      if (!inBounds(tree)) bad.push(`${name}-${cols}`)
+      for (const p of picsOf(tree)) if (p.source.length > 131072) bad.push(`${name}-${cols} picture of ${p.source.length}`)
+    }
+    const { all } = await seen($)
+    expect([name, all.includes(VBAR), bad]).toEqual([name, true, []])
+    // a page too long is cut and says so, with where the whole page is
+    if (name === 'records') expect(all.some(t => /^\d+ more parts · the whole page: \/project\/\.vid\/decide\//.test(t))).toBe(true)
+  })
+}
+
+test('BL-B5 a record’s block too big for one picture is drawn in pieces, each picture within the limit, drawn to its end', async ($, on) => {
+  const paras = Array.from({ length: 20 }, (_, i) => `${'some words '.repeat(190)}paragraph ${i}`).join('\n\n')
+  const huge = `${'some words '.repeat(4200)}the-last-words`
+  const log = await start($, on, vidWorld(f => {
+    f.findings.md = `# ViD: what waits on the owner\n\n${paras}\n`
+    f.stages[0].md = `# Stage 2, closed\n\n${huge}\n`
+  }))
+  await vpress($, 'tab-records')
+  const bad: string[] = []
+  const measured = async () => {
+    for (const cols of [120, 56]) {
+      const tree = await treeOf($, cols)
+      if (!inBounds(tree)) bad.push(`${cols} out of bounds`)
+      for (const p of picsOf(tree)) if (p.source.length > 131072) bad.push(`${cols}: a picture of ${p.source.length}`)
+    }
+  }
+  await measured()
+  // the block alone on the tab: drawn to its end, in more than one picture
+  log.files[`${ROOT}/.vid/face/console.json`] = VID_FILE(f => { f.findings = null; f.completion = null; f.stages = [{ ...f.stages[0], md: `# Stage 2, closed\n\n${huge}\n` }] })
+  await reread($)
+  await measured()
+  const pics = picsOf(await treeOf($, 56)).filter(p => /some words/.test(p.alt))
+  expect([bad, (await seen($, 56)).all.some(t => /the-last-words/.test(t)), pics.length > 1]).toEqual([[], true, true])
+})
+
+test('BL-B5 a table row too big for one picture: every word of each cell drawn (or the cut said), each cell inside its picture, each picture within the limit', async ($, on) => {
+  const md = ['# ViD: what waits on the owner', '', '| Finding | Mark |', '|---|---|', `| ${'some words '.repeat(2300)}the-cell-end | IMPORTANT |`, '| a small row | small |', ''].join('\n')
+  await start($, on, vidWorld(f => { f.findings = { md, path: '/project/.vid/decide/queue.html' }; f.stages = []; f.completion = null }))
+  await vpress($, 'tab-records')
+  for (const cols of [120, 56]) {
+    const bad: string[] = []
+    const tree = await treeOf($, cols)
+    if (!inBounds(tree)) bad.push(`${cols} out of bounds`)
+    let important = 0
+    for (const p of picsOf(tree)) {
+      if (p.source.length > 131072) bad.push(`${cols}: a picture of ${p.source.length}`)
+      const [, w, h] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(p.source)!.map(Number)
+      for (const m of p.source.matchAll(/<text x="(-?[\d.]+)" y="(-?[\d.]+)"[^>]*>(.*?)<\/text>/g)) {
+        const x = Number(m[1]), y = Number(m[2])
+        if (x < 0 || x > w || y < 0 || y > h) bad.push(`${cols}: ${m[3].replace(/<[^>]*>/g, '').slice(0, 30)} at ${x},${y} outside ${w}x${h}`)
+        if (/IMPORTANT/.test(m[3])) important++
+      }
+    }
+    // the cell's last words drawn, or the page's cut line says what is not (never a cell cut in silence)
+    const { all } = await seen($, cols)
+    const whole = all.some(t => /the-cell-end/.test(t)) || all.some(t => / more parts · the whole page: \/project\/\.vid\/decide\/queue\.html$/.test(t))
+    expect([cols, bad.slice(0, 5), important, whole]).toEqual([cols, [], 1, true])
+  }
+})
+
+// a long row drawn as its cells draws every column of the table's head, an empty cell where the row has none
+test('BL-B5 a long row with fewer cells than the head: every column’s head drawn, the missing cell empty', async ($, on) => {
+  const md = ['# ViD: what waits on the owner', '', '| Finding | Mark |', '|---|---|', `| ${'some words '.repeat(2300)}the-cell-end |`, ''].join('\n')
+  await start($, on, vidWorld(f => { f.findings = { md, path: '/project/.vid/decide/queue.html' }; f.stages = []; f.completion = null }))
+  await vpress($, 'tab-records')
+  for (const cols of [120, 56]) {
+    const j = (await seen($, cols)).joined.toLowerCase()
+    const cut = / more parts · the whole page: /.test(j)
+    expect([cols, j.includes('the-cell-end') || cut, j.includes('mark') || cut]).toEqual([cols, true, true])
+  }
+})
+
+// BL-B5: the DevAgent console drawn as main 2782cd0d draws it, byte for byte: each view's whole tree, hashed, at two widths (but for
+// each press's handle, which the kit makes anew at every run); the hashes below were taken from main's face module with this same test
+const hashOf = (s: string): string => {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57
+  for (let i = 0; i < s.length; i++) {
+    const ch = s.charCodeAt(i)
+    h1 = Math.imul(h1 ^ ch, 2654435761)
+    h2 = Math.imul(h2 ^ ch, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return `${s.length}-${(h2 >>> 0).toString(16)}-${(h1 >>> 0).toString(16)}`
+}
+const drawnAs = async ($: any, name: string, got: Record<string, string>) => {
+  for (const cols of [120, 56]) got[`${name}-${cols}`] = hashOf(JSON.stringify(await treeOf($, cols), (k, v) => (k === 'handle' ? undefined : v)))
+}
+const AS_MAIN_AUTO: Record<string, string> = {
+  'devagent-120': '69361-5686ab6a-944f5d6e',
+  'devagent-56': '70846-265bb009-8dffdb80',
+  'today-120': '91327-7a00165d-9c73726f',
+  'today-56': '73039-71c7c636-94dfedc1',
+  'decisions-120': '126457-2f3a2693-7f7d0d5c',
+  'decisions-56': '119758-19cffbd0-578e0fbf',
+  'project-120': '57949-a81e13fb-31aa0f84',
+  'project-56': '58530-1b2443da-74cf013f',
+}
+const AS_MAIN_MANUAL: Record<string, string> = {
+  'manual-project-120': '55998-3559e477-4be2aa5c',
+  'manual-project-56': '56579-36a4c159-5ce4e8c5',
+  'card-120': '42740-e8ec3037-33d482d2',
+  'card-56': '43687-ce789b1d-dec177d2',
+  'finding-120': '108174-dd6a0fd9-eb09efa5',
+  'finding-56': '109116-9baf8c9-b09a14fc',
+}
+
+test('BL-B5 the DevAgent console draws byte for byte as main: its four views in GitHub auto, at two widths', async ($, on) => {
+  await start($, on, watching())
+  const got: Record<string, string> = {}
+  for (const t of ['devagent', 'today', 'decisions', 'project']) {
+    await tab($, t)
+    await drawnAs($, t, got)
+  }
+  expect(JSON.stringify(got)).toBe(JSON.stringify(AS_MAIN_AUTO))
+})
+
+test('BL-B5 the DevAgent console draws byte for byte as main: GitHub manual, a decision opened and its finding, at two widths', async ($, on) => {
+  await start($, on, watching(c => (c.mode = 'manual')))
+  const got: Record<string, string> = {}
+  await tab($, 'project')
+  await drawnAs($, 'manual-project', got)
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await openCard(ui, 'D-112')
+  await ui.unmount()
+  await drawnAs($, 'card', got)
+  const ui2 = await $.ui.mount(PANE('desktop', 120))
+  await ui2.press({ key: 'raise' })
+  await ui2.unmount()
+  await drawnAs($, 'finding', got)
+  expect(JSON.stringify(got)).toBe(JSON.stringify(AS_MAIN_MANUAL))
 })

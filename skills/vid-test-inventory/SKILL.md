@@ -85,7 +85,11 @@ Three modes, chosen by what exists and who called:
 - **append mode** — INVENTORY.md exists and the caller names a DELTA: the
   REQs an add introduced (vid-add, after its append commit and before
   develop), the resolved surfaces a standalone design round produced
-  (vid-design §4), the rows a stage cut writes (vid-stage, "The doors
+  (vid-design §4), a design delta (vid-design §6): its new manifest rows
+  as new surface rows, each `replaces` line as a CHANGED row under each
+  old id, its obligation from the new pins and ending
+  `(drawn again in design delta <name>)`, and each `widens` line as a
+  CHANGED row under its old id, widened to the named states; the rows a stage cut writes (vid-stage, "The doors
   the cut uses": a stage's own journey row, `origin: domain`), or an
   incorporation's decision lines, with the REQs each one serves
   (vid-incorporate: in develop and GitHub manual after those lines have
@@ -366,7 +370,7 @@ already trusts.
 **The lenses.** Spawn each as `passes/genus-lens.md` — the lens brief and
 the universal floor live there; the session derives WHICH lenses (at least
 4, at most 8) from the PRD's own genus statement, as the brief says.
-Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running.
+Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
 
 **Loop until dry.** Per lens, round by round: the session dedups the
 round's candidates against stated REQs, existing rows, and every earlier
@@ -452,7 +456,7 @@ never piped. All of a round's readers start together (vid-create-prd,
 "While a pass runs"). The pass is `mode: whole` in init and re-derivation
 modes; in append mode it is `mode: delta`, and its round 1 reads the
 delta's rows and the rows sharing a subject with them.
-Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running.
+Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
 
 **Its rounds.** They follow vid-create-prd, "Reviews converge": round 1
 reads the whole table (in append mode, the delta and its neighbours), with
@@ -842,7 +846,7 @@ without it (0.26.10.29.3 R3). Write the rulings as an edits file and apply it wi
 precedes init's spec commit (vid-init step 7): the scheduled event of vid-create-prd's
 "Consolidation" — 7a `sh "${CLAUDE_PLUGIN_ROOT}/checks/prd-consolidate.sh"` (the plugin's copy: at init
 the project has no `checks/` yet), 7b's review, one row-set-diff sitting, two commits.
-Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running.
+Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
 
 **The `tests-review` sitting (0.26.10.29.6, S1, S2),** the append's
 review, written (`sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" write
@@ -943,7 +947,7 @@ not exist yet, so there is nothing to disable and the ritual (§7) cannot
 be performed; they are materialised in develop, in the slice that builds
 the protection. Report the ledger honestly: **red, green 0 / N** is the
 correct state at the end of init — and the red gate (§7) enforces it.
-Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running.
+Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
 
 **Two tiers.** `tests/invariants/` is the ledger — the law tier, cited by
 rows, evidence. `tests/scaffolding/` is the builder's non-law tier:
@@ -1094,7 +1098,7 @@ its draft, which /vid run lands) or, standalone, name the next verb.
 Fresh-context passes are spawned exactly where the chain marks them (the
 genus lenses, the strength pass (the counterexample lens, run last), the delta coherence review of §5,
 the test-author passes of §6).
-Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running.
+Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
 Each brief names what the sub-session receives — and what it must not:
 
 | Pass | File | Receives | Must not receive |

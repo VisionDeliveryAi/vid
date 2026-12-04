@@ -25,6 +25,15 @@
 # are what the surface instrument measures, and an element without one is
 # visible only to the fidelity grader. A 0.9.1 or earlier brief is reported
 # in one line, never convicted.
+# The section root (BL-B3 R9): the first element after each marker is the
+# section's root, which the marker maps (the instrument measures it as
+# identifier `root`), so a styled root without data-element is neither the
+# delta `no identifier` nor counted without identifier; it still counts as a
+# styled element. A root that carries one is judged like any element, its
+# duplicate within the section included. A canvas whose marker sits inside its
+# root has a child as its first element after the marker; that child is exempted.
+# Text inside a comment (`<!-- … -->`, over lines too) is never an element: neither
+# the root nor a counted one.
 # One canvas per screen (v0.9.8.1 R20): a pack whose design/screens/index.json declares `"layout": "per-screen"`
 # — `"files"`, every file of the pack, and `"components"`, per screen, the component group files it uses
 # (`{"P03": ["C00-forms.dc.html"]}`) — is judged further: each manifest screen other than the component groups
@@ -32,7 +41,8 @@
 # screen is resolved (owed, descoped, fenced, later); and every file the index lists exists. A pack with no index
 # declaring the layout — every existing pack, the self-test fixtures — is judged as before.
 # `sh checks/design-join.sh --index [pack-dir]` prints the index as lines — `layout <value>`, `file <name>`,
-# `component <screen> <file>` — for the brief writer; nothing for a pack without index.json.
+# `component <screen> <file>`, and `screen <screen>` for each screen `"components"` names, its list empty or not (BL-B3 R7: an
+# empty list is a list) — for the brief writer; nothing for a pack without index.json.
 # Usage: sh checks/design-join.sh [brief.md] [pack-dir] | --index [pack-dir]
 # serves: both (0.26.10.28.4, M9)
 set -eu
@@ -54,7 +64,7 @@ dindex() {
         v = substr(t, 2)
         if (d == 1) { if (T[i + 1] == ":") key = v; else if (key == "layout") print "layout " v; continue }
         if (d == 2 && key == "files") { print "file " v; continue }
-        if (d == 2 && key == "components" && T[i + 1] == ":") { sc = v; continue }
+        if (d == 2 && key == "components" && T[i + 1] == ":") { sc = v; print "screen " v; continue }
         if (d == 3 && key == "components" && sc != "") print "component " sc " " v } }'
 }
 if [ "${1:-}" = --index ]; then P=${2:-design/screens}; dindex "$P"; exit 0; fi
@@ -196,7 +206,8 @@ if [ "$LAYOUT" = per-screen ]; then
   done
 fi
 
-# element identifiers (v0.9.2 3.4): every styled element inside a marked section names its role
+# element identifiers (v0.9.2 3.4): every styled element inside a marked section names its role, but the section root (BL-B3 R9)
+# A tag broken across lines by CR LF reads as one: CR is whitespace inside a tag (BL-B3 R9).
 STYLED=0; NOID=0; DUPID=0
 for f in "$PACK"/*.html; do
   [ -f "$f" ] || continue
@@ -204,25 +215,29 @@ for f in "$PACK"/*.html; do
   for l in $(awk 'BEGIN { RS = "<"; line = 1; marker = "" }
     {
       rec = $0; at = line; n = gsub(/\n/, "\n", rec); line += n
+      if (incom) { if (index(rec, "-->")) incom = 0; next }
       if (rec ~ /^!--[ \t]*@screen[ \t]/) {
         id = rec; sub(/^!--[ \t]*@screen[ \t]+/, "", id); sub(/[^A-Za-z0-9_-].*/, "", id)
         st = "default"; if (match(rec, /state=[A-Za-z0-9_-]+/)) st = substr(rec, RSTART + 6, RLENGTH - 6)
-        marker = id "/" st; split("", seen); next
+        marker = id "/" st; split("", seen); first = 1; next
       }
+      if (substr(rec, 1, 3) == "!--") { if (!index(substr(rec, 4), "-->")) incom = 1; next }
       if (marker == "") next
-      if (rec !~ /^[A-Za-z][A-Za-z0-9-]*([ \t\n]|>|$)/) next
+      if (rec !~ /^[A-Za-z][A-Za-z0-9-]*([ \t\r\n]|>|$)/) next
+      root = first; first = 0
       head = rec; if (index(head, ">") > 0) head = substr(head, 1, index(head, ">") - 1)
-      if (head !~ /(^|[ \t\n])style[ \t]*=/) next
-      tag = head; sub(/[ \t\n].*/, "", tag)
-      if (head !~ /(^|[ \t\n])data-element[ \t]*=/) { print "noid\t" marker "\t" tag "\t" at; next }
-      ident = head; sub(/.*data-element[ \t]*=[ \t]*/, "", ident); q = substr(ident, 1, 1)
-      if (q == "\"" || q == "\047") { ident = substr(ident, 2); sub(q ".*", "", ident) } else sub(/[ \t\n].*/, "", ident)
+      if (head !~ /(^|[ \t\r\n])style[ \t\r\n]*=/) next
+      tag = head; sub(/[ \t\r\n].*/, "", tag)
+      if (head !~ /(^|[ \t\r\n])data-element[ \t\r\n]*=/) { print (root ? "root" : "noid") "\t" marker "\t" tag "\t" at; next }
+      ident = head; sub(/.*data-element[ \t\r\n]*=[ \t\r\n]*/, "", ident); q = substr(ident, 1, 1)
+      if (q == "\"" || q == "\047") { ident = substr(ident, 2); sub(q ".*", "", ident) } else sub(/[ \t\r\n].*/, "", ident)
       if (ident in seen) { print "dup\t" marker "\t" ident "\t" at; next }
       seen[ident] = 1; print "ok\t" marker "\t" ident "\t" at
     }' "$f"); do
     kind=${l%%	*}; rest=${l#*	}; mk=${rest%%	*}; rest=${rest#*	}; what=${rest%%	*}; at=${rest#*	}
     STYLED=$((STYLED + 1))
     case "$kind" in
+      root) ;;   # BL-B3 R9: the section root, mapped by its marker
       noid) NOID=$((NOID + 1))
             case "$GRAMMAR" in legacy|0.9.1) ;; *) delta 'no identifier' "$mk" "<$what> at $base:$at carries an inline style and no data-element=\"<role>\" (unique within the section; the instrument measures by it)" ;; esac ;;
       dup)  DUPID=$((DUPID + 1))

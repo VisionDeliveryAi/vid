@@ -86,16 +86,14 @@ The order:
    `vid-ecosystem` block added since the last plan, naming a package, gets its row as the planner appends protection rows (ECOSYSTEM
    EC-11: one row asserting the installed release is at least the pin's, `| origin: plan pin <package>`), flagged `pin <package>` by
    `planner.sh check` until it has one; the hub's lines (`hub-pending`, `eco-due`, `eco-index`, `eco-provides`, `eco-seam`) are kinds it
-   takes, like any trigger's. On exit 0, tell the owner in plain
-   words what `.vid/pages/REPLAN-PAGE.html` shows: each ticket's top-ups, each added test in the inventory's own words, the new or
-   split steps and which the apply publishes, what moves, the warnings, what it leaves alone and why, what the two readers of the placements found, and the review's findings, counts only, never a score.
-   Say that nothing is recorded or posted, and that `/vid next implement-replan "<their words>"` applies it as shown,
+   takes, like any trigger's. On exit 0, tell the owner in plain words what `.vid/pages/REPLAN-PAGE.html` shows ("The re-plan
+   page", below), counts only, never a score. Say that nothing is recorded or posted, and that `/vid next implement-replan "<their words>"` applies it as shown,
    their words also their words past each warning and for each finding shown, the two readers' too. Then show the page ("The re-plan page", below).
 
 **The proposal made when the owner says so** (FB-3 C5): with nothing pending that adds a test, no call makes the re-plan's own
 proposal; `/vid next` asks (`proposal due: …`: what it covers and touches, how long it takes), and the owner's yes is
-`implement-replan "<words>"`, which makes it and shows it and applies nothing: say in plain words what
-`.vid/pages/REPLAN-PAGE.html` shows, as after an analysis, and show the page ("The re-plan page", below); named again, it applies what was shown. One that cannot be made is
+`implement-replan "<words>"`, which makes it and shows it and applies nothing (after a listing that kept its content, one made again
+that does the same is applied at once, the call saying so): say in plain words what `.vid/pages/REPLAN-PAGE.html` shows, as after an analysis, and show the page ("The re-plan page", below); named again, it applies what was shown. One that cannot be made is
 refused with its reason, and the move is not listed while that reason stands.
 
 **The apply,** the move `implement-replan "<words>"`, then `--review "<file>"` when its line says the rows ViD's planner adds
@@ -106,6 +104,10 @@ listed move said it before the owner's yes, with the command that gives each; no
 
 ## The re-plan page
 
+It holds, in order (BL-B1 R2): that nothing is sent to the team yet, `implement-replan "<your words>"` sending it; in short; the counts,
+each a link to its part; each test by kind of change (new, reworded, to re-check, retired) in its words, with its ticket and what it comes
+from; a card a ticket (its team, who holds it, before and now, whether the apply posts to it); the steps moving teams; the tests left for
+later; what the reviewers said; the heads-ups; what applying does; the hashes. Ids are small and grey; ViD's own words on it are plain.
 `.vid/pages/REPLAN-PAGE.html` is shown (FB-3 E3) after an analysis and after an `implement-replan` that made its proposal and showed it,
 once the call has ended (vid-connect's end: the records saved, the lock freed), so no lock is held while a publish waits on the
 owner. Read `plan-page:` in `.vid/tw/settings` (FB-5 A1: the setting kept, for this page alone):

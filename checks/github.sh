@@ -124,8 +124,14 @@
 #   0.26.10.29.2: tw-close's comment names the change's why and where each row went, on the issue and each open pull request (R3, R11),
 #                and logs `handover`; tw-post --amend's names the cause and each row added, removed or changed, there too (R11);
 #   tw-tell <n>  (R11) a known-limit fix ticket a pull request names, told so on the issue and the pull request (`told <n> limits=`);
-#   tw-handovers (R3) the handovers of what writer.sh due owes, logged before any ticket is written (the round and tw-hand call it);
+#   tw-handovers [<n>…] (R3) the handovers of what writer.sh due owes, logged before any ticket is written (the round and tw-hand call it);
+#                BL-B1 R6: with tickets named, of those and the open tickets holding the rows they gain alone (writer.sh handovers <n>…)
 #   tw-hand …    (R12) the ticket writer called by hand: the lock, the saved records, the post and the save, in the run's order.
+#                BL-B1 R6 (F-54): amend <n> [<n>…], one preparation (the export, the sync, the read, the handovers of those tickets alone),
+#                then each ticket amended in turn, a --words or --cause going to each ticket named before it that has none yet; one
+#                refused refuses alone (`ViD github: #<n> not amended: <why>`, exit 1, what was posted saved). BL-B1 R7: its first line
+#                `expected: …` (lib.sh took), an amendment's for all its tickets, a publish's, a fix's or a reached ticket's for one; each
+#                post's seconds kept in .vid/tw/took (amend: its own and its share of the preparation; publish: the whole call)
 #                GM-4 K1 (J1): the one path of every ticket that goes out: publish (tw-publish), amend, withdraw, reopen (tw-reopen), fix
 #                and reached, each with the owner's words (--words, required in GitHub manual, kept on the log line); exit 3 held.
 #   tw-publish <step>  (GM-4 K1) the admission (plan.sh start), the publish's warnings, the write, its check and the post, with no lock or
@@ -192,8 +198,8 @@
 #   sh checks/github.sh access
 #   sh checks/github.sh spec-setup [--make-only] | spec-export | spec-publish [#<pr>] [--words "<w>"] [<export commit>]
 #   sh checks/github.sh code-setup | state-setup | ticket-writing <n> <file> | tickets [<folder>] | ticket-decided <n> | spec-fetch
-#   sh checks/github.sh tw-sync | tw-post [--amend <n>] [--words "<the owner's words>"] [--title "<a title>"] <ticket> | tw-outside <n> | tw-close [--words "<w>"] [--cause "<line>"] <n> | tw-team-no <n> <id> <added|dropped> | tw-tell <n> | tw-handovers | tw-reopen [--words "<w>"] <n> | tw-publish <step> [--words "<w>"] [--title "<t>"] | tw-act <amend|withdraw|tell|note> <n> | tw-act new <write's arguments> [--words "<w>"] [--cause "<line>"]
-#   sh checks/github.sh tw-hand write <writer.sh write's arguments>|close <n>|tell <n>|publish <step> [--words "<w>"] [--title "<t>"]|amend <n> [--words "<w>"] [--cause "<line>"]|withdraw <n> [--words "<w>"] [--cause "<line>"]|reopen <n> [--words "<w>"]|fix <key> [--words "<w>"]|reached [--words "<w>"]
+#   sh checks/github.sh tw-sync | tw-post [--amend <n>] [--words "<the owner's words>"] [--title "<a title>"] <ticket> | tw-outside <n> | tw-close [--words "<w>"] [--cause "<line>"] <n> | tw-team-no <n> <id> <added|dropped> | tw-tell <n> | tw-handovers [<n>…] | tw-reopen [--words "<w>"] <n> | tw-publish <step> [--words "<w>"] [--title "<t>"] | tw-act <amend|withdraw|tell|note> <n> | tw-act new <write's arguments> [--words "<w>"] [--cause "<line>"]
+#   sh checks/github.sh tw-hand write <writer.sh write's arguments>|close <n>|tell <n>|publish <step> [--words "<w>"] [--title "<t>"]|amend <n> [<n>…] [--words "<w>"] [--cause "<line>"]|withdraw <n> [--words "<w>"] [--cause "<line>"]|reopen <n> [--words "<w>"]|fix <key> [--words "<w>"]|reached [--words "<w>"]
 #   sh checks/github.sh decide-blocked <issue> <pr> | decide-post <pr> <file> | pr-body <pr> | results-fetch | own-refs | pr-files <pr> [<path>] | closing-prs <issue>… | round-read [--bodies]
 #   sh checks/github.sh record-read <a blob link at a commit, or a pull request link>
 #   sh checks/github.sh deploy-ask|grade-ask --stage <N> --commit <c> --title <t> --body-file <f> | run-ask --step <s> --commit <c> --title <t> --body-file <f>
@@ -504,7 +510,7 @@ exptree() {
   H=$(git rev-parse -q --verify "$_xc^{commit}") && [ -n "$_xc" ] || gref "no commit at $XW"
   GIT_INDEX_FILE="$W/index"; export GIT_INDEX_FILE; git read-tree --empty || gref 'the temporary index could not be made'
   : > "$W/xp"
-  for p in $(printf '%s\n' PRD.md DECISIONS.md BASELINE.md ARCHITECTURE.md design/ GRADING-CHECKLIST.md INVENTORY.md STAGES.md); do
+  for p in $(printf '%s\n' "$EXPORTP" | tr ' ' '\n'); do   # BL-B1 R5.1: lib.sh's one list, a path a line (this file's IFS is a newline)
     q=${p%/}; git ls-tree -r -z --name-only "$H" -- "$q" > "$W/xf"
     if [ ! -s "$W/xf" ]; then [ -n "${1:-}" ] && echo "ViD github: $p is not at $XW — not exported"; continue; fi
     git check-ignore -z --stdin --no-index < "$W/xf" > "$W/xi" 2>/dev/null || true
@@ -984,7 +990,8 @@ case "$CMD" in
   tw-handovers)   # 0.26.10.29.2 (R3): the handovers of everything writer.sh due owes now (a withdrawal's rows; the rows an amendment
     # takes out of a ticket a pull request names), logged before any ticket is written, so a ticket receiving rows names the ticket they
     # left whatever order the tickets are written in; each once (hov): tw-close and tw-post --amend log none a second time
-    tw; rhead; sh "$HERE/writer.sh" handovers > "$W/hw" 2> "$W/he" || { sed 's/^/    /' "$W/he" >&2; gref 'writer.sh handovers failed — no handover logged'; }   # no gate: it posts nothing, and a shut gate refuses each line in its turn
+    # BL-B1 R6 (F-54): tw-handovers [<n>…], with tickets named, writer.sh handovers of those alone and the open tickets holding the rows they gain
+    tw; for _a; do case $_a in ''|*[!0-9]*) usage ;; esac; done; rhead; sh "$HERE/writer.sh" handovers "$@" > "$W/hw" 2> "$W/he" || { sed 's/^/    /' "$W/he" >&2; gref 'writer.sh handovers failed — no handover logged'; }   # no gate: it posts nothing, and a shut gate refuses each line in its turn
     while IFS="$(printf '\t')" read -r n k rows; do [ -n "$rows" ] || continue; ! hov "$n" "$rows" || continue; rm -f "$W/opn"; oprs "$n" > "$W/opn"; [ "$k" = w ] || [ -s "$W/opn" ] || continue
       P=$(paste -sd , "$W/opn"); twlog "handover $n pr=${P:--} rows=$rows at=$(now)"; done < "$W/hw"; rm -f "$W/opn"; echo 'ViD github: handovers logged'; exit 0 ;;
   tw-reopen)   # GM-4 K1 (E6): tw-reopen [--words "<w>"] <n>, a published ticket closed on GitHub and not withdrawn, reopened at the owner's word:
@@ -1057,13 +1064,27 @@ $1"; shift ;; esac; done
     # 0.26.10.29.2 (R12): a borrowed lock needs the folder at the saved head; a take that found this session's own lock keeps it;
     # the round's read is taken afresh; the records are saved only when the act wrote to the log, and only at the saved head
     # GM-4 K1 (J1): the one path of every ticket that goes out — tw-hand publish <step> [--words "<w>"] [--title "<t>"] (tw-publish) |
-    # amend <n> [--words "<w>"] [--cause "<line>"] | withdraw <n> [--words "<w>"] [--cause "<line>"] | reopen <n> [--words "<w>"] (tw-reopen)
+    # amend <n> [<n>…] [--words "<w>"] [--cause "<line>"] (BL-B1 R6) | withdraw <n> [--words "<w>"] [--cause "<line>"] | reopen <n> [--words "<w>"] (tw-reopen)
     # | fix <key> [--words "<w>"] | reached [--words "<w>"], beside write, close and tell; a number may be written #<n>. In GitHub manual
     # the words are required for each (GM M16; optional in GitHub auto, a reopening's too, K1), checked before the lock is taken: refused, nothing posted, without them. Exit 0 posted;
     # 1 refused; 3 held (the admission's hold, its lines printed). A fix or reached ticket prints its step's publish warnings (GM-2 T4)
-    tw; K=${1:-}; SJ=''; HW=''; HWS=''; HC=''; HT=''
+    tw; K=${1:-}; SJ=''; HW=''; HWS=''; HC=''; HT=''; TS0=$(date -u +%s); AL=''; AK=0; AOK=''; ANO=''; APART=''
     case "$K" in write) [ $# -ge 2 ] || usage ;; close|tell) case "${2:-}" in ''|*[!0-9]*) usage ;; esac ;;
-      publish|amend|withdraw|reopen|fix|reached)
+      # BL-B1 R6 (F-54): amend <n> [<n>…], each ticket once, in the order given; --words and --cause go to each ticket named before
+      # them that has none yet ($W/aw.<i>, $W/ac.<i>), so `amend 3 5 --words "<w>"` gives both the words and `amend 3 --words "<a>"
+      # 5 --words "<b>"` each its own
+      amend) shift; while [ $# -gt 0 ]; do case $1 in
+            --words|--cause) [ $# -ge 2 ] || usage; _v=$(printf '%s' "$2" | tr '\n\r' '  '); _x=w; [ "$1" = --words ] || _x=c; _j=0
+              for _n in $AL; do _j=$((_j + 1)); [ -e "$W/a$_x.$_j" ] || printf '%s' "$_v" > "$W/a$_x.$_j"; done; shift 2 ;;
+            *) _n=${1#\#}; case $_n in ''|*[!0-9]*) usage ;; esac; ! printf '%s\n' "$AL" | grep -qx "$_n" || usage; AL="$AL${AL:+
+}$_n"; AK=$((AK + 1)); shift ;;
+          esac; done; [ "$AK" -gt 0 ] || usage
+        # BL-B1 R6.4: in GitHub manual a ticket given no words (ABL, one a line) is refused alone, in the loop below; all of them so, the call
+        _j=0; ABL=''; for _n in $AL; do _j=$((_j + 1)); [ -n "$(tr -d '[:space:]' < "$W/aw.$_j" 2> /dev/null)" ] || ! manual || ABL="$ABL${ABL:+
+}$_n"; done
+        [ "$(printf '%s\n' "$ABL" | grep -c .)" -lt "$AK" ] || gref "in GitHub manual a ticket goes out, changes or reopens only on the owner's words (tw-hand amend $(printf '%s\n' "$ABL" | sed -n 1p) --words \"<their words>\") — nothing posted"
+        SJ=$(printf '%s\n' "$AL" | sed -n 1p); set -- amend "$SJ" ;;   # AL, one number a line: this file's IFS is the newline
+      publish|withdraw|reopen|fix|reached)
         if [ "$K" != reached ]; then SJ=${2:-}; SJ=${SJ#\#}; case "$K" in publish|fix) case "$SJ" in ''|-*|*[!A-Za-z0-9._-]*) usage ;; esac ;; *) case "$SJ" in ''|*[!0-9]*) usage ;; esac ;; esac; shift 2; else shift; fi
         while [ $# -gt 0 ]; do [ $# -ge 2 ] || usage; case $1 in --words) HW=$(printf '%s' "$2" | tr '\n\r' '  '); HWS=1 ;; --cause) case $K in amend|withdraw) HC=$(printf '%s' "$2" | tr '\n\r' '  ') ;; *) usage ;; esac ;;
             --title) [ "$K" = publish ] || usage; HT=$(printf '%s' "$2" | tr '\n\r' '  ') ;; *) usage ;; esac; shift 2; done
@@ -1072,6 +1093,7 @@ $1"; shift ;; esac; done
         set -- "$K" "$SJ" ;;
       *) usage ;; esac
     hw() { [ -z "$HWS" ] || printf -- '--words\n%s\n' "$HW"; }; hc() { [ -z "$HC" ] || printf -- '--cause\n%s\n' "$HC"; }
+    case $K in amend) took say amend "$AK" ;; publish|fix|reached) took say publish 1 ;; esac   # BL-B1 R7: first, what it should take (lib.sh took)
     stloc; SU=$(ghc repo view "$ST" --json url --jq .url) || gref "no access to $ST"
     LL=$(gn git ls-remote "$SU" refs/heads/vid-state/lock 2>/dev/null) || gref 'the lock could not be read'; LO=$(printf '%s' "$LL" | cut -f1); LS=''
     if [ -n "$LO" ]; then git init -q "$W/hl"; gn git -C "$W/hl" fetch -q "$SU" refs/heads/vid-state/lock && LS=$(git -C "$W/hl" show FETCH_HEAD:lock | sed -n 's/^session: //p') || gref 'the lock could not be read'; fi
@@ -1112,14 +1134,23 @@ $1"; shift ;; esac; done
       _xe=$(awk '$1 == "export" { v = $2 } END { print substr(v, 1, 12) }' .vid/tw/log 2>/dev/null)
       case $_xm in ''|none|absent) ;; *) spdone "$_xe" || hfail "the spec at the export ${_xe:-none} is not in the code repository's folder $SP yet, and the ticket would quote it there: publish it first with /vid:vid-spec-publish — nothing posted" ;; esac; fi ;; esac
     NL=$(grep -c . .vid/tw/log 2>/dev/null || true)
-    sh "$0" tw-handovers > "$W/hx" 2>&1 || { sed 's/^/    /' "$W/hx" >&2; hfail 'the handovers could not be logged — nothing written'; }   # 0.26.10.29.2 (R3): before any ticket is written
+    sh "$0" tw-handovers $( [ "$K" != amend ] || printf '%s\n' "$AL" | grep -vxF -e "${ABL:-.}" ) > "$W/hx" 2>&1 || { sed 's/^/    /' "$W/hx" >&2; hfail 'the handovers could not be logged — nothing written'; }   # 0.26.10.29.2 (R3): before any ticket is written; BL-B1 R6: an amendment's, of its tickets alone
+    TA0=$(date -u +%s)
     # GM-4 K1: every act but publish and reopen is tw-act's steps, the round's own; a write it refuses (4) posts nothing
     rc=0; case $K in
       write) shift; if [ "$1" = amend ]; then _n=$2; shift 2; sh "$0" tw-act amend "$_n" "$@" > "$W/ho" 2>&1 || rc=$?; else sh "$0" tw-act new "$@" > "$W/ho" 2>&1 || rc=$?; fi ;;
       close) sh "$0" tw-act withdraw "$2" > "$W/ho" 2>&1 || rc=$? ;;
       tell) sh "$0" tw-act tell "$2" > "$W/ho" 2>&1 || rc=$? ;;
       publish) if [ -n "$HT" ]; then sh "$0" tw-publish "$SJ" $(hw) --title "$HT" > "$W/ho" 2>&1 || rc=$?; else sh "$0" tw-publish "$SJ" $(hw) > "$W/ho" 2>&1 || rc=$?; fi ;;
-      amend) sh "$0" tw-act amend "$SJ" $(hc) $(hw) > "$W/ho" 2>&1 || rc=$? ;;
+      # BL-B1 R6: each named ticket in turn, its own words and cause, its progress line VID_PROG_EACH's i-th; one refused refuses alone
+      amend) : > "$W/ho"; : > "$W/atk"; _j=0; for _n in $AL; do _j=$((_j + 1)); [ -z "${VID_PROG_EACH:-}" ] || prog now "$(printf '%s\n' "$VID_PROG_EACH" | sed -n "${_j}p")"
+          if [ -n "$ABL" ] && printf '%s\n' "$ABL" | grep -qx "$_n"; then ANO="$ANO $_n"; rc=1   # BL-B1 R6.4: refused alone, nothing posted to it
+            echo "ViD github: #$_n not amended: in GitHub manual a ticket changes only on the owner's words (tw-hand amend $_n --words \"<their words>\") — nothing posted to it" >> "$W/ho"; continue; fi
+          set --; [ ! -s "$W/ac.$_j" ] || set -- --cause "$(cat "$W/ac.$_j")"; [ -z "$(tr -d '[:space:]' < "$W/aw.$_j" 2> /dev/null)" ] || set -- "$@" --words "$(cat "$W/aw.$_j")"
+          _a0=$(date -u +%s); _r=0; sh "$0" tw-act amend "$_n" "$@" > "$W/ho.$_j" 2>&1 || _r=$?; cat "$W/ho.$_j" >> "$W/ho"
+          if [ "$_r" = 0 ]; then AOK="$AOK $_n"; echo $(( $(date -u +%s) - _a0 )) >> "$W/atk"
+          else ANO="$ANO $_n"; rc=$_r; [ "$AK" = 1 ] || echo "ViD github: #$_n not amended: $(grep -v '^[[:space:]]*$' "$W/ho.$_j" | tail -n 1)" >> "$W/ho"; fi; done
+        if [ "$AK" -gt 1 ] && [ -n "$ANO" ]; then rc=1; [ -z "$AOK" ] || APART=1; fi ;;
       withdraw) sh "$0" tw-act withdraw "$SJ" $(hw) $(hc) > "$W/ho" 2>&1 || rc=$? ;;
       reopen) sh "$0" tw-reopen $(hw) "$SJ" > "$W/ho" 2>&1 || rc=$? ;;
       fix) sh "$0" tw-act new fix "$SJ" $(hw) > "$W/ho" 2>&1 || rc=$? ;;
@@ -1134,10 +1165,13 @@ $1"; shift ;; esac; done
     # failed with nothing in the log may still have changed the issue, and the message says so; FP-P2 REC-1: the save itself refuses
     # when the saved head is not this folder's state-at, or the lock another session's, so the check and the save are one step
     if [ "$rc" != 0 ] && [ -z "$AD" ] && [ "$(grep -c . .vid/tw/log 2>/dev/null || true)" = "$NL" ]; then sed 's/^/    /' "$W/ho" >&2; hfail 'nothing was recorded and nothing saved; if the act failed part way (the lines above say where), the issue may already be changed on GitHub'; fi
+    # BL-B1 R7: the time each post took, kept before the save: an amendment's own time and its share of the call's preparation; a new ticket's whole call
+    case $K in amend) _p=$(( (TA0 - TS0) / AK )); while read -r _s; do took add amend $((_s + _p)); done < "$W/atk" ;; publish|fix|reached) [ "$rc" != 0 ] || took add publish $(( $(date -u +%s) - TS0 )) ;; esac
     sh "$0" state-save > "$W/hv" 2>&1 || { cat "$W/ho"; sed 's/^/    /' "$W/hv" >&2
       if grep -q 'nothing is saved over its records' "$W/hv"; then hfail 'posted, but another folder saved meanwhile: nothing is saved over its records, and the post is in this folder alone'; fi
       hfail 'the records could not be saved: run sh checks/github.sh state-save before anything else'; }
     [ -z "$AD" ] || { sed 's/^/    /' "$W/ho" >&2; hfail "step $SJ is admitted and saved, but its ticket could not be written (the lines above) — nothing posted"; }
+    [ -z "$APART" ] || { sed 's/^/    /' "$W/ho" >&2; hfail "amended and saved:$AOK; not amended:$ANO (the lines above say why)"; }   # BL-B1 R6
     [ "$rc" = 0 ] || { sed 's/^/    /' "$W/ho" >&2; hfail 'the act failed part way (the lines above say where); what it recorded is saved'; }; cat "$W/ho"
     if [ -n "$FR" ]; then sh "$0" lock-free > /dev/null 2>&1 || gref 'posted and saved, but the lock this call took could not be freed'; echo 'ViD github: the records saved; the lock freed'
     else echo "ViD github: the records saved; the run's lock kept"; fi; exit 0 ;;
@@ -1653,6 +1687,8 @@ $1"; shift ;; esac; done
     twlog "asked $N close step=$S commit=$C at=$(now)"; ev "ticket issue=$N step=$S kind=close state=asked"; echo "$N"; exit 0 ;;
 
   state-save)   # v0.26.10.25.1 (R6): ViD's records and project on vid-state/records of the state repository, as files and a bundle; nothing to push when nothing changed
+    # BL-B5: in GitHub auto, ViD's console's file first (next-page.sh console); its failure stops nothing, kept in .vid/console.failed
+    [ "$(ghmode)" != auto ] || [ ! -f "$HERE/next-page.sh" ] || sh "$HERE/next-page.sh" console > /dev/null 2>&1 || :
     # FP-P2 OW-5 (§4.5): a landing stopped before it ended is marked by .vid/landing/; its records and half-made commits never reach the
     # saved records, whoever saves. The save recovers nothing itself
     [ ! -d .vid/landing ] || gref 'a landing stopped before it ended (.vid/landing): run sh checks/land.sh recover first'
@@ -1688,7 +1724,8 @@ $1"; shift ;; esac; done
     # records restored after it
     [ ! -d .vid/landing ] || gref 'a landing stopped before it ended (.vid/landing): run sh checks/land.sh recover first'
     EX=''; [ ! -e .git ] || EX=1
-    if [ -n "${1:-}" ]; then auth; stpriv "$1"; else tw; sturl; fi; T0=$(gn git ls-remote "$SU" refs/heads/vid-state/records 2>/dev/null | cut -f1); [ -n "$T0" ] || { [ -z "${1:-}" ] || gref "$ST holds no records"; echo 'ViD github: no records saved yet'; exit 0; }
+    if [ -n "${1:-}" ]; then auth; stpriv "$1"; else tw; sturl; fi; T0=$(gn git ls-remote "$SU" refs/heads/vid-state/records 2> "$W/lse") || { awk '!s[$0]++ { print "    " $0 }' "$W/lse" >&2; gref "the saved records' head could not be read from $ST: nothing restored"; }
+    T0=$(printf '%s\n' "$T0" | cut -f1); [ -n "$T0" ] || { [ -z "${1:-}" ] || gref "$ST holds no records"; echo 'ViD github: no records saved yet'; exit 0; }   # BL-B2 R4: a failed read is an error, not no records; its error lines shown each once (gn's retry writes them twice)
     [ "$T0" != "$(cat .vid/state-at 2>/dev/null)" ] || { echo 'ViD github: the records are current'; exit 0; }; RP=$W/sr; mkdir "$W/rt"; git init -q "$RP"; gn git -C "$RP" fetch -q "$SU" refs/heads/vid-state/records && RA=$(git -C "$RP" rev-parse FETCH_HEAD) && git -C "$RP" archive FETCH_HEAD | tar -x -C "$W/rt" || gref "$ST could not be read"
     if [ -e .git ]; then gn git fetch -q "$W/rt/home.bundle" HEAD && git -c core.longpaths=true merge -q --ff-only FETCH_HEAD || gref 'the project is not behind the saved one'; else [ -z "$(ls -A)" ] || gref 'state-restore <repo> takes an empty folder'; git clone -q -c core.longpaths=true "$W/rt/home.bundle" . && git remote remove origin || gref 'the project could not be cloned from its bundle'; fi
     gn git fetch -q "$W/rt/home.bundle" '+refs/vid/*:refs/vid/*' || gref 'the refs under refs/vid could not be restored from the bundle'   # GM-3 S2 (GM M15)
@@ -1768,11 +1805,11 @@ $1"; shift ;; esac; done
     : > "$W/rc"; if [ -n "$RN" ]; then REGREAD=yes ghc api "repos/$REPO/issues/$RN/comments" --paginate --jq '.[] | .body | split("\n") | .[0]' > "$W/rc0" || gref "the registry issue #$RN's comments could not be read"; tr -d '\r' < "$W/rc0" > "$W/rc"; fi
     # the states: the registry's tokens, then the dropped names not registered again, then each declared token neither
     awk -F'\t' -v OFS='\t' -v DR=.vid/tw/devagents-dropped -v CF="$W/rc" 'BEGIN { while ((getline l < CF) > 0) { k++
-        if (l ~ /^vid: devagent [^ |]+/) { t = substr(l, 15); sub(/[ |].*$/, "", t); DC[t] = k } else if (l ~ /^vid: retired [^ |]+/) { t = substr(l, 14); sub(/[ |].*$/, "", t); RT[t] = k } } }
+        if (l ~ /^vid: devagent [^ |]+/) { t = substr(l, 15); sub(/[ |].*$/, "", t); DC[t] = k } else if (l ~ /^vid: retired [^ |]+/) { t = substr(l, 14); sub(/[ |].*$/, "", t); RTD[t] = k } } }
       { O[++n] = $2; NM[$2] = $1; REG[$2] = 1 }
-      END { for (i = 1; i <= n; i++) { t = O[i]; print t, ((t in DC) && DC[t] > RT[t] + 0 ? "live" : "waiting"), NM[t] }
-        while ((getline l < DR) > 0) { split(l, x, "\t"); t = x[2]; if (t == "" || (t in REG) || (t in SD)) continue; SD[t] = 1; print t, ((t in RT) && !((t in DC) && DC[t] > RT[t]) ? "retired" : "retiring"), x[1] }
-        for (t in DC) if (!(t in REG) && !(t in SD) && DC[t] > RT[t] + 0) print t, "unknown", "-" }' "$W/da" > "$W/st"
+      END { for (i = 1; i <= n; i++) { t = O[i]; print t, ((t in DC) && DC[t] > RTD[t] + 0 ? "live" : "waiting"), NM[t] }
+        while ((getline l < DR) > 0) { split(l, x, "\t"); t = x[2]; if (t == "" || (t in REG) || (t in SD)) continue; SD[t] = 1; print t, ((t in RTD) && !((t in DC) && DC[t] > RTD[t]) ? "retired" : "retiring"), x[1] }
+        for (t in DC) if (!(t in REG) && !(t in SD) && DC[t] > RTD[t] + 0) print t, "unknown", "-" }' "$W/da" > "$W/st"
     put "$RF" < "$W/st" || exit 1
     # PD §2.6: routing began, once, at the stage holder's first declaration
     ST=$(awk -F'\t' '$4 == 1 { print $2; exit }' "$W/da"); RL=$(grep '^routing ' .vid/tw/log 2>/dev/null | head -n 1)

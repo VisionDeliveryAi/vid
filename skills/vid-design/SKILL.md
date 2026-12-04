@@ -1,6 +1,6 @@
 ---
 name: vid-design
-description: Turn an owner-approved design into the ratified visual half of a ViD project's spec. Derives a complete screen/state brief (with its machine manifest) from the PRD; once the brief is written and the session has proven it can see its own drawings, it asks the owner who makes the design — the owner in their own tool from the brief (recommended), or ViD here — and, when it cannot see them, says so and hands over the brief; the verb imports the returned canvases-plus-tokens pack verbatim, reconciles it against the manifest through the fail-closed design-join court, dual-writes the embodied product decisions, and makes the design enforceable — protected path, marker citations, token court, fidelity grading. It drafts design only when the owner chooses that, behind the render-and-see gate. Use when the owner says "vid design", has a design to import or ratify, or asked for a design pass during vid-init.
+description: Turn an owner-approved design into the ratified visual half of a ViD project's spec. Derives a complete screen/state brief (with its machine manifest) from the PRD; once the brief is written and the session has proven it can see its own drawings, it asks the owner who makes the design — the owner in their own tool from the brief (recommended), or ViD here — and, when it cannot see them, says so and hands over the brief; the verb imports the returned canvases-plus-tokens pack verbatim, reconciles it against the manifest through the fail-closed design-join court, dual-writes the embodied product decisions, and makes the design enforceable — protected path, marker citations, token court, fidelity grading. It drafts design only when the owner chooses that, behind the render-and-see gate. After ratification, a design delta adds or changes screens and states by the same standard: a brief naming only them, checked and merged by checks/design-delta.sh, landed through the same sittings (in ticket mode, as a draft). Use when the owner says "vid design", has a design to import or ratify, or asked for a design pass during vid-init.
 ---
 
 # /vid design
@@ -375,7 +375,7 @@ always, listed as `context:` — a changed P03 can contradict an
 unchanged P07 or C00 on a detail the PRD never states, and the rows
 cannot reconstruct that visual baseline; a context marker is never a
 finding's target on its own. Record `sh "${CLAUDE_PLUGIN_ROOT}/checks/event.sh" 'tokens slice=0 phase=review n=T'`.
-Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running.
+Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
 
 **The sitting.** Present the lines as returned — one per disagreement,
 never a count — and the owner rules each: `design wins` · `PRD wins` ·
@@ -525,7 +525,7 @@ has run:
   outside the marked screens (the consistency pass sees only
   marker-linked rows), and only the affected-set review sees that; its findings are ruled in this ratification sitting, what the repairs and the rulings land read again by the same pass (vid-create-prd, "Reviews converge", in Pass mechanics: every repaired round is read again by the same pass, up to three rounds, and what remains goes to the owner as one list; 0.26.10.29.3 phase 2, R1), the run
   recording `sh "${CLAUDE_PLUGIN_ROOT}/checks/event.sh" 'tokens slice=0 phase=review n=T'`. Write the rulings as an edits file and apply it with `sh "${CLAUDE_PLUGIN_ROOT}/checks/prd-apply.sh" PRD.md <file>`; never edit the machine blocks by hand or with a script of your own.
-  Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running.
+  Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
   An answer the append adds is `human` only after the owner's yes at this sitting, and commit B quotes the owner's
   words in an `Owner:` trailer (0.26.10.29.3 R2; vid-create-prd, "The owner's words").
   Raised questions (0.26.10.29.3 R4): a question an agent's report raises that ViD cannot settle from the record (a ruling, the seed, or an owner answer it can cite) becomes an open carrier at once, `VID-QUESTION: (OQ-n) <the question>` in a dated append, raised with the owner at the next sitting; one ViD settles from the record is answered in the message to the owner with the record line that settles it (vid-create-prd, "The owner's words, and the questions raised").
@@ -619,3 +619,155 @@ has run:
 
 The design binds the builder and never absolves it: a designed screen is
 spec, not evidence. Only the ledger and the graders are evidence.
+
+## 6. A design delta — screens and states added or changed after ratification (BL-B3)
+
+`/vid design delta "<what the owner asks for>"` adds or changes screens
+and states once a design is ratified, by the same standard as the first
+design: one brief naming only the delta, the same question and gate, the
+same join, sittings and dual-write. It reuses, unchanged, §1b's question,
+§2's gated alternates, §3's join, `design-gaps`, consistency pass,
+`design-lines` and amendment brief, §4's decisions embodied, the
+whole-set review in delta mode, the `design-approval` sitting and the
+dual-write, vid-test-inventory's append mode, and the ticket writer's
+`due`. No new court: `checks/design-join.sh` judges the merged result.
+
+**When (R1).** At any point after a design is ratified: DESIGN-BRIEF.md
+carries a ```vid-design-manifest block and the pack (`design/screens/`,
+else `design/`) carries markers. Without them, say so and stop — the
+first design is §1 to §4. Outside ticket mode record the stage events as
+the top of this skill says; in ticket mode record none, as vid-add's
+ticket branch does, so the run's stage stays the newest.
+
+**The delta brief (R2).** From the owner's named screens and states, the
+PRD's effective set and the plan (the step that needs them), write
+`.vid/design-delta/<name>/DESIGN-DELTA-BRIEF.md`, `<name>` the date and a
+short slug, `.vid/design-delta/<YYYY-MM-DD>-<slug>/`, a name no earlier
+delta used (the check refuses one INVENTORY.md already cites). The folder
+is a working folder under `.vid/`, which every whole-tree cleanliness
+read leaves out, and never under `design/` (an untracked file there
+refuses every commit). It is never committed and is not among the records
+saved to GitHub. The returned files go in
+`.vid/design-delta/<name>/pack/`; give the owner that path. Keep the
+folder until the delta has landed (or been committed, outside ticket
+mode), so a draft refused as stale can be merged again; remove it then.
+The brief holds, in this order:
+
+1. the ratified brief's `grammar:` line, copied;
+2. the return contract: §1's six rules restated word for word, then two
+   more:
+   - **7. An existing screen is returned whole.** Its file comes back
+     with every state the delta does not replace copied exactly as it
+     is, and the new states added after them, each beginning with its
+     marker comment. Never redraw a state the delta does not replace.
+   - **8. What to return.** The changed and new screen files only, and
+     `index.json` when the ratified pack has one, listing them. Return
+     no token, script or other file: a token change is a full design
+     round.
+3. what each new or changed screen and state shows, from the effective
+   rows (§1's derivation, run over the named surfaces only), its REQ ids
+   inline (rule 1), and what is not drawn;
+4. a ```vid-design-manifest block holding the delta's rows alone, each
+   with `pins:` (§1's grammar; the ratified rows are not repeated — the
+   import merges them);
+5. a ```vid-design-delta block, one line per ratified row the delta
+   touches, or the single line `none`:
+   - `replaces | <screen>/<state> | <ROW-id>[,<ROW-id>…]` or
+     `replaces | <screen>/<state> | none`: the delta's manifest row for
+     that screen and state supersedes the ratified one. The ids are every
+     `surface` row of the inventory whose marker field is that screen and
+     state (one per auth state, vid-test-inventory §1), each keeping its
+     id and re-pinned from the new row's pins; `none` when the state has
+     no surface row (a `later` state), whose surface rows are then
+     derived as a new state's are. Rows of other kinds that cite the
+     marker (a behaviour row on `P01/empty`) are never re-pinned: the
+     `tests` sitting lists them to read against the new drawing, and one
+     whose reach changes is named by a `widens` line;
+   - `widens | <ROW-id> | <screen>/<state>[,<screen>/<state>…]`: a
+     ratified inventory row whose reach now takes the named delta states;
+     it keeps its id and its obligation is widened.
+
+   A delta never removes or renames a ratified state: a removal is a
+   descope, a PRD append, as §3's delta table says.
+
+A state that shows behaviour no effective row states is said so in the
+brief; the behaviour lands as a decision embodied (§3's read-back), never
+as a drawing alone. The brief goes out only from a settled PRD, as §1
+says.
+
+**Who draws, and the iterations (R3).** Ask §1b's question for each
+delta (the gate first); §2 runs as written. While the owner iterates, run
+`sh checks/design-delta.sh check .vid/design-delta/<name>` on each
+returned version and show what it prints. It writes nothing, so nothing
+is law until the owner's yes.
+
+**The import's sittings (R4).** When the owner says the drawings are
+final: a refusal of the delta's own checks (the `refused:` lines) goes
+back to whoever draws, never to a sitting. Once those pass, the join
+deltas `check` prints (missing surface or state, extra, untraceable, no
+identifier) are the `design-gaps` sitting, their resolutions recorded in
+the delta's manifest rows (`owed:`, `descoped:`, `fenced:`, `later:`) or
+drawn, and `check` run again until it exits 0. Then the consistency pass
+(§3) over the delta's canvas sections, with the ratified sections sharing
+a component or state with them and C00 as `context:`; the `design-lines`
+sitting and the amendment brief, its design changes drawn again and
+checked again; the decisions embodied. Then the rows, the `tests`
+sitting: vid-test-inventory in append mode, its delta the delta's new
+manifest rows (new surface rows), each `replaces` line (a CHANGED row
+under each old id, its obligation from the new pins and ending
+`(drawn again in design delta <name>)`, `<name>` the folder's dated name,
+so the row's line always changes and `inventory.sh impact` sorts it reset
+even when the pins stay the same) and each `widens` line (a CHANGED row
+under its old id, widened to the named states); in ticket mode the new
+rows are written `owed: spec-only — ticket`. The sitting derives and
+ratifies the rows; nothing is materialised before the yes.
+- **In ticket mode** write the rows, and STAGES.md's lines, in the tree.
+- **Outside ticket mode** keep them in `.vid/design-delta/<name>/rows.md`
+  and `stages.md` (the lines as they will stand): the hook refuses every
+  commit while a law file (INVENTORY.md, STAGES.md) holds an unstaged
+  change, and the yes's test commits come first.
+
+A new row that `sh checks/stages.sh check` refuses for items in two
+stages gets the `row:` line the refusal names, in STAGES.md, in the same
+change. A `row:` line changes stage membership, which a commit lands only
+citing an owner answer: whenever you write one, the delta's PRD append
+also writes an answer row, `A-NNN`, recording the owner's placement in
+the owner's words at the `design-approval` sitting. In ticket mode
+land.sh's law commit cites it by its `Answers:` line; outside ticket mode
+commit A's message names it (`Stages: A-NNN`). The whole-set review in
+delta mode runs on the PRD half as §4 says.
+
+**The yes and the landing (R5).** The `design-approval` sitting asks the
+owner's yes, as §4 says. On it,
+`sh checks/design-delta.sh merge .vid/design-delta/<name>` writes the
+merged pack and manifest into the tree (it refuses while `design/` or
+DESIGN-BRIEF.md differs from HEAD — put them back first — and writes
+nothing over a delta the check refuses):
+- **Outside ticket mode,** in this order, because the hook refuses every
+  commit while `design/` holds an unstaged change: first the new and
+  changed rows' tests materialised and committed as append mode commits
+  them (vid-test-inventory §6), their authors reading the delta's
+  canvases from `.vid/design-delta/<name>/pack/` over the ratified pack;
+  then `merge`, and the kept rows and stage lines written into
+  INVENTORY.md and STAGES.md; then commit A (with `VID_ROLE=fix`:
+  design/, DESIGN-BRIEF.md, INVENTORY.md, STAGES.md) and commit B (the
+  PRD appends, DECISIONS and DESIGN-AMENDMENT-BRIEF.md), as §4.
+- **In ticket mode:** `merge` first; you commit nothing. The tree holds
+  the merged design, the rows, STAGES.md's lines, the PRD appends and
+  DECISIONS; the review's output goes in a file (`none` or
+  `finding <row id> | <why>` lines, as vid-add's); then
+  `sh checks/land.sh draft --review <file> --why "/vid design: <the delta, in a line>"`,
+  in GitHub auto with `--plan <block file>` placing the new rows (in
+  GitHub manual without it: the analysis places them). The door's ask and
+  landing take it from there, as for an add; the hand-back says "the
+  design delta is draft <n>, asked as Q<k>".
+
+**The tickets (R6).** After a ticket-mode landing, tell the owner, in
+plain words, each published ticket whose rows the delta changed and that
+is owed an amendment. In GitHub auto: `sh checks/writer.sh due --why`
+after the landing, and the round posts each. In GitHub manual the landing
+is a pending change and `due` reads at the applied commit, so:
+`VID_WRITER_AT=<the landing's last commit> sh checks/writer.sh due --why`,
+and the owner's move, `/vid next amend "#<n>" "<words>"`, is offered by
+/vid next once the apply holds the landing. Each new row reaches a ticket
+by the mode's own placement. Outside ticket mode there are no tickets.

@@ -241,7 +241,9 @@ resolve() {
               if (!nl) err("row: " id " is placed, but every item it derives from is phase: later"); OS[id] = "later" } else OS[id] = RL[id] }
           else if (any && lat == any) OS[id] = "later"
           else if (S == "") OS[id] = 1
-          else if (index(S, ",")) { err(id " derives from items of stages " S " and no row: line places it"); OS[id] = mx }
+          # BL-B2 R2: the refusal names the line to add, at the later of mx and the stage that builds the screen of the row (R8), so it passes R8
+          else if (index(S, ",")) { mxs = mx; if (RSC[id] != "" && SCR[RSC[id]] + 0 > mxs) mxs = SCR[RSC[id]] + 0
+            err(id " derives from items of stages " S " and no row: line places it: add `row: " id " -> STAGE-" mxs "` to STAGES.md, or name the stage of the step it goes to"); OS[id] = mx }
           else OS[id] = S + 0
           # R8: a screen row sits no earlier than the stage that builds its screen; a row: line to stage 0 stays as written
           if (RSC[id] != "" && OS[id] != "later") { sc = RSC[id]; ss = SCR[sc]

@@ -6,9 +6,10 @@
 # makes nothing and asks (`proposal due`); named, it makes the own proposal and its page (.vid/next/proposal made own,
 # .vid/pages/REPLAN-PAGE.html), shows it and applies nothing, and the lines then list it as applying that proposal, naming the pending
 # reset and the fresh agent's review the rows ViD's planner adds need. Then ROW-013 is reworded too: `implement-replan "<words>" --review <file>`
-# named once makes the proposal again and shows it, nothing applied. Then only what the proposal reads changes (the team adds a line of its
-# own to #N2's body on GitHub): named once, with a proposal gone stale, it is made again and shown, nothing posted. Then:
-# a lower open-tickets limit (a setting outside HEAD that changes the proposal's warnings) shows it again, nothing applied; and
+# named once makes the proposal again and shows it, nothing applied. Then the team adds a line of its own to #N2's body on GitHub,
+# naming no test: the proposal stays fresh (BL-B1 R3: a description's other words are in no part of its hash), nothing posted. Then:
+# a lower open-tickets limit (a setting outside HEAD that changes the proposal's warnings) shows it again, naming `limit` among what
+# changed (BL-B1 R5.3), nothing applied; and
 # implement-replan named twice in one call is a usage error (exit 2), nothing done, the proposal's review as it was. Named again as
 # just shown, it is done: the applied commit is HEAD, #N2 amended once, its to-do logged done, and the
 # lines after the moves list no implement-replan. Env: CHECKS.
@@ -44,19 +45,22 @@ made() { call implement-replan "$@"
   [ "$(cat .vid/next/proposal/made 2>/dev/null)" = own ] && [ "$(cat .vid/next/proposal/target)" = "$(git rev-parse HEAD)" ] && [ -f .vid/pages/REPLAN-PAGE.html ] || fail "the own proposal and its page were not made ($1)"
   [ "$(cat .vid/tw/applied)" = "$A0" ] && ! grep -q '^amended ' .vid/tw/log || fail "making the proposal applied something ($1)"; }
 made 'Yes, make it'
-grep -q "^move${TB}implement-replan${TB}-${TB}[0-9a-f]*${TB}applies the pending changes with its own proposal [0-9a-f]\{12\}, nothing in them adding a test: reset ROW-012; the rows ViD's planner adds need a fresh agent's review first; needs your words\$" "$T/out" ||
+# BL-B1 R7.2: after the move's hash, how long its one post (#N2's amendment) should take
+grep -q "^move${TB}implement-replan${TB}-${TB}[0-9a-f]*${TB}applies the pending changes with its own proposal [0-9a-f]\{12\}, nothing in them adding a test: reset ROW-012; the rows ViD's planner adds need a fresh agent's review first; needs your words; its 1 post expected: [^;]*\$" "$T/out" ||
   fail 'implement-replan is not listed with the proposal made, the pending reset and the review it needs'
 # changed since the listing, the proposal stale: one naming makes it again and shows it, nothing applied
 reword 'leaves the listings as one read does' 'leaves the listings just as one read does' 'ROW-013 reworded'
 made 'Yes, apply the reset' --review "$T/none"
-# only what the proposal reads changed since the listing (the team edits #N2's body): made again and shown, nothing posted
+# the team edits #N2's body, naming no test (BL-B1 R3): the proposal stays fresh, nothing posted
 gh_wclear; H0=$(cat .vid/next/proposal/hash); printf "The team's own note: the feed is read at six.\n" >> "$FAKEGH/issues/$N2/body"
-made 'Yes, apply the two resets' --review "$T/none"; [ "$(cat .vid/next/proposal/hash)" != "$H0" ] || fail 'the stale proposal was not made again'
+sh "$CHECKS/next.sh" read > "$T/out" 2>&1 || fail 'next.sh read failed'
+[ "$(sh "$CHECKS/replan.sh" hash)" = "$H0" ] || fail "the team's own words in #$N2's body changed the proposal's hash"
+sh "$CHECKS/replan.sh" ready > "$T/out" 2>&1 && grep -q "^own${TB}fresh${TB}" "$T/out" || fail "the own proposal is not fresh after the team's own words in #$N2's body"
 ! grep -v '^owner/vid-state ' "$FAKEGH/writes" | grep -q . || { cp "$FAKEGH/writes" "$T/out"; fail "implement-replan shown again reached the team's repositories"; }
 # the open-tickets limit lowered since the listing: shown again, nothing applied
 sed 's/^open-tickets: .*/open-tickets: 1/' .vid/tw/settings > "$T/st" && cat "$T/st" > .vid/tw/settings; grep -qx 'open-tickets: 1' .vid/tw/settings || fail 'the limit could not be lowered'
 call implement-replan 'Yes, apply the two resets' --review "$T/none"
-[ "$RC" = 0 ] && grep -q '^again implement-replan -: what it would do, or its warnings, changed since the listing; shown again, not done' "$T/out" || fail 'implement-replan, the open-tickets limit lowered since the listing, is not shown again'
+[ "$RC" = 0 ] && grep -q '^again implement-replan -: what it would do changed since the listing: .*limit.*; shown again, not done' "$T/out" || fail 'implement-replan, the open-tickets limit lowered since the listing, is not shown again naming limit'
 [ "$(cat .vid/tw/applied)" = "$A0" ] && ! grep -q '^amended ' .vid/tw/log || fail 'implement-replan shown again after the limit changed applied something'
 # implement-replan named twice in one call: a usage error, nothing done
 printf 'finding RULE-004 | vague\n' > "$T/hit"; cp .vid/next/proposal/review "$T/rv0"

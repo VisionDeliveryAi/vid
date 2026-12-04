@@ -87,5 +87,6 @@ end said `team-plan made`, `team-plan written` or `team-plan unwritten`, the pla
 `unwritten` the branch is behind, and the page is the way to share it. It is published as a private page only on the owner's
 word, as every page is.
 
-Nothing goes to the code repository, the spec repository or Slack but what a move named in the call posts, and the plan by
-team, which vid-connect's end writes to the code repository's branch `vid-plan`.
+Nothing goes to the code repository, the spec repository or Slack but what a move named in the call posts, the plan by
+team, which vid-connect's end writes to the code repository's branch `vid-plan`, and the vid-slack skill's send, which posts
+to Slack only on the owner's own `approve S-<n>` and then `send S-<n>`.

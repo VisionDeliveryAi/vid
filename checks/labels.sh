@@ -11,7 +11,8 @@
 #       line, then each reason on its own line, six spaces in: no label, more than one, `scope:` other than project,
 #       `applies-to:` naming nothing or an item no brief joins on (a DIF id while no row carries a divergence: field). FP-P2 F-46: the
 #       reason for an item of no kind the court accepts (a PRD's CON- or INV- id, a D- id, a screen code no row marks) ends with
-#       what to do: name the ROW, REQ or RULE ids, screen codes or module ids it bears on instead, or use | scope: project.
+#       what to do: name the ROW, REQ or RULE ids, screen codes or module ids it bears on instead, or use | scope: project. BL-B2 R1:
+#       for an item whose part before its first / joins (a screen marker), it adds `; if it is a screen marker, name its screen code, <part>`.
 # serves: both
 label_items() {
   { [ -f "$1" ] && sed -n '/^```vid-inventory/,/^```$/p' "$1" | sed '1d;$d' | awk -F'|' '
@@ -44,7 +45,9 @@ label_bad() {
         if (x in J) continue
         if (x ~ /^DIF-[0-9]+$/ && !dif) bad = bad "\n      " x ": no INVENTORY row carries a divergence: field, so nothing could join a DIF label"
         else if (x ~ /^(ROW|REQ|RULE|DIF)-[0-9]+$/) bad = bad "\n      " x ": not an id a brief joins on (INVENTORY row ids, their derived-from REQ ids, rule-row ids, divergence: DIF ids)"
-        else bad = bad "\n      " x ": not a screen code any INVENTORY row marks, nor a ROW, RULE, REQ or DIF id, nor a module id of ARCHITECTURE.md: name the ROW, REQ or RULE ids, screen codes or module ids it bears on instead, or use | scope: project" }
+        else { bad = bad "\n      " x ": not a screen code any INVENTORY row marks, nor a ROW, RULE, REQ or DIF id, nor a module id of ARCHITECTURE.md: name the ROW, REQ or RULE ids, screen codes or module ids it bears on instead, or use | scope: project"
+          # BL-B2 R1: an item whose part before its first / is an item of the join (the code of a marked screen) is a marker: name its code
+          p = index(x, "/"); if (p > 1 && (substr(x, 1, p - 1) in J)) bad = bad "; if it is a screen marker, name its screen code, " substr(x, 1, p - 1) } }
       if (!k2) bad = "\n      applies-to: names nothing"
       if (bad != "") print "    " line bad }'
 }

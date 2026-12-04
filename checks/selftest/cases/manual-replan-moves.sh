@@ -11,8 +11,9 @@
 # refused, its draft's state saying it is stale. planning-analysis named alone, as shown, is checked and records nothing. Once the
 # analysis writes its proposal, implement-replan is listed with the proposal's plan; after a change to what the proposal read, it
 # is shown again, not done. A move the owner did not name is never done. Implement-replan's line carries the
-# proposal's own fingerprint beside its plan, so the proposal made again from the same block with another scope (a kind named)
-# changes the line, and the named move is shown again, nothing applied; and the owner's list holds the moves next-move.sh takes
+# proposal's own fingerprint beside its plan, and the proposal's hash after the move's hash (BL-B1 R5); the call's listing keeps the
+# proposal's content, so the proposal made again from the same block with another scope (a kind named) changes what it does (its
+# args), and the named move is shown again, naming args, nothing applied; and the owner's list holds the moves next-move.sh takes
 # them (`/vid next planning-analysis`, `/vid next implement-replan "…"`), never with a `-` subject. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
@@ -88,15 +89,17 @@ S=$(git rev-parse --short HEAD); for s in S02 S03 S04 S05; do printf '%s\tscope-
 pt_placed "$C/placement"; sh "$CHECKS/replan.sh" analyse --candidate "$C" > "$T/out" 2>&1 || fail 'the analysis was refused'
 BH=$(cat .vid/next/proposal/block-hash)
 lines; cp "$T/tr" "$T/out"
-grep -q "^move${TB}implement-replan${TB}-${TB}[0-9a-f]*${TB}applies the analysis's proposal $(cat .vid/next/proposal/hash), the plan $BH, as its page shows (its fingerprint [0-9a-f]\\{12\\}); needs your words\$" "$T/tr" || fail 'implement-replan is not listed with the fresh proposal as its page shows it, its plan and its fingerprint'
-listed; A1=$(cat .vid/tw/applied)
+# BL-B1 R7.2: then, outside the move's hash, how long its posts should take, when it posts anything
+NP=$(grep -c . .vid/next/proposal/posts || :); PX=''; [ "$NP" = 0 ] || PX="; its $NP posts\{0,1\} expected: [^;]*"
+grep -q "^move${TB}implement-replan${TB}-${TB}[0-9a-f]*${TB}applies the analysis's proposal, the plan $BH, as its page shows (its fingerprint [0-9a-f]\\{12\\}); needs your words; the proposal its page shows: $(cat .vid/next/proposal/hash)$PX\$" "$T/tr" || fail 'implement-replan is not listed with its plan and its fingerprint, and the fresh proposal as its page shows it'
+call; [ "$RC" = 0 ] || fail "the listing exited $RC"; A1=$(cat .vid/tw/applied)
 # the proposal made again from the same block with a kind named (another scope): its line changes, and the named
 # move is shown again, nothing applied
 sh "$CHECKS/replan.sh" analyse --candidate "$C" reset-not-taken > "$T/out" 2>&1 || fail 'the analysis with a kind named was refused'
 [ "$(cat .vid/next/proposal/block-hash)" = "$BH" ] || fail 'the analysis with a kind named changed the plan block'
 cp -R .vid/next/proposal "$T/prop0"
 call implement-replan 'Yes, apply the re-plan'
-[ "$RC" = 0 ] && grep -q '^again implement-replan -: what it would do, or its warnings, changed since the listing; shown again, not done' "$T/out" || fail 'implement-replan, its proposal made again since the listing, is not shown again'
+[ "$RC" = 0 ] && grep -q '^again implement-replan -: what it would do changed since the listing: .*args.*; shown again, not done' "$T/out" || fail 'implement-replan, its proposal made again with another scope since the listing, is not shown again naming args'
 ! grep -q '^done implement-replan' "$T/out" || fail 'implement-replan was done though its proposal was stale'
 [ "$(cat .vid/tw/applied)" = "$A1" ] && ! grep -q '^amended ' .vid/tw/log && diff -r "$T/prop0" .vid/next/proposal > /dev/null || fail 'the stale implement-replan applied something'
 # the owner's list holds the re-plan moves, each a line of the queue (FB-5 A1: no page)

@@ -77,6 +77,8 @@
 # v0.26.10.12 (R1): checks/ is 31 and RECORDS.md says so; every verb keeps what it writes.
 # v0.26.10.27.4 (R8): checks/ is 33 and RECORDS.md says so (the ticket flow's files and fields); every verb keeps
 # what it writes, and the readers' gates stay below 32.
+# BL-B6 (B-22): develop's, vid-fix's and vid-deploy's refresh is the plugin's checks/refresh.sh, no hand-written copy and
+# commit; and each, its floor met, runs `refresh.sh --check` and offers the refresh when it is not current, going on at a no.
 # In a project neither file exists and the case proves
 # nothing. Env: CHECKS.
 set -eu
@@ -96,8 +98,13 @@ if [ -f "$D" ]; then
   has() { printf '%s' "$F" | grep -qF -- "$1"; }
   # v0.9.7.0.2 (3.7, R12): one rule — a checks/ older than this plugin stops develop before building
   has 'Read `checks/records-version` first. If it is absent or below 24, the project'"'"'s checks/ predates this plugin: tell the owner it needs the refresh and stop before building; so too a project holding STAGES.md whose checks/ is below 25' || fail "develop's start does not stop on a checks/ older than records: 24"
-  has 'first run `sh "${CLAUDE_PLUGIN_ROOT}/checks/local-changes.sh"` from the project'"'"'s top level and show the owner its list' || fail "develop's refresh does not list the local changes first"
-  has 'commit it alone with `VID_ROLE=fix`, its subject `Refresh checks/ to VID <version>`' || fail "develop's refresh commit does not keep its subject"
+  # BL-B6 (B-22): the refresh is refresh.sh in each local verb, and each runs its --check after the floor and offers it
+  for _s in vid-develop vid-fix vid-deploy; do _t=$(tr '\n' ' ' < "$CHECKS/../skills/$_s/SKILL.md" | tr -s ' ')
+    printf '%s' "$_t" | grep -qF 'is `sh "${CLAUDE_PLUGIN_ROOT}/checks/refresh.sh"`, the plugin'"'"'s copy, from the project'"'"'s top level: it lists the project'"'"'s local edits under `checks/` that its copy overwrites' || fail "$_s's refresh is not checks/refresh.sh"
+    printf '%s' "$_t" | grep -qF 'on that yes run it again with `--yes`' || fail "$_s does not pass the owner's yes to the listed edits"
+    printf '%s' "$_t" | grep -qF 'copy `${CLAUDE_PLUGIN_ROOT}/checks/`' && fail "$_s still copies checks/ by hand"
+    printf '%s' "$_t" | grep -qF 'run `sh "${CLAUDE_PLUGIN_ROOT}/checks/refresh.sh" --check`: when it does not print `refresh: current`, tell the owner in plain words that the project'"'"'s checks/ is older than the installed plugin, and offer the refresh; on their yes run it, and on their no go on.' || fail "$_s does not run refresh.sh --check and offer the refresh"
+  done
   has 'Record the stop as `run: stopped checks/ needs the refresh`' || fail 'develop does not record the refresh stop'
   grep -q 'name=develop state=start session=$CLAUDE_CODE_SESSION_ID records=29"`' "$D" || fail 'develop does not write records=29'
   has 'With `checks/records-version` below 29, `sh checks/plan.sh skeleton` doesn'"'"'t exist there and is never called' || fail "develop does not keep a pre-29 project off plan.sh skeleton"
@@ -115,7 +122,7 @@ if [ -f "$D" ]; then
   printf '%s' "$F" | grep -qE 'If it says `records: [0-9]+`|`records: [0-9]+` or later' && fail 'develop still carries a rule for an older checks/'
   printf '%s' "$F" | grep -qF 'until the refresh' && fail 'develop still builds on an older checks/ until the refresh'
   grep -q 'name=add state=start session=$CLAUDE_CODE_SESSION_ID records=30 base=$(git rev-parse --short=12 HEAD)"`' "$CHECKS/../skills/vid-add/SKILL.md" || fail 'vid-add does not write records=30 with base='
-  [ "$(sed -n 's/^records: //p' "$CHECKS/records-version")" = 34 ] || fail 'checks/records-version is not 34'
-  [ "$(sed -n 's/^records: //p' "$CHECKS/../RECORDS.md")" = 34 ] || fail 'RECORDS.md does not say records: 34'
+  [ "$(sed -n 's/^records: //p' "$CHECKS/records-version")" = 35 ] || fail 'checks/records-version is not 35'
+  [ "$(sed -n 's/^records: //p' "$CHECKS/../RECORDS.md")" = 35 ] || fail 'RECORDS.md does not say records: 35'
 fi
 exit 0

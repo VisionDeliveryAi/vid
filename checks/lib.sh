@@ -1,6 +1,6 @@
 #!/bin/sh
 # Purpose: the ticket side's shared helpers (0.26.10.28.4, 9.3 R3, R4, M3, M4), each once: put, the settings reader, the plan-block reader, the
-# row-range expander, date to seconds, the timestamp, the answers not given by the owner (0.26.10.29.5, DP-1 R4), the event writer, the lock, the scratch copy's list (FP-P2 F-052) and the stopped landing's recovery (FP-P2 OW-5). Each of the 13 ticket scripts, and decisions.sh, loads it from
+# row-range expander, date to seconds, the timestamp, the answers not given by the owner (0.26.10.29.5, DP-1 R4), the event writer, the lock, the scratch copy's list (FP-P2 F-052) and the stopped landing's recovery (FP-P2 OW-5) and the slow commands' times (BL-B1 R7, took). Each of the 13 ticket scripts, and decisions.sh, loads it from
 # beside itself, `. "$HERE/lib.sh"`, after setting HERE; loaded, it defines these, sets one trap (mustread's, below) and runs nothing else. plan.sh
 # and develop's own scripts keep their own.
 # serves: tickets
@@ -21,6 +21,9 @@ vid_scratch() { mkdir -p "$1/.vid" || return 1; for _se in .vid/* .vid/.[!.]*; d
 # top of the named entries alone (connect.sh start, round.sh, queue.sh answer, github.sh tw-hand, next-move.sh call, land.sh <n> and
 # draft), never on this file's loading, so never part way through a command, inside a git hook or under the watcher
 landing_recover() { [ -d .vid/landing ] || return 0; sh "$HERE/land.sh" recover || exit 1; }
+# EXPORTP (BL-B1 R5.1): the paths github.sh spec-export copies into the export (R2's), the one list: spec-export reads it, and the re-plan's
+# fingerprint (replan.sh content) reads the same, never a second copy
+EXPORTP='PRD.md DECISIONS.md BASELINE.md ARCHITECTURE.md design/ GRADING-CHECKLIST.md INVENTORY.md STAGES.md'
 # skey <key>: .vid/tw/settings' value of `<key>:`, its trailing space trimmed; twkey, the same
 skey() { sed -n "s/^$1:[[:space:]]*//p" .vid/tw/settings 2>/dev/null | head -n 1 | sed 's/[[:space:]]*$//'; }
 twkey() { skey "$1"; }
@@ -178,6 +181,20 @@ now() { stamp; }
 # prog on|now|stop|parts|done [<words>…] (FB-3 D2): the progress of a long call, beside the chat (checks/face.sh wait …); it prints
 # nothing and never fails the call
 prog() { sh "$HERE/face.sh" wait "$@" > /dev/null 2>&1 || :; }
+# took add <what> <seconds> | last <what> | say <what> <count> [<what> <count>]… (BL-B1 R7): the one reader and writer of .vid/tw/took,
+# `<what>\t<seconds>\t<at>` a line, one per run of a slow command: analysis and own (the re-plan's proposal), amend (one ticket's post,
+# its call's preparation shared out among its tickets), publish (one new ticket). add appends a line; last prints the newest seconds of
+# <what>, nothing when none; say prints the line a slow command prints before it starts, for <count> of each <what>: `expected: about
+# <m> min (the last one took <s> s)`, m the newest seconds times the counts in whole minutes, at least 1 (two kinds: `(the last <what>
+# took <s> s, …)`), `expected: no earlier one to go by` while a kind counted has no line, and nothing when every count is 0. Never fails
+took() { _tk=$1; shift; case $_tk in
+  add) mkdir -p .vid/tw 2> /dev/null && printf '%s\t%s\t%s\n' "$1" "$2" "$(stamp)" >> .vid/tw/took 2> /dev/null || : ;;
+  last) awk -F'\t' -v w="$1" '$1 == w && $2 ~ /^[0-9]+$/ { s = $2 } END { if (s != "") print s }' .vid/tw/took 2> /dev/null || : ;;
+  say) _tt=0; _tn=0; _tw=''; _tx=''; _tm=''; while [ $# -ge 2 ]; do case $2 in ''|*[!0-9]*) shift 2; continue ;; esac; [ "$2" -gt 0 ] || { shift 2; continue; }
+      _ts=$(took last "$1"); _tn=$((_tn + 1)); if [ -z "$_ts" ]; then _tx=1; else _tt=$((_tt + _ts * $2)); _tw="$_tw${_tw:+, }the last $1 took $_ts s"; _to="the last one took $_ts s"; fi; shift 2; done
+    [ "$_tn" -gt 0 ] || return 0; if [ -n "$_tx" ]; then echo 'expected: no earlier one to go by'; return 0; fi
+    _tm=$(( (_tt + 59) / 60 )); [ "$_tm" -ge 1 ] || _tm=1; if [ "$_tn" = 1 ]; then echo "expected: about $_tm min ($_to)"; else echo "expected: about $_tm min ($_tw)"; fi ;;
+  esac; }
 # pneed <what it needs> (FB-3 D2): a call's running part stopped, where the call named its parts; with none named, nothing is written
 pneed() { ! grep -q "^part$(printf '\t')" .vid/face/wait 2> /dev/null || prog stop "$1"; }
 # notowner (0.26.10.29.5, DP-1 R4): the answers not given by the owner, `<when>\t<key>\t<value>\t<words>\t<by>` a line, from two records

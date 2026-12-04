@@ -7,9 +7,10 @@
 # Convicts unless: the apply writes `prog now "The new plan is recorded"` once the plan is recorded; then writes the list
 # (`next-page.sh write`), before the first post, the list's plan the new plan (S05 in team beta); then, the spec published (the
 # real spec-publish, on the fake), `prog now "The spec is sent to the team: pull request #<p>"`, <p> its spec-published line's;
-# before each post writes `prog now "Ticket <i> of <N>: #<n>, amending"` and, for S06, `"Ticket 3 of 3: S06, publishing"` (N = 3,
-# the two amendments and the new step), which .vid/face/wait holds as tw-hand starts, and hands the same words to tw-hand in
-# VID_PROG_NOW; and prints `team-first-lanes beta | the feeds` and no such line for devagent, which had steps before. Then
+# before the posts writes `prog now "Ticket 1 of 3: #<N2>, amending"` and, for S06, `"Ticket 3 of 3: S06, publishing"` (N = 3,
+# the two amendments and the new step), which .vid/face/wait holds as tw-hand starts; BL-B1 R6 (F-54): the two amendments go in
+# one tw-hand amend call, handed each ticket's words, one a line, in VID_PROG_EACH (`Ticket 1 of 3: #<N2>, amending`, then
+# `Ticket 2 of 3: #<N3>, amending`), S06's words handed in VID_PROG_NOW; and prints `team-first-lanes beta | the feeds` and no such line for devagent, which had steps before. Then
 # (FP-P1 F-36's wrong reading) two more applies, each its own proposal after a reworded row of S04's: the spec publish refused
 # (the stand-in's spec-publish exits 1 with a made-up reason): `The spec's publish is owed: <why>`, the reason in it, and no
 # "sent" line; and, main taken out of the code repository and ViD's copy of it, spec-publish exits 0 posting nothing: no
@@ -31,7 +32,8 @@ cat > "$T/ck/github.sh" <<'SH'
 # call the real github.sh
 case ${1:-} in spec-publish) [ -z "${SHIM_SP_REFUSE:-}" ] || { echo "ViD github: $SHIM_SP_REFUSE"; exit 1; } ;;
 tw-hand)
-  { printf 'tw-hand %s %s\n' "$2" "$3"; printf 'env %s\n' "${VID_PROG_NOW:-}"; printf 'wait %s\n' "$(awk -F'\t' '$1 == "now" { print $2 }' .vid/face/wait 2>/dev/null)"; } >> "$SHIM_LOG"
+  shift; _a=''; while [ $# -gt 0 ]; do case $1 in --*) break ;; esac; _a="$_a${_a:+ }$1"; shift; done   # BL-B1 R6: every ticket named
+  { printf 'tw-hand %s\n' "$_a"; printf 'env %s\n' "${VID_PROG_NOW:-}"; printf 'each %s\n' "$(printf '%s' "${VID_PROG_EACH:-}" | tr '\n' '|')"; printf 'wait %s\n' "$(awk -F'\t' '$1 == "now" { print $2 }' .vid/face/wait 2>/dev/null)"; } >> "$SHIM_LOG"
   [ ! -f .vid/face/list.json ] || [ -f "$SHIM_LOG.list" ] || cp .vid/face/list.json "$SHIM_LOG.list"; exit 0 ;; esac
 exec sh "$(dirname "$0")/github-real.sh" "$@"
 SH
@@ -77,15 +79,14 @@ SPR=$(sed -n 's/^spec-published pr=\([0-9][0-9]*\) .*/\1/p' .vid/tw/log | tail -
 P1="Ticket 1 of 3: #$N2, amending"; P2="Ticket 2 of 3: #$N3, amending"; P3='Ticket 3 of 3: S06, publishing'
 at() { grep -nxF "$1" "$T/calls.seen" | head -n 1 | cut -d: -f1; }
 R=$(at 'now The new plan is recorded'); L=$(at 'list-write'); S=$(at "now The spec is sent to the team: pull request #$SPR")
-A1=$(at "now $P1"); H1=$(at "tw-hand amend $N2"); A2=$(at "now $P2"); H2=$(at "tw-hand amend $N3"); A3=$(at "now $P3"); H3=$(at 'tw-hand publish S06')
-for v in "R:$R" "L:$L" "S:$S" "A1:$A1" "H1:$H1" "A2:$A2" "H2:$H2" "A3:$A3" "H3:$H3"; do [ -n "${v#*:}" ] || { cp "$T/calls.seen" "$T/out"; fail "no ${v%%:*} line among the apply's calls (above)"; }; done
-[ "$R" -lt "$L" ] && [ "$L" -lt "$S" ] && [ "$S" -lt "$A1" ] && [ "$A1" -lt "$H1" ] && [ "$H1" -lt "$A2" ] && [ "$A2" -lt "$H2" ] && [ "$H2" -lt "$A3" ] && [ "$A3" -lt "$H3" ] ||
+A1=$(at "now $P1"); H1=$(at "tw-hand amend $N2 $N3"); A3=$(at "now $P3"); H3=$(at 'tw-hand publish S06')
+for v in "R:$R" "L:$L" "S:$S" "A1:$A1" "H1:$H1" "A3:$A3" "H3:$H3"; do [ -n "${v#*:}" ] || { cp "$T/calls.seen" "$T/out"; fail "no ${v%%:*} line among the apply's calls (above)"; }; done
+[ "$R" -lt "$L" ] && [ "$L" -lt "$S" ] && [ "$S" -lt "$A1" ] && [ "$A1" -lt "$H1" ] && [ "$H1" -lt "$A3" ] && [ "$A3" -lt "$H3" ] ||
   { cp "$T/calls.seen" "$T/out"; fail 'the plan recorded, the list, the spec sent, and each post'"'"'s words did not come in that order (above)'; }
-[ "$(grep -c '^tw-hand ' "$T/calls.seen")" = 3 ] || { cp "$T/calls.seen" "$T/out"; fail 'the apply did not post the two amendments and S06 alone'; }
+[ "$(grep -c '^tw-hand ' "$T/calls.seen")" = 2 ] || { cp "$T/calls.seen" "$T/out"; fail 'the apply did not post the two amendments in one call and S06 alone'; }
 # the words in the wait as tw-hand starts, and handed to it
-sed -n "$((H1 + 1)),$((H1 + 2))p" "$T/calls.seen" > "$T/h1"; printf 'env %s\nwait %s\n' "$P1" "$P1" | cmp -s - "$T/h1" || { cp "$T/h1" "$T/out"; fail "#$N2's post: VID_PROG_NOW and the wait's now line are not \"$P1\" (above)"; }
-sed -n "$((H2 + 1)),$((H2 + 2))p" "$T/calls.seen" > "$T/h2"; printf 'env %s\nwait %s\n' "$P2" "$P2" | cmp -s - "$T/h2" || { cp "$T/h2" "$T/out"; fail "#$N3's post: VID_PROG_NOW and the wait's now line are not \"$P2\" (above)"; }
-sed -n "$((H3 + 1)),$((H3 + 2))p" "$T/calls.seen" > "$T/h3"; printf 'env %s\nwait %s\n' "$P3" "$P3" | cmp -s - "$T/h3" || { cp "$T/h3" "$T/out"; fail "S06's post: VID_PROG_NOW and the wait's now line are not \"$P3\" (above)"; }
+sed -n "$((H1 + 1)),$((H1 + 3))p" "$T/calls.seen" > "$T/h1"; printf 'env \neach %s|%s\nwait %s\n' "$P1" "$P2" "$P1" | cmp -s - "$T/h1" || { cp "$T/h1" "$T/out"; fail "the amendments' call: VID_PROG_EACH is not \"$P1\" then \"$P2\", or the wait's now line not \"$P1\" (above)"; }
+sed -n "$((H3 + 1)),$((H3 + 3))p" "$T/calls.seen" > "$T/h3"; printf 'env %s\neach \nwait %s\n' "$P3" "$P3" | cmp -s - "$T/h3" || { cp "$T/h3" "$T/out"; fail "S06's post: VID_PROG_NOW and the wait's now line are not \"$P3\" (above)"; }
 # the list before the first post holds the new plan: S05 in team beta
 [ -f "$SHIM_LOG.list" ] || fail 'no list was written before the first post'
 command -v python3 > /dev/null 2>&1 && { python3 -c "

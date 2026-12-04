@@ -93,6 +93,7 @@ close-ticket-real.sh
 closed-ask.sh
 closed-held.sh
 closure.sh
+commit-msg-harness-files.sh
 commit-msg-refuses-human-without-owner.sh
 commit-msg.sh
 compose-no-reset.sh
@@ -134,6 +135,10 @@ deployed-rows-kind.sh
 design-cite.sh
 design-components.sh
 design-consistency.sh
+design-delta-check.sh
+design-delta-merge.sh
+design-delta-skill.sh
+design-join-root.sh
 design-join.sh
 design-mod.sh
 design-pins.sh
@@ -261,6 +266,7 @@ frozen-scoped.sh
 gate-scope.sh
 gate-stopped-agent.sh
 gated-work.sh
+gawk-names.sh
 genus-bar-and-arm-count.sh
 git-longpaths.sh
 github-auth-retry.sh
@@ -322,9 +328,13 @@ inventory-refuses-census-on-missing-path.sh
 inventory.sh
 journey-transitions.sh
 json-reader.sh
+label-marker-hint.sh
 land-background-text.sh
+land-design-guards.sh
+land-design.sh
 land-draft-hook-lines.sh
 land-draft-new-row-label.sh
+land-draft-req-label.sh
 land-one-step.sh
 land-recut-new-req-open-stage.sh
 land-stopped-recover.sh
@@ -359,6 +369,7 @@ manual-finder-kept.sh
 manual-form-fill.sh
 manual-form-links.sh
 manual-form-refusals.sh
+manual-quoted-no-amend.sh
 manual-title-rule.sh
 manual-grade-first.sh
 manual-landed-evidence.sh
@@ -426,10 +437,12 @@ mode-switch-take-over.sh
 mode-take-over-mismatch.sh
 mode-take-over.sh
 moved-text.sh
+next-amend-one-refused.sh
 next-analysis-relisted.sh
 next-changes.sh
 next-copies-cut.sh
 next-count.sh
+next-dropped-reworded.sh
 next-phase1-call.sh
 next-read.sh
 next-same-blanked.sh
@@ -548,10 +561,20 @@ reentry.sh
 refused-admission.sh
 refused-commit-msg.sh
 refused-pre-commit.sh
+replan-apply-one-refused.sh
 replan-apply-spec-publish.sh
 replan-apply-tw-hand.sh
+replan-content-sources.sh
+replan-estimate-outside-hash.sh
+replan-hash-parts.sh
+replan-page-no-posts.sh
+replan-page-plain.sh
+replan-page-posts.sh
 replan-ref-resolves.sh
 replan-shared.sh
+replan-topup-held.sh
+replan-yes-due-stands.sh
+replan-yes-stands.sh
 request-both-passes.sh
 request-detached.sh
 request-dirty.sh
@@ -574,6 +597,7 @@ role-test-author.sh
 round-due-one-path.sh
 round-read-pages.sh
 round-ready-hold.sh
+round-ready-once.sh
 round-spec-publish-one.sh
 row-id-spelling.sh
 row-review-once.sh
@@ -617,6 +641,7 @@ stage-pairing.sh
 stages-counts-journeys.sh
 stages-defer-allowance.sh
 stages-msg-rules-line.sh
+stages-row-line-hint.sh
 stages-rule-default-without-line.sh
 stages-rule-domain-stage-1.sh
 stages-rule-earliest-origin.sh
@@ -626,6 +651,7 @@ standalone-seed-travels.sh
 started-and-moved.sh
 state-lock-empty-repo.sh
 state-restore-keeps.sh
+state-restore-unread.sh
 state-round-read.sh
 state-save-guard.sh
 status-plan-changes.sh
@@ -662,12 +688,15 @@ tickets-verb-move.sh
 tickets-verb.sh
 timeline-saved.sh
 timing.sh
+took-expected.sh
 topology.sh
 tripwire-close.sh
 tripwire-gated.sh
 tw-amend-rows-only.sh
 tw-decisions-index.sh
 tw-exception-rows.sh
+tw-hand-blank-alone.sh
+tw-hand-named-only.sh
 tw-hand-spec-publish.sh
 tw-known-filter.sh
 tw-note.sh
@@ -675,6 +704,7 @@ unchanged-answer-and-mechanism.sh
 upgrade.sh
 verdict-classes.sh
 version-skew.sh
+vid-console.sh
 wait-bounded.sh
 wait-cases-kept.sh
 wait-result.sh
@@ -690,6 +720,7 @@ windows-wsl-fails-runs-native.sh
 windows-wsl-notice.sh
 windows-wsl-routes-court.sh
 work-package.sh
+writer-amend-held.sh
 agent-files.sh
 brief-called-modules.sh
 brief-command.sh
@@ -720,6 +751,7 @@ progress-parity.sh
 progress-roles.sh
 protected-set.sh
 return-agent-written.sh
+return-nothing-committed.sh
 return-prints.sh
 save-restore.sh
 takeover-record.sh
@@ -1415,3 +1447,5 @@ round-quiet-post.sh
 round-flag-steady.sh
 round-refused-once.sh
 round-move.sh
+slack-send.sh
+slack-skill-text.sh

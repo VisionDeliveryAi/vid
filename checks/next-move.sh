@@ -14,10 +14,17 @@
 #        stops the call, the moves after it not done;
 #        FB-3 C5 (g): the call never makes the re-plan's own proposal. While one is due and none fresh stands (next.sh triggers'
 #        `context proposal due`), it asks, one `proposal due: …` line: what it covers and touches, by count, and how long it takes
-#        (.vid/next/proposal/took, or the applied one's, the seconds the last one took), and (FB-3 E2, FB-4 A3) what its posts lack, engines or settings; the yes is implement-replan, named;
+#        (BL-B1 R7: .vid/tw/took's newest own line, the seconds the last one took), and (FB-3 E2, FB-4 A3) what its posts lack, engines or settings; the yes is implement-replan, named;
+#        BL-B1 R5.3: implement-replan's yes is judged on .vid/next/listed-content, the content the listing raised it with: the same
+#        fingerprint (replan.sh content's hash) takes it, with one line `implement-replan -: the proposal was made again; what it does
+#        is the same, so your yes stands` when the proposal was analysed again since; another fingerprint shows it again, naming each
+#        item of the content that differs. A yes that meets the due line with a content kept (BL-B1) is judged the
+#        same way once the apply has made the proposal again: the same fingerprint is said in that one line and applied in the move;
+#        another shows it again, naming the items that differ; with none kept the due path is as above;
 #     3. after the moves the call's lines (made again when a move ran, and then printed as next.sh short shows them, `counted` lines left out), and what they
 #        raise kept in the owner's queue (GM-4 F4: queue.sh raise), each trigger and move a `Q<n>` line; FB-5 A1 (S5): the lines
-#        kept in .vid/next/lines, and the call ends there: the owner's list is the vid-sort skill's, the step after.
+#        kept in .vid/next/lines (BL-B1 R5.2: with implement-replan raised on a proposal made, its content in .vid/next/listed-content; a
+#        due listing keeps the one there; it goes when the proposal is applied or gone), and the call ends there: the owner's list is the vid-sort skill's, the step after.
 #   shell <page>   the re-plan page's fixed shell (FB-3 E3), replan-shell.html beside REPLAN-PAGE.html: it shows that page, the data
 #                  file the vid-replan skill publishes to the same link; prints `shell <path>`. FB-5 A1: no other page has one
 # The moves (GM-2 T10's table), named by kind and subject, never by a number, the owner's words their last argument. GM-4 K11
@@ -29,7 +36,9 @@
 #        the log holds the post, the warnings the listing showed kept with the words in .vid/next/published (GM-2 §5), and the call's
 #        read read again (the new ticket's line and its body as posted). Never refused for a warning. GM-4 F2 (I4): the call's stage
 #        is the connect's, opened at its start, never opened here
-#   amend #<n> "<words>"   (T5; vid-tickets) github.sh tw-hand amend <n> --words "<words>"
+#   amend #<n> "<words>"   (T5; vid-tickets) github.sh tw-hand amend <n> --words "<words>"; BL-B1 R6 (F-54): all of a call's amend moves in
+#        one such call, in the owner's order, each with its own words (`tw-hand amend <n> --words "<w>" <m> --words "<v>"`), one
+#        preparation; each checked against the listing first, and a move refused there, or a ticket the call does not amend, refuses alone
 #   withdraw #<n> "<words>"   (T6; vid-tickets) github.sh tw-hand withdraw <n> --words "<words>"
 #   reopen #<n> "<words>"   (GM-4 K1, E6; vid-tickets) github.sh tw-hand reopen <n> --words "<words>", once the call's lines list it
 #   engines "<primary> <other>…" "<words>"   (T4; vid-accept-step's, GM-4 F16) results.sh declare --engines "<them>" --words
@@ -58,7 +67,9 @@
 #        conversation runs after the call's moves with those arguments, since it writes the candidate. Records nothing
 #   implement-replan "<words>" [--review <file>]   (U4) named once a call at most; replan.sh apply --words "<words>" [--review <file>]: --review the fresh
 #        agent's review the call makes when the line says the rows ViD's planner adds need one. FB-3 C5 (g): named with no fresh
-#        proposal, it makes it and shows it, and applies nothing (its exit 4); named again, it applies what was shown. Its exit 3, a post left owed, is done
+#        proposal, it makes it and shows it, and applies nothing (its exit 4); named again, it applies what was shown. BL-B1:
+#        while a content listed is kept (.vid/next/listed-content), the proposal made again is applied in the same move when it does
+#        the same as what was listed, and otherwise shown, nothing applied; the move's line and the `proposal due:` line say so. Its exit 3, a post left owed, is done
 #        (the owed post a move of the next call); 4, the proposal stale, is shown again, not done
 #   GM-4 F9 (I5): a draft of the door is asked through the owner's queue (queue.sh ask draft) and landed by the owner's answer yes
 #   (answer Q<n> yes "<words>"); no move of its own
@@ -151,11 +162,14 @@ prog on 'Working out what changed'   # FB-3 D2
 lines "$W/L" || ref "the call's lines could not be made (next.sh triggers): no move is done"
 # FB-3 C5 (g): duep <lines>: the one question of an own proposal due and not made; nothing is made here, the move named makes it
 duep() { _c=$(awk -F'\t' '$1 == "context" && $2 == "proposal" && $3 == "due" { print $4; exit }' "$1"); [ -n "$_c" ] || return 0
-  _s=''; for _f in .vid/next/proposal/took .vid/next/applied-proposal/took; do [ -n "$_s" ] || _s=$(grep -xE '[0-9]+' "$_f" 2> /dev/null | head -n 1); done
+  _s=$(took last own)   # BL-B1 R7: .vid/tw/took's newest own line (lib.sh took)
   if [ -n "$_s" ]; then _s="the last one took $_s seconds"; else _s="it writes each of the $(printf '%s' "$_c" | sed -n 's/.* of \([0-9]*\) open tickets .*/\1/p') open tickets again, some minutes"; fi
   # FB-3 E2, FB-4 A3: what the apply's posts lack, as the listed implement-replan says it
   _n=$(awk -F'\t' '$1 == "move" && $2 == "implement-replan" { x = $5; if (sub(/.*; missing for its posts: /, "", x)) print x; exit }' "$1"); [ -z "$_n" ] || _s="$_s; missing for its posts: $_n"
-  echo "proposal due: the re-plan's own proposal is not made. Make it now? It $_c; $_s. implement-replan \"<your words>\" makes it and shows it, and applies nothing; named again, it applies what was shown"; }
+  # BL-B1: with a content kept as listed, a yes applies the proposal made again when it does the same (mv_apply)
+  _y='makes it and shows it, and applies nothing'; if grep -q "^move${TAB}implement-replan${TAB}" "$1" && [ -s .vid/next/listed-content ] && [ -f .vid/next/proposal/target ]; then
+    _y='makes it again and applies it if it does the same as what was listed, else shows it and applies nothing'; fi
+  echo "proposal due: the re-plan's own proposal is not made. Make it now? It $_c; $_s. implement-replan \"<your words>\" $_y; named again, it applies what was shown"; }
 
 # no <step> <words>: the move refused at its step, its output under it
 NOK=''; no() { NOK=1; echo "refused $MK $MS at $1: $2"; [ ! -s "$W/so" ] || grep -v '^[[:space:]]*$' "$W/so" | head -n 20 | sed 's/^/    /'; : > "$W/so"; }
@@ -172,7 +186,16 @@ chk() { _h=$(awk -F'\t' -v k="$1" -v s="$2" '$1 == "move" && $2 == k && $3 == s 
   [ -n "$_o" ] || { WHY='the listing the owner saw did not show it'; return 2; }
   # FB-3 C5 (g): an implement-replan whose line is the due one only makes and shows, whatever the listing held (replan.sh apply's exit 4)
   [ "$1" != implement-replan ] || ! grep -q "^context${TAB}proposal${TAB}due${TAB}" "$W/L" || return 0
+  if [ "$1" = implement-replan ] && [ -s .vid/next/listed-content ] && [ -f .vid/next/proposal/target ]; then lcj || return 2; return 0; fi
   [ "$(printf %.12s "$_h")" = "$_o" ] || { WHY='what it would do, or its warnings, changed since the listing'; return 2; }; return 0; }
+# lcj: BL-B1 R5.3 (F-52): implement-replan's yes judged on the content the listing kept (.vid/next/listed-content): 0 the same
+# fingerprint, SAME the one line when the proposal was made again since; 2 another, WHY naming each item of the content that differs
+lcj() { sh "$HERE/replan.sh" content > "$W/cn" 2> /dev/null || : > "$W/cn"; _fl=$(head -n 1 .vid/next/listed-content | cut -f1); _pl=$(head -n 1 .vid/next/listed-content | cut -f2)
+  if [ "$(git hash-object "$W/cn" | cut -c1-12)" = "$_fl" ]; then
+    [ "$(cat .vid/next/proposal/hash .vid/next/proposal/target 2> /dev/null | git hash-object --stdin | cut -c1-12)" = "$_pl" ] || SAME='the proposal was made again; what it does is the same, so your yes stands'; return 0; fi
+  sed 1d .vid/next/listed-content > "$W/lc"; _d=$(awk -F'\t' 'FILENAME == ARGV[1] { O[$1] = $2; K[++n] = $1; next } { N[$1] = $2; if (!($1 in O)) K[++n] = $1 }
+    END { for (i = 1; i <= n; i++) if (O[K[i]] != N[K[i]]) o = o (o == "" ? "" : ", ") K[i]; print o }' "$W/lc" "$W/cn")
+  WHY="what it would do changed since the listing: ${_d:-its content could not be read}"; return 2; }
 # open_ <key>: the queue holds the item open (no answer closed it)
 open_() { ! awk -F'\t' -v k="$1" '$2 == k { f = 1 } END { exit !f }' "$QD/answers" 2> /dev/null; }
 mvlines() { awk -F'\t' -v k="$1" -v s="$2" '($1 == "move" || $1 == "warning") && $2 == k && $3 == s' "$W/L"; }
@@ -194,6 +217,22 @@ lastl() { grep -v '^[[:space:]]*$' "$W/so" | tail -n 1; }
 # it; a withdrawn one the read leaves out, as the log withdraws it
 rback() { awk -v n0="$1" 'NR > n0 && ($1 == "amended" || $1 == "withdrawn" || $1 == "reopened") { f = 1 } END { exit !f }' .vid/tw/log 2> /dev/null || return 0; rread 'the move'; }
 # GM-4 K1 (J1): amend, withdraw and reopen through tw-hand; done once the log holds the act, though a later part of it failed
+# BL-B1 R6 (F-54): mv_amends, the call's amend moves from this one on, in the owner's order, in one tw-hand amend call (one preparation),
+# each with its own words; each later one checked against the listing as its own move is, a refused check refusing it alone, and
+# marked done here (AMV), so the loop skips it; a ticket the call does not amend is refused alone, with the line naming it
+mv_amends() { _ml=''; _j=$i; set --
+  while [ "$_j" -le "$NM" ]; do _f=$W/m/$_j; if [ "$(sed -n 1p "$_f")" = amend ]; then _s="#$(sed -n 2p "$_f" | sed 's/^#//')"
+      if [ "$_j" != "$i" ]; then AMV="$AMV $_j"; _c=0; chk amend "$_s" || _c=$?
+        if [ "$_c" = 1 ]; then echo "not done amend $_s: $WHY"; _j=$((_j + 1)); continue; fi
+        if [ "$_c" = 2 ]; then echo "again amend $_s: $WHY; shown again, not done"; mvlines amend "$_s"; _j=$((_j + 1)); continue; fi; fi
+      _ml="$_ml ${_s#\#}"; set -- "$@" "${_s#\#}" --words "$(sed -n 3p "$_f")"; fi; _j=$((_j + 1)); done
+  hand amend "$@"; _k=$(printf '%s\n' $_ml | grep -c .); _no=
+  for N in $_ml; do MS="#$N"; _w=$(sed -n "s/^[[:space:]]*ViD github: #$N not amended: //p" "$W/so" | tail -n 1)
+    if ! logged amended "$N"; then NOK=1; _no=1; echo "refused amend $MS at the ticket path: ${_w:-$(lastl)}"
+    elif [ "$HRC" = 0 ] || [ "$_k" -gt 1 ]; then echo "done amend $MS: amended in the owner's words"
+    else echo "done amend $MS: amended and recorded; then refused: $(lastl)"; fi; done
+  [ -z "$_no" ] || grep -v '^[[:space:]]*$' "$W/so" | head -n 20 | sed 's/^/    /'
+  grep '^left #[0-9]' "$W/so" || :; : > "$W/so"; }   # FP-P1 F-39: what an amendment left in the body, as tw-hand says it
 mv_tick() { _l=$1; _d=$2; N=${MS#\#}; hand "$MK" "$N" --words "$(arg 3)"
   logged "$_l" "$N" || { no 'the ticket path' "$(lastl)"; return 0; }
   if [ "$HRC" = 0 ]; then echo "done $MK $MS: $_d in the owner's words"; else echo "done $MK $MS: $_d and recorded; then refused: $(lastl)"; fi
@@ -241,10 +280,16 @@ mv_decline() { WD=$(arg "$na"); DS=''; [ "$na" != 4 ] || DS=$(arg 3); raised tri
 # GM-3 U6: the re-plan's three moves, each the script's that holds its rules
 mv_analysis() { _a=$(i=1; while [ "$i" -lt "$na" ]; do i=$((i + 1)); printf ' %s' "$(arg "$i")"; done)
   echo "checked planning-analysis -: as the listing showed it; the vid-replan skill runs the analysis after the call's moves, with ${_a:+the arguments$_a}${_a:-no arguments}"; }
-mv_apply() { WD=$(arg 2); if [ "$na" = 4 ]; then set -- --review "$(arg 4)"; else set --; fi; PRC=0
+mv_apply() { WD=$(arg 2); if [ "$na" = 4 ]; then set -- --review "$(arg 4)"; else set --; fi; PRC=0; DY=''
+  grep -q "^context${TAB}proposal${TAB}due${TAB}" "$W/L" && [ -s .vid/next/listed-content ] && DY=1
   sh "$HERE/replan.sh" apply --words "$WD" "$@" > "$W/so" 2>&1 || PRC=$?
+  # BL-B1: a yes that met the due line, a content kept, is judged on it once the apply made the proposal again: the
+  # same fingerprint stands, said in R5.3's one line, and is applied in this move; another shows it again, naming what differs
+  if [ "$PRC" = 4 ] && [ -n "$DY" ] && [ -f .vid/next/proposal/target ]; then SAME=''; LR=0; lcj || LR=$?
+    if [ "$LR" = 2 ]; then echo "again implement-replan -: $(grep -v '^[[:space:]]*$' "$W/so" | tail -n 1 | sed 's/^ViD replan: refused — //'); $WHY; shown again, not done"; : > "$W/so"; mvlines planning-analysis -; return 0; fi
+    if [ -n "$SAME" ]; then echo "implement-replan -: $SAME"; PRC=0; sh "$HERE/replan.sh" apply --words "$WD" "$@" > "$W/so" 2>&1 || PRC=$?; fi; fi
   case $PRC in
-    0|3) if [ "$PRC" = 0 ]; then echo "done implement-replan -: applied in the owner's words"; else echo "done implement-replan -: applied in the owner's words; a post is left owed, a move of the next call"; fi
+    0|3) rm -f .vid/next/listed-content; if [ "$PRC" = 0 ]; then echo "done implement-replan -: applied in the owner's words"; else echo "done implement-replan -: applied in the owner's words; a post is left owed, a move of the next call"; fi
        grep -v '^[[:space:]]*$' "$W/so" | sed 's/^/    /'; : > "$W/so" ;;
     4) echo "again implement-replan -: $(grep -v '^[[:space:]]*$' "$W/so" | tail -n 1 | sed 's/^ViD replan: refused — //'); shown again, not done"; : > "$W/so"; mvlines planning-analysis -; return 0 ;;
     *) no 'the apply' "$(grep -v '^[[:space:]]*$' "$W/so" | tail -n 1)"; return 0 ;;
@@ -255,7 +300,8 @@ mv_done() { WD=$(arg 3); DK=${MS%% *}; DS=${MS#* }; [ "$DS" != "$MS" ] || DS=''
   [ -s "$W/dk" ] || { no 'the to-do' "\"$MS\" is no to-do on your list: the last call raised no such move or critical trigger, or it is answered already"; return 0; }
   while IFS= read -r _k; do step 'the to-do' sh "$HERE/queue.sh" answer "$_k" done "$WD" < /dev/null || return 0; done < "$W/dk"; echo "done done $MS: off the to-do list, in the owner's words"; }
 
-i=0; RAN=''; while [ $i -lt "$NM" ]; do i=$((i + 1)); F=$W/m/$i; na=$(grep -c '' "$F"); MK=$(arg 1); MS=$(arg 2)
+i=0; RAN=''; AMV=''; while [ $i -lt "$NM" ]; do i=$((i + 1)); F=$W/m/$i; na=$(grep -c '' "$F"); MK=$(arg 1); MS=$(arg 2)
+  case " $AMV " in *" $i "*) continue ;; esac   # BL-B1 R6: an amend move already done in the call's one amendment
   [ -z "$RAN" ] || lines "$W/L" || { PST='a look at the chat: what changed could not be worked out again, so the moves after it were not done'; echo "not done $MK $MS: the call's lines could not be made again; the moves after it are not done"; exit 1; }
   # the call's lock renewed before each move after the first, so a long call keeps it
   [ "$i" = 1 ] || sh "$HERE/github.sh" lock-renew > "$W/lr" 2>&1 || { PST="a look at the chat: the call's lock could not be renewed, so the moves after it were not done"; sed 's/^/    /' "$W/lr"; echo "not done $MK $MS: the call's lock could not be renewed; the moves after it are not done"; exit 1; }
@@ -264,13 +310,14 @@ i=0; RAN=''; while [ $i -lt "$NM" ]; do i=$((i + 1)); F=$W/m/$i; na=$(grep -c ''
     answer) case $MS in Q*) ;; *) MS="#${MS#\#}" ;; esac ;; amend|withdraw|reopen) MS="#${MS#\#}" ;; team-change) MS="#${MS#\#} $(arg 3)" ;;
   esac
   case $MK in
-    publish|amend|withdraw|reopen|team-change|planning-analysis|implement-replan|walk-stage|read-walk|write-summary) rc=0; chk "$MK" "$MS" || rc=$?
+    publish|amend|withdraw|reopen|team-change|planning-analysis|implement-replan|walk-stage|read-walk|write-summary) rc=0; SAME=''; chk "$MK" "$MS" || rc=$?
       # GM-3 U6: an implement-replan the lines no longer list has no fresh proposal now: planning-analysis says why
       if [ "$rc" = 1 ] && [ "$MK" = implement-replan ]; then echo "again implement-replan -: no proposal is ready to apply now; planning-analysis says why; shown again, not done"; mvlines planning-analysis -; continue; fi
       if [ "$rc" = 1 ]; then echo "not done $MK $MS: $WHY"; continue; fi
       if [ "$rc" = 2 ]; then echo "again $MK $MS: $WHY; shown again, not done"; mvlines "$MK" "$MS"; continue; fi
       # planning-analysis: checked, and done by the vid-replan skill after the call's moves; nothing here records or saves
-      if [ "$MK" = planning-analysis ]; then mv_analysis; continue; fi ;;
+      if [ "$MK" = planning-analysis ]; then mv_analysis; continue; fi
+      [ -z "$SAME" ] || echo "$MK $MS: $SAME" ;;   # BL-B1 R5.3: the one line
     # a to-do that is a move of the call's lines is checked as its move is; a trigger's, and a decline, answer the queue's line,
     # whose key holds the evidence the owner saw (GM-4 F4)
     done) DK=${MS%% *}; DS=${MS#* }; [ "$DS" != "$MS" ] || DS=''
@@ -278,7 +325,7 @@ i=0; RAN=''; while [ $i -lt "$NM" ]; do i=$((i + 1)); F=$W/m/$i; na=$(grep -c ''
         if [ "$rc" != 0 ]; then echo "again $MK $MS: $WHY; shown again, not done"; mvlines "$DK" "$DS"; continue; fi; fi ;;
   esac
   : > "$W/so"; RAN=1; NL0=$(grep -c '' .vid/tw/log 2> /dev/null || echo 0)
-  case $MK in publish) mv_publish ;; engines) mv_engines ;; own-work) mv_ownwork ;; answer) mv_answer ;; decline) mv_decline ;; done) mv_done ;; amend) mv_tick amended amended ;; withdraw) mv_tick withdrawn withdrawn ;; reopen) mv_tick reopened reopened ;; team-change) mv_team ;;
+  case $MK in publish) mv_publish ;; engines) mv_engines ;; own-work) mv_ownwork ;; answer) mv_answer ;; decline) mv_decline ;; done) mv_done ;; amend) mv_amends ;; withdraw) mv_tick withdrawn withdrawn ;; reopen) mv_tick reopened reopened ;; team-change) mv_team ;;
     implement-replan) mv_apply ;; walk-stage|read-walk|write-summary) mv_stage ;; esac
   rback "$NL0"
   sh "$HERE/github.sh" state-save > "$W/sv" 2>&1 || { PST='a look at the chat: the records were not saved, so the moves after it were not done'; sed 's/^/    /' "$W/sv"; echo "not saved: the records after $MK $MS could not be saved ($(tail -n 1 "$W/sv")); the moves after it are not done"; exit 1; }
@@ -292,4 +339,11 @@ duep "$W/L"
 mkdir -p .vid/next; put .vid/next/lines < "$W/L" || { PST='a look at the chat: the lines of the call could not be kept'; ref "the call's lines could not be kept (.vid/next/lines)"; }
 # GM-4 F4: what the call raised kept in the owner's queue, each trigger and move a `Q<n>` line
 sh "$HERE/queue.sh" raise "$W/L" > "$W/so" 2>&1 || { PST='a look at the chat: your list could not be kept'; sed 's/^/    /' "$W/so" >&2; ref 'what the call raised could not be kept (queue.sh raise)'; }
+# BL-B1 R5.2: when the listing raises implement-replan with a proposal made, its content kept as listed (.vid/next/listed-content): its
+# first line the fingerprint it raised and 12 hex of the proposal's hash and target (which analysis it was), then replan.sh content's
+# lines; a listing that shows it due keeps the one there (BL-B1), the proposal still made; else none is kept
+if grep -q "^move${TAB}implement-replan${TAB}" "$W/L" && ! grep -q "^context${TAB}proposal${TAB}due${TAB}" "$W/L" && [ -f .vid/next/proposal/target ] && sh "$HERE/replan.sh" content > "$W/cn" 2> /dev/null; then
+  { printf '%s\t%s\n' "$(git hash-object "$W/cn" | cut -c1-12)" "$(cat .vid/next/proposal/hash .vid/next/proposal/target 2> /dev/null | git hash-object --stdin | cut -c1-12)"; cat "$W/cn"; } | put .vid/next/listed-content || ref 'the listed proposal could not be kept (.vid/next/listed-content)'
+elif grep -q "^move${TAB}implement-replan${TAB}" "$W/L" && grep -q "^context${TAB}proposal${TAB}due${TAB}" "$W/L" && [ -f .vid/next/proposal/target ]; then :
+else rm -f .vid/next/listed-content; fi
 exit 0

@@ -6,7 +6,7 @@
 # S02: refused (exit 1), naming rule-2, and no proposal or page. Then the good one: `replan.sh analyse --candidate <dir>` exits 0;
 # .vid/next/proposal/ holds the block as the candidate wrote it, the target (HEAD), the hash `replan.sh hash` prints, S06 to publish,
 # its change, the review, the not-taken trigger left alone; .vid/pages/REPLAN-PAGE.html exists and names the block's hash and S06.
-# Both times ViD's records (.vid/, but the proposal and the page), the commit and the working tree, and the fake GitHub (its every
+# Both times ViD's records (.vid/, but the proposal, the page and the analysis's time, BL-B1 R7), the commit and the working tree, and the fake GitHub (its every
 # file, its call log among them) are byte for byte as before. Then the hash reads only the log's ticket lines (published, amended,
 # withdrawn): a line of another kind appended to .vid/tw/log leaves `replan.sh hash` as it was; an amended line changes it. Env: CHECKS.
 set -eu
@@ -22,8 +22,9 @@ g commit -qam 'ROW-021 landed'
 sh "$CHECKS/next.sh" read > "$T/out" 2>&1 || fail 'next.sh read failed'
 sh "$CHECKS/next.sh" pending > "$T/out" 2>&1 && grep -q "^pending${TB}added${TB}ROW-021\$" "$T/out" || fail 'ROW-021 is not pending'
 blk() { awk '/^## The plan/ { s = 1; next } s && /^```vid-plan[ \t]*$/ { b = 1; next } b && /^```[ \t]*$/ { exit } b' .vid/RUN-STATE.md; }
-# snap <file>: every file of .vid/ but the proposal and its page, the commit, the working tree's status, and every file of the fake GitHub
-snap() { { find .vid -type f ! -path '.vid/next/proposal/*' ! -path .vid/pages/REPLAN-PAGE.html | sort | while IFS= read -r f; do cksum "$f"; done
+# snap <file>: every file of .vid/ but the proposal, its page and (BL-B1 R7) .vid/tw/took, the time the analysis took, the commit, the
+# working tree's status, and every file of the fake GitHub
+snap() { { find .vid -type f ! -path '.vid/next/proposal/*' ! -path .vid/pages/REPLAN-PAGE.html ! -path .vid/tw/took | sort | while IFS= read -r f; do cksum "$f"; done
   git rev-parse HEAD; git status --porcelain; find "$FAKEGH" -type f | sort | while IFS= read -r f; do cksum "$f"; done; } > "$1"; }
 C=$T/cand; mkdir -p "$C"
 blk | sed -e '/^step S05 /{p;s/.*/step S06 | name: the day of the last digest | modules: digest | builds-on: S02 | rows: ROW-021 | lane: devagent/;}' -e '/^needs ROW-017 /{p;s/.*/needs ROW-021 | -/;}' > "$C/block"

@@ -5,13 +5,14 @@
 # a listed file without S, a spawn paragraph without S in it or in the paragraph right after it, an opening of S that
 # does not run on into S word for word (an old or changed copy), and proves itself on a copy with S removed from one
 # file. vid-plan's three places are pinned by planner-scope.sh. A text check, gated on ViD's own skills beside checks/.
+# BL-B6 (B-21): S also says what to do where the host's Agent tool has no run_in_background option.
 # Env: CHECKS.
 set -eu
 R="$CHECKS/../skills"
 [ -d "$R" ] || { echo 'needs skills/'; exit 77; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "foreground: $*" >&2; exit 1; }
-S='Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running.'
+S='Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper'"'"'s result before the report comes.'
 O='Run every helper in the foreground'
 FILES='vid-plan/SKILL.md vid-develop/SKILL.md vid-fix/SKILL.md vid-test-manager/SKILL.md vid-test-inventory/SKILL.md
 vid-create-prd/SKILL.md vid-grade/SKILL.md vid-grade/GRADING.md vid-design/SKILL.md vid-verify/SKILL.md

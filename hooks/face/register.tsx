@@ -9,7 +9,7 @@ import { WHOLE, drawList as drawOwners, fits } from './listdraw'
 import { recordStop } from './recorder'
 import { drawConsole, drawProblem } from './console'
 import type { DeskPresses } from './console'
-import { blankDesk, parseConsole, titleOf } from './consolemodel'
+import { blankDesk, blankVidDesk, parseConsole, titleOf, vidTitle } from './consolemodel'
 
 // ViD's face, step 1a (0.26.10.29): the panel in the Claude desktop app for
 // the map of the nine stops and the four PRD sittings. It reads the two
@@ -45,6 +45,10 @@ const pressed = atom({ plugin: 'vid', key: 'list' } as const, blankList(), { sha
 // EW-6: the DevAgent console's own: the file as read and everything the engineer moves or types, never written to a file
 const desk = atom({ plugin: 'vid', key: 'desk' } as const, blankDesk(), { shape: 'face-desk-1' })
 const WATCH = '.vid-watch/console.json'
+// BL-B5: ViD's own console, in a ViD project in GitHub auto: the DevAgent console's drawing of the file next-page.sh console writes, with
+// a store of its own (the same shape as the DevAgent console's)
+const vdesk = atom({ plugin: 'vid', key: 'vdesk' } as const, blankVidDesk(), { shape: 'face-vdesk-2' })
+const VCONSOLE = '.vid/face/console.json'
 
 async function exists($: EngineInterface, path: string): Promise<boolean> {
   try {
@@ -140,6 +144,8 @@ async function refresh($: EngineInterface): Promise<View> {
   if (list) await refreshPressed($, list)
   // EW-6: the console's file, in a folder that is no ViD project alone
   await readDesk($, root, project)
+  // BL-B5: ViD's console's file, in a ViD project whose setup's newest github-mode answer is auto alone
+  await readVid($, root, project)
   // marks made on one sitting never appear on another: a new sitting drops the rest
   if (sitting) {
     const key = keyOf(sitting)
@@ -172,17 +178,51 @@ async function readDesk($: EngineInterface, root: string, project: boolean): Pro
 
 const consoleHere = (v: View, d: Desk): boolean => !v.project && (d.file !== null || d.problem !== '')
 
+// BL-B5: ViD's console's file, read whole by the DevAgent console's reader, only in a ViD project whose setup's newest github-mode answer
+// is exactly auto (one rule with its writer, lib.sh ghmode); one it cannot draw, or not of kind vid, is said in one line
+async function readVid($: EngineInterface, root: string, project: boolean): Promise<void> {
+  let file: Desk['file'] = null
+  let problem = ''
+  let auto = false
+  if (project) {
+    try {
+      auto = (await exists($, `${root}/.vid/plan/setup`)) && githubMode(String(await $.fs.read(`${root}/.vid/plan/setup`))) === 'auto'
+    } catch {
+      auto = false
+    }
+  }
+  if (auto && (await exists($, `${root}/${VCONSOLE}`))) {
+    try {
+      const p = parseConsole(String(await $.fs.read(`${root}/${VCONSOLE}`)))
+      file = p.value && p.value.vid ? p.value : null
+      problem = p.value && !p.value.vid ? 'ViD’s console file is not of kind vid.' : p.problem
+    } catch {
+      problem = 'ViD’s console file could not be read.'
+    }
+  }
+  const cur = await read($, vdesk)
+  if (JSON.stringify([cur.file, cur.problem]) !== JSON.stringify([file, problem])) await update($, vdesk, d => ({ ...d, file, problem }))
+}
+const vidHere = (v: View, d: Desk): boolean => v.project && (d.file !== null || d.problem !== '')
+// a sitting waits on the owner: the owner's panel is drawn, the console again once nothing waits
+const sittingWaits = (v: View, m: Marks): boolean => !!v.sitting && !!v.standing && !v.problem && modeOf(v.standing, v.sitting, m, v.problem, v.project, v.run, v.list !== null) === 'sitting'
+
 // EW-6: a press that moves keeps it in the store; one that acts sends its one line as the person's, and, refused, puts it in the
 // message box; refused there too, the line is not kept as sent and the press says so.
-function deskPresses($: EngineInterface): DeskPresses {
+// BL-B5: ViD's console's presses keep to its own store, the same shape (the kit reads each store's name where it is updated)
+function deskPresses($: EngineInterface, vid = false): DeskPresses {
+  const up = async (fn: (d: Desk) => Desk) => {
+    if (vid) await update($, vdesk, fn)
+    else await update($, desk, fn)
+  }
   return {
     set: async fn => {
-      await update($, desk, fn)
+      await up(fn)
     },
     say: async (key, text, after) => {
       const t = new Date()
       const at = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0')
-      await update($, desk, d => ({ ...after(d), hint: '', said: { ...d.said, [key]: { at, text, how: 'sending' } } }))
+      await up(d => ({ ...after(d), hint: '', said: { ...d.said, [key]: { at, text, how: 'sending' } } }))
       let how = 'sent'
       try {
         const r = await $.prompt.submit({ text, asUser: true })
@@ -198,7 +238,7 @@ function deskPresses($: EngineInterface): DeskPresses {
           how = ''
         }
       }
-      await update($, desk, d => {
+      await up(d => {
         const said = { ...d.said }
         if (how) said[key] = { at, text, how }
         else delete said[key]
@@ -391,6 +431,16 @@ async function openIfWaiting($: EngineInterface, v: View): Promise<void> {
     }
     return
   }
+  // BL-B5: in GitHub auto ViD's console opens by itself once a conversation, unless a sitting waits (the owner's panel opens for it)
+  const vd = await read($, vdesk)
+  if (vidHere(v, vd) && !sittingWaits(v, blankMarks())) {
+    const here = v.here || '-'
+    if (vd.opened !== here && (await onDesktop($))) {
+      await update($, vdesk, cur => ({ ...cur, opened: here }))
+      await $.ui.open({ id: PANE, title: vidTitle(vd.file) })
+    }
+    return
+  }
   if (v.standing && !v.problem && v.here && v.ranOpen !== v.here && modeOf(v.standing, v.sitting, blankMarks(), '', v.project, v.run, v.list !== null) === 'run' && (await manual($)) && (await onDesktop($))) {
     await update($, view, cur => ({ ...cur, ranOpen: v.here }))
     await $.ui.open({ id: PANE, title: TITLE })
@@ -411,8 +461,11 @@ async function retitle($: EngineInterface, v: View): Promise<void> {
     if (consoleHere(v, await read($, desk))) return
     const m = v.sitting ? marksOf(v.sitting, (await read($, marks))[keyOf(v.sitting)]) : blankMarks()
     if (modeOf(v.standing, v.sitting, m, v.problem, v.project, v.run, v.list !== null) === 'sitting') return
+    // BL-B5: ViD's console keeps its own title
+    const vd = await read($, vdesk)
+    const want = vidHere(v, vd) ? vidTitle(vd.file) : TITLE
     const pane = (await $.ui.panes()).find(x => x.id === PANE)
-    if (pane && pane.title !== TITLE) await $.ui.open({ id: PANE, title: TITLE })
+    if (pane && pane.title !== want) await $.ui.open({ id: PANE, title: want })
   } catch {
     // the next read titles it
   }
@@ -557,7 +610,9 @@ export const register: Register = on => {
       return { text: "ViD's panel opened." }
     }
     const waiting = v.sitting && modeOf(v.standing, v.sitting, marksOf(v.sitting, (await read($, marks))[keyOf(v.sitting)]), v.problem, v.project, v.run, v.list !== null) === 'sitting'
-    await $.ui.open({ id: PANE, title: waiting && v.sitting?.ready ? v.sitting.ready : TITLE })
+    // BL-B5: in GitHub auto with the console's file, the console, not GitHub manual's list
+    const vd = await read($, vdesk)
+    await $.ui.open({ id: PANE, title: waiting && v.sitting?.ready ? v.sitting.ready : vidHere(v, vd) ? vidTitle(vd.file) : TITLE })
     return { text: "ViD's panel opened." }
   })
 
@@ -580,6 +635,14 @@ export const register: Register = on => {
     const key = s ? keyOf(s) : ''
     const m: Marks = s ? marksOf(s, all[key]) : blankMarks()
     const mode = modeOf(v.standing, s, m, v.problem, v.project, v.run, v.list !== null)
+    // BL-B5: ViD's console in GitHub auto, but while a sitting waits on the owner: the DevAgent console's drawing, its presses as there
+    const vd = await read($, vdesk)
+    if (vidHere(v, vd) && mode !== 'sitting') {
+      const Select = $.ui.resolve(e).Select as unknown
+      const vc = e.props.bodyColumns ?? 44
+      const kit = { Box, Text, Button, Input, Select, pic, cols: vc, px: Math.max(240, Math.min(848, (vc - 4) * 8)) }
+      return vd.file ? drawConsole(kit, vd.file, vd, deskPresses($, true)) : drawProblem(kit, vd.problem, 'ViD · ViD console')
+    }
     const cols = e.props.bodyColumns ?? 44
     const wide = cols >= 90
     const px = Math.max(240, Math.min(848, (cols - 4) * 8))

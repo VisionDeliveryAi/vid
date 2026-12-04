@@ -6,7 +6,8 @@
 # ROW-021. The hand-written .vid/next/team-answers holds a `no` to ROW-013 added with its evidence, a `no` to ROW-012 with
 # other evidence, a `yes` to ROW-008 dropped with the body's hash, and a `moved` line for ROW-006. `next.sh changes` prints
 # exactly: added ROW-012 (step S02) and ROW-021 (pending-only), each with the hash of the body lines naming it; dropped ROW-005
-# with the hash of the whole body. `triggers` names each change's move `team-change #2 <id>` with a hash, ROW-021's reading
+# with 12 hex of `dropped<TAB>2<TAB>ROW-005` (BL-B1 R8), what the drop is about; ROW-008's yes, recorded with the whole body's hash
+# before R8, still covers its drop while the body is unchanged. `triggers` names each change's move `team-change #2 <id>` with a hash, ROW-021's reading
 # `a yes comes in through planning-analysis and implement-replan; needs no, and your words`. Once the body line naming ROW-013 changes, ROW-013 is printed again. Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -32,7 +33,8 @@ HB=$(body '- ROW-013, the same feed twice' | git hash-object --stdin); H12=$(h '
   printf '2\tdropped\tROW-008\t%s\tyes\t2026-11-18T10:00:00Z\tto place it\n' "$HB"
   printf '2\tmoved\tROW-006\t-\t-\t2026-11-18T10:00:00Z\ttaken out by the owner\n'; } > .vid/next/team-answers
 sh "$CHECKS/next.sh" changes > "$T/out" 2>&1 || fail 'next.sh changes failed'
-printf 'added\t2\tROW-012\tS02\t%s\nadded\t2\tROW-021\tpending-only\t%s\ndropped\t2\tROW-005\tS02\t%s\n' "$H12" "$H21" "$HB" | sort > "$T/want"
+HD5=$(printf 'dropped\t2\tROW-005' | git hash-object --stdin | cut -c1-12)   # BL-B1 R8: what the drop is about
+printf 'added\t2\tROW-012\tS02\t%s\nadded\t2\tROW-021\tpending-only\t%s\ndropped\t2\tROW-005\tS02\t%s\n' "$H12" "$H21" "$HD5" | sort > "$T/want"
 sort "$T/out" | cmp -s - "$T/want" || { cat "$T/want" >&2; fail 'the changes are not exactly ROW-012 and ROW-021 (pending-only) added and ROW-005 dropped, each with its evidence'; }
 sh "$CHECKS/next.sh" triggers > "$T/tr" 2> "$T/out" || fail 'next.sh triggers failed'
 for id in ROW-012 ROW-005 ROW-021; do grep -q "^move${TB}team-change${TB}#2 $id${TB}[0-9a-f]\{40\}${TB}" "$T/tr" || { cat "$T/tr" >&2; fail "no team-change move named #2 $id with its hash"; }; done

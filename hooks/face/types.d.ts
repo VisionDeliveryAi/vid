@@ -243,6 +243,8 @@ export type Console = {
   cards: ConsCard[]
   board: ConsBoard | null
   form: ConsForm | null
+  // BL-B5: ViD's own records beside the console's, in ViD's console alone; null in a DevAgent's
+  vid: VidParts | null
 }
 // EW-6: what the console keeps of its own, never written to a file: the tab, the decision open and its finding page, the filters,
 // the search, the page, the ticks, the hours and every text typed, by card id; the lines it sent, by card id
@@ -276,6 +278,25 @@ export type Desk = {
   said: Record<string, { at: string; text: string; how: string }>
   // what a press could not send yet, and why, "" for none
   hint: string
+  // ViD's console: the DevAgent chosen in its DevAgents tab, by name; none kept: the first with a console
+  da?: string
+}
+
+// BL-B5: ViD's console in GitHub auto, the file checks/next-page.sh console writes (.vid/face/console.json): the DevAgent console's file,
+// kind vid, its cards from ViD's decision records, and beside it ViD's records: the title, why the board is null, the findings page, the
+// re-plans newest first, each stage's summary from its newest candidate newest first, and the completion report with its outcome (met,
+// unmet <n> or unknown), each record's text as it stands
+export type VidPage = { md: string; path: string }
+export type VidParts = {
+  title: string
+  boardWhy: string
+  findings: VidPage | null
+  replans: { at: string; what: string; why: string }[]
+  stages: { n: number; name: string; candidate: number; md: string; path: string }[]
+  completion: { md: string; outcome: string; path: string } | null
+  // the DevAgents registered with the project, in the registry's order: each one's own console file as its watch wrote it (format 1),
+  // null when none has reached ViD, with why
+  devagents: { name: string; file: Console | null; why: string }[]
 }
 
 declare module 'claude-code' {
@@ -285,6 +306,7 @@ declare module 'claude-code' {
       marks: Shaped<Record<string, Marks>>
       list: Shaped<ListMarks>
       desk: Shaped<Desk>
+      vdesk: Shaped<Desk>
     }
   }
 }

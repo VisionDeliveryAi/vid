@@ -1,9 +1,9 @@
 #!/bin/sh
 # Purpose: selftest case — the re-plan page says each added test in the inventory's own words, and opens through its own shell (FB-3 E3).
-# On the form fixture's toy, S02 posted as ticket N; ROW-021 to ROW-024 landed. The candidate tops N up with ROW-021, puts ROW-022 and
-# ROW-023 in a new step S06 and ROW-024 in S04, a step not published yet. The page gives, after N's line, `ROW-021: <its promise>`, and after S06's, one line for each of its tests, after S04's
-# one for the test it gains; the words the inventory holds at the target (a landing's newest, not the team's), a test whose promise is its fail-if alone by that; its other
-# sections stand, and a restated or kept test has no such line. `next-move.sh shell` takes that page: replan-shell.html beside it, its own
+# On the form fixture's toy, S02 posted as ticket N; ROW-021 to ROW-024 landed. The candidate adds ROW-021 to N, puts ROW-022 and
+# ROW-023 in a new step S06 and ROW-024 in S04, a step not published yet. BL-B1 R2: the page gives each new test of a ticket, ROW-021 on N
+# and S06's two on its new ticket, in the words the inventory holds at the target (a landing's newest, not the team's), a test whose
+# promise is its fail-if alone by that, three new lines and no more; N's card gives the reworded ROW-012 before and now; its parts are R2's. `next-move.sh shell` takes that page: replan-shell.html beside it, its own
 # title and frame, no outside address; FB-5 A1: the plan page's is gone, so plan.html is refused as a page of any other name is. The skills
 # publish it after the call's end, by plan-page:, its link kept in .vid/plan/replan-page, the rules in vid-replan alone. Env: CHECKS.
 set -eu
@@ -25,13 +25,13 @@ printf 'none\n' > "$C/review"; sh "$CHECKS/replan.sh" scope > "$T/out" 2>&1 || f
 pt_placed "$C/placement"; sh "$CHECKS/replan.sh" analyse --candidate "$C" > "$T/out" 2>&1 || fail 'the analysis was refused'
 M=.vid/next/proposal/REPLAN-PAGE.md; H=.vid/pages/REPLAN-PAGE.html; cp "$M" "$T/out"
 sec() { awk -v s="## $1" '$0 == s { f = 1; next } /^## / { f = 0 } f' "$M"; }
-L1='ROW-021: A saved search shows the day its last digest went out.'
-[ "$(sec "Each ticket's top-ups" | grep -A1 "^- \*\*#$N\*\* " | sed -n 's/^ *- //p' | sed -n 2p)" = "$L1" ] || fail "the added test of #$N is not given in its own words, after its line"
-[ "$(sec 'New or split steps' | grep -A2 '^- \*\*S06\*\* (new' | sed -n 's/^ *- \(ROW-\)/\1/p')" = "$(printf 'ROW-022: A digest names each job’s town, & its *county*.\nROW-023: Fails if a digest is sent twice.')" ] || fail "S06's tests are not given in their own words, after its line"
-sec 'New or split steps' | grep -A1 '^- \*\*S04\*\* (changed)' | sed -n 's/^ *- \(ROW-\)/\1/p' | grep -qx 'ROW-024: A digest names its sender.' || fail 'the test S04 gains is not given in its own words'
-[ "$(grep -cE '^ *- ROW-[0-9]+: A|^ *- ROW-[0-9]+: Fails' "$M")" = 4 ] || fail 'a test not added has a line of its own'; ! grep -q 'first wording' "$M" || fail "the words are not the target's"
-grep -q '^- \*\*S02\*\* (changed): its tests ' "$M" && grep -q "^- \*\*#$N\*\* (step S02): adds ROW-021; restates ROW-012" "$M" || fail 'a line of the page is not as it was'
-for s in "Each ticket's top-ups" 'New or split steps' 'What moves' 'The warnings' 'What it leaves alone, and why' 'The triggers it covers' 'The changes' 'What is pending' 'The review of the tests ViD adds'; do grep -qxF "## $s" "$M" || fail "the page has no section: $s"; done
+L1='A saved search shows the day its last digest went out.'; W22='A digest names each job’s town, & its *county*.'; W23='Fails if a digest is sent twice.'
+# BL-B1 R2: each test of a change in its own words, under its kind of change, its ticket's card a link
+sec 'By kind of change' | grep -qxF -- "- $L1 {ref: ROW-021} — on [new jobs only, each listed once](#ticket-$N) {ref: #$N · S02}: added to this ticket. Comes from: commit:$h." || fail "the added test of #$N is not given in its own words"
+for w in "$W22 {ref: ROW-022}" "$W23 {ref: ROW-023}"; do sec 'By kind of change' | grep -qF -- "- $w — on [new ticket, the digest, better said](#step-S06) {ref: S06}: in the new ticket of its step." || fail "S06's test is not given in its own words: $w"; done
+[ "$(awk '/^### New$/ { f = 1; next } /^(###|##) / { f = 0 } f && /^- /' "$M" | grep -c .)" = 3 ] || fail 'the new tests are not three, a line each'; ! grep -q 'first wording' "$M" || fail "the words are not the target's"
+sec 'By ticket' | grep -qF -- '- Reworded: **Before:** The listings at the stated size of 10,000 active jobs' || fail "#$N's card does not give the reworded test before and now"
+[ "$(grep '^## ' "$M" | sed 's/^## //' | paste -sd '|' -)" = 'In short|By kind of change|By ticket|Steps moving teams|Left for later|What the reviewers said|Heads-ups|What applying does' ] || fail 'the page does not have R2'"'"'s parts, in order'
 grep -qF "$L1" "$H" || fail 'the rendered page does not hold the words'
 # the shell, on that page
 sh "$CHECKS/next-move.sh" shell "$H" > "$T/out" 2>&1 || fail 'next-move.sh shell refused the re-plan page'

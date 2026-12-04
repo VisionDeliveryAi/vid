@@ -4,8 +4,8 @@
 # unknown subcommands (exit 2), and `due` takes `--why` alone (another argument is a usage error, exit 2). On GitHub manual's
 # switch toy (fixtures/manual.sh): #M1 (S01, the skeleton, ROW-003 and ROW-004) and #M2 (S02) taken over by the switch, #M2
 # closed, then ROW-003 and ROW-013 (S02's) reworded and committed. `due --why`, read at HEAD with #M2 read as closed, prints
-# due's own lines, then GM M5's: `why <M1> reset|reached ROW-003` and `why <M1> writing -` for the open #M1 (what mowed gave),
-# `followup S02 ROW-013` (what followups gave), and nothing for ROW-004 or of #M2's. #M5 (S05, ROW-017), open and taken over too,
+# due's own lines, then GM M5's: `why <M1> reset|reached ROW-003` for the open #M1 (what mowed gave) and, BL-B1 R4,
+# no `writing` line, `followup S02 ROW-013` (what followups gave), and nothing for ROW-004 or of #M2's. #M5 (S05, ROW-017), open and taken over too,
 # its quoted text the same at its own commit and at HEAD, gets no `why` line and no `amend` from due or due --why. On the writer's toy (fixtures/tw-toy.sh,
 # GitHub auto) after its skeleton round, `due --why` prints exactly what `due` prints. And the writer runs itself for no
 # writing (no `writer.sh" qat` left in it). Env: CHECKS.
@@ -36,7 +36,7 @@ sh "$CHECKS/github.sh" spec-export > "$T/out" 2>&1 || fail 'the spec export fail
 gone 'GitHub manual'
 VID_WRITER_CLOSED=$M2 VID_WRITER_AT=$(git rev-parse HEAD) sh "$W" due --why > "$T/out" 2>&1 || fail 'writer.sh due --why failed on the switched project'
 grep -Eqx "why $M1 (reset|reached) ROW-003" "$T/out" || fail "the open #$M1 is not owed for ROW-003, reworded since its own commit"
-grep -qx "why $M1 writing -" "$T/out" || fail "the open #$M1's writing is not named as changed since its own commit"
+! grep -q "^why [0-9]* writing" "$T/out" || fail 'due --why names a writing changed since its own commit, which quoted text alone never owes (BL-B1 R4)'
 grep -qx 'followup S02 ROW-013' "$T/out" || fail "the closed #$M2, taken over by the switch, is owed no follow-up of S02 holding ROW-013"
 ! grep -q "^why $M1 .* ROW-004\$" "$T/out" || fail 'ROW-004, unchanged, is named owed'
 ! grep -q "^why $M2 " "$T/out" || fail "the closed #$M2 is named owed as an open ticket"

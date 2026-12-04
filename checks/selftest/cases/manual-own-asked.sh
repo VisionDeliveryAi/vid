@@ -4,7 +4,7 @@
 # proposal or its page; each prints one `proposal due` line, saying what it would cover, by count, and how long it takes, "some
 # minutes" while none was made. Over two calls, the team editing #N2's body between them, the queue keeps one line of it, its number and
 # key the same, and its move is raised as new once. Named, the proposal is made and shown, nothing applied or posted, the seconds it
-# took kept; the next call finds it fresh: no `proposal due`, nothing made again. Stale again (ROW-013 reworded): due again, the line
+# took kept (BL-B1 R7: an `own` line of .vid/tw/took); the next call finds it fresh: no `proposal due`, nothing made again. Stale again (ROW-013 reworded): due again, the line
 # saying the seconds; named: made and shown again; named again: applied. Env: CHECKS.
 # selftest-limit: 1800 s
 set -eu
@@ -38,14 +38,14 @@ call; noprop 'the second call'; due 1 'the second call'
 gh_wclear; call implement-replan 'Yes, make it'
 grep -q '^again implement-replan -: ' "$T/out" && ! grep -q '^done implement-replan' "$T/out" || fail 'named first, implement-replan was not shown, not done'
 [ "$(cat .vid/next/proposal/made 2>/dev/null)" = own ] && [ -f .vid/pages/REPLAN-PAGE.html ] || fail 'named first, the proposal or its page was not made'
-grep -qE '^[0-9]+$' .vid/next/proposal/took || fail 'the seconds it took are not kept'
+grep -q "^own$TB[0-9][0-9]*$TB" .vid/tw/took 2>/dev/null || fail 'the seconds it took are not kept (.vid/tw/took, BL-B1 R7)'
 still 'the first naming'; due 0 'the call that made it'; ! grep -v '^owner/vid-state ' "$FAKEGH/writes" | grep -q . || { cp "$FAKEGH/writes" "$T/out"; fail 'the first naming reached the team'; }
 cp -R .vid/next/proposal "$T/p1"; call; due 0 'the call with a fresh proposal'; diff -r .vid/next/proposal "$T/p1" > "$T/d" || fail 'a fresh proposal was made again'
 grep -q "^move${TB}implement-replan${TB}" "$T/out" || sh "$CHECKS/next.sh" triggers | grep -q "^move${TB}implement-replan${TB}-${TB}[0-9a-f]*${TB}applies the pending changes with its own proposal" || fail 'a fresh proposal is not listed as it stands'
 K2=$(ql); [ "$(printf '%s\n' "$K2" | grep -c .)" = 1 ] || fail 'the queue holds more than one line of implement-replan'
 
 # stale: due again, the seconds said; named: made and shown again; named again: applied
-echo 373 > .vid/next/proposal/took; reword 'leaves the listings as one read does' 'leaves the listings just as one read does' 'ROW-013 reworded'
+printf 'own\t373\t%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >> .vid/tw/took; reword 'leaves the listings as one read does' 'leaves the listings just as one read does' 'ROW-013 reworded'
 call; due 1 'the call with a stale proposal'; grep '^proposal due' "$T/out" | grep -q '373 seconds' || fail 'the line does not say the seconds the last one took'
 [ "$(cat .vid/next/proposal/target)" != "$(git rev-parse HEAD)" ] || fail 'the call made the proposal again'
 call implement-replan 'Yes, make it again'; still 'the second making'; [ "$(cat .vid/next/proposal/target)" = "$(git rev-parse HEAD)" ] || fail 'named with a stale proposal, it was not made again'

@@ -22,6 +22,18 @@
 # section) and the owner's alone, left out: a `Since your last call:` note and the release words of the sort (`plan.releases[].words`).
 # ViD's own words in it never address the owner; values are written as they stand.
 #   board                  (EW-4.7, ENGINEERS-WATCH) the watch board's body, printed, for github.sh board-sync; read only, in both modes
+#   console                (BL-B5) ViD's console, GitHub auto alone (lib.sh ghmode is exactly auto; else refused in one line, nothing
+#                      written): .vid/face/console.json, format 1, kind vid, written whole by a rename, from the records alone: title;
+#                      board, this script's own board body parsed by the watch board's one parse (lib/board.awk, as watch.sh's), or
+#                      null with boardWhy; findings, .vid/decide/queue.md as it stands with queue.html's full path; replans, the
+#                      plan-change events after the plan's first, newest first; stages, each stage's summary.md of its newest
+#                      candidate (the one close.sh uses), newest stage first; completion, .vid/decide/completion.md with its outcome
+#                      (.vid/decide/completion.outcome, unknown with none). Made whole at every call (the board's steps from the
+#                      keyed plan cache, .vid/face/plan.cache), and written only when it differs from the file in place but for
+#                      `written` (so the time of its last change) and the board's asOf. A write that fails keeps the old file and puts one line,
+#                      `<time> <why>`, in .vid/console.failed (beside .vid/face, so a face folder that cannot be written still says
+#                      it), removed at the next good write; exit 1 with `console failed — <why>`. Run at github.sh state-save's
+#                      start and round.sh wait's, in GitHub auto; it reads nothing from GitHub
 # The plan and the teams (GitHub manual's, as the plan page was). A step is on one card, in its lane's team and its release; a step
 # of a lane no team holds, and a ticket of a step the plan no longer holds, each in a section of its own after the teams. Accepted:
 # it has a ticket, each of its tickets has an acceptance recorded, and none of its tests was reset by a landing since; with no ticket,
@@ -48,12 +60,21 @@ RD=.vid/round/read; PRV=.vid/round/read.prev; LOG=.vid/tw/log; QD=.vid/decide/qu
 # <step line>`, `end`) and read again only when the key changed: the cksum of what the two verbs read in GitHub manual, the plan
 # block and RUN-STATE's mode: and stage:, the setup (.vid/tw/settings, .vid/plan/setup), the log and the stage each recorded writing names,
 # the applied commit (its PRD.md, INVENTORY.md, STAGES.md, GRADING-CHECKLIST.md and ARCHITECTURE.md, never the working tree's), HEAD's PLAN.md, the
-# budget, and the scripts themselves. Only `write` keeps it; a run that fails keeps nothing
-plan_() { K=$({ set +e; plan_block; grep -E '^(mode|stage):' .vid/RUN-STATE.md; for f in .vid/tw/settings .vid/plan/setup .vid/tw/log .vid/budget "$HERE/planner.sh" "$HERE/stages.sh" "$HERE/prd.sh" "$HERE/lib.sh"; do echo "== $f"; cat "$f"; done
-    grep -H '^- stage: ' .vid/tw/out/issue-*.md; _c=$(applied); git rev-parse "${_c:-none}^{commit}"; git rev-parse HEAD:./PLAN.md; } 2>/dev/null | cksum | tr ' ' '-')
-  if [ -f "$PCA" ] && [ "$(sed -n 1p "$PCA")" = "key $K" ] && [ "$(tail -n 1 "$PCA")" = end ]; then sed -n 's/^T	//p' "$PCA" > "$T/pteams"; sed -n 's/^S	//p' "$PCA" > "$T/psteps"; return 0; fi
+# budget, and the scripts themselves; BL-B5: in GitHub auto, where the planner reads the working tree and neither the log nor a recorded
+# writing's stage, the working tree's PRD.md, INVENTORY.md, STAGES.md, PLAN.md, ARCHITECTURE.md and GRADING-CHECKLIST.md in their place. Only `write` and `console` keep it; a run that fails keeps
+# nothing. pkey sets PK, the key; pheld: the cache in place is whole and of that key
+pkey() { PK=$({ set +e; plan_block; grep -E '^(mode|stage):' .vid/RUN-STATE.md; for f in .vid/tw/settings .vid/plan/setup .vid/tw/log .vid/budget "$HERE/planner.sh" "$HERE/stages.sh" "$HERE/prd.sh" "$HERE/lib.sh"; do
+      [ "$f" != .vid/tw/log ] || manual || continue; echo "== $f"; cat "$f"; done
+    if manual; then grep -H '^- stage: ' .vid/tw/out/issue-*.md; fi; _c=$(applied); git rev-parse "${_c:-none}^{commit}"; git rev-parse HEAD:./PLAN.md
+    manual || for f in PRD.md INVENTORY.md STAGES.md PLAN.md ARCHITECTURE.md GRADING-CHECKLIST.md; do echo "== working $f"; cat "$f"; done; } 2>/dev/null | cksum | tr ' ' '-'); }
+pheld() { [ -f "$PCA" ] && [ "$(sed -n 1p "$PCA")" = "key $PK" ] && [ "$(tail -n 1 "$PCA")" = end ]; }
+plan_() { pkey; if pheld; then sed -n 's/^T	//p' "$PCA" > "$T/pteams"; sed -n 's/^S	//p' "$PCA" > "$T/psteps"; return 0; fi
   lread "$T/pteams" planner teams && lread "$T/psteps" planner steps || return 1
-  [ "$VERB" = write ] && mkdir -p .vid/face && { echo "key $K"; sed 's/^/T	/' "$T/pteams"; sed 's/^/S	/' "$T/psteps"; echo end; } | put "$PCA" || :; }
+  case $VERB in write|console) mkdir -p .vid/face && { echo "key $PK"; sed 's/^/T	/' "$T/pteams"; sed 's/^/S	/' "$T/psteps"; echo end; } | put "$PCA" || : ;; esac; }
+# BL-B5: bsteps, the board's steps into $T/bs: under console through plan_ (its cache kept up to date); else from the cache when its key holds,
+# and from the planner when it does not, keeping nothing (as before)
+bsteps() { if [ "$VERB" = console ]; then plan_ || return 1; cp "$T/psteps" "$T/bs"; return 0; fi
+  pkey; if pheld; then sed -n 's/^S	//p' "$PCA" > "$T/bs"; return 0; fi; lread "$T/bs" planner steps; }
 
 # inputs <lines file>: every source as tagged lines into $T/f, read by the one awk program below; NOP when the plan could not be read
 inputs() { NOP=''
@@ -346,7 +367,7 @@ make() {
 # records next-page.sh reads for the owner's panel in GitHub manual (the sort's items, the plan's steps, STAGES.md, the accepted records, the
 # log), in both modes. Questions carry the ruling in ViD's words (the answer's result), never the owner's own. Past GitHub's body limit (65,536
 # characters) the oldest answered question lines go first, then the oldest done lines. as-of: is the time of the call
-board() { lread "$T/bs" planner steps || ref 'the plan could not be read'; PXB=$(skey labels-prefix); MD=auto; ! manual || MD=manual
+board() { bsteps || ref 'the plan could not be read'; PXB=$(skey labels-prefix); MD=auto; ! manual || MD=manual
   SR=$(skey spec-repo); SP=$(skey spec-path); [ "$(skey layout)" != one ] || SR=$(skey repo)
   sh "$HERE/queue.sh" keys > "$T/qk" 2>/dev/null || : > "$T/qk"; { cat "$D/merges" 2>/dev/null || :; } > "$T/mg"; { cat .vid/tw/handed 2>/dev/null || :; } > "$T/hd"
   { cat "$LOG" 2>/dev/null || :; } > "$T/lg"; { cat "$RD" 2>/dev/null || :; } > "$T/rd"; { cat "$QD/ids" 2>/dev/null || :; } > "$T/ids"; { cat "$QD/answers" 2>/dev/null || :; } > "$T/an"
@@ -395,9 +416,98 @@ board() { lread "$T/bs" planner steps || ref 'the plan could not be read'; PXB=$
     elif [ -s "$T/bd" ]; then sed 1d "$T/bd" > "$T/bd2"; mv "$T/bd2" "$T/bd"; else break; fi; done
   cat "$T/b1" "$T/bi"; cut -f3- "$T/bq"; cat "$T/bd"; }
 
+# BL-B5: console, ViD's console's file (the header). Made whole at every call, its board's steps from the keyed plan cache (plan_), every
+# other part read from its records as they stand; the file is written only when it differs from the one in place but for its time and
+# the board's as-of. Values reach awk through its environment (ENVIRON), never -v, so a backslash in a title, a why or a path stays as it is
+CJ=.vid/face/console.json; CFL=.vid/console.failed
+# BL-B5: vcards, the Decisions view's cards from ViD's own decision records, read here and nowhere else (no GitHub read), one JSON object
+# a line into $T/cards, newest first (by the record's own time; a record with none after): DECISIONS.md's entries (P, or B where the line
+# is the dev side's), ViD's newest decision on each ask (.vid/decide/last-*, its pr-/step- decision file; A), each row's newest decision
+# (.vid/decide/state; A), the rulings (.vid/decide/rulings; O, or A where ViD made them), the re-plans (plan-change events, with their
+# .vid/plans/decisions/ record; B, the plan's family nearest a build decision) and the owner's questions with their rulings (the board's
+# question lines, O). A field no record gives is left empty
+# (last-<ask> keeps the whole head; decide.sh names the decision file, and keys the log, by its first 12 characters, as every reader cuts it)
+vcards() { for _f in "$D"/last-*; do [ -f "$_f" ] || continue; _k=${_f##*/last-}; _h=$(sed -n 1p "$_f" | cut -c1-12); if [ -f "$D/$_k-$_h.txt" ]; then printf '%s\t%s\t%s\n' "$_k" "$_h" "$D/$_k-$_h.txt"; fi; done > "$T/vlast"
+  VC_DM=DECISIONS.md VC_LAST="$T/vlast" VC_LOG="$D/log" VC_STATE="$D/state" VC_RUL="$D/rulings" VC_EV=.vid/metrics-events VC_PD=.vid/plans/decisions VC_BF="$T/bb" \
+    awk "$(cat "$HERE/lib/board.awk")"'
+    function card(when, id, fam, what, who, why, mod, moved) { printf "%s\t%09d\t{\"id\":%s,\"family\":%s,\"what\":%s,\"who\":%s,\"why\":%s,\"when\":%s,\"module\":%s,\"moved\":%s}\n", when, ++SEQ, js(id), js(fam), js(what), js(who), js(why), js(when), js(mod), js(moved) }
+    function fld(s, k,   t) { if (!match(s, " [|] " k ": ")) return ""; t = substr(s, RSTART + RLENGTH); sub(/ [|] .*/, "", t); return tr(t) }
+    function kv(s, k,   t) { if (!match(s, "(^| )" k "=")) return ""; t = substr(s, RSTART + RLENGTH); if (t ~ /^"/) { t = substr(t, 2); sub(/".*/, "", t) } else sub(/ .*/, "", t); return t }
+    BEGIN { f = ENVIRON["VC_DM"]
+      while ((getline l < f) > 0) { if (!match(l, /^- \*\*D-[0-9]+\*\* /)) continue; id = substr(l, 5, RLENGTH - 7); rest = substr(l, RLENGTH + 1)
+        what = rest; sub(/ [|] (why|enforced|applies-to|scope|origin|replaced-by): .*/, "", what); why = fld(rest, "why"); ds = (rest ~ /[|] origin: dev-side/)
+        who = ds ? "the dev side" : (rest ~ /[|] origin: proposal/) ? "a default ViD chose (origin: proposal)" : "the spec (DECISIONS.md)"
+        if (match(rest, /decided by [A-Za-z0-9-]+/)) { who = substr(rest, RSTART + 11, RLENGTH - 11) " (decided by), the dev side"; sub(/ *— *decided by [A-Za-z0-9-]+ *$/, "", why) }
+        mod = ""; n = split(fld(rest, "applies-to"), g, /[, ]+/); for (j = 1; j <= n && mod == ""; j++) if (g[j] != "" && g[j] !~ /^[A-Z]+-[0-9]+$/) { mod = g[j]; gsub(/\./, "/", mod) }
+        rb = fld(rest, "replaced-by"); card("", id, ds ? "B" : "P", tr(what), who, why, mod, rb == "" ? "" : "replaced by " rb) } close(f)
+      # the log: each row decision with its time, the newest time of an ask head and of a row
+      f = ENVIRON["VC_LOG"]; while ((getline l < f) > 0) { split(l, a, "\t"); AT[a[2], a[3]] = a[1]; RTM[a[4]] = a[1] } close(f)
+      f = ENVIRON["VC_LAST"]; while ((getline l < f) > 0) { split(l, a, "\t"); k = a[1]; h = a[2]; p = k; sub(/^pr-/, "", p); w = ""; t1 = ""; n = 0
+        while ((getline x < a[3]) > 0) { n++; if (n == 2) { t1 = x; sub(/^ticket: /, "", t1) } else if (n > 2 && x != "") w = w (w == "" ? "" : "; ") x } close(a[3])
+        card(AT[p, h], (k ~ /^pr-/ ? "ac#" p : "ac " k), "A", (k ~ /^pr-/ ? "#" p : k) " at " substr(h, 1, 12) ": " t1, "ViD (vid: decision at " substr(h, 1, 12) ")", w, "", "") } close(f)
+      f = ENVIRON["VC_STATE"]; while ((getline l < f) > 0) { split(l, a, "\t"); if (a[1] == "") continue; card(RTM[a[1]], a[1], "A", a[1] " " a[2], "ViD (its newest decision on the row)", a[3], "", "") } close(f)
+      f = ENVIRON["VC_RUL"]; while ((getline l < f) > 0) { split(l, a, "\t"); if (a[2] == "") continue; RN[a[2]]++
+        card(a[1], a[2] " ruling " RN[a[2]], a[5] == "owner" ? "O" : "A", a[2] " " a[3] (a[4] == "" ? "" : ": " a[4]), a[5] == "owner" ? "the owner (a held row’s ruling)" : a[5] == "decide" ? "ViD (decide.sh)" : a[5], "", "", "") } close(f)
+      f = ENVIRON["VC_EV"]; while ((getline l < f) > 0) { if (l !~ /^plan-change /) continue; d = kv(l, "decision"); y = ""; g1 = ENVIRON["VC_PD"] "/" d ".why"
+        while ((getline x < g1) > 0) if (x ~ /^(trigger|evidence|expect)=/ && x !~ /=-?$/) { sub(/=/, " ", x); y = y (y == "" ? "" : "; ") x } close(g1)
+        card(kv(l, "at"), d, "B", kv(l, "why"), "ViD (a re-plan: " kv(l, "what") ")", y, "", "") } close(f)
+      body = ""; f = ENVIRON["VC_BF"]; while ((getline l < f) > 0) body = body (body == "" ? "" : "\036") l; close(f)
+      if (body != "") { bdparse(body); for (i = 1; i <= NBQ; i++) card("", "own " BQ[i], "O", BQA[i], BQR[i] == "waiting" ? "waiting on the owner" : "the owner (the board, in ViD’s words)", BQR[i], "", "") } }' < /dev/null 2> "$T/vce" | sort -t "$TAB" -k1,1r -k2,2n | cut -f3- > "$T/cards"; }
+
+cfail() { printf '%s %s\n' "$(now)" "$1" | put "$CFL" 2> /dev/null || :; echo "ViD next-page: console failed — $1" >&2; exit 1; }
+console_() { _gm=$(ghmode); [ "$_gm" = auto ] || ref "ViD's console is GitHub auto's alone (lib.sh ghmode: $_gm): nothing written"
+  # the board: this script's own body, or null with its one line
+  BW=''; if ( board ) > "$T/bb" 2> "$T/be"; then :; else BW=$(grep -v '^[[:space:]]*$' "$T/be" | tail -n 1 | sed 's/^ViD next-page: //'); BW=${BW:-the board could not be made}; : > "$T/bb"; fi
+  vcards || cfail "the decisions could not be read: $(head -n 1 "$T/vce" 2>/dev/null)"
+  title=$({ git show HEAD:PRD.md 2>/dev/null || cat PRD.md 2>/dev/null || true; } | sed -n '1s/^# //p' | sed 's/[[:space:]]*—[[:space:]]*PRD[[:space:]]*$//')
+  # the re-plans after the plan's first, newest first; each stage's newest candidate with a summary, newest stage first
+  { grep '^plan-change ' .vid/metrics-events 2>/dev/null || :; } | sed 1d > "$T/pc"
+  for _d in .vid/decide/stage/*; do _n=${_d##*/}; case $_n in ''|*[!0-9]*) continue ;; esac; _c=''
+    for _x in $(ls "$_d" 2>/dev/null | grep -E '^[0-9]+$' | sort -n); do [ -f "$_d/$_x/ask" ] && _c=$_x; done
+    [ -n "$_c" ] && [ -f "$_d/$_c/summary.md" ] && printf '%s\t%s\t%s\n' "$_n" "$_c" "$PWD/$_d/$_c/summary.md"; done | sort -t"$TAB" -k1,1nr > "$T/st"
+  # the DevAgents registered with the project, in the registry's order (lib.sh devagents). A DevAgent's own console file is written only by
+  # an engineer's watch, in the watch's own folder (watch.sh refresh, .vid-watch/console.json), and nothing brings it to ViD: each is
+  # written with no file and that why (no GitHub read is added for it)
+  { devagents 2>/dev/null || :; } | cut -f1 > "$T/dn"
+  _o=''; [ ! -f "$D/completion.md" ] || _o=$(sed -n '1s/[[:space:]]*$//p' "$D/completion.outcome" 2>/dev/null || :); [ -n "$_o" ] || _o=unknown
+  VC_BF="$T/bb" VC_BW="$BW" VC_TI="${title:-$(basename "$(pwd -P)")}" VC_NOW="$(now)" VC_PC="$T/pc" VC_ST="$T/st" VC_QM="$D/queue.md" VC_QH="$PWD/$D/queue.html" \
+    VC_CM="$D/completion.md" VC_CP="$PWD/$D/completion.md" VC_CO="$_o" VC_CA="$T/cards" VC_DN="$T/dn" awk "$(cat "$HERE/lib/board.awk")"'
+    # a record whole, as a JSON string: every byte as it stands, its newlines and the line ending it kept
+    function jsm(s,   i, c, o) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); gsub(/\n/, "\\n", s); gsub(/\r/, "\\r", s); gsub(/\t/, "\\t", s)
+      if (s ~ /[\001-\037]/) { o = ""; for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); o = o (c ~ /[\001-\037]/ ? sprintf("\\u%04x", index(CTL, c)) : c) } s = o } return "\"" s "\"" }
+    function jfile(f,   rs, l, s, n) { rs = RS; RS = "\001"; s = ""; n = 0; while ((getline l < f) > 0) s = s (n++ ? "\001" : "") l; close(f); RS = rs; return jsm(s) }
+    function has(f,   l, r) { r = (getline l < f); close(f); return r >= 0 }
+    BEGIN { for (i = 1; i <= 31; i++) CTL = CTL sprintf("%c", i)
+      BF = ENVIRON["VC_BF"]; BW = ENVIRON["VC_BW"]; TI = ENVIRON["VC_TI"]; NOW = ENVIRON["VC_NOW"]; PC = ENVIRON["VC_PC"]; ST = ENVIRON["VC_ST"]
+      QM = ENVIRON["VC_QM"]; QH = ENVIRON["VC_QH"]; CM = ENVIRON["VC_CM"]; CP = ENVIRON["VC_CP"]; CO = ENVIRON["VC_CO"]; CA = ENVIRON["VC_CA"]
+      body = ""; while ((getline l < BF) > 0) body = body (body == "" ? "" : "\036") l; close(BF)
+      o = "{\"format\":1,\"kind\":\"vid\",\"written\":" js(NOW) ",\"title\":" js(TI)
+      # the DevAgent console'"'"'s own fields, as ViD fills them: the project'"'"'s, no DevAgent'"'"'s; its cards from ViD'"'"'s decision records
+      o = o ",\"mode\":\"auto\",\"name\":\"\",\"login\":\"\",\"lanes\":[],\"keeps\":\"\",\"project\":" js(TI) ",\"stage\":\"\",\"about\":\"\",\"projectRight\":true"
+      o = o ",\"notes\":{\"saved\":\"\",\"behind\":false,\"why\":\"\"},\"counts\":{\"held\":0,\"open\":0,\"merged\":0,\"mergedOf\":0,\"agents\":0,\"runs\":0,\"testMinutes\":0,\"questions\":0,\"answered\":0,\"lost\":0,\"newForYou\":0}"
+      o = o ",\"now\":[],\"next\":[],\"tickets\":[],\"agents\":[],\"runs\":[],\"log\":[],\"logMore\":0,\"questions\":[],\"questionsMore\":0,\"standIns\":[],\"hours\":0,\"form\":null,\"cards\":["
+      k = 0; while ((getline l < CA) > 0) o = o (k++ ? "," : "") l; close(CA); o = o "]"
+      if (body != "") { bdparse(body); o = o ",\"board\":" bdjson(TI) ",\"boardWhy\":\"\"" } else o = o ",\"board\":null,\"boardWhy\":" js(BW)
+      o = o ",\"findings\":" (has(QM) ? "{\"md\":" jfile(QM) ",\"path\":" js(QH) "}" : "null")
+      n = 0; while ((getline l < PC) > 0) P[++n] = l; close(PC); o = o ",\"replans\":["
+      for (i = n; i >= 1; i--) { l = P[i]; w = l; sub(/^plan-change what=/, "", w); sub(/ .*/, "", w); a = l; sub(/.* at=/, "", a); y = ""
+        if (match(l, / why="/)) { y = substr(l, RSTART + 6); sub(/" at=[^ ]*$/, "", y); sub(/"$/, "", y) }
+        o = o (i < n ? "," : "") "{\"at\":" js(a) ",\"what\":" js(w) ",\"why\":" js(y) "}" }
+      o = o "],\"stages\":["; k = 0; while ((getline l < ST) > 0) { split(l, x, "\t"); nm = ""; for (j = 1; j <= NBST; j++) if (BSN[j] == x[1]) nm = BSNM[j]
+        o = o (k++ ? "," : "") "{\"n\":" (x[1] + 0) ",\"name\":" js(nm) ",\"candidate\":" (x[2] + 0) ",\"md\":" jfile(x[3]) ",\"path\":" js(x[3]) "}" } close(ST)
+      o = o "],\"completion\":" (has(CM) ? "{\"md\":" jfile(CM) ",\"outcome\":" js(CO) ",\"path\":" js(CP) "}" : "null")
+      o = o ",\"devagents\":["; k = 0; while ((getline l < ENVIRON["VC_DN"]) > 0) if (l != "" && l != "-") o = o (k++ ? "," : "") "{\"name\":" js(l) ",\"file\":null,\"why\":\"its engineer\u2019s watch writes it in its own folder, and nothing brings it to ViD\"}"; close(ENVIRON["VC_DN"])
+      print o "]}" }' > "$T/cj" 2> "$T/ce" || cfail "the file could not be made: $(head -n 1 "$T/ce")"
+  # written only when it differs but for its time and the board's as-of
+  _s() { sed -e 's/^{"format":1,"kind":"vid","written":"[^"]*"//' -e 's/"asOf":"[^"]*"//' "$1"; }
+  if [ ! -f "$CJ" ] || [ "$(_s "$CJ" | cksum)" != "$(_s "$T/cj" | cksum)" ]; then
+    { mkdir -p .vid/face && put "$CJ" < "$T/cj"; } 2> "$T/pe" || cfail "$CJ could not be written: $(sed -n 1p "$T/pe" | sed 's/^[^:]*: //')"; fi
+  rm -f "$CFL"; echo "console $CJ"; }
+
 LN=${2:-.vid/next/lines}
 case "${1:-}" in
   board) [ $# -eq 1 ] || die 'usage — sh checks/next-page.sh board'; board ;;   # EW-4.7
+  console) [ $# -eq 1 ] || die 'usage — sh checks/next-page.sh console'; console_ ;;   # BL-B5
   write) [ $# -le 2 ] || die 'usage — sh checks/next-page.sh write|text [<lines file>]'; [ $# -lt 2 ] || [ -f "$2" ] || ref "no lines file at $2"
     make "$LN"; mkdir -p .vid/face || ref 'cannot write .vid/face'
     # FP-P1 F-45: the team's copy and its page, made before anything is written; none in GitHub auto, or from a plan not read
@@ -408,5 +518,5 @@ case "${1:-}" in
   text) [ $# -le 2 ] || die 'usage — sh checks/next-page.sh write|text [<lines file>]'; [ $# -lt 2 ] || [ -f "$2" ] || ref "no lines file at $2"
     manual || ref 'the plan and the teams are GitHub manual'"'"'s (lib.sh manual)'
     make "$LN"; [ -z "$NOP" ] || exit 1; cat "$T/text" ;;
-  *) die 'usage — sh checks/next-page.sh write|text [<lines file>] | board' ;;
+  *) die 'usage — sh checks/next-page.sh write|text [<lines file>] | board | console' ;;
 esac

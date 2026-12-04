@@ -44,7 +44,8 @@ P=$K/vid-plan/SKILL.md
 # ECOSYSTEM EC-11: the pin rows' paragraph added on purpose, so the sentence moved down twelve lines, its own words the same
 # FP-P1 F-38 and F-40, FP-P3 R8: the title-rule question, spec-path: with no default and the step size changed on purpose, so the
 # sentence moved down three lines, its own words the same
-[ "$(sed -n '1,312p' "$P" | cksum)" = '282529594 30358' ] && [ "$(sed -n '318,$p' "$P" | cksum)" = '1354024254 1774' ] || fail "vid-plan changed outside its sentence on the page"
+# BL-B6 (B-21): the helper sentence's new words, twice, on the same lines, changed on purpose
+[ "$(sed -n '1,312p' "$P" | cksum)" = '2497825713 30736' ] && [ "$(sed -n '318,$p' "$P" | cksum)" = '1354024254 1774' ] || fail "vid-plan changed outside its sentence on the page"
 sed -n '311,315p' "$P" | tr '\n' ' ' > "$T/s"
 grep -qF 'sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh" plan' "$T/s" && grep -qF 'do what its lines say' "$T/s" || fail "vid-plan's sentence does not send the page through pages.sh plan"
 grep -qiE 'publish it|private artifact' "$T/s" && fail 'vid-plan still tells the session to publish by itself'

@@ -74,7 +74,9 @@ merges staging runs past the held stage's closed candidate.
      skills/vid-accept-step/passes/review.md.
   2. Spawn one fresh `vid:grader` agent (the Agent tool, no model override) with the repository's path and that brief file, and
      nothing else: it reads the brief, the spec files the brief names and the changes through `sh checks/review.sh show <id> …`, and
-     writes one file, `.vid/round/review/<id>/grade.txt`. Run it in the foreground (`run_in_background: false`) and never open what it read.
+     writes one file, `.vid/round/review/<id>/grade.txt`. Run it in the foreground (`run_in_background: false`);
+     where the Agent tool has no such option and reports the agent when it ends, the turn may end to wait for that report, but run
+     step 3 only after it comes. Never open what it read.
   3. `CLAUDE_PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT}" sh checks/review.sh record <id> .vid/round/review/<id>/grade.txt`. `recorded <id>`: say it once; the next read of the stage
      takes the grade and its findings (`s1 <N> read`), as the rows above say. Refused, or the agent wrote no file: one fresh agent
      more, with the same brief alone; failing again, say the line as it stands: the grade is due at the next call.

@@ -425,7 +425,7 @@ Counts only; no scores, no percentages.
    in `mode: delta` on the answer's append against the effective set, rule
    its findings in the sitting, and write its record in the append —
    its findings, ruled, as rows of the section's own ```vid-prd-findings block (pass `review`), and the line `review: delta, round <r>, <n> findings` — `<r>` the round the review ended on, `<n>` the rows of the section's findings block, every round's rows (vid-create-prd, "The findings record", gives the line's rules); pre-commit refuses a new append section holding rows without it.
-   Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running.
+   Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
 2. **A single stage:** no `STAGES.md`; record `sh checks/event.sh
    'stage-cut n=1 answer=A-NNN'`, run `sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh"
    stages` (The sitting, "The page of the cut picked") and hand back.
@@ -530,7 +530,7 @@ checks/stages.sh check` and `sh checks/stages.sh counts`, each run on its
 own, never piped. Its rounds, its second reader and its record follow
 vid-create-prd, "Reviews converge", "The second reader" and "The findings
 record", as at init (vid-init, "6b. The final review").
-Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running.
+Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
 
 ViD repairs by the same rule as at init, but everything is committed by
 now, so each repair goes through its document's own door:
