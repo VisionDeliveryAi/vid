@@ -3,6 +3,7 @@
 # write` or `text` (FB-5 A1: they write nothing under HOME now, and list-no-page holds that they do not) sets a HOME of its own (or
 # runs it through fixtures/plan-page.sh's pp_write, which does), so one that came to write there would write in the case's. A planted
 # case with none is convicted. Env: CHECKS.
+# selftest-reads: the whole tree — every case in checks/selftest/cases/
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "cases-own-home: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }

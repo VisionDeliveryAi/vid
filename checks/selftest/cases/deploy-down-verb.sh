@@ -13,6 +13,7 @@
 # skills/ sits beside checks/: vid-deploy names both commands, develop's section "Taking the test site down" with its `deploy-down
 # target=staging at=<commit>` event, and the two lines of its table. The guard: only close.sh's deploy entry calls the take-down, and no other script, nor any skill but
 # vid-deploy, takes a site down. Env: CHECKS.
+# selftest-reads: the whole tree — every script of checks/, devagent/ and every skill, for the take-down
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T0=$(mktemp -d); trap 'rm -rf "$T0"' EXIT; T=$T0/auto-t; mkdir -p "$T"; MO=auto

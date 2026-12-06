@@ -30,7 +30,7 @@ while IFS= read -r l; do case "$l" in
 grep -E ' (show|cat-file -e) ' "$T/gitlog" | sed -n 's/.* refs\/[^ :]*:\([^ ]*\).*/\1/p' | sort -u > "$T/paths"
 [ -s "$T/paths" ] || fail 'git was asked for no report file'
 while IFS= read -r p; do case "$p" in
-  */results.txt|*/grade.txt|*/sorted.txt|*/report.txt|*/staging.txt|agents.txt|known-limits.txt|dm-report.txt|tickets/[0-9]*.txt|spec/DECISIONS.md|spec/TEST-DIFFERENCES.md) ;;
+  */results.txt|*/grade.txt|*/sorted.txt|*/report.txt|*/staging.txt|agents.txt|known-limits.txt|dm-report.txt|live.txt|runs.txt|tickets/[0-9]*.txt|spec/DECISIONS.md|spec/TEST-DIFFERENCES.md) ;;
   *) fail "git was asked for a file outside the reports, the notes' records and the export: $p" ;; esac
   case "$p" in tickets/*-plain.md|*app.txt) fail "git was asked for $p" ;; esac; done < "$T/paths"
 ! grep -qE 'app\.txt|10-plain' "$T/gitlog" || fail 'git was asked for a file of the code or the plain ticket'

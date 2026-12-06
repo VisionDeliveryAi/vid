@@ -7,6 +7,7 @@
 # create-prd ask no WSL question and run `notice`; vid-connect (after its refresh; the run skill's start since GM-4 F2 and K10), vid-plan (after its refresh, before its
 # courts) and vid-develop run it in their start; RECORDS.md's `.vid/windows` row names `notice` as its writer; and
 # vid-run's loop paragraph holds the pinned sentence on running the round itself (0.26.11.1.3, R4). Env: CHECKS.
+# selftest-reads: the whole tree — every skill
 set -eu
 unset GIT_INDEX_FILE GIT_DIR
 fail() { echo "windows-wsl-notice: $*" >&2; exit 1; }

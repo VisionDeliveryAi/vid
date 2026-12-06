@@ -5,6 +5,7 @@
 # when no record is kept; /vid mode's own mark (VID_CALLER=mode) reads the record in auto, and its switch to auto
 # (VID_CALLER=mode-auto) reads HEAD in manual. No script of checks/ but lib.sh reads .vid/tw/applied itself: every reader asks
 # `applied` (the writes of the record, by /vid mode and the apply, and the apply's backups of it stand). Env: CHECKS.
+# selftest-reads: the whole tree — every script of checks/ and checks/lib/
 set -eu
 unset VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

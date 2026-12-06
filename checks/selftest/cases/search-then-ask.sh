@@ -3,6 +3,7 @@
 # ticket-mode call names, once, in both directions: the answers, the decisions and the spec searched before a question to the owner, a
 # line that settles it done and told, never asked; the line's id and words quoted before "the spec settles it", and open with no line.
 # No other skill holds it. Skips where the skills are not (a project's own checks/). Env: CHECKS.
+# selftest-reads: the whole tree — every skill
 set -eu
 S=$CHECKS/../skills; [ -f "$S/vid-connect/SKILL.md" ] || exit 77
 fail() { echo "search-then-ask: $*" >&2; exit 1; }

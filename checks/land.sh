@@ -15,7 +15,10 @@
 #       or one beginning # skipped): a change `<file> | <where> | today: … | change: … | record: …`, `left: …` or `open: …`
 #       BL-B3 R8: every draft carries the design too — DESIGN-BRIEF.md and DESIGN-AMENDMENT-BRIEF.md are spec files like the others
 #       (files/), and each file under design/ that differs from HEAD or is untracked is copied, at its path, under <n>/design/; a file
-#       under design/ the tree deletes refuses the draft (a design file is removed only by a full design round). Once the dry run
+#       under design/ the tree deletes refuses the draft (a design file is removed only by a full design round), unless the why is a
+#       full round's, `/vid design round: …`: then each is a line of <n>/deleted, removed in the law commit and restored by the
+#       roll-back. The dry run runs checks/design-join.sh on its scratch copy when the draft carries a design file or DESIGN-BRIEF.md,
+#       and refuses on its refusal. Once the dry run
 #       passes, design/ is put back as HEAD holds it: changed files checked out, the draft's new files removed. Names holding a space
 #       are read and written whole
 #   count <n>                     the draft's count, and the Q line's words; a draft with a map adds `map: <c> changes, <l> left,
@@ -98,6 +101,8 @@ dback() { while IFS= read -r _p; do [ -n "$_p" ] || continue; git reset -q "$1" 
     if git cat-file -e "$1:$_p" 2>/dev/null; then git checkout -q "$1" -- "$_p" || return 1; else rm -f -- "$_p" || return 1; fi; done < "$2"; }
 # dlist <draft dir>: the draft's design files, their paths under design/, one a line
 dlist() { [ -d "$1/design" ] || return 0; ( cd "$1" && find design -type f ) | LC_ALL=C sort; }
+# ddel <draft dir>: the design files a full round's draft deletes, one a line
+ddel() { grep '^design/' "$1/deleted" 2>/dev/null || :; }
 HASHF='PRD.md INVENTORY.md STAGES.md GRADING-CHECKLIST.md ARCHITECTURE.md PLAN.md'
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 # GM-3 U2: MAN, GitHub manual. GM-4 F2 (I4): the landing opens no stage of its own; the call's is vid-connect's (connect.sh start),
@@ -131,6 +136,7 @@ cutd() { for s in a b; do rm -rf "$T/c$s"; mkdir -p "$T/c$s"; for f in PRD.md IN
 # The `staged <N>` line is no test: only the run's first passed D1 writes one
 deployed() { for c in $(ls "$SD/$1" 2>/dev/null | grep -E '^[0-9]+$'); do [ -f "$SD/$1/$c/d1/passed" ] && [ ! -f "$SD/$1/$c/withdrawn" ] && return 0; done
   sed -n 's/^production \([0-9][0-9]*\) .*/\1/p' "$HAND" 2>/dev/null | awk -v n="$1" '$1 >= n { f = 1 } END { exit !f }'; }
+# BL2-1 §11: closed once (any stage-closed line), not close-end.sh's newest candidate: a re-cut never changes what a close recorded
 sclosed_() { grep -q "^stage-closed $1 " "$HAND" 2>/dev/null; }
 # cutn <STAGES.md>: its stage numbers, lowest first; none, with no file (one stage: 1)
 cutn() { if [ -f "$1" ]; then sed -n '/^```vid-stages/,/^```$/p' "$1" | sed -n 's/^[[:space:]]*STAGE-0*\([0-9][0-9]*\)[[:space:]]*|.*/\1/p' | sort -n; else echo 1; fi; }
@@ -163,11 +169,11 @@ cmd_draft() { WHY=''; PL=''; FOR=''; RPL=''; RV=''; MP=''; while [ $# -ge 2 ]; d
   [ -s "$RV" ] || ref "--review $RV: no review output there"
   if [ -n "$RPL" ]; then O=$DR/$RPL; [ -f "$O/base" ] || die "--replaces $RPL: no draft $RPL"; for z in landed declined replaced; do [ ! -f "$O/$z" ] || ref "--replaces $RPL: draft $RPL is $z already"; done; fi
   CH=''; for f in $SPEC; do [ -z "$(git status --porcelain -- "$f" 2>/dev/null)" ] || CH="$CH $f"; done
-  # BL-B3 R8: design/ too; a deletion under it refuses the draft
+  # BL-B3 R8: design/ too; a deletion under it refuses the draft, unless the draft is a full design round's
   DF=$T/dfiles; dfiles > "$DF"; dd=$(awk -F'\t' '$1 == "D" { print $2; exit }' "$DF")
-  [ -z "$dd" ] || ref "a design file is removed only by a full design round: $dd is deleted in the tree; put it back (git checkout HEAD -- <the file>) and draft again"
-  cut -f2- "$DF" > "$T/dpaths"
-  [ -n "$CH" ] || [ -s "$T/dpaths" ] || ref 'no spec file differs from HEAD: draft the change in the working tree first'
+  case $WHY in '/vid design round:'*) ;; *) [ -z "$dd" ] || ref "a design file is removed only by a full design round: $dd is deleted in the tree; put it back (git checkout HEAD -- <the file>) and draft again" ;; esac
+  awk -F'\t' '$1 == "M"' "$DF" | cut -f2- > "$T/dpaths"; cut -f2- "$DF" > "$T/dall"   # the files to copy; every path to put back
+  [ -n "$CH" ] || [ -s "$T/dall" ] || ref 'no spec file differs from HEAD: draft the change in the working tree first'
   # DR-8.5 (ENGINEERS-WATCH): a draft made for an architecture question (--for question:<n>:<k>, its record a `Question: architecture —`)
   # changes both ARCHITECTURE.md and DECISIONS.md, landed in its one landing as any draft is
   for k in $(printf '%s\n' "$FOR" | tr ',' ' '); do case $k in question:*) ;; *) continue ;; esac
@@ -180,6 +186,7 @@ cmd_draft() { WHY=''; PL=''; FOR=''; RPL=''; RV=''; MP=''; while [ $# -ge 2 ]; d
   for f in $CH; do if [ -f "$f" ]; then cp "$f" "$X/files/$f"; else echo "$f" >> "$X/deleted"; fi; done
   # BL-B3 R8: each changed or new file under design/, at its path under the draft
   while IFS= read -r p; do mkdir -p "$X/$(dirname "$p")" && cp "$p" "$X/$p" || { rm -rf "$X"; ref "the design file $p could not be copied into the draft"; }; done < "$T/dpaths"
+  awk -F'\t' '$1 == "D"' "$DF" | cut -f2- >> "$X/deleted"; [ -s "$X/deleted" ] || rm -f "$X/deleted"   # a full round's deletions
   ( count "$X" ) || { rm -rf "$X"; exit 1; }
   # v0.26.10.26.7 (R5 b, W-6): the review's record, as planner.sh review --in records the planner's: `none` alone, or one
   # `finding <row id> | <why>` a line naming a row the draft resets, adds, reaches or records
@@ -194,15 +201,19 @@ cmd_draft() { WHY=''; PL=''; FOR=''; RPL=''; RV=''; MP=''; while [ $# -ge 2 ]; d
     [ ! -s "$T/dro" ] || { echo "ViD land: the dry run's checks said:" >&2; sed 's/^/    /' "$T/dro" >&2; }
     ref "the draft could not land, so it is not made, and the tree is kept to correct: ${w:-$(tail -n 1 "$T/dre")}"; }
   for f in $CH; do if git cat-file -e "HEAD:$f" 2>/dev/null; then git checkout -q HEAD -- "$f"; else rm -f "$f"; fi; done
-  dback HEAD "$T/dpaths" || echo "ViD land: design/ could not be put back as HEAD holds it: put it back by hand (git checkout HEAD -- design/, the draft's new files removed)" >&2   # BL-B3 R8
-  [ -s "$T/dpaths" ] && CH="$CH design/"
+  dback HEAD "$T/dall" || echo "ViD land: design/ could not be put back as HEAD holds it: put it back by hand (git checkout HEAD -- design/, the draft's new files removed)" >&2   # BL-B3 R8
+  [ -s "$T/dall" ] && CH="$CH design/"
   [ -z "$RPL" ] || { echo "$n" > "$DR/$RPL/replaced"; ev "draft-replaced n=$RPL by=$n"; echo "replaced $RPL"; }
-  ev "draft n=$n files=$(echo $CH | tr ' ' ,)"; echo "draft $n"; cat "$X/count"; }
+  ev "draft n=$n files=$(echo $CH | tr ' ' ,)"; echo "draft $n"; cat "$X/count"
+  # each designed screen or state the change moves under, one design-follows line each (read-only; the owner is offered a round);
+  # the draft's own design given, so a screen it draws or changes itself is not told of
+  FP=PRD.md; FI=INVENTORY.md; [ ! -f "$X/files/PRD.md" ] || FP=$X/files/PRD.md; [ ! -f "$X/files/INVENTORY.md" ] || FI=$X/files/INVENTORY.md
+  [ ! -f "$HERE/design-follows.sh" ] || sh "$HERE/design-follows.sh" --base "$(cat "$X/base")" --prd "$FP" --inventory "$FI" --design "$X/design" --deleted "$X/deleted" || echo "ViD land: design-follows.sh failed; the draft is made" >&2; }
 # count <draft dir>: the count (inventory.sh impact --tickets), the sets, and the Q line's words
 count() { X=$1; P=PRD.md; I=INVENTORY.md; [ ! -f "$X/files/PRD.md" ] || P=$X/files/PRD.md; [ ! -f "$X/files/INVENTORY.md" ] || I=$X/files/INVENTORY.md; B=$(cat "$X/base")
-  sh "$HERE/inventory.sh" impact --tickets --base "$B" --prd "$P" --inventory "$I" > "$T/cn" 2> "$T/ie" || ref "the count failed: $(tail -n 1 "$T/ie")"; put "$X/count" < "$T/cn" || ref "the count failed: $(tail -n 1 "$T/ie")"
+  sh "$HERE/inventory.sh" impact --tickets --base "$B" --prd "$P" --inventory "$I" --design "$X/design" --deleted "$X/deleted" > "$T/cn" 2> "$T/ie" || ref "the count failed: $(tail -n 1 "$T/ie")"; put "$X/count" < "$T/cn" || ref "the count failed: $(tail -n 1 "$T/ie")"
   # GM-3 U1: impact exits 0 with nothing to print, so a non-zero exit is a failure, refused as the call above is
-  sh "$HERE/inventory.sh" impact --tickets --detail --base "$B" --prd "$P" --inventory "$I" > "$T/se" 2> "$T/ie" || ref "the count failed: $(tail -n 1 "$T/ie")"; put "$X/sets" < "$T/se" || exit 1
+  sh "$HERE/inventory.sh" impact --tickets --detail --base "$B" --prd "$P" --inventory "$I" --design "$X/design" --deleted "$X/deleted" > "$T/se" 2> "$T/ie" || ref "the count failed: $(tail -n 1 "$T/ie")"; put "$X/sets" < "$T/se" || exit 1
   awk -F'\t' '$1 == "added" && $3 != "transition" { print $2 }' "$X/sets" > "$T/ad"; dblock "$X" > "$T/blk"; stepsof "$T/ad" "$T/blk" > "$T/sq" || exit 1; put "$X/steps" < "$T/sq" || exit 1
   r=$(awk -F'\t' '$1 == "reset" && $3 != "transition"' "$X/sets" | grep -c . || true); a=$(grep -c . "$T/ad" || true); m=$(awk -F'\t' '$1 == "reached"' "$X/sets" | grep -c . || true)
   st=$(cut -d' ' -f2 "$X/steps" | sort -u | paste -sd ',' - | sed 's/,/, /g'); ms=$(awk -F'\t' '$1 == "reached" { print $2 }' "$X/sets" | paste -sd ',' - | sed 's/,/, /g')
@@ -292,9 +303,10 @@ commits() { X=$1; why=$(cat "$X/why"); n=$(basename "$X")
   # BL-B3 R8: DESIGN-AMENDMENT-BRIEF.md with the PRD (a non-law file, refused in a law commit); DESIGN-BRIEF.md and the draft's design/
   # files in the law commit, written into place right before it (the hook refuses every commit while design/ holds an unstaged change),
   # that commit made with VID_ROLE=fix when it holds a file under design/
-  dlist "$X" > "$T/dz" || return 1
+  dlist "$X" > "$T/dz" || return 1; ddel "$X" > "$T/dd"
   for g in 'ARCHITECTURE.md BASELINE.md|the architecture' 'PRD.md GRADING-CHECKLIST.md DESIGN-AMENDMENT-BRIEF.md|the PRD' 'INVENTORY.md STAGES.md DESIGN-BRIEF.md|the law' 'PLAN.md|the plan file' 'DECISIONS.md|the decisions'; do fs=''; VR=${VID_ROLE:-}   # FP-P2 §11.2: DECISIONS.md last
-    if [ "${g#*|}" = 'the law' ] && [ -s "$T/dz" ]; then while IFS= read -r p; do mkdir -p "$(dirname "$p")" && put "$p" < "$X/$p" && git add -- "$p" || return 1; done < "$T/dz"; fs=' design'; VR=fix; fi
+    if [ "${g#*|}" = 'the law' ] && { [ -s "$T/dz" ] || [ -s "$T/dd" ]; }; then while IFS= read -r p; do mkdir -p "$(dirname "$p")" && put "$p" < "$X/$p" && git add -- "$p" || return 1; done < "$T/dz"
+      while IFS= read -r p; do git rm -q -- "$p" || return 1; done < "$T/dd"; fs=' design'; VR=fix; fi   # a full round's deletions
     for f in ${g%%|*}; do if gone "$X" "$f"; then git rm -q -- "$f" || return 1; fs="$fs $f"; continue; fi   # 0.26.10.29.2 (R2): a deletion the draft carries
       [ -f "$X/files/$f" ] || continue; put "$f" < "$X/files/$f" || return 1; git add -- "$f" || return 1; fs="$fs $f"; done; [ -n "$fs" ] || continue
     printf 'Land draft %s, %s: %s\n\nThe owner'"'"'s yes, during the run: "%s"%s\n\nDecisions: admits %s (%s) — the owner'"'"'s yes\nOwner: "%s"\n' "$n" "${g#*|}" "$why" "$WORDS" "${AN:+
@@ -377,6 +389,9 @@ dryrun() { X=$1; B=$2; WORDS=$3
   records "$SC" "$(printf %.12s "$B")" "$XA" > /dev/null || ref "the dry run's records failed: nothing landed"
   ( cd "$SC" && commits "$XA" ) > "$T/shas" || ref "the dry run's commits were refused (above): nothing landed"
   LD=$(tail -n 1 "$T/shas"); [ -n "$LD" ] || ref 'the draft holds no file to commit'
+  # the design the draft carries joins clean on the scratch copy, as it would land
+  if [ -d "$X/design" ] || [ -n "$(ddel "$X")" ] || [ -f "$X/files/DESIGN-BRIEF.md" ]; then
+    ( cd "$SC" && sh "$HERE/design-join.sh" ) > "$T/dj" 2>&1 || { grep . "$T/dj" >&2; ref "the design join refuses the draft's design ($(grep . "$T/dj" | tail -n 1)): nothing landed"; }; fi
   # 0.26.10.29.2 (R2): a re-cut's stage: moved first, as the landing moves it, so its own plan change is judged at the stage it lands in
   # GM-3 U2: in GitHub manual the stage: move, the plan change, the check and the re-ratification wait for the apply
   # GM-4 F9: the landing step's own parts (stmove, pchange through plan_change, rratify), with the dry run's checks between them
@@ -402,7 +417,7 @@ rb_records() { BF=''; putd "$D" "$1/bk-decide" || BF="$BF $D"; for f in "$HAND" 
 # BL-B3 R8: rb_git <base> <draft dir>: and each design file of the draft put back as the base holds it (a new one removed); design/ clean
 rb_git() { git reset -q --soft "$1" || return 1; for f in $SPEC; do git reset -q "$1" -- "$f" 2>/dev/null
     if git cat-file -e "$1:$f" 2>/dev/null; then git checkout -q "$1" -- "$f" || return 1; else rm -f "$f" || return 1; fi; done
-  dlist "${2:-/nonexistent}" > "$T/rz" || return 1; dback "$1" "$T/rz" || return 1
+  { dlist "${2:-/nonexistent}" && ddel "${2:-/nonexistent}"; } > "$T/rz" || return 1; dback "$1" "$T/rz" || return 1
   [ "$(git rev-parse HEAD)" = "$(git rev-parse "$1^{commit}")" ] && [ -z "$(git status --porcelain -- $SPEC 2>/dev/null)" ] && dclean; }
 
 cmd_land() { n=${1:-}; shift; WORDS=''; [ "${1:-}" = --words ] && WORDS=${2:-}; [ -n "$WORDS" ] || die 'usage — sh checks/land.sh <n> --words "<the owner'"'"'s yes>"'

@@ -293,13 +293,20 @@ function vidOf(x: any): VidParts | null {
     replans: arr(x.replans).map(r => ({ at: str(r?.at), what: str(r?.what), why: str(r?.why) })),
     stages: arr(x.stages).map(g => ({ n: num(g?.n), name: str(g?.name), candidate: num(g?.candidate), md: str(g?.md), path: str(g?.path) })),
     completion: co ? { md: str(co.md), outcome: str(co.outcome) || 'unknown', path: str(co.path) } : null,
-    // each registered DevAgent's own console, read by the same reader as a DevAgent's file; one of kind vid, or unreadable, is none
+    // each registered DevAgent's view from GitHub, read by the same reader as a DevAgent's file; one of kind vid, or unreadable, is none;
+    // BL2-1 D3.5: when DevAgent last posted it and when ViD read it
     devagents: arr(x.devagents).map(g => {
       const p = g && typeof g === 'object' && g.file && typeof g.file === 'object' && !Array.isArray(g.file) ? parseConsole(JSON.stringify(g.file)) : null
       const file = p && p.value && !p.value.vid ? p.value : null
-      return { name: str(g?.name), file, why: str(g?.why) || (p && !file ? p.problem || 'its console file is not a DevAgent’s' : '') }
+      return { name: str(g?.name), file, why: str(g?.why) || (p && !file ? p.problem || 'its console file is not a DevAgent’s' : ''), posted: str(g?.posted), read: str(g?.read) }
     }).filter(g => g.name),
   }
+}
+// BL2-1 D3.6: the line above a DevAgent's view in ViD's DevAgents tab: when DevAgent last posted it on GitHub and when ViD read it, each
+// as the notes chip says a time (savedAt, against the console's own written)
+export function postedLine(g: { name: string; posted: string; read: string }, written: string): string {
+  const read = g.read ? ` · read ${savedAt(g.read, written)}` : ''
+  return g.posted ? `As DevAgent ${g.name} last posted it on GitHub, ${savedAt(g.posted, written)}${read}` : `DevAgent ${g.name} has posted nothing yet${read}`
 }
 // ViD's console starts at every decision, with no DevAgent's own filter
 export const blankVidDesk = (): Desk => ({ ...blankDesk(), preset: 'all' })

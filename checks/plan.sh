@@ -338,6 +338,8 @@
 #   ready due --states [<step>…]   BL-B2 R5: one load; for each step that walk reads, then each step named it did not reach (in the
 #                      recorded plan, not started), `state<TAB><step><TAB><exit><TAB><line>` a line of what `ready <step>` prints, with
 #                      its exit; then ready due's lines. round.sh step reads every step's readiness from it.
+# BL2-2 (R1): warnings is a read entry (lib.sh keepstart): in GitHub manual the rows and steps tables it reads are the planner's kept
+# part (planner.sh); it keeps no part of its own, and its lines are worked out at every run
 # Usage: sh checks/plan.sh gate | home-of | home --brief <f> | check | change <what> "<why>" [--trigger … --expect … ] [--not-needed-by <ids> "<why>"] | strategy <s> --by owner --words "<…>" | start <id> | admit --brief <f> | map [--all] | charged | base <id> | parse [<file>] | redstamp --staged | skeleton | guard --paths - | run-start | warnings <step>… | admit <step> | ready <step> [read <file> | settle <k> <how> [<ref>] "<words>"] | ready due [--states [<step>…]]
 # serves: both (0.26.10.28.4, M9)
 set -u
@@ -1035,7 +1037,7 @@ guard() {
 # and next.sh's predicates (moved here, not changed). Read at the top of ViD's repository, in a subshell holding lib.sh's helpers
 # (manual, epoch, lread); it writes nothing. A step the plan lacks, or a read that fails, refuses (exit 1), no line printed
 warnings_() { (
-  HERE=$(cd "$(dirname "$0")" && pwd); . "$LIBF"; cd "$(top)" || exit 1; tmpd; WD=$TMPD/warn; rm -rf "$WD"; mkdir -p "$WD"; TB=$(printf '\t')
+  HERE=$(cd "$(dirname "$0")" && pwd); . "$LIBF"; cd "$(top)" || exit 1; keepstart; tmpd; WD=$TMPD/warn; rm -rf "$WD"; mkdir -p "$WD"; TB=$(printf '\t')
   lread "$WD/rows" planner rows --newest || exit 1; lread "$WD/steps" planner steps || exit 1
   for _ws; do awk -F'\t' -v s="$_ws" '$1 == s { f = 1 } END { exit !f }' "$WD/steps" || { echo "ViD plan: refused — no step $_ws in the plan (sh checks/planner.sh steps)" >&2; exit 1; }; done
   RDF=.vid/round/read; LOGF=.vid/tw/log

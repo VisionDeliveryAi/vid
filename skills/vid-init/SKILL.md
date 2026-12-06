@@ -20,7 +20,7 @@ in order:
       already ratified, adopted                       ← ratification 1
     technical foundation (init's own channel) →
       BASELINE / ARCHITECTURE / DECISIONS / CLAUDE.md
-    design brief (+ manifest) → owner authors →
+    design brief (+ manifest) → the design round →
       import reconciliation (fail-closed) → design/  ← ratification 2 (when the product has a face)
     Test Inventory rows (incl. genus rows and the
       census row classes) → owner ratifies; the
@@ -168,10 +168,10 @@ Always ask the two optional hint questions, verbatim:
 1. **"Any directional hints on design?"** — prose is recorded verbatim in
    BASELINE.md's Owner hints. An ask for a real design pass → run
    /vid design (see the vid-design skill) after the artifacts exist: it
-   derives the brief with its manifest, the owner authors, and the import
-   court reconciles what comes back. /vid design asks whether you design
-   from its brief in your own tool or ViD drafts it here; it only offers the
-   second when it can see its own drawings. Promise nothing beyond that.
+   derives the brief with its manifest, a second conversation draws on a canvas and
+   the owner tells it what to change, in words, there; on "done" the import
+   court reconciles what comes back and the owner rules every
+   disagreement. Promise nothing beyond that.
 2. **"Any directional hints on architecture and technical stack?"** — accept
    ANY altitude, from "it's a website" or "it's a mobile app" to a full stack
    prescription. Record what is said verbatim in BASELINE.md's Owner
@@ -302,7 +302,8 @@ Fill every template; no placeholder survives. Specifics that matter:
 If the product has a visual surface and the owner wants it designed (the
 hint question, or their own ask), run /vid design now — the PRD exists, so
 the brief can be derived. That verb owns the whole chain: brief + manifest →
-owner authors → `sh checks/design-join.sh` fail-closed reconciliation →
+the design round (a second conversation draws, the owner iterates there in
+words) → `sh checks/design-join.sh` fail-closed reconciliation →
 ratification into design/.
 
 **The order (0.26.10.29.4, phase 3 R6).**
@@ -310,7 +311,7 @@ ratification into design/.
   every open PRD review loop has ended (vid-create-prd, "Reviews
   converge"). No brief goes out while an append's review is open.
 - **No row is derived from an append whose review has not ended.**
-- **While the owner designs in their own tool,** init waits only for the
+- **While the design round runs,** init waits only for the
   parts that need the design, since the inventory's surface rows are the
   join's resolved output. Go on to step 4 and derive every row that does
   not need the design (vid-test-inventory §§1, 2 and 4), so the wait is

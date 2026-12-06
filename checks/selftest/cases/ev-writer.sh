@@ -3,6 +3,7 @@
 # run's home, even from a folder below it; when event.sh fails, ev says so and writes nothing past it. land.sh's publish-approved and end.sh's run
 # state=complete go through ev, and no ticket script appends to .vid/metrics-events itself. github.sh and job.sh call the event.sh beside themselves,
 # job.sh keeping its fallback. Env: CHECKS.
+# selftest-reads: the whole tree — the close-*.sh parts and the scripts that write the events, every line
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "ev-writer: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }

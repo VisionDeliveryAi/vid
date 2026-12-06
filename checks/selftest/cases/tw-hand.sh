@@ -2,7 +2,7 @@
 # Purpose: selftest case — every ticket ViD publishes is on the record, whoever calls the writer (0.26.10.29.2 R12), checks/github.sh
 # tw-hand on TW's toy, a copy of it, and the fake gh. The run's folder (A) saves its records; a copy (B) falls behind when A admits S02
 # and S03 and saves. In B: a bare withdrawal is refused, its records not the saved head; a hand-call refuses while B holds a record not
-# yet saved, naming it, and leaves no lock; then a hand-call restores, writes, posts and saves S02's ticket and frees the lock it took,
+# yet saved, naming it (a new design record and a new delta record alike, each kept and nothing posted), and leaves no lock; then a hand-call restores, writes, posts and saves S02's ticket and frees the lock it took,
 # and A, restoring, sees the ticket. A takes the run's lock: B's hand-call is refused, naming the holder, nothing posted. A call in the
 # run's own session borrows the lock: it posts and saves S03's ticket and leaves the lock the run's, which it can still renew. Env: CHECKS.
 set -eu
@@ -40,6 +40,11 @@ cp .vid/metrics-events "$T/me"; echo 'note by=self-test' >> .vid/metrics-events
 RC=0; CLAUDE_CODE_SESSION_ID=owner-b sh "$GS" tw-hand write step S02 > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] && grep -q 'metrics-events' "$T/out" || fail 'an unsaved record was not named'
 ! grep -q 'Save or drop' "$T/out" && grep -q 'restore' "$T/out" || fail "the refusal tells the owner to save from a folder behind: $(cat "$T/out")"
 [ -z "$(lock)" ] || fail "a refused hand-call left the lock held by $(lock)"; cp "$T/me" .vid/metrics-events
+# so too a new design record alone, then a new delta record alone, not yet saved: named, kept, nothing posted, no lock left
+I=$(issues); for p in .vid/design/rounds/1/request .vid/design-delta/new-page/DESIGN-DELTA-BRIEF.md; do d=${p#.vid/}; d=.vid/${d%%/*}
+  mkdir -p "${p%/*}"; echo 'drawn here, not saved' > "$p"; RC=0; CLAUDE_CODE_SESSION_ID=owner-b sh "$GS" tw-hand write step S02 > "$T/out" 2>&1 || RC=$?
+  [ "$RC" = 1 ] && grep -q "records not yet saved.*$d[/ .]" "$T/out" || fail "an unsaved $d record was not named"
+  [ -f "$p" ] && [ "$(issues)" = "$I" ] && [ -z "$(lock)" ] || fail "a hand-call refused over $d lost it, posted, or left the lock"; rm -rf "$d"; cp "$T/me" .vid/metrics-events; done
 # the hand-call: restored, written, posted and saved; the lock it took freed
 CLAUDE_CODE_SESSION_ID=owner-b sh "$GS" tw-hand write step S02 > "$T/out" 2>&1 || fail 'the hand-call failed'; N=$(sed -n 's/^ViD github: published ticket #\([0-9]*\).*/\1/p' "$T/out")
 [ -n "$N" ] && grep -q "^published $N kind=step step=S02 " .vid/tw/log || fail 'no S02 ticket published'; saved | grep -q "^published $N kind=step step=S02 " || fail 'the ticket is not in the saved records'

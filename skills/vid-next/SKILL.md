@@ -18,6 +18,9 @@ The call's order, nothing more: every tier, warning, count, check and every move
 1. **Connect.** Invoke the `vid-connect` skill (the Skill tool) and do its connect, for every caller. Where it ends the call,
    end. Its start opens the call's stage: every move below runs in it. The panel beside the chat shows the call's parts as they
    run; the scripts say them (FB-3 D2).
+   With `/vid next --full`, right after the connect: `sh "${CLAUDE_PLUGIN_ROOT}/checks/next.sh" full`, and say its line: every
+   part of the call is worked out again, none reused, and each kept result compared (BL2-2 R5). Without it the call reuses
+   the parts an earlier read worked out on the same inputs, less than a day ago.
 2. **ViD's own work by its rules,** behind the owner's switch: `sh "${CLAUDE_PLUGIN_ROOT}/checks/next.sh" own-work`.
    - Unless it prints `on`: say in one line that ViD's own work is off, with the move that turns it on, `own-work on "<your words>"`, and run nothing here. Each `context ask` line step 5 shows is then said with its command, and each `context unit-ask` line with its words (a piece's ask: its step's ticket and that ticket's command, or that it names none, and where the team's rules are), as the vid-accept-step skill says them. A `context closed` line is said so with own work on too.
    - With it on, these in order, one line each, every line they print said as its skill says:
@@ -34,7 +37,9 @@ The call's order, nothing more: every tier, warning, count, check and every move
    `eco-due`, `eco-index`, `eco-provides` and `eco-seam` are triggers in their tiers.
 5. **Show.** The lines as `next.sh triggers --short` printed them. With no move named, `sh "${CLAUDE_PLUGIN_ROOT}/checks/next-move.sh" call`:
    it keeps what was shown in the owner's queue and prints the re-plan's question when one is due: a `proposal due` line, its yes the
-   move it names. No list is said in the chat: the panel has it, once sorted (step 7).
+   move it names. No list is said in the chat: the panel has it, once sorted (step 7). A `warning rules` line is said to the owner
+   in one sentence (BL2-3 §7): `none`, the team's rules for ViD's posts are not on record; `changed`, the files or checks it names
+   may have changed them. On their yes, `/vid mode manual` (the `vid-mode` skill) takes stock and reads them again.
 6. **The moves named.** With `/vid next <moves>`, in place of step 5's call (a call whose moves hold an answer that lands
    a draft, or `implement-replan`, whose apply lands the plan change through `land.sh`'s step, runs with
    `run_in_background: true`, under no `timeout`, waited on until its task ends, as the vid-answer skill's step 3 says):
@@ -74,9 +79,10 @@ The call's order, nothing more: every tier, warning, count, check and every move
    lines said as step 5 says them. The listing printed before the analysis offers the moves as they stood without it; this one
    keeps the analysis's own move in the owner's queue, so `/vid next implement-replan "<their words>"` applies it next call.
 7. **Sort,** in a call with moves or without, after the moves and the analysis's listing. Invoke the `vid-sort` skill (the Skill tool): it sorts what the call
-   left open into the owner's panel. Say its one line, the last of the call's; a sort that could not be made stops nothing.
+   left open into the owner's panel. Say its one line, the last of the call's but the end's; a sort that could not be made stops nothing.
 8. **Save.** vid-connect's end: the records saved, the lock freed. Run it however the call ends once the start held the
-   lock, a failure included.
+   lock, a failure included. Say the end's `call:` line, as it prints it, as the call's last line: how long the call took, how
+   many of its parts it reused, and any kept result that differed, named for the owner to report (BL2-2 R6).
 
 **After the call,** once vid-connect's end has saved the records and freed the lock: when it made a re-plan proposal, the
 `vid-replan` skill's show of it, its section "The re-plan page". Where there is no panel, `/vid:vid-answer backlog` (`sh checks/queue.sh backlog`) says the list, when the owner asks.

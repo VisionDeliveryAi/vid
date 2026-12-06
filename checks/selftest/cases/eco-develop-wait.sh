@@ -6,6 +6,7 @@
 # itself). vid-develop, where skills/ sits beside checks/: `ecosystem.sh read` at the run's start and at each stage close, the
 # stop `run: stopped outside-wait <id> v<n>` or `… outside-wait gate <system>/<id>` among its legal stops, the owner told, no
 # going on by itself, and the owner's resume a run start that reads the hub again. Made-up data only. Env: CHECKS.
+# selftest-reads: its fixture alone — copies checks/'s scripts into its scratch project
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

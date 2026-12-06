@@ -9,6 +9,7 @@
 # v0.26.10.24.3 R1: the fixer's file names the builder's and its Role: line.
 # v0.26.10.24.4: the grader's file reads its pass, names its six checks, runs nothing; the builder's, the test author's and the writer's lines are there; the format says a passed case's children mean nothing.
 # Skips where devagent/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the whole tree — every file of devagent/
 set -eu
 R=$CHECKS/..
 [ -d "$R/devagent" ] || { echo 'needs devagent/'; exit 77; }

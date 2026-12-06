@@ -394,6 +394,7 @@ outside_() { awk '$1 == "published" { p[$2] = 1 } $1 == "withdrawn" { delete p[$
 reopen_() { touch "$D/reopened"; DU=''; for n in $(cow); do
     s=$(awk -v n="$n" '$1 == "published" && $2 == n { for (i = 3; i <= NF; i++) if ($i ~ /^step=/) s = substr($i, 6) } END { print s }' "$LOG"); [ -n "$s" ] || continue
     g=$(sed -n 's/^- stage: \([0-9]*\).*/\1/p' ".vid/tw/out/issue-$n.md" 2>/dev/null | head -n 1)
+    # BL2-1 §11: closed once (any stage-closed line), not close-end.sh's newest candidate: step closes are not asked again once a candidate exists
     if [ -n "$g" ] && grep -q "^stage-closed $g " "$HAND" 2>/dev/null; then grep -qx "$n" "$D/reopened" || { echo "$n" >> "$D/reopened"; echo "closed-stage-rows $s $g"; }; continue; fi
     # the state, not the round it was seen in: closed while the writer owes the step a new ticket
     grep -q "^closed $s " "$HAND" 2>/dev/null || continue
@@ -536,8 +537,30 @@ state_() { H=$(held_ | sort -u | paste -sd ' ' -); NW="accepted=$A open=$(open_ 
 # one a signal ends may leave it, and the watcher reads it as nothing past the limit and its margin
 # BL-B5: at the wait's start, before its first read, ViD's console's file (next-page.sh console, GitHub auto alone: wait refuses in GitHub
 # manual), so a round whose next saved nothing still reaches it; a write that failed is said once, `console failed — <why>`
-cmd_wait() { if [ "$(ghmode)" = auto ] && [ -f "$HERE/next-page.sh" ]; then sh "$HERE/next-page.sh" console > /dev/null 2>&1 || :; [ ! -s .vid/console.failed ] || echo "console failed — $(sed -n '1s/^[^ ]* //p' .vid/console.failed)"; fi
-  T=${VID_WAIT_TICK:-60}; t0=$(date +%s); M=$((${VID_WAIT_MAX:-540} - t0 + W0)); printf 'start=%s\nmax=%s\n' "$t0" "$M" > "$L/wait" || exit 1; trap 'rm -f "$L/wait"; lock_free "$L/lock"' EXIT; while :; do read_; htick_; sig_ > "$L/now"; if ! cmp -s "$L/now" "$L/seen"; then r=new; break; fi; [ $(($(date +%s) - t0 + T)) -le "$M" ] || { r=timeout; break; }; sleep "$T"; done; renew; echo "$r"; }
+# BL2-1 D3.4: the DevAgents' views (next-page.sh devagents, which reads GitHub through watch.sh views) are read apart from the wait, in
+# GitHub auto with a DevAgent registered (DVON): at the wait's start and at each tick, when none runs, one is started detached, in a
+# process group of its own (setsid, else perl's setsid, else the shell's job control), its output to nothing, its pid, start stamp
+# (lib.sh pstamp) and start in seconds in .vid/face/devagents/run, and never waited for; one alive past VID_VIEWS_MAX seconds (600) has
+# its recorded group stopped (the group its pid leads, that pid checked by its stamp, never a name): TERM, and a second later KILL to the
+# group whether its leader has ended or not, so a child that outlives TERM goes too; and the next tick or wait starts
+# another. dvfin_: a read that ended (its ended line, not the one last shown) since the console was last written writes the console
+# again (next-page.sh console; at the wait's start the console's own write does it), and a failed one is said once a wait, its line
+# as it ended (`views unread — <why>`). So the wait's outcome, its time and its stop never wait on the views
+DVF=.vid/face/devagents; DVON=''; DVSAID=''
+dvfin_() { [ -n "$DVON" ] || return 0; _e=$(cat "$DVF/ended" 2>/dev/null) || return 0; [ -n "$_e" ] && [ "$_e" != "$(cat "$DVF/shown" 2>/dev/null)" ] || return 0
+  [ "${1:-}" = nowrite ] || sh "$HERE/next-page.sh" console > /dev/null 2>&1 || :; printf '%s\n' "$_e" > "$DVF/shown" 2>/dev/null || :
+  [ "$(printf '%s\n' "$_e" | cut -f2)" = 0 ] || [ -n "$DVSAID" ] || { printf '%s\n' "$_e" | cut -f3-; DVSAID=1; }; }
+dvgo_() { [ -n "$DVON" ] || return 0; mkdir -p "$DVF" 2>/dev/null || return 0
+  if [ -s "$DVF/run" ]; then IFS=$TAB read -r _p _ps _t0 < "$DVF/run" || :
+    if [ -n "$_p" ] && palive "$_p" "$_ps"; then case $_t0 in ''|*[!0-9]*) _t0=0 ;; esac; [ $(($(date +%s) - _t0)) -ge "${VID_VIEWS_MAX:-600}" ] || return 0
+      kill -TERM -- "-$_p" 2>/dev/null || kill -TERM "$_p" 2>/dev/null || :; sleep 1; kill -KILL -- "-$_p" 2>/dev/null || { ! palive "$_p" "$_ps" || kill -KILL "$_p" 2>/dev/null; } || :; rm -f "$DVF/run"; return 0; fi; fi
+  if command -v setsid > /dev/null 2>&1; then setsid sh "$HERE/next-page.sh" devagents < /dev/null > /dev/null 2>&1 &
+  elif command -v perl > /dev/null 2>&1; then perl -e 'use POSIX (); POSIX::setsid(); exec @ARGV or exit 127' sh "$HERE/next-page.sh" devagents < /dev/null > /dev/null 2>&1 &
+  else set -m; sh "$HERE/next-page.sh" devagents < /dev/null > /dev/null 2>&1 & set +m; fi
+  _p=$!; printf '%s\t%s\t%s\n' "$_p" "$(pstamp "$_p")" "$(date +%s)" > "$DVF/run" 2>/dev/null || :; }
+cmd_wait() { if [ "$(ghmode)" = auto ] && [ -f "$HERE/next-page.sh" ]; then { devagents 2>/dev/null || :; } | cut -f1 | grep -qv '^-$' && DVON=1; dvfin_ nowrite
+    sh "$HERE/next-page.sh" console > /dev/null 2>&1 || :; [ ! -s .vid/console.failed ] || echo "console failed — $(sed -n '1s/^[^ ]* //p' .vid/console.failed)"; dvgo_; fi
+  T=${VID_WAIT_TICK:-60}; t0=$(date +%s); M=$((${VID_WAIT_MAX:-540} - t0 + W0)); printf 'start=%s\nmax=%s\n' "$t0" "$M" > "$L/wait" || exit 1; trap 'rm -f "$L/wait"; lock_free "$L/lock"' EXIT; while :; do read_; htick_; sig_ > "$L/now"; if ! cmp -s "$L/now" "$L/seen"; then r=new; break; fi; [ $(($(date +%s) - t0 + T)) -le "$M" ] || { r=timeout; break; }; sleep "$T"; dvfin_; dvgo_; done; dvfin_; renew; echo "$r"; }
 fetch_() { gh_ results-fetch > /dev/null 2> "$L/e" || fail results-fetch "$(tail -n 1 "$L/e")"; FT=1; }
 # seen_ (FB-7 B7), at a step's end, once its save is made: what is new now kept as seen, and the notes of that same list the last one lacks printed, each once
 seen_() { sig_ | grep -v '^ask ' > "$L/sn" || true; grep '^note ' "$L/sn" | while IFS= read -r l; do grep -qxF -- "$l" "$L/seen" 2>/dev/null || printf '%s\n' "$l"; done > "$L/nt"; [ ! -s "$L/nt" ] || { cat "$L/nt"; DID=1; }

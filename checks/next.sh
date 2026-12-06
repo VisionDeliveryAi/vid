@@ -140,6 +140,9 @@
 #                                         plan.sh warnings' lines (GM-4 K9: a helper that fails, one `unread warnings` line); size, one
 #                                         team-added test more than a fifth of the ticket's tests at its last writing (T6); withdraw,
 #                                         a dropped test its step's last (T7)
+#     warning rules - <none|changed> <- or the paths and checks> <the risk>   (BL2-3 §7) in GitHub manual, last, bound to no move: none,
+#                                         no record of the team's rules for ViD's posts (.vid/tw/post-rules); changed, .vid/round/rules (the
+#                                         read's) names sources changed on main or checks failed on ViD's own open publish: /vid mode manual
 # The count's kinds (first match wins; a test already in a published ticket at its current text is not counted): to-place, on
 # .vid/tw/to-place and in no published ticket; added, retired, pending; restated, a row a published ticket quotes whose text
 # there differs from the working tree's (differ); reset, pending, in no published ticket; unpublished, in no published ticket
@@ -157,6 +160,23 @@
 # .vid/decide/queue/answers: queue.sh closes, its c_items (GM-4 F10). Every unpublished step of the plan block is publishable: no
 # hold for its stage, builds-on, rule A, the graded gate or the open-ticket limit (S4); its warnings (limit, stage-ahead and
 # not-taken) are the one helper's, plan.sh warnings (GM-4 K9, J2), printed after its move as the helper gives them, never made here.
+#   full               (BL2-2 R5) every part of the call worked out again and each kept result compared (lib.sh kcall full), run right
+#                      after the connect; refused with no call running (no call's note); outside GitHub manual nothing is kept
+# BL2-2 (R1, R3): the parts kept (lib.sh keep), in GitHub manual beneath a read entry (triggers, pending, changes and differ each
+# call lib.sh keepstart first); every part selects the events' plan-change and step-start lines, and beside them, the read lines:
+#   impact    inventory.sh impact --base <applied> --tickets --detail, pending's: subject the applied commit; no read line
+#   pending   pending_, the command's and triggers_' alike, its lines and the rows tables it read: the applied commit; no read line
+#   arows     the applied commit's rows table, kept here before its scratch copy is made: the applied commit; no read line
+#   changes   chg1, one ticket's added and dropped lines: the ticket; every line of .vid/round/read naming it
+#   differ    differ_, the rows a ticket quotes that differ, with or without a commit: the ticket and commit; no read line
+# The whole-plan pass, the rest of triggers_ (the count, the tiers, the warnings, the not-taken and step-slow checks, the moves and
+# their hashes, replan.sh ready's judgement), is never kept as a part: it runs from the kept parts and the read, and reads the time.
+#   lines     triggers_' lines whole, for the running call alone (lines_): kept only while the call's note is there
+#             and it is no --full call; their subject the note's start line, the run's own VID_NEXT_NOREADY (left out of the
+#             parts' keys, but the lines differ by it) and every file under .vid/ the base leaves out but the panel's, the pages
+#             and the locks, RUN-STATE.md whole among them (the whole-plan pass reads the read whole, the owner's queue and
+#             the events); so a run later in the same call on the same records reuses them, and no other call, a --full call
+#             or a run with no call does; kcall start and end clear them
 # serves: tickets
 set -eu
 LC_ALL=C; export LC_ALL
@@ -183,11 +203,12 @@ invat() { if [ -n "${1:-}" ]; then git show "$1:INVENTORY.md" 2> /dev/null || re
 keys() { awk "$KEY"' { k = key($0); if (k == "" || (k in s)) next; s[k] = 1; split($0, a, "|"); print k "\t" tr(a[1]) "\t" isrec($0) }' "$1"; }
 needapplied() { A=$(applied); [ -n "$A" ] || ref 'no applied version: .vid/tw/applied names no commit (/vid mode manual records it)'; git rev-parse -q --verify "$A^{commit}" > /dev/null 2>&1 || ref ".vid/tw/applied names $A, no commit of this repository"; }
 # pending_: $T/pend (`pending <kind> <id>`), $T/retk (a retired id and its first field), $T/rec (impact's records),
-# $T/spec (`spec <file> <n> lines`, IR I6)
-pending_() {
+# $T/spec (`spec <file> <n> lines`, IR I6), and $T/nrows and $T/arows, the rows tables it read; kept (lib.sh keep), pending0_ works it out
+pending_() { keep pending "$(applied)" 'pend retk rec spec nrows arows' pending0_; }
+pending0_() {
   needapplied
   # GM-3 U1: impact exits 0 when it has nothing to print, so every non-zero exit is a failure: the unread line, nothing counted
-  _ik=0; sh "$HERE/inventory.sh" impact --base "$A" --tickets --detail > "$T/imp" 2> "$T/impe" || _ik=$?
+  _ik=0; keep impact "$A" '' sh "$HERE/inventory.sh" impact --base "$A" --tickets --detail > "$T/imp" 2> "$T/impe" || _ik=$?
   if [ "$_ik" -ne 0 ]; then _iw=$(grep -v '^[[:space:]]*$' "$T/impe" | head -n 1 | tr '\t' ' ')
     printf 'unread\tpending\t-\timpact exited %s%s\n' "$_ik" "${_iw:+: $_iw}"; exit 1; fi
   awk -F'\t' -v OFS='\t' '$3 == "transition" || $1 == "record" { next } $1 ~ /^(reset|added|reached)$/ { print "pending", $1, $2 }' "$T/imp" > "$T/pend"
@@ -269,43 +290,49 @@ changes_() {
   if [ -n "$AC" ] && invat "$AC" > "$T/cia" 2> /dev/null; then keys "$T/cia" | cut -f1 > "$T/aids"; echo "$AC" > "$T/aok"; else rm -f "$T/aok"; fi
   invat > "$T/ciw"; keys "$T/ciw" | cut -f1 > "$T/wids"
   for n in $(awk -F'\t' '$1 == "ticket" { print $2 }' "$RD"); do
-    grep -qx "$n" "$T/ubody" && continue
-    F=.vid/tw/out/issue-$n.md; [ -f "$F" ] || { printf 'unread\twriting\t%s\tno recorded writing (%s)\n' "$n" "$F"; continue; }
-    awk -F'\t' -v n="$n" '$1 == "body" && $2 == n { print substr($0, length($1 $2) + 3) }' "$RD" > "$T/b"
-    named "$T/b" | sort > "$T/bn"; named "$F" | sort > "$T/wn"
-    comm -23 "$T/bn" "$T/wn" | sed 's/^/added	/' > "$T/ch"
-    # dropped (GM-2 T5): against every id the kept body ever held, when there is one; else as phase 1 reads it
-    if [ -f ".vid/tw/body/issue-$n" ]; then grep -v '^[[:space:]]*$' ".vid/tw/body/issue-$n" | sort -u > "$T/was"
-    elif head -n 1 "$T/b" | grep -q "^Ticket #$n, part 1 of [0-9][0-9]*, writing [0-9a-f]*\.\$"; then
-      part1 "$n" "$F" || { printf 'unread\twriting\t%s\tpart 1 of the recorded writing could not be made\n' "$n"; continue; }
-      named "$T/p1" | sort > "$T/was"
-    else awk -F'\t' -v n="$n" '$1 == n { m = split($3, a, " "); for (i = 1; i <= m; i++) print a[i] }' "$T/pub" | sort -u > "$T/was"; fi
-    comm -23 "$T/was" "$T/bn" | sed 's/^/dropped	/' >> "$T/ch"
-    # the evidence (GM-2 T7, §5): for an added id the hash of the body lines that name it; BL-B1 R8 (B1-DROP): for a dropped one what
-    # the drop is about, 12 hex of `dropped<TAB><n><TAB><id>`, never the body's other words, so a rewording or a sub-issue never
-    # brings an answered drop back
-    rm -rf "$T/ev"; mkdir -p "$T/ev"
-    awk -F'\t' -v B="$T/b" -v D="$T/ev" -v n="$n" 'BEGIN { while ((getline l < B) > 0) L[++nl] = l } { k++; f = sprintf("%s/%06d", D, k); printf "" > f
-        if ($1 == "added") for (i = 1; i <= nl; i++) { m = split(L[i], w, /[^A-Za-z0-9_-]+/); for (j = 1; j <= m; j++) if (w[j] == $2) { print L[i] > f; break } }
-        if ($1 == "dropped") printf "dropped\t%s\t%s", n, $2 > f
-        close(f) }' "$T/ch"
-    HB=$(git hash-object "$T/b"); ls "$T/ev" | sed "s#^#$T/ev/#" | git hash-object --stdin-paths > "$T/evh"
-    # printed unless an answer covers it with the same evidence, or a move of ViD's took the id out of this ticket (a `moved` line);
-    # an added id found only in the working tree's inventory is pending-only. BL-B1 R8.2: an answer to a drop recorded before R8, the
-    # whole body's hash (HB) its evidence, still covers it while that hash matches
-    awk -F'\t' -v n="$n" -v OFS='\t' -v HB="$HB" -v EH="$T/evh" -v AOK="$([ -f "$T/aok" ] && echo 1)" '
-      FILENAME == ARGV[1] { S[$1] = $2; next } FILENAME == ARGV[2] { if ($1 == n) { if ($2 == "moved") MV[$3] = 1; else AN[$2, $3, $4] = 1 } next }
-      FILENAME == ARGV[3] { AI[$1] = 1; next } FILENAME == ARGV[4] { WI[$1] = 1; next }
-      { getline h < EH; e = ($1 == "added") ? h : substr(h, 1, 12); if (($1, $2, e) in AN || ($1 == "dropped" && ($1, $2, HB) in AN) || ($2 in MV)) next
-        st = ($1 == "added" && AOK && ($2 in WI) && !($2 in AI)) ? "pending-only" : (($2 in S) ? S[$2] : "-"); print $1, n, $2, st, e }' "$T/stepof" "$T/ta" "$T/aids" "$T/wids" "$T/ch"
+    keep -t "$n" changes "$n" '' chg1 "$n"
   done; }
+# chg1 <n>: ticket n's lines of changes_, kept per ticket (lib.sh keep), selecting the read's lines that name it
+chg1() { n=$1
+  grep -qx "$n" "$T/ubody" && return 0
+  F=.vid/tw/out/issue-$n.md; [ -f "$F" ] || { printf 'unread\twriting\t%s\tno recorded writing (%s)\n' "$n" "$F"; return 0; }
+  awk -F'\t' -v n="$n" '$1 == "body" && $2 == n { print substr($0, length($1 $2) + 3) }' "$RD" > "$T/b"
+  named "$T/b" | sort > "$T/bn"; named "$F" | sort > "$T/wn"
+  comm -23 "$T/bn" "$T/wn" | sed 's/^/added	/' > "$T/ch"
+  # dropped (GM-2 T5): against every id the kept body ever held, when there is one; else as phase 1 reads it
+  if [ -f ".vid/tw/body/issue-$n" ]; then grep -v '^[[:space:]]*$' ".vid/tw/body/issue-$n" | sort -u > "$T/was"
+  elif head -n 1 "$T/b" | grep -q "^Ticket #$n, part 1 of [0-9][0-9]*, writing [0-9a-f]*\.\$"; then
+    part1 "$n" "$F" || { printf 'unread\twriting\t%s\tpart 1 of the recorded writing could not be made\n' "$n"; return 0; }
+    named "$T/p1" | sort > "$T/was"
+  else awk -F'\t' -v n="$n" '$1 == n { m = split($3, a, " "); for (i = 1; i <= m; i++) print a[i] }' "$T/pub" | sort -u > "$T/was"; fi
+  comm -23 "$T/was" "$T/bn" | sed 's/^/dropped	/' >> "$T/ch"
+  # the evidence (GM-2 T7, §5): for an added id the hash of the body lines that name it; BL-B1 R8 (B1-DROP): for a dropped one what
+  # the drop is about, 12 hex of `dropped<TAB><n><TAB><id>`, never the body's other words, so a rewording or a sub-issue never
+  # brings an answered drop back
+  rm -rf "$T/ev"; mkdir -p "$T/ev"
+  awk -F'\t' -v B="$T/b" -v D="$T/ev" -v n="$n" 'BEGIN { while ((getline l < B) > 0) L[++nl] = l } { k++; f = sprintf("%s/%06d", D, k); printf "" > f
+      if ($1 == "added") for (i = 1; i <= nl; i++) { m = split(L[i], w, /[^A-Za-z0-9_-]+/); for (j = 1; j <= m; j++) if (w[j] == $2) { print L[i] > f; break } }
+      if ($1 == "dropped") printf "dropped\t%s\t%s", n, $2 > f
+      close(f) }' "$T/ch"
+  HB=$(git hash-object "$T/b"); ls "$T/ev" | sed "s#^#$T/ev/#" | git hash-object --stdin-paths > "$T/evh"
+  # printed unless an answer covers it with the same evidence, or a move of ViD's took the id out of this ticket (a `moved` line);
+  # an added id found only in the working tree's inventory is pending-only. BL-B1 R8.2: an answer to a drop recorded before R8, the
+  # whole body's hash (HB) its evidence, still covers it while that hash matches
+  awk -F'\t' -v n="$n" -v OFS='\t' -v HB="$HB" -v EH="$T/evh" -v AOK="$([ -f "$T/aok" ] && echo 1)" '
+    FILENAME == ARGV[1] { S[$1] = $2; next } FILENAME == ARGV[2] { if ($1 == n) { if ($2 == "moved") MV[$3] = 1; else AN[$2, $3, $4] = 1 } next }
+    FILENAME == ARGV[3] { AI[$1] = 1; next } FILENAME == ARGV[4] { WI[$1] = 1; next }
+    { getline h < EH; e = ($1 == "added") ? h : substr(h, 1, 12); if (($1, $2, e) in AN || ($1 == "dropped" && ($1, $2, HB) in AN) || ($2 in MV)) next
+      st = ($1 == "added" && AOK && ($2 in WI) && !($2 in AI)) ? "pending-only" : (($2 in S) ? S[$2] : "-"); print $1, n, $2, st, e }' "$T/stepof" "$T/ta" "$T/aids" "$T/wids" "$T/ch"
+}
 
 # items_: the open owner items of kind close-twice and close-shrink, `<close-twice|close-shrink><TAB><key>` a line: GM-4 F10, the
 # queue's own close items (queue.sh closes, read only), never read again here
 items_() { sh "$HERE/queue.sh" closes; }
 # arows_: $T/arows, the rows table at the applied commit: planner.sh rows run in a scratch copy of the five spec files there,
-# PLAN.md at HEAD and ViD's plan records, the setup's github-mode lines left out so the copy is read as files
-arows_() { : > "$T/arows"; A=$(applied); [ -n "$A" ] || return 0; AD=$T/ap; rm -rf "$AD"; mkdir -p "$AD/.vid/plan" "$AD/.vid/tw"
+# PLAN.md at HEAD and ViD's plan records, the setup's github-mode lines left out so the copy is read as files; kept here, at the
+# top, before the copy is made (lib.sh keep: the planner asked in the copy keeps nothing), arows0_ working it out
+arows_() { keep arows "$(applied)" arows arows0_; }
+arows0_() { : > "$T/arows"; A=$(applied); [ -n "$A" ] || return 0; AD=$T/ap; rm -rf "$AD"; mkdir -p "$AD/.vid/plan" "$AD/.vid/tw"
   for f in PRD.md INVENTORY.md STAGES.md GRADING-CHECKLIST.md ARCHITECTURE.md; do git show "$A:$f" > "$AD/$f" 2> /dev/null || rm -f "$AD/$f"; done
   git show HEAD:PLAN.md > "$AD/PLAN.md" 2> /dev/null || { rm -f "$AD/PLAN.md"; [ ! -f PLAN.md ] || cp PLAN.md "$AD/PLAN.md"; }
   [ ! -f .vid/RUN-STATE.md ] || cp .vid/RUN-STATE.md "$AD/.vid/RUN-STATE.md"; [ ! -f .vid/tw/settings ] || cp .vid/tw/settings "$AD/.vid/tw/settings"
@@ -428,7 +455,7 @@ triggers_() {
     [ -z "$MN" ] || pubwords "$RD" | awk '{ print "PBW\t" $0 }' >> "$T/f"   # FB-5 C2
     awk -F'\t' '$1 == "ticket" { print $2 "\t" $3 "\t" $4 "\t" $5 }' "$RD" | while IFS="$TAB" read -r n s a c; do printf 'TK\t%s\t%s\t%s\t%s\t%s\n' "$n" "$s" "$a" "$c" "$(epoch "$c")"; done >> "$T/f"
     changes_ | awk -F'\t' -v OFS='\t' '$1 == "unread" { print "U", $2, $3, $4; next } { print "CHG", $1, $2, $3, $4, $5 }' >> "$T/f"
-    cut -f1 "$T/pub" | while read -r n; do [ -f ".vid/tw/out/issue-$n.md" ] || continue; ( differ_ "$n" ) 2> /dev/null | sed 's/^differ/DIF/' || true; done >> "$T/f"
+    cut -f1 "$T/pub" | while read -r n; do [ -f ".vid/tw/out/issue-$n.md" ] || continue; ( keep differ "$n" '' differ_ "$n" ) 2> /dev/null | sed 's/^differ/DIF/' || true; done >> "$T/f"
     # GM-2 T10: the amendments and withdrawals writer.sh due owes, listed as it gives them; a due that fails is an unread line
     # writer.sh's load makes .vid/tw/out, the log and the handed record when one is missing, so due runs only when all three are
     # there: triggers writes nothing
@@ -461,6 +488,12 @@ triggers_() {
   if [ -n "$MN" ] && [ ! -f .vid/tw/spec-owed ] && ! grep -q "^AO${TAB}spec-publish${TAB}" "$T/f"; then foldersay | awk -F'\t' '$1 ~ /^(differs|none|absent)$/ { print "FLD\t" $2 }' > "$T/fld"
     [ ! -s "$T/fld" ] || awk -F'\t' -v L="$LOG" 'BEGIN { while ((getline l < L) > 0) if (l ~ /^spec-published /) { p = index(l, " words=\""); if (p) l = substr(l, 1, p - 1); v = ""; n = (l ~ / by=hand( |$)/) ? 0 : split(l, w, " "); for (i = 2; i <= n; i++) if (w[i] ~ /^pr=/) v = substr(w[i], 4) } }
       $1 == "open" && v != "" && $2 == v { f = 1 } END { exit !f }' "$([ -f "$RD" ] && echo "$RD" || echo /dev/null)" || cat "$T/fld" >> "$T/f"; fi
+  # BL2-3 §7: in GitHub manual, the team's rules for ViD's posts: not on record (no .vid/tw/post-rules), or changed since, as the read
+  # found it (.vid/round/rules: the sources changed on main, the checks failed on ViD's own open publish), one warning line
+  if [ -n "$MN" ]; then if [ ! -f .vid/tw/post-rules ]; then printf 'RUL\tnone\t-\n' >> "$T/f"
+    elif [ -s .vid/round/rules ]; then awk -F'\t' '$1 == "rules-differ" { for (i = 2; i <= NF; i++) o = o (o == "" ? "" : ", ") $i }
+      $1 == "rules-check-failed" { c = ""; for (i = 3; i <= NF; i++) c = c (c == "" ? "" : ", ") $i; o = o (o == "" ? "" : "; ") "checks failed on " $2 ": " c }
+      END { if (o != "") print "RUL\tchanged\t" o }' .vid/round/rules >> "$T/f"; fi; fi
   # EC-3.7 (ECOSYSTEM): the hub read's standing lines (round.sh's .vid/round/eco), `ECO <tier> <what> <subject> <evidence>`; in GitHub
   # manual its hub-changed, hub-proposal and hub-baseline too, `HUB <what> <its fields…>`, context lines of every call while the read
   # holds them (judged at this call; outside the tiers and the re-plan), which GitHub auto's step prints itself
@@ -507,7 +540,7 @@ triggers_() {
     $1 == "WD" { if (!($2 in WDS)) WDO[++nwd] = $2; WDS[$2] = $3; next }
     $1 == "OW" { OWK = $2; next } $1 == "CA" { CAO[++nca] = $2; CAC[nca] = substr($3, 1, 12); next } $1 == "CU" { CUO[++ncu] = $2 "\t" $3 "\t" $4 "\t" $5; next } $1 == "SS" { SSO[++nss] = $2 "\t" $3; next }
     $1 == "CLZ" { CLO[++ncl] = "#" $2 "\t" $3; next }
-    $1 == "RSK" { RSO[++nrs] = $2 "\t" $3; next } $1 == "TRP" { TRP = $2; next } $1 == "FLD" { FLD = $2; next } $1 == "HUB" { hbx = $2; for (hbi = 3; hbi <= NF; hbi++) hbx = hbx "\t" $hbi; HBL[++nhb] = hbx; next } $1 == "PBW" { PBL[++npb] = "#" $2 "\t" $3; next }
+    $1 == "RSK" { RSO[++nrs] = $2 "\t" $3; next } $1 == "TRP" { TRP = $2; next } $1 == "FLD" { FLD = $2; next } $1 == "RUL" { RUK = $2; RUW = $3; next } $1 == "HUB" { hbx = $2; for (hbi = 3; hbi <= NF; hbi++) hbx = hbx "\t" $hbi; HBL[++nhb] = hbx; next } $1 == "PBW" { PBL[++npb] = "#" $2 "\t" $3; next }
     $1 == "SM" { if (!(($2, $3) in SMS)) { SMS[$2, $3] = 1; SMK[++nsm] = $2; SMN[nsm] = $3; SMC[nsm] = $4 } next }
     END {
       # with exactly one lane, a step naming none is that lane'"'"'s, as the planner reads it
@@ -626,6 +659,9 @@ triggers_() {
       # BL-B1: with a content kept as listed, the yes applies the proposal made again when it does the same
       else if (RYS == "own" && RYO == "due") print "move", "implement-replan", "-", "@", (RYL == "kept" ? "makes its own proposal for the pending changes again, nothing in them adding a test, and applies it if it does the same as what was listed, else shows its page and applies nothing" : "makes its own proposal for the pending changes, nothing in them adding a test, shows its page and applies nothing") "; named again, it applies what was shown; needs your words"
       else if (RYS == "own" && RYO != "refused") print "move", "implement-replan", "-", "@", "applies the pending changes with its own proposal " RYP ", nothing in them adding a test: " RYW (RYV == "needed" ? "; the rows ViD'"'"'s planner adds need a fresh agent'"'"'s review first" : "") "; needs your words"
+      # BL2-3 §7: the rules for the posts, one warning line, after the moves and bound to none
+      if (RUK == "none") print "warning", "rules", "-", "none", "-", "the team\047s rules for ViD\047s posts are not on record: /vid mode manual reads them"
+      else if (RUK == "changed") print "warning", "rules", "-", "changed", RUW, "the team\047s rules may have changed: /vid mode manual reads them again"
     }' "$T/f" > "$T/o"
   tiers_ "$T/o" > "$T/o2"; hashmoves "$T/o2" > "$T/o3"
   # FB-4 A3: what the apply's posts need and lack (replan.sh ready's needs lines), on implement-replan's line and not in its hash, so
@@ -682,6 +718,12 @@ tiers_() { awk -F'\t' -v OFS='\t' '$1 == "trigger" { print $3, $4, $2, $5 }' "$1
     { print }
     function out() { dn = 1; printf "%s%s", SN, Q; print "tiers", "critical=" c["critical"] + 0 " important=" c["important"] + 0 " unchanged=" c["unchanged"] + 0 " minor=" c["minor"] + 0 " declined=" c["declined"] + 0 }
     END { if (!dn) out() }' "$1"; }
+# lines_: triggers_' lines, kept for the running call alone (the header's `lines`), else worked out as they are
+lines_() { _ln=''; ! keepon || _ln=$(grep '^start ' "$VIDK_DIR/call" 2> /dev/null | head -n 1) || _ln=''
+  if [ -z "$_ln" ] || grep -qx full "$VIDK_DIR/call" 2> /dev/null; then triggers_; return $?; fi
+  find .vid -type f 2> /dev/null | LC_ALL=C grep -E "$KEEPX" | LC_ALL=C grep -Ev '^\.vid/(face|pages)/|\.lock(\.steal)?(/|$)' | LC_ALL=C sort > "$T/lsel"
+  : > "$T/lselh"; [ ! -s "$T/lsel" ] || git hash-object --stdin-paths < "$T/lsel" > "$T/lselh"
+  keep lines "$_ln noready=${VID_NEXT_NOREADY:-} $(paste "$T/lsel" "$T/lselh" | git hash-object --stdin)" '' triggers_; }
 # evkeys_ <file>: GM-4 F4, the evidence key of each trigger and quiet line of the call's lines, `<what> TAB <subject> TAB <tier> TAB
 # <key>` in their order, for queue.sh raise
 evkeys_() { [ -f "$1" ] || die "no lines file $1"; awk -F'\t' -v OFS='\t' '$1 == "trigger" || $1 == "quiet" { print $3, $4, $2, $5 }' "$1" > "$T/el"; ekeys_ "$T/el"; }
@@ -696,14 +738,21 @@ hashmoves() { rm -rf "$T/mh"; mkdir -p "$T/mh"
 case "${1:-}" in
   # GM-4 F3: the one read, the round read with the ticket bodies, sub-issues and assignees, into the one file
   read) [ $# -eq 1 ] || die 'usage — sh checks/next.sh read'; RC=0; sh "$HERE/round.sh" read || RC=$?; exit "$RC" ;;
-  pending) [ $# -eq 1 ] || die 'usage — sh checks/next.sh pending'; pending_; cat "$T/pend" "$T/spec" ;;
-  differ) case ${2:-} in ''|*[!0-9]*) die 'usage — sh checks/next.sh differ <n> [<commit>]' ;; esac; [ $# -le 3 ] || die 'usage — sh checks/next.sh differ <n> [<commit>]'; differ_ "$2" "${3:-}" ;;
-  changes) [ $# -eq 1 ] || die 'usage — sh checks/next.sh changes'; changes_ ;;
+  pending) [ $# -eq 1 ] || die 'usage — sh checks/next.sh pending'; keepstart; pending_; cat "$T/pend" "$T/spec" ;;
+  differ) case ${2:-} in ''|*[!0-9]*) die 'usage — sh checks/next.sh differ <n> [<commit>]' ;; esac; [ $# -le 3 ] || die 'usage — sh checks/next.sh differ <n> [<commit>]'; keepstart
+    # the subject names the commit the argument resolves to, so a branch that moves is compared again; one that resolves to nothing
+    # is left as typed, and differ_ refuses it
+    _dc=${3:-}; [ -z "$_dc" ] || _dc=$(git rev-parse -q --verify "$_dc^{commit}" 2> /dev/null) || _dc=$3
+    keep differ "$2${_dc:+ $_dc}" '' differ_ "$2" "${3:-}" ;;
+  changes) [ $# -eq 1 ] || die 'usage — sh checks/next.sh changes'; keepstart; changes_ ;;
+  # BL2-2 R5: every part of the call worked out again, each kept result compared (lib.sh kcall full), right after the connect
+  full) [ $# -eq 1 ] || die 'usage — sh checks/next.sh full'; manual || { echo 'full: nothing is kept outside GitHub manual, so every part is worked out'; exit 0; }
+    kcall full || ref "no call is running here: connect.sh start writes the call's note once the lock is held"; echo 'full: every part of this call is worked out again, and each kept result compared' ;;
   # FB-3 C5: the show of a lines file, and of the call's own; triggers itself stays line for line, for its readers
   short) [ $# -eq 2 ] && [ -f "$2" ] || die 'usage — sh checks/next.sh short <lines file>'; short_ "$2" ;;
-  triggers) case ${2:-} in '') [ $# -eq 1 ] || die 'usage — sh checks/next.sh triggers [--short]'; triggers_ ;;
-    --short) [ $# -eq 2 ] || die 'usage — sh checks/next.sh triggers [--short]'; triggers_ > "$T/full"; short_ "$T/full" ;; *) die 'usage — sh checks/next.sh triggers [--short]' ;; esac ;;
+  triggers) case ${2:-} in '') [ $# -eq 1 ] || die 'usage — sh checks/next.sh triggers [--short]'; keepstart; lines_ ;;
+    --short) [ $# -eq 2 ] || die 'usage — sh checks/next.sh triggers [--short]'; keepstart; lines_ > "$T/full"; short_ "$T/full" ;; *) die 'usage — sh checks/next.sh triggers [--short]' ;; esac ;;
   own-work) [ $# -eq 1 ] || die 'usage — sh checks/next.sh own-work'; ownwork_ ;;
   evkeys) [ $# -eq 2 ] || die 'usage — sh checks/next.sh evkeys <lines file>'; evkeys_ "$2" ;;
-  *) die 'usage — sh checks/next.sh read | pending | differ <n> [<commit>] | changes | triggers [--short] | short <lines file> | evkeys <lines file>' ;;
+  *) die 'usage — sh checks/next.sh read | pending | differ <n> [<commit>] | changes | triggers [--short] | short <lines file> | evkeys <lines file> | full' ;;
 esac

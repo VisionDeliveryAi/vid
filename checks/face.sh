@@ -4,7 +4,7 @@
 # answer ledger stay the only truth (RECORDS.md, "ViD's face").
 #   .vid/face/sitting.json — what ViD presents at one of the sittings its
 #     table holds (the four PRD sittings: interview, pause-1, pause-2,
-#     pause-3; 0.26.10.29.6: and the eleven of stops 6 to 9), in the skill's order: sections of seven kinds (text,
+#     pause-3; 0.26.10.29.6: and the ten of stops 6 to 9), in the skill's order: sections of seven kinds (text,
 #     questions, list, objections, decided, figures, alone), each item with
 #     ViD's id, the acts a person may take and the answer it starts at.
 #   .vid/face/standing.json — the nine stops of defining a project, which
@@ -111,7 +111,7 @@ usage() { echo "ViD face: usage — sh checks/face.sh write <$(sittings | sed 's
 # from), its title, its acts (id=label, a trailing + where the act takes
 # words), and its standing act (usability, P1: the act every item starts at
 # when ViD gave it no recommendation of its own; - for none).
-# 0.26.10.29.6 (S1): the eleven sittings of stops 6 to 9 follow, none closing
+# 0.26.10.29.6 (S1): the ten sittings of stops 6 to 9 follow, none closing
 # its stop, every section the session's (docs/specs/USABILITY-3-PAUSES.md, S1's
 # table). A section may carry an eighth column, its rules joined by `;`:
 #   rec            every item carries `recommend | …` or `recommend | none` (S2;
@@ -160,8 +160,6 @@ sitting	technical	6	Technical hints, and where it runs	Send to ViD	-	no	Your tec
 section	hints	questions	session	Your hints on design and technology	own=In my own words+,pick=You pick,skip=Skip	-
 section	where	questions	session	Where it runs	choose=Choose,own=In my own words+	-
 section	access	alone	session	Asked on its own	own=In my own words+	-	detail=Name the way only. Never type a password, a key or a token here.
-sitting	design-who	7	Who makes the design	Send to ViD	-	no	A question on the design is ready
-section	who	questions	session	Who makes the design	choose=Choose	-	nchoices=2
 sitting	design-gaps	7	The design's gaps	Send to ViD	With these rulings, the design's gaps are settled.	no	The design's gaps are ready for you
 section	brief-only	list	session	In the brief, not in the design	draw=Draw it,out=Leave it out!,owe=Owe it+	-	rec
 section	design-only	list	session	In the design, not in the brief	adopt=Adopt it,drop=Drop it,fence=Fence it off	-	rec

@@ -86,6 +86,9 @@
 # repos/<repo>/pulls?state=open&per_page=100, the open pull requests newest first, each {number, state, head {sha, ref}, base
 # {sha, ref}} (base.sha the base branch's tip), in pages of 100: with --paginate every page, each through the --jq (or printed as
 # its JSON array) as gh joins them, else the first page alone.
+# BL2-3 §4, §7 (the team's rules read): `label list --json name --jq .[].name`, labels/ sorted ($FAKEGH/label-list-fail fails it); a GET
+# of repos/<repo>/rules/branches/<b>, $FAKEGH/branch-rules or [] ($FAKEGH/branch-rules-refuse refuses it); a whole tree's read with each
+# file's size; a file's contents with --jq .content, in base64; `pr view --json statusCheckRollup` with --jq RCQ, the failed runs at its head.
 set -u
 IFS='
 '   # a path with a space stays one word
@@ -111,6 +114,8 @@ case "${1:-} ${2:-}" in 'repo view'|'repo create'|'repo clone'|'auth status') ;;
 esac
 # opt <name> <args…>: the value after --name (or -name), else empty
 opt() { _o=$1; shift; while [ $# -gt 0 ]; do [ "$1" = "$_o" ] && { printf '%s' "${2:-}"; return 0; }; shift; done; return 0; }
+# opts <name> <args…> (BL2-3): every value after --name, a line each
+opts() { _o=$1; shift; while [ $# -gt 0 ]; do if [ "$1" = "$_o" ] && [ $# -gt 1 ]; then printf '%s\n' "$2"; shift; fi; shift; done; return 0; }
 has() { _o=$1; shift; for _a in "$@"; do [ "$_a" = "$_o" ] && return 0; done; return 1; }
 chkrepo() { _r=$(opt -R "$@"); [ -z "$_r" ] || [ "$_r" = "$REPO" ] || die "no repository $_r" 1; }
 labels_of() { [ -f "$1/labels" ] && grep -v '^$' "$1/labels" | paste -sd ',' - || true; }
@@ -171,6 +176,8 @@ RIQC=${RIQ%'] | @tsv'}', (.comments | length)] | @tsv'; AQC=${AQ%'] | @tsv'}', (
 ccount() { _k=$(ls "$1/comments" 2>/dev/null | grep -c . || true); [ "$_k" -le 100 ] || _k=100; printf '\t%s' "$_k"; }
 SQ='.[] | [.number, .state, .title, ([.assignees[].login] | join(","))] | @tsv'
 RPL='.state + "\t" + ([.comments[].body | select(startswith("vid: replaced by"))] | length | tostring)'
+# BL2-3 §7: github.sh's read of the failed checks on ViD's own open publish (pr view --json statusCheckRollup), each check's name
+RCQ='.statusCheckRollup[] | select(((.conclusion // "") | test("^(FAILURE|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE)$")) or ((.state // "") | test("^(FAILURE|ERROR)$"))) | (.name // .context)'
 CDQ='.state, (.comments[] | select(.body | startswith("vid: decision ")) | [(.body | split("\n") | .[0]), (.body | split("\n") | .[1] // ""), (.author.login // "-"), .createdAt] | @tsv)'
 cdq() { cat "$1/state"; for _j in $(ls "$1/comments" 2>/dev/null | sort -n); do head -n 1 "$1/comments/$_j" | grep -q '^vid: decision ' || continue
   printf '%s\t%s\t%s\t%s\n' "$(sed -n 1p "$1/comments/$_j" | sed "s/$(printf '\r')\$/\\\\r/")" "$(sed -n 2p "$1/comments/$_j" | sed "s/$(printf '\r')\$/\\\\r/")" "$(cat "$1/cby/$_j" 2>/dev/null || echo toy)" "$(cat "$1/cat/$_j" 2>/dev/null || echo 2026-11-20T09:00:00Z)"; done; }
@@ -288,6 +295,9 @@ case "$CMD" in
     echo "https://github.com/$_n"; exit 0 ;;
   'repo clone') [ "${3:-}" = "$REPO" ] || die "no repository ${3:-}" 1; git clone -q "$REMOTE" "${4:-${REPO#*/}}" 2>/dev/null; exit $? ;;
   'label create') shift 2; chkrepo "$@"; wlog "$REPO" 'label create'; mkdir -p "$F/labels"; : > "$F/labels/$1"; exit 0 ;;
+  # BL2-3 §4: the labels' names, one a line (--json name --jq .[].name), as labels/ holds them, sorted; $FAKEGH/label-list-fail fails it in its words
+  'label list') shift 2; chkrepo "$@"; [ "$(opt --json "$@")" = name ] && [ "$(opt --jq "$@")" = '.[].name' ] || die 'label list is understood with --json name --jq .[].name alone' 64
+    [ ! -f "$F/label-list-fail" ] || die "$(cat "$F/label-list-fail")" 1; ls "$F/labels" 2>/dev/null | LC_ALL=C sort; exit 0 ;;
   'issue create')
     shift 2; chkrepo "$@"; wlog "$REPO" 'issue create'; n=$(nxt); d=$F/issues/$n; mkdir -p "$d/comments"
     printf '%s' "$(opt --title "$@")" > "$d/title"; body_from "$@" > "$d/body"; echo OPEN > "$d/state"; printf '%s\n' "$ME" > "$d/author"   # EW-0
@@ -295,7 +305,7 @@ case "$CMD" in
     # posted it reads it new); without it, the default date below, which cases with older tickets rely on
     [ -z "${FAKEGH_CREATED_NOW:-}" ] || date -u '+%Y-%m-%dT%H:%M:%SZ' > "$d/created"
     m=$(opt --milestone "$@"); [ -n "$m" ] && printf '%s' "$m" > "$d/milestone"
-    l=$(opt --label "$@"); [ -n "$l" ] && printf '%s\n' "$l" | tr ',' '\n' > "$d/labels"
+    l=$(opts --label "$@"); [ -n "$l" ] && printf '%s\n' "$l" | tr ',' '\n' > "$d/labels"   # BL2-3: every --label, as gh takes them
     echo "https://github.com/$REPO/issues/$n"; exit 0 ;;
   'issue edit')
     n=$3; shift 3; chkrepo "$@"; wlog "$REPO" "issue edit $n"; d=$F/issues/$n; [ -d "$d" ] || die "no issue $n"
@@ -337,6 +347,7 @@ case "$CMD" in
     n=$(nxt); d=$F/prs/$n; mkdir -p "$d/comments"; printf '%s' "$(opt --title "$@")" > "$d/title"; body_from "$@" > "$d/body"
     printf '%s' "$h" > "$d/head"; b=$(opt --base "$@"); printf '%s' "${b:-main}" > "$d/base"; echo OPEN > "$d/state"
     if has --draft "$@"; then echo true > "$d/draft"; else echo false > "$d/draft"; fi
+    l=$(opts --label "$@"); [ -z "$l" ] || printf '%s\n' "$l" | tr ',' '\n' > "$d/labels"   # BL2-3: a pull request's labels, every --label
     [ -z "$HUBCALL" ] || git --git-dir="$REMOTE" update-ref "refs/pull/$n/head" "$(headsha "$h")"   # ECOSYSTEM: as GitHub keeps it
     echo "https://github.com/$REPO/pull/$n"; exit 0 ;;
   'pr close') n=$3; shift 3; chkrepo "$@"; wlog "$REPO" "pr close $n"; d=$F/prs/$n; [ -d "$d" ] || die "no pull request $n"; [ "$(cat "$d/state")" != MERGED ] || die "pull request $n is merged"; echo CLOSED > "$d/state"; exit 0 ;;
@@ -350,6 +361,8 @@ case "$CMD" in
       '[.labels[].name] | join(",")') labels_of "$d"; echo ;;
       "$RPL") rpl "$d" ;;
       "$PBQ") needs "$PBF" "$@"; pbq "$d" ;;
+      "$RCQ") [ "$(opt --json "$@")" = statusCheckRollup ] || die 'RCQ needs --json statusCheckRollup' 1   # BL2-3 §7: the failed checks at its head, from runs
+        h=$(cat "$d/headoid" 2>/dev/null || headsha "$(cat "$d/head")"); awk -v s="$h" '$3 == s && toupper($7) ~ /^(FAILURE|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE)$/ { w = $4; gsub(/%20/, " ", w); print w }' "$F/runs" 2>/dev/null || true ;;
       .comments*) comments "$d" "$q" ;;
       '.commits[].oid') b=$(headsha "$(cat "$d/base")"); h=$(cat "$d/headoid" 2>/dev/null || headsha "$(cat "$d/head")"); [ -f "$d/merge" ] && b=$(git -C "$REMOTE" rev-parse "$(cat "$d/merge")^1")
         git -C "$REMOTE" rev-list --reverse "$b..$h" ;;
@@ -492,14 +505,16 @@ case "$CMD" in
             git -C "$REMOTE" diff --no-renames --name-only --diff-filter=d "$(git -C "$REMOTE" merge-base "$b" "$h")" "$h" ;;
           "repos/$REPO/pulls/"*) n=${path#repos/$REPO/pulls/}; d=$F/prs/$n; [ -d "$d" ] || die "Not Found (HTTP 404)" 1; [ "$jq" = .head.sha ] || die "unknown --jq for a pull request: $jq" 64
             cat "$d/headoid" 2>/dev/null || headsha "$(cat "$d/head")" ;;
-          *) [ "$jq" = '.content | @base64d' ] || die "unknown --jq for contents: $jq" 64
+          *) case "$jq" in '.content | @base64d'|.content) ;; *) die "unknown --jq for contents: $jq" 64 ;; esac   # BL2-3 §4: .content, the file in base64, wrapped as GitHub keeps it
             q=${path#repos/$REPO/contents/}; r=$(printf '%s' "$q" | sed -n 's/.*[?]ref=\([0-9a-f]*\)$/\1/p'); q=$(printf '%s' "$q" | sed 's/[?]ref=[0-9a-f]*$//; s/%20/ /g; s/%23/#/g; s/%3F/?/g; s/%25/%/g')
-            git -C "$REMOTE" cat-file -e "$r:$q" 2>/dev/null || die "Not Found (HTTP 404)" 1; git -C "$REMOTE" show "$r:$q"; echo ;;
+            git -C "$REMOTE" cat-file -e "$r:$q" 2>/dev/null || die "Not Found (HTTP 404)" 1; if [ "$jq" = .content ]; then git -C "$REMOTE" show "$r:$q" | base64 | fold -w 60; else git -C "$REMOTE" show "$r:$q"; echo; fi ;;
         esac ;;
       "repos/$REPO/git/trees/"*)   # FB-3 B1: a tree's names and ids, a GET alone
         [ -z "$FLD" ] && [ -z "$IN" ] && { [ -z "$XSET" ] || [ "$X" = GET ]; } || die 'a tree is read with GET alone' 64
         t=${path#"repos/$REPO/git/trees/"}; case "$t" in
-          *'?recursive=1') t=${t%'?recursive=1'}; [ "$jq" = '(if .truncated then "truncated" else empty end), (.tree[] | select(.type == "blob") | [.sha, .path] | @tsv)' ] || die "unknown --jq for a whole tree: $jq" 64
+          *'?recursive=1') t=${t%'?recursive=1'}; if [ "$jq" = '(if .truncated then "truncated" else empty end), (.tree[] | select(.type == "blob") | [.sha, .path, .size] | @tsv)' ]; then   # BL2-3 §4: each file's size too
+              git --git-dir="$REMOTE" ls-tree -r -l -z "$t" > "$F/gt0" 2>/dev/null || die 'Not Found (HTTP 404)' 1; tr '\000' '\n' < "$F/gt0" > "$F/gt"; awk -F'\t' '{ n = split($1, m, " "); if (m[2] == "blob") print m[3] "\t" $2 "\t" m[n] }' "$F/gt"; exit 0; fi
+            [ "$jq" = '(if .truncated then "truncated" else empty end), (.tree[] | select(.type == "blob") | [.sha, .path] | @tsv)' ] || die "unknown --jq for a whole tree: $jq" 64
             git --git-dir="$REMOTE" ls-tree -r -z "$t" > "$F/gt0" 2>/dev/null || die 'Not Found (HTTP 404)' 1; tr '\000' '\n' < "$F/gt0" > "$F/gt"; awk -F'\t' '{ split($1, m, " "); if (m[2] == "blob") print m[3] "\t" $2 }' "$F/gt" ;;
           *) n=$(printf '%s' "$jq" | sed -n 's/^\.tree\[\] | select(\.path == "\([^"]*\)" and \.type == "tree") | \.sha$/\1/p'); [ -n "$n" ] || die "unknown --jq for a tree: $jq" 64
             git --git-dir="$REMOTE" ls-tree "$t" > "$F/gt" 2>/dev/null || die 'Not Found (HTTP 404)' 1; awk -F'\t' -v n="$n" '{ split($1, m, " "); if ($2 == n && m[2] == "tree") print m[3] }' "$F/gt" ;; esac ;;
@@ -565,6 +580,9 @@ case "$CMD" in
         git --git-dir="$REMOTE" for-each-ref --format='%(refname:lstrip=2) %(objectname)' refs/heads/ | awk -v L="$TOP/pl.$$" '{ R[$1] = $2 }
           END { while ((getline l < L) > 0) { split(l, a, "\t"); print a[1] "\t" R[a[2]] "\t" a[2] "\t" R[a[3]] "\t" a[3] } }' |
           jq -R -c 'split("\t") | {number: (.[0] | tonumber), state: "open", head: {sha: .[1], ref: .[2]}, base: {sha: .[3], ref: .[4]}}' | rpage "$jq" "$PG" 100; _r=$?; rm -f "$TOP/pl.$$"; [ "$_r" = 0 ] || exit 1 ;;
+      "repos/$REPO/rules/branches/"*)   # BL2-3 §4: a branch's rules, a GET alone: $FAKEGH/branch-rules as it is (else []); $FAKEGH/branch-rules-refuse refuses it in its words
+        [ -z "$FLD" ] && [ -z "$IN" ] && { [ -z "$XSET" ] || [ "$X" = GET ]; } || die "a branch's rules are read with GET alone" 64
+        [ ! -f "$F/branch-rules-refuse" ] || die "$(cat "$F/branch-rules-refuse")" 1; cat "$F/branch-rules" 2>/dev/null || echo '[]' ;;
       *) die "unknown api path $path" 64 ;;
     esac; exit 0 ;;
   *) die "unknown call: gh $*" 64 ;;

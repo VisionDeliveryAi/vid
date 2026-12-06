@@ -71,7 +71,7 @@ spec). `sh checks/planner.sh` judges it all (its header names each subcommand).
      tickets by hand (GitHub manual), leave the key unanswered and write the plan and its page as always: GitHub manual is
      entered only through `/vid mode manual`, whose call is the ratification ("The owner's words", below). No default is
      offered: only the owner's answer counts.
-   - **The team's title rule** (FP-P1 F-38), in GitHub manual when the team checks its issue titles: ask the rule in the owner's words, write it as an extended regular expression and record it with `sh checks/planner.sh setup title-rule '<expression>' --words "<their words>"`, which refuses one that does not compile and refuses while no `issue-form:` is set.
+   - **The team's title rule** (FP-P1 F-38), in GitHub manual when the team checks its issue titles: ask the rule in the owner's words, write it as an extended regular expression and record it with `sh checks/planner.sh setup title-rule '<expression>' --words "<their words>"`, which refuses one that does not compile and refuses while no `issue-form:` is set. The team's other rules for ViD's posts are read from its own files by `/vid mode manual` (the `vid-mode` skill, BL2-3 §4), not asked here.
    - **The DevAgents** (PD §2.1), in GitHub auto alone, right after the teams once the owner names GitHub auto: how many
      DevAgents work the tickets; a name for each (recommend `<system>-<letter>`, and show the token ViD derives from it: the
      name lower-cased, every character not a letter, a digit or `-` turned into `-`, at most 40 characters; the branch, the

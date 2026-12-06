@@ -8,6 +8,7 @@
 # nothing of the hub's. GitHub manual: the start is not refused for the hub; the publish warning `warning publish S02 outside
 # gate orders/G-1 not met (hub <main12>) <the risk>` stands beside the others, and none once G-1 is met. A step of a stage with no
 # `outside:` line is never held by it. Made-up data only; nothing reaches the network. Env: CHECKS.
+# selftest-reads: its fixture alone — copies checks/'s scripts into its scratch project
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

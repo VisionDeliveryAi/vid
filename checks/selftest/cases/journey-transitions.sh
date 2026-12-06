@@ -9,6 +9,7 @@
 # API door convicts naming transition 3; a test missing a step convicts;
 # three verdict lines for four transitions convict; on the empty product
 # every case is collected and fails, none skipped. Env: CHECKS.
+# selftest-reads: its fixture alone — copies its reference fixture into its scratch folder
 set -eu
 FIX="$CHECKS/selftest/fixtures/journey-transitions"
 [ -d "$FIX" ] || { echo 'journey-transitions: fixture missing' >&2; exit 1; }

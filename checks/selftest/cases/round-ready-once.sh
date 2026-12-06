@@ -6,6 +6,7 @@
 # the owner alone and S04 unread: two calls (R5 and S04's own), fewer than the four steps read (the stated limit). In (a) and (d) the
 # step's ready-due lines are `ready due`'s; in each, R5's state lines are `plan.sh ready <step>`'s lines and exit, its due lines
 # `ready due`'s. Env: CHECKS.
+# selftest-reads: its fixture alone — copies checks/ into its scratch folder
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

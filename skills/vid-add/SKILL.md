@@ -35,6 +35,21 @@ team's. The hand-back (§5) is the door's: "the add is draft <n>, asked as
 Q<k>", and that the owner's yes lands it, then back to /vid run's loop at 2,
 or the call (v0.26.10.26.7, R3).
 
+**A design round inside the add.** When the owner wants a design for what
+the add brings, the round runs inside the add, after its append (§2) and
+before §2b, so §2b derives the surface rows from it; the add opens the
+design conversation as vid-design §2 says. In ticket mode that round
+makes no draft of its own: its files stay in its work copy (vid-design §2,
+ticket mode) and go into the tree in the add's draft step, joining the
+add's one draft, which is then made with
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/design-work.sh" draft --why "/vid add: <the add, in a line>" --review <that file> --plan <the block file>`
+in place of `land.sh draft`. Only a round started on its own, or by a
+correction, drafts as vid-design says. Where the add's rows touch a screen
+already designed, ViD says so and offers a design delta (vid-design §5,
+"The spec moves, the design is told"): in ticket mode the draft's dry run
+prints the lines; outside it, run `sh "${CLAUDE_PLUGIN_ROOT}/checks/design-follows.sh" --base <base>`
+after §2b, `<base>` the add's `base=`.
+
 ## 1. Mini-interview
 
 Read CLAUDE.md → PRD.md (base + appends) → BASELINE.md → ARCHITECTURE.md →

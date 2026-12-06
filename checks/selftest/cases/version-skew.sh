@@ -122,7 +122,7 @@ if [ -f "$D" ]; then
   printf '%s' "$F" | grep -qE 'If it says `records: [0-9]+`|`records: [0-9]+` or later' && fail 'develop still carries a rule for an older checks/'
   printf '%s' "$F" | grep -qF 'until the refresh' && fail 'develop still builds on an older checks/ until the refresh'
   grep -q 'name=add state=start session=$CLAUDE_CODE_SESSION_ID records=30 base=$(git rev-parse --short=12 HEAD)"`' "$CHECKS/../skills/vid-add/SKILL.md" || fail 'vid-add does not write records=30 with base='
-  [ "$(sed -n 's/^records: //p' "$CHECKS/records-version")" = 35 ] || fail 'checks/records-version is not 35'
-  [ "$(sed -n 's/^records: //p' "$CHECKS/../RECORDS.md")" = 35 ] || fail 'RECORDS.md does not say records: 35'
+  [ "$(sed -n 's/^records: //p' "$CHECKS/records-version")" = 36 ] || fail 'checks/records-version is not 36'
+  [ "$(sed -n 's/^records: //p' "$CHECKS/../RECORDS.md")" = 36 ] || fail 'RECORDS.md does not say records: 36'
 fi
 exit 0

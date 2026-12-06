@@ -47,6 +47,8 @@ main() {
   SID=${J_session_id:-}; case "$SID" in ''|*[!A-Za-z0-9._-]*) return 0 ;; esac
   vid_reach "${J_cwd:-}" || return 0
   H=$(vid_home "${J_cwd:-}"); [ -n "$H" ] && [ -f "$H/.vid/RUN-STATE.md" ] || return 0
+  # the design conversation (its id a `session <id>` line of .vid/design/conversation) is not the run's: no page, no debt
+  grep -qxF "session $SID" "$H/.vid/design/conversation" 2>/dev/null && return 0
   RUN=$(sed -n 's/^run:[[:space:]]*//p' "$H/.vid/RUN-STATE.md" | head -n 1 | awk '{ print $1 }')
   case "$RUN" in active|waiting) ;; *) return 0 ;; esac
   # the open verb and its skills

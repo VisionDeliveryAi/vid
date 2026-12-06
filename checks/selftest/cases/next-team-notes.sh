@@ -5,6 +5,7 @@
 # team-reports <why>` while none was handed over or it changed since, and nothing once handed as it stands or where results.sh has no
 # such verb; and a row accepted by ruling in no published ticket is not counted as not yet with the team, nor raised as to place, until the spec rewords it (reset). In
 # GitHub auto there is neither note. Env: CHECKS.
+# selftest-reads: its fixture alone — copies checks/ into its scratch folder
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/planner-toy.sh"

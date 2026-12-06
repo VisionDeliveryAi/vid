@@ -6,6 +6,7 @@
 # or paragraph of it begins with those words, or a bold name holds them; so is each in the older form, a file by name then its words quoted, found by
 # its name under skills/, agents/, devagent/ or templates/. A planted rename of a cited heading, and of a bullet cited in the older form, shows it red. Skips where skills/ is
 # absent (a project's layout), exit 77. It takes over 9.2's grader-citation.sh, with its last lines too. Env: CHECKS.
+# selftest-reads: the whole tree — every .md file of skills/, agents/ and devagent/
 set -eu
 R=$CHECKS/..; [ -d "$R/skills" ] && [ -d "$R/devagent" ] || { echo 'needs skills/ and devagent/'; exit 77; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

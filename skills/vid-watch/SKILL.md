@@ -67,6 +67,12 @@ it at once, through the skill named:
 | `watch open-issue <id>`, then the same field lines | vid-watch-act's Raise |
 | `watch refresh` | `sh "${CLAUDE_PLUGIN_ROOT}/checks/watch.sh" refresh`, its two lines shown |
 
+**What DevAgent keeps on its own machine** it posts on its notes branch, and the DevAgent tab shows it from there: the agents and
+test runs going now, first in their tables and drawn running; each reported run's minutes and the tile's test minutes, summed over
+every run DevAgent has posted; and DevAgent's state, the first line of Happening now (`DevAgent working since <time>`, `DevAgent waiting
+since <time>`, or `DevAgent stopped at <time>: <why>`). While it is stopped nothing is drawn as going. These are as fresh as DevAgent's
+last save of its notes, the notes chip's time; a DevAgent that posts none of them shows no running rows, no minutes and no state line.
+
 Ticked ids are joined by single spaces, and ids hold spaces of their own (`si ROW-33@#57`, `ac#61 ROW-40`, `own Q14`), so split them by
 the id forms, never by spaces: `D-NNN`, `pr#<p>.<k>`, `q#<n>:<k>`, `un#<p>.<k>`, `ac#<p>.<k>` and `ac#<p>` are one word; `si` and `own`
 take the next word with them; `ac#<p>` takes the next word too when it is a row id (`ROW-` or `RULE-`). A note follows the ids after

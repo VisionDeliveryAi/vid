@@ -34,3 +34,4 @@ cases/testenv-prove.sh runs the Docker stub's held environments
 cases/testenv-request.sh runs the Docker stub's held environments
 cases/testenv-selector-multi-id.sh runs the Docker stub's held environments
 cases/test-selector-lock.sh kills running test runs and checks their locks and exit statuses; failed side by side in the 0.26.10.12 full run, convicts alone
+cases/vid-console-devagents.sh times a wait's new and timeout beside a detached read, and stops its process group

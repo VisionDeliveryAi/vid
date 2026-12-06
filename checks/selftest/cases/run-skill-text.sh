@@ -35,6 +35,7 @@
 # a team of people sent to /vid:vid-next through the vid-mode skill; vid-plan's hand back sends either caller on at its own start.
 # FB-8 E7: vid-answer's finding row says once that a finding of a ticket whose stage has its candidate named is told at once, as the stage's close waits for it.
 # Reads skills/: skipped in a project's layout. Env: CHECKS.
+# selftest-reads: the whole tree — every skill
 set -eu
 S=$CHECKS/../skills; [ -d "$S/vid-run" ] || { echo 'run-skill-text: no skills/ beside checks/ (a project layout)'; exit 77; }
 fail() { echo "run-skill-text: $*" >&2; exit 1; }

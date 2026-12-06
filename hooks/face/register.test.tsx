@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock, test as kit } from 'claude-code/testing'
 
 import { goTo } from './go'
 import { parseList } from './list'
@@ -42,7 +42,7 @@ function world(on: any, w: World, log: Log) {
   // usability (P5): a test that moves the clock uses the kit's mocked clock in place of these two
   if (!w.clock) {
     on('clock.every', () => ({ value: undefined }))
-    on('clock.now', () => ({ value: Date.now() }))
+    on('clock.now', () => ({ value: NOW }))
   }
   const panes = w.panes ?? []
   on('ui.open', (_: any, e: any) => {
@@ -93,10 +93,20 @@ async function start($: any, on: any, w: World, store: Record<string, unknown> =
 const texts = async (ui: any): Promise<string[]> => (await ui.findAll({ type: 'Text' })).map((t: any) => t.text ?? '')
 
 // usability (P4, P5): a run file, its times this many minutes ago (-1: no last step)
-const utc = (minsAgo: number): string => new Date(Date.now() - minsAgo * 60000 - 10000).toISOString().replace(/\.\d+Z$/, 'Z')
+const utc = (minsAgo: number): string => new Date(NOW - minsAgo * 60000 - 10000).toISOString().replace(/\.\d+Z$/, 'Z')
 const RUN = (state: string, since: number, last = -1): string => `${state} ${utc(since)} ${last < 0 ? '-' : utc(last)}\n`
-const RUNNING = RUN('running', 5, 2)
-const STOPPED = RUN('stopped', 1, 3)
+// BL2-4: every test under the kit's per-test limit of 60 s (its own, 5 s, a loaded machine passes), given here once; and one
+// time a test, NOW, fixed as it starts: the panel's default clock reads it and the run file's times are reckoned from it
+let NOW = 0
+let RUNNING = ''
+let STOPPED = ''
+const test = (name: string, body: (...a: any[]) => unknown) =>
+  kit(name, { timeoutMs: 60000 }, (...a: any[]) => {
+    NOW = Date.now()
+    RUNNING = RUN('running', 5, 2)
+    STOPPED = RUN('stopped', 1, 3)
+    return body(...a)
+  })
 
 // a sitting changed for one test: fn edits the parsed sitting
 const edited = (text: string, fn: (s: any) => void): string => {
@@ -3123,8 +3133,8 @@ const VID_FILE = (fn: (f: any) => void = () => undefined): string =>
   )
 // the DevAgents registered with the project, in the registry's order: one whose console has not reached ViD, one with its own
 const VDEVS = [
-  { name: 't', file: null, why: 'its console is written only in its engineer’s watch folder' },
-  { name: 's', file: JSON.parse(JSON.stringify(CONSOLE_DATA)), why: '' },
+  { name: 't', file: null, why: 'DevAgent has posted nothing to GitHub yet', posted: '', read: '2026-12-03T06:09:00Z' },
+  { name: 's', file: JSON.parse(JSON.stringify(CONSOLE_DATA)), why: '', posted: CONSOLE_DATA.notes.saved, read: '2026-12-03T06:09:00Z' },
 ]
 // the same file as a DevAgent's: no kind, so none of ViD's own
 const AS_DEVAGENT = (fn: (f: any) => void = () => undefined) => VID_FILE(f => { delete f.kind; fn(f) })
@@ -3308,10 +3318,10 @@ test('BL-B5 DevAgents: a chip for each registered DevAgent in the registry’s o
   await ui.press({ key: 'tab-devagents' })
   expect((await keysOf(ui, 'Button')).filter(k => k.startsWith('da-'))).toEqual(['da-t', 'da-s'])
   let s = await seen($)
-  expect([s.has('lanes notify and jobs'), s.has('has sent no console to ViD yet')]).toEqual([true, false])
+  expect([s.has('lanes notify and jobs'), s.has('No view of DevAgent')]).toEqual([true, false])
   await ui.press({ key: 'da-t' })
   s = await seen($)
-  expect([s.has('DevAgent t has sent no console to ViD yet: its console is written only in its engineer’s watch folder.'), s.has('lanes notify and jobs')]).toEqual([true, false])
+  expect([s.has('No view of DevAgent t yet: DevAgent has posted nothing to GitHub yet.'), s.has('lanes notify and jobs')]).toEqual([true, false])
   await ui.press({ key: 'da-s' })
   expect((await seen($)).has('lanes notify and jobs')).toBe(true)
   await ui.unmount()
@@ -3319,15 +3329,38 @@ test('BL-B5 DevAgents: a chip for each registered DevAgent in the registry’s o
   // none with a console: the first, and its line
   log.files[`${ROOT}/.vid/face/console.json`] = VID_FILE(f => (f.devagents = [VDEVS[0]]))
   await reread($)
-  expect((await seen($)).has('DevAgent t has sent no console to ViD yet')).toBe(true)
+  expect((await seen($)).has('No view of DevAgent t yet')).toBe(true)
 })
 
 test('BL-B5 DevAgents: the chosen DevAgent drawn picture for picture as its own console’s DevAgent view, but the New for you tile', async ($, on) => {
   // the tabs and the chips by their exact words, so the view's own head (DevAgent s · lanes …) is never left out; a picture of no words
   // (a rule) left out of both
   const VTAB = ['', 'Project', 'Decisions', 'Findings and summaries', 'DevAgents', 'DevAgent s', 'DevAgent t'], DTAB = ['', 'DevAgent s', 'Today', 'Decisions', 'Project']
-  const d = await sameAsDevAgent($, on, ['tab-devagents', 'da-s'], [], a => VTAB.includes(a) || a.startsWith('ViD · ViD console'), a => DTAB.includes(a) || a.startsWith('ViD · DevAgent console') || a.startsWith('New for you'), f => (f.devagents = VDEVS), CONS())
+  const d = await sameAsDevAgent($, on, ['tab-devagents', 'da-s'], [], a => VTAB.includes(a) || a.startsWith('ViD · ViD console') || a.startsWith('As DevAgent s last posted it on GitHub'), a => DTAB.includes(a) || a.startsWith('ViD · DevAgent console') || a.startsWith('New for you'), f => (f.devagents = VDEVS), CONS())
   expect(JSON.stringify(d)).toBe(JSON.stringify(['same', 'same']))
+})
+
+test('BL2-1 D3.6 DevAgents: above the chosen view, when DevAgent last posted it on GitHub and when ViD read it; with no post, its own form', async ($, on) => {
+  // the file written 3 Dec: the notes saved on 28 Nov said with their day, the read the same day by its time alone
+  const log = await start($, on, vidWorld(f => (f.devagents = VDEVS)))
+  await vpress($, 'tab-devagents', 'da-s')
+  let s = await seen($)
+  const LINE = 'As DevAgent s last posted it on GitHub, 28 Nov 06:02 · read 06:09'
+  expect([s.has(LINE), s.at(LINE) >= 0 && s.at(LINE) < s.at('lanes notify and jobs'), s.has('has posted nothing yet')]).toEqual([true, true, false])
+  // a view whose notes were never saved: its own form, the read still said
+  log.files[`${ROOT}/.vid/face/console.json`] = VID_FILE(f => (f.devagents = [{ ...VDEVS[1], posted: '' }]))
+  await reread($)
+  s = await seen($)
+  expect([s.has('DevAgent s has posted nothing yet · read 06:09'), s.has('last posted it on GitHub'), s.has('lanes notify and jobs')]).toEqual([true, false, true])
+})
+
+test('BL2-1 D3.6 the DevAgent console draws no such line: the line is ViD’s DevAgents tab’s alone', async ($, on) => {
+  await start($, on, watching())
+  for (const t of ['devagent', 'today', 'decisions', 'project']) {
+    await tab($, t)
+    const s = await seen($)
+    expect([t, s.has('last posted it on GitHub'), s.has('has posted nothing yet'), s.has('No view of DevAgent')]).toEqual([t, false, false, false])
+  }
 })
 
 test('BL-B5 Decisions: the DevAgent console’s Decisions view at All lanes, picture for picture, but its scope line and what logs checks', async ($, on) => {

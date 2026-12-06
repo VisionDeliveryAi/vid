@@ -39,6 +39,12 @@ With no `agents:` line, `/vid:vid-devagent` asks once, recommending the conversa
 
 **Its notes** (ENGINEERS-WATCH EW-7). DevAgent saves its own records on the code repository's notes branch, at each tick of a pass, at its end and at a stop, so a lost work folder comes back: `dm-note.txt`, `dm-registry.txt`, `dev-setup.txt`, `agents.txt`, `tickets/`, `known-limits.txt`, the newest part of `dm-report.txt` (its last lines, under 1 MB), and the deployer's state, `production/`, `staging/` and `rehearsal/` with their markers (`live`, `down`, `hosted`) and, of the instance folders those name, `commit`, `prev`, `backup`, `addr` and `port`. Nothing else is ever committed: no checkout, data, backup, dump or log. Each save is made on the notes branch as GitHub holds it, so a refused save never comes back in a later one. A listed file over 1 MB is left out of that save. A save refused, or that left a file out, is said once on the open ticket the pass works, `vid: notes not saved <token> — <the reason>` (`-` for a DevAgent with no name), and the next whole save says `vid: notes saved <token>` on each ticket told.
 
+**What it alone knows, posted** (BL2-1). Two more records on the notes branch say what DevAgent keeps only on this machine, so ViD and the engineers read it from GitHub:
+- `live.txt`, rewritten whole: whether DevAgent is working, waiting or stopped, and since when (a stop with its words); each agent alive now, by role, ticket and start; and each test run going now, by its run folder, its ask and its start. Under a stop it lists nothing going.
+- `runs.txt`, a line added once for each test run that ended: its run folder, ask, report (or `-`), start, end, seconds and exit, or `gone` for a run whose process died with no end. Past 2,000 runs the oldest are folded into its first line, `before <count> <seconds>`, so the total stays whole. Each run's own record, `run.txt` in its run folder, written by `test-manager/run.sh`, is where these come from; a run folder with none (made before, or a grade's) is never posted.
+
+They are worked out at every tick of the loop and at every step of a conversation (`next`, `start`, `mark`, `done`, `take`, `stopped`), and in a conversation also at a test run's start and end; the notes are saved when either changed, and not while nothing does.
+
 **How to start it.** In GitHub auto, `/vid:vid-run` prints this project's job note, filled in, and the lines below with the
 plugin's real folder. Make the work folder, and save the note where it says. Then start DevAgent in one of two ways.
 

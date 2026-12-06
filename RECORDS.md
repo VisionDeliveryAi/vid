@@ -1,6 +1,6 @@
 # VID records — the contract a reader relies on
 
-records: 35
+records: 36
 
 This file lists every record a reader outside VID may rely on — a viewer,
 a script, a person — with its path, its writer, when it is written, its
@@ -474,6 +474,8 @@ already written.
 
 Version 35 (ViD 0.26.12.1.0 and the backlog release BL-B1 to BL-B6) adds to 34 and changes two files' fields, each marked where it is listed. 0.26.12.1.0 adds: *(FP-P1)* `.vid/tw/settings`' `title-rule:`, the backlog's `review:<p>` and `review-over:<p>` items and the read's `review` lines, the team plan (`.vid/face/team-plan.md`, `.vid/pages/team-plan.html`, `.vid/tw/team-plan-body`, the `vid-plan` branch's `TEAM-PLAN.md` and the export's link); *(FP-P2)* `.vid/lock-at`, `.vid/replaced/<time>/`, `.vid/landing/`, `.vid/landing.lock` (all never saved) and the event `land-recovered`; *(FP-P3)* `.vid/tw/out/`'s `note-<n>.md` and the log's `noted`, `.vid/plan/ready`, DECISIONS.md's `enforced: readiness <step>` decisions, `.vid/round/ready-due`; *(FP-P4)* `.vid/decide/step-holders`, the alarm `move-waiting`, the event `queue-closed` and `round-refused`'s `why=`. This release adds: *(BL-B1)* `.vid/next/proposal/REPLAN-PAGE.md`, `hash-parts`, `content` and `posts`, `.vid/next/listed-content`, `.vid/tw/took` (replacing `.vid/next/proposal/took`, retired); *(BL-B3)* a draft's `design/` and its design briefs under `files/`; *(BL-B4)* `.vid/next/slack-send/S-<n>`, `S-<n>.send` and `log`, `.vid/next/slack-names`; *(BL-B5)* `.vid/face/console.json` and `.vid/console.failed` (work in progress, not records), and `console`'s use of `.vid/face/plan.cache`. It changes, by BL-B1: `.vid/next/proposal/amend` loses the kinds `restated` and `quoted`, and `warnings` gains `held`; `.vid/next/team-answers`' `dropped` evidence is 12 hex of `dropped TAB <n> TAB <id>` (an older answer still covers its drop while its hash matches); `writer.sh due --why` no longer prints `why <n> writing -`. A reader of 34 keeps working but for those three, whose old values are no longer written.
 
+Version 36 (the BL2 release, BL2-1 to BL2-5) adds to 35 and changes two files' fields, each marked where it is listed. It adds: *(BL2-1)* DevAgent's notes branch's `live.txt` and `runs.txt` and a run folder's `run.txt` (DevAgent's work folder, never posted), and `.vid/face/devagents/` (`watch-note.txt`, the read and its key, the bare `code.git`, one `<token>.json` per DevAgent, `why`, `ended`, `readat`, `run`, `shown`: a derived cache, never saved and never a source of any fact); *(BL2-3)* `.vid/tw/post-rules`, `.vid/tw/rules-src/`, `.vid/round/rules` and `.vid/round/rules-at` (never saved), the `.vid/tw/log` lines `listed` and `unlisted`, `.vid/plan/setup`'s key `post-rules`, and `next.sh`'s warning kind `rules`; *(BL2-5)* `.vid/design/canvas` and `.vid/design/rounds/<n>/request.md` and `reply.md`, and `.vid/design/` and, while a delta is open, `.vid/design-delta/` among the records `state-save` saves and `state-restore` brings back. It changes, by BL2-1: `.vid/face/console.json`'s `vid.devagents[]` entries gain `posted` and `read`, `file` is a view read from GitHub and the `why` texts change (the engineer's `.vid-watch/console.json` keeps its fields, with more in `agents`, `runs`, `counts` and `now`); by BL2-5: face.sh's table no longer holds the sitting `design-who`. BL2-2 and BL2-4 add none: BL2-2's kept results in the git folder's `vid-cache/` are scratch, not records. A reader of 35 keeps working but for `design-who`, no longer written.
+
 ## The pages: work in progress, not records *(usability)*
 
 `checks/pages.sh` makes a readable page of each document the owner is
@@ -621,10 +623,16 @@ path of `queue.html`, or null; `replans`, `{at, what, why}` of each
 name, candidate, md, path}`, each stage's `summary.md` of its newest
 candidate, newest stage first; `completion`, `{md, outcome, path}`, the
 completion report with its outcome, or null; `devagents`, `{name, file,
-why}` of each DevAgent the registry names (`lib.sh devagents`), in its
-order, `file` null with its why while nothing brings a DevAgent's own
-console file (an engineer's watch writes it in the watch's own folder) to
-ViD. It is made whole at every call
+why, posted, read}` of each DevAgent the registry names (`lib.sh
+devagents`), in its order *(BL2-1 D3.5)*: `file` its view as ViD last read
+it from GitHub, `.vid/face/devagents/<token>.json` (`-.json` for one with no
+token), never a file of a DevAgent's or an engineer's folder; `posted`
+the view's `notes.saved` (when DevAgent last saved its notes on GitHub, its
+last post of its own state), empty when none; `read` when ViD last read
+GitHub for the views, empty before any read; with no view, `file` null and
+`why` the failed read's line (`.vid/face/devagents/why`), else `DevAgent
+has posted nothing to GitHub yet` once a read stands, else `ViD has not
+read the DevAgents' views from GitHub yet`. It is made whole at every call
 (the board's steps from `.vid/face/plan.cache` while its key holds), and a
 file that differs from the one in place only in `written` and the board's
 `asOf` is not written again, so `written` is the time of its last change. A write that fails keeps the old file and writes
@@ -636,6 +644,28 @@ report, by the same rename, after it: one line, `met` or `unmet <n>` (the
 report's own computation, never RUN-STATE's `run:`); a report with none
 beside it reads `unknown`; it is saved with `.vid/decide`. The console's
 two files are not saved with the records.
+
+*(BL2-1 D3.1, D3.3, D3.4)* `.vid/face/devagents/` is the DevAgents' views,
+a derived cache made from GitHub alone, never saved with the records and
+never a source of any fact; a lost folder is made again at the next wait.
+`checks/next-page.sh devagents` (GitHub auto, a DevAgent registered) writes
+its `watch-note.txt` (`repo:`, the code repository, alone) and runs
+`checks/watch.sh views --every 300` in it, which keeps there its read and
+its key, the bare `code.git`, one `<token>.json` per DevAgent the registry
+issue on GitHub names (the DevAgent console's own file, format 1, as
+`refresh` writes it for that DevAgent read by its own engineer, `cards`
+empty) and `why`, the failed read's line, until the next good read.
+`next-page.sh devagents` keeps beside them `ended`, one line at its end,
+`<UTC> TAB <exit> TAB <views' last line>`, and `readat`, `<seconds of the
+last whole read> TAB <UTC>`: the `as of` time of a read, or the time of a
+`views unchanged` once 300 seconds had passed since the last whole read
+(the key was read then). `checks/round.sh wait` starts it detached, in a
+process group of its own, at its start and at each tick when none runs,
+and keeps `run`, `<pid> TAB <start stamp> TAB <start, seconds>`, stopping
+the recorded group past 600 seconds; `shown`, the `ended` line the console
+was last written after, so a read that finished writes the console again
+at the next tick or the wait's end; a failed read is said once a wait,
+`views unread — <why>`.
 
 *(FP-P1 F-45)* The plan by team, for the team, in GitHub manual alone:
 `.vid/face/team-plan.md` is the team's copy of the plan, Markdown, which the
@@ -676,8 +706,8 @@ the standing; a failure of that script leaves the sitting as written.
 `sh checks/face.sh waiting` prints the sitting that waits, for the book:
 `<name><TAB><stop><TAB><title>`, then `<item id><TAB><its words>` a line.
 
-*(0.26.10.29.6, the pauses)* face.sh's table also holds the eleven
-sittings of stops 6 to 9 (`technical`, `design-who`, `design-gaps`,
+*(0.26.10.29.6, the pauses)* face.sh's table also holds the ten
+sittings of stops 6 to 9 (`technical`, `design-gaps`,
 `design-lines`, `design-approval`, `tests`, `tests-review`,
 `consolidation`, `settings`, `stages`, `stages-own`), none closing its
 stop. An item may also carry `look`, why ViD points to it (`An open
@@ -910,7 +940,7 @@ which the rebuilt flow writes and reads too, are under "The ticket flow's files"
 The rebuilt ticket mode's records, at the top of ViD's repository (the run's home): its plan, its tickets, what the
 dev side sent back and what ViD decided. Each script writes only under `.vid/`, reads no code but the bare copy and
 runs nothing of the code repository. `checks/github.sh state-save` saves `.vid/decide/`, `.vid/tw/`, `.vid/plan/`,
-`.vid/plans/`, `.vid/results/*.txt`, RUN-STATE, the budget, the events and the findings log to the state repository's
+`.vid/plans/`, `.vid/results/*.txt`, `.vid/design/`, `.vid/design-delta/`, RUN-STATE, the budget, the events and the findings log to the state repository's
 `vid-state/records`, and `state-restore` brings them back; `.vid/round/`, `.vid/code`, `.vid/pages/`,
 `.vid/state-at`, `.vid/lock-session`, `.vid/lock-at`, `.vid/replaced/`, `.vid/landing/`, `.vid/landing.lock` and
 `.vid/decide/tmp.*` are never saved. A row's *(v0.26.10.x)* names the
@@ -927,7 +957,7 @@ release that began the file; *(33)* is when this contract first lists it.
 | `.vid/tw/took` *(BL-B1 R7)* | `checks/lib.sh` took (`took add`): `checks/replan.sh` analyse (`analysis`) and its own proposal (`own`), `checks/github.sh tw-hand` (`amend`, one a ticket amended; `publish`, a new ticket posted by publish, fix or reached) | appended, one line a run, once it has done its work | `<what> TAB <seconds> TAB <UTC>`: how long the newest of each kind took, read by `took say` for the `expected: about <m> min (the last one took <s> s)` line each prints first, by the apply's line for its posts and by `/vid next`'s `proposal due` question (newest `own`); an amendment's seconds are its own and its share of its call's preparation. It replaces `.vid/next/proposal/took`, retired; saved and restored with `.vid/tw/`. Beside it, BL-B1 R4: `writer.sh due --why` no longer prints `why <n> writing -`, as quoted text alone owes no amendment |
 | `.vid/tw/known-findings` | `checks/queue.sh answer` (a finding ruled `known`) | appended, a line once | one finding's words a line: what the owner keeps as a known limit, so it is not asked again |
 | `.vid/tw/stood-in-answers.txt` | `checks/round.sh` | appended, only under `stand-in: on` | `<UTC> TAB <row or ticket> TAB <the answer> TAB <why>`: each answer the round gave in the owner's place (a held row with only its evidence missing accepted, a held weak test ruled a known limit, each `--by stand-in`) |
-| `.vid/plan/setup` *(v0.26.10.26.7)* | `checks/planner.sh setup` | appended, one line a setup answer; the planner writes no event | `setup-answered key=<layout\|team\|split\|repo\|spec-repo\|spec-publish\|github-mode\|team-rules> value="<the answer>" words="<the owner's words>" at=<t>`; until the first ratify, `planner.sh check` flags each setup key no line covers; `checks/devagent-start.sh` reads the newest `github-mode` line, the GitHub mode, for the start it prints and for vid-run's read-access line *(v0.26.10.28.8)* |
+| `.vid/plan/setup` *(v0.26.10.26.7)* | `checks/planner.sh setup` | appended, one line a setup answer; the planner writes no event | `setup-answered key=<layout\|team\|split\|repo\|spec-repo\|spec-publish\|github-mode\|team-rules\|post-rules> value="<the answer>" words="<the owner's words>" at=<t>`; until the first ratify, `planner.sh check` flags each setup key no line covers; `checks/devagent-start.sh` reads the newest `github-mode` line, the GitHub mode, for the start it prints and for vid-run's read-access line *(v0.26.10.28.8)* |
 | `.vid/plan/review` | `checks/planner.sh review --in <file>`, `answer <n> keep` | at each review pass recorded; at the owner's keep | `review <r> hash=<h> findings=<k> at=<t>`, then `finding <n> review=<r> hash=<h> \| <row id> \| <why>` each; `answer <n> keep hash=<h> at=<t> words=<…>` |
 | `.vid/plan/<the review's output>` | the session (vid-plan: the fresh agent's review, saved under `.vid/plan/`) | at each review pass | the reviewer's `finding <row id> \| <why>` lines or `none`, as it returned them; read once by `planner.sh review --in` |
 | `.vid/plan/TEAM-REPORTS.md` *(FB-3 A3)* | `checks/results.sh team --hand` (`/vid:vid-accept-step reports`); `checks/mode.sh manual`, at the switch and each take-stock; by neither while `team-rules` is set (FB-5 B1.7) | at each, whole | the text last handed to the owner telling the team what its reports hold; `checks/next.sh triggers` names it when the text ViD would give now differs |
@@ -1123,6 +1153,15 @@ names an engineer (a `watcher:` line) or the team lead; with none, nothing of th
   engineer's (`repo:`, `login:`, `devagent:`, `environment:`, nothing else, no secret); **`.vid-watch/`**, `checks/watch.sh`'s: the cards,
   the engineer's agent's readings (flags 9 to 11, sizes, unrecorded decisions), never posted, the code cache, and `console.json`, the
   console's file, written whole by `checks/watch.sh` and read by the panel.
+- **What DevAgent posts of its own state** *(BL2-1 D1)*: on its notes branch (`vid-dev/notes[-<token>]`), in `dm.sh`'s one save list
+  beside `agents.txt`, `known-limits.txt`, `dm-report.txt` and `tickets/<n>.txt`: **`live.txt`**, rewritten whole, tab-separated, a
+  `state <working|waiting|stopped> <since> <why or ->` line, an `agent <role> <ticket or -> <started>` line for each agent alive now and a
+  `run <run folder name> <ask> <started>` line for each test run going now (none under `stopped`); **`runs.txt`**, appended once a run
+  ended, `<run folder name> <ask> <report id or -> <started> <ended> <seconds> <exit, or gone>`, its newest 2,000 run lines kept and the
+  older folded into its first line, `before <count> <seconds>`. Saved when either changed, never by a commit that changes nothing. In
+  each run folder of DevAgent's work folder, never posted itself, **`run.txt`**, `devagent/test-manager/run.sh`'s: `ask <ask, or here>`,
+  `started <UTC>`, and at its end `ended <UTC>`, `exit <code>`, `report <report id, or ->`. The engineer's `console.json` gains, from
+  them, the going agents and runs, a report's minutes, `counts.testMinutes` and the state's line first in `now` (D2).
 - **DevAgent's records of the watch** *(EW-7, DR-4, lane A's `devagent/dev-manager/dm.sh`)*, in DevAgent's work folder: `dm-notes.failed`,
   the tickets told of a standing failed notes save; `dm-notes.ticket`, the ticket the current pass works, for that notice. Its comments on
   GitHub: `vid: notes not saved <token or -> — <reason>` and `vid: notes saved <token or ->` on its tickets; its replies to an engineer's
@@ -1181,6 +1220,32 @@ written by them.
 - **The admission's hold on the hub** *(EC-4.3)*: `checks/plan.sh` refuses a new step while `checks/ecosystem.sh status <step>`
   prints an unmet `outside:` line (develop and GitHub auto), event `refused phase=admission by=outside step=<id>`; its words
   `<step> waits on the hub: <the status lines>`.
+
+### The team's rules for ViD's posts *(BL2-3)*
+
+Added by BL2-3, in GitHub manual alone; with none of them written, every post is as before. This phase raises no version: the
+integration names them in its records version.
+- **`.vid/tw/post-rules`** *(new)*, written whole by `checks/planner.sh setup post-rules <draft> --words "<the owner's words>"` alone:
+  the team's rules for ViD's posts, tab-separated lines, `#` lines and blank lines comments: `source <path> <40-hex blob id>` (a team
+  file read, at the code repository's main), `rule <post> <kind> <value> <source>` (a post of `issue`, `ticket`, `spec-ticket`, `ask`,
+  `pr`, `commit`, `branch`, `comment`; a kind of `title`, `section`, `trailer`, `label`, `parent`, `parent-list`, `name`; the source a
+  `source` path, `labels`, `branch-rules` or `owner`), `form <post> <a file of ViD's repository, at HEAD>` (its first line the title,
+  `{vid-title}` and `{vid-body}` ViD's own text) and `unfollowed <post> <the rule in words> <source>`. A record of `source` lines alone
+  says the files were read and held no rule. `.vid/tw/settings`' `issue-form:`, `issue-parent:` and `title-rule:` stand beside it.
+- **`.vid/tw/rules-src/`** *(new)*, `checks/github.sh rules-read`, replaced whole at each read that passes (one that fails leaves it as
+  it was): the team's files last read, each at its path, with `@labels` (the labels' names, one a line), `@branch-rules` (main's branch
+  rules as GitHub gives them, or `unread <GitHub's words>`) and `@left` (`<blob id> TAB <path> TAB <why>`, each candidate file the read
+  left out, over 256 KB or past 30 files, which no record can name, so its being on main is no change).
+- **`.vid/plan/setup`**: the key `post-rules` (above), its value the record's 12 hex.
+- **`.vid/tw/log`**: `listed <n> parent=<p> at=` (issue n added to the list in its parent's body) and `unlisted <n> parent=<p> why=<…> at=`
+  (not added, and why: no such heading, or GitHub refused the link or the edit).
+- **`.vid/round/rules`** *(new)*, `checks/github.sh round-read --bodies` (GitHub manual's one read), written whole at each read whose
+  comparison passes, never saved: `rules-differ TAB <path>…` (with a record: each source whose id changed or that is gone, and each
+  candidate file new on main), `rules-check-failed TAB #<p> TAB <check>…` (the checks failed on ViD's own open publish, the log's newest
+  `spec-published` line not `by=hand`), or nothing. **`.vid/round/rules-at`** *(new)*, beside it: `<main> <the record's git hash>
+  <spec folder or nothing>`, the main and record last compared, so the tree is read once for each.
+- **`checks/next.sh`'s warning kind `rules`** *(new)*: in GitHub manual, `warning rules - none - <words>` while no record is kept, else
+  `warning rules - changed <the paths and checks> <words>` while `.vid/round/rules` holds a line; bound to no move.
 
 ### DESIGN-BRIEF.md
 

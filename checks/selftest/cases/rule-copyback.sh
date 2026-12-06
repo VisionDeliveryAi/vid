@@ -2,6 +2,7 @@
 # Purpose: selftest case — M10's rule 1, counted (0.26.10.28.4, 9.3 R8): no ticket script copies a scratch file back over a record, by `cat <scratch> >
 # <record>` or `cp <scratch> <record>`; a record is replaced through put. Scratch is what $T, $W, $Q, $L, $SX, $K or $X name, and .vid/round/; a copy
 # into scratch is no copy-back. The count is zero, with no exception; its search finds a planted copy-back. Env: CHECKS.
+# selftest-reads: the whole tree — every ticket script, every line
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "rule-copyback: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }

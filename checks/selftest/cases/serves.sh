@@ -3,6 +3,7 @@
 # runner among them) but develop's own six has exactly one `serves:` line in its head comment, its word develop, tickets, both or dev side; the
 # ticket scripts and lib.sh say tickets, and github.sh both (0.26.10.28.7: the share works in every mode), and refresh.sh both (BL-B6: local mode's --check). Develop's own (metrics, brief, evidence, test, stages, deploy-gate) have none. Where devagent/ is here, its
 # scripts say dev side. Env: CHECKS.
+# selftest-reads: the whole tree — every script of checks/ and its hooks
 set -eu
 fail() { echo "serves: $*" >&2; exit 1; }
 head_() { awk 'NR == 1 { next } /^#/ { print; next } { exit }' "$1"; }

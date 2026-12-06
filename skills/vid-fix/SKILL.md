@@ -61,6 +61,25 @@ When a request's result says `analyst due`, start the test analyst (`vid-test-ma
   "The owner's words"); one ViD proposes is `model_proposed` until the
   owner says yes. Raised questions (0.26.10.29.3 R4): a question an agent's report raises that ViD cannot settle from the record (a ruling, the seed, or an owner answer it can cite) becomes an open carrier at once, `VID-QUESTION: (OQ-n) <the question>` in a dated append, raised with the owner at the next sitting; one ViD settles from the record is answered in the message to the owner with the record line that settles it (vid-create-prd, "The owner's words, and the questions raised").
 
+- **A visual correction.** A correction that asks for a screen to
+  look different from its ratified design is a design change: it runs
+  vid-design's round (§2) for the screens it names, the owner's words its first request in the
+  design conversation, and reconcile and approval as any round. A
+  correction where the built screen differs from design/ is not a design
+  change: it is fixed in the code like any bug, and no round runs. Outside
+  ticket mode the round's commits land first and the code commit citing
+  the same markers follows them, adjacent; in ticket mode the round ends
+  in its own draft through the door, and the code is the team's, through
+  the tickets the landing brings. A round deletes no built screen
+  (vid-design §2).
+- **The design told.** Where a correction changes the spec's rows, ViD
+  looks for the designed screens it touches (vid-design §5, "The spec
+  moves, the design is told"): in ticket mode the draft's dry run prints
+  the `design-follows` lines; outside it, once the append and rows are
+  written, run `sh "${CLAUDE_PLUGIN_ROOT}/checks/design-follows.sh" --base <the commit the correction started from>`.
+  Say each line, offer a design delta, and never edit design/ to follow
+  the spec.
+
 Read the law first: CLAUDE.md → PRD.md (base + Appends) → BASELINE.md →
 ARCHITECTURE.md → DECISIONS.md. A correction that raises a load-bearing
 product question follows the two-channel rule: ask immediately, plain

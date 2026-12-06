@@ -37,6 +37,9 @@
 # `start` is `run`, detached: it prints the run folder. Exit, and wait's exit: 0 pushed, or an own run ended; 1 not run; 2 no results report
 # twice, nothing pushed; 3 stopped by its watcher, a service's death or stop, nothing pushed; 75 still running.
 # v0.26.10.24.7: a failed stop: keeps the environment, writes stop-failed in the work folder and stops every later run until a setup pass removes it; a process that cannot be signalled is not gone; stop and wait act on the recorded start alone; a log past log-bytes: (100 MB) keeps its end; memory admission, by the record's measured: and free-memory:.
+# BL2-1 D1: each run folder of run and start holds run.txt, the run's own record, a line each, times in UTC: `ask <ask, or here>`, `started <time>`,
+# and at its end, by any path that writes its exit, `ended <time>`, `exit <code>` and `report <report id, or ->`. With agents: conversation in the work
+# folder's dm-note.txt, a run's start and its end are posted at once (dm.sh live); the loop's tick posts them otherwise
 # serves: dev side (0.26.10.28.4, M9)
 set -eu
 # FIX-BATCH-T2 (OW-1): a git call to GitHub that moves nothing ends (https: under 1 byte a second for 60 seconds; ssh: a handshake
@@ -48,6 +51,11 @@ die() { echo "run.sh: $*" >&2; exit 1; }
 # mvr <from> <to> (0.26.11.1.4, R6): a rename tried up to 5 times, 1 s apart, since a synced folder may refuse one for a moment; non-zero, the two as
 # they were, when every try fails. ViD's own record writes use the same helper; this script loads none of ViD's
 mvr() { _mn=1; until mv -f "$1" "$2"; do [ "$_mn" -lt 5 ] || return 1; _mn=$((_mn + 1)); sleep 1; done; }
+# BL2-1 D1: utc, the record's time; rended <run folder> <exit> <report>: the end's three lines, once; dmlive: dm.sh live, in a conversation's work folder alone
+RD=$(cd "$(dirname "$0")" && pwd -P); utc() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
+rended() { [ -f "$1/run.txt" ] && ! grep -q '^ended ' "$1/run.txt" || return 0; printf 'ended %s\nexit %s\nreport %s\n' "$(utc)" "$2" "$3" >> "$1/run.txt"; }
+dmlive() { [ "$(sed -n 's/^agents: *//p' "$W/dm-note.txt" 2>/dev/null | head -n 1 | sed 's/[[:space:]]*$//')" = conversation ] || return 0
+  DM_WORK=$W sh "$RD/../dev-manager/dm.sh" live > /dev/null 2>&1 < /dev/null || true; }
 CMD=${1:-}; [ $# -eq 0 ] || shift
 # stamp <pid>: its start, as nothing moves it (v0.26.10.25.2.1, F-003, F-016): the boot's id and /proc's start in ticks on Linux and WSL, where ps's start
 # drifts; under Git Bash, whose /proc start moves with its boot time and whose ps has no -o, the two read together, in seconds; else ps's (macOS)
@@ -94,8 +102,10 @@ case $CMD in
       # v0.26.10.28.2 (R1): a supervisor that could not fork dies, its fork error in its supervisor file: the cause is said
       same "$1" || [ -f "$1/exit" ] || { c=$(grep -Ei 'fork(: retry)?: resource temporarily unavailable|fork failed|cannot fork|dofork|errno 11' "$1/supervisor" 2>/dev/null | head -n 1 | cut -c1-160 || true)
         [ -z "$c" ] || c=": lost to the host's process limit ($c)"; m="stopped: the run at $1 is gone, with no result$c"
-        # FP-P4 §5: a run with a pid gone with no result is retired by this wait: the line its result, 3 its exit, so it is ended and dm.sh list names it no more
-        [ ! -f "$1/pid" ] || { printf '%s\n' "$m" > "$1/result" && echo 3 > "$1/exit"; } || true; echo "$m"; exit 3; }
+        # FP-P4 §5: a run with a pid gone with no result is retired by this wait: the line its result, 3 its exit, so it is ended and dm.sh list names it no more.
+        # BL2-1 D1: its end in run.txt, posted at once in a conversation (W, its work folder), and only then its exit file, so a waiter returns after the post
+        _x=''; [ ! -f "$1/pid" ] || { printf '%s\n' "$m" > "$1/result" && rended "$1" 3 - && _x=1; } || true
+        W=$(cd "$1/../.." && pwd -P) && dmlive; [ -z "$_x" ] || echo 3 > "$1/exit" || true; echo "$m"; exit 3; }
       sleep 2; n=$((n + 2)); done
     echo "running: $(tail -n 1 "$1/log" 2>/dev/null || true)"; exit 75 ;;
   stop) [ -f "${1:-}/pid" ] || die "no run at ${1:-}"; [ ! -f "$1/exit" ] || die "the run at $1 has ended"; same "$1" || die "the run at $1 is gone: its pid is not its start"; kill -s TERM "$(cat "$1/pid")"; exit 0 ;;
@@ -198,12 +208,13 @@ else
   for e in $ENGINES; do case " $(key engines) " in *" $e "*) ;; *) die "the record declares no engine $e" ;; esac; done
 fi
 if [ "$CMD" = start ]; then
-  D=$W/runs/$(date -u '+%Y%m%dT%H%M%SZ')-$$; mkdir -p "$D"
+  D=$W/runs/$(date -u '+%Y%m%dT%H%M%SZ')-$$; mkdir -p "$D"; printf 'ask %s\nstarted %s\n' "${ASK:-here}" "$(utc)" > "$D/run.txt"   # BL2-1 D1
   nohup sh "$0" run --dir "$D" "$@" > "$D/supervisor" 2>&1 < /dev/null &
-  echo $! > "$D/pid"; echo "$D"; exit 0
+  echo $! > "$D/pid"; dmlive; echo "$D"; exit 0
 fi
 [ -n "$D" ] || { D=$W/runs/$(date -u '+%Y%m%dT%H%M%SZ')-$$; mkdir -p "$D"; }
 echo $$ > "$D/pid"; stamp $$ > "$D/lstart.t" && mvr "$D/lstart.t" "$D/lstart"   # whole or not there: a half-written start reads as no start, never another's
+[ -f "$D/run.txt" ] || { printf 'ask %s\nstarted %s\n' "${ASK:-here}" "$(utc)" > "$D/run.txt"; dmlive; }   # BL2-1 D1: start wrote it, and posted it, for a detached run
 LOG=$D/log; : > "$LOG"; : > "$D/groups"; : > "$D/covers"; CO=$D/checkout
 RUN_ID=run$$; CASE_LIMIT=$(key case-limit); ALL=$(key engines); [ -n "$ENGINES" ] || ENGINES=$ALL
 # the selection's form: bare names go into the record's select-form:, at <words>; runner words, a path, or a record with no form stand
@@ -214,7 +225,7 @@ SIL=$(key silent-seconds); SIL=${SIL:-1200}; SUL=$(key startup-seconds); SUL=${S
 LIM=$(key run-seconds); LIM=${LIM:-86400}; SVE=$(key service-seconds); SVE=${SVE:-15}; LB=$(key log-bytes); LB=${LB:-104857600}
 AW=0; WHY=''; LEFT=''
 finish() { { printf '%s\n' "$2" "${LEFT:-leftovers: none}"; [ "$1" -eq 0 ] && cat "$D/sorted" || tail -n 20 "$LOG"; } > "$D/result"
-  echo "$1" > "$D/exit"; cat "$D/result"; exit "$1"; }
+  _rp=-; [ "$1" != 0 ] || [ -n "$HERE" ] || _rp=${ID:--}; rended "$D" "$1" "$_rp"; dmlive; echo "$1" > "$D/exit"; cat "$D/result"; exit "$1"; }   # BL2-1 D1: the report, a pushed one's alone; posted before its exit, so a wait ends after the post
 cap() { WHY="stopped: $2, last output at $LO
 analyst due: cap stop=$1 last-output=$LO"; }
 # whole <report>: a report counts when it holds a case and ends with the closing tag of what it first opened: a killed

@@ -73,6 +73,32 @@ under the vid-accept-step skill's own start and end (its step 1),
 line it prints said as that skill says it; a commit only where they gave one. No answer, or a no: write nothing; the next take-stock
 lists them again.
 
+**The team's rules for ViD's posts** (BL2-3 §4), in GitHub manual, the last step after the switch's or the take-stock's exit 0. ViD reads
+the team's files and never runs one of them.
+1. `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" rules-read`: the team's contributing guides, templates, workflows and the spec folder's
+   README at the code repository's main, copied into `.vid/tw/rules-src/` with its labels (`@labels`) and its branch rules
+   (`@branch-rules`). Read the copy whole. When a workflow runs a script of the repository, run the read again naming each such script
+   (`rules-read <path>…`), and read those too.
+2. For each rule the files state or enforce, write one line of the record's grammar (tab-separated; its posts `issue`, `ticket`,
+   `spec-ticket`, `ask`, `pr`, `commit`, `branch`, `comment`): `rule <post> <title|section|trailer|label|parent|parent-list|name>
+   <value> <source>`, the source a path read, `labels`, `branch-rules` or `owner`; `form <post> <file>` for the spec publish's ticket,
+   the asks, the pull request and the commit (never `ticket`: its form is `issue-form:`), a file of ViD's repository, committed,
+   drafted from the team's own template with ViD's text in `{vid-body}` and its title in `{vid-title}`; `unfollowed <post> <the rule
+   in words> <source>` for a rule ViD does not follow (a comment's, a branch name ViD's names break). Begin the draft with a
+   `source <path> <blob id>` line for each file printed `rules-src`, so the next read knows what was read; with no rule found, the draft
+   holds those lines alone. Keep it under `.vid/plan/`.
+3. Ask the owner only what the files do not say (for example which issue the spec's tickets go under, when a rule names none), never
+   what the copy states. Then show them the list in plain words, a line a rule: followed, met by a form, or not followed and why; and
+   each `rules-left` file, which ViD did not read.
+4. On their yes: `sh "${CLAUDE_PLUGIN_ROOT}/checks/planner.sh" setup post-rules <the draft> --words "<their words>"`. Say each refusal it
+   prints in plain words, mend the draft and show the change before installing again; no yes, nothing installed.
+
+On a take-stock with a record, `rules-same` and no `rules-check-failed` line: say nothing and ask nothing. With `rules-differ`, show the
+changes alone, a line each (a source changed, gone, or a file new on main), and the record changes only on the owner's words. With
+`rules-check-failed #<p> <check>`, find that check in the copy (its workflow, the script it runs) and the rule ViD's post broke, and
+draft it as any rule; when the copy does not show it, ask the owner what the check said on GitHub, which they can see there. Never
+leave such a line without a rule drafted or a sentence saying why none is.
+
 **What stays readable after the switch** (GM-4 F13): what GitHub manual recorded at a step's end is read in both modes, and the
 switch keeps it as it is: each ticket's `step-` decision files and merge lines, and the units' merges in `.vid/decide/unit-merges`,
 so the next round in GitHub auto reads each acceptance as a merge.

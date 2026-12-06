@@ -7,6 +7,7 @@
 # (commit.gpgsign with a failing signer, set directly or through a conditional include) changes no case's outcome,
 # whole suite or own cases only; and, in the plugin repository, selftest/shipped lists exactly the shipped cases.
 # Env: CHECKS.
+# selftest-reads: the whole tree — every case in checks/selftest/cases/, against the shipped list
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "law-commit-own-cases: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }

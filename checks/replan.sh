@@ -159,6 +159,9 @@
 # Exit: scope, hash, content, ready 0; check 0 clean (warnings printed or not), 1 a breach; analyse, own and page 0 written, 1 refused (named);
 # apply 0 applied and every post out, 3 applied with a post left owed, 1 refused (named, nothing recorded), 4 the proposal stale
 # (analyse again); 2 usage, or a read that failed (named).
+# BL2-2 (R1): ready is a read entry (lib.sh keepstart): the parts beneath it, the planner's rows tables and next.sh's pending, changes
+# and differ, are kept and reused (lib.sh keep); it keeps no part of its own. apply is a write path: it keeps and reuses nothing, nor
+# does any read beneath it (VIDK_OFF)
 # Usage: sh checks/replan.sh scope [<args>] | check <block> | analyse [--candidate <dir>] [<args>] | hash | content | apply --words "<words>" [--review <file>] | ready | own | page
 # serves: tickets
 set -eu
@@ -919,9 +922,9 @@ case $sub in
   content) [ $# -eq 0 ] || usage; manual || ref 'the re-plan runs in GitHub manual alone'; [ -f .vid/next/proposal/target ] || ref 'no proposal is kept (.vid/next/proposal)'
     content_ .vid/next/proposal; exit 0 ;;
   analyse) ;;
-  apply) parseargs; apply_ "$@" ;;
+  apply) VIDK_OFF=1; export VIDK_OFF; parseargs; apply_ "$@" ;;   # BL2-2 R1: a write path, which keeps and reuses nothing, nor any read beneath it
   # FB-4 A3: with implement-replan listed, what its posts need and lack
-  ready) [ $# -eq 0 ] || usage; parseargs; ready_ > "$T/rdo"; cat "$T/rdo"; ! grep -q "^apply${TAB}\(analysis\|own\)$TAB" "$T/rdo" || grep -q "^own${TAB}refused" "$T/rdo" || needs_ apply | awk -F'\t' '$3 == "missing" && $2 ~ /^(engines|settings)$/'; exit 0 ;;
+  ready) [ $# -eq 0 ] || usage; keepstart; parseargs; ready_ > "$T/rdo"; cat "$T/rdo"; ! grep -q "^apply${TAB}\(analysis\|own\)$TAB" "$T/rdo" || grep -q "^own${TAB}refused" "$T/rdo" || needs_ apply | awk -F'\t' '$3 == "missing" && $2 ~ /^(engines|settings)$/'; exit 0 ;;
   own) [ $# -eq 0 ] || usage; parseargs; reads_; scope_; adds_; [ ! -s "$T/adds" ] || { sed 's/^/    /' "$T/adds" >&2; ref 'something pending adds a test (above): the apply needs the analysis'; }
     [ -s "$T/pend" ] || ref 'nothing is pending'; own_; echo "ViD replan: the apply's own proposal is in .vid/next/proposal/ — the plan block $(cat .vid/next/proposal/block-hash); nothing recorded or posted"; exit 0 ;;
   page) [ $# -eq 0 ] || usage; reads_; P=.vid/next/proposal; [ -f "$P/block" ] || ref 'no proposal: .vid/next/proposal/ holds none (the analysis makes it)'

@@ -4,6 +4,7 @@
 # line; the entries that need none never print the fallthrough line. close.sh sources exactly the six `close-*.sh` beside it, each one
 # exists and says `# serves: tickets` once, no part holds the dispatch, close.sh is at most 180 lines and each part at most 210, and no
 # function is defined in two of the seven files. Env: CHECKS.
+# selftest-reads: the whole tree — the close-*.sh parts of checks/
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

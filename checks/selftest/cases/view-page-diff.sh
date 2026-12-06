@@ -8,6 +8,7 @@
 # whose old text the design does not hold. v0.26.10.8 (R12): kind 4, a panel added in the page's own look, is
 # permitted beside kinds 2 and 3. 0.26.10.28.5 (R4): the screenshots are not in the published set, so a tree without
 # viewer/page/screenshots skips, as a layout skip. Env: CHECKS.
+# selftest-reads: the whole tree — the design packs and the viewer's page
 set -eu
 R="$CHECKS/.."
 [ -d "$R/viewer/page/screenshots" ] && [ -d "$R/docs/releases/V0.26.10.6-DESIGN" ] && [ -d "$R/docs/releases/V0.26.10.2-DESIGN" ] && [ -d "$R/docs/releases/V0.9.7.4-DESIGN" ] || { echo 'needs viewer/page/screenshots/ and docs/releases/V0.26.10.6-DESIGN/ and docs/releases/V0.26.10.2-DESIGN/ and docs/releases/V0.9.7.4-DESIGN/'; exit 77; }   # the viewer ships in the plugin, not in a project's checks/

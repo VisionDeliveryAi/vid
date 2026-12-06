@@ -65,5 +65,8 @@ prints one line when it wrote or could not; say any `team-plan` line: `team-plan
 link, for the owner to pass to the team; `team-plan written <commit>`, the team's copy brought up to date; `team-plan unwritten —
 <GitHub's words>`, in plain words: GitHub refused the write, the team sees the last version written, nothing is owed, and the next
 call tries again. It stops nothing.
+In GitHub manual the end's last line is the call's, `call: took <m> min <s> s; <r> of <n> parts reused`, with `; <d> kept results
+differed: <part> <subject>, …` when a kept result was worked out again and differed (BL2-2 R6): say it as it prints it, last, a call
+whose moves were refused included; a differing result is a fault for the owner to report.
 In `/vid next` it comes after the moves named and the page (GM-2 T10): every move runs inside the lock the start took and the
 stage it opened, and nothing waits on the owner while the lock is held. /vid run ends by its own stops.

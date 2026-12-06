@@ -3,6 +3,7 @@
 # among them, and nothing in devagent/ or checks/ points to docs/ past that, or to a machine or a scratch folder. 0.26.10.28.5 (R4): the whole set is scanned for internal text, by the
 # exact lists below, with every exemption named by file and line; a name from the owner's own list (VID_RELEASE_NAMES) fails it; planted lines prove each list, and controls that it
 # leaves the plugin's own version notes and a fixture's date alone; the set holds no viewer/page/screenshots. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the whole tree — the release set
 set -eu
 R=$CHECKS/..; [ -d "$R/devagent" ] || { echo 'needs devagent/'; exit 77; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

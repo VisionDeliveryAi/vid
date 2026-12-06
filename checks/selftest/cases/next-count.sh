@@ -47,7 +47,7 @@ sed -e 's/^\(ROW-013 .*\)leaves the listings as one read does/\1leaves the listi
 printf 'ROW-002 no-step 2026-11-19T09:00:00Z yes, place them later\nROW-018 no-step 2026-11-19T09:00:00Z yes, place them later\nROW-006 other-stage 2026-11-19T09:00:00Z yes, place them later\n' > .vid/tw/to-place
 printf 'row ROW-009 known-limit | stand-in: the self-test\n' > .vid/tw/handed
 printf 'ticket\t1\tCLOSED\t-\t2026-11-10T09:00:00Z\nticket\t2\tOPEN\t-\t2026-11-10T09:00:00Z\nticket\t3\tOPEN\t-\t2026-11-10T09:00:00Z\n' > .vid/round/read
-sums() { find . -type f -exec cksum {} + | sort; }   # .git too
+sums() { find . -path ./.git/vid-cache -prune -o -type f -exec cksum {} + | sort; }   # .git too, but for the kept folder (.git/vid-cache), the one place a read may write
 sums > "$T/before"
 sh "$CHECKS/next.sh" triggers > "$T/out" 2>&1 || fail 'next.sh triggers failed'
 sums > "$T/after"; cmp -s "$T/before" "$T/after" || { diff "$T/before" "$T/after" >&2 || true; fail 'next.sh triggers changed a file of the project'; }

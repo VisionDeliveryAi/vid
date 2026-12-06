@@ -3,6 +3,7 @@
 # GitHub manual, a call's lines raised and sorted: the list holds the sort, what is new and what changed, and a card with one of its two
 # pieces done. Before the next call the second piece is done: the call raises the same lines, the backlog stays byte for byte, nothing is
 # sorted, and the list's card says two, with no `new` and no Changed line. A list that cannot be written fails no raise. Env: CHECKS.
+# selftest-reads: its fixture alone — copies checks/'s scripts into its scratch folder
 set -eu
 command -v python3 >/dev/null 2>&1 || { echo 'needs python3 to read the JSON'; exit 77; }
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true

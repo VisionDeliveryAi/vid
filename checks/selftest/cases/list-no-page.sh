@@ -8,6 +8,7 @@
 # cannot be read keeps the plan and the teams last written, with the sort's part fresh, says so among the counts and exits 1,
 # the team's copy and its page as they were;
 # `text` is refused in GitHub auto. An unknown verb, and a lines file that is not there, are refused. Env: CHECKS.
+# selftest-reads: the whole tree — next-page.sh and next-move.sh, every line
 set -eu
 command -v python3 >/dev/null 2>&1 || { echo 'needs python3 to read the JSON'; exit 77; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; HOME=$T/home; export HOME

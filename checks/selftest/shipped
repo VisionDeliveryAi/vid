@@ -38,6 +38,7 @@ batch-red-ends.sh
 batch-request.sh
 batch-retry.sh
 batch-subtickets.sh
+board-stage-reopen.sh
 brief-analyst.sh
 brief-builder-decisions.sh
 brief-builder-handwritten.sh
@@ -138,11 +139,15 @@ design-consistency.sh
 design-delta-check.sh
 design-delta-merge.sh
 design-delta-skill.sh
+design-follows-spec.sh
+design-fix-route.sh
 design-join-root.sh
 design-join.sh
 design-mod.sh
 design-pins.sh
-design-question.sh
+design-round.sh
+design-tool-words.sh
+design-work-copy.sh
 devagent-conversation.sh
 devagent-fixer-scope.sh
 devagent-grader-rule.sh
@@ -230,6 +235,7 @@ face-any-stop.sh
 face-changed-since.sh
 face-design-lines.sh
 face-draft.sh
+face-kit-limit.sh
 face-look.sh
 face-pages-index.sh
 face-pair-recommend.sh
@@ -439,10 +445,16 @@ mode-take-over.sh
 moved-text.sh
 next-amend-one-refused.sh
 next-analysis-relisted.sh
+next-call-line.sh
 next-changes.sh
 next-copies-cut.sh
 next-count.sh
 next-dropped-reworded.sh
+next-keep-calls.sh
+next-keep-full.sh
+next-keep-inputs.sh
+next-keep-write.sh
+next-once.sh
 next-phase1-call.sh
 next-read.sh
 next-same-blanked.sh
@@ -494,6 +506,12 @@ plan-warnings.sh
 planner-mode-rulings.sh
 planner-setup-layout-one.sh
 planner-size.sh
+post-rules-again.sh
+post-rules-ask.sh
+post-rules-read.sh
+post-rules-set.sh
+post-rules-spec-publish.sh
+post-rules-ticket.sh
 prd-094-acquits.sh
 prd-094-consolidate.sh
 prd-094-doors.sh
@@ -619,6 +637,9 @@ seams-discovery.sh
 seams-service-name.sh
 seams.sh
 selection-refused.sh
+selftest-load-stretch.sh
+selftest-reads-marked.sh
+selftest-step-run.sh
 service-death.sh
 share-build-copy-fallback.sh
 share-push-code-repo.sh
@@ -704,6 +725,7 @@ unchanged-answer-and-mechanism.sh
 upgrade.sh
 verdict-classes.sh
 version-skew.sh
+vid-console-devagents.sh
 vid-console.sh
 wait-bounded.sh
 wait-cases-kept.sh
@@ -1434,6 +1456,8 @@ watch-cards.sh
 watch-trace.sh
 watch-act.sh
 watch-console.sh
+watch-live.sh
+watch-views.sh
 watch-texts.sh
 face-console-look.sh
 watch-acceptance.sh
@@ -1449,3 +1473,6 @@ round-refused-once.sh
 round-move.sh
 slack-send.sh
 slack-skill-text.sh
+devagent-live-notes.sh
+design-hooks.sh
+state-save-design.sh

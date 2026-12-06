@@ -39,9 +39,10 @@ for c in step next asks 'accept 1'; do rd $c; [ "$RC" = 5 ] && busy step || fail
 s=$(date +%s); VID_WAIT_MAX=3 VID_WAIT_TICK=1 rd wait; e=$(($(date +%s) - s)); [ "$RC" = 5 ] && busy step && [ "$e" -ge 2 ] || fail "round.sh wait beside a hung step ($RC, ${e}s)"
 snap > "$T/b"; cmp -s "$T/a" "$T/b" || fail "a busy call wrote: $(diff "$T/a" "$T/b" | head -n 3)"
 rd read; [ "$RC" = 0 ] || fail "read was held by the round ($RC)"
-# a wait that finds it free again goes on, within its own limit
-VID_WAIT_MAX=40 VID_WAIT_TICK=1 sh "$RO" wait > "$T/w1" 2>&1 & WP=$!; sleep 3; rm -f "$T/hang"; wait "$SP" || { cp "$T/s1" "$T/out"; fail 'the step that hung failed'; }; SP=''
-RC=0; wait "$WP" || RC=$?; cp "$T/w1" "$T/out"; [ "$RC" = 0 ] && grep -qxE 'new|timeout' "$T/w1" || fail "a wait the round came free for ($RC)"
+# a wait that finds it free again goes on, within its own limit, and reads the round again: a new ask once the step has
+# ended, and it returns new (its limit, 300 s, a margin the step's work under load does not reach and a quiet run never waits out)
+VID_WAIT_MAX=300 VID_WAIT_TICK=1 sh "$RO" wait > "$T/w1" 2>&1 & WP=$!; sleep 3; rm -f "$T/hang"; wait "$SP" || { cp "$T/s1" "$T/out"; fail 'the step that hung failed'; }; SP=''; ask
+RC=0; wait "$WP" || RC=$?; cp "$T/w1" "$T/out"; [ "$RC" = 0 ] && grep -qx 'new' "$T/w1" || fail "a wait the round came free for did not read the new ask ($RC)"
 [ "$(decs)" = 1 ] || fail "the hung step posted $(decs) decisions"; [ ! -d .vid/round/lock ] || fail 'the lock stands after its call'
 # two steps started together: one decision, no lock-lost
 ask; sh "$RO" step > "$T/s1" 2>&1 & a=$!; sh "$RO" step > "$T/s2" 2>&1 & b=$!; r1=0; r2=0; wait "$a" || r1=$?; wait "$b" || r2=$?

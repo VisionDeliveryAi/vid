@@ -6,6 +6,7 @@
 # release session names its projects in the file VID_RELEASE_NAMES points to, none of those names. JobDigest, the practice product, stays.
 # Each pattern is proved to fire on a planted line. Skips where the tutorials folder and the release set are both absent (a project's
 # layout); ViD's own tree, which has the set, must hold the tutorials. Env: CHECKS.
+# selftest-reads: the whole tree — every tutorial
 set -eu
 fail() { echo "tutorials-scrub: $*" >&2; exit 1; }
 R=$CHECKS/..; D=$R/docs; TU=$D/tutorials

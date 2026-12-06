@@ -105,7 +105,9 @@
 #             the switch to manual too; and outside GitHub auto spec-repo "not yet" is refused while pushed exports are not moved into the project)) or slack-channels (names, comma-separated, or none); GM-2 (§5): issue-form (a path in
 #             ViD's repository, from its top, no .., never one of the spec export's own files), issue-parent (an issue number, or
 #             none) or plan-page (artifact, its link once made, or none), or team-rules (FB-5 B1.7: where the team's own rules for its reports are, a path or a link, or none; never asked), or title-rule (FP-P1 F-38: the team's title rule, an extended regular
-#             expression every ticket title ViD posts in GitHub manual matches; refused when grep -E cannot read it, or while no issue-form: is set); written to .vid/tw/settings, and `setup-answered key=` in
+#             expression every ticket title ViD posts in GitHub manual matches; refused when grep -E cannot read it, or while no issue-form: is set), or post-rules (BL2-3 §3:
+#             a draft file of the team's rules for ViD's posts, checked by post-rules.sh valid, every fault a line and nothing written; else
+#             written whole to .vid/tw/post-rules, never to the settings, the record's value its first 12 hex); written to .vid/tw/settings, and `setup-answered key=` in
 #             .vid/plan/setup, the planner's own record (it writes no event) — until
 #             the first ratify, check flags `setup <key>` for each of layout, team, split, repo, spec-repo (FB-3 B2: with
 #             layout: one in GitHub auto alone, the export being kept in the project in manual) and github-mode that no such event covers; in GitHub manual (GM-1 S1) state-repo too, and github-mode
@@ -140,6 +142,9 @@
 #             exit 1, naming /vid create-prd's import door; silent, exit 0, on an enriched PRD or none
 # Usage: sh checks/planner.sh check | prereq | prd-form | rows [--short|--added|--newest] | teams | steps | setsup | placements … | review --in <file> | page | counts |
 #        answer <n> keep --words "<…>" | ratify --words "<…>" | reratify … | ratified | hash
+# BL2-2 (R1, R3): one part kept (lib.sh keep), only beneath a read entry in GitHub manual (next.sh, replan.sh ready, plan.sh warnings):
+#   planner   rows (but --added), steps and teams, the model's tables, whatever their arguments: subject the arguments; no read line
+#             (the model reads the events' plan-change and step-start lines, which every part selects; only placements reads the read)
 # serves: tickets (0.26.10.28.4, M9)
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -953,6 +958,12 @@ snap() { C=${AT:-$(applied)}; if [ -z "$C" ] || ! git cat-file -e "$C^{commit}" 
 ab() { case $1 in /*) printf '%s\n' "$1" ;; *) printf '%s\n' "${ORIG:-$PWD}/$1" ;; esac; }
 
 CMD=${1:-check}; [ $# -gt 0 ] && shift
+# BL2-2 R3: the rows, steps and teams tables kept (lib.sh keep), beneath a read entry in GitHub manual, at the repository's top before
+# the snap, so its own scratch copy is kept by this caller; the subject the subcommand and its arguments, a --block or --plan-md file
+# by its content. The table is worked out by this script run again with no base passed down, so nothing beneath it keeps
+case $CMD in rows|steps|teams) if [ "${1:-}" != --added ] && keepon; then _ka=$CMD; _kq=''
+    for _kz; do if [ -n "$_kq" ]; then _ka="$_ka $(cksum < "$_kz" 2>/dev/null | tr -d ' ')"; _kq=''; else _ka="$_ka $_kz"; case $_kz in --block|--plan-md) _kq=1 ;; esac; fi; done
+    _kr=0; keep planner "$_ka" '' env VIDK_BASE= sh "$0" "$CMD" "$@" || _kr=$?; exit "$_kr"; fi ;; esac
 # GM-1 S3 (§5), GM M3 (nothing reaches the team before the apply, so the door lands no change): `rows --newest` reads the working tree in every mode; in GitHub manual every other subcommand but setup reads
 # the spec at the applied commit (snap), and reratify, the door's landing, is refused there
 NEWEST=''; if [ "$CMD" = rows ] && [ "${1:-}" = --newest ]; then NEWEST=1; shift; fi
@@ -1092,11 +1103,11 @@ case "$CMD" in
     echo "planner: ratified, hash $H, in the owner's words" ;;
   setup)   # v0.26.10.26.7 (R11, W-13): one setup answer, as the owner gave it: its key in .vid/tw/settings and setup-answered
     K=${1:-}; V=${2:-}; [ $# -ge 2 ] && shift 2; OW=''; [ "${1:-}" = --words ] && OW=${2:-}
-    [ -n "$K" ] && [ -n "$V" ] && [ -n "$OW" ] || die 'usage — sh checks/planner.sh setup <layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead|title-rule> <the answer, or "not yet" for a repository> --words "<the owner'"'"'s words>"'
-    case $K in layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead|title-rule) ;; *) die "setup $K: no setup question has that key" ;; esac
+    [ -n "$K" ] && [ -n "$V" ] && [ -n "$OW" ] || die 'usage — sh checks/planner.sh setup <layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead|title-rule|post-rules> <the answer, or "not yet" for a repository> --words "<the owner'"'"'s words>"'
+    case $K in layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead|title-rule|post-rules) ;; *) die "setup $K: no setup question has that key" ;; esac
     # FB-1 C1: the old team mode is retired
     [ "$K:$V" != github-mode:team ] || die "setup github-mode team: GitHub team is retired: a team of people works the tickets in GitHub manual (/vid mode manual); ViD's own DevAgent, in GitHub auto"
-    case "$K:$V" in layout:separate|layout:one|split:journey|split:fine|team:*|devagent:*|repo:*|spec-repo:*|spec-path:*|spec-stamp:*|spec-publish:vid|spec-publish:hand|github-mode:auto|github-mode:manual|state-repo:*|slack-channels:*|issue-form:*|issue-parent:*|plan-page:*|team-rules:*|watcher:*|team-lead:*|title-rule:*) ;; *) die "setup $K: $V is no answer to it" ;; esac
+    case "$K:$V" in layout:separate|layout:one|split:journey|split:fine|team:*|devagent:*|repo:*|spec-repo:*|spec-path:*|spec-stamp:*|spec-publish:vid|spec-publish:hand|github-mode:auto|github-mode:manual|state-repo:*|slack-channels:*|issue-form:*|issue-parent:*|plan-page:*|team-rules:*|watcher:*|team-lead:*|title-rule:*|post-rules:*) ;; *) die "setup $K: $V is no answer to it" ;; esac
     # GM-1 S1, GM M2: GitHub manual is entered and left only by /vid mode, which marks its own calls (VID_CALLER=mode)
     # GM-4 F13: and /vid mode's switch to auto (VID_CALLER=mode-auto) records github-mode auto last, as the switch to manual does
     if [ "$K" = github-mode ] && case ${VID_CALLER:-} in mode|mode-auto) false ;; *) true ;; esac && { [ "$V" = manual ] || [ "$(ghmode)" = manual ]; }; then
@@ -1137,6 +1148,9 @@ case "$CMD" in
       # one grep -E cannot compile, or a rule while the setup names no issue-form: (a fix or reached ticket takes its title from the form alone), refused
       title-rule:*) _rc=0; printf 'x\n' | grep -Eq -- "$V" 2> /dev/null || _rc=$?; [ "$_rc" -le 1 ] || die "setup title-rule: $V is not an extended regular expression grep -E can read"
         [ -n "$(skey issue-form)" ] || die "setup title-rule: the setup names no issue-form:, and a fix or reached ticket takes its title from the form alone: set issue-form: first" ;;
+      # BL2-3 §3: the team's rules for ViD's posts, a draft of the record checked by post-rules.sh valid; one fault refuses it, nothing written
+      post-rules:*) [ -f "$V" ] || die "setup post-rules: $V is no file (the draft of .vid/tw/post-rules)"
+        sh "$HERE/post-rules.sh" valid "$V" || { echo 'ViD planner: refused — setup post-rules: the draft has the faults above; nothing written' >&2; exit 1; } ;;
     esac
     [ "$K" != devagent ] || dvset "$V" || exit 1   # PD §2.1: the registry judged whole; $T/dvl its lines, $T/dvd the names dropped, $T/dvv the record's value
     mkdir -p .vid/tw; touch .vid/tw/settings
@@ -1149,11 +1163,17 @@ case "$CMD" in
         awk -v L="team: $V" -v n="$(printf '%s\n' "$V" | awk -F'|' '{ x = $1; gsub(/^[ \t]+|[ \t]+$/, "", x); print x; exit }')" '/^team:/ { x = substr($0, 6); sub(/[|].*/, "", x); gsub(/^[ \t]+|[ \t]+$/, "", x); if (tolower(x) == n) { if (!d) print L; d = 1; next } } { print } END { if (!d) print L }' .vid/tw/settings > "$T/st" || exit 1
         put .vid/tw/settings < "$T/st" || exit 1 ;;
       watcher:*) { grep -v '^watcher:' .vid/tw/settings || true; sed 's/^/watcher: /' "$T/wl"; } > "$T/st"; put .vid/tw/settings < "$T/st" || exit 1; V=$(paste -sd ';' "$T/wl" | sed 's/;/ ; /g') ;;   # EW-4.2
+      post-rules:*) put .vid/tw/post-rules < "$V" || exit 1; V=$(git hash-object .vid/tw/post-rules | cut -c1-12) ;;   # BL2-3 §3: the record written whole, never a settings key
       devagent:*) { grep -v '^devagent:' .vid/tw/settings || true; cat "$T/dvl"; } > "$T/st"; put .vid/tw/settings < "$T/st" || exit 1
         [ ! -s "$T/dvd" ] || { touch .vid/tw/devagents-dropped; grep -vxFf .vid/tw/devagents-dropped "$T/dvd" >> .vid/tw/devagents-dropped || :; }; V=$(cat "$T/dvv") ;;
       *) grep -v "^$K:" .vid/tw/settings > "$T/st" || true; printf '%s: %s\n' "$K" "$V" >> "$T/st" || exit 1; put .vid/tw/settings < "$T/st" || exit 1 ;;   # FP-P1 F-38: printf, so a backslash is kept byte for byte
     esac
     mkdir -p .vid/plan; printf 'setup-answered key=%s value="%s" words="%s" at=%s\n' "$K" "$(printf %s "$V" | tr '"' "'")" "$(printf %s "$OW" | tr '"' "'")" "$(now)" >> .vid/plan/setup   # the planner's own record: it writes no event (P8)
+    # BL2-3 §5: ViD's own spec publish open in the round read, posted before these rules, is said once, and left as it was posted
+    if [ "$K" = post-rules ]; then _sl=$(grep '^spec-published ' .vid/tw/log 2>/dev/null | tail -n 1 || true); _sp=$(printf '%s\n' "$_sl" | sed -n 's/^spec-published pr=\([0-9][0-9]*\) .*/\1/p')
+      if [ -n "$_sp" ] && ! printf '%s\n' "$_sl" | grep -qE ' at=[^ ]+ by=hand( |$)' && awk -F'\t' -v p="$_sp" '$1 == "open" && $2 == p { f = 1 } END { exit !f }' .vid/round/read 2>/dev/null; then
+        _si=$(sed -n "s/^spec-ticket pr=$_sp issue=\([0-9]*\) .*/\1/p" .vid/tw/log | tail -n 1)
+        echo "planner: pull request #$_sp and its ticket #${_si:-?} were posted before these rules: the team's check may fail on them until the next export's publish; mend them by hand if the team needs them now"; fi; fi
     echo "planner: setup $K answered, in the owner's words" ;;
   reratify)   # v0.26.10.25.5 (R3): the owner's yes to a counted change landed during a run, with no new sitting
     OW=''; B=''; TO=''; HELD=''; while [ $# -ge 2 ]; do case $1 in --words) OW=$2 ;; --base) B=$2 ;; --to) TO=$2 ;; --held) HELD=$2 ;; *) die "unknown $1" ;; esac; shift 2; done

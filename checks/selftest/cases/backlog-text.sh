@@ -5,6 +5,7 @@
 # lines by kind; the call's counts, each with what it means; then everything ViD holds, each open item in ViD's words with its id and where it is; then `next:`; then, in GitHub
 # manual, what next-page.sh prints as text, and nothing of it when that fails. With no sort every item is `not sorted yet` and nothing
 # is said to be the owner's, or not; an empty list says nothing is yours now. Env: CHECKS.
+# selftest-reads: its fixture alone — copies checks/'s scripts into its scratch folder
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

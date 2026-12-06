@@ -13,6 +13,7 @@
 # then the refresh); in GitHub auto it opens the
 # run's stage in place of the call's, writes run: active and the session, and starts the watcher, which the case stops after its last
 # end and in its clean-up (FP-P2 CASE-1). Env: CHECKS.
+# selftest-reads: the whole tree — every script of checks/
 set -eu
 unset VID_CALLER CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d)

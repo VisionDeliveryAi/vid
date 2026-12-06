@@ -2,6 +2,7 @@
 # Purpose: selftest case — no plan page is published (FB-5 A1, S4; it was GM-2 T12's private page). `next-move.sh shell` takes the
 # re-plan page alone: plan.html is refused, and nothing is written beside it, while REPLAN-PAGE.html's shell is made as before, with no
 # outside address. No skill writes, shells or publishes plan.html. Reads skills/ where they are. Env: CHECKS.
+# selftest-reads: the whole tree — every file of skills/
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "manual-plan-page-published: $*" >&2; cat "$T/o" >&2 2>/dev/null; exit 1; }

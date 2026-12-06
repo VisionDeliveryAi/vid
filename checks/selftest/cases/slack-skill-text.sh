@@ -8,6 +8,7 @@
 # the owner's word, never posting it again. vid-read keeps "Never post to Slack" and names vid-slack as the one that posts; vid-next's
 # last paragraph names vid-slack's send; vid-help lists `/vid:vid-slack`; no other skill runs `slack.sh send`. Reads skills/: skipped in
 # a project's layout. Env: CHECKS.
+# selftest-reads: the whole tree — every skill
 set -eu
 S=$CHECKS/../skills; [ -d "$S/vid-help" ] || { echo 'slack-skill-text: no skills/ beside checks/ (a project layout)'; exit 77; }
 fail() { echo "slack-skill-text: $*" >&2; exit 1; }

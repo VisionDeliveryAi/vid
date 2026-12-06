@@ -6,6 +6,7 @@
 # project prints `refresh: current`, exit 0; on a stale one it prints the stale paths, exits 5 and leaves checks/, the index and
 # HEAD as they were; a project whose HEAD matches the plugin but whose working tree holds an older file is stale to both forms,
 # and the refresh, its yes given to the listed edit, leaves that file as the plugin's. Env: CHECKS.
+# selftest-reads: its fixture alone — reads checks/ to compare what refresh copied into its scratch project
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

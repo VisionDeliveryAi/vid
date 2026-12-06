@@ -294,9 +294,10 @@ export type VidParts = {
   replans: { at: string; what: string; why: string }[]
   stages: { n: number; name: string; candidate: number; md: string; path: string }[]
   completion: { md: string; outcome: string; path: string } | null
-  // the DevAgents registered with the project, in the registry's order: each one's own console file as its watch wrote it (format 1),
-  // null when none has reached ViD, with why
-  devagents: { name: string; file: Console | null; why: string }[]
+  // the DevAgents registered with the project, in the registry's order: each one's view as ViD last read it from GitHub (the DevAgent
+  // console's own file, format 1), null with why when there is none; BL2-1 D3.5: posted, when DevAgent last saved its notes on GitHub (the
+  // view's notes.saved), and read, when ViD last read GitHub for the views, each empty when none
+  devagents: { name: string; file: Console | null; why: string; posted: string; read: string }[]
 }
 
 declare module 'claude-code' {

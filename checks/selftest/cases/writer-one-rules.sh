@@ -3,6 +3,7 @@
 # auto too, with issue-form: set, an uncommitted change to the form shuts it, naming the form (TW's toy). In writer.sh no
 # GitHub-manual-only subcommand stays (mowed, followups, qat), and each place where GitHub manual still differs names its ruling (a GM
 # M<n>, GM-2 T<n>, GM-3 U<n> or GM-4 item) on its line, the line above, or the comment lines just above it. Env: CHECKS.
+# selftest-reads: the whole tree — writer.sh, every line
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

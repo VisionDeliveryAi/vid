@@ -5,6 +5,7 @@
 # rules stand once, in its passes/reader.md, which the refuter's brief names and does not copy; neither pass, nor any skill, holds a
 # second copy. vid-plan and vid-replan (both modes) invoke it and hold no spawn of it; vid-run and vid-next name neither pass. Reads
 # skills/: skipped in a project's layout. Env: CHECKS.
+# selftest-reads: the whole tree — every skill's text
 set -eu
 S=$CHECKS/../skills; [ -d "$S/vid-plan" ] || { echo 'placement-review-skill: no skills/ beside checks/ (a project layout)'; exit 77; }
 fail() { echo "placement-review-skill: $*" >&2; exit 1; }

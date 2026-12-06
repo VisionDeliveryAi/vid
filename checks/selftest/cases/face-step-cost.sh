@@ -6,6 +6,7 @@
 # after tool_input still marks a helper's step (the session's run file left as it was), while text in the Write's
 # content that reads like an agent_id never does (the session's last step moves). Gated on the plugin's hooks/; the
 # clock needs python3 or perl. Env: CHECKS.
+# selftest-reads: its fixture alone — copies hooks/'s scripts into its scratch plugin
 set -eu
 unset GIT_INDEX_FILE GIT_DIR
 HD=$CHECKS/../hooks

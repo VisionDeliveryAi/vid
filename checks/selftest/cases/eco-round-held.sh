@@ -9,6 +9,7 @@
 # repository's, and the signature holds the hub's main. A quiet wait's tick makes one GET on the hub, its main, and no other call
 # on it; a hub merge (G-1 met) ends the wait `new` with one GET; the step then prints `hub-changed <main>`, the refusal key
 # changes (lib.sh rkey, the seen main in it), and next publishes S02. Made-up data only; nothing reaches the network. Env: CHECKS.
+# selftest-reads: its fixture alone — copies checks/ into its scratch folder
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

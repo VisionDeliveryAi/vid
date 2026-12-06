@@ -8,6 +8,7 @@
 # (d) vid-init's step 6 sets it (skipped with no skills beside); (e) state-save of records holding a deep path, which
 # its tree must hold (the save's add was never checked, so a refused one dropped records without a word);
 # (f) state-restore into an existing project whose saved commit adds a deep path. Env: CHECKS.
+# selftest-reads: the whole tree — every path and every script of checks/
 set -eu
 unset VID_CALLER CLAUDE_CODE_SESSION_ID GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE VID_TEST_PATHMAX 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

@@ -8,6 +8,7 @@
 # round.sh read, and so does next.sh read: its source names no round-read call of its own, and its read is round.sh read's,
 # line for line; no script but github.sh and round.sh calls round-read, and none but round.sh writes .vid/round/read. In GitHub auto round.sh read is the round read alone, as the round reads it: no ticket, body or sub-issue line,
 # and no issue view or sub-issue call. Env: CHECKS.
+# selftest-reads: the whole tree — every script of checks/
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

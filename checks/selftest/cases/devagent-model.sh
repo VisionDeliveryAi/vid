@@ -5,6 +5,7 @@
 # under it is stopped by its pid. 0.26.10.28.8 (R6): check refuses a model: no first message can show (a short name, no claude- prefix), naming
 # MODEL0's form; at the loop's first dev manager on another model, one halt whose words, in dm-report.txt and the stopped report, name both
 # models and the line to write, and no second agent. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the whole tree — every file of devagent/, for the default model's name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 RT=$(cd "$CHECKS/.." && pwd -P); DM=$RT/devagent/dev-manager/dm.sh

@@ -50,7 +50,7 @@ Every command here is one of DevAgent's own, run on DevAgent's script in the plu
 
 8. `sh "${CLAUDE_PLUGIN_ROOT}/devagent/dev-manager/dm.sh" check <the start>`. Show what it printed. On `missing:` lines, say each in plain words and stop. A `waiting:` line is no stop: say it once. On `ready`, once: `sh "${CLAUDE_PLUGIN_ROOT}/devagent/dev-manager/dm.sh" here <the start>`. It sets the work folder up, and shows when it gave the folder a compaction point: say that line once. It prints a `DM_WORK=…` line: put that line before every later command of DevAgent's that this conversation runs, the dev manager file's included.
 9. **Each pass:** read `${CLAUDE_PLUGIN_ROOT}/devagent/agents/dev-manager.md` whole, afresh, as a fresh dev manager would, and do one pass as it says, from its `sh "${CLAUDE_PLUGIN_ROOT}/devagent/dev-manager/dm.sh" next`. What it says a dev manager writes (job notes, records, comments, the report) this conversation writes.
-10. **Each agent it starts:** `sh "${CLAUDE_PLUGIN_ROOT}/devagent/dev-manager/dm.sh" start <role> <job note> <clone>` starts nothing. It prints the agent's id, the prompt, the model, the limits and the hand-back path.
+10. **Each agent it starts:** `sh "${CLAUDE_PLUGIN_ROOT}/devagent/dev-manager/dm.sh" start <role> <job note> <clone>` starts nothing. It prints the agent's id, the prompt, the model, the limits and the hand-back path, and saves DevAgent's notes, so GitHub shows the agent working before it ends.
    - Run that prompt as a fresh helper, on that model, in the foreground, and wait for it to end. Past the limits it printed, stop it.
    - Write the helper's final message, whole, to the hand-back path; a helper stopped, or ended with no final message, leaves it empty.
    - Then `sh "${CLAUDE_PLUGIN_ROOT}/devagent/dev-manager/dm.sh" done <id> <the seconds it ran>`, and go on as the dev manager file says: the hand-back, a line in the record, then `sh "${CLAUDE_PLUGIN_ROOT}/devagent/dev-manager/dm.sh" take <id>`.
@@ -61,6 +61,8 @@ Every command here is one of DevAgent's own, run on DevAgent's script in the plu
    - **`stop <why>`:** say it word for word, run `sh "${CLAUDE_PLUGIN_ROOT}/devagent/dev-manager/dm.sh" stopped "<why>"`, show what it printed, and say that DevAgent is stopped.
    - **`end <why>`:** say it word for word, and say that DevAgent ends here: the registry no longer holds this name, it has signed off, or this project starts its DevAgents by name. Run nothing more.
 12. On the user's word "stop", or "stop DevAgent": let a helper that runs hand back and run `done` for it, end the pass as the dev manager file ends one, run `sh "${CLAUDE_PLUGIN_ROOT}/devagent/dev-manager/dm.sh" stopped "the user's stop"`, show what it printed, and say that DevAgent is stopped until `/vid:vid-devagent` is typed again in this folder. Any other message: answer it in one line, then go on.
+
+**What DevAgent posts, and when** (BL2-1 D1). Beside its records, DevAgent's notes branch holds what only this machine knows: `live.txt`, whether it is working, waiting or stopped and since when, the agents alive now and the test runs going now (nothing going once stopped); and `runs.txt`, a line for each test run that ended, with its minutes. With `agents: conversation`, every `next`, `start`, `mark`, `done`, `take` and `stopped`, and each test run's start and end, work them out and save the notes when they changed; with `agents: command`, the loop does so at every tick. Nothing here is written by hand.
 
 ## Never
 

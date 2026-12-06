@@ -9,6 +9,7 @@
 # note's agent-time-limit is stopped by its pid at wait and at the loop's tick, its line marked time-limit; `used` gives the seconds and turns; a note holding the
 # dollar keys is refused by start and loop, naming the new keys; no file of devagent/ names usd, spend-limit, agent-budget, dm.sh spend or --max-budget.
 # Skips where devagent/ is absent. Env: CHECKS.
+# selftest-reads: the whole tree — every file of devagent/, for the dev side's spend words
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 DM=$CHECKS/../devagent/dev-manager/dm.sh; FC_MODEL0=$(sed -n 's/^MODEL0=\([^ ]*\).*/\1/p' "$DM"); export FC_MODEL0   # dm.sh's default model (R4)

@@ -1,7 +1,8 @@
 #!/bin/sh
 # Purpose: selftest case — the landing's three design guards (BL-B3 R8), checks/land.sh on land-design's toy (the writer's toy in GitHub
 # auto and the fake gh, a ratified design of two canvases `S01 Save a search.dc.html` and `S02 New jobs.dc.html`, the real pre-commit
-# hook and lawfiles with the courts stood in for). (c) A draft of one canvas alone (no spec file changed) is made, and design/ put back as
+# hook and lawfiles with the courts stood in for; C00's row and its components canvas, so the design joins clean). A `/vid fix: …` draft
+# deleting a canvas is refused, nothing made (a design file is removed only by a full design round). (c) A draft of one canvas alone (no spec file changed) is made, and design/ put back as
 # HEAD holds it. (a) Its landing is refused while design/ holds a change the draft does not carry — a changed tracked canvas, then
 # separately an untracked file: exit 1, the refusal naming the file, HEAD unchanged, no .vid/landing, the extra change still in the tree;
 # with design/ clean again it lands as one law commit holding that canvas alone. (b) A draft replacing S02 and adding a canvas S03, its
@@ -19,11 +20,12 @@ fail() { echo "land-design-guards: $*" >&2; sed 's/^/    /' "$T/out" >&2 2>/dev/
 tw_toy "$T/toy"; tw_skel || fail "the skeleton round failed: $(cat "$T/werr" "$T/sk" 2>/dev/null | tail -n 3)"
 LIVE=$(pwd -P)
 # the ratified design, committed before the hook is on
-printf '# JobDigest — DESIGN BRIEF\ngrammar: 0.9.2\n\n```vid-design-manifest\nS01 | form | REQ-001 | pins: the search field, the save button\nS02 | listed | REQ-001 | pins: the new jobs, newest first\n```\n\nThe rest of the brief.\n' > DESIGN-BRIEF.md
+printf '# JobDigest — DESIGN BRIEF\ngrammar: 0.9.2\n\n```vid-design-manifest\nS01 | form | REQ-001 | pins: the search field, the save button\nS02 | listed | REQ-001 | pins: the new jobs, newest first\nC00 | buttons | REQ-001 | pins: the save button\n```\n\nThe rest of the brief.\n' > DESIGN-BRIEF.md
 mkdir -p design/screens
 printf '<!doctype html>\n<html><head><link rel="stylesheet" href="tokens.css"></head><body>\n<!-- @screen S01 state=form reqs=REQ-001 -->\n<section data-element="search-form">the search field, the save button</section>\n</body></html>\n' > "$S1"
 printf '<!doctype html>\n<html><head><link rel="stylesheet" href="tokens.css"></head><body>\n<!-- @screen S02 state=listed reqs=REQ-001 -->\n<section data-element="new-jobs">the new jobs, newest first</section>\n</body></html>\n' > "$S2"
-printf '{\n  "layout": "per-screen",\n  "files": ["S01 Save a search.dc.html", "S02 New jobs.dc.html"],\n  "components": {}\n}\n' > design/screens/index.json
+printf '{\n  "layout": "per-screen",\n  "files": ["S01 Save a search.dc.html", "S02 New jobs.dc.html", "C00 Components.dc.html"],\n  "components": {}\n}\n' > design/screens/index.json
+printf '<!doctype html>\n<html><head><link rel="stylesheet" href="tokens.css"></head><body>\n<!-- @screen C00 state=buttons reqs=REQ-001 -->\n<section data-element="buttons">the save button</section>\n</body></html>\n' > 'design/screens/C00 Components.dc.html'
 printf ':root { --ink: #222; }\n' > design/screens/tokens.css
 g add -A && g commit -qm 'the ratified design' || fail 'the design could not be committed'
 # the real commit check and the real lawfiles, the courts stood in for
@@ -34,6 +36,12 @@ cp "$CHECKS/hooks/pre-commit" checks/hooks/pre-commit; cp "$CHECKS/labels.sh" ch
 printf '.ran/\n' >> .gitignore; g add -A && g commit -qm 'the commit check and its stand-in courts' || fail 'the hook could not be committed'
 git config core.hooksPath checks/hooks
 printf 'none\n' > "$T/rv"
+# a /vid fix draft deleting a canvas: refused, nothing made
+B=$(git rev-parse HEAD); rm "$S2"
+RC=0; sh "$LS" draft --review "$T/rv" --why '/vid fix: S02 removed' > "$T/out" 2>&1 || RC=$?
+[ "$RC" = 1 ] && grep -q 'a design file is removed only by a full design round' "$T/out" || fail "a /vid fix draft deleting a design file was not refused ($RC)"
+[ ! -d .vid/decide/drafts/1 ] && [ "$(git rev-parse HEAD)" = "$B" ] || fail 'the refused deletion made a draft or a commit'
+git checkout -q HEAD -- "$S2"
 # (c) a draft of one canvas alone: made, design/ put back as HEAD holds it
 B=$(git rev-parse HEAD); sed 's/the search field, the save button/the search field and its hint, the save button/' "$S1" > "$T/s1" && cp "$T/s1" "$S1"
 RC=0; sh "$LS" draft --review "$T/rv" --why '/vid fix: S01 form drawn again' > "$T/out" 2>&1 || RC=$?
@@ -63,6 +71,7 @@ RC=0; sh "$LS" 1 --words 'Yes, land S01' > "$T/out" 2>&1 || RC=$?
 # (b) recover after a landing stopped at its law commit, the draft replacing S02 and adding S03
 sed 's/newest first/newest first, each once/' "$S2" > "$T/s2" && cp "$T/s2" "$S2"
 printf '<!doctype html>\n<html><head><link rel="stylesheet" href="tokens.css"></head><body>\n<!-- @screen S03 state=done reqs=REQ-002 -->\n<section data-element="unsubscribed">no more digests</section>\n</body></html>\n' > "$S3"
+awk '/^```$/ && m { print "S03 | done | REQ-002 | pins: no more digests"; m = 0 } /^```vid-design-manifest/ { m = 1 } { print }' DESIGN-BRIEF.md > "$T/db" && cp "$T/db" DESIGN-BRIEF.md
 RC=0; sh "$LS" draft --review "$T/rv" --why '/vid fix: S02 each once, S03 new' > "$T/out" 2>&1 || RC=$?
 [ "$RC" = 0 ] && grep -qx 'draft 2' "$T/out" || fail "the draft of S02 and S03 was refused ($RC)"
 B2=$(git rev-parse HEAD)

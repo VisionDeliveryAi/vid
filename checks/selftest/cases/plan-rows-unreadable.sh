@@ -9,6 +9,7 @@
 # develop toy (fixtures/stages.sh): metrics.sh stage-close --record with the report's read failing refuses and writes no tag, no event and
 # no report; a stage-0 close, whose report asks no read below stage 0, still closes (the control). The text check: no read of either
 # command under checks/ turns its failure into an empty list. Env: CHECKS.
+# selftest-reads: the whole tree — a copy of every script of checks/, run as the plugin's own
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

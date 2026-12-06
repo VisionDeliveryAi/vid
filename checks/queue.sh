@@ -1095,6 +1095,7 @@ cmd_seed() { for a in "$@"; do [ "$a" != --by ] || die "the seed of staging is t
 cmd_control() { v=${1:-}; shift; case $v in pause) w='stopped owner asked to pause' ;; continue) w=active ;; hold) cmd_hold "$@"; return 0 ;; seed) cmd_seed "$@"; return 0 ;; *) die 'control pause|continue|hold|seed' ;; esac
   # v0.26.10.26.5 (R3): continue ends the hold once its stage has closed, whatever run: says, with the count of merges staging runs past the
   # held stage's newest closed candidate that no production deploy covers
+  # BL2-1 §11: closed once (any stage-closed line), not close-end.sh's newest candidate, as connect.sh's hold: the hold was reached at the first close
   hn=$(sed -n 's/^held-after:[[:space:]]*//p' "$RS" | head -n 1); if [ "$v" = continue ] && [ -n "$hn" ] && grep -q "^stage-closed $hn " "$HAND" 2>/dev/null; then
     cc=$(sed -n "s/^stage-closed $hn | stand-in: RM at \([0-9a-f]*\) .*/\1/p" "$HAND" | tail -n 1); dc=''; for f in $(ls -t "$D"/stage/*/*/d1/passed 2>/dev/null); do dc=$(sed -n "s/^commit$TAB//p" "${f%/passed}/ask"); [ -n "$dc" ] && break; done
     n=0; [ -z "$cc" ] || [ -z "$dc" ] || n=$(git --git-dir=.vid/code rev-list --count --first-parent "$cc..$dc" 2>/dev/null || echo 0)

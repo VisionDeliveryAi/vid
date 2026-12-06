@@ -5,6 +5,7 @@
 # blobs are those of 00109a8 and aa6e610, proved by id with no history; selftest/shipped lists each devagent-*.sh case and no case of
 # the old name; the nine headings of the dev side name DevAgent. The old name is built from two pieces, so no line here matches it.
 # Skips where devagent/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the whole tree — every path of the plugin, for the old name
 set -eu
 R=$(cd "$CHECKS/.." && pwd -P); [ -d "$R/devagent" ] || { echo 'needs devagent/'; exit 77; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

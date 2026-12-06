@@ -6,6 +6,7 @@
 # they, preload `vid:vid-build` (skills:) and run in their own worktree (isolation: worktree); every file sets model
 # inherit and effort high; and the preloaded skill exists. v0.9.8 (R1): test-author preloads vid:vid-test-writing,
 # the craft, and runs in the run's checkout. Plugin repository only (a project has no agents/ of ViD's). Env: CHECKS.
+# selftest-reads: the whole tree — the files of agents/
 set -eu
 A="$CHECKS/../agents"
 [ -d "$CHECKS/../skills/vid-build" ] || { echo 'needs skills/vid-build/'; exit 77; }

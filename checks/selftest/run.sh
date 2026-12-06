@@ -7,7 +7,13 @@
 # every case. In a project, a law-change commit runs only the project's own
 # cases (hooks/pre-commit, VID_SELFTEST_UNLISTED=1; v0.26.10.12.1, F-108): the
 # generated extractors add theirs here, one known-bad fixture each. A fixture that passes is a build failure naming the
-# court. Usage: sh checks/selftest/run.sh
+# court. Usage: sh checks/selftest/run.sh [<case> …]
+# BL2-4 (F-58): the step run. With case names (each its path from cases/ without .sh, as a nested case is listed), only those cases run, and with them every case marked, in
+# one line of its own, `# selftest-reads: the whole tree — <what it reads>` (a court that reads every file of a shipped
+# folder or glob, or every line of a shipped script, which no pick by changed files finds), each once, by the same slots,
+# limits, lists, verdicts and summary as a full run; one line before the verdicts says so, `selftest: a step run — <n>
+# named; the courts that read the whole tree run with them: <names>`. A name with no case is refused before anything
+# runs, `selftest: no case <name>`, exit 2. With no names, as before.
 # v0.9.8.1 (R1): a case listed in checks/selftest/flaky — by its path from
 # checks/selftest/, with the date and the reason: flaky, its cause not yet
 # found — that fails in the suite is run once more, alone, after the suite,
@@ -36,6 +42,11 @@
 # runner's INT and TERM also stop each recorded case group. The verdict and summary lines keep their form.
 # 0.26.10.28.4 follow-up: a case that needs more than the default names its own limit in one line of its
 # own text, `# selftest-limit: <n> s` (decide-hold: 2880 s), which replaces VID_SELFTEST_CASE_SECONDS for that case alone.
+# BL2-4 (F-59): the limit counts the machine's fair seconds. Each second of wall time counts as cores / load of it when the
+# 1-minute load is above the cores (read every 5 s: sysctl's vm.loadavg, else /proc/loadavg, else uptime; with no
+# reading, or at a load at or below the cores, a whole second, as before), so the run's own load does not time a case
+# out; whatever the load, a case is stopped once its wall time reaches 4 times its limit, so a hang still ends. The
+# timed-out line keeps its form; the wall seconds go to the times. VID_SELFTEST_LOAD=<number> replaces the reading.
 # serves: both (0.26.10.28.4, M9)
 set -eu
 IFS='
@@ -63,7 +74,7 @@ GIT_CONFIG_GLOBAL=/dev/null; GIT_CONFIG_NOSYSTEM=1; export GIT_CONFIG_GLOBAL GIT
 # and refusal-record's protected-path commit then passed: under VID_ROLE=fix it fails every time, without it it passes.
 # Only this runner's own are kept.
 for _v in $(env | sed -n 's/^\(VID_[A-Za-z0-9_]*\)=.*/\1/p'); do
-  case "$_v" in VID_SELFTEST_UNLISTED|VID_SELFTEST_WORKERS|VID_SELFTEST_CASE_SECONDS|VID_SELFTEST_TIMES) ;; *) unset "$_v" ;; esac
+  case "$_v" in VID_SELFTEST_UNLISTED|VID_SELFTEST_WORKERS|VID_SELFTEST_CASE_SECONDS|VID_SELFTEST_TIMES|VID_SELFTEST_LOAD) ;; *) unset "$_v" ;; esac
 done
 # selftest-parallel: nor one host lease folder for all — test.sh's is under XDG_RUNTIME_DIR, else TMPDIR, and each case
 # has its own TMPDIR (below); a case that needs XDG_RUNTIME_DIR sets its own.
@@ -74,11 +85,15 @@ case "$J" in ''|*[!0-9]*|0) J=1 ;; esac
 if [ "$J" -gt 1 ] && ! echo 1 | xargs -n 1 -P 2 true >/dev/null 2>&1; then J=1; fi
 LIM=${VID_SELFTEST_CASE_SECONDS:-900}; case "$LIM" in ''|*[!0-9]*|0) LIM=900 ;; esac
 TIMES=${VID_SELFTEST_TIMES:-}
-unset VID_SELFTEST_CASE_SECONDS VID_SELFTEST_TIMES
+# BL2-4 (F-59): the machine's cores and a load set in place of the reading, for the sleepers
+NC=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1); case "$NC" in ''|*[!0-9]*|0) NC=1 ;; esac
+LOADSET=${VID_SELFTEST_LOAD:-}; case "$LOADSET" in *[!0-9.]*) LOADSET='' ;; esac
+unset VID_SELFTEST_CASE_SECONDS VID_SELFTEST_TIMES VID_SELFTEST_LOAD
 
 SELF=$(cd "$(dirname "$0")" && pwd)
 CHECKS=$(cd "$SELF/.." && pwd)
 export CHECKS
+for _n in "$@"; do [ -f "$SELF/cases/$_n.sh" ] || { echo "selftest: no case $_n" >&2; exit 2; }; done
 
 W=$(mktemp -d)
 # stopall: each recorded case group — TERM, then KILL — since a case in a session of its own no longer gets the
@@ -106,7 +121,7 @@ done
 if command -v perl >/dev/null 2>&1; then SSM=perl
 elif command -v setsid >/dev/null 2>&1; then SSM=setsid
 else echo "selftest: no setsid or perl — a timed-out case's children may outlive it"; fi
-export LIM SSM
+export LIM SSM NC LOADSET
 # wrap.sh <pid file> <command…>: writes its own pid, then becomes the case, so the pid is the case's and, under
 # setsid or perl, its session's and process group's
 printf '#!/bin/sh\necho $$ > "$1"; shift; exec "$@"\n' > "$W/wrap.sh"
@@ -146,10 +161,17 @@ fi
 echo $(( $(date +%s) - s0 )) > "$2/$3.sec"; echo "$rc" > "$2/$3.rc"; rm -f "$2/$3.pid"; rm -rf "$2/$3.tmp" 2>/dev/null; exit 0
 ONE_SH
 # sleeper.sh <scratch> <index> <one.sh's pid>: once a second, until the case's .end: when one.sh is gone (killed) or the
-# scratch folder is (the runner ended), the case's group stopped at once; when the limit passes, .to, TERM, then KILL
+# scratch folder is (the runner ended), the case's group stopped at once; when the limit passes in fair seconds (f, in
+# hundredths, each wall second since the last tick adding its share s), or the wall time since the sleeper's start reaches
+# 4 times it, .to, TERM, then KILL. The machine's load is read beside the loop (a set load at once), so a slow or blocked
+# reading never holds a case past that time; the seconds before the first reading is in count at its share once it is
 cat > "$W/sleeper.sh" <<'SLEEPER_SH'
 #!/bin/sh
-d=$1; i=$2; op=$3; c=''; n=0
+d=$1; i=$2; op=$3; c=''; n=0; f=0; s=''; t0=$(date +%s); tl=$t0; RP=''
+trap '[ -z "$RP" ] || kill "$RP" 2>/dev/null' EXIT
+# share: the hundredths of a second of the limit one wall second counts for, cores / load above the cores, else 100
+share() { l=$LOADSET; [ -n "$l" ] || l=$(sysctl -n vm.loadavg 2>/dev/null) || l=$(cat /proc/loadavg 2>/dev/null) || l=$(uptime 2>/dev/null | sed -n 's/.*load averages*: *//p') || l=''
+  printf '%s\n' "$l" | awk -F'[ ,{}]+' -v c="$NC" '{ for (k = 1; k <= NF; k++) if ($k ~ /^[0-9]+([.][0-9]+)?$/) { l = $k; break } } END { if (l == "" || l + 0 <= c) print 100; else { v = int(100 * c / l); print (v < 1 ? 1 : v) } }'; }
 k() { [ -n "$c" ] || return 0; if [ "$SSM" = none ]; then kill "-$1" "$c" 2>/dev/null; else kill "-$1" "-$c" 2>/dev/null; fi; }
 while :; do
   [ -n "$c" ] || c=$(cat "$d/$i.pid" 2>/dev/null)
@@ -158,7 +180,12 @@ while :; do
     # one.sh may have died between the case's session and its pid's write: the pid is waited for a few seconds
     w=0; while [ -z "$c" ] && [ "$w" -lt 3 ] && [ -d "$d" ]; do sleep 1; w=$((w + 1)); c=$(cat "$d/$i.pid" 2>/dev/null); done
     k TERM; sleep 1; k KILL; exit 0; fi
-  [ "$n" -lt "$LIM" ] || break
+  if [ -n "$LOADSET" ]; then [ -n "$s" ] || s=$(share)
+  else [ ! -s "$d/$i.sv" ] || s=$(cat "$d/$i.sv" 2>/dev/null || echo "$s"); fi
+  tn=$(date +%s); [ -z "$s" ] || { f=$((f + (tn - tl) * s)); tl=$tn; }
+  [ "$f" -lt $((LIM * 100)) ] && [ $((tn - t0)) -lt $((LIM * 4)) ] || break
+  if [ -z "$LOADSET" ]; then
+    if [ $((n % 5)) -eq 0 ] && { [ -z "$RP" ] || ! kill -0 "$RP" 2>/dev/null; }; then ( v=$(share); echo "$v" > "$d/$i.sv.t" && mv "$d/$i.sv.t" "$d/$i.sv" ) < /dev/null > /dev/null 2>&1 & RP=$!; fi; fi
   sleep 1; n=$((n + 1))
 done
 echo "$LIM" > "$d/$i.to"; k TERM
@@ -175,9 +202,18 @@ RAN=0
 # VID_SELFTEST_UNLISTED=1 (the pre-commit hook in a project): only the cases
 # checks/selftest/shipped does not list — a project's generated cases — run.
 UNL=${VID_SELFTEST_UNLISTED:-}
+# BL2-4 (F-58): a step run's cases, the named and the marked, and its line
+: > "$W/named"; : > "$W/whole"
+if [ $# -gt 0 ]; then
+  printf '%s\n' "$@" > "$W/named"
+  { find "$SELF/cases" -type f -name '*.sh' -exec grep -l '^# selftest-reads: the whole tree' {} + 2>/dev/null || :; } | awk -v p="$SELF/cases/" 'index($0, p) == 1 { s = substr($0, length(p) + 1); sub(/\.sh$/, "", s); print s }' | sort > "$W/whole"
+  _w=$({ grep -vxF -f "$W/named" "$W/whole" || :; } | paste -sd ' ' -)
+  echo "selftest: a step run — $# named; the courts that read the whole tree run with them: ${_w:-none}"
+fi
 for c in $(find "$SELF/cases" -type f -name '*.sh' 2>/dev/null | sort); do
   name=${c##*/}; name=${name%.sh}
-  if [ -n "$UNL" ] && [ -f "$SELF/shipped" ] && grep -qxF "$name.sh" "$SELF/shipped"; then continue; fi
+  if [ $# -gt 0 ]; then _rel=${c#"$SELF/cases/"}; _rel=${_rel%.sh}; grep -qxF "$_rel" "$W/named" || grep -qxF "$_rel" "$W/whole" || continue
+  elif [ -n "$UNL" ] && [ -f "$SELF/shipped" ] && grep -qxF "$name.sh" "$SELF/shipped"; then continue; fi
   RAN=$((RAN + 1)); p=${c#"$SELF"/}; printf '%s\n' "$p" >> "$W/list"
   if [ "$J" -gt 1 ] && ! grep -qxF "$p" "$W/serial"; then echo "$RAN" >> "$W/par"; else echo "$RAN" >> "$W/ser"; fi
 done

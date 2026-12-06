@@ -8,6 +8,7 @@
 # `deploy: local` alone and takes `seed: production` for a hosted staging. The test author saves the real answers in captures/ and builds
 # on them; setup.md lists the record's new lines; the README says the deploys go to the chosen host; the example job note documents
 # `deploy: local`. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the whole tree — every file of devagent/
 set -eu
 R=$(cd "$CHECKS/.." && pwd -P); [ -d "$R/devagent" ] || { echo 'needs devagent/'; exit 77; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

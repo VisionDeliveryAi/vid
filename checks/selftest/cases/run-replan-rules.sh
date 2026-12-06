@@ -5,6 +5,7 @@
 # pull-forward the owner must see is asked as a door draft while the run goes on, never waited on; and no skill sends
 # the owner to a bare /vid replan (GM-4 F14 makes /vid:vid-replan a command again: its full name is allowed).
 # Skips where skills/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the whole tree — every file of skills/
 set -eu
 R=$CHECKS/..
 [ -d "$R/skills/vid-run" ] || { echo 'needs skills/'; exit 77; }

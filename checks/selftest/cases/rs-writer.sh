@@ -3,6 +3,7 @@
 # moment inside its change, each get their line in, and none is lost. A change that fails, or prints nothing, writes nothing. A landing rolled back after
 # another writer's update keeps that update: land.sh restores its plan block alone, through the same writer, never the whole record. The ticket side's
 # writers of RUN-STATE.md go through it (round, queue, close, end, land). Env: CHECKS.
+# selftest-reads: the whole tree — the scripts that write RUN-STATE.md, the close-*.sh parts among them, every line
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "rs-writer: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }

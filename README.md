@@ -97,7 +97,7 @@ The three commands in the Install section above.
 An install is checked the way ViD checks anything: the judges prove they
 convict, and one real init completes. Three steps, in order:
 
-1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.2.0**.
+1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.3.0**.
 2. **Court self-test.** Ask Claude: *"Run ViD's court self-test suite —
    `checks/selftest/run.sh` under the installed plugin root — and report
    the verdict line."* Expected: every case that ran convicts, `selftest:
@@ -198,12 +198,15 @@ plugin is `vid`, and each verb is one of its skills.
   offers a technical stage 0, a thin working skeleton put on staging for
   real and never released, and asks once whether ViD may set up the test
   site and put each finished stage on it on its own.
-- **vid-design** (`/vid:vid-design`): turns an owner-approved design into the visual half of
-  the spec. It derives the screen-and-state brief from the PRD; you design
-  from it in Claude Design or any tool (one canvas per screen for new
-  projects); what comes back is imported and reconciled screen by screen
-  by a fail-closed court. Product decisions the design embodies are read
-  back into the PRD.
+- **vid-design** (`/vid:vid-design`): turns the design you approve into the visual half of
+  the spec. ViD writes the screen-and-state brief from the PRD; a second
+  conversation, opened with `/vid:vid-design draw`, draws it on a private
+  canvas (one canvas file per screen), and you ask there for changes in
+  words, as many times as you like. On "done" ViD checks the design
+  against the spec screen by screen through a fail-closed court, you rule
+  every disagreement, and the redraws go back and forth without you
+  carrying them. Product decisions the design embodies are read back into
+  the PRD.
 - **vid-develop** (`/vid:vid-develop`): one command; makes the ledger green, end to end, with
   no approvals. The orchestrator writes a plan of steps and changes it
   only with a recorded reason. Builders, fixers and test authors run as

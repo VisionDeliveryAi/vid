@@ -1,5 +1,5 @@
 import type { ConsCard, ConsEntry, ConsFields, Console, Desk, Yes } from './types'
-import { FAMILIES, FAMILY, FLAG_WORDS, KINDS, PRESETS, SIZES, TESTS, andList, askLine, asOf, byDay, carried, checkLine, decidable, decideLine, draftLine, fieldsFor, formLines, hoursOf, markOf, mdBlocks, modulesOf, nextProbe, notesChip, openable, pageOf, prOf, probeLine, probeValue, probeWords, routeOf, spans, tabOf, tabsOf, ticketCards, today } from './consolemodel'
+import { FAMILIES, FAMILY, FLAG_WORDS, KINDS, PRESETS, SIZES, TESTS, andList, askLine, asOf, byDay, carried, checkLine, decidable, decideLine, draftLine, fieldsFor, formLines, hoursOf, markOf, mdBlocks, modulesOf, nextProbe, notesChip, openable, pageOf, prOf, postedLine, probeLine, probeValue, probeWords, routeOf, spans, tabOf, tabsOf, ticketCards, today } from './consolemodel'
 import type { MdBlock } from './consolemodel'
 import type { Blk, Font, Pb, Run, Tok } from './consolesvg'
 import { barSeg, boxed, chain, chipx, col, donel, dot, down, dsec, empty, fade, filterChip, fixed, flow, flRow, font, framed, grid, h4, kv, label, line, mono, nchip, ovl, pbtn, pbtnFont, pill2, pre, preFont, row, rule, sans, sc, stepx, strip, svg, tab, tabFont, table, tagd, tagp, text, tile, wbar, wordsOf } from './consolesvg'
@@ -234,8 +234,9 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
     const das = vid!.devagents
     const pick = das.find(g => g.name === d.da) ?? das.find(g => g.file) ?? das[0]
     const chips = rowOf('da-chips', das.map(g => unit(`da-${g.name}`, pre(`DevAgent ${g.name}`, g === pick), moveFn(x => ({ ...x, da: g.name })))), 1)
-    if (!pick.file) return [chips, P(small(`DevAgent ${pick.name} has sent no console to ViD yet${pick.why ? `: ${pick.why}` : ''}.`, 'muted'), 'da-none')]
-    return [chips, P(rule(W), 'da-rule'), ...devagentView(pick.file, true)]
+    // BL2-1 D3.6: a view is ViD's read of GitHub: the line above it says when DevAgent last posted it there, and when ViD read it
+    if (!pick.file) return [chips, P(small(`No view of DevAgent ${pick.name} yet${pick.why ? `: ${pick.why}` : ''}.`, 'muted'), 'da-none')]
+    return [chips, P(small(postedLine(pick, c.written), 'muted'), 'da-posted'), P(rule(W), 'da-rule'), ...devagentView(pick.file, true)]
   }
   // New for you, the tile on the accent tint that opens Today
   function newTile(): unknown {

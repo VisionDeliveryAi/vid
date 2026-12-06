@@ -4,6 +4,7 @@
 # the line away at once and the list is written again. `queue.sh backlog` asks next-page.sh for no plan there and says no count of a call. The run skill loads
 # vid-sort at its start, invokes it after a step that raised or changed an item, where it waits on the owner and where it stops; the
 # skill is for both modes, and its rules name no mode but where the modes differ. Env: CHECKS.
+# selftest-reads: its fixture alone — copies checks/'s scripts into its scratch folder
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; HOME=$T/home; export HOME; mkdir -p "$HOME"

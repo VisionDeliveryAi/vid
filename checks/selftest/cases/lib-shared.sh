@@ -4,6 +4,7 @@
 # and its hash is plan.sh's. rng writes a range out as the plan reads it, at its width, and leaves an id alone. Each ticket script loads lib.sh from beside
 # itself and defines none of its helpers again (M10's rule 5, the lock and the run record's writer among them); gh_vid's copy of github.sh has lib.sh beside it. land.sh draft --plan, given a fenced file with no
 # heading, keeps its own reader: the draft's plan is the block whole and fence-free. Env: CHECKS.
+# selftest-reads: the whole tree — the close-*.sh parts and the ticket scripts, every line
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/gated-run.sh"

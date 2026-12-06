@@ -4,6 +4,7 @@
 # stands, with those still open, until the last closes; `next:` is the first that stands, and the list is written again once an item closes.
 # A line the last sort put under Changed is said once: after the owner's next call its words are gone, its item still where it was, and
 # so is a line's `new`. Env: CHECKS.
+# selftest-reads: its fixture alone — copies checks/'s scripts into its scratch folder
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

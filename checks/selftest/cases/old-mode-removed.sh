@@ -7,6 +7,7 @@
 # brief.sh, vid-skeleton), untouched by ruling, keep their stale messages. No file but the changelog names the old round
 # fixture, and the README names no case count. Plugin layout checks the tree; a project's checks/ alone checks only
 # checks/. Env: CHECKS.
+# selftest-reads: the whole tree — every file of the plugin
 set -eu
 fail() { echo "old-mode-removed: $*" >&2; exit 1; }
 R=$CHECKS/..; [ -d "$R/skills" ] && [ -d "$R/devagent" ] || R=''

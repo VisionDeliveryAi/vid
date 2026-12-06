@@ -90,6 +90,14 @@ The order:
    page", below), counts only, never a score. Say that nothing is recorded or posted, and that `/vid next implement-replan "<their words>"` applies it as shown,
    their words also their words past each warning and for each finding shown, the two readers' too. Then show the page ("The re-plan page", below).
 
+**The screens the spec moves under** (vid-design §5, "The spec moves, the design is told"): with every proposal, before the owner's
+yes — after `analyse`'s exit 0, and when an `implement-replan` makes its own proposal — run
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/design-follows.sh" --base <the applied version>`, the commit the first line of `.vid/tw/applied` names
+(step 1's `needs spec` line says the team has it): it reads the spec the proposal sends, HEAD's, against the spec the team has. Say
+each of its lines with the proposal, naming its rows, and offer a design delta (vid-design §6) for them; ViD never edits design/ to
+follow the spec. Declined or deferred, it is ViD's own question, `sh checks/queue.sh ask own "<the screens and rows>"`. When it
+prints nothing, say nothing of it.
+
 **The proposal made when the owner says so** (FB-3 C5): with nothing pending that adds a test, no call makes the re-plan's own
 proposal; `/vid next` asks (`proposal due: …`: what it covers and touches, how long it takes), and the owner's yes is
 `implement-replan "<words>"`, which makes it and shows it and applies nothing (after a listing that kept its content, one made again

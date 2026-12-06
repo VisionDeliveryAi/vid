@@ -9,6 +9,7 @@
 # names a step alone, the step's), and nothing else; `--all` every one. Parts hold whole steps, at most 150 placements, a larger step
 # one of its own, and each part says what the steps are the first to set up, a store of no step too (A5's list, stood in for here). In
 # the second round a transition stands for its journey, and a range for each of its tests. Env: CHECKS.
+# selftest-reads: its fixture alone — copies checks/'s scripts into its scratch folder
 set -eu
 unset VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

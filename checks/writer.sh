@@ -96,6 +96,11 @@
 #             <rows,>` for each step owed a follow-up; in GitHub auto, due's lines alone. Read at VID_WRITER_AT when set, so the
 #             analysis sees what the apply will owe at its target, and with VID_WRITER_CLOSED (ticket numbers, space-separated: those
 #             the call's read shows closed) read as no longer open
+# BL2-2 (R1, R3): the parts kept (lib.sh keep), only beneath a read entry in GitHub manual (next.sh triggers, replan.sh ready); called
+# alone, the writer keeps and reuses nothing. Each selects the events' plan-change and step-start lines, and beside them, the read lines:
+#   prd     prd.sh --effective of PRD.md at the commit read (load): subject that commit; no read line
+#   due     due1, what one open ticket owes and the handovers it makes: the ticket; every line of .vid/round/read naming it (prn, mgd)
+#   owed    owed_, the steps owed a ticket (due's step loop): the plan; no read line (in GitHub manual it reads none)
 # Usage: sh checks/writer.sh gate | write skeleton|step <S>|fix <row>|reached|amend <n> [--cause "<line>"]|note <n> | topup <added> <tests> | check <file> | parts <f> <n> <dir> | due [--why] | pending | fresh <file> [<n>] | where <n> | cause <n> | handovers [<n>…] | name <step> <D-id,…> | inputs <step> [--hash] | ptr
 # serves: tickets (0.26.10.28.4, M9)
 set -eu
@@ -177,7 +182,7 @@ load() {
   git show "$AT:INVENTORY.md" > "$T/invf" 2>/dev/null || die "no INVENTORY.md at $AN"
   sed -n '/^```vid-inventory/,/^```$/p' "$T/invf" | sed '1d;$d' > "$T/inv"
   git show "$AT:PRD.md" > "$T/prd" 2>/dev/null || die "no PRD.md at $AN"
-  sh "$HERE/prd.sh" --effective "$T/prd" > "$T/eff" 2>/dev/null || die "prd.sh --effective failed on PRD.md at $AN"
+  keep prd "$AT" '' sh "$HERE/prd.sh" --effective "$T/prd" > "$T/eff" 2>/dev/null || die "prd.sh --effective failed on PRD.md at $AN"
   ! grep -q '^### REQ-' "$T/eff" || die 'a legacy PRD (### REQ- blocks): ticket mode reads the enriched form'
   { git show "$AT:DECISIONS.md" 2>/dev/null || true; } | grep -E '^- \*\*D-[0-9]+\*\*' > "$T/dec" || true
   { git show "$AT:ARCHITECTURE.md" 2>/dev/null || true; } > "$T/arch"
@@ -825,10 +830,12 @@ prn() { [ -f .vid/round/read ] || return 0; awk -F'\t' -v n="$1" '($1 == "open" 
 # of .vid/tw/applied.log set at or before it, else its first line, else the applied commit (a ticket taken over before phase 3 too);
 # never the code repository's main (base=)
 ownc() { awk -F'\t' -v t="$1" 'NF >= 2 { if (f == "") f = $1; if ($2 <= t) c = $1 } END { print (c != "" ? c : f) }' .vid/tw/applied.log 2>/dev/null | grep . || applied; }
-# mimp <commit>: $T/mi.<commit>, `<reset|reached>\t<row>` a line, as inventory.sh impact sorts the rows between that commit and AT
+# mimp <commit>: $T/mi.<commit>, `<reset|reached>\t<row>` a line, as inventory.sh impact sorts the rows between that commit and AT;
+# the design's after AT's design/, less the files deleted between the two (a deleted canvas's markers count nothing)
 mimp() { [ ! -f "$T/mi.$1" ] || return 0
-  [ -f "$T/atinv" ] || { git show "$AT:INVENTORY.md" > "$T/atinv" 2>/dev/null || : > "$T/atinv"; git show "$AT:PRD.md" > "$T/atprd" 2>/dev/null || : > "$T/atprd"; }
-  sh "$HERE/inventory.sh" impact --tickets --detail --base "$1" --prd "$T/atprd" --inventory "$T/atinv" > "$T/mi0" 2> "$T/mie" || die "what changed since $1 could not be read (inventory.sh impact): $(tail -n 1 "$T/mie")"
+  [ -f "$T/atinv" ] || { git show "$AT:INVENTORY.md" > "$T/atinv" 2>/dev/null || : > "$T/atinv"; git show "$AT:PRD.md" > "$T/atprd" 2>/dev/null || : > "$T/atprd"; mkdir -p "$T/atd"; { git archive "$AT" design 2>/dev/null | tar -xf - -C "$T/atd"; } 2>/dev/null || :; }
+  { git diff -z --no-renames --name-only --diff-filter=D "$1" "$AT" -- design 2>/dev/null || :; } | tr '\0' '\n' > "$T/mdel"
+  sh "$HERE/inventory.sh" impact --tickets --detail --base "$1" --prd "$T/atprd" --inventory "$T/atinv" --design "$T/atd/design" --deleted "$T/mdel" > "$T/mi0" 2> "$T/mie" || die "what changed since $1 could not be read (inventory.sh impact): $(tail -n 1 "$T/mie")"
   awk -F'\t' '($1 == "reset" || $1 == "reached") && $3 != "transition" { print $1 "\t" $2 }' "$T/mi0" > "$T/mi.$1"; }
 # mowed <n> <its log line>: what open ticket n is owed since its own commit (the applied commit in force at its line's at=), one line
 # each: `<reset|reached> <row>` for each of its rows impact sorts so (a field it does not quote included), `retired <row>` for each
@@ -876,37 +883,36 @@ dueset() { EXP=$(awk '$1 == "export" { v = $2 } END { print v }' "$T/lg"); opn >
   for _n; do grep -qx "$_n" "$T/dso" || continue; echo "$_n" >> "$T/duen"; ( NOTELL=1; amendset "$_n" ) > /dev/null 2>&1 || continue
     fld "$(tk "$_n")" rows | tr , '\n' > "$T/dsr"; grep -vxF -f "$T/dsr" "$T/ids" >> "$T/gain" || :; done
   if [ -s "$T/gain" ]; then for _m in $(cat "$T/dso"); do grep -qx "$_m" "$T/duen" && continue; ! fld "$(tk "$_m")" rows | tr , '\n' | grep -qxF -f "$T/gain" || echo "$_m" >> "$T/duen"; done; fi; DUEL=1; }
-due() {
-  EXP=$(awk '$1 == "export" { v = $2 } END { print v }' "$T/lg"); : > "$T/due"; : > "$T/ho"
-  for n in $(duen); do L=$(tk "$n"); k=$(fld "$L" kind); s=$(fld "$L" step)
-    # GM-3 U4: in GitHub manual a ticket whose tests are all retired stays, amended: never withdrawn for it
-    _ar=''; if manual; then _ar=1; for _r in $(fld "$L" rows | tr , ' '); do [ "$_r" = - ] && continue; ! awk -F'\t' -v r="$_r" '$1 == r { f = 1 } END { exit !f }' "$T/rows" || _ar=''; done
-      [ -n "$(fld "$L" rows | tr -d ',-')$(fld "$L" retired)" ] || _ar=''; fi
-    # once its amendment marks them (no live test left in its rows=), its withdrawal is owed, the owner's move
-    # (GM-2 T6); an apply never posts it
-    if [ -n "$_ar" ] && [ -z "$(fld "$L" rows | tr -d ',-')" ]; then echo "withdraw $n retired=$(fld "$L" retired)"; continue; fi
-    if [ -z "$_ar" ] && { [ "$k" = step ] || [ "$k" = skeleton ]; } && ! awk -F'\t' -v s="$s" '$1 == s { f = 1 } END { exit !f }' "$T/steps"; then wd "$n" "$s"; continue; fi
-    rc=0; if manual; then ( NOTELL=1; amendset "$n" ) > /dev/null 2>&1 || rc=$?; else   # GM-2 T6: what is owed is the rows alone
-      ( amendset "$n"; ticket "$T/re.md" ) > /dev/null 2>&1 || rc=$?; fi
-    # 0.26.10.29.2 (R11): with a pull request naming it, the known-limit fix ticket is told once (`tell <n> limits=`, github.sh tw-tell), not withdrawn
-    if [ "$rc" = 4 ]; then x=$(paste -sd , "$T/ids0"); if prn "$n"; then grep -qx "told $n limits=$x at=.*" "$T/lg" || echo "tell $n limits=$x"; else echo "withdraw $n limits=$x"; fi
-    elif [ "$rc" = 3 ]; then wd "$n" "$s"
-    # GM-2 T5, T6: in GitHub manual an amendment is owed only when the plan's rows differ from the log line's; never a withdrawal for size
-    # GM-3 U4: and when, since its own commit, mowed names a row reset, reached or retired (BL-B1 R4: never for quoted text alone)
-    elif manual; then if [ "$rc" = 0 ] && { [ "$(sort -u "$T/ids")" != "$(fld "$L" rows | tr , '\n' | grep -v '^-*$' | sort -u)" ] || [ -n "$(mowed "$n" "$L")" ]; }; then
-        if fld "$L" rows | tr , '\n' | grep -v '^-*$' | grep -qvxF -f "$T/ids"; then echo "2 amend $n"; printf '%s\ta\t%s\n' "$n" "$(fld "$L" rows | tr , '\n' | grep -v '^-*$' | grep -vxF -f "$T/ids" | paste -sd , -)" >> "$T/ho"; else echo "3 amend $n"; fi; fi
-    # 0.26.10.29.2 (R11): a step or skeleton ticket that lost more than half of the rows it held at its last writing is withdrawn, not
-    # amended, its step kept (`kept=`): its kept rows go out in a new ticket that names it (R3's `- earlier work:`)
-    elif [ "$rc" = 0 ] && { [ "$k" = step ] || [ "$k" = skeleton ]; } && [ "$(fld "$L" rows | tr , '\n' | grep -v '^-*$' | grep -cvxF -f "$T/ids")" -gt "$(($(fld "$L" rows | tr , '\n' | grep -c .) / 2))" ]; then echo "$(wd "$n" "$s") kept=$s"
-    # FP-P3 R3: in GitHub auto an amendment is owed only on a row change (rowchg); any other change to what it quotes owes `note <n>`
-    elif [ "$rc" != 0 ] || rowchg "$n" "$L"; then if [ "$rc" = 0 ] && fld "$L" rows | tr , '\n' | grep -v '^-*$' | grep -qvxF -f "$T/ids"; then echo "2 amend $n"; printf '%s\ta\t%s\n' "$n" "$(fld "$L" rows | tr , '\n' | grep -v '^-*$' | grep -vxF -f "$T/ids" | paste -sd , -)" >> "$T/ho"; else echo "3 amend $n"; fi
-    elif [ "$(fld "$(sed -n 1p "$T/re.meta")" qhash)" != "$(fld "$(tkq "$n")" qhash)" ]; then echo "3 note $n"; fi
-  done > "$T/dt"   # 0.26.10.29.2 (R3): withdrawals, then the amendments of tickets losing rows, then the rest, so each loser's handover is logged before any ticket receiving its rows is written
-  { grep -v '^[23] ' "$T/dt"; sed -n 's/^2 //p' "$T/dt"; sed -n 's/^3 //p' "$T/dt"; } || true
-  # 0.26.10.29.2 (R3): $T/ho, the handovers these lines will make, `<n> TAB w|a TAB <rows>` (a withdrawal's every row, an
-  # amendment's lost rows), for `handovers`: github.sh tw-handovers logs them before any ticket is written, so their order never matters
-  { grep '^withdraw ' "$T/dt" || true; } | grep -v ' limits=\| retired=' | while read -r _w n _x; do printf '%s\tw\t%s\n' "$n" "$(fld "$(tk "$n")" rows)" >> "$T/ho"; done
-  [ -z "${DUEL:-}" ] || return 0   # BL-B1 R6: limited, the named tickets' lines alone
+# due1 <n> (BL2-2 R3): open ticket n's lines of due, and in $T/ho1 the handovers its amendment makes; kept per ticket (lib.sh keep),
+# selecting the read's lines that name it. When its amendment could not be worked out (an exit but 0, 3 or 4) it leaves
+# $T/keep-not, so nothing is kept of it; its lines are as they were
+due1() { n=$1; L=$(tk "$n"); k=$(fld "$L" kind); s=$(fld "$L" step)
+  # GM-3 U4: in GitHub manual a ticket whose tests are all retired stays, amended: never withdrawn for it
+  _ar=''; if manual; then _ar=1; for _r in $(fld "$L" rows | tr , ' '); do [ "$_r" = - ] && continue; ! awk -F'\t' -v r="$_r" '$1 == r { f = 1 } END { exit !f }' "$T/rows" || _ar=''; done
+    [ -n "$(fld "$L" rows | tr -d ',-')$(fld "$L" retired)" ] || _ar=''; fi
+  # once its amendment marks them (no live test left in its rows=), its withdrawal is owed, the owner's move
+  # (GM-2 T6); an apply never posts it
+  if [ -n "$_ar" ] && [ -z "$(fld "$L" rows | tr -d ',-')" ]; then echo "withdraw $n retired=$(fld "$L" retired)"; return 0; fi
+  if [ -z "$_ar" ] && { [ "$k" = step ] || [ "$k" = skeleton ]; } && ! awk -F'\t' -v s="$s" '$1 == s { f = 1 } END { exit !f }' "$T/steps"; then wd "$n" "$s"; return 0; fi
+  rc=0; if manual; then ( NOTELL=1; amendset "$n" ) > /dev/null 2>&1 || rc=$?; else   # GM-2 T6: what is owed is the rows alone
+    ( amendset "$n"; ticket "$T/re.md" ) > /dev/null 2>&1 || rc=$?; fi
+  # 0.26.10.29.2 (R11): with a pull request naming it, the known-limit fix ticket is told once (`tell <n> limits=`, github.sh tw-tell), not withdrawn
+  if [ "$rc" = 4 ]; then x=$(paste -sd , "$T/ids0"); if prn "$n"; then grep -qx "told $n limits=$x at=.*" "$T/lg" || echo "tell $n limits=$x"; else echo "withdraw $n limits=$x"; fi
+  elif [ "$rc" = 3 ]; then wd "$n" "$s"
+  # GM-2 T5, T6: in GitHub manual an amendment is owed only when the plan's rows differ from the log line's; never a withdrawal for size
+  # GM-3 U4: and when, since its own commit, mowed names a row reset, reached or retired (BL-B1 R4: never for quoted text alone)
+  elif manual; then if [ "$rc" = 0 ] && { [ "$(sort -u "$T/ids")" != "$(fld "$L" rows | tr , '\n' | grep -v '^-*$' | sort -u)" ] || [ -n "$(mowed "$n" "$L")" ]; }; then
+      if fld "$L" rows | tr , '\n' | grep -v '^-*$' | grep -qvxF -f "$T/ids"; then echo "2 amend $n"; printf '%s\ta\t%s\n' "$n" "$(fld "$L" rows | tr , '\n' | grep -v '^-*$' | grep -vxF -f "$T/ids" | paste -sd , -)" >> "$T/ho1"; else echo "3 amend $n"; fi; fi
+  # 0.26.10.29.2 (R11): a step or skeleton ticket that lost more than half of the rows it held at its last writing is withdrawn, not
+  # amended, its step kept (`kept=`): its kept rows go out in a new ticket that names it (R3's `- earlier work:`)
+  elif [ "$rc" = 0 ] && { [ "$k" = step ] || [ "$k" = skeleton ]; } && [ "$(fld "$L" rows | tr , '\n' | grep -v '^-*$' | grep -cvxF -f "$T/ids")" -gt "$(($(fld "$L" rows | tr , '\n' | grep -c .) / 2))" ]; then echo "$(wd "$n" "$s") kept=$s"
+  # FP-P3 R3: in GitHub auto an amendment is owed only on a row change (rowchg); any other change to what it quotes owes `note <n>`
+  elif [ "$rc" != 0 ] || rowchg "$n" "$L"; then if [ "$rc" = 0 ] && fld "$L" rows | tr , '\n' | grep -v '^-*$' | grep -qvxF -f "$T/ids"; then echo "2 amend $n"; printf '%s\ta\t%s\n' "$n" "$(fld "$L" rows | tr , '\n' | grep -v '^-*$' | grep -vxF -f "$T/ids" | paste -sd , -)" >> "$T/ho1"; else echo "3 amend $n"; fi
+  elif [ "$(fld "$(sed -n 1p "$T/re.meta")" qhash)" != "$(fld "$(tkq "$n")" qhash)" ]; then echo "3 note $n"; fi
+  case ${rc:-0} in 0|3|4) ;; *) : > "$T/keep-not" ;; esac; }
+# owed_ (BL2-2 R3): the steps owed a ticket, due's step loop; kept for the plan (lib.sh keep). In GitHub manual, where alone keeping
+# is on, it reads no line of the read (mgd, sopen and lnew read it only outside GitHub manual)
+owed_() {
   awk -F'\t' '{ print $1 "\t" $6 }' "$T/steps" | while IFS='	' read -r s kd; do started "$s" || continue
     if ! awk "$KV"' $1 == "published" && kv("step") == s && kv("kind") ~ /^(step|skeleton)$/ { f = 1 } END { exit !f }' s="$s" "$(lgof "$s")"; then
       if [ "$kd" = skeleton ]; then echo 'new skeleton'; else echo "new step $s"; fi
@@ -915,7 +921,16 @@ due() {
     elif [ "$kd" != skeleton ] && ! for n in $(opn); do [ "$(fld "$(tk "$n")" step)" = "$s" ] && echo y; done | grep -q y; then
       if manual; then [ -z "$(mfollow "$s")" ] || echo "new step $s"; continue; fi   # GM-3 U4: exactly the closed tickets' reset or reached rows
       srows "$s" | while IFS= read -r r; do lim "$r" || [ "$(sentin "$r" "$s")" = "$(rhash "$r")" ] || { echo "new step $s"; break; }; done; fi
-  done > "$T/due"
+  done; }
+due() {
+  EXP=$(awk '$1 == "export" { v = $2 } END { print v }' "$T/lg"); : > "$T/due"; : > "$T/ho"
+  for n in $(duen); do : > "$T/ho1"; keep -t "$n" due "$n" ho1 due1 "$n"; cat "$T/ho1" >> "$T/ho"; done > "$T/dt"   # 0.26.10.29.2 (R3): withdrawals, then the amendments of tickets losing rows, then the rest, so each loser's handover is logged before any ticket receiving its rows is written
+  { grep -v '^[23] ' "$T/dt"; sed -n 's/^2 //p' "$T/dt"; sed -n 's/^3 //p' "$T/dt"; } || true
+  # 0.26.10.29.2 (R3): $T/ho, the handovers these lines will make, `<n> TAB w|a TAB <rows>` (a withdrawal's every row, an
+  # amendment's lost rows), for `handovers`: github.sh tw-handovers logs them before any ticket is written, so their order never matters
+  { grep '^withdraw ' "$T/dt" || true; } | grep -v ' limits=\| retired=' | while read -r _w n _x; do printf '%s\tw\t%s\n' "$n" "$(fld "$(tk "$n")" rows)" >> "$T/ho"; done
+  [ -z "${DUEL:-}" ] || return 0   # BL-B1 R6: limited, the named tickets' lines alone
+  keep owed plan '' owed_ > "$T/due"
   listed fix > "$T/lf"; awk -F'\t' -v LF="$T/lf" 'BEGIN { while ((getline l < LF) > 0) D[l] = 1 } $1 == "fix" && !($2 in D) && !s[$2]++ { print $2 "\t" $3 }' "$T/st" | while IFS='	' read -r k rs; do
     for r in $(printf '%s' "$rs" | tr , ' '); do lim "$r" || { echo "new fix $k"; break; }; done; done >> "$T/due"
   cat "$T/due"; grep -q '^new ' "$T/due" || { pendreach; [ -z "$REACH" ]; } || echo 'new reached'; }

@@ -1,21 +1,28 @@
 ---
 name: vid-design
-description: Turn an owner-approved design into the ratified visual half of a ViD project's spec. Derives a complete screen/state brief (with its machine manifest) from the PRD; once the brief is written and the session has proven it can see its own drawings, it asks the owner who makes the design — the owner in their own tool from the brief (recommended), or ViD here — and, when it cannot see them, says so and hands over the brief; the verb imports the returned canvases-plus-tokens pack verbatim, reconciles it against the manifest through the fail-closed design-join court, dual-writes the embodied product decisions, and makes the design enforceable — protected path, marker citations, token court, fidelity grading. It drafts design only when the owner chooses that, behind the render-and-see gate. After ratification, a design delta adds or changes screens and states by the same standard: a brief naming only them, checked and merged by checks/design-delta.sh, landed through the same sittings (in ticket mode, as a draft). Use when the owner says "vid design", has a design to import or ratify, or asked for a design pass during vid-init.
+description: Turn an owner-approved design into the ratified visual half of a ViD project's spec. Derives a complete screen/state brief (with its machine manifest) from the PRD; then the round runs in two conversations — ViD writes the brief, a second conversation, opened with `/vid:vid-design draw`, draws it on a private canvas and the owner asks there for changes in words; on "done" ViD reads the drawings back verbatim, reconciles them against the manifest through the fail-closed design-join court and the consistency pass, the owner rules every disagreement, and the redraws the rulings need go back to the design conversation without the owner carrying them; ViD draws nothing and rules no line. On approval it dual-writes the embodied product decisions and makes the design enforceable — protected path, marker citations, token court, fidelity grading (in ticket mode, as a draft through the door). A design the owner brings is imported the same way. After ratification, a design delta adds or changes screens and states by the same standard: a brief naming only them, drawn in the round, checked and merged by checks/design-delta.sh, landed through the same sittings (in ticket mode, as a draft). Use when the owner says "vid design", has a design to import or ratify, asked for a design pass during vid-init, or types /vid:vid-design draw in a new conversation.
 ---
 
 # /vid design
 
-The owner authors; this verb ratifies. It exists to take a design the
+The owner decides; this verb ratifies. It exists to take a design the
 owner approves and give it the same standing PRD.md has — the second half
-of the spec, enforced by the courts, graded for fidelity. It is not a
-designer. Owner-facing and conversational like the init interview, unlike
-develop.
+of the spec, enforced by the courts, graded for fidelity. ViD's own
+conversation is not a designer: a second conversation, the design
+conversation, draws (§2). Owner-facing and conversational like the init
+interview, unlike develop.
+
+Two entries: `/vid:vid-design` in ViD's conversation (with
+`/vid:vid-design delta`, §6), and `/vid:vid-design draw`, which makes a
+new conversation in the project's folder the design conversation (§2).
 
 **Stage events (v0.9.5 3.11, R11; RECORDS.md).** In a ViD project — after
 init, or inside it (`.vid/` exists) — record
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/event.sh" "stage name=design state=start session=$CLAUDE_CODE_SESSION_ID records=1"`
 when this verb starts and `sh "${CLAUDE_PLUGIN_ROOT}/checks/event.sh" "stage name=design state=end session=$CLAUDE_CODE_SESSION_ID"`
-when it hands back. This verb can run inside init before the project's
+when it hands back; in ticket mode record none, as the door's callers
+record none, so the run's stage stays the newest; the design conversation
+records none. This verb can run inside init before the project's
 checks/ exists, so it calls the plugin's copy of the helper; every event it
 names is written the same way, `sh "${CLAUDE_PLUGIN_ROOT}/checks/event.sh" '<event>'`, which appends
 it to `.vid/metrics-events` with its time.
@@ -45,28 +52,26 @@ Field-verified, twice (two independent authoring runs, 2026-08):
   be stored, but they satisfy no contract: a pack without canvases cannot
   pass the join, and nothing counts pixels.
 
-Verified against the tool schema:
-
-- DesignSync is a file courier. Its complete method set: `list_projects`
-  `get_project` `list_files` `get_file` `create_project` `finalize_plan`
-  `write_files` `delete_files` `register_assets` `unregister_assets`
-  `report_validate`. There is no generate, prompt, or compose method.
-  Nothing this verb touches makes Claude Design draw anything.
-- `create_project` creates design-SYSTEM projects only; the type is
-  immutable. The generative composer on claude.ai/design makes REGULAR
-  projects — a different container, invisible to `list_projects`. A
-  composer project's ID can therefore only come from the owner.
-
-Environment-dependent — verify in-session, before promising, never after:
-
-- rendering live HTML to visible pixels (browser pane policies differ;
-  one field environment blocked claude.ai, localhost, AND file://
-  screenshots — 2026-08-12)
-- a connected claude-in-chrome browser (same field session: zero)
-
-Untested — label as untested to the owner if attempted:
-
-- `list_files`/`get_file` against a composer (regular) project.
+Field-verified on a Design canvas: its artboards are the same `.dc.html`
+text the courts read, came back byte for byte, and a change in words read
+back joined clean (2026-11-26); an artboard edited in place read back with
+the expected sha256, and the runtime an artboard loads is served by the
+Design type, not the canvas's files (2026-12-03), so an artboard must also
+draw on its own (§1, "One file, two places"); canvas file names take no
+spaces. Field-verified in the build: a screen drawn to "One file, two
+places", put on a canvas and read back, came back byte for byte, joined
+clean, and drew the same on the canvas, seen by the owner, and from disk with no runtime (2026-12-05);
+a conversation started beside the session in the same checkout and ViD's
+conversation passed a request and a reply by messages, both ways, twice (2026-12-05)
+(a message to a busy conversation waits until its turn ends).
+Environment-dependent, verified in-session before it is promised:
+the Artifact tool (a headless run may lack it); rendering a file from
+disk to pixels (one field session blocked file:// screenshots: serve the
+folder locally); starting a conversation beside the session and passing
+it messages (§2; field-verified 2026-12-05, still checked in-session,
+else the one-word hand-over). Stated by the tool, untested: a comment the owner sends
+on the canvas reaches the conversation watching it. Untested: viewing the
+canvas page itself from the session.
 
 Standing rules, no exceptions: never present a URL a tool did not
 return — never construct one from a project ID. Never hand unverified
@@ -120,7 +125,7 @@ convicted): the owner's authoring checklist, the spec translated into
 **The brief return contract** — the shape decides REQ traceability
 (field-measured: inline REQs survived the authoring round trip 80/~100;
 REQs pooled per screen survived 16/108). Six rules, stated in the brief
-itself so the authoring tool sees them:
+itself so the design conversation sees them:
 
 1. **REQ IDs sit inline with the element they govern** — never pooled per
    screen.
@@ -182,13 +187,43 @@ itself so the authoring tool sees them:
    briefed only their screen's file and the component files the index
    lists for it, or, with no index, the files holding the screen's marker
    and those holding C00's (`checks/brief.sh`).
+   A new screen drawn on the canvas is named by its marker alone,
+   `P03.dc.html` (canvas names take no spaces; the courts treat the two
+   forms alike), its name the artboard's title; (c) below.
+
+**One file, two places** — stated in the brief beside the six rules. Each
+artboard the design conversation draws also draws on its own, opened from
+disk, with no runtime and nothing fetched, and looks the same both ways:
+
+- **(a) What draws.** The screen's content is static markup inside the
+  canvas skeleton, nothing made only by the canvas runtime (repeats,
+  branches, imported components, script-built elements); a shared element
+  is drawn as C00's section (rule 4), never imported; dynamic content
+  reads as its placeholder in both places.
+- **(b) No uploads.** An artboard names no file uploaded to the canvas; an
+  image is a labelled placeholder.
+- **(c) Names the canvas takes.** No file of design/ is renamed: a design/
+  file whose name holds spaces goes on the canvas with each space made `-`
+  (its canvas name) and comes back to it; a canvas file with no such
+  design/ file is new and keeps its name. Two design/ files with the same
+  canvas name stop the round before anything goes on the canvas, said to
+  the owner.
+- **(d) Only artboards travel.** Files that are not artboards
+  (`support.js`, images, `index.json`) never go on the canvas, and nothing
+  else comes back; `tokens.css` is extracted at ratification (§4); an
+  `index.json` design/ holds is rewritten at reconcile to the files as they
+  then stand.
+- **(e) A screen drawn before these rules** (built by a script, loading
+  files beside it) stays as it is until the owner asks to change it; the
+  design conversation then redraws it to these rules, looking as it does,
+  tells the owner once, and makes the change.
 
 **The manifest** — emitted with the brief, spent at import, persisted as
 the inventory's surface rows. A ```vid-design-manifest block in
 DESIGN-BRIEF.md, one row per required surface × state, each carrying
 `pins:` — the two or three measurable properties the row's ledger test
 will read, **as constraints, never as illustrative literals** (v0.9.1
-3.7b); the brief tells the designer these are what will be measured:
+3.7b); the brief tells the design conversation these are what will be measured:
 
     P03 | expired | REQ-016,REQ-038 | pins: expired notice present; noindex set; a search link resolves
     P02 | populated | REQ-044,REQ-046 | pins: card count = page size; sort control present; salary shown when the record carries one
@@ -198,30 +233,150 @@ test-inventory's surface-row derivation writes each row's obligation
 from its pins; the consistency pass (§3) reads the pins column.
 
 **The brief goes out only from a settled PRD (0.26.10.29.4, phase 3 R6).**
-Hand the brief to whoever makes the design only after pause 3, and after
+Hand the brief to the design conversation (§2) only after pause 3, and after
 every open PRD review loop has ended (vid-create-prd, "Reviews converge");
 no brief goes out while an append's review is open. No inventory row is
 derived from an append whose review has not ended.
 
-## 1b. Who makes the design — asked once, after the gate (v0.9.5 3.14, R13)
+## 2. The round — two conversations
 
-After the brief and its manifest are written — the brief is derived either
-way, since the manifest join needs it — run the render-and-see gate
-**first** (Gated alternates, below): render a candidate file in-session and
-look at the pixels.
+The round runs after the brief and its manifest are written (§1): at init,
+in a later round, for a visual correction (vid-fix, "Input"), inside an
+add (vid-add) and for a delta (§6). **ViD's conversation** (the project
+conversation; in the GitHub modes the spec side's call) writes the brief
+and the requests, reconciles, holds the sittings and ratifies; ViD's conversation draws nothing and rules no line. **The design conversation**, in the same folder, draws on the
+canvas and takes the owner's requests. It reads the spec files and writes none of them (only the canvas, `.vid/design/canvas`,
+`.vid/design/draft/` and its replies); it makes no commit, rules no line, and runs no ViD call of the GitHub modes.
 
-- **The gate passes.** Ask the owner once:
+**Opening it.** `/vid:vid-design draw` in a new conversation opened in the
+project's folder, as `/vid:vid-devagent` is. Its first act is `sh "${CLAUDE_PLUGIN_ROOT}/checks/design-work.sh" conversation`
+(refused without a session id: say so and stop), which lists the session
+in `.vid/design/conversation` so ViD's hooks give it no re-entry page and
+no re-read debt; then it reads the newest request and draws. Where ViD's
+session can start a conversation beside itself, ViD starts it with that
+entry; else it gives the owner the one line to type, and says so once. One
+design conversation per project, used again.
 
-  > **Who makes the design?** (a) You design it in your own tool from this
-  > brief. Recommended: it has worked in practice. (b) ViD drafts it here.
-  > Quicker to start, but you may reject it on taste.
+**The round files and the hand-over.** Only files and the canvas pass
+between the two, in `.vid/design/rounds/`, one folder per hand-over,
+numbered from 1. `.vid/design/rounds/<n>/request.md` is ViD's: round 1's is
+one line naming the brief and its sha256 as the round starts
+(`DESIGN-BRIEF.md`; in ticket mode `.vid/design/work/DESIGN-BRIEF.md`; for
+a delta the delta brief), a later one the redraw (step 9).
+`.vid/design/rounds/<n>/reply.md` is the design conversation's: the canvas
+version; per request item `done` or `not done — <why>`; the join's result
+(step 5); what it could not draw and why; and, numbered in the owner's own
+words, each request of theirs that changed what a screen does, with its
+screens. Who writes a file tells the other in one line naming it, by
+message where ViD started the design conversation and the session can pass
+messages; else it says so and the owner types one word in the other: `reconcile` in ViD's conversation, `redraw` in the design conversation. A round's files are ViD's records, never spec: they go into no commit and no export.
 
-- **The gate fails.** Ask nothing. Say once, plainly, that ViD cannot see
-  its own drawings here, and take (a).
+**In the design conversation:**
 
-**The design's sittings (0.26.10.29.6, S1).** Each of the four pauses of
-this verb (this question, the gaps, the disagreements and the
-ratification) is written for the panel before it is asked. Where `.vid/`
+1. **One canvas per project**, private on the owner's account, titled with
+   the project's name and "design", made the first time a round needs it.
+   The link the tool returned is its one record, one line in
+   `.vid/design/canvas`, never in a spec file. A link that no longer opens
+   is replaced by a new canvas, the owner told once.
+2. **The canvas starts from the law.** Compare its artboards with
+   design/screens/ at HEAD by canvas name ((c)); where they differ, tell
+   the owner by screen and ask once: carry on from the canvas, or start again from the ratified design (design/'s artboards put on it, the
+   others removed). One failing (a) or (b) stays off it until a round
+   changes it ((e)), the owner told once. draft/ then holds every artboard
+   of design/screens/ as this step left it, those off the canvas included.
+3. **Draw the request's screens** under the return contract (rules 1 to 6,
+   "One file, two places") and the Design type's craft rules, in draft/,
+   each seen (the gate, below) before it is published; give the owner the
+   link and one line per screen drawn.
+4. **Each request is words, in the design conversation.** Change only what
+   is asked, see it, publish, and say what changed with the artboard's
+   link; until "done" nothing is recorded or committed. A hand edit on the
+   canvas is the owner's: read the artboard back first. A request that
+   changes what a screen does against its rows is said at once, naming
+   them, as a disagreement ViD will bring; then drawn as asked.
+5. **Before "done", the return contract is checked:** with a copy of the
+   request's brief in a scratch folder of its own,
+   `sh checks/design-join.sh <scratch>/DESIGN-BRIEF.md .vid/design/draft`
+   (the brief alone, so an unlanded amendment brief does not stand beside
+   it; a delta checks as §6 says). Fix what it refuses (a state not drawn,
+   an identifier missing or repeated); these never reach the owner. What the owner asked for is never undone to please the court: a state they had
+   left out, or one they added (`extra`), goes in the reply as their
+   request, and ViD brings it to them with the gaps (§3).
+6. **"Done" starts reconcile.** Only the owner's words that the design is
+   finished, or to reconcile it with the spec, end the iterating; unsure,
+   ask. Then write the reply, hand over, and stop any local server by its
+   recorded pid.
+
+**Render and see, from disk.** The gate is a hard rule for every drawing,
+run on the file itself, from disk, in the app's browser pane (served
+locally where file:// cannot be shown), light, dark and each width the
+brief asks, before the owner is told about that drawing: the owner's
+standing ask, so the Design type's "never verify unless asked" does not
+apply. When the session cannot render and see, say so once; the round still runs, and every message about a drawing says it has not been seen.
+With no canvas (no Artifact tool, or publish refused), say so once and run
+the round from draft/, opening each file for the owner; when nothing can
+be shown, ViD hands over the brief. Rejection on taste is a normal outcome.
+
+**In ViD's conversation, on the reply:**
+
+7. **Reconcile.** Read every artboard back from the canvas in one call
+   (from draft/ with no canvas) and make design/screens/'s artboards (in
+   ticket mode, the work copy's) the canvas's set, each under its design/
+   name ((c)), byte for byte (§4, "Snapshot verbatim"): an artboard that was on the canvas and is gone from it is deleted from design/, unless its screen is built (below);
+   one kept off ((e)) and other files stay; `index.json` is kept true
+   ((d)); `project/canvas.json` is not copied. Then §3 and §4 as written. `DESIGN-AMENDMENT-BRIEF.md` lands in commit B, beside the PRD append (the
+   hook lets only design/ and `DESIGN-BRIEF.md` beside a law change).
+8. **The owner rules every disagreement.** Every line of the consistency pass goes to the owner's sitting
+   (`design-lines`, §3) with ViD's recommendation, and beside it any
+   request of the owner's (the reply's list) that changed that screen.
+9. **The redraw, without the owner carrying it.** The amendment brief's
+   (a) half becomes ViD's next request: numbered, one item per ruled line,
+   with its id and the owner's ruling in their words, and the return contract restated word for word. The design conversation redraws, sees and shows
+   each, replies item by item. ViD reads back as at 7, joins against the
+   brief alone, runs the pass on the changed screens, marks `landed` each
+   item it returns no line on (§3's landing rule), then runs the full join;
+   a new line goes to the owner as at 8, a `not done` item with its reason.
+   Repeat until clean, or the owner ends it. Then §4's approval.
+
+**A built screen is never deleted.** A round deletes a screen only while it is not built: outside
+ticket mode while no app source cites its markers, in ticket mode while no
+row of its is accepted. Removing a built screen removes a feature, whose
+order through the courts no skill gives: ViD says so, keeps its artboard in design/ at reconcile, and the round goes on.
+
+**A design the owner brings** (canvases and tokens from any tool, in a
+folder they name) is imported by §3 with no question first; step 2 puts it
+on the canvas for later changes.
+
+**In ticket mode** (`mode: tickets`, both GitHub modes; init's chain
+precedes it) the round records no stage event and ratification is a draft:
+
+- At the start `sh "${CLAUDE_PLUGIN_ROOT}/checks/design-work.sh" start`
+  makes the work copy, `.vid/design/work/`, with its commit. Until the
+  draft the round's spec writes stay there, and the courts and reviews read
+  them there, never in the tree, where the hook would refuse every other
+  landing for hours: the brief, design/, the
+  amendment brief, and as edits the PRD append, the new surface rows
+  (`owed: spec-only — ticket`), any checklist line and in GitHub auto the
+  plan block (the script's header gives the form). No test is written or run.
+- The owner's questions are asked in the chat (`face.sh` writes no
+  sitting past the design's stop), each with ViD's recommendation; the PRD
+  append's whole-set review (§4) is ruled there too, fixed in the work
+  copy. Then the door's review: a fresh agent over the rows the draft
+  touches, every changed screen's included; its output (`none`, or
+  `finding <row id> | <why>` lines) a file.
+- The draft, with no wait before it: `sh "${CLAUDE_PLUGIN_ROOT}/checks/design-work.sh" draft --why "/vid design round: <the round, in a line>" --review <that file> [--plan <the block file>]`
+  (the plan in GitHub auto only). It stops, writing nothing, if design/ or
+  `DESIGN-BRIEF.md` changed on HEAD since the round's commit (tell the
+  owner); else it applies the copy to HEAD's files and drafts through the
+  door (vid-fix's ticket-mode branch); a refusal restores the tree and
+  keeps the copy. Only a full round's why may carry a deletion. The door's
+  yes is the approval. Inside an add the round makes no draft of its own (vid-add).
+
+## 3. The import gate — the join court, then the delta sitting
+
+**The design's sittings (0.26.10.29.6, S1).** Each of the three pauses of
+this verb (the gaps, the disagreements and the approval), all in ViD's
+conversation, is written for the panel before it is asked. Where `.vid/`
 exists:
 1. write it: `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" write <sitting> <file>`,
    the file in `face.sh`'s line form (its head); a refused line is
@@ -243,57 +398,11 @@ exists:
 Once its answers are recorded: `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh"
 end <sitting>`. Where the map has already passed the design's stop (a
 design repair the final review sends back after the test list, a later
-design round), the script writes nothing and says so in one line: ask in
-the chat all the same, item by item, with the page.
-
-Here, when the gate passes, the sitting is `design-who`, written with
-`sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" write design-who <file>`:
-`section who` with one item, the question above, its two `choice` lines,
-(a) then (b), and a `recommend` line with (a)'s words.
-
-(a) runs §2 as written; (b) runs the session-drafted flow (Gated
-alternates) under the same return contract. Record the answer as a
-DECISIONS.md entry in the existing form, with no `origin: proposal`:
-`- **D-NNN** design made <from the brief in the owner's tool | here in the session> | why: the owner's answer at the design question | enforced: convention`.
-
-## 2. The owner authors — the recommended path
-
-The owner designs from the brief in Claude Design or any tool they
-prefer, with that tool's own options and revisions. This verb waits for
-the pack, and only the parts that need it wait (0.26.10.29.4, phase 3 R6):
-inside init, ViD meanwhile derives every inventory row that does not need
-the design, says once what it is waiting for, and holds the screen rows,
-the strength pass (vid-test-inventory §3) and the sitting until the pack
-is imported and `sh checks/design-join.sh` exits clean (vid-init §3, "The
-order").
-What comes back: **HTML canvases plus tokens.css** — the field-verified
-handoff. Ask what the owner can produce; screenshots alone cannot pass
-the join and are stored only as supplementary reference. A DesignSync
-pull of the owner's composer project remains untested (see ledger) —
-owner-supplied ID only, framed as an experiment.
-
-### Gated alternates
-
-**Session-drafted design (explicit owner opt-in only).** The session
-draws tokens/components/screens in code. Hard gate, proven before
-offering: render a candidate file in-session and SEE the pixels. Cannot →
-say so once and route to the default flow. If drafts are displayed
-through a DesignSync gallery: every file self-contained (inline CSS —
-relative stylesheet links render as unstyled raw HTML in the isolated
-cards; field-verified 2026-08-12), first line
-`<!-- @dsCard group="…" -->`, push changed files only via
-`finalize_plan` → `write_files`. Owner rejection on taste is a normal
-outcome of this mode, not a malfunction. A session-drafted pack obeys the
-same return contract — markers, index, manifest join — as any other.
-
-**Driving the composer through claude-in-chrome.** Legitimate only after
-verifying in-session that a browser is connected and the origin loads.
-Never assumed, never promised in the skill's name.
-
-## 3. The import gate — the join court, then the delta sitting
+design round, ticket mode), the script writes nothing and says so in one
+line: ask in the chat all the same, item by item, with the page.
 
 **The wait's parts (0.26.10.29.6, S11).** Where `.vid/` exists, when the
-pack comes back, name the wait before the design's sittings: `sh
+pack comes back or reconcile starts, name the wait before the design's sittings: `sh
 "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" wait parts "Reading the design"
 "Checking it against the brief" "Checking it against the PRD"`. Then
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" wait at <n>` as each step
@@ -304,8 +413,9 @@ parts and a step of the same list remains, name the list again (`face.sh
 wait parts`, the same three parts) and then call `wait at <n>` for the
 step you start.
 
-Snapshot the returned pack into design/screens/ (verbatim — see §4), then
-run the court, not judgment:
+Snapshot the pack the owner brings into design/screens/ (verbatim — see
+§4), or take the round's read-back (§2, step 7), then run the court, not
+judgment:
 
     sh checks/design-join.sh
 
@@ -396,8 +506,9 @@ owner rules each line, one by one:
   that sitting, not before; a theme is never applied to a line the owner
   was not shown.
 - **No line is ruled by ViD.** Mark no line ruled that was not an item of
-  an answered sitting: the brief's `ruling:` for a line is written only
-  from the owner's answer.
+  an answered sitting, or, in ticket mode, an item of the chat question that stands for that sitting, answered by the owner:
+  the brief's `ruling:` for a line is written only from the owner's
+  answer.
 
 The `not a disagreement` count is
 the measure of over-flagging; record it with the round. **A class-(c)
@@ -443,11 +554,12 @@ delta marker, the item id or the context marker, the two sides,
 re-imported and the pass re-run empty; the PRD amendment in commit B; a
 `not a disagreement` line lands at its ruling). **(a) design changes**
 — every `PRD wins` and `both change` line as an instruction to the
-designer, per canvas and marker, in the designer's terms, handed back
-before ratification; the pack is re-imported and the pass re-run
-(expected empty) when the changes land. The return contract part is
+design conversation, per canvas and marker, sent as ViD's next request
+before ratification (§2, step 9); the drawings are read back and the pass
+re-run (expected empty) when the changes land. The return contract part is
 fixed (0.26.10.29.4, phase 3 R7): restate it, word for word, in every
-change list, so a designer working from the change list alone keeps the
+change list, so the design conversation, working from the change list
+alone, keeps the
 brief's markers (§1), its identifiers unique within each marker section
 (rule 5) and its index. **(b) PRD amendments** — every
 `design wins` and `both change` line as an AMENDED row plus its A-row
@@ -474,7 +586,8 @@ because the law-change rule (§4.1) forbids mixing law with anything else:
 snapshot, tokens, inventory rows, materialised tests, placement/BASELINE
 bookkeeping, checks refresh — all law-eligible paths, one standalone law
 commit. **Commit B (spec, immediately after)** — the PRD appends and
-DECISIONS entries of the dual-write.
+DECISIONS entries of the dual-write, and DESIGN-AMENDMENT-BRIEF.md. In
+ticket mode §2's ticket-mode part takes the place of the two commits.
 
 **The `design-approval` sitting (0.26.10.29.6, S1, S2).** The approval is
 asked as this sitting, `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" write
@@ -571,7 +684,8 @@ has run:
   nothing previously green may turn red). Then commit A with the template
   message and `VID_ROLE=fix` — design/ is protected, and this write is
   owner-sanctioned by the approval itself — followed immediately by
-  commit B (the PRD appends + DECISIONS dual-write).
+  commit B (the PRD appends + DECISIONS dual-write +
+  DESIGN-AMENDMENT-BRIEF.md).
 
 ## 5. Afterlife — how the ratified design stays true
 
@@ -597,11 +711,12 @@ has run:
   header section") is a 30-second grader task. `/vid grade --visual`
   adds the stochastic screenshot review — findings, never a gate.
 - **ViD's own design edits go through the design round** (0.26.10.29.4,
-  phase 3 R7). When ViD changes a screen itself — the owner chose ViD to
-  make the design, or a correction asks for it — each changed screen is
-  drawn and seen through the render-and-see gate (§2, Gated alternates),
-  logged in DESIGN-AMENDMENT-BRIEF.md's design changes, and imported
-  through `sh checks/design-join.sh` like any pack. No script edits
+  phase 3 R7). ViD's conversation never draws: when a screen must change
+  — a correction asks for it, a ruling needs it — the change is a request
+  to the design conversation (§2, "The round"), drawn and seen through
+  the render-and-see gate there, logged in DESIGN-AMENDMENT-BRIEF.md's
+  design changes, read back and imported through
+  `sh checks/design-join.sh` like any pack. No script edits
   `design/` in place, and copying a screen to make another counts as
   drawing it.
 - **A cut feature stays cut** (0.26.10.29.4, phase 3 R7). Once a feature
@@ -609,13 +724,27 @@ has run:
   in a brief, a change list or a ruling; it is re-opened only when the
   owner asks.
 - design/ changes only through another /vid design round or an
-  owner-sanctioned /vid fix correction — and modifying or deleting
+  owner-sanctioned /vid fix correction (vid-fix's visual correction runs
+  the round) — and modifying or deleting
   anything under design/ is a law change (standalone commit,
   hook-enforced; additions stay free). A visual correction lands as the
   design law commit first, immediately followed by the code commit citing
   the same markers — adjacent, so the two never diverge beyond one commit.
-- A PRD/design contradiction discovered later is a product question —
-  asked immediately, never resolved silently in either direction.
+- **The spec moves, the design is told.** A PRD/design contradiction
+  discovered later is a product question — asked immediately, never
+  resolved silently in either direction. Wherever the spec's rows change
+  (vid-fix, vid-add, an answer, a re-plan's proposal, before the owner's
+  yes; the door's dry run in ticket mode prints the lines itself), run
+  `sh "${CLAUDE_PLUGIN_ROOT}/checks/design-follows.sh" --base <the commit the change started from>`
+  (for a re-plan, the applied version the team has; `--prd`, `--inventory`
+  for files not in the tree). Read-only, it prints
+  `design-follows <marker or screen/state> | rows <ids> | <why>` per
+  screen or state whose cited requirement, marker-naming row or unmarked
+  surface row changed. Say each line at once, naming the rows, and offer a
+  design delta (§6) from them; ViD never edits design/ to follow the spec.
+  Declined or deferred, it stays that question: in ticket mode
+  `sh checks/queue.sh ask own "<the screens and rows>"`; outside it, asked
+  in the chat and the answer recorded as a decision.
 
 The design binds the builder and never absolves it: a designed screen is
 spec, not evidence. Only the ledger and the graders are evidence.
@@ -624,9 +753,9 @@ spec, not evidence. Only the ledger and the graders are evidence.
 
 `/vid design delta "<what the owner asks for>"` adds or changes screens
 and states once a design is ratified, by the same standard as the first
-design: one brief naming only the delta, the same question and gate, the
-same join, sittings and dual-write. It reuses, unchanged, §1b's question,
-§2's gated alternates, §3's join, `design-gaps`, consistency pass,
+design: one brief naming only the delta, drawn in the round (§2), the
+same join, sittings and dual-write. It reuses, unchanged, §2's round,
+§3's join, `design-gaps`, consistency pass,
 `design-lines` and amendment brief, §4's decisions embodied, the
 whole-set review in delta mode, the `design-approval` sitting and the
 dual-write, vid-test-inventory's append mode, and the ticket writer's
@@ -646,9 +775,10 @@ short slug, `.vid/design-delta/<YYYY-MM-DD>-<slug>/`, a name no earlier
 delta used (the check refuses one INVENTORY.md already cites). The folder
 is a working folder under `.vid/`, which every whole-tree cleanliness
 read leaves out, and never under `design/` (an untracked file there
-refuses every commit). It is never committed and is not among the records
-saved to GitHub. The returned files go in
-`.vid/design-delta/<name>/pack/`; give the owner that path. Keep the
+refuses every commit). It is never committed; in ticket mode it is saved
+and restored with the records while it is open, so a session lost
+mid-delta finds the brief its request names. The drawings are read back
+into `.vid/design-delta/<name>/pack/` (R3). Keep the
 folder until the delta has landed (or been committed, outside ticket
 mode), so a draft refused as stale can be merged again; remove it then.
 The brief holds, in this order:
@@ -695,23 +825,38 @@ brief; the behaviour lands as a decision embodied (§3's read-back), never
 as a drawing alone. The brief goes out only from a settled PRD, as §1
 says.
 
-**Who draws, and the iterations (R3).** Ask §1b's question for each
-delta (the gate first); §2 runs as written. While the owner iterates, run
-`sh checks/design-delta.sh check .vid/design-delta/<name>` on each
-returned version and show what it prints. It writes nothing, so nothing
-is law until the owner's yes.
+**Who draws, and the iterations (R3).** A delta is a round (§2): its request names the delta brief
+(in ticket mode after the work copy's start). The design conversation draws the delta's screens and states only, the rest
+staying as ratified on the canvas and in draft/; the owner iterates there.
+Before "done", in place of step 5, it copies the delta brief, and under
+`pack/` the draft files it changed or added and nothing else (rule 8),
+each under its design/ name ((c)), into a scratch folder named as the delta, `<scratch>/<name>/`
+(the check reads the name), and runs `sh checks/design-delta.sh check <scratch>/<name>`,
+fixing what it refuses; it writes nothing under `.vid/design-delta/`. A
+screen drawn before the canvas rules ((e)) cannot change in a delta (rule
+7 keeps its head and states byte for byte): ViD says so before the round,
+and that screen goes as a full round (§2), the rest as a delta.
 
-**The import's sittings (R4).** When the owner says the drawings are
-final: a refusal of the delta's own checks (the `refused:` lines) goes
-back to whoever draws, never to a sitting. Once those pass, the join
+**The read-back.** At "done", ViD's conversation reads back from the canvas, byte for byte, each artboard that is new or differs from design/'s file, into `.vid/design-delta/<name>/pack/`
+under its design/ name (`index.json` as rule 8 says), and runs
+`sh checks/design-delta.sh check .vid/design-delta/<name>`. It writes
+nothing, so nothing is law until the owner's yes.
+
+**The import's sittings (R4).** After the read-back: a refusal of the
+delta's own checks (the `refused:` lines) goes to the design conversation as a request (§2, step 9), never to a sitting nor to the
+owner to carry. Once those pass, the join
 deltas `check` prints (missing surface or state, extra, untraceable, no
 identifier) are the `design-gaps` sitting, their resolutions recorded in
 the delta's manifest rows (`owed:`, `descoped:`, `fenced:`, `later:`) or
 drawn, and `check` run again until it exits 0. Then the consistency pass
-(§3) over the delta's canvas sections, with the ratified sections sharing
-a component or state with them and C00 as `context:`; the `design-lines`
-sitting and the amendment brief, its design changes drawn again and
-checked again; the decisions embodied. Then the rows, the `tests`
+(§3) over the whole merged result (the delta's pack over the ratified
+one); the `design-lines` sitting and the amendment brief, its design
+changes sent to the design conversation (§2, step 9) and read back. The
+delta's amendment brief stays in `.vid/design-delta/<name>/DESIGN-AMENDMENT-BRIEF.md`
+until every line of it is `landed` (`check` copies the top's into its
+scratch, and the join refuses an unlanded line before reading a drawing);
+then it goes to the top (in ticket mode, the work copy) and `check` runs
+again, the full join. Then the decisions embodied. Then the rows, the `tests`
 sitting: vid-test-inventory in append mode, its delta the delta's new
 manifest rows (new surface rows), each `replaces` line (a CHANGED row
 under each old id, its obligation from the new pins and ending
@@ -721,7 +866,8 @@ even when the pins stay the same) and each `widens` line (a CHANGED row
 under its old id, widened to the named states); in ticket mode the new
 rows are written `owed: spec-only — ticket`. The sitting derives and
 ratifies the rows; nothing is materialised before the yes.
-- **In ticket mode** write the rows, and STAGES.md's lines, in the tree.
+- **In ticket mode** the rows, STAGES.md's lines and the PRD append are
+  kept in the work copy (§2, ticket mode) until the draft.
 - **Outside ticket mode** keep them in `.vid/design-delta/<name>/rows.md`
   and `stages.md` (the lines as they will stand): the hook refuses every
   commit while a law file (INVENTORY.md, STAGES.md) holds an unstaged
@@ -752,13 +898,16 @@ nothing over a delta the check refuses):
   INVENTORY.md and STAGES.md; then commit A (with `VID_ROLE=fix`:
   design/, DESIGN-BRIEF.md, INVENTORY.md, STAGES.md) and commit B (the
   PRD appends, DECISIONS and DESIGN-AMENDMENT-BRIEF.md), as §4.
-- **In ticket mode:** `merge` first; you commit nothing. The tree holds
-  the merged design, the rows, STAGES.md's lines, the PRD appends and
-  DECISIONS; the review's output goes in a file (`none` or
-  `finding <row id> | <why>` lines, as vid-add's); then
-  `sh checks/land.sh draft --review <file> --why "/vid design: <the delta, in a line>"`,
+- **In ticket mode:** you commit nothing. The review's output goes in a
+  file (`none` or `finding <row id> | <why>` lines, as vid-add's); then,
+  with no wait between,
+  `sh "${CLAUDE_PLUGIN_ROOT}/checks/design-work.sh" draft --delta <name> --review <file> --why "/vid design: <the delta, in a line>"`,
   in GitHub auto with `--plan <block file>` placing the new rows (in
-  GitHub manual without it: the analysis places them). The door's ask and
+  GitHub manual without it: the analysis places them). It stops, writing
+  nothing, if design/ or DESIGN-BRIEF.md changed on HEAD since the round's
+  commit; otherwise it runs `merge`, applies the work copy's edits to
+  HEAD's files and makes the draft through `land.sh draft` (a delta's why
+  never carries a deletion). The door's ask and
   landing take it from there, as for an add; the hand-back says "the
   design delta is draft <n>, asked as Q<k>".
 

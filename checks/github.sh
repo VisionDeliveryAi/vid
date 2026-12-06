@@ -69,6 +69,17 @@
 #                the folder spec-path: on the code repository's main (fold's GETs of git/trees, no file's content), kept in
 #                .vid/round/folder for lib.sh's folderis; the repository, its main and spec-path: as the kept read names them, no GET;
 #                no main yet, or a read that fails (exit 1, said), leaves the file out
+#   rules-read [<path>…]   BL2-3 §4, read only, in GitHub manual alone (refused in another mode): the team's files that state its rules
+#                for ViD's posts, at the code repository's main (the round read's, else git ls-remote): one GET of its whole tree (names, ids and
+#                sizes), the contributing guides, pull request and issue templates, workflows and, with layout: one, the spec folder's README,
+#                letter case ignored, and each path named (a check script a workflow runs; one that is no file of the tree refused), at most 30
+#                of at most 256 KB each (the rest named and left out), each by a GET of its contents at main's commit; the labels' names (gh
+#                label list) and main's branch rules (a GET, `unread` when GitHub refuses it). All into .vid/tw/rules-src/, replaced whole; a read
+#                that fails leaves it as it was. With the record (.vid/tw/post-rules) it says whether its sources changed. Its calls, under
+#                RULEREAD (set there and in the round read's comparison alone): the tree GET, the contents GETs, label list and the branch
+#                rules' GET. BL2-3 §7: GitHub manual's round read (round-read --bodies) writes .vid/round/rules whole: with a record, the
+#                sources changed on main (one tree GET a main and record, .vid/round/rules-at), and the checks failed on ViD's own open publish
+#                (gh pr view --json statusCheckRollup); a read that fails leaves it as it was
 #   record-read <link>   IR I1: a record the owner names by its GitHub link, read only: <link> is a blob link at a commit,
 #                https://github.com/<owner>/<repo>/blob/<40-hex sha>/<path>, or a pull request, https://github.com/<owner>/<repo>/pull/<n>.
 #                For each file (the blob's; or each Markdown file the pull request changes and does not delete, read at its head commit,
@@ -140,6 +151,17 @@
 #                warnings, the post), no lock or save of its own: tw-hand's acts and round.sh's owed lines run it; exit 4 the write refused.
 #                tw-post, tw-close and tw-tell, outside the round (VID_CALLER=round, GM-4 F2: the one caller mark), refuse while another
 #                live session holds the lock and while .vid/state-at is not the saved head.
+# BL2-3 §5, §6: the team's own rules for ViD's posts, in GitHub manual with a record (.vid/tw/post-rules holding a rule or a form line;
+# checks/post-rules.sh reads it): at every issue create and pr create its caller names as a post (PKIND: ticket in tw-post, spec-ticket
+# and pr in spec-publish, ask in deploy-ask, grade-ask and run-ask), ghc checks the title and body against the title and section rules
+# of the post and its family, a breach refusing the call with nothing made, and adds one --label a label rule; no edit is checked. The
+# spec publish checks its three drafts (the pull request's, the ticket's and the commit's) before its first git data call, takes the
+# forms pr, spec-ticket and commit, and the call that makes its ticket appends each pr trailer rule's line to the pull request's body
+# (one pr edit) and puts each commit trailer rule's line on the publish's second commit, the one naming its ticket (with none, `Issue: #<n>`); a ticket
+# an earlier call left owed is made with them too, the head's tree and parent read from .vid/code. The asks take the form ask. After
+# each issue made, the parent rule's sub-issue link (the call tw-post makes, under PARENTPOST) and each parent-list rule's line
+# `- [ ] #<n>` added to that section of the parent's body (gh issue view, gh issue edit --body-file), `listed|unlisted <n> parent=<p>`
+# in .vid/tw/log; a refusal said in one line, the issue kept, nothing retried. With no record, every call as before.
 # GitHub manual (GM-1, phase 1): state-setup, ViD's own private state repository (state-repo:) made or checked (FB-2 A1: through mkrepo,
 # at the connect, in both GitHub modes); the lock, state-save and state-restore use state-repo:, else the spec repository, one rule in every mode (GM-4 F2, stloc;
 # FP-P2 REC-1: state-save refuses, saving nothing, when the saved head is not this folder's .vid/state-at (the head it last restored or
@@ -202,6 +224,7 @@
 #   sh checks/github.sh tw-hand write <writer.sh write's arguments>|close <n>|tell <n>|publish <step> [--words "<w>"] [--title "<t>"]|amend <n> [<n>…] [--words "<w>"] [--cause "<line>"]|withdraw <n> [--words "<w>"] [--cause "<line>"]|reopen <n> [--words "<w>"]|fix <key> [--words "<w>"]|reached [--words "<w>"]
 #   sh checks/github.sh decide-blocked <issue> <pr> | decide-post <pr> <file> | pr-body <pr> | results-fetch | own-refs | pr-files <pr> [<path>] | closing-prs <issue>… | round-read [--bodies]
 #   sh checks/github.sh record-read <a blob link at a commit, or a pull request link>
+#   sh checks/github.sh rules-read [<path>…]
 #   sh checks/github.sh deploy-ask|grade-ask --stage <N> --commit <c> --title <t> --body-file <f> | run-ask --step <s> --commit <c> --title <t> --body-file <f>
 #   sh checks/github.sh state-save | state-restore [<repo>] | lock-take [<session>] | lock-renew | lock-free | team-plan
 #   sh checks/github.sh comment <issue> --body-file <f> | label <issue> [--add <l>]… [--remove <l>]… | close <issue> | close --milestone <stage> --commit <sha>
@@ -250,6 +273,8 @@ REGREAD=''   # PD §2.4: registry-sync's read of the registry issue's comments, 
 SPX=''   # FB-2 B1: spec-publish's flag (gref, keeperr), never from the environment
 WATCHREAD=''   # EW-4.1 (ENGINEERS-WATCH): the watch read's switch, never from the environment
 PAGEREAD=''   # FP-P3 R4: the round read's page read of an item's comments, its switch never from the environment
+PKIND=''; PARENTPOST=''   # BL2-3 §5, §6: the post a create is (ghc's check and labels) and the parent's link, never from the environment
+RULEREAD=''; RMN=''   # BL2-3 §4, §7: the team's rules read (rules-read, rulesq), its switch and main's commit never from the environment
 # EC-6.3 (ECOSYSTEM): the hub's switches, never from the environment: HUBLIST (hub-list), HUBFETCH (hub-fetch), HUBREAD (hub-comments),
 # HUBPOST (hub-comment); ECOPUB eco-propose's writes; ECOACC hub-merge's, accept's merge (EC-8.4)
 HUBLIST=''; HUBFETCH=''; HUBREAD=''; HUBPOST=''; ECOPUB=''; ECOACC=''
@@ -332,6 +357,7 @@ ghc() {
     'pr create') [ "${SPUB:-}" = yes ] || gref "gh pr create is allowed in spec-publish alone (GM-4 K13): the folder's pull request" ;;
     'pr close') [ "${SPUB:-}" = yes ] || gref "gh pr close is allowed in spec-publish alone (FB-1 B1): an older folder pull request, replaced" ;;
     'pr edit') [ "${SPUB:-}" = yes ] || gref "gh pr edit is allowed in spec-publish alone (FP-P1 F-42): a reused folder pull request given this publish's title and body" ;;
+    'label list') [ "${RULEREAD:-}" = yes ] && [ $# -eq 10 ] && [ "$3" = -R ] && [ "$4" = "$REPO" ] && [ "$5" = --limit ] && [ "$7" = --json ] && [ "$8" = name ] && [ "$9" = --jq ] && [ "${10}" = '.[].name' ] || gref "gh label list is allowed in rules-read alone, as label list -R <the code repository> --limit <n> --json name --jq .[].name (BL2-3 §4)" ;;
     'repo create')   # 0.26.10.28.7 (R6): the share repository alone, private, in share-create; FB-2 A1: else the one repository mkrepo was given (MKREPO, set there alone), private
       if [ "${SHARE:-}" = yes ]; then [ "${SCREATE:-}" = yes ] && [ -n "${SREPO:-}" ] && [ "${3:-}" = "$SREPO" ] && [ "${4:-}" = --private ] && [ $# -eq 4 ] || gref "gh repo create is allowed for the share repository alone, --private, in share-create"
       else [ -n "${MKREPO:-}" ] && [ "${3:-}" = "$MKREPO" ] && [ "${4:-}" = --private ] && [ $# -eq 4 ] || gref "gh repo create is allowed for the repository the setup names alone (repo:, spec-repo: or state-repo:), --private, in code-setup, spec-setup or state-setup"; fi ;;
@@ -368,7 +394,7 @@ ghc() {
           [ "${PRREAD:-}" = yes ] && [ -z "$_fl" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on a pull request's files is allowed as pr-files' read alone (a GET, no field)" ;;
         "repos/$REPO/milestones"|"repos/$REPO/milestones/"[0-9]*) ;;
         "repos/$REPO/git/trees/"*) _q=${_p#"repos/$REPO/git/trees/"}; _q=${_q%"?recursive=1"}; case "$_q" in *[!0-9a-f]*|'') gref "not a tree's read: '$_p'" ;; esac   # FB-3 B1: the folder's names and ids
-          { [ "${SPUB:-}" = yes ] || [ "${FOLDREAD:-}" = yes ]; } && [ -z "$_fl" ] && [ -z "$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on a tree is allowed only in spec-publish and spec-folder, as a read alone (a GET, no field)" ;;
+          { [ "${SPUB:-}" = yes ] || [ "${FOLDREAD:-}" = yes ] || [ "${RULEREAD:-}" = yes ]; } && [ -z "$_fl" ] && [ -z "$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on a tree is allowed only in spec-publish, spec-folder and the team's rules read (BL2-3 §4), as a read alone (a GET, no field)" ;;
         "repos/$REPO/git/blobs"|"repos/$REPO/git/trees"|"repos/$REPO/git/commits"|"repos/$REPO/git/refs")   # GM-4 K13: spec-publish's git data calls alone
           # FP-P1 F-45 (§14 design 4): and team-plan's, under TPLAN: git/trees and git/commits, and git/refs whose body makes refs/heads/vid-plan alone
           if [ "${TPLAN:-}" = yes ]; then [ "$_m" = POST ] && [ -z "$_fl" ] && [ -n "$_in" ] && case "$_p" in */blobs) false ;; */refs) [ "$(grep -c . "$_in")" = 1 ] && grep -qxE '[{]"ref":"refs/heads/vid-plan","sha":"[0-9a-f]{40}"[}]' "$_in" ;; *) true ;; esac ||
@@ -384,8 +410,9 @@ ghc() {
           [ "${SPUB:-}" = yes ] && [ "$_m" = PATCH ] && [ -z "$_fl" ] && [ -n "$_in" ] || gref "gh api on ViD's spec branch is allowed only in spec-publish: -X PATCH --input <file>, no field" ;;
         "repos/$REPO/issues/"[0-9]*/sub_issues) _q=${_p#repos/$REPO/issues/}; case "${_q%/sub_issues}" in *[!0-9]*) gref "not an issue's sub-issues: '$_p'" ;; esac   # GM-1 S6: a GET alone
           # GM-2 T3: or, in tw-post's first post in the form alone, -X POST of one -F field, sub_issue_id=<an issue id>
-          if [ "$_m" = POST ] && [ "${FORMPOST:-}" = yes ]; then [ "$_fn" = 1 ] && case "$_fv" in sub_issue_id=*[!0-9]*|sub_issue_id=) false ;; sub_issue_id=*) true ;; *) false ;; esac || gref "gh api -X POST on an issue's sub-issues takes one field, -F sub_issue_id=<an issue id>"
-          else [ -z "$_fl" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on an issue's sub-issues is allowed as a read alone (a GET, no field), or as tw-post's link of a first post in the form"; fi ;;
+          # BL2-3 §6: or the parent's link of an issue ViD made in GitHub manual, under PARENTPOST, the same one field
+          if [ "$_m" = POST ] && { [ "${FORMPOST:-}" = yes ] || [ "${PARENTPOST:-}" = yes ]; }; then [ "$_fn" = 1 ] && case "$_fv" in sub_issue_id=*[!0-9]*|sub_issue_id=) false ;; sub_issue_id=*) true ;; *) false ;; esac || gref "gh api -X POST on an issue's sub-issues takes one field, -F sub_issue_id=<an issue id>"
+          else [ -z "$_fl" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on an issue's sub-issues is allowed as a read alone (a GET, no field), or as tw-post's link of a first post in the form, or the parent's link of the team's rules"; fi ;;
         "repos/$REPO/issues/"[0-9]*/dependencies/blocked_by) _q=${_p#repos/$REPO/issues/}; case "${_q%/dependencies/blocked_by}" in *[!0-9]*) gref "not an issue's blocked-by links: '$_p'" ;; esac   # GM-2 T3
           [ "${FORMPOST:-}" = yes ] && [ "$_m" = POST ] && [ "$_fn" = 1 ] && case "$_fv" in issue_id=*[!0-9]*|issue_id=) false ;; issue_id=*) true ;; *) false ;; esac || gref "gh api on an issue's blocked-by links is allowed only as tw-post's link of a first post in the form: -X POST, one field, -F issue_id=<an issue id>" ;;
         "repos/$REPO/issues?"*)   # EW-4.1: the open watch issues read whole, a GET of this one path alone, in the watch read alone
@@ -395,12 +422,26 @@ ghc() {
         "repos/$REPO/issues/"[0-9]*) case "${_p#repos/$REPO/issues/}" in *[!0-9]*) gref "not an issue: '$_p'" ;; esac   # GM-2 T3: the issue's id, a read alone
           [ -z "$_fl" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on an issue is allowed as a read alone (a GET, no field)" ;;
         # GM-4 K13: the stamp file in the code repository's spec folder, at main's commit, a read alone, in spec-stamp only
-        "repos/$REPO/contents/"*) [ "${STAMPREAD:-}" = yes ] && [ -n "${SPF:-}" ] && [ -n "${SMN:-}" ] && [ "$_p" = "repos/$REPO/contents/$SPF?ref=$SMN" ] && [ -z "$_fl" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on the code repository's contents is allowed as spec-stamp's read of the stamp file alone, not '$_p'" ;;
+        # BL2-3 §4: or rules-read's of a file of main's tree, at main's commit (RMN), its path with no ? and no #
+        "repos/$REPO/contents/"*) _q=${_p#"repos/$REPO/contents/"}; _q=${_q%"?ref=$RMN"}
+          if [ "${RULEREAD:-}" = yes ]; then [ -n "$RMN" ] && [ "$_p" = "repos/$REPO/contents/$_q?ref=$RMN" ] && case $_q in ''|*'?'*|*'#'*) false ;; *) true ;; esac && [ -z "$_fl" ] && [ -z "$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on the code repository's contents in rules-read is a GET of a file at main's commit alone, not '$_p'"
+          else [ "${STAMPREAD:-}" = yes ] && [ -n "${SPF:-}" ] && [ -n "${SMN:-}" ] && [ "$_p" = "repos/$REPO/contents/$SPF?ref=$SMN" ] && [ -z "$_fl" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on the code repository's contents is allowed as spec-stamp's read of the stamp file alone, not '$_p'"; fi ;;
+        "repos/$REPO/rules/branches/main")   # BL2-3 §4: rules-read's read of main's branch rules, a GET alone
+          [ "${RULEREAD:-}" = yes ] && [ -z "$_fl" ] && [ -z "$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on main's branch rules is rules-read's read alone (a GET, no field)" ;;
         "repos/$REPO/issues/comments/"[0-9]*) case "${_p##*/}" in *[!0-9]*) gref "not an issue comment: '$_p'" ;; esac
         [ "$_m" = PATCH ] || gref "gh api on an issue comment is allowed for its edit alone (-X PATCH)" ;; *) gref "gh api is allowed for the milestone, sub-issue and issue comment edit endpoints, the sub-issues read, and GitHub manual's issue id read and its sub-issue and blocked-by links only, not '$_p'" ;; esac; fi ;;
     *) gref "gh $1 ${2:-} is not on the allow-list" ;;
   esac; fi
   for _a in "$@"; do case "$_a" in token|--with-*) gref 'a token is never asked for, printed, passed or stored' ;; esac; done
+  # BL2-3 §5: in GitHub manual with the team's rules (pron), an issue or pull request of the kind its caller names (PKIND) is checked
+  # against the title and section rules of its post and family before it is made, a breach refusing the call, and given one --label a
+  # label rule; any other call, every edit among them, and a create with no such PKIND (the registry, the watch board) as it is
+  case "$1 ${2:-}" in 'issue create'|'pr create') case ${PKIND:-} in ticket|spec-ticket|ask|pr) if pron; then
+    _ti=''; _bf=''; _bt=''; _s=''; for _a in "$@"; do if [ -n "$_s" ]; then case $_s in t) _ti=$_a ;; f) _bf=$_a ;; b) _bt=$_a ;; esac; _s=''; continue; fi
+      case $_a in --title) _s=t ;; --body-file) _s=f ;; --body) _s=b ;; esac; done
+    printf '%s\n' "$_ti" > "$W/pkt"; if [ -n "$_bf" ]; then cp "$_bf" "$W/pkb"; else printf '%s\n' "$_bt" > "$W/pkb"; fi
+    sh "$HERE/post-rules.sh" check "$PKIND" "$W/pkt" "$W/pkb" > "$W/pkc" 2>&1 || gref "$(paste -sd '|' "$W/pkc" | sed 's/|/; /g') — nothing posted"
+    for _l in $(prrules "$PKIND" label); do set -- "$@" --label "$_l"; done; fi ;; esac ;; esac
   if [ "${SPX:-}" = yes ]; then keeperr gh "$@"; return; fi   # FB-2 B1: in spec-publish, its reply kept
   gh "$@"
 }
@@ -445,6 +486,41 @@ FOQ='(if .truncated then "truncated" else empty end), (.tree[] | select(.type ==
 BYH='^spec-published pr=[^ ]+ export=[^ ]+ path=[^ ]+ stamp=[^ ]+ at=[^ ]+ by=hand( |$)'
 num_of_url() { sed -n 's#.*/\([0-9][0-9]*\)$#\1#p' | tail -n 1; }
 mapline() { [ -f .vid/tickets/map ] && awk -v w="$1" -v k="$2" -v v="$3" 'function g(x,  i) { for (i = 2; i <= NF; i++) if (index($i, x "=") == 1) return substr($i, length(x) + 2); return "" } $1 == w && g(k) == v { l = $0 } END { print l }' .vid/tickets/map; }
+# BL2-3 §4, §7: the team's rules for ViD's posts, read. RTQ, main's whole tree, each file's id, path and size (names and ids alone);
+# rcand <spec folder or nothing>: of those lines in, the candidate files out (§4 step 2), as they came, letter case ignored, each `*`
+# within one folder; the spec folder's README only with one repository. rsp: that folder, with `layout: one`, else nothing
+RTQ='(if .truncated then "truncated" else empty end), (.tree[] | select(.type == "blob") | [.sha, .path, .size] | @tsv)'
+rcand() { awk -F'\t' -v sp="$(lc "${1:-}")" '{ p = tolower($2) }
+  p ~ /^(\.github\/|docs\/)?(contributing|pull_request_template)[^\/]*$/ || p ~ /^\.github\/(pull_request_template|issue_template)\/[^\/]+$/ ||
+  p ~ /^\.github\/issue_template[^\/]*$/ || p ~ /^\.github\/workflows\/[^\/]+$/ ||
+  (sp != "" && index(p, sp "/readme") == 1 && substr(p, length(sp) + 2) !~ /\//)'; }
+rsp() { [ "$(twkey layout)" = one ] || return 0; spdest; printf '%s' "$SP"; }
+renc() { printf '%s' "$1" | sed 's/%/%25/g; s/ /%20/g; s/#/%23/g; s/?/%3F/g'; }   # a path in a contents GET
+# rdiff <tree lines>: the paths whose rules may have changed against the record (.vid/tw/post-rules' `source <path> <id>` lines), in
+# order: a source whose id differs or that is gone, and a candidate that is no source, unless the last read left it out at that id
+# (.vid/tw/rules-src/@left, too large or past the count: no record can name it)
+rdiff() { rcand "$(rsp)" < "$1" > "$W/rdc"; { cat .vid/tw/rules-src/@left 2>/dev/null || :; } > "$W/rdl"
+  awk -F'\t' -v SR=.vid/tw/post-rules 'BEGIN { while ((getline l < SR) > 0) { sub(/\r$/, "", l); n = split(l, x, "\t"); if (n >= 3 && x[1] == "source") { sub(/[ \t]+$/, "", x[3]); S[x[2]] = x[3] } } }
+    FILENAME == ARGV[1] { L[$2] = $1; next } FILENAME == ARGV[2] { T[$2] = $1; next }
+    !($2 in S) && L[$2] != $1 { D[$2] = 1 }
+    END { for (p in S) if (!(p in T) || T[p] != S[p]) D[p] = 1; for (p in D) print p }' "$W/rdl" "$1" "$W/rdc" | LC_ALL=C sort; }
+# RCQ (§7): the names of the checks that failed on a pull request, from gh pr view --json statusCheckRollup
+RCQ='.statusCheckRollup[] | select(((.conclusion // "") | test("^(FAILURE|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE)$")) or ((.state // "") | test("^(FAILURE|ERROR)$"))) | (.name // .context)'
+# rulesq <the round read's lines> (§7): in GitHub manual, .vid/round/rules written whole: with a record, `rules-differ TAB <path>…` (rdiff),
+# its tree read once for each main and record (.vid/round/rules-at), else the line kept; with or without one, `rules-check-failed TAB #<p>
+# TAB <check>…` while ViD's own publish (the newest spec-published line not by=hand) is open in the read. A read that fails leaves both
+# files as they were, said on stderr alone: the round read stands
+rulesq() { manual || return 0; mkdir -p .vid/round; : > "$W/rq"; _rk=''
+  if [ -f .vid/tw/post-rules ]; then _rm=$(sed -n 1p .vid/round/code-main 2>/dev/null); _rk="$_rm $(git hash-object .vid/tw/post-rules) $(rsp)"
+    if [ "$(cat .vid/round/rules-at 2>/dev/null)" = "$_rk" ] || ! printf '%s' "$_rm" | grep -qE '^[0-9a-f]{40}$'; then { grep "^rules-differ	" .vid/round/rules 2>/dev/null || :; } > "$W/rq"; _rk=''
+    else RULEREAD=yes; ghc api "repos/$REPO/git/trees/$_rm?recursive=1" --jq "$RTQ" > "$W/rqt" 2> "$W/e" || { RULEREAD=''; echo "ViD github: the team's files could not be listed, the rules' comparison waits for the next read: $(ghwhy "$W/e")" >&2; return 0; }; RULEREAD=''
+      [ "$(head -n 1 "$W/rqt")" != truncated ] || { echo "ViD github: main holds more files than GitHub lists in one read: the rules' comparison is not made" >&2; return 0; }
+      tr -d '\r' < "$W/rqt" > "$W/rqu"; rdiff "$W/rqu" | paste -sd '\t' - | sed -n '/./s/^/rules-differ	/p' > "$W/rq"; fi; fi
+  _pp=$(awk -v BYH="$BYH" '{ p = index($0, " words=\""); l = p ? substr($0, 1, p - 1) : $0 } l ~ /^spec-published pr=[0-9]+ / && l !~ BYH { v = l; sub(/^spec-published pr=/, "", v); sub(/ .*/, "", v) } END { print v }' .vid/tw/log 2>/dev/null)
+  if [ -n "$_pp" ] && awk -F'\t' -v p="$_pp" '$1 == "open" && $2 == p { f = 1 } END { exit !f }' "$1"; then
+    ghc pr view "$_pp" -R "$REPO" --json statusCheckRollup --jq "$RCQ" > "$W/rqc" 2> "$W/e" || { echo "ViD github: the checks on #$_pp could not be read, the rules' comparison waits for the next read: $(ghwhy "$W/e")" >&2; return 0; }
+    tr -d '\r' < "$W/rqc" | grep . | LC_ALL=C sort -u | paste -sd '\t' - | sed -n "/./s/^/rules-check-failed	#$_pp	/p" >> "$W/rq"; fi
+  put .vid/round/rules < "$W/rq"; [ -z "$_rk" ] || printf '%s\n' "$_rk" | put .vid/round/rules-at; }
 planner() {
   [ -f .vid/RUN-STATE.md ] || gref "the planner's subcommands run in ViD's repository (no .vid/RUN-STATE.md here)"
   REPO=$(codekey repo); PFX=$(codekey labels-prefix); [ -n "$REPO" ] || { REPO=$(twkey repo); PFX=$(twkey labels-prefix); }; [ -n "$REPO" ] || gref "ARCHITECTURE.md's vid-code block names no repo: <owner>/<name>"
@@ -493,6 +569,30 @@ pubrev() { awk -F'\t' -v OFS='\t' -v n="$1" -v me="$ME" '
     print 0, "-", "publish", n, "push", (a == "" ? "-" : a), cp
     for (w in S) if (S[w] != "DISMISSED") print 1, T[w], "publish", n, "state", w, S[w], T[w], ((T[w] "") > (s "") ? "after" : "before")
     for (i = 1; i <= k; i++) { split(L[i], x, "\t"); if (A[i] && !M[i] && (x[4] "") > (s "")) print 2, x[4], "publish", n, "said", x[2], x[4], x[5] } }' | LC_ALL=C sort -t "$(printf '\t')" -k1,1 -k2,2r | cut -f3-; }
+# BL2-3 §3, §5, §6: the team's rules for ViD's posts, the record .vid/tw/post-rules (checks/post-rules.sh reads it). pron: GitHub manual
+# and a record holding a rule or a form line (a record of sources alone changes no post); prrules <post> <kind>: the values of that
+# kind's rules for the post and its family (issue, for ticket, spec-ticket and ask), in the record's order
+pron() { manual && [ -f .vid/tw/post-rules ] && tr -d '\r' < .vid/tw/post-rules | grep -qE '^(rule|form)	'; }
+prrules() { [ -f .vid/tw/post-rules ] || return 0; tr -d '\r' < .vid/tw/post-rules | awk -F'\t' -v p="$1" -v k="$2" '$1 == "rule" && $3 == k && ($2 == p || ($2 == "issue" && p ~ /^(ticket|spec-ticket|ask)$/)) { print $4 }'; }
+# prfill <post> <ViD's title> <ViD's body file>: the post's form filled (post-rules.sh fill), PFT its title and $W/pf/body its body;
+# with no form, ViD's own
+prfill() { rm -rf "$W/pf"; mkdir "$W/pf" && printf '%s\n' "$2" > "$W/pf.t" && sh "$HERE/post-rules.sh" fill "$1" "$W/pf.t" "$3" "$W/pf" || gref "the form for $1 could not be filled — nothing posted"; PFT=$(sed -n 1p "$W/pf/title"); }
+# prtrail <post> <issue>: each trailer rule's line of the post, {issue} that issue's number
+prtrail() { prrules "$1" trailer | awk -v n="$2" '{ o = ""; s = $0; while ((i = index(s, "{issue}")) > 0) { o = o substr(s, 1, i - 1) n; s = substr(s, i + 7) } print o s }'; }
+# prparent <post> <n> [<the parent linked already>] (BL2-3 §6): after issue n is made, with pron, the sub-issue of the parent rule of its post or
+# family (the first), unless linked already; then for each parent-list rule its line `- [ ] #<n>` added to that section of the parent's body,
+# the body read and written back whole (never checked: the team's text), `listed <n> parent=<p>` logged. What GitHub refuses, or a heading
+# not found: the issue stands, one line on stderr, `unlisted <n> parent=<p> why="<…>"` logged for a list, nothing retried
+prparent() { pron || return 0; _pp=$(prrules "$1" parent | head -n 1); [ -n "$_pp" ] || return 0
+  if [ "${3:-}" != "$_pp" ]; then { _pi=$(ghc api "repos/$REPO/issues/$2" --jq .id 2> "$W/ppe") && [ -n "$_pi" ] && PARENTPOST=yes ghc api -X POST "repos/$REPO/issues/$_pp/sub_issues" -F "sub_issue_id=$_pi" > /dev/null 2> "$W/ppe"; } ||
+      echo "ViD github: #$2 is not a sub-issue of #$_pp: $(ghwhy "$W/ppe" | grep . || echo 'GitHub did not make the link')" >&2; fi
+  for _pw in $(prrules "$1" parent-list); do _pr=''
+    if ! ghc issue view "$_pp" -R "$REPO" --json body --jq .body > "$W/ppb" 2> "$W/ppe"; then _pr="its body could not be read ($(ghwhy "$W/ppe"))"
+    else _rc=0; sh "$HERE/post-rules.sh" list "$W/ppb" "$_pw" "$2" > "$W/ppn" 2>/dev/null || _rc=$?
+      case $_rc in 0) if ghc issue edit "$_pp" -R "$REPO" --body-file "$W/ppn" > /dev/null 2> "$W/ppe"; then twlog "listed $2 parent=$_pp at=$(now)"; continue; fi; _pr="GitHub refused the edit ($(ghwhy "$W/ppe"))" ;;
+        3) continue ;; *) _pr='no such heading in its body' ;; esac; fi
+    echo "ViD github: #$2 is not listed in #$_pp's \"$_pw\": $_pr" >&2; twlog "unlisted $2 parent=$_pp why=\"$(printf '%s' "$_pr" | tr '\t\n\r"' "   '")\" at=$(now)"; done
+  rm -f "$W/gfail"; }
 # codemain (v0.26.10.28.2, R3): the code repository's main as git ls-remote reads it, its commit; `none` when the read succeeds and lists no head at all, an empty
 # repository; `absent` when it lists heads but no main; a failed read returns 1 and says nothing. codemain <its address> reads that address, no gh call
 codemain() { _u=${1:-}; [ -n "$_u" ] || { _u=$(ghc repo view "$REPO" --json url --jq .url 2>/dev/null) && [ -n "$_u" ]; } || return 1; gn git ls-remote "$_u" > "$W/lsr" 2>/dev/null || return 1
@@ -857,9 +957,9 @@ case "$CMD" in
     ghc label create "${PFX}ticket" -R "$REPO" --force --description 'ViD: a ticket' > /dev/null || gref "the label ${PFX}ticket could not be made"
     ghc label create "${PFX}blocked" -R "$REPO" --force --description 'ViD: a question stops this' > /dev/null || gref "the label ${PFX}blocked could not be made"
     if [ -n "$FP" ]; then   # GM-2 T3: the issue made with the filled form as its body
-      N=$(ghc issue create -R "$REPO" --title "$FT" --body-file "$W/fb" --label "${PFX}ticket" | num_of_url) && [ -n "$N" ] || gref "the issue for $F could not be made"
+      N=$(PKIND=ticket ghc issue create -R "$REPO" --title "$FT" --body-file "$W/fb" --label "${PFX}ticket" | num_of_url) && [ -n "$N" ] || gref "the issue for $F could not be made"
     elif [ -n "$A" ]; then N=$A; else printf 'ViD is writing this ticket; its body follows in a moment.\n' > "$W/ph"
-      N=$(ghc issue create -R "$REPO" --title "$TT" --body-file "$W/ph" --label "${PFX}ticket" | num_of_url) && [ -n "$N" ] || gref "the issue for $F could not be made"; fi
+      N=$(PKIND=ticket ghc issue create -R "$REPO" --title "$TT" --body-file "$W/ph" --label "${PFX}ticket" | num_of_url) && [ -n "$N" ] || gref "the issue for $F could not be made"; fi
     sed "s/^- number: .*/- number: $N/" "$F" > "$W/t.md"; sh "$HERE/writer.sh" parts "$W/t.md" "$N" "$W/p" > "$W/pl" || gref "the parts of $F could not be made"
     # GM-2 T3: in the form every part is a comment, part 1 among them; else part 1 is the body, as today
     if [ -n "$FP" ] || [ -n "$FA" ]; then cp "$W/pl" "$W/pc"; else ghc issue edit "$N" -R "$REPO" --title "$TT" --body-file "$(sed -n 1p "$W/pl")" > /dev/null || gref "the body of #$N could not be written"; sed 1d "$W/pl" > "$W/pc"; fi
@@ -922,8 +1022,10 @@ case "$CMD" in
       LK=''; lk() { LK="$LK${LK:+; }$1"; }; ID=$(ghc api "repos/$REPO/issues/$N" --jq .id) && [ -n "$ID" ] || { ID=''; lk "the id of #$N could not be read, so no link was made"; }
       if [ -n "$ID" ]; then [ -z "$FIP" ] || FORMPOST=yes ghc api -X POST "repos/$REPO/issues/$FIP/sub_issues" -F "sub_issue_id=$ID" > /dev/null || lk "#$N could not be made a sub-issue of #$FIP"
         paste -d ' ' "$W/fbl" "$W/fbi" > "$W/fbp"; for l in $(cat "$W/fbp"); do b=${l%% *}; i=${l#* }; FORMPOST=yes ghc api -X POST "repos/$REPO/issues/$N/dependencies/blocked_by" -F "issue_id=$i" > /dev/null || lk "#$N could not be made blocked by #$b"; done
-        for e in $(cat "$W/fla"); do FORMPOST=yes ghc api -X POST "repos/$REPO/issues/$e/dependencies/blocked_by" -F "issue_id=$ID" > /dev/null || lk "#$e could not be made blocked by #$N"; done; fi
-      [ -z "$LK" ] || gref "ticket #$N is posted and recorded, but $LK: make each such link by hand on GitHub"; fi
+        for e in $(cat "$W/fla"); do FORMPOST=yes ghc api -X POST "repos/$REPO/issues/$e/dependencies/blocked_by" -F "issue_id=$ID" > /dev/null || lk "#$e could not be made blocked by #$N"; done; fi; fi
+    # BL2-3 §6: a first post's parent and list by the team's rules; a ticket the form linked to issue-parent: already is linked once
+    [ -n "$A" ] || prparent ticket "$N" "$([ -z "$FP" ] || printf '%s' "$FIP")"
+    [ -z "${LK:-}" ] || gref "ticket #$N is posted and recorded, but $LK: make each such link by hand on GitHub"
     echo "ViD github: $K1 ticket #$N ($(grep -c . "$W/pl") parts)"; exit 0 ;;
 
   tw-outside)   # v0.26.10.27.3 (8.1b R1): tw-outside <n>, a published ticket neither open in the round's read nor merged by ViD's
@@ -1112,7 +1214,7 @@ $1"; shift ;; esac; done
         git init -q "$W/hr" && gn git -C "$W/hr" fetch -q "$SU" refs/heads/vid-state/records || hfail 'the saved records could not be read — nothing written'
         B0=$T0; [ -z "$SA" ] || ! git -C "$W/hr" cat-file -e "$SA^{commit}" 2>/dev/null || B0=$SA; mkdir -p "$W/hb" "$W/hc/results"
         git -C "$W/hr" archive "$B0" | tar -x -C "$W/hb" || hfail 'the saved records could not be read — nothing written'; rm -f "$W/hb/home.head" "$W/hb/home.bundle"
-        for f in RUN-STATE.md budget metrics-events decide tw plans plan next VID-FINDINGS.md; do [ ! -e ".vid/$f" ] || cp -R ".vid/$f" "$W/hc/$f"; done; rm -rf "$W/hc"/decide/tmp.*; cp .vid/results/*.txt "$W/hc/results/" 2>/dev/null || true
+        for f in RUN-STATE.md budget metrics-events decide tw plans plan next VID-FINDINGS.md design design-delta; do [ ! -e ".vid/$f" ] || cp -R ".vid/$f" "$W/hc/$f"; done; rm -rf "$W/hc"/decide/tmp.*; cp .vid/results/*.txt "$W/hc/results/" 2>/dev/null || true
         [ ! -f "$W/hc/metrics-events" ] || { awk -v s="lock-taken session=$HS " 'index($0, s) == 1 { k = NR } { a[NR] = $0 } END { for (i = 1; i <= NR; i++) if (i != k) print a[i] }' "$W/hc/metrics-events" > "$W/hm" && cat "$W/hm" > "$W/hc/metrics-events"; }
         find "$W/hb" "$W/hc" -mindepth 1 -depth -type d -empty -exec rmdir {} \; 2>/dev/null || true   # git keeps no empty folder
         diff -rq "$W/hb" "$W/hc" 2>/dev/null | awk -v B="$W/hb" -v C="$W/hc" '{ if ($1 == "Files") p = $2; else { p = substr($0, 9); i = index(p, ": "); p = substr(p, 1, i - 1) "/" substr(p, i + 2) }
@@ -1346,11 +1448,48 @@ $1"; shift ;; esac; done
     # spticket <pr>: the publish ticket naming the pull request, logged `spec-ticket pr=<n> issue=<i> at=<time>` once made. FP-P1 F-42:
     # sptext <pr>, its body ($W/pt) and title (TI), the common conventional form, which a republish's edit sets again
     sptext() { printf 'vid: pull request #%s brings the spec at export %s into the folder %s. Merge it before working on a ticket that quotes this export, then close this issue.\n' "$1" "$E12" "$SP" > "$W/pt"
-      TI="docs(spec): merge the spec at export $E12 into $SP"; }
+      TI="docs(spec): merge the spec at export $E12 into $SP"; ! pron || { prfill spec-ticket "$TI" "$W/pt"; TI=$PFT; cp "$W/pf/body" "$W/pt"; }; }   # BL2-3 §5: the team's form
     spticket() { sptext "$1"
       ghc label create "${PFX}spec" -R "$REPO" --force --description 'ViD: the spec published' > /dev/null || gref "pull request #$1 is made, but the label ${PFX}spec could not be: sh checks/github.sh spec-publish again makes its publish ticket"
-      I=$(ghc issue create -R "$REPO" --title "$TI" --body-file "$W/pt" --label "${PFX}spec" | num_of_url) && [ -n "$I" ] || gref "pull request #$1 is made, but its publish ticket could not be: sh checks/github.sh spec-publish again makes it"
-      twlog "spec-ticket pr=$1 issue=$I at=$(now)"; }
+      I=$(PKIND=spec-ticket ghc issue create -R "$REPO" --title "$TI" --body-file "$W/pt" --label "${PFX}spec" | num_of_url) && [ -n "$I" ] || gref "pull request #$1 is made, but its publish ticket could not be: sh checks/github.sh spec-publish again makes it"
+      twlog "spec-ticket pr=$1 issue=$I at=$(now)"; prparent spec-ticket "$I"; }
+    # FP-P1 F-42: the titles in the common conventional form; the pull request's body ($W/pb), its first sentence in the commit message.
+    # BL2-3 §5: spdraft, TPF and $W/pbf the pull request's title and body in the team's form pr when one is recorded, else today's
+    spdraft() { TP="docs(spec): the spec at export $E12, into $SP"; BR=vid-spec/$E12
+      { printf 'vid: this pull request brings the spec ViD exported, export %s, into the folder %s, and changes nothing outside it.' "$E12" "$SP"; [ -z "$SS" ] || printf ' The file %s/%s names the export.' "$SP" "$SS"
+        printf '\n\nMerge it before working on a ticket that quotes this export. ViD merges nothing.\n'; } > "$W/pb"
+      TPF=$TP; cp "$W/pb" "$W/pbf"; ! pron || { prfill pr "$TP" "$W/pb"; TPF=$PFT; cp "$W/pf/body" "$W/pbf"; }; }
+    # spbody <ticket>: PBT, the pull request's body: with the team's rules $W/pbt, $W/pbf with each pr trailer rule's line once its ticket
+    # is known (BL2-3 §5); else today's $W/pb
+    spbody() { PBT=$W/pb; pron || return 0; PBT=$W/pbt; cp "$W/pbf" "$W/pbt"; [ -n "${1:-}" ] || return 0; prtrail pr "$1" > "$W/ptr"; [ ! -s "$W/ptr" ] || { printf '\n'; cat "$W/ptr"; } >> "$W/pbt"; }
+    # GM-4 proof D6: each git data call's reply kept ($W/gde), so a refusal says what GitHub answered (gw)
+    gd() { SPUB=yes ghc api -X POST "repos/$REPO/git/$1" --input "$W/pj" --jq "$2" 2> "$W/gde"; }
+    # spmsg [<ticket>]: the commit's JSON ($W/pj), on MC with the tree TOP: the title, the body's first sentence, and the trailer.
+    # BL2-3 §5: with the team's rules and a form commit or a commit trailer rule, the form filled (sprmsg) and each trailer rule's line, or
+    # with none of them `Issue: #<ticket>`, the message escaped for JSON
+    spmsg() { if pron && { tr -d '\r' < .vid/tw/post-rules | grep -q '^form	commit	' || [ -n "$(prrules commit trailer)" ]; }; then sprmsg "${1:-}"; return; fi
+      printf '{"message":"%s\\n\\n%s%s","tree":"%s","parents":["%s"],"author":{"name":"ViD","email":"vid@export.invalid"}}\n' "$TP" "$(sed -n '1{s/\. .*/./;p;}' "$W/pb")" "${1:+\\n\\nIssue: #$1}" "$TOP" "$MC" > "$W/pj"; }
+    sprmsg() { sed -n '1{s/\. .*/./;p;}' "$W/pb" > "$W/cmb"; prfill commit "$TP" "$W/cmb"
+      { printf '%s\n\n' "$PFT"; awk 'NF { p = 1 } p { L[++n] = $0; if (NF) m = n } END { for (i = 1; i <= m; i++) print L[i] }' "$W/pf/body"
+        if [ -n "${1:-}" ]; then prtrail commit "$1" > "$W/ctr"; [ -s "$W/ctr" ] || printf 'Issue: #%s\n' "$1" > "$W/ctr"; printf '\n'; cat "$W/ctr"; fi; } > "$W/cm"
+      printf '{"message":"%s","tree":"%s","parents":["%s"],"author":{"name":"ViD","email":"vid@export.invalid"}}\n' "$(sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e "s/$(printf '\t')/\\\\t/g" -e "s/$(printf '\r')/\\\\r/g" "$W/cm" | awk 'BEGIN { ORS = "" } { print (NR > 1 ? "\\n" : "") $0 }')" "$TOP" "$MC" > "$W/pj"; }
+    # sptrl <ticket>: the one line a trailer step that failed leaves (today's; BL2-3 §5: with trailer rules, the team's trailers named)
+    sptrl() { if pron && [ -n "$(prrules pr trailer)$(prrules commit trailer)" ]; then echo "ViD github: the team's trailers naming ticket #$1 are not all on pull request #$P and its commit: a check that wants them fails until the next publish"
+      else echo "ViD github: the pull request's commit does not name its ticket #$1: a check that wants it fails until the next publish"; fi; }
+    # BL2-3 §5: spcheck <pr>, the three drafts (spdraft's, the ticket's naming that pull request, and the commit's) checked against the
+    # team's title and section rules, by the main path before its first git data call and by the owed ticket's call before its ticket:
+    # a breach posts nothing
+    spcheck() { pron || return 0; : > "$W/pdc"; printf '%s\n' "$TPF" > "$W/pdt"; sh "$HERE/post-rules.sh" check pr "$W/pdt" "$W/pbf" >> "$W/pdc" 2>&1 || :
+      sptext "$1"; printf '%s\n' "$TI" > "$W/pdt"; sh "$HERE/post-rules.sh" check spec-ticket "$W/pdt" "$W/pt" >> "$W/pdc" 2>&1 || :
+      sed -n '1{s/\. .*/./;p;}' "$W/pb" > "$W/cmb"; prfill commit "$TP" "$W/cmb"; sh "$HERE/post-rules.sh" check commit "$W/pf/title" "$W/pf/body" >> "$W/pdc" 2>&1 || :
+      [ ! -s "$W/pdc" ] || gref "$(paste -sd '|' "$W/pdc" | sed 's/|/; /g') — nothing posted"; }
+    # BL2-3 §5: spowed <pr>, the call that makes a publish ticket an earlier call left owed adds the trailers: the pull request's body as
+    # GitHub holds it with each pr trailer rule's line, then one commit on the branch head's tree and parent (.vid/code, fetched) with
+    # the commit's trailers, the branch moved to it; a step that fails leaves the publish as made, one line (TRL), never retried
+    spowed() { TRL=''; spdraft
+      { ghc pr view "$1" -R "$REPO" --json body --jq .body > "$W/pob" 2> "$W/gde" && prtrail pr "$I" > "$W/ptr" && { [ ! -s "$W/ptr" ] || { { cat "$W/pob"; printf '\n'; cat "$W/ptr"; } > "$W/pbt" && SPUB=yes ghc pr edit "$1" -R "$REPO" --body-file "$W/pbt" > /dev/null 2> "$W/gde"; }; } &&
+        sh "$0" results-fetch > /dev/null 2>&1 && _hc=$(git --git-dir=.vid/code cat-file commit "refs/heads/$BR" 2>/dev/null) && TOP=$(printf '%s\n' "$_hc" | sed -n 's/^tree //p' | head -n 1) && MC=$(printf '%s\n' "$_hc" | sed -n 's/^parent //p' | head -n 1) &&
+        [ -n "$TOP" ] && [ -n "$MC" ] && spmsg "$I" && PC=$(gd commits .sha) && [ -n "$PC" ] && printf '{"sha":"%s","force":true}\n' "$PC" > "$W/pj" && SPUB=yes ghc api -X PATCH "repos/$REPO/git/refs/heads/$BR" --input "$W/pj" --jq .ref > /dev/null 2> "$W/gde"; } || { rm -f "$W/gfail"; TRL=$(sptrl "$I"); }; }
     # FB-1 B1: spreplace <pr>: each pull request of an earlier spec-published line but <pr> (a republish of the same export to a
     # changed folder or stamp reuses its own), with no `spec-replaced pr=<it>` line yet, in two halves, each on its own: the pull
     # request, open, told `vid: replaced by pull request #<pr> …` and closed (merged or closed already: left as it is); its publish
@@ -1382,7 +1521,8 @@ $1"; shift ;; esac; done
       if [ -n "$HND" ] || printf '%s\n' "$LP" | grep -qE "$BYH"; then echo "ViD github: the export $E12 is published into $SP already ($([ "$P" = - ] && echo 'on main' || echo "pull request #$P"))"; spok; exit 0; fi   # FB-3 B1
       I=$(sed -n "s/^spec-ticket pr=$P issue=\([0-9]*\) .*/\1/p" .vid/tw/log | tail -n 1)
       if [ -n "$I" ]; then echo "ViD github: the export $E12 is published into $SP already (pull request #$P)"; spreplace "$P"; spok; exit 0; fi
-      spticket "$P"; echo "ViD github: the export $E12 is published into $SP (pull request #$P): its publish ticket #$I made"; spreplace "$P"; spok; exit 0; fi
+      spdraft; spcheck "$P"; spticket "$P"; TRL=''; ! pron || [ -z "$(prrules pr trailer)$(prrules commit trailer)" ] || spowed "$P"
+      echo "ViD github: the export $E12 is published into $SP (pull request #$P): its publish ticket #$I made"; [ -z "$TRL" ] || echo "$TRL"; spreplace "$P"; spok; exit 0; fi
     # the entries, each read whole (a newline in a name as \001); every one a plain file or link, and at its place inside the folder
     git --git-dir="$SG" ls-tree -r -z "$E" > "$W/pe0" || gref "the export $E12 could not be read — nothing posted"; tr '\n\000' '\001\n' < "$W/pe0" > "$W/pe"
     awk -F'\t' -v P="$SP" '{ split($1, m, " "); p = $2; f = P "/" p
@@ -1406,8 +1546,6 @@ $1"; shift ;; esac; done
     # spec-published line is refused, nothing posted (a project that published already goes on into docs/specs; GitHub auto as ever)
     ! manual || [ -n "$(twkey spec-path)" ] || grep -q '^spec-published ' .vid/tw/log 2>/dev/null || gref "the setup names no folder of the code repository for the spec. Ask the owner where the team keeps ViD's spec (the folder of an earlier ViD stamp file, if the team has one; docs/specs if none): sh checks/planner.sh setup spec-path <folder> --words \"<their words>\", and spec-stamp <file> if the team keeps one — nothing posted"
     MT=$(git --git-dir=.vid/code cat-file commit "$MC" 2>/dev/null | sed -n '1s/^tree //p'); [ -n "$MT" ] || gref "main's tree could not be read from .vid/code — nothing posted"
-    # GM-4 proof D6: each git data call's reply kept ($W/gde), so a refusal says what GitHub answered (gw)
-    gd() { SPUB=yes ghc api -X POST "repos/$REPO/git/$1" --input "$W/pj" --jq "$2" 2> "$W/gde"; }
     # olds [all]: $W/olds, `<blob id>\t<path>` of each file an earlier publish of this folder put there (ViD's own, its stamp too; all: the
     # team's too) that this export and its stamp do not hold; was: those of them in $W/fold unchanged, by path
     olds() { : > "$W/ol0"; grep '^spec-published ' .vid/tw/log 2>/dev/null | if [ "${1:-}" = all ]; then cat; else grep -vE "$BYH"; fi > "$W/ol1"
@@ -1429,6 +1567,9 @@ $1"; shift ;; esac; done
       gref "the export $E12 is not in the folder $SP of $HW: $HN of its files are not there or differ ($HF$([ "$HN" -le 3 ] || echo ', …')). Laid out in $HO/files, with $HO/changes.tsv; the team publishes it by its own process, then /vid:vid-spec-publish #<its pull request> reads it — nothing posted"; fi
     # FB-3 B1: what this publish deletes: a file ViD put there, dropped from the export and unchanged on main
     olds; : > "$W/pdel"; [ ! -s "$W/olds" ] || { fold "$MT"; was > "$W/pdel"; }
+    # BL2-3 §5: the three drafts, the pull request's, the ticket's (its pull request's number unknown yet, 0 in its place) and the commit's,
+    # checked against the team's title and section rules before the first git data call: a breach posts nothing
+    spdraft; spcheck "${PN:-0}"
     # each file a blob: what GitHub names it must be the export's own
     { awk -F'\t' '{ split($1, m, " "); print m[3] }' "$W/pe"; [ -z "$STB" ] || echo "$STB"; } | sort -u > "$W/pbl"
     for b in $(cat "$W/pbl"); do { printf '{"content":"'; git --git-dir="$SG" cat-file blob "$b" | base64 | tr -d '\n\r'; printf '","encoding":"base64"}\n'; } > "$W/pj" || gref "a file of the export could not be read — nothing posted"
@@ -1441,16 +1582,10 @@ $1"; shift ;; esac; done
     fold "$TOP"; [ -z "$STB" ] || printf '%s\t%s\n' "$STB" "$SS" >> "$W/px"
     BADF=$(awk -F'\t' 'FILENAME == ARGV[1] { F[$2] = $1; next } F[$2] != $1 { print $2 " is " (($2 in F) && F[$2] != "" ? F[$2] : "not there") ", the export'"'"'s is " $1; exit }' "$W/fold" "$W/px")
     [ -z "$BADF" ] || gref "the folder's tree could not be made as the export holds it (GitHub made $TOP, where $BADF) — nothing posted"
-    # FP-P1 F-42: the titles in the common conventional form; the pull request's body ($W/pb), its first sentence in the commit message
-    TP="docs(spec): the spec at export $E12, into $SP"; BR=vid-spec/$E12
-    { printf 'vid: this pull request brings the spec ViD exported, export %s, into the folder %s, and changes nothing outside it.' "$E12" "$SP"; [ -z "$SS" ] || printf ' The file %s/%s names the export.' "$SP" "$SS"
-      printf '\n\nMerge it before working on a ticket that quotes this export. ViD merges nothing.\n'; } > "$W/pb"
     # GM-4 K13: a pull request open on the branch (an earlier call's) is reused, never made twice. FP-P1 F-42: it and its spec-ticket line
     # are read before the commit, read only, so a republish's or a retry's one commit names its ticket (`Issue: #<i>`, last)
     ghc pr list -R "$REPO" --state open --head "$BR" --json number,headRefName,state,isDraft,headRefOid,mergeCommit --jq '.[] | [.number, .headRefName, .state, .isDraft, .headRefOid, (.mergeCommit.oid // "-")] | @tsv' > "$W/ppr" || gref "the open pull requests of $BR could not be read — nothing posted: sh checks/github.sh spec-publish again"
     P=$(awk -F'\t' -v b="$BR" '$2 == b && $3 == "OPEN" { print $1; exit }' "$W/ppr"); I=''; [ -z "$P" ] || I=$(sed -n "s/^spec-ticket pr=$P issue=\([0-9]*\) .*/\1/p" .vid/tw/log | tail -n 1)
-    # spmsg [<ticket>]: the commit's JSON ($W/pj), on main's commit with the folder's tree: the title, the body's first sentence, and the trailer
-    spmsg() { printf '{"message":"%s\\n\\n%s%s","tree":"%s","parents":["%s"],"author":{"name":"ViD","email":"vid@export.invalid"}}\n' "$TP" "$(sed -n '1{s/\. .*/./;p;}' "$W/pb")" "${1:+\\n\\nIssue: #$1}" "$TOP" "$MC" > "$W/pj"; }
     spmsg "$I"; PC=$(gd commits .sha) || spfail "the commit could not be made$(gw) — nothing posted; the next call makes it"; [ -n "$PC" ] || gref "the commit could not be made$(gw) — nothing posted"
     # GM-4 K13: the branch, ViD's own: made, or, left by a call that failed after making it, moved to this commit (forced)
     CU=$(ghc repo view "$REPO" --json url --jq .url) && [ -n "$CU" ] && keeperr gn git ls-remote "$CU" "refs/heads/$BR" > "$W/pbr" 2>/dev/null || gref "the code repository's branches could not be read — nothing posted"
@@ -1459,15 +1594,17 @@ $1"; shift ;; esac; done
     # FP-P1 F-42: a reused pull request, and its ticket, given this publish's title and body (a republish into a changed folder); a failed
     # edit is the call unfinished, before anything is logged, and the next call makes both edits again. The publish is logged once the
     # pull request exists, so a call that fails on its ticket leaves that alone owed, made by the next call
-    if [ -n "$P" ]; then SPUB=yes ghc pr edit "$P" -R "$REPO" --title "$TP" --body-file "$W/pb" > /dev/null 2> "$W/gde" || spfail "pull request #$P could not be given this publish's title and body$(gw): the next call edits it again"
+    spbody "$I"; if [ -n "$P" ]; then SPUB=yes ghc pr edit "$P" -R "$REPO" --title "$TPF" --body-file "$PBT" > /dev/null 2> "$W/gde" || spfail "pull request #$P could not be given this publish's title and body$(gw): the next call edits it again"
       if [ -n "$I" ]; then sptext "$P"; ghc issue edit "$I" -R "$REPO" --title "$TI" --body-file "$W/pt" > /dev/null 2> "$W/gde" || spfail "the publish ticket #$I could not be given this publish's title and body$(gw): the next call edits it again"; fi
-    else P=$(ghc pr create -R "$REPO" --head "$BR" --base main --title "$TP" --body-file "$W/pb" | num_of_url) && [ -n "$P" ] || gref "the branch $BR is made, but its pull request could not be: sh checks/github.sh spec-publish again makes it"; fi
+    else P=$(PKIND=pr ghc pr create -R "$REPO" --head "$BR" --base main --title "$TPF" --body-file "$PBT" | num_of_url) && [ -n "$P" ] || gref "the branch $BR is made, but its pull request could not be: sh checks/github.sh spec-publish again makes it"; fi
     twlog "spec-published pr=$P export=$E12 path=$SP stamp=${SS:--} at=$(now)${WS:+ words=\"$WQ\"}"
     # FP-P1 F-42: a ticket made now, in the same call one more commit, the same tree and parent with the trailer, and ViD's own branch
     # moved to it (forced). If that fails the publish stands as made, said in one line: nothing owed, nothing retried, never finished later
-    TRL=''; if [ -z "$I" ]; then spticket "$P"; spmsg "$I"
+    # BL2-3 §5: and the pull request's body given each pr trailer rule's line first (one pr edit), the commit carrying the commit's
+    TRL=''; if [ -z "$I" ]; then spticket "$P"; spmsg "$I"; spbody "$I"
+      { cmp -s "$PBT" "$W/pbf" || SPUB=yes ghc pr edit "$P" -R "$REPO" --body-file "$PBT" > /dev/null 2> "$W/gde"; } &&
       { PC=$(gd commits .sha) && [ -n "$PC" ] && printf '{"sha":"%s","force":true}\n' "$PC" > "$W/pj" && SPUB=yes ghc api -X PATCH "repos/$REPO/git/refs/heads/$BR" --input "$W/pj" --jq .ref > /dev/null 2> "$W/gde"; } ||
-        { rm -f "$W/gfail"; TRL="ViD github: the pull request's commit does not name its ticket #$I: a check that wants it fails until the next publish"; }; fi
+        { rm -f "$W/gfail"; TRL=$(sptrl "$I"); }; fi
     echo "ViD github: the export $E12 published into $SP: pull request #$P, ticket #$I"; [ -z "$TRL" ] || echo "$TRL"; spreplace "$P"; spok; exit 0 ;;
   decide-blocked)   # v0.26.10.24.6 (R2): prints blocked when the issue or the pull request carries the label; a label it cannot read is refused
     tw; [ -n "${1:-}" ] && [ -n "${2:-}" ] || usage; L=$(ghc issue view "$1" -R "$REPO" --json state,labels --jq '.state + "\t" + ([.labels[].name] | join(","))') || gref "the labels of #$1 could not be read"
@@ -1498,6 +1635,32 @@ $1"; shift ;; esac; done
     printf 'main\t%s\t%s\t%s\n' "$SMN" "$REPO" "$SP" > "$W/fo"
     if [ "$(sed -n 1p "$W/kept")" = "$(cat "$W/fo")" ]; then cp "$W/kept" "$W/fo"; else FOLDREAD=yes; fold "$SMN"; FOLDREAD=''; cat "$W/fold" >> "$W/fo"; fi
     put .vid/round/folder < "$W/fo" || gref "the folder's read could not be kept"; exit 0 ;;
+
+  rules-read)   # BL2-3 §4: rules-read [<path>…], read only, GitHub manual alone: main's files that state the team's rules for ViD's posts
+    # (rcand) and each path named, a file of main's tree, at most 30 of at most 256 KB, copied whole into .vid/tw/rules-src/ at their
+    # paths, with the labels' names (@labels), main's branch rules (@branch-rules, `unread <GitHub's words>` when refused) and the files
+    # left out (@left, `<id> TAB <path> TAB <why>`); the copy replaced whole, a read that fails leaving it as it was (exit 1). Prints
+    # `rules-src TAB <path> TAB <id>`, `rules-src TAB @branch-rules TAB unread`, `rules-left TAB <path> TAB <why>`, with a record
+    # `rules-same` or `rules-differ TAB <path>…` (rdiff), then the round read's `rules-check-failed` lines (.vid/round/rules)
+    manual || gref "rules-read reads the team's rules in GitHub manual alone: /vid mode manual"
+    tw; for a; do case $a in ''|@*|-*) gref "'$a' is no path of the code repository's files" ;; esac; done
+    RMN=$(sed -n 1p .vid/round/code-main 2>/dev/null); printf '%s' "$RMN" | grep -qE '^[0-9a-f]{40}$' || RMN=$(codemain) || gref "$REPO's main could not be read (git ls-remote)"
+    printf '%s' "$RMN" | grep -qE '^[0-9a-f]{40}$' || gref "$REPO has no main yet: there are no team files to read"
+    RULEREAD=yes; ghc api "repos/$REPO/git/trees/$RMN?recursive=1" --jq "$RTQ" > "$W/rt0" 2> "$W/e" < /dev/null || gref "main's files could not be listed: $(ghwhy "$W/e")"
+    [ "$(head -n 1 "$W/rt0")" != truncated ] || gref "main holds more files than GitHub lists in one read: the rules cannot be read whole"
+    tr -d '\r' < "$W/rt0" > "$W/rt"; rcand "$(rsp)" < "$W/rt" | LC_ALL=C sort -t "$(printf '\t')" -k2,2 > "$W/rc"
+    for a; do awk -F'\t' -v p="$a" '$2 == p { print; f = 1 } END { exit !f }' "$W/rt" > "$W/ra" || gref "$a is no file of $REPO's main ($(printf %.12s "$RMN")): nothing read"
+      grep -qxF "$(cat "$W/ra")" "$W/rc" || cat "$W/ra" >> "$W/rc"; done
+    : > "$W/rk"; : > "$W/rl"; awk -F'\t' -v OFS='\t' -v K="$W/rk" -v LF="$W/rl" '{ if ($3 + 0 > 262144) print $1, $2, "larger than 256 KB" > LF; else if (++n > 30) print $1, $2, "past the 30 files a read takes" > LF; else print $1, $2 > K }' "$W/rc"
+    mkdir -p "$W/src" .vid/tw; while IFS='	' read -r RI RP; do mkdir -p "$W/src/$(dirname "$RP")"
+      RPE=$(renc "$RP"); ghc api "repos/$REPO/contents/$RPE?ref=$RMN" --jq .content > "$W/b64" 2> "$W/e" < /dev/null || gref "$RP could not be read: $(ghwhy "$W/e")"
+      tr -d '\r\n' < "$W/b64" | base64 --decode > "$W/src/$RP" 2> "$W/e" || gref "$RP could not be read: GitHub's text did not decode"; done < "$W/rk"
+    ghc label list -R "$REPO" --limit 10000 --json name --jq '.[].name' > "$W/src/@labels" 2> "$W/e" < /dev/null || gref "the labels could not be read: $(ghwhy "$W/e")"
+    BRU=''; ghc api "repos/$REPO/rules/branches/main" > "$W/src/@branch-rules" 2> "$W/e" < /dev/null || { BRU=1; printf 'unread %s\n' "$(ghwhy "$W/e")" > "$W/src/@branch-rules"; }
+    RULEREAD=''; cp "$W/rl" "$W/src/@left"; putd .vid/tw/rules-src "$W/src" || gref "the copy could not be kept in .vid/tw/rules-src"
+    awk -F'\t' '{ print "rules-src\t" $2 "\t" $1 }' "$W/rk"; [ -z "$BRU" ] || printf 'rules-src\t@branch-rules\tunread\n'; awk -F'\t' '{ print "rules-left\t" $2 "\t" $3 }' "$W/rl"
+    if [ -f .vid/tw/post-rules ]; then rdiff "$W/rt" > "$W/rd"; if [ -s "$W/rd" ]; then printf 'rules-differ\t%s\n' "$(paste -sd '\t' "$W/rd")"; else echo rules-same; fi; fi
+    grep '^rules-check-failed	' .vid/round/rules 2>/dev/null; exit 0 ;;
 
   record-read)   # IR I1: record-read <link>, read only; every file read before anything is printed, so a failed read prints nothing
     [ $# -eq 1 ] || usage; N=''
@@ -1650,7 +1813,7 @@ $1"; shift ;; esac; done
     if ghc pr list -R "$REPO" --state open --search 'review-requested:@me' --limit "$VL" --json number,title,author,latestReviews --jq "$VQ" > "$W/rv" 2> "$W/e"; then
       [ "$(grep -c . "$W/rv")" -lt "$VL" ] || printf 'unread\treview\t-\t%s or more open pull requests ask your review: the list may be cut\n' "$VL"
       tr -d '\r' < "$W/rv" | awk -F'\t' -v OFS='\t' -v me="$VM" 'NF { s = "-"; n = split($4, r, ","); for (i = 1; i <= n; i++) { j = index(r[i], ":"); if (j && tolower(substr(r[i], 1, j - 1)) == me) s = substr(r[i], j + 1) } print "review", $1, ($3 == "" ? "-" : $3), s, $2 }'
-    else un review -; fi; wread; exit 0; fi   # EW-4.1: GitHub manual's one read takes the watch read too
+    else un review -; fi; rulesq "$W/rr"; wread; exit 0; fi   # EW-4.1: GitHub manual's one read takes the watch read too; BL2-3 §7: and the rules' comparison
     tw; ghc pr list -R "$REPO" --state open --limit 200 --json number,headRefName,isDraft,headRefOid,labels,body,comments,updatedAt,author --jq "$RPQ" > "$W/o" || gref 'the open pull requests could not be read'
     L=20; while :; do ghc pr list -R "$REPO" --state merged --limit "$L" --search 'sort:updated-desc' --json number,headRefOid,mergeCommit,body,comments --jq "$RMQ" > "$W/m" || gref 'the merged pull requests could not be read'
       [ "$(grep -c . "$W/m")" -ge "$L" ] || break; ! { cat .vid/decide/merged-prs 2>/dev/null; cut -f1 .vid/decide/unit-merges 2>/dev/null; } | grep -qx "$(tail -n 1 "$W/m" | cut -f1)" || break; L=$((L * 10)); done   # GM-4 E5: unit-merges counts
@@ -1672,18 +1835,21 @@ $1"; shift ;; esac; done
   deploy-ask)   # v0.26.10.26.2 (R1): deploy-ask --stage <N> --commit <c> --title <t> --body-file <f>: a staging okay, D1, an issue labelled <prefix>deploy, logged `asked <n> deploy`; prints its number
     planner; S=''; C=''; TT=''; F=''; while [ $# -ge 2 ]; do case $1 in --stage) S=$2 ;; --commit) C=$2 ;; --title) TT=$2 ;; --body-file) F=$2 ;; *) usage ;; esac; shift 2; done
     [ -n "$S" ] && [ -n "$C" ] && [ -n "$TT" ] && [ -f "$F" ] || usage; ghc label create "${PFX}deploy" -R "$REPO" --force --description 'ViD: a deploy okay' > /dev/null || gref "the label ${PFX}deploy could not be made"
-    N=$(ghc issue create -R "$REPO" --title "$TT" --body-file "$F" --label "${PFX}deploy" | num_of_url) && [ -n "$N" ] || gref "the deploy okay for stage $S could not be made"
+    ! pron || { prfill ask "$TT" "$F"; TT=$PFT; cp "$W/pf/body" "$W/ab"; F=$W/ab; }   # BL2-3 §5: the team's form for an ask, ViD's text inside it
+    N=$(PKIND=ask ghc issue create -R "$REPO" --title "$TT" --body-file "$F" --label "${PFX}deploy" | num_of_url) && [ -n "$N" ] || gref "the deploy okay for stage $S could not be made"; prparent ask "$N"
     twlog "asked $N deploy stage=$S commit=$C at=$(now)"; ev "ticket issue=$N stage=$S kind=deploy state=asked"; echo "$N"; exit 0 ;;
   grade-ask)   # v0.26.10.26.1 (R3): grade-ask --stage <N> --commit <c> --title <t> --body-file <f>: a stage grade's ask, S1, an issue labelled <prefix>grade, logged `asked <n> grade`; prints its number
     planner; S=''; C=''; TT=''; F=''; while [ $# -ge 2 ]; do case $1 in --stage) S=$2 ;; --commit) C=$2 ;; --title) TT=$2 ;; --body-file) F=$2 ;; *) usage ;; esac; shift 2; done
     [ -n "$S" ] && [ -n "$C" ] && [ -n "$TT" ] && [ -f "$F" ] || usage; ghc label create "${PFX}grade" -R "$REPO" --force --description 'ViD: a stage grade' > /dev/null || gref "the label ${PFX}grade could not be made"
-    N=$(ghc issue create -R "$REPO" --title "$TT" --body-file "$F" --label "${PFX}grade" | num_of_url) && [ -n "$N" ] || gref "the grade ask for stage $S could not be made"
+    ! pron || { prfill ask "$TT" "$F"; TT=$PFT; cp "$W/pf/body" "$W/ab"; F=$W/ab; }   # BL2-3 §5: the team's form for an ask, ViD's text inside it
+    N=$(PKIND=ask ghc issue create -R "$REPO" --title "$TT" --body-file "$F" --label "${PFX}grade" | num_of_url) && [ -n "$N" ] || gref "the grade ask for stage $S could not be made"; prparent ask "$N"
     if grep -qx 'grade: ask-#' "$F"; then sed "s/^grade: ask-#\$/grade: ask-$N/" "$F" > "$W/gb"; ghc issue edit "$N" -R "$REPO" --body-file "$W/gb" > /dev/null || gref "the grade ask #$N could not be numbered"; fi   # v0.26.10.27.2: an owner's ask, numbered by its issue
     twlog "asked $N grade stage=$S commit=$C at=$(now)"; ev "ticket issue=$N stage=$S kind=grade state=asked"; echo "$N"; exit 0 ;;
   run-ask)   # v0.26.10.25.3 (R8): run-ask --step <s> --commit <c> --title <t> --body-file <f>: a close's ask, an issue labelled <prefix>run, logged `asked <n> close`; prints its number
     planner; S=''; C=''; TT=''; F=''; while [ $# -ge 2 ]; do case $1 in --step) S=$2 ;; --commit) C=$2 ;; --title) TT=$2 ;; --body-file) F=$2 ;; *) usage ;; esac; shift 2; done
     [ -n "$S" ] && [ -n "$C" ] && [ -n "$TT" ] && [ -f "$F" ] || usage; ghc label create "${PFX}run" -R "$REPO" --force --description 'ViD: a close run' > /dev/null || gref "the label ${PFX}run could not be made"
-    N=$(ghc issue create -R "$REPO" --title "$TT" --body-file "$F" --label "${PFX}run" | num_of_url) && [ -n "$N" ] || gref "the close ask for $S could not be made"
+    ! pron || { prfill ask "$TT" "$F"; TT=$PFT; cp "$W/pf/body" "$W/ab"; F=$W/ab; }   # BL2-3 §5: the team's form for an ask, ViD's text inside it
+    N=$(PKIND=ask ghc issue create -R "$REPO" --title "$TT" --body-file "$F" --label "${PFX}run" | num_of_url) && [ -n "$N" ] || gref "the close ask for $S could not be made"; prparent ask "$N"
     twlog "asked $N close step=$S commit=$C at=$(now)"; ev "ticket issue=$N step=$S kind=close state=asked"; echo "$N"; exit 0 ;;
 
   state-save)   # v0.26.10.25.1 (R6): ViD's records and project on vid-state/records of the state repository, as files and a bundle; nothing to push when nothing changed
@@ -1702,7 +1868,8 @@ $1"; shift ;; esac; done
     if [ -n "$LO" ]; then LK=$(cat .vid/lock-at 2>/dev/null || true)
       if [ "$LO" = "${LK%% *}" ]; then LS=${LK#* }; else git init -q "$W/sl"; gn git -C "$W/sl" fetch -q "$SU" refs/heads/vid-state/lock 2>/dev/null && LS=$(git -C "$W/sl" show FETCH_HEAD:lock | sed -n 's/^session: //p') || gref 'the lock could not be read: nothing saved'; fi
       ME=${CLAUDE_CODE_SESSION_ID:-$(cat .vid/lock-session 2>/dev/null)}; [ -z "$LS" ] || [ "$LS" = - ] || [ "$LS" = "$ME" ] || gref "the lock is $LS's, not this session's: nothing saved over the records it may save"; fi
-    for f in RUN-STATE.md budget metrics-events decide tw plans plan next VID-FINDINGS.md; do [ ! -e ".vid/$f" ] || cp -R ".vid/$f" "$RP/$f"; done; rm -rf "$RP"/decide/tmp.*; mkdir "$RP/results"; cp .vid/results/*.txt "$RP/results/" 2>/dev/null
+    # the design's records too: .vid/design/ (the canvas line, the conversation line, the rounds, the work copy) and an open delta's folders
+    for f in RUN-STATE.md budget metrics-events decide tw plans plan next VID-FINDINGS.md design design-delta; do [ ! -e ".vid/$f" ] || cp -R ".vid/$f" "$RP/$f"; done; rm -rf "$RP"/decide/tmp.*; mkdir "$RP/results"; cp .vid/results/*.txt "$RP/results/" 2>/dev/null
     # EC-3.4 (ECOSYSTEM): the hub's two records, .vid/hub/seen and .vid/hub/log; never the mirror, .vid/hub.git (fetched again)
     for f in seen log; do [ ! -f ".vid/hub/$f" ] || { mkdir -p "$RP/hub" && cp ".vid/hub/$f" "$RP/hub/$f"; } || gref "the hub's $f could not be copied"; done
     # GM-4 F3 (I2), GM-2 T12: in GitHub manual alone, the one read and the read before it, alone of .vid/round/, for the call page's
@@ -1734,13 +1901,13 @@ $1"; shift ;; esac; done
     # .vid/replaced/<time>, the newest five kept; a copy that cannot be made stops the restore, nothing replaced
     if [ -n "$EX" ]; then KT=$(date -u '+%Y-%m-%dT%H-%M-%SZ'); KP=.vid/replaced/$KT; _k=1; mkdir -p .vid/replaced || gref '.vid/replaced could not be made: nothing restored'
       until mkdir "$KP" 2>/dev/null; do _k=$((_k + 1)); [ "$_k" -lt 50 ] || gref "no folder could be made under .vid/replaced: nothing restored"; KP=.vid/replaced/$KT-$_k; done
-      ( for f in RUN-STATE.md budget metrics-events decide tw plans plan next VID-FINDINGS.md; do [ ! -e ".vid/$f" ] || cp -R ".vid/$f" "$KP/$f" || exit 1; done; rm -rf "$KP"/decide/tmp.*
+      ( for f in RUN-STATE.md budget metrics-events decide tw plans plan next VID-FINDINGS.md design design-delta; do [ ! -e ".vid/$f" ] || cp -R ".vid/$f" "$KP/$f" || exit 1; done; rm -rf "$KP"/decide/tmp.*
         if ls .vid/results/*.txt > /dev/null 2>&1; then mkdir "$KP/results" && cp .vid/results/*.txt "$KP/results/" || exit 1; fi
         for f in hub/seen hub/log round/read round/read.prev; do [ ! -f ".vid/$f" ] || { mkdir -p "$KP/${f%/*}" && cp ".vid/$f" "$KP/$f"; } || exit 1; done ) || { rm -rf "$KP"; gref "this folder's records could not be kept in $KP: nothing restored"; }
       ls .vid/replaced | sort -r | awk 'NR > 5' | while read -r _o; do rm -rf ".vid/replaced/$_o"; done
       # said as the restore's last line, whether it ends restored or refused, so the connect's records line names it
       KL="ViD github: this folder's records before the restore are kept in $KP (records not saved from here are there)"; trap 'echo "$KL"; rm -rf "$W"' EXIT; fi
-    mkdir -p .vid; for f in RUN-STATE.md budget metrics-events decide tw plans plan next results VID-FINDINGS.md; do if [ ! -e "$W/rt/$f" ]; then rm -rf ".vid/$f"; elif [ -d "$W/rt/$f" ]; then putd ".vid/$f" "$W/rt/$f" || exit 1; else put ".vid/$f" < "$W/rt/$f" || exit 1; fi; done
+    mkdir -p .vid; for f in RUN-STATE.md budget metrics-events decide tw plans plan next results VID-FINDINGS.md design design-delta; do if [ ! -e "$W/rt/$f" ]; then rm -rf ".vid/$f"; elif [ -d "$W/rt/$f" ]; then putd ".vid/$f" "$W/rt/$f" || exit 1; else put ".vid/$f" < "$W/rt/$f" || exit 1; fi; done
     # EC-3.4 (ECOSYSTEM): the hub's two records as saved, one the save lacks removed; the mirror is not restored (the next read fetches it)
     for f in seen log; do if [ -f "$W/rt/hub/$f" ]; then { mkdir -p .vid/hub && put ".vid/hub/$f" < "$W/rt/hub/$f"; } || exit 1; else rm -f ".vid/hub/$f"; fi; done
     # GM-4 F3 (I2), GM-2 T12: in GitHub manual alone, the one read and the read before it, as one pair: a save that holds round/ gives

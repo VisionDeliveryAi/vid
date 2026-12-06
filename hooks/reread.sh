@@ -68,6 +68,7 @@ main() {
   OWED="$H/.vid/reread-owed.$SID"
   [ -f "$OWED" ] || return 0
   [ -r "$OWED" ] || return 0
+  grep -qxF "session $SID" "$H/.vid/design/conversation" 2>/dev/null && return 0   # the design conversation owes the run nothing
   TOOL=${J_tool_name:-}
   if [ "$EVN" = PostToolUse ]; then
     [ "$TOOL" = Read ] || return 0

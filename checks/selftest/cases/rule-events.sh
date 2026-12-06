@@ -3,6 +3,7 @@
 # here: develop's own (brief, test, metrics), the shared ones that wait for event.sh to take a home (the commit hooks, plan, the court timing traps of
 # census, coverage and inventory, decisions, job, progress, testenv, watchdog, and the plugin's hooks net, record and stop-failure), and the viewer's
 # own snapshot. No ticket script, lib.sh among them, is one. The search finds a planted append. Env: CHECKS.
+# selftest-reads: the whole tree — every script of checks/, hooks/ and viewer/
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "rule-events: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }

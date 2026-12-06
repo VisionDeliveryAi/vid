@@ -7,6 +7,7 @@
 # in), not the old "one sibling per protection" or "~one probe per protection", and vid-fix reruns an existing probe
 # only when it covers this arm through this way in, an unprobed one getting its own row; and no skill, pass or template still
 # says the old "10–15" probe count. Env: CHECKS.
+# selftest-reads: the whole tree — every file of skills/ and templates/
 set -eu
 S=$CHECKS/../skills
 [ -f "$S/vid-test-inventory/SKILL.md" ] || { echo 'needs skills/'; exit 77; }

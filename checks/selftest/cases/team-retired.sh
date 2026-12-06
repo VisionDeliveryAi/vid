@@ -6,6 +6,7 @@
 # refused by `connect.sh start` with no lock taken, `mode.sh auto` from it is refused naming /vid mode manual, and
 # `mode.sh manual` moves it over, recording from=team. No shipped script, skill or README offers GitHub team: every line naming
 # it says it is retired. Env: CHECKS.
+# selftest-reads: the whole tree — every script of checks/ and checks/lib/
 set -eu
 unset VID_CALLER CLAUDE_CODE_SESSION_ID GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE 2>/dev/null || true
 TT=$(mktemp -d); trap 'rm -rf "$TT"' EXIT; T=$TT/a; mkdir -p "$T"   # each toy its own fake GitHub, so no records cross

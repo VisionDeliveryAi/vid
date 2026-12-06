@@ -4,7 +4,7 @@
 # its comments, the pull requests that name a ticket with their commits and comments, the watch issues with theirs (each list and each
 # issue's comments paged whole), a bare fetch into .vid-watch/code.git of the code repository's vid-results/* branches, this DevAgent's
 # notes branch and the export's main, from which it reads the reports' own files (results.txt, grade.txt, sorted.txt, report.txt,
-# staging.txt), the notes' records (agents.txt, known-limits.txt, dm-report.txt, tickets/<n>.txt) and the export's DECISIONS.md and
+# staging.txt), the notes' records (agents.txt, known-limits.txt, dm-report.txt, live.txt, runs.txt, tickets/<n>.txt) and the export's DECISIONS.md and
 # TEST-DIFFERENCES.md, and no other file: never a file of the code, never a probe's script. It posts only the engineer's own forms (EW-3).
 # serves: tickets (ENGINEERS-WATCH: both GitHub modes, an engineer's watch folder)
 # Usage, in the watch folder (watch-note.txt: repo:, login:, devagent:, environment:):
@@ -27,13 +27,17 @@
 #   mark <id> flag 9|10|11 "<why>", mark <id> size read|probe|real, unrecorded <p> "<what>"
 #                                 the engineer's agent's readings, kept in .vid-watch/readings alone (never posted); cards rebuilt
 #   form <id> <fields file>       the finding form's draft and its check marks into the console's file (EW-6)
+#   views [--every <seconds>]     BL2-1 D3: in ViD's folder .vid/face/devagents/ (its watch note holds repo: alone), every registered
+#                                 DevAgent's view from GitHub alone, <token>.json each; prints `views <n> as of <UTC>`, `views unchanged`
+#                                 (nothing moved, or read within --every, or another views holds the lock), or `views unread — <why>`, exit 1
 set -u
+VIEWS=''
 die() { printf 'ViD watch: %s\n' "$*" >&2; exit 1; }
 [ ! -e .vid ] && [ ! -e PRD.md ] || die 'refused — this folder holds .vid or PRD.md, a ViD project: run in your watch folder'
 NOTE=watch-note.txt; [ -f "$NOTE" ] || die "no $NOTE here: the watch folder holds repo:, login:, devagent: and environment: lines"
 nv() { sed -n "s/^$1:[[:space:]]*//p" "$NOTE" | head -n 1 | sed 's/[[:space:]]*$//'; }
 REPO=$(nv repo); LOGIN=$(nv login); DEV=$(nv devagent); ENVW=$(nv environment)
-[ -n "$REPO" ] && [ -n "$LOGIN" ] || die "$NOTE names no repo: or no login:"
+[ -n "$REPO" ] && { [ -n "$LOGIN" ] || [ "${1:-}" = views ]; } || die "$NOTE names no repo: or no login:"
 W=.vid-watch; RD=$W/read; mkdir -p "$W"
 G() { git --git-dir="$W/code.git" "$@"; }
 enc() { printf '%s' "$1" | sed 's/%/%25/g; s/:/%3A/g; s/ /%20/g; s/,/%2C/g'; }
@@ -46,6 +50,10 @@ QP='.[] | . as $p | (["pr", .number, .state, .headRefOid, (.mergeCommit.oid // "
 SQ='.[] | [.number, .state, .title, ([.assignees[].login] | join(","))] | @tsv'
 # EW-1 the read: into $W/read.new, kept only when whole ($W/read replaced by a rename); a read that fails keeps the last one and says why
 fl1() { awk -F'\t' '{ split($8, a, "\036"); print a[1] }'; }
+# notesof <notes branch>: its records, `<file> TAB <line>` (a line's tabs as \037), each its last 400 lines but runs.txt whole (BL2-1
+# D2: the runs' minutes are summed from its every line); live.txt and runs.txt, what DevAgent posts of its own machine (BL2-1 D1)
+notesof() { for f in agents.txt known-limits.txt dm-report.txt live.txt runs.txt $(G ls-tree --name-only "$1" tickets/ | grep -E '^tickets/[0-9]+\.txt$'); do G cat-file -e "$1:$f" 2>/dev/null || continue
+    if [ "$f" = runs.txt ]; then G show "$1:$f" | tr -d '\r'; else G show "$1:$f" | tr -d '\r' | tail -n 400; fi | awk -v f="$f" '{ gsub(/\t/, "\037"); print f "\t" $0 }'; done; }
 rdgh() { N=$W/read.new; rm -rf "$N"; mkdir -p "$N"; NOW=$(utc); BWHY=''
   # the registry and the board: by their numbers once found, else one complete paged list of open issues (as dm.sh finds the registry)
   RG=$(cat "$W/registry-number" 2>/dev/null || true); BN=$(cat "$W/board-number" 2>/dev/null || true); : > "$N/rg"; : > "$N/bd"
@@ -77,9 +85,16 @@ rdgh() { N=$W/read.new; rm -rf "$N"; mkdir -p "$N"; NOW=$(utc); BWHY=''
   { awk -F'\t' '$5 == "issue" { print "ticket\t" $0 }' "$N/tk"; awk -F'\t' '$5 == "issue" { print "watch\t" $0 }' "$N/wt"
     sed 's/^/registry	/' "$N/rg"; sed 's/^/board	/' "$N/bd"; } > "$N/issues"
   # every ticket's, pull request's and watch issue's comments, paged whole
-  : > "$N/comments"; for n in $(cat "$N/tknums"; awk -F'\t' '$1 == "pr" { print $2 }' "$N/prs"; awk -F'\t' '$5 == "issue" { print $1 }' "$N/wt"); do
+  # BL2-1 D3.3: views reads again only the comments of what changed since the last read (each one's updated_at), and every comment at the
+  # folder's first views and once every 24 hours; refresh reads them all
+  { awk -F'\t' '$5 == "issue" { print $1 "\t" $6 }' "$N/tk"; awk -F'\t' '$1 == "pr" { print $2 "\t" $6 }' "$N/prs"; awk -F'\t' '$5 == "issue" { print $1 "\t" $6 }' "$N/wt"; } > "$N/upd"
+  CFA=$(cat "$RD/cfull" 2>/dev/null || echo 0); EPN=$(date +%s); CWH=1; [ -z "$VIEWS" ] || [ ! -f "$RD/upd" ] || [ ! -f "$RD/comments" ] || [ $((EPN - CFA)) -ge 86400 ] || CWH=''
+  if [ -n "$CWH" ]; then echo "$EPN" > "$N/cfull"; else echo "$CFA" > "$N/cfull"; fi
+  : > "$N/comments"; : > "$N/keep"; for n in $(cat "$N/tknums"; awk -F'\t' '$1 == "pr" { print $2 }' "$N/prs"; awk -F'\t' '$5 == "issue" { print $1 }' "$N/wt"); do
+    if [ -z "$CWH" ] && grep -qxF "$(awk -F'\t' -v n="$n" '$1 == n { print; exit }' "$N/upd")" "$RD/upd"; then echo "$n" >> "$N/keep"; continue; fi
     gh api "repos/$REPO/issues/$n/comments" --paginate --jq "$QC" > "$N/c1" 2> "$N/err" || die "GitHub could not be read (the comments of #$n): $(head -n 1 "$N/err") — the last read is kept"
-    awk -v n="$n" '{ print n "\t" NR "\t" $0 }' "$N/c1" >> "$N/comments"; done; rm -f "$N/c1" "$N/tk" "$N/wt" "$N/err"
+    awk -v n="$n" '{ print n "\t" NR "\t" $0 }' "$N/c1" >> "$N/comments"; done
+  [ ! -s "$N/keep" ] || awk -F'\t' 'FILENAME == ARGV[1] { K[$1] = 1; next } $1 in K' "$N/keep" "$RD/comments" >> "$N/comments"; rm -f "$N/c1" "$N/tk" "$N/wt" "$N/err" "$N/keep"
   # the code repository's reports and this DevAgent's notes, and the export's main: a bare fetch, no checkout
   TOK=$(awk -F'\t' -v d="$DEV" '{ n = split($8, a, "\036"); for (i = 1; i <= n; i++) if (a[i] ~ /^devagent: /) { m = split(a[i], f, / [|] /); nm = f[1]; sub(/^devagent: */, "", nm)
       if (nm != d) continue; for (j = 2; j <= m; j++) if (f[j] ~ /^token: /) { print substr(f[j], 8); exit } } }' "$N/rg")
@@ -87,12 +102,13 @@ rdgh() { N=$W/read.new; rm -rf "$N"; mkdir -p "$N"; NOW=$(utc); BWHY=''
       if (nm != d) continue; for (j = 2; j <= m; j++) if (f[j] ~ /^engineer: /) { print substr(f[j], 11); exit } } }' "$N/rg")
   if [ -n "$TOK" ]; then NB=refs/heads/vid-dev/notes-$TOK; else NB=refs/heads/vid-dev/notes; fi
   SR=${SPEC%% *}; SP=${SPEC#* }; [ "$SP" != "$SPEC" ] || SP=-; [ "$SP" != - ] || SP=''
-  U=$(gh repo view "$REPO" --json url --jq .url 2> "$N/err") && [ -n "$U" ] || die "the code repository's address could not be read: $(head -n 1 "$N/err")"
+  if [ -n "$VIEWS" ]; then U=$VU; else U=$(gh repo view "$REPO" --json url --jq .url 2> "$N/err") && [ -n "$U" ] || die "the code repository's address could not be read: $(head -n 1 "$N/err")"; fi
   [ -d "$W/code.git" ] || git init -q --bare "$W/code.git" || die 'the local copy .vid-watch/code.git could not be made'
-  G ls-remote "$U" > "$N/refs" 2> "$N/err" || die "the code repository's branches could not be read: $(head -n 1 "$N/err") — the last read is kept"
-  awk -v nb="$NB" -v sm="$([ "$SR" = "$REPO" ] && echo 1)" '$2 ~ /^refs\/heads\/vid-results\// || $2 == nb { print "+" $2 ":" $2 } sm && $2 == "refs/heads/main" { print "+refs/heads/main:refs/watch/spec" }' "$N/refs" > "$N/specs"
+  # BL2-1 D3.3: views fetches every DevAgent's notes branch and the reports, never main or the export, from the refs its key read
+  if [ -n "$VIEWS" ]; then cp "$W/views-refs" "$N/refs"; else G ls-remote "$U" > "$N/refs" 2> "$N/err" || die "the code repository's branches could not be read: $(head -n 1 "$N/err") — the last read is kept"; fi
+  awk -v nb="$NB" -v vw="$VIEWS" -v sm="$([ -z "$VIEWS" ] && [ "$SR" = "$REPO" ] && echo 1)" '$2 ~ /^refs\/heads\/vid-results\// || $2 == nb || (vw && $2 ~ /^refs\/heads\/vid-dev\/notes(-[^\/]+)?$/) { print "+" $2 ":" $2 } sm && $2 == "refs/heads/main" { print "+refs/heads/main:refs/watch/spec" }' "$N/refs" > "$N/specs"
   [ ! -s "$N/specs" ] || G fetch -q "$U" $(cat "$N/specs") 2> "$N/err" || die "the code repository's reports could not be fetched: $(head -n 1 "$N/err") — the last read is kept"
-  if [ -n "$SR" ] && [ "$SR" != "$REPO" ]; then SU=$(gh repo view "$SR" --json url --jq .url 2>/dev/null) && [ -n "$SU" ] && G fetch -q "$SU" +refs/heads/main:refs/watch/spec 2>/dev/null || BWHY=${BWHY:-"the spec repository $SR could not be read"}; fi
+  if [ -z "$VIEWS" ] && [ -n "$SR" ] && [ "$SR" != "$REPO" ]; then SU=$(gh repo view "$SR" --json url --jq .url 2>/dev/null) && [ -n "$SU" ] && G fetch -q "$SU" +refs/heads/main:refs/watch/spec 2>/dev/null || BWHY=${BWHY:-"the spec repository $SR could not be read"}; fi
   G for-each-ref --format='%(refname)' refs/heads/vid-results/ refs/heads/vid-dev/ | while IFS= read -r r; do awk -v r="$r" '$2 == r { f = 1 } END { exit !f }' "$N/refs" || G update-ref -d "$r"; done
   # the reports' own files, the notes' records and the export's two files: each read by its path, nothing else
   : > "$N/reports"; : > "$N/rtimes"; for id in $(G for-each-ref --format='%(refname)' refs/heads/vid-results/ | sed 's#^refs/heads/vid-results/##'); do
@@ -100,9 +116,8 @@ rdgh() { N=$W/read.new; rm -rf "$N"; mkdir -p "$N"; NOW=$(utc); BWHY=''
     for f in results.txt grade.txt sorted.txt report.txt staging.txt; do R="refs/heads/vid-results/$id:$id/$f"
       G cat-file -e "$R" 2>/dev/null || continue; G show "$R" | tr -d '\r' | awk -v i="$id" -v f="$f" '{ gsub(/\t/, " "); print i "\t" f "\t" $0 }' >> "$N/reports"; done; done
   : > "$N/notes"; SAVED=''; if G rev-parse -q --verify "$NB" > /dev/null; then SAVED=$(TZ=UTC G log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "$NB")
-    for f in agents.txt known-limits.txt dm-report.txt $(G ls-tree --name-only "$NB" tickets/ | grep -E '^tickets/[0-9]+\.txt$'); do G cat-file -e "$NB:$f" 2>/dev/null || continue
-      G show "$NB:$f" | tr -d '\r' | tail -n 400 | awk -v f="$f" '{ gsub(/\t/, "\037"); print f "\t" $0 }' >> "$N/notes"; done; fi
-  : > "$N/spec"; : > "$N/dtimes"; EXP=''; if G rev-parse -q --verify refs/watch/spec > /dev/null; then EXP=$(G rev-parse refs/watch/spec)
+    notesof "$NB" > "$N/notes"; fi
+  : > "$N/spec"; : > "$N/dtimes"; EXP=''; if [ -z "$VIEWS" ] && G rev-parse -q --verify refs/watch/spec > /dev/null; then EXP=$(G rev-parse refs/watch/spec)
     for f in DECISIONS.md TEST-DIFFERENCES.md; do R="refs/watch/spec:${SP:+$SP/}$f"; G cat-file -e "$R" 2>/dev/null || continue
       G show "$R" | tr -d '\r' | awk -v f="$f" '{ gsub(/\t/, " "); print f "\t" $0 }' >> "$N/spec"; done;
     # each decision's last change in the export's history, the newest commit whose diff adds its line (a fresh watch folder knows it too)
@@ -110,7 +125,17 @@ rdgh() { N=$W/read.new; rm -rf "$N"; mkdir -p "$N"; NOW=$(utc); BWHY=''
       /^[+]- [*][*]D-[0-9]+[*][*] / { id = $0; sub(/^[+]- [*][*]/, "", id); sub(/[*].*/, "", id); if (!(id in S)) { S[id] = 1; print id "\t" t } }' > "$N/dtimes"; fi
   printf 'now\t%s\nrepo\t%s\nlogin\t%s\ndev\t%s\nprefix\t%s\nmode\t%s\ntoken\t%s\nengineer\t%s\nsaved\t%s\nexport\t%s\nboardwhy\t%s\nenvironment\t%s\n' \
     "$NOW" "$REPO" "$LOGIN" "$DEV" "$PFX" "${MODE:-auto}" "$TOK" "$ENG" "$SAVED" "$EXP" "$BWHY" "$ENVW" > "$N/meta"
-  rm -f "$N/refs" "$N/specs" "$N/err" "$N/rg" "$N/bd" "$N/tknums"; rm -rf "$RD"; mv "$N" "$RD"; }
+  # BL2-1 D3.1: views, a read for each DevAgent the registry names (its token, `-` with none, and its engineer, the login it is read as):
+  # its notes branch's records and newest commit, and the meta its engineer's refresh would have. `-` is never a registry ViD writes in
+  # GitHub auto: planner.sh setup refuses a DevAgent whose name gives no token, and github.sh registry-sync writes each one's token
+  if [ -n "$VIEWS" ]; then awk -F'\t' '{ n = split($8, a, "\036"); for (i = 1; i <= n; i++) if (a[i] ~ /^devagent: /) { m = split(a[i], f, / [|] /); nm = f[1]; sub(/^devagent: */, "", nm); tk = "-"; en = ""
+        for (j = 2; j <= m; j++) { if (f[j] ~ /^token: /) tk = substr(f[j], 8); if (f[j] ~ /^engineer: /) en = substr(f[j], 11) } if (nm != "" && !(tk in S)) { S[tk] = 1; print tk "\t" nm "\t" en } } }' "$N/rg" > "$N/das"
+    while IFS='	' read -r dt dn de; do D=$N/da/$dt; mkdir -p "$D"; if [ "$dt" = - ]; then NB=refs/heads/vid-dev/notes; DTK=''; else NB=refs/heads/vid-dev/notes-$dt; DTK=$dt; fi; SAVED=''; : > "$D/notes"
+      if G rev-parse -q --verify "$NB" > /dev/null; then SAVED=$(TZ=UTC G log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "$NB"); notesof "$NB" > "$D/notes"; fi
+      printf 'now\t%s\nrepo\t%s\nlogin\t%s\ndev\t%s\nprefix\t%s\nmode\t%s\ntoken\t%s\nengineer\t%s\nsaved\t%s\nexport\t\nboardwhy\t%s\nenvironment\t\n' \
+        "$NOW" "$REPO" "$de" "$dn" "$PFX" "${MODE:-auto}" "$DTK" "$de" "$SAVED" "$BWHY" > "$D/meta"; done < "$N/das"; fi
+  # BL2-1 D3.3: views swaps the read in itself, once every view is built (vbuild)
+  rm -f "$N/refs" "$N/specs" "$N/err" "$N/rg" "$N/bd" "$N/tknums"; [ -n "$VIEWS" ] || { rm -rf "$RD"; mv "$N" "$RD"; }; }
 # EW-1 the build: one program over the read (and the engineer's readings), in three modes: build writes the cards (rank order,
 # a card a line), each card's trace and reach, and the console's file; trace and reach print one argument's chain or counts
 bp1() { cat <<'AWK'
@@ -347,6 +372,7 @@ bp4() { cat <<'AWK'
   for (c = 1; c <= NC; c++) RK[c] = c; for (i = 2; i <= NC; i++) { x = RK[i]; j = i - 1; while (j >= 1 && before(x, RK[j])) { RK[j + 1] = RK[j]; j-- } RK[j + 1] = x }
   if (MODE_ == "trace") { trace(ARG); if (!TRN) { print "ViD watch: no card, commit, row, requirement or step " ARG > "/dev/stderr"; exit 1 } for (i = 1; i <= TRN; i++) print TRL[i]; exit }
   if (MODE_ == "reach") { reach(ARG, 1); if (!RE_OK) { print "ViD watch: no card, step or module " ARG > "/dev/stderr"; exit 1 } exit }
+  if (MODE_ == "views") { console(); exit }
   for (c = 1; c <= NC; c++) { FC[CF[c]]++; if (CFLT[c] != "-") FLG++ } for (i = 1; i <= NCK; i++) KC[KV[i]]++
   printf "cards %d — P %d, B %d, T %d, A %d, O %d; flagged %d; checks %d (fine %d, doubt %d, raised %d)\n", NC, FC["P"], FC["B"], FC["T"], FC["A"], FC["O"], FLG, NCK, KC["fine"], KC["doubt"], KC["raised"] > OUTSUM
   for (i = 1; i <= NC; i++) { c = RK[i]; printf "%s", CI[c] > OUTC; for (j = 1; j <= 31; j++) printf "\t%s", fld(c, j) > OUTC; printf "\n" > OUTC
@@ -416,18 +442,21 @@ function console(   i, j, k, c, t, p, n, a, g, m, x, y, o, cnt, rs, nw, NL, LG, 
   for (i = 2; i <= NT0; i++) { x = MYT[i]; j = i - 1; while (j >= 1 && tkbefore(x, MYT[j])) { MYT[j + 1] = MYT[j]; j-- } MYT[j + 1] = x }
   held = NT0; opn = 0; mrg = 0; for (i = 1; i <= NT0; i++) { t = MYT[i]; if (TKS[t] == "open") opn++; if (TPR[t] != "" && PST[TPR[t]] == "MERGED") mrg++ }
   na = NTN["agents.txt"]; nr = 0; RUNS = ""; for (id in NEWI) { x = NEWI[id]; k = runof(x); if (k != "") { nr++; RUNS = RUNS "\001" x } }
+  live()
   nq = 0; nqa = 0; for (i = 1; i <= NT0; i++) { t = MYT[i]; qof(t); if (TPR[t] != "") qof(TPR[t]) }
   lost = 0; for (f in NTF) for (i = 1; i <= NTN[f]; i++) if (NTL[f, i] ~ /^lost /) lost++
-  nw = 0; for (c = 1; c <= NC; c++) if (CNEW[c] && !CHID[c]) nw++
-  J(",\"counts\":{\"held\":" held ",\"open\":" opn ",\"merged\":" mrg ",\"mergedOf\":" held ",\"agents\":" (na + 0) ",\"runs\":" nr ",\"testMinutes\":0,\"questions\":" nq ",\"answered\":" nqa ",\"lost\":" lost ",\"newForYou\":" nw "}")
-  o = ""; for (i = 1; i <= NT0; i++) { t = MYT[i]; if (TKS[t] == "open") o = o (o == "" ? "" : "\001") TSTEP[t] " on #" t ": " tkstate(t) } J(",\"now\":" jarr(o, "\001"))
+  nw = 0; if (MODE_ != "views") for (c = 1; c <= NC; c++) if (CNEW[c] && !CHID[c]) nw++
+  J(",\"counts\":{\"held\":" held ",\"open\":" opn ",\"merged\":" mrg ",\"mergedOf\":" held ",\"agents\":" (na + LAN) ",\"runs\":" (nr + LRN) ",\"testMinutes\":" int(TSEC / 60 + 0.5) ",\"questions\":" nq ",\"answered\":" nqa ",\"lost\":" lost ",\"newForYou\":" nw "}")
+  o = LSTW; for (i = 1; i <= NT0; i++) { t = MYT[i]; if (TKS[t] == "open") o = o (o == "" ? "" : "\001") TSTEP[t] " on #" t ": " tkstate(t) } J(",\"now\":" jarr(o, "\001"))
   o = ""; for (i = 1; i <= NBS; i++) { s = BSI[i]; if (BSSt[s] != "after") continue; m = split(STMOD[s], g, " "); ok = 0; for (j = 1; j <= m; j++) if (hasw(MYMODS, g[j])) ok = 1; if (ok) o = o (o == "" ? "" : "\001") s " after " BO[s] } J(",\"next\":" jarr(o, "\001"))
   J(",\"tickets\":["); for (i = 1; i <= NT0; i++) { t = MYT[i]; p = TPR[t]; J((i > 1 ? "," : "") "{\"step\":" js(TSTEP[t]) ",\"ticket\":" t ",\"pr\":" (p == "" ? "null" : p) ",\"title\":" js("the step " TSTEP[t]) ",\"state\":" js(tkstate(t)) ",\"rungs\":[")
     rungs(t); for (j = 1; j <= 11; j++) J((j > 1 ? "," : "") "{\"name\":" js(RGN[j]) ",\"done\":" jb(RGD[j]) ",\"now\":" jb(RGW[j]) ",\"note\":" js(RGT[j]) "}")
     J("],\"facts\":" js((p != "" ? "heads " nwords(HD[p]) " · not yet " PNY[p] " · " : "") "rows " TROWS[t]) "}") } J("]")
-  J(",\"agents\":["); k = 0; for (i = NTN["agents.txt"]; i >= 1; i--) { m = split(NTL["agents.txt", i], g, "\t"); if (m < 4) continue
+  J(",\"agents\":["); k = 0; for (i = 1; i <= LAN; i++) J((k++ ? "," : "") "{\"agent\":" js(rolew(LAR[i]) "-" (na + i)) ",\"ticket\":" (LAT[i] ~ /^[0-9]+$/ ? LAT[i] : "null") ",\"job\":" js((LAT[i] ~ /^[0-9]+$/ ? "#" LAT[i] " " : "") rolew(LAR[i])) ",\"min\":\"running\",\"outcome\":" js("started " timeof(LAS[i])) "}")
+  for (i = NTN["agents.txt"]; i >= 1; i--) { m = split(NTL["agents.txt", i], g, "\t"); if (m < 4) continue
     J((k++ ? "," : "") "{\"agent\":" js(rolew(g[1]) "-" i) ",\"ticket\":" (g[2] ~ /^[0-9]+$/ ? g[2] : "null") ",\"job\":" js("#" g[2] " " rolew(g[1])) ",\"min\":" js(sprintf("%.1f", g[4] / 60)) ",\"outcome\":" js(g[6] == "time-limit" ? "stopped at its time limit" : "ended, " g[5] " turns") "}") } J("]")
-  J(",\"runs\":["); n = split(substr(RUNS, 2), a, "\001"); for (i = 1; i <= n; i++) J((i > 1 ? "," : "") "{\"report\":" js(a[i]) ",\"kind\":" js(runof(a[i])) ",\"min\":\"\",\"result\":" js(runres(a[i])) "}"); J("]")
+  J(",\"runs\":["); k = 0; for (i = 1; i <= LRN; i++) { x = runof(LRA[i]); J((k++ ? "," : "") "{\"report\":" js(LRF[i]) ",\"kind\":" js(x != "" ? x : LRA[i]) ",\"min\":\"running\",\"result\":" js("running since " timeof(LRS[i])) "}") }
+  n = split(substr(RUNS, 2), a, "\001"); for (i = 1; i <= n; i++) J((k++ ? "," : "") "{\"report\":" js(a[i]) ",\"kind\":" js(runof(a[i])) ",\"min\":" js(a[i] in RSEC ? sprintf("%.1f", RSEC[a[i]] / 60) : "") ",\"result\":" js(runres(a[i])) "}"); J("]")
   # the log: this DevAgent's work as GitHub shows it, newest first
   NL = 0; for (i = 1; i <= NT0; i++) { t = MYT[i]; logof(t); if (TPR[t] != "") { logof(TPR[t]); if (PST[TPR[t]] == "MERGED") { NL++; LT[NL] = PUP[TPR[t]]; LG[NL] = "#" TPR[t] " merged (" TSTEP[t] ")" } } }
   for (i = 2; i <= NL; i++) { x = LT[i]; y = LG[i]; j = i - 1; while (j >= 1 && LT[j] < x) { LT[j + 1] = LT[j]; LG[j + 1] = LG[j]; j-- } LT[j + 1] = x; LG[j + 1] = y }
@@ -435,8 +464,20 @@ function console(   i, j, k, c, t, p, n, a, g, m, x, y, o, cnt, rs, nw, NL, LG, 
   J(",\"questions\":["); for (i = 1; i <= NQ; i++) J((i > 1 ? "," : "") "{\"state\":" js(QS_[i]) ",\"ticket\":" QT_[i] ",\"role\":" js(QR_[i]) ",\"text\":" js(QX_[i]) "}"); J("],\"questionsMore\":0")
   J(",\"standIns\":["); k = 0; for (i = 1; i <= NT0; i++) { p = TPR[MYT[i]]; if (p != "") for (j = 1; j <= SIN[p]; j++) J((k++ ? "," : "") "{\"kind\":\"stand-in\",\"text\":" js(SIT[p, j] " (#" p ")") "}")
     f = "tickets/" MYT[i] ".txt"; for (j = 1; j <= NTN[f]; j++) if (NTL[f, j] ~ /^(workaround|change): /) { x = NTL[f, j]; y = x; sub(/:.*/, "", y); sub(/^[a-z]+: /, "", x); J((k++ ? "," : "") "{\"kind\":" js(y) ",\"text\":" js(x " (#" MYT[i] ")") "}") } } J("]")
-  J(",\"hours\":2,\"cards\":["); k = 0; for (i = 1; i <= NC; i++) { c = RK[i]; if (CHID[c]) continue; J((k++ ? "," : "") cardj(c)) } J("]")
+  J(",\"hours\":2,\"cards\":["); k = 0; if (MODE_ != "views") for (i = 1; i <= NC; i++) { c = RK[i]; if (CHID[c]) continue; J((k++ ? "," : "") cardj(c)) } J("]")
   boardj(); formj(); J("}\n") }
+# BL2-1 D2: what DevAgent posts of its own machine, from its notes: live.txt's state (LSTW, Happening now's first line), its agents
+# (LAR role, LAT ticket, LAS started) and runs (LRF folder, LRA ask, LRS started) going now, none under state stopped; runs.txt's seconds,
+# every line's summed (TSEC, its `before` fold too) and each report's (RSEC)
+function live(   i, g, m, f, w) { LSTW = ""; LAN = 0; LRN = 0; TSEC = 0; LST = ""
+  for (i = 1; i <= NTN["live.txt"]; i++) { m = split(NTL["live.txt", i], g, "\t"); if (g[1] == "state" && m >= 3) { LST = g[2]; w = (m >= 4 && g[4] != "-") ? g[4] : ""
+      LSTW = (LST == "stopped") ? "DevAgent stopped at " when(g[3]) (w != "" ? ": " w : "") : "DevAgent " LST " since " when(g[3]) } }
+  for (i = 1; i <= NTN["live.txt"]; i++) { if (LST == "stopped") break; m = split(NTL["live.txt", i], g, "\t")
+    if (g[1] == "agent" && m >= 4) { LAN++; LAR[LAN] = g[2]; LAT[LAN] = g[3]; LAS[LAN] = g[4] }
+    if (g[1] == "run" && m >= 4) { LRN++; LRF[LRN] = g[2]; LRA[LRN] = g[3]; LRS[LRN] = g[4] } }
+  f = "runs.txt"; for (i = 1; i <= NTN[f]; i++) { m = split(NTL[f, i], g, "\t"); if (g[1] == "before" && m >= 3) { TSEC += g[3]; continue } if (m < 6) continue
+    TSEC += g[6]; if (g[3] != "-" && g[3] != "") RSEC[g[3]] = g[6] } }
+function when(t) { return dayof(t) " " timeof(t) }
 function tkbefore(x, y) { if ((TKS[x] == "open") != (TKS[y] == "open")) return TKS[x] == "open"; return x + 0 > y + 0 }
 function tkstate(t,   p) { p = TPR[t]; if (p == "") return "claimed"; if (PST[p] == "MERGED") return "merged"; if (PASK[p] != "" && PASK[p] > PDT[p]) return "asking"; return "building" }
 function rungs(t,   p, i, j, k, l, ld) { p = TPR[t]; split("Claimed,Environment,Tests first,Red run,Builder,Tests untouched,Head run,Planted fault,Grade,Ask,Merged", RGN, ",")
@@ -491,6 +532,46 @@ build() { [ -f "$RD/meta" ] || die 'nothing is read yet: run refresh first'
   mv "$W/cards.new" "$W/cards"; mv "$W/trace.new" "$W/trace"; mv "$W/reach.new" "$W/reach"; mv "$W/sigs.new" "$W/sigs"; mv "$W/console.json.new" "$W/console.json"; }
 amode() { [ -f "$RD/meta" ] || die 'nothing is read yet: run refresh first'; awk -v MODE_="$1" -v ARG="$2" "$BP" $(ins); }
 fresh() { rdgh; build; }
+# BL2-1 D3.1-D3.3: views, ViD's read of every DevAgent's view from GitHub alone, run in ViD's folder for it (.vid/face/devagents/): one
+# at a time (a lock, taken over from a dead process), held by --every, read again only when its key (the code repository's refs and
+# the newest change of its issues and pull requests) moved; each view the console file refresh writes for that DevAgent read as its
+# engineer, without readings, sigs or form, its cards empty, into <token>.json (`-.json` with no token). A failed read keeps every view
+# and the last read, says `views unread — <why>` and keeps that line in `why` until the next good read. It posts nothing.
+pst() { LC_ALL=C TZ=UTC0 ps -o lstart= -p "$1" 2>/dev/null; }
+VL=$W/views.lock
+vlock() { if ! mkdir "$VL" 2>/dev/null; then _p=$(cat "$VL/pid" 2>/dev/null || true); _s=$(cat "$VL/stamp" 2>/dev/null || true)
+    if [ -n "$_p" ]; then if kill -0 "$_p" 2>/dev/null && [ "$(pst "$_p")" = "$_s" ]; then echo 'views unchanged — another views read holds the lock'; exit 0; fi
+    elif [ -z "$(find "$VL" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then echo 'views unchanged — another views read holds the lock'; exit 0; fi
+    rm -rf "$VL"; mkdir "$VL" 2>/dev/null || { echo 'views unchanged — another views read holds the lock'; exit 0; }; fi
+  trap 'rm -rf "$VL"' EXIT; echo $$ > "$VL/pid.t"; pst $$ > "$VL/stamp"; mv "$VL/pid.t" "$VL/pid"; }
+# BL2-1 D3.3: every view built from the new read (read.new) into vw/new first; only once all are built are the read and each view file
+# swapped in, so a view that fails to build leaves every view file and the last read as they were
+vbuild() { _n=0; NR=$W/read.new; rm -rf "$W/vw/new"; mkdir -p "$W/vw/new"; : > "$W/vw/readings"; : > "$W/vw/sigs"
+  while IFS='	' read -r dt dn de; do D=$NR/da/$dt
+    awk -v MODE_=views -v OUTJ="$W/vw/new/$dt.json" "$BP" "$D/meta" "$NR/subs" "$NR/rtimes" "$NR/dtimes" "$NR/issues" "$NR/comments" "$NR/prs" "$NR/reports" "$D/notes" "$NR/spec" "$W/vw/readings" "$W/vw/sigs" \
+      || die "the view of DevAgent $dn could not be built"
+    _n=$((_n + 1)); done < "$NR/das"
+  rm -rf "$RD"; mv "$NR" "$RD" || die 'the new read could not be put in place'
+  for f in "$W"/vw/new/*.json; do [ -f "$f" ] || continue; mv "$f" "${f##*/}" || die "the view ${f##*/} could not be put in place"; done
+  for f in *.json; do [ -f "$f" ] || continue; awk -F'\t' -v t="${f%.json}" '$1 == t { k = 1 } END { exit !k }' "$RD/das" || rm -f "$f"; done; VN=$_n; }
+views() { EV=0; case "${1:-}" in '') ;; --every) EV=${2:-}; case $EV in ''|*[!0-9]*) die 'usage: views [--every <seconds>]' ;; esac ;; *) die 'usage: views [--every <seconds>]' ;; esac
+  vlock; VIEWS=1
+  die() { printf 'views unread — %s\n' "$*"; printf 'views unread — %s\n' "$*" > why; exit 1; }
+  if [ "$EV" -gt 0 ] && [ -f "$W/views-at" ] && [ -f "$RD/meta" ] && [ $(( $(date +%s) - $(cat "$W/views-at") )) -lt "$EV" ]; then echo 'views unchanged'; return 0; fi
+  # git's fetch bounded by a low-speed limit, as DevAgent's dev manager bounds its own
+  if [ -z "${GIT_HTTP_LOW_SPEED_LIMIT:-}" ]; then GIT_HTTP_LOW_SPEED_LIMIT=1; export GIT_HTTP_LOW_SPEED_LIMIT; fi
+  if [ -z "${GIT_HTTP_LOW_SPEED_TIME:-}" ]; then GIT_HTTP_LOW_SPEED_TIME=60; export GIT_HTTP_LOW_SPEED_TIME; fi
+  # the key, two reads: the code repository's refs and the newest updated_at of its issues and pull requests
+  VU=$(cat "$W/views-url" 2>/dev/null || true)
+  if [ -z "$VU" ]; then VU=$(gh repo view "$REPO" --json url --jq .url 2> "$W/views-err") && [ -n "$VU" ] || die "the code repository's address could not be read: $(head -n 1 "$W/views-err")"; echo "$VU" > "$W/views-url"; fi
+  [ -d "$W/code.git" ] || git init -q --bare "$W/code.git" || die 'the local copy .vid-watch/code.git could not be made'
+  G ls-remote "$VU" > "$W/views-refs" 2> "$W/views-err" || die "the code repository's branches could not be read: $(head -n 1 "$W/views-err")"
+  VUP=$(gh api "repos/$REPO/issues?state=all&sort=updated&direction=desc&per_page=1" --jq '.[0].updated_at // ""' 2> "$W/views-err") || die "GitHub could not be read (the newest change): $(head -n 1 "$W/views-err")"
+  KEY="$(cksum < "$W/views-refs") $VUP"
+  # BL2-1 D3.3: a whole read of the comments 24 hours old or more (cfull) is never held by an unchanged key
+  CFA=$(cat "$RD/cfull" 2>/dev/null || echo 0); case $CFA in ''|*[!0-9]*) CFA=0 ;; esac
+  if [ -f "$RD/das" ] && [ "$KEY" = "$(cat "$W/views-key" 2>/dev/null)" ] && [ $(( $(date +%s) - CFA )) -lt 86400 ] && ! cut -f1 "$RD/das" | while read -r dt; do [ -f "$dt.json" ] || echo x; done | grep -q x; then rm -f why; echo 'views unchanged'; return 0; fi
+  rdgh; vbuild; printf '%s\n' "$KEY" > "$W/views-key"; date +%s > "$W/views-at"; rm -f why "$W/views-err"; echo "views $VN as of $(meta now)"; }
 cardrow() { awk -F'\t' -v i="$1" '$1 == i { print; f = 1; exit } END { exit !f }' "$W/cards" 2>/dev/null; }
 bline() { awk -F'\t' -v k="$1" '$1 == "board" { n = split($9, a, "\036"); for (i = 1; i <= n; i++) if (index(a[i], k ": ") == 1) { print substr(a[i], length(k) + 3); exit } }' "$RD/issues"; }
 meta() { awk -F'\t' -v k="$1" '$1 == k { print $2; exit }' "$RD/meta"; }
@@ -597,5 +678,6 @@ case $CMD in
       awk '/^✓ / { x = $0; sub(/^✓ /, "", x); print "mark\t" x "\t1\t" } /^✗ / { x = $0; sub(/^✗ /, "", x); k = x; sub(/ — .*/, "", k); w = x; sub(/^[^ ]+ — /, "", w); print "mark\t" k "\t0\t" w }' "$W/form.marks"
       if ! sed -n '2,$p' "$W/form.body" | grep -qv ': *$'; then echo 'state	new'; elif grep -q '^✗' "$W/form.marks"; then echo 'state	drafted'; else echo 'state	checked'; fi; } > "$W/form"
     build; cat "$W/form.marks" ;;
-  *) die 'usage: refresh | list | card | trace | reach | check | post | mark | unrecorded | form (see the head of checks/watch.sh)' ;;
+  views) views "$@" ;;
+  *) die 'usage: refresh | views | list | card | trace | reach | check | post | mark | unrecorded | form (see the head of checks/watch.sh)' ;;
 esac

@@ -27,6 +27,7 @@
 # v0.9.7.0.11 (3.12, R12): the analyst's test-only limit
 # (`prod: n/a`) line, and the test manager's routing of it to the test
 # author, word for word. Env: CHECKS (set by checks/selftest/run.sh).
+# selftest-reads: the whole tree — every skill and its pass briefs
 set -eu
 IFS='
 '

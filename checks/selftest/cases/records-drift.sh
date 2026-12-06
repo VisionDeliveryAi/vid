@@ -47,6 +47,7 @@
 # listed that no writer writes, a type with a digit, a field after a `$(…)`, a key removed from a `# fields:` comment,
 # and the payload `at=` removed from landed's writer.
 # Env: CHECKS.
+# selftest-reads: the whole tree — every script of checks/ and hooks/, and every skill
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 ROOT=$(cd "$CHECKS/.." && pwd)

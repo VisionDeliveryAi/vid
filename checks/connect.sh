@@ -49,6 +49,10 @@
 #   end             the call's stage ended (when the start opened it), in GitHub manual the plan by team written (FP-P1 F-45: github.sh
 #                   team-plan, its `team-plan made|written|unwritten` line as it prints it, a failure stopping nothing), the records saved
 #                   and the lock freed, one line each; the lock is freed even when the save fails (exit 1)
+# BL2-2 (R6): in GitHub manual, start writes the call's note in the kept folder (lib.sh kcall start) once the lock is held, so a start
+# refused at the lock leaves a running call's note as it was, and replaces a note a call that died left; end prints as its last line
+# `call: took <m> min <s> s; <r> of <n> parts reused[; <d> kept results differed: <part> <subject>, ...]` (lib.sh kcall end), every
+# end, a call whose moves were refused among them. connect.sh keeps no part of its own
 # FP-P2 OW-5: the start, after the mode and before the repositories and the restore, rolls back a landing stopped from outside first
 # (lib.sh landing_recover: land.sh recover when .vid/landing/ exists); a failed recovery ends the start with its line. FP-P2 REC-2: the
 # records line names .vid/replaced/<time> when the restore kept this folder's earlier records there.
@@ -128,6 +132,7 @@ case ${1:-} in
     trap 'pstop; sh "$HERE/github.sh" lock-free > /dev/null 2>&1; rm -rf "$W"' EXIT; trap 'exit 1' INT TERM
     [ -z "$MC" ] || prog now 'taking the turn'
     sh "$HERE/github.sh" lock-take > "$W/o" 2>&1 || { sed 's/^/    /' "$W/o" >&2; echo "connect lock: not taken ($(tail -n 1 "$W/o")); the call ends"; exit 1; }; say lock
+    kcall start   # BL2-2 R6: the call's note, once the lock is held (lib.sh kcall)
     pcall
     # GM-4 F3 (I2): the read the call before ended with, once, before any read of this call
     if [ -f .vid/round/read ]; then put .vid/round/read.prev < .vid/round/read || { echo 'connect read: .vid/round/read.prev could not be written; the lock freed'; exit 1; }; fi
@@ -155,6 +160,7 @@ case ${1:-} in
       echo "connect stage: the run's stage opened (session $SN)"
       HS=$(sed -n 's/^run:[[:space:]]*stopped owner asked to hold after stage \([0-9][0-9]*\).*/\1/p' .vid/RUN-STATE.md | head -n 1)
       KEEP=''; grep -q '^run:[[:space:]]*stopped owner asked to pause' .vid/RUN-STATE.md && KEEP=1
+      # BL2-1 §11: closed once (any stage-closed line), not close-end.sh's newest candidate: the hold lets a reopened stage finish
       [ -z "$HS" ] || ! grep -q "^stage-closed $HS " .vid/tw/handed 2>/dev/null || KEEP=1
       rs_edit awk -v k="$KEEP" -v s="$SN" 'function put_(key, v) { if (!(key in d)) print key ": " v; d[key] = 1 }
         /^run:/ { if (k) print; else print "run: active"; d["run"] = 1; next } /^session:/ { put_("session", s); next } /^plan:/ { put_("plan", "required"); next }
@@ -178,8 +184,12 @@ case ${1:-} in
     if manual; then gh_ team-plan > "$W/o" 2>&1 || { grep -q '^team-plan ' "$W/o" || { _tw=$(tail -n 1 "$W/o" | sed 's/^ViD github: refused — //'); echo "team-plan unwritten — ${_tw:-no reply}" > "$W/o"; }; }
       grep '^team-plan ' "$W/o" || :; fi
     gh_ state-save > "$W/o" 2>&1 || { sed 's/^/    /' "$W/o" >&2; rc=1; }; say records
+    # the call's last line worked out while the lock is still held, so no other session's start can put its note in between;
+    # printed last, as before
+    kcall end > "$W/kl" || :
     gh_ lock-free > "$W/o" 2>&1 || rc=1; say lock
     # FB-3 D2: no parts left, a stop apart
-    if [ -z "$MC" ] && [ -f .vid/face/wait ] && ! grep -q "^stop$(printf '\t')" .vid/face/wait; then if [ "$rc" = 0 ]; then prog 'done'; else prog stop 'a look at the chat: the records were not saved, or the lock not freed'; fi; fi; exit "$rc" ;;
+    if [ -z "$MC" ] && [ -f .vid/face/wait ] && ! grep -q "^stop$(printf '\t')" .vid/face/wait; then if [ "$rc" = 0 ]; then prog 'done'; else prog stop 'a look at the chat: the records were not saved, or the lock not freed'; fi; fi
+    cat "$W/kl"; exit "$rc" ;;   # BL2-2 R6: the call's last line
   *) sed -n 's/^# Usage: /usage: /p' "$0" >&2; exit 2 ;;
 esac

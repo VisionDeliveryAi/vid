@@ -6,6 +6,7 @@
 # as a redirection's file (> NAME, < NAME) or assigned in awk's spaced form (NAME = ). A shell variable ($NAME, NAME=)
 # is not matched. The parts over devagent/, hooks/ and viewer/ skip where those folders are absent (a project's
 # checks/ alone). The scan proves itself on planted files first. Env: CHECKS.
+# selftest-reads: the whole tree — every shell file of checks/, devagent/, hooks/ and viewer/
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "gawk-names: $*" >&2; exit 1; }

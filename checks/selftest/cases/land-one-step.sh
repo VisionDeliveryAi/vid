@@ -12,6 +12,7 @@
 # hash>` and `ratified`. A step given no ratification, or two, is a usage error (exit 2). And replan.sh edits no `stage:` line
 # itself and passes `--stages "$TGT"` to the step; with RUN-STATE.md unreadable, the step refuses, exit 1, `the plan change was
 # refused (RUN-STATE's plan could not be written)`, naming no missing file. Env: CHECKS.
+# selftest-reads: the whole tree — every script of checks/
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); T0=$T; trap 'rm -rf "$T0" "$T"' EXIT

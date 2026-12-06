@@ -6,7 +6,7 @@
 # (v0.26.10.12.3 fix 3: -X PATCH alone, the code repository's alone), and 0.26.10.28.7's share forms (api user, users/<WHO>,
 # orgs/<SOWN>/memberships/<LOGIN>, repos/<SREPO>/collaborators/<WHO> and repos/<SREPO>/invitations), GM-2 T3's three (the read
 # of an issue's id, repos/$REPO/issues/<n>; and, under FORMPOST, which the file sets empty first (as it does RECREAD and RR, record-read's), -X POST of one -F field to an
-# issue's sub_issues, sub_issue_id, and to its dependencies/blocked_by, issue_id), and IR I1's record-read forms (GETs of the
+# issue's sub_issues, sub_issue_id, and to its dependencies/blocked_by, issue_id; BL2-3 §6: the same read and sub_issues POST for the parent's link, under PARENTPOST), and IR I1's record-read forms (GETs of the
 # linked repository's pulls/<N>, pulls/<N>/files and contents/<path>?ref=<sha>); no other line calls gh; the file holds no
 # `auth token` and no `--with-token`. Run: comment, label and close log only listed calls; with gh auth status failing,
 # each of them stops after that one call; each of the ten removed subcommands is a usage error that calls no gh. Env: CHECKS.
@@ -21,6 +21,8 @@ OK='auth status|repo view|repo create|label create|issue create|issue edit|issue
 OK="$OK"'|api "repos/\$REPO/issues/\$p/sub_issues"'
 # GM-2 T3: the read of an issue's id, for the links of a first post in the form (its POSTs are api -X, checked below)
 OK="$OK"'|api "repos/\$REPO/issues/\$b"|api "repos/\$REPO/issues/\$N"'
+# BL2-3 §6: the same read of an issue's id, for the parent's link of an issue ViD made (its POST is api -X, under PARENTPOST, checked below)
+OK="$OK"'|api "repos/\$REPO/issues/\$2"'
 # IR I1: record-read's three GETs of the linked repository (github-record-read checks each is a read, with no method or field)
 OK="$OK"'|api "repos/\$RR/pulls/\$N"|api "repos/\$RR/pulls/\$N/files"|api "repos/\$RR/contents/\$q\?ref=\$H"'
 OK="$OK"'|api user|api "users/\$WHO"|api "orgs/\$SOWN/memberships/\$LOGIN"|api "repos/\$SREPO/collaborators/\$WHO"|api "repos/\$SREPO/invitations"'
@@ -35,7 +37,11 @@ OK="$OK"'|api "repos/\$REPO/contents/\$SPF\?ref=\$SMN"'
 # FB-3 B1: the publish's read of the folder's names and ids, a GET of a tree, under SPUB
 OK="$OK"'|api "repos/\$REPO/git/trees/\$FT"|api "repos/\$REPO/git/trees/\$FT\?recursive=1"'
 # FB-4 B1: and spec-folder's, under FOLDREAD, which the file sets empty first
-grep -q "^FOLDREAD=''" "$GS" && grep -q '{ \[ "\${SPUB:-}" = yes \] || \[ "\${FOLDREAD:-}" = yes \]; } && \[ -z "\$_fl" \] && \[ -z "\$_in" \]' "$GS" || fail "a tree's read is not limited to spec-publish and spec-folder, as a read alone"
+# BL2-3 §4, §7: and the team's rules read's (rules-read, the round read's comparison), under RULEREAD, which the file sets empty first:
+# main's whole tree, a file's contents at main's commit, the labels' names and main's branch rules, each a read
+OK="$OK"'|api "repos/\$REPO/git/trees/\$RMN\?recursive=1"|api "repos/\$REPO/git/trees/\$_rm\?recursive=1"|api "repos/\$REPO/contents/\$RPE\?ref=\$RMN"|api "repos/\$REPO/rules/branches/main"|label list'
+grep -q "^FOLDREAD=''" "$GS" && grep -q "^RULEREAD=''; RMN=''" "$GS" && grep -q '{ \[ "\${SPUB:-}" = yes \] || \[ "\${FOLDREAD:-}" = yes \] || \[ "\${RULEREAD:-}" = yes \]; } && \[ -z "\$_fl" \] && \[ -z "\$_in" \]' "$GS" || fail "a tree's read is not limited to spec-publish, spec-folder and the rules read, as a read alone"
+grep -q "'label list') \[ \"\\\${RULEREAD:-}\" = yes \]" "$GS" && grep -q '"repos/\$REPO/rules/branches/main")' "$GS" && grep -q '\[ "\${RULEREAD:-}" = yes \] && \[ -z "\$_fl" \] && \[ -z "\$_in" \] && { \[ -z "\$_m" \] || \[ "\$_m" = GET \]; } || gref "gh api on main.s branch rules' "$GS" || fail "the labels' and branch rules' reads are not limited to the rules read, under RULEREAD"
 # FB-3 A2, A1.4: one graphql query, results-fetch's and closing-prs', under RESREAD, which the file sets empty first
 OK="$OK"'|api graphql'
 grep -q "^RESREAD=''" "$GS" && grep -q '\[ "\${RESREAD:-}" = yes \] && \[ -z "\$_m\$_fv\$_in" \] && \[ "\$_fn" = 1 \]' "$GS" || fail 'gh api graphql is not limited to one query, under RESREAD'
@@ -52,7 +58,7 @@ grep -q "^REGREAD=''" "$GS" && grep -q '\[ "\${REGREAD:-}" = yes \] && \[ -z "\$
 # FP-P3 R4: the round read's page read of an item's comments at the list's cap, whole (--paginate), a GET with no field, under PAGEREAD, which the file sets empty first
 OK="$OK"'|api "repos/\$REPO/issues/\$AN/comments"'
 grep -q "^PAGEREAD=''" "$GS" && grep -q '\[ "\${PAGEREAD:-}" = yes \] && \[ -z "\$_fl" \] && \[ -z "\$_in" \] && { \[ -z "\$_m" \] || \[ "\$_m" = GET \]; }' "$GS" || fail "an issue's comments are not limited to the round read's page read, a GET, under PAGEREAD set empty first"
-grep -q '"repos/\$REPO/contents/"\*) \[ "\${STAMPREAD:-}" = yes \]' "$GS" || fail "the code repository's contents are not limited to spec-stamp's read"
+grep -q '"repos/\$REPO/contents/"\*) _q=' "$GS" && grep -q 'if \[ "\${RULEREAD:-}" = yes \]; then \[ -n "\$RMN" \] && \[ "\$_p" = "repos/\$REPO/contents/\$_q?ref=\$RMN" \]' "$GS" && grep -q 'else \[ "\${STAMPREAD:-}" = yes \]' "$GS" || fail "the code repository's contents are not limited to spec-stamp's read and the rules read's GET at main's commit"
 grep -q "^REPO=''; SHARE=''; .*SPUB=''" "$GS" || fail 'SPUB is not set empty before any call'
 # EC-6.3 (ECOSYSTEM): the hub's two listing GETs and the read of a hub pull request's comments, each under its switch, which the file
 # sets empty first; every call naming the hub goes to the hub's own allow-list (hubok), which refuses all but its subcommands' forms
@@ -102,7 +108,10 @@ grep -q "^REPO=''; SHARE=''; .*FORMPOST=''" "$GS" || fail 'FORMPOST is not set e
 grep "^REPO=''; SHARE=''; " "$GS" | grep -q " RECREAD='';" && grep "^REPO=''; SHARE=''; " "$GS" | grep -q " RR=''" || fail 'RECREAD or RR is not set empty before any call'
 [ "$(grep -v '^[[:space:]]*#' "$GS" | grep -c 'FORMPOST=yes ghc api -X POST "repos/\$REPO/issues/\$[A-Za-z]*/sub_issues" -F "sub_issue_id=\$ID"')" = 1 ] || fail 'the sub-issue link is not one -X POST of -F sub_issue_id under FORMPOST'
 [ "$(grep -v '^[[:space:]]*#' "$GS" | grep -c 'FORMPOST=yes ghc api -X POST "repos/\$REPO/issues/\$[A-Za-z]*/dependencies/blocked_by" -F "issue_id=\$[A-Za-z]*"')" = 2 ] || fail 'the blocked-by links are not -X POST of -F issue_id under FORMPOST'
-[ "$(grep -v '^[[:space:]]*#' "$GS" | grep -c 'sub_issues"* -F\|blocked_by"* -F')" = "$(grep -v '^[[:space:]]*#' "$GS" | grep -c 'FORMPOST=yes ghc api -X POST')" ] || fail 'a link is posted outside FORMPOST'
+# BL2-3 §6: the parent's link, one -X POST of -F sub_issue_id under PARENTPOST, which the file sets empty first
+grep -q "^PKIND=''; PARENTPOST=''" "$GS" || fail 'PARENTPOST is not set empty before any call'
+[ "$(grep -v '^[[:space:]]*#' "$GS" | grep -c 'PARENTPOST=yes ghc api -X POST "repos/\$REPO/issues/\$[A-Za-z_]*/sub_issues" -F "sub_issue_id=\$[A-Za-z_]*"')" = 1 ] || fail "the parent's link is not one -X POST of -F sub_issue_id under PARENTPOST"
+[ "$(grep -v '^[[:space:]]*#' "$GS" | grep -c 'sub_issues"* -F\|blocked_by"* -F')" = "$(grep -v '^[[:space:]]*#' "$GS" | grep -c '\(FORMPOST\|PARENTPOST\)=yes ghc api -X POST')" ] || fail 'a link is posted outside FORMPOST and PARENTPOST'
 grep -q 'auth token' "$GS" && fail 'the file holds "auth token"'
 grep -q -- '--with-token' "$GS" && fail 'the file holds "--with-token"'
 # a run logs only listed calls

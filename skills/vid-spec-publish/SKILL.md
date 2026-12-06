@@ -18,8 +18,13 @@ when `repo:` changes; the branch itself is vid-connect's end's), the newest expo
 (`.vid/code`) records it; the stamp file `spec-stamp:` (optional, a file inside the folder) set to the export commit; a branch
 `vid-spec/<12 hex>`, its pull request and a publish ticket naming it. The commit's first line and the pull request's title are
 `docs(spec): the spec at export <12 hex>, into <folder>`, the publish ticket's `docs(spec): merge the spec at export <12 hex> into <folder>`,
-and the commit's message ends with `Issue: #<the publish ticket>` (FP-P1 F-42; the form is fixed, whatever title rule the team keeps).
-When that last step fails the publish stands as made and one line says the commit does not name its ticket; nothing is owed. A
+and the commit's message ends with `Issue: #<the publish ticket>` (FP-P1 F-42; with no team rules on record the form is fixed, whatever title rule the team keeps).
+When that last step fails the publish stands as made and one line says the commit does not name its ticket; nothing is owed. In GitHub manual with the team's own rules on record (`.vid/tw/post-rules`, BL2-3), the pull request, its ticket and its
+commit take the record's forms `pr`, `spec-ticket` and `commit` around these texts, and all three are checked against the team's title
+and section rules before anything is sent: a breach posts nothing, its line naming the rule, its source and the form to change, which
+you say to the owner. Their labels, the ticket's parent and its line in the parent's list are the record's; the call that makes the
+publish ticket, this one or a later one that makes a ticket left owed, appends each trailer rule's line to the pull request's body and
+puts the commit's trailer lines in place of `Issue: #`. A publish posted before the rules stays as it was posted. A
 republish of the same export into a changed folder reuses its pull request and ticket and gives both this publish's title and body. It changes only files ViD put there (FB-3 B1): every file of
 the folder the export lacks stays, and a file the spec dropped is deleted only while main holds it as an earlier publish of ViD's
 put it there. Nothing outside the folder is sent: an entry that would

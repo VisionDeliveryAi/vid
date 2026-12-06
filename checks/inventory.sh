@@ -96,6 +96,62 @@ IFS='
 MODE=default
 case "${1:-}" in --strict) MODE=strict ;; --report) MODE=report ;; protected) MODE=protected ;; esac
 
+# imlooks <dir> <base> [<after>] [<deleted>]: the markers whose look changed, `<screen>/<state>` a line, into <dir>/dz. The design's
+# before is the base's design/; its after <after>, standing for design/ (its files over the base's), less the design/ paths the file
+# <deleted> lists one a line (other lines ignored); or, <after> given empty, the working tree's design/ alone (a base file the tree
+# does not hold is not in the after). imdes <root> [<over>] [<deleted>]: each canvas's parts, one a line, `s <file> <marker> <its
+# section>` (the marker and its section's root, the first element after it, to that element's close), `h <file> <its shared text>`
+# (the text before the first marker and after each section's root closes: the wrapper, its end, a trailing style or script),
+# `u <file> <token it uses>`, and each tokens.css declaration `t <token> <value>`; a file under <over> read in place of <root>'s, a
+# file <deleted> lists left out. A marker changed when its section's
+# text differs, or its file's shared text differs, or its file uses a token whose value changed (both of these count every marker of
+# the file); a marker the after does not hold is not listed.
+imdes() { { ( cd "$1" 2> /dev/null && find design -type f 2> /dev/null ); [ -z "${2:-}" ] || ( cd "$2" 2> /dev/null && find . -type f 2> /dev/null | sed 's|^\.|design|' ); } |
+    grep -E '(\.html|/tokens\.css)$' | LC_ALL=C sort -u | DL=${3:-} awk 'BEGIN { if (ENVIRON["DL"] != "") while ((getline l < ENVIRON["DL"]) > 0) X[l] = 1 } !($0 in X)' | while IFS= read -r f; do r=$1/$f; [ -z "${2:-}" ] || [ ! -f "$2/${f#design/}" ] || r=$2/${f#design/}
+    F=$f awk 'function em(k, t,   e, x) { if (k == "") { H = H t; return } e = rootend(t); x = substr(t, 1, e); H = H substr(t, e + 1)
+        gsub(/\t/, " ", x); gsub(/\n/, "\001", x); print "s\t" F "\t" k "\t" x }
+      # rootend(x): the length of the section in x (its marker first): through the close of the first element after the marker
+      function rootend(x,   m, n, a, i, p, q, b, d, st, cl, nm, e, z, v) {
+        m = index(x, "-->"); if (!m) return length(x); m += 2
+        n = split(substr(x, m + 1), a, "<"); p = m + length(a[1]); d = 0; st = 0
+        for (i = 2; i <= n; i++) { q = p; b = a[i]; p += 1 + length(b)
+          if (substr(b, 1, 3) == "!--") { while (!index(substr(b, 4), "-->") && i < n) { i++; b = b "<" a[i]; p += 1 + length(a[i]) } continue }
+          if (!match(b, /^\/?[A-Za-z][A-Za-z0-9-]*/)) continue
+          cl = (substr(b, 1, 1) == "/"); nm = tolower(substr(b, 1 + cl, RLENGTH - cl)); e = index(b, ">"); z = e ? q + 1 + e : p
+          if (cl) { if (!st) return q; d--; if (d <= 0) return z; continue }
+          if (nm == "script" || nm == "style") { while (i < n && tolower(substr(a[i + 1], 1, length(nm) + 1)) != "/" nm) { i++; p += 1 + length(a[i]) }
+            if (i >= n) return length(x); i++; q = p; p += 1 + length(a[i]); e = index(a[i], ">"); z = e ? q + 1 + e : p
+            if (!st) return z; continue }
+          v = (nm ~ /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/) || (e > 1 && substr(b, e - 1, 1) == "/")
+          if (!st) { st = 1; if (v) return z; d = 1; continue }
+          if (!v) d++ }
+        return length(x) }
+      { s = s $0 "\n" } END { F = ENVIRON["F"]; gsub(/[\t\001]/, " ", F)
+        if (F ~ /tokens\.css$/) { while (match(s, /--[A-Za-z0-9_-]+[ \t\n]*:[^;}]*/)) { d = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
+            n = d; sub(/[ \t\n]*:.*/, "", n); sub(/^[^:]*:/, "", d); gsub(/[ \t\n]+/, " ", d); gsub(/^ | $/, "", d); print "t\t" n "\t" d }; exit }
+        u = s; while (match(u, /var\([ \t\n]*--[A-Za-z0-9_-]+/)) { x = substr(u, RSTART, RLENGTH); u = substr(u, RSTART + RLENGTH); sub(/^var\([ \t\n]*/, "", x); print "u\t" F "\t" x }
+        k = ""; H = ""; while (match(s, /<!--[ \t\n]*@screen[ \t\n]+[^>]*-->/)) { ms = RSTART; ml = RLENGTH; em(k, t substr(s, 1, ms - 1)); t = substr(s, ms, ml); s = substr(s, ms + ml)
+          id = t; sub(/^<!--[ \t\n]*@screen[ \t\n]+/, "", id); sub(/[^A-Za-z0-9_-].*/, "", id); st = "default"; if (match(t, /state=[A-Za-z0-9_-]+/)) st = substr(t, RSTART + 6, RLENGTH - 6); k = id "/" st }
+        em(k, t s); gsub(/\t/, " ", H); gsub(/\n/, "\001", H); print "h\t" F "\t" H }' "$r"; done; }
+imlooks() { mkdir -p "$1/db"; { git archive "$2" design 2> /dev/null | tar -xf - -C "$1/db"; } 2> /dev/null || :
+  imdes "$1/db" > "$1/dpb"; if [ -n "${3:-}" ]; then imdes "$1/db" "$3" "${4:-}"; elif [ -d design ]; then imdes "$PWD"; fi > "$1/dpa"
+  awk -F'\t' 'FILENAME == ARGV[1] { if ($1 == "h") H[$2] = $3; else if ($1 == "s") S[$3] = S[$3] "\002" $4; else if ($1 == "t") T[$2] = T[$2] "\002" $3; next }
+    $1 == "h" { NH[$2] = $3 } $1 == "s" { N[$3] = N[$3] "\002" $4; M[$2] = M[$2] "\t" $3 } $1 == "u" { U[$2] = U[$2] "\t" $3 } $1 == "t" { NT[$2] = NT[$2] "\002" $3 }
+    END { for (k in T) if (T[k] != NT[k]) C[k] = 1; for (k in NT) if (T[k] != NT[k]) C[k] = 1; for (k in N) if (S[k] != N[k]) print k
+      for (f in M) { a = !(f in H) || H[f] != NH[f]; n = split(U[f], x, "\t"); for (i = 2; i <= n; i++) if (x[i] in C) a = 1
+        if (a) { n = split(M[f], x, "\t"); for (i = 2; i <= n; i++) print x[i] } } }' "$1/dpb" "$1/dpa" | sort -u > "$1/dz"; }
+
+# looks [--base <commit>] [--design <folder> [--deleted <file>]]: the markers whose look changed, by imlooks above (impact --tickets's reading), one
+# `<screen>/<state>` a line, read-only, exit 0 (checks/design-follows.sh reads it: what a design draft draws or changes itself)
+if [ "${1:-}" = looks ]; then
+  shift; LKB=HEAD; LKD=''; LKX=''
+  lkusage() { echo 'ViD inventory looks: usage — sh checks/inventory.sh looks [--base <commit>] [--design <folder> [--deleted <file>]]' >&2; exit 2; }
+  while [ $# -gt 0 ]; do case "$1" in --base) [ $# -ge 2 ] || lkusage; LKB=$2; shift 2 ;; --design) [ $# -ge 2 ] || lkusage; LKD=$2; shift 2 ;; --deleted) [ $# -ge 2 ] || lkusage; LKX=$2; shift 2 ;; *) lkusage ;; esac; done
+  git rev-parse -q --verify "$LKB^{commit}" > /dev/null 2>&1 || { echo "ViD inventory looks: --base $LKB names no commit" >&2; exit 2; }
+  LKT=$(mktemp -d); trap 'rm -rf "$LKT"' EXIT
+  imlooks "$LKT" "$LKB" "$LKD" "$LKX"; cat "$LKT/dz"; exit 0
+fi
+
 # v0.26.10.3 (R4): impact — what a change to the law would do, by post-commit's rule (R1), read-only, exit 0.
 #   sh checks/inventory.sh impact [--base <commit>] [--prd <file>] [--inventory <file>] [--detail] [--tickets]
 # The before is PRD.md and INVENTORY.md at --base (default HEAD); the after the files given (default the working
@@ -114,11 +170,18 @@ case "${1:-}" in --strict) MODE=strict ;; --report) MODE=report ;; protected) MO
 # --tickets (v0.26.10.25.5, R2): every inventory line by its id: `impact reset= added= reached= records=`, then `reset|added|
 # reached|record <ids|->` and `state <id> <state>` (.vid/decide/state, else the handed record, else planned); with --detail
 # `reset|added<TAB><id>[<TAB>transition]`, `reached|record<TAB><id>[<TAB><the changed items it cites>]`.
+# --design <folder> (with --tickets): the design's after, the folder standing for design/ (a draft's files, or a commit's design/ read
+# out by the caller), its files over the base's design/, less the design/ paths --deleted <file> lists one a line (a draft's
+# deletions; other lines ignored); without --design, the working tree's design/ alone. A ROW row present in both, its own
+# line unchanged, whose marker (its fifth field) changed look is reset too: its section's text (the marker and the first element after
+# it, to that element's close) differs; or its canvas's shared text (before the first marker, and after each section's root closes)
+# differs, or a token (`--<name>` in a tokens.css under design/) its canvas uses as var(--<name>) changed value, which counts every
+# marker of that canvas (imlooks above). A marker the after no longer holds counts nothing; a row is counted once.
 # GM-3 U1: on every path impact exits 0 when it has nothing to print, and non-zero only when it fails.
 if [ "${1:-}" = impact ]; then
-  shift; IMB=HEAD; IMP=PRD.md; IMI=INVENTORY.md; IMD=no; IMK=no
-  imusage() { echo 'ViD inventory impact: usage — sh checks/inventory.sh impact [--base <commit>] [--prd <file>] [--inventory <file>] [--detail] [--tickets]' >&2; exit 2; }
-  while [ $# -gt 0 ]; do case "$1" in --base) [ $# -ge 2 ] || imusage; IMB=$2; shift 2 ;; --prd) [ $# -ge 2 ] || imusage; IMP=$2; shift 2 ;; --inventory) [ $# -ge 2 ] || imusage; IMI=$2; shift 2 ;; --detail) IMD=yes; shift ;; --tickets) IMK=yes; shift ;; *) imusage ;; esac; done
+  shift; IMB=HEAD; IMP=PRD.md; IMI=INVENTORY.md; IMD=no; IMK=no; IMS=''; IMX=''
+  imusage() { echo 'ViD inventory impact: usage — sh checks/inventory.sh impact [--base <commit>] [--prd <file>] [--inventory <file>] [--detail] [--tickets [--design <folder> [--deleted <file>]]]' >&2; exit 2; }
+  while [ $# -gt 0 ]; do case "$1" in --base) [ $# -ge 2 ] || imusage; IMB=$2; shift 2 ;; --prd) [ $# -ge 2 ] || imusage; IMP=$2; shift 2 ;; --inventory) [ $# -ge 2 ] || imusage; IMI=$2; shift 2 ;; --detail) IMD=yes; shift ;; --tickets) IMK=yes; shift ;; --design) [ $# -ge 2 ] || imusage; IMS=$2; shift 2 ;; --deleted) [ $# -ge 2 ] || imusage; IMX=$2; shift 2 ;; *) imusage ;; esac; done
   git rev-parse -q --verify "$IMB^{commit}" > /dev/null 2>&1 || { echo "ViD inventory impact: --base $IMB names no commit" >&2; exit 2; }
   # 0.26.10.29.3 (R9, F53): the after files, through eol.sh's test first
   if [ -f "$(dirname "$0")/eol.sh" ]; then sh "$(dirname "$0")/eol.sh" file "$IMI" "$IMP" || exit 1; fi
@@ -138,8 +201,9 @@ if [ "${1:-}" = impact ]; then
     for w in old new; do { sh "$IMR" --effective "$IMT/prd.$w" 2> /dev/null || true; } | awk -F'|' '{ k = $1; gsub(/[ \t]/, "", k); sub(/AMENDED$/, "", k) } k ~ /^[A-Z]+-[0-9]+$/ && k !~ /^REQ-/ { l = $0; sub(/^[^|]*\|/, "", l); print k "\t" l }' > "$IMT/e.$w"; done
     awk -F'\t' 'FILENAME == ARGV[1] { o[$1] = $2; next } { if (($1 in o) && o[$1] != $2) print $1 }' "$IMT/e.old" "$IMT/e.new" >> "$IMT/reqs"
     imblk "$IMT/inv.old" > "$IMT/old"; imblk "$IMT/inv.new" > "$IMT/new"
+    imlooks "$IMT" "$IMB" "$IMS" "$IMX"   # the markers whose look changed, into $IMT/dz
     { awk -F'\t' '{ print $1 "\t" $2 }' .vid/decide/state 2> /dev/null || true; sed -n 's/^row \([^ ]*\) \([^ |]*\).*/\1	\2/p' .vid/tw/handed 2> /dev/null || true; } > "$IMT/st"
-    awk -F'|' -v OLD="$IMT/old" -v RQ="$IMT/reqs" -v ST="$IMT/st" -v OUT="$IMT/sets" '
+    awk -F'|' -v OLD="$IMT/old" -v RQ="$IMT/reqs" -v ST="$IMT/st" -v OUT="$IMT/sets" -v DZ="$IMT/dz" '
       function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
       function key(l,   a, k) { split(l, a, "|"); k = trim(a[1]); return (k ~ /^(rule|difference|exception|suppression|hostility|seam)$/) ? trim(a[2]) : k }
       function norm(l) { gsub(/[ \t]+/, " ", l); return trim(l) }
@@ -149,11 +213,12 @@ if [ "${1:-}" = impact ]; then
         for (i = 3; i <= n; i++) { x = trim(a[i]); if (x ~ /^(protects|origin):/) { sub(/^[a-z]+:[ \t]*/, "", x); o = o " " x } }
         gsub(/,/, " ", o); return o }
       BEGIN { while ((getline l < OLD) > 0) { if (l ~ /^[ \t]*(#|$|grammar:)/) continue; k = key(l); if (k == "" || (k in O)) continue; O[k] = norm(l); OT[k] = tcount(l) }
-        while ((getline l < RQ) > 0) C[l] = 1; while ((getline l < ST) > 0) { split(l, x, "\t"); S[x[1]] = x[2] } }
+        while ((getline l < RQ) > 0) C[l] = 1; while ((getline l < ST) > 0) { split(l, x, "\t"); S[x[1]] = x[2] } while ((getline l < DZ) > 0) Z[l] = 1 }
       /^[ \t]*(#|$|grammar:)/ { next }
       { k = key($0); if (k == "" || (k in seen)) next; seen[k] = 1; L[++n] = k; T[k] = $0; NT[k] = tcount($0)
         rec[k] = (trim($1) == "difference" && $0 !~ /\|[ \t]*paying-step:/)
-        if (!(k in O)) kind[k] = "added"; else if (O[k] != norm($0)) kind[k] = "reset" }
+        if (!(k in O)) kind[k] = "added"; else if (O[k] != norm($0)) kind[k] = "reset"
+        else if (k ~ /^ROW-[0-9]+$/) { q = split(trim($5), zz, /[ ,]+/); for (j = 1; j <= q; j++) if (zz[j] in Z) kind[k] = "reset" } }
       END { for (i = 1; i <= n; i++) { k = L[i]; if (kind[k] == "") continue; if (rec[k]) { print "record\t" k > OUT; continue }
           print kind[k] "\t" k > OUT; m = (NT[k] > OT[k]) ? NT[k] : OT[k]; for (j = 1; j <= m; j++) print kind[k] "\t" k "-T" j "\ttransition" > OUT }
         for (i = 1; i <= n; i++) { k = L[i]; if (kind[k] != "") continue; m = split(cites(T[k]), a, " "); it = ""

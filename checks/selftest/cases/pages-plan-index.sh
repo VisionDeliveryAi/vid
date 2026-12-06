@@ -45,7 +45,8 @@ P=$K/vid-plan/SKILL.md
 # FP-P1 F-38 and F-40, FP-P3 R8: the title-rule question, spec-path: with no default and the step size changed on purpose, so the
 # sentence moved down three lines, its own words the same
 # BL-B6 (B-21): the helper sentence's new words, twice, on the same lines, changed on purpose
-[ "$(sed -n '1,312p' "$P" | cksum)" = '2497825713 30736' ] && [ "$(sed -n '318,$p' "$P" | cksum)" = '1354024254 1774' ] || fail "vid-plan changed outside its sentence on the page"
+# BL2-3: the title rule's item says the team's other rules are read by /vid mode manual, on the same line, changed on purpose
+[ "$(sed -n '1,312p' "$P" | cksum)" = '489055018 30876' ] && [ "$(sed -n '318,$p' "$P" | cksum)" = '1354024254 1774' ] || fail "vid-plan changed outside its sentence on the page"
 sed -n '311,315p' "$P" | tr '\n' ' ' > "$T/s"
 grep -qF 'sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh" plan' "$T/s" && grep -qF 'do what its lines say' "$T/s" || fail "vid-plan's sentence does not send the page through pages.sh plan"
 grep -qiE 'publish it|private artifact' "$T/s" && fail 'vid-plan still tells the session to publish by itself'

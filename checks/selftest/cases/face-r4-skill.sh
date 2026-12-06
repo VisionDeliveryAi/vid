@@ -18,7 +18,9 @@
 # the added paragraphs are exactly two, writing the interview and each pause and ending each; and no line of them makes anything depend on a panel being present.
 # 0.26.10.29.6 (S1): also convicts unless each of the six skills that owns a sitting of stops 6 to 9 carries the
 # `face.sh" write <sitting>` call for each, and names each section id face.sh's table holds for that sitting
-# (`section <id>` or `empty <id>`), the ids read from the table in checks/face.sh. Env: CHECKS.
+# (`section <id>` or `empty <id>`), the ids read from the table in checks/face.sh. Convicts too while face.sh's table holds a
+# sitting asking who makes the design (design-who), or a skill writes one: the design conversation draws. Env: CHECKS.
+# selftest-reads: the whole tree — every skill
 set -eu
 F="$CHECKS/../skills/vid-create-prd/SKILL.md"
 [ -f "$F" ] || { echo 'needs skills/vid-create-prd/SKILL.md'; exit 77; }
@@ -40,7 +42,7 @@ grep -q 'whether or not a panel is there' "$T/face" || fail 'the face instructio
 # 0.26.10.29.6 (S1): the skills that carry a call for the sittings of stops 6 to 9, and the sections they name
 S=$CHECKS/../skills
 ids() { awk -F'\t' -v s="$1" '$1 == "sitting" { on = ($2 == s); next } on && $1 == "section" && $4 == "session" { print $2 }' "$CHECKS/face.sh"; }
-for pair in vid-create-prd:consolidation vid-init:technical vid-init:settings vid-staging-setup:technical vid-design:design-who \
+for pair in vid-create-prd:consolidation vid-init:technical vid-init:settings vid-staging-setup:technical \
     vid-design:design-gaps vid-design:design-lines vid-design:design-approval vid-test-inventory:tests \
     vid-test-inventory:tests-review vid-stage:stages vid-stage:stages-own; do
   k=${pair%%:*}; st=${pair#*:}; K=$S/$k/SKILL.md
@@ -51,4 +53,7 @@ for pair in vid-create-prd:consolidation vid-init:technical vid-init:settings vi
     grep -qE "\`(section|empty) $id( |\`)" "$T/flat" || fail "$k does not name the $st sitting's section $id"; done
   [ "$n" -gt 0 ] || fail "face.sh's table holds no section of $st"
 done
+# no sitting asks who makes the design
+awk -F'\t' '$1 == "sitting" && $2 == "design-who" { f = 1 } END { exit !f }' "$CHECKS/face.sh" && fail "face.sh's table still holds the sitting design-who"
+for K in "$S"/*/SKILL.md; do tr '\n' ' ' < "$K" | tr -s ' ' | grep -qF 'face.sh" write design-who' && fail "${K#"$S"/} still writes the sitting design-who"; done
 exit 0

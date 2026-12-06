@@ -4,6 +4,7 @@
 # refreshes nothing, and the entries after it run on old scripts. No skill gives `sh checks/connect.sh start` or
 # `sh checks/connect.sh refresh-no` (the no of a refresh that waited, when ./checks/ is the old copy); each skill that names the
 # start gives it as `sh "${CLAUDE_PLUGIN_ROOT}/checks/connect.sh" start`. Reads skills/: skipped in a project's layout. Env: CHECKS.
+# selftest-reads: the whole tree — every skill
 set -eu
 S=$CHECKS/../skills; [ -d "$S/vid-connect" ] || { echo 'skill-connect-plugin-copy: no skills/ beside checks/ (a project layout)'; exit 77; }
 fail() { echo "skill-connect-plugin-copy: $*" >&2; exit 1; }

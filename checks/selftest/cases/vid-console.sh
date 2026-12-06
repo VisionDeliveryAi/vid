@@ -17,8 +17,10 @@
 # chat. The file is the DevAgent console's own (mode auto, the project's fields, no DevAgent's), its cards ViD's decision records:
 # DECISIONS.md's entries, an ask's decision made by decide.sh, each row's newest decision, an owner's ruling, a re-plan with its
 # decision record, newest first; and the
-# DevAgents the registry names, in its order, each with no console and why.
+# DevAgents the registry names, in its order, each with its view as ViD last read it from GitHub (BL2-1 D3.5), posted and read, and with
+# none, the why: not read yet, the failed read's line, or nothing of it posted; a view cut off is none.
 # Needs jq (skips without it). Env: CHECKS.
+# selftest-reads: its fixture alone — copies checks/ into its scratch folder
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 command -v jq > /dev/null 2>&1 || { echo 'vid-console: needs jq'; exit 77; }
@@ -206,12 +208,53 @@ G
   [ "$(jq -c '[.cards[] | select(.id == "ac#4") | [.family, .what, .why, .when]]' "$J")" = "$(jq -nc --arg w "#4 at $RR_H12: $tl" --arg y "$why" --arg t "$at" '[["A", $w, $y, $t]]')" ] ||
     fail "the ask's decision is not its card: $(jq -c '[.cards[] | select(.family == "A")]' "$J")" ) || exit 1
 
-# the DevAgents registered with the project, in the registry's order (lib.sh devagents), each with no console (nothing brings a
-# DevAgent's own console to ViD) and the why
+# BL2-1 D3.5: the DevAgents registered with the project, in the registry's order (lib.sh devagents), each with its view as ViD last read
+# it from GitHub (next-page.sh devagents runs watch.sh views in .vid/face/devagents/: stubbed here by its outputs and files), posted (the
+# view's notes.saved) and read (when ViD last read GitHub for the views). Before any read: no file, and why ViD has not read them; a read
+# that failed: its line; a read that found one DevAgent's view: that view whole, and the other has posted nothing; a view's notes never
+# saved: posted empty. A view of the engineer's watch folder, and one in the project's top, are never taken. A views unchanged moves read
+# only once --every has passed since the last whole read (the key was read then).
 printf 'devagent: t | token: t | engineer: ben-eng\ndevagent: s | token: s | engineer: ana-eng | stage\n' >> .vid/tw/settings
 sh "$NP" console > "$T/out" 2>&1 || fail 'the write with two DevAgents registered failed'
 [ "$(q '[.devagents[].name] | join(",")')" = t,s ] || fail "the DevAgents are not the registry's, in its order: $(jq -c .devagents "$J")"
-jq -e '.devagents | all(.[]; .file == null and (.why | test("nothing brings it to ViD")))' "$J" > /dev/null || fail "a DevAgent's console is said to have reached ViD: $(jq -c .devagents "$J")"
+NR="ViD has not read the DevAgents' views from GitHub yet"
+[ "$(jq -c --arg w "$NR" '[.devagents[] | .file == null and .why == $w and .posted == "" and .read == ""] | unique' "$J")" = '[true]' ] || fail "before any read, a DevAgent is not without a view and why: $(jq -c .devagents "$J")"
+jq -c '.about = "the view from GitHub"' "$T/wt/w/.vid-watch/console.json" > "$T/view.json"; PS=$(jq -r .notes.saved "$T/view.json")
+[ -n "$PS" ] || fail 'the watch fixture'"'"'s view has no notes.saved: nothing is proved'
+mkdir -p .vid-watch; cp "$T/wt/w/.vid-watch/console.json" .vid-watch/console.json
+cat > "$C/watch.sh" <<EOF
+#!/bin/sh
+printf '%s|%s|%s\n' "\$(pwd -P)" "\$*" "\$(sed -n 's/^repo: //p' watch-note.txt)" >> "$T/vtrace"
+case \$(cat "$T/vmode") in
+  fail) echo 'views unread — gh: could not connect' > why; echo 'views unread — gh: could not connect'; exit 1 ;;
+  ok) cp "$T/view.json" t.json; rm -f why; echo 'views 1 as of 2026-12-04T10:00:00Z' ;;
+  cut) cp "$T/view.json" t.json; printf '{"format":1,"notes":{"saved":""}' > s.json; rm -f why; echo 'views 2 as of 2026-12-04T10:00:00Z' ;;
+  same) echo 'views unchanged' ;;
+esac
+EOF
+dv() { echo "$1" > "$T/vmode"; RC=0; sh "$NP" devagents > "$T/out" 2>&1 || RC=$?; sh "$NP" console >> "$T/out" 2>&1 || fail "the write after a views read ($1) failed"; }
+dv fail; [ "$RC" = 1 ] && grep -qx 'views unread — gh: could not connect' "$T/out" || fail "a views read that failed did not end 1 with its line ($RC)"
+[ "$(jq -c '[.devagents[] | .file == null and .why == "views unread — gh: could not connect" and .read == ""] | unique' "$J")" = '[true]' ] || fail "a failed read's line is not each DevAgent's why: $(jq -c .devagents "$J")"
+[ "$(cat "$T/vtrace")" = "$(pwd -P)/.vid/face/devagents|views --every 300|owner/code" ] || fail "watch.sh views was not run in .vid/face/devagents with --every 300 and the code repository's note: $(cat "$T/vtrace")"
+dv ok; [ "$RC" = 0 ] || fail "a views read that succeeded did not end 0 ($RC)"
+jq -S '.devagents[0].file' "$J" > "$T/vf"; jq -S . "$T/view.json" > "$T/vw"; cmp -s "$T/vf" "$T/vw" || fail "DevAgent t's view is not the one read from GitHub, whole"
+[ "$(jq -c '.devagents[0] | [.why, .posted, .read]' "$J")" = "$(jq -nc --arg p "$PS" '["", $p, "2026-12-04T10:00:00Z"]')" ] || fail "DevAgent t's posted and read are not its view's notes.saved and the read's time: $(jq -c '.devagents[0] | del(.file)' "$J")"
+[ "$(jq -c '.devagents[1] | [.file, .why, .posted, .read]' "$J")" = '[null,"DevAgent has posted nothing to GitHub yet","","2026-12-04T10:00:00Z"]' ] || fail "DevAgent s, with no view, does not say it posted nothing: $(jq -c '.devagents[1]' "$J")"
+# a read held by --every keeps read; one after --every had passed since the last whole read moves it (the key was read)
+printf '%s\t2026-12-04T10:00:00Z\n' "$(date +%s)" > .vid/face/devagents/readat; dv same; [ "$(q '.devagents[0].read')" = 2026-12-04T10:00:00Z ] || fail "a views unchanged within --every moved read: $(q '.devagents[0].read')"
+printf '%s\t2026-12-04T10:00:00Z\n' $(($(date +%s) - 400)) > .vid/face/devagents/readat; dv same
+[ "$(q '.devagents[0].read')" != 2026-12-04T10:00:00Z ] && [ -n "$(q '.devagents[0].read')" ] && [ "$(q '.devagents[0].file.about')" = 'the view from GitHub' ] || fail "a views unchanged past --every did not move read, or lost the view: $(jq -c '.devagents[0] | del(.file)' "$J")"
+# a view whose notes were never saved: posted empty
+jq '.notes.saved = ""' "$T/view.json" > "$T/v2" && mv "$T/v2" "$T/view.json"; dv ok; [ "$(q '.devagents[0].posted')" = '' ] && [ "$(q '.devagents[0].file | type')" = object ] || fail "a view whose notes were never saved has a posted: $(q '.devagents[0].posted')"
+# a view cut off before its end, though it ends in a nested }, is no view: the file still parses, that DevAgent's file null with its
+# why, the other's unchanged
+jq -c '.devagents[0]' "$J" > "$T/d0"; dv cut; jq -e . "$J" > /dev/null 2>&1 || fail "a cut-off view broke console.json: $(head -c 300 "$J")"
+[ "$(jq -c '.devagents[1] | [.file, .why, .posted]' "$J")" = '[null,"DevAgent has posted nothing to GitHub yet",""]' ] || fail "a cut-off view was taken: $(jq -c '.devagents[1]' "$J")"
+[ "$(jq -c '.devagents[0]' "$J")" = "$(cat "$T/d0")" ] || fail "a cut-off view of another DevAgent changed this one's: $(jq -c '.devagents[0] | del(.file)' "$J")"
+rm -f .vid/face/devagents/s.json
+# in GitHub manual nothing is read
+mode manual; : > "$T/vtrace"; RC=0; sh "$NP" devagents > "$T/out" 2>&1 || RC=$?; [ "$RC" != 0 ] && [ ! -s "$T/vtrace" ] && grep -q refused "$T/out" || fail "next-page.sh devagents read in GitHub manual ($RC)"
+mode auto; rm -rf .vid-watch
 
 # the text: vid-run's skill names the ViD console once, and the owner answers in the chat
 SK=$CHECKS/../skills/vid-run/SKILL.md
