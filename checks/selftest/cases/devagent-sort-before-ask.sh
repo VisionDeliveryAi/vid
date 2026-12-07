@@ -5,6 +5,7 @@
 # sort report when the grade holds a line to sort; at its merge the `test it` lines no test author has taken are told on the
 # ticket, `TM: not taken at acceptance`, and never built (FP-P4 §2); the not-yet route for `sort evidence missing` stays.
 # The results format's sort paragraph says the sort runs at the ticket's first head, and keeps its `finding: real` lines. Skips where devagent/ or docs/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the files devagent/test-manager/SKILL.md, devagent/agents/dev-manager.md, docs/RESULTS-FORMAT.md — the documents it reads by name
 set -eu
 R=$CHECKS/..
 TM=$R/devagent/test-manager/SKILL.md; DM=$R/devagent/agents/dev-manager.md; RF=$R/docs/RESULTS-FORMAT.md

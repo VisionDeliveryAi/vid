@@ -10,6 +10,7 @@
 # one of its own, and each part says what the steps are the first to set up, a store of no step too (A5's list, stood in for here). In
 # the second round a transition stands for its journey, and a range for each of its tests. Env: CHECKS.
 # selftest-reads: its fixture alone — copies checks/'s scripts into its scratch folder
+# selftest-reads: the files checks/planner.sh — the script it reads by name
 set -eu
 unset VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

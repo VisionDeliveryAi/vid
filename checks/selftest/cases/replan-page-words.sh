@@ -6,6 +6,7 @@
 # promise is its fail-if alone by that, three new lines and no more; N's card gives the reworded ROW-012 before and now; its parts are R2's. `next-move.sh shell` takes that page: replan-shell.html beside it, its own
 # title and frame, no outside address; FB-5 A1: the plan page's is gone, so plan.html is refused as a page of any other name is. The skills
 # publish it after the call's end, by plan-page:, its link kept in .vid/plan/replan-page, the rules in vid-replan alone. Env: CHECKS.
+# selftest-reads: the files skills/vid-replan/SKILL.md, skills/vid-triggers/SKILL.md, skills/vid-next/SKILL.md — the skill texts it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

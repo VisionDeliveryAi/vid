@@ -6,6 +6,7 @@
 # label no orphan names (fn) — with precision and recall as counts over counts; the measure exits 0 (advisory) and
 # writes nothing; without labels it is a usage error. In the plugin repository the README carries the three repairs
 # and the measure. Env: CHECKS.
+# selftest-reads: the files seed/extractors/README.md — the document it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "detector-measured: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }

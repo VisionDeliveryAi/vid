@@ -4,6 +4,7 @@
 # and its arm 2 word for word, both marked `retained`: arm 1 is listed, since an added condition can let more wrong
 # builds through, and arm 2 is not. White space alone (a doubled space, a tab) is not a change. Join 14's legacy
 # substring reading is not the test. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 fail() { echo "prd-arms-added-condition: $*" >&2; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

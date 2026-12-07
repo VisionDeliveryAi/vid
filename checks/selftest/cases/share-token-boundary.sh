@@ -7,6 +7,7 @@
 # or a name inside a word (a letter or a digit right before it) stays as it is, and share.sh holds one boundary function,
 # used by the tokens and the names alike, with no fixed count of last characters (no lastc). The values are built from
 # pieces at run time, never written whole here. Env: CHECKS.
+# selftest-reads: the files checks/share.sh — the script it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "share-token-boundary: $*" >&2; exit 1; }

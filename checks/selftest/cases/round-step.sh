@@ -3,6 +3,7 @@
 # merge recorded once, its issue closed, the interim closed written; a merge with no decision, one line; a question beside a ticket that goes on; a held row waits, nothing answered; the switch, labelled, and a held product
 # failure answered by nothing; the alarms, once; a lost lock; a pause; wait; nothing-left, held back by a grade ask out and not by a lost one; the read's calls; vid-run's stops and never-list. Env: CHECKS.
 # selftest-limit: 1440 s — 318 to 476 s alone under load, past 900 s in the suite (FB-2 C1, the runner's rule, ×3)
+# selftest-reads: the files skills/vid-run/SKILL.md, skills/vid-connect/SKILL.md, skills/vid-help/SKILL.md, skills/vid-add/SKILL.md — the skill texts it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

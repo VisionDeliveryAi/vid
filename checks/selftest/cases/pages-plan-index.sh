@@ -7,6 +7,7 @@
 # `pages.sh plan`, the rest of the skill byte for byte as before; vid-view has the section "One document as a page",
 # which runs `pages.sh` by the plugin's path and does what its lines say, the rest byte for byte as before (0.26.11.1.3 lane B:
 # the pins moved three lines down, past R2's WSL notice in step 0; low-1 moved them again, R1's setup text and R5's review text; GM-4 J5 three lines down, the setup text offering layout one; GM-4 F12 four lines up, the review's spawn moved to vid-row-review). Env: CHECKS.
+# selftest-reads: the files skills/vid-plan/SKILL.md, skills/vid-view/SKILL.md — the skill texts it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "pages-plan-index: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
@@ -46,8 +47,10 @@ P=$K/vid-plan/SKILL.md
 # sentence moved down three lines, its own words the same
 # BL-B6 (B-21): the helper sentence's new words, twice, on the same lines, changed on purpose
 # BL2-3: the title rule's item says the team's other rules are read by /vid mode manual, on the same line, changed on purpose
-[ "$(sed -n '1,312p' "$P" | cksum)" = '489055018 30876' ] && [ "$(sed -n '318,$p' "$P" | cksum)" = '1354024254 1774' ] || fail "vid-plan changed outside its sentence on the page"
-sed -n '311,315p' "$P" | tr '\n' ' ' > "$T/s"
+# CONTRACTS-1 E: the provider rows' paragraph added on purpose, and the pin rows' last sentence, so the sentence moved down
+# thirteen lines, its own words the same
+[ "$(sed -n '1,325p' "$P" | cksum)" = '2970780664 32010' ] && [ "$(sed -n '331,$p' "$P" | cksum)" = '1354024254 1774' ] || fail "vid-plan changed outside its sentence on the page"
+sed -n '324,328p' "$P" | tr '\n' ' ' > "$T/s"
 grep -qF 'sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh" plan' "$T/s" && grep -qF 'do what its lines say' "$T/s" || fail "vid-plan's sentence does not send the page through pages.sh plan"
 grep -qiE 'publish it|private artifact' "$T/s" && fail 'vid-plan still tells the session to publish by itself'
 V=$K/vid-view/SKILL.md

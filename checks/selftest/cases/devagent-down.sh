@@ -13,6 +13,7 @@
 # A take-down whose report's push fails (the origin refuses it): exit 1, the staging down; run again, that kept report is pushed as it
 # was, `outcome: down`, nothing repeated.
 # Skips where devagent/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the files devagent/agents/dev-manager.md — the document it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 command -v nc > /dev/null 2>&1 && command -v curl > /dev/null 2>&1 || { echo 'devagent-down: no nc or curl, skipped' >&2; exit 0; }

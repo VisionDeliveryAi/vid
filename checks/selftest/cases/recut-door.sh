@@ -8,6 +8,7 @@
 # verb; the skill's ticket-mode branch says so. A stage 3 already empty in the base, which the re-cut never touches, does not
 # block it. The skill never says STAGES.md's commit touches nothing else or is alone (0.26.10.29.4 phase 4 R5: INVENTORY.md may ride
 # in the same law commit). Env: CHECKS.
+# selftest-reads: the files skills/vid-stage/SKILL.md — the skill text it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

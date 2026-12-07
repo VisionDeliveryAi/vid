@@ -10,6 +10,7 @@
 # skills/ is beside checks/, the vid-ecosystem skill states EC-10's rights: every block change the owner's, through the door; the
 # dev side never changes the block and writes to the hub one file alone, an engineer's changes/<release>.md, a DevAgent nothing;
 # a DevAgent's need is `Question: architecture —`; ViD's standing lines are the owner's. Env: CHECKS.
+# selftest-reads: the files checks/planner.sh, skills/vid-ecosystem/SKILL.md — the skill text and the script it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

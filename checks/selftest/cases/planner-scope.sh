@@ -7,6 +7,7 @@
 # (the rows ViD appended) and convicts silence, an extra finding and an empty output. The skill parts are skipped where
 # skills/ is absent (a project). v0.26.10.12.3.2 (R1): the foreground sentence in the split step, the needs pass and the review (GM-4 F12:
 # the review's in the vid-row-review skill). Env: CHECKS.
+# selftest-reads: the files checks/planner.sh, skills/vid-plan/SKILL.md, skills/vid-row-review/SKILL.md — the skill texts and the script it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "planner-scope: $*" >&2; exit 1; }

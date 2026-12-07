@@ -15,6 +15,7 @@
 # (6) a rule row `owed: census-armed — sites being guarded, fix F-3` is
 # legal; a legal class word alone, and owner-decision without OQ-n, are not.
 # Env: CHECKS (set by checks/selftest/run.sh).
+# selftest-reads: the files checks/selftest/fixtures/inventory-toy-init.md — the fixture it reads by name
 set -eu
 IFS='
 '

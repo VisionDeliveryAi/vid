@@ -4,6 +4,7 @@
 # presetBy, alone and norecommend; face.sh's head tells the session that a recommendation starts with the button's
 # own words; and, in the plugin's layout, the panel reads formats 1 and 2 (hooks/face/model.ts) and its own tests
 # draw a format-1 sitting (the kit runs them: face-panel-kit). Env: CHECKS.
+# selftest-reads: the files checks/face.sh, hooks/face/model.ts, hooks/face/register.test.tsx — the script and the files it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"
 fail() { echo "face-preset-format: $*" >&2; exit 1; }

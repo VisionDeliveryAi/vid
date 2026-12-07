@@ -8,6 +8,7 @@
 # yes, which comes before share-invite; it asks the Read role in an organisation; it says how to invite later. The help card
 # lists /vid:vid-share between view and help, and the README lists it. SHARE-SCRUB: what is caught for certain, by rule and not at
 # all, and the review page (what the user typed, the data files touched), both before the question. Needs skills/ (ViD's layout). Env: CHECKS.
+# selftest-reads: the files skills/vid-share/SKILL.md, skills/vid-help/SKILL.md, README.md — the skill texts and the document it reads by name
 set -eu
 R=$CHECKS/..; [ -d "$R/skills/vid-help" ] && [ -f "$R/README.md" ] || { echo 'needs skills/ and README.md'; exit 77; }
 fail() { echo "share-skill: $*" >&2; exit 1; }

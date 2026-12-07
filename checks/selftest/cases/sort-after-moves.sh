@@ -3,6 +3,7 @@
 # with a move: the call ends after its raise, its last lines, made after the move, kept in .vid/next/lines; it prints no page and no
 # queue line and writes no page; `queue.sh open` gives the list as the move left it. A call with no move keeps its lines too. The
 # vid-next skill sorts after the moves and the analysis's listing and before the save, in a call with moves or without. Env: CHECKS.
+# selftest-reads: the files skills/vid-next/SKILL.md — the skill text it reads by name
 set -eu
 unset VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; HOME=$T/home; export HOME; mkdir -p "$HOME"

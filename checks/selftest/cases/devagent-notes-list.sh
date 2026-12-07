@@ -10,6 +10,7 @@
 # over 1 MB is saved as its newest whole lines, under 1 MB, the folder's own left whole; a loop's pass (agents: command) tells its ticket once
 # and a whole save then says so. Skips where devagent/
 # is absent. Env: CHECKS.
+# selftest-reads: the files devagent/dev-manager/dm.sh — the script it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 DM=$(cd "$CHECKS/.." && pwd -P)/devagent/dev-manager/dm.sh

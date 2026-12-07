@@ -7,6 +7,7 @@
 # vid-build's hand-back says `commit:` is always the branch's head as it stands, the base when nothing was
 # committed, never `none`, and that work it could not commit is saved and handed back with its rows `not`.
 # Env: CHECKS.
+# selftest-reads: the files skills/vid-build/SKILL.md — the skill text it reads by name
 set -eu
 T=$(mktemp -d); trap 'git -C "$T/repo" worktree remove --force "$T/wt" >/dev/null 2>&1 || true; rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/brief-write.sh"

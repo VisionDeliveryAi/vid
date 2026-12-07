@@ -7,6 +7,7 @@
 # A run folder with no start stamp lists `run <folder>` while its pid lives, and `gone <folder>` once its pid is dead.
 # The dev manager's step 2 waits on a helper's run still out and retires a gone one, routing it only by a record that names it.
 # Skips where devagent/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the files devagent/agents/dev-manager.md — the document it reads by name
 set -eu
 RT=$(cd "$CHECKS/.." && pwd -P); [ -d "$RT/devagent" ] || { echo 'needs devagent/'; exit 77; }
 DM=$RT/devagent/dev-manager/dm.sh; RUN=$RT/devagent/test-manager/run.sh; DMA=$RT/devagent/agents/dev-manager.md

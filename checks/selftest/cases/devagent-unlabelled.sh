@@ -3,6 +3,7 @@
 # with one open ticket issue that carries no `dev-` label and no mark, next prints `none`, then `unlabelled 1`; a ticket with a mark is not
 # counted; with the issue labelled for another DevAgent, `none` alone. The command line's loop writes the line in dm-report.txt once while it
 # stands, and follow shows it. The dev manager and vid-devagent's step 11 say it once. Skips where devagent/ is absent. Env: CHECKS.
+# selftest-reads: the files devagent/agents/dev-manager.md, skills/vid-devagent/SKILL.md — the skill text and the document it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 RT=$(cd "$CHECKS/.." && pwd -P); DM=$RT/devagent/dev-manager/dm.sh; DMA=$RT/devagent/agents/dev-manager.md; VD=$RT/skills/vid-devagent/SKILL.md

@@ -3,6 +3,7 @@
 # [<one more name pattern>]: a made-up .vid/ holding each left-out name (code, spec.git, results, shares, landing, replaced, a *.lock and a
 # *.lock.steal) and two records; the copy takes the two records and none of the rest, and the extra pattern leaves its names out too. land.sh's dry run and
 # replan.sh's two scratch copies call it and keep no list of their own. Env: CHECKS.
+# selftest-reads: the files checks/land.sh, checks/replan.sh — the scripts it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export HOME="$T/home"; mkdir -p "$HOME"

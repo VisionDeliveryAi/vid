@@ -6,6 +6,7 @@
 # one-writer rule, identical, each carrying §3.16's sentence word for word,
 # and §6 (item authoring) carries §3.17's sentence word for word.
 # Env: CHECKS.
+# selftest-reads: the files skills/vid-create-prd/SKILL.md — the skill text it reads by name
 set -eu
 F="$CHECKS/../skills/vid-create-prd/SKILL.md"
 [ -f "$F" ] || { echo 'needs skills/vid-create-prd/SKILL.md'; exit 77; }

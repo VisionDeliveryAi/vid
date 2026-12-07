@@ -5,6 +5,7 @@
 # canvases named by their markers stay asked (the walk and a per-screen join find a screen's canvas by that name).
 # The join's own behaviour is pinned by design-legacy-pack-unchanged.sh. A text check, gated on ViD's own skills
 # beside checks/. Env: CHECKS.
+# selftest-reads: the files skills/vid-design/SKILL.md — the skill text it reads by name
 set -eu
 F="$CHECKS/../skills/vid-design/SKILL.md"
 [ -f "$F" ] || { echo 'needs skills/vid-design/SKILL.md'; exit 77; }

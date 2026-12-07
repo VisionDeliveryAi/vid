@@ -4,6 +4,7 @@
 # under no timeout of the caller's own, and waited on until its task ends; vid-next's step 6 says the same of a call holding
 # one, and of a call holding implement-replan (whose apply lands
 # through land.sh's step); and vid-run's loop goes on at no step while that landing runs. Needs the skills beside checks/ (exit 77 without them). Env: CHECKS.
+# selftest-reads: the files skills/vid-answer/SKILL.md, skills/vid-next/SKILL.md, skills/vid-run/SKILL.md — the skill texts it reads by name
 set -eu
 fail() { echo "land-background-text: $*" >&2; exit 1; }
 K=$CHECKS/../skills; [ -f "$K/vid-answer/SKILL.md" ] || { echo 'land-background-text: needs the skills beside checks/'; exit 77; }

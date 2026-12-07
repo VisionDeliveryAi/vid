@@ -7,6 +7,7 @@
 # queue's ask". The run skill names the door where a change to rows comes through it, and holds none of the door's lines: the
 # draft, the ask and the landing are vid-fix's, as are the lines a landing prints. Reads skills/: skipped in a project's layout.
 # Env: CHECKS.
+# selftest-reads: the files skills/vid-fix/SKILL.md, skills/vid-run/SKILL.md — the skill texts it reads by name
 set -eu
 S=$CHECKS/../skills; [ -d "$S/vid-fix" ] && [ -d "$S/vid-run" ] || { echo 'door-once: no skills/ beside checks/ (a project layout)'; exit 77; }
 fail() { echo "door-once: $*" >&2; exit 1; }

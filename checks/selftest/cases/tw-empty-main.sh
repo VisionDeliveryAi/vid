@@ -3,6 +3,7 @@
 # repository with no branch at all syncs main=none, and the skeleton is written and published with base=none, its body saying the dev side starts
 # main; a step ticket on main=none is refused. A failed read is refused and records nothing. Heads with no main sync main=absent: the skeleton and a
 # step are refused. Once main exists, the skeleton's amendment takes main's commit. The dev manager starts main on base: none. Env: CHECKS.
+# selftest-reads: the files devagent/agents/dev-manager.md — the document it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

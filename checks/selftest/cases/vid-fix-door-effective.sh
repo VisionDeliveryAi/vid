@@ -5,6 +5,7 @@
 # no longer the change and the rows alone; vid-answer's findings read a finding against the effective text and the owner's
 # answers before recommending `row` or `fix`, and recommend `no` for one on replaced text or against an answer. Skips where
 # devagent/ or skills/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the files skills/vid-fix/SKILL.md, skills/vid-answer/SKILL.md — the skill texts it reads by name
 set -eu
 R=$CHECKS/..; [ -d "$R/devagent" ] && [ -d "$R/skills" ] || { echo 'needs devagent/ and skills/'; exit 77; }
 fail() { echo "vid-fix-door-effective: $*" >&2; exit 1; }

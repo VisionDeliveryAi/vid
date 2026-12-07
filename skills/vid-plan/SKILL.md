@@ -125,7 +125,20 @@ class, `| origin: plan <item id>` last (templates/PLAN.md's comment has each for
   the system's own environment; ViD reads no code for it. A second pin of
   the same package adds no row (`check` flags a second one); a pin moved to
   a new lowest release amends its row's text (`check` flags the row until it
-  names it); an outside system's pin names no package and has no row.
+  names it); an outside system's pin names no package and has no row, nor
+  has a pin that names no package.
+- **Provider rows** (CONTRACTS-1), in the same pass. For each version a
+  `provides:` line of the block names whose `vid-contract` block is in
+  ARCHITECTURE.md and that no row's `| origin: plan provides <id> v<n>`
+  names (`check` flags `provides <id> v<n>`), one ROW testing every example
+  of the block:
+  `ROW-<n> | behavior | <id> v<n> | (process) | n/a | Each example <EX-a>, <EX-b> … of contract <id> v<n> (ARCHITECTURE.md) is answered as stated, through the system's real surface. Fails if an example's answer, or the message it says is sent, differs from what the example states. | <the provides: line's REQ ids> | owed: spec-only — ticket | origin: plan provides <id> v<n>`.
+  It names each example id of the block once (`check` flags `provides
+  <row>` while its ids differ, for a second row, and for a row whose
+  version no `provides:` line names any more: it retires). The team's test
+  author writes its test through the system's real surface; ViD reads no
+  code for it. A provided version with no block has no row; the hub read's
+  `eco-provides` says the block is missing.
 - **The standing rows.** PLAN.md's four standing lines, one of each kind,
   name the rows that make its promise, or say `none:` and why; where no row
   does, PL appends one:

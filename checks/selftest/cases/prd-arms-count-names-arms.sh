@@ -2,6 +2,7 @@
 # Purpose: selftest case — the arms count gap names the arms (FB-4 C2). Join 14 on an AMENDED row whose arms: holds one
 # entry for a predecessor with two arms says the count and lists the predecessor's arms, numbered, as the court splits
 # them, so the next attempt counts as the court does; a `*` in an arm's words stays as written. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-094-good.md — the fixture it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 cd "$T"

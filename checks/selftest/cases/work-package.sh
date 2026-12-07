@@ -7,6 +7,7 @@
 # six seeds (a)–(f) at their named points and the counts; the scripted
 # owner's stack line is left for the evaluator; and the driver is marked
 # owner-run. The run itself is never part of the suite. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/work-package/PRD.md, checks/selftest/fixtures/work-package/ARCHITECTURE.md, checks/selftest/fixtures/work-package/README.md, checks/selftest/fixtures/work-package/owner-answers.md, checks/selftest/fixtures/work-package/run-package.sh — the fixtures it reads by name
 set -eu
 F="$CHECKS/selftest/fixtures/work-package"
 [ -d "$F" ] || exit 0

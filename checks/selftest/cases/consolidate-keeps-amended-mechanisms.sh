@@ -8,6 +8,7 @@
 # mechanisms block in the file; the history keeps the AMENDED rows verbatim;
 # the court passes on the output given the input as --before; a second run is
 # byte-identical. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 SCRIPT="$CHECKS/prd-consolidate.sh"; COURT="$CHECKS/prd.sh"; FIXTURES="$CHECKS/selftest/fixtures"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

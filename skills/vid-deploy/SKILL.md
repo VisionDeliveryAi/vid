@@ -344,7 +344,15 @@ captures by a test-author pass
 (`${CLAUDE_PLUGIN_ROOT}/skills/vid-test-inventory/passes/test-author.md`
 — never by the deploy session, which commits the returned files
 unchanged with their `Tests-by:` trailer), and then flips the seam row to
-`probed(<date>)` as its own law commit. One real action through the
+`probed(<date>)` as its own law commit. A member seam, `probe:
+unreachable-risk(contract …)`, is paid the same way, its real calls going
+to a deployed copy of that member, each an example's input, each answer
+compared as the example writes it, free parts aside (for a seam that
+sends, one message example delivered to the member's copy, which takes
+it); its stand-in is **not** re-based on the captures, since it stays the
+contract's examples; then `probed(<date>)` as above. Where the member's
+copy cannot be reached, the seam stays unpaid, as any seam whose service
+cannot be. One real action through the
 provider is the smoke; it is not the probe, and it does not pay the row.
 Record the gate the same way: `sh checks/deploy-gate.sh 2 start
 --candidate <commit> --env <name>`, then `sh checks/deploy-gate.sh 2 end

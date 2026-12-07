@@ -5,6 +5,7 @@
 # before. The test manager's order starts the setup pass before the red run when the selections match, and reads that run's
 # pushed report as the red report. The setup's harness rules forbid a fixed host port, and the README keeps the work folder off
 # any synced folder and DevAgent inside WSL on Windows. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the files devagent/test-manager/setup.md, devagent/test-manager/SKILL.md — the documents it reads by name
 set -eu
 R=$CHECKS/..; [ -d "$R/devagent" ] || { echo 'needs devagent/'; exit 77; }
 fail() { echo "devagent-setup-measure: $*" >&2; exit 1; }

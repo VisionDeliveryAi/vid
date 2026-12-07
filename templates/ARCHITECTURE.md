@@ -43,6 +43,27 @@ Laws:
 - The dependents column is the blast-radius map: a fix in module X re-grades
   X plus its declared dependents, not the whole product (/vid fix law).
 
+<!-- For a member of an ecosystem (a vid-ecosystem block below): each interface
+     version the system provides has its contract in a vid-contract block,
+     beside that block, fenced as a vid-contract code block, one per version,
+     in this form:
+
+       interface: <id> v<n>
+       operation <name> — <what it does>
+         <its shape, in any notation>
+       message <name> — <when it is sent>
+         <its fields, in any notation>
+       example EX-<n> | <name>
+         <the input, then the answer>
+         free: <the parts of this example that may take other values>
+
+     A line starting with a space is free text; an example's indented
+     free: line names what in it may take other values, and is part of
+     its text. Each name once, each
+     operation and message with an example, each example id once. A block of
+     a version the system consumes is the hub's verbatim copy, landed with
+     its pin. The block is law: a change is a standalone law commit. -->
+
 ## Where it runs
 
 <!-- v0.26.10.8 (R4): the owner's answers at init (vid-staging-setup Part 1),

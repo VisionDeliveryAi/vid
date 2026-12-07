@@ -4,6 +4,7 @@
 # extractor-path census (checks/extractors/invariant.<name>.sh) and that checks/inventory.sh refuses, at the spec commit,
 # an inline census command that searches a path not there yet. Outside the plugin repository there is nothing to read.
 # Env: CHECKS.
+# selftest-reads: the files skills/vid-test-inventory/SKILL.md — the skill text it reads by name
 set -eu
 fail() { echo "inventory-census-init-text: $*" >&2; exit 1; }
 F=$CHECKS/../skills/vid-test-inventory/SKILL.md

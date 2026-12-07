@@ -4,6 +4,7 @@
 # the initial commit without the pass is refused by the label rule (4c); `decisions.sh propose --all`, the proposals,
 # `apply --no-commit` label every line and make no commit; then the initial commit passes the hook. vid-init's step 7
 # names the pass before its initial commit. Env: CHECKS.
+# selftest-reads: the files skills/vid-init/SKILL.md — the skill text it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir "$T/r"; cd "$T/r"

@@ -7,6 +7,7 @@
 # `planning-analysis` checked, the analysis written, then the listing made again: its implement-replan line names the proposal
 # its page shows (.vid/next/proposal/hash, on REPLAN-PAGE.html; BL-B1 R5: after the move's hash, `the proposal its page shows: <h>`), and the next call's `implement-replan "<words>"` is not shown
 # again but done. Reads skills/vid-next for its half; that half is skipped in a project's layout. Env: CHECKS.
+# selftest-reads: the files skills/vid-next/SKILL.md — the skill text it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

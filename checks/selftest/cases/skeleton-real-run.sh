@@ -6,6 +6,7 @@
 # a Q line for the owner, whose known clears the missing answer, the same report then read, `missing` in its read; a later
 # stage-0 candidate's okay lists the skeleton line again, and its attempt answered `done` is read, its real line in the read. Then, where skills/ and templates/ stand
 # beside checks/, stage 0's card in vid-stage and in the STAGES template names the skeleton's real run. Env: CHECKS.
+# selftest-reads: the files skills/vid-stage/SKILL.md, templates/STAGES.md — the skill text and the document it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

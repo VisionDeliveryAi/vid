@@ -86,7 +86,8 @@
 #                  owner accepted as to place in their words, so it asks nothing; planning-analysis takes each in
 #       ECOSYSTEM (EC-3.6, EC-3.7): the hub read's standing lines, as round.sh keeps them in .vid/round/eco, each a trigger: critical
 #                  eco-due <id> v<n> (its date); important hub-pending <path> (the hub's main12), eco-index index.md, eco-provides
-#                  <id> v<n>, eco-seam <SEAM-id> (its why); minor unread <path>:<line> (its why). With no such file, none
+#                  <id> v<n> (its why, or a REQ row differing from its defined-at commit when the line has none), eco-seam <SEAM-id>
+#                  (its why); minor unread <path>:<line> (its why). With no such file, none
 #     quiet <tier> <what> <subject> <evidence> <unchanged|declined|minor>   raised, counted, not shown (GM-2 T9)
 #     tiers critical=<n> important=<n> unchanged=<n> minor=<n> declined=<n>   every raised trigger counted once
 #     withdrawn <#n> <why>               (GM-3 U2) an ask a landing in GitHub manual withdrew (.vid/next/withdrawn, written by
@@ -504,7 +505,7 @@ triggers_() {
     w == "eco-due" { print "ECO", "critical", w, $2 " " $3, "a version a pin names, due " $4 }
     w == "hub-pending" { print "ECO", "important", w, $3, "the hub at " $2 ": a relevant merged change not yet answered" }
     w == "eco-index" { print "ECO", "important", w, "index.md", "the hub'"'"'s index.md differs from ecosystem.sh index" }
-    w == "eco-provides" { print "ECO", "important", w, $2 " " $3, "a REQ row it names differs from its defined-at commit" }
+    w == "eco-provides" { e = r; sub(/^[^ ]+ [^ ]+ ?/, "", e); print "ECO", "important", w, $2 " " $3, (e == "" ? "a REQ row it names differs from its defined-at commit" : e) }
     w == "eco-seam" { e = r; sub(/^[^ ]+ /, "", e); print "ECO", "important", w, $2, e }
     w == "unread" { e = r; sub(/^[^ ]+ (— )?/, "", e); print "ECO", "minor", w, $2, e }' .vid/round/eco >> "$T/f"
   awk -F'\t' -v OFS='\t' -v WR="$HERE/writer.sh" -v MN="$MN" "$BLKL"'

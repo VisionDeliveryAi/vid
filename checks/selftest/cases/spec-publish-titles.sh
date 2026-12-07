@@ -11,6 +11,7 @@
 # nothing. GitHub auto (TW's toy): the same titles and trailer. Convicts the old `ViD …` titles, a head without the trailer, and a
 # republish that keeps the old folder in a title or body. The vid-spec-publish skill gives the two `docs(spec):` title forms and
 # the `Issue: #` trailer, as they are built (read beside skills/; skipped, not failed, with checks/ alone). Env: CHECKS.
+# selftest-reads: the files skills/vid-spec-publish/SKILL.md — the skill text it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T0=$(mktemp -d); trap 'rm -rf "$T0"' EXIT; T=$T0/man; mkdir -p "$T"

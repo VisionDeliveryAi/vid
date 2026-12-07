@@ -7,6 +7,7 @@
 # them, and that a journey needing mail or a wait the brief gives no way to is `not done — no inbox` or `not done — no clock`. Where
 # devagent/ is beside checks/: deploy.sh writes the record's first mail: and clock: lines into staging.txt, a value starting / put on the
 # staging's address, another as it is. Env: CHECKS.
+# selftest-reads: the files checks/walker.md, devagent/deployer/deploy.sh, devagent/agents/dev-manager.md — the script and the documents it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

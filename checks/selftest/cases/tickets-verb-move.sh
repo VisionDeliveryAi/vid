@@ -7,6 +7,7 @@
 # direct call do (the call's stage and the lock its start's, no stage put in by hand), and the skill says so. Both post the same ticket: the same title, labels and body, and the
 # same log line, once each toy's own commits, hashes and times are set aside. A reopen move the call's lines do not list is not
 # done, and nothing is posted. A move the call does not know is refused naming each move's skill. Env: CHECKS.
+# selftest-reads: the files checks/next-move.sh, skills/vid-tickets/SKILL.md — the skill text and the script it reads by name
 set -eu
 unset VID_CALLER CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T0=$(mktemp -d); trap 'rm -rf "$T0"' EXIT; T=$T0/x; mkdir -p "$T"

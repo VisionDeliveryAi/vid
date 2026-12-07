@@ -9,7 +9,9 @@
 # epic and listed under its Tasks; the branch head's message is the form commit's around today's first line and sentence, ending
 # with the commit trailer `Refs: #<ticket>` and no `Issue:` line. A ticket left owed by a call that failed on it is made by the next
 # call, which adds the trailers to the pull request's body and to a new head commit; that call, under a record changed since whose
-# commit title rule the commit's draft breaks, is refused, nothing posted. The same export again posts nothing. With no record the
+# commit title rule the commit's draft breaks, is refused, nothing posted. The same export again posts nothing. A third export's
+# owed ticket is refused, nothing posted, while the ticket's own draft breaks a spec-ticket rule; under a pr rule only the pull
+# request, posted before, breaks, it is made and one line says the pull request was posted before these rules (none when it meets them). With no record the
 # bodies and commit messages sent are today's too, as each file held them at the call.
 # Convicts: no record and a changed call; a breach that writes; a form, label, trailer, parent or list missing; ViD's text changed
 # inside a form; a later ticket with no trailers; the owed ticket's call unchecked; a body or a message changed with no record. Env: CHECKS.
@@ -134,6 +136,22 @@ gh_wclear; sp; [ "$RC" = 0 ] || fail "the call making the owed ticket exited $RC
 [ "$(grep . "$FAKEGH/prs/$P2/body" | tail -n 1)" = "Refs: #$I2" ] || { cp "$FAKEGH/prs/$P2/body" "$T/out"; fail "the later ticket's pull request has no trailer"; }
 [ "$(git --git-dir="$C" log -1 --format=%B "refs/heads/vid-spec/$E12" | grep . | tail -n 1)" = "Refs: #$I2" ] || fail "the later ticket's head commit has no trailer"
 ! grep -q 'are not all on pull request' "$T/out" || fail 'the trailer step is said to have failed'
+! grep -q 'was posted before these rules' "$T/out" || fail 'a pull request meeting the rules is said to be posted before them'
 # the same export again: nothing posted
 gh_wclear; sp; [ "$RC" = 0 ] && [ ! -s "$FAKEGH/writes" ] || { cp "$FAKEGH/writes" "$T/out" 2>/dev/null; fail "the same export again exited $RC or posted"; }
+# a third export left owed the same way
+export_new 'A third new line of the spec.'; touch "$T/fail-issue-create"; sp; [ "$RC" != 0 ] || fail 'the scene is wrong: the third ticket did not fail'
+P3=$(lastp); [ "$P3" != "$P2" ] && [ -z "$(tick "$P3")" ] || fail 'the scene is wrong: no third pull request left with its ticket owed'
+# a record changed since, whose spec-ticket section rule the ticket's draft breaks: refused, nothing posted, the ticket still owed
+pr_put "$R
+rule${TAB}spec-ticket${TAB}section${TAB}Scope${TAB}CONTRIBUTING.md"; gh_wclear; sp
+[ "$RC" != 0 ] && [ ! -s "$FAKEGH/writes" ] && [ -z "$(tick "$P3")" ] || { cp "$FAKEGH/writes" "$T/out" 2>/dev/null; fail "the owed ticket's call went out with a ticket breaking a section rule ($RC)"; }
+grep -qF "the team's rule (section Scope, from CONTRIBUTING.md) is not met by spec-ticket" "$T/out" || fail "the owed ticket's refusal does not name the ticket's rule"
+# the record instead with a pr section rule the pull request's draft breaks, the ticket's and the commit's met: the ticket made,
+# the pull request's breach said in one line
+pr_put "$R
+rule${TAB}pr${TAB}section${TAB}Risks${TAB}CONTRIBUTING.md"; gh_wclear; sp
+[ "$RC" = 0 ] || fail "the owed ticket's call was refused over the pull request posted before the rules ($RC)"; I3=$(tick "$P3"); [ -n "$I3" ] || fail 'the third owed ticket was not made'
+[ "$(grep -cxF "ViD github: pull request #$P3 was posted before these rules: the team's check may fail on it until the next export's publish; mend it by hand if the team needs it now" "$T/out")" = 1 ] ||
+  fail "the pull request's breach is not said in one line"
 exit 0

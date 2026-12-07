@@ -109,6 +109,14 @@ consolidate-keeps-amended-mechanisms.sh
 consolidate-redo-same-history.sh
 consolidate-refuses-lost-mechanism.sh
 consolidation-commit-needs-no-owner.sh
+contract-court.sh
+contract-hub-form.sh
+contract-kept.sh
+contract-pin-nopkg.sh
+contract-provider-row.sh
+contract-provides-drift.sh
+contract-seam.sh
+contract-skill-text.sh
 cost-shell-target.sh
 court-counts-open-oq.sh
 court-refuses-crlf.sh
@@ -668,6 +676,9 @@ stages-rule-domain-stage-1.sh
 stages-rule-earliest-origin.sh
 stages-rule-row-override.sh
 stages-rule-tier0-stays.sh
+stand-in-member-seam.sh
+stand-in-skill-text.sh
+stand-in-ticket-line.sh
 standalone-seed-travels.sh
 started-and-moved.sh
 state-lock-empty-repo.sh

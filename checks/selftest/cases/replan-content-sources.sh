@@ -6,6 +6,7 @@
 # candidate, changes `replan.sh content`'s fingerprint. A commit changing the issue form alone makes the proposal stale naming the
 # files it reads at HEAD, and the stale line never says the yes stands. BL-B1 line check (R5.1, one shared list): github.sh's export
 # loop reads lib.sh's $EXPORTP and writes out none of its paths. Env: CHECKS.
+# selftest-reads: the files checks/github.sh, checks/lib.sh — the scripts it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

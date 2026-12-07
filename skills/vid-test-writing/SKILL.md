@@ -65,8 +65,30 @@ point, not a rule:
 | says "every", "never", "for all" | a property over generated inputs, plus one named example |
 | has no exact expected value (ranking, search) | a relation between runs ("adding a filter never adds results"), plus one example |
 | scores or matches | independent golden data, never used for tuning |
-| reaches an external service | a fake checked against the real contract |
+| reaches an external service | a fake checked against the real contract; for a member system, its stand-in (below) |
 | protects isolation | the neighbouring entity that must stay untouched |
+
+**A member system's stand-in** (a seam whose `peer:` names a member).
+Before staging, every test that reaches that member reaches a stand-in
+built from the `vid-contract` block of the version the seam's pin names
+(the `consumes:` line whose `via` names the seam; for a seam that sends,
+the provided version its purpose names), the copy in ARCHITECTURE.md, and
+from nothing else: answers saved on staging never become it. An input
+that matches an example's input, its free parts any value, gets that
+example's answer; a message example is sent with its fields when its
+trigger happens through the test's inputs, or when the test fires it by
+its example id; any other input gets a refusal that no example's answer
+could be taken for. Each free part of an answer or a message takes, each
+run, a fresh value other than the example's (a different order, for an
+order), except that a value the examples repeat (an input's, or an
+earlier example's) is the same value again; every other part is as the
+example writes it. A seam that sends this system's own messages to a
+member has, as its stand-in, a receiver that takes them and refuses
+nothing; the provider row checks what is sent. Each fixture it reads
+opens `Provenance: contract <id> v<n> at <pin12> <EX-ids>`. Its limit:
+each run gives one other value for a free part, not every one, so a
+consumer leaning on, say, one field order may pass a run and fail a later
+one, or staging.
 
 ### The mistakes catalogue
 

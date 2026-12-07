@@ -12,6 +12,7 @@
 # kept, under 1 MB. In the loop (agents: command): `working` in a pass, `waiting` at the tick that finds it ended; an idle tick with an agent ending
 # makes a save, one with nothing changed no commit; `stopped` with the words at halt and at haltq, nothing going, and a run ending after the halt
 # appended at the next start. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the files devagent/dev-manager/dm.sh — the script it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 RT=$(cd "$CHECKS/.." && pwd -P); DM=$RT/devagent/dev-manager/dm.sh; RUN=$RT/devagent/test-manager/run.sh

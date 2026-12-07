@@ -5,6 +5,7 @@
 # line with no `read:`, a `read:` on a delta line, a `see` line on delta, one counting findings, and one naming a
 # heading that is not under `## Findings`; a `see` line naming the heading passes, as do the three modes in their
 # forms. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 fail() { echo "review-line-unknown-mode-refused: $*" >&2; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

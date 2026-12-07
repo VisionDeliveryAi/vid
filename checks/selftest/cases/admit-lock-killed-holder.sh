@@ -3,6 +3,7 @@
 # that is gone — a symbolic link naming a dead pid — is reclaimed, and a request runs to its end; a request takes and
 # leaves the lock as a symbolic link naming its own pid and start time, never a directory, so no window leaves a lock
 # without its holder. Env: CHECKS.
+# selftest-reads: the files checks/test.sh — the script it reads by name
 set -eu
 T=$(mktemp -d); trap 'set +e; rm -rf "$T" 2>/dev/null' EXIT
 . "$CHECKS/selftest/fixtures/gated-run.sh"

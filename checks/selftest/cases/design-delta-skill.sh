@@ -12,6 +12,7 @@
 # rules sent to a full round, the read-back into the delta's `pack/`, the import's redraws sent to the design conversation,
 # the amendment brief kept in the delta's folder until every line is landed); the consistency pass over the whole merged
 # result; or, in ticket mode, the work copy until the draft with `merge` at the draft step. Env: CHECKS.
+# selftest-reads: the files skills/vid-design/SKILL.md, skills/vid-test-inventory/SKILL.md — the skill texts it reads by name
 set -eu
 D="$CHECKS/../skills/vid-design/SKILL.md"; I="$CHECKS/../skills/vid-test-inventory/SKILL.md"
 [ -f "$D" ] && [ -f "$I" ] || { echo 'needs skills/vid-design/SKILL.md and skills/vid-test-inventory/SKILL.md'; exit 77; }

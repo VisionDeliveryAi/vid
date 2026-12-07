@@ -2,7 +2,7 @@
 # Purpose: selftest case — EC-2.2, the ecosystem court (docs/specs/ECOSYSTEM.md, eco-court). `ecosystem.sh court <file>`
 # checks the vid-ecosystem block's form alone, one file, offline: Shop's good block (a provides: line, an interface pin, an
 # outside pin) holds, silent; a file with no block is not concerned; each bad line is refused with its place and why — an
-# unknown key, a second system:, no ecosystem: line, a consumes: with no package, a link at a short commit, a link into
+# unknown key, a second system:, no ecosystem: line, a consumes: whose package names no lowest release, a link at a short commit, a link into
 # another repository, a provides: naming no requirement, an unclosed block. Run with no gh on PATH and from an empty folder
 # (it reads the network and no other file). With no argument it reads the staged ARCHITECTURE.md, not the working tree.
 # Through the real pre-commit hook (stub courts, fixtures/stub-courts.sh; the real lawfiles and ecosystem.sh): a bad block
@@ -30,7 +30,7 @@ bad() { # <what> <line number> <why fragment>; $T/bad.md written
 good | after 'owner: someone' > "$T/bad.md"; bad 'an unknown key' 8 'not a line of the vid-ecosystem block'
 good | after 'system: desk' > "$T/bad.md"; bad 'a second system:' 8 'a second system: line'
 good | sed '/^ecosystem:/d' > "$T/bad.md"; bad 'no ecosystem: line' 5 'the block has no ecosystem: line'
-good | sed 's/ >= orders-client 1.2.0//' > "$T/bad.md"; bad 'a consumes: with no package' 9 'consumes: is not <id> v<n> >= <package> <lowest release>'
+good | sed 's/ >= orders-client 1.2.0/ >= orders-client/' > "$T/bad.md"; bad 'a consumes: whose package names no lowest release' 9 'consumes: is not <id> v<n> >= <package> <lowest release>'
 good | sed "s#/blob/$H/interfaces#/blob/0123456/interfaces#" > "$T/bad.md"; bad 'a short commit' 9 'cites no hub blob link at a 40-hex commit'
 good | sed "s#acme-eco/hub/blob/$H/outside#acme-eco/other/blob/$H/outside#" > "$T/bad.md"; bad 'another repository' 10 'not the hub acme-eco/hub'
 good | sed 's/^provides: I-12 v1 — REQ-001 REQ-002$/provides: I-12 v1 — the orders/' > "$T/bad.md"; bad 'a provides: naming no requirement' 8 'names no REQ ids'

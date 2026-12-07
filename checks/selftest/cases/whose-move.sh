@@ -6,6 +6,7 @@
 # not read, not settled and not with the owner. A sign of each kind clears it: a claim, a pull request, its head, its draft state, a comment,
 # a report; a comment of ViD's, or an issue closed, is none. Nothing owed starts the hour
 # again; a sign younger than the hour flags nothing. No call more; no ticket-quiet; none in GitHub manual. Env: CHECKS.
+# selftest-reads: the files skills/vid-run/SKILL.md — the skill text it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(cd "$(mktemp -d)" && pwd -P); trap 'rm -rf "${T:?}"' EXIT

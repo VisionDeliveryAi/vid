@@ -18,6 +18,7 @@
 # all convict; (8) through the real pre-commit hook, a commit bundling a
 # compose-file change with product code is refused and the compose change
 # alone is accepted (the whole file is a law region). Env: CHECKS.
+# selftest-reads: the files templates/docker-compose.test.yml — the file it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 cd "$T"

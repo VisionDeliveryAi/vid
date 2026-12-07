@@ -8,6 +8,7 @@
 # planner.sh prd-form refuses a legacy block-form PRD in one line naming /vid create-prd's import door, and passes an
 # enriched one. R5: github.sh results-fetch finding .vid/code a working clone moves it aside to .vid/code.old-<UTC>,
 # saying so, and clones the bare copy; a bare copy is fetched in place, nothing moved. Env: CHECKS.
+# selftest-reads: the files skills/vid-connect/SKILL.md — the skill text it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "stage9-rows: $*" >&2; cat "$T/out" >&2 2>/dev/null || true; exit 1; }

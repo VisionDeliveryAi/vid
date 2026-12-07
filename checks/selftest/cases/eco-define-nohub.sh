@@ -5,6 +5,7 @@
 # and no folder, and calls no gh at all (a stand-in gh logs every call). Where skills/ is beside checks/, the vid-ecosystem skill's
 # define says that with no hub it stops and says so, makes nothing, and that ViD creates no repository; no skill line runs
 # `gh repo create`. Env: CHECKS.
+# selftest-reads: the files skills/vid-ecosystem/SKILL.md — the skill text it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 HOME=$T; export HOME

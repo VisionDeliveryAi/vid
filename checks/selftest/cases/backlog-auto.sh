@@ -2,6 +2,7 @@
 # Purpose: selftest case — the backlog is kept in GitHub auto too, and nowhere else (FB-3 D1). On the writer's toy in GitHub auto,
 # the round's sync (`queue.sh sync`, as round.sh step runs it) adds the compaction question's line, no issue assigned to the owner
 # among them; round.sh's step runs that sync. In a develop project (no .vid/tw/settings) a sync writes no backlog. Env: CHECKS.
+# selftest-reads: the files checks/round.sh — the script it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

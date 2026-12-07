@@ -2,6 +2,7 @@
 # Purpose: selftest case — the /vid add refresh (v0.26.10.11 R1–R9) and the add guards (v0.26.10.24 R1, R2), in the plugin
 # repository: vid-add and vid-develop's completion grade say what the spec says (vid-replan's new-work row went with it, 0.26.10.28.1). Every failing check is named, then the case
 # fails. In a project ViD's skills are not beside checks/ and the case proves nothing. Env: CHECKS.
+# selftest-reads: the files skills/vid-add/SKILL.md, skills/vid-develop/SKILL.md — the skill texts it reads by name
 set -eu
 A="$CHECKS/../skills/vid-add/SKILL.md"
 [ -f "$A" ] || { echo 'needs skills/vid-add/SKILL.md'; exit 77; }

@@ -6,6 +6,7 @@
 # `A-008 §2`, or as a whole identifier inside an entry, `thesis (A-008)`, `SRC-001 (A-008)`, as join 17 reads it), does
 # not close it, nor `A-008[9]` beside a file named A-0089 (no pathname expansion); an id holding A-008 only as a part (`A-0081`, `XA-008`) is no citation of it.
 # Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 fail() { echo "prd-arms-same-sitting-ruling: $*" >&2; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

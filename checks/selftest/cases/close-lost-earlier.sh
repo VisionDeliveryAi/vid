@@ -7,6 +7,7 @@
 # only: a bare again on candidate 2 sends none of them. A step close's lost line shows none. Where skills/ stands beside checks/, the
 # close-lost row says the run manager gives no recommendation of its own: vid-step-close's row since GM-4 K3 carved the close's lines
 # out of vid-run. Env: CHECKS.
+# selftest-reads: the files skills/vid-step-close/SKILL.md — the skill text it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

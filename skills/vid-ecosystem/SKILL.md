@@ -9,7 +9,8 @@ One verb for ViD above one system (docs/specs/ECOSYSTEM.md). The hub is one GitH
 governed by its owner; it is not a ViD project. ViD reads six forms of it and no other (`interfaces/<id>/interface.md`,
 `systems/<name>/system.md` and `index.md`, `outside/<name>.md`, `decisions/E-NNN.md`, ECOSYSTEM.md's person lines); it writes to it
 only by a pull request (`propose`) and merges in it only by `accept`. A system's pin is the `vid-ecosystem` block of its
-ARCHITECTURE.md; a stage's need of the hub is an `outside:` line of STAGES.md's `vid-stages` block.
+ARCHITECTURE.md; a provided interface version's contract is a `vid-contract` block beside it (below); a stage's need of the hub
+is an `outside:` line of STAGES.md's `vid-stages` block.
 
 Every script line below is `sh "${CLAUDE_PLUGIN_ROOT}/checks/ecosystem.sh" …` (written `ecosystem.sh …`) or
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" …` (written `github.sh …`), run at the top of the folder the part names. Each prints
@@ -32,7 +33,13 @@ at each stage close. Here it is the owner's command, at any time. Its lines:
 - `hub-proposal #<n> <head12>`: judge the proposal (impact, below) and record `ecosystem.sh judged-pr #<n> <head> fine|breaks
   "<why>"`.
 - The standing lines, `hub-pending`, `eco-due` (critical), `eco-index`, `eco-provides`, `eco-seam`, and `unread <path>:<line>`:
-  items of the owner's list, never the dev side's.
+  items of the owner's list, never the dev side's. Each carries its why. `eco-provides <id> v<n>` alone: a REQ row the version's
+  `provides:` line names differs from its `defined-at` commit; `eco-provides <id> v<n> <why>` for the rest: the system's contract
+  block differs from the hub's copy on main, the hub serves a version of an interface this system provides that no `provides:`
+  line names, a `provides:` line has no `vid-contract` block. `eco-seam <SEAM> <why>`: a pin's seam row not naming its version,
+  the copy of a pinned version's block that differs from, or is missing against, the hub's at the pin's commit, a seam row of a
+  member system with no `peer:` or a peer that is neither a member nor `outside`, a member seam no pin names, a pin's seam whose
+  peer is not its provider.
 
 `ecosystem.sh landscape [<commit>]` draws the system landscape from the hub's files at one commit (the hub's main when none): show
 its Mermaid diagram on the page or in the chat. It is drawn on demand and never committed.
@@ -73,29 +80,75 @@ asked about, never guessed.
    hub file at a commit, `via` its seam rows), and land it through the door the mode has for the owner's architecture changes — in the
    GitHub modes the landing (`land.sh draft`, then the owner's yes), in develop vid-incorporate's develop landing. ARCHITECTURE.md
    and DECISIONS.md change together; each `via` seam row is amended in the same landing (its purpose names the pin's `<id> v<n>`,
-   its `probe:` back to `owed`, or `unreachable-risk(credentials not-yet)`), and each pinned package gets its row asserting the
-   installed release.
+   its `probe:` back to `owed`, or `unreachable-risk(credentials not-yet)`), each seam row names its `peer:` (the member it
+   reaches, or `outside`), and each pinned package gets its row asserting the installed release. A member `via` seam (its
+   `peer:` a member, not `outside`) is set instead to `unreachable-risk(contract <id> v<n> at <pin12>)`, `<pin12>` the first
+   12 hex digits of the commit the pin's link cites, and a `place: dev` on it is dropped: it is owed at staging
+   (vid-test-inventory §4.2). A seam whose purpose names a `provides:` line's `<id> v<n>` and whose `peer:` is not `outside`
+   (a seam that sends) is set to `unreachable-risk(contract <id> v<n>)`, whether or not its peer has joined yet, and a
+   `place: dev` on it is dropped too. The copy lands in the same
+   ARCHITECTURE.md change: for each pinned version whose interface holds a `vid-contract` block at the pin's commit, that block,
+   verbatim, as `ecosystem.sh parse contract <id> v<n> @<the pin's commit>` prints it (the 40-hex commit of the pin's link); one
+   copy per version, whatever the pins of it; a moved pin replaces it, and it goes with its version's last pin. A provider's `provides:` version with a block gets its provider row (below).
 2. **The baseline.** `ecosystem.sh baseline` records the hub's main it read as `baseline <main>` in `.vid/hub/log`: the first read
    lists every change after it.
 3. **The folder proposed.** `ecosystem.sh index` writes `systems/<name>/index.md` as it is generated now, into a candidate folder;
    propose it (below). A provider's ViD takes its interface files over at its join, in the same proposal.
-4. **The list,** shown to the owner: the interface files the session judges relevant to this system; the seams with no `via` (a
-   seam row no pin names, which may be a pin not written yet); a missing STAGES.md (a one-stage system that must hold on an
-   `outside:` line writes a one-stage STAGES.md at its stage sitting) or INVENTORY.md. Each is asked about, never guessed.
+4. **The list,** shown to the owner: the interface files the session judges relevant to this system; the read's `eco-seam` lines,
+   which `ecosystem.sh read` gives at every read, not once (the seams with no `via` among them: a member seam no pin names, which
+   may be a pin not written yet; a seam row with no `peer:`; a pin's seam whose peer is not its provider; a copy that differs or
+   is missing); a missing STAGES.md (a one-stage system that must hold on an `outside:` line writes a one-stage STAGES.md at its
+   stage sitting) or INVENTORY.md. Each is asked about, never guessed.
 
 ## propose — a hub change
 
 A candidate folder of hub paths the session writes: `ecosystem.sh index` for `systems/<name>/index.md`; the provider's
-`interfaces/<id>/interface.md` from the block, PRD.md's rows at its `defined-at` commit and the product manager's words; a
-`system.md` gate line; a steward's `outside/<name>.md` notice. Then:
-1. `ecosystem.sh check <folder>`: a refusal (a pinned version retired, removed or shortened; a line that does not parse) is fixed
-   in the folder, never sent.
+`interfaces/<id>/interface.md` from the block, PRD.md's rows at its `defined-at` commit and the product manager's words, and under
+each version's line, after its `defined-at:` line (and its `contract:` and rows), that version's `vid-contract` block copied whole,
+fences and all, as `ecosystem.sh parse contract <id> v<n> ARCHITECTURE.md` prints it; a `system.md` gate line; a steward's
+`outside/<name>.md` notice. Then:
+1. `ecosystem.sh check <folder>`: a refusal (a pinned version retired, removed or shortened; an example of a published version
+   changed or removed, `example <id> v<n> <EX-n> changed|removed`; a line that does not parse) is fixed in the folder, never sent.
+   A changed promise is a new version, with examples of its own.
 2. `ecosystem.sh impact <folder>`: judge it for this system, and name the others it names. A judged break, in any system, opens
    nothing without the owner's words naming it.
 3. Send it: GitHub auto, `github.sh eco-propose <folder> "<words>"` (one branch `vid-eco/<system>-<n>`, one pull request, its page in
    `pages/`, impact's result its first comment; nothing pushed from this machine, nothing merged); GitHub manual, the same on the
    owner's words, or with `spec-publish: hand` the hand form; develop, the hand form, `ecosystem.sh lay <folder> <dir>`, and a person
    opens the pull request from what it laid out.
+
+## The contract block — a provided version's promises
+
+One `vid-contract` block per interface version, in the provider's ARCHITECTURE.md beside its `vid-ecosystem` block:
+
+    ```vid-contract
+    interface: I-07 v1
+    operation place-order — places an order and returns its number
+      <its shape, in any notation>
+    message order-placed — sent when an order is kept
+      <its fields, in any notation>
+    example EX-1 | place-order
+      <the input, then the answer>
+      free: <the parts of this example that may take other values>
+    example EX-2 | order-placed
+      <what triggers it, then the message's fields>
+    ```
+
+(shown indented here; in ARCHITECTURE.md it starts at the line's first column). A blank line is skipped and a line starting with a
+space or a tab is free text, read by no line of ViD's; every other line is `interface: <id> v<n>` (once, first), `operation
+<name>[ — <words>]`, `message <name>[ — <words>]` or `example EX-<n> | <name>`. Each name once; each operation and message has an
+example; each example names one of them; each example id once; one block per version in a file; and its version is named by a
+`provides:` line of the same file's block (the system's own) or a `consumes:` line (a copy of the hub's), so a copy left behind
+when its pin moves or goes is refused. The court (`ecosystem.sh court`, at every commit staging ARCHITECTURE.md) checks this form.
+The block is law: a change to it is a standalone law commit, the owner's; a dev side that needs a change asks `Question:
+architecture —`. An example's text is its `example` line and the free lines under it. Under an `example` line, an indented
+line beginning `free:` names the parts of that example, in its input or its answer, that may take other values (`free: the buyer,
+the order number, the time`); a value the examples repeat stays one value (EX-2's order number is EX-1's). It is part of the
+example's text, so a published example cannot gain or lose a free part; only a new version can. Where ViD writes a provider's
+block, in every mode, it writes each example's `free:` line with the version. Example ids keep their meaning: a changed
+example takes a new id, and once its version is published an example is never changed or removed (check refuses it), so a changed
+promise is a new version. The provider's block travels to the hub at propose, and from the hub to each consumer as a verbatim copy
+at join and at the door that lands or moves a pin; the hub's interface form reads it whole.
 
 ## impact — what a proposed change breaks
 

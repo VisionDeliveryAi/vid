@@ -11,6 +11,7 @@
 # agent-start under the same id; and input that does not parse, an agent
 # input without an agent_id, and another hook event write nothing and exit
 # 0. Env: CHECKS.
+# selftest-reads: the files hooks/hooks.json — the file it reads by name
 set -eu
 HD="$CHECKS/../hooks"
 [ -f "$HD/stop-failure.sh" ] || { echo 'needs hooks/stop-failure.sh'; exit 77; }

@@ -13,6 +13,7 @@
 # keeps younger ones; and unless a helper's events (an agent_id in the input) never write the session's file, nor
 # recompute the standing (0.26.11.1.3, R1). Gated on the plugin's hooks/.
 # Env: CHECKS.
+# selftest-reads: the files hooks/face/register.tsx, hooks/face-standing.sh — the script and the file it reads by name
 set -eu
 H=$CHECKS/../hooks
 [ -f "$H/face-standing.sh" ] && [ -f "$H/hooks.json" ] || { echo 'needs the plugin'"'"'s hooks/'; exit 77; }

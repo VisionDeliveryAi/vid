@@ -7,6 +7,7 @@
 # file. vid-plan's three places are pinned by planner-scope.sh. A text check, gated on ViD's own skills beside checks/.
 # BL-B6 (B-21): S also says what to do where the host's Agent tool has no run_in_background option.
 # Env: CHECKS.
+# selftest-reads: the files skills/vid-plan/SKILL.md, skills/vid-develop/SKILL.md, skills/vid-fix/SKILL.md, skills/vid-test-manager/SKILL.md, skills/vid-test-inventory/SKILL.md, skills/vid-create-prd/SKILL.md, skills/vid-grade/SKILL.md, skills/vid-grade/GRADING.md, skills/vid-design/SKILL.md, skills/vid-verify/SKILL.md, skills/vid-deploy/SKILL.md, skills/vid-init/SKILL.md, skills/vid-add/SKILL.md, skills/vid-stage/SKILL.md — the skill texts and the document it reads by name
 set -eu
 R="$CHECKS/../skills"
 [ -d "$R" ] || { echo 'needs skills/'; exit 77; }

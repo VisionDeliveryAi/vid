@@ -7,6 +7,7 @@
 # empty file, reads whole; a report pushed again reads its new version and the proof holds. FB-3 A2: a report branch with no folder of its own is left out. Refused, .vid/code
 # removed: a server that ignores the filter (a main whose second commit removes every file included). vid-run holds the rule's section, "DevAgent's
 # code", once, and vid-tickets and vid-plan point to it. Env: CHECKS.
+# selftest-reads: the files skills/vid-run/SKILL.md, skills/vid-tickets/SKILL.md, skills/vid-plan/SKILL.md — the skill texts it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/tickets.sh"

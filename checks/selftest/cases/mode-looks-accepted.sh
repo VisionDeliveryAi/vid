@@ -7,6 +7,7 @@
 # as it would, its mode recorded, and writes nothing of it (FP-P1 F-45: but team-plan's tree, commit and refs/heads/vid-plan on the code repository). `round.sh accept --tickets` with no words is refused and writes nothing; on the
 # owner's words both are recorded, and the next take-stock lists neither. One GitHub cannot read is a refusal in GitHub's words, to run
 # again. The take-stock in GitHub auto lists none. The skill asks once, after the call has ended. Env: CHECKS.
+# selftest-reads: the files skills/vid-mode/SKILL.md — the skill text it reads by name
 set -eu
 unset VID_CALLER CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

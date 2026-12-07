@@ -3,6 +3,7 @@
 # with one sitting added under `## Findings`, the court (checks/prd.sh, join 13) accepts a finding whose target is an
 # answer that exists (A-005), and one naming every side of a contradiction (REQ-006, A-001, MECH-02), and refuses one
 # whose target is an answer that does not exist (A-777). Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 fail() { echo "findings-target-answer: $*" >&2; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

@@ -6,6 +6,7 @@
 # with its label still on the issue, `wait <n>`, never `claim`; once toy-b claims, toy-b reads `work` and toy-a `wait`. A `vid: move` past the
 # first 100 comments, the list's cut, is still seen. The dev manager's release route stops the ticket's work, closes its own pull request and
 # deletes its branch, then marks the release. Skips where devagent/ is absent. Env: CHECKS.
+# selftest-reads: the files devagent/agents/dev-manager.md — the document it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 RT=$(cd "$CHECKS/.." && pwd -P); DM=$RT/devagent/dev-manager/dm.sh; DMA=$RT/devagent/agents/dev-manager.md

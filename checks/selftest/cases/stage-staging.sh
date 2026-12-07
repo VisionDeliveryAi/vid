@@ -12,6 +12,7 @@
 # CS is done; stage 2's: a step with brackets, a retry's quiet, a started okay holding staging until lost, none under a
 # later stage's candidate; paid only in every engine; the status line; the writer's CS fix ticket, with the staged line in the handed record.
 # 0.26.11.1.1: its passed D1 reports carry duties.txt and seed: and seam: lines; one that says `stays: up` is up in `addresses` after its run (R1). Env: CHECKS.
+# selftest-reads: the files skills/vid-deploy/SKILL.md — the skill text it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

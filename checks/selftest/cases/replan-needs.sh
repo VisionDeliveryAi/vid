@@ -11,6 +11,7 @@
 # holds B1's foldersay, met while the folder holds the applied version's spec, missing in the context line's words while it holds another's,
 # and none while that line is quiet. Nothing in GitHub auto. The skills say it: vid-replan's step 1, its direct call's read, and the apply's sentence. Env: CHECKS.
 # selftest-limit: 1800 s
+# selftest-reads: the files checks/lib.sh, skills/vid-replan/SKILL.md, skills/vid-next/SKILL.md — the skill texts and the script it reads by name
 set -eu
 unset VID_CALLER CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

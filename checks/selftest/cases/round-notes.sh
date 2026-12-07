@@ -5,6 +5,7 @@
 # made while a step runs is printed, once; a merged pull request's is too. Not printed: ViD's own (`RM:`), a question in
 # either form, `DM: left:`, and the dev side's `vid:` words. GitHub manual prints none. vid-run's row names vid-answer, whose row says what to do.
 # Env: CHECKS.
+# selftest-reads: the files skills/vid-run/SKILL.md, skills/vid-answer/SKILL.md — the skill texts it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT

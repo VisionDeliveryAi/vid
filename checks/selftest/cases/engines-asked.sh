@@ -8,6 +8,7 @@
 # then none of these lines is printed. In GitHub auto, where a close with no engines ends `round.sh next` in an error, the same command
 # mends it; its take-stock prints nothing. The skills say it. Env: CHECKS.
 # selftest-limit: 1800 s
+# selftest-reads: the files skills/vid-accept-step/SKILL.md, skills/vid-mode/SKILL.md, skills/vid-replan/SKILL.md — the skill texts it reads by name
 set -eu
 unset VID_CALLER CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

@@ -5,6 +5,7 @@
 # A known limit is handled as today: ROW-003 ruled a known limit with no pull request naming its ticket, the ticket is withdrawn, and the
 # next fix ticket says nothing of retirement. No script under checks/, and vid-run's text where skills/ is beside it, reads `retired`
 # as a row state. tw-limits.sh's set-up. Env: CHECKS.
+# selftest-reads: the files skills/vid-run/SKILL.md, checks/writer.sh, checks/plan.sh, checks/queue.sh — the skill text and the scripts it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

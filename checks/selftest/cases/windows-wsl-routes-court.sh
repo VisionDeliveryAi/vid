@@ -6,6 +6,7 @@
 # standard output and exit code are those of a native run, on a passing and on a failing PRD. A builder worktree of
 # the checkout follows the main checkout's answer. Each routed court sources checks/lib/wsl.sh at its top.
 # Env: CHECKS.
+# selftest-reads: the files checks/prd.sh, checks/inventory.sh, checks/design-join.sh, checks/imports.sh, checks/seams.sh, checks/stages.sh — the scripts it reads by name
 set -eu
 unset GIT_INDEX_FILE GIT_DIR
 fail() { echo "windows-wsl-routes-court: $*" >&2; exit 1; }

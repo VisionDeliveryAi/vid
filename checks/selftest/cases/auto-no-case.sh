@@ -7,6 +7,7 @@
 # with no case in one is missing; a failure in the other, before or after, fails it by the failure's own words, and a setup: error
 # reads `its test could not run`. A journey's regression line by its transitions; a known limit of the one with no case passes it. As
 # before: a rule row with no covers: line, no head report, a skipped case, and a tests-first run with no case of it. Env: CHECKS.
+# selftest-reads: the files devagent/agents/dev-manager.md, docs/RESULTS-FORMAT.md — the documents it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; HOME=$T/home; export HOME; mkdir -p "$HOME"
 . "$CHECKS/selftest/fixtures/tickets.sh"

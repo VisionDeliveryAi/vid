@@ -4,6 +4,7 @@
 # vid-init and vid-test-inventory once, vid-design and vid-fix twice and vid-develop once; and RECORDS.md's PRD.md row
 # names it among the writers. Every missing place is listed. Reads skills/ and RECORDS.md: exits 77 where checks/ stands
 # alone. Env: CHECKS.
+# selftest-reads: the files skills/vid-create-prd/SKILL.md, RECORDS.md, skills/vid-add/SKILL.md, skills/vid-init/SKILL.md, skills/vid-design/SKILL.md, skills/vid-test-inventory/SKILL.md, skills/vid-develop/SKILL.md, skills/vid-fix/SKILL.md — the skill texts and the document it reads by name
 set -eu
 R="$CHECKS/.."
 [ -d "$R/skills" ] && [ -f "$R/RECORDS.md" ] || exit 77

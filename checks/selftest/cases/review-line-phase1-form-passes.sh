@@ -4,6 +4,7 @@
 # and `review: whole, 2 findings` with two rows pass the court (checks/prd.sh) with no gap; the court reads the line
 # (a misspelt phase-1 line, `review: delta, no findings`, is refused) and the same delta section in this phase's
 # form, `review: delta, round 1, 1 findings`, passes too. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 fail() { echo "review-line-phase1-form-passes: $*" >&2; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

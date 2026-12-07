@@ -5,6 +5,7 @@
 # (by: DM, its words), comments `vid: stopped <why>` on the issue it holds work for alone, writes the stop in dm-report.txt and saves; a second
 # one is stopped-2; no why, or no clone, is refused or said. With agents: command `stopped` is refused and `next`, `done` and `take` save
 # nothing, as before. The skill runs it at the user's stop and at the time limit. Skips where devagent/ or skills/ is absent. Env: CHECKS.
+# selftest-reads: the files skills/vid-devagent/SKILL.md — the skill text it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] && [ -d "$CHECKS/../skills" ] || { echo 'needs devagent/ and skills/'; exit 77; }
 RT=$(cd "$CHECKS/.." && pwd -P); DM=$RT/devagent/dev-manager/dm.sh

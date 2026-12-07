@@ -9,6 +9,7 @@
 # the seconds, `-`); take prints the hand-back file alone; a second done is refused; stop on a folder not done writes done/ with an empty
 # hand-back. Reopened after a close with a helper not done, here again writes it up ended with no hand-back: list names it ended, wait says
 # `ended: no hand-back`, agents.txt has its line, and a fresh start on its clone is taken. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the files devagent/dev-manager/dm.sh — the script it reads by name
 set -eu
 TAB=$(printf '\t')
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }

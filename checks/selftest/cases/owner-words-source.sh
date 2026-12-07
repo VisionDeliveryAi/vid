@@ -4,6 +4,7 @@
 # string, so the copy is stopped at the source: one rule, word for word, in vid-create-prd's "The owner's words, and the
 # questions raised", and one pointer to it in templates/DECISIONS.md's format text (before its log) and in
 # vid-test-inventory §4.6 (golden sets). A text check, gated on ViD's own skills and templates beside checks/. Env: CHECKS.
+# selftest-reads: the files skills/vid-create-prd/SKILL.md, templates/DECISIONS.md, skills/vid-test-inventory/SKILL.md — the skill texts and the document it reads by name
 set -eu
 CP="$CHECKS/../skills/vid-create-prd/SKILL.md"; TI="$CHECKS/../skills/vid-test-inventory/SKILL.md"; DT="$CHECKS/../templates/DECISIONS.md"
 [ -f "$CP" ] && [ -f "$TI" ] && [ -f "$DT" ] || { echo 'needs skills/ and templates/'; exit 77; }

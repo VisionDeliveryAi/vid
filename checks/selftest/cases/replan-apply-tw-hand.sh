@@ -7,6 +7,7 @@
 # publish S03 --words <w>` for its follow-up. A tw-hand that refuses leaves each post owed (`owed amend #<N>`, exit 3), the
 # apply's records standing. tw-hand is recorded, not run, by a stand-in github.sh in a scratch copy of checks/ (its other
 # subcommands the real ones), so the case reads what the apply asks of the one path. Env: CHECKS.
+# selftest-reads: the files checks/replan.sh — the script it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

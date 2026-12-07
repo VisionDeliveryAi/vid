@@ -5,6 +5,7 @@
 # `vid: quiet` comes after its first 100 comments, the list's cut, is still seen, its comments read whole. `quiet` calls for work: `next --wait`
 # returns at it at once. The dev manager answers it with `list`, the ticket's agents and runs waited on or taken over, and `DM: awake — …`
 # with `by: DM`; vid-devagent's step 11 says the line. An accepted ticket reads `merge` whatever its `vid: quiet` (FP-P4 review). Skips where devagent/ is absent. Env: CHECKS.
+# selftest-reads: the files devagent/agents/dev-manager.md, skills/vid-devagent/SKILL.md — the skill text and the document it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 RT=$(cd "$CHECKS/.." && pwd -P); DM=$RT/devagent/dev-manager/dm.sh; DMA=$RT/devagent/agents/dev-manager.md; VD=$RT/skills/vid-devagent/SKILL.md

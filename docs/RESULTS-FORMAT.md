@@ -227,7 +227,10 @@ The folder `deploy-<okay issue>-<k>/` holds:
   as; and one `differs: <what> — <on staging> — <on production>` line for each way staging differs from production beyond
   the head reports' `stand-in:` lines, or the one line `differs: none`; `seed: synthetic` or `seed: production`, as the okay's;
   for each outside-service row the okay names, one `seam: <row> real` when its outside service is the real one on this staging,
-  or `seam: <row> stand-in — <why>`; and `stays: up` when staging stays up between deploys;
+  or `seam: <row> stand-in — <why>` (for a member seam, `real` means a deployed copy of that member that serves that version,
+  or for a seam that sends one that reads it, such as the member's own staging, and the one real action is one of that version's
+  examples, its answer as written, free parts aside; its address and access are the product's sponsor's to give, asked as a
+  `Question:` on the ticket); and `stays: up` when staging stays up between deploys;
 - for a passed deploy, `duties.txt`: for each duty the okay names, one line `<duty>: done — <what and where>`,
   `<duty>: not needed — <why>` or `<duty>: not done — <why>`.
 

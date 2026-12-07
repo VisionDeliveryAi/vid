@@ -4,6 +4,7 @@
 # job note and never in the prompt, the plugin folder that holds skills/vid-verify/passes/grader.md and skills/vid-grade/GRADING.md, with
 # a space in that folder's path; a builder's copy gets no such line; the two frozen files are unchanged. On a fake claude. Skips where
 # devagent/ or skills/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/grader-dp1-r3.sed, devagent/agents/grader.md, checks/selftest/fixtures/sr-high1-r3.sed, devagent/agents/second-reviewer.md — the fixtures and the documents it reads by name
 set -eu
 RT=$(cd "$CHECKS/.." && pwd -P); [ -d "$RT/devagent" ] && [ -d "$RT/skills/vid-verify" ] || { echo 'needs devagent/ and skills/'; exit 77; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

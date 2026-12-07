@@ -4,6 +4,7 @@
 # ask that comes later; at its time limit with nothing open it pushes its stopped report, vid-results/stopped-<k>, one folder, results.txt by DM
 # with the stop's words; with work open it also comments `vid: stopped <why>` on each issue it holds work for, and on no other; a second stop
 # pushes stopped-<k+1>. Skips where devagent/ is absent. Env: CHECKS.
+# selftest-reads: the files devagent/dev-manager/dm.sh — the script it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 DM=$CHECKS/../devagent/dev-manager/dm.sh; FC_MODEL0=$(sed -n 's/^MODEL0=\([^ ]*\).*/\1/p' "$DM"); export FC_MODEL0

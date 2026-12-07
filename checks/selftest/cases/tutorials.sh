@@ -18,6 +18,7 @@
 # cited folder must exist, and a folder with no index is cited whole. The case proves the reading on copies: a missing cited file, an
 # uncited file, a short command, a fourth mode and each GitHub manual fault above each fail it. Skips where the tutorials folder and the release set are both absent (a
 # project's layout); ViD's own tree, which has the set, must hold the tutorials. Env: CHECKS.
+# selftest-reads: the whole tree — every tutorial page and the skills it names
 set -eu
 fail() { echo "tutorials: $*" >&2; exit 1; }
 R=$CHECKS/..; D=$R/docs; TU=$D/tutorials; TL=docs; TL=$TL/tutorials

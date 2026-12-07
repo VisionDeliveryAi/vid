@@ -25,7 +25,9 @@
        rule | RULE-<n> | <statement> | sites: <the places, in words> | 1 | owed: spec-only — ticket | origin: plan <item>
          the two census rows;
        ROW-<n> | behavior | <package> | (process) | n/a | The release of <package> installed in the system's own environment is at least <lowest>. Fails if the installed release of <package> is lower than <lowest>. | <its via seams> | owed: spec-only — ticket | origin: plan pin <package>
-         the pin row, one per package a consumes: line of the vid-ecosystem block pins (EC-11).
+         the pin row, one per package a consumes: line of the vid-ecosystem block pins (EC-11);
+       ROW-<n> | behavior | <id> v<n> | (process) | n/a | Each example <EX-a>, <EX-b> … of contract <id> v<n> (ARCHITECTURE.md) is answered as stated, through the system's real surface. Fails if an example's answer, or the message it says is sent, differs from what the example states. | <the provides: line's REQ ids> | owed: spec-only — ticket | origin: plan provides <id> v<n>
+         the provider row, one per version a provides: line names whose vid-contract block is in ARCHITECTURE.md.
      The standing lines name the rows that make each promise, the inventory's or ViD's, or say none: and why:
        rehearsal — when the PRD keeps data, a row owed to the rehearsal: the kept data survives the move to a new
          version (never none: while it keeps data);

@@ -4,6 +4,7 @@
 # stops`, once; a `vid: reopened at the owner's word` comment after it clears the flag (a flag-cleared event); a later `DM: left:`
 # raises it again. The old leave comment (`DM: <why>`, before this release) raises nothing. vid-run's table tells the owner in one
 # line, naming /vid:vid-tickets reopen, where skills/ sits beside checks/. Env: CHECKS.
+# selftest-reads: the files skills/vid-run/SKILL.md — the skill text it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

@@ -4,6 +4,7 @@
 # `review: final, round 1, 0 findings, read: …` and no rows (the form the spec-commit rule reads), and one carrying
 # `review: final, round 2, 2 findings, read: …` over two rows of pass `final`, one targeting another document; a row of
 # an unknown pass (`sweep`) is refused. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 fail() { echo "findings-pass-final-accepted: $*" >&2; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

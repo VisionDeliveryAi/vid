@@ -4,6 +4,7 @@
 # section 13 lists both under kept-healthy-at — the older one's ready-at read under the new name — its heading says
 # kept-healthy-at, and no line says ready-at; vid-develop's upgrade question shows the overhead before and after and
 # no service's ready time. Env: CHECKS.
+# selftest-reads: the files skills/vid-develop/SKILL.md — the skill text it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/brief-write.sh"

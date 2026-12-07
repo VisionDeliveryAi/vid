@@ -8,6 +8,7 @@
 # no repo line in the log, is used as it is: a connect repo: line, `repo owner/code exists`, none made. Read: `repo create` passes the allow list
 # only for the one name mkrepo was given, --private, four arguments, and that switch is set in mkrepo alone and never taken from the
 # environment. Env: CHECKS.
+# selftest-reads: the files checks/github.sh — the script it reads by name
 set -eu
 unset VID_CALLER CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

@@ -6,6 +6,7 @@
 # disposes `repaired`; when A-008 is ViD's (`model_proposed`); when A-008 lies in an append before the amending row; and
 # while A-008's effective row carries `delegated: yes` — until the owner confirms it, restated without the field.
 # Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 fail() { echo "prd-arms-closed-by-owner-ruling: $*" >&2; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

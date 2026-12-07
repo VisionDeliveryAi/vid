@@ -4,6 +4,7 @@
 # caller to prepend to its awk program as lib.sh's PROF is; it reads no project and writes nothing. Prepended, unptr writes a
 # .vid/ path, a checks/<file> path and a claude.ai artifact link "(ViD's records)" and leaves a product's own src/checks/ path and
 # the words "health checks/alarms" as they are; writer.sh defines ptr once, the functions its own check refuses by. Env: CHECKS.
+# selftest-reads: the files checks/writer.sh — the script it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "writer-ptr: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }

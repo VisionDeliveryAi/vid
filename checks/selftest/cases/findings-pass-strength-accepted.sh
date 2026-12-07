@@ -4,6 +4,7 @@
 # `review: whole, round 1, 2 findings` over two rows of pass `strength` (one targeting `INVENTORY.md:ROW-12`), and one
 # carrying `review: delta, round 1, 1 finding` over one; a row of an unknown pass (`sweep`) is still refused, and the
 # refusal names `strength` among the passes. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 fail() { echo "findings-pass-strength-accepted: $*" >&2; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

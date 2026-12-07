@@ -6,6 +6,7 @@
 # loop writes `ViD has not answered #<n> for <m> minutes: …` to dm-report.txt once while it stands, a pass running or not, once again for a
 # later ask, and `follow` shows it beside the stops, as no stop of the loop's. With agents: conversation the skill and the dev manager file
 # say it, once. Skips where devagent/ or skills/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the files devagent/dev-manager/dm.sh, skills/vid-devagent/SKILL.md, devagent/agents/dev-manager.md — the skill text, the script and the document it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] && [ -d "$CHECKS/../skills" ] || { echo 'needs devagent/ and skills/'; exit 77; }
 RT=$(cd "$CHECKS/.." && pwd -P); DM=$RT/devagent/dev-manager/dm.sh; FC_MODEL0=$(sed -n 's/^MODEL0=\([^ ]*\).*/\1/p' "$DM"); export FC_MODEL0

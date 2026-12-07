@@ -4,6 +4,7 @@
 # before wrote, its commits by name. A pull request of a two-engine ticket: a red run, a head report with a split, a break caught and
 # one missed, a rule row with no covers: line, an open grade line and no sort; then a refused head report; then a head that holds a row,
 # its grade's line sorted, and that head accepted once the owner allows the row more. And a step close's ask. Env: CHECKS.
+# selftest-reads: the files checks/selftest/cases/auto-unchanged.sh — the case it reads by name
 set -eu
 unset VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

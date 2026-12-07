@@ -29,6 +29,7 @@
 # FP-P1 F-45 (§14 design 2, 3, 5): vid-next names the team's page, .vid/pages/team-plan.html, published only on the owner's word, in a
 # call whose end said `team-plan made`, `written` or `unwritten` (the copy changed with any of the three); vid-connect's end says
 # any team-plan line, the `team-plan made` line with its link and the `team-plan unwritten` line.
+# selftest-reads: the files skills/vid-next/SKILL.md, skills/vid-connect/SKILL.md, skills/vid-read/SKILL.md, skills/vid-tickets/SKILL.md, skills/vid-answer/SKILL.md, skills/vid-triggers/SKILL.md, skills/vid-replan/SKILL.md, skills/vid-accept-step/SKILL.md, skills/vid-step-close/SKILL.md, checks/writer.sh, skills/vid-mode/SKILL.md, skills/vid-stage-close/SKILL.md — the skill texts and the script it reads by name
 set -eu
 S=$CHECKS/../skills; [ -d "$S/vid-run" ] || { echo 'next-skill-text: no skills/ beside checks/ (a project layout)'; exit 77; }
 fail() { echo "next-skill-text: $*" >&2; exit 1; }

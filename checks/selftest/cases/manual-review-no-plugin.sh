@@ -4,6 +4,7 @@
 # into the project. A record with an open line and no plugin root is refused, the pass not found, and saves nothing; as the skill writes
 # it, with the root, it is recorded and the second reviewer's brief is made, then sorted. No prepare, record, sorted or due of the three
 # skills that make a review is written without the root. Env: CHECKS.
+# selftest-reads: the files skills/vid-accept-step/SKILL.md, skills/vid-stage-close/SKILL.md, skills/vid-grade/SKILL.md — the skill texts it reads by name
 set -eu
 unset VID_CALLER CLAUDE_PLUGIN_ROOT 2>/dev/null || true
 PR=$(cd "$CHECKS/.." && pwd); SK=$PR/skills/vid-accept-step/SKILL.md; [ -f "$PR/skills/vid-accept-step/passes/review.md" ] || exit 77

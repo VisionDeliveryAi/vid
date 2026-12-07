@@ -5,6 +5,7 @@
 # vid-sort at its start, invokes it after a step that raised or changed an item, where it waits on the owner and where it stops; the
 # skill is for both modes, and its rules name no mode but where the modes differ. Env: CHECKS.
 # selftest-reads: its fixture alone — copies checks/'s scripts into its scratch folder
+# selftest-reads: the files skills/vid-run/SKILL.md, skills/vid-sort/SKILL.md — the skill texts it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; HOME=$T/home; export HOME; mkdir -p "$HOME"

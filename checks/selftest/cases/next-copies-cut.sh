@@ -6,6 +6,7 @@
 # asked twice holds a `twice` item: `queue.sh closes` gives it, read only (no file written), and next.sh triggers raises
 # close-twice under that same key; planner.sh teams gives the setup's team, which the triggers name with no team-no-lane
 # trigger for it; planner.sh steps gives each step its stage. Env: CHECKS.
+# selftest-reads: the files checks/next.sh, checks/next-page.sh — the scripts it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/planner-toy.sh"

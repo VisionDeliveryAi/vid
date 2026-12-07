@@ -117,7 +117,6 @@ usage() { echo "ViD face: usage — sh checks/face.sh write <$(sittings | sed 's
 #   rec            every item carries `recommend | …` or `recommend | none` (S2;
 #                  an item asked on its own, and a draft, are not held to it)
 #   choices=A|B    every item's choices, fixed: the session gives none of its own
-#   nchoices=<n>   every item has exactly n choices
 #   detail=<words> a fixed line under every item (S1, the access item: O7)
 #   one            one item at a writing (stages-own)
 #   nolook         no `look` line (S10: the test list's sitting)
@@ -478,7 +477,7 @@ write_sitting() {
     nfx = split($8, tfx, ";")
     for (j = 1; j <= nfx; j++) { p = index(tfx[j], "="); fk = p ? substr(tfx[j], 1, p - 1) : tfx[j]; fv = p ? substr(tfx[j], p + 1) : ""
       if (fk == "rec") srec[$2] = 1; else if (fk == "one") sone[$2] = 1; else if (fk == "nolook") snolook[$2] = 1
-      else if (fk == "choices") sfch[$2] = fv; else if (fk == "nchoices") snch[$2] = fv + 0; else if (fk == "detail") sfdet[$2] = fv }
+      else if (fk == "choices") sfch[$2] = fv; else if (fk == "detail") sfdet[$2] = fv }
     next
   }
   # 0.26.10.29.6 (S4): the lines changed since the last ratification
@@ -698,7 +697,6 @@ write_sitting() {
     for (i = 1; i <= ns; i++) { s = sid[i]
       for (k = 1; k <= ni[s]; k++) {
         if (!draft && srec[s] && !alone[s, k] && irec[s, k] == "" && !norec[s, k]) { printf "ViD face: refused — item %s of section \"%s\" has neither a recommendation nor recommend | none (no sitting written)\n", iid[s, k], s > "/dev/stderr"; exit 1 }
-        if (snch[s] && nc[s, k] != snch[s]) { printf "ViD face: refused — item %s of section \"%s\" has %d choices, not %d (no sitting written)\n", iid[s, k], s, nc[s, k], snch[s] > "/dev/stderr"; exit 1 }
         if ((skind[s] == "list" || skind[s] == "objections") && !norec[s, k] && irec[s, k] != "") { j = matchact(s, k); if (j && acbang[s, j]) alone[s, k] = 1 }
         if (sfdet[s] != "") det[s, k, ++nd[s, k]] = sfdet[s]
       } }

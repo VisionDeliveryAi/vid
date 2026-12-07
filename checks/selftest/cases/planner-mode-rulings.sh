@@ -4,6 +4,7 @@
 # command) names its ruling, a D<n> or GM M<n>, on the line or in the comment lines directly above it. Team names are
 # lower-cased by one rule in both modes: on the planner's toy in GitHub auto, the team `Alpha` and the lanes `Alpha` read as
 # alpha, with no setup or lane flag, and `planner.sh setup team` records the name lower-cased. Env: CHECKS.
+# selftest-reads: the files checks/planner.sh — the script it reads by name
 set -eu
 unset VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

@@ -8,6 +8,7 @@
 # restores unconditionally. Everywhere: on a toy repository under
 # `grammar: 0.9.3` with an unmet row the command the skill names prints
 # "not complete" with the closure. Env: CHECKS.
+# selftest-reads: the files skills/vid-deploy/SKILL.md — the skill text it reads by name
 set -eu
 fail() { echo "deploy-handoff: $*" >&2; exit 1; }
 FL=$(mktemp -d)

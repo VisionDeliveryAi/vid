@@ -6,6 +6,7 @@
 # Every call names the hub alone (gh auth status aside), and the code repository's write calls stay spec-publish's alone, so a call
 # eco-propose's switch allows to another repository is refused. A second proposal takes vid-eco/orders-2. In develop eco-propose is
 # refused before any gh call (the hand form is lay's). The real check runs; the break cases are eco-propose-break's. Env: CHECKS.
+# selftest-reads: the files checks/github.sh — the script it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 HOME=$T; export HOME

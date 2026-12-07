@@ -4,6 +4,7 @@
 # on that one item, evidence opening `arm <n>`, records `accepted A-NNN` in the amending row's own section, the answer
 # effective, human and not delegated. Silent and 0 with none, with a word-for-word arm, with the finding in another
 # section, with another pass, with no file. --arms itself is unchanged by it. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-094-good.md — the fixture it reads by name
 set -eu
 fail() { echo "prd-arms-accepted: $*" >&2; cat out.txt err.txt >&2 2>/dev/null; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

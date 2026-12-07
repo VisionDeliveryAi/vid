@@ -7,6 +7,7 @@
 # with no re-read owed, hooks/reread.sh on a main-session PreToolUse call starts four or fewer, none of them git or
 # sh — from the home and from a folder inside it; and unless a builder's sleep 300 from inside that project is still
 # refused. A hook named in hooks.json with no sample, or a sample holding two inputs, convicts too. Gated on the plugin's hooks/. Env: CHECKS.
+# selftest-reads: the files hooks/hooks.json — the file it reads by name
 set -eu
 unset GIT_INDEX_FILE GIT_DIR
 HD=$CHECKS/../hooks

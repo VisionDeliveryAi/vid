@@ -7,6 +7,7 @@
 # into its section, and a second call resolves it there (`resolve`), the court green. (3) In a
 # repository with the commit hooks: an `append` alone is refused at its commit by the hook's append-review check; a second
 # call with a findings row and a `review` line leaves one section holding both, and the commit of PRD.md passes. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-094-good.md — the fixture it reads by name
 set -eu
 fail() { echo "prd-apply-append: $*" >&2; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

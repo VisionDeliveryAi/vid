@@ -4,6 +4,7 @@
 # A-007 it cites. `checks/prd.sh --arms` keeps listing it after a later human answer settling REQ-012 (a blanket "all
 # recommended"), after a findings row accepting the arm under A-007 (an answer the amending row's `source:` cites), and
 # after a later revision whose arm only contains the old words. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 fail() { echo "prd-arms-open-after-settling-answer: $*" >&2; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

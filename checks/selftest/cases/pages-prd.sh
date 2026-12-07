@@ -7,6 +7,7 @@
 # each feature headed with its counts from `--pause`; REQ-002 and A-001 only in their latest wording; the owner's answers
 # under "Yours" and ViD's under "ViD's", each marked seen or not; the open questions; every quality, the one ruled out
 # last; the append as history under its warning, and the ratification lines. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "pages-prd: $*" >&2; exit 1; }

@@ -9,6 +9,7 @@
 # fetches nothing; and unless
 # every word the panel draws takes a theme's named colour (no Text colour given as a raw value). Gated on hooks/face/
 # beside checks/ and, for the validator, on a claude on PATH. Env: CHECKS.
+# selftest-reads: the files hooks/face/register.tsx, hooks/face/recorder.ts — the files it reads by name
 set -eu
 P=$(cd "$CHECKS/.." && pwd -P); R="$P/hooks/face/register.tsx"
 [ -f "$R" ] || { echo 'needs the plugin'"'"'s hooks/face/'; exit 77; }

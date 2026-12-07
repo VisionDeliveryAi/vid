@@ -10,6 +10,7 @@
 # linked repository's pulls/<N>, pulls/<N>/files and contents/<path>?ref=<sha>); no other line calls gh; the file holds no
 # `auth token` and no `--with-token`. Run: comment, label and close log only listed calls; with gh auth status failing,
 # each of them stops after that one call; each of the ten removed subcommands is a usage error that calls no gh. Env: CHECKS.
+# selftest-reads: the files checks/github.sh — the script it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/tickets.sh"

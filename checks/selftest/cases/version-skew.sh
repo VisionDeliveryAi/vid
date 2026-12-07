@@ -81,6 +81,7 @@
 # commit; and each, its floor met, runs `refresh.sh --check` and offers the refresh when it is not current, going on at a no.
 # In a project neither file exists and the case proves
 # nothing. Env: CHECKS.
+# selftest-reads: the files skills/vid-develop/SKILL.md, skills/vid-fix/SKILL.md, skills/vid-deploy/SKILL.md, skills/vid-stage/SKILL.md, skills/vid-add/SKILL.md, checks/records-version, RECORDS.md, skills/vid-init/SKILL.md, skills/vid-plan/SKILL.md — the skill texts, the document and the file it reads by name
 set -eu
 H="$CHECKS/../hooks/stop-failure.sh"
 D="$CHECKS/../skills/vid-develop/SKILL.md"
@@ -122,7 +123,7 @@ if [ -f "$D" ]; then
   printf '%s' "$F" | grep -qE 'If it says `records: [0-9]+`|`records: [0-9]+` or later' && fail 'develop still carries a rule for an older checks/'
   printf '%s' "$F" | grep -qF 'until the refresh' && fail 'develop still builds on an older checks/ until the refresh'
   grep -q 'name=add state=start session=$CLAUDE_CODE_SESSION_ID records=30 base=$(git rev-parse --short=12 HEAD)"`' "$CHECKS/../skills/vid-add/SKILL.md" || fail 'vid-add does not write records=30 with base='
-  [ "$(sed -n 's/^records: //p' "$CHECKS/records-version")" = 36 ] || fail 'checks/records-version is not 36'
-  [ "$(sed -n 's/^records: //p' "$CHECKS/../RECORDS.md")" = 36 ] || fail 'RECORDS.md does not say records: 36'
+  [ "$(sed -n 's/^records: //p' "$CHECKS/records-version")" = 37 ] || fail 'checks/records-version is not 37'
+  [ "$(sed -n 's/^records: //p' "$CHECKS/../RECORDS.md")" = 37 ] || fail 'RECORDS.md does not say records: 37'
 fi
 exit 0

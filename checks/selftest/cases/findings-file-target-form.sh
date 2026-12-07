@@ -5,6 +5,7 @@
 # design/screens/index.json, ARCHITECTURE.md, DECISIONS.md:D-3, BASELINE.md, GRADING-CHECKLIST.md:G-3, STAGES.md) —
 # it never opens them — and refuses a file outside the list (NOTES.md:N-1, PRD.md:REQ-001, ../INVENTORY.md), an
 # empty id (INVENTORY.md:), an id holding a space, and a design path climbing out (design/../x). Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 fail() { echo "findings-file-target-form: $*" >&2; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

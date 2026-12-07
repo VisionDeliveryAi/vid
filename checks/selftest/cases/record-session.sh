@@ -12,6 +12,7 @@
 # written anywhere and the hook exits 0; after init there (a stage event
 # naming the session) there is still no session event, and the export lists
 # that session's transcript. Env: CHECKS.
+# selftest-reads: the files hooks/hooks.json, .claude-plugin/plugin.json — the files it reads by name
 set -eu
 HD="$CHECKS/../hooks"
 [ -f "$HD/stop-failure.sh" ] || { echo 'needs hooks/stop-failure.sh'; exit 77; }

@@ -7,6 +7,7 @@
 # (S01/saved naming ROW-003, its surface row, and ROW-024), S05/default for the unmarked surface row; C00 gets none. The door's
 # draft of that change prints the same lines (its dry run passed), and neither run writes anything: the tree, design/ included, is
 # the same before and after. Text half, gated on ViD's skills beside checks/: vid-fix and vid-add name design-follows.sh. Env: CHECKS.
+# selftest-reads: the files skills/vid-fix/SKILL.md, skills/vid-add/SKILL.md — the skill texts it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER VID_ROLE 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

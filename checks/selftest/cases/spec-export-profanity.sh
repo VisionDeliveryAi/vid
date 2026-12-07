@@ -7,6 +7,7 @@
 # lib.sh's, the one list: writer.sh defines none of its own. A file whose name holds a quote (git quotes it unless asked for raw
 # names) and whose one line, with no final newline, holds a listed word is exported blanked, under its own name, still with no final newline. A
 # name ending in a tab, holding a listed word, is blanked under that name, no tab-less twin added; a name holding a \001 byte is refused, named. Env: CHECKS.
+# selftest-reads: the files checks/lib.sh, checks/writer.sh — the scripts it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/tw-toy.sh"

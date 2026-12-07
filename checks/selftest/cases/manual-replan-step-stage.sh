@@ -5,6 +5,7 @@
 # the stage its published ticket's header names. ROW-018 (stage 1), held as other-stage by the to-place list, moved from S04 into
 # S02: S02 is of ROW-018's stage, so the check prints no rule-4 breach for it; and replan.sh holds no step-stage rule of its own.
 # Env: CHECKS.
+# selftest-reads: the files checks/replan.sh — the script it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

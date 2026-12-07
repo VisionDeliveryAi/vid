@@ -6,6 +6,7 @@
 # spec-path: upstream/vid: published again, the branch holding upstream/vid/PRD.md, the line path=upstream/vid. The same export,
 # with spec-stamp: STAMP added: published again, upstream/vid/STAMP naming the export commit, the line stamp=STAMP; then called
 # again, nothing posted. The apply's own check is spec-publish's (replan.sh calls it after its export, and it decides). Env: CHECKS.
+# selftest-reads: the files checks/replan.sh — the script it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

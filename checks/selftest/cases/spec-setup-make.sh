@@ -5,6 +5,7 @@
 # it. The run skill names spec-setup --make-only before state-restore and lock-take; the ticket writer's skill no longer has the
 # plan's approval publish. FB-2 A1: the vid-connect skill names the repositories' step, the code, spec and state repositories made
 # private and empty (code-setup, spec-setup --make-only, state-setup), before the restore and the lock. Env: CHECKS.
+# selftest-reads: the files skills/vid-connect/SKILL.md, skills/vid-tickets/SKILL.md — the skill texts it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

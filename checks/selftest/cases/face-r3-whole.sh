@@ -5,6 +5,7 @@
 # twice, a section given twice) is refused naming its line number, with the sitting already there left byte for
 # byte and no temporary file left beside it; the JSON written parses; and face.sh only ever renames into
 # sitting.json and standing.json, never writes them in place. Env: CHECKS.
+# selftest-reads: the files checks/face.sh — the script it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"
 fail() { echo "face-r3-whole: $*" >&2; exit 1; }

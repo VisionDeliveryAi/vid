@@ -7,6 +7,7 @@
 # per-slice steps word for word); the moved pass is under the manager and
 # not under develop.
 # Plugin repository only (a project has no skills/ of ViD's). Env: CHECKS.
+# selftest-reads: the files skills/vid-develop/SKILL.md — the skill text it reads by name
 set -eu
 SK="$CHECKS/../skills"
 [ -f "$SK/vid-develop/SKILL.md" ] || { echo 'needs skills/vid-develop/SKILL.md'; exit 77; }

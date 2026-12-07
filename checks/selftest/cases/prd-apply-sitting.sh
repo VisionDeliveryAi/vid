@@ -8,6 +8,7 @@
 # and the court green. A second file adds a row after another (`after`) and edits the thesis (`text`); a third drops the
 # added row (`drop`), each leaving exactly that change; a fourth sets
 # an answer's `Q:` field (`field`: a label may hold upper case, as the ledger's Q: and A: do). Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-094-good.md — the fixture it reads by name
 set -eu
 fail() { echo "prd-apply-sitting: $*" >&2; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

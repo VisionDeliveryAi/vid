@@ -4,6 +4,7 @@
 # On the ticket writer's toy (fixtures/tw-toy.sh) in GitHub manual, inside a planning sitting: under the switch to auto's mark
 # (VID_CALLER=mode-auto, which only lib.sh's manual reads as auto) S05, of stage 2 while stage 0 is current, is refused by the
 # stage rule, as in auto; with no mark it is admitted with no hold, as GitHub manual admits it. Env: CHECKS.
+# selftest-reads: the files checks/plan.sh — the script it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

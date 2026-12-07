@@ -8,6 +8,7 @@
 # say that with the default closing the conversation stops DevAgent; no text says closing it leaves DevAgent running, but of the command
 # line; the GitHub auto tutorial's stop 7 says the DevAgent takes only tickets carrying its label, put on by ViD's running session, and its
 # trouble table names a DevAgent declared while no run reads it (FP-P1 §10, F-41). Skips where skills/, docs/ or devagent/ is absent. Env: CHECKS.
+# selftest-reads: the files skills/vid-devagent/SKILL.md, devagent/README.md, devagent/job-note.example, skills/vid-run/SKILL.md, skills/vid-help/SKILL.md — the skill texts, the document and the file it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 P=$(cd "$CHECKS/.." && pwd -P)

@@ -5,6 +5,7 @@
 # owner. round-read --bodies prints every part in its line form (the round read, each ticket and its body, each sub-issue at both depths with
 # its parent, each assigned issue with its body), writes nothing to GitHub, and the allow-list refuses a POST, or a field, on an
 # issue's sub-issues. Env: CHECKS.
+# selftest-reads: the files checks/github.sh — the script it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/planner-toy.sh"; . "$CHECKS/selftest/fixtures/tickets.sh"; . "$CHECKS/selftest/fixtures/manual.sh"

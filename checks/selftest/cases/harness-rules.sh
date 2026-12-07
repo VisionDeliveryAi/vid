@@ -20,6 +20,7 @@
 # VID_CASE_LIMIT passes; no case-limit:, a limit of 0 or not a number,
 # and a tests service that never names VID_CASE_LIMIT are refused, each
 # saying so. Env: CHECKS.
+# selftest-reads: the files templates/docker-compose.test.yml — the file it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "harness-rules: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }

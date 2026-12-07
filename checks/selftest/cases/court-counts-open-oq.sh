@@ -9,6 +9,7 @@
 # skills are beside checks/ (not in a project), the hand-backs of vid-init,
 # vid-stage, vid-add and vid-create-prd quote that field, and vid-create-prd
 # carries the rule that a raised question becomes a carrier. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md, skills/vid-create-prd/SKILL.md, skills/vid-init/SKILL.md, skills/vid-stage/SKILL.md, skills/vid-add/SKILL.md — the skill texts and the fixture it reads by name
 set -eu
 COURT="$CHECKS/prd.sh"; FIXTURES="$CHECKS/selftest/fixtures"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

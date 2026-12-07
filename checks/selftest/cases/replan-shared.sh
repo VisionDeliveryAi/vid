@@ -8,6 +8,7 @@
 # the plan-stage, plan-refused and refused rows (plan-refused's plan change, with its trigger, in vid-replan's round lines once); the candidate's own copy of the rules is cut (its forms stay replan.sh's); /vid next's
 # implement-replan form is vid-replan's. GitHub auto's re-plan cases run unchanged (run-replan-rules reads the rules where they now
 # stand). Reads skills/: skipped in a project's layout. Env: CHECKS.
+# selftest-reads: the files skills/vid-replan/SKILL.md, skills/vid-run/SKILL.md, skills/vid-next/SKILL.md — the skill texts it reads by name
 set -eu
 S=$CHECKS/../skills; [ -d "$S/vid-replan" ] && [ -d "$S/vid-run" ] || { echo 'replan-shared: no skills/ beside checks/ (a project layout)'; exit 77; }
 fail() { echo "replan-shared: $*" >&2; exit 1; }

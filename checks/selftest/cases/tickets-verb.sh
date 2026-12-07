@@ -17,6 +17,7 @@
 # ticket's form from the setup (`issue-form:`); the run skill's publishing lines (what round.sh next prints, the decisions named, a
 # ticket by hand) are in vid-tickets once and gone from the run skill, which names vid-tickets where it runs round.sh next; vid-help
 # lists /vid:vid-tickets. Env: CHECKS.
+# selftest-reads: the files skills/vid-tickets/SKILL.md, skills/vid-run/SKILL.md, skills/vid-help/SKILL.md, checks/github.sh — the skill texts and the script it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T0=$(mktemp -d); trap 'rm -rf "$T0"' EXIT; T=$T0/auto; mkdir -p "$T"

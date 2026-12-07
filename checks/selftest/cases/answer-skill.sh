@@ -10,6 +10,7 @@
 # through vid-answer, and no longer asks it outside the queue. FB-3 D1: vid-answer holds the backlog: `/vid:vid-answer backlog` with no
 # lock and no read, `queue.sh backlog add` and `set`, order and aside on the owner's say, every answer ending with the next: line;
 # vid-next and vid-run point to it. Env: CHECKS.
+# selftest-reads: the files skills/vid-answer/SKILL.md, skills/vid-fix/SKILL.md — the skill texts it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

@@ -5,6 +5,7 @@
 # row, and one recording the run's other limits (silence, startup, run limit, builders, builder tool). A decision about the product
 # labelled scope: project is still quoted. A marked budget line, as init writes it now, is labelled by decisions.sh
 # apply with its mark kept, and passes rule 4c at the commit. vid-init records the budget with the mark. Env: CHECKS.
+# selftest-reads: the files skills/vid-init/SKILL.md — the skill text it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "tw-own-settings: $*" >&2; cat "$T/out" "$T/werr" >&2 2>/dev/null; exit 1; }

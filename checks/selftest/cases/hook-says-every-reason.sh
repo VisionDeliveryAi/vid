@@ -6,6 +6,7 @@
 # with each reason, the order of commits (architecture, PRD, inventory, DECISIONS with the rest) and what the message
 # needs; the index and its attempt give one refused event. Repaired as it says and committed in that order, each commit
 # lands at its first try: the decision's label is a row the INVENTORY commit adds. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-094-good.md — the fixture it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/spec-only.sh"

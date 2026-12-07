@@ -10,6 +10,7 @@
 # keep their fourteen fingerprints of that drawing (its four views in GitHub auto, its project, a card and a finding in GitHub
 # manual, at two widths) as they stood before the line, and face-panel-kit runs those tests.
 # Gated on the plugin's hooks/face/ beside checks/. Env: CHECKS.
+# selftest-reads: the files hooks/face/console.tsx, hooks/face/consolesvg.ts, hooks/face/consolemodel.ts, hooks/face/register.test.tsx — the files it reads by name
 set -eu
 P=$(cd "$CHECKS/.." && pwd -P); C="$P/hooks/face/console.tsx"; S="$P/hooks/face/consolesvg.ts"
 [ -f "$C" ] || { echo 'needs the plugin'"'"'s hooks/face/'; exit 77; }

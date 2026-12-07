@@ -5,6 +5,7 @@
 # refusal; a re-cut's moved rows are the ids whose stage differs between the base and the scratch copy, of every kind,
 # protection rows included; and a protection row moves with the row it protects. Skips where skills/ is absent (a
 # project's layout). Env: CHECKS.
+# selftest-reads: the files skills/vid-stage/SKILL.md, skills/vid-plan/SKILL.md — the skill texts it reads by name
 set -eu
 VS=$CHECKS/../skills/vid-stage/SKILL.md; VP=$CHECKS/../skills/vid-plan/SKILL.md
 [ -f "$VS" ] && [ -f "$VP" ] || { echo 'needs skills/vid-stage and skills/vid-plan'; exit 77; }

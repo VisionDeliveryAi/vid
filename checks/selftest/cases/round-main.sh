@@ -3,6 +3,7 @@
 # repository holds a branch but no main: next refuses the skeleton under main=absent, once, and the next next does not try it again. A failed read of main
 # changes nothing. Main is created: the round's ordinary wait ends `new`, the step prints `main-changed`, and next publishes the skeleton on main's commit.
 # vid-run's table runs next on it. Env: CHECKS.
+# selftest-reads: the files skills/vid-run/SKILL.md — the skill text it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

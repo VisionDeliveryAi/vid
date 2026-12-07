@@ -3,7 +3,7 @@
 # (fixtures/eco-hub.sh), Orders in develop providing I-07 v1 (REQ-101 REQ-102), the interface's defined-at its spec commit: no
 # line while those rows at HEAD equal them at defined-at; a committed change to REQ-102 prints `eco-provides I-07 v1` (an
 # uncommitted one does not: local git, HEAD; a new REQ-103 the line does not name does not either); the interface merged with
-# defined-at at the new commit clears it.
+# defined-at at the new commit, v1's vid-contract block kept under it (taken with `parse contract I-07 v1 ARCHITECTURE.md`), clears it.
 # Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -31,7 +31,7 @@ rd; grep -qx 'eco-provides I-07 v1' "$T/out" || fail 'eco-provides does not stan
 # the hub's interface at the new commit clears it
 C=$(git rev-parse HEAD)
 { printf 'provider: orders\nv1 | published 2026-10-01\ndefined-at: %s REQ-101 REQ-102\ncontract: https://github.com/acme-eco/orders/blob/%s/contract/I-07.md\n' "$C" "$C"
-  sed -n '/^REQ-10[12] /p' PRD.md; } > "$T/i"
+  sed -n '/^REQ-10[12] /p' PRD.md; printf '\n'; sh "$E" parse contract I-07 v1 ARCHITECTURE.md; } > "$T/i"
 M2=$(eco_hub_merge 'I-07 v1: REQ-102 additive' interfaces/I-07/interface.md "$T/i") && eco_clone_sync || fail 'the scene is wrong: the interface could not be merged'
 sh "$E" judged "$M2" > /dev/null 2>&1 || fail 'judged was refused'
 rd; [ ! -s "$T/out" ] || fail 'the interface defined at HEAD still raises a line'

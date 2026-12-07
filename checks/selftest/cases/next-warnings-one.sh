@@ -6,6 +6,7 @@
 # claimed, #3 (S03) published, open, created long ago and not taken; every stage-1 test accepted in the handed record but two. The
 # call's lines list S04 and S05 to publish, each with the helper's lines (limit and not-taken for both, stage-ahead for S05 too);
 # with the limit raised and #3 assigned, S04's publish move has no warning line. Env: CHECKS.
+# selftest-reads: the files checks/next.sh — the script it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/planner-toy.sh"

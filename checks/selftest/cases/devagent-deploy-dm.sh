@@ -6,6 +6,7 @@
 # TM the CS chunks with --against. The row grader's file is as at 00109a8, the second reviewer's as at aa6e610. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
 # 0.26.11.1.1 (R2): a hosted okay, the record's host: or a `> platform:` line in its hosting, and every recovery of a hosted production, go to the
 # deployer, started by `sh dm.sh start deployer`; with `deploy: local` the dev manager deploys as before, its stand-in seam: lines written first.
+# selftest-reads: the files devagent/agents/dev-manager.md, checks/selftest/fixtures/grader-dp1-r3.sed, devagent/agents/grader.md, checks/selftest/fixtures/sr-high1-r3.sed, devagent/agents/second-reviewer.md — the fixtures and the documents it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 RT=$(cd "$CHECKS/.." && pwd -P); DM=$RT/devagent/dev-manager/dm.sh

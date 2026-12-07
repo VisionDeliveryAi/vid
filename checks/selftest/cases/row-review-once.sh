@@ -4,6 +4,7 @@
 # and nothing else, in the foreground, its output saved for the caller's script. vid-plan, vid-mode and vid-replan invoke it where
 # they review, and /vid next's implement-replan `--review` is made by it (the move's form is vid-replan's); none of them holds a
 # copy: no spawn of its own, no pass brief named. Reads skills/: skipped in a project's layout. Env: CHECKS.
+# selftest-reads: the files skills/vid-row-review/SKILL.md, skills/vid-replan/SKILL.md — the skill texts it reads by name
 set -eu
 S=$CHECKS/../skills; [ -d "$S/vid-plan" ] || { echo 'row-review-once: no skills/ beside checks/ (a project layout)'; exit 77; }
 fail() { echo "row-review-once: $*" >&2; exit 1; }

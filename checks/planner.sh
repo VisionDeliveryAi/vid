@@ -18,7 +18,10 @@
 #             inventory (P1: a PLAN.md line out of form; a class line for no row; a repeated id; an `origin: plan` row
 #             of no kind and form ViD adds; inside a repository, INVENTORY.md changed since HEAD outside its origin:
 #             plan rows); protection (P2); pin (EC-11: a package a consumes: line of ARCHITECTURE.md's vid-ecosystem
-#             block names with no row of `origin: plan pin <package>`, a row not naming its lowest release, a second such row); class, moved, answer (P3: a row in no step but a known limit, a later-phase
+#             block names with no row of `origin: plan pin <package>`, a row not naming its lowest release, a second such row; a pin
+#             naming no package has none); provides (CONTRACTS-1 E: a version a provides: line of the block names, with its
+#             vid-contract block, and no row of `origin: plan provides <id> v<n>`; such a row whose example ids are not the block's,
+#             a second one, one whose version no provides: line names); class, moved, answer (P3: a row in no step but a known limit, a later-phase
 #             row or a record; one of those in a step; a bad moved: or A-NNN; a vid-steps block left in PLAN.md); step,
 #             module (P10: an id of rows: or protected: no planned row, a transition; a fakes: naming no step, itself or a step it builds on; a modules: or
 #             shared: token no Module of ARCHITECTURE.md, `shared: -` apart; no name, modules or rows; an unknown field;
@@ -519,6 +522,9 @@ model() {
         # its package against the vid-ecosystem block after this pass
         if (it ~ /^pin /) { if (id !~ /^ROW-/) flag("form", id, "an origin: plan pin row is a ROW")
           else if (index(c, " · test: owed: spec-only — ticket · ") == 0) flag("form", id, "an origin: plan pin row whose test field is not owed: spec-only — ticket"); continue }
+        # the provider row, `origin: plan provides <id> v<n>`, names an interface version, not an item: its form is the pin row form
+        if (it ~ /^provides /) { if (id !~ /^ROW-/) flag("form", id, "an origin: plan provides row is a ROW")
+          else if (index(c, " · test: owed: spec-only — ticket · ") == 0) flag("form", id, "an origin: plan provides row whose test field is not owed: spec-only — ticket"); continue }
         if (!(it in kind) || phase[it] == "later") flag("form", id, "origin: plan names " it ", no effective pilot REQ- or INV- of PRD.md")
         if (id ~ /^HOS-/) { if (ritem[id] != it || tier[it] != "T0" || index(c, " · protects: " it " · ") == 0) flag("form", id, "an origin: plan hostility row protects its own item, one must-never-happen item, alone")
           if (index(c, " · disable: ") == 0 || index(c, " · disable:  · ") > 0) flag("form", id, "an origin: plan hostility row with no disable:") }
@@ -637,8 +643,10 @@ model() {
   # row); `pin <package>` while none does, as `protection <item>`, and `pin <row>` for a second row of one package; EC-11.3, a pin
   # removed retires its row: `pin <row>` for a pin row whose package no consumes: line pins, the block there or not. Silent with
   # neither the block (checks/ecosystem.sh's parser reads it) nor a pin row
-  : > "$T/pins"; if [ -f ARCHITECTURE.md ] && [ -f "$HERE/ecosystem.sh" ] && grep -q '^```vid-ecosystem' ARCHITECTURE.md; then
-    sh "$HERE/ecosystem.sh" parse block ARCHITECTURE.md 2> /dev/null | awk -F'\t' '$1 == "consumes" { print $4 "\t" $5 }' > "$T/pins" || : > "$T/pins"; fi
+  # (a pin naming no package, `-`, has no pin row)
+  : > "$T/pins"; : > "$T/eblk"; if [ -f ARCHITECTURE.md ] && [ -f "$HERE/ecosystem.sh" ] && grep -q '^```vid-ecosystem' ARCHITECTURE.md; then
+    sh "$HERE/ecosystem.sh" parse block ARCHITECTURE.md > "$T/eblk" 2> /dev/null || : > "$T/eblk"
+    awk -F'\t' '$1 == "consumes" && $4 != "-" { print $4 "\t" $5 }' "$T/eblk" > "$T/pins"; fi
   block vid-inventory INVENTORY.md 2> /dev/null | grep -E '[|][[:space:]]*origin: plan pin [^|[:space:]]+[[:space:]]*$' > "$T/pinrows" || : > "$T/pinrows"
   if [ -s "$T/pins" ] || [ -s "$T/pinrows" ]; then
     awk -F'\t' -v PR="$T/pinrows" '
@@ -651,6 +659,30 @@ model() {
       !($1 in R) { if (!(($1, "") in SAID)) print "pin " $1 " — a consumed package with no row asserting its installed release (| origin: plan pin " $1 ")"; SAID[$1, ""] = 1; next }
       !names(TX[$1], $2) && !(($1, $2) in SAID) { print "pin " $1 " — " R[$1] " does not name its lowest release " $2; SAID[$1, $2] = 1 }
       END { for (i = 1; i <= nro; i++) if (!(RO[i] in PK)) print "pin " R[RO[i]] " — no consumes: line of ARCHITECTURE.md'"'"'s vid-ecosystem block pins " RO[i] "; a pin removed retires its row" }' "$T/pins" >> "$T/fl0"
+  fi
+  # CONTRACTS-1 E: the provider rows — for each version a provides: line of the block names whose vid-contract block is there, one
+  # ROW of `origin: plan provides <id> v<n>` naming every example id of the block, each once (its ids: the EX-<n> tokens between
+  # `Each example ` and ` of contract`); `provides <id> v<n>` while none does; `provides <row>` for ids not the block's, a second
+  # row, or a row whose version no provides: line names (a version no longer provided retires its row), the block there or not.
+  # A provided version with no block raises nothing here: the hub read's eco-provides says it
+  block vid-inventory INVENTORY.md 2> /dev/null | grep -E '[|][[:space:]]*origin: plan provides [^|[:space:]]+[[:space:]]+v[1-9][0-9]*[[:space:]]*$' > "$T/provrows" || : > "$T/provrows"
+  if awk -F'\t' '$1 == "provides" { f = 1 } END { exit !f }' "$T/eblk" || [ -s "$T/provrows" ]; then
+    awk -F'\t' -v PR="$T/provrows" '
+      function sorted(s,   n, a, i, j, t, o) { n = split(s, a, " "); for (i = 2; i <= n; i++) { t = a[i]; for (j = i - 1; j >= 1 && a[j] > t; j--) a[j + 1] = a[j]; a[j + 1] = t }
+        o = ""; for (i = 1; i <= n; i++) o = o (i > 1 ? " " : "") a[i]; return o }
+      $1 == "provides" { PV[$2 " " $3] = 1; PO[++np] = $2 " " $3; next }
+      $1 == "vc-example" { k = $2 " " $3; EX[k] = EX[k] (EX[k] == "" ? "" : " ") $4; HB[k] = 1; next }
+      $1 == "vc-interface" { HB[$2 " " $3] = 1; next }
+      END { while ((getline l < PR) > 0) { id = l; sub(/^[ \t]+/, "", id); sub(/[ \t]*\|.*/, "", id)
+          v = l; sub(/^.*origin: plan provides[ \t]+/, "", v); sub(/[ \t]+$/, "", v); gsub(/[ \t]+/, " ", v)
+          if (!(v in PV)) { print "provides " id " — no provides: line of ARCHITECTURE.md'"'"'s vid-ecosystem block names " v "; a version no longer provided retires its row"; continue }
+          if (v in R) { print "provides " id " — " v " already has a provider row, " R[v]; continue }; R[v] = id
+          if (!(v in HB)) continue
+          t = l; i = index(t, "Each example "); ids = ""
+          if (i) { t = substr(t, i + 13); j = index(t, " of contract"); t = (j ? substr(t, 1, j - 1) : ""); n = split(t, a, /[ ,]+/)
+            for (k = 1; k <= n; k++) if (a[k] ~ /^EX-[0-9]+$/) ids = ids (ids == "" ? "" : " ") a[k] }
+          if (sorted(ids) != sorted(EX[v])) print "provides " id " — its example ids " (ids == "" ? "(none)" : ids) " are not the block'"'"'s " EX[v] }
+        for (i = 1; i <= np; i++) { v = PO[i]; if ((v in HB) && !(v in R)) print "provides " v " — no row tests its contract'"'"'s examples (| origin: plan provides " v ")" } }' "$T/eblk" >> "$T/fl0"
   fi
   # FB-3 C2: the stage court on the STAGES.md read here, each refusal a flag, so no page or ratification takes a cut it refuses (not
   # run for a reading of the rows, the teams or the steps alone, which prints no flag)

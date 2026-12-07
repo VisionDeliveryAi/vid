@@ -4,6 +4,7 @@
 # "Fix it" and "Leave it" (Leave it taking the person's words), the third pause's findings keep "Answer" and
 # "Accept", and no section of any sitting offers the act "all" (Take all recommendations); and unless face.sh's head
 # tells the session the three ways to recommend on a quality. Env: CHECKS.
+# selftest-reads: the files checks/face.sh — the script it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"
 fail() { echo "face-acts-plain: $*" >&2; exit 1; }

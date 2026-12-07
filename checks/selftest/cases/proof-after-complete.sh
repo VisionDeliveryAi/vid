@@ -6,6 +6,7 @@
 # the home, none in the worktree, and `metrics.sh proof` at the home reads `result=proven`. Without the home step (the
 # control) the ticket stays in the worktree: the fault. And, where the skills are, vid-verify's step 1 names the home
 # step. Env: CHECKS.
+# selftest-reads: the files skills/vid-verify/SKILL.md — the skill text it reads by name
 set -eu
 T=$(mktemp -d); trap 'set +e; cd /; git -C "$T/repo" worktree remove --force "$T/repo/.vid/proofs/ROW-001" 2>/dev/null; rm -rf "$T" 2>/dev/null' EXIT
 . "$CHECKS/selftest/fixtures/gated-run.sh"

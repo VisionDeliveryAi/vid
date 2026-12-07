@@ -9,6 +9,7 @@
 # its quoted text the same at its own commit and at HEAD, gets no `why` line and no `amend` from due or due --why. On the writer's toy (fixtures/tw-toy.sh,
 # GitHub auto) after its skeleton round, `due --why` prints exactly what `due` prints. And the writer runs itself for no
 # writing (no `writer.sh" qat` left in it). Env: CHECKS.
+# selftest-reads: the files checks/writer.sh — the script it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); T0=$T; trap 'rm -rf "$T0" "$T"' EXIT

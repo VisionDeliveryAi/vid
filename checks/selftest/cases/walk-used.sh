@@ -10,6 +10,7 @@
 # W1's record empty. The status line and the summary's facts carry the words of a walk partly stopped, a summary without them is refused and
 # one with them closes the stage; a walk with nothing stopped gives the summary no walk line. A row whose promise ends `; fails if` has its words in the brief, and one with none at all the words of a clause.
 # Env: CHECKS.
+# selftest-reads: the files checks/walker.md — the document it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T0=$(mktemp -d); trap 'rm -rf "$T0"' EXIT; T=$T0/one; mkdir -p "$T"; HOME=$T0/home; export HOME; mkdir -p "$HOME"

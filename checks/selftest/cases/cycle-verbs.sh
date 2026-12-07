@@ -4,6 +4,7 @@
 # each names its `/vid:vid-<name>` command. vid-help lists each in its verbs table. vid-read reads GitHub through the one read
 # (`round.sh read`, into `.vid/round/read`) and names no `next-read` and no `.vid/next/read`; vid-triggers reads `.vid/round/read`.
 # Reads skills/: skipped in a project's layout. Env: CHECKS.
+# selftest-reads: the files skills/vid-help/SKILL.md, skills/vid-answer/SKILL.md, skills/vid-read/SKILL.md, skills/vid-triggers/SKILL.md, skills/vid-replan/SKILL.md — the skill texts it reads by name
 set -eu
 S=$CHECKS/../skills; [ -d "$S/vid-help" ] || { echo 'cycle-verbs: no skills/ beside checks/ (a project layout)'; exit 77; }
 fail() { echo "cycle-verbs: $*" >&2; exit 1; }

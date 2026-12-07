@@ -2,6 +2,7 @@
 # Purpose: selftest case — core weak tests (v0.9.7.2 spec 3.6, R10). Under breadth first a test-class BREACHED on a
 # feature-step row can't be deferred — refused, saying it goes to a test-author pass at once; on a hardening-step row
 # it may wait (the deferral is recorded). Where ViD's skills sit beside checks/, vid-verify routes it so. Env: CHECKS.
+# selftest-reads: the files skills/vid-verify/SKILL.md — the skill text it reads by name
 set -eu
 T=$(mktemp -d); trap 'set +e; rm -rf "$T" 2>/dev/null' EXIT
 . "$CHECKS/selftest/fixtures/gated-run.sh"

@@ -10,6 +10,7 @@
 # new main a merge whose second parent is it), nothing pushed, the owner's words posted on the pull request, `accepted <n>
 # <head> <words>` in .vid/hub/log, and --admin said. The real check and impact run. Env:
 # CHECKS.
+# selftest-reads: the files checks/ecosystem.sh — the script it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 HOME=$T; export HOME

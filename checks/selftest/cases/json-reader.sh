@@ -8,6 +8,7 @@
 # pretty-printed input, never a key nested in an object or written inside a
 # string value, with escapes read; jget and jhas answer from its output; and
 # input whose brackets do not balance exits non-zero. Env: CHECKS.
+# selftest-reads: the files hooks/record.sh, hooks/stop-failure.sh — the scripts it reads by name
 set -eu
 HD="$CHECKS/../hooks"
 [ -f "$HD/stop-failure.sh" ] || { echo 'needs hooks/stop-failure.sh'; exit 77; }

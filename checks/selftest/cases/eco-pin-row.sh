@@ -7,6 +7,7 @@
 # package (I-08 v1) asks for no second row, and a second row for it is flagged; the pin moved to 1.3.0 is flagged until the
 # row's text is amended to name it. A toy without the block is flagged nothing new. vid-plan's skill says the planner appends
 # the row beside the protection rows (read only where skills/ is there). Made-up data only. Env: CHECKS.
+# selftest-reads: the files skills/vid-plan/SKILL.md — the skill text it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "eco-pin-row: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }

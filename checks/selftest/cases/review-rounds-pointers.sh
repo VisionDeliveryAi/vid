@@ -7,6 +7,7 @@
 # points to it by name, `"Reviews converge"`: create-prd's §10, §11 and 7b, vid-test-inventory §5, vid-add §2, vid-fix
 # (a), vid-develop's two-channel rule and vid-design §4; and each of those five doors writes the line with its round,
 # `review: delta, round <r>, <n> findings`, never phase 1's form without one. Env: CHECKS.
+# selftest-reads: the files skills/vid-create-prd/SKILL.md, skills/vid-fix/SKILL.md, skills/vid-add/SKILL.md, skills/vid-test-inventory/SKILL.md, skills/vid-develop/SKILL.md, skills/vid-design/SKILL.md — the skill texts it reads by name
 set -eu
 S=$CHECKS/../skills
 [ -f "$S/vid-create-prd/SKILL.md" ] || { echo 'needs skills/'; exit 77; }

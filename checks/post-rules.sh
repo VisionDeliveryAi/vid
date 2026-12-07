@@ -126,7 +126,9 @@ case "$CMD" in
   list)
     [ $# -eq 3 ] && [ -f "$1" ] || usage; case $3 in ''|*[!0-9]*) usage ;; esac
     awk -v w="$2" -v n="$3" "$NORM"'
-      function head(s) { sub(/\r$/, "", s); sub(/^[ \t]+/, "", s); return s ~ /^#/ || s ~ /^\*\*[^*].*\*\*:?[ \t]*$/ }
+      # a heading as Markdown reads one: up to three spaces, one to six "#", then a space, a tab or the end (or a bold line);
+      # "#12 note" or "#later" at any indent is text of the section
+      function head(s) { sub(/\r$/, "", s); if (s ~ /^ ? ? ?##?#?#?#?#?([ \t]|$)/) return 1; sub(/^[ \t]+/, "", s); return s ~ /^\*\*[^*].*\*\*:?[ \t]*$/ }
       { L[NR] = $0 } END {
         for (i = 1; i <= NR; i++) if (norm(L[i]) == w) { h = i; break } if (!h) exit 1
         a = h; for (i = h + 1; i <= NR && !head(L[i]); i++) { s = L[i]; if (index(s, "- [") == 1) a = i

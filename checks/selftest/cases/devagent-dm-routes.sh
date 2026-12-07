@@ -5,6 +5,7 @@
 # dev manager reads that run's pushed report as the red report, with no measuring run of its own; any other selection, or a measure due for
 # another reason, runs the setup's step 3 as before. And the `evidence missing` route reports again for a `fault inconclusive` line, with no
 # route of its own. Skips where devagent/ is absent. Env: CHECKS.
+# selftest-reads: the files devagent/agents/dev-manager.md — the document it reads by name
 set -eu
 DMA=$CHECKS/../devagent/agents/dev-manager.md
 [ -f "$DMA" ] || { echo 'needs devagent/'; exit 77; }

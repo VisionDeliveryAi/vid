@@ -7,6 +7,7 @@
 # brought the branch up to date and sent those lines to a test author, are gone; an engineer's decision at an accepted head is still taken.
 # dm.sh's calls(), the line the loop and `next --wait` act on, takes a `merge` line before the others. The test manager's sort step sends its
 # `test it` lines to no test author at acceptance: they are told on the ticket and never built. Skips where devagent/ is absent. Env: CHECKS.
+# selftest-reads: the files devagent/agents/dev-manager.md, devagent/dev-manager/dm.sh, devagent/test-manager/SKILL.md — the script and the documents it reads by name
 set -eu
 R=$CHECKS/..; DMA=$R/devagent/agents/dev-manager.md; DM=$R/devagent/dev-manager/dm.sh
 [ -f "$DMA" ] && [ -f "$DM" ] || { echo 'needs devagent/'; exit 77; }

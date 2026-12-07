@@ -5,6 +5,7 @@
 # before acting, posts a `Question: architecture —` question with its default before building, and replies `DM: taken "<the RM: line>"`
 # when it applies an architecture answer; devagent/README.md says the engineers' access (EW-5) and what the notes hold (EW-7). Skips where
 # devagent/ is absent. Env: CHECKS.
+# selftest-reads: the files devagent/agents/dev-manager.md — the document it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 D=$CHECKS/../devagent/agents/dev-manager.md; R=$CHECKS/../devagent/README.md

@@ -3,6 +3,7 @@
 # the row's fail-if true in what the fail-if speaks of: for a rule row whose census reads the tests and their fixtures alone, a
 # planted test file or fixture its census convicts; for every other row, the product. The old words, a change to the product
 # alone, are gone. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the files devagent/agents/grader.md — the document it reads by name
 set -eu
 R=$CHECKS/..; [ -d "$R/devagent" ] || { echo 'needs devagent/'; exit 77; }
 fail() { echo "devagent-grader-rule: $*" >&2; exit 1; }

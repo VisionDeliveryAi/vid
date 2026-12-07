@@ -37,7 +37,8 @@ below, whole, in its file; this file says only where to find it and what differs
 7. The claim, the test runs, the rehearsal's run, the owner's yes and the tag are ViD's, done before or after the okay: the deployer asks no production yes and
    pushes no tag.
 8. Each real answer an outside-service test gets on staging is saved in the work folder's `captures/`, never committed; DevAgent's test author writes those
-   tests to save it there, and builds its later tests of that service on the saved answers.
+   tests to save it there, and builds its later tests of that service on the saved answers, except a member system's, whose
+   stand-in stays its contract's examples.
 9. You write the record's host lines (`host:`, `staging-address:`, `production-address:`, `host-login:`, `deploy:`, `production-logs:`), a `duty:` line for each
    duty of the okay and a `seam:` line for each row of its `outside-service rows:` line, then run `deploy.sh` for the target. Each duty answers the set-up
    as it stands when the deploy starts.

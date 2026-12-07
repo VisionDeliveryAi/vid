@@ -9,6 +9,7 @@
 # (GM-2 T10). The DECISIONS.md template: labels and replaced-by marks the one edit allowed, the mark's form and place, the
 # named lines win, the mark keeps its ids (IR I2). The INVENTORY.md template: the `origin: incorporation` form (IR I4). Skips
 # where skills/ and templates/ are absent (a project's layout). Env: CHECKS.
+# selftest-reads: the files skills/vid-help/SKILL.md — the skill text it reads by name
 set -eu
 B=$CHECKS/..; TI=$B/skills/vid-test-inventory/SKILL.md; VS=$B/skills/vid-stage/SKILL.md; VH=$B/skills/vid-help/SKILL.md
 TD=$B/templates/DECISIONS.md; TV=$B/templates/INVENTORY.md

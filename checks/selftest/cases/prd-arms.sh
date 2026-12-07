@@ -10,6 +10,7 @@
 # fixture an amendment losing an arm unaccounted is reported (NOTE,
 # arm-losing=1) and one whose arm text changed at the same count is reported
 # arm-changed, never convicted. Env: CHECKS (set by checks/selftest/run.sh).
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 COURT="$CHECKS/prd.sh"; FIXTURES="$CHECKS/selftest/fixtures"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

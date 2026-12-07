@@ -6,6 +6,7 @@
 # 90 columns; with no plan, four sections. Convicts unless the panel's own tests of it (hooks/face, named FB-5 A1) all pass with
 # Claude Code's test kit, and unless every word of the list takes a theme's named colour. Gated on the plugin's hooks/face/ beside
 # checks/ and on a claude on PATH. Env: CHECKS.
+# selftest-reads: the files hooks/face/register.tsx, hooks/face/register.test.tsx — the files it reads by name
 set -eu
 P=$(cd "$CHECKS/.." && pwd -P); F="$P/hooks/face"
 [ -f "$F/register.test.tsx" ] || { echo 'needs the plugin'"'"'s hooks/face/'; exit 77; }

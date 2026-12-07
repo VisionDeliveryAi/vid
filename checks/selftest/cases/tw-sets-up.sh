@@ -4,6 +4,7 @@
 # the line in their Asks, naming no module; S03's, whose modules own nothing, and the fix ticket of S02 hold none. The line
 # is outside what a ticket is amended for: the same ticket without it has the same hash, and no published ticket is due.
 # Env: CHECKS.
+# selftest-reads: the files checks/writer.sh — the script it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

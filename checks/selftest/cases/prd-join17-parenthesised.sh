@@ -3,6 +3,7 @@
 # known-good fixture, A-005 a ViD decision (model_proposed): under a PRD headed grammar 0.9.8.1, an authoritative
 # item citing it only inside an entry — `the owner's sitting (A-005)` — is refused by join 17; under 0.9.4, a
 # provisional owner-decision item whose only ViD decision is cited so is acquitted (it cites one). Env: CHECKS.
+# selftest-reads: the files templates/PRD.md — the document it reads by name
 set -eu
 COURT="$CHECKS/prd.sh"; FIXTURES="$CHECKS/selftest/fixtures"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

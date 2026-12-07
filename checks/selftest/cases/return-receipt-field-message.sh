@@ -4,6 +4,7 @@
 # one receipt file name and notes go in the report; the same line with the receipt alone passes. In the plugin
 # repository, vid-build says which receipt a pass names when a request publishes an inline and a deployed one.
 # Env: CHECKS.
+# selftest-reads: the files skills/vid-build/SKILL.md — the skill text it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/brief-write.sh"

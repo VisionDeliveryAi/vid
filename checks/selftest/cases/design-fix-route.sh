@@ -5,6 +5,7 @@
 # correction where the built screen differs from design/ to a round instead of the code; or when vid-design lets a round
 # delete a built screen (reconcile's deletion without the built exception, or no rule that keeps a built screen's
 # artboard). Env: CHECKS.
+# selftest-reads: the files skills/vid-fix/SKILL.md, skills/vid-design/SKILL.md — the skill texts it reads by name
 set -eu
 F="$CHECKS/../skills/vid-fix/SKILL.md"; D="$CHECKS/../skills/vid-design/SKILL.md"
 [ -f "$F" ] && [ -f "$D" ] || { echo 'needs skills/vid-fix/SKILL.md and skills/vid-design/SKILL.md'; exit 77; }

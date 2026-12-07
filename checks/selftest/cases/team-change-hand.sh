@@ -4,6 +4,7 @@
 # over its unclosed builds-on and the team adding ROW-002 to its body, the yes to ROW-002 amends S03's ticket as tw-hand does it: the
 # lock taken on the state repository and freed (no session held it), the amendment saved to the state repository's records, its line
 # holding the words. team-change.sh names no tw-post, tw-close, spec-export or tw-sync call of its own. Env: CHECKS.
+# selftest-reads: the files checks/team-change.sh — the script it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

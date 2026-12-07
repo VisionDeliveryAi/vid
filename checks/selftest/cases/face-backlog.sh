@@ -6,6 +6,7 @@
 # sync that changes nothing leaves it. Where hooks/ is beside checks/: the hook makes the standing and the run file at a first turn
 # of a ticket-mode project with no .vid/face, and none in a project with neither; the panel reads the backlog and the owner's list
 # made from it (FB-5 A1: hooks/face, face-sections'). Env: CHECKS.
+# selftest-reads: the files hooks/face/model.ts, hooks/face/register.tsx — the files it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 command -v python3 >/dev/null 2>&1 || { echo 'needs python3 to read the JSON'; exit 77; }

@@ -6,6 +6,7 @@
 # (claude plugin test): the one given `timeoutMs: 20000` passes, the one given none fails at 5000 ms — the option the
 # panel relies on is honoured, and still needed. Gated on the plugin's hooks/face/ beside checks/ (a project keeps no
 # copy) and, for the kit half, on a claude on PATH. Env: CHECKS.
+# selftest-reads: the files hooks/face/register.test.tsx — the file it reads by name
 set -eu
 P=$(cd "$CHECKS/.." && pwd -P); F=$P/hooks/face/register.test.tsx
 [ -f "$F" ] || { echo 'needs the plugin'"'"'s hooks/face/'; exit 77; }

@@ -6,6 +6,7 @@
 # pins (keyed by its stage): each one eco-seam line. The door's amendment (the purpose naming I-07 v2, the outside: line moved
 # with it, the probe back to owed) leaves the row unpaid and raises none; vid-incorporate says so (plugin layout).
 # Env: CHECKS.
+# selftest-reads: the files skills/vid-incorporate/SKILL.md — the skill text it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 HOME=$T; export HOME

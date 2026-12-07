@@ -9,6 +9,7 @@
 # unknown stage, the same screen twice and one that does not parse are refused, each named; a requirement whose every
 # row the line moves later trips the existing refusal; adding a screen: line with no owner answer is refused by msg,
 # citing A-003 accepted. Where skills/ is beside checks/, vid-stage names the line and what the cut does then. Env: CHECKS.
+# selftest-reads: the files skills/vid-stage/SKILL.md — the skill text it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/stages.sh"

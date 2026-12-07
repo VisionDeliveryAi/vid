@@ -7,6 +7,7 @@
 # seed, headings and all, in SEED.md; `Seed: SEED.md (sha256 …)` in the header) passes; PRD.md and SEED.md moved together
 # into a new folder pass there; PRD.md moved alone is refused for the missing seed, and eol.sh check reads SEED.md's line
 # endings. Where skills/ is here, the import door, the standalone hand-back and init's adoption name SEED.md. Env: CHECKS.
+# selftest-reads: the files skills/vid-create-prd/SKILL.md, skills/vid-init/SKILL.md, checks/selftest/fixtures/prd-known-good.md — the skill texts and the fixture it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 cd "$T"

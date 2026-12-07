@@ -6,6 +6,7 @@
 # starts no `wsl.exe`; in a builder worktree of that checkout `notice` prints nothing and writes nothing there, since
 # the answer is read from the main checkout (the parent of `git rev-parse --git-common-dir`); an answer the owner
 # edited to `wsl: no` stands. The question's words, `ask` and `record`, are gone. Env: CHECKS.
+# selftest-reads: the files checks/lib/wsl.sh — the script it reads by name
 set -eu
 unset GIT_INDEX_FILE GIT_DIR
 fail() { echo "windows-wsl-asked-once: $*" >&2; exit 1; }

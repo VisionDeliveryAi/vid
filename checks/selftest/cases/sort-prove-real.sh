@@ -8,6 +8,7 @@
 # stage's close waits on D1; the next, `not done`, is refused again and a Q line for the owner, which RM may not rule; the owner's
 # known is recorded and the same report then read, its real line in the read; a later candidate's okay lists the line no more. Then,
 # where devagent/ and docs/ stand beside checks/, SR's table has its one `prove it real` row and the format names the word. Env: CHECKS.
+# selftest-reads: the files devagent/agents/second-reviewer.md, docs/RESULTS-FORMAT.md — the documents it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T0=$(mktemp -d); trap 'rm -rf "$T0"' EXIT

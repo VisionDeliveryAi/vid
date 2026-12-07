@@ -8,6 +8,7 @@
 # ViD's HEAD, index and tracked files as they were; .vid/tw/log holds the spec-repo, export, sync … open=, published
 # and sent lines, then amended and withdrawn ones after a recorded change; a ticket closes when its issue does (the
 # next sync's open= drops it); `ticket:<n>` evidence resolves in plan.sh change. Env: CHECKS.
+# selftest-reads: the files checks/writer.sh, checks/github.sh, skills/vid-tickets/SKILL.md — the skill text and the scripts it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/tw-toy.sh"

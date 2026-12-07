@@ -7,6 +7,7 @@
 # hand-back of agent K, linked, not accepted) an attention item citing no agent, a usage entry citing no step, a rework
 # row that is no promise, an outcome's try that no usage entry, agent or hand-back names, and economics missing a
 # field. And unless viewer/DATA.md names every part the check requires. Env: CHECKS.
+# selftest-reads: the files viewer/DATA.md — the document it reads by name
 set -eu
 [ -f "$CHECKS/../viewer/view.sh" ] || { echo 'needs viewer/view.sh'; exit 77; }   # the viewer ships in the plugin, not in a project's checks/
 T=$(mktemp -d); trap 'set +e; rm -rf "$T" 2>/dev/null' EXIT

@@ -5,6 +5,7 @@
 # any. start takes the stage-grader role, on its own file, as GR, with no Edit tool, on --model the note's model or, with none, dm.sh's default (v0.26.10.28.3 R4).
 # The stage grader's file and the dev manager's say what they must; the row
 # grader's file is as at 00109a8, and on this line of versions the second reviewer's as at the base, aa6e610. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the files devagent/dev-manager/dm.sh, devagent/agents/stage-grader.md, devagent/agents/dev-manager.md, checks/selftest/fixtures/grader-dp1-r3.sed, devagent/agents/grader.md, .claude-plugin/plugin.json — the script, the fixture, the documents and the file it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 RT=$(cd "$CHECKS/.." && pwd -P); DM=$RT/devagent/dev-manager/dm.sh

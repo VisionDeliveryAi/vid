@@ -10,6 +10,7 @@
 # three verdict lines for four transitions convict; on the empty product
 # every case is collected and fails, none skipped. Env: CHECKS.
 # selftest-reads: its fixture alone — copies its reference fixture into its scratch folder
+# selftest-reads: the files checks/selftest/fixtures/journey-transitions/reference/RETURN.md, checks/selftest/fixtures/journey-transitions/reference/journeys.sh, checks/selftest/fixtures/journey-transitions/reference/VERDICTS.md — the fixtures it reads by name
 set -eu
 FIX="$CHECKS/selftest/fixtures/journey-transitions"
 [ -d "$FIX" ] || { echo 'journey-transitions: fixture missing' >&2; exit 1; }

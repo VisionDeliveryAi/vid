@@ -5,6 +5,7 @@
 # each, in the line form `<id> arm <n> <disposition> | was: <old arm> | now: <the whole new fail-if>`; an amendment of
 # REQ-001 that keeps both arms word for word lists nothing; and the known-good fixture itself lists its REQ-002 arm 1,
 # strengthened in other words. The listing judges nothing: the court still acquits the file. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 fail() { echo "prd-arms-lists-reworded: $*" >&2; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

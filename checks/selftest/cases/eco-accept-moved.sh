@@ -5,6 +5,7 @@
 # in its line, nothing merged, nothing recorded. Then the hub's main moves between the check and the merge (a stand-in gh moves
 # it at the second GET of the hub's main, the one `hub-list --main` makes right before the merge): refused, the page shown again,
 # nothing merged, no `accepted` line. With neither moved, the same words merge. The real check and impact run. Env: CHECKS.
+# selftest-reads: the files checks/ecosystem.sh — the script it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 HOME=$T; export HOME

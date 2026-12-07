@@ -20,6 +20,7 @@
 # DG, DE and RECORDS.md no longer say the gate never refuses (DE and
 # RECORDS.md where they are). A call that does not parse writes nothing.
 # Env: CHECKS.
+# selftest-reads: the files checks/deploy-gate.sh, RECORDS.md, skills/vid-deploy/SKILL.md — the skill text, the script and the document it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/stages.sh"

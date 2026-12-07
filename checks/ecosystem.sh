@@ -25,6 +25,9 @@
 #   interfaces/<id>/interface.md   provider <system> · version v<n> <drafted|published|retired> <date|-> <due|-> <served-until|->
 #                                  · defined-at v<n> <40 hex> <REQ ids> · contract v<n> <link> · row v<n> <the row verbatim>
 #                                  (under each version line, in order: defined-at:, contract:, then the rows defined-at: names)
+#                                  · the version's vid-contract block, a copy of its provider's, read whole after its defined-at:
+#                                  line, its records as the block's below (none of its lines an interface.md line); unread when
+#                                  it comes before its version's defined-at:, names another interface or version, or is a second
 #   systems/<name>/system.md       gate <id> <due date> open - - · gate <id> <due date> met <date> <link>
 #   systems/<name>/index.md        index <system> <commit> (or `index - hand`, a hand-written copy), then the block's records
 #                                  and the outside: lines' records, as below
@@ -33,16 +36,29 @@
 #   ECOSYSTEM.md                   person <role> <system> <system>… (its person lines; its other lines the hub's rules in words)
 # The block (EC-2, ARCHITECTURE.md's ```vid-ecosystem fence; `parse block`): ecosystem <owner/repo> · system <name> · provides
 # <id> v<n> <REQ ids> · consumes <id> v<n> <package> <lowest release> <SEAM ids> <link> · consumes-outside <name> <SEAM ids> <link>
-# (`ecosystem:` and `system:` once each; a link is a blob link into the hub at a 40-hex commit).
+# (`ecosystem:` and `system:` once each; a link is a blob link into the hub at a 40-hex commit; a pin may name no package,
+# `consumes: <id> v<n> via SEAM-a — <link>`, its package and lowest release then `-`).
+# The contract blocks (ARCHITECTURE.md's ```vid-contract fences, one per interface version, beside the vid-ecosystem block; their
+# records after the vid-ecosystem block's): vc-interface <id> v<n> · vc-operation <id> v<n> <name> · vc-message <id> v<n> <name> ·
+# vc-example <id> v<n> <EX-n> <name>. A blank line is skipped, a line starting with a space or a tab is free text; every other line
+# is `interface: <id> v<n>` (once, before the others), `operation <name>[ — <words>]`, `message <name>[ — <words>]` or `example
+# EX-<n> | <name>`; each name once, each operation and message with an example, each example naming one of them, each example id
+# once; no two blocks of a file for one version; each block's version named by a provides: or consumes: line of the same file's
+# vid-ecosystem block (a block in a file with none is unread). A block whose interface: a provides: line names is the system's own;
+# one a consumes: line names is a copy of the hub's. An example's text: its example line and the free lines under it.
 # STAGES.md's outside: lines (EC-4.1, inside the vid-stages block; `parse outside`): outside <n> version <id> v<n> <cite> ·
 # outside <n> gate <system> <id> <cite>, for `outside: STAGE-n needs <id> v<n> published — <cite>` and `outside: STAGE-n needs
 # gate <system>/<id> met — <cite>`; a stage the block does not hold is unread.
 # Usage:
 #   sh checks/ecosystem.sh parse <hub path> [<file>] | parse block [<file>] | parse outside [<file>] | parse --all [<commit>]
 #        the shared parsers, read only: a hub form from <file>, else from the mirror at the hub's main; the block from <file>,
-#        else ARCHITECTURE.md; the outside: lines from <file>, else STAGES.md; --all every read form on the mirror at <commit>
-#        (the hub's main when none), each record prefixed `<path> TAB`, an unread line as it is. Exit 0; 1 refused (no such
-#        file, a path no form names, no mirror)
+#        else ARCHITECTURE.md (the contract blocks' records after it); the outside: lines from <file>, else STAGES.md; --all every
+#        read form on the mirror at <commit> (the hub's main when none), each record prefixed `<path> TAB`, an unread line as it
+#        is. Exit 0; 1 refused (no such file, a path no form names, no mirror)
+#   sh checks/ecosystem.sh parse contract <id> v<n> <file>|@<commit>
+#        the vid-contract block of that interface version, printed verbatim, fences included (carriage returns removed): from a
+#        file named interface.md, the first block under that version's line; from any other file, the block whose interface: is
+#        `<id> v<n>`; @<commit>, interfaces/<id>/interface.md on the mirror at that commit. Exit 1, nothing printed, with none
 #   sh checks/ecosystem.sh status <step> | status --stage <n>
 #        EC-4.2, offline: a line per unmet outside: line of the step's stage (planner.sh steps' stage), `unmet <id> v<n> not
 #        published (hub <main12>)` or `unmet gate <system>/<id> not met (hub <main12>)`; nothing when every one is met or there
@@ -55,17 +71,20 @@
 #   sh checks/ecosystem.sh court [<file>]
 #        EC-2.2, the court, offline: the vid-ecosystem block of <file>, else of the staged ARCHITECTURE.md (the working tree's
 #        outside a repository), its form alone — ecosystem: and system: once each, every other line a provides: or consumes:
-#        line of EC-2's form, each link a hub blob link at a 40-hex commit into the block's ecosystem:. Silent with no block
-#        (not concerned) and on a good one; refused (exit 1) with one `ECOSYSTEM  <path>:<line> — <why>` line per bad line.
+#        line of EC-2's form, each link a hub blob link at a 40-hex commit into the block's ecosystem:; and each vid-contract
+#        block's form, as above, its version named by the same file's vid-ecosystem block. Silent with no block (not concerned)
+#        and on a good one; refused (exit 1) with one `ECOSYSTEM  <path>:<line> — <why>` line per bad line.
 #        The pre-commit hook runs it beside the stage court when ARCHITECTURE.md is staged
 #   sh checks/ecosystem.sh check <candidate folder>
 #        EC-5.2, offline: a candidate folder of hub paths (what a proposal puts on the hub) against the pins — every consumes:
 #        line of a systems/*/index.md on the mirror's hub main or in the folder itself. One line per refusal, exit 1 on any:
 #        `retire <id> v<n> — pinned by <index path>…` (a pinned version made retired), `remove <id> v<n> — pinned by …` (a
 #        pinned version of main's interface.md missing from the folder's), `served-until <id> v<n> <main's date|none> -> <date>
-#        — pinned by …` (a pinned version's served-until moved earlier, or set where main had none), and `unread <path>:<line>
-#        — <why>` for a line of EC-1's forms in the folder that does not parse. Nothing printed, exit 0, when none holds; a
-#        path no form names is not read
+#        — pinned by …` (a pinned version's served-until moved earlier, or set where main had none), `example <id> v<n> <EX-n>
+#        changed|removed — a published example is kept; a changed promise is a new version` (a version published on main that
+#        the folder still holds and does not retire, whose vid-contract block's example the folder's block for that version
+#        lacks or words otherwise), and `unread <path>:<line> — <why>` for a line of EC-1's forms in the folder that does not
+#        parse. Nothing printed, exit 0, when none holds; a path no form names is not read
 #   sh checks/ecosystem.sh read
 #        EC-3.2, 3.3, 3.6: the one reading of the hub. GitHub modes: github.sh hub-list (two GETs); equal to .vid/hub/seen with
 #        the mirror holding it, quiet (nothing fetched, .vid/round/hub not written); else github.sh hub-fetch of the main and
@@ -73,8 +92,16 @@
 #        requests. No baseline at all: this read's main, `hub-baseline <main12>` once, nothing listed on main. Prints, a line
 #        each: `hub-baseline <main12>`, `hub-changed <main>` (the main not judged), `hub-proposal #<n> <head12>` (a head not
 #        judged), then the standing lines `hub-pending <main12> <path>`, `eco-due <id> v<n> <date>`, `eco-index`, `eco-provides
-#        <id> v<n>`, `eco-seam <SEAM-id or STAGE-n> <why>`, `unread <path>:<line> — <why>`. No hub named: nothing. Exit 0; 1
-#        refused (the hub not listed or fetched; develop with no clone:)
+#        <id> v<n> [<why>]`, `eco-seam <SEAM-id or STAGE-n> <why>`, `unread <path>:<line> — <why>`. No hub named: nothing.
+#        eco-provides, a line per provided version and reason: bare, a REQ row it names differs from its defined-at commit; `its
+#        contract block differs from the hub's copy at <main12>`; `the hub serves it for <system>; no provides: line names it` (a
+#        version published on main in an interface this system provides); `no vid-contract block in ARCHITECTURE.md`. eco-seam
+#        also, per pin, keyed by its first via seam: `contract copy of <id> v<n> differs from the hub at <pin12>` or `… is missing;
+#        the hub at <pin12> holds one` (the block at the pin's commit, when the mirror holds it); and per seam row of a member
+#        system (its `peer: <member>|outside`, members the systems/<name>/ folders and the providers on main): `names no peer:`,
+#        `peer: <x> is neither a member nor outside`, `reaches member <m>; no pin of its interfaces names it` (unless its purpose
+#        names a version this system provides), `its peer is <p>, but <id> is provided by <provider>` or `… but outside/<name> is
+#        an outside system`. Exit 0; 1 refused (the hub not listed or fetched; develop with no clone:)
 #   sh checks/ecosystem.sh judged <main> [--pending <path>…] [--answered <path>] [--drop <path> "<words>"]
 #        EC-3.4: <main> (a commit the mirror holds) judged, once; each --pending path recorded with the commit holding its blob
 #        (a deleted path: the first parent of the commit that deleted it, along main's first-parent history), standing as
@@ -180,7 +207,8 @@ function blk(l,   v, a, n, i, sm) { OUT = ""; WHY = ""; l = trim(l)
     i = index(L, " via "); if (!i) { WHY = "consumes: names no seam (via SEAM-a)"; return }; sm = trim(substr(L, i + 5)); v = trim(substr(L, 1, i - 1))
     if (!seams(sm)) { WHY = "consumes: via names no SEAM ids"; return }
     if (v ~ /^outside\//) { v = substr(v, 9); if (!isid(v)) { WHY = "consumes: outside/<name> names no outside system"; return }; OUT = "consumes-outside\t" v "\t" words(sm) "\t" R; return }
-    n = split(v, a, /[ \t]+/); if (n != 5 || !isid(a[1]) || !isver(a[2]) || a[3] != ">=") { WHY = "consumes: is not <id> v<n> >= <package> <lowest release> via SEAM-a[ SEAM-b …], nor outside/<name> via SEAM-a"; return }
+    n = split(v, a, /[ \t]+/); if (n == 2 && isid(a[1]) && isver(a[2])) { OUT = "consumes\t" a[1] "\t" a[2] "\t-\t-\t" words(sm) "\t" R; return }   # no package named
+    if (n != 5 || !isid(a[1]) || !isver(a[2]) || a[3] != ">=") { WHY = "consumes: is not <id> v<n> >= <package> <lowest release> via SEAM-a[ SEAM-b …], nor <id> v<n> via SEAM-a, nor outside/<name> via SEAM-a"; return }
     OUT = "consumes\t" a[1] "\t" a[2] "\t" a[4] "\t" a[5] "\t" words(sm) "\t" R; return }
   WHY = "not a line of the vid-ecosystem block (ecosystem:, system:, provides:, consumes:)" }
 # blkend(start): the checks of the block as a whole at its end: ecosystem: and system: once each; every link into the hub it names
@@ -192,14 +220,55 @@ function need(l,   v, a, n, g) { OUT = ""; WHY = ""; ST = ""; v = trim(substr(tr
   n = split(L, a, /[ \t]+/); if (a[1] !~ /^STAGE-[0-9]+$/ || a[2] != "needs") { WHY = "outside: is not STAGE-n needs …"; return }; ST = substr(a[1], 7) + 0
   if (n == 5 && isid(a[3]) && a[3] != "gate" && isver(a[4]) && a[5] == "published") { OUT = "outside\t" ST "\tversion\t" a[3] "\t" a[4] "\t" R; return }
   if (n == 5 && a[3] == "gate" && a[4] ~ /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/ && a[5] == "met") { split(a[4], g, "/"); OUT = "outside\t" ST "\tgate\t" g[1] "\t" g[2] "\t" R; return }
-  WHY = "outside: is neither STAGE-n needs <id> v<n> published nor STAGE-n needs gate <system>/<id> met" }'
+  WHY = "outside: is neither STAGE-n needs <id> v<n> published nor STAGE-n needs gate <system>/<id> met" }
+# The contract block: vcopen(start) at its opening fence, vcline(l) for each line in it, vcclose() at its end. Its records and
+# unread lines gather in VCO, a line each, for the caller to print; VI and VV its interface and version once read
+function vcadd(s) { VCO = VCO s "\n" }
+function vcbad(n, why) { vcadd(sprintf("unread %s:%d — %s", P, n, why)) }
+function vcopen(start) { VCO = ""; VS0 = start; VI = ""; VV = ""; VNI = 0; NVN = 0; NVX = 0; NEL = 0; split("", VN); split("", VNL); split("", VNO); split("", VX); split("", VXL); split("", VXO); split("", HX) }
+function vcline(l,   a, n, v, k, nm) {
+  if (l ~ /^[ \t]*$/ || l ~ /^[ \t]/) return
+  l = trim(l)
+  if (l ~ /^interface:/) { v = trim(substr(l, 11)); n = split(v, a, /[ \t]+/)
+    if (VNI++) { vcbad(NR, "a second interface: line"); return }
+    if (n != 2 || !isid(a[1]) || !isver(a[2])) { vcbad(NR, "interface: is not <id> v<n>"); return }
+    VI = a[1]; VV = a[2]; vcadd("vc-interface\t" VI "\t" VV); return }
+  if (l ~ /^(operation|message)[ \t]/) { k = (l ~ /^operation/) ? "operation" : "message"; v = trim(substr(l, length(k) + 1)); nm = dash(v) ? L : v
+    if (!isid(nm)) { vcbad(NR, k " names no <name> (letters, digits, . _ -), then [ — <words>]"); return }
+    if (VI == "") { EL[++NEL] = NR; EK[NEL] = k; return }
+    if (nm in VN) { vcbad(NR, "a second line naming " nm); return }
+    VN[nm] = k; VNL[nm] = NR; VNO[++NVN] = nm; vcadd("vc-" k "\t" VI "\t" VV "\t" nm); return }
+  if (l ~ /^example[ \t]/) { n = split(trim(substr(l, 8)), a, /[ \t]*\|[ \t]*/)
+    if (n != 2 || a[1] !~ /^EX-[0-9]+$/ || !isid(a[2])) { vcbad(NR, "example is not EX-<n> | <name>"); return }
+    if (VI == "") { EL[++NEL] = NR; EK[NEL] = "example"; return }
+    if (a[1] in VX) { vcbad(NR, "a second " a[1] " in the block"); return }
+    VX[a[1]] = a[2]; VXL[a[1]] = NR; VXO[++NVX] = a[1]; return }
+  vcbad(NR, "not a line of the vid-contract block (interface:, operation, message, example)") }
+function vcclose(   i, x, nm) {
+  if (VI == "") { if (!VNI) vcbad(VS0, "the vid-contract block has no interface: line"); return }
+  for (i = 1; i <= NEL; i++) vcbad(EL[i], "an " EK[i] " line before the block'"'"'s interface: line")
+  for (i = 1; i <= NVX; i++) { x = VXO[i]; if (!(VX[x] in VN)) vcbad(VXL[x], x " names " VX[x] ", no operation or message of the block")
+    else { vcadd("vc-example\t" VI "\t" VV "\t" x "\t" VX[x]); HX[VX[x]] = 1 } }
+  for (i = 1; i <= NVN; i++) { nm = VNO[i]; if (!(nm in HX)) vcbad(VNL[nm], "the " VN[nm] " " nm " has no example") } }
+# vcunread(): VCO'"'"'s unread lines alone, its records dropped
+function vcunread(   n, a, i, o) { n = split(VCO, a, "\n"); o = ""; for (i = 1; i <= n; i++) if (a[i] ~ /^unread /) o = o a[i] "\n"; return o }'
 # parse_block <file> <path>: the vid-ecosystem block of an ARCHITECTURE.md
+# (the vid-contract blocks' records and unread lines after the vid-ecosystem block's, each block in turn)
 parse_block() { tr -d '\r' < "$1" | awk -v P="$2" "$PAWK"'
+  function keep(   k) { k = (VI == "" ? "" : VI " " VV); NB++; BS[NB] = VS0; BK[NB] = k
+    if (k != "" && (k in KB)) BO[NB] = vcunread() sprintf("unread %s:%d — a second vid-contract block naming %s\n", P, VS0, k); else { BO[NB] = VCO; if (k != "") KB[k] = 1 } }
+  inc && /^```[ \t]*$/ { inc = 0; vcclose(); keep(); next }
+  inc { vcline($0); next }
+  !inb && !skip && /^```vid-contract[ \t]*$/ { inc = 1; vcopen(NR); next }
   /^```vid-ecosystem[ \t]*$/ { if (seen) { bad("a second vid-ecosystem block"); skip = 1 } else { inb = 1; start = NR; seen = 1 }; next }
   (inb || skip) && /^```[ \t]*$/ { if (inb) blkend(start); inb = 0; skip = 0; next }
   skip || (inb && /^[ \t]*$/) { next }
-  inb { blk($0); if (OUT != "") print OUT; else bad(WHY) }
-  END { if (inb) { printf "unread %s:%d — the vid-ecosystem block is not closed\n", P, NR; blkend(start) } }'; }
+  inb { blk($0); if (OUT != "") { print OUT; if (OUT ~ /^(provides|consumes)\t/) { split(OUT, q, "\t"); NMD[q[2] " " q[3]] = 1 } } else bad(WHY) }
+  END { if (inb) { printf "unread %s:%d — the vid-ecosystem block is not closed\n", P, NR; blkend(start) }
+    if (inc) { vcbad(NR, "the vid-contract block is not closed"); vcclose(); keep() }
+    for (i = 1; i <= NB; i++) { printf "%s", BO[i]
+      if (!seen) printf "unread %s:%d — a vid-contract block in a file with no vid-ecosystem block\n", P, BS[i]
+      else if (BK[i] != "" && !(BK[i] in NMD)) printf "unread %s:%d — no provides: or consumes: line of the vid-ecosystem block names %s\n", P, BS[i], BK[i] } }'; }
 # parse_outside <file> <path>: the outside: lines of a STAGES.md's vid-stages block, each against the stages the block holds
 parse_outside() { tr -d '\r' < "$1" | awk -v P="$2" "$PAWK"'
   /^```vid-stages[ \t]*$/ { ins = 1; next } ins && /^```[ \t]*$/ { ins = 0; next }
@@ -208,6 +277,16 @@ parse_outside() { tr -d '\r' < "$1" | awk -v P="$2" "$PAWK"'
   END { for (i = 1; i <= n; i++) { if (KS[i] in H) print KO[i]; else printf "unread %s:%d — STAGE-%s is no stage of the vid-stages block\n", P, O[i], KS[i] } }'; }
 # parse_form <kind> <file> <path> [<name>]: one hub form (EC-1); <name> the system an index's folder names
 parse_form() { tr -d '\r' < "$2" | awk -v K="$1" -v P="$3" -v NM="${4:-}" "$PAWK"'
+  # ivc(): a vid-contract block under a version, closed: its records, or unread when it is out of its place
+  function ivc(   w) { w = ""
+    if (VC0 == "" || VCP < 2) w = "the vid-contract block comes before its version'"'"'s defined-at: line"
+    else if (VI != "" && ((IFID != "" && VI != IFID) || VV != VC0)) w = "the vid-contract block names " VI " " VV ", not " (IFID == "" ? "" : IFID " ") VC0 ", the version it sits under"
+    else if (VC0 in VCV) w = "a second vid-contract block under " VC0
+    if (w != "") printf "%sunread %s:%d — %s\n", vcunread(), P, VS0, w; else { VCV[VC0] = 1; printf "%s", VCO } }
+  K == "interface" && NR == 1 { IFID = ""; if (P ~ /^interfaces\/[^\/]+\/interface\.md$/) { IFID = P; sub(/^interfaces\//, "", IFID); sub(/\/interface\.md$/, "", IFID) } }
+  K == "interface" && inc && /^```[ \t]*$/ { inc = 0; vcclose(); ivc(); next }
+  K == "interface" && inc { vcline($0); next }
+  K == "interface" && /^```vid-contract[ \t]*$/ { inc = 1; vcopen(NR); VC0 = cur; VCP = pos; next }
   K == "interface" && /^provider:/ { v = trim(substr($0, 10)); if (np++) bad("a second provider: line"); else if (!isid(v)) bad("provider: names no system"); else print "provider\t" v; next }
   K == "interface" && /^v[0-9]+[ \t]*\|/ { n = split(trim($0), f, /[ \t]*\|[ \t]*/); ver = f[1]
     if (!isver(ver)) { bad("not a version (v<n>)"); next }; if (ver in VS) { bad("a second " ver " line"); next }
@@ -253,9 +332,20 @@ parse_form() { tr -d '\r' < "$2" | awk -v K="$1" -v P="$3" -v NM="${4:-}" "$PAWK
   K == "index" && inb { blk($0); if (OUT != "") print OUT; else bad(WHY); next }
   K == "index" && /^[ \t]*outside:/ { if (!ib) { bad("an outside: line before the block"); next }; need($0); if (OUT != "") print OUT; else bad(WHY); next }
   K == "index" && NR > 1 { bad("not a line of an index (the block, then the outside: lines)"); next }
-  END { if (K == "decision") { if (NR == 0) printf "unread %s:1 — the decision is empty\n", P; else { d = P; sub(/^.*\//, "", d); sub(/\.md$/, "", d); print "decision\t" d } }
+  END { if (K == "interface" && inc) { vcbad(NR, "the vid-contract block is not closed"); vcclose(); ivc() }
+    if (K == "decision") { if (NR == 0) printf "unread %s:1 — the decision is empty\n", P; else { d = P; sub(/^.*\//, "", d); sub(/\.md$/, "", d); print "decision\t" d } }
     if (K == "index") { if (NR == 0) printf "unread %s:1 — the index is empty\n", P; else if (!ib) printf "unread %s:%d — the index holds no vid-ecosystem block\n", P, NR
       else if (inb) { printf "unread %s:%d — the vid-ecosystem block is not closed\n", P, NR; blkend(start) } } }'; }
+# contract_of <id> <v> <file> under|named: the vid-contract block of that version, verbatim, fences included, carriage returns
+# removed — under: the first block after that version's line (an interface.md); named: the block whose interface: is <id> <v>.
+# Non-zero, nothing printed, when there is none
+contract_of() { tr -d '\r' < "$3" | awk -v I="$1" -v V="$2" -v H="$4" '
+  !inc && /^v[0-9]+[ \t]*\|/ { cur = $0; sub(/[ \t]*\|.*/, "", cur) }
+  !inc && /^```vid-contract[ \t]*$/ { inc = 1; n = 1; B[1] = $0; nm = ""; next }
+  inc { B[++n] = $0
+    if (nm == "" && $0 ~ /^interface:/) { nm = $0; sub(/^interface:[ \t]*/, "", nm); gsub(/[ \t]+/, " ", nm); sub(/ $/, "", nm) }
+    if ($0 ~ /^```[ \t]*$/) { inc = 0; if ((H == "under" && cur == V) || (H == "named" && nm == I " " V)) { for (i = 1; i <= n; i++) print B[i]; f = 1; exit } } }
+  END { exit !f }'; }
 # formkind <hub path>: the form a hub path is, `<kind>` or `index <name>`; nothing for a path ViD reads no line of (EC-1)
 formkind() { case $1 in
   ECOSYSTEM.md) echo persons ;;
@@ -296,6 +386,15 @@ case $CMD in
     case ${1:-} in
       block) F=${2:-ARCHITECTURE.md}; [ -f "$F" ] || die "no file $F"; parse_block "$F" "$F" ;;
       outside) F=${2:-STAGES.md}; [ -f "$F" ] || die "no file $F"; parse_outside "$F" "$F" ;;
+      contract) [ $# -eq 4 ] || usage; I=$2; V=$3; S=$4; printf '%s\n' "$I" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' || usage
+        case $V in v[1-9]|v[1-9]*[0-9]) case ${V#v} in *[!0-9]*) usage ;; esac ;; *) usage ;; esac
+        case $S in
+          @*) C=${S#@}; case $C in ''|*[!0-9a-f]*) usage ;; esac
+            C=$(hg rev-parse -q --verify "$C^{commit}" 2>/dev/null) || die "the mirror holds no commit ${S#@}"
+            hubshow "$C" "interfaces/$I/interface.md" > "$W/cf" 2>/dev/null || exit 1; contract_of "$I" "$V" "$W/cf" under || exit 1 ;;
+          *) [ -f "$S" ] || die "no file $S"
+            case $(basename "$S") in interface.md) contract_of "$I" "$V" "$S" under || exit 1 ;; *) contract_of "$I" "$V" "$S" named || exit 1 ;; esac ;;
+        esac ;;
       --all) M=${2:-$(hubmain)}; [ -n "$M" ] || die 'no hub main to read: the mirror holds none (no read yet, or no clone: in .vid/ecosystem)'
         hg cat-file -e "$M^{commit}" 2>/dev/null || die "the mirror holds no commit $M"
         hg ls-tree -r --name-only "$M" > "$W/ls" || die "the mirror's tree at $M cannot be read"
@@ -336,7 +435,7 @@ case $CMD in
     elif git rev-parse --git-dir > /dev/null 2>&1; then git show :ARCHITECTURE.md > "$W/court" 2> /dev/null || exit 0; F=$W/court; P=ARCHITECTURE.md
     else [ -f ARCHITECTURE.md ] || exit 0; F=ARCHITECTURE.md; P=ARCHITECTURE.md; fi
     parse_block "$F" "$P" | sed -n 's/^unread /ECOSYSTEM  /p' > "$W/bad"; [ -s "$W/bad" ] || exit 0
-    echo "ViD ecosystem: rejected — $P's vid-ecosystem block does not hold (EC-2.2):" >&2; cat "$W/bad"; exit 1 ;;
+    echo "ViD ecosystem: rejected — $P's vid-ecosystem or vid-contract block does not hold (EC-2.2):" >&2; cat "$W/bad"; exit 1 ;;
   check)   # EC-5.2: a candidate folder's versions against the pins on the hub's main and in the folder; its lines of the forms
     [ $# -eq 1 ] || usage; C=$1; [ -d "$C" ] || die "no folder $C"
     M=$(hubmain); : > "$W/out"; : > "$W/pins"
@@ -359,7 +458,21 @@ case $CMD in
             if (!(v in NS)) { if (!(v in RW)) print "remove " id " " v w; continue }
             if (NS[v] == "retired" && a[3] != "retired") { print "retire " id " " v w; continue }
             if (a[3] == "published" && NS[v] == "published" && NU[v] != "-" && (a[6] == "-" || NU[v] < a[6])) print "served-until " id " " v " " (a[6] == "-" ? "none" : a[6]) " -> " NU[v] w }
-          for (k = 1; k <= n; k++) { v = NO[k]; if (NS[v] == "retired" && !(v in OS) && (v in PB)) print "retire " id " " v " — pinned by " PB[v] } }' "$W/pins" >> "$W/out"; done
+          for (k = 1; k <= n; k++) { v = NO[k]; if (NS[v] == "retired" && !(v in OS) && (v in PB)) print "retire " id " " v " — pinned by " PB[v] } }' "$W/pins" >> "$W/out"
+      # a published example is kept: each version published on main that the folder still holds and does not retire keeps
+      # every example of main's block for it, word for word; an added example, a drafted or a new version are free
+      [ -n "$M" ] && hubshow "$M" "$p" > "$W/kf" 2> /dev/null || continue
+      awk -F'\t' '$3 == "published" { print $2 }' "$W/old" | while IFS= read -r v; do
+        awk -F'\t' -v v="$v" '$2 == v && $3 != "retired" { f = 1 } END { exit !f }' "$W/new" || continue
+        contract_of "$i" "$v" "$W/kf" under > "$W/ko" || continue
+        contract_of "$i" "$v" "$C/$p" under > "$W/kn" || : > "$W/kn"
+        awk -v id="$i" -v v="$v" 'FNR == 1 { k++ } /^```/ { x = ""; next } /^[ \t]*$/ { next }
+          /^[ \t]/ { if (x != "") T[k, x] = T[k, x] "\n" $0; next }
+          /^example[ \t]/ { x = $0; sub(/^example[ \t]+/, "", x); sub(/[ \t]*\|.*/, "", x); if (k == 1) O[++n] = x; T[k, x] = $0; next }
+          { x = "" }
+          END { for (j = 1; j <= n; j++) { e = O[j]; w = !((2, e) in T) ? "removed" : (T[2, e] != T[1, e] ? "changed" : "")
+              if (w != "") print "example " id " " v " " e " " w " — a published example is kept; a changed promise is a new version" } }' "$W/ko" "$W/kn"
+      done >> "$W/out"; done
     [ -s "$W/out" ] || exit 0; cat "$W/out"; exit 1 ;;
 
   # ---- lane B1: read judged baseline ----
@@ -444,16 +557,29 @@ case $CMD in
           cmp -s "$W/ix" "$W/hx" || echo eco-index; fi
         # eco-provides: a REQ row a provides: line names differs between its version's defined-at commit and HEAD (local git)
         rows() { git show "$1:PRD.md" 2> /dev/null | tr -d '\r' | awk -F'|' -v id="$2" '{ a = $1; gsub(/^[ \t]+|[ \t]+$/, "", a); sub(/[ \t]+AMENDED$/, "", a); if (a == id) print }'; }
-        if git rev-parse -q --verify 'HEAD^{commit}' > /dev/null 2>&1; then
-          awk -F'\t' '$1 == "provides" { print $2 "\t" $3 "\t" $4 }' "$W/blk" | while IFS='	' read -r i v rq; do
+        # its other reasons, each with its why: this system's contract block against the hub's copy on main; no block at all
+        HD=''; ! git rev-parse -q --verify 'HEAD^{commit}' > /dev/null 2>&1 || HD=1
+        awk -F'\t' '$1 == "provides" { print $2 "\t" $3 "\t" $4 }' "$W/blk" | while IFS='	' read -r i v rq; do
+          if [ -n "$HD" ]; then
             C=''; ! hubshow "$M" "interfaces/$i/interface.md" > "$W/pf" 2>/dev/null ||
               C=$(parse_form interface "$W/pf" "interfaces/$i/interface.md" | awk -F'\t' -v v="$v" '$1 == "defined-at" && $2 == v { print $3; exit }')
             d=''; if [ -z "$C" ] || ! git cat-file -e "$C^{commit}" 2> /dev/null; then d=1
             else for r in $(printf '%s\n' "$rq" | tr ' ' '\n'); do rows "$C" "$r" > "$W/r0"; rows HEAD "$r" > "$W/r1"; cmp -s "$W/r0" "$W/r1" || { d=1; break; }; done; fi
-            [ -z "$d" ] || printf 'eco-provides %s %s\n' "$i" "$v"; done; fi
+            [ -z "$d" ] || printf 'eco-provides %s %s\n' "$i" "$v"; fi
+          if ! contract_of "$i" "$v" ARCHITECTURE.md named > "$W/pb"; then printf 'eco-provides %s %s no vid-contract block in ARCHITECTURE.md\n' "$i" "$v"
+          else : > "$W/ph"; ! hubshow "$M" "interfaces/$i/interface.md" > "$W/pf" 2>/dev/null || contract_of "$i" "$v" "$W/pf" under > "$W/ph" || : > "$W/ph"
+            [ -s "$W/ph" ] && cmp -s "$W/pb" "$W/ph" || printf "eco-provides %s %s its contract block differs from the hub's copy at %.12s\n" "$i" "$v" "$M"; fi; done
+        # a version the hub serves for this system (published, in an interface whose provider: it is) that no provides: line names
+        if [ -n "$S" ]; then hg ls-tree -r --name-only "$M" -- interfaces 2> /dev/null | grep '^interfaces/[^/]*/interface\.md$' | while IFS= read -r p; do
+            i=${p#interfaces/}; i=${i%/interface.md}; hubshow "$M" "$p" > "$W/sf" 2> /dev/null || continue
+            parse_form interface "$W/sf" "$p" | awk -F'\t' -v i="$i" -v S="$S" -v BLK="$W/blk" '
+              BEGIN { while ((getline l < BLK) > 0) { split(l, a, "\t"); if (a[1] == "provides") PV[a[2] " " a[3]] = 1 } }
+              $1 == "provider" { pr = $2 } $1 == "version" && $3 == "published" { V[++n] = $2 }
+              END { if (pr != S) exit; for (k = 1; k <= n; k++) if (!((i " " V[k]) in PV)) print "eco-provides " i " " V[k] " the hub serves it for " S "; no provides: line names it" }'; done; fi
         # eco-seam (EC-2.4): every via names a seam row whose purpose names its pin; every outside: line's version is pinned
         : > "$W/sr"; [ ! -f INVENTORY.md ] || tr -d '\r' < INVENTORY.md | awk -F'|' '/^```vid-inventory/ { b = 1; next } b && /^```/ { b = 0 }
-          b { k = $1; gsub(/^[ \t]+|[ \t]+$/, "", k); if (k != "seam") next; i = $2; p = $4; gsub(/^[ \t]+|[ \t]+$/, "", i); gsub(/^[ \t]+|[ \t]+$/, "", p); print i "\t" p }' > "$W/sr"
+          b { k = $1; gsub(/^[ \t]+|[ \t]+$/, "", k); if (k != "seam") next; i = $2; p = $4; gsub(/^[ \t]+|[ \t]+$/, "", i); gsub(/^[ \t]+|[ \t]+$/, "", p)
+              pe = "-"; for (f = 5; f <= NF; f++) { x = $f; gsub(/^[ \t]+|[ \t]+$/, "", x); if (x ~ /^peer:/) { pe = x; sub(/^peer:[ \t]*/, "", pe) } }; print i "\t" p "\t" pe }' > "$W/sr"
         awk -F'\t' -v SR="$W/sr" -v OF="$W/out" '
           function names(p, t,   i, a, b, r) { r = p; while ((i = index(r, t)) > 0) { a = (i == 1) ? "" : substr(r, i - 1, 1); b = substr(r, i + length(t), 1)
               if (a !~ /[A-Za-z0-9_\/-]/ && b !~ /[A-Za-z0-9_-]/) return 1; r = substr(r, i + 1) }; return 0 }
@@ -462,6 +588,37 @@ case $CMD in
           BEGIN { while ((getline l < SR) > 0) { split(l, a, "\t"); P[a[1]] = a[2] } }
           FILENAME != OF && $1 == "consumes" { via($2 " " $3, $6); V[$2 " " $3] = 1 } FILENAME != OF && $1 == "consumes-outside" { via("outside/" $2, $3) }
           FILENAME == OF && $1 == "outside" && $3 == "version" && !(($4 " " $5) in V) { print "eco-seam STAGE-" $2 " outside: needs " $4 " " $5 ", a version no consumes: line pins" }' "$W/blk" "$W/out"
+        # the contract copy: per pin, keyed by its first via seam, this system's copy of the pinned version's block against the
+        # hub's block at the pin's commit (when the mirror holds it); no block on either side, no line
+        awk -F'\t' '$1 == "consumes" { print $2 "\t" $3 "\t" $6 "\t" $7 }' "$W/blk" | while IFS='	' read -r i v sm lk; do
+          c=$(printf '%s\n' "$lk" | sed -n 's#^https://github\.com/[^/]*/[^/]*/blob/\([0-9a-f]\{40\}\)/.*#\1#p'); k=${sm%% *}
+          [ -n "$c" ] && hg cat-file -e "$c^{commit}" 2> /dev/null || continue
+          : > "$W/ch"; ! hubshow "$c" "interfaces/$i/interface.md" > "$W/cf" 2> /dev/null || contract_of "$i" "$v" "$W/cf" under > "$W/ch" || : > "$W/ch"
+          if contract_of "$i" "$v" ARCHITECTURE.md named > "$W/cl"; then
+            [ -s "$W/ch" ] && cmp -s "$W/cl" "$W/ch" || printf 'eco-seam %s contract copy of %s %s differs from the hub at %.12s\n' "$k" "$i" "$v" "$c"
+          elif [ -s "$W/ch" ]; then printf 'eco-seam %s contract copy of %s %s is missing; the hub at %.12s holds one\n' "$k" "$i" "$v" "$c"; fi
+        done | awk '!s[$0]++'
+        # the peers, in a member system (one whose ARCHITECTURE.md holds the block): each seam row names the member or outside
+        # it reaches; members are the systems/<name>/ folders holding a system.md or an index.md, and every interface's provider
+        if [ -n "$S" ]; then hg ls-tree -r --name-only "$M" -- systems interfaces > "$W/ml" 2> /dev/null || : > "$W/ml"
+          awk -F/ 'NF == 3 && $1 == "systems" && ($3 == "system.md" || $3 == "index.md") { print "member\t" $2 }' "$W/ml" > "$W/mem"
+          grep '^interfaces/[^/]*/interface\.md$' "$W/ml" | while IFS= read -r p; do i=${p#interfaces/}; i=${i%/interface.md}
+            hubshow "$M" "$p" > "$W/mf2" 2> /dev/null || continue; parse_form interface "$W/mf2" "$p" | awk -F'\t' -v i="$i" '$1 == "provider" { print "member\t" $2; print "provider\t" i "\t" $2; exit }'; done >> "$W/mem"
+          awk -F'\t' -v MEM="$W/mem" -v BLK="$W/blk" '
+            function names(p, t,   i, a, b, r) { r = p; while ((i = index(r, t)) > 0) { a = (i == 1) ? "" : substr(r, i - 1, 1); b = substr(r, i + length(t), 1)
+                if (a !~ /[A-Za-z0-9_\/-]/ && b !~ /[A-Za-z0-9_-]/) return 1; r = substr(r, i + 1) }; return 0 }
+            BEGIN { while ((getline l < MEM) > 0) { split(l, a, "\t"); if (a[1] == "member") MB[a[2]] = 1; else PV[a[2]] = a[3] }
+              while ((getline l < BLK) > 0) { n = split(l, a, "\t")
+                if (a[1] == "provides") OWN[a[2] " " a[3]] = 1
+                if (a[1] == "consumes") { m = split(a[6], x, " "); for (k = 1; k <= m; k++) { VI[x[k]] = VI[x[k]] " " a[2]; if (a[2] in PV) NAMED[x[k], PV[a[2]]] = 1 } }
+                if (a[1] == "consumes-outside") { m = split(a[3], x, " "); for (k = 1; k <= m; k++) VO[x[k]] = VO[x[k]] " " a[2] } } }
+            { id = $1; pe = $3
+              if (pe == "-") { print "eco-seam " id " names no peer:"; next }
+              if (pe != "outside" && !(pe in MB)) print "eco-seam " id " peer: " pe " is neither a member nor outside"
+              if (pe in MB && !((id, pe) in NAMED)) { own = 0; for (o in OWN) if (names($2, o)) own = 1
+                if (!own) print "eco-seam " id " reaches member " pe "; no pin of its interfaces names it" }
+              m = split(VI[id], x, " "); for (k = 1; k <= m; k++) if ((x[k] in PV) && PV[x[k]] != pe && !SA[id, x[k]]++) print "eco-seam " id " its peer is " pe ", but " x[k] " is provided by " PV[x[k]]
+              m = split(VO[id], x, " "); for (k = 1; k <= m; k++) if (pe != "outside" && !SO[id, x[k]]++) print "eco-seam " id " its peer is " pe ", but outside/" x[k] " is an outside system" }' "$W/sr"; fi
         # unread: a line of the block, of the outside: lines or of a hub form at the main that does not parse (EC-1)
         { grep -h '^unread ' "$W/blk" "$W/out" || true; sh "$0" parse --all "$M" 2> /dev/null | grep '^unread ' || true; } | awk '!s[$0]++'
         exit 0 ;;

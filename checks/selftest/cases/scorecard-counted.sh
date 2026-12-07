@@ -16,6 +16,7 @@
 # an unanswered candidate, and not a kept rule; a pause-1 PRD and a legacy
 # block-form PRD are not scored; and it
 # exits 0 on a PRD the court refuses. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-094-good.md — the fixture it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 cd "$T"

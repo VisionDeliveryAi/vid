@@ -7,6 +7,7 @@
 # queue.sh, which has no -e, at the top level (control pause, its RUN-STATE.md unreadable as a file), it is left as it was and nothing after it
 # runs. results.sh's stand-in-pr-<n>.txt, rebuilt at every read, is never seen other than whole by a reader looping through the
 # reads. Env: CHECKS.
+# selftest-reads: the files checks/lib.sh, checks/decide.sh, checks/land.sh, checks/close.sh, checks/queue.sh, checks/results.sh, checks/round.sh, checks/writer.sh, checks/planner.sh, checks/walk.sh, checks/grade.sh, checks/end.sh, checks/github.sh — the scripts it reads by name
 set -eu
 T=$(mktemp -d); W=''; trap '[ -z "$W" ] || kill "$W" 2>/dev/null; rm -rf "$T"' EXIT
 fail() { echo "put-record: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }

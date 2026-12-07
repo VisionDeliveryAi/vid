@@ -3,6 +3,7 @@
 # In GitHub manual: each beginning that makes an id no result report (results.sh rlist) is named in `results.sh team`. In GitHub auto: each
 # id the form takes from the dev side (form's own line, GitHub manual's step- ones apart) is in the text. And back, in each mode: each id the
 # text gives, its places filled in, is a report the form knows, refused for its missing branch alone. Env: CHECKS.
+# selftest-reads: the files checks/results.sh — the script it reads by name
 set -eu
 unset VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

@@ -7,6 +7,7 @@
 # and a stop-6 sitting that does not close its stop, ended, leaves stop 6 (not done) with no line; and
 # unless the month is in English whatever the locale (the date asked for as LC_ALL=C; the day is the UTC day).
 # Env: CHECKS.
+# selftest-reads: the files checks/face.sh — the script it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"
 fail() { echo "face-agreed: $*" >&2; exit 1; }

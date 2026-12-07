@@ -5,7 +5,8 @@
 # and notice, a decision); a line of a form that does not parse is one `unread <path>:<line> — <why>` line at its place, and every
 # other record of the file is still read. Read from the mirror too (develop's clone, `parse <path>` and `parse --all`), where a bad
 # line merged into the hub is unread and the rest read; a hub path no form names (roadmap/, pages/, outside/legacy/) is refused.
-# The block's and STAGES.md's outside: lines' parsers, lane 0's too, read Shop's lines and put a stage the block lacks unread.
+# The block's and STAGES.md's outside: lines' parsers, lane 0's too, read Shop's lines (the block's four records, then its copy of
+# I-07 v1's vid-contract block, five vc- records) and put a stage the block lacks unread.
 # Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -71,7 +72,8 @@ grep -v '^unread ' "$T/out" | cmp -s - "$T/all0" || fail 'the rest of the hub is
 for p in roadmap/2027.md pages/vid-eco-shop-1.html outside/legacy/old.md; do ! sh "$E" parse "$p" "$T/x/roadmap/2027.md" > /dev/null 2>&1 || fail "$p, no form ViD reads, was parsed"; done
 
 # the block and the outside: lines (Shop's), lane 0's parsers too
-sh "$E" parse block > "$T/out" 2>&1 || fail 'parse block failed'; clean block; [ "$(recs)" = 4 ] || fail 'the block does not give its four records'
+sh "$E" parse block > "$T/out" 2>&1 || fail 'parse block failed'; clean block; [ "$(recs)" = 9 ] || fail 'the block does not give its four records and its copy'"'"'s five vc- records'
+[ "$(grep -c '^vc-' "$T/out")" = 5 ] || fail 'Shop'"'"'s copy of the contract block does not give its five vc- records'
 has "consumes${TB}I-07${TB}v1${TB}orders-client${TB}1.2.0${TB}SEAM-001${TB}$L1"
 sh "$E" parse outside > "$T/out" 2>&1 || fail 'parse outside failed'; clean 'outside: lines'; has "outside${TB}2${TB}gate${TB}orders${TB}G-1${TB}$L3"
 sed 's/^outside: STAGE-2 needs gate/outside: STAGE-9 needs gate/' STAGES.md > "$T/st"; sh "$E" parse outside "$T/st" > "$T/out" 2>&1 || fail 'parse outside failed on STAGE-9'

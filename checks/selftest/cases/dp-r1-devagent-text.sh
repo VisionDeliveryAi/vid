@@ -7,6 +7,7 @@
 # is a same-head route, no agent and no new head. The test manager's grade job note comes after the rewrite. The builder
 # points at the ticket's Decisions paragraph and sends a new or extended lifecycle back as a question. Skips where devagent/
 # is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the files devagent/agents/dev-manager.md — the document it reads by name
 set -eu
 R=$CHECKS/..
 [ -d "$R/devagent" ] || { echo 'needs devagent/'; exit 77; }

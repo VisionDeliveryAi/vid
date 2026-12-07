@@ -9,6 +9,7 @@
 # where the machine has it, under en_US.UTF-8; and a block line holding only a no-break space is a row, not a blank
 # line, to the court's three block readers (the blocks it judges, --effective, and --before's file), in both. The
 # --arms listing (0.26.10.29.4, phase 3 R4) starts the same number of processes on 10 and on 100 reworded arms. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 unset GIT_INDEX_FILE GIT_DIR
 fail() { echo "prd-court-forks-constant: $*" >&2; exit 1; }

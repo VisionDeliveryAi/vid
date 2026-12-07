@@ -58,6 +58,10 @@ The spec is the same in all three. What changes is who builds, and where the rec
 - [ViD in GitHub auto mode: an overview](OVERVIEW-GITHUB-AUTO.md): the two sides with GitHub between them, what you decide, how a run goes, and where the mode ends today.
 - [ViD in GitHub auto mode: the hands-on tutorial](TUTORIAL-GITHUB-AUTO.md): the same small practice product as in local auto, from one paragraph to a product built through tickets by ViD's own DevAgent. Written from ViD's scripts and from recorded runs; not yet walked from end to end.
 
+**You look after several systems that must fit together** (a product that relies on another of yours, an older system still in use). Read the ecosystem tutorial once you know local auto mode.
+
+- [Several systems as one ecosystem: the tutorial](TUTORIAL-ECOSYSTEM.md): three made-up systems, one of them a legacy, defined as one ecosystem; a contract between two of them; each new system built against stand-ins of its neighbours, and what only staging proves. Written from ViD's scripts; not walked from end to end.
+
 **You are an engineer who keeps a DevAgent running for a team.** ViD's own README, in the section on the engineers' watch and the DevAgent console, says how to watch its work.
 
 ---

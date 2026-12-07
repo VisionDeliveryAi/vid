@@ -1,6 +1,6 @@
 # VID records — the contract a reader relies on
 
-records: 36
+records: 37
 
 This file lists every record a reader outside VID may rely on — a viewer,
 a script, a person — with its path, its writer, when it is written, its
@@ -475,6 +475,8 @@ already written.
 Version 35 (ViD 0.26.12.1.0 and the backlog release BL-B1 to BL-B6) adds to 34 and changes two files' fields, each marked where it is listed. 0.26.12.1.0 adds: *(FP-P1)* `.vid/tw/settings`' `title-rule:`, the backlog's `review:<p>` and `review-over:<p>` items and the read's `review` lines, the team plan (`.vid/face/team-plan.md`, `.vid/pages/team-plan.html`, `.vid/tw/team-plan-body`, the `vid-plan` branch's `TEAM-PLAN.md` and the export's link); *(FP-P2)* `.vid/lock-at`, `.vid/replaced/<time>/`, `.vid/landing/`, `.vid/landing.lock` (all never saved) and the event `land-recovered`; *(FP-P3)* `.vid/tw/out/`'s `note-<n>.md` and the log's `noted`, `.vid/plan/ready`, DECISIONS.md's `enforced: readiness <step>` decisions, `.vid/round/ready-due`; *(FP-P4)* `.vid/decide/step-holders`, the alarm `move-waiting`, the event `queue-closed` and `round-refused`'s `why=`. This release adds: *(BL-B1)* `.vid/next/proposal/REPLAN-PAGE.md`, `hash-parts`, `content` and `posts`, `.vid/next/listed-content`, `.vid/tw/took` (replacing `.vid/next/proposal/took`, retired); *(BL-B3)* a draft's `design/` and its design briefs under `files/`; *(BL-B4)* `.vid/next/slack-send/S-<n>`, `S-<n>.send` and `log`, `.vid/next/slack-names`; *(BL-B5)* `.vid/face/console.json` and `.vid/console.failed` (work in progress, not records), and `console`'s use of `.vid/face/plan.cache`. It changes, by BL-B1: `.vid/next/proposal/amend` loses the kinds `restated` and `quoted`, and `warnings` gains `held`; `.vid/next/team-answers`' `dropped` evidence is 12 hex of `dropped TAB <n> TAB <id>` (an older answer still covers its drop while its hash matches); `writer.sh due --why` no longer prints `why <n> writing -`. A reader of 34 keeps working but for those three, whose old values are no longer written.
 
 Version 36 (the BL2 release, BL2-1 to BL2-5) adds to 35 and changes two files' fields, each marked where it is listed. It adds: *(BL2-1)* DevAgent's notes branch's `live.txt` and `runs.txt` and a run folder's `run.txt` (DevAgent's work folder, never posted), and `.vid/face/devagents/` (`watch-note.txt`, the read and its key, the bare `code.git`, one `<token>.json` per DevAgent, `why`, `ended`, `readat`, `run`, `shown`: a derived cache, never saved and never a source of any fact); *(BL2-3)* `.vid/tw/post-rules`, `.vid/tw/rules-src/`, `.vid/round/rules` and `.vid/round/rules-at` (never saved), the `.vid/tw/log` lines `listed` and `unlisted`, `.vid/plan/setup`'s key `post-rules`, and `next.sh`'s warning kind `rules`; *(BL2-5)* `.vid/design/canvas` and `.vid/design/rounds/<n>/request.md` and `reply.md`, and `.vid/design/` and, while a delta is open, `.vid/design-delta/` among the records `state-save` saves and `state-restore` brings back. It changes, by BL2-1: `.vid/face/console.json`'s `vid.devagents[]` entries gain `posted` and `read`, `file` is a view read from GitHub and the `why` texts change (the engineer's `.vid-watch/console.json` keeps its fields, with more in `agents`, `runs`, `counts` and `now`); by BL2-5: face.sh's table no longer holds the sitting `design-who`. BL2-2 and BL2-4 add none: BL2-2's kept results in the git folder's `vid-cache/` are scratch, not records. A reader of 35 keeps working but for `design-who`, no longer written.
+
+Version 37 (the contracts release, CONTRACTS-1) adds to 36 and changes one line's field, each marked *(CONTRACTS-1)* where it is listed. It adds: ARCHITECTURE.md's `vid-contract` block (a law block, `checks/lawfiles`), which the ecosystem court checks with the `vid-ecosystem` block (its form; a block whose version no `provides:` or `consumes:` line of the file names; a block in a file with no `vid-ecosystem` block), each bad line printed `ECOSYSTEM  <path>:<line> — <why>`; `planner.sh check`'s four `provides` flags beside `pin`; and, in develop, `checks/incorporate.sh check`'s refusals of a provider row (`| origin: plan provides <id> v<n>`) as the door appends it. A pin naming no package has no pin row. It changes `.vid/round/eco`'s `eco-provides <id> v<n>` line: bare for a REQ row differing from its defined-at commit, as before, and carrying its why for each other reason. CONTRACTS-2 and BL3 add none. A reader of 36 keeps working: an `eco-provides` line with a why still names its interface and version first.
 
 ## The pages: work in progress, not records *(usability)*
 
@@ -1205,18 +1207,29 @@ written by them.
 - **`.vid/round/eco`** *(EC-3.1, EC-3.7)*, `checks/round.sh` (step and read, GitHub modes), whole at each hub read that succeeds;
   **local scratch, never saved**: the read's lines as `checks/ecosystem.sh read` prints them, one a line; `checks/next.sh triggers`
   reads them as triggers (`eco-due` critical; `hub-pending`, `eco-index`, `eco-provides`, `eco-seam` important; `unread` minor). A
-  read that fails leaves it as it was.
+  read that fails leaves it as it was. *(CONTRACTS-1)* `eco-provides <id> v<n>` is bare for a REQ row differing from its
+  defined-at commit, and carries its why for each other reason (`eco-provides <id> v<n> <why>`); `next.sh triggers` shows that
+  why, or today's words when there is none.
 - **`.vid/round/hub-tick`** *(EC-3.1, EC-4.4)*, the hub's main the round's signature holds, in step and wait alike: written by the
   step's hub read (the main it read, or, when that read fails, its one GET, `checks/github.sh hub-list --main`) and by `checks/round.sh
   wait`'s tick (that GET); a GET that fails keeps the last main; **local scratch, never saved**; the signature's `hub <main>` line
   takes it over `.vid/hub/seen`'s main, which serves while it is empty.
 - **The ecosystem court's refusal** *(EC-2.2)*: `checks/hooks/pre-commit` runs `checks/ecosystem.sh court` when ARCHITECTURE.md is
-  in the commit; each bad line of the `vid-ecosystem` block prints `ECOSYSTEM  <path>:<line> — <why>`, and the `refused` event
-  names `ecosystem` among its courts.
+  in the commit; each bad line of the `vid-ecosystem` block, and *(CONTRACTS-1)* of each `vid-contract` block (its form; a block
+  whose version no `provides:` or `consumes:` line of the file names; a block in a file with no `vid-ecosystem` block), prints
+  `ECOSYSTEM  <path>:<line> — <why>`, and the `refused` event names `ecosystem` among its courts.
 - **`planner.sh check`'s `pin` flags** *(EC-11)*: `pin <package> — a consumed package with no row …` (a package the block pins
   with no row of `origin: plan pin <package>`), `pin <package> — <row> does not name its lowest release <release>`, `pin <row>
   — <package> already has a pin row, <row>`, and (EC-11.3, a pin removed retires its row) `pin <row> — no consumes: line of
   ARCHITECTURE.md's vid-ecosystem block pins <package>; …`, the block there or not. In develop `checks/incorporate.sh check` takes such a row as the door appends it.
+  A pin naming no package has no pin row.
+- **`planner.sh check`'s `provides` flags** *(CONTRACTS-1)*, beside `pin`: `provides <id> v<n> — no row tests its contract's
+  examples (| origin: plan provides <id> v<n>)` (a version a `provides:` line names, with its `vid-contract` block, and no such
+  row), `provides <row> — its example ids <ids> are not the block's <ids>`, `provides <row> — <id> v<n> already has a provider
+  row, <row>`, and `provides <row> — no provides: line of ARCHITECTURE.md's vid-ecosystem block names <id> v<n>; a version no
+  longer provided retires its row`. In develop `checks/incorporate.sh check` takes a new or changed provider row, `| origin: plan
+  provides <id> v<n>`, as the door appends it, and refuses one for a version no `provides:` line names, one whose example ids
+  are not the block's, and a second one.
 - **The admission's hold on the hub** *(EC-4.3)*: `checks/plan.sh` refuses a new step while `checks/ecosystem.sh status <step>`
   prints an unmet `outside:` line (develop and GitHub auto), event `refused phase=admission by=outside step=<id>`; its words
   `<step> waits on the hub: <the status lines>`.

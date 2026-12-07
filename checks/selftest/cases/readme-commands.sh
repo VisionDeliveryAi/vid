@@ -3,6 +3,7 @@
 # `vid …`", and neither names a bare `/vid <verb>`: every command is `/vid:vid-<verb>`, and each one so named is a skill the plugin ships, so no
 # command can be named that does not exist. The help card names local auto, GitHub auto and GitHub manual (FB-1 C1: once GitHub team, now retired, named by neither), each with what it is for and the verb that
 # starts it, GitHub auto's dev side's start too; the README names them once; devagent/README.md names no bare verb either. The install check no longer says init runs the self-test. 0.26.11.1.3 (R2): the PC paragraph has no WSL question, and says the check, the record and how to turn it off. Needs skills/ (ViD's layout). Env: CHECKS.
+# selftest-reads: the files README.md, skills/vid-help/SKILL.md, devagent/README.md, devagent/job-note.example — the skill text, the documents and the file it reads by name
 set -eu
 R=$CHECKS/..; [ -d "$R/skills/vid-help" ] && [ -f "$R/README.md" ] || { echo 'needs skills/ and README.md'; exit 77; }
 fail() { echo "readme-commands: $*" >&2; exit 1; }

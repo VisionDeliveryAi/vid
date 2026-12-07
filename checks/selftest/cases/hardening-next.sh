@@ -3,6 +3,7 @@
 # not done progress shows no Hardening row; once every feature step is done it says `hardening: <n> rows in <k>
 # steps`. Where ViD's skills sit beside checks/, vid-develop admits hardening steps next then, and before that only
 # into an idle slot with no feature step admissible. Env: CHECKS.
+# selftest-reads: the files skills/vid-develop/SKILL.md — the skill text it reads by name
 set -eu
 T=$(mktemp -d); trap 'set +e; rm -rf "$T" 2>/dev/null' EXIT
 . "$CHECKS/selftest/fixtures/gated-run.sh"

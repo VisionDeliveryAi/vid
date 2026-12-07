@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 400" width="880" height="400" role="img" aria-label="The toy ecosystem: PostDesk asks Roster whether an employer is active and posts jobs to the North and South boards; JobDigest reads PostDesk's open jobs through the contract I-01 and reads the North board">
+  <title>The toy ecosystem</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#111"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#666"/></marker>
+  </defs>
+  <rect width="880" height="400" fill="#fff"/>
+  <g font-family="Inter, Helvetica, Arial, sans-serif">
+    <!-- links -->
+    <line x1="330" y1="105" x2="232" y2="105" stroke="#666" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#b)"/>
+    <text x="281" y="88" text-anchor="middle" font-size="14" fill="#444">is the employer active?</text>
+    <line x1="648" y1="105" x2="552" y2="105" stroke="#111" stroke-width="4" marker-end="url(#a)"/>
+    <text x="600" y="80" text-anchor="middle" font-size="15" font-weight="700" fill="#111">open jobs</text>
+    <text x="600" y="62" text-anchor="middle" font-size="14" fill="#111">contract I-01 v1</text>
+    <line x1="410" y1="135" x2="320" y2="268" stroke="#666" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#b)"/>
+    <line x1="470" y1="135" x2="560" y2="268" stroke="#666" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#b)"/>
+    <text x="440" y="215" text-anchor="middle" font-size="14" fill="#444">post a job</text>
+    <line x1="720" y1="135" x2="660" y2="268" stroke="#666" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#b)"/>
+    <text x="745" y="215" text-anchor="middle" font-size="14" fill="#444">read its jobs</text>
+    <!-- systems built by ViD -->
+    <rect x="340" y="70" width="200" height="66" rx="10" fill="#b8f5d0" stroke="#111" stroke-width="2"/>
+    <text x="440" y="99" text-anchor="middle" font-size="19" font-weight="700" fill="#111">PostDesk</text>
+    <text x="440" y="121" text-anchor="middle" font-size="13" fill="#333">B2B, built by ViD</text>
+    <rect x="660" y="70" width="200" height="66" rx="10" fill="#b8f5d0" stroke="#111" stroke-width="2"/>
+    <text x="760" y="99" text-anchor="middle" font-size="19" font-weight="700" fill="#111">JobDigest</text>
+    <text x="760" y="121" text-anchor="middle" font-size="13" fill="#333">B2C, built by ViD</text>
+    <!-- outside systems -->
+    <rect x="20" y="70" width="200" height="66" rx="10" fill="#fff" stroke="#666" stroke-width="2" stroke-dasharray="7 5"/>
+    <text x="120" y="99" text-anchor="middle" font-size="19" font-weight="700" fill="#111">Roster</text>
+    <text x="120" y="121" text-anchor="middle" font-size="13" fill="#555">the legacy, already running</text>
+    <rect x="200" y="272" width="200" height="66" rx="10" fill="#fff" stroke="#666" stroke-width="2" stroke-dasharray="7 5"/>
+    <text x="300" y="301" text-anchor="middle" font-size="19" font-weight="700" fill="#111">South board</text>
+    <text x="300" y="323" text-anchor="middle" font-size="13" fill="#555">a job board, outside</text>
+    <rect x="500" y="272" width="200" height="66" rx="10" fill="#fff" stroke="#666" stroke-width="2" stroke-dasharray="7 5"/>
+    <text x="600" y="301" text-anchor="middle" font-size="19" font-weight="700" fill="#111">North board</text>
+    <text x="600" y="323" text-anchor="middle" font-size="13" fill="#555">a job board, outside</text>
+    <!-- key -->
+    <rect x="20" y="368" width="22" height="14" rx="3" fill="#b8f5d0" stroke="#111" stroke-width="1.5"/>
+    <text x="50" y="380" font-size="13" fill="#333">a member of the ecosystem, built by ViD</text>
+    <rect x="330" y="368" width="22" height="14" rx="3" fill="#fff" stroke="#666" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <text x="360" y="380" font-size="13" fill="#333">an outside system</text>
+    <line x1="510" y1="375" x2="540" y2="375" stroke="#111" stroke-width="4"/>
+    <text x="550" y="380" font-size="13" fill="#333">a contract between members</text>
+  </g>
+</svg>

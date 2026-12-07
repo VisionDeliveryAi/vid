@@ -10,6 +10,7 @@
 # (round-read, no --bodies) makes no review call. The vid-sort skill puts a review: item in My to do (skipped with checks/ alone).
 # Convicts: no review line or item; an item kept after a whole read without it, or closed on a read not whole; another repository
 # read; the owner's last state missing; GitHub auto's read changed; the sort's rule elsewhere. Env: CHECKS.
+# selftest-reads: the files skills/vid-sort/SKILL.md — the skill text it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER VID_REVIEW_LIMIT 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; HOME=$T/home; export HOME; mkdir -p "$HOME"

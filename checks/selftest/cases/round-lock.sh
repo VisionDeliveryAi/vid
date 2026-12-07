@@ -6,6 +6,7 @@
 # together post one decision, with no `lock-lost`. A lock a killed step left holds no call. GitHub's lock: a renew beaten by a renew of the same
 # session is renewed, by another session's take lost, by one that cannot be read again an error. In GitHub manual no call takes it or is held by
 # it. Env: CHECKS.
+# selftest-reads: the files skills/vid-run/SKILL.md — the skill text it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(cd "$(mktemp -d)" && pwd -P); SP=''; trap '[ -z "$SP" ] || kill "$SP" 2>/dev/null || true; rm -f "$T/hang"; sleep 1; rm -rf "$T"' EXIT

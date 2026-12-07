@@ -14,6 +14,13 @@
 # limits, lists, verdicts and summary as a full run; one line before the verdicts says so, `selftest: a step run — <n>
 # named; the courts that read the whole tree run with them: <names>`. A name with no case is refused before anything
 # runs, `selftest: no case <name>`, exit 2. With no names, as before.
+# The step run by changed files: `run.sh --since <commit> [<case> …]` also runs every case marked, in one line of its own,
+# `# selftest-reads: the files <path>, … — <what>` (each path from the top of the tree that holds checks/) that names a
+# file differing between <commit> and the working tree (git diff --name-only --relative <commit>, run at that top), and
+# says so in one line after the step run's, `selftest: the cases that read a file changed since <12 hex>: <names|none>`;
+# with no names, the step run is the whole-tree cases and these. A commit git cannot read there, or no repository, is
+# refused before anything runs, exit 2. `run.sh --list …` prints the cases the same arguments would run, one name a line
+# (its path from cases/ without .sh), in the order they would run, and runs nothing, exit 0.
 # v0.9.8.1 (R1): a case listed in checks/selftest/flaky — by its path from
 # checks/selftest/, with the date and the reason: flaky, its cause not yet
 # found — that fails in the suite is run once more, alone, after the suite,
@@ -93,7 +100,22 @@ unset VID_SELFTEST_CASE_SECONDS VID_SELFTEST_TIMES VID_SELFTEST_LOAD
 SELF=$(cd "$(dirname "$0")" && pwd)
 CHECKS=$(cd "$SELF/.." && pwd)
 export CHECKS
+# the options, before the names: --list, --since <commit>
+LISTONLY=''; SINCE=''; SINCESET=''
+while [ $# -gt 0 ]; do
+  case $1 in
+    --list) LISTONLY=1; shift ;;
+    --since) [ $# -ge 2 ] || { echo 'selftest: --since needs a commit' >&2; exit 2; }; SINCE=$2; SINCESET=1; shift 2 ;;
+    *) break ;;
+  esac
+done
 for _n in "$@"; do [ -f "$SELF/cases/$_n.sh" ] || { echo "selftest: no case $_n" >&2; exit 2; }; done
+STEP=''; [ $# -eq 0 ] && [ -z "$SINCESET" ] || STEP=1
+if [ -n "$SINCESET" ]; then
+  TOP=$(cd "$CHECKS/.." && pwd)
+  SINCEH=$(cd "$TOP" && git rev-parse --verify --quiet "$SINCE^{commit}" 2>/dev/null) || SINCEH=''
+  [ -n "$SINCEH" ] || { echo "selftest: --since $SINCE is no commit git can read in $TOP" >&2; exit 2; }
+fi
 
 W=$(mktemp -d)
 # stopall: each recorded case group — TERM, then KILL — since a case in a session of its own no longer gets the
@@ -203,20 +225,35 @@ RAN=0
 # checks/selftest/shipped does not list — a project's generated cases — run.
 UNL=${VID_SELFTEST_UNLISTED:-}
 # BL2-4 (F-58): a step run's cases, the named and the marked, and its line
-: > "$W/named"; : > "$W/whole"
-if [ $# -gt 0 ]; then
-  printf '%s\n' "$@" > "$W/named"
+: > "$W/named"; : > "$W/whole"; : > "$W/readers"
+if [ -n "$STEP" ]; then
+  [ $# -eq 0 ] || printf '%s\n' "$@" > "$W/named"
   { find "$SELF/cases" -type f -name '*.sh' -exec grep -l '^# selftest-reads: the whole tree' {} + 2>/dev/null || :; } | awk -v p="$SELF/cases/" 'index($0, p) == 1 { s = substr($0, length(p) + 1); sub(/\.sh$/, "", s); print s }' | sort > "$W/whole"
   _w=$({ grep -vxF -f "$W/named" "$W/whole" || :; } | paste -sd ' ' -)
-  echo "selftest: a step run — $# named; the courts that read the whole tree run with them: ${_w:-none}"
+  [ -n "$LISTONLY" ] || echo "selftest: a step run — $# named; the courts that read the whole tree run with them: ${_w:-none}"
+fi
+# the cases whose `the files` mark names a file changed since the commit, and their line
+if [ -n "$SINCESET" ]; then
+  ( cd "$TOP" && git diff --name-only --relative "$SINCEH" ) > "$W/changed" 2>/dev/null || { echo "selftest: git diff since $SINCE failed in $TOP" >&2; exit 2; }
+  find "$SELF/cases" -type f -name '*.sh' -exec awk -v p="$SELF/cases/" -v chf="$W/changed" '
+    BEGIN { while ((getline l < chf) > 0) ch[l] = 1 }
+    /^# selftest-reads: the files / { t = substr($0, 29); i = index(t, " — "); if (i) t = substr(t, 1, i - 1); n = split(t, a, ",")
+      for (k = 1; k <= n; k++) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", a[k]); if (a[k] in ch && index(FILENAME, p) == 1) { s = substr(FILENAME, length(p) + 1); sub(/\.sh$/, "", s); print s } } }' {} + 2>/dev/null | sort -u > "$W/readers"
+  _r=$(paste -sd ' ' - < "$W/readers")
+  [ -n "$LISTONLY" ] || echo "selftest: the cases that read a file changed since $(printf %.12s "$SINCEH"): ${_r:-none}"
 fi
 for c in $(find "$SELF/cases" -type f -name '*.sh' 2>/dev/null | sort); do
   name=${c##*/}; name=${name%.sh}
-  if [ $# -gt 0 ]; then _rel=${c#"$SELF/cases/"}; _rel=${_rel%.sh}; grep -qxF "$_rel" "$W/named" || grep -qxF "$_rel" "$W/whole" || continue
+  if [ -n "$STEP" ]; then _rel=${c#"$SELF/cases/"}; _rel=${_rel%.sh}; grep -qxF "$_rel" "$W/named" || grep -qxF "$_rel" "$W/whole" || grep -qxF "$_rel" "$W/readers" || continue
   elif [ -n "$UNL" ] && [ -f "$SELF/shipped" ] && grep -qxF "$name.sh" "$SELF/shipped"; then continue; fi
   RAN=$((RAN + 1)); p=${c#"$SELF"/}; printf '%s\n' "$p" >> "$W/list"
   if [ "$J" -gt 1 ] && ! grep -qxF "$p" "$W/serial"; then echo "$RAN" >> "$W/par"; else echo "$RAN" >> "$W/ser"; fi
 done
+# --list: the names, in the order they would run (the parallel ones, then each serial one), and nothing run
+if [ -n "$LISTONLY" ]; then
+  for i in $(cat "$W/par" "$W/ser"); do sed -n "${i}p" "$W/list"; done | sed 's|^cases/||; s|\.sh$||'
+  exit 0
+fi
 # tail20 <index>: the case's last 20 lines, indented, under its failure's line
 tail20() { tail -n 20 "$W/$1.out" 2>/dev/null | sed 's/^/    /' >&2; }
 verdict() {   # <index>: that case's line, as before; no status recorded is a failure

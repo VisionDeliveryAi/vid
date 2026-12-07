@@ -4,6 +4,7 @@
 # with `vid-spec-publish`, asks the spec repository with `separate`, and with `one` in GitHub auto alone (FB-3 B2), and asks the folder with no default (FP-P1 F-40). R5: the review section states the round cap (at most
 # 3 rounds a sitting, fewer when the count does not fall) and that once they close PL fixes nothing more on its own. A text
 # check; skips where skills/ is absent. Env: CHECKS.
+# selftest-reads: the files skills/vid-plan/SKILL.md — the skill text it reads by name
 set -eu
 VP=$CHECKS/../skills/vid-plan/SKILL.md
 [ -f "$VP" ] || { echo 'needs skills/vid-plan/'; exit 77; }

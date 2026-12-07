@@ -5,6 +5,7 @@
 # their own law commit, or set them aside with a WIP commit — and never says to restore them; with the law files
 # committed first, the same commit passes. In the plugin repository, vid-build's text says the same: no "never stash
 # or park work" line, the WIP commit named. Env: CHECKS.
+# selftest-reads: the files skills/vid-build/SKILL.md — the skill text it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 cd "$T"

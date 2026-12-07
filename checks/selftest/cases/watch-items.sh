@@ -7,6 +7,7 @@
 # a decision's incorporate writes the owner's copy of the proposal and prints its door; `hold: asked for stage 2` prints watch-hold once,
 # ask own --gates --for replaces the item and holds stage 2's close, and its answer posts RM: on the issue; a watch item holds no stage
 # close and no completion; three RM: comments at most, the third closing the issue; recommend watch:; the status's watch line. Env: CHECKS.
+# selftest-reads: the files skills/vid-incorporate/SKILL.md — the skill text it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

@@ -9,6 +9,7 @@
 # architecture change, runs `ecosystem.sh baseline` and `ecosystem.sh index`, proposes the systems/<name>/ folder, and lists the
 # relevant interface files, seams with no `via`, and a missing STAGES.md or INVENTORY.md. The real baseline and lay run.
 # Env: CHECKS.
+# selftest-reads: the files skills/vid-ecosystem/SKILL.md — the skill text it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 HOME=$T; export HOME

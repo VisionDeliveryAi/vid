@@ -6,6 +6,7 @@
 # ending it leaves stop 6 the current one; the second
 # is written and ended and stop 6 is still current; an unknown sitting is refused naming the table's sittings,
 # these two among them; and a PRD sitting still needs PRD.md and still closes its stop. Env: CHECKS.
+# selftest-reads: the files checks/face.sh — the script it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"
 fail() { echo "face-any-stop: $*" >&2; exit 1; }

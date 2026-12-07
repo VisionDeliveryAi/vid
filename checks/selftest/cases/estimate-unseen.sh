@@ -9,6 +9,7 @@
 # readable commit change nothing. The search is the builder brief's section
 # 9 search: checks/test.sh and checks/brief.sh hold the same awk line, and
 # both give the same output on one fixture. Env: CHECKS.
+# selftest-reads: the files checks/test.sh, checks/brief.sh — the scripts it reads by name
 set -eu
 T=$(mktemp -d); trap 'set +e; rm -f "$T"/hold*; rm -rf "$T" 2>/dev/null' EXIT
 . "$CHECKS/selftest/fixtures/gated-run.sh"

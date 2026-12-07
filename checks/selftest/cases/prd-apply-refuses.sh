@@ -5,6 +5,7 @@
 # `field` on a base row exit 2 naming an AMENDED row in an append, and a `text` exits 2; a `text` whose old text occurs
 # twice exits 2; an unknown operation, an unclosed `append`, and a bad line after a valid edit each exit 2. Every refusal
 # leaves PRD.md as it was and no work file beside it. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-094-good.md — the fixture it reads by name
 set -eu
 fail() { echo "prd-apply-refuses: $*" >&2; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

@@ -21,6 +21,7 @@
 # none, the why: not read yet, the failed read's line, or nothing of it posted; a view cut off is none.
 # Needs jq (skips without it). Env: CHECKS.
 # selftest-reads: its fixture alone — copies checks/ into its scratch folder
+# selftest-reads: the files skills/vid-run/SKILL.md — the skill text it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 command -v jq > /dev/null 2>&1 || { echo 'vid-console: needs jq'; exit 77; }

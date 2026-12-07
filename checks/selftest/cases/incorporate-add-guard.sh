@@ -6,6 +6,7 @@
 # an ended incorporation still names /vid add. `mode: tickets` passes. Where the plugin's skills are beside checks/,
 # vid-develop's scoped completion grade (between "## Done" and "## Completion report") holds the paragraph that reads an
 # incorporation as an add: its `stage name=incorporate` events, its `base=` and its PRD appends (IR I5). Env: CHECKS.
+# selftest-reads: the files skills/vid-develop/SKILL.md — the skill text it reads by name
 set -eu
 unset VID_ROLE
 D="$CHECKS/../skills/vid-develop/SKILL.md"

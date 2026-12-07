@@ -14,3 +14,4 @@ The pictures shown in the documents of this folder's parent. Each is a plain SVG
 | `auto-two-sides.svg` | The GitHub auto overview | You and ViD, ViD's DevAgent, and GitHub between them |
 | `auto-stage-end.svg` | The GitHub auto overview | The end of a stage, in order, and who does each part |
 | `auto-path.svg` | The GitHub auto tutorial | The seventeen stops of the tutorial |
+| `eco-toy-map.svg` | The ecosystem tutorial | The three systems and two job boards of the toy, and the contract between the two members |

@@ -4,6 +4,7 @@
 # checks/ before step 6), and the list of what init still does names it; vid-test-inventory's init sentence and
 # vid-create-prd's trigger name init's spec commit and the plugin's copy at init, and neither says "initial commit" there.
 # Needs the skills beside checks/ (exit 77 without them). Env: CHECKS.
+# selftest-reads: the files skills/vid-init/SKILL.md, skills/vid-test-inventory/SKILL.md, skills/vid-create-prd/SKILL.md — the skill texts it reads by name
 set -eu
 fail() { echo "init-consolidation-text: $*" >&2; exit 1; }
 K=$CHECKS/../skills; [ -f "$K/vid-init/SKILL.md" ] || { echo 'init-consolidation-text: needs the skills beside checks/'; exit 77; }

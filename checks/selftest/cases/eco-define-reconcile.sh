@@ -8,6 +8,7 @@
 # draft against the specs as vid-row-review does, each mismatch a question with a recommendation on one page; on the owner's yes
 # the shared files go up as proposals, each through impact and accept, and define writes no systems/<name>/ folder and nothing
 # into any system. Reads skills/: skipped in a project's layout. Env: CHECKS.
+# selftest-reads: the files skills/vid-ecosystem/SKILL.md — the skill text it reads by name
 set -eu
 S=$CHECKS/../skills; [ -d "$S/vid-help" ] || { echo 'eco-define-reconcile: no skills/ beside checks/ (a project layout)'; exit 77; }
 fail() { echo "eco-define-reconcile: $*" >&2; exit 1; }

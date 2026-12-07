@@ -99,8 +99,19 @@ decisions, PRD) and its counts; the rows' lines (their changes and their `left:`
   rows and requirements the pin bears on; its text names the `via` seams (a seam id is no label). Each seam row the
   `via` names is amended in the same amendment: its purpose names the interface and version it now carries (`<id>
   v<n>`, or `outside/<name>`), its `probe:` back to `owed` (or `unreachable-risk(credentials not-yet)` where the row's
-  `credentials:` is `not-yet`), unpaid until the next staging pass. A row left naming the old version is an `eco-seam`
-  line at the next read.
+  `credentials:` is `not-yet`), unpaid until the next staging pass. A row left naming the old version is an `eco-seam` line
+  at the next read. A member `via` seam (its `peer:` names a member, not
+  `outside`) is set instead to `unreachable-risk(contract <id> v<n> at <pin12>)`, `<pin12>` the first 12 hex digits of the
+  commit the pin's link cites, and a `place: dev` on it is dropped: it is owed at staging, against the member's deployed
+  copy (vid-test-inventory §4.2). An architecture change that adds a `provides:` line sets each seam whose purpose names
+  that provided `<id> v<n>` and whose `peer:` is not `outside` (a seam that sends) to `unreachable-risk(contract <id>
+  v<n>)`, whether or not its peer has joined the hub yet, and a `place: dev` on it is dropped. In a member system each seam row names its `peer:` (the member it reaches, or `outside`); the
+  door adds it to the existing seam rows once, their `probe:` untouched. The pinned version's `vid-contract` block lands
+  with the pin, in the same ARCHITECTURE.md change, verbatim, as
+  `sh checks/ecosystem.sh parse contract <id> v<n> @<the pin's commit>` prints it (the 40-hex commit of the pin's link):
+  one copy per version, a moved pin replacing it, the copy
+  removed with its version's last pin; with no block at that commit, none. A pin may name no package (`consumes: <id>
+  v<n> via SEAM-a — <hub link>`) when the system picks the version at run time; it pins each version it may pick.
 - **The check.** Before the map is shown, and again before each landing:
   `sh checks/incorporate.sh check <map> --record <cite> [--record <cite>…] [--base <commit>] [--text]`. It refuses,
   naming each place, when a change is not on the map (DECISIONS.md by D-id, INVENTORY.md by row id, PRD.md by REQ id,
@@ -130,6 +141,13 @@ CHANGED, ORPHANED and UNCHANGED; and ratifies with its own questions, never one 
   consumed package, asserting that the release installed of `<package>` is at least `<lowest release>`, in the
   schema's form, `owed: spec-only — ticket`, `| origin: plan pin <package>` last; a package with a row gets none, a
   moved lowest release amends that row's text, a removed pin retires it. In the ticket modes the planner adds it.
+- In develop, a version a `provides:` line names whose `vid-contract` block is in ARCHITECTURE.md brings its provider
+  row here, one per version: `ROW-<n> | behavior | <id> v<n> | (process) | n/a | Each example <EX-a>, <EX-b> … of contract
+  <id> v<n> (ARCHITECTURE.md) is answered as stated, through the system's real surface. Fails if an example's answer, or
+  the message it says is sent, differs from what the example states. | <the provides: line's REQ ids> | owed: spec-only —
+  ticket | origin: plan provides <id> v<n>`, naming every example id of the block once. A new example amends its text; a
+  version no longer provided retires it. `incorporate.sh check` takes it, and refuses one for a version no `provides:`
+  line names, one whose example ids are not the block's, or a second one. In the ticket modes the planner adds it.
 - Append mode's own PRD records (its findings, and an open question it routes to the owner) are its own appends, not a
   promise the record changes: each gets a `PRD.md` change line on the map, by its id where it has one.
 

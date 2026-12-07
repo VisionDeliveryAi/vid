@@ -1476,12 +1476,15 @@ $1"; shift ;; esac; done
     # sptrl <ticket>: the one line a trailer step that failed leaves (today's; BL2-3 §5: with trailer rules, the team's trailers named)
     sptrl() { if pron && [ -n "$(prrules pr trailer)$(prrules commit trailer)" ]; then echo "ViD github: the team's trailers naming ticket #$1 are not all on pull request #$P and its commit: a check that wants them fails until the next publish"
       else echo "ViD github: the pull request's commit does not name its ticket #$1: a check that wants it fails until the next publish"; fi; }
-    # BL2-3 §5: spcheck <pr>, the three drafts (spdraft's, the ticket's naming that pull request, and the commit's) checked against the
-    # team's title and section rules, by the main path before its first git data call and by the owed ticket's call before its ticket:
-    # a breach posts nothing
-    spcheck() { pron || return 0; : > "$W/pdc"; printf '%s\n' "$TPF" > "$W/pdt"; sh "$HERE/post-rules.sh" check pr "$W/pdt" "$W/pbf" >> "$W/pdc" 2>&1 || :
+    # BL2-3 §5: spcheck <pr> [owed], the three drafts (spdraft's, the ticket's naming that pull request, and the commit's) checked against
+    # the team's title and section rules by the main path before its first git data call: a breach posts nothing. The owed ticket's
+    # call (owed) checks what it posts: the ticket's draft, and the commit's when spowed makes the trailer commit; the pull request,
+    # posted already, is not posted again, so its breach refuses nothing and is kept in $W/pdp for one line after the ticket
+    spcheck() { pron || return 0; : > "$W/pdc"; : > "$W/pdp"; _pq=$W/pdc; [ -z "${2:-}" ] || _pq=$W/pdp
+      printf '%s\n' "$TPF" > "$W/pdt"; sh "$HERE/post-rules.sh" check pr "$W/pdt" "$W/pbf" >> "$_pq" 2>&1 || :
       sptext "$1"; printf '%s\n' "$TI" > "$W/pdt"; sh "$HERE/post-rules.sh" check spec-ticket "$W/pdt" "$W/pt" >> "$W/pdc" 2>&1 || :
-      sed -n '1{s/\. .*/./;p;}' "$W/pb" > "$W/cmb"; prfill commit "$TP" "$W/cmb"; sh "$HERE/post-rules.sh" check commit "$W/pf/title" "$W/pf/body" >> "$W/pdc" 2>&1 || :
+      if [ -z "${2:-}" ] || [ -n "$(prrules pr trailer)$(prrules commit trailer)" ]; then
+        sed -n '1{s/\. .*/./;p;}' "$W/pb" > "$W/cmb"; prfill commit "$TP" "$W/cmb"; sh "$HERE/post-rules.sh" check commit "$W/pf/title" "$W/pf/body" >> "$W/pdc" 2>&1 || :; fi
       [ ! -s "$W/pdc" ] || gref "$(paste -sd '|' "$W/pdc" | sed 's/|/; /g') — nothing posted"; }
     # BL2-3 §5: spowed <pr>, the call that makes a publish ticket an earlier call left owed adds the trailers: the pull request's body as
     # GitHub holds it with each pr trailer rule's line, then one commit on the branch head's tree and parent (.vid/code, fetched) with
@@ -1521,8 +1524,10 @@ $1"; shift ;; esac; done
       if [ -n "$HND" ] || printf '%s\n' "$LP" | grep -qE "$BYH"; then echo "ViD github: the export $E12 is published into $SP already ($([ "$P" = - ] && echo 'on main' || echo "pull request #$P"))"; spok; exit 0; fi   # FB-3 B1
       I=$(sed -n "s/^spec-ticket pr=$P issue=\([0-9]*\) .*/\1/p" .vid/tw/log | tail -n 1)
       if [ -n "$I" ]; then echo "ViD github: the export $E12 is published into $SP already (pull request #$P)"; spreplace "$P"; spok; exit 0; fi
-      spdraft; spcheck "$P"; spticket "$P"; TRL=''; ! pron || [ -z "$(prrules pr trailer)$(prrules commit trailer)" ] || spowed "$P"
-      echo "ViD github: the export $E12 is published into $SP (pull request #$P): its publish ticket #$I made"; [ -z "$TRL" ] || echo "$TRL"; spreplace "$P"; spok; exit 0; fi
+      spdraft; spcheck "$P" owed; spticket "$P"; TRL=''; ! pron || [ -z "$(prrules pr trailer)$(prrules commit trailer)" ] || spowed "$P"
+      echo "ViD github: the export $E12 is published into $SP (pull request #$P): its publish ticket #$I made"; [ -z "$TRL" ] || echo "$TRL"
+      [ ! -s "$W/pdp" ] || echo "ViD github: pull request #$P was posted before these rules: the team's check may fail on it until the next export's publish; mend it by hand if the team needs it now"
+      spreplace "$P"; spok; exit 0; fi
     # the entries, each read whole (a newline in a name as \001); every one a plain file or link, and at its place inside the folder
     git --git-dir="$SG" ls-tree -r -z "$E" > "$W/pe0" || gref "the export $E12 could not be read — nothing posted"; tr '\n\000' '\001\n' < "$W/pe0" > "$W/pe"
     awk -F'\t' -v P="$SP" '{ split($1, m, " "); p = $2; f = P "/" p

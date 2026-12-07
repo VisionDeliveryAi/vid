@@ -4,6 +4,7 @@
 # still clears them. Where hooks/ is beside checks/ and claude is on PATH, the panel's own tests of FB-3 D2 (hooks/face) are run by
 # the test kit and pass: the parts drawn with every stop done and the session running, the stop's words with it stopped, and a killed
 # call's parts gone. Env: CHECKS.
+# selftest-reads: the files hooks/face/register.test.tsx — the file it reads by name
 set -eu
 command -v python3 >/dev/null 2>&1 || { echo 'needs python3 to read the JSON'; exit 77; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"

@@ -85,7 +85,9 @@ The order:
    printed names a breach or a gap: correct the candidate, never a rule, and run it again. A `consumes:` pin of the
    `vid-ecosystem` block added since the last plan, naming a package, gets its row as the planner appends protection rows (ECOSYSTEM
    EC-11: one row asserting the installed release is at least the pin's, `| origin: plan pin <package>`), flagged `pin <package>` by
-   `planner.sh check` until it has one; the hub's lines (`hub-pending`, `eco-due`, `eco-index`, `eco-provides`, `eco-seam`) are kinds it
+   `planner.sh check` until it has one; a version a `provides:` line names later, with its `vid-contract` block, gets its provider
+   row the same way (one ROW testing every example of the block, `| origin: plan provides <id> v<n>`), flagged `provides <id> v<n>`
+   until it has one, and a version no longer provided retires its row; the hub's lines (`hub-pending`, `eco-due`, `eco-index`, `eco-provides`, `eco-seam`) are kinds it
    takes, like any trigger's. On exit 0, tell the owner in plain words what `.vid/pages/REPLAN-PAGE.html` shows ("The re-plan
    page", below), counts only, never a score. Say that nothing is recorded or posted, and that `/vid next implement-replan "<their words>"` applies it as shown,
    their words also their words past each warning and for each finding shown, the two readers' too. Then show the page ("The re-plan page", below).

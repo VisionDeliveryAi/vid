@@ -7,6 +7,7 @@
 # groups at the end of My to do and of Waiting, My to do not empty while an ask stands, Waiting likewise, and a list.json written
 # before (no such keys) read as none. Convicts on any of these. The panel's part is gated on the plugin's hooks/face/ beside
 # checks/ and on a claude on PATH (exit 77 once the list's part passed). Env: CHECKS.
+# selftest-reads: the files hooks/face/register.test.tsx — the file it reads by name
 set -eu
 command -v python3 >/dev/null 2>&1 || { echo 'needs python3 to read the JSON'; exit 77; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; HOME=$T/home; export HOME

@@ -9,6 +9,7 @@
 # GitHub-specific http.https://github.com.lowSpeedTime; no ssh command under core.sshCommand. (c) An ls-remote failing once with
 # 128: the take passes, two tries; failing with 2: one try, refused. (d) Every ls-remote and fetch of github.sh is a gn call, and
 # each DevAgent script sets all three. VID_NET_WAIT=0. Env: CHECKS.
+# selftest-reads: the files checks/github.sh, devagent/dev-manager/dm.sh, devagent/test-manager/run.sh, devagent/deployer/deploy.sh — the scripts it reads by name
 set -eu
 unset VID_CALLER CLAUDE_CODE_SESSION_ID GIT_HTTP_LOW_SPEED_LIMIT GIT_HTTP_LOW_SPEED_TIME GIT_SSH_COMMAND GIT_SSH 2>/dev/null || true
 T=$(mktemp -d); SP=''; trap '[ -z "$SP" ] || kill "$SP" 2>/dev/null || :; rm -rf "$T"' EXIT

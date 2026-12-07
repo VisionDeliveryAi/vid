@@ -14,6 +14,7 @@
 # yes, not with the proposal, or vid-design's list still says the apply; when vid-design's capability ledger lacks the
 # two results of the build (the canvas and the disk draw the same; two conversations pass a request and a reply by
 # messages). Env: CHECKS.
+# selftest-reads: the files skills/vid-replan/SKILL.md, skills/vid-design/SKILL.md, skills/vid-help/SKILL.md, README.md — the skill texts and the document it reads by name
 set -eu
 S="$CHECKS/../skills"; D="$S/vid-design/SKILL.md"; I="$S/vid-init/SKILL.md"; A="$S/vid-add/SKILL.md"; H="$S/vid-help/SKILL.md"
 M="$CHECKS/../README.md"; P="$S/vid-replan/SKILL.md"

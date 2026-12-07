@@ -8,6 +8,7 @@
 # before the sitting, and the modes list says so in each mode and no longer says
 # "one round each unless a lens is not dry"; unless §6 carries the round at materialisation, not run in ticket mode;
 # and unless vid-create-prd's findings record lists pass `strength`. Env: CHECKS.
+# selftest-reads: the files skills/vid-test-inventory/passes/counterexample-lens.md, skills/vid-test-inventory/SKILL.md, skills/vid-create-prd/SKILL.md — the skill texts and the document it reads by name
 set -eu
 S=$CHECKS/../skills
 [ -f "$S/vid-test-inventory/SKILL.md" ] || { echo 'needs skills/'; exit 77; }

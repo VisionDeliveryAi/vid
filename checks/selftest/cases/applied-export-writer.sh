@@ -4,6 +4,7 @@
 # load take the commit from applied before any mode check, and neither reads .vid/tw/applied itself (its log, applied.log, and
 # the refusal's words apart). On the ticket writer's toy in GitHub auto, with a .vid/tw/applied left naming an older commit, the
 # export holds HEAD's PRD.md, and neither the export nor a written ticket makes a record of the applied version. Env: CHECKS.
+# selftest-reads: the files checks/github.sh, checks/writer.sh — the scripts it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

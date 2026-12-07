@@ -11,6 +11,7 @@
 # the close's six conditions, each unmet then all met; the hold mid-stage, at the close, and continue's count; the summary refused three
 # ways, then the close's records and `stage: 2`; corrected since the close. Env: CHECKS.
 # selftest-limit: 1440 s — 364 to 472 s alone under load, past 900 s in the suite (FB-2 C1, the runner's rule, ×3)
+# selftest-reads: the files checks/close-candidate.sh, checks/round.sh — the scripts it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

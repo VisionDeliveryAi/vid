@@ -10,6 +10,7 @@
 # (on a ViD decision, covering consent) prints; a measurement item without
 # golden-set prints and the golden-set one does not; the features' pilot
 # counts sum to the size line's pilot demand count. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-094-good.md — the fixture it reads by name
 set -eu
 COURT="$CHECKS/prd.sh"; FIXTURES="$CHECKS/selftest/fixtures"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

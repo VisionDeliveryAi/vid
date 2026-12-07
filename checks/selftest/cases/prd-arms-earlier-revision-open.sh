@@ -4,6 +4,7 @@
 # wording word for word and adds a third arm. `checks/prd.sh --arms` lists the first revision's entry once, its `now:`
 # the item's fail-if as it stands today (the second revision's, the effective row), and the second revision adds none.
 # Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 fail() { echo "prd-arms-earlier-revision-open: $*" >&2; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

@@ -5,6 +5,7 @@
 # For each, the page shows check's refusal (a hard break) and no line to authorize it; the owner's words at its head are refused,
 # nothing merged, nothing posted, no `accepted` line. Develop's accept fetches into .vid/hub.git, never into the owner's clone. The
 # real check and impact run. Env: CHECKS.
+# selftest-reads: the files checks/ecosystem.sh — the script it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 HOME=$T; export HOME

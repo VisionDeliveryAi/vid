@@ -8,6 +8,7 @@
 # `review: whole, round 1, 0 findings, see <heading>` and no findings block commits (block 6c reads this phase's forms);
 # the same append saying 2 findings over 1 row is refused. A fence opened by four backticks is closed only by a line
 # of at least four: a review: line inside it is not read, and a count mismatch after it is still refused. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 unset GIT_INDEX_FILE GIT_DIR
 fail() { echo "review-line-count-mismatch-refused: $*" >&2; exit 1; }

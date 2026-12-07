@@ -4,6 +4,7 @@
 # own lines; with a line that calls for work it returns at once, and within a tick of one that comes; at a vid-silent line too, once while it stands; a read that fails is tried again, and
 # the last one failing is its failure; with no repo: in the note it is refused at once. next without it reads once and prints its lines as before.
 # Its time is 540 seconds and its tick 60, and vid-devagent's conversation waits by it alone. Skips where devagent/ or skills/ is absent. Env: CHECKS.
+# selftest-reads: the files devagent/dev-manager/dm.sh, skills/vid-devagent/SKILL.md — the skill text and the script it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] && [ -d "$CHECKS/../skills" ] || { echo 'needs devagent/ and skills/'; exit 77; }
 DM=$(cd "$CHECKS/.." && pwd -P)/devagent/dev-manager/dm.sh; SK=$CHECKS/../skills/vid-devagent/SKILL.md

@@ -4,6 +4,7 @@
 # later append whose fail-if has an arm equal to the old one, white space aside, closes it: `checks/prd.sh --arms` is
 # silent. A later arm that only contains the old words ("mail to it bounces and stays unread") does not close it, and a
 # file with no amendment is silent. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 fail() { echo "prd-arms-closed-by-later-append: $*" >&2; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

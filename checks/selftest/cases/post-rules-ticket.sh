@@ -7,7 +7,8 @@
 # under the epic's Tasks after its last checkbox line, every other line of the epic's body as it was, `listed <n> parent=<epic>`
 # logged. An amendment is never checked: under a title rule S02's title does not match, S02 is amended. With issue-parent: the same
 # epic, S04 is linked once (no failed link said). With a parent-list heading the epic lacks, S05 stands, one line saying it is not
-# listed, `unlisted` logged. post-rules.sh list leaves a section naming the number already alone (exit 3), and ends a section at an indented heading too. Convicts: no record and
+# listed, `unlisted` logged. post-rules.sh list leaves a section naming the number already alone (exit 3), and ends a section at an indented heading too, but not at a line
+# starting "#" and a number or a letter, at any indent, which it reads for the number. Convicts: no record and
 # a changed call; a breach posted or unnamed; a label, the parent or the list missing; another line of the epic changed; an
 # amendment checked; a heading not found silent or undoing the ticket. Env: CHECKS.
 set -eu
@@ -77,4 +78,9 @@ RC=0; sh "$CHECKS/post-rules.sh" list "$FAKEGH/issues/$FM_P/body" Tasks "$N3" > 
 # an indented heading ends the section as a heading at column one does
 printf '## Tasks\n- [ ] #1\n\n  ## Notes\n- [ ] #9\n' > "$T/ib"; printf '## Tasks\n- [ ] #1\n- [ ] #5\n\n  ## Notes\n- [ ] #9\n' > "$T/eib"
 sh "$CHECKS/post-rules.sh" list "$T/ib" Tasks 5 > "$T/out" 2>&1 && cmp -s "$T/eib" "$T/out" || fail 'the line lands past an indented heading, outside its section'
+# a line starting "#" and a number or a letter, at any indent, is no heading: the section goes on past it
+printf '## Tasks\n- [ ] #1\n  #12 note\n#later is blocked\n- [ ] #5\n\n## Notes\n- [ ] #9\n' > "$T/nb"
+RC=0; sh "$CHECKS/post-rules.sh" list "$T/nb" Tasks 5 > "$T/out" 2>&1 || RC=$?; [ "$RC" = 3 ] && [ ! -s "$T/out" ] || fail "#5, named after a \"#12 note\" line, is listed again ($RC)"
+printf '## Tasks\n- [ ] #1\n  #12 note\n#later is blocked\n- [ ] #5\n- [ ] #7\n\n## Notes\n- [ ] #9\n' > "$T/enb"
+sh "$CHECKS/post-rules.sh" list "$T/nb" Tasks 7 > "$T/out" 2>&1 && cmp -s "$T/enb" "$T/out" || fail 'the line does not land after the last checkbox past a "#12 note" line'
 exit 0

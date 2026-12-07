@@ -7,6 +7,7 @@
 # unless design/ and a second Stop give stop 8; and unless in a folder with no standing it writes nothing and exits 0.
 # Gated on the plugin's hooks/.
 # Env: CHECKS.
+# selftest-reads: the files hooks/hooks.json — the file it reads by name
 set -eu
 H=$CHECKS/../hooks
 [ -f "$H/face-standing.sh" ] || { echo 'needs the plugin'"'"'s hooks/face-standing.sh'; exit 77; }

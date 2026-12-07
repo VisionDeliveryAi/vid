@@ -6,6 +6,7 @@
 # sorted file in a plain run and in a fault run, a head run's setup-errors tally, and a fault run's new attempt folder; the stub
 # names each rename it refused, so a rename it never met fails the case. A start whose rename is refused every time is not run and
 # pushes nothing. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the files devagent/test-manager/run.sh — the script it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 R=$CHECKS/../devagent/test-manager/run.sh

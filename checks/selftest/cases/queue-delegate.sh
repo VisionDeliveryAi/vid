@@ -5,6 +5,7 @@
 # the delegated answers, marked as given under the owner's delegation; the owner's own answer (no --by) records owner and is not
 # listed; an answerer that is none of owner, RM and delegate is refused; the production yes is refused to the delegate, nothing
 # recorded; the delegation path passes --by delegate (vid-answer's, since GM-4 K6). Env: CHECKS.
+# selftest-reads: the files skills/vid-answer/SKILL.md — the skill text it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

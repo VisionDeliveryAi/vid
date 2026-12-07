@@ -6,6 +6,7 @@
 # checks/test.sh wait` — and allows: the same loop with run_in_background true, the same loop from the run
 # manager (no agent_type) and from another agent type (vid:grader), `sleep 120`, `sleep 200`, a plain `git
 # commit`, a `for` loop, and the waits hook is registered on Bash in hooks.json. Env: CHECKS.
+# selftest-reads: the files hooks/hooks.json — the file it reads by name
 set -eu
 H="$CHECKS/../hooks/waits.sh"
 [ -f "$H" ] || { echo 'needs hooks/waits.sh'; exit 77; }

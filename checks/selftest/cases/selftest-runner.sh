@@ -8,6 +8,7 @@
 # with setsid and perl hidden from the PATH the suite still runs and says so once; a runner interrupted as a terminal
 # interrupts it leaves no case group behind; a case's own `# selftest-limit: <n> s` line replaces the default for it alone;
 # round-step, stage-walk and tw-change each name theirs, at least 1440, 1440 and 1140 s (FB-2 C1). Env: CHECKS.
+# selftest-reads: the files checks/selftest/cases/round-step.sh, checks/selftest/cases/stage-walk.sh, checks/selftest/cases/tw-change.sh — the cases it reads by name
 set -eu
 T=$(mktemp -d)
 # the cleanup stops a planted child only while its pid is still that child, a `sleep`: a pid is never killed by number alone

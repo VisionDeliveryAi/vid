@@ -4,6 +4,7 @@
 # On GitHub manual's toy and the fake gh: a team question listed as a Q line, then edited by the team; the owner's direct answer, in
 # that order, is refused, nothing posted or recorded, the lock freed after. The skill's command names the read before the answer.
 # Env: CHECKS.
+# selftest-reads: the files skills/vid-answer/SKILL.md — the skill text it reads by name
 set -eu
 unset VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

@@ -3,6 +3,7 @@
 # step. On TW's toy and the fake gh, ViD's round waits with nothing new; devagent/dev-manager/dm.sh loops on the same code repository with
 # nothing open until its time limit, and pushes its stopped report; ViD's next wait ends `new`, and its step raises
 # `flag devagent-stopped stopped-1: <the stop's own words>`, the words dm.sh wrote in its report. Skips where devagent/ is absent. Env: CHECKS.
+# selftest-reads: the files devagent/dev-manager/dm.sh — the script it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true

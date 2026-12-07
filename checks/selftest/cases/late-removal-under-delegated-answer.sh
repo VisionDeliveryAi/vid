@@ -10,6 +10,7 @@
 # restated `human` by an AMENDED row without the field (the owner's
 # confirmation) passes and lists nothing. Consolidation keeps the field on
 # the answer's row. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 COURT="$CHECKS/prd.sh"; FIXTURES="$CHECKS/selftest/fixtures"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

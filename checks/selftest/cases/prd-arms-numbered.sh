@@ -9,6 +9,7 @@
 # lost between two versions. Under 0.9.8.1 the same unnumbered fail-if acquits and inventory.sh counts as before. The
 # text parts (vid-create-prd's paragraph, the wording lens, the template's grammar) are skipped where skills/ is absent
 # (a project). Env: CHECKS.
+# selftest-reads: the files templates/PRD.md, skills/vid-create-prd/SKILL.md, skills/vid-create-prd/passes/wording-lens.md, checks/selftest/fixtures/prd-094-good.md — the skill text, the fixture and the documents it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 cd "$T"

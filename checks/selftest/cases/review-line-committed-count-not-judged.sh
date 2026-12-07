@@ -4,6 +4,7 @@
 # (checks/prd.sh) outside any repository, as a ratified PRD adopted into a new project is read; in a scratch
 # repository with the real hooks, where that section is committed, a later append with its own review line commits.
 # The court does read that section: the same line in this phase's form (`round 1`) is refused. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 unset GIT_INDEX_FILE GIT_DIR
 fail() { echo "review-line-committed-count-not-judged: $*" >&2; exit 1; }

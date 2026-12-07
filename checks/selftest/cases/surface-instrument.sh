@@ -13,6 +13,7 @@
 # citing the instrument at a stamp, and refuses an appended row the
 # instrument's table does not yet name (3.4's rhythm: the pass regenerates
 # the file first). Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/surface-instrument/reference/surfaces.sh — the fixture it reads by name
 set -eu
 FIX="$CHECKS/selftest/fixtures/surface-instrument"
 [ -d "$FIX" ] || { echo 'surface-instrument: fixture missing' >&2; exit 1; }

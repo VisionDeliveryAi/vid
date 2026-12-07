@@ -33,7 +33,10 @@
 #       row, any kind, carries `origin: incorporation <YYYY-MM-DD> D-NNN` naming a new decision line (a rule row then
 #       names its requirement ids, `… D-NNN REQ-NNN`; a ROW nothing more), or, develop's pin row (EC-11.2), a ROW
 #       `origin: plan pin <package>` for a package the working tree's vid-ecosystem block pins, its text naming the
-#       package and its lowest release; each new decision line
+#       package and its lowest release (a pin naming no package has none); or develop's provider row (CONTRACTS-1 E.4), a
+#       new or changed ROW `origin: plan provides <id> v<n>` for a version a provides: line of the working tree's block names,
+#       its example ids (the EX-<n> tokens between `Each example ` and ` of contract`) the vid-contract block's, the only
+#       ROW of that origin in the working tree's INVENTORY.md; each new decision line
 #       is named by a new row's origin, of any kind, or by a `left:` line. --text, the first part in develop and GitHub manual: the
 #       spec text alone, so INVENTORY.md is as <commit> holds it and the rows' rules wait for the rows. Prints `map: <c>
 #       changes, <l> left, <o> open`; refused, it prints each difference on a line of its own.
@@ -227,9 +230,22 @@ cmd_check() {
         for (i = 3; i <= n; i++) { x = tr(f[i]); if (x ~ /^origin:/) og = x }
         print st, id, (id ~ /^ROW-/ ? tr(f[7]) : ""), og, (id ~ /^ROW-/ ? tr(f[6]) : "") }' > "$T/rows"
     # EC-11.2: the packages the working tree's vid-ecosystem block pins, `<package><TAB><lowest release>` a line
-    { [ -f ARCHITECTURE.md ] && sh "$HERE/ecosystem.sh" parse block ARCHITECTURE.md 2>/dev/null || :; } | awk -F'\t' -v OFS='\t' '$1 == "consumes" { print $4, $5 }' > "$T/pins"
-    awk -F'\t' -v OFS='\t' -v ND="$T/newd" -v PF="$T/pins" '
-      BEGIN { while ((getline l < ND) > 0) N[l] = 1; while ((getline l < PF) > 0) { split(l, q, "\t"); P[q[1]] = q[2] } }
+    # (a pin naming no package, `-`, has no pin row); the provided versions and their blocks' example ids, and the working
+    # tree's count of provider rows by version, for the provider row
+    { [ -f ARCHITECTURE.md ] && sh "$HERE/ecosystem.sh" parse block ARCHITECTURE.md 2>/dev/null || :; } > "$T/eblk"
+    awk -F'\t' -v OFS='\t' '$1 == "consumes" && $4 != "-" { print $4, $5 }' "$T/eblk" > "$T/pins"
+    # (only the ROW rows of the vid-inventory block, each counted by any field that is its origin, as the rows above are read:
+    # a proved-red: field may follow it)
+    { [ -f INVENTORY.md ] && cat INVENTORY.md || :; } | awk -F'|' '/^```vid-inventory/ { inb = 1; next } inb && /^```$/ { inb = 0; next }
+      !inb { next } { x = $1; gsub(/^[ \t]+|[ \t]+$/, "", x); if (x !~ /^ROW-[0-9]+$/) next }
+      { for (i = 2; i <= NF; i++) { x = $i; gsub(/^[ \t]+|[ \t]+$/, "", x)
+        if (x ~ /^origin: plan provides [^ \t]+[ \t]+v[1-9][0-9]*$/) { sub(/^origin: plan provides[ \t]*/, "", x); gsub(/[ \t]+/, " ", x); print x } } }' > "$T/provn"
+    awk -F'\t' -v OFS='\t' -v ND="$T/newd" -v PF="$T/pins" -v EB="$T/eblk" -v PN="$T/provn" '
+      BEGIN { while ((getline l < ND) > 0) N[l] = 1; while ((getline l < PF) > 0) { split(l, q, "\t"); P[q[1]] = q[2] }
+        while ((getline l < EB) > 0) { split(l, q, "\t"); if (q[1] == "provides") PV[q[2] " " q[3]] = 1; if (q[1] == "vc-example") EX[q[2] " " q[3]] = EX[q[2] " " q[3]] " " q[4] }
+        while ((getline l < PN) > 0) CN[l]++ }
+      function sorted(s,   n, a, i, j, t, o) { n = split(s, a, " "); for (i = 2; i <= n; i++) { t = a[i]; for (j = i - 1; j >= 1 && a[j] > t; j--) a[j + 1] = a[j]; a[j + 1] = t }
+        o = ""; for (i = 1; i <= n; i++) o = o (i > 1 ? " " : "") a[i]; return o }
       function did(src, id,   m, a, k, dd, rq) { m = split(src, a, /[ ,]+/); dd = ""; rq = 0
         for (k = 1; k <= m; k++) { if (a[k] ~ /^D-[0-9]+$/) dd = dd " " a[k]; else if (a[k] ~ /^[A-Z]+-[0-9]+$/) rq++ }
         if (dd != "") { print "bad", id " derives from a decision id (" substr(dd, 2) "): a row derives from requirements"; return -1 }
@@ -237,6 +253,16 @@ cmd_check() {
       { st = $1; id = $2; og = $4; inc = (og ~ /^origin: incorporation [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] D-[0-9]+( |$)/)
         tail = ""; d = ""; if (inc) { n = split(og, t, /[ ,]+/); d = t[4]; for (k = 5; k <= n; k++) tail = tail " " t[k]; tail = substr(tail, 2) }
         else if (og != "") { tail = og; sub(/^origin:[ \t]*/, "", tail) }
+        if (og ~ /^origin: plan provides [^ \t]+ v[1-9][0-9]*$/) { v = og; sub(/^origin: plan provides /, "", v)
+          if (id !~ /^ROW-/) { print "bad", id ": origin: plan provides is a ROW'"'"'s, testing a provided version'"'"'s contract examples"; next }
+          if (!(v in PV)) { print "bad", id "'"'"'s origin names " v ", which no provides: line of ARCHITECTURE.md'"'"'s vid-ecosystem block names"; next }
+          tx = $5; ix = index(tx, "Each example "); ids = ""
+          if (ix) { tx = substr(tx, ix + 13); jx = index(tx, " of contract"); tx = (jx ? substr(tx, 1, jx - 1) : ""); nx = split(tx, ax, /[ ,]+/)
+            for (kx = 1; kx <= nx; kx++) if (ax[kx] ~ /^EX-[0-9]+$/) ids = ids " " ax[kx] }
+          if (sorted(ids) != sorted(EX[v])) { print "bad", id " (origin: plan provides " v ") names the examples" ids ", not the vid-contract block'"'"'s" EX[v]; next }
+          if (CN[v] > 1) { print "bad", id ": " v " already has a provider row in INVENTORY.md (origin: plan provides " v ")"; next }
+          if (did($3, id) == 0) print "bad", id " derives from no requirement id"
+          next }
         if (st == "changed") { did((id ~ /^ROW-/) ? $3 : tail, id); next }
         if (og ~ /^origin: plan pin [^ \t]+$/) { pk = og; sub(/^origin: plan pin /, "", pk)
           if (id !~ /^ROW-/) { print "bad", id ": origin: plan pin is a ROW'"'"'s, asserting a pinned package'"'"'s installed release (EC-11)"; next }

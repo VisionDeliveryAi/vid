@@ -8,6 +8,7 @@
 # fakes (where the dev side is beside checks/; checks/ alone runs on a stub dm.sh holding MODEL0 and skips that part). Nothing outside
 # .vid/ changes and no folder is made. check flags github-mode before the first ratify, not after. vid-run's read-access line is
 # conditioned on the GitHub mode, its start paragraph names the call. Env: CHECKS.
+# selftest-reads: the files skills/vid-connect/SKILL.md — the skill text it reads by name
 set -eu
 T=$(cd "$(mktemp -d)" && pwd -P); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/tw-toy.sh"

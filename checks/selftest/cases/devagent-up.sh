@@ -5,6 +5,7 @@
 # said, not counted. up refuses on a miss, starts nothing; else starts dm.sh loop on the note, detached in its own process group, and returns at once, its pid and
 # start stamp in dm-loop.pid; a second up is refused, naming the pid. down writes dm-stop and waits for that pid alone: the loop ends, another process is left.
 # up after down clears the stop file and leaves a loop running. dm.sh sets no environment cap of the machine's. Skips where devagent/ is absent. Env: CHECKS.
+# selftest-reads: the files devagent/dev-manager/dm.sh — the script it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 RT=$(cd "$CHECKS/.." && pwd -P); DM=$RT/devagent/dev-manager/dm.sh

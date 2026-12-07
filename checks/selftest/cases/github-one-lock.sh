@@ -5,6 +5,7 @@
 # session's own lock, /vid next's call is not refused for the lock. The lock lives by one rule in both modes: in state-repo:, and
 # with no state-repo: in the spec repository, in GitHub auto and GitHub manual alike, each take and free seen in the fake gh's lock
 # log (K12); github.sh writes that rule once (no stsole). Env: CHECKS.
+# selftest-reads: the files checks/github.sh — the script it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

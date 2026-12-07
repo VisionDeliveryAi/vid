@@ -5,6 +5,7 @@
 # tw-hand's own actions run (its amend, withdraw, close, tell, fix, reached and write each through tw-act), with the round's own
 # refusal kept (tw-act's exit 4, the write refused, is the round's `refuse`). tw-act's write of a fix or reached ticket prints its
 # step's publish warnings, as tw-hand's did. Env: CHECKS.
+# selftest-reads: the files checks/round.sh, checks/github.sh — the scripts it reads by name
 set -eu
 fail() { echo "round-due-one-path: $*" >&2; exit 1; }
 RS=$CHECKS/round.sh; GS=$CHECKS/github.sh

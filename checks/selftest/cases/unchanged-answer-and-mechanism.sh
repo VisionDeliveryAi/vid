@@ -3,6 +3,7 @@
 # PRD fixture with one answer appended, the court (checks/prd.sh, join 8) accepts `unchanged: A-001, MECH-01` and
 # `unchanged: REQ-001, A-002, MECH-02` (all exist), and refuses `unchanged: A-777` and `unchanged: MECH-99`, naming
 # the id. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 fail() { echo "unchanged-answer-and-mechanism: $*" >&2; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

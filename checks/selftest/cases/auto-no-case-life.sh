@@ -5,6 +5,7 @@
 # passes again owes no second break; one that could not run, or failed, after its break was proven, then had no case, owes its break at
 # its next head that passes. A rule row with neither a case nor its covers: line keeps the words and the count of its covers: line. Each
 # scene is told; the case fails if any does. Env: CHECKS.
+# selftest-reads: the files devagent/agents/dev-manager.md — the document it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; HOME=$T/home; export HOME; mkdir -p "$HOME"; BAD=''
 . "$CHECKS/selftest/fixtures/tickets.sh"

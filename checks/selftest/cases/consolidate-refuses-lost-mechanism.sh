@@ -11,6 +11,7 @@
 # compared: a mechanism whose text holds a tab, changed only after the tab, is
 # a gap under --before and makes the script's own check refuse, naming it
 # changed. Env: CHECKS.
+# selftest-reads: the files checks/prd-consolidate.sh, checks/selftest/fixtures/prd-known-good.md — the script and the fixture it reads by name
 set -eu
 COURT="$CHECKS/prd.sh"; FIXTURES="$CHECKS/selftest/fixtures"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

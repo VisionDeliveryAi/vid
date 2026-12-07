@@ -3,6 +3,7 @@
 # today (UTC): refused before anything is written, the line naming today and saying to leave --date out; today's date and an earlier
 # one are taken, whatever the machine's own time zone. And, where the skills are, the one line that a date is read from a command,
 # never from the conversation, in vid-connect and in the project's CLAUDE.md template. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-094-good.md, skills/vid-connect/SKILL.md, templates/CLAUDE.project.md — the skill text, the fixture and the document it reads by name
 set -eu
 fail() { echo "date-future: $*" >&2; cat out.txt >&2 2>/dev/null; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; HOME=$T/home; export HOME; mkdir -p "$HOME"; cd "$T"

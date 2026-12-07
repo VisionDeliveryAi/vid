@@ -7,6 +7,7 @@
 # already on the machine for ViD's walk, which ViD never installs. The README, devagent/README.md and vid-devagent each name both ways, by
 # the job note's `agents: conversation` and `agents: command`, and the README's vid-devagent entry says what closing the conversation does in
 # each. Needs skills/, README.md and devagent/. Env: CHECKS.
+# selftest-reads: the files skills/vid-deploy/SKILL.md, README.md, devagent/README.md, skills/vid-devagent/SKILL.md — the skill texts and the documents it reads by name
 set -eu
 R=$CHECKS/..; [ -f "$R/skills/vid-deploy/SKILL.md" ] && [ -f "$R/README.md" ] && [ -f "$R/devagent/README.md" ] || { echo 'needs skills/, README.md and devagent/'; exit 77; }
 fail() { echo "devagent-words: $*" >&2; exit 1; }

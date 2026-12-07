@@ -9,6 +9,7 @@
 # minutes by default; a signal to it leaves the loop alive; a planted stop file shows at once with its words; with the loop gone it says so;
 # it leaves the work folder byte-identical; a second up while the loop runs is refused. What the skill has said is text in the
 # chat before the next command, its user seeing no command's output. Skips where devagent/ is absent. Env: CHECKS.
+# selftest-reads: the files devagent/dev-manager/dm.sh, skills/vid-devagent/SKILL.md — the skill text and the script it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 R=$(cd "$CHECKS/.." && pwd -P); DM=$R/devagent/dev-manager/dm.sh; S=$R/skills/vid-devagent/SKILL.md

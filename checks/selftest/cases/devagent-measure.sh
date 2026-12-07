@@ -3,6 +3,7 @@
 # manager's sends a head report with more cases than measured: to a setup pass: each says it is no trigger. A run killed for memory (exit 137) and a run
 # lost to the host's process limit still send it to step 3, with environments: 1 first, in both, and setup.md's own triggers name the process limit and
 # never the cases' growth. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the files devagent/test-manager/setup.md, devagent/test-manager/run.sh — the script and the document it reads by name
 set -eu
 R=$CHECKS/..; [ -d "$R/devagent" ] || { echo 'needs devagent/'; exit 77; }
 fail() { echo "devagent-measure: $*" >&2; exit 1; }

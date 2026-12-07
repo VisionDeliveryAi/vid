@@ -7,6 +7,7 @@
 # read of another account; a collaborator call but a read or -X PUT, or on another repository; the share's calls outside a share
 # subcommand, and any other gh api path inside one; any argument but the share's exact forms (--method, an attached -X, a field
 # but the invitation's permission=pull, --paginate but on the invitations). Each refusal calls no gh. The share's own calls pass. Env: CHECKS.
+# selftest-reads: the files checks/github.sh — the script it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "share-allow: $*" >&2; exit 1; }

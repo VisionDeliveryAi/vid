@@ -5,6 +5,7 @@
 # Its hand-back list has a line for a setup return's questions; the roles that ask gain TM and AN. setup.md no longer tells the setup pass to ask
 # whoever runs the dev side: it puts what looking could not settle in its return, a line each with its default. Skips where devagent/ is absent
 # (a project's layout). Env: CHECKS.
+# selftest-reads: the files devagent/agents/dev-manager.md, devagent/test-manager/setup.md — the documents it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 R=$(cd "$CHECKS/.." && pwd -P); DM=$R/devagent/agents/dev-manager.md; SU=$R/devagent/test-manager/setup.md

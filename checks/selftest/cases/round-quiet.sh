@@ -4,6 +4,7 @@
 # `vid: claimed` comment clears it and, a sign alone, not for good; it is raised again once that is old, with or without the ticket's label, and
 # clears at a pull request of the ticket. ViD's own spec pull request, merged by the owner, is no sign. An issue of no ask of ViD's, reported to and never claimed, raises nothing. vid-run's table tells the
 # owner in one line. Env: CHECKS.
+# selftest-reads: the files skills/vid-run/SKILL.md — the skill text it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

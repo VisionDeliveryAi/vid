@@ -8,6 +8,7 @@
 # naming A-007, and accepts it with `Owner: A-007 "<words>"`; and the answer
 # is not one to mark delegated: `metrics.sh delegated --answer A-007` is
 # refused, naming REQ-012. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 COURT="$CHECKS/prd.sh"; FIXTURES="$CHECKS/selftest/fixtures"; HOOK="$CHECKS/hooks/commit-msg"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

@@ -9,6 +9,7 @@
 # convicting file under `grammar: 0.9.4` acquits; the real pre-commit hook
 # refuses a staged grammar line lowered from 0.9.5 to 0.9.4 and accepts a
 # raise; and `--pause` prints each sentence beside its statement. Env: CHECKS.
+# selftest-reads: the files checks/selftest/fixtures/prd-094-good.md — the fixture it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 cd "$T"

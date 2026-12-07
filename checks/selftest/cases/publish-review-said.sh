@@ -4,6 +4,7 @@
 # closed once the pull request is open no more; a view that fails is said so, and the queue forgets as before. GitHub auto, the ticket
 # writer's toy: round.sh step says `publish #<n> <words>` once a change, a wait ends on it, the backlog holds it, and the call has no
 # context line of it. Env: CHECKS.
+# selftest-reads: the files skills/vid-run/SKILL.md, skills/vid-triggers/SKILL.md — the skill texts it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 R=$(mktemp -d); trap 'rm -rf "$R"' EXIT

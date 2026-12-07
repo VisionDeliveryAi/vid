@@ -4,6 +4,7 @@
 # the `no-auto sub-issues`, `no-auto pending` and `no-auto to-place` lines, is said as mode.sh prints it, the mode left as it is;
 # the ratification in GitHub auto needs the owner's own words (`--words`); the take-stock runs in both modes (`re-taken`); and the
 # flags the switch to manual alone takes are not passed to auto. Reads skills/: skipped in a project's layout. Env: CHECKS.
+# selftest-reads: the files skills/vid-mode/SKILL.md — the skill text it reads by name
 set -eu
 S=$CHECKS/../skills; [ -d "$S/vid-mode" ] || { echo 'mode-skill-text: no skills/ beside checks/ (a project layout)'; exit 77; }
 fail() { echo "mode-skill-text: $*" >&2; exit 1; }

@@ -6,6 +6,7 @@
 # probe; vid-watch-act names the four actions and their forms, T1 to T5, the routes R-O, R-A and R-D, and Decide only on an open
 # ticket of the engineer's own DevAgent; vid-help lists the three as the engineers' commands. Reads skills/: skipped in a project's
 # layout. Env: CHECKS.
+# selftest-reads: the files skills/vid-help/SKILL.md, skills/vid-watch/SKILL.md, skills/vid-watch-trace/SKILL.md, skills/vid-watch-act/SKILL.md — the skill texts it reads by name
 set -eu
 S=$CHECKS/../skills; [ -d "$S/vid-help" ] || { echo 'watch-texts: no skills/ beside checks/ (a project layout)'; exit 77; }
 fail() { echo "watch-texts: $*" >&2; exit 1; }

@@ -4,6 +4,7 @@
 # full commit>`, listed by the call, answered once with the full commit, and owed no more. One of 6 characters is no ask. One
 # no commit of .vid/code begins with, or more than one, is said to the owner at each call, `undecided #<n> <it> — …`, decided by nothing and answered by nothing; a full one the copy
 # lacks is answered `not on main`, as before. `engines:` is read by spaces or commas. Env: CHECKS.
+# selftest-reads: the files checks/lib.sh, checks/round.sh, checks/next.sh — the scripts it reads by name
 set -eu
 unset VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

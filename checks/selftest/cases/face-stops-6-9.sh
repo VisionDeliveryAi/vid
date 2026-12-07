@@ -8,7 +8,9 @@
 # session writes carries its value (`value |`), and a choice under an alone item is kept; and unless stages-own
 # takes one item at a writing; and unless, with stages-own on disk, a write of design-lines writes nothing. Convicts too
 # while a sitting asking who makes the design (design-who) is still taken: the design conversation draws, and no
-# one is asked. Env: CHECKS.
+# one is asked, and while a section rule the header of face.sh lists is carried by no section of its table, or its parser
+# takes a rule the header does not list, or the reverse. Env: CHECKS.
+# selftest-reads: the files checks/face.sh — the script it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"
 fail() { echo "face-stops-6-9: $*" >&2; exit 1; }
@@ -89,4 +91,15 @@ fc_run write design-who W2; [ "$RC" != 0 ] || fail 'a sitting asking who makes t
 # a gap, a line or an entry of "Look here first" with neither a recommendation nor recommend | none
 printf 'section lines\nitem L1 | Spacing\n' > N
 fc_run write design-lines N; [ "$RC" != 0 ] || fail 'a disagreement with no recommendation and no "recommend | none" was taken'
+# every section rule face.sh's header lists is carried by at least one section of its table, and the rules its parser
+# takes (its `fk == "<name>"` branches) are exactly those its header lists
+awk -F'\t' '/A section may carry an eighth column/ { h = 1; next } /^# An act/ { h = 0 }
+  h && /^#   [a-z]/ { split($0, w, " "); k = w[2]; sub(/=.*/, "", k); R[k] = 1; n++ }
+  $1 == "section" && NF >= 8 { m = split($8, x, ";"); for (i = 1; i <= m; i++) { k = x[i]; sub(/=.*/, "", k); C[k] = 1 } }
+  { t = $0; while (match(t, /fk == "[a-z]+"/)) { k = substr(t, RSTART + 7, RLENGTH - 8); P[k] = 1; np++; t = substr(t, RSTART + RLENGTH) } }
+  END { if (!n) print "(no rule found in the header)"; if (!np) print "(no rule found in the parser)"
+    for (k in R) if (!(k in C)) print "carried by no section: " k
+    for (k in R) if (!(k in P)) print "listed, not parsed: " k
+    for (k in P) if (!(k in R)) print "parsed, not listed: " k }' "$CHECKS/face.sh" > unused
+[ ! -s unused ] || fail "a section rule of face.sh: $(paste -sd ';' unused)"
 exit 0

@@ -1,17 +1,21 @@
 # Purpose: selftest fixture — ECOSYSTEM's made-up hub and systems (docs/specs/ECOSYSTEM.md §15, made-up data only). Sourced (Env:
 # CHECKS, T). Two systems and the hub, all local, nothing reaching the network:
-#   Orders ($T/orders): a ViD project providing `I-07 v1` (its block `provides: I-07 v1 — REQ-101 REQ-102`), PRD.md holding those
-#     rows; $ECO_ORDERS its commit, the interface's defined-at.
+#   Orders ($T/orders): a ViD project providing `I-07 v1` (its block `provides: I-07 v1 — REQ-101 REQ-102`, and its vid-contract
+#     block for I-07 v1: operation place-order, message order-placed, examples EX-1 and EX-2), PRD.md holding those rows;
+#     $ECO_ORDERS its commit, the interface's defined-at.
 #   The hub, acme-eco/hub ($ECO_HUB): a bare repository at $FAKEGH/repos/acme-eco%hub/remote.git ($ECO_BARE), served by the fake gh
 #     as a repository it made (its pushes in the write log). Its main: ECOSYSTEM.md (two person lines), interfaces/I-07/interface.md
-#     (provider orders, `v1 | published 2026-10-01`, defined-at $ECO_ORDERS, REQ-101 and REQ-102 verbatim), systems/orders/system.md
+#     (provider orders, `v1 | published 2026-10-01`, defined-at $ECO_ORDERS, REQ-101 and REQ-102 verbatim, then Orders' vid-contract
+#     block copied verbatim under v1), systems/orders/system.md
 #     (gate G-1, open, due 2026-12-15), outside/billing.md (steward core, one notice), decisions/E-001.md, then
 #     systems/orders/index.md and systems/shop/index.md as `ecosystem.sh index` generates them. $ECO_C1 is the first main (the
 #     commit Shop's links cite), $ECO_MAIN the main after the indexes.
 #   Shop ($T/shop, the folder the case is left in): a ViD project in develop (RUN-STATE with no mode: line, a plan of S01 in stage 1
 #     and S02 in stage 2), ARCHITECTURE.md's block consuming `I-07 v1 >= orders-client 1.2.0 via SEAM-001` and the outside billing
-#     store via SEAM-002, INVENTORY.md with SEAM-001's row naming `I-07 v1` and SEAM-002's naming outside/billing, STAGES.md with
-#     `outside: STAGE-1 needs I-07 v1 published — …` and `outside: STAGE-2 needs gate orders/G-1 met — …`.
+#     store via SEAM-002, then its copy of I-07 v1's vid-contract block (the hub's at $ECO_C1, the commit its pin cites),
+#     INVENTORY.md with SEAM-001's row naming `I-07 v1` (`peer: orders`) and SEAM-002's naming outside/billing (`peer: outside`),
+#     STAGES.md with `outside: STAGE-1 needs I-07 v1 published — …` and `outside: STAGE-2 needs gate orders/G-1 met — …`.
+#   $ECO_CONTRACT: the file holding Orders' vid-contract block, fences included.
 # Functions (each a hub change as GitHub keeps it, by plumbing on the bare repository, so nothing is logged as pushed):
 #   eco_world                     the whole scene above, the fake gh (tickets.sh's gh_fake) first on PATH
 #   eco_hub_merge <message> <path> <file|-> …   a change merged into the hub's main: a commit on main's tip changing each path to
@@ -74,7 +78,20 @@ REQ-101 | functional | T1 | another system places an order through I-07 | fail-i
 REQ-102 | functional | T1 | another system reads an order's state through I-07 | fail-if: a read state differs from the kept one | serves: ordering | phase: pilot | feature: FEAT-01
 ```
 EOF
-  printf '# Orders — ARCHITECTURE\n\n```vid-ecosystem\necosystem: acme-eco/hub\nsystem: orders\nprovides: I-07 v1 — REQ-101 REQ-102\n```\n' > ARCHITECTURE.md
+  ECO_CONTRACT=$T/eco-contract.md; cat > "$ECO_CONTRACT" <<'EOF'
+```vid-contract
+interface: I-07 v1
+operation place-order — places an order and returns its number
+  in: the buyer and the items; out: the order's number
+message order-placed — sent when an order is kept
+  fields: the order's number and the time it was kept
+example EX-1 | place-order
+  in: buyer B-1, one item SKU-9; out: order number N-1
+example EX-2 | order-placed
+  after EX-1: number N-1 and the time it was kept
+```
+EOF
+  { printf '# Orders — ARCHITECTURE\n\n```vid-ecosystem\necosystem: acme-eco/hub\nsystem: orders\nprovides: I-07 v1 — REQ-101 REQ-102\n```\n\n'; cat "$ECO_CONTRACT"; } > ARCHITECTURE.md
   eco_g add -A && eco_g commit -qm 'Orders: the spec' || return 1; ECO_ORDERS=$(git rev-parse HEAD); }
 eco_shop() { mkdir -p "$T/shop" && cd "$T/shop" && git init -q || return 1
   cat > PRD.md <<'EOF'
@@ -99,14 +116,14 @@ grammar: 0.9.3
 ROW-001 | behavior | REQ-001 | buyer | n/a | A placed order reaches the order service. Fails if a placed order is missing there. | REQ-001 | owed: spec-only — first stage
 ROW-002 | behavior | REQ-002 | buyer | n/a | The order's state shown is the order service's. Fails if a shown state differs from it. | REQ-002 | owed: spec-only — first stage
 ROW-003 | behavior | REQ-003 | buyer | n/a | A paid order gets a receipt from the billing store. Fails if a paid order has none. | REQ-003 | owed: spec-only — first stage
-seam | SEAM-001 | the order service | places and reads orders through I-07 v1 | chosen: D-001 | credentials: not-yet | probe: owed | evidence: owed | quirks: none yet
-seam | SEAM-002 | the outside billing store | issues receipts through outside/billing | chosen: D-002 | credentials: not-yet | probe: unreachable-risk(credentials not-yet) | evidence: owed | quirks: none yet
+seam | SEAM-001 | the order service | places and reads orders through I-07 v1 | chosen: D-001 | credentials: not-yet | probe: owed | evidence: owed | quirks: none yet | peer: orders
+seam | SEAM-002 | the outside billing store | issues receipts through outside/billing | chosen: D-002 | credentials: not-yet | probe: unreachable-risk(credentials not-yet) | evidence: owed | quirks: none yet | peer: outside
 ```
 EOF
   { printf '# Shop — ARCHITECTURE\n\n| Module | Responsibility | Owned tables/data | Public surface | Dependents |\n|---|---|---|---|---|\n'
     printf '| web | the pages | none | the pages | none |\n| orders | the order service'"'"'s client | none | placing and reading orders | web |\n| billing | the billing store'"'"'s client | none | receipts | web |\n\n'
     printf '```vid-ecosystem\necosystem: acme-eco/hub\nsystem: shop\nconsumes: I-07 v1 >= orders-client 1.2.0 via SEAM-001 — %s\nconsumes: outside/billing via SEAM-002 — %s\n```\n' \
-      "$(eco_link interfaces/I-07/interface.md "$ECO_C1")" "$(eco_link outside/billing.md "$ECO_C1")"; } > ARCHITECTURE.md
+      "$(eco_link interfaces/I-07/interface.md "$ECO_C1")" "$(eco_link outside/billing.md "$ECO_C1")"; printf '\n'; cat "$ECO_CONTRACT"; } > ARCHITECTURE.md
   { printf '# Shop — STAGES\n\n```vid-stages\nSTAGE-1 | ordering | features: FEAT-01\nSTAGE-2 | receipts | features: FEAT-02\n'
     printf 'outside: STAGE-1 needs I-07 v1 published — %s\noutside: STAGE-2 needs gate orders/G-1 met — %s\n```\n' \
       "$(eco_link interfaces/I-07/interface.md "$ECO_C1")" "$(eco_link systems/orders/system.md "$ECO_C1")"; } > STAGES.md
@@ -140,7 +157,7 @@ eco_world() {
   eco_orders || return 1; mkdir -p "$T/eco"; _f=$T/eco
   printf '# The acme ecosystem\n\nThe hub'"'"'s rules, in words: each interface is written by its provider, each system'"'"'s folder by its own\nproduct manager; a change lands by a pull request the ecosystem owner accepts.\n\nperson | ecosystem owner | uses: orders shop\nperson | product manager | uses: shop\n' > "$_f/ECOSYSTEM.md"
   { printf 'provider: orders\nv1 | published 2026-10-01\ndefined-at: %s REQ-101 REQ-102\ncontract: https://github.com/acme-eco/orders/blob/%s/contract/I-07.md\n' "$ECO_ORDERS" "$ECO_ORDERS"
-    sed -n '/^REQ-10[12] /p' "$T/orders/PRD.md"; } > "$_f/interface.md"
+    sed -n '/^REQ-10[12] /p' "$T/orders/PRD.md"; printf '\n'; cat "$ECO_CONTRACT"; } > "$_f/interface.md"
   printf '# Orders\n\nThe order service: places and reads orders for the other systems.\n\ngate | G-1 | due 2026-12-15 | open\n' > "$_f/system.md"
   printf '# The billing store\n\nsteward: core\nnotice | 2026-11-20 | the receipt call moves to a new address | 2027-01-15 | https://billing.example.invalid/notices/12\n' > "$_f/billing.md"
   printf '# E-001: an interface changes by a new version\n\nA breaking change to an interface is a new major version; the old one is served until every consumer has moved.\n' > "$_f/E-001.md"
