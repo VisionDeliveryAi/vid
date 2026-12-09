@@ -1,7 +1,9 @@
 #!/bin/sh
 # Purpose: ViD court — staged changes must conform to BASELINE.md's machine
 # blocks: no new file extension outside ```vid-allowed-extensions, no staged
-# added line (outside *.md) mentioning a ```vid-forbidden term. Fails closed.
+# added line (outside *.md) mentioning a ```vid-forbidden term, as a whole name (N-8: the
+# character before and after it, where there is one, neither a letter, a digit, `_` nor `-`;
+# case ignored). Fails closed.
 # 0.26.10.29.3 (R7, F32): both read the project's own files only — checks/, ViD's installed courts, fixtures and self-test,
 # is skipped, as checks/placement.sh skips it; a forbidden term in ViD's own files is never a reason to narrow the block.
 # FIX-BATCH-T3 (B-15): so is .claude/settings.json, the host settings init writes on the owner's yes (other plugins' names),
@@ -43,7 +45,12 @@ done
 
 # 2. Staged added lines (outside *.md) may not mention a forbidden term.
 for t in $FORBIDDEN; do
-  HITS=$(git diff --cached -U0 -- . ':(exclude)*.md' ':(exclude)checks/' ':(exclude).claude/settings.json' | grep '^+' | grep -v '^+++' | grep -iF -- "$t" || true)
+  # N-8: a term matches only as a whole name, case ignored: the character before it and the one after it, where there is one, is
+  # neither a letter, a digit, `_` nor `-` (so `redis` is not found in `ioredis`, nor `express` in `expression`)
+  HITS=$(git diff --cached -U0 -- . ':(exclude)*.md' ':(exclude)checks/' ':(exclude).claude/settings.json' | grep '^+' | grep -v '^+++' | sed 's/^+//' |
+    VID_T=$t awk 'function nm(c) { return c ~ /[A-Za-z0-9_-]/ } BEGIN { t = tolower(ENVIRON["VID_T"]); n = length(t) }
+      { l = tolower($0); s = 0; while ((i = index(substr(l, s + 1), t)) > 0) { p = s + i
+          if ((p == 1 || !nm(substr(l, p - 1, 1))) && (p + n > length(l) || !nm(substr(l, p + n, 1)))) { print "+" $0; next }; s = p } }' || true)
   if [ -n "$HITS" ]; then
     echo "ViD conformance: rejected — staged additions mention forbidden term '$t' (BASELINE.md):" >&2
     printf '%s\n' "$HITS" | head -n 5 | sed 's/^/    /' >&2

@@ -38,8 +38,8 @@
 <text x="696" y="206" text-anchor="start" style="fill:#5a6875;font-size:13px;font-weight:400;font-family:system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Test author, builder, fixer, graders,</text>
 <text x="696" y="223" text-anchor="start" style="fill:#5a6875;font-size:13px;font-weight:400;font-family:system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">second reviewer.</text>
 <text x="696" y="243" text-anchor="start" style="fill:#5a6875;font-size:13px;font-weight:400;font-family:system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Tests run in Docker.</text>
-<text x="696" y="263" text-anchor="start" style="fill:#5a6875;font-size:13px;font-weight:400;font-family:system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">The deployer starts the product on</text>
-<text x="696" y="280" text-anchor="start" style="fill:#5a6875;font-size:13px;font-weight:400;font-family:system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">this machine, as local copies.</text>
+<text x="696" y="263" text-anchor="start" style="fill:#5a6875;font-size:13px;font-weight:400;font-family:system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">The deployer deploys the product to</text>
+<text x="696" y="280" text-anchor="start" style="fill:#5a6875;font-size:13px;font-weight:400;font-family:system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">the project's chosen host.</text>
 <line x1="318" y1="96" x2="348" y2="96" style="stroke:#0b5c7a" stroke-width="1.5" marker-end="url(#ah)"/>
 <line x1="652" y1="96" x2="682" y2="96" style="stroke:#0b5c7a" stroke-width="1.5" marker-end="url(#ah)"/>
 <line x1="318" y1="210" x2="348" y2="210" style="stroke:#0b5c7a" stroke-width="1.5" marker-end="url(#ah)"/>

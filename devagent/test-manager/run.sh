@@ -33,9 +33,11 @@
 #                    file holds a fork failure says it was lost to the host's process limit (v0.26.10.28.2, R1). A run gone with no result is
 #                    retired by the wait that finds it: its line written as its result and 3 as its exit (FP-P4 §5)
 #   run.sh slot take <record> <name> run|instance <folder> [<predecessor>] | slot free <name> <folder>     the machine's test environments (v0.26.10.28.2, R1, below), for deploy.sh
-#   run.sh stop <run folder>     stops that run, by its pid
-# `start` is `run`, detached: it prints the run folder. Exit, and wait's exit: 0 pushed, or an own run ended; 1 not run; 2 no results report
-# twice, nothing pushed; 3 stopped by its watcher, a service's death or stop, nothing pushed; 75 still running.
+#   run.sh stop <run folder>     stops that run, by its pid and its start stamp alone
+#   run.sh fresh <run folder>    0 when its beat, `beat` in the run folder, the seconds a run writes there every 2 s from its start to its end, is
+#                    under 60 s old: a run whose pid this side cannot see is alive while it beats (list, the save, wait, the slot); a beat permits no signal
+# `start` is `run`, detached: it prints the run folder. Exit, and wait's exit: 0 pushed, or an own run ended; 1 not run, or `not pushed: vid-results/<id>: <the step>`:
+# its report, built in the machine's temporary space, could not be pushed; 2 no results report twice, nothing pushed; 3 stopped by its watcher, a service's death or stop, nothing pushed; 75 still running.
 # v0.26.10.24.7: a failed stop: keeps the environment, writes stop-failed in the work folder and stops every later run until a setup pass removes it; a process that cannot be signalled is not gone; stop and wait act on the recorded start alone; a log past log-bytes: (100 MB) keeps its end; memory admission, by the record's measured: and free-memory:.
 # BL2-1 D1: each run folder of run and start holds run.txt, the run's own record, a line each, times in UTC: `ask <ask, or here>`, `started <time>`,
 # and at its end, by any path that writes its exit, `ended <time>`, `exit <code>` and `report <report id, or ->`. With agents: conversation in the work
@@ -65,6 +67,13 @@ stamp() { if [ -r "$PROC/$1/stat" ]; then t=$(sed 's/^.*) //' "$PROC/$1/stat" | 
 is() { r=$(cat "$2" 2>/dev/null) && kill -0 "$1" 2>/dev/null && s=$(stamp "$1") && [ -n "$s" ] || return 1; [ "$s" = "$r" ] && return 0; win || return 1; case $r$s in *[!0-9-]*) return 1 ;; esac; [ $((s - r)) -ge -1 ] && [ $((s - r)) -le 1 ]; }
 # same <run folder>: its pid lives, and is the process that recorded its start
 same() { p=$(cat "$1/pid"); kill -0 "$p" 2>/dev/null && { [ ! -f "$1/lstart" ] || is "$p" "$1/lstart"; }; }
+# fresh <run folder>: its beat, the seconds the run writes there at least every 10 s from its start to its end, is under 60 s old. A run in
+# another pid space (WSL read from Git Bash) is alive while it beats, whatever kill -0 says; a beat never permits a signal (stop requires same)
+fresh() { _b=$(cat "$1/beat" 2>/dev/null) || return 1; case $_b in ''|*[!0-9]*) return 1 ;; esac; _a=$(($(date +%s) - _b)); [ "$_a" -lt 60 ] && [ "$_a" -gt -60 ]; }
+# rgo <run folder>: the run goes on, by its process or by its beat: wherever a run is judged alive or gone
+rgo() { same "$1" || fresh "$1"; }
+# beat: the run's beat, the current time in seconds, whole or not there
+beat() { date +%s > "$D/beat.t" && mv -f "$D/beat.t" "$D/beat"; }
 # v0.26.10.28.2 (R1, X-1): at most max-environments: (3) test environments up at once on the machine, counted across every agent and builder, whatever its
 # work folder, in one folder, DEVAGENT_ENVIRONMENTS (~/.devagent/environments): a file a slot, its lines the holder's kind, its folder and, for a deployer's
 # instance that replaces another, its predecessor's. A run is live while it runs with no exit, or while the environment its failed stop: kept stands (its
@@ -72,7 +81,7 @@ same() { p=$(cat "$1/pid"); kill -0 "$p" 2>/dev/null && { [ ! -f "$1/lstart" ] |
 # lives; a replacement while it or its predecessor is. A slot is taken in one step, under the folder's lock (a mkdir), so two runs starting together never
 # both see room. A lock whose holder is dead is cleared by one waiter at a time (`.steal`), which reads it again first; a live holder's never
 SL=${DEVAGENT_ENVIRONMENTS:-${HOME:-/tmp}/.devagent/environments}
-rlive() { { [ ! -f "$1/exit" ] && [ -f "$1/pid" ] && same "$1"; } || { [ -f "$1/kept" ] && [ -f "$(dirname "$(dirname "$1")")/stop-failed" ]; }; }
+rlive() { { [ ! -f "$1/exit" ] && [ -f "$1/pid" ] && rgo "$1"; } || { [ -f "$1/kept" ] && [ -f "$(dirname "$(dirname "$1")")/stop-failed" ]; }; }
 ilive() { [ -d "$1/checkout" ] || return 1; _p=$(cat "$1/dp.pid" 2>/dev/null) && is "$_p" "$1/dp.lstart" && return 0; [ "$(cat "${1%/*}/live" 2>/dev/null)" != "${1##*/}" ] || return 0
   _q=$(cat "$1/port" 2>/dev/null || echo 0); [ "${_q:-0}" = 0 ] || ! nc -z -w 1 127.0.0.1 "$_q" > /dev/null 2>&1 || return 0   # its product answering, whatever its group
   for _m in "$1"/m.*; do [ -f "$_m" ] && is "${_m##*/m.}" "$_m" && return 0; done; return 1; }
@@ -91,7 +100,7 @@ stake() { slock || return 2; _n=0; for _s in "$SL"/*; do [ -f "$_s" ] && [ "${_s
 # smax <record>: its max-environments:, 3 when it has none
 smax() { v=$(sed -n 's/^max-environments: *//p' "$1" | head -n 1 | tr -d ' \r'); case $v in '') echo 3 ;; *[!0-9]*|0*) return 1 ;; *) echo "$v" ;; esac; }
 case $CMD in
-  stamp) stamp "$1"; exit 0 ;; is) is "$1" "$2" && exit 0; exit 1 ;;
+  stamp) stamp "$1"; exit 0 ;; is) is "$1" "$2" && exit 0; exit 1 ;; fresh) fresh "$1" && exit 0; exit 1 ;;
   slot) case ${1:-} in take) [ $# -eq 5 ] || [ $# -eq 6 ] && [ -f "$2" ] && { [ "$4" = run ] || [ "$4" = instance ]; } || die 'usage: run.sh slot take <record> <name> run|instance <folder> [<predecessor>]'
         M=$(smax "$2") || die "the record's max-environments: could not be read as a whole number, 1 or more, in $2"; rc=0; stake "$M" "$3" "$4" "$5" "${6:-}" || rc=$?; exit "$rc" ;;
       free) [ $# -eq 3 ] || die 'usage: run.sh slot free <name> <folder>'; [ -f "$SL/$2" ] || exit 0; slock || exit 0; { [ "$(sed -n 2p "$SL/$2")" = "$3" ] && rm -f "$SL/$2"; } 2>/dev/null || true; rm -rf "$SL/.lock"; exit 0 ;;
@@ -100,7 +109,7 @@ case $CMD in
     while [ "$n" -lt 200 ]; do
       if [ -f "$1/exit" ]; then cat "$1/result"; exit "$(cat "$1/exit")"; fi
       # v0.26.10.28.2 (R1): a supervisor that could not fork dies, its fork error in its supervisor file: the cause is said
-      same "$1" || [ -f "$1/exit" ] || { c=$(grep -Ei 'fork(: retry)?: resource temporarily unavailable|fork failed|cannot fork|dofork|errno 11' "$1/supervisor" 2>/dev/null | head -n 1 | cut -c1-160 || true)
+      rgo "$1" || [ -f "$1/exit" ] || { c=$(grep -Ei 'fork(: retry)?: resource temporarily unavailable|fork failed|cannot fork|dofork|errno 11' "$1/supervisor" 2>/dev/null | head -n 1 | cut -c1-160 || true)
         [ -z "$c" ] || c=": lost to the host's process limit ($c)"; m="stopped: the run at $1 is gone, with no result$c"
         # FP-P4 §5: a run with a pid gone with no result is retired by this wait: the line its result, 3 its exit, so it is ended and dm.sh list names it no more.
         # BL2-1 D1: its end in run.txt, posted at once in a conversation (W, its work folder), and only then its exit file, so a waiter returns after the post
@@ -108,7 +117,7 @@ case $CMD in
         W=$(cd "$1/../.." && pwd -P) && dmlive; [ -z "$_x" ] || echo 3 > "$1/exit" || true; echo "$m"; exit 3; }
       sleep 2; n=$((n + 2)); done
     echo "running: $(tail -n 1 "$1/log" 2>/dev/null || true)"; exit 75 ;;
-  stop) [ -f "${1:-}/pid" ] || die "no run at ${1:-}"; [ ! -f "$1/exit" ] || die "the run at $1 has ended"; same "$1" || die "the run at $1 is gone: its pid is not its start"; kill -s TERM "$(cat "$1/pid")"; exit 0 ;;
+  stop) [ -f "${1:-}/pid" ] || die "no run at ${1:-}"; [ ! -f "$1/exit" ] || die "the run at $1 has ended"; same "$1" || { ! fresh "$1" || die "the run at $1 is not signalled: its pid is not its start, though its beat is fresh: its process is not one this side can signal"; die "the run at $1 is gone: its pid is not its start"; }; kill -s TERM "$(cat "$1/pid")"; exit 0 ;;
   run|start|blind|grade|sort) ;; *) die 'usage: run.sh run|start|blind|grade|sort|wait|stop|slot …, see its head' ;;
 esac
 HALT=''; trap 'HALT=stop' TERM INT
@@ -141,9 +150,13 @@ d=$W; while :; do [ ! -e "$d/.vid" ] || die "the work folder is in $d, a folder 
 REPO=$(key repo); full() { case $1 in *[!0-9a-f]*|'') die 'the commit must be a full id' ;; esac; [ "${#1}" -eq 40 ] || die 'the commit must be a full id'; }
 # attempts: the newest attempt at $ASK; when git cannot read the branches, its words, whole, and exit 1, so every caller says why (F-005)
 attempts() { o=$(git ls-remote --heads "$REPO" "vid-results/$ASK-*" 2>&1) || { echo "the results branches of $REPO could not be read: $(printf '%s' "$o" | tr '\n' ' ')"; return 1; }; printf '%s\n' "$o" | sed -n "s|.*refs/heads/vid-results/$ASK-\([0-9][0-9]*\)\$|\1|p" | sort -n | tail -n 1; }
-pushrep() { git -C "$R" init -q; git -C "$R" add "$ID"
-  git -C "$R" -c user.name="DevAgent $1" -c user.email=dev@devagent.invalid commit -qm "$ID" -m "Role: $1" > /dev/null 2>&1
-  n=0; until git -C "$R" push -q "$REPO" "HEAD:refs/heads/vid-results/$ID" > /dev/null 2>&1; do n=$((n + 1)); [ "$n" -lt 3 ] || return 1; sleep 3; done; }
+# mkrep makes R, the report's repository, in a new folder of the machine's temporary space, never the run folder (a synced mount may refuse
+# a repository there); pushrep builds it, pushes it and removes the folder, each step that fails named in PW, which the caller's result says
+mkrep() { PW=''; RT=$(mktemp -d "${TMPDIR:-/tmp}/vid-report.XXXXXX" 2>/dev/null) || { PW="no folder could be made in the temporary space ${TMPDIR:-/tmp}"; return 1; }; R=$RT/report; mkdir "$R" || { rm -rf "$RT"; PW="no folder could be made in $RT"; return 1; }; }
+pushrep() { PW=''; if ! git -C "$R" init -q > /dev/null 2>&1; then PW="git init failed in $R"; elif ! git -C "$R" add "$ID" > /dev/null 2>&1; then PW='git add failed'
+  elif ! git -C "$R" -c user.name="DevAgent $1" -c user.email=dev@devagent.invalid commit -qm "$ID" -m "Role: $1" > /dev/null 2>&1; then PW='git commit failed'
+  else n=0; until git -C "$R" push -q "$REPO" "HEAD:refs/heads/vid-results/$ID" > /dev/null 2>&1; do n=$((n + 1)); [ "$n" -lt 3 ] || { PW='the push was refused 3 times'; break; }; sleep 3; done; fi
+  rm -rf "$RT"; [ -z "$PW" ]; }
 if [ "$CMD" = blind ]; then full "$COMMIT"; mkdir -p "$W/blind"; B=$(mktemp -d "$W/blind/copy.XXXXXX")
   git clone -q "$REPO" "$B" 2>/dev/null || die "$REPO could not be cloned"; git -C "$B" cat-file -e "$COMMIT^{commit}" 2>/dev/null || die "$COMMIT is not on origin"
   git -C "$B" -c advice.detachedHead=false checkout -q "$COMMIT"; rm -rf "$B/.git"; git -C "$B" init -q; git -C "$B" add -A -f
@@ -179,14 +192,14 @@ if [ "$CMD" = grade ]; then [ -f "$FILE" ] || die "no grade file at '$FILE'"; [ 
     *) printf '%s\n' "$ASK" | grep -Eqx 'grade-[0-9]+' || die "$ASK is neither a head's grade, grade-pr-<n>-<head12>, nor a stage's, grade-<issue>"
       [ -z "$SECOND" ] || die 'a stage grade has one reader'; full "$COMMIT"; [ "$C" = "$COMMIT" ] || die "the grade names $C, not the ask's commit $COMMIT; nothing pushed"
       [ -n "$REQS" ] || die 'a stage grade needs --reqs, the requirements its ask names'; Q=$REQS; [ "$Q" != - ] || Q=''; LC_ALL=C awk -v Q="$Q" "$S1" "$FILE" || exit 1 ;; esac
-  D=$W/runs/grade-$$; R=$D/report; mkdir -p "$R"; git clone -q "$REPO" "$D/c" 2>/dev/null || die "$REPO could not be cloned"
+  D=$W/runs/grade-$$; mkdir -p "$D"; git clone -q "$REPO" "$D/c" 2>/dev/null || die "$REPO could not be cloned"
   git -C "$D/c" cat-file -e "$C^{commit}" 2>/dev/null || die "$C is not on origin; nothing pushed"
   if [ -n "$SECOND" ]; then [ -f "$SECOND" ] || die "no grade file at '$SECOND'"; LC_ALL=C awk "$JOIN" "$FILE" "$SECOND" > "$D/joined" || die 'the two readers cannot be joined; nothing pushed'; FILE=$D/joined; fi
-  K=$(attempts) || die "$K"; ID=$ASK-$((${K:-0} + 1)); mkdir "$R/$ID"; cp "$FILE" "$R/$ID/grade.txt"; pushrep GR || die "not pushed: vid-results/$ID"; echo "pushed vid-results/$ID"; exit 0; fi
+  K=$(attempts) || die "$K"; ID=$ASK-$((${K:-0} + 1)); mkrep || die "not pushed: vid-results/$ID: $PW"; { mkdir "$R/$ID" && cp "$FILE" "$R/$ID/grade.txt"; } || { rm -rf "$RT"; die "not pushed: vid-results/$ID: the report could not be written in $R"; }; pushrep GR || die "not pushed: vid-results/$ID: $PW"; echo "pushed vid-results/$ID"; exit 0; fi
 if [ "$CMD" = sort ]; then [ -f "$FILE" ] && [ -f "${SUGG:-}" ] || die "no sorted file at '$FILE', or no lines at '${SUGG:-}'"; [ "$(head -n 1 "$FILE")" = 'by: SR' ] || die "a sort's first line is by: SR"; C=$(sed -n 's/^commit: *//p' "$FILE" | head -n 1); full "$C"; case $ASK in sort-pr-*-"$(printf %s "$C" | cut -c1-12)") ;; *) die "$ASK is not the sort of $C" ;; esac; LC_ALL=C awk 'FNR <= 2 { next } NR == FNR { q[++n] = $1; t[n] = $0; next } { i++; if (i > n || index($0, q[i] " ") != 1 || substr($0, length($0) - length(t[i]) - 4) != " — " t[i]) b = 1 } END { exit !(i == n + 0 && !b) }' "$SUGG" "$FILE" || die "the lines of $GF are not those of $GL, one for one"
-  D=$W/runs/grade-$$; R=$D/report; mkdir -p "$R"; git clone -q "$REPO" "$D/c" 2>/dev/null || die "$REPO could not be cloned"
+  D=$W/runs/grade-$$; mkdir -p "$D"; git clone -q "$REPO" "$D/c" 2>/dev/null || die "$REPO could not be cloned"
   git -C "$D/c" cat-file -e "$C^{commit}" 2>/dev/null || die "$C is not on origin; nothing pushed"
-  K=$(attempts) || die "$K"; ID=$ASK-$((${K:-0} + 1)); mkdir "$R/$ID"; cp "$FILE" "$R/$ID/sorted.txt"; pushrep SR || die "not pushed: vid-results/$ID"; echo "pushed vid-results/$ID"; exit 0; fi
+  K=$(attempts) || die "$K"; ID=$ASK-$((${K:-0} + 1)); mkrep || die "not pushed: vid-results/$ID: $PW"; { mkdir "$R/$ID" && cp "$FILE" "$R/$ID/sorted.txt"; } || { rm -rf "$RT"; die "not pushed: vid-results/$ID: the report could not be written in $R"; }; pushrep SR || die "not pushed: vid-results/$ID: $PW"; echo "pushed vid-results/$ID"; exit 0; fi
 if [ -n "$FAULTS" ]; then grep -q '[^[:space:]]' "$FAULTS" 2>/dev/null || die "no fault in a list at '$FAULTS': with no needed fault there is no fault run"; [ -z "$ENGINES$LINES$SELECTION$NO_PRODUCT$HERE" ] || die '--faults takes the head report, the commit and its list alone'
   case $ASK in pr-*-*) ;; *) die 'a fault run adds to a head report' ;; esac; ENGINES=$PE; LD=$(cd "$(dirname "$FAULTS")" && pwd -P); fi
 if [ -n "$HERE" ]; then
@@ -209,11 +222,14 @@ else
 fi
 if [ "$CMD" = start ]; then
   D=$W/runs/$(date -u '+%Y%m%dT%H%M%SZ')-$$; mkdir -p "$D"; printf 'ask %s\nstarted %s\n' "${ASK:-here}" "$(utc)" > "$D/run.txt"   # BL2-1 D1
+  beat   # its first beat before start returns
   nohup sh "$0" run --dir "$D" "$@" > "$D/supervisor" 2>&1 < /dev/null &
   echo $! > "$D/pid"; dmlive; echo "$D"; exit 0
 fi
 [ -n "$D" ] || { D=$W/runs/$(date -u '+%Y%m%dT%H%M%SZ')-$$; mkdir -p "$D"; }
 echo $$ > "$D/pid"; stamp $$ > "$D/lstart.t" && mvr "$D/lstart.t" "$D/lstart"   # whole or not there: a half-written start reads as no start, never another's
+# the beat, every 2 s while this run's process lives and has written no exit (finish writes it last); gone with the run
+beat; RP=$$; ( trap - TERM INT; while kill -0 "$RP" 2>/dev/null && [ ! -f "$D/exit" ]; do beat || true; sleep 2; done; rm -f "$D/beat" ) > /dev/null 2>&1 < /dev/null &
 [ -f "$D/run.txt" ] || { printf 'ask %s\nstarted %s\n' "${ASK:-here}" "$(utc)" > "$D/run.txt"; dmlive; }   # BL2-1 D1: start wrote it, and posted it, for a detached run
 LOG=$D/log; : > "$LOG"; : > "$D/groups"; : > "$D/covers"; CO=$D/checkout
 RUN_ID=run$$; CASE_LIMIT=$(key case-limit); ALL=$(key engines); [ -n "$ENGINES" ] || ENGINES=$ALL
@@ -301,7 +317,7 @@ admit() { [ -n "$AGAINST$SLOT" ] || { SLOT=run-$$-$(printf %s "$D" | cksum | cut
       _rc=0; stake "$MAXE" "$SLOT" run "$D" || _rc=$?; [ "$_rc" != 0 ] || break; [ "$_rc" = 1 ] || finish 1 "not run: the machine's environments could not be counted in $SL"
       [ ! -f "$W/stop-failed" ] || finish 1 "not run: $(cat "$W/stop-failed")"; [ -z "$HALT" ] || finish 3 'stopped: by stop, while it waited for a test environment'
       [ "$_w" = "$MAXE" ] || { echo "waiting for a test environment: $MAXE are up on this machine (max-environments: $MAXE)" >> "$LOG"; _w=$MAXE; }; sleep 5; done; }
-  m=$(key measured | awk '{ print $2 }'); f=''; if [ -n "$m" ] && [ -n "$(key free-memory)" ]; then while :; do o=''; for r in "$W"/runs/*/; do [ "${r%/}" != "$D" ] && [ -f "$r/admitted" ] && [ ! -f "$r/exit" ] && same "$r" && o=1; done
+  m=$(key measured | awk '{ print $2 }'); f=''; if [ -n "$m" ] && [ -n "$(key free-memory)" ]; then while :; do o=''; for r in "$W"/runs/*/; do [ "${r%/}" != "$D" ] && [ -f "$r/admitted" ] && [ ! -f "$r/exit" ] && rgo "$r" && o=1; done
       [ ! -f "$W/stop-failed" ] || finish 1 "not run: $(cat "$W/stop-failed")"; [ -n "$o" ] && [ -z "$HALT" ] || break; [ "$(sh -c "$(key free-memory)" 2>/dev/null || echo 0)" -lt $((m + 2048)) ] || break; [ -n "$f" ] || { echo 'waiting for memory' >> "$LOG"; f=1; }; sleep 5; done; fi; : > "$D/admitted"; }
 # one_run <engine> <results>: a clean tree with $PATCH on it, environment up, selection, down, once more if no report; GONE says why none, EC its exit
 one_run() { ENGINE=$1; RESULTS=$2; n=0; GONE=''; admit
@@ -365,14 +381,17 @@ case $ASK in pr-*-*) [ -n "$FAULTS" ] || { SF=$W/setup-errors; touch "$SF"
   else echo "fault $r: $(sortc < "$F/cases-$PE.xml" | sed -n 's/^cases: //p')"; fi; done >> "$D/sorted"
 [ -z "$HALT" ] || finish 3 'stopped: by stop'
 [ -z "$HERE" ] || finish 0 "own run, reported to nobody, nothing pushed: $D/cases-$PE.xml"
-K=$(attempts) || finish 1 "not pushed: $K"; ID=$ASK-$((${K:-0} + 1)); R=$D/report; mkdir -p "$R/$ID"
-if [ -n "$FAULTS" ]; then rmdir "$R/$ID"; git -C "$CO" archive "origin/vid-results/$ASK-$K" | tar -x -C "$R"; mvr "$R/$ASK-$K" "$R/$ID"; mkdir -p "$R/$ID/faults"
-  for F in "$D"/faults/*; do if [ -f "$F/inconclusive.txt" ] && [ -d "$R/$ID/faults/${F##*/}" ]; then continue; fi; rm -rf "$R/$ID/faults/${F##*/}"; cp -R "$F" "$R/$ID/faults/"; done; pushrep TM || finish 1 "not pushed: vid-results/$ID"; finish 0 "pushed vid-results/$ID"; fi
+K=$(attempts) || finish 1 "not pushed: $K"; ID=$ASK-$((${K:-0} + 1)); mkrep || finish 1 "not pushed: vid-results/$ID: $PW"
+# a step of the report's writing that fails is said in the result, as pushrep's are
+rnot() { rm -rf "$RT"; finish 1 "not pushed: vid-results/$ID: the report could not be written in $R"; }
+if [ -n "$FAULTS" ]; then { git -C "$CO" archive "origin/vid-results/$ASK-$K" | tar -x -C "$R"; } && mvr "$R/$ASK-$K" "$R/$ID" && mkdir -p "$R/$ID/faults" || rnot
+  for F in "$D"/faults/*; do if [ -f "$F/inconclusive.txt" ] && [ -d "$R/$ID/faults/${F##*/}" ]; then continue; fi; rm -rf "$R/$ID/faults/${F##*/}" && cp -R "$F" "$R/$ID/faults/" || rnot; done; pushrep TM || finish 1 "not pushed: vid-results/$ID: $PW"; finish 0 "pushed vid-results/$ID"; fi
 EL=''; [ "$(printf '%s\n' $ENGINES | sort -u)" != "$(printf '%s\n' $ALL | sort -u)" ] || EL="engines: $ALL
 "
 NL=''; case $ASK in req-*-p1cx) cat "$D"/cases-*.xml 2>/dev/null | grep -q '<testcase' || NL='none left
 ' ;; esac   # v0.26.10.26.7 (R7): every case is a row's, whether the runner left them out or the drop did
-{ echo 'by: TM'; echo "commit: $COMMIT"; printf '%s' "$EL"; echo "environments: $(key environments)"; sort -k2,2 -k3,3n "$D/covers" | awk '!s[$2]++'; printf '%s' "$LINES$NL"; } > "$R/$ID/results.txt"
-for E in $ENGINES; do cp "$D/cases-$E.xml" "$R/$ID/"; done
-pushrep TM || finish 1 "not pushed: vid-results/$ID"
+mkdir -p "$R/$ID" || rnot
+{ echo 'by: TM'; echo "commit: $COMMIT"; printf '%s' "$EL"; echo "environments: $(key environments)"; sort -k2,2 -k3,3n "$D/covers" | awk '!s[$2]++'; printf '%s' "$LINES$NL"; } > "$R/$ID/results.txt" || rnot
+for E in $ENGINES; do cp "$D/cases-$E.xml" "$R/$ID/" || rnot; done
+pushrep TM || finish 1 "not pushed: vid-results/$ID: $PW"
 finish 0 "pushed vid-results/$ID"

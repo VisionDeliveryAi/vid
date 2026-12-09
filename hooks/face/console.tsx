@@ -576,15 +576,20 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
         empty(1, 4),
         strip(segs, iw, 6, 0.72),
         s.facts.length ? text(s.facts.flatMap((x, i): Run[] => [[x, sans(0.76, 'muted')], [i < s.facts.length - 1 ? '   ' : '', sans(0.76)]]), iw, 1.5) : empty(),
-        ...waves.map(w => {
-          const gw = iw - 72
+        ...(() => {
+          // the steps in three groups: done, ongoing, not started; a step held by a DevAgent names it, a step not started says why it waits
+          const gw = iw - 92
           const per = Math.max(1, Math.floor((gw + 5) / 205))
           const cw = (gw - 5 * (per - 1)) / per
-          const chips = w.steps.map(x => sc(`${x.id} ${x.name}${x.ticket ? ` · #${x.ticket}` : ''}`, x.state === 'after' ? `after ${x.after}` : x.state, x.state === 'closed' || x.state === 'merged' ? 'ok' : x.state === 'after' ? '' : 'on', cw))
-          const rows: Blk[] = []
-          for (let i = 0; i < chips.length; i += per) rows.push(row(chips.slice(i, i + per), 5))
-          return row([fixed(down(line(`Wave ${w.wave}`, font('m', 0.68, 'muted', 400, { up: true }), 64, 1.4), 6), 64), col(rows, 5, gw)], 8)
-        }),
+          const all = waves.flatMap(w => w.steps)
+          return ([['done', 'Done'], ['ongoing', 'Ongoing'], ['not started', 'Not started']] as const).flatMap(([g, label]) => {
+            const chips = all.filter(x => x.group === g).map(x => sc(`${x.id} ${x.name}${x.ticket ? ` · #${x.ticket}` : ''}`, `${g === 'not started' ? x.waits || 'waiting to start' : x.state}${x.devagent ? ` · ${x.devagent}` : ''}`, g === 'done' ? 'ok' : g === 'ongoing' ? 'on' : '', cw))
+            if (!chips.length) return []
+            const rows: Blk[] = []
+            for (let i = 0; i < chips.length; i += per) rows.push(row(chips.slice(i, i + per), 5))
+            return [row([fixed(down(line(label, font('m', 0.68, 'muted', 400, { up: true }), 84, 1.4), 6), 84), col(rows, 5, gw)], 8)]
+          })
+        })(),
         isCur && s.waves.length > waves.length ? more(s.waves.length - waves.length) : empty(),
       ], 6, iw)
       return framed(inner, { pad: [12, 14, 12, 14], rad: 9, stroke: isCur ? 'accent' : 'line', fill: 'panel', w: W, ...(isCur ? { ring: 'accent' as Tok } : {}) })

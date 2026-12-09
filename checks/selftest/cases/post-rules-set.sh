@@ -16,6 +16,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "post-rules-set: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 TAB=$(printf '\t')
 fm_toy "$T/toy" || fail 'the toy could not be made'; pr_copy
+printf 'End each pull request and commit with the line Refs: #N, N its ticket.\n' >> .vid/tw/rules-src/CONTRIBUTING.md; PR_SRC=$(git hash-object .vid/tw/rules-src/CONTRIBUTING.md)
 mkdir -p forms; printf '# docs: {vid-title}\n\n## Summary\n\n{vid-body}\n' > forms/pr.md; printf '# x\n{vid-body}\n{vid-body}\n' > forms/twice.md; printf '# x\n{vid-body}\n{risk}\n' > forms/odd.md
 printf '# x\n{vid-body}\n{risk_level}\n' > forms/odd2.md; printf '# x {field1}\n{vid-body}\n' > forms/odd3.md
 g add forms; g commit -qm 'the forms'
@@ -70,7 +71,7 @@ GOOD="# the toy team's rules
 $S
 rule${TAB}pr${TAB}title${TAB}^docs${TAB}CONTRIBUTING.md
 rule${TAB}pr${TAB}section${TAB}Summary${TAB}CONTRIBUTING.md
-rule${TAB}pr${TAB}trailer${TAB}Refs: #{issue}${TAB}owner
+rule${TAB}pr${TAB}trailer${TAB}Refs: #{issue}${TAB}CONTRIBUTING.md${TAB}Refs: #N
 rule${TAB}issue${TAB}label${TAB}bug${TAB}labels
 rule${TAB}spec-ticket${TAB}parent${TAB}7${TAB}owner
 rule${TAB}spec-ticket${TAB}parent-list${TAB}Tasks${TAB}owner

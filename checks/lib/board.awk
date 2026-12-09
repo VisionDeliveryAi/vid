@@ -2,7 +2,7 @@
 # the board's body (`next-page.sh board`, the form line for line) into the consoles' `board` JSON: checks/watch.sh's build (the DevAgent
 # console, .vid-watch/console.json) and checks/next-page.sh console (ViD's console, .vid/face/console.json). Each prepends this file to
 # its own program text; neither defines these functions again. bdparse(<body, its lines joined by \036>) sets the board's globals, line
-# for line (watcher, team-lead, run, as-of, counts, now, next, item, stage, step, question, done), which watch.sh's own cards read too;
+# for line (watcher, team-lead, run, as-of, counts, now, next, item, stage, step — its DevAgent and its wait at its end —, question, done), which watch.sh's own cards read too;
 # bdjson(<title>) gives the board's object, its title the caller's. Helpers here too, the same in both programs: tr, hasw, addw, js
 # (a value on one line), jb, jarr, mon, dayof, timeof.
 # serves: both
@@ -25,7 +25,8 @@ function bdparse(body,   n, a, i, x, k, v, m, g, lg, j, id) {
     else if (k == "stage") { m = split(v, g, / [|] /); NBST++; BSN[NBST] = tr(g[1]); BSNM[NBST] = tr(g[2]); BSS[NBST] = tr(g[3]); BSR[NBST] = tr(g[4]); BSF[NBST] = tr(g[5]) }
     else if (k == "step") { m = split(v, g, / [|] /); id = tr(g[1]); NBS++; BSI[NBS] = id; BSTG[id] = tr(g[2]); sub(/^stage /, "", BSTG[id]); BSNA[id] = tr(g[3])
       x = tr(g[4]); sub(/^modules: */, "", x); STMOD[id] = x; x = tr(g[5]); sub(/^builds-on: */, "", x); gsub(/,/, " ", x); if (x != "-") BO[id] = tr(x); else BO[id] = ""
-      x = tr(g[6]); sub(/^wave /, "", x); BSW[id] = x; BSSt[id] = tr(g[7]); x = tr(g[8]); sub(/^#/, "", x); BST[id] = (x == "-" ? "" : x); x = tr(g[9]); sub(/^#/, "", x); BSP[id] = (x == "-" ? "" : x) }
+      x = tr(g[6]); sub(/^wave /, "", x); BSW[id] = x; BSSt[id] = tr(g[7]); x = tr(g[8]); sub(/^#/, "", x); BST[id] = (x == "-" ? "" : x); x = tr(g[9]); sub(/^#/, "", x); BSP[id] = (x == "-" ? "" : x)
+      x = tr(g[10]); sub(/^devagent: */, "", x); BSDV[id] = (x == "-" ? "" : x); x = tr(g[11]); sub(/^waits: */, "", x); BSWT[id] = (x == "-" ? "" : x) }
     else if (k == "question") { m = split(v, g, / [|] /); NBQ++; BQ[NBQ] = tr(g[1]); BQA[NBQ] = tr(g[2]); BQR[NBQ] = tr(g[3]) }
     else if (k == "done") { m = split(v, g, / [|] /); NBD++; BDT[NBD] = tr(g[1]); BDW[NBD] = tr(g[2]) } } }
 # the board's object, after bdparse, its title the caller's
@@ -45,8 +46,9 @@ function bdjson(title,   i, j, k, n, a, g, s, y, o, w, ws, ow, wf, R) {
     w = BSS[i]; R = R (i > 1 ? "," : "") "{\"n\":" (s + 0) ",\"name\":" js(BSNM[i]) ",\"state\":" js(w) ",\"steps\":" k ",\"rung\":" (BSR[i] + 0) ",\"facts\":" jarr(BSF[i], "; ") ",\"waves\":["
     ws = ""; for (j = 1; j <= NBS; j++) if (BSTG[BSI[j]] == s && !hasw(ws, BSW[BSI[j]])) ws = addw(ws, BSW[BSI[j]]); n = split(ws, a, " ")
     for (k = 1; k <= n; k++) { R = R (k > 1 ? "," : "") "{\"wave\":" (a[k] + 0) ",\"steps\":["; ow = 0
-      for (j = 1; j <= NBS; j++) { y = BSI[j]; if (BSTG[y] != s || BSW[y] != a[k]) continue; split(BO[y], g, " ")
-        R = R (ow++ ? "," : "") "{\"id\":" js(y) ",\"name\":" js(BSNA[y]) ",\"ticket\":" (BST[y] == "" ? "null" : BST[y]) ",\"state\":" js(BSSt[y]) ",\"after\":" js(BSSt[y] == "after" ? g[1] : "") "}" } R = R "]}" } R = R "]}" } R = R "]"
+      for (j = 1; j <= NBS; j++) { y = BSI[j]; if (BSTG[y] != s || BSW[y] != a[k]) continue
+        R = R (ow++ ? "," : "") "{\"id\":" js(y) ",\"name\":" js(BSNA[y]) ",\"ticket\":" (BST[y] == "" ? "null" : BST[y]) ",\"state\":" js(BSSt[y]) ",\"after\":" js(BSWT[y] ~ /^after / ? substr(BSWT[y], 7) : "")
+        R = R ",\"group\":" js(BSSt[y] ~ /^(closed|merged)$/ ? "done" : BSSt[y] ~ /^(building|asking)$/ ? "ongoing" : "not started") ",\"devagent\":" js(BSDV[y]) ",\"waits\":" js(BSWT[y]) "}" } R = R "]}" } R = R "]}" } R = R "]"
   R = R ",\"questions\":["; for (i = 1; i <= NBQ; i++) R = R (i > 1 ? "," : "") "{\"q\":" js(BQ[i]) ",\"asked\":" js(BQA[i]) ",\"ruling\":" js(BQR[i]) ",\"open\":" jb(BQR[i] == "waiting") "}"
   R = R "],\"done\":["; for (i = NBD; i >= 1; i--) R = R (i < NBD ? "," : "") "{\"day\":" js(dayof(BDT[i])) ",\"time\":" js(timeof(BDT[i])) ",\"text\":" js(BDW[i]) "}"; R = R "],\"doneMore\":0}"
   return R }

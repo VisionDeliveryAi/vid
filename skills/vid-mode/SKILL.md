@@ -81,7 +81,13 @@ the team's files and never runs one of them.
    (`rules-read <path>…`), and read those too.
 2. For each rule the files state or enforce, write one line of the record's grammar (tab-separated; its posts `issue`, `ticket`,
    `spec-ticket`, `ask`, `pr`, `commit`, `branch`, `comment`): `rule <post> <title|section|trailer|label|parent|parent-list|name>
-   <value> <source>`, the source a path read, `labels`, `branch-rules` or `owner`; `form <post> <file>` for the spec publish's ticket,
+   <value> <source>`, the source a path read, `labels`, `branch-rules` or `owner`; a `trailer` rule has a sixth field, the team's
+   line copied character for character from its source (or from the owner's words, given with the install), and its value is that
+   line with one part of it made `{issue}`, every other character kept, or the line itself when it holds no number. The part is the
+   team's placeholder for the number alone, however the team writes it; every character the team wrote around it stays outside the
+   slot (the team's `Issue: #N` is recorded `Issue: #{issue}` with `Issue: #N` after it, and `Refs: #ISSUE_NUMBER` is recorded
+   `Refs: #{issue}`). The install checks only that every other character is the team's, in place, so the slot is yours to mark;
+   `form <post> <file>` for the spec publish's ticket,
    the asks, the pull request and the commit (never `ticket`: its form is `issue-form:`), a file of ViD's repository, committed,
    drafted from the team's own template with ViD's text in `{vid-body}` and its title in `{vid-title}`; `unfollowed <post> <the rule
    in words> <source>` for a rule ViD does not follow (a comment's, a branch name ViD's names break). Begin the draft with a
@@ -89,11 +95,16 @@ the team's files and never runs one of them.
    holds those lines alone. Keep it under `.vid/plan/`.
 3. Ask the owner only what the files do not say (for example which issue the spec's tickets go under, when a rule names none), never
    what the copy states. Then show them the list in plain words, a line a rule: followed, met by a form, or not followed and why; and
-   each `rules-left` file, which ViD did not read.
+   each `rules-left` file, which ViD did not read. Before their yes, show each trailer rule as
+   `sh "${CLAUDE_PLUGIN_ROOT}/checks/post-rules.sh" trailer <post> 1015 --record <the draft>` prints it, for `pr` and for `commit`:
+   the team's line beside the line ViD will post for issue 1015, so a slot that took in a character of the team's shows there. A rule
+   it refuses is drafted again as step 2 says.
 4. On their yes: `sh "${CLAUDE_PLUGIN_ROOT}/checks/planner.sh" setup post-rules <the draft> --words "<their words>"`. Say each refusal it
    prints in plain words, mend the draft and show the change before installing again; no yes, nothing installed.
 
-On a take-stock with a record, `rules-same` and no `rules-check-failed` line: say nothing and ask nothing. With `rules-differ`, show the
+On a take-stock with a record, `rules-same` and no `rules-check-failed` or `rules-trailer` line: say nothing and ask nothing. With
+`rules-trailer`, a trailer rule the spec publish refuses (recorded without the team's line, or not fitting it): draft that rule
+again from the copy as step 2 says, show the change, and install it on the owner's words. With `rules-differ`, show the
 changes alone, a line each (a source changed, gone, or a file new on main), and the record changes only on the owner's words. With
 `rules-check-failed #<p> <check>`, find that check in the copy (its workflow, the script it runs) and the rule ViD's post broke, and
 draft it as any rule; when the copy does not show it, ask the owner what the check said on GitHub, which they can see there. Never

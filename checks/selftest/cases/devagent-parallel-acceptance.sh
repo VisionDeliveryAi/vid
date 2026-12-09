@@ -107,7 +107,7 @@ rd step; no '^flag bare-mark'; no '^flag devagent-stopped'
 dv b here owner/code jd-b; nx b; grep -qx "work $N3" "$T/out" || fail "jd-b, restarted, does not work #$N3"
 # jd-a's folder lost: a new empty folder, its notes brought back from vid-dev/notes-jd-a
 mkdir -p "$T/wa/tickets"; echo "claimed: #$N2, built on main" > "$T/wa/tickets/$N2.txt"; nx a; refs | grep -qx refs/heads/vid-dev/notes-jd-a || fail 'no vid-dev/notes-jd-a'
-rm -rf "$T/wa"; mkdir -p "$T/wa2"; dv a2 here owner/code jd-a; [ "$RC" = 0 ] || fail "here in a new folder failed ($RC)"
+rm -rf "$T/wa"; mkdir -p "$T/wa2"; dv a2 here owner/code jd-a 'the first folder is lost'; [ "$RC" = 0 ] || fail "here in a new folder failed ($RC)"
 grep -qx "claimed: #$N2, built on main" "$T/wa2/tickets/$N2.txt" 2>/dev/null || fail 'the lost folder did not come back from its notes'; nx a2; grep -qx "work $N2" "$T/out" || fail "jd-a, its folder back, does not work #$N2: $(cat "$T/out")"
 # --- S02 merged: its close run asked, its lane's holder's; jd-a works it; its close stood in ---
 mg 902 "$N2" S02; rd step; rd next; C2=$(sed -n 's/^asked \([0-9]*\) close S02$/\1/p' "$T/out"); [ -n "$C2" ] || fail "S02's close was not asked: $(cat "$T/out")"

@@ -55,8 +55,8 @@ verb is a slash command of the plugin, `/vid:vid-<verb>`: type `/vid` to see the
   other choice, the command line, `sh <plugin>/devagent/dev-manager/dm.sh up <owner/repo> <name>` in that folder, which
   needs `agents: command` there first. A project that names no DevAgents starts its one from a job note the run prints:
   `/vid:vid-devagent <job note>`, or `sh <plugin>/devagent/dev-manager/dm.sh up <job note>` (devagent/README.md says more).
-  Where its deploys end, today: DevAgent deploys staging, the rehearsal and production only as local copies on its own
-  machine. A deploy to a real host is done by your own team, in GitHub manual, or comes in a later release.
+  Where its deploys end: DevAgent deploys staging and production to the project's chosen host, production after your yes;
+  the rehearsal is a sealed copy on its own machine, and local copies of staging and production are for a test alone.
 - **GitHub manual** — ViD writes GitHub tickets for a team of people, who build, test and merge them by hand, and you make each
   of ViD's calls yourself: `/vid:vid-init`, then at each call `/vid:vid-next`, whose first call plans and switches to GitHub manual.
 
@@ -97,7 +97,7 @@ The three commands in the Install section above.
 An install is checked the way ViD checks anything: the judges prove they
 convict, and one real init completes. Three steps, in order:
 
-1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.4.0**.
+1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.5.0**.
 2. **Court self-test.** Ask Claude: *"Run ViD's court self-test suite —
    `checks/selftest/run.sh` under the installed plugin root — and report
    the verdict line."* Expected: every case that ran convicts, `selftest:

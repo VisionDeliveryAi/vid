@@ -9,7 +9,8 @@
 #       v0.26.10.26.7 (R4): the landing's dry run first; refused, no draft is made and the tree stays; FP-P2 F-46: every other line
 #       the dry run wrote (a refusing hook's) is printed first, indented, under `ViD land: the dry run's checks said:`, the refusal last. --replaces <n> marks
 #       draft n replaced (`replaced <n>`), and its Q line closes. --review <file> (R5) is required: the fresh-agent review's
-#       output, `none` or `finding <row id> | <why>` lines naming the draft's rows, kept as <n>/review
+#       output, `none` or `finding <id>[, <id>…] | <why>` lines, each id a row of the draft's or one its PRD.md defines (an item, a
+#       mechanism, a dimension or an answer), kept as <n>/review, the file given byte for byte
 #       IR I5: --map <file>, an incorporation's map, kept beside the review as <n>/map: required when the why begins
 #       `/vid incorporate:` (as /vid add's begins `/vid add:`), refused on any other draft. Its entries, one a line (a blank line
 #       or one beginning # skipped): a change `<file> | <where> | today: … | change: … | record: …`, `left: …` or `open: …`
@@ -84,8 +85,17 @@ die() { echo "ViD land: $*" >&2; exit 2; }
 ref() { echo "ViD land: refused — $1" >&2; exit "${2:-1}"; }
 # putd <folder> <copy>: a folder replaced in four steps — the copy beside it as .put.$$.<name>, the live one aside as .old.$$.<name>,
 # the copy in, the old one removed; a step that fails stops it with the live folder whole (v0.26.10.28.1, R6); each rename through mvr (0.26.11.1.4, R6)
+# PB-7: a folder rename refused after mvr's tries (a synced folder refuses one while a file in it is open) restores the folder file by
+# file instead (putf); only when that fails too is the restore failed
 putd() { _q=$(dirname "$1")/.put.$$.$(basename "$1"); _o=$(dirname "$1")/.old.$$.$(basename "$1"); rm -rf "$_q" && cp -R "$2" "$_q" || { rm -rf "$_q"; return 1; }
-  if [ -e "$1" ]; then mvr "$1" "$_o" || { rm -rf "$_q"; return 1; }; fi; mvr "$_q" "$1" || { [ ! -e "$_o" ] || mvr "$_o" "$1"; rm -rf "$_q"; return 1; }; rm -rf "$_o" || true; }   # the copy is in: an old folder left behind is no failed restore
+  if [ -e "$1" ]; then mvr "$1" "$_o" || { rm -rf "$_q"; putf "$1" "$2"; return; }; fi
+  mvr "$_q" "$1" || { [ ! -e "$_o" ] || mvr "$_o" "$1"; rm -rf "$_q"; if putf "$1" "$2"; then [ ! -e "$_o" ] || rm -rf "$_o" || true; return 0; fi
+    [ ! -e "$_o" ] || rm -rf "$1"; return 1; }; rm -rf "$_o" || true; }   # the old folder not renamed back and the file-by-file restore failed: its partial copy goes, so the next start renames the old one back   # the copy is in: an old folder left behind is no failed restore
+# putf <folder> <copy> (PB-7): the folder made the copy file by file: each file of the copy put in place by put's file rename (never a
+# copy over a record, lib.sh's rule), then each file the copy lacks removed
+putf() { mkdir -p "$1" && ( cd "$2" && find . -type f ) > "$T/pf" && ( cd "$1" && find . -type f ) > "$T/pg" || return 1
+  while IFS= read -r _f; do _f=${_f#./}; mkdir -p "$1/$(dirname "$_f")" && put "$1/$_f" < "$2/$_f" || return 1; done < "$T/pf"
+  while IFS= read -r _f; do _f=${_f#./}; [ -f "$2/$_f" ] || rm -f "$1/$_f" || return 1; done < "$T/pg"; }
 # a roll-back stopped between its two renames left .vid/.old.<pid>.<name> and no live folder: it is renamed back first
 for _o in .vid/.old.*.decide .vid/.old.*.plans .vid/.old.*.plan; do [ -d "$_o" ] && [ ! -e ".vid/${_o##*.}" ] || continue; mvr "$_o" ".vid/${_o##*.}"; done
 [ -f .vid/RUN-STATE.md ] && [ -f INVENTORY.md ] || die "run it at the top of ViD's repository"
@@ -165,7 +175,7 @@ cmd_draft() { WHY=''; PL=''; FOR=''; RPL=''; RV=''; MP=''; while [ $# -ge 2 ]; d
   # IR I5: an incorporation's draft carries its map; no other draft does
   case $WHY in '/vid incorporate:'*) [ -n "$MP" ] || ref 'no --map: an incorporation drafts with its map, every place the record changes and every place left'; [ -s "$MP" ] || ref "--map $MP: no map there" ;;
     *) [ -z "$MP" ] || ref '--map is an incorporation'"'"'s, whose why begins /vid incorporate:' ;; esac
-  [ -n "$RV" ] || ref 'no --review: a fresh agent reviews the change over the rows it touches first, and its output (finding <row id> | <why> lines, or none) is the draft'"'"'s record'
+  [ -n "$RV" ] || ref 'no --review: a fresh agent reviews the change over the rows it touches first, and its output (finding <id>[, <id>…] | <why> lines, or none) is the draft'"'"'s record'
   [ -s "$RV" ] || ref "--review $RV: no review output there"
   if [ -n "$RPL" ]; then O=$DR/$RPL; [ -f "$O/base" ] || die "--replaces $RPL: no draft $RPL"; for z in landed declined replaced; do [ ! -f "$O/$z" ] || ref "--replaces $RPL: draft $RPL is $z already"; done; fi
   CH=''; for f in $SPEC; do [ -z "$(git status --porcelain -- "$f" 2>/dev/null)" ] || CH="$CH $f"; done
@@ -189,9 +199,14 @@ cmd_draft() { WHY=''; PL=''; FOR=''; RPL=''; RV=''; MP=''; while [ $# -ge 2 ]; d
   awk -F'\t' '$1 == "D"' "$DF" | cut -f2- >> "$X/deleted"; [ -s "$X/deleted" ] || rm -f "$X/deleted"   # a full round's deletions
   ( count "$X" ) || { rm -rf "$X"; exit 1; }
   # v0.26.10.26.7 (R5 b, W-6): the review's record, as planner.sh review --in records the planner's: `none` alone, or one
-  # `finding <row id> | <why>` a line naming a row the draft resets, adds, reaches or records
-  awk -F'\t' '{ print $2 }' "$X/sets" > "$T/sid"; RB=$(awk -v S="$T/sid" 'BEGIN { while ((getline l < S) > 0) I[l] = 1 } !NF { next } { n++ }
-      /^none[ \t]*$/ { z++; next } /^finding [A-Z][A-Z0-9]*-[0-9][0-9A-Z-]* \| ./ { if (!($2 in I)) { print "line " NR " names " $2 ", no row of the draft"; exit } next }
+  # `finding <id>[, <id>…] | <why>` a line, each id a row the draft resets, adds, reaches or records, or one the draft's PRD.md
+  # defines (its copy, else the base's): an item, a mechanism, a dimension or an answer, a row of its vid-prd, vid-prd-mechanisms,
+  # vid-prd-contract or vid-prd-answers block, as the review pass may target them (a contradiction names every side)
+  awk -F'\t' '{ print $2 }' "$X/sets" > "$T/sid"; if [ -f "$X/files/PRD.md" ]; then cat "$X/files/PRD.md"; else git show "$(cat "$X/base"):PRD.md" 2>/dev/null || :; fi |
+    awk '/^```vid-prd(-mechanisms|-contract|-answers)?[ \t]*$/ { b = 1; next } /^```/ { b = 0; next } b && match($0, /^[ \t]*[A-Z][A-Za-z0-9]*-[A-Za-z0-9_-]+( AMENDED)?[ \t]*\|/) { x = substr($0, 1, RLENGTH - 1); gsub(/^[ \t]+|[ \t]+$/, "", x); sub(/ AMENDED$/, "", x); print x }' >> "$T/sid"
+  RB=$(awk -v S="$T/sid" 'BEGIN { while ((getline l < S) > 0) I[l] = 1 } !NF { next } { n++ }
+      /^none[ \t]*$/ { z++; next } /^finding [A-Z][A-Za-z0-9]*-[A-Za-z0-9_-]+([ \t]*,[ \t]*[A-Z][A-Za-z0-9]*-[A-Za-z0-9_-]+)* \| ./ { t = substr($0, 9, index($0, " | ") - 9); k = split(t, d, /[ \t]*,[ \t]*/)
+        for (i = 1; i <= k; i++) if (!(d[i] in I)) { print "line " NR " names " d[i] ", no row of the draft"; exit } next }
       { print "line " NR " is out of form: " substr($0, 1, 40); exit } END { if (!n) print "it is empty"; else if (z && n > 1) print "none with findings" }' "$RV")
   [ -z "$RB" ] || { rm -rf "$X"; ref "--review $RV: $RB"; }; cp "$RV" "$X/review"
   DT=$(date -u '+%Y-%m-%dT%H:%M:%S+0000'); export DT
@@ -450,10 +465,12 @@ cmd_land() { n=${1:-}; shift; WORDS=''; [ "${1:-}" = --words ] && WORDS=${2:-}; 
     if [ -n "$MAN" ]; then if [ -f .vid/next/withdrawn ]; then cp .vid/next/withdrawn "$M/bk-withdrawn" || return 1; else : > "$M/bk-withdrawn-none" || return 1; fi; fi
     : > "$M/ready"; }
   mark_ || { rm -rf "$M"; ref "the landing's mark (.vid/landing) could not be written: nothing landed"; }
-  back() { rb_records "$M" "${OST:-}"   # 0.26.10.29.2 (R2): a re-cut's stage: put back when the landing moved it
-    # a restore that failed keeps the mark and its backups where they are, and says so with the base: the next named entry recovers again
-    [ -z "$BF" ] || die "$1 after the dry run passed, and the roll-back could not restore$BF: their backup is kept in $M (bk-*), and nothing is reset — the base is $(printf %.12s "$B"); sh checks/land.sh recover rolls it back"
-    rb_git "$B" "$XA" || die "$1 after the dry run passed: the records are put back, but git could not be put back to $(printf %.12s "$B"): $M is kept, and sh checks/land.sh recover rolls it back"
+  # PB-7: git put back first, as recover does, then the records, whether or not the other succeeded
+  back() { GF=''; rb_git "$B" "$XA" || GF=1; rb_records "$M" "${OST:-}"   # 0.26.10.29.2 (R2): a re-cut's stage: put back when the landing moved it
+    # a restore that failed keeps the mark and its backups where they are, and says which failed, with the base: the next named entry recovers again
+    if [ -n "$GF" ] && [ -n "$BF" ]; then die "$1 after the dry run passed, and the roll-back could put back neither git, to $(printf %.12s "$B"), nor$BF: their backup is kept in $M (bk-*); sh checks/land.sh recover rolls it back"; fi
+    [ -z "$BF" ] || die "$1 after the dry run passed: git is put back to $(printf %.12s "$B"), but the roll-back could not restore$BF: their backup is kept in $M (bk-*); sh checks/land.sh recover rolls it back"
+    [ -z "$GF" ] || die "$1 after the dry run passed: the records are put back, but git could not be put back to $(printf %.12s "$B"): $M is kept, and sh checks/land.sh recover rolls it back"
     rm -rf "$M"; die "$1 after the dry run passed: rolled back to $(printf %.12s "$B"), nothing landed"; }
   records "$PWD" "$L" "$XA" > "$T/rec" || back 'the records failed'
   commits "$XA" > "$T/shas2" || back 'a commit was refused' 

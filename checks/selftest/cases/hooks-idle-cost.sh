@@ -51,6 +51,7 @@ samples() { # <hook>: one input a line, each event the hook is registered for, t
     record.sh) s SessionStart '"source":"startup","model":"m"'; s SubagentStart '"agent_id":"a1","agent_type":"general-purpose"'
       s SubagentStop '"agent_id":"a1","agent_type":"general-purpose","agent_transcript_path":"/t/a1.jsonl"' ;;
     reentry.sh) s SessionStart '"source":"compact"'; s SessionStart '"source":"resume"' ;;
+    devagent-stop.sh) s Stop '"stop_hook_active":false'; s Stop '"stop_hook_active":true' ;;
   esac
 }
 IFS='

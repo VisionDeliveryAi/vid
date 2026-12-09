@@ -6,7 +6,11 @@
 # HOSTED (0.26.11.1.1 R1): before any deploy, rollback or restore, the record's host-login: runs (exit 0 while the host's tool is logged in); its failure refuses,
 # exit 1, naming the log-in as the owner's step, nothing run or pushed. A hosted staging or production takes no local port and none of the machine's test
 # environments; its commands see BASE_URL its address (staging-address:, production-address:), PORT and DATA_DIR empty. deploy: deploys the instance's checkout to
-# TARGET on the host; ready is the address giving any web answer (curl) within ready-seconds:. Staging: checkout, seed (with --seed production: production's dump
+# TARGET on the host; ready is the address giving any web answer (curl) within ready-seconds:, or, with the record's ready: (an address that answers
+# only inside the team's network), that command exiting 0, run once in the instance's checkout within ready-seconds:, the address not called; a
+# rollback's or restore's wait likewise. With infrastructure: provided, the team's own infrastructure code owns the base and a deploy only releases onto
+# it: after host-login:, the record's resources: runs (300 s) once for each hosted environment the attempt touches, TARGET naming it (a rehearsal's
+# production only once one exists), before the attempt makes anything; its non-zero exit refuses, exit 1, nothing run on the host or pushed. Staging: checkout, seed (with --seed production: production's dump
 # taken now by backup: with TARGET=production, loaded by restore: with TARGET=staging, R6), migrate, deploy, seed (the record's seed:, on the synthetic seed), ready;
 # it stays up between deploys (stop --ask says so and takes nothing down; staging.txt adds stays: up). Production: backup (by backup:, TARGET=production; on the
 # first, nothing to back up), checkout, migrate, deploy, ready; no production-seed:; report.txt adds production: <production-address>, and on the first deploy
@@ -71,7 +75,7 @@
 #   deploy.sh production [--setup <record>]   production <commit> <address>, production down — …, production stopped — …, or production none
 # The record defaults to $DM_WORK/dev-setup.txt, or the current folder's. Optional keys: seed:, signin:, mail:, clock:, differs:, seam:, real:, duty:, migrate:, sealed-start:, decision:,
 # change-migrates:, change-drops:, change-rewrites:, change-services:, ready-seconds: (120), startup-seconds: (3600), and the hosted ones: host:, staging-address:,
-# production-address:, host-login:, deploy:, host-down: (FB-2 A4), production-logs:. A production or a rehearsal needs backup: and restore:, a rehearsal kept:; a local first
+# production-address:, host-login:, deploy:, host-down: (FB-2 A4), production-logs:, ready:, infrastructure: provided (with resources:, which it needs). A production or a rehearsal needs backup: and restore:, a rehearsal kept:; a local first
 # production deploy production-seed:, a hosted one production-logs:. The first staging port tried is DP_PORT (47100). Exit: 0 pushed, stopped, recovered or
 # listed; 1 refused, not run or not pushed; 4 a failed step not pushed; 5 a restore without --lose-writes.
 # serves: dev side (0.26.10.28.4, M9)
@@ -122,6 +126,10 @@ bounded() { set -m; ( cd "${4:-$2/checkout}" && exec nohup sh -c "$3" ) >> "$2/l
   while kill -0 "$P" 2>/dev/null && [ "$n" -lt "$1" ]; do sleep 1; n=$((n + 1)); done
   if kill -0 "$P" 2>/dev/null; then kill -s TERM -- "-$P" 2>/dev/null || true; sleep 1; kill -s KILL -- "-$P" 2>/dev/null || true; fi
   RC=0; wait "$P" 2>/dev/null || RC=$?; [ "$n" -lt "$1" ] || RC=124; }
+# once <seconds> <folder> <command> [<where>]: bounded, for ready: and resources:, RC the command's own exit, written as it ends, and TO=1
+# alone when it was stopped past the seconds (bounded's RC is 124 for an exit of 124, or an end in the last second, too)
+once() { OQ=$3; OX=$2/once.rc; export OQ OX; rm -f "$OX"; bounded "$1" "$2" 'sh -c "$OQ"; echo $? > "$OX"' "${4:-}"; TO=''
+  if [ -s "$OX" ]; then RC=$(cat "$OX"); elif [ "$n" -ge "$1" ]; then TO=1; fi; rm -f "$OX"; }
 # members <folder>: every process now in a recorded group, with its start, so a later stop knows the group is still its own
 members() { for g in $(cat "$1/groups"); do ps -A -o pid= -o pgid= | awk -v g="$g" '$2 == g { print $1 }'; done | while read -r p; do
     sh "$RUN" stamp "$p" > "$1/m.$p" 2>/dev/null && [ -s "$1/m.$p" ] || rm -f "$1/m.$p"; done; }
@@ -200,10 +208,13 @@ failed() { if [ "$TG" = rehearsal ]; then destroy "$D"; else down "$D"; fi
 plant_() { echo "the labelled plant: a failed $1, product change: $PC" >> "$D/log"; rm -rf "$D/checkout"; report "$1"; pushed; }
 # run_ <step> <command> [<where>]: the command bounded in the instance, its case; a failure is the step's
 run_() { t=$(now); bounded "$SUL" "$D" "$2" "${3:-}"; members "$D"; [ "$RC" = 0 ] || { case_ "$1" $(($(now) - t)) "$([ "$RC" = 124 ] && echo "$1 past its limit" || echo "exit $RC")"; failed "$1"; }; case_ "$1" $(($(now) - t)) ''; }
-# ready_ <step>: the port answering, or for a hosted instance its address giving any web answer, within ready-seconds:
+# ready_ <step>: the port answering, or for a hosted instance its address giving any web answer, within ready-seconds:; with the record's
+# ready:, a hosted instance's readiness is that command alone, run once in its checkout, bounded by ready-seconds:
 ready_() { t=$(now); L=$(key ready-seconds | grep . || echo 120)
   if [ -n "$PORT" ]; then n=0; while ! up "$PORT" && [ "$n" -lt "$L" ]; do sleep 1; n=$((n + 1)); done
     up "$PORT" || { case_ "$1" $(($(now) - t)) "port $PORT did not answer within ${L}s"; failed "$1"; }
+  elif [ -n "$RDY" ]; then once "$L" "$D" "$RDY"; members "$D"
+    [ "$RC" = 0 ] || { case_ "$1" $(($(now) - t)) "$([ -n "$TO" ] && echo 'ready: past its limit' || echo "ready: exit $RC")"; failed "$1"; }
   else while ! answers "$BASE_URL" && [ $(($(now) - t)) -lt "$L" ]; do sleep 1; done
     answers "$BASE_URL" || { case_ "$1" $(($(now) - t)) "$BASE_URL gave no web answer within ${L}s"; failed "$1"; }; fi; case_ "$1" $(($(now) - t)) ''; }
 checkout_() { t=$(now); git -C "$D/checkout" -c advice.detachedHead=false checkout -q "$COMMIT" >> "$D/log" 2>&1 || { case_ checkout $(($(now) - t)) 'the checkout failed'; failed checkout; }; case_ checkout $(($(now) - t)) ''; }
@@ -216,9 +227,20 @@ pport() { p=$(cat "$PF/port" 2>/dev/null || true); { [ -n "$p" ] && ! up "$p"; }
 # login: the record's host-login:, before any step of a hosted deploy, rollback or restore (0.26.11.1.1 R1)
 login() { [ -n "$HO" ] || return 0; mkdir -p "$W/host"; : > "$W/host/groups"; bounded 300 "$W/host" "$(key host-login)" "$W"
   [ "$RC" = 0 ] || die "the host's tool is not logged in: host-login: exited $RC (its output: $W/host/log). The log-in is the owner's step: ask them on the okay to log in to $HO, then run this again; nothing was run on the host or pushed"; }
+# res <target>…: under infrastructure: provided, the record's resources: once for each hosted environment the attempt touches, TARGET naming it,
+# after the log-in and before the attempt makes anything of its own, bounded as the log-in is; a non-zero exit refuses, nothing more run or pushed
+res() { [ -n "$INF" ] || return 0; for _e in "$@"; do TARGET=$_e; export TARGET; once 300 "$W/host" "$(key resources)" "$W"
+  [ "$RC" = 0 ] || die "resources: $([ -n "$TO" ] && echo 'ran past 300 s' || echo "exited $RC") for TARGET=$_e (its output: $W/host/log): the $_e base lacks a resource, which is the team's infrastructure's to add: ask on the okay; nothing was run on the host after the log-in, nor pushed"; done; }
 REPO=$(key repo); [ -n "$REPO" ] || die 'the record has no repo: line'
 if [ -n "$HO" ]; then command -v curl > /dev/null 2>&1 || die 'a hosted deploy needs curl, to see the address answer'
   [ -n "$(key host-login)" ] || die "the record has host: $HO and no host-login: line, the command that exits 0 while the host's tool is logged in"; fi
+# the deploy options, each with host: alone: infrastructure: provided, the base the team's own infrastructure's, checked by resources:; and ready:,
+# a hosted instance's readiness by a command. Refused here, on a deploy, rollback, restore or take-down alone; with neither line nothing new runs
+RDY=$(key ready); INF=''; if grep -q '^infrastructure:' "$SETUP"; then INF=$(key infrastructure)
+  [ "$INF" = provided ] || die "infrastructure: is provided, or the record has no such line, not '$INF'"
+  [ -n "$HO" ] || die "the record has infrastructure: provided and no host: line: a local copy has no base of the team's"
+  [ -n "$(key resources)" ] || die "the record has infrastructure: provided and no resources: line, the command that exits 0 while every resource the team's infrastructure provides for TARGET exists"; fi
+[ -z "$RDY" ] || [ -n "$HO" ] || die "the record has ready: and no host: line: a local copy's readiness is its port"
 hk() { for k in "$@"; do [ -n "$(key "$k")" ] || die "the record has host: $HO and no $k: line"; done; }
 # FB-2 A4: a take-down okay's, stop --target staging|production --report deploy-<issue> --commit <c> (the head says what it does)
 if [ -n "$REP" ]; then case $COMMIT in *[!0-9a-f]*|'') die 'the commit must be a full id' ;; esac; [ "${#COMMIT}" -eq 40 ] || die 'the commit must be a full id'
@@ -227,7 +249,7 @@ if [ -n "$REP" ]; then case $COMMIT in *[!0-9a-f]*|'') die 'the commit must be a
   K=$(printf '%s\n' "$o" | sed -n "s|.*refs/heads/vid-results/$ASK-\([0-9][0-9]*\)\$|\1|p" | sort -n | tail -n 1); ID=$ASK-$((${K:-0} + 1)); D=$W/down/$ID
   # FB-2 A4: a report of this attempt kept here, its push failed: pushed again, as it is, and nothing repeated
   [ ! -f "$D/report/$ID/report.txt" ] || { push || die "not pushed: vid-results/$ID"; echo "pushed vid-results/$ID"; exit 0; }
-  rm -rf "$D"; mkdir -p "$D/report/$ID"; : > "$D/log"; : > "$D/groups"; WHY=''; A=''
+  res "$TG"; rm -rf "$D"; mkdir -p "$D/report/$ID"; : > "$D/log"; : > "$D/groups"; WHY=''; A=''
   if [ "$TG" = production ]; then if [ -n "$PL" ]; then A=http://127.0.0.1:$(cat "$PF/$PL/port"); down "$PF/$PL"; rm -f "$PF/live"; ! up "${A##*:}" || WHY="$A still answers"; else WHY='no live copy runs here'; fi
   elif [ -n "$HO" ]; then A=$SA; if [ -z "$(key host-down)" ]; then WHY='the record names no host-down:'
     else RUN_ID=$ID; TARGET=staging; BASE_URL=$SA; PORT=''; DATA_DIR=''; STAGING=1; export RUN_ID TARGET BASE_URL PORT DATA_DIR STAGING; bounded "$SUL" "$D" "$(key host-down)" "$W"
@@ -250,13 +272,16 @@ if [ "$CMD" = rollback ] || [ "$CMD" = restore ]; then TG=production; lock; stat
     [ -z "$HO" ] || die "$ASK-$A was the first hosted production deploy: no earlier commit to roll back to, and the host's production is not taken down by deploy.sh; nothing done: ask the owner on the okay what to do with it"
     [ -z "$PL" ] || down "$PF/$PL"; rm -f "$PF/live" "$PF/down" "$PF/seeded"; rm -rf "$PF/data"
     echo "recovered none — DevAgent's production taken down and its store removed: no production exists"; exit 0; fi
-  j=1; while [ -e "$PF/$ASK-r$j" ]; do j=$((j + 1)); done; ID=$ASK-r$j; D=$PF/$ID; COMMIT=$PREV; mkd "$D"
+  res production; j=1; while [ -e "$PF/$ASK-r$j" ]; do j=$((j + 1)); done; ID=$ASK-r$j; D=$PF/$ID; COMMIT=$PREV; mkd "$D"
   { git clone -q "$REPO" "$D/checkout" && git -C "$D/checkout" -c advice.detachedHead=false checkout -q "$PREV"; } >> "$D/log" 2>&1 || { rm -rf "$D"; die "$PREV could not be checked out from $REPO; production untouched"; }
   rec() { bounded "$SUL" "$D" "$2"; members "$D"; [ "$RC" = 0 ] || { down "$D"; die "the $CMD failed at $1, exit $RC: production is down; its log is $PF/production.log"; }; }
   if [ -n "$HO" ]; then [ -z "$PL" ] || { rm -rf "$PF/$PL/checkout"; rm -f "$PF/live"; echo "replaced $PL" >> "$D/log"; }; echo "$ID" > "$PF/down"; names "$D"
     [ "$CMD" != restore ] || { DUMP=$BK; export DUMP; rec restore "$(key restore)"; }; rec deploy "$(key deploy)"
-    L=$(key ready-seconds | grep . || echo 120); t=$(now); while ! answers "$BASE_URL" && [ $(($(now) - t)) -lt "$L" ]; do sleep 1; done
-    answers "$BASE_URL" || { down "$D"; die "the $CMD's $BASE_URL gave no web answer within ${L}s: production is down"; }
+    L=$(key ready-seconds | grep . || echo 120)
+    if [ -n "$RDY" ]; then once "$L" "$D" "$RDY"; members "$D"
+      [ "$RC" = 0 ] || { down "$D"; die "the $CMD's ready: $([ -n "$TO" ] && echo 'ran past its limit' || echo "exited $RC"): production is down; its log is $PF/production.log"; }
+    else t=$(now); while ! answers "$BASE_URL" && [ $(($(now) - t)) -lt "$L" ]; do sleep 1; done
+    answers "$BASE_URL" || { down "$D"; die "the $CMD's $BASE_URL gave no web answer within ${L}s: production is down"; }; fi
   else slot "${PL:+$PF/$PL}"; [ -z "$PL" ] || { down "$PF/$PL"; rm -f "$PF/live"; echo "replaced $PL" >> "$D/log"; }; echo "$ID" > "$PF/down"; mkdir -p "$PF/data"; pport; names "$D"
     [ "$CMD" != restore ] || { DUMP=$BK; export DUMP; rec restore "$(key restore)"; }; rec start "$(key start)"
     L=$(key ready-seconds | grep . || echo 120); n=0; while ! up "$PORT" && [ "$n" -lt "$L" ]; do sleep 1; n=$((n + 1)); done; up "$PORT" || { down "$D"; die "the $CMD's port $PORT did not answer within ${L}s: production is down"; }; fi
@@ -308,6 +333,7 @@ if [ "$TG" = production ] && [ -f "$PF/unpushed" ]; then U=$(cat "$PF/unpushed")
 FIRST=''; if [ "$TG" = production ]; then case $(pstate) in down) die "production is down since $(cat "$PF/down") failed: recover it first, deploy.sh rollback or restore" ;; stopped) die 'the DevAgent production is stopped: nothing to back up from' ;; esac
   if [ -n "$HO" ]; then [ -f "$PF/hosted" ] || FIRST=1; [ -z "$FIRST" ] || [ -n "$FS" ] || hk production-logs
   else [ -d "$PF/data" ] || FIRST=1; [ -z "$FIRST" ] || [ -n "$FS" ] || [ -n "$(key production-seed)" ] || die 'the record has no production-seed: line: the DevAgent production is seeded once, on its first deploy, with labelled sample data'; fi; mkdir -p "$PF"; fi
+case $TG in staging) if [ "$SEED" = production ]; then res production staging; else res staging; fi ;; production) res production ;; rehearsal) [ "$(pstate)" = none ] || res production ;; esac
 mkd "$D"
 git clone -q "$REPO" "$D/checkout" >> "$D/log" 2>&1 || { rm -rf "$D"; die "$REPO could not be cloned"; }
 git -C "$D/checkout" cat-file -e "$COMMIT^{commit}" 2>/dev/null || { rm -rf "$D"; die "$COMMIT is not on origin; nothing pushed"; }

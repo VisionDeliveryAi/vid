@@ -39,8 +39,8 @@ below, whole, in its file; this file says only where to find it and what differs
 8. Each real answer an outside-service test gets on staging is saved in the work folder's `captures/`, never committed; DevAgent's test author writes those
    tests to save it there, and builds its later tests of that service on the saved answers, except a member system's, whose
    stand-in stays its contract's examples.
-9. You write the record's host lines (`host:`, `staging-address:`, `production-address:`, `host-login:`, `deploy:`, `production-logs:`), a `duty:` line for each
-   duty of the okay and a `seam:` line for each row of its `outside-service rows:` line, then run `deploy.sh` for the target. Each duty answers the set-up
+9. You write the record's host lines (`host:`, `staging-address:`, `production-address:`, `host-login:`, `deploy:`, `production-logs:`, and where they
+   apply `infrastructure:`, `resources:` and `ready:`), a `duty:` line for each duty of the okay and a `seam:` line for each row of its `outside-service rows:` line, then run `deploy.sh` for the target. Each duty answers the set-up
    as it stands when the deploy starts.
 
 ## The record's lines you write
@@ -49,6 +49,15 @@ below, whole, in its file; this file says only where to find it and what differs
   `host-login: <command>`, exiting 0 while the host's tool is logged in, printing nothing secret; `deploy: <command>`, deploying the checkout it runs in to
   `TARGET` on the host; `production-logs: <words>`, where production's logs are read. `migrate:`, `seed:`, `backup:` and `restore:` run against the host for a
   hosted target (`BASE_URL` its address, `DATA_DIR` empty); `kept:` runs on the rehearsal's local copy.
+- **When the okay's hosting quote holds `> infrastructure: provided`,** the team's own infrastructure code owns the base, and you set nothing up: no
+  environment, database, service, role or variable is made or changed by you, on the host or anywhere. You write `infrastructure: provided`; a
+  `resources: <command>` that exits 0 while every resource the team provides for `TARGET` is there, changing nothing and printing nothing secret; and, as
+  `deploy:`, the team's own release of the checkout's commit to `TARGET`, or the trigger of the team's workflow that waits until that workflow ends. A
+  rollback is that release again at the earlier commit. A resource that is missing is a stop on the okay, as a log-in is (item 4), its question naming each
+  missing resource, as `resources:` printed it in the host log `deploy.sh` names: it is the team's infrastructure's to add. The build-out's checks, and DEPLOYMENT.md's account of the team's base and release path, are SS's Part 2 paragraph for it.
+- `ready: <command>`, when the hosted addresses give this machine no answer (a staging or production inside the team's private network): from the hosting
+  quote or the team's words, a command that exits 0 once the release is up, such as the host's own wait until it is stable, or a call made from a runner
+  inside that network. `deploy.sh` runs it once, bounded by `ready-seconds:`, instead of calling the address.
 - `duty: <duty> — done|not needed|not done — <what and where, or why>`, one a duty. Staging's: `log-in`, `environments`, `outside-services`, `sending-domain`,
   `deploy-notes`, `captures` (before any staging run, `not needed`). Production's: `service-switch-on`, `backups`, `point-in-time-recovery`,
   `storage-versioning`, `dns`, `https`, `monitoring`. `deploy.sh` refuses a deploy while a duty of its target has none.

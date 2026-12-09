@@ -376,7 +376,7 @@ Everything above holds in GitHub auto and GitHub manual: the hub and its verbs, 
 - **The hub's read** is part of every call's read of GitHub, not only a build's start.
 - **The provider row** is placed in a step by ViD's planner; the dev side writes and runs its test, and ViD reads the result.
 - **The stand-ins** are written by the dev side's test author: ViD's DevAgent in GitHub auto, your team's agents in GitHub manual. The ticket that holds JobDigest's seam to PostDesk carries the stand-in rule in one line, so a dev side that never read this tutorial builds the same stand-in.
-- **Staging.** The dev side deploys and reports each seam. For JobDigest's seam to PostDesk, *real* means a deployed copy of PostDesk serving v1, and its address is asked of you as a question on the ticket. A seam reported as still a stand-in comes to your list, and you rule whether that is an accepted limit or must be done again. In GitHub auto the test sites are local copies on your own machine today.
+- **Staging.** The dev side deploys and reports each seam. For JobDigest's seam to PostDesk, *real* means a deployed copy of PostDesk serving v1, and its address is asked of you as a question on the ticket. A seam reported as still a stand-in comes to your list, and you rule whether that is an accepted limit or must be done again. In GitHub auto ViD's DevAgent deploys each test site to the project's chosen host; copies on your own machine are for a test alone.
 
 ---
 

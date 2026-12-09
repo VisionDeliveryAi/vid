@@ -46,7 +46,9 @@ utc() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
 QI1='[.number, .state, (.user.login // "-"), ([.labels[].name] | join(",")), (if .pull_request then "pr" else "issue" end), (.updated_at // ""), ((.title // "") | gsub("[\t\r\n]"; " ")), ((.body // "") | gsub("\r"; "") | gsub("\t"; " ") | gsub("\n"; "\u001e"))] | map(tostring) | join("\t")'
 QI=".[] | $QI1"
 QC='.[] | [(.user.login // "-"), (.created_at // ""), (.html_url // ""), ((.body // "") | gsub("\r"; "") | gsub("\t"; " ") | gsub("\n"; "\u001e"))] | join("\t")'
-QP='.[] | . as $p | (["pr", .number, .state, .headRefOid, (.mergeCommit.oid // "-"), (.updatedAt // ""), ([(.closingIssuesReferences // [])[].number | tostring] | join(",")), ((.body // "") | gsub("\r"; "") | gsub("\t"; " ") | gsub("\n"; "\u001e"))] | map(tostring) | join("\t")), ((.commits // [])[] | ["commit", $p.number, .oid, (.committedDate // ""), (((.messageHeadline // "") + "\n\n" + (.messageBody // "")) | gsub("\r"; "") | gsub("\t"; " ") | gsub("\n"; "\u001e"))] | map(tostring) | join("\t"))'
+QP='.[] | ["pr", .number, .state, .headRefOid, (.mergeCommit.oid // "-"), (.updatedAt // ""), ([(.closingIssuesReferences // [])[].number | tostring] | join(",")), ((.body // "") | gsub("\r"; "") | gsub("\t"; " ") | gsub("\n"; "\u001e"))] | map(tostring) | join("\t")'
+# one pull request's commits, read on its own: GitHub refuses a list whose commits, with their authors, pass its node limit
+QPC='. as $p | (.commits // [])[] | ["commit", $p.number, .oid, (.committedDate // ""), (((.messageHeadline // "") + "\n\n" + (.messageBody // "")) | gsub("\r"; "") | gsub("\t"; " ") | gsub("\n"; "\u001e"))] | map(tostring) | join("\t")'
 SQ='.[] | [.number, .state, .title, ([.assignees[].login] | join(","))] | @tsv'
 # EW-1 the read: into $W/read.new, kept only when whole ($W/read replaced by a rename); a read that fails keeps the last one and says why
 fl1() { awk -F'\t' '{ split($8, a, "\036"); print a[1] }'; }
@@ -74,14 +76,14 @@ rdgh() { N=$W/read.new; rm -rf "$N"; mkdir -p "$N"; NOW=$(utc); BWHY=''
   # the tickets and the watch issues, open and closed, each list paged whole
   gh api "repos/$REPO/issues?labels=$(enc "${PFX}ticket")&state=all&per_page=100" --paginate --jq "$QI" > "$N/tk" 2> "$N/err" || die "GitHub could not be read (the tickets): $(head -n 1 "$N/err") — the last read is kept"
   gh api "repos/$REPO/issues?labels=$(enc "${PFX}watch")&state=all&per_page=100" --paginate --jq "$QI" > "$N/wt" 2> "$N/err" || die "GitHub could not be read (the watch issues): $(head -n 1 "$N/err") — the last read is kept"
-  # the pull requests: open and merged ones whose description begins ticket: #, with their commits (in GitHub manual also those that
+  # the pull requests: open and merged ones whose description begins ticket: #, their commits read below (in GitHub manual also those that
   # close a ticket or one of its sub-issues, by GitHub's closing references, as review.sh finds them; subs, each sub-issue and its ticket)
-  gh pr list -R "$REPO" --state all --limit 1000 --json number,state,body,headRefOid,mergeCommit,commits,closingIssuesReferences,updatedAt --jq "$QP" > "$N/pa" 2> "$N/err" || die "GitHub could not be read (the pull requests): $(head -n 1 "$N/err") — the last read is kept"
+  gh pr list -R "$REPO" --state all --limit 1000 --json number,state,body,headRefOid,mergeCommit,closingIssuesReferences,updatedAt --jq "$QP" > "$N/pa" 2> "$N/err" || die "GitHub could not be read (the pull requests): $(head -n 1 "$N/err") — the last read is kept"
   awk -F'\t' '$1 == "issue" || $5 == "issue"' "$N/tk" | cut -f1 > "$N/tknums"
   if [ "$MODE" = manual ]; then for t in $(cat "$N/tknums"); do gh api "repos/$REPO/issues/$t/sub_issues" --jq "$SQ" 2>/dev/null | awk -F'\t' -v t="$t" '{ print $1 "\t" t }'; done > "$N/subs"; else : > "$N/subs"; fi
   awk -F'\t' -v M="$MODE" 'FILENAME == ARGV[1] { K[$1] = 1; next } FILENAME == ARGV[2] { K[$1] = 1; next }
     $1 == "pr" { split($8, a, "\036"); ok = (a[1] ~ /^ticket: #[0-9]+/); if (!ok && M == "manual") { n = split($7, c, ","); for (i = 1; i <= n; i++) if (c[i] in K) ok = 1 }
-      if (ok && $3 != "CLOSED") { P[$2] = 1; print } next } $1 == "commit" && ($2 in P) { print }' "$N/tknums" "$N/subs" "$N/pa" > "$N/prs"; rm -f "$N/pa"
+      if (ok && $3 != "CLOSED") print }' "$N/tknums" "$N/subs" "$N/pa" > "$N/prs"; rm -f "$N/pa"
   { awk -F'\t' '$5 == "issue" { print "ticket\t" $0 }' "$N/tk"; awk -F'\t' '$5 == "issue" { print "watch\t" $0 }' "$N/wt"
     sed 's/^/registry	/' "$N/rg"; sed 's/^/board	/' "$N/bd"; } > "$N/issues"
   # every ticket's, pull request's and watch issue's comments, paged whole
@@ -90,6 +92,12 @@ rdgh() { N=$W/read.new; rm -rf "$N"; mkdir -p "$N"; NOW=$(utc); BWHY=''
   { awk -F'\t' '$5 == "issue" { print $1 "\t" $6 }' "$N/tk"; awk -F'\t' '$1 == "pr" { print $2 "\t" $6 }' "$N/prs"; awk -F'\t' '$5 == "issue" { print $1 "\t" $6 }' "$N/wt"; } > "$N/upd"
   CFA=$(cat "$RD/cfull" 2>/dev/null || echo 0); EPN=$(date +%s); CWH=1; [ -z "$VIEWS" ] || [ ! -f "$RD/upd" ] || [ ! -f "$RD/comments" ] || [ $((EPN - CFA)) -ge 86400 ] || CWH=''
   if [ -n "$CWH" ]; then echo "$EPN" > "$N/cfull"; else echo "$CFA" > "$N/cfull"; fi
+  # each kept pull request's commits, one pull request a read, read again only when its update time changed since the last read (in
+  # views and refresh alike); otherwise the commits the last read kept, each after its pull request's line
+  : > "$N/prc"; while IFS= read -r p; do printf '%s\n' "$p" >> "$N/prc"; n=$(printf '%s\n' "$p" | cut -f2)
+    if [ -f "$RD/upd" ] && [ -f "$RD/prs" ] && grep -qxF "$(awk -F'\t' -v n="$n" '$1 == n { print; exit }' "$N/upd")" "$RD/upd"; then awk -F'\t' -v n="$n" '$1 == "commit" && $2 == n' "$RD/prs" >> "$N/prc"; continue; fi
+    gh pr view "$n" -R "$REPO" --json number,commits --jq "$QPC" >> "$N/prc" 2> "$N/err" || die "GitHub could not be read (the commits of pull request #$n): $(head -n 1 "$N/err") — the last read is kept"
+  done < "$N/prs"; mv "$N/prc" "$N/prs"
   : > "$N/comments"; : > "$N/keep"; for n in $(cat "$N/tknums"; awk -F'\t' '$1 == "pr" { print $2 }' "$N/prs"; awk -F'\t' '$5 == "issue" { print $1 }' "$N/wt"); do
     if [ -z "$CWH" ] && grep -qxF "$(awk -F'\t' -v n="$n" '$1 == n { print; exit }' "$N/upd")" "$RD/upd"; then echo "$n" >> "$N/keep"; continue; fi
     gh api "repos/$REPO/issues/$n/comments" --paginate --jq "$QC" > "$N/c1" 2> "$N/err" || die "GitHub could not be read (the comments of #$n): $(head -n 1 "$N/err") — the last read is kept"
@@ -448,7 +456,7 @@ function console(   i, j, k, c, t, p, n, a, g, m, x, y, o, cnt, rs, nw, NL, LG, 
   nw = 0; if (MODE_ != "views") for (c = 1; c <= NC; c++) if (CNEW[c] && !CHID[c]) nw++
   J(",\"counts\":{\"held\":" held ",\"open\":" opn ",\"merged\":" mrg ",\"mergedOf\":" held ",\"agents\":" (na + LAN) ",\"runs\":" (nr + LRN) ",\"testMinutes\":" int(TSEC / 60 + 0.5) ",\"questions\":" nq ",\"answered\":" nqa ",\"lost\":" lost ",\"newForYou\":" nw "}")
   o = LSTW; for (i = 1; i <= NT0; i++) { t = MYT[i]; if (TKS[t] == "open") o = o (o == "" ? "" : "\001") TSTEP[t] " on #" t ": " tkstate(t) } J(",\"now\":" jarr(o, "\001"))
-  o = ""; for (i = 1; i <= NBS; i++) { s = BSI[i]; if (BSSt[s] != "after") continue; m = split(STMOD[s], g, " "); ok = 0; for (j = 1; j <= m; j++) if (hasw(MYMODS, g[j])) ok = 1; if (ok) o = o (o == "" ? "" : "\001") s " after " BO[s] } J(",\"next\":" jarr(o, "\001"))
+  o = ""; for (i = 1; i <= NBS; i++) { s = BSI[i]; if (BSSt[s] != "after") continue; m = split(STMOD[s], g, " "); ok = 0; for (j = 1; j <= m; j++) if (hasw(MYMODS, g[j])) ok = 1; if (ok) o = o (o == "" ? "" : "\001") s " " (BSWT[s] != "" ? BSWT[s] : "after " BO[s]) } J(",\"next\":" jarr(o, "\001"))
   J(",\"tickets\":["); for (i = 1; i <= NT0; i++) { t = MYT[i]; p = TPR[t]; J((i > 1 ? "," : "") "{\"step\":" js(TSTEP[t]) ",\"ticket\":" t ",\"pr\":" (p == "" ? "null" : p) ",\"title\":" js("the step " TSTEP[t]) ",\"state\":" js(tkstate(t)) ",\"rungs\":[")
     rungs(t); for (j = 1; j <= 11; j++) J((j > 1 ? "," : "") "{\"name\":" js(RGN[j]) ",\"done\":" jb(RGD[j]) ",\"now\":" jb(RGW[j]) ",\"note\":" js(RGT[j]) "}")
     J("],\"facts\":" js((p != "" ? "heads " nwords(HD[p]) " · not yet " PNY[p] " · " : "") "rows " TROWS[t]) "}") } J("]")
@@ -584,10 +592,16 @@ logno() { _s=$1; _n=$(awk -F'\t' -v l="$LOGIN" -v s="$_s" '$1 == "watch" && $4 =
 # EW-3 check: the finding's form, a line a field
 ckp() { cat <<'AWK'
 function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
-function shape(v,   w) { w = v; gsub(/https?:\/\/[^ ]+/, "", w); if (w ~ /[`{}<>$\\=]/) return "code or a test (a backtick or one of { } < > $ \\ =): say it in product words"
-  if (w ~ /\//) return "a file path (a / outside a web address): give it in where: alone"; if (w ~ /(^|[ (])[a-z][a-z0-9_-]*\.[a-z][a-z0-9]*([ ,;:)]|$)/) return "a file name (a lowercase word.ext): give it in where: alone"
+# a word with a / is a file path when it begins ./, ../ or ~/ or one of its parts is a word.ext; a / alone (A/B, a route) is not;
+# the word is read less its leading marks (punctuation but . / ~, and typographic quotes)
+function lead(x,   c, q) { do { c = x; for (q in TQ) if (index(x, q) == 1) x = substr(x, length(q) + 1); if (x != "" && substr(x, 1, 1) !~ /[.\/~]/ && substr(x, 1, 1) ~ /[[:punct:]]/) x = substr(x, 2) } while (x != c); return x }
+function shape(v,   w, n, a, i, x, m, g, k) { w = v; gsub(/https?:\/\/[^ ]+/, "", w); if (w ~ /[`{}<>$\\=]/) return "code or a test (a backtick or one of { } < > $ \\ =): say it in product words"
+  n = split(w, a, /[ \t]+/); for (i = 1; i <= n; i++) { x = a[i]; if (!index(x, "/")) continue; x = lead(x); sub(/[^A-Za-z0-9_\/-]+$/, "", x)
+    if (x ~ /^(\.\.?|~)\//) return "a file path (a / outside a web address): give it in where: alone"
+    m = split(x, g, "/"); for (k = 1; k <= m; k++) if (g[k] ~ /^[^\/]*\.[A-Za-z][A-Za-z0-9]*$/) return "a file path (a / outside a web address): give it in where: alone" }
+  if (w ~ /(^|[ (])[a-z][a-z0-9_-]*\.[a-z][a-z0-9]*([ ,;:)]|$)/) return "a file name (a lowercase word.ext): give it in where: alone"
   if (w ~ /(^| )--?[A-Za-z]/) return "a runner command (a word starting - or --): say what was run in product words"; return "" }
-BEGIN { n = split("kind stage about promise breaks-if saw where evidence proposal same-as hold", F, " ") }
+BEGIN { n = split("kind stage about promise breaks-if saw where evidence proposal same-as hold", F, " "); split("“ ” ‘ ’ « »", q, " "); for (i in q) TQ[q[i]] = 1 }
 NR == 1 { if ($0 != "vid: watch finding") BAD1 = 1; next }
 { k = $0; sub(/:.*/, "", k); if (index($0, ":") == 0) { X[++NX] = $0; next } v = substr($0, length(k) + 2); v = tr(v); K[++NK] = k; V[k] = v; HAS[k] = 1 }
 END { if (BAD1) { print "✗ form — the first line is vid: watch finding"; bad = 1 }

@@ -179,7 +179,7 @@ ViD looked for a cut into smaller releases, each usable on its own and safe to p
 
 The second sentence answers a question ViD asks once for most products: whether it may set up the test site and put each finished stage on it by itself. Going live always waits for you either way.
 
-In GitHub auto that permission is not read. The test site there is the product started on your own machine by the dev side, and it is started without asking (the tutorial's stop 12). Give the answer as written; it does no harm.
+In GitHub auto that permission is not read. There the dev side's deployer deploys the test site to the project's chosen host itself, without asking (the tutorial's stop 12). Give the answer as written; it does no harm.
 
 ---
 

@@ -385,6 +385,17 @@ board() { bsteps || ref 'the plan could not be read'; PXB=$(skey labels-prefix);
   { cat "$LOG" 2>/dev/null || :; } > "$T/lg"; { cat "$RD" 2>/dev/null || :; } > "$T/rd"; { cat "$QD/ids" 2>/dev/null || :; } > "$T/ids"; { cat "$QD/answers" 2>/dev/null || :; } > "$T/an"
   { cat "$QD/questions" 2>/dev/null || :; } > "$T/qq"; { cat "$QD/own" 2>/dev/null || :; } > "$T/ow"; { if manual; then _ba=$(applied); [ -z "$_ba" ] || git show "$_ba:./STAGES.md" 2>/dev/null; else cat STAGES.md 2>/dev/null; fi; } > "$T/stg" || :; grep -E '^step-start ' .vid/metrics-events 2>/dev/null > "$T/ss" || :
   { devagents 2>/dev/null | cut -f1 | while read -r _n; do dtoken "$_n"; done; } | paste -sd ' ' - > "$T/dv"
+  # who holds each step and why a step not started waits: the DevAgent of its lane's holder at the last label pass (.vid/decide/step-holders,
+  # its token read back to its name); for a step not closed whose builds-on steps are all closed (a step not started, withdrawn ones
+  # included, uses it), in GitHub auto alone, its readiness as
+  # plan.sh ready gives it (to read, a finding to settle, or waiting on an owner's answer: never the question itself)
+  { devagents 2>/dev/null || :; } | awk -F'\t' 'NR == FNR { if ($2 != "-") N[$2] = $1; next } $3 != "" && $3 != "-" { print $1 "\t" (($3 in N) ? N[$3] : $3) }' - "$D/step-holders" 2>/dev/null > "$T/sh" || :
+  : > "$T/rr"; if [ "$MD" = auto ]; then
+    awk -F'\t' -v HD="$T/hd" 'BEGIN { while ((getline l < HD) > 0) { split(l, x, " "); if (x[1] == "closed") CL[x[2]] = 1 } }
+      ($1 in CL) { next } { n = split($5, b, /[ ,]+/); for (j = 1; j <= n; j++) if (b[j] != "" && b[j] != "-" && !(b[j] in CL)) next; print $1 }' "$T/bs" |
+    while read -r _s; do sh "$HERE/plan.sh" ready "$_s" > "$T/r1" 2> /dev/null && continue
+      if grep -q '^unread' "$T/r1"; then _w='the readiness to read'; elif grep -q '^open ' "$T/r1"; then _w='a readiness finding to settle'
+      elif grep -q '^waiting ' "$T/r1"; then _w="waiting on an owner's answer"; else continue; fi; printf '%s\t%s\n' "$_s" "$_w"; done > "$T/rr"; fi
   # BL2-1 D4: each stage's newest candidate with an ask, `<N> <c>` (close-candidate.sh snc's rule), for the closed rule below
   for _s in $(ls "$D/stage" 2>/dev/null | grep -E '^[0-9]+$'); do _c=''; for _k in $(ls "$D/stage/$_s" 2>/dev/null | grep -E '^[0-9]+$' | sort -n); do
       if [ -f "$D/stage/$_s/$_k/ask" ]; then _c=$_k; fi; done; [ -z "$_c" ] || printf '%s %s\n' "$_s" "$_c"; done > "$T/snc"
@@ -408,6 +419,7 @@ board() { bsteps || ref 'the plan could not be read'; PXB=$(skey labels-prefix);
       nm2 = rd(TB "/mg", M); for (i = 1; i <= nm2; i++) { split(M[i], x, "\t"); if (x[2] ~ /^[0-9]+$/) MG[x[2]] = 1 }
       nr = rd(TB "/rd", RR); for (i = 1; i <= nr; i++) { split(RR[i], x, "\t"); if (x[1] == "open" && x[3] != "-") { PR[x[3]] = x[2]; if (x[7] + 0 > x[8] + 0) AS[x[3]] = 1 } }
       nn = rd(TB "/ss", SS); for (i = 1; i <= nn; i++) if (match(SS[i], / step=[^ ]+/)) STA[substr(SS[i], RSTART + 6, RLENGTH - 6)] = 1
+      nh2 = rd(TB "/sh", HS); for (i = 1; i <= nh2; i++) { split(HS[i], x, "\t"); HN[x[1]] = x[2] } nr2 = rd(TB "/rr", RQ); for (i = 1; i <= nr2; i++) { split(RQ[i], x, "\t"); RDY[x[1]] = x[2] }
       ng = rd(TB "/stg", GS); for (i = 1; i <= ng; i++) { l = GS[i]; if (l !~ /^[ \t|]*STAGE-[0-9]+/) continue; n2 = split(l, y, "|"); k = ""; w = ""; for (j = 1; j <= n2; j++) { v = y[j]; gsub(/^[ \t]+|[ \t]+$/, "", v); if (v == "") continue; if (k == "") { k = v; sub(/^STAGE-0*/, "", k); if (k == "") k = 0 } else if (w == "") w = v } if (k != "") SNM[k] = w } }
     END { first = ""; last = ""; for (i = 1; i <= nst; i++) { s = SO[i]; if (s !~ /^[0-9]+$/) continue; if (first == "" || s + 0 < first + 0) first = s; if (last == "" || s + 0 > last + 0) last = s }
       sc = 0; for (i = 1; i <= nst; i++) if (SO[i] in SC) sc++; cs = 0; for (i = 1; i <= ns; i++) if (id[i] in CL) cs++
@@ -421,7 +433,11 @@ board() { bsteps || ref 'the plan could not be read'; PXB=$(skey labels-prefix);
         print "stage: " s " | " cut1(SNM[s] == "" ? "Stage " s : SNM[s]) " | " st " | " rg " | steps " c0 " of " n0 " closed" }
       for (i = 1; i <= ns; i++) { s = id[i]; w = 1; n2 = split(bo[s], b, /[ ,]+/); for (j = 1; j <= n2; j++) if ((b[j] in WV) && sg[b[j]] == sg[s] && WV[b[j]] + 1 > w) w = WV[b[j]] + 1; WV[s] = w; t = TK[s]
         st = (s in CL) ? "closed" : (t != "" && (t in MG)) ? "merged" : (t != "" && (t in AS)) ? "asking" : (t != "" && !(t in WD)) ? "building" : "after"
-        print "step: " s " | stage " sg[s] " | " cut1(nm[s]) " | modules: " (mo[s] == "" ? "-" : mo[s]) " | builds-on: " (bo[s] == "" || bo[s] == "-" ? "-" : bo[s]) " | wave " w " | " st " | #" (t == "" ? "-" : t) " | #" ((t != "" && (t in PR)) ? PR[t] : "-") }
+        # at its end, its DevAgent (a step not done) and why it waits (a step not started): the steps it builds on not yet closed, its
+        # readiness, else waiting to start (the round'"'"'s own reasons: the open-ticket limit, a lane with no holder, the stage'"'"'s admission)
+        dv = (st == "closed" || st == "merged" || !(s in HN)) ? "-" : cut1(HN[s]); wt = "-"
+        if (st == "after") { ob = ""; for (j = 1; j <= n2; j++) if (b[j] != "" && b[j] != "-" && !(b[j] in CL)) ob = ob (ob == "" ? "" : " ") b[j]; wt = (ob != "") ? "after " ob : (s in RDY) ? RDY[s] : "waiting to start" }
+        print "step: " s " | stage " sg[s] " | " cut1(nm[s]) " | modules: " (mo[s] == "" ? "-" : mo[s]) " | builds-on: " (bo[s] == "" || bo[s] == "-" ? "-" : bo[s]) " | wave " w " | " st " | #" (t == "" ? "-" : t) " | #" ((t != "" && (t in PR)) ? PR[t] : "-") " | devagent: " dv " | waits: " wt }
     }' /dev/null; } > "$T/b1"
   # item: each open finding item of the owner's list, its stage, the queue's words and the watch findings that are its evidence
   awk -F'\t' -v SF="$T/bs" -v LG="$T/lg" 'BEGIN { while ((getline l < SF) > 0) { split(l, x, "\t"); G[x[1]] = x[3] } while ((getline l < LG) > 0) { split(l, x, " "); if (x[1] == "published") for (j = 3; j in x; j++) if (x[j] ~ /^step=/) TS[x[2]] = substr(x[j], 6) } }

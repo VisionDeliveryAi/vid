@@ -20,15 +20,15 @@ put() { mkdir -p "${1%/*}"; printf '%s\n' "$2" > "$1"; g add -f "$1"; }
 mkdir "$T/c"; cd "$T/c"; git init -q
 printf '# Baseline\n\n```vid-allowed-extensions\n.md .sh .txt .lock\n```\n\n```vid-forbidden\nzapkit\n```\n' > BASELINE.md
 g add -A; g commit -qm root
-put .claude/settings.json '{ "enabledPlugins": { "zapkit-tools@example-market": false } }'
+put .claude/settings.json '{ "enabledPlugins": { "zapkit-tools@example-market": false }, "zapkit": true }'
 run conformance 0 || fail "(a) the host settings file was refused ($RC)"
-put app/config.txt 'use zapkit-core'
+put app/config.txt 'use zapkit, as zapkit-core'
 run conformance 1 && grep -q "forbidden term 'zapkit'" "$T/out" || fail "(b) the term in app/ was not refused ($RC)"
 grep -q 'zapkit-core' "$T/out" || fail "(b) the refusal does not quote the app's line"
 grep -q 'zapkit-tools' "$T/out" && fail "(b) the refusal quotes the settings file's line"
 g reset -q app/config.txt
 for f in .claude/other.json app/settings.json; do
-  put "$f" '{ "zapkit-extra": true }'
+  put "$f" '{ "zapkit": true, "extra": true }'
   run conformance 1 || fail "($f) was let through ($RC)"
   grep -q "forbidden term 'zapkit'" "$T/out" || fail "(c, d) $f was not refused for the term"
   grep -q "'$f' introduces extension '.json'" "$T/out" || fail "(c, d) $f was not refused for its extension"

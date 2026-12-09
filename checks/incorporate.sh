@@ -40,12 +40,24 @@
 #       is named by a new row's origin, of any kind, or by a `left:` line. --text, the first part in develop and GitHub manual: the
 #       spec text alone, so INVENTORY.md is as <commit> holds it and the rows' rules wait for the rows. Prints `map: <c>
 #       changes, <l> left, <o> open`; refused, it prints each difference on a line of its own.
+#   work | work keep --record <cite> [--record <cite>…] --words "<words>" --reached <map|rows|review> [--map <f>]
+#        [--review <f>] [--plan <f>] | work back | work drop
+#       AR-3, the ticket modes: an incorporation's work kept as it goes, in .vid/decide/incorporate/, which github.sh
+#       state-save carries with .vid/decide/. keep writes it whole: the cites (cites, one a line), the owner's words (words),
+#       the base (base: HEAD at the first keep, kept after), the point reached (reached), the time (at), the files given (map,
+#       review, plan), and a copy of each spec file `check` reads that differs from HEAD in the working tree (spec/<file>; one
+#       HEAD holds and the tree lacks is named in removed); refused, writing nothing, when HEAD is not the kept base. work
+#       prints `work <cite>[,<cite>…] base=<12 hex> reached=<point> at=<UTC>`, then `<name> <path>` for the words and each
+#       file given, `spec <file>` for each copy and `removed <file>`; nothing when none is kept. work back puts the kept
+#       copies in the working tree (and removes what removed names); refused, the tree left as it was, when HEAD is not the
+#       base, or a spec file in the tree is neither as HEAD holds it nor as the work keeps it (a file not kept: as HEAD
+#       holds it; a symlink: neither). work drop removes the work.
 # Exit 0; 1 refused; 2 usage.
 # serves: both
 set -eu
 LC_ALL=C; export LC_ALL
 HERE=$(cd "$(dirname "$0")" && pwd)
-usage() { echo 'ViD incorporate: usage — sh checks/incorporate.sh cite <path>|<hub link> | mark <old D-id> <new D-id> [--label "<label>"] | check <map> --record <cite> [--record <cite>…] [--base <commit>] [--text]' >&2; exit 2; }
+usage() { echo 'ViD incorporate: usage — sh checks/incorporate.sh cite <path>|<hub link> | mark <old D-id> <new D-id> [--label "<label>"] | check <map> --record <cite> [--record <cite>…] [--base <commit>] [--text] | work [keep --record <cite> [--record <cite>…] --words "<words>" --reached <map|rows|review> [--map <f>] [--review <f>] [--plan <f>] | back | drop]' >&2; exit 2; }
 refuse() { echo "ViD incorporate: refused — $*" >&2; exit 1; }
 [ $# -ge 1 ] || usage
 CMD=$1; shift
@@ -287,9 +299,79 @@ cmd_check() {
   echo "map: $(grep -c '^C' "$T/mp" || true) changes, $(grep -c '^L' "$T/mp" || true) left, $(grep -c '^O' "$T/mp" || true) open"
 }
 
+# AR-3: the work kept as it goes (ticket modes), .vid/decide/incorporate/; github.sh state-save carries it with .vid/decide/
+WK=.vid/decide/incorporate
+head_of() { git rev-parse -q --verify 'HEAD^{commit}' 2>/dev/null || refuse 'no commit at HEAD'; }
+cmd_work() {
+  [ "$(git rev-parse --show-toplevel 2>/dev/null)" = "$(pwd -P)" ] || refuse 'run it at the top of the repository'
+  case "${1:-}" in
+    '') [ -f "$WK/base" ] || return 0
+      echo "work $(paste -sd , "$WK/cites") base=$(cut -c1-12 "$WK/base") reached=$(cat "$WK/reached") at=$(cat "$WK/at")"
+      for x in words map review plan; do [ ! -f "$WK/$x" ] || echo "$x $WK/$x"; done
+      for f in $SPECF; do [ ! -f "$WK/spec/$f" ] || echo "spec $f"; done
+      [ ! -f "$WK/removed" ] || sed 's/^/removed /' "$WK/removed" ;;
+    keep) shift; work_keep "$@" ;;
+    back) [ $# -eq 1 ] || usage; work_back ;;
+    drop) [ $# -eq 1 ] || usage; rm -rf "$WK"; echo 'work: dropped' ;;
+    *) usage ;;
+  esac
+}
+work_keep() {
+  : > "$T/cites"; WD=''; RE=''; MF=''; RF=''; PF=''
+  while [ $# -gt 0 ]; do [ $# -ge 2 ] && [ -n "$2" ] || usage; case "$1" in
+    --record) printf '%s\n' "$2" >> "$T/cites" ;;
+    --words) WD=$2 ;;
+    --reached) case "$2" in map|rows|review) RE=$2 ;; *) usage ;; esac ;;
+    --map) MF=$2 ;; --review) RF=$2 ;; --plan) PF=$2 ;;
+    *) usage ;; esac; shift 2; done
+  [ -s "$T/cites" ] && [ -n "$WD" ] && [ -n "$RE" ] || usage
+  while IFS= read -r c; do printf '%s\n' "$c" | grep -qE '^(https://github\.com/[^/ ]+/[^/ ]+/blob/[0-9a-f]{40}/[^ ]+|[^@ ]+@[0-9a-f]{12})$' \
+    || refuse "the cite $c is neither <path>@<12-hex commit> nor a blob link at a commit"; done < "$T/cites"
+  HD=$(head_of); BS=$HD
+  if [ -f "$WK/base" ]; then BS=$(cat "$WK/base"); [ "$HD" = "$BS" ] || refuse "HEAD is $(printf %.12s "$HD"), not the kept work's base $(printf %.12s "$BS"): nothing kept (work drop starts over)"; fi
+  K=$T/k; mkdir -p "$K/spec"
+  for x in "map $MF" "review $RF" "plan $PF"; do n=${x%% *}; f=${x#* }; [ -n "$f" ] || continue
+    [ -f "$f" ] || refuse "$f is no file"; cp "$f" "$K/$n"; done
+  for f in $SPECF; do
+    if git cat-file -e "$HD:$f" 2>/dev/null; then
+      if [ -f "$f" ]; then git show "$HD:$f" | cmp -s - "$f" || cp "$f" "$K/spec/$f"; else echo "$f" >> "$K/removed"; fi
+    elif [ -f "$f" ]; then cp "$f" "$K/spec/$f"; fi
+  done
+  cp "$T/cites" "$K/cites"; printf '%s\n' "$WD" > "$K/words"; echo "$BS" > "$K/base"; echo "$RE" > "$K/reached"; date -u '+%Y-%m-%dT%H:%M:%SZ' > "$K/at"
+  # in place whole: built beside it under a tmp. name (state-save never carries one), then swapped
+  mkdir -p .vid/decide; NW=$(mktemp -d .vid/decide/tmp.XXXXXX) && OL=$NW.old && cp -R "$K/." "$NW/" || { rm -rf "${NW:-}"; refuse "the work could not be written under .vid/decide"; }
+  { [ ! -e "$WK" ] || mv "$WK" "$OL"; } && mv "$NW" "$WK" || { rm -rf "$NW"; [ ! -e "$OL" ] || [ -e "$WK" ] || mv "$OL" "$WK"; refuse "the work could not be put in $WK"; }
+  rm -rf "$OL"
+  echo "work kept: reached $RE, $(ls "$WK/spec" | grep -c . || true) spec files, base $(printf %.12s "$BS")"
+}
+work_back() {
+  [ -f "$WK/base" ] || refuse "no incorporation's work is kept here ($WK)"
+  HD=$(head_of); BS=$(cat "$WK/base")
+  [ "$HD" = "$BS" ] || refuse "HEAD is $(printf %.12s "$HD"), not the kept work's base $(printf %.12s "$BS"): nothing put back"
+  # each spec file is as the work keeps it (its copy, or removed) or as HEAD holds it; any other state is a change neither holds
+  : > "$T/bad"
+  for f in $SPECF; do
+    if [ -L "$f" ]; then echo "$f (a symlink)" >> "$T/bad"; continue; fi
+    if [ -f "$WK/spec/$f" ]; then [ ! -f "$f" ] || ! cmp -s "$f" "$WK/spec/$f" || continue
+    elif grep -qxF "$f" "$WK/removed" 2>/dev/null; then [ -e "$f" ] || continue; fi
+    if git cat-file -e "$HD:$f" 2>/dev/null; then [ ! -f "$f" ] || ! git show "$HD:$f" | cmp -s - "$f" || continue
+    else [ -e "$f" ] || continue; fi
+    echo "$f" >> "$T/bad"
+  done
+  if [ -s "$T/bad" ]; then echo "ViD incorporate: refused — the tree holds a change that is neither HEAD's nor the kept work's, and nothing is put back:" >&2
+    sed 's/^/    /' "$T/bad" >&2; echo '    put each file as HEAD or the kept copy holds it, or work drop to start over' >&2; exit 1; fi
+  n=0
+  for f in $SPECF; do
+    if [ -f "$WK/spec/$f" ]; then cmp -s "$f" "$WK/spec/$f" 2>/dev/null || { cp "$WK/spec/$f" "$f"; n=$((n + 1)); }
+    elif grep -qxF "$f" "$WK/removed" 2>/dev/null && [ -e "$f" ]; then rm -f "$f"; n=$((n + 1)); fi
+  done
+  echo "work back: $n spec files put back, base $(printf %.12s "$BS"), reached $(cat "$WK/reached")"
+}
+
 case "$CMD" in
   cite) cmd_cite "$@" ;;
   mark) cmd_mark "$@" ;;
   check) cmd_check "$@" ;;
+  work) cmd_work "$@" ;;
   *) usage ;;
 esac

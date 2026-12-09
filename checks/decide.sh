@@ -30,6 +30,11 @@
 #       a known limit, a retired one, a record and one accepted already left, `left <row>: <why>`; each on the record; for a ticket its
 #       accepted-at line; one `accepted-outside` event. Refused, nothing written: no words, no row, a row not in the inventory, and, of --rows, one
 #       of a published ticket. It reads the plan's rows (planner.sh rows) and the log, and posts nothing; round.sh accept writes the merge lines
+#   outside --ticket <n> --already --test | outside --ticket <n> --at <commit> --already   (GitHub manual) a ticket accepted already: each of its rows
+#       (its newest rows=, and the ones it lists retired) one the sort above leaves (accepted already, owed already, a known limit, retired, a
+#       record, not a test), and at least one accepted or owed already. --test reads only: exit 0 when it is so, else 1, writing no record. With
+#       --at, no words: refused unless it is so; else the ticket's accepted-at line at that commit and one `accepted-already ticket=<n>
+#       commit=<c12>` event, and no row state, ruling, count or handed line; round.sh accept writes the merge lines
 #   queue                                                   .vid/decide/queue.html: the headline, each held row with its record
 #       and the four answers, the findings ranked
 #   rule <row> accept|limit|amend|more <n> [--by <who>]   records the owner's answer for a held row; limit takes any row a decision has read
@@ -68,9 +73,11 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib.sh"   # 0.26.10.28.4 (9.3 R3): the shared helpers, lib.sh beside this file
 die() { echo "ViD decide: $*" >&2; exit 2; }
 ref() { echo "ViD decide: refused — $*" >&2; exit 1; }
-D=.vid/decide; mkdir -p "$D/rows"; T=$(mktemp -d "$PWD/$D/tmp.XXXXXX"); trap 'rm -rf "$T"' EXIT
+# outside … --test writes nothing, here either: the flag itself, never a flag's value
+D=.vid/decide; RO=''; if [ "${1:-}" = outside ]; then _v=''; for _a; do if [ -n "$_v" ]; then _v=''; continue; fi; case $_a in --ticket|--at|--note|--rows|--words) _v=1 ;; --test) RO=1 ;; esac; done; fi
+if [ -n "$RO" ]; then T=$(mktemp -d); else mkdir -p "$D/rows"; T=$(mktemp -d "$PWD/$D/tmp.XXXXXX"); fi; trap 'rm -rf "$T"' EXIT
 TAB=$(printf '\t')
-touch "$D/counts" "$D/limits" "$D/rulings" "$D/log" "$D/state" "$D/record" "$D/halted" "$D/analyst" "$D/accepted-at"
+[ -n "$RO" ] || touch "$D/counts" "$D/limits" "$D/rulings" "$D/log" "$D/state" "$D/record" "$D/halted" "$D/analyst" "$D/accepted-at"
 # hset <row> <word> [fault-proven] [<label>]: the row's one line in the handed record, its mark kept; held keeps its row, whatever a transition's answer
 hset() { mkdir -p .vid/tw; touch .vid/tw/handed; m=${3:-}; l=${4:-decision}; [ -n "$m" ] || m=$(sed -n "s/^row $1 [^ ]* \(fault-proven\).*/\1/p" .vid/tw/handed | tail -n 1)
   { grep -v "^row $1 " .vid/tw/handed || true; printf 'row %s %s%s | stand-in: %s\n' "$1" "$2" "${m:+ $m}" "$l"; } > "$T/h" || exit 1; put .vid/tw/handed < "$T/h" || exit 1; }
@@ -273,10 +280,12 @@ cmd_queue() { Q=$D/queue.md; { printf '# ViD: what waits on the owner\n\n'
     printf '\n## Findings\n\n| Severity | Tag | Finding |\n|---|---|---|\n'; awk -F'\t' '{ print $2 "\t" $3 }' "$D/log" | sort -u | while IFS=$TAB read -r p h; do case $p in step-*) cat ".vid/results/$p-$h.txt" 2>/dev/null || true ;; *) cat ".vid/results/pr-$p-$h.txt" 2>/dev/null || true ;; esac; done | awk '/^finding: / && !seen[$0]++ { t = $2; s = $3; r = $0; sub(/^finding: [a-z]+ /, "", r); if (s ~ /^(high|medium|low)$/) sub(/^[a-z]+ /, "", r); else s = "-"; sub(/^— /, "", r); gsub(/\|/, "/", r); print ((s == "high") ? 1 : (s == "medium") ? 2 : (s == "low") ? 3 : 4) "\t" ((t == "bug") ? 1 : 2) "\t| " s " | " t " | " r " |" }' | sort -t"$TAB" -s -k1,1n -k2,2n | cut -f3-; } > "$T/q" || exit 1; put "$Q" < "$T/q" || exit 1
   sh "$HERE/page.sh" "$Q" --out "$D/queue.html"; }
 # FB-3 A4: outside, rows accepted outside ViD by the owner's words (the header)
-cmd_outside() { N=''; AT=''; WD=''; IDS=''; RW=''; NT=''; u='usage — sh checks/decide.sh outside --ticket <n> --at <commit> --words "<w>" [--note "<why this commit>"] | --rows "<ids>" --words "<w>"'
-  while [ $# -ge 2 ]; do case $1 in --ticket) N=$2 ;; --at) AT=$2 ;; --note) NT=$(printf %s "$2" | tr '\t\n|"' "  /'") ;; --rows) IDS=$2; RW=1 ;; --words) WD=$2 ;; *) die "$u" ;; esac; shift 2; done; [ $# -eq 0 ] || die "$u"
-  if [ -n "$RW" ]; then [ -z "$N$AT$NT" ] || die "$u"; else [ -n "$N" ] && [ -n "$AT" ] || die "$u"; fi
-  WD=$(printf %s "$WD" | tr '\t\n|"' "  /'" | sed 's/^ *//; s/ *$//'); [ -n "$WD" ] || ref "no words: an acceptance outside ViD goes on record only in the owner's words"
+cmd_outside() { N=''; AT=''; WD=''; IDS=''; RW=''; NT=''; AL=''; TS=''; HW=''; u='usage — sh checks/decide.sh outside --ticket <n> --at <commit> --words "<w>" [--note "<why this commit>"] | --rows "<ids>" --words "<w>" | --ticket <n> --already --test | --ticket <n> --at <commit> --already'
+  while [ $# -ge 1 ]; do case $1 in --already) AL=1; shift; continue ;; --test) TS=1; shift; continue ;; esac; [ $# -ge 2 ] || die "$u"
+    case $1 in --ticket) N=$2 ;; --at) AT=$2 ;; --note) NT=$(printf %s "$2" | tr '\t\n|"' "  /'") ;; --rows) IDS=$2; RW=1 ;; --words) WD=$2; HW=1 ;; *) die "$u" ;; esac; shift 2; done
+  if [ -n "$AL" ]; then [ -n "$N" ] && [ -z "$RW$HW$NT" ] || die "$u"; if [ -n "$TS" ]; then [ -z "$AT" ] || die "$u"; else [ -n "$AT" ] || die "$u"; fi
+  else [ -z "$TS" ] || die "$u"; if [ -n "$RW" ]; then [ -z "$N$AT$NT" ] || die "$u"; else [ -n "$N" ] && [ -n "$AT" ] || die "$u"; fi
+    WD=$(printf %s "$WD" | tr '\t\n|"' "  /'" | sed 's/^ *//; s/ *$//'); [ -n "$WD" ] || ref "no words: an acceptance outside ViD goes on record only in the owner's words"; fi
   mustread "$T/pr" planner rows
   # the published tickets not withdrawn, each row of their newest log line: `<row> TAB <ticket>`
   awk '$1 == "withdrawn" { delete R[$2]; next } ($1 == "published" || ($1 == "amended" && ($2 in R))) { x = ""; for (i = 3; i <= NF; i++) if ($i ~ /^rows=/) x = substr($i, 6); if (x != "" || $1 == "published") R[$2] = x } END { for (n in R) { m = split(R[n], a, ","); for (i = 1; i <= m; i++) if (a[i] != "" && a[i] != "-") print a[i] "\t" n } }' .vid/tw/log > "$T/tkr" 2>/dev/null || : > "$T/tkr"
@@ -292,6 +301,12 @@ cmd_outside() { N=''; AT=''; WD=''; IDS=''; RW=''; NT=''; u='usage — sh checks
   awk -F'\t' -v HF=.vid/tw/handed -v UF="$D/rulings" -v RF="$T/rtd" -v PF="$T/pr" 'BEGIN { while ((getline l < HF) > 0) { split(l, w, " "); if (w[1] == "row") S[w[2]] = w[3] } while ((getline l < UF) > 0) { split(l, x, "\t"); U[x[2]] = x[3] } while ((getline l < RF) > 0) R[l] = 1
       while ((getline l < PF) > 0) { split(l, x, "\t"); if (x[2] == "tr") { if (U[x[1]] != "limit") T[x[3]] = T[x[3]] " " x[1] } else { K[x[1]] = x[2]; C[x[1]] = x[6]; M[x[1]] = x[7] } } }
     { r = $1; z = S[r]; v = "ok"; if (r in R) v = "retired"; else if (z == "known-limit" || C[r] == "limit" || U[r] == "limit") v = "a known limit"; else if (K[r] == "record") v = "a record, not a test"; else if (z ~ /^(accepted|accepted-by-ruling|paid)$/) v = "accepted already"; else if (z == "owed") v = "owed already"; else if (M[r] ~ /(^| )(owed-[a-z]+|seam)( |$)/) v = "owed"; print r "\t" v "\t" T[r] }' "$T/ids" > "$T/od" || exit 1
+  # --already: accepted already, by this sort alone (the one test of round.sh's listing and of its acceptance)
+  if [ -n "$AL" ]; then awk -F'\t' '$2 == "accepted already" || $2 == "owed already" { a = 1; next } $2 != "a known limit" && $2 != "retired" && $2 != "a record, not a test" { b = 1 } END { exit !(a && !b) }' "$T/od" || {
+      [ -z "$TS" ] || exit 1; ref "ticket $N is not accepted already: $(awk -F'\t' '$2 == "ok" || $2 == "owed" { printf "%s%s %s", (n++ ? ", " : ""), $1, ($2 == "ok") ? "not accepted" : "owed" }' "$T/od")"; }
+    [ -z "$TS" ] || exit 0
+    awk -v n="$N" '$2 == n { f = 1 } END { exit !f }' "$D/accepted-at" || printf '%s %s %s at=%s\n' "$P" "$N" "$H" "$W" >> "$D/accepted-at"
+    ev "accepted-already ticket=$N commit=$H"; echo "recorded ticket $N accepted at $H: every row accepted already"; return 0; fi
   while IFS=$TAB read -r r v tr <&7; do case $v in ok) s='accepted by ruling'; hset "$r" accepted-by-ruling '' "$L" ;; owed) s=owed; hset "$r" owed '' "$L" ;; *) echo "left $r: $v"; continue ;; esac
     DONE="$DONE${DONE:+,}$r"; for x in $r $tr; do [ "$v" = owed ] || printf '%s\t%s\taccept\t%s\towner\n' "$W" "$x" "$WD" >> "$D/rulings"; done
     # as a decision's lines are: a journey's transitions, else the row itself; nothing it was counted or held for stands

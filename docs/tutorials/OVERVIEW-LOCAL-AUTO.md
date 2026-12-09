@@ -371,7 +371,7 @@ ViD writes ten reminders into the project's `README.md`. Four are enforced by th
 | Mode | Where the work travels | Who builds | Choose it when |
 |---|---|---|---|
 | **Local auto** | Your machine, for the building. The product itself is hosted where you choose | ViD's own agents | You are alone or a small group, you want a working product from an idea, and nobody else needs to follow the work as it happens |
-| **GitHub auto** | GitHub tickets. Today the product ends as local copies on your machine, not on a host | ViD's own agents | You want the same building done for you, with every piece of work visible as a ticket and a pull request, so that others can follow, review and step in |
+| **GitHub auto** | GitHub tickets. ViD's DevAgent deploys the product to the host you choose | ViD's own agents | You want the same building done for you, with every piece of work visible as a ticket and a pull request, so that others can follow, review and step in |
 | **GitHub manual** | GitHub tickets | Your own developers | You have a team. ViD keeps the spec, writes the tickets and checks what comes back; your people build |
 
 The spec is the same in all three: the same requirements, the same inventory, the same stages. What changes is who does the building and where the record of it lives.

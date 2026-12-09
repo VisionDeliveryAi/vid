@@ -363,7 +363,7 @@ precedes it) the round records no stage event and ratification is a draft:
   append's whole-set review (§4) is ruled there too, fixed in the work
   copy. Then the door's review: a fresh agent over the rows the draft
   touches, every changed screen's included; its output (`none`, or
-  `finding <row id> | <why>` lines) a file.
+  `finding <id>[, <id>…] | <why>` lines) a file.
 - The draft, with no wait before it: `sh "${CLAUDE_PLUGIN_ROOT}/checks/design-work.sh" draft --why "/vid design round: <the round, in a line>" --review <that file> [--plan <the block file>]`
   (the plan in GitHub auto only). It stops, writing nothing, if design/ or
   `DESIGN-BRIEF.md` changed on HEAD since the round's commit (tell the
@@ -899,7 +899,7 @@ nothing over a delta the check refuses):
   design/, DESIGN-BRIEF.md, INVENTORY.md, STAGES.md) and commit B (the
   PRD appends, DECISIONS and DESIGN-AMENDMENT-BRIEF.md), as §4.
 - **In ticket mode:** you commit nothing. The review's output goes in a
-  file (`none` or `finding <row id> | <why>` lines, as vid-add's); then,
+  file (`none` or `finding <id>[, <id>…] | <why>` lines, as vid-add's); then,
   with no wait between,
   `sh "${CLAUDE_PLUGIN_ROOT}/checks/design-work.sh" draft --delta <name> --review <file> --why "/vid design: <the delta, in a line>"`,
   in GitHub auto with `--plan <block file>` placing the new rows (in

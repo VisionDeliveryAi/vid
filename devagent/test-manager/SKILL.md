@@ -126,7 +126,7 @@ holds `log`, the tests' output, and `start.log`, the output of `start:` and of t
 | 0 | `pushed vid-results/<id>`, the leftovers, the case counts, `broken:` lines, any `analyst due:` line | Read it; a failing case is an ordinary result |
 | 2 | `no results report`, with the last lines. It ran twice and pushed nothing. A report with no case or no closing tag is a runner killed mid-write: it counts as none | Stop; tell whoever runs the dev side, with those lines. Do not run it a third time |
 | 3 | `stopped: …` and pushed nothing | Read the log; see below |
-| 1 | The run did not happen, and why: no record, a commit not on origin, a folder of ViD's records | Put it right |
+| 1 | The run did not happen, and why: no record, a commit not on origin, a folder of ViD's records. Or `not pushed: vid-results/<id>: <the step>`: the run ran, but its report could not be built in the machine's temporary space or pushed, the step named (`git init`, `git add`, `git commit`, or the push refused 3 times); ViD has no report of it | Put it right; for `not pushed`, the cause the step names (the temporary space, the access to push), then run it again |
 
 Every result has a `leftovers:` line. Anything but `leftovers: none` is a defect of the setup's `stop:`: `run.sh` stopped
 what it started, and names it. Mend the setup before the next run.

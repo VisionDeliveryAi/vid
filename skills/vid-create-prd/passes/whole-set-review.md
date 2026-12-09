@@ -12,7 +12,7 @@ Independence is a mechanism here, not a property.
 <!-- Moved verbatim from vid-create-prd SKILL.md §10 — v0.9.1 spec 3.1. -->
 
 mode: whole | delta
-receives: mode whole — the entire effective set with seed, sources, ledger, contract (at consolidation, 7b: the consolidated file plus the arm ledger `.vid/consolidation-arms-<date>.md`); mode delta — the effective set, the DELTA (the rows and answers of one append, verbatim), the seed, the contract, and the open entries `sh checks/prd.sh --arms` lists for the delta's own rows (each kept arm in other words: `<id> arm <n> <disposition> | was: <old arm> | now: <the item's fail-if>`; none when it lists none).
+receives: mode whole — the entire effective set with seed, sources, ledger, contract (at consolidation, 7b: the consolidated file plus the arm ledger `.vid/consolidation-arms-<date>.md`); mode delta — the effective set, the DELTA (the rows and answers of one append, verbatim), the seed, the contract, and the open entries `sh checks/prd.sh --arms` lists for the delta's own rows (each kept arm in other words: `<id> arm <n> <disposition> | was: <old arm> | now: <the item's fail-if>`; none when it lists none); and, once ARCHITECTURE.md and INVENTORY.md exist at HEAD (a project past init; a delta reread while the PRD is being created has neither and receives neither), ARCHITECTURE.md and the inventory's seam rows, as the change leaves them.
 must not receive: the authoring session's reasoning; any previous verdict.
 
 A fresh pass over the entire effective set. Three lenses: **coherence**
@@ -96,6 +96,14 @@ finding on what else it would have needed had it stood — those consequences ar
 the ruling ever changes, not rows for this sitting. One more line, in
 both modes (v0.9.1 3.6): flag a `pilot` item whose fail-if depends on a
 `later` item.
+
+**Staleness (delta mode, a fourth lens, once ARCHITECTURE.md and the
+seam rows are received).** A line of ARCHITECTURE.md or a seam row of
+the inventory that still states what the delta changes (an amended
+item's old words, a replaced decision) is a finding, `blocking`, its
+target the changed item or answer, its evidence the line, quoted with
+its file. Builders follow ARCHITECTURE.md, so a stale line builds the
+old. A line the delta leaves true draws no finding.
 
 **Kept arms in other words (0.26.10.29.4, phase 3 R4).** For each
 `--arms` entry you receive, ask: *do the new words still fail every

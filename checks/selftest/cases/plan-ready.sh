@@ -9,7 +9,7 @@
 # (none then accepted), is settled by a landed draft, after which the step is `unread spec`. A requirement changed alone makes it `unread spec`, and so does another step's settlement replacing a
 # decision S03 quotes in full. A row's line changed makes it `unread <row>`; a modules-only plan change `unread step-line`. A seam
 # finding settled by a plan whose prior step holds only the deploy-owed seam row is refused, and accepted once that row is placed
-# `place: dev`. All settled and read again: `ready S03`; `ready due` names the first 3 steps not started and not ready. Env: CHECKS.
+# `place: dev`. All settled and read again: `ready S03`; `ready due` names the steps not started and not ready that may start, then the first 3 others. Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/tw-toy.sh"
@@ -107,7 +107,7 @@ grep -q 'SEAM-001 .*place: dev' INVENTORY.md || fail 'the fixture did not place 
 rdy S03 settle 4 plan "$P2" 'the seam goes first, tested at its head'; [ "$RC" = 0 ] || fail "a place: dev seam in the prior step did not settle the seam finding (exit $RC)"
 # 14. everything settled, read again: ready
 rdy S03 read "$T/r2"; rdy S03; [ "$RC" = 0 ] || fail "S03 is not ready: $(cat "$T/out")"; has 'ready S03'
-# 15. ready due: the first 3 steps not started and not ready
+# 15. ready due: the steps not started and not ready that may start (S01), then the first 3 others
 rdy due; [ "$RC" = 0 ] || fail "ready due exited $RC"
-[ "$(cat "$T/out")" = "$(printf 'ready-due S01\nready-due S02\nready-due S04')" ] || fail "ready due printed: $(cat "$T/out")"
+[ "$(cat "$T/out")" = "$(printf 'ready-due S01\nready-due S02\nready-due S04\nready-due S05')" ] || fail "ready due printed: $(cat "$T/out")"
 exit 0

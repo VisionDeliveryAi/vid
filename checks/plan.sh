@@ -326,15 +326,22 @@
 #   ready <step> settle <k> <how> <ref> "<words>"   `settled <step> <k> <how> <ref> at=<t> | <words>`, words required, the how
 #                      checked: decision <D-n> (in DECISIONS.md at HEAD, naming one of the finding's rows whole or in its applies-to:);
 #                      question own:<id> (the queue's own question; a first settlement only: the finding waits until the owner
-#                      answers, then is open until settled again with door or none); door <n> (a `land-landed draft=<n>` event);
+#                      answers, then is open until settled again with door, plan or none); door <n> (a `land-landed draft=<n>` event,
+#                      or draft n made and waiting: .vid/decide/drafts/<n>/ with its base, not landed, declined or replaced; while it
+#                      waits, its replacements followed, the finding is `waiting <k> door:<m>`, m the draft it waits on; landed, it is
+#                      settled; declined, it is open again and may be settled again, door or none);
 #                      plan <decision> (a plan-change event with that decision=; for a seam finding, in the recorded plan the step
 #                      builds on a step holding the seam row and a row tested at its head: one with no seam or owed- mark in
 #                      planner.sh rows, the seam row itself when placed `place: dev`); `settle <k> none "<words>"` (ref `-`). A
-#                      finding settled already, or asked and then settled other than by door or none, is refused.
+#                      finding settled already (its door draft waiting or landed among them), asked and then settled other than by
+#                      door, plan or none, or whose door draft was declined and then settled other than by door or none, is refused.
 #   ready <step>       `ready <step>` (exit 0), or one line per thing missing (exit 3): `unread <rows>` (no read, or a row added or
 #                      changed since the newest read), `unread step-line`, `unread spec` (the fingerprint differs), `open <k> <kind>
-#                      <ids>`, `waiting <k> own:<id>`. A finding none of whose inventory ids is still a row of the step is not counted.
-#   ready due          `ready-due <step>` for at most the first 3 steps of the recorded plan, in its order, not started and not ready.
+#                      <ids>`, `waiting <k> own:<id>`, `waiting <k> door:<n>`. A finding none of whose inventory ids is still a row of
+#                      the step is not counted. A finding reads by its newest settlement.
+#   ready due          `ready-due <step>` for the steps of the recorded plan not started and not ready: first, always, each the
+#                      admission would let start now (as `admit` judges it, the readiness aside), then at most the first 3 others,
+#                      each in the plan's order.
 #   ready due --states [<step>…]   BL-B2 R5: one load; for each step that walk reads, then each step named it did not reach (in the
 #                      recorded plan, not started), `state<TAB><step><TAB><exit><TAB><line>` a line of what `ready <step>` prints, with
 #                      its exit; then ready due's lines. round.sh step reads every step's readiness from it.
@@ -764,6 +771,10 @@ rules() {
 # cut off), nothing when STAGES.md holds no `outside:` line (ecosystem.sh not run); non-zero when the status cannot be read
 eco_unmet() { grep -qE '^[[:space:]]*outside:' "$H/STAGES.md" 2>/dev/null || return 0
   ( cd "$H" && sh "${LIBF%/lib.sh}/ecosystem.sh" status "$1" ) > "$TMPD/eco" 2> "$TMPD/eco.e" || return 1; sed -n 's/^unmet //p' "$TMPD/eco"; }
+# amemo <key> <command>…: the command's output. Within one `ready due` (ADMEMO, a folder of its own) a read that succeeded is kept under
+# the key and given again to the next step's admission, nothing in the project changing between them; elsewhere the command alone
+amemo() { _mk=$1; shift; if [ -n "${ADMEMO:-}" ] && [ -f "$ADMEMO/$_mk" ]; then cat "$ADMEMO/$_mk"; return 0; fi
+  "$@" > "$TMPD/am.o" || return $?; [ -z "${ADMEMO:-}" ] || cp "$TMPD/am.o" "$ADMEMO/$_mk"; cat "$TMPD/am.o"; }
 # admit_step <step> <tree-ish>: the admission (start, admit)
 admit_step() {
   _s=$1; _at=$2; _nh=''
@@ -780,8 +791,8 @@ admit_step() {
   # v0.26.10.5 (R6): with STAGES.md at the home, a step holding a row outside stages 1 to the current one is refused,
   # started or not, a pull-forward or not — the next stage's steps are planned when the current one closes
   if [ -z "$_nh" ] && [ -f "$H/STAGES.md" ] && [ -f "$H/checks/stages.sh" ]; then
-    ( cd "$H" && sh checks/stages.sh scope ) > "$TMPD/stscope" 2> "$TMPD/stscope.err" || { echo "ViD plan: refused — the stage scope cannot be read (checks/stages.sh scope): $(head -n 1 "$TMPD/stscope.err")" >&2; refused_ev stage "$_s"; return 1; }
-    _cur=$( cd "$H" && sh checks/stages.sh current )
+    ( cd "$H" && amemo scope sh checks/stages.sh scope ) > "$TMPD/stscope" 2> "$TMPD/stscope.err" || { echo "ViD plan: refused — the stage scope cannot be read (checks/stages.sh scope): $(head -n 1 "$TMPD/stscope.err")" >&2; refused_ev stage "$_s"; return 1; }
+    _cur=$( cd "$H" && amemo current sh checks/stages.sh current )
     # v0.26.10.12.3 (R6): in ticket mode the next stage too once the current has its candidate (handed); a seam is stage 1;
     # each row's stage, a seam's too, is planner.sh rows' where it gives one (its moved: counts), else stages.sh's;
     # a started step passes, its rows moved since or not (a started step is never refused)
@@ -791,8 +802,8 @@ admit_step() {
     [ -z "$_ha" ] || [ "$_cur" -le "$_ha" ] || _cur=$_ha   # the close moved stage: on, the hold keeps N+1 out
     if tickets_mode; then { hand candidate || true; } | grep -qx "$_cur" && [ "$_ha" != "$_cur" ] && { { hand staged || true; } | grep -q . || { hand setup-hold || true; } | grep -qx off; } && _cur=$((_cur + 1)); _pl=$(cd "$(dirname "$0")" && pwd)/planner.sh
       # 0.26.11.1.2 (R6): either read failing refuses, as the scope's read above does; never an empty list
-      ( cd "$H" && sh checks/stages.sh scope --upto "$_cur" ) > "$TMPD/st0" 2> "$TMPD/st0.err" || { echo "ViD plan: refused — the stage scope cannot be read (checks/stages.sh scope --upto $_cur): $(head -n 1 "$TMPD/st0.err")" >&2; refused_ev stage "$_s"; return 1; }
-      ( cd "$H" && sh "$_pl" rows ) > "$TMPD/plr" 2> "$TMPD/plr.err" || { echo "ViD plan: refused — the plan's rows cannot be read (checks/planner.sh rows): $(head -n 1 "$TMPD/plr.err")" >&2; refused_ev stage "$_s"; return 1; }
+      ( cd "$H" && amemo "upto-$_cur" sh checks/stages.sh scope --upto "$_cur" ) > "$TMPD/st0" 2> "$TMPD/st0.err" || { echo "ViD plan: refused — the stage scope cannot be read (checks/stages.sh scope --upto $_cur): $(head -n 1 "$TMPD/st0.err")" >&2; refused_ev stage "$_s"; return 1; }
+      ( cd "$H" && amemo rows sh "$_pl" rows ) > "$TMPD/plr" 2> "$TMPD/plr.err" || { echo "ViD plan: refused — the plan's rows cannot be read (checks/planner.sh rows): $(head -n 1 "$TMPD/plr.err")" >&2; refused_ev stage "$_s"; return 1; }
       [ "$_cur" -lt 1 ] || tinvids | grep '^SEAM-' >> "$TMPD/st0"
       awk -F'\t' -v c="$_cur" 'FILENAME == ARGV[1] { if ($1 !~ /^#/ && ($5 ~ /^[0-9]+$/ || $5 == "later")) P[$1] = ($5 != "later" && $5 + 0 <= c); next } !($1 in P) || P[$1] { print } END { for (r in P) if (P[r]) print r }' "$TMPD/plr" "$TMPD/st0" > "$TMPD/stscope"
       started; ! grep -qx "$_s" "$TMPD/started" || cut -f2 "$TMPD/parsed" >> "$TMPD/stscope"; fi
@@ -1160,16 +1171,20 @@ rd_state() {
     [ "$(evkv "$RL" line)" = "$(rd_line "$1")" ] || echo 'unread step-line' >> "$TMPD/miss"
     _sp=$(evkv "$RL" spec); { [ -n "$_sp" ] && [ "$_sp" = "$(rd_spec "$1")" ]; } || echo 'unread spec' >> "$TMPD/miss"
   fi
-  # each finding still counted (a row of the step among its ids, or none at all), by its settlements
+  # each finding still counted (a row of the step among its ids, or none at all), by its newest settlement; a door's draft as rd_door reads it
   Q=$H/.vid/decide/queue
-  awk -v s="$1" -v RS0="$TMPD/srows" -v OWN="$Q/own" -v ANS="$Q/answers" '
+  awk -v s="$1" '$1 == "settled" && $2 == s && $4 == "door" { print $5 }' "$RF" 2> /dev/null | sort -u | while read -r _d; do printf '%s\t%s\n' "$_d" "$(rd_door "$_d")"; done > "$TMPD/rdoor"
+  awk -v s="$1" -v RS0="$TMPD/srows" -v OWN="$Q/own" -v ANS="$Q/answers" -v DRS="$TMPD/rdoor" '
     BEGIN { while ((getline l < RS0) > 0) R[l] = 1; while ((getline l < OWN) > 0) { split(l, x, "\t"); if (x[1] != "") O[x[1]] = 1 }
-      while ((getline l < ANS) > 0) { split(l, x, "\t"); A[x[2]] = 1 } }
+      while ((getline l < ANS) > 0) { split(l, x, "\t"); A[x[2]] = 1 } while ((getline l < DRS) > 0) { split(l, x, "\t"); DS[x[1]] = x[2] } }
     $1 == "finding" && $2 == s { k = $3; h = $0; sub(/[ \t]*\|.*$/, "", h); n = split(h, w, " "); ids = ""; inv = 0; in_ = 0
       for (i = 5; i <= n; i++) { ids = ids " " w[i]; if (w[i] ~ /^[A-Z]+-[0-9]+$/ && w[i] !~ /^(D|A)-/) { inv = 1; if (w[i] in R) in_ = 1 } }
       if (!(k in K)) { K[k] = 1; KO[++nk] = k } KIND[k] = $4; IDS[k] = ids; CNT[k] = (!inv || in_); next }
-    $1 == "settled" && $2 == s { k = $3; if ($4 == "question") Qn[k] = $5; else F[k] = 1 }
-    END { for (j = 1; j <= nk; j++) { k = KO[j]; if (!CNT[k] || (k in F)) continue
+    $1 == "settled" && $2 == s { k = $3; if ($4 == "question") Qn[k] = $5; L[k] = $4; LR[k] = $5 }
+    END { for (j = 1; j <= nk; j++) { k = KO[j]; if (!CNT[k]) continue
+        # a door: waiting on its draft, or settled once it landed (or with no draft at all, as before); declined, open again
+        if (L[k] == "door") { d = DS[LR[k]]; if (d ~ /^waiting /) { print "waiting " k " door:" substr(d, 9); continue } if (d != "open") continue }
+        else if (L[k] != "" && L[k] != "question") continue
         if (k in Qn) { if (!(Qn[k] in A)) { print "waiting " k " " Qn[k]; continue } }
         print "open " k " " KIND[k] IDS[k] } }' "$RF" 2> /dev/null >> "$TMPD/miss"
   if [ -s "$TMPD/miss" ]; then cat "$TMPD/miss"; return 3; fi
@@ -1219,6 +1234,15 @@ rd_read() {
       !($0 in E) { E[$0] = 1; printf "finding %s %d %s\n", s, ++k, $0 }' "$TMPD/rf"; } >> "$RF"
   echo "ViD plan: read $S recorded — $(awk -v s="$S" -v k="$K0" '$1 == "finding" && $2 == s && $3 + 0 > k' "$RF" | grep -c . | tr -d ' ') new findings"
 }
+# rd_door <n>: where door draft n stands, its replacements followed (land.sh's records under .vid/decide/drafts/, and its land-landed
+# events): `landed`; `waiting <m>`, m the draft made and waiting (its base, not landed, declined or replaced); `open`, declined (or a
+# replacement that names no draft); `none`, no such draft (a settlement recorded before drafts were read: settled, as before)
+rd_door() { [ -f "$TMPD/rlanded" ] || events land-landed | awk "$AWKAT"' { print kv("draft") }' > "$TMPD/rlanded"; _dn=$1; _dv=' '
+  while :; do case $_dv in *" $_dn "*) echo open; return 0 ;; esac; _dv="$_dv$_dn "; _dx=$H/.vid/decide/drafts/$_dn   # a replacement loop reads open
+    if grep -qxF -- "$_dn" "$TMPD/rlanded" || [ -f "$_dx/landed" ]; then echo landed; return 0; fi
+    [ ! -f "$_dx/declined" ] || { echo open; return 0; }
+    if [ -f "$_dx/replaced" ]; then _dn=$(head -n 1 "$_dx/replaced" | tr -cd 0-9); [ -n "$_dn" ] || { echo open; return 0; }; continue; fi
+    if [ -f "$_dx/base" ]; then echo "waiting $_dn"; elif [ "$_dn" = "$1" ]; then echo none; else echo open; fi; return 0; done; }
 # rd_settle <step> <k> <how> <ref> <words>: checked, then `settled <step> <k> <how> <ref> at=<t> | <words>`
 rd_settle() {
   S=$1; K=$2; HW=$3; RFX=$4; WD=$5
@@ -1228,11 +1252,16 @@ rd_settle() {
   [ -n "$FL" ] || { echo "ViD plan: refused — step $S has no finding $K in .vid/plan/ready" >&2; return 1; }
   FK=$(printf '%s\n' "$FL" | awk '{ print $4 }'); cut -f1 "$TMPD/ri" > "$TMPD/riids"
   FR=$(printf '%s\n' "$FL" | sed 's/[[:space:]]*|.*$//' | awk '{ for (i = 5; i <= NF; i++) print $i }' | grep -xF -f "$TMPD/riids" || true)
-  PRV=$(awk -v s="$S" -v k="$K" '$1 == "settled" && $2 == s && $3 == k { print $4 }' "$RF" 2> /dev/null)
-  # FP-P3 R7.2: a question is a first settlement only — door or none settles the finding once the owner's question has its answer
-  case "$PRV" in '') ;; question) case $HW in door|none) ;; *) echo "ViD plan: refused — finding $K of $S was asked of the owner: once answered, door <n> or none settles it" >&2; return 1 ;; esac
-      QID=$(awk -v s="$S" -v k="$K" '$1 == "settled" && $2 == s && $3 == k && $4 == "question" { q = $5 } END { print q }' "$RF" 2> /dev/null)
-      awk -F'\t' -v q="$QID" '$2 == q { f = 1 } END { exit !f }' "$H/.vid/decide/queue/answers" 2> /dev/null || { echo "ViD plan: refused — finding $K of $S waits for the owner's answer to $QID: door <n> or none settles it once answered" >&2; return 1; } ;;
+  PRV=$(awk -v s="$S" -v k="$K" '$1 == "settled" && $2 == s && $3 == k { p = $4 " " $5 } END { print p }' "$RF" 2> /dev/null)   # the newest settlement
+  # FP-P3 R7.2: a question is a first settlement only — door, plan or none settles the finding once the owner's question has its answer;
+  # a door whose draft waits is a settlement made, one whose draft was declined leaves the finding to settle again (door or none)
+  case "${PRV%% *}" in '') ;; question) case $HW in door|plan|none) ;; *) echo "ViD plan: refused — finding $K of $S was asked of the owner: once answered, door <n>, plan <decision> or none settles it" >&2; return 1 ;; esac
+      QID=${PRV#* }
+      awk -F'\t' -v q="$QID" '$2 == q { f = 1 } END { exit !f }' "$H/.vid/decide/queue/answers" 2> /dev/null || { echo "ViD plan: refused — finding $K of $S waits for the owner's answer to $QID: door <n>, plan <decision> or none settles it once answered" >&2; return 1; } ;;
+    door) _ds=$(rd_door "${PRV#* }"); case $_ds in
+        open) case $HW in door|none) ;; *) echo "ViD plan: refused — finding $K of $S: its door draft ${PRV#* } was declined; door <n> or none settles it again" >&2; return 1 ;; esac ;;
+        waiting*) echo "ViD plan: refused — finding $K of $S is settled already: door ${PRV#* } waits on draft ${_ds#waiting }" >&2; return 1 ;;
+        *) echo "ViD plan: refused — finding $K of $S is settled already" >&2; return 1 ;; esac ;;
     *) echo "ViD plan: refused — finding $K of $S is settled already" >&2; return 1 ;; esac
   case "$HW" in
     decision)
@@ -1245,7 +1274,11 @@ rd_settle() {
       awk -F'\t' -v i="${RFX#own:}" '$1 == i { f = 1 } END { exit !f }' "$H/.vid/decide/queue/own" 2> /dev/null || { echo "ViD plan: refused — the queue holds no own question $RFX (sh checks/queue.sh ask own …)" >&2; return 1; } ;;
     door)
       case "$RFX" in ''|*[!0-9]*) echo "ViD plan: refused — door names a draft's number" >&2; return 1 ;; esac
-      events land-landed | grep -qE "^land-landed draft=$RFX( |\$)" || { echo "ViD plan: refused — draft $RFX has not landed (no land-landed draft=$RFX event)" >&2; return 1; } ;;
+      # landed (its event), or made and waiting on the owner's yes: neither landed, declined nor replaced
+      if ! events land-landed | grep -qE "^land-landed draft=$RFX( |\$)"; then _dx=$H/.vid/decide/drafts/$RFX
+        [ -f "$_dx/base" ] || { echo "ViD plan: refused — no draft $RFX: it was not made (no .vid/decide/drafts/$RFX/base) and has not landed" >&2; return 1; }
+        [ ! -f "$_dx/declined" ] || { echo "ViD plan: refused — draft $RFX was declined" >&2; return 1; }
+        [ ! -f "$_dx/replaced" ] || { echo "ViD plan: refused — draft $RFX was replaced by draft $(head -n 1 "$_dx/replaced"): settle on that one" >&2; return 1; }; fi ;;
     plan)
       events plan-change | awk "$AWKAT"' kv("decision") == d { f = 1 } END { exit !f }' d="$RFX" || { echo "ViD plan: refused — no plan change recorded with decision=$RFX" >&2; return 1; }
       if [ "$FK" = seam ]; then rd_seam "$S" "$(printf '%s\n' "$FL" | awk '{ print $5 }')" || return 1; fi ;;
@@ -1268,13 +1301,20 @@ rd_seam() {
 ready_() {
   H=$(home_of 2> /dev/null) || H=$(top); rd_load || return 1
   # BL-B2 R5: with --states, each step walked (and each named the walk did not reach, in the plan and not started) as `state<TAB><step><TAB>
-  # <exit><TAB><line>` a line of what ready <step> prints, then the ready-due lines: one rd_load for a round step's every read
-  if [ "$1" = due ]; then shift; _st=''; [ "${1:-}" != --states ] || { _st=1; shift; }; [ -n "$_st" ] || [ $# -eq 0 ] || usage; _n=0; : > "$TMPD/rdue"; : > "$TMPD/rwk"
+  # <exit><TAB><line>` a line of what ready <step> prints, then the ready-due lines: one rd_load for a round step's every read.
+  # The steps due: first, always, each not ready that the admission would let start now (admit_step as `admit` judges it, DRY, the
+  # readiness aside: rd_can), then the first 3 others not ready, in plan order. The walk goes on past those 3 only to a step the
+  # admission lets start; the admissions of one call share their reads of the stage scope and the plan's rows (amemo)
+  if [ "$1" = due ]; then shift; _st=''; [ "${1:-}" != --states ] || { _st=1; shift; }; [ -n "$_st" ] || [ $# -eq 0 ] || usage; _n=0; : > "$TMPD/rdue"; : > "$TMPD/rdf"; : > "$TMPD/rwk"
+    ADMEMO=$TMPD/admemo; mkdir -p "$ADMEMO"
     rd_sl() { echo "$1" >> "$TMPD/rwk"; _e=0; rd_state "$1" > "$TMPD/rso" || _e=$?; awk -v s="$1" -v e="$_e" '{ print "state\t" s "\t" e "\t" $0 }' "$TMPD/rso"; return "$_e"; }
+    rd_can() { ( TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; DRY=yes; GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS; admit_step "$1" HEAD ) > /dev/null 2>&1; }
+    rd_walk() { if [ -n "$_st" ]; then rd_sl "$1"; else rd_state "$1" > /dev/null; fi; }
     for _s in $(awk -F'\t' '$1 == "step" { print $2 }' "$TMPD/rp"); do grep -qxF "$_s" "$TMPD/rst" && continue
-      if [ -n "$_st" ]; then rd_sl "$_s" && continue; else rd_state "$_s" > /dev/null && continue; fi; echo "ready-due $_s" >> "$TMPD/rdue"; _n=$((_n + 1)); [ "$_n" -lt 3 ] || break; done
+      if [ "$_n" -lt 3 ]; then rd_walk "$_s" && continue; if rd_can "$_s"; then echo "ready-due $_s" >> "$TMPD/rdf"; else echo "ready-due $_s" >> "$TMPD/rdue"; _n=$((_n + 1)); fi
+      else rd_can "$_s" || continue; rd_walk "$_s" || echo "ready-due $_s" >> "$TMPD/rdf"; fi; done
     [ -z "$_st" ] || for _s in "$@"; do grep -qxF -- "$_s" "$TMPD/rwk" || grep -qxF -- "$_s" "$TMPD/rst" || ! rd_has "$_s" || rd_sl "$_s" || :; done
-    cat "$TMPD/rdue"; return 0; fi
+    cat "$TMPD/rdf" "$TMPD/rdue"; return 0; fi
   rd_has "$1" || { echo "ViD plan: refused — no step $1 in the recorded plan $RPH" >&2; return 1; }
   case "${2:-}" in
     '') [ $# -eq 1 ] || usage; rd_state "$1"; return $? ;;

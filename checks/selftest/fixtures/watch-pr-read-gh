@@ -1,0 +1,11 @@
+#!/bin/sh
+# Purpose: selftest fixture — watch-pr-read's gh, put first on PATH as gh in front of the fake gh (gh.fake beside it): a `pr list`
+# whose --json names commits is refused as GitHub refuses a read past its node limit, and the views' key read (the newest change,
+# sorted by update, one item), which the fake does not serve, gives the newest updated time of its issues and pull requests, as
+# watch-views' own wrapper does. Every other call goes to the fake. Env: FAKEGH.
+_j=''; _p=''; for _a in "$@"; do [ "$_p" != --json ] || _j=$_a; _p=$_a; done
+if [ "${1:-} ${2:-}" = 'pr list' ]; then case ",$_j," in *,commits,*) printf 'gh %s\n' "$*" >> "$FAKEGH/log"
+  echo 'GraphQL: This query requests up to 1,010,100 possible nodes which exceeds the maximum of 500,000 nodes. (searchPullRequests)' >&2; exit 1 ;; esac; fi
+case "$*" in *'issues?state=all&sort=updated&direction=desc&per_page=1'*) printf 'gh %s\n' "$*" >> "$FAKEGH/log"
+  cat "$FAKEGH"/issues/*/updated "$FAKEGH"/prs/*/updated 2>/dev/null | sort | tail -n 1; exit 0 ;; esac
+exec "$(dirname "$0")/gh.fake" "$@"

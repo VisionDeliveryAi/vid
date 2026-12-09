@@ -103,12 +103,16 @@ asked about, never guessed.
 ## propose — a hub change
 
 A candidate folder of hub paths the session writes: `ecosystem.sh index` for `systems/<name>/index.md`; the provider's
-`interfaces/<id>/interface.md` from the block, PRD.md's rows at its `defined-at` commit and the product manager's words, and under
+`interfaces/<id>/interface.md` from the block, the rows in force at its `defined-at` commit and the product manager's words, and under
 each version's line, after its `defined-at:` line (and its `contract:` and rows), that version's `vid-contract` block copied whole,
 fences and all, as `ecosystem.sh parse contract <id> v<n> ARCHITECTURE.md` prints it; a `system.md` gate line; a steward's
-`outside/<name>.md` notice. Then:
+`outside/<name>.md` notice. The rows in force are each id's one row as `sh checks/prd.sh --effective` prints PRD.md at the
+`defined-at` commit (`git show <commit>:PRD.md` into a file, then `--effective` on it), written exactly as it prints them: the
+id with no `AMENDED`, never a Sources line, a superseded row or prose. Then:
 1. `ecosystem.sh check <folder>`: a refusal (a pinned version retired, removed or shortened; an example of a published version
-   changed or removed, `example <id> v<n> <EX-n> changed|removed`; a line that does not parse) is fixed in the folder, never sent.
+   changed or removed, `example <id> v<n> <EX-n> changed|removed`; a line that does not parse; a row not in force, `row <id> v<n>
+   — not the row in force at <c12>` or `— missing`) is fixed in the folder, never sent. A row refusal opens nothing whatever the
+   owner's words.
    A changed promise is a new version, with examples of its own.
 2. `ecosystem.sh impact <folder>`: judge it for this system, and name the others it names. A judged break, in any system, opens
    nothing without the owner's words naming it.

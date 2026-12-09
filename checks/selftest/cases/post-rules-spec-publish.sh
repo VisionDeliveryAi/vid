@@ -22,6 +22,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "post-rules-spec-publish: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 TAB=$(printf '\t'); GS=$CHECKS/github.sh
 fm_toy "$T/toy" || fail 'the toy could not be made'; pr_copy; pr_epic "$FM_P"
+printf 'End each pull request and commit with the line Refs: #N, N its ticket.\n' >> .vid/tw/rules-src/CONTRIBUTING.md; PR_SRC=$(git hash-object .vid/tw/rules-src/CONTRIBUTING.md)
 grep -v '^layout:' .vid/tw/settings > "$T/s"; printf 'layout: one\nspec-path: upstream/vid\n' >> "$T/s"; cat "$T/s" > .vid/tw/settings
 C=$T/code.git
 # the fake gh, a call failing once while $T/fail-<its two words> exists; each body file and each commit's input, as it is at the
@@ -88,9 +89,9 @@ R="source${TAB}CONTRIBUTING.md${TAB}$PR_SRC
 rule${TAB}pr${TAB}title${TAB}^docs\\(spec\\): ${TAB}CONTRIBUTING.md
 rule${TAB}pr${TAB}section${TAB}Summary${TAB}CONTRIBUTING.md
 rule${TAB}pr${TAB}label${TAB}documentation${TAB}labels
-rule${TAB}pr${TAB}trailer${TAB}Refs: #{issue}${TAB}CONTRIBUTING.md
+rule${TAB}pr${TAB}trailer${TAB}Refs: #{issue}${TAB}CONTRIBUTING.md${TAB}Refs: #N
 rule${TAB}commit${TAB}title${TAB}^docs${TAB}CONTRIBUTING.md
-rule${TAB}commit${TAB}trailer${TAB}Refs: #{issue}${TAB}CONTRIBUTING.md
+rule${TAB}commit${TAB}trailer${TAB}Refs: #{issue}${TAB}CONTRIBUTING.md${TAB}Refs: #N
 rule${TAB}spec-ticket${TAB}section${TAB}Context${TAB}CONTRIBUTING.md
 rule${TAB}spec-ticket${TAB}label${TAB}documentation${TAB}labels
 rule${TAB}spec-ticket${TAB}parent${TAB}$FM_P${TAB}owner

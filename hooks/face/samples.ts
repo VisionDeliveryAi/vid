@@ -180,9 +180,9 @@ export const CONSOLE_DATA = {
       {
         n: 2, name: 'Applicants hear back', state: 'building', steps: 8, rung: 0, facts: [],
         waves: [
-          { wave: 1, steps: [{ id: 'S2.1', name: 'Applicant profile', ticket: 64, state: 'closed', after: '' }, { id: 'S2.2', name: 'Saved searches', ticket: 66, state: 'closed', after: '' }, { id: 'S2.3', name: 'Job alerts', ticket: 70, state: 'merged', after: '' }, { id: 'S2.4', name: 'Apply in one step', ticket: 72, state: 'closed', after: '' }] },
-          { wave: 2, steps: [{ id: 'S2.5', name: 'Mail to applicants', ticket: 79, state: 'building', after: '' }, { id: 'S2.6', name: 'Search limits', ticket: 81, state: 'asking', after: '' }, { id: 'S2.7', name: 'Applicant inbox', ticket: null, state: 'after', after: 'S2.5' }] },
-          { wave: 3, steps: [{ id: 'S2.8', name: 'Employer replies', ticket: null, state: 'after', after: 'S2.5' }] },
+          { wave: 1, steps: [{ id: 'S2.1', name: 'Applicant profile', ticket: 64, state: 'closed', after: '', group: 'done', devagent: '', waits: '' }, { id: 'S2.2', name: 'Saved searches', ticket: 66, state: 'closed', after: '', group: 'done', devagent: '', waits: '' }, { id: 'S2.3', name: 'Job alerts', ticket: 70, state: 'merged', after: '', group: 'done', devagent: '', waits: '' }, { id: 'S2.4', name: 'Apply in one step', ticket: 72, state: 'closed', after: '', group: 'done', devagent: '', waits: '' }] },
+          { wave: 2, steps: [{ id: 'S2.5', name: 'Mail to applicants', ticket: 79, state: 'building', after: '', group: 'ongoing', devagent: 's', waits: '' }, { id: 'S2.6', name: 'Search limits', ticket: 81, state: 'asking', after: '', group: 'ongoing', devagent: 't', waits: '' }, { id: 'S2.7', name: 'Applicant inbox', ticket: null, state: 'after', after: 'S2.5', group: 'not started', devagent: '', waits: 'after S2.5' }] },
+          { wave: 3, steps: [{ id: 'S2.8', name: 'Employer replies', ticket: null, state: 'after', after: 'S2.5', group: 'not started', devagent: '', waits: 'after S2.5' }] },
         ],
       },
       { n: 3, name: 'Signing in', state: 'later', steps: 6, rung: 0, facts: [], waves: [] },
@@ -240,7 +240,7 @@ export function consoleAtSize(): typeof CONSOLE_DATA {
   )
   c.board.stages = Array.from({ length: 9 }, (_, n) => ({
     n, name: words(n, 'Stage'), state: n < 2 ? 'closed' : n === 2 ? 'building' : 'later', steps: n === 2 ? 80 : 9, rung: n < 2 ? 6 : 0, facts: [words(n, 'Fact'), words(n, 'Another fact')],
-    waves: n === 2 ? Array.from({ length: 8 }, (_, w) => ({ wave: w + 1, steps: Array.from({ length: 10 }, (_, k) => ({ id: `S2.${w * 10 + k}`, name: words(k, 'Step'), ticket: 300 + w * 10 + k, state: ['closed', 'merged', 'building', 'asking', 'after'][k % 5], after: k % 5 === 4 ? 'S2.1' : '' })) })) : [],
+    waves: n === 2 ? Array.from({ length: 8 }, (_, w) => ({ wave: w + 1, steps: Array.from({ length: 10 }, (_, k) => ({ id: `S2.${w * 10 + k}`, name: words(k, 'Step'), ticket: 300 + w * 10 + k, state: ['closed', 'merged', 'building', 'asking', 'after'][k % 5], after: k % 5 === 4 ? 'S2.1' : '', group: ['done', 'done', 'ongoing', 'ongoing', 'not started'][k % 5], devagent: k % 5 === 2 ? words(k, 'DevAgent') : '', waits: k % 5 === 4 ? 'after S2.1' : '' })) })) : [],
   }))
   c.board.questions = Array.from({ length: 60 }, (_, i) => ({ q: `Q${60 - i}`, asked: words(i, 'Asked'), ruling: i % 4 ? words(i, 'Ruling') : 'waiting', open: i % 4 === 0 }))
   c.board.done = Array.from({ length: 120 }, (_, i) => ({ day: `${28 - Math.floor(i / 10)} Nov`, time: '04:20', text: words(i, 'Done') }))

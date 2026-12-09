@@ -23,8 +23,10 @@
 # parse is `unread <path>:<line> — <why>` and skipped, the rest read (nothing stops for it). A line opening with a form's key must
 # parse; any other line of a form is free text, read by no line of ViD's (an index excepted, which holds nothing else):
 #   interfaces/<id>/interface.md   provider <system> · version v<n> <drafted|published|retired> <date|-> <due|-> <served-until|->
-#                                  · defined-at v<n> <40 hex> <REQ ids> · contract v<n> <link> · row v<n> <the row verbatim>
-#                                  (under each version line, in order: defined-at:, contract:, then the rows defined-at: names)
+#                                  · defined-at v<n> <40 hex> <REQ ids> · contract v<n> <link> · row v<n> <the row in force>
+#                                  (its id's row as `prd.sh --effective` prints PRD.md at defined-at's commit, no AMENDED; a
+#                                  `REQ-n AMENDED | …` line is free text) (under each version line, in order: defined-at:,
+#                                  contract:, then the rows defined-at: names)
 #                                  · the version's vid-contract block, a copy of its provider's, read whole after its defined-at:
 #                                  line, its records as the block's below (none of its lines an interface.md line); unread when
 #                                  it comes before its version's defined-at:, names another interface or version, or is a second
@@ -83,8 +85,11 @@
 #        — pinned by …` (a pinned version's served-until moved earlier, or set where main had none), `example <id> v<n> <EX-n>
 #        changed|removed — a published example is kept; a changed promise is a new version` (a version published on main that
 #        the folder still holds and does not retire, whose vid-contract block's example the folder's block for that version
-#        lacks or words otherwise), and `unread <path>:<line> — <why>` for a line of EC-1's forms in the folder that does not
-#        parse. Nothing printed, exit 0, when none holds; a path no form names is not read
+#        lacks or words otherwise), `unread <path>:<line> — <why>` for a line of EC-1's forms in the folder that does not
+#        parse, and, for each interface a provides: line of ARCHITECTURE.md's block names, each version whose defined-at commit
+#        the project holds: `row <id> v<n> — not the row in force at <c12>` (a row line other than its id's row in force at that
+#        commit, as `prd.sh --effective` prints it) and `row <id> v<n> — missing` (a defined-at id with no row line). Nothing
+#        printed, exit 0, when none holds; a path no form names is not read
 #   sh checks/ecosystem.sh read
 #        EC-3.2, 3.3, 3.6: the one reading of the hub. GitHub modes: github.sh hub-list (two GETs); equal to .vid/hub/seen with
 #        the mirror holding it, quiet (nothing fetched, .vid/round/hub not written); else github.sh hub-fetch of the main and
@@ -93,7 +98,7 @@
 #        each: `hub-baseline <main12>`, `hub-changed <main>` (the main not judged), `hub-proposal #<n> <head12>` (a head not
 #        judged), then the standing lines `hub-pending <main12> <path>`, `eco-due <id> v<n> <date>`, `eco-index`, `eco-provides
 #        <id> v<n> [<why>]`, `eco-seam <SEAM-id or STAGE-n> <why>`, `unread <path>:<line> — <why>`. No hub named: nothing.
-#        eco-provides, a line per provided version and reason: bare, a REQ row it names differs from its defined-at commit; `its
+#        eco-provides, a line per provided version and reason: bare, the row in force of a REQ it names (prd.sh --effective) differs between its defined-at commit and HEAD; `its
 #        contract block differs from the hub's copy at <main12>`; `the hub serves it for <system>; no provides: line names it` (a
 #        version published on main in an interface this system provides); `no vid-contract block in ARCHITECTURE.md`. eco-seam
 #        also, per pin, keyed by its first via seam: `contract copy of <id> v<n> differs from the hub at <pin12>` or `… is missing;
@@ -176,6 +181,11 @@ hubmain() { if [ -n "${ECOMAIN:-}" ]; then printf '%s\n' "$ECOMAIN"; elif [ "$(e
   else _m=$(seenmain); [ -n "$_m" ] && hg cat-file -e "$_m^{commit}" 2>/dev/null && printf '%s\n' "$_m" || true; fi; }
 # hubshow <commit> <path>: the file at that commit of the mirror; non-zero when it is not there
 hubshow() { hg cat-file -e "$1:$2" 2>/dev/null && hg show "$1:$2"; }
+# inforce <commit>: the project's rows in force at that commit, as `prd.sh --effective` prints them for its PRD.md (the machine
+# block alone, the latest row per id, AMENDED taken off); nothing when the commit holds no PRD.md. Kept per commit in $W
+inforce() { _ef=$W/inforce-$1; if [ ! -f "$_ef" ]; then : > "$_ef"
+    if git cat-file -e "$1:PRD.md" 2>/dev/null; then git show "$1:PRD.md" | tr -d '\r' > "$W/inforce.prd" && sh "$HERE/prd.sh" --effective "$W/inforce.prd" > "$_ef" 2>/dev/null || : > "$_ef"; fi; fi
+  cat "$_ef"; }
 
 # The parsers. Each reads a file, prints records as tab lines, and an unread line for a line that does not parse.
 # PAWK: their common functions; P is the path the unread lines name
@@ -473,6 +483,20 @@ case $CMD in
           END { for (j = 1; j <= n; j++) { e = O[j]; w = !((2, e) in T) ? "removed" : (T[2, e] != T[1, e] ? "changed" : "")
               if (w != "") print "example " id " " v " " e " " w " — a published example is kept; a changed promise is a new version" } }' "$W/ko" "$W/kn"
       done >> "$W/out"; done
+    # the rows in force: each interface a provides: line of the block names, each of its versions whose defined-at commit the
+    # project holds — every row (as the form reads it) the row in force of its id at that commit, word for word, and every
+    # defined-at id with a row
+    : > "$W/blk"; [ ! -f ARCHITECTURE.md ] || parse_block ARCHITECTURE.md ARCHITECTURE.md > "$W/blk"
+    awk -F'\t' '$1 == "provides" && !s[$2]++ { print $2 }' "$W/blk" | while IFS= read -r i; do p=interfaces/$i/interface.md
+      [ -f "$C/$p" ] || continue; parse_path "$p" "$C/$p" > "$W/ir" || continue
+      awk -F'\t' '$1 == "defined-at" { print $2 "\t" $3 "\t" $4 }' "$W/ir" | while IFS='	' read -r v c ids; do
+        git cat-file -e "$c^{commit}" 2> /dev/null || continue; inforce "$c" > "$W/eff"
+        awk -F'\t' -v v="$v" -v c12="$(printf %.12s "$c")" -v ids="$ids" -v EFF="$W/eff" '
+          BEGIN { while ((getline l < EFF) > 0) { k = l; sub(/[ \t]*\|.*/, "", k); R[k] = l } }
+          $1 == "row" && $2 == v { r = substr($0, length($1 $2) + 3); k = r; sub(/[ \t]*\|.*/, "", k); H[k] = 1
+            if (!(k in R) || r != R[k]) print "row " k " " v " — not the row in force at " c12 }
+          END { n = split(ids, a, " "); for (j = 1; j <= n; j++) if (!(a[j] in H)) print "row " a[j] " " v " — missing" }' "$W/ir"
+      done; done | awk '!s[$0]++' >> "$W/out"
     [ -s "$W/out" ] || exit 0; cat "$W/out"; exit 1 ;;
 
   # ---- lane B1: read judged baseline ----
@@ -556,7 +580,7 @@ case $CMD in
         if [ -n "$S" ] && sh "$0" index > "$W/ix" 2> /dev/null; then hubshow "$M" "systems/$S/index.md" > "$W/hx" 2> /dev/null || : > "$W/hx"
           cmp -s "$W/ix" "$W/hx" || echo eco-index; fi
         # eco-provides: a REQ row a provides: line names differs between its version's defined-at commit and HEAD (local git)
-        rows() { git show "$1:PRD.md" 2> /dev/null | tr -d '\r' | awk -F'|' -v id="$2" '{ a = $1; gsub(/^[ \t]+|[ \t]+$/, "", a); sub(/[ \t]+AMENDED$/, "", a); if (a == id) print }'; }
+        rows() { inforce "$1" | awk -F'|' -v id="$2" '{ a = $1; gsub(/^[ \t]+|[ \t]+$/, "", a); if (a == id) print }'; }
         # its other reasons, each with its why: this system's contract block against the hub's copy on main; no block at all
         HD=''; ! git rev-parse -q --verify 'HEAD^{commit}' > /dev/null 2>&1 || HD=1
         awk -F'\t' '$1 == "provides" { print $2 "\t" $3 "\t" $4 }' "$W/blk" | while IFS='	' read -r i v rq; do

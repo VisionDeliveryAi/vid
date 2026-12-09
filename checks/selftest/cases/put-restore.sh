@@ -7,7 +7,8 @@
 # (the dry run's, in its scratch copy, goes through). 0.26.11.1.4 (R5, R6): with the rename aside refused twice and then let through, the
 # roll-back and the state-restore retry it and .vid/decide is restored; the stub drops mvr's -f before it reads its arguments. So for
 # the rename in refused twice (3t); for the rename back, the rename in refused every time and the rename back twice (3b), .vid/decide
-# whole as before; and for the next start's rename of the old folder back, refused twice (r). FP-P2 OW-5: the landing killed in its
+# whole as before; and for the next start's rename of the old folder back, refused twice (r). The landing's roll-back whose rename
+# aside (2) or rename in (3, 3b) is refused every time restores .vid/decide file by file. FP-P2 OW-5: the landing killed in its
 # roll-back leaves its mark, .vid/landing/, and land.sh recover rolls it back before the save. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
@@ -60,7 +61,8 @@ for f in counts limits halted record state rulings landed; do touch ".vid/decide
 ld() { git reset -q -- ARCHITECTURE.md 2>/dev/null || true; git checkout -q -- ARCHITECTURE.md 2>/dev/null || true; rm -rf .vid/.old.* .vid/.put.*
   RC=0; PATH="$T/stub:$PATH" STOP=$1 NOCOMMIT=$P0 TMPDIR="$T/tmp" sh "$LS" "$N" --words 'Yes, the module table' > "$T/out" 2>&1 || RC=$?; }
 # a step that fails leaves the live folder whole: rolled back, or the restore refused with its backup kept and said so
-for s in 1 2 3 4; do ld "$s"; [ "$RC" = 2 ] && { grep -q 'rolled back' "$T/out" || { kb=$(sed -n 's/.*their backup is kept in \([^ ]*\) (bk-\*).*/\1/p' "$T/out"); [ -n "$kb" ] && [ -d "$kb/bk-decide" ] && rm -rf "$kb"; }; } || fail "the landing stopped at its roll-back's step $s was neither rolled back nor kept its backup ($RC)"
+for s in 1 2 3 4; do ld "$s"; case $s in 2|3) [ "$RC" = 2 ] && grep -q 'rolled back' "$T/out" || fail "the roll-back whose rename at step $s was refused was not rolled back file by file ($RC)" ;; esac
+  [ "$RC" = 2 ] && { grep -q 'rolled back' "$T/out" || { kb=$(sed -n 's/.*their backup is kept in \([^ ]*\) (bk-\*).*/\1/p' "$T/out"); [ -n "$kb" ] && [ -d "$kb/bk-decide" ] && rm -rf "$kb"; }; } || fail "the landing stopped at its roll-back's step $s was neither rolled back nor kept its backup ($RC)"
   is before || fail "the roll-back stopped at step $s: .vid/decide is not whole"; done
 # 0.26.11.1.4 (R5, R6): the rename aside refused twice, then let through: the roll-back retries it and restores .vid/decide
 rm -f "$T/n2"; ld 2t; [ "$RC" = 2 ] && grep -q 'rolled back' "$T/out" || fail "a roll-back whose rename aside was refused twice did not roll back ($RC)"
@@ -68,7 +70,7 @@ is before || fail 'a roll-back whose rename aside was refused twice: .vid/decide
 # 0.26.11.1.4 (R6): the rename in refused twice, then let through; the rename in refused every time and the rename back twice
 rm -f "$T/n3"; ld 3t; [ "$RC" = 2 ] && grep -q 'rolled back' "$T/out" || fail "a roll-back whose rename in was refused twice did not roll back ($RC)"
 is before || fail 'a roll-back whose rename in was refused twice: .vid/decide is not restored'; [ "$(cat "$T/n3")" = 3 ] || fail "the rename in was tried $(cat "$T/n3") times, not 3"
-rm -f "$T/nb"; ld 3b; [ "$RC" = 2 ] || fail "a roll-back whose rename in was refused went on ($RC)"; kb=$(sed -n 's/.*their backup is kept in \([^ ]*\) (bk-\*).*/\1/p' "$T/out"); [ -z "$kb" ] || rm -rf "$kb"
+rm -f "$T/nb"; ld 3b; [ "$RC" = 2 ] || fail "a roll-back whose rename in was refused went on ($RC)"; grep -q 'rolled back' "$T/out" || fail 'a roll-back whose rename in was refused was not rolled back file by file'
 is before || fail 'a roll-back whose rename back was refused twice: .vid/decide is not whole'; [ "$(cat "$T/nb" 2>/dev/null)" = 3 ] || fail "the rename back was tried $(cat "$T/nb" 2>/dev/null) times, not 3"
 ld k; [ "$RC" != 0 ] || fail 'a roll-back killed between its renames went on'; [ ! -e .vid/decide ] || fail 'killed between the renames, .vid/decide is there'
 old1 before || fail "the roll-back's old folder is not whole"

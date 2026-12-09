@@ -2,8 +2,9 @@
 # Purpose: selftest case — EC-6.1 (ECOSYSTEM): a break opens nothing without the owner's words naming it. Orders, in GitHub auto, on
 # the made-up hub (fixtures/eco-hub.sh). A hard break, I-07 v1 retired while Shop pins it (flagged by impact's own check of EC-5.2,
 # EC-7.1): with words not naming I-07 v1 nothing is written to the hub (no git data call, no branch, no pull request); with words
-# naming it, the pull request opens. A judged break (`--breaks "<why>"`, Orders' own judgement of its payload): with words not naming
-# Orders nothing opens; with words naming it, it opens. The real check runs. Env: CHECKS.
+# naming it, the pull request opens. A judged break (`--breaks "<why>"`, Orders' own judgement of its payload; REQ-101 reworded in
+# Orders' spec and committed, the candidate defined at that commit): with words not naming Orders nothing opens; with words
+# naming it, it opens. The real check runs. Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 HOME=$T; export HOME
@@ -29,8 +30,10 @@ sh "$G" eco-propose "$T/c1" 'Retire I-07 v1: Shop moves off it first' > "$T/out"
 git --git-dir="$B" rev-parse -q --verify refs/heads/vid-eco/orders-1 > /dev/null || fail 'the named hard break did not open its branch'
 P1=$(nprs)
 
-# the judged break, Orders' own
-sed 's/places an order through I-07/places an order, with its lines, through I-07/' "$T/i0" > "$T/i2"; cand c2 "$IF" "$T/i2"
+# the judged break, Orders' own: REQ-101 reworded in Orders' spec and committed, the candidate defined at that commit (its row in force)
+sed 's/places an order through I-07/places an order, with its lines, through I-07/' PRD.md > "$T/p" && cp "$T/p" PRD.md && eco_g commit -qam 'Orders: REQ-101 keeps the lines' || fail 'the scene is wrong: REQ-101 could not be reworded'
+C2=$(git rev-parse HEAD)
+sed -e 's/places an order through I-07/places an order, with its lines, through I-07/' -e "s/^defined-at: $ECO_ORDERS /defined-at: $C2 /" "$T/i0" > "$T/i2"; cand c2 "$IF" "$T/i2"
 held --breaks "the order lines because a line is kept twice" "$T/c2" 'Propose the new words of REQ-101'
 sh "$G" eco-propose --breaks "the order lines because a line is kept twice" "$T/c2" 'Propose it, though it breaks orders, which fixes its reads next' > "$T/out" 2>&1 ||
   fail 'the judged break with the words naming it did not open'

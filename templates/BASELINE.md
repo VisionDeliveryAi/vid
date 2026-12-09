@@ -38,8 +38,12 @@ docker-compose.test.yml. No test process ever receives real credentials.
 
 Parsed by checks/conformance.sh at every commit. Extensions space- or
 newline-separated. Forbidden terms one per line: dependency/import names that
-must never appear in staged source additions — pick tokens that will not
-legitimately occur in code or config otherwise.
+must never appear in staged source additions (lockfiles included). A term
+matches only as a whole name, case ignored: the character before it and the
+one after it, where there is one, is neither a letter, a digit, `_` nor `-`
+(`redis` matches `"redis": "^4"` and `import redis`, never `ioredis` or
+`my_redis_cache`) — pick tokens that will not legitimately occur in code or
+config otherwise.
 
 ```vid-allowed-extensions
 {{ALLOWED_EXTENSIONS}}

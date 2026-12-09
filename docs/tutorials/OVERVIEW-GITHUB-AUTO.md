@@ -37,7 +37,7 @@ Three things follow, and they are the ones to remember.
 
 - **You talk to one side only.** You answer and rule in ViD's session. The dev side takes no questions and no orders from you as the owner: you start it, you can follow what it does, and you can stop it. As its engineer (you, by default), you may give it a technical decision; ViD's README says how.
 - **Nothing merges without ViD's acceptance.** The dev side cannot report "done". For each test condition it must send runs: as a rule, a test that failed before the code existed and passes after it; where no such first run is possible, a deliberate break that the test is seen to catch. ViD decides from those runs, and only its acceptance lets a pull request merge.
-- **Both sides run on your machine.** GitHub holds the record. The agents, the tests and the running product are on your machine, and it has to stay on.
+- **Both sides run on your machine.** GitHub holds the record. The agents and the tests are on your machine, and it has to stay on; the product is deployed to the host you choose.
 
 ---
 
@@ -48,7 +48,7 @@ Three things follow, and they are the ones to remember.
 | Who builds | ViD's own agents | ViD's own agents, as a separate dev side | Your own developers |
 | Where the record is | A folder on your machine | Two GitHub repositories | Three GitHub repositories: yours, the spec, and ViD's own records |
 | What you start | One session | One session, and ViD's DevAgent in a conversation of its own | Each of ViD's turns, by hand; your team does the rest |
-| Where the product ends up | On your machine, and from there on a host you choose, through ViD's deploy command | As local copies on your machine: a test site, a rehearsal and a live copy. No real host today (section 8) | Where your team deploys it |
+| Where the product ends up | On your machine, and from there on a host you choose, through ViD's deploy command | On the host you choose, deployed by ViD's DevAgent: a test site and, after your yes, the live copy; the rehearsal is a sealed copy on your machine (section 8) | Where your team deploys it |
 
 **Choose GitHub auto when** you want what local auto gives, a working product from an idea with no team, and one or more of these matter to you:
 
@@ -56,9 +56,9 @@ Three things follow, and they are the ones to remember.
 - **You expect to hand the building to a team later.** The tickets are the ones a team would get. Moving to GitHub manual changes who works them, and that you start each of ViD's turns yourself.
 - **You want to see the contract before you ask people to work to it.** Watching ViD's dev side work a ticket shows what a ticket asks and what an answer must hold.
 
-**Choose local auto instead when** nobody else needs to follow the work and you want the shortest path: one session, no repositories, and a deploy command that takes the product to a real host.
+**Choose local auto instead when** nobody else needs to follow the work and you want the shortest path: one session, no repositories, and ViD's deploy command, which you run yourself, to take the product to its host.
 
-**What GitHub auto costs over local auto:** two repositories; a second process to start and to keep alive until its time limit; findings from every ticket's review and every stage's review, each put to you as a line of its own to rule on; and a product that, at the end, runs on your machine and not yet on a host.
+**What GitHub auto costs over local auto:** two repositories; a second process to start and to keep alive until its time limit; findings from every ticket's review and every stage's review, each put to you as a line of its own to rule on; and, at the end, a host the dev side deploys to, which you choose and whose command-line tool you log in to yourself.
 
 ---
 
@@ -218,7 +218,7 @@ Read them as: the rows counted by state; three steps closed and one closing run 
 
 **4. The walk.** ViD's own walker, a session that knows nothing of the code or the tests, uses the test site in a browser as a user would: the main journey, each screen against its design, and unscripted use. What it sees comes to you as findings. In the small recorded run the walks of the first stage brought five findings, among them that reloading the page shown after a save saved the search again.
 
-**5. Use it yourself.** While a stage's test site is up, and after your production yes, the product answers at an address on your own machine. ViD tells you the address. Open it in your browser.
+**5. Use it yourself.** While a stage's test site is up, and after your production yes, the product answers at its address on the host. ViD tells you the address. Open it in your browser.
 
 **Expect findings, and expect to rule on many.** In the small recorded run the first ticket alone brought 25 findings, none high. The second stage could not close until 155 findings were ruled, which had gathered unruled on seven tickets over several test runs on the same repositories: 136 known, 19 no. Each reviewer's findings reach you as they were written, and two reviewers often see the same thing. Ruling is fast, but it is yours, and a stage does not close while one finding is unruled.
 
@@ -226,13 +226,13 @@ Read them as: the rows counted by state; three steps closed and one closing run 
 
 ## 8. Where the mode ends today
 
-**The product runs on your machine, and nowhere else.** ViD's DevAgent deploys the test site, the rehearsal and production only as local copies on its own machine, which is yours. Each is a separate instance with its own address on your machine and, where the product keeps data, its own store. None is on a host, and nobody but you can reach them. ViD tells you each address in plain words when it is up.
+**The product runs on the project's chosen host.** ViD's DevAgent deploys the test site (staging) and production to the host your project names. Its deployer sets the host up through the host's own command-line tool, which you log in to yourself, and deploys there; production only after your yes. The rehearsal before production is a sealed copy on DevAgent's machine, which is yours. ViD tells you each address in plain words when it is up.
 
-So "in production" in this mode means: the release passed every gate, and the version you approved is running as the live copy on your machine. It does not mean that users can reach it.
+So "in production" in this mode means: the release passed every gate, and the version you approved is running as the live copy on the host, at its address.
 
-**A deploy to a real host is not part of this mode today.** ViD's README says where it is: with your own developers' side, in GitHub manual mode, or in a later release. ViD's own deploy command, which the local auto overview describes in its section 7, belongs to local auto: in a GitHub project it refuses, and tells you that deploys go through the run. So if you need the product in front of users now, the finished code is on the `main` branch of your code repository, with its tests, and putting it on a host is an ordinary deployment of that repository, by you or by whoever runs your hosting.
+**Local copies are for a test alone.** With `deploy: local` in DevAgent's job note, its deployer starts the test site and the live copy as local copies on your machine instead, which nobody but you can reach. ViD's own deploy command, which the local auto overview describes in its section 7, belongs to local auto: in a GitHub project it refuses, and tells you that deploys go through the run.
 
-**Rows that only a real host can prove** are run against the local copies. Where a local copy cannot give what a row needs, the row comes to you as a question. In the small recorded run one row needed the host's own backups, and it was ruled a known limit.
+**Rows that only a real host can prove** are run against the test site and the live copy on the host. Where they cannot give what a row needs, the row comes to you as a question. In the small recorded run, made on local copies, one row needed the host's own backups, and it was ruled a known limit.
 
 ---
 
@@ -286,8 +286,8 @@ So "in production" in this mode means: the release passed every gate, and the ve
 | Step close | Regression run | A step's rows run again at the merged commit |
 | Candidate | Release candidate | The merged commit a stage's end is checked at |
 | Stage review | Independent review | A fresh reader's word on each requirement: pass, partial, facade or absent |
-| Test site | Staging environment | The product started for trying; in this mode, today, a local copy on your machine |
+| Test site | Staging environment | The product started for trying, on the host you choose |
 | Walk | Exploratory test | ViD's walker using the test site in a browser, as a user would |
 | Finding | Defect, issue | Something a reviewer or the walker saw that is wrong |
 | Known | Accepted risk | A finding you have seen and chosen not to act on now |
-| Live copy | Production | In this mode, today: the approved version, running as a local copy on your machine |
+| Live copy | Production | The approved version, running on the host you choose |

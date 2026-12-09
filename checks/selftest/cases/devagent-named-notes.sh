@@ -32,7 +32,7 @@ refs | grep -qx 'refs/heads/vid-dev/notes-toy-a' || fail "the notes are not on v
 # a lost folder comes back from its own branch
 mkdir -p "$T/wa/tickets"; echo 'claimed: the record' > "$T/wa/tickets/2.txt"; nx a
 git -C "$T/code.git" show refs/heads/vid-dev/notes-toy-a:tickets/2.txt 2>/dev/null | grep -qx 'claimed: the record' || fail 'the record did not reach vid-dev/notes-toy-a'
-mkdir -p "$T/wb"; RC=0; (cd "$T/wb" && sh "$DM" here owner/code toy-a) > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "here in a new folder failed ($RC)"
+mkdir -p "$T/wb"; RC=0; (cd "$T/wb" && sh "$DM" here owner/code toy-a 'the first folder is lost') > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "here in a new folder failed ($RC)"
 grep -qx 'claimed: the record' "$T/wb/tickets/2.txt" 2>/dev/null || fail 'a lost folder did not come back from vid-dev/notes-toy-a'
 [ "$(sed -n 's/^work: *//p' "$T/wb/dm-note.txt")" = "$T/wb" ] && [ "$(sed -n 's/^token: *//p' "$T/wb/dm-note.txt")" = toy-a ] || fail "the kept note after the folder came back: $(cat "$T/wb/dm-note.txt")"
 # the stop: its own reports counted alone, `vid: stopped` on its own marked issues alone

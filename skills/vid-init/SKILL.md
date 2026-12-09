@@ -63,7 +63,8 @@ Right after it, pin the line endings (0.26.10.28.1, 9.1 R4):
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/eol.sh" write` — the plugin's copy too —
 writes `.gitattributes` (or adds the pins it lacks), so the spec files,
 the scripts and `checks/` keep LF line endings on every checkout, Git for
-Windows' included. The project's first commit carries it: create-prd's
+Windows' included, and adds the line `.vid/` to `.gitignore` when no line
+of it ignores `.vid/`, so ViD's local records stay out of every commit. The project's first commit carries it: create-prd's
 first ratification commit when create-prd runs inside init, else the
 adoption commit below, else (create-prd ran standalone and its file is
 already committed here) the spec commit, step 7. Every helper file ViD

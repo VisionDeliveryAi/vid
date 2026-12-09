@@ -7,7 +7,9 @@ description: A step's end in ticket mode, in both GitHub modes — the team says
 
 The order of a step's end and how each line is said, nothing more: what is decided, posted and recorded, and every refusal,
 are the scripts' (`checks/round.sh`, `checks/decide.sh`, `checks/results.sh`, `checks/decisions.sh`; each header says them).
-Every decision is made by the existing decision rules, unchanged, in both modes.
+Every decision is made by the existing decision rules, unchanged, in both modes. A regression row a ticket lists (not one of its own
+rows) that a landing reset after the ticket was published is not asked of that ticket, in both modes: its evidence is owed where the
+landing put it.
 
 ## The owner's command
 
@@ -111,7 +113,10 @@ By GM M8 a ticket is decided, never a piece. The team asks on the ticket's issue
 own pull request, one whose description's first line is `ticket: #<that ticket>`, at its head. A piece's pull request, whose line names a
 sub-issue or no ticket of ViD's, is never decided or answered, and a merge alone decides and closes nothing. `sh checks/round.sh step`
 decides nothing: it prints `decide #<n> <commit>` for each ticket owed a decision, and each is decided through `round.sh accept`, the one
-entry of every decision here (GM-4 E13), in /vid next's step 2 or by the owner's command. At a commit of main the ticket's acceptance is
+entry of every decision here (GM-4 E13), in /vid next's step 2 or by the owner's command. A later ticket whose every test is accepted already
+(a follow-up whose rows the step's first ticket had accepted) is listed so too, at main's newest commit unless an ask of the team's
+lists it already, and `accept` records it accepted at that commit of main, posting nothing but the answer to an unanswered ask:
+`accepted #<n> <c12>, every row accepted already`. At a commit of main the ticket's acceptance is
 its merge: the step's close reads it there (the vid-step-close skill). Asked on its own pull request, it is decided from the reports at
 that head and answered there, once; nothing is on record until that head is merged on main's own line, and then the next call, or the
 same one when it was merged already, records the acceptance at that merge and posts nothing.
@@ -134,6 +139,7 @@ read when the team gives them, never asked.
 | `decided #<n> <c12> ticket: …` | Posted once, on ticket #<n>'s issue, or on the step's own pull request when the ask is there: say it in one line, with each row it names. A `not yet` is the team's to act on: `passed at <c12>, not at this commit` is results at other files; a `request <row> — …` line asks one added test, and holds that one decision alone; one naming `no Decisions section — #<p>` waits for the team to add the section to that pull request's description, or `Decisions: none`, and ask again (a ticket whose writing asks for none is told it, and not held) |
 | `decided #<n> <c12> ticket: not yet — not on main` | The commit asked is not on main's own line, so no row moved: say so, and that the team asks again at a commit of main |
 | `accepted #<n> <c12>` | Say it once: ticket #<n> is accepted at <c12>; its acceptance is its merge, so its step's close is owed there |
+| `accepted #<n> <c12>, every row accepted already` | Say it once: ticket #<n> held only tests accepted already, so it is accepted at <c12>, nothing posted but the answer to an ask of the team's; its issue stays open until the team closes it |
 | `accepted #<n> <m12>, the merge of pull request #<p>` (FB-5 B1.4) | Say it once: accepted at that pull request's head, it was merged, and its acceptance is on record at the merge, <m12>, where its step's close is owed. Nothing was posted |
 | `decided #<n> <c12> ticket: accepted` with no `accepted` line after it (FB-5 B1.4) | The head of its own pull request is accepted, and the pull request told so; nothing is on record until it is merged with that head |
 | `undecided #<n> <c12> — <why>` (FB-5 B1.5, B1.6) | Say it, at each call, as the line says it: nothing was decided, recorded or posted for that ask. With another of the ticket's pull requests open, the owner may still decide it by the command the line names; never run that unasked |

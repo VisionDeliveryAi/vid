@@ -481,8 +481,10 @@ cmd_read() { N=''; P=''; HD=''; AT=''; while [ $# -ge 2 ]; do case $1 in --ticke
   left "$N" "$P" "$AT" | while IFS=$TAB read -r i y; do printf 'line\treport skipped %s %s\n' "$i" "$y"; done >> "$T/in"   # FB-3 A2
   # R4: a landed id's evidence starts at its landing: from a ticket published before it, none of its lines is read. GM-4 E3: in GitHub
   # manual a landing the team has not got changes nothing it was asked for, so nothing is dropped for it; one list replaces it there,
-  # the tests whose evidence counts from an amendment (amends): a T2's rows and a head report made before it are not read for them
-  if [ -n "$MAN" ]; then : > "$T/stale"; else stale "$N" > "$T/stale"; fi; cat "$T/rtd" >> "$T/stale"; if [ -s "$T/stale" ]; then for f in in.rows in; do awk -F'\t' -v S="$T/stale" 'BEGIN { while ((getline l < S) > 0) X[l] = 1 }
+  # the tests whose evidence counts from an amendment (amends): a T2's rows and a head report made before it are not read for them.
+  # A regression row (the ticket lists it under Regression rows, not as its own) that a landing reset after the ticket's publication
+  # is not asked of that ticket, in both modes: in GitHub manual those alone are dropped, its own rows keeping their evidence
+  if [ -n "$MAN" ]; then stale "$N" | awk -v TK="$T/tk" 'BEGIN { while ((getline l < TK) > 0) { split(l, x, "\t"); if (x[1] == "reg") G[x[2]] = 1; else if (x[1] == "row") O[x[2]] = 1 } } ($1 in G) && !($1 in O)' > "$T/stale"; else stale "$N" > "$T/stale"; fi; cat "$T/rtd" >> "$T/stale"; if [ -s "$T/stale" ]; then for f in in.rows in; do awk -F'\t' -v S="$T/stale" 'BEGIN { while ((getline l < S) > 0) X[l] = 1 }
       ($1 == "row" || $1 == "flt") && (($2 in X) || ($6 in X)) { next } ($1 ~ /^(ret|fd|fi|f)$/) && ($2 in X) { next } $1 == "tr" && ($3 in X) { next } { print }' "$T/$f" > "$T/$f.s" && mv "$T/$f.s" "$T/$f"; done; fi
   setups "$K"; { cat "$T/in.rows"; cat "$T/in"; } | awk "$EV" > "$T/ev" || exit 1; [ -z "$MAN" ] || near; put ".vid/results/$K-$H.txt" < "$T/ev" || exit 1; standins "$K"; cat ".vid/results/$K-$H.txt"; }
 # own <grade|sort> <file> (FB-3 A1.4): the ticket's own review's id, from its record

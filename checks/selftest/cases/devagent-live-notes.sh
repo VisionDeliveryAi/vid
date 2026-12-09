@@ -48,7 +48,7 @@ printf 'repo: owner/code\nlabels-prefix: \nwork: %s\ntime-limit: 3600\nagent-tim
 RC=0; sh "$DM" here "$T/note" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "here ($RC)"; DM_WORK=$W; export DM_WORK
 step() { RC=0; sh "$DM" "$@" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "dm.sh $* ($RC)"; }
 step next; git -C "$CG" ls-tree --name-only refs/heads/vid-dev/notes | grep -qx live.txt && git -C "$CG" ls-tree --name-only refs/heads/vid-dev/notes | grep -qx runs.txt || fail 'the notes hold no live.txt or no runs.txt'
-nb live.txt | sed -n 1p | grep -Eqx "state${TAB}waiting${TAB}${ISO}${TAB}-" || fail "a conversation with no agent is not waiting: $(nb live.txt)"
+nb live.txt | sed -n 1p | grep -Eqx "state${TAB}waiting${TAB}${ISO}${TAB}-${TAB}[0-9a-f]{16}" || fail "a conversation with no agent is not waiting: $(nb live.txt)"
 [ "$(nb live.txt | wc -l | tr -d ' ')" = 1 ] || fail "live.txt lists something going: $(nb live.txt)"
 nb runs.txt | grep -Eqx "${D1##*/}${TAB}pr-1-$H${TAB}pr-1-$H-1${TAB}${ISO}${TAB}${ISO}${TAB}[0-9]+${TAB}0" || fail "runs.txt lacks the pushed run: $(nb runs.txt)"
 nb runs.txt | grep -Eqx "${D2##*/}${TAB}req-5-p1c1${TAB}-${TAB}${ISO}${TAB}${ISO}${TAB}[0-9]+${TAB}1" || fail "runs.txt lacks the failed run: $(nb runs.txt)"
@@ -132,7 +132,7 @@ until [ -n "$D6" ] && nb live.txt | grep -Eqx "run${TAB}${D6##*/}${TAB}pr-5-$H${
 sh "$RUN" stop "$D6"; wait "$FP" 2>/dev/null || true; ! nb live.txt | grep -q '^run' || fail "the stopped foreground run is still posted going: $(nb live.txt)"
 # dm.sh stopped: stopped with its words, nothing going; a run ending after it is appended at the next step
 D5=$(sh "$RUN" start --setup "$S" --ask "pr-4-$H" --commit "$SP_C" --select ROW-003 --engines alpha); step stopped "the user's stop"
-nb live.txt | sed -n 1p | grep -Eqx "state${TAB}stopped${TAB}${ISO}${TAB}the user's stop" && [ "$(nb live.txt | wc -l | tr -d ' ')" = 1 ] || fail "at dm.sh stopped, live.txt: $(nb live.txt)"
+nb live.txt | sed -n 1p | grep -Eqx "state${TAB}stopped${TAB}${ISO}${TAB}the user's stop${TAB}[0-9a-f]{16}" && [ "$(nb live.txt | wc -l | tr -d ' ')" = 1 ] || fail "at dm.sh stopped, live.txt: $(nb live.txt)"
 RC=0; sh "$RUN" wait "$D5" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "the run going at the stop ($RC)"
 [ "$(st)" = stopped ] && ! nb runs.txt | grep -q "^${D5##*/}$TAB" || fail "a run ending after the stop was posted before the next step: $(nb live.txt)"
 step next; nb runs.txt | grep -q "^${D5##*/}${TAB}pr-4-$H${TAB}pr-4-$H-1$TAB" && [ "$(st)" = waiting ] || fail "the next step did not append the run that ended after the stop: $(nb runs.txt)"
@@ -168,12 +168,12 @@ R=$W/runs/r-halt; mkdir -p "$R"; printf 'ask req-6-p1c1\nstarted 2026-12-04T10:0
 sh -c 'trap "" TERM; while :; do sleep 1; done' & p=$!; PS="$PS $p"; echo "$p" > "$R/pid"; sh "$RUN" stamp "$p" > "$R/lstart"
 until_ 'nb live.txt | grep -q "^run${TAB}r-halt${TAB}"' 15 'the loop did not post a run going'
 echo enough > "$W/dm-stop"; wait "$LP" || true; LP=''; rm -f "$W/dm-stop"
-nb live.txt | sed -n 1p | grep -Eqx "state${TAB}stopped${TAB}${ISO}${TAB}the stop file: enough" && [ "$(nb live.txt | wc -l | tr -d ' ')" = 1 ] || fail "at the halt, live.txt: $(nb live.txt)"
+nb live.txt | sed -n 1p | grep -Eqx "state${TAB}stopped${TAB}${ISO}${TAB}the stop file: enough${TAB}[0-9a-f]{16}" && [ "$(nb live.txt | wc -l | tr -d ' ')" = 1 ] || fail "at the halt, live.txt: $(nb live.txt)"
 kill -9 "$p"; wait "$p" 2>/dev/null || true; printf 'ended 2026-12-04T10:05:00Z\nexit 3\nreport -\n' >> "$R/run.txt"; echo 3 > "$R/exit"
 ! nb runs.txt | grep -q "^r-halt$TAB" || fail 'a run going at the halt was posted ended'
 # haltq: a job note's start where a registry issue is; its first tick appends the run that ended after the halt
 g issue create -R owner/code --title registry --body 'vid: registry'; RC=0; sh "$DM" loop "$W/note" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "the loop's end ($RC)"
 grep -q 'the loop stopped: this project has a DevAgent registry' "$W/dm-report.txt" || fail 'the loop did not end on the registry'
-nb live.txt | sed -n 1p | grep -Eqx "state${TAB}stopped${TAB}${ISO}${TAB}this project has a DevAgent registry: start with owner/code <name>" && [ "$(nb live.txt | wc -l | tr -d ' ')" = 1 ] || fail "at haltq, live.txt: $(nb live.txt)"
+nb live.txt | sed -n 1p | grep -Eqx "state${TAB}stopped${TAB}${ISO}${TAB}this project has a DevAgent registry: start with owner/code <name>${TAB}[0-9a-f]{16}" && [ "$(nb live.txt | wc -l | tr -d ' ')" = 1 ] || fail "at haltq, live.txt: $(nb live.txt)"
 nb runs.txt | grep -qx "r-halt${TAB}req-6-p1c1${TAB}-${TAB}2026-12-04T10:00:00Z${TAB}2026-12-04T10:05:00Z${TAB}300${TAB}3" || fail "the run that ended after the halt was not appended at the next start: $(nb runs.txt)"
 echo 'devagent-live-notes: ok'

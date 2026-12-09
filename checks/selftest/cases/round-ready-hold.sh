@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: selftest case — the readiness hold in GitHub auto's round (FP-P3 R7.5), checks/round.sh on the ticket writer's toy and the
 # fake gh. With no read recorded, next publishes nothing and refuses each step once (`refused start S01: not ready …`), and a next
-# again refuses nothing anew; step prints `ready-due` for the first 3 steps, once, and no `nothing-left` while a read is owed, with no
+# again refuses nothing anew; step prints `ready-due` for S01, which may start, and the first 3 others, at each step while their reads are owed, and no `nothing-left` while a read is owed, with no
 # ticket open. Each step read, its one gap asked of the owner (a question settlement): step prints `nothing-left`. The owner answers
 # S01's question: the next step prints `ready-due S01` again. RM settles it: the next `next` publishes S01. S02's question answered
 # while S02 waits on rule B (S01 not closed): step prints `ready-due S02`. S01 not ready again, its owed fix ticket is published all
@@ -20,9 +20,9 @@ rdy() { sh "$CHECKS/plan.sh" ready "$@" > "$T/rdy" 2>&1 || { cat "$T/rdy" >&2; f
 # 1. no read: nothing published, each step refused once
 rd next; [ "$RC" = 0 ] || fail "next failed ($RC)"; no '^published'; ok '^refused start S01: not ready'
 rd next; [ "$RC" = 0 ] || fail "next again failed ($RC)"; no '^published'; no '^refused start S01'
-# 2. ready-due for the first 3, once; no nothing-left with no ticket open while a read is owed
-rd step; [ "$RC" = 0 ] || fail "step failed ($RC)"; ok '^ready-due S01$'; ok '^ready-due S02$'; ok '^ready-due S03$'; no '^ready-due S04'; no '^nothing-left'; no '^idle'
-rd step; no '^ready-due'; no '^nothing-left'
+# 2. ready-due for S01, which may start, and the first 3 others, at each step while their reads are owed; no nothing-left with no ticket open while a read is owed
+rd step; [ "$RC" = 0 ] || fail "step failed ($RC)"; ok '^ready-due S01$'; ok '^ready-due S02$'; ok '^ready-due S03$'; ok '^ready-due S04$'; no '^ready-due S05'; no '^nothing-left'; no '^idle'
+rd step; ok '^ready-due S01$'; ok '^ready-due S02$'; ok '^ready-due S03$'; ok '^ready-due S04$'; no '^nothing-left'
 # 3. each step read, its one gap a question asked of the owner: only the owner is waited on
 i=0; for s in S01 S02 S03 S04 S05; do i=$((i + 1))
   r=$(sh "$CHECKS/plan.sh" parse 2>/dev/null | awk -F'\t' -v s="$s" '$1 == "row" && $3 == s { print $2; exit }')

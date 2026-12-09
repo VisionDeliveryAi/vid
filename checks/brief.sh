@@ -233,8 +233,10 @@
 # v0.9.7.2 (3.11, R15): `return`, on ok, reads the returned step's state (checks/metrics.sh step-state), which
 # records `step-rows-passing` the first time the step's rows all pass.
 # v0.9.8 (3.3, R5) — the authority bundle. A test-author's and grader's brief adds `## 15 authority`:
-# the owner answers the section 2 items' `source:` cites (A-NNN, whole), each as its latest row in a ```vid-prd-answers
-# block (AMENDED kept; a test-author's new or changed one from the working tree, listed pending-append:), and the
+# the owner answers the section 2 items' `source:` cites (A-NNN, whole), then each answer none of them cites whose
+# `settles:` or `unchanged:` names one of those items or the brief's rows, in the answers' order, each once, each as its
+# latest row in a ```vid-prd-answers block (AMENDED kept; a test-author's new or changed one from the working tree,
+# listed pending-append:), and the
 # design states the rows' markers cite — `<row> <marker> <files under design/ at HEAD holding it, or none>`. With
 # sections 2 (the arms) and 3 (the decisions, 0.9.7.3's join) that is the bundle. The check refuses an answer line
 # that is not PRD.md's at quoted-at verbatim, and a design line naming a row not briefed, a marker the row does not
@@ -491,12 +493,17 @@ acanon() {
       C[id] = c(o); next }
     END { for (k in L) if (!(k in C)) C[k] = c(L[k]); for (k in C) print k "\t" C[k] }' "$1" "$2"
 }
-# aselect <inventory block> <effective items> <DECISIONS file> <canon> [<rows file>]: `<row>\t<kind>\t<id>` — the row's
-# bundle at that commit: kind arm (each derived-from id that is an item of the canon), answer (each A- id an arm's
-# source: cites), decision (the join), design (each marker of its marker field). Only the rows of <rows file> when given.
+# aselect <inventory block> <effective items> <DECISIONS file> <canon> [<rows file>] [<PRD>]: `<row>\t<kind>\t<id>` — the
+# row's bundle at that commit: kind arm (each derived-from id that is an item of the canon), answer (each A- id an arm's
+# source: cites, then, from <PRD> when given, each answer none of them cites whose settles: or unchanged: names one of
+# the row's arms or the row itself, in the answers' order, each once, read from its newest row — writer.sh's rule),
+# decision (the join), design (each marker of its marker field). Only the rows of <rows file> when given.
 aselect() {
-  awk -F'|' -v ef="$2" -v df="$3" -v cf="$4" -v rf="${5:-}" "$WHOLE"'
+  awk -F'|' -v ef="$2" -v df="$3" -v cf="$4" -v rf="${5:-}" -v pf="${6:-}" "$WHOLE"'
     function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    # names(l): the answer row l names, in its settles: or unchanged:, an id of NA[]
+    function names(l,   n, f, i, x, m, b, k) { n = split(l, f, "|"); for (i = 2; i <= n; i++) { x = tr(f[i]); if (x !~ /^(settles|unchanged):/) continue
+        sub(/^[a-z]+:[ \t]*/, "", x); m = split(x, b, /[ ,]+/); for (k = 1; k <= m; k++) if (b[k] in NA) return 1 } return 0 }
     function label(s,   n, k, f, t, m, a, i2) { split("", AP); nap = 0; n = split(s, t, "|")
       for (k = 2; k <= n; k++) { f = tr(t[k]); if (f ~ /^scope:[ \t]*project$/) return "project"
         if (f ~ /^applies-to:/) { sub(/^applies-to:[ \t]*/, "", f); m = split(f, a, /[ ,]+/); for (i2 = 1; i2 <= m; i2++) if (a[i2] != "") AP[++nap] = a[i2]; return "applies" } }
@@ -505,11 +512,17 @@ aselect() {
       while ((getline l < cf) > 0) { split(l, ff, "\t"); if (ff[1] !~ /^(A|D)-[0-9]+$/) IT[ff[1]] = 1 }
       while ((getline l < ef) > 0) { n = split(l, ff, "|"); id = tr(ff[1]); if (id == "") continue
         for (k = 2; k <= n; k++) { x = tr(ff[k]); if (index(x, "source:") == 1) { s = x; while (match(s, /A-[0-9]+/)) { SRC[id] = SRC[id] " " substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH) } } } }
-      while ((getline l < df) > 0) if (l ~ /^- \*\*D-[0-9]+\*\*/) { nd++; DL[nd] = l; match(l, /D-[0-9]+/); DI[nd] = substr(l, RSTART, RLENGTH) } }
+      while ((getline l < df) > 0) if (l ~ /^- \*\*D-[0-9]+\*\*/) { nd++; DL[nd] = l; match(l, /D-[0-9]+/); DI[nd] = substr(l, RSTART, RLENGTH) }
+      # the answers of the PRD: AL[id] its newest row, AO[] the ids in the order of their numbers
+      if (pf != "") { b = ""; while ((getline l < pf) > 0) { if (l ~ /^```/) { if (b == "") { b = substr(l, 4); sub(/[ \t].*/, "", b); if (b == "") b = "-" } else b = ""; continue }
+          if (b == "vid-prd-answers" && l !~ /^[ \t]*#/) { x = l; sub(/[ \t]*\|.*/, "", x); sub(/[ \t]+AMENDED$/, "", x); if (x ~ /^A-[0-9]+$/) { if (!(x in AL)) AO[++na] = x; AL[x] = l } } }
+        for (i = 2; i <= na; i++) { x = AO[i]; for (k = i - 1; k >= 1 && substr(AO[k], 3) + 0 > substr(x, 3) + 0; k--) AO[k + 1] = AO[k]; AO[k + 1] = x } } }
     { id = tr($1); if (id !~ /^ROW-/) next; if (want && !(id in W)) next
       split("", J); nj = 0; J[++nj] = id; split("", JS); JS[id] = 1
       n = split(tr($7), a, /[ ,]+/); for (k = 1; k <= n; k++) if (a[k] != "") { J[++nj] = a[k]; JS[a[k]] = 1
         if (a[k] in IT) { print id "\tarm\t" a[k]; m = split(SRC[a[k]], sv, " "); for (q = 1; q <= m; q++) if (sv[q] != "" && !((id, sv[q]) in SA)) { SA[id, sv[q]] = 1; print id "\tanswer\t" sv[q] } } }
+      split("", NA); NA[id] = 1; for (k = 1; k <= nj; k++) if (J[k] in IT) NA[J[k]] = 1
+      for (q = 1; q <= na; q++) if (!((id, AO[q]) in SA) && names(AL[AO[q]])) { SA[id, AO[q]] = 1; print id "\tanswer\t" AO[q] }
       split("", SC); n = split(tr($5), a, /[ ,]+/); for (k = 1; k <= n; k++) if (a[k] != "n/a" && a[k] != "-" && a[k] != "") { print id "\tdesign\t" a[k]; if (index(a[k], "/") > 1) SC[substr(a[k], 1, index(a[k], "/") - 1)] = 1 }
       split("", DF); for (i = 8; i <= NF; i++) { f = tr($i); if (f ~ /^divergence:/) { sub(/^divergence:[ \t]*/, "", f); m = split(f, a, /[ ,]+/); for (k = 1; k <= m; k++) if (a[k] ~ /^DIF-[0-9]+$/) DF[a[k]] = 1 } }
       for (d = 1; d <= nd; d++) { hit = 0; for (k = 1; !hit && k <= nj; k++) if (has(DL[d], J[k])) hit = 1
@@ -529,7 +542,7 @@ astate() {
   cp "$_ck" "$2/canon"
 }
 # adigest <state dir> <row>: the digest of the row's normative bundle (arms, answers, decisions) in that state
-adigest() { printf '%s\n' "$2" > "$1/dr"; aselect "$1/inv" "$1/eff" "$1/dec" "$1/canon" "$1/dr" | awk -F'\t' 'FILENAME == ARGV[1] { C[$1] = $2; next } $2 != "design" { print $3 "\t" C[$3] }' "$1/canon" - | sort -u | cksum | cut -d' ' -f1; }
+adigest() { printf '%s\n' "$2" > "$1/dr"; aselect "$1/inv" "$1/eff" "$1/dec" "$1/canon" "$1/dr" "$1/prd" | awk -F'\t' 'FILENAME == ARGV[1] { C[$1] = $2; next } $2 != "design" { print $3 "\t" C[$3] }' "$1/canon" - | sort -u | cksum | cut -d' ' -f1; }
 # achanged <row-baseline file: row<TAB>commit> <work dir>: `<row>\t<commit>\t<id>[,<id>…]` for each row whose bundle at
 # HEAD (selected by HEAD's records) holds an id whose normative content differs at <commit>: an arm or an answer changed
 # or new there, or a decision that existed there with its rule changed (a decision added since does not flag: measured
@@ -537,7 +550,7 @@ adigest() { printf '%s\n' "$2" > "$1/dr"; aselect "$1/inv" "$1/eff" "$1/dec" "$1
 achanged() {
   ACACHE=$2; export ACACHE
   astate HEAD "$2/head"; cut -f1 "$1" | sort -u > "$2/rows"
-  aselect "$2/head/inv" "$2/head/eff" "$2/head/dec" "$2/head/canon" "$2/rows" | awk -F'\t' '$2 != "design"' > "$2/sel"
+  aselect "$2/head/inv" "$2/head/eff" "$2/head/dec" "$2/head/canon" "$2/rows" "$2/head/prd" | awk -F'\t' '$2 != "design"' > "$2/sel"
   : > "$2/out"
   for _c in $(cut -f2 "$1" | sort -u); do
     _d=$2/c.$_c; git rev-parse -q --verify "$_c^{commit}" > /dev/null 2>&1 || continue
@@ -965,9 +978,11 @@ if [ "${1:-}" = write ]; then
   done
   [ -f "$W/itemids" ] || : > "$W/itemids"
   # v0.9.8 (3.3, R5): section 15, the authority bundle's rest — sections 2 and 3 already quote the arms and the
-  # decisions; here the owner answers the quoted items' source: cites (each answer's latest row, AMENDED kept), and
-  # the design states the rows' markers cite (the files under design/ at HEAD holding the marker). A test-author's
-  # answer new or changed in the working tree is quoted from there, listed pending-append:.
+  # decisions; here the owner answers the quoted items' source: cites, then each answer none of them cites whose
+  # settles: or unchanged: names one of the quoted items or the brief's rows, in the answers' order (writer.sh's rule;
+  # each answer once, its latest row, AMENDED kept), and the design states the rows' markers cite (the files under
+  # design/ at HEAD holding the marker). A test-author's answer new or changed in the working tree is quoted from
+  # there, listed pending-append:.
   : > "$W/s15a"; : > "$W/s15d"
   case "$WROLE" in test-author|grader)
     ansrows() { awk '/^```/ { if (b == "") { b = substr($0, 4); sub(/[ \t].*/, "", b); if (b == "") b = "-" } else b = ""; next }
@@ -975,6 +990,11 @@ if [ "${1:-}" = write ]; then
         END { for (k in L) print k "\t" L[k] }' "$1"; }
     ansrows "$W/prd.ref" > "$W/ans.ref"; if [ -f PRD.md ]; then ansrows PRD.md > "$W/ans.wt"; else : > "$W/ans.wt"; fi
     awk -F'|' '{ for (i = 2; i <= NF; i++) { f = $i; gsub(/^[ \t]+|[ \t]+$/, "", f); if (index(f, "source:") == 1) while (match(f, /A-[0-9]+/)) { print substr(f, RSTART, RLENGTH); f = substr(f, RSTART + RLENGTH) } } }' "$W/items" | awk '!s[$0]++' > "$W/aids"
+    # the answers no source: cites, each read at its newest row: quoted-at's, and for a test author the working tree's over it
+    if [ "$WROLE" = test-author ]; then cat "$W/ans.ref" "$W/ans.wt"; else cat "$W/ans.ref"; fi | awk -F'\t' '{ if (!($1 in L)) O[++n] = $1; L[$1] = $2 } END { for (i = 1; i <= n; i++) print O[i] "\t" L[O[i]] }' > "$W/ans.all"
+    awk -F'\t' -v IT="$W/itemids" -v IDS="$W/ids" -v C="$W/aids" 'BEGIN { while ((getline l < IT) > 0) N[l] = 1; while ((getline l < IDS) > 0) N[l] = 1; while ((getline l < C) > 0) CI[l] = 1 }
+      !($1 in CI) { n = split($2, f, "|"); for (i = 2; i <= n; i++) { x = f[i]; gsub(/^[ \t]+|[ \t]+$/, "", x); if (x !~ /^(settles|unchanged):/) continue
+          sub(/^[a-z]+:[ \t]*/, "", x); m = split(x, a, /[ ,]+/); for (k = 1; k <= m; k++) if (a[k] in N) { print $1; next } } }' "$W/ans.all" | sort -t- -k2,2n >> "$W/aids"
     for _a in $(cat "$W/aids"); do
       _r=$(awk -F'\t' -v a="$_a" '$1 == a { print $2 }' "$W/ans.ref"); _w=$(awk -F'\t' -v a="$_a" '$1 == a { print $2 }' "$W/ans.wt")
       if [ "$WROLE" = test-author ] && [ -n "$_w" ] && [ "$_w" != "$_r" ]; then PA="$PA${PA:+ }$_a"; _r=$_w; fi
@@ -1334,7 +1354,7 @@ if [ "${1:-}" = authority ]; then
       [ -n "$AR" ] || ausage
       git rev-parse -q --verify "$AAT^{commit}" > /dev/null 2>&1 || { echo "ViD authority: --at $AAT names no commit" >&2; exit 1; }
       ACACHE=$W; astate "$AAT" "$W/h"; printf '%s\n' "$AR" > "$W/r"
-      aselect "$W/h/inv" "$W/h/eff" "$W/h/dec" "$W/h/canon" "$W/r" > "$W/sel"
+      aselect "$W/h/inv" "$W/h/eff" "$W/h/dec" "$W/h/canon" "$W/r" "$W/h/prd" > "$W/sel"
       grep -q "^$AR	" "$W/sel" || awk -F'|' -v r="$AR" '{ x = $1; gsub(/^[ \t]+|[ \t]+$/, "", x) } x == r { f = 1 } END { exit f ? 0 : 1 }' "$W/h/inv" || { echo "ViD authority: no row $AR in INVENTORY.md at HEAD" >&2; exit 1; }
       awk -F'\t' 'FILENAME == ARGV[1] { C[$1] = $2; next } $2 != "design" { print $2 " " $3 " " C[$3] }' "$W/h/canon" "$W/sel"
       for m in $(awk -F'\t' '$2 == "design" { print $3 }' "$W/sel"); do

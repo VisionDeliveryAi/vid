@@ -54,7 +54,9 @@
 # `call: took <m> min <s> s; <r> of <n> parts reused[; <d> kept results differed: <part> <subject>, ...]` (lib.sh kcall end), every
 # end, a call whose moves were refused among them. connect.sh keeps no part of its own
 # FP-P2 OW-5: the start, after the mode and before the repositories and the restore, rolls back a landing stopped from outside first
-# (lib.sh landing_recover: land.sh recover when .vid/landing/ exists); a failed recovery ends the start with its line. FP-P2 REC-2: the
+# (lib.sh landing_recover: land.sh recover when .vid/landing/ exists); a failed recovery ends the start with its line. Right after it,
+# a project whose ignore files leave .vid/ unignored gets the line .vid/ in the repository's info/exclude, never in .gitignore and
+# never in a commit. FP-P2 REC-2: the
 # records line names .vid/replaced/<time> when the restore kept this folder's earlier records there.
 # Usage: sh connect.sh start [--yes] [--run] [--state <owner/name>] | hooks | refresh-no "<words>" | end
 # serves: tickets
@@ -119,6 +121,11 @@ case ${1:-} in
       [ -n "$(skey state-repo)" ] || { echo "connect mode: GitHub manual keeps ViD's lock and records in its own state repository (GM M15), and .vid/tw/settings names no state-repo: — answer it (sh checks/planner.sh setup state-repo <owner/name> --words \"<their words>\"); nothing restored, taken or saved"; exit 1; }
     fi
     landing_recover   # FP-P2 OW-5: after the mode, before the restore: a landing stopped from outside rolled back first (lib.sh)
+    # a project whose ignore files leave .vid/ unignored (made before eol.sh wrote the line) gets .vid/ in the repository's own
+    # info/exclude, local and never committed, so ViD's local records stay out of a commit made by hand; .gitignore is not touched;
+    # an exclude file holding the line already gets no second (a negation in .gitignore outranks it, and stays the team's)
+    if ! git check-ignore -q --no-index .vid/ 2> /dev/null && _ex=$(git rev-parse --git-path info/exclude 2> /dev/null) && [ -n "$_ex" ]; then
+      grep -qx '\.vid/' "$_ex" 2> /dev/null || { mkdir -p "$(dirname "$_ex")" && { [ ! -s "$_ex" ] || [ -z "$(tail -c 1 "$_ex")" ] || echo >> "$_ex"; } && printf '.vid/\n' >> "$_ex"; } || :; fi
     # GM-2 T10, GM-4 F2; FB-2 A1: each repository the settings name and the log has no line for under the name they hold now (a renamed
     # one made too), made private and empty or checked: the code repository, the spec repository (both layouts, GM-4 J5; none with one repository in GitHub manual, FB-3 B2), the state repository
     for k in repo spec-repo state-repo; do n=$(skey "$k"); [ -n "$n" ] || continue

@@ -34,8 +34,9 @@
 #          a line once, tried again only after the plan or the handed record changed. FP-P3 R7.5: in both its loops (in turn too) a step not
 #          started goes out only once `plan.sh ready <step>` prints `ready <step>`; else `refused start <step>: not ready — <its lines>`,
 #          once, tried again also after .vid/plan/ready changes. A started step's follow-up, fix and reached tickets are never held so.
-#   step   FP-P3 R7.5, in GitHub auto: `ready-due <step>` for each step `plan.sh ready due` names, each once until what `plan.sh ready <step>`
-#          prints changes (.vid/round/ready-due); something new. A step refused and not ready is work left (no `nothing-left`), unless
+#   step   FP-P3 R7.5, in GitHub auto: `ready-due <step>` for each step `plan.sh ready due` names: at every step while what `plan.sh ready
+#          <step>` prints holds a line but `waiting …` (ViD's own read or settlement owed); a step waiting on the owner alone, once until
+#          that print changes (.vid/round/ready-due); something new. A step refused and not ready is work left (no `nothing-left`), unless
 #          all it lacks is the owner's answer to an own question (`waiting`). BL-B2 R6: every step's readiness is read once a call, by
 #          `plan.sh ready due --states` (scratch .vid/round/rds); a step it does not hold is read by `plan.sh ready <step>` as before.
 #   read   (GM-4 F3) the one read of GitHub, github.sh round-read, written whole to .vid/round/read (lib.sh put); in GitHub manual with
@@ -84,7 +85,12 @@
 # the tickets' (a `vid: decide <7 to 40 characters of a commit>` comment on a published ticket's issue or, FB-5 B1.4, at the head of a pull
 # request whose ticket line is that ticket, unanswered while no `vid: decision <it>` follows),
 # and step decides none: `decide #<n> <commit>` for each ticket owed a decision (an unanswered ask; a ruling or answer touching its
-# newest asked commit), for accept; a piece's pull request (its line names no published ticket) asking `vid: decide` is never answered, listed once a head, `context
+# newest asked commit), for accept; and for each published ticket, not withdrawn, with no acceptance on record and no such line yet, that is
+# accepted already (decide.sh outside --ticket <n> --already --test, its one test), `decide #<n> <c12>`, c12 main's newest commit, at each step
+# while it stays so; accept <n> <commit>, the commit on main's first-parent line, records such a ticket's acceptance there (decide.sh outside
+# --already, no words), its merge lines as an outside acceptance's, nothing posted but the answer to an unanswered ask of the team's (as an
+# accepted ticket's): `accepted #<n> <c12>, every row accepted already`;
+# a piece's pull request (its line names no published ticket) asking `vid: decide` is never answered, listed once a head, `context
 # unit-ask #<p> <its ticket line's number or -> <head12>`; each merge not recorded goes to .vid/decide/unit-merges (`<p> <ticket line's
 # number or -> <head> <merge>`), deciding and closing nothing, `unit-merged <p> <ticket or ->`; a published ticket closed on GitHub, not
 # withdrawn and not accepted, is told by next.sh triggers at every call (FB-6 A1.3, `context closed`), never withdrawn, no
@@ -369,6 +375,13 @@ mdec_() { ta_; while IFS=$TAB read -r m_n m_c _m <&9; do owed_ "$m_n" "$m_c"; do
     grep -qE "^(withdrawn) $f " "$LOG" 2>/dev/null && continue; [ -z "$(accepted "$f")" ] || continue
     awk -F'\t' -v n="$f" -v RF="$D/step-$f-$h.rows" -v EF=".vid/results/step-$f-$h.txt" 'BEGIN { hit = 0 } { if ($1 == "row") { R[$2] = 1; b = $2; sub(/-T[0-9]+$/, "", b); R[b] = 1 } else if ($2 == n) hit = 1 }
       END { if (!hit) { while ((getline l < RF) > 0) { split(l, y, "\t"); b = y[1]; sub(/-T[0-9]+$/, "", b); if ((y[1] in R) || (b in R)) hit = 1 } while (!hit && (getline l < EF) > 0) { gsub(/[^A-Za-z0-9-]+/, " ", l); m = split(l, y, " "); for (i = 1; i <= m; i++) if (y[i] in R) hit = 1 } } exit !hit }' "$L/touch" && owed_ "$f" "$c"; done; }
+# GitHub manual: mall_, `decide #<n> <c12>` for each published ticket, not withdrawn, with no acceptance on record (merges, accepted-at)
+# and no decide or undecided line this step ($L/md, mdec_'s), that decide.sh's one test finds accepted already; c12, main's newest commit
+mall_() { _mc=$(git --git-dir=.vid/code rev-parse -q --verify refs/heads/main 2>/dev/null | cut -c1-12); [ -n "$_mc" ] || return 0
+  for _mn in $(awk '$1 == "published" { p[$2] = 1 } $1 == "withdrawn" { delete p[$2] } END { for (n in p) print n }' "$LOG" 2>/dev/null | sort -n); do
+    [ -z "$(accepted "$_mn")" ] || continue; ! awk -v n="$_mn" '$2 == n { f = 1 } END { exit !f }' "$D/accepted-at" 2>/dev/null || continue
+    ! grep -qE "^(decide|undecided) #$_mn " "$L/md" || continue   # once a step: an ask's own line, decided or held, stands for it
+    dec outside --ticket "$_mn" --already --test > /dev/null 2>&1 && echo "decide #$_mn $_mc"; done; return 0; }
 # GM-4 E1 (GitHub manual): uask_ (FIX-BATCH-T2 F-34: through lib.sh's uasks_, the one reading), a piece's pull request (FB-5 B1.5: its line names no published ticket) asking `vid: decide` at its head, never answered: listed once a head
 uask_() { touch "$D/unit-asks"; uasks_ "$L/read" | while IFS=$TAB read -r p t h _a; do grep -qxF "$p $h" "$D/unit-asks" && continue
     echo "$p $h" >> "$D/unit-asks"; echo "context unit-ask #$p $t $h"; done; }
@@ -582,7 +595,7 @@ cmd_step() { prog on "ViD's own work"; FT=''; renew; read_ --watch; hub_; sig_ >
   # on results fetched first, and posted only when the decision changed)
   # GM-4 E5: in GitHub manual the merges are E4's, a ticket closed early is told (E6), and nothing is decided: each ticket owed a
   # decision is a `decide` line for round.sh accept (E13)
-  if manual; then prasks_; umerged_; prec_ || fail merged "$PE"; qscan_; touch_; mdec_; uask_; ruled_; else
+  if manual; then prasks_; umerged_; prec_ || fail merged "$PE"; qscan_; touch_; mdec_ > "$L/md"; cat "$L/md"; mall_; uask_; ruled_; else
   merged_; outside_; reopen_; qscan_; touch_; awk -F'\t' -v OFS='\t' -v D="$D" -v TF="$L/touch" -v W=" $(wdn | tr '\n' ' ') " 'BEGIN { while ((getline l < TF) > 0) { split(l, x, "\t"); if (x[1] == "row") { R[x[2]] = 1; b = x[2]; sub(/-T[0-9]+$/, "", b); R[b] = 1 } else if (x[1] == "on") O[x[2]] = 1; else K[x[2]] = 1 } }
     function hit(p, t, h,   f, l, y, r, b, n, i) { if ((p in O) || (t in O) || (t in K)) return 1; f = D "/pr-" p "-" h ".rows"; while ((getline l < f) > 0) { split(l, y, "\t"); r = y[1]; b = r; sub(/-T[0-9]+$/, "", b); if ((r in R) || (b in R)) { close(f); return 1 } } close(f)
       # the head evidence too: a row a landing reset out of the rows file can still stand in its grade lines
@@ -616,13 +629,15 @@ cmd_step() { prog on "ViD's own work"; FT=''; renew; read_ --watch; hub_; sig_ >
     # own question; the holds below are read only for a ready step
     if [ -z "$left" ] && ! manual; then rst_ "$s"; case $? in 1) left=1; continue ;; 2) continue ;; esac; fi
     if refused "start $s"; then ! ecout || ! sh "$HERE/ecosystem.sh" status "$s" 2> /dev/null | grep -q '^unmet ' || left=1; else left=1; fi; done
-  # FP-P3 R7.5: in GitHub auto, `ready-due <step>` for plan.sh ready due's steps, each once until what plan.sh ready prints for it changes
-  # (.vid/round/ready-due keeps `<step> <the print's cksum>`); something new, so /vid run reads the step and runs next after it. A step
-  # not listed keeps its line only while still in the plan, not started and not ready (outside the first three); once ready, started
+  # FP-P3 R7.5: in GitHub auto, `ready-due <step>` for plan.sh ready due's steps; something new, so /vid run reads the step and runs next
+  # after it. A step whose readiness still owes ViD's own work (plan.sh ready prints any line but `waiting …`) is said at every step,
+  # so a line not acted on is said again; one waiting on the owner alone, once until what plan.sh ready prints for it changes
+  # (.vid/round/ready-due keeps `<step> <the print's cksum>`). A step
+  # not listed keeps its line only while still in the plan, not started and not ready (not among those due); once ready, started
   # or gone its line is dropped, so the same print said again later (unread spec after a second change) is said again
   if ! manual; then if [ -n "$RDS" ]; then grep '^ready-due ' "$L/rds" > "$L/rdd" || :; else sh "$HERE/plan.sh" ready due > "$L/rdd" 2> /dev/null || : > "$L/rdd"; fi; : > "$L/rdk"
     while read -r _w _s <&3; do [ "$_w" = ready-due ] || continue; _k="$_s $(rdq_ "$_s" | cksum | tr -d ' ')"; echo "$_k" >> "$L/rdk"
-      grep -qxF -- "$_k" "$L/ready-due" 2> /dev/null || { echo "ready-due $_s"; DID=1; }; done 3< "$L/rdd"
+      if rdq_ "$_s" 2> /dev/null | grep -qv '^waiting '; then echo "ready-due $_s"; DID=1; else grep -qxF -- "$_k" "$L/ready-due" 2> /dev/null || { echo "ready-due $_s"; DID=1; }; fi; done 3< "$L/rdd"
     plan_steps > "$L/rdp"; { awk 'FILENAME == ARGV[1] { N[$1] = 1; next } !($1 in N)' "$L/rdk" "$L/ready-due" 2> /dev/null | while read -r _s _c; do
         if grep -qxF -- "$_s" "$L/rdp" && ! started "$_s" && ! rdq_ "$_s" > /dev/null 2>&1 < /dev/null; then echo "$_s $_c"; fi; done; cat "$L/rdk"; } | put "$L/ready-due" || exit 1; fi
   # FB-1 B5: in GitHub auto, while .vid/tw/spec-owed holds a folder publish left unfinished (and not refused since), `retry spec-publish
@@ -756,6 +771,17 @@ cmd_accept() { OS=''; OW=''; RS=''; RW=''; TS=''; TL=''; n=''; c=''; k=0; while 
     if [ -n "$DID" ]; then sh "$HERE/queue.sh" sync > /dev/null 2> "$L/e" || fail queue "$(tail -n 1 "$L/e")"; gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"; fi
     echo "accepted #$n at $m12; its close runs there"; return 0; fi
   x=$(awk -F'\t' -v n="$n" -v c="$c" 'c != "" && $1 == n && (index($2, c) == 1 || index(c, $2) == 1) { print $2; exit }' "$L/tu"); [ -z "$x" ] || { und_ "$n" "$x" "$NOONE"; return 0; }
+  # a ticket accepted already (decide.sh's one test, as step lists it), at a commit of main's first-parent line: its acceptance on
+  # record there, no words, no row moved; its merge lines as an outside acceptance writes them; nothing posted but each unanswered ask's
+  # answer. Any other is decided as today
+  if [ -n "$c" ]; then C=$(G rev-parse -q --verify "$c^{commit}" 2>/dev/null || true)
+    if [ -n "$C" ] && grep -qxF -e "$C" "$L/fp" && dec outside --ticket "$n" --already --test > /dev/null 2>&1; then h=$(printf %.12s "$C")
+      dec outside --ticket "$n" --at "$C" --already > "$L/o" 2> "$L/e" || fail outside "$(tail -n 1 "$L/e")"
+      printf 'step-%s-%s\t%s\t%s\t%s\n' "$n" "$h" "$n" "$C" "$C" >> "$D/merges"; echo "step-$n-$h" >> "$D/merged-prs"
+      # the team's unanswered asks of it answered at once, as an accepted ticket's are: at the commit asked, where asked
+      awk -F'\t' -v n="$n" '$1 == n' "$L/ta" > "$L/tb"; while IFS=$TAB read -r _n _c _p <&9; do mpost "$n" "$(printf 'vid: decision %s\nticket: accepted at %s; its close runs there' "$_c" "$h")" "$_p"; : > "$D/posted-step-$n-$(printf %.12s "$_c")"; [ "$_p" = - ] || pans_ "$_p"; done 9< "$L/tb"; prune_
+      dec queue > /dev/null 2>&1; sh "$HERE/queue.sh" sync > /dev/null 2> "$L/e" || fail queue "$(tail -n 1 "$L/e")"; gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"
+      echo "accepted #$n $h, every row accepted already"; DID=1; return 0; fi; fi
   PA=''; [ -z "$c" ] || PA=$(pra_ "$n" "$c")   # FB-5 B1.4: the pull request the named head's ask stands on
   # a ticket closed on GitHub before its acceptance, not as completed (FB-6 A1: one so closed has its issue line): K1's two commands (E6), and FB-3 E1's third
   if [ -z "$PA" ] && awk -F'\t' -v n="$n" '$1 == "unread" && $2 == "closed" && $3 == n { f = 1 } END { exit !f }' "$L/read"; then echo "refused #$n its issue could not be read: try again"; return 0; fi

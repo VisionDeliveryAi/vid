@@ -304,7 +304,9 @@ The set of secret values you ever saw must be empty — by design, not by
 promise. You never create accounts, never enter a credential or secret value
 anywhere, never accept terms of service on the owner's behalf. CLI not
 authenticated is a genuine block: hand the owner the exact login command and
-wait.
+wait. Under the hosting block's `infrastructure: provided` you provision
+nothing and create no variable: each deploy is the project's own release,
+as DEPLOYMENT.md records it (vid-staging-setup Part 2).
 
 ## Three failure classes, three gates
 

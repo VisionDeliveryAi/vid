@@ -26,7 +26,7 @@ ticket`, with any checklist line in GRADING-CHECKLIST.md, and the plan
 block as it will stand in a file: the step each new row goes in, or a new
 step with its name, modules, lane, builds-on and `needs` line. Keep §4's
 count: first the whole-set review in delta mode by a fresh agent, its
-output (`none`, or `finding <row id> | <why>` lines) in a file; then `sh
+output (`none`, or `finding <id>[, <id>…] | <why>` lines) in a file; then `sh
 checks/land.sh draft --review <that file> --why "/vid add: <the add, in a line>"
 --plan <the block file>` prints it (refused, it names the check and keeps
 the tree: v0.26.10.26.7, R4, R5); the door's ask and landing take it from

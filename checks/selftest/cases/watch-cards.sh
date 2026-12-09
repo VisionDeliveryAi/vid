@@ -25,7 +25,7 @@ grep -q '^as of 20' "$T/out" || fail 'refresh printed no as of line'
 [ ! -s "$T/gh/writes" ] || fail "refresh wrote to GitHub: $(head -n 1 "$T/gh/writes")"
 while IFS= read -r l; do case "$l" in
   'gh api repos/owner/code/issues?state=open&per_page=100 '*|'gh api repos/owner/code/issues/'[0-9]*|'gh api repos/owner/code/issues?labels=vid%3Aticket&state=all&per_page=100 '*) ;;
-  'gh api repos/owner/code/issues?labels=vid%3Awatch&state=all&per_page=100 '*|'gh pr list -R owner/code --state all '*|'gh repo view owner/code '*) ;;
+  'gh api repos/owner/code/issues?labels=vid%3Awatch&state=all&per_page=100 '*|'gh pr list -R owner/code --state all '*|'gh repo view owner/code '*|'gh pr view '[0-9]*' -R owner/code --json number,commits '*) ;;
   *) fail "refresh made a read not named: $l" ;; esac; done < "$T/gh/log"
 grep -E ' (show|cat-file -e) ' "$T/gitlog" | sed -n 's/.* refs\/[^ :]*:\([^ ]*\).*/\1/p' | sort -u > "$T/paths"
 [ -s "$T/paths" ] || fail 'git was asked for no report file'

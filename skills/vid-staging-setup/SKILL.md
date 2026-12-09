@@ -99,6 +99,12 @@ providers: <each outside service: live-restricted | fake on staging>
   equal to `platform:`), `env <NAME>` (NAME matching `[A-Z_][A-Z0-9_]*`)
   or `none`; the pre-commit hook refuses any other shape
   (`by=hosting-access`).
+- `infrastructure: provided` is one more optional line of the block, written
+  only when the owner says the project's own infrastructure code holds the
+  base of staging and production (its network, database, services, roles
+  and secrets), so that a deploy only puts a new build onto that base. Init
+  does not ask it: it comes as a later answer, as below. With no such line
+  the base is built as Part 2 says.
 - These answers go only into the block and into DECISIONS, never verbatim
   into BASELINE's Owner hints.
 - A later answer updates its key in place, in a commit citing the owner's
@@ -141,6 +147,17 @@ In order:
    or as open, with what is missing.
 5. **DEPLOYMENT.md,** from `${CLAUDE_PLUGIN_ROOT}/templates/DEPLOYMENT.md`,
    with no placeholder left, committed (the template's message).
+
+**Under `infrastructure: provided`** (in both modes), step 1 stands as
+written; steps 2 to 4 create and change nothing on the host. Each becomes a
+read-only check that what it would have made is there: both environments,
+the database, each outside service's variables by name, the sending
+domain's records. A missing one is a stop that names it, the project's own
+infrastructure's to add. Step 5's DEPLOYMENT.md records the base as the
+project's own, naming where its code lives, and the release path: the
+release command or workflow, how a build goes from staging to production,
+and how the previous release is put back. An `infrastructure:` line with
+any other value is a stop that names it.
 
 **Hand back** one of:
 - `built` — everything above is there; the caller runs gate 2 on staging

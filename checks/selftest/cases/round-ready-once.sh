@@ -1,9 +1,9 @@
 #!/bin/sh
 # Purpose: selftest case — a GitHub auto round step reads readiness once (BL-B2 R5, R6, PERF-1), checks/round.sh from a copy of checks/
 # whose plan.sh logs its calls, on the ticket writer's toy and the fake gh. One `ready` call per `round.sh step`: (a) no step read;
-# (c) a kept .vid/round/ready-due line for S05, past the walk (kept, nothing new said); (b) every step ready, .vid/round/ready-due
+# (c) a kept .vid/round/ready-due line for S05, past the walk (kept, not said; the steps whose reads are owed said again); (b) every step ready, .vid/round/ready-due
 # left holding no line (a ready step's line dropped). (d) S01–S03 waiting on
-# the owner alone and S04 unread: two calls (R5 and S04's own), fewer than the four steps read (the stated limit). In (a) and (d) the
+# the owner alone and S04 unread: one call, S04 in R5's walk (S01, which may start, counts outside the first 3), fewer than the four steps read (the stated limit). In (a) and (d) the
 # step's ready-due lines are `ready due`'s; in each, R5's state lines are `plan.sh ready <step>`'s lines and exit, its due lines
 # `ready due`'s. Env: CHECKS.
 # selftest-reads: its fixture alone — copies checks/ into its scratch folder
@@ -29,14 +29,14 @@ chk() { sh "$P" ready due --states S01 S02 S03 S04 S05 > "$T/r5" 2>&1 || fail "$
 rs a 1; same a; chk a
 # (c) a kept line for S05, past the walk
 printf 'S05 0\n' >> .vid/round/ready-due; rs c 1; grep -q '^S05 ' .vid/round/ready-due || fail 'c: the kept S05 line was dropped'
-! grep -q '^ready-due' "$T/out" || fail 'c: the step said a ready-due line again'; chk c
+! grep -q '^ready-due S05' "$T/out" && grep -qx 'ready-due S01' "$T/out" || fail 'c: the step said the kept S05 line, or did not say again a step whose read is owed'; chk c
 # (d) S01–S03 each asked of the owner, S04 unread
 Q=.vid/decide/queue; mkdir -p "$Q"; i=0
 for s in S01 S02 S03; do i=$((i + 1)); r=$(sh "$P" parse 2>/dev/null | awk -F'\t' -v s="$s" '$1 == "row" && $3 == s { print $2; exit }')
   printf 'number %s | product | a value the spec does not give\nmodules | %s\n' "$r" "$(sh "$P" parse 2>/dev/null | awk -F'\t' -v s="$s" '$1 == "step" && $2 == s { print $4 }')" > "$T/read"
   sh "$P" ready "$s" read "$T/read" > /dev/null; printf '%s\t2026-12-01T00:00:00Z\t%s\tWhich value?\n' "$i" "$r" >> "$Q/own"; sh "$P" ready "$s" settle 1 question "own:$i" 'asked' > /dev/null
   for x in $(awk -v s="$s" '$1 == "finding" && $2 == s && $3 > 1 { print $3 }' .vid/plan/ready); do sh "$P" ready "$s" settle "$x" none 'the toy' > /dev/null; done; done
-rs d 2; grep -qx 'ready S04' "$T/log" || fail 'd: S04 was not read on its own'; same d; chk d
+rs d 1; same d; chk d
 # (b) every step ready
 for i in 1 2 3; do printf '2026-12-01T01:00:00Z\town:%s\tten\towner\t-\n' "$i" >> "$Q/answers"; sh "$P" ready "S0$i" settle 1 none 'answered' > /dev/null; done
 tw_ready S04 S05 || fail 'b: S04 and S05 could not be made ready'; rs b 1; ! grep -q '^ready-due' "$T/out" || fail 'b: a ready-due line'

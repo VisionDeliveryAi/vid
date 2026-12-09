@@ -4,7 +4,7 @@
 # README, a check script and files that are none of these. `github.sh rules-read scripts/check-pr.sh` copies each candidate and the
 # script whole into .vid/tw/rules-src/ at their paths, with the labels and the branch rules, prints each with its blob id and the large
 # one left out, makes one tree GET, reads each file at main's commit and writes nothing to GitHub. With a record of those sources it says
-# rules-same; a source changed, a source gone and a candidate new on main are each named by rules-differ, a file of no rule is not;
+# rules-same (a five-field trailer rule added: also rules-trailer, naming it); a source changed, a source gone and a candidate new on main are each named by rules-differ, a file of no rule is not;
 # the round read's failed checks are printed. Past 30 files the rest are left out, each named; a path not in the tree, a contents read
 # or a labels read that fails refuses and leaves the copy as it was; branch rules GitHub refuses are said unread; another mode is
 # refused. Env: CHECKS.
@@ -50,6 +50,10 @@ grep -qx "rules-left${TB}.github/ISSUE_TEMPLATE/huge.md${TB}larger than 256 KB" 
 # a record of those sources: the same; then a source changed, one gone and a candidate new, each named, a file of no rule not
 awk -F'\t' '$1 == "rules-src" { print "source\t" $2 "\t" $3 }' "$T/out" > .vid/tw/post-rules; printf '# a comment\nrule\tpr\tsection\tSummary\tCONTRIBUTING.md\n' >> .vid/tw/post-rules
 rr scripts/check-pr.sh; [ "$RC" = 0 ] && grep -qx 'rules-same' "$T/out" || fail 'with the sources unchanged, rules-same is not printed'
+# a trailer rule the publish would refuse (recorded without the team's line) is named, the sources unchanged
+cp .vid/tw/post-rules "$T/rec0"; printf 'rule\tpr\ttrailer\tIssue: {issue}\tCONTRIBUTING.md\n' >> .vid/tw/post-rules
+rr scripts/check-pr.sh; [ "$RC" = 0 ] && grep -qx 'rules-same' "$T/out" && grep "^rules-trailer${TB}" "$T/out" | grep -qF 'Issue: {issue}' || fail 'a trailer rule the publish refuses is not named by rules-trailer'
+cp "$T/rec0" .vid/tw/post-rules; rr scripts/check-pr.sh; ! grep -q '^rules-trailer' "$T/out" || fail 'rules-trailer is printed with no trailer rule'
 ( cd "$T/dev" && printf 'changed\n' >> CONTRIBUTING.md && git rm -q .github/ISSUE_TEMPLATE/feature.md && mkdir -p .github/PULL_REQUEST_TEMPLATE && printf 'x\n' > .github/PULL_REQUEST_TEMPLATE/second.md && printf 'y\n' >> app.txt && git add -A && g commit -qm 'the team changes its files' && git push -q origin main 2>/dev/null )
 rr scripts/check-pr.sh; [ "$RC" = 0 ] || fail "the read after the change exited $RC"
 grep -qx "rules-differ${TB}.github/ISSUE_TEMPLATE/feature.md${TB}.github/PULL_REQUEST_TEMPLATE/second.md${TB}CONTRIBUTING.md" "$T/out" || fail 'the change, the gone source and the new candidate are not each named, alone'

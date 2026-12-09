@@ -150,8 +150,8 @@ U=$(locale -a 2>/dev/null | grep -ixE '(en_US|C)\.utf-?8' | head -n 1 || true)
 lt() { (HERE=$CHECKS; . "$CHECKS/lib.sh"; LC_ALL=$1; export LC_ALL; dtoken "$2"); }
 ZN='Zoë Ünit'; ZT=$(lt C "$ZN"); [ "$ZT" = "$(lt "$U" "$ZN")" ] || fail "lib.sh's token of $ZN is $ZT under LC_ALL=C but $(lt "$U" "$ZN") under $U"
 { cat "$T/reg5"; echo "devagent: $ZN | token: $ZT | engineer: zed | $lim: 500"; } > "$T/reg7"; g issue edit 2 -R owner/code --body-file "$T/reg7"
-i=0; for L in C "$U"; do i=$((i + 1)); mkdir -p "$T/wz$i"
-  (cd "$T/wz$i" && LC_ALL=$L sh "$DM" here owner/code "$ZN") > "$T/out" 2>&1 || fail "here owner/code '$ZN' under $L failed"
+i=0; for L in C "$U"; do i=$((i + 1)); mkdir -p "$T/wz$i"; set --; [ "$i" = 1 ] || set -- 'the first folder is gone'
+  (cd "$T/wz$i" && LC_ALL=$L sh "$DM" here owner/code "$ZN" "$@") > "$T/out" 2>&1 || fail "here owner/code '$ZN' under $L failed"
   RC=0; (cd "$T/wz$i" && LC_ALL=$L DM_WORK=$T/wz$i sh "$DM" next) > "$T/out" 2>&1 || RC=$?
   case $RC:$(head -n 1 "$T/out") in 0:stop*|0:end*|0:wait*|[!0]*) fail "under $L, dm.sh's next for '$ZN' ($RC): $(cat "$T/out")" ;; esac
   [ "$(kv z$i token)" = "$ZT" ] || fail "under $L dm.sh gives '$ZN' the token $(kv z$i token), lib.sh $ZT"; done

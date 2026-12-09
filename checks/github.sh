@@ -210,8 +210,10 @@
 # The planner's setup (v0.26.10.12.3.1 R3), read only — gh auth status and gh repo view alone:
 #   access       one line each: `access gh — signed in` (or not, then it stops); for repo: and, in both layouts (GM-4 J5; FB-3 B2: but
 #                with layout: one in GitHub manual), spec-repo: of .vid/tw/settings — not set yet, reached (its permission, private or
-#                public; a public spec repository is not ready) or not reached (gh's words); then `access: ok`, or
-#                `access: <n> of <m> not ready`. Exit 0; 2 on a usage error. It never creates, edits or pushes.
+#                public; a public spec repository is not ready) or not reached (gh's words); a reached code repository that holds
+#                commits or has open issues or pull requests (one gh repo view --json isEmpty,issues,pullRequests, the counts their
+#                totalCount) ends its line `; holds commits, <i> open issues, <p> open pull requests` (`holds no commits` when empty);
+#                then `access: ok`, or `access: <n> of <m> not ready`. Exit 0; 2 on a usage error. It never creates, edits or pushes.
 # The planner's subcommands (ViD's repository; they write only labels, comments and milestones):
 #   comment <issue> --body-file <f>   (`ticket … state=commented` for a ticket) · label <issue> [--add <l>]…
 #                [--remove <l>]… (the prefix added) · close <issue> | close --milestone <stage> --commit <sha>
@@ -577,8 +579,9 @@ prrules() { [ -f .vid/tw/post-rules ] || return 0; tr -d '\r' < .vid/tw/post-rul
 # prfill <post> <ViD's title> <ViD's body file>: the post's form filled (post-rules.sh fill), PFT its title and $W/pf/body its body;
 # with no form, ViD's own
 prfill() { rm -rf "$W/pf"; mkdir "$W/pf" && printf '%s\n' "$2" > "$W/pf.t" && sh "$HERE/post-rules.sh" fill "$1" "$W/pf.t" "$3" "$W/pf" || gref "the form for $1 could not be filled — nothing posted"; PFT=$(sed -n 1p "$W/pf/title"); }
-# prtrail <post> <issue>: each trailer rule's line of the post, {issue} that issue's number
-prtrail() { prrules "$1" trailer | awk -v n="$2" '{ o = ""; s = $0; while ((i = index(s, "{issue}")) > 0) { o = o substr(s, 1, i - 1) n; s = substr(s, i + 7) } print o s }'; }
+# prtrail <post> <issue>: each trailer rule's line of the post, {issue} that issue's number (post-rules.sh trailer), each checked against
+# its team's line first: a difference refuses, nothing more posted or committed
+prtrail() { sh "$HERE/post-rules.sh" trailer "$1" "$2" > "$W/prt" 2>&1 || gref "$(paste -sd '|' "$W/prt" | sed 's/|/; /g') — nothing posted"; cat "$W/prt"; }
 # prparent <post> <n> [<the parent linked already>] (BL2-3 §6): after issue n is made, with pron, the sub-issue of the parent rule of its post or
 # family (the first), unless linked already; then for each parent-list rule its line `- [ ] #<n>` added to that section of the parent's body,
 # the body read and written back whole (never checked: the team's text), `listed <n> parent=<p>` logged. What GitHub refuses, or a heading
@@ -868,7 +871,12 @@ case "$CMD" in
       if [ -z "$n" ]; then say no "$k — not set yet"; continue; fi
       if P=$(ghc repo view "$n" --json isPrivate --jq .isPrivate 2> "$W/e") && V=$(ghc repo view "$n" --json viewerPermission --jq .viewerPermission 2> "$W/e"); then
         v=public; [ "$P" = true ] && v=private
-        if [ "$k" = repo ] || [ "$v" = private ]; then say ok "$k $n — reached, $V, $v"; else say no "$k $n — public: spec-setup refuses it"; fi
+        # the code repository's contents (L-41): one read of its empty flag and its open issues' and pull requests' counts; said
+        # when it is not empty or has any open, so the owner sees it before the first ticket; an answer out of that form says nothing
+        H=''; [ "$k" != repo ] || ! Q=$(ghc repo view "$n" --json isEmpty,issues,pullRequests --jq '"\(.isEmpty) \(.issues.totalCount) \(.pullRequests.totalCount)"' 2> /dev/null) ||
+          H=$(printf '%s\n' "$Q" | awk '{ n++; e = $1; i = $2; p = $3; f = NF } END { if (n == 1 && f == 3 && (e == "true" || e == "false") && i ~ /^[0-9]+$/ && p ~ /^[0-9]+$/ && (e == "false" || i + p > 0))
+            printf "; holds %scommits, %d open issues, %d open pull requests", (e == "true" ? "no " : ""), i, p }')
+        if [ "$k" = repo ] || [ "$v" = private ]; then say ok "$k $n — reached, $V, $v$H"; else say no "$k $n — public: spec-setup refuses it"; fi
       elif [ "$k" = repo ]; then say no "$k $n — not reached: $(words "$W/e"); the connect makes it if it does not exist yet"   # FB-2 A1
       else say no "$k $n — not reached: $(words "$W/e"); spec-setup makes it if it does not exist yet"; fi
     done
@@ -1479,8 +1487,10 @@ $1"; shift ;; esac; done
     # BL2-3 §5: spcheck <pr> [owed], the three drafts (spdraft's, the ticket's naming that pull request, and the commit's) checked against
     # the team's title and section rules by the main path before its first git data call: a breach posts nothing. The owed ticket's
     # call (owed) checks what it posts: the ticket's draft, and the commit's when spowed makes the trailer commit; the pull request,
-    # posted already, is not posted again, so its breach refuses nothing and is kept in $W/pdp for one line after the ticket
+    # posted already, is not posted again, so its breach refuses nothing and is kept in $W/pdp for one line after the ticket. Each
+    # trailer rule is checked against its team's line too (post-rules.sh trailer, the number not known yet): a difference refuses both
     spcheck() { pron || return 0; : > "$W/pdc"; : > "$W/pdp"; _pq=$W/pdc; [ -z "${2:-}" ] || _pq=$W/pdp
+      for _tp in pr commit; do sh "$HERE/post-rules.sh" trailer "$_tp" '{issue}' > "$W/ptc" 2>&1 || cat "$W/ptc" >> "$W/pdc"; done
       printf '%s\n' "$TPF" > "$W/pdt"; sh "$HERE/post-rules.sh" check pr "$W/pdt" "$W/pbf" >> "$_pq" 2>&1 || :
       sptext "$1"; printf '%s\n' "$TI" > "$W/pdt"; sh "$HERE/post-rules.sh" check spec-ticket "$W/pdt" "$W/pt" >> "$W/pdc" 2>&1 || :
       if [ -z "${2:-}" ] || [ -n "$(prrules pr trailer)$(prrules commit trailer)" ]; then
@@ -1646,7 +1656,8 @@ $1"; shift ;; esac; done
     # paths, with the labels' names (@labels), main's branch rules (@branch-rules, `unread <GitHub's words>` when refused) and the files
     # left out (@left, `<id> TAB <path> TAB <why>`); the copy replaced whole, a read that fails leaving it as it was (exit 1). Prints
     # `rules-src TAB <path> TAB <id>`, `rules-src TAB @branch-rules TAB unread`, `rules-left TAB <path> TAB <why>`, with a record
-    # `rules-same` or `rules-differ TAB <path>…` (rdiff), then the round read's `rules-check-failed` lines (.vid/round/rules)
+    # `rules-same` or `rules-differ TAB <path>…` (rdiff) and a `rules-trailer TAB <why>` line for each trailer rule the publish
+    # would refuse, then the round read's `rules-check-failed` lines (.vid/round/rules)
     manual || gref "rules-read reads the team's rules in GitHub manual alone: /vid mode manual"
     tw; for a; do case $a in ''|@*|-*) gref "'$a' is no path of the code repository's files" ;; esac; done
     RMN=$(sed -n 1p .vid/round/code-main 2>/dev/null); printf '%s' "$RMN" | grep -qE '^[0-9a-f]{40}$' || RMN=$(codemain) || gref "$REPO's main could not be read (git ls-remote)"
@@ -1664,7 +1675,9 @@ $1"; shift ;; esac; done
     BRU=''; ghc api "repos/$REPO/rules/branches/main" > "$W/src/@branch-rules" 2> "$W/e" < /dev/null || { BRU=1; printf 'unread %s\n' "$(ghwhy "$W/e")" > "$W/src/@branch-rules"; }
     RULEREAD=''; cp "$W/rl" "$W/src/@left"; putd .vid/tw/rules-src "$W/src" || gref "the copy could not be kept in .vid/tw/rules-src"
     awk -F'\t' '{ print "rules-src\t" $2 "\t" $1 }' "$W/rk"; [ -z "$BRU" ] || printf 'rules-src\t@branch-rules\tunread\n'; awk -F'\t' '{ print "rules-left\t" $2 "\t" $3 }' "$W/rl"
-    if [ -f .vid/tw/post-rules ]; then rdiff "$W/rt" > "$W/rd"; if [ -s "$W/rd" ]; then printf 'rules-differ\t%s\n' "$(paste -sd '\t' "$W/rd")"; else echo rules-same; fi; fi
+    if [ -f .vid/tw/post-rules ]; then rdiff "$W/rt" > "$W/rd"; if [ -s "$W/rd" ]; then printf 'rules-differ\t%s\n' "$(paste -sd '\t' "$W/rd")"; else echo rules-same; fi
+      # a trailer rule the publish would refuse (recorded without the team's line, or not fitting it): `rules-trailer TAB <why>`
+      for _tp in pr commit; do sh "$HERE/post-rules.sh" trailer "$_tp" '{issue}' > "$W/ptc" 2>&1 || awk '{ print "rules-trailer\t" $0 }' "$W/ptc"; done; fi
     grep '^rules-check-failed	' .vid/round/rules 2>/dev/null; exit 0 ;;
 
   record-read)   # IR I1: record-read <link>, read only; every file read before anything is printed, so a failed read prints nothing
@@ -2162,7 +2175,8 @@ $1"; shift ;; esac; done
     # EC-6.1: a hard break (impact's flag of EC-5.2's), or a judged break, opens nothing without the owner's words naming it: each
     # version by `<id> v<n>`, a line that does not parse by its path, a judged break by the system that judged it
     awk '/^hard-break / { s = substr($0, 12); i = index(s, " — "); if (i) s = substr(s, 1, i - 1); sub(/:[0-9]+$/, "", s); print s }' "$W/imp" | sort -u > "$W/hb"
-    [ "$CK" = 0 ] || [ -s "$W/hb" ] || gref "ecosystem.sh check refuses the candidate: $(grep . "$W/ck" | head -n 3 | sed 's/^ViD ecosystem: refused — //' | paste -sd ';' - | sed 's/;/; /g') — nothing opened"
+    # a row not in force opens nothing whatever the words; every other refusal of check only beside a hard break the words name
+    [ "$CK" = 0 ] || { [ -s "$W/hb" ] && ! grep -q '^row ' "$W/ck"; } || gref "ecosystem.sh check refuses the candidate: $({ grep '^row ' "$W/ck"; grep -v '^row ' "$W/ck"; } | grep . | head -n 3 | sed 's/^ViD ecosystem: refused — //' | paste -sd ';' - | sed 's/;/; /g') — nothing opened"
     : > "$W/un"; while IFS= read -r b; do printf '%s' "$WD" | grep -qF -- "$b" || echo "$b" >> "$W/un"; done < "$W/hb"
     [ -z "$BRK" ] || printf '%s' "$WD" | grep -qF -- "$ES" || echo "$ES, judged: $BRK" >> "$W/un"
     [ ! -s "$W/un" ] || gref "a break opens nothing without the owner's words naming it, and these words do not name $(paste -sd ';' "$W/un" | sed 's/;/; /g') — nothing opened"

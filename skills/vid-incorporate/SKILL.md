@@ -22,6 +22,18 @@ Every call below is the project's `checks/` copy, run at the top of ViD's reposi
   auto does (one draft, one yes), so below, where a step names GitHub auto, GitHub manual takes it too.
 - **GitHub auto:** `mode: tickets` otherwise.
 
+**Work kept before** (GitHub auto, GitHub manual). First, `sh checks/incorporate.sh work`. When it prints, an incorporation
+was under way here: tell the owner in plain words which record (each cite of its first line), from which commit (`base=`) and
+how far it got (`reached=`: `rows` the rows ratified, `map` the map shown, `review` the review written). At `reached=review`,
+look first, before anything is put back, for a draft already made from it: one whose `.vid/decide/drafts/<n>/why` is
+`/vid incorporate: <the kept words>` and whose `map` is the kept map. When there is one, `sh checks/incorporate.sh work drop`
+and hand back that draft instead of a second one. Otherwise, on the owner's word, either
+`sh checks/incorporate.sh work back`, which puts the kept spec files in the working tree, and go on from the step after the
+one reached, with every cite it kept, the owner's words it kept and the files it lists (the map, the review, the plan block);
+or `sh checks/incorporate.sh work drop` and start over. A refused `work back` (HEAD is no longer the base, or the tree holds a
+change that is neither HEAD's nor the kept copy's) changes nothing: say it to the owner in one line, and drop the work or
+put the tree right on their word. Develop keeps none of this: its stage event and `.vid/incorporate/<n>/` keep its work.
+
 ## 1. The input, the owner's words, the read
 
 **The record** is, in every mode, a path in ViD's repository. It must be committed and unchanged:
@@ -180,17 +192,28 @@ Outside a develop run, in /vid:vid-add's order, so no law file is left dirty und
 A draft through the door, the vid-fix skill's ticket-mode branch: no stage event, nothing committed. In the working tree: the spec
 text, the rows ratified (§4), the map whole, `check`, the plan block as it will stand in a file (the step each new row
 goes in, or a new step). Then the whole-set review in delta mode by a fresh agent, its output (`none`, or
-`finding <row id> | <why>` lines) in a file. Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes. Then
+`finding <id>[, <id>…] | <why>` lines) in a file.
+
+The work is kept as it goes, so a session that ends leaves it for the next: once the rows are ratified, once the map is
+shown, and once the review's file is written,
+`sh checks/incorporate.sh work keep --record <cite> [--record <cite>…] --words "<the owner's words>" --reached <rows|map|review> [--map <file>] [--review <file>] [--plan <file>]`
+(`--reached rows`, then `--reached map` with the map, then `--reached review` with the map, the review and the plan block),
+every cite each time. It keeps a copy of each spec file that differs from HEAD, in `.vid/decide/incorporate/`, and is
+refused, keeping nothing, when HEAD has moved since the first keep (say it to the owner in one line). After each keep,
+`sh checks/github.sh state-save` (the call holds the lock), so a lost folder keeps it too; a refused save is said to the
+owner in one line and the work stays in the folder. Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes. Then
 `sh checks/land.sh draft --review <file> --why "/vid incorporate: <the owner's words>" --map <file> --plan <block>`, with `--for watch:<n>` added when the source is a watch finding's proposal (its door names it)
-(refused, it names the check and keeps the tree); the door's ask and landing take it from there. The hand-back is the
+(refused, it names the check and keeps the tree); the door's ask and landing take it from there. Once the draft is made,
+`sh checks/incorporate.sh work drop`: the draft keeps the work from there. The hand-back is the
 door's: "the incorporation is draft <n>, asked as Q<k>", and that the owner's yes lands it.
 
 ### GitHub manual
 
 GM-3 U2: a draft as GitHub auto's above, through the door, with GitHub manual's one difference as the vid-fix skill's
 ticket-mode branch says it (no plan block: no `--plan`, placing the rows is `/vid next planning-analysis`'s):
-`sh checks/land.sh draft --review <file> --why "/vid incorporate: <the owner's words>" --map <file>`. Nothing is
-posted to GitHub; the change's `spec` lines show with it. The hand-back names the draft, and /vid:vid-next, where the
+`sh checks/land.sh draft --review <file> --why "/vid incorporate: <the owner's words>" --map <file>`. The work is kept
+and dropped as GitHub auto's above (`--reached rows`, `map`, `review`, with no `--plan`; the save after each keep; `work drop`
+once the draft is made). Nothing is posted to GitHub; the change's `spec` lines show with it. The hand-back names the draft, and /vid:vid-next, where the
 change waits as pending once landed.
 
 ### A hub file landed

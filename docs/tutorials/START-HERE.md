@@ -36,7 +36,7 @@ The spec is the same in all three. What changes is who builds, and where the rec
 | Mode | Who builds | Where the work travels | Choose it when |
 |---|---|---|---|
 | **Local auto** | ViD's own agents | Your machine. No GitHub. The finished product is hosted where you choose | You are one person or a small group, and you want a working product from an idea |
-| **GitHub auto** | ViD's own DevAgent, the dev side that ships with ViD | GitHub: every piece of work is a ticket and a pull request you can read, and nothing merges without ViD's acceptance. The finished product runs as local copies on your machine: no real host today | You want the same building done for you, with the work on GitHub so that others can follow it, or as a first step toward a team |
+| **GitHub auto** | ViD's own DevAgent, the dev side that ships with ViD | GitHub: every piece of work is a ticket and a pull request you can read, and nothing merges without ViD's acceptance. DevAgent deploys the finished product to the host you choose, production after your yes | You want the same building done for you, with the work on GitHub so that others can follow it, or as a first step toward a team |
 | **GitHub manual** | Your own developers | GitHub: ViD writes the tickets and checks what comes back, at each call you make | You have a team. ViD keeps the product side; your people build, with their own tools |
 
 ---
@@ -71,7 +71,7 @@ The spec is the same in all three. What changes is who builds, and where the rec
 - **Your attention at the start.** A spec of three requirements took about an hour of sittings in the practice run, most of it answering "as recommended" and a few answers that were not.
 - **Patience in the middle.** That same product took two and a quarter hours to build. A product of ten requirements took more than four hours to reach its first clickable page. The size is yours to set, in one sentence, early on.
 - **Your judgement at the end.** You try the product and rule on what the reviewers found.
-- **Your own hands for hosting.** Building happens on your machine, and the product then goes to a test site and to live. Choosing the host, creating the accounts and saying yes to each go-live are yours; the local auto overview has the path. In GitHub auto the test site and the live copy are local copies on your own machine today, and a real host is a step you take yourself.
+- **Your own hands for hosting.** Building happens on your machine, and the product then goes to a test site and to live. Choosing the host, creating the accounts and saying yes to each go-live are yours; the local auto overview has the path. In GitHub auto, ViD's DevAgent deploys the test site and the live product to the host you choose, the live one after your yes; you log in to the host's own command-line tool yourself.
 - **A machine that stays on.** Claude Code, and Docker for the tests. Nothing notifies you when the build has a question: you look.
 
 ---

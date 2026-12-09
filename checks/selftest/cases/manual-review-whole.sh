@@ -20,7 +20,7 @@ clean() { ! grep -rq zcodezz . || { grep -rl zcodezz . > "$T/out"; fail "$1: wor
   [ ! -s "$T/ob" ] || { cp "$T/ob" "$T/out"; fail "$1: an object of the code is in .vid/code"; }; }
 # work <branch>: the sub-issue's pull request of ticket AC_N, squash-merged, and the team's results at main; C, c12, P, id
 work() { rv_pr squash "$1" "$(printf 'ticket: #%s\n\nDecisions: none' "$SUB")" "app/zname-$1.txt" "zcodezz the product $1" "tests/zname-$1.txt" "zcodezz a test $1"; P=$RV_P; C=$RV_M; c12=$(printf %s "$C" | cut -c1-12); id=step-$AC_N-$c12
-  ac_report "ci-$1" 'A. Person' "$C" 'unit.xml=ROW-001=pass ROW-012=skip' 'screens.xml=ROW-012=pass a-case-of-nothing=pass'; }
+  ac_report "ci-$1" 'A. Person' "$C" "unit.xml=ROW-001=pass ROW-012=skip${WX:-}" 'screens.xml=ROW-012=pass a-case-of-nothing=pass'; }
 # due_ <ask>: accept says the review is due, posts nothing, and the ask is owed still; then prepare and show, read only
 due_() { ac_round step; grep -qx "decide #$AC_N $C" "$T/out" || fail 'the ask is no decide line'; c0=$(ac_comments); ac_round accept "$AC_N" "$C"; [ "$RC" = 0 ] && grep -qx "review #$AC_N $c12" "$T/out" && ! grep -q '^decided\|^accepted' "$T/out" || fail 'accept did not say the review is due'
   [ "$(ac_comments)" = "$c0" ] || fail 'a review due posted'; ac_round step; grep -qx "decide #$AC_N $C" "$T/out" || fail 'the ask is owed no more'
@@ -37,10 +37,11 @@ grep -q '^request ROW-001 — a case that a second digest is refused' "$T/out" &
 ac_round accept "$AC_N" "$C"; [ "$(ac_comments)" = $((c0 + 1)) ] && ! grep -q '^accepted' "$T/out" || fail 'the same commit with no ask since was posted or accepted again'; rv due; [ ! -s "$T/out" ] || fail 'something is due after the sort'
 G1=grade-$id-1; work two; ac_ask "$C"; c0=$(ac_comments); ac_round accept "$AC_N" "$C"; [ "$RC" = 0 ] && grep -qx "accepted #$AC_N $c12" "$T/out" && [ "$(ac_comments)" = $((c0 + 1)) ] && ! { ac_last | grep -q '^request'; } || fail 'the next ask is not accepted, with no second review'
 A1=$c12; clean 'after the first ticket'
-# a second ticket the same, every row kept: accepted at once
-AC_N=$(gh_issue 'Step S03'); { mn_ticket "$AC_N" S03 step ROW-001 ROW-012; printf '\n## Engines\n\n- primary: alpha\n'; } > ".vid/tw/out/issue-$AC_N.md"; printf 'published %s kind=step step=S03 rows=ROW-001,ROW-012 at=2026-11-18T09:00:00Z\n' "$AC_N" >> .vid/tw/log
+# a second ticket the same, every row kept: accepted at once (it also holds ROW-006, accepted nowhere before: a ticket whose rows were
+# all accepted already is F-74's, accepted with no review)
+WX=' ROW-006=pass'; AC_N=$(gh_issue 'Step S03'); { mn_ticket "$AC_N" S03 step ROW-001 ROW-006 ROW-012; printf '\n## Engines\n\n- primary: alpha\n'; } > ".vid/tw/out/issue-$AC_N.md"; printf 'published %s kind=step step=S03 rows=ROW-001,ROW-006,ROW-012 at=2026-11-18T09:00:00Z\n' "$AC_N" >> .vid/tw/log
 SUB=$(gh_issue 'a part of the second'); gh_sub "$AC_N" "$SUB"; work three; ac_ask "$C"; due_ three
-printf 'ROW-001 kept — seen\nROW-012 kept — seen\n' > "$W/grade.txt"; rv record "$id" "$W/grade.txt"; grep -qx "recorded $id" "$T/out" || fail 'a whole review was not recorded'
+printf 'ROW-001 kept — seen\nROW-006 kept — seen\nROW-012 kept — seen\n' > "$W/grade.txt"; rv record "$id" "$W/grade.txt"; grep -qx "recorded $id" "$T/out" || fail 'a whole review was not recorded'
 ac_round accept "$AC_N" "$C"; grep -qx "accepted #$AC_N $c12" "$T/out" && [ "$(ac_comments)" = $((c0 + 1)) ] && [ "$(ac_last | head -n 2)" = "$(printf 'vid: decision %s\nticket: accepted' "$C")" ] || fail 'every row kept was not accepted at once'; clean 'after the second ticket'
 G2=grade-$id-1; A2=$c12; C2=$C; N2=$AC_N
 # saved, the folder lost, restored: the reviews read as they did, and nothing is decided again

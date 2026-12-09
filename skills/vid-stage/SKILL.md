@@ -50,7 +50,7 @@ not deployed may be re-cut: when its rows change, the landing withdraws
 the candidate and the asks made at it (its C3, its S1, its D1 okay), and a
 new candidate is named once one is due. Keep the count: the whole-set
 review in delta mode by a fresh agent over the rows whose stage changed,
-its output (`none`, or `finding <row id> | <why>` lines) in a file, and
+its output (`none`, or `finding <id>[, <id>…] | <why>` lines) in a file, and
 the record of the answer's append in the append, as "What it writes" says
 (0.26.10.29.3 R3: the landing commits through the hooks); then
 `sh checks/land.sh draft --review <that file> --why "/vid stage: <the

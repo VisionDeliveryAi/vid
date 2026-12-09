@@ -1180,9 +1180,10 @@ case "$CMD" in
       # one grep -E cannot compile, or a rule while the setup names no issue-form: (a fix or reached ticket takes its title from the form alone), refused
       title-rule:*) _rc=0; printf 'x\n' | grep -Eq -- "$V" 2> /dev/null || _rc=$?; [ "$_rc" -le 1 ] || die "setup title-rule: $V is not an extended regular expression grep -E can read"
         [ -n "$(skey issue-form)" ] || die "setup title-rule: the setup names no issue-form:, and a fix or reached ticket takes its title from the form alone: set issue-form: first" ;;
-      # BL2-3 §3: the team's rules for ViD's posts, a draft of the record checked by post-rules.sh valid; one fault refuses it, nothing written
+      # BL2-3 §3: the team's rules for ViD's posts, a draft of the record checked by post-rules.sh valid, given the owner's words (a
+      # trailer rule from the owner keeps a line of them); one fault refuses it, nothing written
       post-rules:*) [ -f "$V" ] || die "setup post-rules: $V is no file (the draft of .vid/tw/post-rules)"
-        sh "$HERE/post-rules.sh" valid "$V" || { echo 'ViD planner: refused — setup post-rules: the draft has the faults above; nothing written' >&2; exit 1; } ;;
+        sh "$HERE/post-rules.sh" valid "$V" --words "$OW" || { echo 'ViD planner: refused — setup post-rules: the draft has the faults above; nothing written' >&2; exit 1; } ;;
     esac
     [ "$K" != devagent ] || dvset "$V" || exit 1   # PD §2.1: the registry judged whole; $T/dvl its lines, $T/dvd the names dropped, $T/dvv the record's value
     mkdir -p .vid/tw; touch .vid/tw/settings

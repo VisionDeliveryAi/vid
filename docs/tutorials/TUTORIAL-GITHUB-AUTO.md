@@ -1,6 +1,6 @@
 # ViD in GitHub auto mode: the hands-on tutorial
 
-For a product manager, or an engineer with an interest in the product. You take a small practice product from one paragraph to an approved spec, have it built through GitHub by ViD's own DevAgent, read the tickets as they are worked, answer what reaches you, and end with the product running on your machine. You type into two Claude Code conversations and, now and then, a terminal. You read no code.
+For a product manager, or an engineer with an interest in the product. You take a small practice product from one paragraph to an approved spec, have it built through GitHub by ViD's own DevAgent, read the tickets as they are worked, answer what reaches you, and end with the product running on the host you chose. You type into two Claude Code conversations and, now and then, a terminal. You read no code.
 
 This is ViD's *GitHub auto* mode: ViD builds your product through GitHub. Every piece of work is a ticket and a pull request you can read, nothing merges without ViD's acceptance, and ViD's own DevAgent, the dev side that ships with ViD, does the building. The companion document, *ViD in GitHub auto mode: an overview*, explains what each thing is and why. This one is what you type. Read the overview first, or keep it open beside this.
 
@@ -19,7 +19,7 @@ This is ViD's *GitHub auto* mode: ViD builds your product through GitHub. Every 
 5. Read a ticket and a decision on GitHub.
 6. Answered numbered questions and ruled on findings.
 7. Closed a stage, and said yes to the release.
-8. The product running on your machine.
+8. The product running on the host you chose.
 
 **The lab folder,** `github-auto-lab/`, beside this file, holds the paragraph you start from (`seed.md`), the prepared answers for the spec (`answers.md`), and, in its `README.md`, the DevAgent's line on the registry issue, read line by line, and the job note of a project that names no DevAgents.
 
@@ -121,7 +121,7 @@ Then answer each sitting from `answers.md`. ViD's questions are written by a mod
 | Housekeeping | Approve the tidy form of the spec | Section 8 |
 | The stage cut | One stage, no stage 0 | Section 9 |
 
-**One answer reads differently in this mode.** At the stage cut the prepared answer ends: *do not set up the test site or put anything on it on your own.* That sentence is about ViD's own deploy command, which local auto uses. GitHub auto does not read it. Here the test site is always the product started on your own machine by the dev side (stop 12), and it is started without asking. Give the answer as written; it does no harm.
+**One answer reads differently in this mode.** At the stage cut the prepared answer ends: *do not set up the test site or put anything on it on your own.* That sentence is about ViD's own deploy command, which local auto uses. GitHub auto does not read it. Here the dev side's deployer deploys the test site to the project's chosen host itself (stop 12), without asking. Give the answer as written; it does no harm.
 
 **How to tell it worked.** ViD closes with these words:
 
@@ -536,12 +536,12 @@ gh issue list -R $REPO --state all --limit 30
 |---|---|---|
 | `Close run: stage 1, candidate 1` | `run` | Runs the stage's rows again, and every other test of the suite. Rows that can only be proved on the running product are left for the run against the test site |
 | `Stage grade: stage 1, candidate 1` | `grade` | A fresh reader gives each requirement one word: pass, partial, facade or absent |
-| `Deploy to staging: stage 1, candidate 1` | `deploy` | Starts the product on your machine as the test site, and reports its address |
+| `Deploy to staging: stage 1, candidate 1` | `deploy` | Deploys the product to the test site on the project's chosen host, and reports its address |
 
-**The test site is on your machine.** The dev side's deployer starts the product locally, on a free port, and keeps it up. It is a local copy, not a host: nobody but you can reach it. When the deploy has passed, ViD tells you so in one line, with the test site's address:
+**The test site is on the project's chosen host.** The dev side's deployer sets the host up through the host's own command-line tool, which you log in to yourself, deploys the product there and keeps it up. Local copies on your machine are for a test alone. When the deploy has passed, ViD tells you so in one line, with the test site's address:
 
 ```
-test site: http://127.0.0.1:<a port>, up
+test site: <its address>, up
 ```
 
 The same line ends the stage's line of the status. The address is also on GitHub, on the `against:` line of the run that follows.
@@ -620,15 +620,15 @@ Q21: yes.
 
 Only your yes starts it. ViD never answers this question for you, and a no leaves everything as it is.
 
-**What "production" is in this mode, today.** ViD's DevAgent deploys the test site, the rehearsal and production only as local copies on your machine. So after your yes the dev side's deployer starts the approved version once more on your machine, as the *live copy*, on a port of its own, and keeps it running. It then runs the rows that are proved on the live copy. ViD tells you once where the live copy's log is, and then, in one line, that the stage is in production, with the live copy's address:
+**What "production" is in this mode.** ViD's DevAgent deploys the test site and production to the project's chosen host; the rehearsal before it is a sealed copy on your machine. So after your yes the dev side's deployer deploys the approved version to production on the host, the *live copy*, and keeps it running. It then runs the rows that are proved on the live copy. ViD tells you once where the live copy's log is, and then, in one line, that the stage is in production, with the live copy's address:
 
 ```
-live copy: http://127.0.0.1:<a port>
+live copy: <its address>
 ```
 
 Open it in your browser. The same line ends the stage's line of the status.
 
-**This is where the mode ends today.** The live copy is on your machine. No user can reach it. A deploy to a real host is not part of this mode today: ViD's README says it is done by your own developers' side, in GitHub manual mode, or comes in a later release. ViD's deploy command, which the local auto tutorial points to, refuses in a GitHub project and sends you back to the run. So to put JobDigest search in front of visitors now, deploy the `main` branch of your code repository to a host by your own means. The overview's section 8 says more.
+**This is where the mode ends.** The live copy is on the project's chosen host, at its address. Local copies of the test site and the live copy on your machine are for a test alone. ViD's deploy command, which the local auto tutorial points to, refuses in a GitHub project and sends you back to the run: here the dev side deploys. The overview's section 8 says more.
 
 In the small recorded run: the rehearsal read "no backup yet", the yes followed, the live copy came up at `127.0.0.1:47300`, the run against it was green, and the stage read "in production". One row there needed the host's own backups, which a local copy does not have; it came as a question and was ruled a known limit.
 
@@ -667,7 +667,7 @@ Each side picks up from its records. Neither restarts by itself.
 
 **What is left on your machine and on GitHub:**
 
-- **The live copy,** still running, at the address ViD told you. `/vid:vid-deploy down production "<your words>"` has the dev side take it down, its data kept; `/vid:vid-deploy down staging "<your words>"` does the same for the test site while it is still up. ViD tells you once each is down.
+- **The live copy,** still running on the host, at the address ViD told you. `/vid:vid-deploy down production "<your words>"` has the dev side take it down, its data kept; `/vid:vid-deploy down staging "<your words>"` does the same for the test site while it is still up. ViD tells you once each is down.
 - **Docker images** the dev side built for the tests.
 - **On the code repository:** the closed issues, the merged pull requests, and many branches named `vid-results/…`, one for each report. They are the record. Leave them.
 - **On the spec repository:** the spec on `main`, and ViD's own records on other branches.
@@ -678,7 +678,7 @@ To tidy for good: delete the two repositories on GitHub, and the project folder 
 
 ## What you have done
 
-You wrote one paragraph and approved a spec, a plan and a release. Between those, two sides that never spoke to each other built the product through GitHub: every step a ticket, every ticket a pull request, every acceptance a comment that names its evidence row by row. You answered questions by number and ruled on findings. The product runs on your machine.
+You wrote one paragraph and approved a spec, a plan and a release. Between those, two sides that never spoke to each other built the product through GitHub: every step a ticket, every ticket a pull request, every acceptance a comment that names its evidence row by row. You answered questions by number and ruled on findings. The product runs on the host you chose.
 
 You have also seen the contract a team would work to. If you later hand the building to developers, the tickets are these tickets; the GitHub manual overview and tutorial are written for them.
 

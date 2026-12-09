@@ -198,7 +198,7 @@ export type ConsCard = {
   commit: string
 }
 export type ConsEntry = { day: string; time: string; text: string }
-export type ConsStep = { id: string; name: string; ticket: number | null; state: string; after: string }
+export type ConsStep = { id: string; name: string; ticket: number | null; state: string; after: string; group: string; devagent: string; waits: string }
 export type ConsStage = { n: number; name: string; state: string; steps: number; rung: number; facts: string[]; waves: { wave: number; steps: ConsStep[] }[] }
 export type ConsBoard = {
   title: string

@@ -37,7 +37,8 @@
 #             missing, empty or out of order; a part over 60,000 bytes; outside the quoted lines (`> ` in The step,
 #             Rows, Requirements, Decisions, Rules, Laws, Non-goals, Faulted rows, Rows a ruling reached, Grading
 #             checklist, Golden sets, The stack and hosting, Further reading) code or a test (a backtick or { } < > $ \
-#             =), a file path (a / outside a web address, a lowercase word.ext), a runner command (a word starting - or
+#             =), a file path (a word with a / outside a web address that is not the product's own: a word of a ratified line the
+#             ticket quotes, of PRD.md or of INVENTORY.md at HEAD; a lowercase word.ext), a runner command (a word starting - or
 #             -- and a letter); within them, a step's name: and the free text of PL's own rows (origin: plan) are
 #             checked too, and Further reading may quote only a path of the export the header names (.vid/spec.git).
 #             v0.26.10.12.3.1: an `owed: prerequisite` note in a row line; anywhere
@@ -269,7 +270,8 @@ stepsec() {
       if (t > 40) printf "(+%d rows: ARCHITECTURE.md)\n", t - 40 }' "$T/arch" >> "$T/sl"; }
 # reqs: from $T/ids — $T/rl (each row's inventory line), $T/dfids (a ROW's derived-from tokens, as brief.sh; another
 # row's items), $T/items and $T/itemids (each effective line, whole, once, in brief.sh's order), $T/ans (the answers
-# their source: fields cite, each answer's newest row), $T/rules (brief.sh's rulerows), $T/decs (brief.sh's builder join)
+# their source: fields cite, then those whose settles: or unchanged: names one of the items or rows, each answer once, its newest
+# row), $T/rules (brief.sh's rulerows), $T/decs (brief.sh's builder join)
 reqs() {
   : > "$T/itemids"   # R3: each ticket's own, so due's rewrites carry nothing from one open ticket into the next
   awk -F'|' -v IDS="$T/ids" "$TR"' BEGIN { while ((getline l < IDS) > 0) W[l] = ++n } { k = tr($1); id = (k ~ /^(rule|difference|exception|suppression|hostility|seam)$/) ? tr($2) : k; if ((id in W) && !(id in L)) L[id] = $0 }
@@ -281,8 +283,12 @@ reqs() {
   awk '/^```/ { if (b == "") { b = substr($0, 4); sub(/[ \t].*/, "", b); if (b == "") b = "-" } else b = ""; next }
     b == "vid-prd-answers" && !/^[ \t]*#/ { id = $0; sub(/[ \t]*\|.*/, "", id); sub(/[ \t]+AMENDED$/, "", id); if (id ~ /^A-[0-9]+$/) L[id] = $0 }
     END { for (k in L) print k "\t" L[k] }' "$T/prd" > "$T/ansall"
-  awk -F'|' '{ for (i = 2; i <= NF; i++) { f = $i; gsub(/^[ \t]+|[ \t]+$/, "", f); if (index(f, "source:") == 1) while (match(f, /A-[0-9]+/)) { print substr(f, RSTART, RLENGTH); f = substr(f, RSTART + RLENGTH) } } }' "$T/items" | awk '!s[$0]++' |
-    awk -F'\t' 'NR == FNR { L[$1] = $2; next } ($1 in L) { print L[$1] }' "$T/ansall" - > "$T/ans"
+  awk -F'|' '{ for (i = 2; i <= NF; i++) { f = $i; gsub(/^[ \t]+|[ \t]+$/, "", f); if (index(f, "source:") == 1) while (match(f, /A-[0-9]+/)) { print substr(f, RSTART, RLENGTH); f = substr(f, RSTART + RLENGTH) } } }' "$T/items" | awk '!s[$0]++' > "$T/anc"
+  # then each answer no source: cites whose settles: or unchanged: names one of the ticket's items or rows, in the answers' order
+  awk -F'\t' -v IT="$T/itemids" -v IDS="$T/ids" -v C="$T/anc" 'BEGIN { while ((getline l < IT) > 0) N[l] = 1; while ((getline l < IDS) > 0) N[l] = 1; while ((getline l < C) > 0) CI[l] = 1 }
+    !($1 in CI) { n = split($2, f, "|"); for (i = 2; i <= n; i++) { x = f[i]; gsub(/^[ \t]+|[ \t]+$/, "", x); if (x !~ /^(settles|unchanged):/) continue
+        sub(/^[a-z]+:[ \t]*/, "", x); m = split(x, a, /[ ,]+/); for (k = 1; k <= m; k++) if (a[k] in N) { print $1; next } } }' "$T/ansall" | sort -t- -k2,2n >> "$T/anc"
+  awk -F'\t' 'NR == FNR { L[$1] = $2; next } ($1 in L) { print L[$1] }' "$T/ansall" "$T/anc" > "$T/ans"
   awk -F'|' -v idf="$T/itemids" "$WHOLE"' BEGIN { while ((getline l < idf) > 0) if (l != "") I[++ni] = l }
     { k1 = $1; gsub(/^[ \t]+|[ \t]+$/, "", k1); if (k1 != "rule") next
       for (i = 2; i <= NF; i++) { f = $i; gsub(/^[ \t]+|[ \t]+$/, "", f); if (index(f, "origin:") != 1) continue; for (k = 1; k <= ni; k++) if (has(f, I[k])) { print; next } } }' "$T/inv" > "$T/rules"
@@ -607,16 +613,29 @@ where_() { L0=$(tk "$1"); [ -n "$L0" ] || ref "#$1 is no ticket TW published"; s
 check() {
   : > "$T/ref"; parts_ "$1" 0 "$T/pk" > /dev/null 2>> "$T/ref" || true; roles > "$T/roles"; X=$(sed -n 's/^- export: //p' "$1" | head -n 1)
   xpaths "${X:-none}" > "$T/xp" || { : > "$T/xp"; echo "item: the export ${X:-none} is not in .vid/spec.git, so no path of ## Further reading can be checked" >> "$T/ref"; }
+  # a slash word the product's own spec holds is no file path: the slash words of the ratified lines the ticket quotes (the step's own
+  # line and the plan's shared: line, PL's rows, the owner's known findings and the export's paths apart: those are ViD's words or paths), of PRD.md and of
+  # INVENTORY.md at HEAD (PL's rows apart), each less any leading or trailing punctuation mark other than / or typographic quote (letters of any script kept)
+  { awk -v QS="|The step|Rows|Requirements|Decisions|Rules that bear on these rows|Laws|Non-goals|Faulted rows|Rows a ruling reached|Grading checklist and records|Golden sets|The stack and hosting|" '
+      /^## / { sec = substr($0, 4); next } index(QS, "|" sec "|") && /^> / && !(sec == "The step" && /^> [ \t]*(step[ \t]|shared:)/) && !/[|][ \t]*origin: plan/' "$1"
+    git show HEAD:PRD.md 2> /dev/null || :; git show HEAD:INVENTORY.md 2> /dev/null | grep -v '[|][[:space:]]*origin: plan' || :; } |
+    awk 'function bare(x,   c, q) { do { c = x; for (q in TQ) { if (index(x, q) == 1) x = substr(x, length(q) + 1); if (length(x) >= length(q) && substr(x, length(x) - length(q) + 1) == q) x = substr(x, 1, length(x) - length(q)) }
+      if (x != "" && substr(x, 1, 1) != "/" && substr(x, 1, 1) ~ /[[:punct:]]/) x = substr(x, 2); if (x != "" && substr(x, length(x)) != "/" && substr(x, length(x)) ~ /[[:punct:]]/) x = substr(x, 1, length(x) - 1) } while (x != c); return x }
+      BEGIN { split("“ ” ‘ ’ « »", q, " "); for (i in q) TQ[q[i]] = 1 }
+      { n = split($0, w, /[ \t]+/); for (i = 1; i <= n; i++) if (index(w[i], "/")) { x = bare(w[i]); if (index(x, "/")) print x } }' | sort -u > "$T/own"
   # FB-3 A1.7, GM M8: the asks of a ticket in GitHub manual ask no grade
-  awk -v REF="$T/ref" -v MANT="$(! manual || echo 1)" -v RL="$T/roles" -v XF="$T/xp" -v X="$X" "$A1"'
+  awk -v REF="$T/ref" -v MANT="$(! manual || echo 1)" -v RL="$T/roles" -v XF="$T/xp" -v X="$X" -v OWNF="$T/own" "$A1"'
     function ref(s) { print s > REF }
+    function bare(x,   c, q) { do { c = x; for (q in TQ) { if (index(x, q) == 1) x = substr(x, length(q) + 1); if (length(x) >= length(q) && substr(x, length(x) - length(q) + 1) == q) x = substr(x, 1, length(x) - length(q)) }
+      if (x != "" && substr(x, 1, 1) != "/" && substr(x, 1, 1) ~ /[[:punct:]]/) x = substr(x, 2); if (x != "" && substr(x, length(x)) != "/" && substr(x, length(x)) ~ /[[:punct:]]/) x = substr(x, 1, length(x) - 1) } while (x != c); return x }
     function word(l, c,   n, w, i) { n = split(l, w, /[ \t]+/); for (i = 1; i <= n; i++) if (index(w[i], c)) return w[i]; return c }
     function shapes(l, k,   i, c, u, n, w, x) { for (i = 1; i <= length(SET); i++) { c = substr(SET, i, 1); if (index(l, c)) ref("line " k ": code or a test — " word(l, c)) }
-      u = l; gsub(/https?:\/\/[^ \t]*/, "", u); if (index(u, "/")) ref("line " k ": a file path — " word(u, "/")); n = split(u, w, /[ \t]+/)
+      u = l; gsub(/https?:\/\/[^ \t]*/, "", u); n = split(u, w, /[ \t]+/)
+      for (i = 1; i <= n; i++) if (index(w[i], "/")) { x = bare(w[i]); if (!(x in OWN)) { ref("line " k ": a file path — " w[i]); break } }
       for (i = 1; i <= n; i++) { x = w[i]; if (x !~ /@/ && x ~ /(^|[^A-Za-z0-9_-])[a-z0-9_-][a-z0-9_-]+\.[a-z][a-z]?[a-z]?[a-z]?([^A-Za-z0-9]|$)/) ref("line " k ": a file path — " x)
         if (x ~ /^--?[A-Za-z]/) ref("line " k ": a runner command — " x) } }
     BEGIN { SET = "`{}<>$\\="; QS = "|The step|Rows|Requirements|Decisions|Rules that bear on these rows|Laws|Non-goals|Faulted rows|Rows a ruling reached|Grading checklist and records|Golden sets|The stack and hosting|Known, ruled by the owner|Further reading|"
-      while ((getline x < RL) > 0) rl = rl x "\n"; while ((getline x < XF) > 0) XP[x] = 1 }
+      while ((getline x < RL) > 0) rl = rl x "\n"; while ((getline x < XF) > 0) XP[x] = 1; while ((getline x < OWNF) > 0) OWN[x] = 1; split("“ ” ‘ ’ « »", q, " "); for (i in q) TQ[q[i]] = 1 }
     { l = $0 }
     sec != "Header" && (x = ptr(l)) != "" { ref("line " NR ": a pointer into ViD" "\047" "s records — " x) }
     (x = prof(l)) != "" { ref("line " NR ": profanity — " x) }

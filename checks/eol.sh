@@ -8,8 +8,10 @@
 #   file <file>...   0.26.10.29.3 (R9, F53): the same test and the same line on the files named, each where it exists —
 #           the courts that read a spec file (prd.sh, inventory.sh, stages.sh) run it on their input first, so a court run
 #           directly refuses a CR LF file as the commit hook does, never misreading it and never stripping its carriage returns.
-#   write   .gitattributes with the four pins below, or, when one exists, only the pins it lacks added. /vid init
-#           runs the plugin's copy at its start, so the project's first commit carries them.
+#   write   .gitattributes with the four pins below, or, when one exists, only the pins it lacks added; and the line .vid/
+#           added to .gitignore (made when missing) when no line of it ignores .vid/, as git reads that file alone, every
+#           other line kept, so ViD's local records stay out of the project's commits. /vid init runs the plugin's copy at
+#           its start, so the project's first commit carries them.
 # Usage: sh checks/eol.sh check | file <file>... | write
 # serves: both (0.26.10.28.4, M9)
 set -u
@@ -37,6 +39,12 @@ case "${1:-}" in
     for l in '*.md text eol=lf' '*.sh text eol=lf' 'checks/** text eol=lf' 'docker-compose.test.yml text eol=lf'; do
       grep -qxF "$l" .gitattributes 2>/dev/null || printf '%s\n' "$l" >> .gitattributes
     done
-    echo 'ViD: .gitattributes pins the spec files, the scripts and checks/ to LF line endings' ;;
+    echo 'ViD: .gitattributes pins the spec files, the scripts and checks/ to LF line endings'
+    # whether .gitignore alone ignores .vid/, asked of git in a scratch repository holding that file and no other ignore file
+    G=$(mktemp -d); git init -q --template= "$G" > /dev/null 2>&1 || { rm -rf "$G"; echo 'ViD eol: git could not read .gitignore; .vid/ not added' >&2; exit 1; }
+    [ ! -f .gitignore ] || cp .gitignore "$G/.gitignore"
+    if git -C "$G" -c core.excludesFile="$G/none" check-ignore -q --no-index .vid/; then rm -rf "$G"; exit 0; fi; rm -rf "$G"
+    [ ! -s .gitignore ] || [ -z "$(tail -c 1 .gitignore)" ] || echo >> .gitignore
+    printf '.vid/\n' >> .gitignore; echo "ViD: .gitignore keeps .vid/, ViD's local records, out of the project's commits" ;;
   *) echo 'ViD eol: usage — sh checks/eol.sh check | file <file>... | write' >&2; exit 2 ;;
 esac

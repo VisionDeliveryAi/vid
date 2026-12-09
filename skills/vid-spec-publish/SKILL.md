@@ -25,7 +25,11 @@ and section rules before anything is sent: a breach posts nothing, its line nami
 you say to the owner. The call that makes a ticket left owed checks the ticket and its commit, and says so in one line when the pull
 request, posted earlier, no longer meets the rules. Their labels, the ticket's parent and its line in the parent's list are the record's; the call that makes the
 publish ticket, this one or a later one that makes a ticket left owed, appends each trailer rule's line to the pull request's body and
-puts the commit's trailer lines in place of `Issue: #`. A publish posted before the rules stays as it was posted. A
+puts the commit's trailer lines in place of `Issue: #`. Trailers are checked before posting: each filled line must be its rule's
+team's line, as the record keeps it, with the number in place of the one part its rule's `{issue}` stands for, every other character
+as the team wrote it; a difference, or a trailer rule kept without the
+team's line, posts and commits nothing, and one line names the rule, the filled line and the team's line, and says `/vid mode manual`
+takes stock again: say it to the owner. A publish posted before the rules stays as it was posted. A
 republish of the same export into a changed folder reuses its pull request and ticket and gives both this publish's title and body. It changes only files ViD put there (FB-3 B1): every file of
 the folder the export lacks stays, and a file the spec dropped is deleted only while main holds it as an earlier publish of ViD's
 put it there. Nothing outside the folder is sent: an entry that would

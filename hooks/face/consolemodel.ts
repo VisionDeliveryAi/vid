@@ -59,9 +59,11 @@ const cardOf = (x: any): ConsCard => {
   }
 }
 
+// a step's group, as the board gives it; a file without one: done (closed, merged), ongoing (building, asking), else not started
+const groupOf = (st: string) => (st === 'closed' || st === 'merged' ? 'done' : st === 'building' || st === 'asking' ? 'ongoing' : 'not started')
 const stageOf = (x: any): ConsStage => ({
   n: num(x?.n), name: str(x?.name), state: str(x?.state), steps: num(x?.steps), rung: num(x?.rung), facts: strs(x?.facts),
-  waves: arr(x?.waves).map(w => ({ wave: num(w?.wave), steps: arr(w?.steps).map(s => ({ id: str(s?.id), name: str(s?.name), ticket: numOrNull(s?.ticket), state: str(s?.state), after: str(s?.after) })) })),
+  waves: arr(x?.waves).map(w => ({ wave: num(w?.wave), steps: arr(w?.steps).map(s => ({ id: str(s?.id), name: str(s?.name), ticket: numOrNull(s?.ticket), state: str(s?.state), after: str(s?.after), group: ['done', 'ongoing', 'not started'].includes(str(s?.group)) ? str(s?.group) : groupOf(str(s?.state)), devagent: str(s?.devagent), waits: str(s?.waits) })) })),
 })
 
 const boardOf = (x: any): ConsBoard | null => {

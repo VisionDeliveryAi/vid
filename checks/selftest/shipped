@@ -2,6 +2,7 @@
 # hook runs every case in cases/ that is not listed here — a project's generated ones — at every law commit, and none of these (v0.26.10.12.1).
 accept-direct.sh
 accept-unit-gate.sh
+access-repo-holds.sh
 admission-policy.sh
 agent-activity.sh
 agent-net.sh
@@ -38,8 +39,10 @@ batch-red-ends.sh
 batch-request.sh
 batch-retry.sh
 batch-subtickets.sh
+board-groups.sh
 board-stage-reopen.sh
 brief-analyst.sh
+brief-answers-settles.sh
 brief-builder-decisions.sh
 brief-builder-handwritten.sh
 brief-builder-locations.sh
@@ -100,6 +103,7 @@ commit-msg.sh
 compose-no-reset.sh
 confirmed-answer-withdraws.sh
 conformance-skips-checks.sh
+conformance-whole-name.sh
 conformance.sh
 connect-github-stop.sh
 connect-run-stops.sh
@@ -136,6 +140,7 @@ decisions-replaced-mark.sh
 delegated-answer-cannot-withdraw.sh
 deploy-gates.sh
 deploy-handoff.sh
+deploy-options-text.sh
 deploy-real-lines.sh
 deploy-verb.sh
 deployed-only-build.sh
@@ -159,9 +164,13 @@ design-work-copy.sh
 devagent-conversation.sh
 devagent-fixer-scope.sh
 devagent-grader-rule.sh
+devagent-provided-infra.sh
+devagent-ready-command.sh
 devagent-red-scoped.sh
 devagent-setup-measure.sh
 direct-refused.sh
+docs-deploy-host.sh
+door-keeps-architecture.sh
 door-once.sh
 dp-r1-devagent-text.sh
 dp-r1-dm-route.sh
@@ -228,6 +237,7 @@ eco-read-quiet.sh
 eco-read-restore.sh
 eco-replan-kinds.sh
 eco-round-held.sh
+eco-rows-in-force.sh
 eco-seam.sh
 estimate-intermediate-teardown.sh
 estimate-unseen.sh
@@ -288,6 +298,7 @@ github-one-lock.sh
 github-record-read.sh
 github-stall.sh
 golden-paying-step.sh
+golive-note.sh
 grade-manual.sh
 guard-add.sh
 guard-report.sh
@@ -328,6 +339,7 @@ incorporate-auto-draft.sh
 incorporate-map.sh
 incorporate-mark.sh
 incorporate-rows.sh
+incorporate-work-kept.sh
 index-courts-env.sh
 index-courts.sh
 init-consolidation-text.sh
@@ -351,6 +363,8 @@ land-draft-new-row-label.sh
 land-draft-req-label.sh
 land-one-step.sh
 land-recut-new-req-open-stage.sh
+land-review-targets.sh
+land-rollback-files.sh
 land-stopped-recover.sh
 late-removal-under-delegated-answer.sh
 law-dirty.sh
@@ -380,10 +394,12 @@ manual-door-recut.sh
 manual-engines-declare.sh
 manual-export-applied.sh
 manual-finder-kept.sh
+manual-followup-accepted.sh
 manual-form-fill.sh
 manual-form-links.sh
 manual-form-refusals.sh
 manual-quoted-no-amend.sh
+manual-reset-regression.sh
 manual-title-rule.sh
 manual-grade-first.sh
 manual-landed-evidence.sh
@@ -520,6 +536,8 @@ post-rules-read.sh
 post-rules-set.sh
 post-rules-spec-publish.sh
 post-rules-ticket.sh
+post-rules-trailer-form.sh
+post-rules-trailer-slot.sh
 prd-094-acquits.sh
 prd-094-consolidate.sh
 prd-094-doors.sh
@@ -568,6 +586,7 @@ queue-section-foreign.sh
 quiet-notice.sh
 quiet-open-questions.sh
 reach-outside.sh
+ready-door-waits.sh
 receipt-currency.sh
 record-agents.sh
 record-session.sh
@@ -624,6 +643,7 @@ round-due-one-path.sh
 round-read-pages.sh
 round-ready-hold.sh
 round-ready-once.sh
+round-ready-repeat.sh
 round-spec-publish-one.sh
 row-id-spelling.sh
 row-review-once.sh
@@ -725,6 +745,7 @@ topology.sh
 tripwire-close.sh
 tripwire-gated.sh
 tw-amend-rows-only.sh
+tw-answers-settles.sh
 tw-decisions-index.sh
 tw-exception-rows.sh
 tw-hand-blank-alone.sh
@@ -732,15 +753,19 @@ tw-hand-named-only.sh
 tw-hand-spec-publish.sh
 tw-known-filter.sh
 tw-note.sh
+tw-slash-words.sh
 unchanged-answer-and-mechanism.sh
 upgrade.sh
 verdict-classes.sh
 version-skew.sh
 vid-console-devagents.sh
 vid-console.sh
+vid-ignored.sh
 wait-bounded.sh
 wait-cases-kept.sh
 wait-result.sh
+watch-pr-read.sh
+watch-slash-words.sh
 watchdog-bound.sh
 watchdog-envelope.sh
 watchdog.sh
@@ -1211,6 +1236,7 @@ share-scan.sh
 share-manifest.sh
 share-joint.sh
 devagent-start.sh
+devagent-stop-hook.sh
 stage-addresses.sh
 queue-delegate.sh
 devagent-verb.sh
@@ -1245,6 +1271,7 @@ stage-rung-later-rows.sh
 manual-ticket-incorporated.sh
 skill-template-passages.sh
 devagent-rename-retry.sh
+devagent-report-offmount.sh
 share-version-fallback.sh
 land-refusal-lines.sh
 round-stage-hold.sh
@@ -1441,6 +1468,7 @@ devagent-declare-match.sh
 devagent-alarms-named.sh
 devagent-publish-turn.sh
 devagent-rule-a-warn.sh
+devagent-run-beat.sh
 devagent-named-next.sh
 devagent-named-start.sh
 devagent-named-notes.sh
@@ -1450,6 +1478,8 @@ devagent-parallel-acceptance.sh
 devagent-manual-budget.sh
 watch-lane-dm.sh
 devagent-notes-list.sh
+devagent-notes-private.sh
+devagent-one-copy.sh
 devagent-en-decision.sh
 devagent-merge-now.sh
 devagent-dm-routes.sh
