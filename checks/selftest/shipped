@@ -524,6 +524,7 @@ plan-lane-reason.sh
 plan-mode-read.sh
 plan-ready.sh
 plan-row-order.sh
+plan-strength-text.sh
 plan-struck-row.sh
 plan-warnings-auto.sh
 plan-warnings.sh
@@ -728,6 +729,9 @@ test-edit-renamed.sh
 test-edit-shared-top.sh
 test-gate-off.sh
 test-selector-lock.sh
+test-strength-text.sh
+testability-check-text.sh
+testability-text.sh
 testenv-harness-hash.sh
 testenv-heavy.sh
 testenv-never-writes-compose.sh
@@ -748,11 +752,13 @@ tw-amend-rows-only.sh
 tw-answers-settles.sh
 tw-decisions-index.sh
 tw-exception-rows.sh
+tw-faulted-every-row.sh
 tw-hand-blank-alone.sh
 tw-hand-named-only.sh
 tw-hand-spec-publish.sh
 tw-known-filter.sh
 tw-note.sh
+tw-skeleton-testability.sh
 tw-slash-words.sh
 unchanged-answer-and-mechanism.sh
 upgrade.sh

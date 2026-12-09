@@ -14,7 +14,7 @@ transition for a journey, each case's name carrying its row's id (ViD results fo
 - A rule row's test reports the places it covered, one output line `covers: <row id> <number>`, for the test manager.
 - Every fixture file opens with a one-line `Provenance:` header; one the record says must not change is never changed.
 - A case that needs something the environment lacks, the product above all before it exists, errors with a message
-  beginning `setup:`, as do your helpers when what they need is missing; only the row's own promise missing fails on its assertion, whatever the skill says of a 404 on the way to it. docs/RESULTS-FORMAT.md is the format.
+  beginning `setup:`, as do your helpers when what they need is missing; only the row's own promise missing fails on its assertion, whatever the skill says of a 404 on the way to it. With the product running, an outcome a fail-if of the row names (a refusal, a status, an absence) is the row's promise, never a door on the way: it is asserted, and fails on its assertion, never `setup:`; a check that a prerequisite is there is set-up, never the row's evidence; the run without the product (the skeleton's, step 7 of `../test-manager/setup.md`) is apart: there a case that reaches for the product still errors `setup:`. docs/RESULTS-FORMAT.md is the format.
 - What you invent is a question, never a decision (the door table in `../test-manager/SKILL.md`). Where the spec gives no number, your
   value is a test value, named as one in the test argument and asked as a question.
 - A test makes its state through the paths production uses, or, where none yet exists, the door table's set-up door, never by a set flag. Apart from a measuring tool, it never reads source as text.

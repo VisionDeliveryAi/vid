@@ -290,6 +290,16 @@ Fill every template; no placeholder survives. Specifics that matter:
   repository another system shares interfaces through? A yes is
   `/vid:vid-ecosystem join`, run after the spec commit, which writes the
   `vid-ecosystem` block through its door; init writes no block itself.
+
+  The architecture step also writes `## What the tests need`, from the
+  template's five openers (`Starting state:`, `Observed at:`, `Faults
+  planted in:`, `Time and outside services:`, and one `Test-only door:`
+  line per door), for the modules and the external boundaries it has
+  just written, in the project's own words and by the rules of the
+  template's comment above the section; a gap the design cannot yet
+  close is said in words, and is read by the strength lens's design
+  question. The same step in every mode: develop and both GitHub modes
+  run the same init.
 - **CLAUDE.md** — from `templates/CLAUDE.project.md`: 3-line project summary,
   placement prose ("new X goes in Y") plus a `vid-placement` block that
   matches the scaffold exactly.

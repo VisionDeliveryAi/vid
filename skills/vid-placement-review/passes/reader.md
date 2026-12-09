@@ -29,9 +29,9 @@ A step is a piece of work one team builds and shows done by its tests. `builds-o
 
 A rule checked over a list of places, and a list of allowed states, pass while a place or a state is not built yet: they break rule 1 only in a step that builds none of the places, and never rule 2.
 
-**A finding needs all four:** a quote (the exact words of the test, the requirement or the architecture that show it, and where they are), the rule, the harm (what could not be built, shown or accepted there, or who waits), and a better place (a step of the plan, a new link between two steps, or no step) that breaks none of the rules itself. Without all four it is no finding.
+**A finding needs all four:** a quote (the exact words of the test, the requirement or the architecture that show it, and where they are), the rule, the harm (what could not be built, shown or accepted there, or who waits), and a better place (a step of the plan, a new link between two steps, or no step; or a split, the test's parts (its fail-if's numbered parts, or its arms), each with the step that can show it) that breaks none of the rules itself. A split is one finding; its `better:` reads `split: <part> -> <step>; <part> -> <step>`. Without all four it is no finding.
 
-No finding: wording; a test you would write differently; a place that is as good as another; tests that could stand together but are built, shown and accepted where they are; a step you would name, size or order otherwise; what the requirements leave open. **None is a good answer.** At most 15, the worst first. One cause in many tests is one finding naming them all; one that rests on several rules names each, `rule 2 and 4`.
+No finding: wording; a test you would write differently; a place that is as good as another; tests that could stand together but are built, shown and accepted where they are; a step you would name, size or order otherwise; what the requirements leave open. **None is a good answer.** The worst first. One cause in many tests is one finding naming them all; one that rests on several rules names each, `rule 2 and 4`.
 
 ## Return format
 

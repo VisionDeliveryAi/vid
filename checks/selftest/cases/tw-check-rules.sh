@@ -83,7 +83,7 @@ grep -qxF "> - **D-008** $D8 | why: product text | enforced: convention" "$F" ||
 grep -qxF "> - **D-013** REQ-006 the row is counted by (ViD's records), as \`(ViD's records)\` runs it | why: cost | enforced: convention" "$F" || fail 'a path into checks/ is not rewritten'
 grep -qF "the product's src/checks/cap.py runs the health checks/alarms. | why" "$F" || fail "a product's own path or plain words are rewritten"
 ck "$F"; [ "$RC" = 0 ] || fail "S04's ticket, ROW-002 in Rows among them, is refused"
-grep -q '^- ROW-002' "$F" && ! sed -n '/^## Faulted rows$/,/^## /p' "$F" | grep -q 'ROW-002' || fail 'ROW-002 is not in Rows alone'
+grep -q '^- ROW-002' "$F" && sed -n '/^## Faulted rows$/,/^## /p' "$F" | grep -q '^- ROW-002: ' || fail 'ROW-002 is not in Rows and among the faulted rows'
 # planted, each refused by line and word
 pl() { awk -v s="## $1" -v l="$2" '{ print } $0 == s { getline; print; print l }' "$F" > "$T/p.md"; cp "${F%.md}.meta" "$T/p.meta"; }
 sed 's/^\(> ROW-002 | .*\) | origin: REQ-006$/\1 | owed: prerequisite — the harness holds none | origin: REQ-006/' "$F" > "$T/p.md"; refused 'a prerequisite note — ROW-002'

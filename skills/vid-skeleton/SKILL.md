@@ -138,7 +138,12 @@ to surrounding code; this is what prevents stack invention.
     verify the session), the engine door for browser-class rows, the
     fixture builders through public paths (the fixture law), its
     docstrings — this public surface is what every test-author pass
-    receives, so it says what it does.
+    receives, so it says what it does. The harness also builds every
+    test-only door ARCHITECTURE.md's `## What the tests need` names (a
+    door added later is built, through the harness route, by the step
+    that holds its control row), each on by the test configuration
+    alone, and offers each in the harness client's public surface, its
+    docstring naming the section's line it serves.
   - **the measure module** `tests/invariants/measure.<ext>` — the ONE
     driver the surface instrument, the rendered extractor and the
     fidelity graders call; the contract is seed/extractors/README.md

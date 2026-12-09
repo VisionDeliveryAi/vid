@@ -368,11 +368,13 @@ rowsec() {
 # lists: $T/reg and $T/flt — the regression rows (accepted or by ruling, of the golden path, a journey, a protection row
 # with fault-proven, a shell or reachability row, a rule row (v0.26.10.26.4 R5), a row of a bug finding, a reached row; never a known limit, a
 # deploy-owed row or the ticket's own) and the faulted rows (the ticket's rows not deploy-owed: every protection row with
-# its disable: note, a journey's lowest transition, every other row whose number is a multiple of ten, a service row (FB-4 A2) apart); a reached-rows
-# ticket's rows are regression rows, faulted only when retested (T4)
+# its disable: note, a journey's lowest transition, every other row, a service row (FB-4 A2) apart); in GitHub auto a ticket so
+# lists every row but its deploy-owed, seam and service rows, a row that could not run on the deployed test site and a journey's
+# other transitions, and each needs its fault at the head, red or not; in GitHub manual, of the other rows, only one whose number
+# is a multiple of ten is listed; a reached-rows ticket's rows are regression rows, faulted only when retested (T4)
 lists() {
-  G=$(awk -F'\t' '$6 == "skeleton" { print $5; exit }' "$T/steps")
-  awk -F'\t' -v IDS="$T/ids" -v ST="$T/st" -v G=" $G " -v RC=" $REACH " -v RG="$T/reg" -v FL="$T/flt" -v K="$K" -v CW="${WHY:-}" '
+  G=$(awk -F'\t' '$6 == "skeleton" { print $5; exit }' "$T/steps")   # GM M8: GitHub manual decides on the team's own results; MN keeps its faulted rows as before
+  awk -F'\t' -v IDS="$T/ids" -v ST="$T/st" -v G=" $G " -v RC=" $REACH " -v RG="$T/reg" -v FL="$T/flt" -v K="$K" -v CW="${WHY:-}" -v MN="$(! manual || echo 1)" '
     BEGIN { while ((getline l < IDS) > 0) W[l] = 1; while ((getline l < ST) > 0) { split(l, a, "\t"); if (a[1] == "rs") { S[a[2]] = a[3]; F[a[2]] = a[4] } } }
     function has(m, x) { return index(" " m " ", " " x " ") }
     $2 == "tr" { k = $1; sub(/.*-T/, "", k); if (!($3 in lo) || k + 0 < lo[$3]) { lo[$3] = k + 0; ft[$3] = $1 } next }
@@ -381,7 +383,7 @@ lists() {
         if ((r in W) && K != "reached") { if (ow || index("; " CW, "; " r ": could not run there: ")) continue; k = r; sub(/^[A-Z]+-/, "", k)
           if (has(m, "protection")) { print "- " r ": make this row'"'"'s fail-if true, and nothing else; its disable: note, quoted:" > FL; d = dis[r]; sub(/[ \t]+$/, "", d); print "> " (d == "" ? "disable: none" : d) > FL }
           else if (has(m, "journey")) print "- " ft[r] " (of the journey " r "): make this transition'"'"'s fail-if true, and nothing else" > FL
-          else if (k % 10 == 0 && !has(m, "service")) print "- " r ": make this row'"'"'s fail-if true, and nothing else" > FL; continue }
+          else if ((MN == "" || k % 10 == 0) && !has(m, "service")) print "- " r ": make this row'"'"'s fail-if true, and nothing else" > FL; continue }
         if ((S[r] == "accepted" || S[r] == "accepted-by-ruling") && !ow && cl[r] != "limit" && (has(G, r) || has(m, "journey") || (has(m, "protection") && F[r] == "fp") || has(m, "shell") || has(m, "reachability") || has(m, "rule") || bug[r] || has(RC, r))) print "- " r > RG } }' "$T/rows"   # v0.26.10.26.4 (R5): an accepted rule row, kept armed
   touch "$T/reg" "$T/flt"; }
 q_() { if [ -s "$1" ]; then q "$1"; else echo none; fi; }
@@ -393,8 +395,11 @@ decsec() { [ -s "$T/decs" ] || [ -s "$T/decx" ] || { echo none; return 0; }; [ !
 laws() { git cat-file -e "$AT:CLAUDE.md" 2>/dev/null || { echo 'none: the project has no CLAUDE.md'; return 0; }
   git show "$AT:CLAUDE.md" | awk '/^## / { on = ($0 ~ /^## (Import law|Design law)/); sk = 0 } on && /^```vid-placement/ { sk = 1; next } sk && /^```/ { sk = 0; next } on && !sk' > "$T/law"
   if [ -s "$T/law" ]; then q "$T/law"; else echo 'none: no section of CLAUDE.md binds the product'; fi; }
+# stack: the stack and the hosting quoted; then, in both modes, only when ARCHITECTURE.md holds ## What the tests need, a lead line and that section's lines quoted (with none, nothing more: the ticket and its qhash as before)
 stack() { printf 'The stack, decided at init:\n\n'; { git show "$AT:BASELINE.md" 2>/dev/null || true; } | awk '/^## Stack[ \t]*$/ { on = 1; next } on && /^## / { exit } on' > "$T/sk"; q_ "$T/sk"
-  printf '\nThe hosting, decided at init:\n\n'; sed -n '/^```vid-hosting[[:space:]]*$/,/^```[[:space:]]*$/p' "$T/arch" | grep -v '^```' > "$T/ho" || true; q_ "$T/ho"; }
+  printf '\nThe hosting, decided at init:\n\n'; sed -n '/^```vid-hosting[[:space:]]*$/,/^```[[:space:]]*$/p' "$T/arch" | grep -v '^```' > "$T/ho" || true; q_ "$T/ho"
+  awk '/^## What the tests need[[:blank:]]*$/ { on = f = 1; next } on && /^## / { exit } on { print } END { exit !f }' "$T/arch" > "$T/tn" || return 0
+  printf '\nWhat the tests need from the design, decided at init. This ticket builds every test-only door it names, each off on production:\n\n'; q_ "$T/tn"; }
 # GM-4 F16: no engines line recorded is the writer's refusal, wherever a ticket is written (write, and due's writings at a commit)
 noeng() { ref "no engines line in .vid/tw/handed: the skeleton's head report declares them first, or the owner names them with the engines move (vid-accept-step's, through results.sh declare)"; }
 # PB-5: cu, `yes` for a fix ticket of rows that could not run there (a fix line holds such rows alone)

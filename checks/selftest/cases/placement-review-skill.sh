@@ -29,7 +29,8 @@ for p in 'The step builds what the test checks' 'Everything the test needs to be
 [ "$(grep -cE '^[1-8]\. \*\*' "$R")" = 8 ] || fail "the reader's brief does not hold eight rules"
 for f in "$R" "$F"; do grep -q '^receives: ' "$f" && grep -q '^must not receive: ' "$f" && one "$f" | grep -qF 'Spawned as a SEPARATE AGENT' || fail "${f#"$S/"} lacks the pass header"; done
 grep -qF 'passes/reader.md' "$F" || fail 'the refuter is not sent to the one text of the rules'
-one "$R" | grep -qF 'None is a good answer' && one "$R" | grep -qF 'At most 15' && one "$R" | grep -qF 'A finding needs all four' || fail "the reader's brief lacks the owner's bar"
+one "$R" | grep -qF 'None is a good answer' && one "$R" | grep -qF 'A finding needs all four' || fail "the reader's brief lacks the owner's bar"
+! grep -qF 'At most' "$R" || fail "the reader's brief caps its findings"
 # the return forms are the ones `placements result` reads
 grep -qF 'placed right=<n> finding=<n> unjudged=<n>' "$R" && grep -q '^ *finding <n> | ' "$R" && grep -q '^ *refuted <n> | ' "$F" && grep -q '^ *partly <n> | better: ' "$F" || fail 'a return form is not the script'"'"'s'
 # a refused first reader: step 3 again for its part

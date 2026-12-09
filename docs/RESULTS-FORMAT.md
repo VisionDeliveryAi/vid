@@ -92,7 +92,11 @@ A runner's own class name before that line, one word ending `Error:`, `Exception
 | `<skipped>` | was skipped |
 
 A case that needs something the test environment does not have errors with a message beginning `setup:`, and so does one that
-stops at a missing door, a set-up or an earlier step before its row's own promise. It is not a
+stops at a missing door, a set-up or an earlier step before its row's own promise. With the product running, an outcome a
+fail-if of the row names (a rejection, a status, an absence) is the row's promise, never a door on the way: it is asserted, and
+fails on its assertion, never `setup:`; a check that a prerequisite is there is set-up, never the row's evidence; the run
+without the product (the skeleton's, before any product code exists) is apart: there a case that reaches for the product still
+errors `setup:`. Such a `setup:` case is not a
 failure of its row's promise, and it never counts as a red. A case that runs past the team's case limit is stopped and
 reported failed by its name, and the run goes on.
 
@@ -124,7 +128,10 @@ each engine, the `setup:` errors of the pull request's head reports, each head's
 TA commits the tests alone, before any product code; that is the tests-first commit, and TM names it as the `commit:`
 of its T2 report. A row's red is at least one case matching the row that failed on its assertion, with no matching case
 errored. An error, a failure whose message begins `setup:`, a skipped case, a passing case and a row with no case are
-none of them a red. A row with no red needs its fault proven at the head instead, deploy-owed rows apart.
+none of them a red. A row with no red needs its fault proven at the head instead, deploy-owed rows apart. In GitHub auto a
+ticket lists under Faulted rows every row but its deploy-owed, seam and service rows, a row that could not run on the deployed
+test site and a journey's other transitions (a journey is listed by its lowest transition), and each needs its fault at the
+head, red or not.
 
 ### Faults (T4)
 

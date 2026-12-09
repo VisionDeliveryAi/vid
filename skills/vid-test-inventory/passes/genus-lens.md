@@ -107,3 +107,14 @@ or not at all. A shape that fires nothing across two runs is dropped
 23. Realistic datasets and fixture generators derive from sources
     independent of the product's own tables. (A corpus drawn from a
     component's own table cannot exercise that component's failure.)
+24. Values that are equal or just touch (two ranges sharing an end, two
+    periods meeting at one moment, two equal scores) are kept apart,
+    joined or refused as the PRD says, at the touching point itself.
+25. Where items rank equal, the order shown is the one the PRD states,
+    and the same on every view of the same data.
+26. Every computed amount has a stated rounding, a tie included, and a
+    stated result past its largest value.
+27. An action, a job or an import run again on the same input leaves
+    what one run leaves, or is refused as done already.
+28. Two changes to the same record at the same time: neither is lost
+    without the person who made it being told.

@@ -122,10 +122,25 @@ good: <the strong form, one line>
 ### Setup
 
 You own your step's setup, built through the shared harness contract:
-fresh data builders, one clock, readiness waits, never fixed sleeps. A
-setup failure is reported as setup, never as the row failing. A change
-to the shared harness goes through the existing harness route
-(`class=harness`).
+fresh data builders, one test clock, readiness waits, never fixed sleeps.
+One test clock drives dates, timers, queued delays and expiry alike; a
+test that waits on time uses it or names its real-time bound in its test
+argument; a clock that moves dates but not timers counts as two clocks. A
+setup failure is reported as setup, never as the row failing. With the
+product running, an outcome a fail-if of the row names (a refusal, a
+status, an absence) is the row's promise, never a door on the way: the
+test asserts it and fails on that assertion, never `setup:`; a check
+that a prerequisite is there is set-up, never the row's evidence; the
+run without the product (the skeleton's, before any product code
+exists) is apart: there a test that reaches for the product still
+reports setup. A change to the shared harness goes through the existing
+harness route (`class=harness`). A test moves its time and puts fakes in
+the place of outside services only through the doors its harness
+contract offers (in a project whose ARCHITECTURE.md has `## What the
+tests need`, the doors that section names); a test that needs a control
+the harness does not offer asks for it, by the route its role already
+has (a request to the test manager, or a question), and never builds a
+door into the product itself. Starting state stays the fixture law's.
 
 ### Small test files (v0.9.8.1 R18)
 

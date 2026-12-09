@@ -12,9 +12,9 @@ Independence is a mechanism here, not a property.
 <!-- Moved verbatim from vid-test-inventory SKILL.md §3 — v0.9.1 spec 3.1;
      the harm-wording paragraph moved on to vid-create-prd (3.5a). -->
 
-mode: whole | delta
+mode: whole | delta | plan
 batch: rows <REQ domain> × <axis> | table
-receives: the derived table — in a rows batch, that batch's rows verbatim with the effective items they derive from; in the table pass, the whole table (rows, rules, hostility rows, checklist lines) — the effective PRD; BASELINE.md's test environment and ARCHITECTURE.md's seam rows (the stand-in question); in the table pass, the open entries `sh checks/prd.sh --arms` lists (in mode delta, those for the delta's own rows); the two-question brief. Mode delta (append mode): the delta's rows and the rows sharing a subject with them, in place of the whole table; a later round: the rows the last round's repairs and every later write changed, in place of the whole table.
+receives: the derived table — in a rows batch, that batch's rows verbatim with the effective items they derive from; in the table pass, the whole table (rows, rules, hostility rows, checklist lines) — the effective PRD; BASELINE.md's test environment, ARCHITECTURE.md's seam rows (the stand-in question) and its `## What the tests need` (the design question); in the table pass, the open entries `sh checks/prd.sh --arms` lists (in mode delta, those for the delta's own rows); the two-question brief. Mode delta (append mode): the delta's rows and the rows sharing a subject with them, in place of the whole table; a later round: the rows the last round's repairs and every later write changed, in place of the whole table. Mode plan: a rows batch alone, each row, rule, hostility row and checklist line with its step from the plan block, or the plan's reason it has none.
 must not receive: the build or tuning context (which is also why it — and never the calling session — proposes golden queries); the calling session's reasoning; any previous verdict.
 
 The strength pass (0.26.10.29.4, phase 3 R1): one more fresh-context
@@ -29,11 +29,72 @@ coverage question:
 **Per row, in batches.** The per-row question runs in batches by REQ
 domain and axis, one fresh reader per batch, as §6 batches its
 test-author passes, so each reader holds its whole batch. For every row, rule, hostility row
-and checklist line of your batch, ask: *what believable wrong product
-would still pass this?* Report only the rows where one exists, each
-with the wrong product and the smallest row or observation that would
-catch it. A row that already fails every believable wrong product draws
-no finding.
+and checklist line of your batch, in every mode, ask six closed
+questions first, in this order; a "no" is a finding, its evidence the
+wrong product it lets pass:
+
+1. **A closed population.** A row that says any, each, every or all
+   names where its cases come from: a list in the spec, a census, a
+   fixture with its provenance, or a generator with its range. A row
+   with a threshold, a limit or a deadline names the value at it and one
+   step either side, itself or with its control sibling.
+2. **Which refusal.** A row that refuses says which refusal: refused as
+   what, for which reason.
+3. **The effect observed.** A row says where its effect is observed,
+   after the work completes, and not only in the product's own record
+   of it.
+4. **A control.** A row that guards or forbids has its control sibling
+   (vid-test-inventory §4.4).
+5. **Time.** A row with a time word names the test clock or a real-time
+   bound.
+6. **The item as it reads now.** The row says what the promise, arm or
+   surface it carries now says in its effective item, after every
+   `AMENDED` line: a row that keeps words an amendment replaced, or
+   lacks a path the amendment added to the part it carries, is a
+   finding. A row narrower than its whole item because it carries one
+   part of it, as derivation intends (vid-test-inventory §1: one row
+   per promise of a compound item, one per surface of a cross-cutting
+   one), is no finding.
+7. **What the design gives it.** After the six, where ARCHITECTURE.md
+   has `## What the tests need`, for every row, rule and hostility row
+   of your batch (a checklist line apart), in every mode: each of its
+   four needs is met by a line of that section. Its starting state put in place, without
+   the behaviour it tests, through the paths production uses, the clock
+   and the fakes (`Starting state:`); its effect observed where the
+   section says (`Observed at:`); its fault plantable in a module of the
+   module table (`Faults planted in:`); the time it waits on and the
+   outside services it reaches moved and answered through the section's
+   clock and fakes (`Time and outside services:`, each through a
+   `Test-only door:` line). A need no line meets is a finding, whatever
+   the six found: its evidence opens `design:` (not a wrong product),
+   names the need and what the section lacks, and says what the fault
+   run would return without it, an inconclusive
+   fault or a `setup:` error with the product running. **A row whose
+   fault cannot be planted, on the host's side:** a row whose behaviour
+   lies in the host or platform, with no module carrying it, is no
+   finding when it is deploy-owed, since it is proved where it runs, by
+   a real run at its gate (vid-test-inventory, "Executor routing"); such
+   a row that is not deploy-owed is a finding whose evidence asks for
+   the split: the part a module carries stays a row, its fault planted
+   in that module, and the part the host carries becomes the deploy-owed
+   row. A row that neither a module nor a gate can show is a finding for
+   the owner: a known limit (`limit: A-NNN`), or the item reworded.
+   **On an outside service's far side** the same case is the table
+   pass's ("Rows the stand-in cannot test"), not this question's, except
+   in mode `plan`, which has no table pass: there this question asks it
+   too, by the same rule. Not this question's: whether the row says
+   where its effect is observed, which clock it uses or whether it has a
+   control (the six, on the row's own words), and, in mode `plan`, what
+   the row's step can show of it (the open question, with the step in
+   view, and the placement review). With no `## What the tests need` in
+   ARCHITECTURE.md this question is not asked, and the batch says
+   nothing of it. A row whose four needs are met draws no finding, and a
+   finding is never made up.
+
+Then ask: *what believable wrong product would still pass this?* Report
+only the rows where one exists, each with the wrong product and the
+smallest row or observation that would catch it. A row that passes all
+six and already fails every believable wrong product draws no finding.
 
 **Over the whole table, in one pass** (batch `table`, run beside the
 batches), four questions and two more:
@@ -44,6 +105,11 @@ batches), four questions and two more:
 - **Rows the stand-in cannot test.** A row whose dependency is a seam
   the tests replace, so it can never fail. Count every seam of the seam
   rows as replaced in the test ledger until a `difference` row says how.
+  Its repair is the executor routing's split (vid-test-inventory,
+  "Executor routing"): the part its module carries kept as a row, its
+  fault planted there, against the fake; the part beyond the service a
+  deploy-owed row or the seam row's own proof. A deploy-owed row or a
+  seam row is no finding here.
 - **Censuses that cannot reach.** A rule's census that would miss a new
   instance, for example one that lists literal names.
 - **Weakened arms.** For each open entry of `prd.sh --arms`: do the new
@@ -62,7 +128,17 @@ batches), four questions and two more:
   A ratified row is reported, never reworked; a re-cut places it by a
   `row:` line.
 
-**Your output is finding rows,** in the whole-set review's shape: each
+**Mode `plan`, at the planner's sitting** (skills/vid-plan/SKILL.md,
+"How strong the tests are"): the whole table's rows, rules, hostility
+rows and checklist lines, in the per-row batches alone; the table pass
+does not run. Each comes with its step from the plan block (the step's
+name, its `builds-on:` and its `modules:`) where it has one, and
+otherwise with the plan's reason it has none (a record, a later phase,
+a known limit; a checklist line, none). The six closed questions and
+the open question run as above; with the step in view, the open
+question also asks what the step can show of the row.
+
+**Your output is finding rows** (modes whole and delta), in the whole-set review's shape: each
 carries severity (`blocking` | `advisory`), a target (an inventory row
 as `INVENTORY.md:ROW-12`, a rule or checklist line by its id, an item;
 a disagreement or a repeat lists every row in it, comma-separated),
@@ -75,6 +151,19 @@ verdict, and a finding is never made up to fill a batch. It is the cheap
 core of the question "does this evidence distinguish the intended
 product from a plausible wrong one?" — asked pre-code, as briefing
 text; no variant generator, no blueprint, no second contract.
+A `design:` finding (the seventh question) targets the row; its triage
+is `fix_from_record` when the repair is the executor routing's split of
+a row not yet ratified, or a line added to an ARCHITECTURE.md init has
+not yet committed, and `needs_owner` otherwise; in mode `plan` it goes
+to the caller as that mode's findings do (below), the question named
+"What the design gives it", refusing nothing.
+
+**In mode `plan`, your output** is one line a finding: the row, the
+question (one of the six by its name, or the open one) and the wrong
+product it lets pass; with no finding, the line `none`. The caller
+writes them in the plan's prose under the heading "How strong the tests
+are", then a count: they are written as no pass, take no tier routing
+and refuse nothing. The finiteness mandate holds here too.
 
 **Harm wording is the create-prd chain's job, not this lens's** (v0.9.1
 3.5a moved the harm-wording tell to `vid-create-prd/passes/

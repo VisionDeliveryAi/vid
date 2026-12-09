@@ -64,6 +64,40 @@ Laws:
      a version the system consumes is the hub's verbatim copy, landed with
      its pin. The block is law: a change is a standalone law commit. -->
 
+<!-- What the tests need: written at init's architecture step, in the
+     project's own words, for the modules and the external boundaries
+     above. Each line opens with its fixed words: one line each for the
+     first four, one "Test-only door:" line per door. A test-only door is
+     a setting or an entry of the running product that tests use to
+     control it and that production must not offer; a test's own code (a
+     helper, a fixture builder, a fake, a measuring tool) is no door.
+     Every test-only door the tests use is listed here, and no other is
+     built into the product, DevAgent's temporary set-up door apart (its
+     test manager's, removed when the step that replaces it lands). The
+     skeleton builds every door listed when it is built; a door added
+     later is built by the step that holds its control row. Starting
+     state is never a design door: it is made through the paths
+     production uses (the fixture law), the test clock and the fakes; a
+     state none of them reaches is said in words, as a gap. The time and
+     outside services line says the product reads the time only through
+     the one test clock and reaches each outside service only through its
+     module, the one its provider seam row names; in tests the clock is
+     set and moved, and a fake or a member system's stand-in takes each
+     service's place and can answer as the service can fail, each through
+     a door listed below. No `|` line
+     in this section: the module table's readers (checks/imports.sh,
+     checks/decisions.sh, checks/brief.sh) read `|` lines as module rows.
+     NEVER a credential. A change is made in the same commit as the
+     change of design it follows, as for a module row. -->
+
+## What the tests need
+
+- Starting state: {{HOW_A_TEST_PUTS_EACH_KIND_OF_ROWS_STARTING_STATE_IN_PLACE_WITHOUT_THE_BEHAVIOUR_IT_TESTS_OR_THE_GAP_IN_WORDS}}
+- Observed at: {{WHERE_TESTS_READ_EACH_KIND_OF_EFFECT_THE_PUBLIC_SURFACE_OR_A_FAKES_RECORD_OR_A_MEASURING_TOOL}}
+- Faults planted in: {{THE_MODULES_ABOVE_THAT_CARRY_EVERY_PROMISE_AND_RULE_AND_WHAT_LIES_BEYOND_THEM_PROVED_WHERE_IT_RUNS}}
+- Time and outside services: {{THE_ONE_TEST_CLOCK_AND_EACH_OUTSIDE_SERVICES_MODULE_AND_ITS_FAKE_OR_STAND_IN_AND_HOW_IT_CAN_FAIL}}
+- Test-only door: {{ONE_LINE_PER_DOOR_ITS_NAME_WHAT_IT_CONTROLS_AND_HOW_THE_DEPLOYED_PRODUCT_IS_KEPT_FROM_OFFERING_IT}}
+
 ## Where it runs
 
 <!-- v0.26.10.8 (R4): the owner's answers at init (vid-staging-setup Part 1),

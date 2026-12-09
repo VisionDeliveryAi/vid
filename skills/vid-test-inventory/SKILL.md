@@ -342,6 +342,7 @@ categories where more is worse.
 | volume | list surfaces (every surface whose marker or route renders a collection) | the PRD's stated volume (a corpus, scale, or `data_entity` item naming a size) | one operability-at-volume row per list surface, materialised as a many-record fixture built through public paths |
 | dependency failure | provider seams (ARCHITECTURE.md's external boundaries) | Tier-0 operations that touch that seam | one hostility row per pair (§4.3, the dependency-failure shape) |
 | divergences | every knob the harness substitutes — provider fakes, engine stand-ins, thresholds, toggles | the harness's own configuration, at materialisation | one `difference` row per fake: every fake is a divergence by construction, derived, never waited for |
+| test-only doors | each `Test-only door:` line of ARCHITECTURE.md's "What the tests need" | production, at deploy gate 3 | one ROW per door, deploy-owed: born `owed: paid by /vid deploy gate 3 — the door used on production as the tests use it, and what it controls left as it was`, judged by what the door controls, never by an address or an answer; derived from the PRD's security floor (the effective item whose `covers:` names DIM-nfr-security, the lowest id when several do; with none, the sitting asks the owner which item, `needs_owner`); with its control sibling (§4.4): the same use in the test environment changes what it controls. At every sitting of this skill (init, re-derivation, append), a `Test-only door:` line that no row names derives its row and its control; a line added during a sitting (a strength-lens repair, the owner's ruling) derives both in the same write, read by the next round as changes; a planner sitting derives none |
 | operational guards | configuration fields the product collects, validates, and stores | reader sites other than validation and display | the collected-fields dead-path census instance (§4.1) — an empty right side is the finding |
 | cross-cutting | items marked `cross-cutting:` | the surfaces named | one row per surface |
 | Tier-0 | Tier-0 items and rule rows | the hostility shapes | one sibling per Tier-0 rule or invariant, and for a Tier-0 demand item one per fail-if arm and, per arm, one per way in (§4.3); each with its control sibling (§4.4) |
@@ -449,13 +450,18 @@ each reader holds its batch whole; one table pass runs beside the batches
 with the four table questions, the weakened-arm question and the role
 question (§1, "The actor"). Each gets
 what the brief's `receives:` lists, as files: BASELINE.md's test
-environment, ARCHITECTURE.md's seam rows, and, for the table pass, the
+environment, ARCHITECTURE.md's seam rows and its `## What the tests need`,
+and, for the table pass, the
 open entries `sh "${CLAUDE_PLUGIN_ROOT}/checks/prd.sh" --arms` lists (in
 append mode, those for the delta's own rows), run on its own,
 never piped. All of a round's readers start together (vid-create-prd,
 "While a pass runs"). The pass is `mode: whole` in init and re-derivation
 modes; in append mode it is `mode: delta`, and its round 1 reads the
 delta's rows and the rows sharing a subject with them.
+The planner runs it once more at each of its sittings in `mode: plan`
+(skills/vid-plan/SKILL.md, "How strong the tests are"): every row in the
+per-row batches alone, each with its step or the plan's reason it has
+none, no table pass, its findings in the plan's prose.
 Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
 
 **Its rounds.** They follow vid-create-prd, "Reviews converge": round 1
@@ -477,6 +483,15 @@ of the pair and keeps the ratified one untouched; the dropped row's
 provenance goes in the finding's evidence, never on the kept row's line,
 since editing that line would reset the row. A pair of two ratified rows
 is the owner's question, and retiring one is a law change by §5's rule.
+**A `design:` finding** (the lens's seventh question) is repaired by ViD
+only while the row is unratified (the split by the executor routing, its
+deploy-owed part a new row continuing the id sequence) or while
+ARCHITECTURE.md is init's uncommitted draft (the missing line added to
+`## What the tests need`; a `Test-only door:` line added derives its row
+and its control in the same write, by §1's `test-only doors` category),
+the next round reading what changed; otherwise it is the owner's question
+at the sitting, since a change to a committed design or a ratified row is
+the owner's.
 **The owner's questions:** a repair that would weaken or remove a ratified
 row; a contradiction only a product decision settles; a weakened arm,
 blocking, in the one owner question of §5's R29 rule, never closed as
@@ -1135,7 +1150,7 @@ Each brief names what the sub-session receives — and what it must not:
 | Pass | File | Receives | Must not receive |
 |---|---|---|---|
 | Genus lens (§2) | `passes/genus-lens.md` | the effective PRD; the derived rows as ids and obligations; the universal floor; the seed proposals; the one-question brief; a later round additionally the accepted candidate list so far | the other lenses' output (blind to them); the rejected candidates; the verdicts; this session's reasoning; any previous verdict |
-| Counterexample lens, the strength pass (§3, §6's round) | `passes/counterexample-lens.md` | a row batch's rows verbatim with the items they derive from, or (the table pass) the whole derived table — in mode delta the delta's rows and the rows sharing a subject with them, a later round the rows that changed; the effective PRD; BASELINE.md's test environment; ARCHITECTURE.md's seam rows; the table pass, the open entries of `prd.sh --arms`; the two-question brief | the build or tuning context — which is also why it, and never this session, proposes golden queries; this session's reasoning; any previous verdict |
+| Counterexample lens, the strength pass (§3, §6's round) | `passes/counterexample-lens.md` | a row batch's rows verbatim with the items they derive from, or (the table pass) the whole derived table — in mode delta the delta's rows and the rows sharing a subject with them, a later round the rows that changed; the effective PRD; BASELINE.md's test environment; ARCHITECTURE.md's seam rows and its `## What the tests need`; the table pass, the open entries of `prd.sh --arms`; the two-question brief | the build or tuning context — which is also why it, and never this session, proposes golden queries; this session's reasoning; any previous verdict |
 | Delta coherence review (§5) | `skills/vid-create-prd/passes/whole-set-review.md` in `mode: delta` | the effective PRD; the sitting's append verbatim; the seed; the contract; the open entries `sh checks/prd.sh --arms` lists for the append's own rows (0.26.10.29.4, phase 3 R4) | this session's reasoning; any previous verdict |
 | Test author — behavior, journeys, shell/reachability batches (§6; v0.9.2 3.1, 3.5) | `passes/test-author.md` | the batch's rows verbatim (for journeys the `transitions:` list); the effective items they derive from; the harness client contract (its public surface, the actor kinds, the fixture law, the Provenance rule); every existing file under tests/; the route table; the boundary rule | any application source, template, stylesheet or migration; the build session's plan, slice decomposition or reasoning; another batch's output; a previous author's verdict |
 | Test author, surface batch (§6; v0.9.2 3.4) | `passes/test-author.md` | the surface rows with their `pins:`; the effective items they derive from; the harness client contract; every existing file under tests/; the route table; the canvases and the manifest; the shell rows' markers; the measure module's contract; the boundary rule | any application source, template, stylesheet or migration; the build session's plan or reasoning; another batch's output; a previous author's verdict |

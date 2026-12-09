@@ -69,6 +69,7 @@ After the head run of a step ticket or the skeleton (v0.26.10.24.4 R3, R7), each
 |---|---|---|---|
 | Measuring tool | Reads what no page can show, such as a scan of the store | A decision in the spec, cited by the test argument | Stays, in the tests |
 | Set-up door | Puts in place, or reads back, under the test switch alone, what no public path can yet | You, on the test author's request; a `stand-in:` line in the record, which alone names the row or step that replaces it | Never on in production; removed when that step lands |
+| Design door | A test-only door ARCHITECTURE.md's "What the tests need" names: the test clock's control, the setting that puts a fake in a service's place | The spec: that section, quoted in the skeleton ticket | Built by the skeleton ticket, or, for a door added later, by the step that holds its control row; under the test switch alone; never offered on production, which its deploy-owed row proves |
 | Proposed production interface | Anything reachable in production that no row or decision holds; a door of doubtful kind | The product's owner, by a question on the ticket, labelled blocked when a row waits on it | Not built until answered |
 
 ## Starting an agent

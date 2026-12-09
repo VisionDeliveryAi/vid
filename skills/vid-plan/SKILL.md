@@ -274,11 +274,14 @@ cards, and go through every row of the stage whose subject, marker or promise na
 each one that requires something to happen on a surface the card puts under "Out", or a later card builds, goes in
 the prose under the heading "Provable only at a later stage", one line each, "<row> — provable only at stage <n>: <its
 surface, and the card's words that put it there>", then a count per stage ("none" when none). A row that only requires
-something never to happen there stays, unlisted: it passes honestly now. A row whose surface no stage of the cut builds
+something never to happen there is listed too, its line adding "a never-row: it passes now only because the surface is
+not there". A row whose surface no stage of the cut builds
 is listed as "provable in no stage of the cut", counted on its own line. The rows stay where the cut puts them, in a
 step as now. Each is a question to the owner on the page: move it, by a re-cut through `/vid stage` (which decides the
-form; STAGES.md is ratified, so the plan is ratified again after it), or keep it where it is, its stage unable to
-close until that surface exists (the pull-forward rule). A protection row whose attack runs on a later surface than
+form; STAGES.md is ratified, so the plan is ratified again after it); keep it where it is, its stage unable to
+close until that surface exists (the pull-forward rule), but a kept never-row stays and passes as now, its stage's close
+is not bound to the surface; or split it by its parts, each to the stage that builds its surface, through `/vid stage`
+(a split is the owner's, and the plan is ratified again after it). A protection row whose attack runs on a later surface than
 what its `protects:` names carries one more question: is its `protects:` aimed at the wrong thing (a re-point is the
 owner's, by `/vid test-inventory`)? Write no `moved:` line for these.
 
@@ -322,8 +325,23 @@ fixed --words "<the owner's words>"` once it is), and ratify needs no new review
 **Where the tests go** (FB-4 A1), once `planner.sh check` is clean and in parallel with the row review: invoke the
 `vid-placement-review` skill with the folder `.vid/plan/placement/` (before the first ratification, no argument; after one, for a plan
 changed, `--since <the plan= of .vid/plan/ratified's newest line>`). Correct each finding you agree with (through `plan.sh change`),
+a split finding apart, which is the owner's (the vid-placement-review skill, step 5),
 check again, and its one second round; the page shows what still stands, and a first ratification is refused while the two
 readers have not read the placements. A finding refuses nothing: one you do not take up is left, its reason in the prose.
+
+**How strong the tests are**, last: once the row review's rounds and the placement review's rounds have closed and
+`planner.sh check` is clean, before the page, run the strength pass, skills/vid-test-inventory/passes/counterexample-lens.md,
+in `mode: plan`, one round, spawned the way vid-test-inventory §3, "How it is spawned", says: every row, rule, hostility row
+and checklist line of the inventory, in its per-row batches, each with its step from the plan block (its name, `builds-on:`
+and `modules:`) or the plan's reason it has none (a record, a later phase, a known limit; a checklist line, none). Save its
+return as every pass's is (`.vid/reviews/strength-<date>-<n>-r1-agent.md`, vid-create-prd's "Whole reports"). A change after
+that run and before `planner.sh ratify` runs it again on the rows it touches, and only those: the rows added, moved or
+reworded since that run, the rows whose effective item changed (an amendment or an answer), and the rows of a step whose
+builds-on or modules changed. Its findings refuse nothing: write each in the plan's prose under the heading "How strong the
+tests are", one line each (the row, the closed question or the open one, the wrong product), then a count. Each is the
+owner's to keep, or to have fixed through `/vid test-inventory` before the ratification (a fix strengthens a row by its
+rules; a ratified row is never weakened). Every sitting of this skill runs it, the first ratification and each one ratified
+again here; a ratification made by `/vid mode` runs no lens.
 
 ## The page
 

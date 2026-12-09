@@ -167,6 +167,11 @@ inherited its narrowness. So, per accepted finding, BEFORE scoping:
    control sibling, by vid-test-inventory §4.4's step: the allowed case
    shown working, so a fix that keeps the promise by doing nothing fails
    (0.26.10.29.3, R5).
+5. A correction that adds a `Test-only door:` line to ARCHITECTURE.md's
+   `## What the tests need` writes that door's row and its control by
+   vid-test-inventory's `test-only doors` category (§1, the
+   enumeration-join table), in the same draft (ticket mode) or the same
+   correction (develop).
 
 The re-grade below carries the same question as a standing line.
 

@@ -32,4 +32,7 @@ says so, and nothing is done. Say the counts and each finding that stands with i
 5. **One second round, the caller's.** The caller reads each finding that stands or stands in part, in `<dir>/result`, corrects the
    ones it agrees with and runs its own check again; then steps 1 to 4 once more over what the corrections changed, `write <dir> --again <args>` and
    `result <dir> --again <args>`. There is no third. What still stands is shown to the owner on the caller's page, with its better
-   place; a finding the planner does not take up is left, its reason in the plan's prose or in the change's why.
+   place; a finding the planner does not take up is left, its reason in the plan's prose or in the change's why. A split finding
+   (`better: split: …`) is never applied by the caller (a split changes INVENTORY.md, which `plan.sh change` does not): it is left,
+   its reason "a split is the owner's", and shown to the owner on the caller's page; chosen by the owner, the row is split through
+   `/vid test-inventory` within a stage or `/vid stage` across stages, and the plan is ratified again.
