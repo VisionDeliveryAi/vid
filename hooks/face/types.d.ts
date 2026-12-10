@@ -280,6 +280,9 @@ export type Desk = {
   hint: string
   // ViD's console: the DevAgent chosen in its DevAgents tab, by name; none kept: the first with a console
   da?: string
+  // ViD's console: each record page's start in its Findings and summaries tab, the first part drawn, by the page's key; none kept (a
+  // store saved before it): 0, the page's first part
+  parts?: Record<string, number>
 }
 
 // BL-B5: ViD's console in GitHub auto, the file checks/next-page.sh console writes (.vid/face/console.json): the DevAgent console's file,

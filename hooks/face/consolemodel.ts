@@ -120,7 +120,7 @@ export function parseConsole(text: string): { value: Console | null; problem: st
 
 export const blankDesk = (): Desk => ({
   file: null, problem: '', opened: '', tab: '', open: '', from: '', finding: false, preset: 'mine', family: '', flag: 0, module: '', size: '', search: '', page: 0,
-  ticks: [], bulk: '', hours: 0, hoursOpen: false, hoursWrong: false, note: {}, decision: {}, who: {}, edits: {}, addOpen: false, said: {}, hint: '',
+  ticks: [], bulk: '', hours: 0, hoursOpen: false, hoursWrong: false, note: {}, decision: {}, who: {}, edits: {}, addOpen: false, said: {}, hint: '', parts: {},
 })
 
 // The tabs the console draws, in the design's order: no DevAgent tab in GitHub manual, Project only with the project right.

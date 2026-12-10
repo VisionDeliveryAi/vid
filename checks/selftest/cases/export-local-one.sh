@@ -2,7 +2,7 @@
 # Purpose: selftest case — with one repository in GitHub manual the export is kept in the project and saved with the records (FB-3 B2).
 # On the form fixture's toy (fixtures/form.sh) with `layout: one` and no `spec-repo:`: github.sh access is ready and lists no spec
 # repository, spec-setup has nothing to make, the writer's gate asks none, and spec-export logs `export <E1> from=<H> state=local`, E1 at
-# refs/vid/export. The same spec exported again from the same saved state is E1 again. E1 published, ticket S01 refused while the form is newer than the export, then posted at E1, the
+# refs/vid/export. The same spec exported again from the same saved state is E1 again. E1 published, ticket S01 posted at E1 though the form changed after the export (the export carries no form), the
 # spec changed, E2 exported (its parent E1), the records saved: the bundle holds refs/vid/export. The folder removed and restored in an empty
 # one: refs/vid/export and .vid/spec.git's main are E2, E1 resolves and is its ancestor, and the ticket at E1 passes its check; the
 # next export changes nothing, the publish goes out, and a third export's parent is E2, its publish changing PRD.md and the stamp alone;
@@ -28,10 +28,10 @@ x spec-export; E1=$(last | cut -d' ' -f2); last | grep -qE "^export $E1 from=$(c
 cp -R "$T/toy" "$T/two"; ( cd "$T/two"; git update-ref -d $XR; rm -rf .vid/spec.git; grep -v '^export ' .vid/tw/log > "$T/lg" || :; cat "$T/lg" > .vid/tw/log; sleep 1; sh "$GS" spec-export ) > "$T/out" 2>&1 || fail 'the export in the copy failed'
 [ "$(git -C "$T/two" rev-parse $XR)" = "$E1" ] || fail 'the same spec exported again is another commit'
 x spec-publish --words 'Yes, publish the spec'; fm_prep S01 || { cp "$T/post" "$T/out"; fail 'S01 could not be written'; }
-# the form changed with no export since: the ticket is refused by ViD's newest export, never by a spec repository; then put back
+# the form changed with no export since: the ticket is posted all the same (the export carries no form); then the form put back
 cp forms/issue.md "$T/form"; echo 'One more line.' >> forms/issue.md; g commit -qam 'the form changed'; RC=0; sh "$GS" tw-post --words 'Yes, publish S01' "$FM_F" > "$T/out" 2>&1 || RC=$?
-[ "$RC" = 1 ] && grep -q "the applied version ViD's newest export holds" "$T/out" || fail "a ticket older than the form was not refused by ViD's newest export ($RC)"
-cp "$T/form" forms/issue.md; g commit -qam 'the form put back'; x tw-post --words 'Yes, publish S01' "$FM_F"; N=$(awk '$1 == "published" { print $2 }' .vid/tw/log | tail -n 1); [ -n "$N" ] || fail 'S01 was not posted'
+[ "$RC" = 0 ] || fail "a ticket older than the form was refused ($RC)"; N=$(awk '$1 == "published" { print $2 }' .vid/tw/log | tail -n 1); [ -n "$N" ] || fail 'S01 was not posted'
+cp "$T/form" forms/issue.md; g commit -qam 'the form put back'
 grep -q "^- export: $E1\$" ".vid/tw/out/issue-$N.md" || fail 'the ticket does not rest on E1'
 echo 'A new line for the spec.' >> PRD.md; app 'the spec changed'; x spec-export; E2=$(last | cut -d' ' -f2); [ "$(git rev-parse "$E2^")" = "$E1" ] || fail "E2's parent is not E1"
 x state-save

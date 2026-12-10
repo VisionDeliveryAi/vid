@@ -54,8 +54,8 @@
 #                FB-3 B2: with layout: one in GitHub manual (xlocal) the export is kept in the project, at refs/vid/export of ViD's
 #                repository (state-save's bundle holds it), `state=local`, its dates the applied commit's, and no spec repository is made,
 #                read or pushed; elsewhere the ref follows each export, so a project that changes mode keeps one line of exports.
-#                GM-2 T1: in GitHub manual every path at the applied commit (.vid/tw/applied), with the issue form issue-form:
-#                names at HEAD, and its commit is main's tree with the export's own files replaced (those it puts there now,
+#                GM-2 T1: in GitHub manual every path at the applied commit (.vid/tw/applied), and no issue form (ViD alone
+#                reads it, at HEAD, in every mode), and its commit is main's tree with the export's own files replaced (those it puts there now,
 #                and those an earlier export put there, read from main's history), every other file kept; unchanged, and
 #                tw-post's freshness check, compare the export's own files alone.
 #   tw-sync      `sync main=<the code repository's main, git ls-remote> open=<TW's open tickets>` (each published one's
@@ -145,8 +145,13 @@
 #                post's seconds kept in .vid/tw/took (amend: its own and its share of the preparation; publish: the whole call)
 #                GM-4 K1 (J1): the one path of every ticket that goes out: publish (tw-publish), amend, withdraw, reopen (tw-reopen), fix
 #                and reached, each with the owner's words (--words, required in GitHub manual, kept on the log line); exit 3 held.
+#                record <n> <step> --words "<w>" (GitHub manual alone): a ticket the owner posted by hand recorded (tw-record), nothing posted.
 #   tw-publish <step>  (GM-4 K1) the admission (plan.sh start), the publish's warnings, the write, its check and the post, with no lock or
 #                save of its own: tw-hand publish and round.sh next wrap it. tw-reopen <n> (E6) a closed ticket reopened, one comment.
+#   tw-record <n> <step> --words "<w>"  tw-hand record's act: the writing ViD would post for the step now (the step's ticket, or a
+#                follow-up when it has one), #<n>'s body read once and its test ids kept (.vid/tw/body/issue-<n>), and a `published <n> …
+#                taken-over=comments writing=… at=… words=…` line, as the take-stock logs a ticket taken over; nothing posted. No lock or save of
+#                its own. Exit 1 refused; 3 held (the admission's lines printed); 4 the write refused, nothing written.
 #   tw-act amend|withdraw|tell|note <n> | new <write's arguments>  (GM-4 K1; FP-P3 R3: note) one act's steps (the write, a fix or reached ticket's
 #                warnings, the post), no lock or save of its own: tw-hand's acts and round.sh's owed lines run it; exit 4 the write refused.
 #                tw-post, tw-close and tw-tell, outside the round (VID_CALLER=round, GM-4 F2: the one caller mark), refuse while another
@@ -222,8 +227,8 @@
 #   sh checks/github.sh access
 #   sh checks/github.sh spec-setup [--make-only] | spec-export | spec-publish [#<pr>] [--words "<w>"] [<export commit>]
 #   sh checks/github.sh code-setup | state-setup | ticket-writing <n> <file> | tickets [<folder>] | ticket-decided <n> | spec-fetch
-#   sh checks/github.sh tw-sync | tw-post [--amend <n>] [--words "<the owner's words>"] [--title "<a title>"] <ticket> | tw-outside <n> | tw-close [--words "<w>"] [--cause "<line>"] <n> | tw-team-no <n> <id> <added|dropped> | tw-tell <n> | tw-handovers [<n>…] | tw-reopen [--words "<w>"] <n> | tw-publish <step> [--words "<w>"] [--title "<t>"] | tw-act <amend|withdraw|tell|note> <n> | tw-act new <write's arguments> [--words "<w>"] [--cause "<line>"]
-#   sh checks/github.sh tw-hand write <writer.sh write's arguments>|close <n>|tell <n>|publish <step> [--words "<w>"] [--title "<t>"]|amend <n> [<n>…] [--words "<w>"] [--cause "<line>"]|withdraw <n> [--words "<w>"] [--cause "<line>"]|reopen <n> [--words "<w>"]|fix <key> [--words "<w>"]|reached [--words "<w>"]
+#   sh checks/github.sh tw-sync | tw-post [--amend <n>] [--words "<the owner's words>"] [--title "<a title>"] <ticket> | tw-outside <n> | tw-close [--words "<w>"] [--cause "<line>"] <n> | tw-team-no <n> <id> <added|dropped> | tw-tell <n> | tw-handovers [<n>…] | tw-reopen [--words "<w>"] <n> | tw-publish <step> [--words "<w>"] [--title "<t>"] | tw-act <amend|withdraw|tell|note> <n> | tw-act new <write's arguments> [--words "<w>"] [--cause "<line>"] | tw-record <n> <step> --words "<w>"
+#   sh checks/github.sh tw-hand write <writer.sh write's arguments>|close <n>|tell <n>|publish <step> [--words "<w>"] [--title "<t>"]|amend <n> [<n>…] [--words "<w>"] [--cause "<line>"]|withdraw <n> [--words "<w>"] [--cause "<line>"]|reopen <n> [--words "<w>"]|fix <key> [--words "<w>"]|reached [--words "<w>"]|record <n> <step> --words "<w>"
 #   sh checks/github.sh decide-blocked <issue> <pr> | decide-post <pr> <file> | pr-body <pr> | results-fetch | own-refs | pr-files <pr> [<path>] | closing-prs <issue>… | round-read [--bodies]
 #   sh checks/github.sh record-read <a blob link at a commit, or a pull request link>
 #   sh checks/github.sh rules-read [<path>…]
@@ -580,8 +585,29 @@ prrules() { [ -f .vid/tw/post-rules ] || return 0; tr -d '\r' < .vid/tw/post-rul
 # with no form, ViD's own
 prfill() { rm -rf "$W/pf"; mkdir "$W/pf" && printf '%s\n' "$2" > "$W/pf.t" && sh "$HERE/post-rules.sh" fill "$1" "$W/pf.t" "$3" "$W/pf" || gref "the form for $1 could not be filled — nothing posted"; PFT=$(sed -n 1p "$W/pf/title"); }
 # prtrail <post> <issue>: each trailer rule's line of the post, {issue} that issue's number (post-rules.sh trailer), each checked against
-# its team's line first: a difference refuses, nothing more posted or committed
-prtrail() { sh "$HERE/post-rules.sh" trailer "$1" "$2" > "$W/prt" 2>&1 || gref "$(paste -sd '|' "$W/prt" | sed 's/|/; /g') — nothing posted"; cat "$W/prt"; }
+# its team's line first: a difference refuses, nothing more posted or committed. The lines git does not read as a trailer first, a
+# blank line, then those it does ($W/prty), each classed by git itself as the last paragraph of a stand-in message; one kind alone
+# printed as the record holds it
+prtrail() { sh "$HERE/post-rules.sh" trailer "$1" "$2" > "$W/prt" 2>&1 || gref "$(paste -sd '|' "$W/prt" | sed 's/|/; /g') — nothing posted"
+  : > "$W/prtn"; : > "$W/prty"; while IFS= read -r _tl; do if [ -n "$(printf 'x\n\n%s\n' "$_tl" | git interpret-trailers --parse 2>/dev/null)" ]; then printf '%s\n' "$_tl" >> "$W/prty"; else printf '%s\n' "$_tl" >> "$W/prtn"; fi; done < "$W/prt"
+  if [ -s "$W/prtn" ] && [ -s "$W/prty" ]; then cat "$W/prtn"; printf '\n'; cat "$W/prty"; else cat "$W/prt"; fi; }
+# trparse <text> <what>: each line the last prtrail classed a trailer ($W/prty) listed by `git interpret-trailers --parse` of <text>;
+# each that is not, a line in $W/pdc naming it and the `---` line that hides it, if one is found
+trparse() { git interpret-trailers --parse < "$1" > "$W/tpp" 2>/dev/null || :; _td=$(grep -m 1 -E '^---([[:space:]]|$)' "$1" || :)
+  while IFS= read -r _tl; do grep -qxF "$(printf 'x\n\n%s\n' "$_tl" | git interpret-trailers --parse 2>/dev/null)" "$W/tpp" && continue
+    echo "the $2 would carry the trailer line \"$_tl\" where git does not read it as a trailer${_td:+, hidden by the line \"$_td\" before it}" >> "$W/pdc"; done < "$W/prty"; }
+# askhold [<step>]: the holder of an issue a run, grade or deploy ask makes, while routing (as round.sh's label pass judges it: GitHub
+# auto, a routing line in .vid/tw/log, a registry), by round.sh holders_' rule for an issue not yet taken: a run of a plan step its
+# step's lane's holder; any other run, a grade and an okay the stage holder; none when the lane or the stage has none. HTK its token,
+# empty for none; its label made once a token, as holder-label makes it (.vid/decide/holder-labels). askheld <n>: its `holder <n>
+# <token> at=<UTC>` line in .vid/decide/holders, as the label pass writes it. round.sh keeps its own copy of the rule
+askhold() { HTK=''; ! manual && grep -q '^routing ' .vid/tw/log 2>/dev/null || return 0; devagents > "$W/hda"; [ -s "$W/hda" ] || return 0
+  if [ -n "${1:-}" ] && plan_block | awk -v s="$1" '/^step[ \t]/ { x = $2; sub(/[|].*/, "", x); if (x == s) f = 1 } END { exit !f }'; then _hl=$(steplane "$1")
+    HTK=$(awk -F'\t' -v l="$_hl" '{ n = split($3, a, " "); for (i = 1; i <= n; i++) if (a[i] == l && l != "-") { print $2; exit } }' "$W/hda")
+  else HTK=$(awk -F'\t' '$4 == 1 { print $2; exit }' "$W/hda"); fi
+  [ "$HTK" != - ] || HTK=''; [ -n "$HTK" ] || return 0; mkdir -p .vid/decide; touch .vid/decide/holder-labels
+  grep -qxF "$HTK" .vid/decide/holder-labels || { ghc label create "${PFX}dev-$HTK" -R "$REPO" --force --description 'ViD: the DevAgent that holds it' > /dev/null || gref "the label ${PFX}dev-$HTK could not be made"; echo "$HTK" >> .vid/decide/holder-labels; }; }
+askheld() { [ -z "$HTK" ] || echo "holder $1 $HTK at=$(stamp)" >> .vid/decide/holders; }
 # prparent <post> <n> [<the parent linked already>] (BL2-3 §6): after issue n is made, with pron, the sub-issue of the parent rule of its post or
 # family (the first), unless linked already; then for each parent-list rule its line `- [ ] #<n>` added to that section of the parent's body,
 # the body read and written back whole (never checked: the team's text), `listed <n> parent=<p>` logged. What GitHub refuses, or a heading
@@ -604,8 +630,8 @@ codemain() { _u=${1:-}; [ -n "$_u" ] || { _u=$(ghc repo view "$REPO" --json url 
 # $W/xp the paths it holds. A path not at HEAD is left out (named, with say); an ignored file is refused
 # GM-4 F8: H is the commit the team has, lib.sh's applied, in every mode: HEAD, and in GitHub manual the applied commit (GM-2 T1,
 # .vid/tw/applied), so the team gets the applied version: every path, and TEST-DIFFERENCES.md cut from its INVENTORY.md (FP-P1 F-43: and
-# INVENTORY.md and STAGES.md themselves, whole, in every mode, so the team's folder holds the whole test list); and (§5)
-# the issue form issue-form: names is added as HEAD holds it, at the same path; FP-P1 F-45: in GitHub manual, TEAM-PLAN.md, the link to
+# INVENTORY.md and STAGES.md themselves, whole, in every mode, so the team's folder holds the whole test list). The issue form
+# issue-form: names is no part of it, in any mode: ViD alone reads it, at HEAD. FP-P1 F-45: in GitHub manual, TEAM-PLAN.md, the link to
 # the plan by team on the code repository's branch vid-plan (repo:'s)
 exptree() {
   _xc=$(applied); XW=HEAD; ! manual || XW='the applied commit'
@@ -630,11 +656,6 @@ exptree() {
   if manual; then _xr=$(twkey repo); [ -n "$_xr" ] || gref ".vid/tw/settings names no repo: <owner>/<name> — TEAM-PLAN.md names its link"
     printf '# The plan by team\n\nViD keeps the plan by team current on the branch vid-plan of this repository, rewritten at the owner'"'"'s calls: https://github.com/%s/blob/vid-plan/TEAM-PLAN.md\n\nWhere the link opens nothing yet, the plan appears there after ViD'"'"'s next call.\n' "$_xr" | git hash-object -w --stdin > "$W/tpb" &&
       git update-index --add --cacheinfo "100644,$(cat "$W/tpb"),TEAM-PLAN.md" || gref 'TEAM-PLAN.md could not be made'; echo TEAM-PLAN.md >> "$W/xp"; fi
-  _xform=$(skey issue-form); if [ -n "$_xform" ]; then   # GM-2 T1 (§5): the form, at HEAD, beside the spec; GM-4 F6: whenever the setup names it
-    case $_xform in /*|./*|../*|*/../*|*/..|..|*/|design|PRD.md|DECISIONS.md|BASELINE.md|ARCHITECTURE.md|GRADING-CHECKLIST.md|INVENTORY.md|STAGES.md|TEST-DIFFERENCES.md|TEAM-PLAN.md) gref "issue-form: $_xform is not a file of ViD's repository the export can carry beside the spec (a path from the top, not one of the spec's own)" ;; esac
-    [ "$(git cat-file -t "HEAD:$_xform" 2>/dev/null)" = blob ] || gref "issue-form: $_xform is not a file committed at HEAD: commit it in ViD's repository, then export"
-    git update-index --add --cacheinfo "100644,$(git rev-parse "HEAD:$_xform"),$_xform" || gref "issue-form: $_xform could not be put in the export"
-    printf '%s\n' "$_xform" >> "$W/xp"; fi
   [ -s "$W/xp" ] || gref "nothing to export: none of R2's paths is at $XW"
   # 0.26.11.1.2 (R7): in the exported copy alone, each text file's profane words (lib.sh's PROF, the writer's list) written "(a word)";
   # a binary file, a file with none, and ViD's own files are left as they are, and nothing is refused
@@ -759,13 +780,10 @@ sowned() { _v=$(ghc repo view "$SREPO" --json visibility,isInOrganization,owner 
   if [ "$_g" = true ]; then SORG=yes; orgown; else SORG=no; [ "$(lc "$_o")" = "$(lc "$LOGIN")" ] || gref "$SREPO is owned by $_o, not by you ($LOGIN): a share goes only to your own account or an organisation you own"; fi; }
 sname() { case "${2:-}" in ''|.|..|*[!A-Za-z0-9._-]*) gref "the $1 '${2:-}' is not a plain name (letters, digits, . _ -)" ;; esac; }
 
-# GM-2 T3: GitHub manual's first post, in the project's own issue form (issue-form:, a file of ViD's repository read at HEAD). FKN: the
-# placeholders, each a whole line of the form's body; FTI: those its title line may hold, every one (each fills one line). FP-P1 F-38:
-# {scope}, the first module of the step's modules: in the plan, as the writer reads the step
+# GM-2 T3: GitHub manual's first post, in the project's own issue form (issue-form:, a file of ViD's repository read at HEAD), its
+# placeholders lib.sh's FKN, and its title filled by lib.sh's titlefill (FKN and the title-only TFX);
 # {full-ticket}, {blocked-by}, {not-yet-ticketed},
 # {fakes}, and {tests} or one of its kinds, are in every form (GM M4, M7)
-FKN=' {name} {step} {stage} {lane} {scope} {requirements} {tests} {tests:row} {tests:rule} {tests:difference} {tests:hostility} {tests:seam} {blocked-by} {not-yet-ticketed} {fakes} {parent} {full-ticket} '
-FTI=$FKN
 # formfill <ticket file>: the form filled for the ticket, read from local files alone, before anything is posted; a form that cannot be
 # filled refuses, naming why. Sets FM (the form's path), FH (its hash), FT (the title), FIP (issue-parent:, or empty for none), and
 # writes $W/fb (the body), $W/fr (the record, `<placeholder>\t<the line it was filled with>` a line, in the form's order), $W/fbl (the
@@ -821,8 +839,7 @@ formfill() {
   for _p in '{full-ticket}' '{blocked-by}' '{not-yet-ticketed}' '{fakes}'; do cut -f1 "$W/fr" | grep -qxF "$_p" || gref "issue-form: $FM holds no $_p line, which every ticket's body needs — nothing posted"; done
   cut -f1 "$W/fr" | grep -q '^{tests' || gref "issue-form: $FM holds no {tests} line (nor one of its kinds), which every ticket's body needs — nothing posted"
   # the title: the form's first line, `# ` left out, its placeholders filled
-  FT=$(sed -n '1{s/^#[[:space:]]*//;p;}' "$W/form" | awk -v V="$W/fv" -v K="$FTI" -v A="$FKN" 'BEGIN { FS = "\t"; while ((getline l < V) > 0) { split(l, a, "\t"); X[a[1]] = substr(l, length(a[1]) + 2) } FS = " " }
-    { o = ""; s = $0; while (match(s, /\{[a-z][a-z:-]*\}/)) { p = substr(s, RSTART, RLENGTH); if (!index(K, " " p " ")) { print (index(A, " " p " ") ? "the placeholder " p ", which its title line may not hold" : "an unknown placeholder " p " in its title line") > "/dev/stderr"; exit 1 } o = o substr(s, 1, RSTART - 1) X[p]; s = substr(s, RSTART + RLENGTH) } print o s }' 2> "$W/fe") ||
+  FT=$(titlefill "$W/fv" < "$W/form" 2> "$W/fe") ||
     gref "issue-form: $FM: $(head -n 1 "$W/fe") — nothing posted"
   [ -n "$(printf '%s' "$FT" | tr -d '[:space:]')" ] || gref "issue-form: $FM: its first line, the title, is empty once filled — nothing posted"
   # the test ids the body names, each a whole word: the applied inventory's, and the ticket's rows
@@ -937,7 +954,13 @@ case "$CMD" in
         # the form as first posted: the hash on the ticket's first published line
         FHP=$(awk -v n="$A" '$1 == "published" && $2 == n { print; exit }' .vid/tw/log | tr ' ' '\n' | sed -n 's/^form=//p' | head -n 1)
         git cat-file -p "$FHP" > "$W/form0" 2>/dev/null || gref "the form #$A was first posted in (${FHP:-no hash}) could not be read — nothing posted"
-      elif grep -qE "^published $A .* taken-over=comments( |\$)" .vid/tw/log; then BK=team; fi
+      elif grep -qE "^published $A .* taken-over=comments( |\$)" .vid/tw/log; then BK=team
+        # with issue-form: set, the ticket's old form record derived from the writing ViD recorded for it, by formfill, and the
+        # new writing's {tests…} fillings, each formfill in a subshell (a refusal ends it alone) and kept in files of their own
+        # ($W/tofr, $W/toform; $W/tofv): BK=tsd, its {tests…} lines alone refilled below; either fill refused, BK=team as ever
+        if [ -n "$(skey issue-form)" ] && [ -f ".vid/tw/out/issue-$A.md" ] &&
+          ( formfill ".vid/tw/out/issue-$A.md" && cp "$W/fr" "$W/tofr" && cp "$W/form" "$W/toform" ) > /dev/null 2>&1 &&
+          ( formfill "$F" && { grep '^{tests' "$W/fv" > "$W/tofv" || :; } ) > /dev/null 2>&1; then BK=tsd; fi; fi
       awk -v n="$A" '($1 == "published" || $1 == "amended") && $2 == n { l = $0 } END { print l }' .vid/tw/log | tr ' ' '\n' | sed -n 's/^rows=//p' | tr , '\n' | grep -v '^-*$' > "$W/or" || :
       kv "$(sed -n 1p "${F%.md}.meta")" rows | tr , '\n' | grep -v '^-*$' > "$W/nr" || :
       grep -vxF -f "$W/or" "$W/nr" > "$W/ad" || :; grep -vxF -f "$W/nr" "$W/or" > "$W/to" || :
@@ -975,6 +998,11 @@ case "$CMD" in
     if [ -n "$FA" ]; then   # GM-2 T5: the body changed only where ViD's own text stands as ViD wrote it
       : > "$W/left"; : > "$W/lefte"; cp "$W/ob0" "$W/nb"; H2=$(sed -n '1s/.*, writing \([0-9a-f]*\)\.$/\1/p' "$(sed -n 1p "$W/pl")")
       if [ "$BK" = form ]; then refill ".vid/tw/form/issue-$A" "$W/form0"; { [ -s "$W/ad" ] || [ -s "$W/to" ]; } || : > "$W/lefte"
+      # a ticket taken over from comments, its old record derived: only its {tests…} lines refilled, by refill's own rule (a
+      # line found as ViD's filling and not tied); each not found left and named, every other line untouched and never named. No
+      # {tests…} line found: today's handling, the body as it stands (BK=team)
+      elif [ "$BK" = tsd ]; then cp "$W/tofv" "$W/fv"; refill "$W/tofr" "$W/toform"; : > "$W/lefte"; grep '^{tests' "$W/left" > "$W/left1" || :; cat "$W/left1" > "$W/left"
+        awk -F'\t' '$1 ~ /^[{]tests/ && $2 != "" { print $1 }' "$W/tofr" | grep -vxF -f "$W/left" | grep -q . || { BK=team; cp "$W/ob0" "$W/nb"; : > "$W/left"; }
       elif [ "$BK" = part1 ]; then if [ "$(head -n 1 "$W/ob")" = "$EH" ]; then   # the header exactly as ViD wrote it
           NH="$(printf '%s' "$EH" | sed 's/ This part is replaced: .*$//') This part is replaced: the current writing, $H2, is in this issue's comments."
           { printf '%s' "$NH"; head -n 1 "$W/ob0" | grep -q "$(printf '\r')\$" && printf '\r'; printf '\n'; sed 1d "$W/ob0"; } > "$W/nb"
@@ -987,7 +1015,8 @@ case "$CMD" in
         if grep -q '^tell ' "${F%.md}.meta"; then sed -n 's/^tell //p' "${F%.md}.meta" | awk -v TA="$W/ta" 'BEGIN { while ((getline l < TA) > 0) A[l] = 1 } /^- added: / && ($3 in A) { $0 = $0 ", the team'"'"'s own addition" } { print }'
         else echo 'No test was added, restated or taken out.'; fi
         ! grep -q '^tell - restated: ' "${F%.md}.meta" || printf '\nEarlier results for its restated tests do not count.\n'
-        [ ! -s "$W/left" ] || { printf '\nLeft as the team changed it:\n'; sed 's/^\(.*\)$/- the body'"'"'s \1 line/; s/the body.s its first line line/the body'"'"'s first line/' "$W/left"; }
+        _lh='Left as the team changed it:'; [ "$BK" != tsd ] || _lh='Left as it stands:'
+        [ ! -s "$W/left" ] || { printf '\n%s\n' "$_lh"; sed 's/^\(.*\)$/- the body'"'"'s \1 line/; s/the body.s its first line line/the body'"'"'s first line/' "$W/left"; }
         # FP-P1 F-39: what is left is said: a placeholder empty at the first post, filled now; a taken-over body, never rewritten
         [ ! -s "$W/lefte" ] || { printf '\nNot in the body, which had none of these tests at its first post:\n'; sed 's/^/- /' "$W/lefte"; }
         [ "$BK" != team ] || { [ ! -s "$W/ad" ] && [ ! -s "$W/to" ]; } || printf '\nThis issue'"'"'s body is left as it stands: ViD keeps no record of what it wrote there, so its test lists can be older than this amendment. The ticket'"'"'s tests are those of its part comments.\n'
@@ -1165,6 +1194,27 @@ $1"; shift ;; esac; done
     F=$(sh "$HERE/writer.sh" write "$@" 2> "$W/we") || { sed 's/^/    /' "$W/we" >&2; echo "ViD github: refused — the ticket of $S could not be written; $S is admitted, nothing posted" >&2; exit 4; }
     F=$(printf '%s\n' "$F" | tail -n 1); set --; [ -z "$PWS" ] || set -- --words "$PW"; [ -z "$PT" ] || set -- "$@" --title "$PT"
     sh "$0" tw-post "$@" "$F"; exit $? ;;
+  tw-record)   # tw-record <n> <step> --words "<w>", tw-hand record's act (no lock, export or save of its own): the step's
+    # admission when it has no ticket on record (plan.sh start, as tw-publish's), the writing ViD would post for it now (writer.sh write,
+    # the step's ticket or a follow-up by the writer's own rule; a refusal exit 4, nothing written), #<n>'s body read once and the test
+    # ids it names kept (bodyids, as every post keeps them), the writing recorded as .vid/tw/out/issue-<n>.md, and one log line, `published
+    # <n> <the meta's first line> taken-over=comments writing=<12 hex> at=<UTC> words="<w>"`, as the take-stock logs a ticket taken over
+    # from comments. Nothing posted
+    tw; N=${1:-}; S=${2:-}; case "$N" in ''|*[!0-9]*) usage ;; esac; case "$S" in ''|-*|*[!A-Za-z0-9._-]*) usage ;; esac; shift 2
+    [ $# -eq 2 ] && [ "$1" = --words ] && [ -n "$(printf '%s' "$2" | tr -d '[:space:]')" ] || usage; RQ=$(printf '%s' "$2" | tr '\t\n\r' '   ' | tr '"' "'")
+    manual || gref "tw-record is GitHub manual's — nothing written"; ! grep -qE "^(published|asked) $N |^spec-ticket .* issue=$N " .vid/tw/log 2>/dev/null || gref "#$N is on ViD's record already — nothing written"
+    _ro=''; for _n in $(onrec); do [ "$(awk -v n="$_n" '$1 == "published" && $2 == n { for (i = 3; i <= NF; i++) if (index($i, "step=") == 1) { print substr($i, 6); exit } }' .vid/tw/log)" != "$S" ] || _ro=1; done
+    if [ -z "$_ro" ]; then sh "$HERE/plan.sh" start "$S" > "$W/ad" 2>&1 || { cat "$W/ad"; echo "ViD github: held — step $S was not admitted (the admission's lines above); nothing recorded" >&2; exit 3; }; fi
+    SK=$(plan_block | awk -F'|' '/^[ \t]*step[ \t]/ { for (i = 2; i <= NF; i++) { x = $i; gsub(/^[ \t]+|[ \t]+$/, "", x); if (x == "kind: skeleton") { s = $1; sub(/^[ \t]*step[ \t]+/, "", s); gsub(/[ \t]+$/, "", s); print s; exit } } }')
+    if [ "$S" = "$SK" ] && [ -z "$_ro" ]; then set -- skeleton; else set -- step "$S"; fi
+    F=$(sh "$HERE/writer.sh" write "$@" 2> "$W/we") || { sed 's/^/    /' "$W/we" >&2; echo "ViD github: refused — the writing of $S could not be made; nothing recorded" >&2; exit 4; }
+    F=$(printf '%s\n' "$F" | tail -n 1); [ -f "$F" ] && [ -f "${F%.md}.meta" ] || { echo "ViD github: refused — the writer named no writing of $S; nothing recorded" >&2; exit 4; }
+    ghc issue view "$N" -R "$REPO" --json body --jq .body > "$W/rb" || gref "the body of #$N could not be read — nothing recorded"; tr -d '\r' < "$W/rb" > "$W/rbc"
+    kv "$(sed -n 1p "${F%.md}.meta")" rows | tr , '\n' | grep -v '^-*$' > "$W/nr" || :
+    sed "s/^- number: .*/- number: $N/" "$F" > "$W/t.md"; mkdir -p .vid/tw/out .vid/tw/body; put ".vid/tw/out/issue-$N.md" < "$W/t.md" || exit 1
+    bodyids "$W/rbc" "$W/nr" > "$W/rbi"; put ".vid/tw/body/issue-$N" < "$W/rbi" || exit 1
+    twlog "published $N $(sed -n 1p "${F%.md}.meta") taken-over=comments writing=$(git hash-object ".vid/tw/out/issue-$N.md" | cut -c1-12) at=$(now) words=\"$RQ\""
+    echo "ViD github: #$N recorded as the ticket of $S, taken over from comments: its writing kept, nothing posted"; exit 0 ;;
   tw-hand)   landing_recover   # FP-P2 OW-5: a landing stopped from outside rolled back first, before anything is read (lib.sh)
     # 0.26.10.29.2 (R12): the ticket writer called outside /vid run — tw-hand write <writer.sh write's arguments> | close <n> | tell <n> —
     # does what the run does at its start, in order: the run's lock taken (refused, naming the holder, while another live session holds
@@ -1177,7 +1227,10 @@ $1"; shift ;; esac; done
     # amend <n> [<n>…] [--words "<w>"] [--cause "<line>"] (BL-B1 R6) | withdraw <n> [--words "<w>"] [--cause "<line>"] | reopen <n> [--words "<w>"] (tw-reopen)
     # | fix <key> [--words "<w>"] | reached [--words "<w>"], beside write, close and tell; a number may be written #<n>. In GitHub manual
     # the words are required for each (GM M16; optional in GitHub auto, a reopening's too, K1), checked before the lock is taken: refused, nothing posted, without them. Exit 0 posted;
-    # 1 refused; 3 held (the admission's hold, its lines printed). A fix or reached ticket prints its step's publish warnings (GM-2 T4)
+    # 1 refused; 3 held (the admission's hold, its lines printed). A fix or reached ticket prints its step's publish warnings (GM-2 T4).
+    # record <n> <step> --words "<w>", GitHub manual alone: a ticket the owner posted by hand recorded as the step's
+    # (tw-record), nothing posted; refused before the lock, nothing written, in GitHub auto, without the words, for an issue on record
+    # already, a step the plan does not hold or a closed issue
     tw; K=${1:-}; SJ=''; HW=''; HWS=''; HC=''; HT=''; TS0=$(date -u +%s); AL=''; AK=0; AOK=''; ANO=''; APART=''
     case "$K" in write) [ $# -ge 2 ] || usage ;; close|tell) case "${2:-}" in ''|*[!0-9]*) usage ;; esac ;;
       # BL-B1 R6 (F-54): amend <n> [<n>…], each ticket once, in the order given; --words and --cause go to each ticket named before
@@ -1201,6 +1254,16 @@ $1"; shift ;; esac; done
         [ -n "$(printf '%s' "$HW" | tr -d '[:space:]')" ] || HWS=''
         if [ -z "$HWS" ] && manual; then gref "in GitHub manual a ticket goes out, changes or reopens only on the owner's words (tw-hand $K${SJ:+ $SJ} --words \"<their words>\") — nothing posted"; fi
         set -- "$K" "$SJ" ;;
+      record) SJ=${2:-}; SJ=${SJ#\#}; RS=${3:-}; case "$SJ" in ''|*[!0-9]*) usage ;; esac; case "$RS" in ''|-*|*[!A-Za-z0-9._-]*) usage ;; esac; shift 3
+        while [ $# -gt 0 ]; do [ $# -ge 2 ] && [ "$1" = --words ] || usage; HW=$(printf '%s' "$2" | tr '\n\r' '  '); HWS=1; shift 2; done
+        [ -n "$(printf '%s' "$HW" | tr -d '[:space:]')" ] || HWS=''
+        manual || gref "tw-hand record is GitHub manual's: in GitHub auto ViD posts every ticket itself — nothing written"
+        [ -n "$HWS" ] || gref "in GitHub manual a ticket is recorded only on the owner's words (tw-hand record $SJ $RS --words \"<their words>\") — nothing written"
+        ! grep -qE "^(published|asked) $SJ |^spec-ticket .* issue=$SJ " .vid/tw/log 2>/dev/null || gref "#$SJ is on ViD's record already — nothing written"
+        plan_block | awk -v s="$RS" '/^[ \t]*step[ \t]/ { x = $2; sub(/[|].*/, "", x); if (x == s) f = 1 } END { exit !f }' || gref "$RS is no step of the plan — nothing written"
+        _rst=$(ghc issue view "$SJ" -R "$REPO" --json state --jq .state) || gref "#$SJ could not be read — nothing written"
+        [ "$_rst" = OPEN ] || gref "#$SJ is closed: only an open issue is recorded as a ticket — nothing written"
+        set -- record "$SJ" ;;
       *) usage ;; esac
     hw() { [ -z "$HWS" ] || printf -- '--words\n%s\n' "$HW"; }; hc() { [ -z "$HC" ] || printf -- '--cause\n%s\n' "$HC"; }
     case $K in amend) took say amend "$AK" ;; publish|fix|reached) took say publish 1 ;; esac   # BL-B1 R7: first, what it should take (lib.sh took)
@@ -1265,7 +1328,9 @@ $1"; shift ;; esac; done
       reopen) sh "$0" tw-reopen $(hw) "$SJ" > "$W/ho" 2>&1 || rc=$? ;;
       fix) sh "$0" tw-act new fix "$SJ" $(hw) > "$W/ho" 2>&1 || rc=$? ;;
       reached) sh "$0" tw-act new reached $(hw) > "$W/ho" 2>&1 || rc=$? ;;
+      record) sh "$0" tw-record "$SJ" "$RS" $(hw) > "$W/ho" 2>&1 || rc=$? ;;
     esac
+    [ "$K" != record ] || [ "$rc" != 4 ] || { sed 's/^/    /' "$W/ho" >&2; hfail "#$SJ could not be recorded: the writing of $RS was refused (the lines above) — nothing written"; }
     [ "$K" = publish ] || [ "$rc" != 4 ] || { sed 's/^/    /' "$W/ho" >&2; hfail 'the ticket could not be written — nothing posted'; }
     # GM-4 K1: a publish the admission held records nothing: its lines printed, the lock this call took freed, exit 3. One admitted whose
     # write was refused (tw-publish's 4) posted nothing, but its admission is recorded: saved below, then refused
@@ -1488,13 +1553,19 @@ $1"; shift ;; esac; done
     # the team's title and section rules by the main path before its first git data call: a breach posts nothing. The owed ticket's
     # call (owed) checks what it posts: the ticket's draft, and the commit's when spowed makes the trailer commit; the pull request,
     # posted already, is not posted again, so its breach refuses nothing and is kept in $W/pdp for one line after the ticket. Each
-    # trailer rule is checked against its team's line too (post-rules.sh trailer, the number not known yet): a difference refuses both
+    # trailer rule is checked against its team's line too (post-rules.sh trailer, the number not known yet): a difference refuses both;
+    # then the filled pull request body and commit message are parsed by git, and a trailer line git does not list refuses both
     spcheck() { pron || return 0; : > "$W/pdc"; : > "$W/pdp"; _pq=$W/pdc; [ -z "${2:-}" ] || _pq=$W/pdp
       for _tp in pr commit; do sh "$HERE/post-rules.sh" trailer "$_tp" '{issue}' > "$W/ptc" 2>&1 || cat "$W/ptc" >> "$W/pdc"; done
       printf '%s\n' "$TPF" > "$W/pdt"; sh "$HERE/post-rules.sh" check pr "$W/pdt" "$W/pbf" >> "$_pq" 2>&1 || :
       sptext "$1"; printf '%s\n' "$TI" > "$W/pdt"; sh "$HERE/post-rules.sh" check spec-ticket "$W/pdt" "$W/pt" >> "$W/pdc" 2>&1 || :
       if [ -z "${2:-}" ] || [ -n "$(prrules pr trailer)$(prrules commit trailer)" ]; then
         sed -n '1{s/\. .*/./;p;}' "$W/pb" > "$W/cmb"; prfill commit "$TP" "$W/cmb"; sh "$HERE/post-rules.sh" check commit "$W/pf/title" "$W/pf/body" >> "$W/pdc" 2>&1 || :; fi
+      [ ! -s "$W/pdc" ] || gref "$(paste -sd '|' "$W/pdc" | sed 's/|/; /g') — nothing posted"
+      # the filled pull request body and commit message, their ticket's number a stand-in, parsed by git: each trailer line listed
+      # (the owed ticket's call adds them to the body GitHub holds: that body read, as spowed will read it)
+      if [ -n "$(prrules pr trailer)" ]; then if [ -n "${2:-}" ]; then ghc pr view "$1" -R "$REPO" --json body --jq .body > "$W/tpb" 2> "$W/gde" || gref "the body of pull request #$1 could not be read$(gw) — nothing posted"; else cp "$W/pbf" "$W/tpb"; fi; prtrail pr '{issue}' > "$W/ptr"; [ ! -s "$W/ptr" ] || { printf '\n'; cat "$W/ptr"; } >> "$W/tpb"; trparse "$W/tpb" "pull request's body"; fi
+      if [ -n "$(prrules commit trailer)" ]; then TOP=${TOP:-}; MC=${MC:-}; sprmsg '{issue}'; trparse "$W/cm" "commit's message"; fi   # its tree and parent unread yet
       [ ! -s "$W/pdc" ] || gref "$(paste -sd '|' "$W/pdc" | sed 's/|/; /g') — nothing posted"; }
     # BL2-3 §5: spowed <pr>, the call that makes a publish ticket an earlier call left owed adds the trailers: the pull request's body as
     # GitHub holds it with each pr trailer rule's line, then one commit on the branch head's tree and parent (.vid/code, fetched) with
@@ -1850,24 +1921,24 @@ $1"; shift ;; esac; done
     if [ -n "$CU" ] && codemain "$CU" > "$W/cm"; then put .vid/round/code-main < "$W/cm"; awk '$2 ~ /^refs\/heads\/vid-results\// { sub(/^refs\/heads\/vid-results\//, "", $2); print $2 "\t" $1 }' "$W/lsr" | sort > "$W/cr"; put .vid/round/code-results < "$W/cr"; else rm -f .vid/round/code-url; fi
     [ ! -s .vid/round/code-main ] || printf 'main\t%s\n' "$(cat .vid/round/code-main)"; [ ! -s .vid/round/code-results ] || sed 's/^/result	/' .vid/round/code-results
     [ "${1:-}" != --watch ] || wread; exit 0 ;;   # EW-4.1
-  deploy-ask)   # v0.26.10.26.2 (R1): deploy-ask --stage <N> --commit <c> --title <t> --body-file <f>: a staging okay, D1, an issue labelled <prefix>deploy, logged `asked <n> deploy`; prints its number
+  deploy-ask)   # v0.26.10.26.2 (R1): deploy-ask --stage <N> --commit <c> --title <t> --body-file <f>: a staging okay, D1, an issue labelled <prefix>deploy (and, while routing, its holder's label: askhold), logged `asked <n> deploy`; prints its number
     planner; S=''; C=''; TT=''; F=''; while [ $# -ge 2 ]; do case $1 in --stage) S=$2 ;; --commit) C=$2 ;; --title) TT=$2 ;; --body-file) F=$2 ;; *) usage ;; esac; shift 2; done
     [ -n "$S" ] && [ -n "$C" ] && [ -n "$TT" ] && [ -f "$F" ] || usage; ghc label create "${PFX}deploy" -R "$REPO" --force --description 'ViD: a deploy okay' > /dev/null || gref "the label ${PFX}deploy could not be made"
     ! pron || { prfill ask "$TT" "$F"; TT=$PFT; cp "$W/pf/body" "$W/ab"; F=$W/ab; }   # BL2-3 §5: the team's form for an ask, ViD's text inside it
-    N=$(PKIND=ask ghc issue create -R "$REPO" --title "$TT" --body-file "$F" --label "${PFX}deploy" | num_of_url) && [ -n "$N" ] || gref "the deploy okay for stage $S could not be made"; prparent ask "$N"
+    askhold ''; N=$(PKIND=ask ghc issue create -R "$REPO" --title "$TT" --body-file "$F" --label "${PFX}deploy${HTK:+,${PFX}dev-$HTK}" | num_of_url) && [ -n "$N" ] || gref "the deploy okay for stage $S could not be made"; askheld "$N"; prparent ask "$N"
     twlog "asked $N deploy stage=$S commit=$C at=$(now)"; ev "ticket issue=$N stage=$S kind=deploy state=asked"; echo "$N"; exit 0 ;;
-  grade-ask)   # v0.26.10.26.1 (R3): grade-ask --stage <N> --commit <c> --title <t> --body-file <f>: a stage grade's ask, S1, an issue labelled <prefix>grade, logged `asked <n> grade`; prints its number
+  grade-ask)   # v0.26.10.26.1 (R3): grade-ask --stage <N> --commit <c> --title <t> --body-file <f>: a stage grade's ask, S1, an issue labelled <prefix>grade (and, while routing, its holder's label: askhold), logged `asked <n> grade`; prints its number
     planner; S=''; C=''; TT=''; F=''; while [ $# -ge 2 ]; do case $1 in --stage) S=$2 ;; --commit) C=$2 ;; --title) TT=$2 ;; --body-file) F=$2 ;; *) usage ;; esac; shift 2; done
     [ -n "$S" ] && [ -n "$C" ] && [ -n "$TT" ] && [ -f "$F" ] || usage; ghc label create "${PFX}grade" -R "$REPO" --force --description 'ViD: a stage grade' > /dev/null || gref "the label ${PFX}grade could not be made"
     ! pron || { prfill ask "$TT" "$F"; TT=$PFT; cp "$W/pf/body" "$W/ab"; F=$W/ab; }   # BL2-3 §5: the team's form for an ask, ViD's text inside it
-    N=$(PKIND=ask ghc issue create -R "$REPO" --title "$TT" --body-file "$F" --label "${PFX}grade" | num_of_url) && [ -n "$N" ] || gref "the grade ask for stage $S could not be made"; prparent ask "$N"
+    askhold ''; N=$(PKIND=ask ghc issue create -R "$REPO" --title "$TT" --body-file "$F" --label "${PFX}grade${HTK:+,${PFX}dev-$HTK}" | num_of_url) && [ -n "$N" ] || gref "the grade ask for stage $S could not be made"; askheld "$N"; prparent ask "$N"
     if grep -qx 'grade: ask-#' "$F"; then sed "s/^grade: ask-#\$/grade: ask-$N/" "$F" > "$W/gb"; ghc issue edit "$N" -R "$REPO" --body-file "$W/gb" > /dev/null || gref "the grade ask #$N could not be numbered"; fi   # v0.26.10.27.2: an owner's ask, numbered by its issue
     twlog "asked $N grade stage=$S commit=$C at=$(now)"; ev "ticket issue=$N stage=$S kind=grade state=asked"; echo "$N"; exit 0 ;;
-  run-ask)   # v0.26.10.25.3 (R8): run-ask --step <s> --commit <c> --title <t> --body-file <f>: a close's ask, an issue labelled <prefix>run, logged `asked <n> close`; prints its number
+  run-ask)   # v0.26.10.25.3 (R8): run-ask --step <s> --commit <c> --title <t> --body-file <f>: a close's ask, an issue labelled <prefix>run (and, while routing, its holder's label: askhold), logged `asked <n> close`; prints its number
     planner; S=''; C=''; TT=''; F=''; while [ $# -ge 2 ]; do case $1 in --step) S=$2 ;; --commit) C=$2 ;; --title) TT=$2 ;; --body-file) F=$2 ;; *) usage ;; esac; shift 2; done
     [ -n "$S" ] && [ -n "$C" ] && [ -n "$TT" ] && [ -f "$F" ] || usage; ghc label create "${PFX}run" -R "$REPO" --force --description 'ViD: a close run' > /dev/null || gref "the label ${PFX}run could not be made"
     ! pron || { prfill ask "$TT" "$F"; TT=$PFT; cp "$W/pf/body" "$W/ab"; F=$W/ab; }   # BL2-3 §5: the team's form for an ask, ViD's text inside it
-    N=$(PKIND=ask ghc issue create -R "$REPO" --title "$TT" --body-file "$F" --label "${PFX}run" | num_of_url) && [ -n "$N" ] || gref "the close ask for $S could not be made"; prparent ask "$N"
+    askhold "$S"; N=$(PKIND=ask ghc issue create -R "$REPO" --title "$TT" --body-file "$F" --label "${PFX}run${HTK:+,${PFX}dev-$HTK}" | num_of_url) && [ -n "$N" ] || gref "the close ask for $S could not be made"; askheld "$N"; prparent ask "$N"
     twlog "asked $N close step=$S commit=$C at=$(now)"; ev "ticket issue=$N step=$S kind=close state=asked"; echo "$N"; exit 0 ;;
 
   state-save)   # v0.26.10.25.1 (R6): ViD's records and project on vid-state/records of the state repository, as files and a bundle; nothing to push when nothing changed

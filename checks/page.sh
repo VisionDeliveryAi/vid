@@ -19,7 +19,11 @@
 # (`cN-…`, the chapter itself `chapter-N`), a link inside it finds its own address first, `[[contents]]` lists its
 # own headings, each `##` section is folded when the book opens, and a question card keeps its words but no choice, note or copy button:
 # nothing is answered in a book. A page is a book by the directive read, never by a text search. BL-B1 R2 (F-49): `{ref: …}`, an
-# id shown after its words, small and grey, always (unlike {id: }, which is hidden).
+# id shown after its words, small and grey, always (unlike {id: }, which is hidden). A line `{tags: <key>=<value>; …}` (keys
+# lower-case letters) opens an entry drawn with a data attribute a tag (`data-<key>="<value>"`), closed by the next such line,
+# a heading, a fold's start or end, or the page's end; a page that holds one gets a filter a key (each value it holds, and All),
+# which hides only the entries whose tag differs from a value chosen, and its `[[contents]]` as a side rail on wide screens. A
+# page with no such line renders as before, byte for byte.
 # Usage: sh checks/page.sh <markdown> [--out <file>]
 # serves: tickets (0.26.10.28.4, M9)
 set -eu
@@ -28,6 +32,8 @@ OUT=''; [ "${2:-}" = --out ] && OUT=${3:-}
 NAME=$(basename "$MD" .md); [ -n "$OUT" ] || OUT=.vid/pages/$NAME.html
 mkdir -p "$(dirname "$OUT")"
 TITLE=$(sed -n 's/^# //p' "$MD" | head -n 1); [ -n "$TITLE" ] || TITLE=$NAME
+# a page with tags: the directive read, outside code
+TAGS=$(awk 'f { if ($0 ~ /^```[ \t]*$/) f = 0; next } /^```/ { f = 1; next } /^\{tags: [^}]*\}[ \t]*$/ { print 1; exit }' "$MD")
 esc() { printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/"/\&quot;/g'; }
 {
 cat <<'HEAD'
@@ -59,9 +65,13 @@ details.fold details.fold { background: var(--bg); }
 nav.contents ul { padding-left: 1.2em; } .note { border: 1px solid var(--accent); border-left-width: 4px; border-radius: 6px; padding: .6em 1em; margin: 1em 0; background: var(--rec); }
 .vid-ref { color: var(--mute); font: .8em ui-monospace, SFMono-Regular, Menlo, monospace; margin-left: .2em; }
 .mark { color: var(--accent); font-size: .8em; vertical-align: super; } .vid-id { display: none; } body.show-ids .vid-id { display: inline; color: var(--mute); font: .8em ui-monospace, SFMono-Regular, Menlo, monospace; margin-left: .3em; }
-</style>
-</head><body><main>
 STYLE
+[ -z "$TAGS" ] || cat <<'TAGSTYLE'
+.tools label { color: var(--mute); font-size: .9em; } .tools select { background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; margin-left: .2em; padding: .2em; }
+.tagged[hidden] { display: none; }
+@media (min-width: 1280px) { nav.contents { position: fixed; left: 16px; top: 24px; width: 200px; max-height: calc(100vh - 48px); overflow-y: auto; font-size: .9em; } }
+TAGSTYLE
+printf '</style>\n</head><body><main>\n'
 awk '
   function esc(s) { gsub(/&/, "\\&amp;", s); gsub(/</, "\\&lt;", s); gsub(/>/, "\\&gt;", s); gsub(/"/, "\\&quot;", s); return s }
   function inl(s,   o, p, q) { s = esc(s); o = ""
@@ -89,6 +99,13 @@ awk '
   function closel() { if (list != "") { print "</" list ">"; list = "" } }
   function closet() { if (intab) { print "</tbody></table>"; intab = 0 } }
   function closeall() { closep(); closel(); closet() }
+  # a tagged entry: closed before what ends it
+  function closetag() { if (intag) { closeall(); print "</div>"; intag = 0 } }
+  # tags <line>: the keys and values of a {tags: } line in TGK and TGV, a key of lower-case letters only; their count
+  function tags(l,   n, a, i, p, k, v, m) { sub(/^\{tags: /, "", l); sub(/\}[ \t]*$/, "", l); n = split(l, a, ";"); m = 0
+    for (i = 1; i <= n; i++) { p = index(a[i], "="); if (!p) continue; k = substr(a[i], 1, p - 1); v = substr(a[i], p + 1)
+      gsub(/^[ \t]+|[ \t]+$/, "", k); gsub(/^[ \t]+|[ \t]+$/, "", v); if (k !~ /^[a-z]+$/) continue; TGK[++m] = k; TGV[m] = v }
+    return m }
   function closesec() { closeall(); if (book) while (fd > 0) { print "</details>"; fd-- } if (sec) { print "</details>"; sec = 0 } }
   function cells(l,   n, a, i, o) { sub(/^[ \t]*\|/, "", l); sub(/\|[ \t]*$/, "", l); n = split(l, a, "|"); o = ""; for (i = 1; i <= n; i++) { gsub(/^[ \t]+|[ \t]+$/, "", a[i]); o = o "<" ct ">" inl(a[i]) "</" ct ">" } return o }
   function card(   i, o, id) {
@@ -110,11 +127,15 @@ awk '
     else if ($0 ~ /^\{at: [A-Za-z0-9_-]+\}[ \t]*$/) { x = $0; sub(/^\{at: /, "", x); sub(/\}[ \t]*$/, "", x); if (CH1) x = "c" CH1 "-" x; if (!(x in ADDR)) { ADDR[x] = 1; ATOK[x] = 1 } }
     if ($0 ~ /^::: fold /) hasfold = 1
     if (index($0, "{id: ")) hasid = 1
+    if ($0 ~ /^\{tags: [^}]*\}[ \t]*$/) { n = tags($0); for (i = 1; i <= n; i++) { k = TGK[i]; v = TGV[i]; if (!(k in TK)) { TK[k] = 1; TKO[++NTK] = k }
+        if (!((k, v) in TV)) { TV[k, v] = 1; TVO[k, ++TVN[k]] = v } } }
     next }
   !started { started = 1
     # the copy button: a page with a card, never a book (known from the directive read, not from a text search)
     if (hascard && !book) print "<button id=\"copy\" type=\"button\">copy answers</button>"
-    if (hasfold || hasid) { t = "<div class=\"tools\">"
+    if (hasfold || hasid || NTK) { t = "<div class=\"tools\">"
+      for (i = 1; i <= NTK; i++) { k = TKO[i]; t = t "<label>" toupper(substr(k, 1, 1)) substr(k, 2) "<select data-filter=\"" k "\"><option value=\"\">All</option>"
+        for (j = 1; j <= TVN[k]; j++) t = t "<option value=\"" esc(TVO[k, j]) "\">" esc(TVO[k, j]) "</option>"; t = t "</select></label>" }
       if (hasfold) t = t "<button id=\"open-all\" type=\"button\">Open all</button><button id=\"close-all\" type=\"button\">Close all</button>"
       if (hasid) t = t "<button id=\"show-ids\" type=\"button\">Show ids</button>"
       print t "</div>" } }
@@ -125,14 +146,16 @@ awk '
     next }
   /^```vid-card[ \t]*$/ { closeall(); incard = 1; next }
   /^```/ { closeall(); print "<pre><code>"; infence = 1; next }
-  /^::: fold / { closeall(); print "<details class=\"fold\"><summary>" inl(substr($0, 10)) "</summary>"; fd++; next }
-  /^:::[ \t]*$/ { closeall(); if (fd > 0) { print "</details>"; fd-- } next }
+  /^\{tags: [^}]*\}[ \t]*$/ { closeall(); closetag(); n = tags($0); o = "<div class=\"tagged\""; for (i = 1; i <= n; i++) o = o " data-" TGK[i] "=\"" esc(TGV[i]) "\""
+    print o ">"; intag = 1; next }
+  /^::: fold / { closeall(); closetag(); print "<details class=\"fold\"><summary>" inl(substr($0, 10)) "</summary>"; fd++; next }
+  /^:::[ \t]*$/ { closeall(); closetag(); if (fd > 0) { print "</details>"; fd-- } next }
   /^\[\[contents\]\][ \t]*$/ { closeall(); o = "<nav class=\"contents\"><ul>"; for (i = 1; i <= NH; i++) if (HC[i] == CH + 0) o = o "<li><a href=\"#" HA[i] "\">" inl(HW[i]) "</a></li>"; print o "</ul></nav>"; next }
   /^\{at: [A-Za-z0-9_-]+\}[ \t]*$/ { closeall(); x = $0; sub(/^\{at: /, "", x); sub(/\}[ \t]*$/, "", x); if (CH) x = "c" CH "-" x; if (ATOK[x]) { print "<span id=\"" x "\" class=\"at\"></span>"; ATOK[x] = 0 } next }
   /^!!! / { closeall(); print "<div class=\"note\">" inl(substr($0, 5)) "</div>"; next }
   # usability (B12): in a chapter, each ## section is folded when the book opens
-  /^\{chapter: [0-9]+\}[ \t]*$/ { closeall(); closesec(); CH = $0; gsub(/[^0-9]/, "", CH); print "<span id=\"chapter-" CH "\" class=\"at\"></span>"; next }
-  /^#{1,4} / { closeall(); n = index($0, " ") - 1; if (n <= 2) closesec()
+  /^\{chapter: [0-9]+\}[ \t]*$/ { closeall(); closetag(); closesec(); CH = $0; gsub(/[^0-9]/, "", CH); print "<span id=\"chapter-" CH "\" class=\"at\"></span>"; next }
+  /^#{1,4} / { closeall(); closetag(); n = index($0, " ") - 1; if (n <= 2) closesec()
     if (n == 2 && CH) { print "<details class=\"fold chap\"><summary><h2 id=\"" HA[++hi] "\">" inl(substr($0, 4)) "</h2></summary>"; sec = 1; next }
     print "<h" n (n == 2 ? " id=\"" HA[++hi] "\"" : "") ">" inl(substr($0, n + 2)) "</h" n ">"; next }
   /^[ \t]*\|/ { closep(); closel()
@@ -143,7 +166,7 @@ awk '
   /^[ \t]*[0-9]+\. / { closep(); closet(); if (list != "ol") { closel(); print "<ol>"; list = "ol" } x = $0; sub(/^[ \t]*[0-9]+\. /, "", x); print "<li>" inl(x) "</li>"; next }
   /^[ \t]*$/ { closeall(); next }
   { closet(); closel(); para = (para == "" ? $0 : para " " $0) }
-  END { if (infence) print "</code></pre>"; if (incard) card(); closeall(); while (fd > 0) { print "</details>"; fd-- } closesec() }' "$MD" "$MD"
+  END { if (infence) print "</code></pre>"; if (incard) card(); closeall(); closetag(); while (fd > 0) { print "</details>"; fd-- } closesec() }' "$MD" "$MD"
 cat <<'TAIL'
 </main>
 <script>
@@ -174,7 +197,22 @@ cat <<'TAIL'
   window.addEventListener('hashchange', reveal); reveal();
 })();
 </script>
-</body></html>
 TAIL
+[ -z "$TAGS" ] || cat <<'TAGSCRIPT'
+<script>
+(function () {
+  var fs = document.querySelectorAll('select[data-filter]');
+  function apply() {
+    document.querySelectorAll('.tagged').forEach(function (e) {
+      var show = true;
+      fs.forEach(function (f) { if (f.value !== '' && e.getAttribute('data-' + f.getAttribute('data-filter')) !== f.value) show = false; });
+      e.hidden = !show;
+    });
+  }
+  fs.forEach(function (f) { f.addEventListener('change', apply); });
+})();
+</script>
+TAGSCRIPT
+printf '</body></html>\n'
 } > "$OUT"
 echo "$OUT"

@@ -5,16 +5,15 @@
 # reset (ROW-001 restated), an added difference row (DIF-004), a decision added (D-005, naming ROW-001), and PRD.md,
 # BASELINE.md's stack, ARCHITECTURE.md's hosting, GRADING-CHECKLIST.md, STAGES.md, the Import law and the golden set each
 # changed, every changed line marked "since the applied version". The export holds each of its files as the applied commit
-# holds it, TEST-DIFFERENCES.md cut from the applied INVENTORY.md, and the issue form as HEAD holds it; the written step
+# holds it, TEST-DIFFERENCES.md cut from the applied INVENTORY.md, and no issue form (the form is read at HEAD alone); the written step
 # ticket for S02 quotes ROW-001's applied text, the skeleton's quotes the applied law, stack and hosting, S05's the applied
 # golden set, and none holds D-005 or a marked line. Files the fake spec repository's main holds that no export put there
 # (REGISTER.md and design/NOTES.md, pushed by hand after the export) do not make a ticket stale at tw-post; a ticket written
-# before the form changed at HEAD, with no export since, is refused there, naming the export's own paths, and nothing is
-# posted; after the next export both files are still there, byte for byte, beside the new form and the applied design note;
-# once issue-form: names another file, the export puts it there and takes out the form an earlier export put there, the two
-# files kept. A commit under ViD's own author that is no export (design/SHARED.md, as a share pushes) is kept the same way.
-# Outside manual the export is today's: HEAD's text, its own paths alone, the form issue-form: names among them (GM-4 F6: the
-# export carries the form whenever the setup names it). Env: CHECKS.
+# before the form changed at HEAD, with no export since, is posted (a change to the form alone makes no new export); the next
+# export changes nothing, both files still there, byte for byte, beside the applied design note, and no form path; once
+# issue-form: names another file, that export changes nothing too, neither form path in it, the two files kept. A commit under
+# ViD's own author that is no export (design/SHARED.md, as a share pushes) is kept the same way. Outside manual the export is
+# today's: HEAD's text, its own paths alone, no form among them. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -55,8 +54,8 @@ for f in PRD.md DECISIONS.md BASELINE.md ARCHITECTURE.md GRADING-CHECKLIST.md IN
 git --git-dir="$SG" show "$E1:TEST-DIFFERENCES.md" > "$T/td" 2>/dev/null || fail 'the export holds no TEST-DIFFERENCES.md'
 grep -q 'DIF-003' "$T/td" || fail 'TEST-DIFFERENCES.md misses the applied difference rows'
 ! grep -q 'DIF-004' "$T/td" || fail 'TEST-DIFFERENCES.md holds the difference row added after the applied commit'
-[ "$(git --git-dir="$SG" rev-parse "$E1:forms/issue.md" 2>/dev/null)" = "$(git rev-parse HEAD:forms/issue.md)" ] || fail 'the export does not carry the issue form as HEAD holds it'
 git --git-dir="$SG" ls-tree -r --name-only "$E1" > "$T/xl"
+! grep -q '^forms/' "$T/xl" || fail 'the export carries the issue form'
 while IFS= read -r p; do ! git --git-dir="$SG" show "$E1:$p" | grep -q "$M" || fail "the export's $p holds a line changed since the applied commit"; done < "$T/xl"
 # a step ticket, written in manual
 sh "$CHECKS/github.sh" tw-sync > "$T/out" 2>&1 || fail 'tw-sync failed'
@@ -89,34 +88,31 @@ sh "$CHECKS/github.sh" tw-post --words 'Yes, publish S02' "$F" > "$T/out" 2>&1 |
 sh "$CHECKS/plan.sh" start S03 > "$T/out" 2>&1 || fail 'S03 was not admitted'
 F3=$(sh "$CHECKS/writer.sh" write step S03 2> "$T/out") || fail "S03's ticket was not written"
 form 'The tests'; g commit -qam 'the issue form, its tests heading'
-# a ticket whose export no longer holds, at its own paths, what the export would hold now: refused, nothing posted
-cp .vid/tw/log "$T/log0"
-if sh "$CHECKS/github.sh" tw-post --words 'Yes, publish S03' "$F3" > "$T/out" 2>&1; then fail 'tw-post posted a ticket whose export does not hold the form at HEAD'; fi
-grep -q "at the export's own paths" "$T/out" || fail "the refusal does not name the export's own paths"
-cmp -s .vid/tw/log "$T/log0" || fail 'the refused tw-post wrote to the log'
+# a ticket written before a change to the form alone: posted, for the export holds no form
+sh "$CHECKS/github.sh" tw-post --words 'Yes, publish S03' "$F3" > "$T/out" 2>&1 || fail 'tw-post refused a ticket written before a change to the form alone'
 sh "$CHECKS/github.sh" spec-export > "$T/out" 2>&1 || fail 'the second export failed'
-grep -q 'exported' "$T/out" || fail 'the second export pushed nothing with the form changed'
+grep -q 'changes nothing' "$T/out" || fail 'the second export pushed something with only the form changed'
 E2=$(git --git-dir="$SG" rev-parse refs/heads/main)
 [ "$(git --git-dir="$SG" rev-parse "$E2:REGISTER.md" 2>/dev/null)" = "$RB" ] || fail 'the export removed or changed a file no export put there'
 [ "$(git --git-dir="$SG" rev-parse "$E2:design/NOTES.md" 2>/dev/null)" = "$NB" ] || fail 'the export removed or changed a file under design/ no export put there'
 [ "$(git --git-dir="$SG" rev-parse "$E2:design/SHARED.md" 2>/dev/null)" = "$SB" ] || fail "the export removed or changed a file a commit under ViD's author, no export, put there"
 [ "$(git --git-dir="$SG" rev-parse "$E2:design/screens.md" 2>/dev/null)" = "$(git rev-parse "$AP:design/screens.md")" ] || fail "the export's design note is not the applied commit's"
-[ "$(git --git-dir="$SG" rev-parse "$E2:forms/issue.md" 2>/dev/null)" = "$(git rev-parse HEAD:forms/issue.md)" ] || fail 'the second export does not carry the new form'
+! git --git-dir="$SG" ls-tree -r --name-only "$E2" | grep -q '^forms/' || fail 'the second export carries a form'
 [ "$(git --git-dir="$SG" rev-parse "$E2:PRD.md")" = "$(git rev-parse "$AP:PRD.md")" ] || fail "the second export's PRD.md is not the applied commit's"
-# issue-form: names another file: the form an earlier export put there goes, the files no export put there stay
+# issue-form: names another file: the export changes nothing, neither form in it, the files no export put there stay
 cp forms/issue.md forms/issue-2.md; g add forms/issue-2.md; g commit -qm 'the issue form, moved'
 sed 's#^issue-form: .*#issue-form: forms/issue-2.md#' .vid/tw/settings > "$T/s" && cat "$T/s" > .vid/tw/settings
 sh "$CHECKS/github.sh" spec-export > "$T/out" 2>&1 || fail 'the export with the moved form failed'
+grep -q 'changes nothing' "$T/out" || fail 'the export with the moved form pushed something'
 E4=$(git --git-dir="$SG" rev-parse refs/heads/main); git --git-dir="$SG" ls-tree -r --name-only "$E4" > "$T/xl"
-grep -qx 'forms/issue-2.md' "$T/xl" || fail 'the export does not carry the form issue-form: now names'
-! grep -qx 'forms/issue.md' "$T/xl" || fail 'the export kept the form an earlier export put there'
+! grep -qx 'forms/issue-2.md' "$T/xl" && ! grep -qx 'forms/issue.md' "$T/xl" || fail 'the export carries a form'
 [ "$(git --git-dir="$SG" rev-parse "$E4:REGISTER.md" 2>/dev/null)" = "$RB" ] && [ "$(git --git-dir="$SG" rev-parse "$E4:design/NOTES.md" 2>/dev/null)" = "$NB" ] || fail 'the export with the moved form removed a file no export put there'
-# outside manual, today's export: HEAD's text, its own paths alone, the form issue-form: names among them (GM-4 F6)
+# outside manual, today's export: HEAD's text, its own paths alone, no form among them
 printf 'setup-answered key=github-mode value="auto" words="back to auto" at=2026-11-19T10:00:00Z\n' >> .vid/plan/setup
 sh "$CHECKS/github.sh" spec-export > "$T/out" 2>&1 || fail 'the export failed in auto'
 E3=$(git --git-dir="$SG" rev-parse refs/heads/main)
 [ "$(git --git-dir="$SG" rev-parse "$E3:PRD.md")" = "$(git rev-parse HEAD:PRD.md)" ] || fail "in auto the export's PRD.md is not HEAD's"
 git --git-dir="$SG" show "$E3:TEST-DIFFERENCES.md" | grep -q 'DIF-004' || fail "in auto TEST-DIFFERENCES.md is not HEAD's"
 git --git-dir="$SG" ls-tree -r --name-only "$E3" > "$T/xl"
-! grep -qx 'REGISTER.md' "$T/xl" && [ "$(grep '^forms/' "$T/xl")" = forms/issue-2.md ] || fail "in auto the export's tree is not its own paths alone: $(paste -sd ' ' "$T/xl")"
+! grep -qx 'REGISTER.md' "$T/xl" && ! grep -q '^forms/' "$T/xl" || fail "in auto the export's tree is not its own paths alone: $(paste -sd ' ' "$T/xl")"
 exit 0

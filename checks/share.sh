@@ -8,11 +8,14 @@
 # Usage:
 #   sh checks/share.sh build [--run <name>] [--logs <folder>] [--session <path|id>]... [--redact-file <file>]
 #                            [--leave-out conversations|logs]...
+#   sh checks/share.sh build --devagent <work folder> [--run <name>] [--session <path|id>]... [--redact-file <file>]
+#                            [--leave-out conversations|logs]...
 #   sh checks/share.sh scan <folder>
 #   sh checks/share.sh pack <folder>
 #
 # build    writes the bundle to .vid/shares/<run>/ and its summary to .vid/shares/<run>.summary, replacing an earlier
-#          bundle of the same run name (ViD's own output; nothing else is touched).
+#          bundle of the same run name (ViD's own output; nothing else is touched). On DevAgent's side, .vid/shares/ below is the
+#          work folder's shares/.
 #   --run <name>          the run's folder name; default <yyyy-mm>-<mode>-<short name>: the month of the run's first
 #                         event, its mode (local-auto, github-auto, github-manual; FB-1 C1) and the project folder's name in
 #                         lowercase letters, digits and hyphens. Letters, digits, '.', '_' and '-' only.
@@ -21,6 +24,14 @@
 #                         folder of the Claude projects folder (repeatable). Never a whole folder, never a prefix.
 #   --redact-file <file>  literal strings to redact, one a line ([REDACTED:literal]); read, never copied.
 #   --leave-out <part>    conversations or logs: that part is not written, and the manifest says why (repeatable).
+#   --devagent <folder>   DevAgent's side: the share of the DevAgent whose work folder this is (it holds dm-note.txt), from any
+#                         folder; with no .vid/ read or made. Its bundle, summary, .known and review page go to <folder>/shares/,
+#                         the summary's folder and review lines relative to the work folder. Mode github-auto; the project is the
+#                         name part of the note's repo:, else the folder's name; the default run <yyyy-mm>-devagent-<project>, a
+#                         named DevAgent's <yyyy-mm>-devagent-<token>-<project>, the month the build's. logs/ is the work folder,
+#                         walked as --logs walks a folder in a GitHub mode, and there is no records/; conversations/ holds the session
+#                         each agents/*/log names by its first session_id, found by its id in the Claude projects folder, and every
+#                         transcript of the work folder's own Claude projects folder, with --session's. Never with --logs (usage).
 #          Exit 0 when the bundle is written and its scan is clean; 1 when the scan found something left (the bundle
 #          stays, for the user to look at, and the summary says so); 2 on a usage error.
 #
@@ -64,7 +75,7 @@
 set -eu
 TAB=$(printf '\t')
 usage() {
-  echo 'ViD share: usage — sh checks/share.sh build [--run <name>] [--logs <folder>] [--session <path|id>]... [--redact-file <file>] [--leave-out conversations|logs]... | scan <folder> | pack <folder>' >&2
+  echo 'ViD share: usage — sh checks/share.sh build [--devagent <work folder> | --logs <folder>] [--run <name>] [--session <path|id>]... [--redact-file <file>] [--leave-out conversations|logs]... | scan <folder> | pack <folder>' >&2
   exit 2
 }
 die() { echo "ViD share: $*" >&2; exit 1; }
@@ -96,15 +107,19 @@ findhome() {
 # walk <root> <bundle prefix> <class> <records|logs>: every file under root into the list, the leave-outs listed.
 # Left out by name at any depth: .git, *.git, worktrees, node_modules, __pycache__, clones, blind, trees, checkout,
 # runs/*/c, and any folder holding a .git (a clone or a worktree); in .vid/ also code, code.*, spec.git, spec-out (FB-3 B1), exports,
-# shares and net.* (the plugin's marker); in the named logs folder (class log), in the two GitHub modes, also each folder named *-store, cache, .cache or
-# *-cache, the dev side's package stores and caches (FB-8 E6). Links and special files are left out and listed.
+# shares and net.* (the plugin's marker), and next/people and next/slack-names (the owner's list of the people and the chat name
+# list: names, never shared), wherever they sit (a restore's backup copy under replaced/ too); in the named logs folder (class log), in the two GitHub modes, also each folder named *-store, cache, .cache or
+# *-cache, the dev side's package stores and caches (FB-8 E6), and in each DevAgent work folder the walk meets (a folder holding
+# dm-note.txt, the root or any below it: DevAgent's own share, or ViD's --logs naming one or a folder of several) its shares/, the
+# share's own output, and the deployer's data: under its production/, staging/ and rehearsal/, every file or folder named data,
+# backups or dump, or ending .dump (a store may be one file). Links and special files are left out and listed.
 walk() {
   _r=$1; _p=$2; _c=$3; _gm=yes; [ "$MODE" != local-auto ] || _gm=no
   # _pf <find's actions>: find over the root with the left-out names as one test
   if [ "$4" = records ]; then
     _pf() { find . \( -path ./code -o -path './code.*' -o -path ./spec.git -o -path ./spec-out -o -path ./exports -o -path ./shares -o -name 'net.*' \
       -o -name .git -o -name '*.git' -o -name worktrees -o -name node_modules -o -name __pycache__ -o -name clones -o -name blind \
-      -o -name trees -o -name checkout -o -path './runs/*/c' \) "$@"; }
+      -o -name trees -o -name checkout -o -path './runs/*/c' -o -path '*/next/people' -o -path '*/next/slack-names' \) "$@"; }
   elif [ "$_c:$_gm" = log:yes ]; then
     _pf() { find . \( -type d \( -name '*-store' -o -name cache -o -name .cache -o -name '*-cache' \) -o -name .git -o -name '*.git' -o -name worktrees -o -name node_modules -o -name __pycache__ -o -name clones -o -name blind \
       -o -name trees -o -name checkout -o -path './runs/*/c' \) "$@"; }
@@ -115,16 +130,25 @@ walk() {
   # the names left out, then each folder holding a .git (from the .git found inside it, one find; the root itself never; a .git link
   # to nowhere is no .git, one test a .git link): a path under
   # another left out is not listed again, as find never reached it before
-  ( cd "$_r" && { _pf -prune -print; _pf ! -name .git -prune -o -name .git -prune \( ! -type l -o -exec test -e {} \; \) -print | sed -n '/^\.\/\.git$/d; s|/\.git$||p'; } ) | sed 's|^\./||' | LC_ALL=C sort -u |
+  # each DevAgent work folder in a GitHub mode's logs: its share output and the deployer's data, by its path from the root, in a list of
+  # their own (pruned.dev), so their reasons are given to them alone
+  : > "$W/pruned.dev"
+  [ "$_c:$_gm" != log:yes ] || ( cd "$_r" && _pf -prune -o -name dm-note.txt \( -type f -o -type l \) -print | sed 's|/dm-note\.txt$||' | while IFS= read -r d; do
+      ( cd "$d" && find . \( -path ./shares -o \( -path './production/*' -o -path './staging/*' -o -path './rehearsal/*' \) \( -name data -o -name backups -o -name dump -o -name '*.dump' \) \) -prune -print ) |
+        DP=$d awk '{ sub(/^\.\//, ""); print ENVIRON["DP"] "/" $0 }'; done ) | sed 's|^\./||' > "$W/pruned.dev"
+  ( cd "$_r" && { _pf -prune -print; _pf ! -name .git -prune -o -name .git -prune \( ! -type l -o -exec test -e {} \; \) -print | sed -n '/^\.\/\.git$/d; s|/\.git$||p'; } ) | sed 's|^\./||' | cat - "$W/pruned.dev" | LC_ALL=C sort -u |
     awk '{ P[++n] = $0; S[$0] = 1 } END { for (i = 1; i <= n; i++) { x = P[i]; u = 0; while ((k = match(x, /\/[^\/]*$/)) > 0) { x = substr(x, 1, k - 1); if (x in S) { u = 1; break } } if (!u) print P[i] } }' > "$W/pruned"
   awk -v R="$_r" '{ print R "/" $0 }' "$W/pruned" >> "$W/pruned.all"   # SHARE-SCRUB §4.1: their histories name people
   ( cd "$_r" && find . ! -type d -print ) | sed 's|^\./||' | LC_ALL=C sort | awk -v F="$W/pruned" '
     BEGIN { while ((getline l < F) > 0) P[++n] = l }
     { for (i = 1; i <= n; i++) if ($0 == P[i] || index($0, P[i] "/") == 1) next; print }' > "$W/found"
   while IFS= read -r x; do
+    if [ -s "$W/pruned.dev" ] && grep -qxF -- "$x" "$W/pruned.dev"; then
+      case "${x##*/}" in shares) lo "$_p/$x" 'the share'"'"'s own output' ;; *) lo "$_p/$x" "the deployer's data store or a dump of it: the product's data, never shared" ;; esac; continue; fi
     case "$_c:$_gm:$x" in log:yes:*-store|log:yes:cache|log:yes:*/cache|log:yes:.cache|log:yes:*/.cache|log:yes:*-cache) lo "$_p/$x" "the dev side's package store or a cache, not a record"; continue ;; esac   # FB-8 E6
     case "$x" in spec.git) why='the spec repository'"'"'s objects' ;; .git) why='a git folder, code' ;; *.git) why='a git object store, code' ;; code|code.*) why="DevAgent's code (a clone), its commits are in the code repository" ;;
       exports) why='earlier exports' ;; shares) why='the share'"'"'s own output' ;;
+      next/people|*/next/people|next/slack-names|*/next/slack-names) why='the people list or the chat name list: names, never shared' ;;
       *) why='a clone, a checkout or a copy of code, or a folder that is not a record' ;; esac
     lo "$_p/$x" "$why"
   done < "$W/pruned"
@@ -161,6 +185,17 @@ sessions() {
       $1 == "agent-start" { s = val("session"); t = val("transcript") }
       $1 == "agent-stop" { s = val("session"); t = val("transcript"); if (match(t, /[\/\\]subagents[\/\\][^\/\\]*$/)) t = substr(t, 1, RSTART - 1) ".jsonl"; else t = "" }
       $1 == "session" || $1 == "agent-start" || $1 == "agent-stop" { if (s != "" && s != "-") { if (t == "-") t = ""; print s "\t" t "\tevents" } }' "$EVF" >> "$W/named"
+  fi
+  # DevAgent's side: the session each agent's log names (its first session_id), found by its id; then every transcript of the work
+  # folder's own Claude projects folder (its path encoded as Claude names a folder, as given and as resolved): the conversation way's
+  if [ "$SIDE" = devagent ]; then
+    for l in "$H"/agents/*/log; do [ -f "$l" ] || continue
+      sid=$(LC_ALL=C sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$l" | head -n 1); [ -n "$sid" ] || continue
+      f=''; for c in "$CFG"/projects/*/"$sid.jsonl"; do [ -f "$c" ] && { f=$c; break; }; done
+      printf '%s\t%s\t%s\n' "$sid" "$f" "DevAgent's agent log"
+    done >> "$W/named"
+    for d in "$(enc "$H")" "$(enc "$DEVL")"; do for c in "$CFG/projects/$d"/*.jsonl; do [ -f "$c" ] || continue
+      b=${c##*/}; printf '%s\t%s\t%s\n' "${b%.jsonl}" "$c" "DevAgent's work folder"; done; done >> "$W/named"
   fi
   printf '%s' "$SESSIONS" | while IFS= read -r x; do
     [ -n "$x" ] || continue
@@ -230,13 +265,14 @@ gzr() {
 #   url-credentials  scheme://user:password@ (the scheme and @ kept)
 #   token-header     x-…token: or = and 8+
 #   auth-header      the value of an Authorization, Proxy-Authorization, Cookie or Set-Cookie header (the scheme word kept), to the
-#                    close of a quote right before the name, else on a JSON line its string's end or a \n or \r escape, else the line's end
+#                    close of a quote right before the name, else on a JSON line its string's end or a \n or \r escape, else the
+#                    first place a long line may be cut (below) or the line's end
 #   aws-secret-key   (aws_)secret_access_key or SecretAccessKey, any case, and 40 key characters
 #   account-id       accountUuid, organizationUuid, account_id and the like, and an id; then each id found, anywhere
 #   secret-assignment  a secret name — one that is or ends in token, secret, password, passwd, passphrase, credential(s), auth,
 #                    cookie, _key or -key (each in any case), apikey, <word>Key, or _pass, -pass, <word>Pass, _pwd, -pwd, <word>Pwd
 #                    — then = or :, then 1+ value characters, or a quoted value of any length to its closing quote (one escaped
-#                    deeper is its own), spaces included; and <name>value</name>. Left: a marker, a whole variable reference
+#                    deeper is its own), spaces included, never past a place a long line may be cut (below); and <name>value</name>. Left: a marker, a whole variable reference
 #                    ($NAME, ${…, $(…), a whole <placeholder>, all *, none, null, true, false, unset. After a quoted name an
 #                    unquoted value (a JSON number) is written as a marker in the name's quote
 #   secret-flag      - or -- and a secret name at a boundary, spaces, then the value (quoted to its close, else the run; an
@@ -273,6 +309,14 @@ gzr() {
 #   person-name      every author, committer and Co-authored-by of two words or more in the home's and the left-out
 #                    repositories' histories (no [bot], .invalid, noreply@anthropic.com or noreply@github.com), whole phrase
 #                    in any case, and encoded (lower case, - for the rest)
+# The one stop rule, the build's and the scan's alike: a line over 8192 characters is read in pieces, each cut at a place past 4096
+# characters (cut8): after a \n or \r escape (a backslash, then n or r), or after a quote with no backslash before it and its comma
+# (on a JSON line, only a quote that closes a JSON string). A quoted value, and a header's value on a line that is not JSON, never
+# reads past a \n or \r escape, and on a JSON line no value crosses the end of its JSON string, so the value read is the same on the
+# whole line and in its pieces; a value marked once is read again as the marker alone and never matched, and a bundle the build
+# made passes its own scan. Two named limits, both as before DS-2: on a plain text line over 8192 characters, a quoted value holding a
+# quote and a comma may be cut there; and <name>value</name> holding a \n escape may be cut inside. Such a value may then stay partly
+# visible; the scan finds it only where it reads the line in other pieces than the build did.
 REDLIB='function rp(c, n,   s) { s = ""; while (n-- > 0) s = s c; return s }
 # bnd: the one boundary, the rule stated in the header, tested on the whole text t before a match (a colour code has no fixed length)
 function bnd(t,   c, n, H) { n = length(t); if (n == 0) return 1; c = substr(t, n, 1); if (c !~ /[A-Za-z0-9_]/) return 1; H = "^[0-9A-Fa-f]+$"
@@ -457,7 +501,8 @@ function cuu(s,   t, out, pre, r, c, off, u) { out = ""; off = 0; t = s
     out = out pre FQ substr(FV, 1, c) mark("secret-flag"); s = substr(r, FQL + FVL + 1); off += FQL + FVL }
   return out s }
 # ahd (§4.3.3): an Authorization, Proxy-Authorization, Cookie or Set-Cookie header’s value, the scheme word kept. It ends at the
-# close of a quote standing right before the name, else on a JSON line at its JSON string’s end or a \n or \r escape, else at the line’s end
+# close of a quote standing right before the name, else on a JSON line at its JSON string’s end or a \n or \r escape, else at the
+# first \n or \r escape (stp) or the line’s end
 function ahd(s, jl,   out, pre, m, r, e, v, sc, x, ar, q) { out = ""
   while (match(s, AHR)) { pre = substr(s, 1, RSTART - 1); m = substr(s, RSTART, RLENGTH); r = substr(s, RSTART + RLENGTH)
     if (!bnd(out pre)) { out = out pre substr(m, 1, 1); s = substr(m, 2) r; continue }
@@ -469,9 +514,9 @@ function ahd(s, jl,   out, pre, m, r, e, v, sc, x, ar, q) { out = ""
     else if (r ~ /^[[{]/) { out = out pre m; s = r; continue }
     else
     if (match(m, /\\*["\047]$/)) { e = cq(r, substr(m, RSTART)); if (!e) { out = out pre m; s = r; continue } }
-    else if (match(pre, /\\*["\047]$/)) { e = cq(r, substr(pre, RSTART)); if (!e) e = length(r) + 1 }
+    else if (match(pre, /\\*["\047]$/)) { e = cq(r, substr(pre, RSTART)); if (!e && jl) e = endq(r); if (!e) e = length(r) + 1 }   # DS-2: never past its JSON string
     else if (jl) { e = endq(r); if (!e) e = length(r) + 1; if (match(substr(r, 1, e - 1), /\\[nr]/)) e = RSTART }
-    else e = length(r) + 1
+    else { e = stp(r); if (!e) e = length(r) + 1 }   # the one stop rule (cq): never past a \n or \r escape
     v = substr(r, 1, e - 1); sc = ""
     if (tolower(m) ~ /auth/ && match(v, /^[A-Za-z][A-Za-z0-9_-]*[ \t]+/) && RLENGTH < length(v)) { sc = substr(v, 1, RLENGTH); v = substr(v, RLENGTH + 1) }
     x = v; sub(/[ \t]+$/, "", x)
@@ -626,17 +671,25 @@ function ppl(s,   ls, t, n, W, j, k, i, x) { ls = tolower(s)
   return s }
 # closeq: where a quoted value opened by qd (a quote after n backslashes) closes in s: the first such quote after n backslashes and
 # any number of escaped backslashes at that level (c mod 2(n+1) = n; with n 0, any even number), the start of its backslashes; a quote escaped deeper belongs to the value (0 for none)
-function closeq(s, qd,   n, q, b, i, p, c, f1) { n = length(qd) - 1; q = substr(qd, n + 1, 1); b = 0; f1 = 0
+function closeq(s, qd, df,   n, q, b, i, p, c, f1) { n = length(qd) - 1; q = substr(qd, n + 1, 1); b = 0; f1 = 0
   while ((i = index(substr(s, b + 1), q)) > 0) { p = b + i; c = 0; while (p - c - 1 > 0 && substr(s, p - c - 1, 1) == "\\") c++
     # a single-quoted value: in a shell a backslash is literal inside, so the next single quote closes it; in code a backslashed one is
     # escaped, at any depth of JSON. Both readings are covered: a later single quote with no backslash before it closes it if there is one,
     # else the last single quote on the line does, so a value is never cut short (the last such quote, not the first)
     if (q == "\047") { if (c == n) return p - n; if (c > n) f1 = p - n; b = p; continue }   # at the depth of the opener; deeper may escape it; shallower is inside
     if (c % (2 * (n + 1)) == n) return p - n; b = p }   # the integration: a quote after n backslashes, plus any number of escaped backslashes at its level (2(n+1) a pair), closes
-  return f1 }
+  return df ? 0 : f1 }
 # cq: closeq, but on a JSON line (JLN) a value opened by any quote but a bare " never reads past the
-# end of the JSON string it sits in (the first quote with an even number of backslashes before it)
-function cq(s, qd,   e) { if (JLN && qd != "\"" && (e = endq(s))) return closeq(substr(s, 1, e - 1), qd); return closeq(s, qd) }
+# end of the JSON string it sits in (the first quote with an even number of backslashes before it). The one stop rule for a quoted
+# value, the build’s and the scan’s alike: it never reads past a \n or \r escape (stp), a place a long line may be cut (cut8); with
+# no closing quote before the first such escape, the value ends at it. So the value read is the same on the whole line and in its pieces, and a value
+# marked once is read again as the marker alone, never matched again
+function cq(s, qd,   e, x, c, t) { e = (JLN && qd != "\"") ? endq(s) : 0; t = e ? substr(s, 1, e - 1) : s; c = closeq(t, qd, 1)
+  # the first escape, looked for only before a closing quote (no fallback, df; else the string’s end, else the line’s end): linear time
+  # an escape before the first closing quote ends the value there; the fallback (an escaped single quote) only with no escape in reach
+  x = stp(c ? substr(s, 1, c) : t); return x ? x : (c ? c : closeq(t, qd)) }
+# stp: the first \n or \r escape in r (a backslash, then n or r), a place a long line may be cut; 0 for none
+function stp(r) { return match(r, /\\[nr]/) ? RSTART : 0 }
 # endq: where a JSON string ends in r, the first quote with an even number of backslashes before it (0 for none)
 function endq(r,   p, b, i) { b = 0
   while ((i = index(substr(r, b + 1), "\"")) > 0) { p = b + i; i = p - 1; while (i > 0 && substr(r, i, 1) == "\\") i--; if ((p - 1 - i) % 2 == 0) return p; b = p }
@@ -697,9 +750,25 @@ function line(s,   i, ls, jl) { jl = ISJ || (s ~ JLR); JLN = jl
   return s }
 # cut8: where to cut a long line s, after 4096 characters: after a \n or \r escape, else after the end of a JSON string at depth 0
 # (a quote with no backslash before it) and its comma (no value of a rule crosses either); 0 when there is no such place
-function cut8(s) { if (match(substr(s, 4097), /\\[nr]|[^\\]",/)) return 4096 + RSTART + RLENGTH - 1; return 0 }
-function chk(s, w, jl,   out, p) { if (length(s) <= 8192) return stg(w, s, jl); out = ""
-  while (length(s) > 8192 && (p = cut8(s))) { out = out stg(w, substr(s, 1, p), jl); s = substr(s, p + 1) }
+# DS-2: on a JSON line (jl, p0 whether s starts inside a JSON string) the quote and comma is a cut only where that quote closes a
+# string, never where it opens one (a value starting with a comma), so no value a rule reads crosses it
+function cut8(s, jl, p0,   par, w, t, n, P, i, pos, L, st, q) { if (!jl) { if (match(substr(s, 4097), /\\[nr]|[^\\]",/)) return 4096 + RSTART + RLENGTH - 1; return 0 }
+  # one pass over a window split on its quotes (doubled while no cut is in it), so the line is read in linear time: in each piece a
+  # \n or \r escape starting past 4096; after it, its quote, a cut when it closes a string (par) and a comma follows
+  for (w = 16384; ; w *= 2) { t = substr(s, 1, w); n = split(t, P, "\""); pos = 0; par = p0
+    for (i = 1; i <= n; i++) { L = length(P[i])
+      if (pos + L >= 4097) { st = (4097 - pos > 1) ? 4097 - pos : 1; if (match(substr(P[i], st), /\\[nr]/)) return pos + st + RSTART }
+      if (i == n) break
+      q = pos + L + 1
+      if (q >= 4098 && par && substr(P[i], L, 1) != "\\" && substr(P[i + 1], 1, 1) == ",") return q + 1
+      match(P[i], /\\*$/); if (RLENGTH % 2 == 0) par = !par
+      pos = q }
+    if (w >= length(s)) return 0 }
+  }
+# qpar: whether a JSON string is open after t, par whether it was open before: each quote with an even number of backslashes before it
+function qpar(t, par,   n, P, i) { n = split(t, P, "\""); for (i = 1; i < n; i++) { match(P[i], /\\*$/); if (RLENGTH % 2 == 0) par = !par } return par }
+function chk(s, w, jl,   out, p, par) { if (length(s) <= 8192) return stg(w, s, jl); out = ""; par = 0
+  while (length(s) > 8192 && (p = cut8(s, jl, par))) { out = out stg(w, substr(s, 1, p), jl); if (jl) par = qpar(substr(s, 1, p), par); s = substr(s, p + 1) }
   return out stg(w, s, jl) }
 function stg(w, s, jl) { return w == 1 ? ctx1(s, jl) : id1(s) }
 # FIX-BATCH-T2 (B-12). sfn: each short name (one to six characters of SFC, ~, digits, a dot and one to three of SFC) whose 40 characters
@@ -994,6 +1063,9 @@ dotenvs() {
 people() {
   # the home, each left-out folder, and each repository inside one (a clone in logs/clones/<name>), as deep as 4
   { printf '%s\n' "$H"; cat "$W/pruned.all" 2>/dev/null
+    # DevAgent's side: the work folder's repositories (its clones), whether logs/ is written or left out, as deep as 8: the depth of a
+    # folder the walk leaves out (a run's c/, 3) and 4 below it, as above, and one more for the .git itself
+    [ "$SIDE" != devagent ] || find "$H" -maxdepth 8 \( -name node_modules -o -name shares \) -prune -o -name .git -print 2>/dev/null | sed 's|/\.git$||'
     while IFS= read -r d; do [ -d "$d" ] || continue; case "${d##*/}" in node_modules|__pycache__) continue ;; esac
       find "$d" -maxdepth 4 \( -name node_modules -prune \) -o -name .git -print 2>/dev/null | sed 's|/\.git$||'; done < "$W/pruned.all"
   } | awk '!s[$0]++' | while IFS= read -r d; do
@@ -1075,7 +1147,7 @@ cut_big() {
 # SHARE-SCRUB §5: what is caught for certain, by rule, and not at all, in the summary, the manifest, the review page and the skill
 LC1='every whole-token copy of the secret-named values of the environment and of the dotenv files read (6 characters or more), the URL passwords in them, your own names, user name, emails, ids and host, every Windows short folder name in a user folder'"'"'s place, the committers of two words or more in the repositories, and the words of your file; every private key; every email address; binary files and secrets files left out'
 LC2='secret-named flags, assignments, quoted values, headers and XML elements, URL credentials and Bearer tokens, a password given by the p flag beside a user flag, or to sshpass, the mysql and mariadb clients, redis-cli and docker, podman and helm registry login; the known token shapes and mixed-case tokens with digits; phone numbers, IP addresses, card numbers and IBANs; named personal fields (names, birth dates, addresses, postcodes, ids)'
-LC3='a secret with no secret-named context or known shape (login admin <v>) or after -p elsewhere; a value caught in one place and bare in another; other people'"'"'s names in free text, CSV or SQL rows, one-word names; addresses, birth dates and ids in free text; a Windows short folder name in Claude'"'"'s folder names; GitHub logins; read the review page, and look before you send'
+LC3='a secret with no secret-named context or known shape (login admin <v>) or after -p elsewhere; a value caught in one place and bare in another; other people'"'"'s names in free text, CSV or SQL rows, one-word names; addresses, birth dates and ids in free text; a Windows short folder name in Claude'"'"'s folder names; GitHub logins; a secret value written over several lines inside quotes is hidden only up to its first line break; read the review page, and look before you send'
 
 # js: a JSON string of $0's text
 JS='function js(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); gsub(/\t/, "\\t", s); gsub(/\r/, "\\r", s); return "\"" s "\"" }'
@@ -1197,7 +1269,8 @@ findings_md() {
     NFIND=$(cat "$W/nfind")
   fi
   { echo "# Findings · $PROJ / $RUN"; echo
-    if [ -z "$FF" ]; then echo "No findings file in this run's records (.vid/VID-FINDINGS.md or .vid/VID-UPSTREAM-FINDINGS.md): the run recorded no ViD finding."
+    if [ "$SIDE" = devagent ]; then echo "DevAgent keeps no findings file. Its findings are in logs/, its work folder: its report, dm-report.txt (its passes, its stops and why); its known limits, known-limits.txt; and each agent's hand-back, agents/<id>/handback."
+    elif [ -z "$FF" ]; then echo "No findings file in this run's records (.vid/VID-FINDINGS.md or .vid/VID-UPSTREAM-FINDINGS.md): the run recorded no ViD finding."
     elif [ "$NFIND" = 0 ]; then echo "The run's findings file ($FREL) holds no finding in either form the owner's tools read."
     else
       printf '%s ViD findings (F-001 to F-%03d; the run'"'"'s own numbers are in each file), in the order the run recorded them. Class, severity, recurrence and status are unrated: they are the reader'"'"'s to judge. Each id links to its file.\n\n' "$NFIND" "$NFIND"
@@ -1217,6 +1290,7 @@ findings_md() {
 run_md() {
   _kv() { sed -n "s/^$1:[[:space:]]*//p" "$2" 2>/dev/null | head -n 1; }
   REPO=$(_kv repo "$H/.vid/tw/settings"); SREPO=$(_kv spec-repo "$H/.vid/tw/settings")
+  [ "$SIDE" != devagent ] || REPO=$(_kv repo "$H/dm-note.txt" | sed 's/[[:space:]]*$//')
   if [ "$MODE" = github-manual ] && [ "$(_kv layout "$H/.vid/tw/settings")" = one ]; then SREPO=$(_kv spec-path "$H/.vid/tw/settings"); SREPO="none: the spec is in the code repository's folder ${SREPO:-docs/specs}, ViD's export in the project"; fi   # FB-3 B2
   RID=$(sed -n 's/^id=//p' "$H/.vid/run" 2>/dev/null | head -n 1)
   RV=$(_kv records "$H/checks/records-version"); [ -n "$RV" ] || RV=$(_kv records "$(dirname "$0")/records-version")
@@ -1239,6 +1313,8 @@ run_md() {
     FILENAME == ARGV[2] { M[$1] = $4; next } !($1 in E) && !($1 in G) { G[$1] = 1; m = M[$2]; printf "| %s | unknown | unknown | %s |\n", $1, (m == "" || m == "-" ? "unknown" : m) }' "$W/runfacts" "$W/st.s" "$W/took" > "$W/who"
   TOK=$(awk -F'\t' '{ a += $5; b += $6; c += $7; o += $8; n++ } END { if (n) printf "input %d, cache read %d, cache write %d, output %d, over %d transcripts here (measured, from conversations/INDEX.md)", a, b, c, o, n }' "$W/tokens")
   case $MODE in local-auto) MW='local auto (develop)' ;; github-auto) MW='GitHub auto (tickets, ViD'"'"'s DevAgent)' ;; *) MW='GitHub manual (tickets)' ;; esac
+  [ "$SIDE" != devagent ] || MW="GitHub auto, DevAgent's side (its work folder)"
+  DNAME=''; [ "$SIDE" != devagent ] || DNAME=$(_kv name "$H/dm-note.txt" | sed 's/[[:space:]]*$//')
   {
     echo "# Run card · $PROJ / $RUN"; echo
     echo '## Project'; echo; echo "- **Name:** $PROJ"; echo "- **Code repository:** ${REPO:-unknown}"; echo "- **Spec repository:** ${SREPO:-unknown}"; echo
@@ -1248,11 +1324,13 @@ run_md() {
     if [ -s "$W/who" ]; then echo '| Session | Role | Machine | Model |'; echo '|---|---|---|---|'; cat "$W/who"
     else echo 'unknown'; fi; echo
     echo '## Machines and tools'; echo; echo 'unknown'; echo
-    echo '## Stand-ins'; echo; if [ "$MODE" = github-auto ]; then echo "- **The dev side:** ViD's DevAgent (the owner's GitHub mode answer at the plan's setup: auto)."; else echo 'unknown'; fi; echo
+    echo '## Stand-ins'; echo; if [ "$SIDE" = devagent ]; then echo "- **The dev side:** ViD's DevAgent${DNAME:+, named $DNAME}: this share is its side, from its work folder."
+    elif [ "$MODE" = github-auto ]; then echo "- **The dev side:** ViD's DevAgent (the owner's GitHub mode answer at the plan's setup: auto)."; else echo 'unknown'; fi; echo
     echo '## Scope'; echo; echo 'unknown'; echo
     echo '## Outcome'; echo; if [ -n "$OUTC" ]; then echo "- **RUN-STATE:** run: $OUTC"; else echo 'unknown'; fi; echo
     echo '## Costs'; echo; echo "- **Time:** $(rf elapsed) (measured, from the events)"; echo "- **Tokens:** ${TOK:-unknown}"; echo
-    echo '## Findings'; echo; if [ -n "$FF" ]; then echo "- $NFIND ViD findings, in [FINDINGS.md](FINDINGS.md)."; else echo 'unknown: no findings file in the records.'; fi; echo
+    echo '## Findings'; echo; if [ "$SIDE" = devagent ]; then echo "- DevAgent keeps no findings file: [FINDINGS.md](FINDINGS.md) says where its findings are."
+    elif [ -n "$FF" ]; then echo "- $NFIND ViD findings, in [FINDINGS.md](FINDINGS.md)."; else echo 'unknown: no findings file in the records.'; fi; echo
     echo '## Open'; echo; echo 'unknown'; echo
     echo '## Links'; echo; if [ -n "$REPO" ]; then echo "- **Code repository:** https://github.com/$REPO"; else echo 'unknown'; fi
   } > "$W/gen/RUN.md"
@@ -1263,7 +1341,7 @@ run_md() {
 manifest_md() {
   {
     echo "# Manifest · $PROJ / $RUN"; echo
-    echo "Built at $1 by ViD's share (ViD $VER), read-only on every source. Every path is relative: to this bundle, or to its source's root (home: the run's home; logs: the folder the user named; claude-projects: the Claude projects folder)."; echo
+    echo "Built at $1 by ViD's share (ViD $VER), read-only on every source. Every path is relative: to this bundle, or to its source's root ($ROOTS; claude-projects: the Claude projects folder)."; echo
     echo '| Here | Root | From | How |'; echo '|---|---|---|---|'; awk -F'\t' '{ for (i = 1; i <= 4; i++) gsub(/\|/, "/", $i); printf "| %s | %s | %s | %s |\n", $1, $2, $3, $4 }' "$W/sources"; echo
     echo '**Totals:**'
     echo "- Files: $nf ($nb bytes)."
@@ -1344,7 +1422,7 @@ summary() {
   _s=$OUTROOT/$RUN.summary
   nb=$(find "$B" -type f -exec cat {} + | wc -c | tr -d ' ')
   {
-    printf 'summary\t1\nfolder\t%s\nsize\t%s\nproject\t%s\nrun\t%s\nmode\t%s\n' ".vid/shares/$RUN" "$nb" "$PROJ" "$RUN" "$MODE"   # the folder relative to the project, so no home path is in the summary (the integration, 0.26.10.28.7)
+    printf 'summary\t1\nfolder\t%s\nsize\t%s\nproject\t%s\nrun\t%s\nmode\t%s\n' "$SREL/$RUN" "$nb" "$PROJ" "$RUN" "$MODE"   # the folder relative to the project, so no home path is in the summary (the integration, 0.26.10.28.7)
     for p in records logs conversations; do if [ -d "$B/$p" ]; then printf 'part\t%s\t%s\n' "$p" "$(find "$B/$p" -type f | grep -c . || true)"; fi; done
     n=$(find "$B" -type f ! -path "$B/records/*" ! -path "$B/logs/*" ! -path "$B/conversations/*" | grep -c . || true); printf 'part\tdocs\t%s\n' "$n"
     awk -F'\t' '{ printf "redacted\t%s\t%s\n", $1, $2 }' "$W/kinds"
@@ -1354,7 +1432,7 @@ summary() {
     if [ -s "$W/scan" ]; then printf 'scan\tfound\t%s\n' "$(awk -F'\t' '{ n += $3 } END { print n + 0 }' "$W/scan")"; else printf 'scan\tclean\n'; fi
     printf 'limit\ta pattern catches only what it knows: look at the bundle yourself before you send it\n'
     printf 'caught-certain\t%s\ncaught-by-rule\t%s\nnot-caught\t%s\n' "$LC1" "$LC2" "$LC3"
-    printf 'review\t%s\t%s\t%s\n' ".vid/shares/$RUN.review" "${NPROMPT:-0}" "${NDATA:-0}"
+    printf 'review\t%s\t%s\t%s\n' "$SREL/$RUN.review" "${NPROMPT:-0}" "${NDATA:-0}"
   } > "$_s.tmp"
   # every line redacted but the folder's: the user's own path on their own machine, which the verb needs as it is
   SHARE_MODE=plain SHARE_KNOWN=$W/known LC_ALL=C awk "$RED" "$_s.tmp" | awk -F'\t' 'NR == FNR { r[FNR] = $0; next } { print ($1 == "folder" ? $0 : r[FNR]) }' - "$_s.tmp" > "$_s.red"
@@ -1363,22 +1441,26 @@ summary() {
 
 # build [flags]: the bundle and its summary
 build() {
-  RUN=''; LOGS=''; SESSIONS=''; LITFILE=''; NOCONV=no; NOLOGS=no
+  RUN=''; LOGS=''; SESSIONS=''; LITFILE=''; NOCONV=no; NOLOGS=no; DEVW=''; SIDE=vid; LOGSET=no
   while [ $# -gt 0 ]; do
     case "$1" in
       --run) [ $# -ge 2 ] || usage; RUN=$2; shift 2 ;;
-      --logs) [ $# -ge 2 ] || usage; LOGS=$2; shift 2 ;;
+      --logs) [ $# -ge 2 ] || usage; LOGS=$2; LOGSET=yes; shift 2 ;;
       --session) [ $# -ge 2 ] || usage; SESSIONS="$SESSIONS$2
 "; shift 2 ;;
       --redact-file) [ $# -ge 2 ] || usage; LITFILE=$2; shift 2 ;;
+      --devagent) [ $# -ge 2 ] && [ -n "$2" ] || usage; DEVW=$2; SIDE=devagent; shift 2 ;;
       --leave-out) [ $# -ge 2 ] || usage; case "$2" in conversations) NOCONV=yes ;; logs) NOLOGS=yes ;; *) usage ;; esac; shift 2 ;;
       *) usage ;;
     esac
   done
+  [ -z "$DEVW" ] || [ "$LOGSET" = no ] || usage   # on DevAgent's side its work folder is the logs
+  [ -z "$DEVW" ] || { [ -d "$DEVW" ] && [ -f "$DEVW/dm-note.txt" ]; } || die "refused — $DEVW is not a DevAgent work folder (no dm-note.txt); nothing to share."
   [ -z "$LOGS" ] || [ -d "$LOGS" ] || die "refused — the logs folder $LOGS is not a folder."
   [ -z "$LITFILE" ] || [ -f "$LITFILE" ] || die "refused — the redaction file $LITFILE is not a file."
   [ -z "$LOGS" ] || LOGS=$(cd "$LOGS" && pwd -P)
-  findhome; EVF=$H/.vid/metrics-events
+  # DevAgent's side: the work folder is the home, no .vid/ read or made; its path as given (DEVL) too, for its Claude projects folder
+  if [ "$SIDE" = devagent ]; then DEVL=$(cd "$DEVW" && pwd); H=$(cd "$DEVW" && pwd -P); else findhome; fi; EVF=$H/.vid/metrics-events
   # the mode: ticket mode is GitHub auto when the owner's recorded answer at the plan's setup says so (setup-answered key=github-mode
   # value="auto" in .vid/plan/setup, as checks/devagent-start.sh reads it), else GitHub manual (FB-1 C1); else local auto. The integration's final
   # review: the round's stand-in: switch, answering for an absent person, is no mode and is not read here
@@ -1388,23 +1470,34 @@ build() {
   fi
   PROJ=$(basename "$H" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9]/-/g; s/--*/-/g; s/^-//; s/-$//'); PROJ=${PROJ:-project}
   M=$(sed -n 's/.* at=\([0-9][0-9][0-9][0-9]-[0-9][0-9]\).*/\1/p' "$H/.vid/metrics-events" 2>/dev/null | head -n 1)
-  RUNPFX="${M:-$(date -u '+%Y-%m')}-$MODE"; RUNGIVEN=$RUN
+  RUNPFX="${M:-$(date -u '+%Y-%m')}-$MODE"; RUNGIVEN=$RUN; OUTROOT=$H/.vid/shares; SREL=.vid/shares; ROOTS="home: the run's home; logs: the folder the user named"
+  # DevAgent's side: GitHub auto; the project the note's repository's name; the run <yyyy-mm>-devagent[-<token>]-<project>; its shares/
+  if [ "$SIDE" = devagent ]; then MODE=github-auto
+    _dk() { sed -n "s/^$1:[[:space:]]*//p" "$H/dm-note.txt" | head -n 1 | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9]/-/g; s/--*/-/g; s/^-//; s/-$//'; }
+    _rp=$(sed -n 's/^repo:[[:space:]]*//p' "$H/dm-note.txt" | head -n 1 | sed 's/[[:space:]]*$//; s|.*/||' | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9]/-/g; s/--*/-/g; s/^-//; s/-$//')
+    PROJ=${_rp:-$PROJ}; _tk=$(_dk token); RUNPFX="$(date -u '+%Y-%m')-devagent${_tk:+-$_tk}"
+    OUTROOT=$H/shares; SREL=shares; ROOTS="logs: DevAgent's work folder"
+  fi
   [ -n "$RUN" ] || RUN="$RUNPFX-$PROJ"
   case "$RUN" in *[!A-Za-z0-9._-]*|.*|'') die "refused — the run name '$RUN' may hold only letters, digits, '.', '_' and '-'." ;; esac
-  OUTROOT=$H/.vid/shares; B=$OUTROOT/$RUN
+  B=$OUTROOT/$RUN
   mkdir -p "$OUTROOT"
   W=$(mktemp -d); NB=$OUTROOT/.share-$$.building; trap 'rm -rf "$W" "$NB"' EXIT   # SHARE-SCRUB: no run name on disk before namecheck
   rm -rf "$NB"; mkdir -p "$NB" "$W/gen"
   : > "$W/list"; : > "$W/leftout"; : > "$W/missing"; : > "$W/sources"; : > "$W/split"; : > "$W/gz"; : > "$W/redactions"; : > "$W/named.u"; : > "$W/took"; : > "$W/tokens"; : > "$W/pruned.all"
-  # records/: the home's .vid/ and the root's extras
+  # records/: the home's .vid/ and the root's extras; on DevAgent's side none, its own records are its work folder, logs/
+  if [ "$SIDE" = devagent ]; then lo records/ "DevAgent's side: ViD's records are ViD's; DevAgent's own are its work folder, in logs/"
+  else
   walk "$H/.vid" records/.vid rec records
   src records/.vid/ home .vid 'the records, redacted; files over 256 KB gzipped; clones, object stores, worktrees, earlier exports and the share'"'"'s output left out'
   for x in round.log stood-in-answers.txt PLAN.md .round; do
     if [ -d "$H/$x" ]; then walk "$H/$x" "records/$x" rec logs; src "records/$x/" home "$x" 'redacted'
     elif [ -f "$H/$x" ]; then add "records/$x" "$H/$x" rec; src "records/$x" home "$x" 'redacted'; fi
   done
-  # logs/: the folder the user named
+  fi
+  # logs/: the folder the user named; on DevAgent's side its work folder
   if [ "$NOLOGS" = yes ]; then lo logs/ 'left out at the user'"'"'s request'
+  elif [ "$SIDE" = devagent ]; then walk "$H" logs log logs; src logs/ logs . "DevAgent's work folder, redacted; logs, timelines and files over 256 KB gzipped; clones, blind copies, checkouts, trees, package stores, caches, the share's own output and the deployer's data left out"
   elif [ -n "$LOGS" ]; then walk "$LOGS" logs log logs; src logs/ logs . 'the folder the user named, redacted; logs, timelines and files over 256 KB gzipped; clones, blind copies, checkouts'"$([ "$MODE" = local-auto ] && echo ' and trees' || echo ', trees, package stores and caches')"' left out'
   elif [ "$MODE" = github-manual ]; then lo logs/ "out of reach: in GitHub manual the team's side is on its own machines; this share holds ViD's side alone"
   else lo logs/ 'no logs folder named'; fi

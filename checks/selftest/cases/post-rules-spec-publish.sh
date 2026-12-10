@@ -57,7 +57,6 @@ gh api -X POST repos/owner/code/git/blobs --input <p>/pj --jq .sha
 gh api -X POST repos/owner/code/git/blobs --input <p>/pj --jq .sha
 gh api -X POST repos/owner/code/git/blobs --input <p>/pj --jq .sha
 gh api -X POST repos/owner/code/git/blobs --input <p>/pj --jq .sha
-gh api -X POST repos/owner/code/git/blobs --input <p>/pj --jq .sha
 gh api -X POST repos/owner/code/git/trees --input <p>/pj --jq .sha
 gh api repos/owner/code/git/trees/<h> --jq .tree[] | select(.path == "upstream" and .type == "tree") | .sha
 gh api repos/owner/code/git/trees/<h> --jq .tree[] | select(.path == "vid" and .type == "tree") | .sha

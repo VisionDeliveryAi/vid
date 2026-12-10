@@ -20,18 +20,22 @@ was: say the lines it printed.
 
 ## Slack, for context alone
 
-Only when `slack-channels:` in `.vid/tw/settings` names channels and this session has a Slack connector's tools.
+Only when `slack-channels:` in `.vid/tw/settings` names channels and this session has a Slack connector's tools. The
+vid-connect skill's Slack step runs these steps at every call's connect, /vid run's hourly `update` among them, and records
+the read, `slack-read channels=<k> messages=<m>`; a call that has just connected does not run them again here.
 
 1. For each channel, read its messages since its mark in `.vid/next/slack-read` (`<channel> <the newest message's time>`,
    one line a channel; with no line, since GitHub manual was recorded, the newest `mode name=manual` event's time in
-   `.vid/metrics-events`).
+   `.vid/metrics-events`; with neither, since the run first started, the oldest `stage name=run state=start` event's time there,
+   or the last day with none), and the messages in it since that mark that mention the owner, thread replies too.
 2. Match each message to a ticket, a sub-issue or a pull request of the code repository: by a `#<n>` in it, or a link to
    one. A message that names none is unmatched.
 3. Record one line per message in `.vid/next/slack`, tab-separated: the message's link, what it matched (`#<n>`, or
    `unmatched`), and your own one-line reading of it. Never the message's text, and never a person's name beyond what
    the link holds.
 4. Then advance each channel's mark to the newest message read, so no message is read twice across two calls.
-5. A team ask seen only on Slack is a line for the owner: where it was asked, and that it belongs on its ticket.
+5. A team ask seen only on Slack, or a message that mentions the owner, is a line for the owner: where it was said, and for
+   a team ask, that it belongs on its ticket.
 
 **The watch read** (ENGINEERS-WATCH EW-4.1), while `.vid/tw/settings` names an engineer (`watcher:`) or the team lead: after the round read
 the open watch issues are read whole, one paged GET by the watch label with no search, and each registered engineer's open log's

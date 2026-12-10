@@ -78,6 +78,11 @@
 # 0.26.10.29.3 (R5): every mode but protected prints `NOTE  ROW-n — no control sibling: the allowed case is never shown
 # working (§4.4)` for each ROW a hostility row's protects: names by its ROW id when no row's obligation opens "control of
 # ROW-n", then `inventory notes: control-siblings=<n>` after the summary line when any is printed; never OWED, no exit changes.
+# A class for evidence a named person signs off outside the tests: `owed: sign-off — <who> · <record> · <gate>`, the gate
+# `stage <N>` or `/vid deploy gate <1|2|3>`, on a ROW row alone (anything else is unclassed). Legitimate on the par. Unsigned it
+# is OWED, counted as `sign-off=S` after `deploy-owed=` on the summary line, outside the parenthetical, so --strict waits for
+# it; paid by ` · signed <YYYY-MM-DD>` after the gate, in the same field (no reader's field list changes), it is not owed and
+# prints no line, as a materialised row does.
 # 0.26.10.29.3 (R7): default and --strict refuse (GAP) a rule row new against HEAD (every row outside a repository) whose
 # inline census command writes to standard error, as checks/census.sh refuses it at commit; words that read as a missing
 # path get the advice to use an extractor-path census, any others are quoted.
@@ -473,7 +478,7 @@ cited_exists() { # $1=path — index, then HEAD, never the worktree; a file, nev
 }
 # v0.9.2 3.2: the closed deferral vocabulary. owed_class prints the class
 # word of a legal `owed: <class> — <detail>` field, or `unclassed`.
-LGF=0; LCA=0; LPC=0; LGS=0; LFS=0; LPR=0; LSO=0; LOD=0; LRV=0; OTHER=0
+LGF=0; LCA=0; LPC=0; LGS=0; LFS=0; LPR=0; LSO=0; LOD=0; LRV=0; OTHER=0; LSG=0
 PN=0; PK=0; PD=0; PJ=0   # the par, over ROW rows: materialised · legitimate · deploy-owed · other
 owed_class() { # $1=the test field
   # FB-7 D1: in the shell's own words, no process a row (a project with no code yet owes nearly every row)
@@ -484,19 +489,40 @@ owed_class() { # $1=the test field
     guard-first|census-armed|probe-capture|golden-set|fixture-source|prerequisite|reverted) echo "$c" ;;
     owner-decision) case "$det" in OQ-[0-9]*) echo "$c" ;; *) echo unclassed ;; esac ;;
     spec-only) case "$det" in 'first stage'|ticket) echo "$c" ;; *) echo unclassed ;; esac ;;   # v0.26.10.9 (R3)
+    sign-off) signoff "$det" ;;
     *) echo unclassed ;;
   esac
+}
+# signoff <detail>: `sign-off` for <who> · <record> · <gate>, `signed-off` with ` · signed <YYYY-MM-DD>` after it, else
+# `unclassed`; the parts split at " · ", each non-empty
+signoff() {
+  _r=$1; _k=0
+  while [ -n "$_r" ]; do
+    case "$_r" in *' · '*) _f=${_r%%' · '*}; _r=${_r#*' · '} ;; *) _f=$_r; _r='' ;; esac
+    _k=$((_k + 1))
+    case "$_k:$_f" in
+      [12]:*[![:space:]]*) ;;
+      '3:stage '[0-9]*) case "${_f#stage }" in *[!0-9]*) echo unclassed; return 0 ;; esac ;;
+      '3:/vid deploy gate '[123]) ;;
+      '4:signed '[0-9][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]) ;;
+      *) echo unclassed; return 0 ;;
+    esac
+  done
+  case $_k in 3) echo sign-off ;; 4) echo signed-off ;; *) echo unclassed ;; esac
 }
 count_class() { case "$1" in guard-first) LGF=$((LGF + 1)) ;; census-armed) LCA=$((LCA + 1)) ;; probe-capture) LPC=$((LPC + 1)) ;; golden-set) LGS=$((LGS + 1)) ;; fixture-source) LFS=$((LFS + 1)) ;; prerequisite) LPR=$((LPR + 1)) ;; spec-only) LSO=$((LSO + 1)) ;; owner-decision) LOD=$((LOD + 1)) ;; reverted) LRV=$((LRV + 1)) ;; esac; }
 owed_row() { # $1=id $2=subject $3=test field $4=row|other — the OWED line, classed under 0.9.2
   if [ "$GRAMMAR" = 0.9.2 ]; then
     c=$(owed_class "$3")
-    if [ "$c" = unclassed ]; then
+    case "$c:$4" in sign-off:row|signed-off:row) ;; sign-off:*|signed-off:*) c=unclassed ;; esac
+    if [ "$c" = signed-off ]; then PK=$((PK + 1))   # paid: legitimate on the par, not owed
+    elif [ "$c" = unclassed ]; then
       echo "GAP  $1 ($2) — unclassed deferral '$3': under grammar 0.9.2 a deferral is \"owed: <class> — <detail>\" with the class in the closed table (templates/INVENTORY.md) and the detail naming what is missing and when it is paid; a reason that describes a red test is a test to write."
       OTHER=$((OTHER + 1)); OWED=$((OWED + 1)); if [ "$4" = row ]; then PJ=$((PJ + 1)); fi
     else
       echo "OWED  $1 ($2) — $3"
       OWED=$((OWED + 1)); count_class "$c"; if [ "$4" = row ]; then PK=$((PK + 1)); fi
+      if [ "$c" = sign-off ]; then LSG=$((LSG + 1)); fi
     fi
   else
     echo "OWED  $1 ($2) — $3"
@@ -867,7 +893,7 @@ if [ "$GRAMMAR" = 0.9.2 ]; then
   OWEDSTR="owed=$OWED (legitimate=$LEGIT: guard-first=$LGF census-armed=$LCA probe-capture=$LPC golden-set=$LGS fixture-source=$LFS prerequisite=$LPR spec-only=$LSO owner-decision=$LOD reverted=$LRV; other=$OTHER)"
   if [ "$G93" = yes ]; then OWEDSTR="owed=$OWED (legitimate=$LEGIT: guard-first=$LGF census-armed=$LCA probe-capture=$LPC golden-set=$LGS fixture-source=$LFS prerequisite=$LPR spec-only=$LSO owner-decision=$LOD reverted=$LRV; other=$OTHER; seam-probes=$SEAMOWED)"; fi
 fi
-echo "inventory: rows=$NROWS routes=$NROUTES route-gaps=$GAPS $OWEDSTR deploy-owed=$DEPLOYOWED orphans=$ORPHANS missing-tests=$MISSING_TESTS hostility=$NHOST tier0=$NT0 hostility-gaps=$HGAPS"
+echo "inventory: rows=$NROWS routes=$NROUTES route-gaps=$GAPS $OWEDSTR deploy-owed=$DEPLOYOWED sign-off=$LSG orphans=$ORPHANS missing-tests=$MISSING_TESTS hostility=$NHOST tier0=$NT0 hostility-gaps=$HGAPS"
 # 0.26.10.29.3 (R5): the NOTEs' count, on its own line so the summary line keeps its fields
 # 0.26.10.29.4 (phase 3 R3): the arm-probe NOTEs on the same line, after control-siblings=; a count of 0 is not printed
 NOTESTR=''; [ "$NCTL" -eq 0 ] || NOTESTR="control-siblings=$NCTL"

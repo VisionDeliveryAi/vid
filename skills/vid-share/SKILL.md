@@ -13,6 +13,24 @@ The scripts hold the order; this skill holds the words. `checks/share.sh` builds
 `checks/github.sh`'s share subcommands make the repository, push and invite, each reading the repository private and yours
 first. Never call `gh` yourself, never ask for, print or store a token, and never send anything the user has not said "send" to.
 
+## DevAgent's side
+
+A DevAgent shares its run by this same skill. Its side is chosen by `/vid:vid-share devagent [<work folder>]`, or when this
+conversation's folder holds DevAgent's note, `dm-note.txt`, and no `.vid/`; the work folder is the one named, else this folder.
+Everything below holds for it, with only these differences:
+
+- The scripts are the plugin's: every `sh checks/share.sh …` below is `sh "${CLAUDE_PLUGIN_ROOT}/checks/share.sh" …`, and every
+  `sh checks/github.sh …` is `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" …`.
+- The build takes `--devagent '<work folder>'`, and never `--logs`: the work folder is the logs, its clones, checkouts, caches,
+  earlier shares and the product's data and dumps left out. No logs folder is asked; `--leave-out logs` still leaves it out.
+- Every `.vid/shares/` below is `<work folder>/shares/`: the bundle, its summary, `.known` and review page. The summary's folder
+  is relative to the work folder.
+- The run's default name is `<yyyy-mm>-devagent-<project>`, with the DevAgent's name in it for a named one; the project is the
+  code repository's name.
+- In the conversation way, while DevAgent works or waits, a conversation in its work folder goes on with DevAgent's wait at
+  each turn's end. So share from a conversation opened in another folder (not a ViD project), naming the work folder, or after
+  DevAgent is stopped with "stop".
+
 ## 1. Build
 
 Ask, one at a time, never in one message, taking a plain default when the user does not care:
@@ -42,7 +60,8 @@ Before any question about sending, show from the summary, in plain words:
   you may leave the conversations out;
 - that **a pattern catches only what it knows**: look at the bundle yourself before you send it;
 - **what is caught for certain, what by rule, and what is not caught**, in plain words from the summary's `caught-certain`,
-  `caught-by-rule` and `not-caught` lines: say plainly that a secret or a person's data in a form the rules do not know is sent as it is;
+  `caught-by-rule` and `not-caught` lines: say plainly that a secret or a person's data in a form the rules do not know is sent as it is,
+  and that a secret value written over several lines inside quotes is hidden only up to its first line break;
 - **the review page**, `.vid/shares/<run>.review`, and its two counts from the summary's `review` line: **what you typed** in the
   run's main sessions, as it would be sent, and the product's data files the conversations touched (fixtures, seeds, test data),
   where personal data typed into them reached the conversations. Ask the user to **read what they typed, at least**, before they

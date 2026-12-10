@@ -126,6 +126,17 @@ RNG='function rng(y,   a, b, p, lo, hi, w, k, r) { if (y !~ /\.\./) return y; a 
 PROF='function profw(w) { return tolower(w) ~ /^(f+u+c+k[a-z0-9_]*|shit[a-z0-9_]*|bullshit[a-z0-9_]*|damn[a-z0-9_]*|goddam[a-z0-9_]*|crap[a-z0-9_]*|bitch[a-z0-9_]*|bastard[a-z0-9_]*|asshole[a-z0-9_]*|arsehole[a-z0-9_]*|piss[a-z0-9_]*|cunt[a-z0-9_]*|dick(head)?s?|wtf|motherf[a-z0-9_]*|bloody|bollocks)$/ }
   function prof(l,   n, w, i) { n = split(tolower(l), w, /[^a-z0-9_]+/); for (i = 1; i <= n; i++) if (profw(w[i])) return w[i]; return "" }
   function profx(l,   r, w) { r = ""; while (match(l, /[A-Za-z0-9_]+/)) { w = substr(l, RSTART, RLENGTH); r = r substr(l, 1, RSTART - 1) (profw(w) ? "(a word)" : w); l = substr(l, RSTART + RLENGTH) } return r l }'
+# FKN (GM-2 T3): an issue form's placeholders, each a whole line of its body, every one of them its title line may hold too (FP-P1
+# F-38: {scope}, the first module of the step's modules: in the plan, as the writer reads the step); TFX: two its title line alone may
+# hold, {name:lower} ({name} in lower case) and {scope:last} ({scope}'s text after its last /), an unknown placeholder in a body
+FKN=' {name} {step} {stage} {lane} {scope} {requirements} {tests} {tests:row} {tests:rule} {tests:difference} {tests:hostility} {tests:seam} {blocked-by} {not-yet-ticketed} {fakes} {parent} {full-ticket} '
+TFX=' {name:lower} {scope:last} '
+# titlefill <values file>: the form's title line on stdin, `# ` left out, each placeholder filled from the values (`<placeholder>\t<its
+# filling>` a line, as github.sh's formfill writes them), the title-only fills made from {name} and {scope}: the one title fill, the
+# post's (formfill) and the setup's and ratification's check (planner.sh). A placeholder no title may hold: one line on stderr, exit 1
+titlefill() { sed -n '1{s/^#[[:space:]]*//;p;}' | awk -v V="$1" -v K="$FKN$TFX" 'BEGIN { FS = "\t"; while ((getline l < V) > 0) { split(l, a, "\t"); X[a[1]] = substr(l, length(a[1]) + 2) } FS = " "
+      s = X["{scope}"]; sub(/.*\//, "", s); X["{scope:last}"] = s; X["{name:lower}"] = tolower(X["{name}"]) }
+    { o = ""; s = $0; while (match(s, /\{[a-z][a-z:-]*\}/)) { p = substr(s, RSTART, RLENGTH); if (!index(K, " " p " ")) { print "an unknown placeholder " p " in its title line" > "/dev/stderr"; exit 1 } o = o substr(s, 1, RSTART - 1) X[p]; s = substr(s, RSTART + RLENGTH) } print o s }'; }
 # BLKL (FB-5 B1.1): the awk function blkl(<an issue's labels, comma-joined>, <the labels' prefix>), those of them that say a question stops it: the
 # prefix's `blocked`, and any label that ends `:blocked`, comma-joined, "" with none; prepended to an awk program, the one reading of it in both
 # modes. blkl <labels> <prefix>, the same from the shell

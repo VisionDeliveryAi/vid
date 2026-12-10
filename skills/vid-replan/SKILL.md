@@ -49,6 +49,10 @@ run it with those arguments, as the owner named them: `[<kind> [<subject>]]… [
 1. **Every test in exactly one step, every step in one stage:** `replan.sh check`'s `rule-1` lines, from `planner.sh check`.
 2. **A published ticket is only topped up; nothing is taken from it or withdrawn without the owner saying so:** its `rule-2`
    lines, and its `size` and `builds` warnings, which are never refusals. A withdrawal is the `withdraw` move, in the owner's words.
+   The owner takes a test out of a published ticket by naming it, `without #<n> <id>`: the candidate puts it in another step, or
+   leaves it in no step with why (`left`), the ticket is amended without it and the step it goes to topped up, and the apply records
+   the owner's yes to that drop, so it is never read as the team's change. A move that would leave the ticket with no test is
+   refused: the `withdraw` move comes first.
 3. **Steps not yet published are split, merged or changed freely:** by develop's planning paragraph, above, with the rows' needs
    and the step size as `skills/vid-plan/SKILL.md` § "The plan" gives them.
 4. **No test changes stage but by the owner's re-cut, through the door (`/vid stage`):** its `rule-4` lines.
@@ -68,7 +72,8 @@ The order:
    which engines the team runs, the primary first; the owner's words are recorded by
    `/vid:vid-accept-step engines "<them>" "<words>"`. The analysis reads and makes no export (`spec`'s words name the two commits).
    Its other lines are the analysis's whole input: the pending changes, the rows a re-cut moved, the to-place list, the team's additions it takes in
-   or leaves out, the triggers it covers, the open published tickets with their tests, and whether a review is needed. A
+   or leaves out, the tests the owner takes out of a published ticket (`owner-out #<n> <id>`, from `without #<n> <id>`: the
+   candidate puts each in another step or leaves it in no step with why), the triggers it covers, the open published tickets with their tests, and whether a review is needed. A
    refusal is said in plain words and the move stops there.
 2. **The candidate.** Write it in `.vid/next/candidate/`, replaced whole, in the forms `replan.sh`'s header gives (`block`,
    `PLAN.md` only when the candidate needs it, `changes`, `left`), from the plan as ratified (RUN-STATE's plan block) at
@@ -76,7 +81,8 @@ The order:
 3. **The review.** Invoke the `vid-row-review` skill when step 1 said `review needed`, with the rows `sh checks/planner.sh
    rows --added --at HEAD` prints, its output saved as `.vid/next/candidate/review`. With `review none`, there is nothing to
    review.
-   **Where the tests go** (FB-4 A1): once `sh "${CLAUDE_PLUGIN_ROOT}/checks/replan.sh" check .vid/next/candidate/block` finds no breach,
+   **Where the tests go** (FB-4 A1): once `sh "${CLAUDE_PLUGIN_ROOT}/checks/replan.sh" check .vid/next/candidate/block` finds no breach (with each `without #<n> <id>`
+   the owner named, as the analysis is given it),
    invoke the `vid-placement-review` skill with the folder `.vid/next/candidate/placement/` and `--block .vid/next/candidate/block
    --at HEAD` (and `--plan-md .vid/next/candidate/PLAN.md` when the candidate has one), its readers given `.vid/next/candidate/left`
    too. Correct each finding you agree with, a split finding apart, which is the owner's (the vid-placement-review skill, step 5),

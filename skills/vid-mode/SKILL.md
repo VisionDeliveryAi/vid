@@ -102,6 +102,9 @@ the team's files and never runs one of them.
 4. On their yes: `sh "${CLAUDE_PLUGIN_ROOT}/checks/planner.sh" setup post-rules <the draft> --words "<their words>"`. Say each refusal it
    prints in plain words, mend the draft and show the change before installing again; no yes, nothing installed.
 
+**A team with its own publish route** (`layout: one`): when the draft records a branch rule `unfollowed`, or the owner says the team
+keeps its own stamp form or one standing publish pull request, say it once, in one sentence: ViD's own publish puts each export on the branch `vid-spec/<12 hex>`, sets the stamp to the export's commit alone and opens a new pull request each export, closing the older one, so a team with its own branch rule, its own stamp form or one standing publish pull request publishes by its own process instead with `spec-publish: hand`, in GitHub manual: its own branch, its own stamp form (ViD does not read the stamp) and one standing pull request ViD never replaces, set by `sh checks/planner.sh setup spec-publish hand --words "<their words>"`.
+
 On a take-stock with a record, `rules-same` and no `rules-check-failed` or `rules-trailer` line: say nothing and ask nothing. With
 `rules-trailer`, a trailer rule the spec publish refuses (recorded without the team's line, or not fitting it): draft that rule
 again from the copy as step 2 says, show the change, and install it on the owner's words. With `rules-differ`, show the

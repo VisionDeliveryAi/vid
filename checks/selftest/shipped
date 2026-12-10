@@ -1,6 +1,7 @@
 # Purpose: the self-test cases the plugin ships, one file name per line (v0.9.5 3.9). The pre-commit
 # hook runs every case in cases/ that is not listed here — a project's generated ones — at every law commit, and none of these (v0.26.10.12.1).
 accept-direct.sh
+accept-outside-review-text.sh
 accept-unit-gate.sh
 access-repo-holds.sh
 admission-policy.sh
@@ -30,6 +31,7 @@ append-in-head-not-judged.sh
 append-without-review-refused.sh
 applied-export-writer.sh
 applied-reader.sh
+ask-holder-label.sh
 batch-adopt.sh
 batch-builder-slot.sh
 batch-chunks.sh
@@ -89,6 +91,7 @@ claim-batch.sh
 claim-complete.sh
 claim-sparse-from.sh
 claim-variant.sh
+close-fix-stopped.sh
 close-gate-off.sh
 close-refusals.sh
 close-rows.sh
@@ -286,6 +289,7 @@ findings-file-target-form.sh
 findings-pass-final-accepted.sh
 findings-pass-strength-accepted.sh
 findings-target-answer.sh
+fix-init-unfinished-text.sh
 fix-population-hold.sh
 form-name-blanked.sh
 frozen-compose.sh
@@ -355,6 +359,7 @@ inventory-note-tier0-arm-probes.sh
 inventory-notes-control-sibling.sh
 inventory-par.sh
 inventory-refuses-census-on-missing-path.sh
+inventory-sign-off.sh
 inventory.sh
 journey-transitions.sh
 json-reader.sh
@@ -405,9 +410,12 @@ manual-finder-kept.sh
 manual-followup-accepted.sh
 manual-form-fill.sh
 manual-form-links.sh
+manual-form-not-exported.sh
 manual-form-refusals.sh
 manual-quoted-no-amend.sh
+manual-record-hand-ticket.sh
 manual-reset-regression.sh
+manual-title-rule-install.sh
 manual-title-rule.sh
 manual-grade-first.sh
 manual-landed-evidence.sh
@@ -512,8 +520,10 @@ one-read.sh
 outside-kept.sh
 overhead-recorded.sh
 override.sh
+pages-spec.sh
 pass-not-completed.sh
 passes.sh
+people-private.sh
 piece-ask-off.sh
 placement-allows-settings.sh
 placement-root-config.sh
@@ -538,9 +548,11 @@ plan-struck-row.sh
 plan-warnings-auto.sh
 plan-warnings.sh
 planner-field-separator.sh
+planner-journey-one-row.sh
 planner-mode-rulings.sh
 planner-review-key.sh
 planner-setup-layout-one.sh
+planner-setup-wait-tick.sh
 planner-size.sh
 post-rules-again.sh
 post-rules-ask.sh
@@ -624,6 +636,8 @@ replan-apply-tw-hand.sh
 replan-content-sources.sh
 replan-estimate-outside-hash.sh
 replan-hash-parts.sh
+replan-move-published-row.sh
+replan-needs-trailer.sh
 replan-page-no-posts.sh
 replan-page-plain.sh
 replan-page-posts.sh
@@ -635,6 +649,7 @@ replan-yes-stands.sh
 request-both-passes.sh
 request-detached.sh
 request-dirty.sh
+request-not-met.sh
 request-outside-run.sh
 request-plan-check.sh
 request-ticket.sh
@@ -652,11 +667,13 @@ reviewers-asked-once.sh
 role-required.sh
 role-test-author.sh
 round-due-one-path.sh
+round-large-quick.sh
 round-read-pages.sh
 round-ready-hold.sh
 round-ready-once.sh
 round-ready-repeat.sh
 round-spec-publish-one.sh
+round-wait-question.sh
 row-id-spelling.sh
 row-review-once.sh
 rule-a.sh
@@ -682,7 +699,10 @@ selftest-reads-marked.sh
 selftest-step-run.sh
 service-death.sh
 share-build-copy-fallback.sh
+share-devagent-skill.sh
+share-devagent.sh
 share-push-code-repo.sh
+share-quote-stop.sh
 share-short-name.sh
 shared-seam-courts.sh
 shared-store-lens-text.sh
@@ -690,16 +710,19 @@ shared-store-shapes-text.sh
 skeleton-real-run.sh
 skill-connect-plugin-copy.sh
 skip-add.sh
+slack-every-call-text.sh
 slice-tripwires.sh
 slot-memory.sh
 sort-prove-real.sh
 spec-publish-ask-folder.sh
+spec-publish-hand-route.sh
 spec-publish-one.sh
 spec-publish-place.sh
 spec-publish-queue.sh
 spec-publish-reply.sh
 spec-publish-retry.sh
 spec-publish-titles.sh
+spec-publish-trailer-block.sh
 stage-close-verb.sh
 stage-pairing.sh
 stages-counts-journeys.sh

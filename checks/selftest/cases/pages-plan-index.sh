@@ -55,8 +55,10 @@ P=$K/vid-plan/SKILL.md
 # pass in plan mode, changed and added on purpose, so the sentence moved down eighteen lines, its own words the same
 # The skeleton step's line when the seed or an answer asks for no skeleton, added on purpose, so the sentence moved down two
 # lines, its own words the same
-[ "$(sed -n '1,349p' "$P" | cksum)" = '3155382665 34681' ] && [ "$(sed -n '355,$p' "$P" | cksum)" = '1354024254 1774' ] || fail "vid-plan changed outside its sentence on the page"
-sed -n '348,352p' "$P" | tr '\n' ' ' > "$T/s"
+# The spec-publish question's clause on a team with its own branch rule, stamp form or standing publish pull request, added on
+# purpose, so the sentence moved down three lines, its own words the same
+[ "$(sed -n '1,352p' "$P" | cksum)" = '1899025042 35120' ] && [ "$(sed -n '358,$p' "$P" | cksum)" = '1354024254 1774' ] || fail "vid-plan changed outside its sentence on the page"
+sed -n '351,355p' "$P" | tr '\n' ' ' > "$T/s"
 grep -qF 'sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh" plan' "$T/s" && grep -qF 'do what its lines say' "$T/s" || fail "vid-plan's sentence does not send the page through pages.sh plan"
 grep -qiE 'publish it|private artifact' "$T/s" && fail 'vid-plan still tells the session to publish by itself'
 V=$K/vid-view/SKILL.md

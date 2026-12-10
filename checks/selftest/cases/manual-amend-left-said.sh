@@ -5,7 +5,7 @@
 # recorded plan change and S03 is amended: the notice names {tests:difference} alone, on a line of its own under
 # `Not in the body, which had none of these tests at its first post:`, and nothing as left as the team changed it; the output says
 # `left #<n> {tests:difference}`; no body line is DIF-001 alone, and the form record keeps {tests:difference} empty. S02, posted
-# and taken over from its comments (fixtures/amend.sh's am_take_over), gains ROW-002 and is amended: the notice says its body is left
+# and taken over from its comments (fixtures/amend.sh's am_take_over), its body the team's own text, gains ROW-002 and is amended: the notice says its body is left
 # as it stands and that its tests are those of its part comments; the output says `left #<n> body`; the body stands byte for byte.
 # Convicts: a taken-over ticket's amendment that adds a test saying nothing of its body, or printing no `left #<n> body`; an
 # empty-at-first-post placeholder filled now not named in the notice or in a `left` line; {parent}, empty at the first post and
@@ -44,7 +44,7 @@ cp "$T/post" "$T/o5b"; am_comment "$N5" 'vid: amended' > "$T/am"; cp "$T/am" "$T
 grep -v '^issue-parent: ' .vid/tw/settings > "$T/st"; cat "$T/st" > .vid/tw/settings
 # S02, taken over from its comments, gains ROW-002
 fm_post S02 || { cp "$T/post" "$T/out"; fail 'S02 was not posted in manual'; }; N2=$FM_N; D2=$FAKEGH/issues/$N2
-am_take_over "$N2"; cp "$D2/body" "$T/b0"
+am_take_over "$N2"; printf 'The toy team rewrote this ticket in its own words: new jobs, each listed once.\n' > "$D2/body"; cp "$D2/body" "$T/b0"
 am_move ROW-002 S04 S02; am_change "$N2" 'S02 takes ROW-002, the owner says' || { cp "$T/chg" "$T/out"; fail 'the plan change for S02 was refused'; }
 am_amend "$N2" "Yes, amend #$N2" || { cp "$T/post" "$T/out"; fail "#$N2 was not amended in manual"; }
 cp "$T/post" "$T/o2"; am_comment "$N2" 'vid: amended' > "$T/am2"; cp "$T/am2" "$T/out"

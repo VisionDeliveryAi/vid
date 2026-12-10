@@ -58,7 +58,10 @@ spec). `sh checks/planner.sh` judges it all (its header names each subcommand).
      repository the export is kept in the project, so ask it only once the owner names GitHub auto); with `one`, `spec-path: <folder>`, with no default: ask the owner where the team keeps ViD's spec (the folder of an earlier ViD stamp file, if the team has one; `docs/specs` if none), the folder ViD tells the team's spec from (FB-4 B1), and
      `spec-stamp: <a file in the folder>` (the file the publish sets to the export it holds, or `none`), and
      `spec-publish: vid|hand` (FB-3 B1: `vid`, the default, ViD's own pull request; `hand`, in GitHub manual the team publishes by its own
-     process, and ViD lays the files out and reads the team's pull request); an empty
+     process, and ViD lays the files out and reads the team's pull request; `hand` is the pick for a team with its own branch rule,
+     its own stamp form or one standing publish pull request, which ViD's own publish breaks, with its branch `vid-spec/<12 hex>`,
+     a stamp holding the export's commit alone and a new pull request each export: that team publishes by its own process instead
+     with `spec-publish: hand`, in GitHub manual, `sh checks/planner.sh setup spec-publish hand --words "<their words>"`); an empty
      `labels-prefix:` when none is there. "Not yet" is offered for the repositories alone: their keys stay out, and a later `/vid:vid-plan` asks again.
      A repository named here that does not exist yet is made by ViD, private and empty, at the next connect (FB-2 A1): naming it is the owner's yes to make it, and the read-only access check saying it is not reached is expected until then.
    - **The teams.** One line each, `team: <name> | <area in words> | strict|core | <people>`: a name of lower-case

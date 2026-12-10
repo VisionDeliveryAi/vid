@@ -71,6 +71,13 @@ publishing, to publish, or to give each file's path. Publish nothing the
 lines do not say to. Unlike the viewer, a page shows the documents as
 they stand now, drafts included.
 
+For the team, the product specification (`spec`): the summary and the
+goals, the users and their journeys, the scope by phase and every
+requirement by feature, with a filter by stage, phase and tier, and none
+of the owner's material (answers, decisions, open questions, findings,
+history). It is made only by name, never by `all`, and published only on
+the owner's yes, as every page.
+
 ## When it fails
 
 It stops with one line saying why (no `PRD.md`, no commit, a folder inside

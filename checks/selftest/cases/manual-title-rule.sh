@@ -23,12 +23,12 @@ cp .vid/tw/settings "$T/st"; grep -v '^issue-form:' "$T/st" > .vid/tw/settings
 RC=0; sh "$CHECKS/planner.sh" setup title-rule '^feat' --words 'the team checks its titles' > "$T/out" 2>&1 || RC=$?
 [ "$RC" != 0 ] && grep -q 'issue-form' "$T/out" && ! grep -q '^title-rule:' .vid/tw/settings || fail 'a title rule was recorded while the setup names no issue-form:'
 cp "$T/st" .vid/tw/settings
-RULE='^feat\([a-z]+\): [^\\]+ \(S[0-9]+\)$'   # a doubled backslash among them, saved byte for byte
-sh "$CHECKS/planner.sh" setup title-rule "$RULE" --words 'the team checks its titles' > "$T/out" 2>&1 || fail 'a good title rule was refused'
-[ "$(sed -n 's/^title-rule: //p' .vid/tw/settings)" = "$RULE" ] && grep -q '^setup-answered key=title-rule ' .vid/plan/setup || fail 'the title rule is not recorded as given'
 # the form, titled with {scope}, and a {scope} line in its body
 awk 'NR == 1 { print "# feat({scope}): {name} ({step})"; next } { print } $0 == "{lane}" { print "{scope}" }' forms/issue.md > "$T/f" && cat "$T/f" > forms/issue.md
 g commit -qam 'the issue form, titled by the team rule'; git rev-parse HEAD > .vid/tw/applied
+RULE='^feat\([a-z]+\): [^\\]+ \(S[0-9]+\)$'   # a doubled backslash among them, saved byte for byte
+sh "$CHECKS/planner.sh" setup title-rule "$RULE" --words 'the team checks its titles' > "$T/out" 2>&1 || fail 'a good title rule was refused'
+[ "$(sed -n 's/^title-rule: //p' .vid/tw/settings)" = "$RULE" ] && grep -q '^setup-answered key=title-rule ' .vid/plan/setup || fail 'the title rule is not recorded as given'
 fm_post S02 || { cp "$T/post" "$T/out"; fail 'S02 was not posted with a title matching the rule'; }; N2=$FM_N
 [ "$(cat "$FAKEGH/issues/$N2/title")" = 'feat(ingest): new jobs only, each listed once (S02)' ] || fail "S02's title is not the form's, {scope} its first module: $(cat "$FAKEGH/issues/$N2/title")"
 awk '$0 == "devagent" { getline; print; exit }' "$FAKEGH/issues/$N2/body" | grep -qx ingest || { cp "$FAKEGH/issues/$N2/body" "$T/out"; fail "the body's {scope} line is not the step's first module"; }

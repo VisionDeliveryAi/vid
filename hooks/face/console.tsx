@@ -34,6 +34,13 @@ const sizeOf = (rem: number) => (rem <= 0.7 ? 'caption' : rem <= 0.84 ? 'footnot
 // The lists' budgets (EW-6); at a lean of k each gives up its oldest half, k times over.
 const most = (n: number, lean: number) => (lean >= 9 ? 0 : Math.floor(n / 2 ** lean))
 
+// a record page's parts at a width, and each part's picture, kept across draws: a long page is laid out and drawn once, not
+// again at every lean and every press that pages it
+const PARTS_AT = new Map<string, Blk[]>()
+const PIC_OF = new WeakMap<Blk, { source: string; alt: string }>()
+// the most characters one part's picture holds, words and drawing: a part with the panel's frame is well inside one draw
+const PART = 100000
+
 export function drawConsole(kit: DeskKit, c: Console, d: Desk, on: DeskPresses): unknown {
   for (let lean = 0; lean <= 9; lean++) {
     const whole = drawAt(kit, c, d, on, lean)
@@ -636,14 +643,34 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
       out.push(rest)
       return out
     }
+    // a part is drawn only if its picture holds at most PART characters, well inside what one draw holds; its picture kept for the draw
+    const drawable = (b: Blk): boolean => {
+      const source = svg(b, 0)
+      const alt = wordsOf(source).join('\n')
+      if (source.length + alt.length > PART) return false
+      PIC_OF.set(b, { source, alt })
+      return true
+    }
     const blocksB = (bl: MdBlock[]): Blk[] => {
       const out: Blk[] = []
+      // words as one part, or, past what one part holds, as two, each cut again until it fits (a single character always drawn)
+      const fit = (s1: string, make: (t: string) => Blk) => {
+        const b = make(s1)
+        if (s1.length < 2 || drawable(b)) {
+          out.push(b)
+          return
+        }
+        const sp = s1.lastIndexOf(' ', Math.floor(s1.length / 2))
+        const cut1 = sp > 0 ? sp : Math.floor(s1.length / 2)
+        fit(s1.slice(0, cut1), make)
+        fit(s1.slice(cut1), make)
+      }
       for (let i = 0; i < bl.length; i++) {
         const b = bl[i]
-        if (b.kind === 'h') out.push(b.level <= 2 ? dsec(b.text, W) : h4(b.text, W))
+        if (b.kind === 'h') for (const s of pieces(b.text)) fit(s, t => (b.level <= 2 ? dsec(t, W) : h4(t, W)))
         else if (b.kind === 'li') {
           const pad = Math.min(Math.floor(W / 2), 18 * b.level)
-          for (const s of pieces(b.text)) out.push(pad ? row([empty(pad, 1), ovl([runsOf(s, sans(0.85))], W - pad)], 0) : ovl([runsOf(s, sans(0.85))], W))
+          for (const s of pieces(b.text)) fit(s, t => (pad ? row([empty(pad, 1), ovl([runsOf(t, sans(0.85))], W - pad)], 0) : ovl([runsOf(t, sans(0.85))], W)))
         } else if (b.kind === 'th' || b.kind === 'tr') {
           // a table: its head and up to twenty of its rows a picture, every cell as its tables draw one
           const head = b.kind === 'th' ? b.cells : []
@@ -653,44 +680,91 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
           const n1 = Math.max(1, head.length, ...rows.map(r => r.length))
           const fr = Array.from({ length: n1 }, () => 1)
           const cellOf = (t: string): Run[] => runsOf(t, sans(0.8))
-          // a row with a cell too long for one picture is drawn as its cells, one under the other, each under its column's head and in
-          // pieces of whole words, every word of it drawn; the rows around it in their tables
-          let headDone = false, run: string[][] = []
-          const flush = () => {
-            for (let r = 0; r < run.length; r += 20) {
-              out.push(table(headDone ? [] : head, run.slice(r, r + 20).map(x => ({ cells: Array.from({ length: n1 }, (_, k) => cellOf(x[k] ?? '')) })), fr, W))
-              headDone = true
-            }
-            run = []
-          }
-          if (!rows.length) out.push(table(head, [], fr, W))
-          for (const x of rows) {
-            if (!x.some(t => t.length > 3000)) {
-              run.push(x)
-              continue
-            }
-            flush()
+          // a row too big for one part is drawn as its cells, one under the other, each under its column's head and in pieces of whole
+          // words, every word of it drawn; the rows around it in their tables, a table halved until it fits in one part
+          const cellsOf = (x: string[]) => {
             // every column of the table, a cell the row has not drawn empty under its head
             for (let k = 0; k < n1; k++) {
-              if (head[k]) out.push(h4(head[k], W))
-              for (const s1 of pieces(x[k] ?? '')) out.push(text(cellOf(s1), W, 1.5))
+              if (head[k]) for (const s1 of pieces(head[k])) fit(s1, t => h4(t, W))
+              for (const s1 of pieces(x[k] ?? '')) fit(s1, t => text(cellOf(t), W, 1.5))
             }
+          }
+          let headDone = false
+          const tableOf = (rs: string[][]) => {
+            const t1 = table(headDone ? [] : head, rs.map(x => ({ cells: Array.from({ length: n1 }, (_, k) => cellOf(x[k] ?? '')) })), fr, W)
+            if (drawable(t1)) {
+              out.push(t1)
+              headDone = true
+            } else if (rs.length > 1) {
+              const half = Math.ceil(rs.length / 2)
+              tableOf(rs.slice(0, half))
+              tableOf(rs.slice(half))
+            } else cellsOf(rs[0])
+          }
+          let run: string[][] = []
+          const flush = () => {
+            if (run.length) tableOf(run)
+            run = []
+          }
+          if (!rows.length) {
+            const t0 = table(head, [], fr, W)
+            if (drawable(t0)) out.push(t0)
+            else for (const h of head) for (const s1 of pieces(h)) fit(s1, t => h4(t, W))
+          }
+          for (const x of rows) {
+            if (x.some(t => t.length > 3000)) {
+              flush()
+              cellsOf(x)
+              continue
+            }
+            if (run.length >= 20) flush()
+            run.push(x)
           }
           flush()
           i = j - 1
-        } else for (const s of pieces(b.text)) out.push(text(runsOf(s, sans(0.85)), W, 1.55))
+        } else for (const s of pieces(b.text)) fit(s, t => text(runsOf(t, sans(0.85)), W, 1.55))
       }
       return out
     }
+    const partsOf = (md: string): Blk[] => {
+      const k = `${W}\n${md}`
+      let got = PARTS_AT.get(k)
+      if (!got) {
+        if (PARTS_AT.size >= 32) PARTS_AT.clear()
+        got = blocksB(mdBlocks(md))
+        PARTS_AT.set(k, got)
+      }
+      return got
+    }
+    const partP = (b: Blk, key: string) => {
+      let p = PIC_OF.get(b)
+      if (!p) {
+        const source = svg(b, 0)
+        p = { source, alt: wordsOf(source).join('\n') }
+        PIC_OF.set(b, p)
+      }
+      return (
+        <Box key={key} flexDirection="row" flexShrink={0}>
+          {pic(p.source, p.alt)}
+        </Box>
+      )
+    }
     return pages.flatMap(pg => {
-      const bl = mdBlocks(pg.md)
-      const all = blocksB(bl)
-      const shown = all.slice(0, most(all.length, lean))
+      const all = partsOf(pg.md)
+      // each page is paged in the panel's own store: its start, the first part drawn (none kept, or past the page's end: its
+      // first); from it as many parts as fit, never none while one is left; its "more parts" line a press to the part after the last
+      // drawn, and, once moved on, a press back to its start; nothing sent
+      const kept = d.parts?.[pg.key] ?? 0
+      const at = kept > 0 && kept < all.length ? kept : 0
+      const shown = all.slice(at, at + Math.max(1, most(all.length, lean)))
+      const left = all.length - at - shown.length
+      const startAt = (k: number) => (x: Desk): Desk => ({ ...x, parts: { ...(x.parts ?? {}), [pg.key]: k } })
       const headB = col([row([dsec(pg.title, W - (pg.tag ? 120 : 0)), ...(pg.tag ? [down(tagp(pg.tag, pg.tag === 'met'), 12)] : [])], 10, 'start', W, 'between'), line(pg.path, mono(0.74, 'muted'), W, 1.5)], 0, W)
       return [
         P(headB, `${pg.key}-head`),
-        ...shown.map((b, i) => P(b, `${pg.key}-${i}`)),
-        shown.length < all.length ? P(small(`${all.length - shown.length} more parts · the whole page: ${pg.path}`, 'muted', 0.8), `${pg.key}-more`) : null,
+        at > 0 ? rowOf(`${pg.key}-from`, [pbMove(`${pg.key}-start`, '‹ Back to the start', '', startAt(0)), P(line(`parts ${at + 1} to ${at + shown.length} of ${all.length}`, sans(0.78, 'muted'), 220, 1.5))]) : null,
+        ...shown.map((b, i) => partP(b, `${pg.key}-${at + i}`)),
+        left > 0 ? unit(`${pg.key}-more`, small(`${left} more parts · the whole page: ${pg.path}`, 'accent', 0.8), moveFn(startAt(at + shown.length))) : null,
       ]
     })
   }

@@ -50,7 +50,7 @@ request `#<pr>` names, on any branch (one closed and not merged is refused). Eve
 owner's words last, and everything that waits for the publish goes on. Not there: it lays the export out in
 `.vid/spec-out/<12 hex>/files/`, with `changes.tsv` beside it (`new`, `changed` or `gone`, and the path in the folder; a `gone` one is
 dropped from the spec), and refuses, naming the folder. The stamp, the texts and the team's other files are the team's; ViD closes
-no pull request of theirs.
+no pull request of theirs. This is the case of a team whose own process ViD's own publish breaks: ViD's own publish puts each export on the branch `vid-spec/<12 hex>`, sets the stamp to the export's commit alone and opens a new pull request each export, closing the older one, so a team with its own branch rule, its own stamp form or one standing publish pull request publishes by its own process instead with `spec-publish: hand`, in GitHub manual: its own branch, its own stamp form (ViD does not read the stamp) and one standing pull request ViD never replaces, set by `sh checks/planner.sh setup spec-publish hand --words "<their words>"`.
 
 Which commit's spec the folder holds is told at each call from its files' names and ids (FB-4 B1, vid-read and vid-triggers), never from the stamp.
 

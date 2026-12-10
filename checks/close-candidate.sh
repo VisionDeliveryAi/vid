@@ -3,10 +3,7 @@
 # serves: tickets
 # --- v0.26.10.26.1 (R1–R5): a stage's candidate, its full run C3 and its grade S1, in .vid/decide/stage/<N>/<c>/ ---
 SD=$D/stage; SX=$(mktemp -d "$PWD/.vid/round/stg.XXXXXX"); trap 'rm -rf "$SX"' EXIT
-# GM-4 E12 (GM M3: every pending change reaches the team only through the apply): the spec as the team has it. In GitHub manual
-# PRD.md, INVENTORY.md, STAGES.md and ARCHITECTURE.md at the applied commit (lib.sh applied), copied once into $SX/spec (a file the
-# commit lacks, absent), else the working tree: sf <file>, the path to read; SPD, that folder, where stages.sh runs (it reads them
-# from the folder it runs in), each read through lib.sh's mustread, written out where it runs; lrev, the commit whose history is read
+# GM-4 E12 (GM M3: every pending change reaches the team only through the apply): the spec as the team has it. In GitHub manual PRD.md, INVENTORY.md, STAGES.md and ARCHITECTURE.md at the applied commit (lib.sh applied), copied once into $SX/spec (a file the commit lacks, absent), else the working tree: sf <file>, the path to read; SPD, that folder, where stages.sh runs (it reads them from the folder it runs in), each read through lib.sh's mustread, written out where it runs; lrev, the commit whose history is read
 if manual; then SPD=$SX/spec; mkdir -p "$SPD"; _sa=$(applied); for _f in PRD.md INVENTORY.md STAGES.md ARCHITECTURE.md; do { [ -n "$_sa" ] && git show "$_sa:./$_f" > "$SPD/$_f" 2>/dev/null; } || rm -f "$SPD/$_f"; done; else SPD=$PWD; fi
 sf() { printf '%s/%s\n' "$SPD" "$1"; }
 lrev() { if manual; then applied; else echo HEAD; fi; }
@@ -22,8 +19,7 @@ psteps() { [ -f "$SX/ps" ] || plan_block | awk "$RNG"' function tr(x) { gsub(/^[
   /^[ \t]*step[ \t]/ { n = split($0, f, "|"); id = tr(f[1]); sub(/^step[ \t]+/, "", id)
     for (i = 2; i <= n; i++) { x = tr(f[i]); if (x !~ /^rows:/) continue; m = split(substr(x, 6), t, /[ ,\t]+/)
       for (j = 1; j <= m; j++) { y = t[j]; if (y == "") continue; q = split(rng(y), e, " "); for (k = 1; k <= q; k++) print id "\t" e[k] } } }' > "$SX/ps"; }
-# GM-4 K4 (D4, GM-3 S2): in GitHub manual a step with a published ticket (not withdrawn) is of the stage its first ticket of kind step
-# or skeleton names in its recorded writing's header (`- stage: <k>`), as the planner reads it; the others by the rule above
+# GM-4 K4 (D4, GM-3 S2): in GitHub manual a step with a published ticket (not withdrawn) is of the stage its first ticket of kind step or skeleton names in its recorded writing's header (`- stage: <k>`), as the planner reads it; the others by the rule above
 pubst() { manual && [ -f "$LOG" ] || return 0; awk 'function kv(k,   i) { for (i = 3; i <= NF; i++) if (index($i, k "=") == 1) return substr($i, length(k) + 2); return "" }
     $1 == "withdrawn" { W[$2] = 1 } $1 == "published" && $2 ~ /^[0-9]+$/ && !($2 in K) { O[++n] = $2; K[$2] = kv("kind"); S[$2] = kv("step") }
     END { for (i = 1; i <= n; i++) if (!(O[i] in W) && K[O[i]] ~ /^(step|skeleton)$/ && S[O[i]] != "") print O[i] " " S[O[i]] }' "$LOG" |
@@ -36,26 +32,32 @@ sst() { [ -f "$SX/sst" ] && return 0; psteps; : > "$SX/sst"; pubst; for N in $(s
 stp() { sst; awk -F'\t' -v n="$1" '$2 == n { print $1 }' "$SX/sst"; }
 stof() { sst; awk -F'\t' -v s="$1" '$1 == s { print $2 }' "$SX/sst"; }
 hstate() { sed -n "s/^row $1 \([^ |]*\).*/\1/p" "$HAND" 2>/dev/null | tail -n 1; }
+# AC-4: HLOAD, hstate for every row at once, an awk BEGIN part: H[<row>], each row's state as hstate reads it, from the file HD
+HLOAD='while ((getline l < HD) > 0) if (substr(l, 1, 4) == "row ") { x = substr(l, 5); i = index(x, " "); if (i > 1) { s = substr(x, i + 1); match(s, /^[^ |]*/); H[substr(x, 1, i - 1)] = substr(s, 1, RLENGTH) } }'
 trows() { awk -v n="$1" '($1 == "published" || $1 == "amended") && $2 == n { for (i = 3; i <= NF; i++) if ($i ~ /^rows=/) r = substr($i, 6) } END { print r }' "$LOG" 2>/dev/null | tr , '\n' | grep -v '^-*$' || true; }
 anc() { git --git-dir=.vid/code merge-base --is-ancestor "$1" "$2" 2>/dev/null; }
-# FB-7 A1: a build is held while a row of its runs landed since its full run was asked and is not settled at a commit the build holds.
-# Held, its full run and its staging run are not read as passed, and no okay, staging run, walk or close is owed at it; nothing is withdrawn
-# or asked: it ends once the row is settled at a commit it holds, or leaves the stages, or the next build is named.
-# tmerge <row>: the merge of the newest merged ticket that holds the row now, its amendments read. lset <row> <commit>: settled (accepted,
-# by ruling, owed or paid) at a commit <commit> holds, by that merge; a row no merged ticket holds (accepted outside ViD), by its state
-# alone. lout <row> <N>: a row that holds nothing: out of the stages up to N, a known limit, or the plan's limit, later row or record.
-# bheld <N> <candidate folder>: the first row that holds the build, else exit 1. lopen <N>: each landed row of the stages up to N that a
-# merged ticket holds and that is not settled, whatever build it was settled at
+# FB-7 A1: a build is held while a row of its runs landed since its full run was asked and is not settled at a commit the build holds. Held, its full run and its staging run are not read as passed, and no okay, staging run, walk or close is owed at it; nothing is withdrawn or asked: it ends once the row is settled at a commit it holds, or leaves the stages, or the next build is named. tmerge <row>: the merge of the newest merged ticket that holds the row now, its amendments read. lset <row> <commit>: settled (accepted, by ruling, owed or paid) at a commit <commit> holds, by that merge; a row no merged ticket holds (accepted outside ViD), by its state alone. lout <row> <N>: a row that holds nothing: out of the stages up to N, a known limit, or the plan's limit, later row or record. bheld <N> <candidate folder>: the first row that holds the build, else exit 1. lopen <N>: each landed row of the stages up to N that a merged ticket holds and that is not settled, whatever build it was settled at
 tmerge() { awk -v r="$1" '($1 == "published" || $1 == "amended") { if (!($2 in o)) o[$2] = ++k; for (i = 3; i <= NF; i++) if ($i ~ /^rows=/) R[$2] = substr($i, 6) } END { for (t in R) if (index("," R[t] ",", "," r ",")) print o[t], t }' "$LOG" 2>/dev/null | sort -rn | cut -d' ' -f2 | while read -r _t; do _m=$(mrg "$_t" | cut -d' ' -f2); [ -z "$_m" ] || { echo "$_m"; break; }; done; }
 lset() { case $(hstate "$1") in accepted|accepted-by-ruling|owed|paid) ;; *) return 1 ;; esac; [ -n "${2:-}" ] || return 0; _tm=$(tmerge "$1"); [ -z "$_tm" ] || [ "$_tm" = "$2" ] || anc "$_tm" "$2"; }
 lout() { ! grep -qxF "$1" "$SX/up$2" || limited "$1" || [ "$(hstate "$1")" = known-limit ] || awk -F'\t' -v r="$1" '$1 == r && $6 ~ /^(limit|later|record)$/ { f = 1 } END { exit !f }' "$SX/plr"; }
 bheld() { [ -s "$D/landed" ] && [ -f "$2/ask" ] || return 1; upto "$1"; plr; _ba=$(sed -n "s/^asked$TAB//p" "$2/ask" | head -n 1); _bx=$(cat "$2/commit" 2>/dev/null)
   { cut -d' ' -f1 "$2/rows" "$2/cs/rows" 2>/dev/null; sed -n "s/^left$TAB//p" "$2/ask" | tr ' ' '\n'; awk -F'\t' '$1 == "chunk" { n = split($4, a, " "); for (i = 1; i <= n; i++) print a[i] }' "$2/ask" "$2/cs/ask" 2>/dev/null; } | sort -u > "$SX/lh"
   for _br in $(awk -v a="$_ba" -v LH="$SX/lh" 'BEGIN { while ((getline l < LH) > 0) W[l] = 1 } { r = $1; sub(/-T[0-9]+$/, "", r) } (r in W) && $3 >= a { print r }' "$D/landed" | sort -u); do lset "$_br" "$_bx" || lout "$_br" "$1" || { echo "$_br"; return 0; }; done; return 1; }
-lopen() { [ -s "$D/landed" ] || return 0; upto "$1"; plr; for _lr in $(awk '{ r = $1; sub(/-T[0-9]+$/, "", r); print r }' "$D/landed" | sort -u); do lset "$_lr" || lout "$_lr" "$1" || [ -z "$(tmerge "$_lr")" ] || echo "$_lr"; done; return 0; }
-# FB-7 A3: packs <folder> <limits file>: its rows (`<row> <secs>`) into packed, chunks of at most $M minutes; a known limit is still run, in
-# the shortest chunk of the others', never in a chunk of limits alone (the pass ignores a limit's result, so such a chunk would read green
-# unrun); with limits alone the run asks no row
+# AC-4: lopen reads in one awk pass what lset, lout and tmerge read row by row (the handed states, the limits, the plan's rows, the tickets' rows and their merges), so a landed file of thousands of lines costs one pass a stage, not a dozen process starts a row
+lopen() { [ -s "$D/landed" ] || return 0; upto "$1"; plr; awk '{ r = $1; sub(/-T[0-9]+$/, "", r); print r }' "$D/landed" | sort -u |
+  awk -v HD="$HAND" -v ST="$D/state" -v PL="$SX/plr" -v UP="$SX/up$1" -v LG="$LOG" -v MG="$D/merges" -v RD="$RD" -v MP="$D/merged-prs" '
+    BEGIN { '"$HLOAD"'
+      while ((getline l < ST) > 0) { split(l, f, "\t"); k = (f[2] == "known limit"); if (k) LF[f[1]] = 1; x = f[1]; p = 0
+        while ((i = index(x, "-T")) > 0) { p += i - 1; q = substr(f[1], 1, p); LN[q]++; if (k) LK[q]++; x = substr(x, i + 2); p += 2 } }
+      while ((getline l < PL) > 0) { split(l, f, "\t"); if (f[6] ~ /^(limit|later|record)$/) PX[f[1]] = 1 }
+      while ((getline l < UP) > 0) U[l] = 1
+      while ((getline l < MP) > 0) M[l] = 1
+      while ((getline l < MG) > 0) { split(l, f, "\t"); if (!(f[2] in MV) && (f[1] in M) && f[4] != "-") MV[f[2]] = f[4] }
+      while ((getline l < RD) > 0) { split(l, f, "\t"); if (f[1] == "merged" && !(f[3] in MV) && (f[2] in M) && f[5] != "-") MV[f[3]] = f[5] }
+      while ((getline l < LG) > 0) { n = split(l, w, " "); if (w[1] != "published" && w[1] != "amended") continue; for (i = 3; i <= n; i++) if (w[i] ~ /^rows=/) TR[w[2]] = substr(w[i], 6) }
+      for (t in TR) if (MV[t] != "") { n = split(TR[t], w, ","); for (i = 1; i <= n; i++) HM[w[i]] = 1 } }
+    { r = $0; s = H[r] } s ~ /^(accepted|accepted-by-ruling|owed|paid)$/ || !(r in U) || (r in LF) || (LN[r] && LN[r] == LK[r]) || s == "known-limit" || (r in PX) || !(r in HM) { next } { print r }'; }
+# FB-7 A3: packs <folder> <limits file>: its rows (`<row> <secs>`) into packed, chunks of at most $M minutes; a known limit is still run, in the shortest chunk of the others', never in a chunk of limits alone (the pass ignores a limit's result, so such a chunk would read green unrun); with limits alone the run asks no row
 packs() { awk -v m=$((M * 60)) -v LF="$2" 'BEGIN { while ((getline l < LF) > 0) L[l] = 1 } ($1 in L) { q[++nq] = $1; qs[nq] = $2; next } { if (n && t + $2 > m) { n++; t = 0 } else if (!n) n = 1; t += $2; T[n] = t; c[n] = c[n] (c[n] == "" ? "" : " ") $1 }
     END { for (i = 1; n && i <= nq; i++) { b = 1; for (j = 2; j <= n; j++) if (T[j] < T[b]) b = j; c[b] = c[b] " " q[i]; T[b] += qs[i] } for (i = 1; i <= n; i++) print i "\t" c[i] }' "$1/rows" > "$1/packed"; [ -s "$1/packed" ] || : > "$1/rows"; }
 # sdue <N> (R1): exit 0 when stage N's candidate is due; else what keeps it, by kind, in $SX/why<N>
@@ -66,8 +68,9 @@ sdue() { N=$1; W=$SX/why$N; : > "$W"; plr
     printf '%s\n' "$t" | while read -r x y; do [ -n "$(mrg "$x")" ] || { echo "step $s not merged"; break; }; done >> "$W"
     ! wdue "$s" || echo "step $s owed a ticket" >> "$W"
     k=$(nk "$s"); [ -z "$k" ] || [ -f "$C/$s/$k/withdrawn" ] || closed "$s" || [ -f "$C/$s/$k/done" ] || echo "close $s out" >> "$W"
-    printf '%s\n' "$t" | while read -r x y; do trows "$x"; done | sort -u | while read -r r; do case $(hstate "$r") in accepted|accepted-by-ruling|known-limit|owed|paid) ;; failing) echo "row $r failing" ;; held) echo "row $r held" ;; *) echo "row $r not decided" ;; esac; done >> "$W"; done
-  for _sl in $(lopen "$1"); do grep -q "^row $_sl " "$W" || echo "row $_sl landed, not decided" >> "$W"; done   # FB-7 A1: an earlier stage's row too
+    printf '%s\n' "$t" | while read -r x y; do trows "$x"; done | sort -u | awk -v HD="$HAND" 'BEGIN { '"$HLOAD"' } { s = H[$0] } s ~ /^(accepted|accepted-by-ruling|known-limit|owed|paid)$/ { next }
+      { print "row " $0 " " (s == "failing" ? "failing" : s == "held" ? "held" : "not decided") }' >> "$W"; done   # AC-4: the handed states read once, not a process start a row
+  lopen "$1" | awk -v W="$W" 'BEGIN { while ((getline l < W) > 0) if (split(l, a, " ") > 2 && a[1] == "row") S[a[2]] = 1 } !($0 in S) { print "row " $0 " landed, not decided" }' >> "$W"   # FB-7 A1: an earlier stage's row too
   [ ! -s "$W" ] || return 1
   sed -n 's/^candidate \([0-9][0-9]*\) .*/\1/p' "$HAND" 2>/dev/null | awk -v n="$N" '$1 > n { f = 1 } END { exit f }' || return 1   # a later stage's C3 covers N
   for e in $(sstages); do [ "$e" -lt "$N" ] || continue; [ -n "$(stp "$e")" ] || continue; set -- $(sclosed "$e"); [ -n "${2:-}" ] && { [ -z "$(snc "$e")" ] || [ "$2" = "$(snc "$e")" ]; } || { echo "stage $e not closed at its newest candidate" >> "$W"; return 1; }; done   # v0.26.10.26.5 (R5a): stages close in order
@@ -84,10 +87,7 @@ newest_merge() { MS=$(cut -f4 "$D/merges" 2>/dev/null | grep -v '^-*$'); last=''
 # sreqs <N>: the stage's requirements, invariants left out
 sreqs() { ( cd "$SPD" && mustread "$SX/sq$1" stages scope --upto "$1" --reqs ); grep '^REQ-' "$SX/sq$1" | sort -u > "$SX/rq$1"; : > "$SX/rp$1"
   [ "$1" -lt 1 ] || { ( cd "$SPD" && mustread "$SX/sp$1" stages scope --upto "$(($1 - 1))" --reqs ); grep '^REQ-' "$SX/sp$1" | sort -u > "$SX/rp$1"; }; comm -23 "$SX/rq$1" "$SX/rp$1"; }
-# v0.26.10.27.4 (R1): lreqs, every live requirement of every stage
-# (`later` ones apart, in $SX/dfr); pmap, the plan block as `M <step> <module>` and `R <step> <row>` lines, ranges expanded;
-# addset <time>, the requirements of every /vid add landed after <time>: its rows', and those of the rows of every step sharing a
-# module with the add's steps, by the plan's modules:
+# v0.26.10.27.4 (R1): lreqs, every live requirement of every stage (`later` ones apart, in $SX/dfr); pmap, the plan block as `M <step> <module>` and `R <step> <row>` lines, ranges expanded; addset <time>, the requirements of every /vid add landed after <time>: its rows', and those of the rows of every step sharing a module with the add's steps, by the plan's modules:
 lreqs() { sh "$HERE/prd.sh" --effective "$(sf PRD.md)" 2>/dev/null | awk -F'|' -v DF="$SX/dfr" '{ k = $1; gsub(/[ \t]/, "", k); if (k !~ /^REQ-[0-9]/) next; l = 0; for (i = 3; i <= NF; i++) { x = $i; gsub(/^[ \t]+|[ \t]+$/, "", x); if (x ~ /^phase:[ \t]*later$/) l = 1 } if (l) print k > DF; else print k }' | sort -u; [ -f "$SX/dfr" ] && sort -u "$SX/dfr" -o "$SX/dfr" || : > "$SX/dfr"; }
 pmap() { plan_block | awk "$RNG"' function tr(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
   /^[ \t]*step[ \t]/ { n = split($0, f, "|"); id = tr(f[1]); sub(/^step[ \t]+/, "", id)
@@ -103,9 +103,7 @@ addset() { pmap > "$SX/pm"; : > "$SX/ar"; for X in $(ls -d "$D"/drafts/* 2>/dev/
   sort -u "$SX/ar" -o "$SX/ar"; rreqs "$SX/ar"; }
 # rreqs: a row's requirements, its derived-from items
 rreqs() { sed -n '/^```vid-inventory/,/^```$/p' "$(sf INVENTORY.md)" | awk -F'|' -v I="$1" 'BEGIN { while ((getline l < I) > 0) W[l] = 1 } { a = $1; gsub(/[ \t]/, "", a) } (a in W) { n = split($7, t, /[ ,]+/); for (i = 1; i <= n; i++) if (t[i] ~ /^REQ-/) print t[i] }' | sort -u; }
-# FB-7 A1, D3: replaced <N> <c> [say]: the runs of stage N's candidates below c that are out, or red and open until now: the staging run, not
-# passed (`withdrawn`), and the full run, replaced while it was held (`done`): told at the naming (say) and closed on GitHub, its mark written only once it
-# is closed: a failed close is tried again, the close alone, at each whole owed (reclose). A red one the read no longer shows open is marked alone
+# FB-7 A1, D3: replaced <N> <c> [say]: the runs of stage N's candidates below c that are out, or red and open until now: the staging run, not passed (`withdrawn`), and the full run, replaced while it was held (`done`): told at the naming (say) and closed on GitHub, its mark written only once it is closed: a failed close is tried again, the close alone, at each whole owed (reclose). A red one the read no longer shows open is marked alone
 rpl1() { [ -f "$3/ask" ] && [ ! -f "$3/passed" ] && [ ! -f "$3/$4" ] || return 0; _ri=$(sed -n "s/^issue$TAB//p" "$3/ask" | head -n 1); awk -F'\t' -v i="$_ri" '$1 == "issue" && $2 == i { f = 1; exit } END { exit !f }' "$RD" 2>/dev/null || { [ ! -f "$3/done" ] || [ ! -f "$RD" ] || { : > "$3/$4"; return 0; }; }
   printf 'vid: withdrawn. Stage %s has a new candidate, %s; its rows run at that candidate'"'"'s %s run. A later report for this one is not read.\n' "$1" "$2" "$5" > .vid/round/wc
   [ -z "${6:-}" ] || gh_ comment "$_ri" --body-file .vid/round/wc > /dev/null 2>&1 || true
@@ -160,13 +158,13 @@ cmd_ask_stage() { N=$1; sdue "$N" || die "no candidate is due for stage $N: $(pa
   s1own; }
 # s1own (FB-3 A1.6): ViD's own grade at this candidate not recorded yet, its line, said at each read until it is (review.sh due)
 s1own() { i=$(sed -n "s/^issue$TAB//p" "$K/s1ask" 2>/dev/null); ownask "${i:-}" && [ ! -f "$K/s1done" ] && [ ! -f "$K/s1withdrawn" ] && [ ! -d "$D/review/grade-$i-1" ] || return 0; echo "review stage-$N $(sed -n "s/^commit$TAB//p" "$K/s1ask" | cut -c1-12)"; }
-# stage_green: C3 passed; each of the stage's steps with no closed line closed, but one holding an id landed after the C3 was asked
-stage_green() { : > "$K/passed"; : > "$K/done"; a=$(akey asked); c3=$(printf %.12s "$(akey commit)"); psteps
+# stage_green: C3 passed; each of the stage's steps with no closed line closed, but one holding an id landed after the C3 was asked; the passed and done marks after the closed lines, so a stop between them leaves no step unclosed for good
+stage_green() { a=$(akey asked); c3=$(printf %.12s "$(akey commit)"); psteps
   for x in $(stp "$STG"); do closed "$x" && continue; tix "$x" | while read -r t y; do [ -n "$(mrg "$t")" ] || exit 1; done || continue   # a step with a ticket not merged stays open
     awk -F'\t' -v s="$x" '$1 == s { print $2 }' "$SX/ps" > "$SX/xr"
     awk -v a="$a" 'FILENAME == ARGV[1] { W[$1] = 1; next } { b = $1; sub(/-T[0-9]+$/, "", b) } ($1 in W || b in W) && $3 >= a { f = 1 } END { exit !f }' "$SX/xr" "$D/landed" 2>/dev/null && continue
     echo "closed $x | stand-in: C3 #$n at $c3" >> "$HAND"; ev "close-closed step=$x issue=$n commit=$(akey commit)"; echo "closed $x"; done
-  gh_ close "$n" > /dev/null 2>&1 || true; ev "stage-c3 stage=$STG ask=$k result=passed"; echo "stage-c3 $STG passed"; }
+  : > "$K/passed"; : > "$K/done"; gh_ close "$n" > /dev/null 2>&1 || true; ev "stage-c3 stage=$STG ask=$k result=passed"; echo "stage-c3 $STG passed"; }
 # decide --stage <N>: C3 as a step close; S1, its form and its grades; the findings (R4)
 cmd_decide_stage() { N=$1; s=stage-$N; CN=$(snc "$N"); [ -n "$CN" ] || die "no candidate for stage $N"; K=$SD/$N/$CN; [ -f "$K/named" ] || return 0
   [ ! -f "$K/withdrawn" ] || return 0   # 0.26.10.29.2 (R2): a candidate a re-cut withdrew: a later report for it is not read

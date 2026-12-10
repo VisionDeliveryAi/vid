@@ -1,6 +1,7 @@
 import { expect, mock, test as kit } from 'claude-code/testing'
 
 import { goTo } from './go'
+import { blankDesk, blankVidDesk } from './consolemodel'
 import { parseList } from './list'
 import { CONSOLE_DATA, DESIGN_DECISION, DESIGN_FORM, consoleAtSize, DRAFT, DRAFT_STANDING, ENDED, INTERVIEW, INTERVIEW_F1, INTERVIEW_STANDING, PAUSE1_47, PAUSE1_STANDING, PAUSE2, PAUSE2_STANDING, DESIGN_STANDING, WORKING_STANDING, LIST_DATA } from './samples'
 
@@ -3504,6 +3505,139 @@ test('BL-B5 a long row with fewer cells than the head: every column’s head dra
     const cut = / more parts · the whole page: /.test(j)
     expect([cols, j.includes('the-cell-end') || cut, j.includes('mark') || cut]).toEqual([cols, true, true])
   }
+})
+
+// a record page longer than one draw is paged in the panel: its "more parts" line a press that moves the page's start to the part after
+// the last one drawn, a press back to the start; every part reached, every draw within what the app draws, nothing sent to the chat
+// the keys of the buttons a drawing holds
+const pressable = (x: any, out: string[] = []): string[] => {
+  if (!x || typeof x !== 'object') return out
+  if (Array.isArray(x)) {
+    x.forEach(y => pressable(y, out))
+    return out
+  }
+  if (x.type === 'Button') out.push(String(x.props?.key ?? x.key ?? ''))
+  pressable(x.children ?? x.props?.children, out)
+  return out
+}
+// the findings page paged from its start to its end at a width: what each draw held, and what went wrong on the way
+const pagedToEnd = async ($: any, cols: number): Promise<{ bad: string[]; presses: number; words: string }> => {
+  const bad: string[] = []
+  const words: string[] = []
+  let presses = 0
+  for (;;) {
+    const tree = await treeOf($, cols)
+    if (!inBounds(tree)) bad.push(`draw ${presses}: past what the app draws`)
+    for (const p of picsOf(tree)) if (p.source.length > 131072) bad.push(`draw ${presses}: a picture of ${p.source.length}`)
+    const all = walkWords(tree)
+    words.push(all.join('\n'))
+    const keys = pressable(tree)
+    // the page's start, once moved on, can be pressed back to; the path line stays while parts are left
+    if (presses > 0 && !keys.includes('findings-start')) bad.push(`draw ${presses}: no press back to the start`)
+    if (!keys.includes('findings-more')) break
+    if (!/\b\d+ more parts · the whole page: \/project\/\.vid\/decide\/queue\.html\b/.test(all.join(' '))) bad.push(`draw ${presses}: no path line`)
+    const ui = await $.ui.mount(PANE('desktop', cols))
+    await ui.press({ key: 'findings-more' })
+    await ui.unmount()
+    if (++presses > 100) {
+      bad.push('no end after 100 presses')
+      break
+    }
+  }
+  return { bad, presses, words: words.join('\n') }
+}
+test('the records view: a findings page of 3,000 items paged to its end in the panel, each draw within what the app draws, nothing sent', async ($, on) => {
+  const items = Array.from({ length: 3000 }, (_, i) => `- item-${i + 1}: a finding of the length a real record line carries`)
+  const md = ['# ViD: what waits on the owner', '', '## Findings', '', ...items, ''].join('\n')
+  const log = await start($, on, vidWorld(f => { f.findings = { md, path: '/project/.vid/decide/queue.html' } }))
+  await vpress($, 'tab-records')
+  const { bad, presses, words } = await pagedToEnd($, 56)
+  const reached = new Set(Array.from(words.matchAll(/\bitem-(\d+):/g), m => Number(m[1])))
+  const missed = Array.from({ length: 3000 }, (_, i) => i + 1).filter(i => !reached.has(i))
+  console.log(`the records view: 3,000 items reached in ${presses + 1} draws`)
+  expect([bad, presses > 0, reached.has(3000), missed.slice(0, 5), missed.length]).toEqual([[], true, true, [], 0])
+  // back to the start: the first items again, the press gone
+  const ui = await $.ui.mount(PANE('desktop', 56))
+  await ui.press({ key: 'findings-start' })
+  await ui.unmount()
+  const tree = await treeOf($, 56)
+  expect([walkWords(tree).some(t => /^item-1:/.test(t)), pressable(tree).includes('findings-start'), pressable(tree).includes('findings-more')]).toEqual([true, false, true])
+  expect([log.submits, log.fills, log.writes]).toEqual([[], [], []])
+})
+
+test('the records view: wide tables, a huge table head and a long heading, each paged to its end, no part past what one draw holds', async ($, on) => {
+  const wide = (r: number, k: number) => `${'word '.repeat(118)}cell-${r}-${k}`
+  const pages: [string, string[]][] = [
+    // four columns of twenty rows, each cell some 600 characters
+    [['# F', '', '| A | B | C | D |', '|---|---|---|---|', ...Array.from({ length: 20 }, (_, r) => `| ${Array.from({ length: 4 }, (_, k) => wide(r, k)).join(' | ')} |`), '', 'END-MARK-1', ''].join('\n'), Array.from({ length: 80 }, (_, i) => `cell-${Math.floor(i / 4)}-${i % 4}`)],
+    // sixteen columns in one row, each cell under 200 characters
+    [['# F', '', `| ${Array.from({ length: 16 }, (_, k) => `H${k}`).join(' | ')} |`, `|${'---|'.repeat(16)}`, `| ${Array.from({ length: 16 }, (_, k) => `${'x'.repeat(180)} col-${k}`).join(' | ')} |`, '', 'END-MARK-1', ''].join('\n'), Array.from({ length: 16 }, (_, k) => `col-${k}`)],
+    // one column whose head is longer than a whole draw
+    [['# F', '', `| ${'word '.repeat(60000)}end-of-head |`, '|---|', '| the-small-row |', '', 'END-MARK-1', ''].join('\n'), ['end-of-head', 'the-small-row']],
+    // twelve columns of forty rows, each cell a word with no space in it
+    [['# F', '', `| ${Array.from({ length: 12 }, (_, k) => `H${k}`).join(' | ')} |`, `|${'---|'.repeat(12)}`, ...Array.from({ length: 40 }, (_, r) => `| ${Array.from({ length: 12 }, (_, k) => `checks/cases/face-kit-${r}-${k}.sh`).join(' | ')} |`), '', 'END-MARK-1', ''].join('\n'), ['face-kit-39-11.sh', 'face-kit-0-0.sh']],
+    // a heading longer than one picture holds
+    [[`# ${'heading '.repeat(1000)}heading-end`, '', 'END-MARK-1', ''].join('\n'), ['heading-end']],
+    // a table of a head alone, longer than a whole draw
+    [['# F', '', `| ${'word '.repeat(60000)}lone-head-end |`, '|---|', '', 'END-MARK-1', ''].join('\n'), ['lone-head-end']],
+  ]
+  const log = await start($, on, vidWorld(f => { f.stages = []; f.completion = null }))
+  await vpress($, 'tab-records')
+  for (const [n, [md, marks]] of pages.entries()) {
+    log.files[`${ROOT}/.vid/face/console.json`] = VID_FILE(f => { f.findings = { md, path: '/project/.vid/decide/queue.html' }; f.stages = []; f.completion = null })
+    await reread($)
+    for (const cols of [56, 120]) {
+      const { bad, presses, words } = await pagedToEnd($, cols)
+      // a narrow column breaks a word over its lines, and a head is drawn in capitals: read with no white space, without case
+      const one = words.replace(/\s+/g, '').toLowerCase()
+      expect([n, cols, bad, marks.filter(t => !one.includes(t.toLowerCase())), one.includes('end-mark-1')]).toEqual([n, cols, [], [], true])
+      if (!presses) continue
+      const ui = await $.ui.mount(PANE('desktop', cols))
+      await ui.press({ key: 'findings-start' })
+      await ui.unmount()
+    }
+  }
+  expect([log.submits, log.fills, log.writes]).toEqual([[], [], []])
+})
+
+test('the records view: a store saved before has no starts; each page keeps its own start; a start past a shorter page reads as its first part', async ($, on) => {
+  expect(blankDesk().parts).toEqual({})
+  const old: any = { ...blankVidDesk(), tab: 'records' }
+  delete old.parts
+  const long = (tag: string, n: number) => ['# T', '', ...Array.from({ length: n }, (_, i) => `- ${tag}-${i + 1}: a line of the length a real record line carries`), ''].join('\n')
+  const log = await start($, on, vidWorld(f => { f.findings = { md: long('find', 3000), path: '/project/.vid/decide/queue.html' }; f.stages[0].md = long('sum', 3000) }), { vdesk: old })
+  const press = async (...keys: string[]) => {
+    const ui = await $.ui.mount(PANE('desktop', 56))
+    for (const key of keys) await ui.press({ key })
+    await ui.unmount()
+  }
+  await press('tab-records')
+  // each page's range line, in the pages' order, and whether a numbered line is drawn
+  const state = async () => {
+    const tree = await treeOf($, 56)
+    const words = walkWords(tree).join('\n')
+    return { keys: pressable(tree), ranges: Array.from(words.matchAll(/parts (\d+) to (\d+) of (\d+)/g), m => [Number(m[1]), Number(m[2]), Number(m[3])]), has: (t: string, i: number) => new RegExp(`\\b${t}-${i}:`).test(words) }
+  }
+  let s = await state()
+  expect([s.has('find', 1), s.has('sum', 1), s.keys.filter(k => k.endsWith('-start')), s.ranges]).toEqual([true, true, [], []])
+  // the findings page moved on twice, the stage's summary once: each from its own start, the part before it not drawn (a page's
+  // first part is its heading, so its part k is its item k - 1)
+  await press('findings-more', 'findings-more', 'summary-2-more')
+  s = await state()
+  const [[fa, fb], [sa, sb]] = s.ranges
+  expect([s.ranges.length, fa > 2, sa > 2, s.has('find', fa - 1), s.has('find', fb - 1), s.has('find', fa - 2), s.has('sum', sa - 1), s.has('sum', sb - 1), s.has('sum', sa - 2)]).toEqual([2, true, true, true, true, false, true, true, false])
+  // the findings page back to its start; the summary's start kept
+  await press('findings-start')
+  s = await state()
+  expect([s.has('find', 1), s.keys.includes('findings-start'), s.ranges.map(r => r[0])]).toEqual([true, false, [sa]])
+  // a findings page now shorter than its kept start: drawn from its first part
+  await press('findings-more', 'findings-more')
+  log.files[`${ROOT}/.vid/face/console.json`] = VID_FILE(f => { f.findings = { md: long('find', 5), path: '/project/.vid/decide/queue.html' }; f.stages[0].md = long('sum', 3000) })
+  await reread($)
+  s = await state()
+  // drawn from its first part (as many as the long summary beside it leaves room for): no range line and nothing to go back to
+  expect([s.keys.includes('findings-start'), s.ranges.map(r => r[0])]).toEqual([false, [sa]])
+  expect([log.submits, log.fills, log.writes]).toEqual([[], [], []])
 })
 
 // BL-B5: the DevAgent console drawn as main 2782cd0d draws it, byte for byte: each view's whole tree, hashed, at two widths (but for

@@ -75,12 +75,14 @@ missing() { printf 'missing\t%s\t-\t-\t%s\t%s\n' "$1" "$2" "$(utc)" >> "$W/missi
 h256() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1; else sha256sum "$1" | cut -d' ' -f1; fi; }
 enc() { printf '%s' "$1" | sed 's/[^A-Za-z0-9]/-/g'; }
 TMODE=no; grep -q '^mode:[[:space:]]*tickets' "$H/.vid/RUN-STATE.md" 2>/dev/null && TMODE=yes
-# copyvid <.vid dir> <bundle dir>: the folder whole, its exports/ (and an --out inside it) left out; in ticket mode
+# copyvid <.vid dir> <bundle dir>: the folder whole, its exports/ (and an --out inside it) left out, and next/people and
+# next/slack-names wherever they sit (the people's names, private), and the team's page, pages/SPEC.*, put out only on the
+# owner's word, a copy inside a share's bundle too; in ticket mode
 # DevAgent's code too, .vid/code and .vid/code.old-*
 copyvid() {
   mkdir -p "$B/$2"
   _x=''; case "$OUT/" in "$1"/*) _r=${OUT#"$1"/}; _x=${_r%%/*} ;; esac
-  ( cd "$1" && if [ "$TMODE" = yes ]; then find . -type f ! -path './exports/*' ! -path './code/*' ! -path './code.old-*'; else find . -type f ! -path './exports/*'; fi | LC_ALL=C sort ) | { if [ -n "$_x" ]; then grep -v "^\./$_x/" || true; else cat; fi; } > "$W/list"
+  ( cd "$1" && if [ "$TMODE" = yes ]; then find . -type f ! -path './exports/*' ! -path './code/*' ! -path './code.old-*' ! -path '*/next/people' ! -path '*/next/slack-names' ! -path '*/pages/SPEC.*'; else find . -type f ! -path './exports/*' ! -path '*/next/people' ! -path '*/next/slack-names' ! -path '*/pages/SPEC.*'; fi | LC_ALL=C sort ) | { if [ -n "$_x" ]; then grep -v "^\./$_x/" || true; else cat; fi; } > "$W/list"
   ( cd "$1" && tar -cf - -T "$W/list" ) | ( cd "$B/$2" && tar -xf - )
   root "$2" "$1"
 }

@@ -7,8 +7,12 @@ description: Start a ViD project in an empty directory — delegate product elic
 
 You are setting up a ViD project for an owner who is a world-class product
 expert and may know nothing about code. Run once, in an empty (or nearly
-empty) directory. If the directory already contains a ViD project (a CLAUDE.md
-with a ```vid-placement block), stop and point the owner at /vid add or /vid fix.
+empty) directory. If the directory already contains a ViD project whose init has
+ended (a CLAUDE.md with a ```vid-placement block, unless `.vid/metrics-events`
+holds a `stage name=init state=start` with no `stage name=init state=end`
+after it), stop and point the owner at /vid add or /vid fix. An init that
+started and did not end is continued instead (below, "An init that stopped
+before its end").
 
 Init is the AUTHORITY PHASE. Everything the owner ratifies here is frozen
 baseline; everything after is "make the ledger green". Three ratifications,
@@ -79,6 +83,20 @@ recorded for this PC: there it checks that WSL starts, records the answer
 show the owner as written, and go on. It asks nothing, and the owner needs
 to do nothing: the line names the file to edit to turn WSL off. The courts
 follow the answer by themselves, so nothing else in this skill changes.
+
+**An init that stopped before its end.** When `.vid/metrics-events`
+holds `stage name=init state=start` with no `stage name=init state=end`
+after it, an earlier init stopped before its end (/vid fix sends the owner
+here then), and this one continues it rather than starting again: it
+records no second start. It takes the PRD as it stands by the adoption
+(step 1: a PRD.md ratified `final` is adopted and never re-interviewed;
+one not yet ratified goes on in the vid-create-prd skill, as at step 1);
+reads what steps 1b to 4 left (BASELINE.md, ARCHITECTURE.md,
+DECISIONS.md, CLAUDE.md, the design, INVENTORY.md) and asks only what
+they leave open; lands the owner's correction that brought them here as
+the typed append it already makes (step 2, through `prd-apply.sh`), with
+its rows as step 4 derives them; and goes on from the first step whose
+output is missing, to the end event at step 8.
 
 **Init makes the spec only (v0.26.10.9 R1, VS-3).** What init still does:
 steps 1 to 4, with the inventory at call point 1 only, its consolidation included; from step 6 only the

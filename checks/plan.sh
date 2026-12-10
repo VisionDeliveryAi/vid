@@ -345,14 +345,16 @@
 #   ready due --states [<step>…]   BL-B2 R5: one load; for each step that walk reads, then each step named it did not reach (in the
 #                      recorded plan, not started), `state<TAB><step><TAB><exit><TAB><line>` a line of what `ready <step>` prints, with
 #                      its exit; then ready due's lines. round.sh step reads every step's readiness from it.
+#   ready --states <step>…   AC-4: one load; for each step named (in the recorded plan, not started) its `state` lines, as ready due
+#                      --states prints them, with no walk. round.sh next reads the steps it may publish from it.
 # BL2-2 (R1): warnings is a read entry (lib.sh keepstart): in GitHub manual the rows and steps tables it reads are the planner's kept
 # part (planner.sh); it keeps no part of its own, and its lines are worked out at every run
-# Usage: sh checks/plan.sh gate | home-of | home --brief <f> | check | change <what> "<why>" [--trigger … --expect … ] [--not-needed-by <ids> "<why>"] | strategy <s> --by owner --words "<…>" | start <id> | admit --brief <f> | map [--all] | charged | base <id> | parse [<file>] | redstamp --staged | skeleton | guard --paths - | run-start | warnings <step>… | admit <step> | ready <step> [read <file> | settle <k> <how> [<ref>] "<words>"] | ready due [--states [<step>…]]
+# Usage: sh checks/plan.sh gate | home-of | home --brief <f> | check | change <what> "<why>" [--trigger … --expect … ] [--not-needed-by <ids> "<why>"] | strategy <s> --by owner --words "<…>" | start <id> | admit --brief <f> | map [--all] | charged | base <id> | parse [<file>] | redstamp --staged | skeleton | guard --paths - | run-start | warnings <step>… | admit <step> | ready <step> [read <file> | settle <k> <how> [<ref>] "<words>"] | ready due [--states [<step>…]] | ready --states <step>…
 # serves: both (0.26.10.28.4, M9)
 set -u
 IFS='
 '
-usage() { echo 'ViD plan: usage — sh checks/plan.sh gate | home-of | home --brief <f> | check | change <what> "<why>" --trigger <t>[,<t>…] [--evidence <ref>[,<ref>…]] --expect "<one line>" [--alternatives "<one line>"] [--not-needed-by <id>[,<id>…] "<why>"] | args --block <f> --trigger <t> [--evidence <refs>] --expect "<one line>" | strategy <depth-first|breadth-first> --by owner --words "<the owner'"'"'s words>" | start <id> | admit --brief <f> | map [--all] | charged | base <id> | parse [<file>] | redstamp --staged | skeleton | guard --paths - | run-start | canon | warnings <step>… | admit <step> | rule-a | ready <step> [read <file> | settle <k> <how> [<ref>] "<words>"] | ready due [--states [<step>…]]' >&2; exit 2; }
+usage() { echo 'ViD plan: usage — sh checks/plan.sh gate | home-of | home --brief <f> | check | change <what> "<why>" --trigger <t>[,<t>…] [--evidence <ref>[,<ref>…]] --expect "<one line>" [--alternatives "<one line>"] [--not-needed-by <id>[,<id>…] "<why>"] | args --block <f> --trigger <t> [--evidence <refs>] --expect "<one line>" | strategy <depth-first|breadth-first> --by owner --words "<the owner'"'"'s words>" | start <id> | admit --brief <f> | map [--all] | charged | base <id> | parse [<file>] | redstamp --staged | skeleton | guard --paths - | run-start | canon | warnings <step>… | admit <step> | rule-a | ready <step> [read <file> | settle <k> <how> [<ref>] "<words>"] | ready due [--states [<step>…]] | ready --states <step>…' >&2; exit 2; }
 top() { git rev-parse --show-toplevel 2>/dev/null || pwd -P; }
 # bound_here <home>: this checkout's branch has a live agent or an unfinished Codex job of the run at <home> bound to it
 # (v0.26.10.3 R8, R10: checks/testenv.sh bound, the one liveness rule; without it, nothing is bound)
@@ -1305,9 +1307,12 @@ ready_() {
   # The steps due: first, always, each not ready that the admission would let start now (admit_step as `admit` judges it, DRY, the
   # readiness aside: rd_can), then the first 3 others not ready, in plan order. The walk goes on past those 3 only to a step the
   # admission lets start; the admissions of one call share their reads of the stage scope and the plan's rows (amemo)
+  rd_sl() { echo "$1" >> "$TMPD/rwk"; _e=0; rd_state "$1" > "$TMPD/rso" || _e=$?; awk -v s="$1" -v e="$_e" '{ print "state\t" s "\t" e "\t" $0 }' "$TMPD/rso"; return "$_e"; }
+  # AC-4: --states <step>…, the state lines of the steps named alone (in the recorded plan, not started), with no walk: one rd_load
+  # for round.sh next's every read
+  if [ "$1" = --states ]; then shift; for _s in "$@"; do grep -qxF -- "$_s" "$TMPD/rst" || ! rd_has "$_s" || rd_sl "$_s" || :; done; return 0; fi
   if [ "$1" = due ]; then shift; _st=''; [ "${1:-}" != --states ] || { _st=1; shift; }; [ -n "$_st" ] || [ $# -eq 0 ] || usage; _n=0; : > "$TMPD/rdue"; : > "$TMPD/rdf"; : > "$TMPD/rwk"
     ADMEMO=$TMPD/admemo; mkdir -p "$ADMEMO"
-    rd_sl() { echo "$1" >> "$TMPD/rwk"; _e=0; rd_state "$1" > "$TMPD/rso" || _e=$?; awk -v s="$1" -v e="$_e" '{ print "state\t" s "\t" e "\t" $0 }' "$TMPD/rso"; return "$_e"; }
     rd_can() { ( TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; DRY=yes; GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS; admit_step "$1" HEAD ) > /dev/null 2>&1; }
     rd_walk() { if [ -n "$_st" ]; then rd_sl "$1"; else rd_state "$1" > /dev/null; fi; }
     for _s in $(awk -F'\t' '$1 == "step" { print $2 }' "$TMPD/rp"); do grep -qxF "$_s" "$TMPD/rst" && continue

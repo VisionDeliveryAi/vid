@@ -40,9 +40,14 @@ One job: connect a call, and close it. It decides nothing. Every rule is in `che
    - 1, a refusal or GitHub not ready: end the call. The lock is not held: the script frees it.
 2. **Slack.** Read `slack-channels:` in `.vid/tw/settings`.
    - `none`, or no such line: say "Slack: not used".
-   - Otherwise say whether this session has a Slack connector's tools (a tool whose name holds `slack` and reads a
-     channel). With none, say "Slack: no connector in this session". With one, read each channel the setup names once,
-     its newest message alone, and say for each "Slack <channel>: read" or "Slack <channel>: not read, <why>".
+   - Otherwise say first "Slack: last read <time> ago", from the newest `slack-read` event in `.vid/metrics-events` (its
+     last `at=`), or "Slack: never read" with none. Then say whether this session has a Slack connector's tools (a tool
+     whose name holds `slack` and reads a channel). With none, say "Slack: no connector in this session". With one,
+     read each channel the setup names since its mark, and the messages in those channels since that mark that mention
+     the owner (thread replies too), by the `vid-read` skill's Slack steps: each matched to its `#<n>`, kept as a one-line
+     reading and never as its text, a team ask or a mention of the owner made a line for the owner, the mark advanced.
+     Say for each "Slack <channel>: read" or "Slack <channel>: not read, <why>". Then record the read,
+     `sh checks/event.sh 'slack-read channels=<k> messages=<m>'`, the channels read and the messages read in all.
    - A Slack line not ready is said, and the call goes on: Slack never stops a call.
 
 ## The run's start, /vid run's alone

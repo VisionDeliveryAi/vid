@@ -45,6 +45,10 @@ else the vid-connect skill's start first and its end after, however the call end
 - **What a line of the record answers** is done and told under Changed, with the line, and never asked.
 - **Waiting** (`waiting`): a person owes it: `who`, `what`, `since` when. Asked three working days ago, it becomes the owner's line, the message to
   chase it written; with the person away, the line says who else can. What nobody has taken is no person's: `plan`, the plan says it.
+- **The people** (`.vid/next/people`, the owner's list of the people, a line a person, its fields tab-separated: the name, the GitHub
+  login, the chat handle, what they look after, and away until a date or `-`): read it for `who`, for the person a message goes to, and for
+  away until, so a line whose person is away says who else can. It is written only from the owner's own words, never looked up or guessed;
+  a person not on it is named as the record names them. It is private: it goes into no ticket, post, share or export.
 - **Changed** (`changed`): what moved since the last sort and needs nothing; its ids, or `-`. A line said at the last sort is not said again, so a `B<n>` in it
   that needs nothing more is done first (`sh checks/queue.sh backlog set <id> --state done`) and the line takes `-`; an item still open belongs to
   the section that says why it is open.

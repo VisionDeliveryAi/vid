@@ -31,7 +31,7 @@ inv() { sh "$CHECKS/inventory.sh" "$@"; }
 
 # 1. no grammar line: today's output, pinned; no par line; the commit passes
 OUT=$(inv --report)
-printf '%s\n' "$OUT" | grep -qxF 'inventory: rows=26 routes=0 route-gaps=0 owed=34 deploy-owed=0 orphans=0 missing-tests=0 hostility=5 tier0=3 hostility-gaps=0' || { echo 'inventory-par: the legacy summary line changed' >&2; printf '%s\n' "$OUT" | tail -2 >&2; exit 1; }
+printf '%s\n' "$OUT" | grep -qxF 'inventory: rows=26 routes=0 route-gaps=0 owed=34 deploy-owed=0 sign-off=0 orphans=0 missing-tests=0 hostility=5 tier0=3 hostility-gaps=0' || { echo 'inventory-par: the legacy summary line changed' >&2; printf '%s\n' "$OUT" | tail -2 >&2; exit 1; }
 printf '%s\n' "$OUT" | grep -q '^par:' && { echo 'inventory-par: a par line printed on a legacy block' >&2; exit 1; }
 printf '%s\n' "$OUT" | grep -q 'unclassed' && exit 1
 inv >/dev/null 2>&1 || { echo 'inventory-par: the legacy block was refused' >&2; exit 1; }

@@ -66,6 +66,8 @@ Every command here is one of DevAgent's own, run on DevAgent's script in the plu
 
 **What DevAgent posts, and when** (BL2-1 D1). Beside its records, DevAgent's notes branch holds what only this machine knows: `live.txt`, whether it is working, waiting or stopped and since when, the agents alive now and the test runs going now (nothing going once stopped); and `runs.txt`, a line for each test run that ended, with its minutes. With `agents: conversation`, every `next`, `start`, `mark`, `done`, `take` and `stopped`, and each test run's start and end, work them out and save the notes when they changed; with `agents: command`, the loop does so at every tick. Nothing here is written by hand.
 
+**Sharing DevAgent's run.** To send DevAgent's run (its records, logs and conversations, redacted, shown first, sent only on "send") to someone, the user types `/vid:vid-share devagent '<work folder>'`: the one share skill, ViD's own, does it. In the conversation way, while DevAgent works or waits, that is typed in a conversation opened in another folder, or here after "stop". This conversation runs none of the share's commands itself.
+
 ## Never
 
 - With `agents: command`: start an agent, a run or a loop yourself but through `sh "${CLAUDE_PLUGIN_ROOT}/devagent/dev-manager/dm.sh" up <the start>`; stop anything but through `sh "${CLAUDE_PLUGIN_ROOT}/devagent/dev-manager/dm.sh" down <the start>`; edit the job note, but for its `agents:` line, or any file of the work folder but that line of `dm-note.txt`; read the repository, the issues, or any record outside what these commands print; or change what a pass did.

@@ -75,7 +75,7 @@ Three modes, chosen by what exists and who called:
   stage`; every other `test` field is written as before — the deploy-gate
   form (`owed: paid by /vid deploy gate <n>`) and the legitimate deferral
   classes (`guard-first`, `census-armed`, `probe-capture`, `golden-set`,
-  `fixture-source`, `prerequisite`, `owner-decision`) keep their class,
+  `fixture-source`, `prerequisite`, `owner-decision`, `sign-off`) keep their class,
   executor and payment point. **Call point 2** — §6 materialisation, §7 the
   red gate and proved-red — is no longer init's: in develop mode its caller
   is the code skeleton (vid-skeleton Part 3), verbatim as §6 and §7 state
@@ -803,6 +803,13 @@ their order (below); what used to come before the table goes into them
 - the deferrals (v0.9.2 3.2 — every row whose test field reads `owed:
   <class> — <detail>`): the unclassed ones in "Look here first" (expected
   none: the gate fails on one);
+- the sign-offs: a row whose evidence is a named person's signature
+  outside the tests (a signed form, a review by a person with the
+  authority) is never given a test it cannot have; its test field is
+  `owed: sign-off — <who> · <record> · <gate>`, the gate `stage <N>` or
+  `/vid deploy gate <1|2|3>` (the class table, templates/INVENTORY.md),
+  it goes into no step, and it is paid by ` · signed <date>` appended to
+  the field when the record is signed (/vid fix, "a sign-off received");
 - the proposed Fail-if amendments from §3 (proposed, not applied): "Look
   here first", as open findings of the strength pass with their rows;
   one that narrows or withdraws a clause goes into the one question of

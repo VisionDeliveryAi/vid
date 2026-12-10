@@ -61,7 +61,9 @@
 # case there is `evidence missing`, with no count, and the commit it passed at elsewhere named. The grade and the sort are ViD's own review's, one
 # a ticket (none for a reached ticket or one that follows another): without it alone, `review missing — …`. Each `test it` line of its sort is a
 # `request <row> — <its words>` line of the ticket's first decision after the review, held by `requests open` that once
-# (requested-step-<n>, the commit12); a reviewer's words may name a file, the one exception to a decision's naming reports alone. The Decisions
+# (requested-step-<n>, the commit12); a reviewer's words may name a file, the one exception to a decision's naming reports alone. At a later
+# commit's decision, a requested row none of whose `case` lines there is new since the evidence at the requests' commit gets one line, `request
+# not met — <row>: no test was added since <commit12> (<its words>)`, which holds nothing; a requested row no longer the ticket's is not said. The Decisions
 # section holds a ticket whose published writing asks for it; another is told.
 # FB-3 A2: a decision that reads `not yet` names each report branch of the ticket's left out, `report left out — vid-results/<id>: <why>`.
 # 0.26.10.29.5 (DP-1 R8): it reads the pull request's description too, through github.sh pr-body: with no Decisions section (neither the
@@ -109,6 +111,7 @@ DE='function why(a, b) { return (a == "") ? b : (b == "") ? a : a "; " b }
     while ((getline l < IF) > 0) { split(l, x, "\t"); ni++; irow[ni] = x[1]; item[ni] = x[2]; own[x[1], x[2]] = 1 } while ((getline l < OWF) > 0) cfl[l] = 1; while ((getline l < STF) > 0) stl[l] = 1 }
   /^ticket [0-9]+, pull request / { HEAD = $0; sub(/^.* head /, "", HEAD); next } /^ticket [0-9]+, at / { HEAD = $0; sub(/^.* at /, "", HEAD); next }
   /^request: / { RQL[++nrq] = substr($0, 10); next }
+  $1 == "case" && NF == 3 { CSN[$2, $3] = 1; next }
   $1 == "near" && NF == 3 { NE[$2] = $3; next } $1 == "fin" && NF == 3 { FN[$2] = $3; gsub(/ /, ", ", FN[$2]); next }
   /^report / { split($0, w, " "); st = w[4]; sub(/:$/, "", st); if (w[2] == "T2") { if (w[3] == "none") t2 = "red-" N; else t2 = w[3] } else if (w[2] == "head") { nhd++; hs = (w[3] == "none") ? "none" : st; hid = (w[3] == "none") ? KP "-" H : w[3] } else if (w[2] == "sort") { gs = (w[3] == "none") ? "none" : st; gid = w[3] } else if (w[2] == "grade") { gg = (w[3] == "none") ? "none" : st; ggid = w[3] } else if (w[2] == "skipped") SKL[++nsk] = w[3] ": " substr($0, 17 + length(w[3])); next }
   /^open grade line: / { if (rul[substr($0, 18)] != "limit") ol = 1; next }
@@ -169,6 +172,11 @@ DE='function why(a, b) { return (a == "") ? b : (b == "") ? a : a "; " b }
     if (KD != "skeleton" && (nsp || (SPH + 0 && NASK + 0 < split(DECL, w, " ")))) { AL = DECL; nd = split(SE, w, " "); for (j = 1; j <= nd; j++) if (index(" " DECL " ", " " w[j] " ") == 0) AL = AL (AL == "" ? "" : " ") w[j]; print "split — every engine is now asked: " AL >> CO }
     if (an >= 5 && (AH == "" || AH == H)) { print "analyst due — " ae ", " an " cases could not run over " ak " runs" >> CO; if (AH == "") print N "\t" H > ANF }
     if (SL != "") print SL >> CO; naq = split(ARQ, aq, " "); for (j = 1; j <= naq; j++) print "architecture question open — " aq[j] ": its ruling waits" >> CO; if (DMS != "") print "decisions missing — the pull request\047s description has no Decisions section, nor Decisions: none" >> CO; if (TRU == "") for (i = 1; i <= ndm; i++) print DML[i] >> CO; if (RQH != "" && nrq) { for (i = 1; i <= nrq; i++) print "request " RQL[i] >> CO; print "requests open — each request above asks for one added test, this once: a later ask is not held by it" >> CO } if (NOT && TRU == "") for (i = 1; i <= nsk; i++) print "report left out — vid-results/" SKL[i] >> CO; if (SP) print "Fix the whole harm, not the instance named: name what must not happen, find every other way to it, and fix those too." >> CO
+    # a decision after that of the requests: a requested row none of whose cases at this commit is new since the evidence at their commit
+    if (RQO != "" && nrq) { while ((getline l < RQO) > 0) { split(l, x, "\t"); if (x[1] == "case") OCN[x[2], x[3]] = 1 }
+      for (i = 1; i <= n; i++) { RWS[r[i]] = 1; B = r[i]; sub(/-T[0-9]+$/, "", B); RWS[B] = 1 }   # a requested row no longer of the ticket is not said
+      for (i = 1; i <= nrq; i++) { rqr = RQL[i]; rqw = rqr; sub(/ — .*$/, "", rqr); sub(/^[^ ]* — /, "", rqw); if ((rqr in rqd) || !(rqr in RWS)) continue; rqd[rqr] = 1; rqa = 0
+        for (k in CSN) { split(k, x, SUBSEP); if (x[1] == rqr && !(k in OCN)) rqa = 1 } if (!rqa) print "request not met — " rqr ": no test was added since " RQC " (" rqw ")" >> CO } }
     for (i = 1; i <= n0; i++) { split(c0[i], x, " "); if (!(x[1] in drop)) print c0[i] > CN } for (i = 1; i <= na; i++) { split(ad[i], x, " "); if (!(x[1] in drop)) print ad[i] >> CN } close(CN)
     for (k in drop) print k > DR }'
 # GM-4 E4: umap, each line of .vid/decide/unit-merges with its ticket: `<p> TAB <ticket or -> TAB <head> TAB <merge>`. Its ticket is
@@ -214,8 +222,10 @@ cmd_decide() { N=''; P=''; HD=''; POST=''; AT=''; DRY=''; while [ $# -gt 0 ]; do
   # never posted yet, or posted at this commit and no ask since (round.sh accept drops posted- at an ask); rows/ a copy for --dry
   # FB-5 B1.8: TRU, the team's own rules on record (team-rules): the two lines about form alone leave the decision, and the section holds nothing;
   # the owner is told them by round.sh's lacks line, from --dry and the evidence
-  MAN=''; DMT=''; NONE=''; RQH=''; TRU=''; RDD=$D/rows; : > "$T/rv"; if [ -n "$AT" ] && manual; then MAN=1; TRU=$(skey team-rules); grep -q '^Decisions: ' "$F" || DMT=1; [ "$(cat "$D/review/none-step-$N" 2>/dev/null || true)" != "$HD" ] || NONE=1
-    RQ=$(cat "$D/requested-step-$N" 2>/dev/null || true); if [ -z "$RQ" ] || { [ "$RQ" = "$H" ] && [ -f "$D/posted-$KP-$H" ]; }; then RQH=1; fi; fi
+  MAN=''; DMT=''; NONE=''; RQH=''; RQ=''; RQO=''; TRU=''; RDD=$D/rows; : > "$T/rv"; if [ -n "$AT" ] && manual; then MAN=1; TRU=$(skey team-rules); grep -q '^Decisions: ' "$F" || DMT=1; [ "$(cat "$D/review/none-step-$N" 2>/dev/null || true)" != "$HD" ] || NONE=1
+    RQ=$(cat "$D/requested-step-$N" 2>/dev/null || true); if [ -z "$RQ" ] || { [ "$RQ" = "$H" ] && [ -f "$D/posted-$KP-$H" ]; }; then RQH=1; fi
+    # RQO: the evidence at the requests' commit, for a decision at a later one, so a requested test not added is said
+    [ -z "$RQ" ] || [ "$RQ" = "$H" ] || [ ! -f ".vid/results/$KP-$RQ.txt" ] || RQO=.vid/results/$KP-$RQ.txt; fi
   [ -z "$DRY" ] || { cp -R "$D/rows" "$T/rows" && RDD=$T/rows; } || exit 1
   items "$F" > "$T/items"; : > "$T/new" ; : > "$T/dr"; : > "$T/ro"; : > "$T/co"; : > "$T/hn"; : > "$T/hx"; PH=$(cut -c1-12 "$D/last-$KP" 2>/dev/null || true)
   DECL=$(sed -n 's/^engines \([^|]*\)|.*/\1/p' .vid/tw/handed 2>/dev/null | tail -n 1 | sed 's/ *$//'); SPH=$(grep -c '^engine-split ' .vid/tw/handed 2>/dev/null || true); : > "$T/sp"; : > "$T/an"
@@ -227,7 +237,7 @@ cmd_decide() { N=''; P=''; HD=''; POST=''; AT=''; DRY=''; while [ $# -gt 0 ]; do
   # nothing that decision proved is carried past the amendment
   : > "$T/noc"; if manual && [ -n "$PH" ] && [ -f .vid/tw/log ]; then PW=$(awk -F'\t' -v p="$P" -v h="$PH" '$2 == p && $3 == h { t = $1 } END { print t }' "$D/log")
     [ -z "$PW" ] || awk -v n="$N" -v w="$PW" '$1 == "amended" && $2 == n { a = ""; for (i = 3; i <= NF; i++) if ($i ~ /^at=/) a = substr($i, 4); if (a <= w) next; for (i = 3; i <= NF; i++) if ($i ~ /^(added|restated)=/) { m = split(substr($i, index($i, "=") + 1), q, ","); for (j = 1; j <= m; j++) if (q[j] != "" && q[j] != "-") print q[j] } }' .vid/tw/log > "$T/noc"; fi
-  W=$(now); awk -v N="$N" -v P="$P" -v KP="$KP" -v NCF="$T/noc" -v DMF="$T/dms" -v MAN="$MAN" -v DMT="$DMT" -v TRU="$TRU" -v NONE="$NONE" -v RQH="$RQH" -v RVF="$T/rv" -v H="$H" -v KD="$KD" -v FW="$FW" -v BL="$BL" -v DMS="$DMS" -v DECL="$DECL" -v SPH="$SPH" -v NASK="$NASK" -v AH="$AH" -v SPF="$T/sp" -v ANF="$T/an" -v NOWT="$W" -v RD="$RDD" -v CF="$D/counts" -v LF="$D/limits" -v UF="$D/rulings" -v IF="$T/items" -v SF="$D/state" -v PF="$D/$KP-$PH.rows" -v PH="$PH" -v HF="$D/halted" -v OWF="$T/ow" -v STF="$T/stale" -v HN="$T/hn" -v HX="$T/hx" -v CO="$T/co" -v RO="$T/ro" -v CN="$T/new" -v DR="$T/dr" -v ARQ="$(arq "$N")" "$DE" "$E"; [ -z "$DRY" ] || { cat "$T/rv" "$T/dms"; return 0; }; if [ -n "$MAN" ] && [ -z "$PA" ] && [ "$(sed -n 2p "$T/co")" = 'ticket: not yet' ] && gclosed "$N"; then echo "$CLOSEDL" >> "$T/co"; fi; cat "$T/hn" >> "$D/halted"; cat "$T/an" >> "$D/analyst"
+  W=$(now); awk -v N="$N" -v P="$P" -v KP="$KP" -v NCF="$T/noc" -v DMF="$T/dms" -v MAN="$MAN" -v DMT="$DMT" -v TRU="$TRU" -v NONE="$NONE" -v RQH="$RQH" -v RQO="$RQO" -v RQC="$RQ" -v RVF="$T/rv" -v H="$H" -v KD="$KD" -v FW="$FW" -v BL="$BL" -v DMS="$DMS" -v DECL="$DECL" -v SPH="$SPH" -v NASK="$NASK" -v AH="$AH" -v SPF="$T/sp" -v ANF="$T/an" -v NOWT="$W" -v RD="$RDD" -v CF="$D/counts" -v LF="$D/limits" -v UF="$D/rulings" -v IF="$T/items" -v SF="$D/state" -v PF="$D/$KP-$PH.rows" -v PH="$PH" -v HF="$D/halted" -v OWF="$T/ow" -v STF="$T/stale" -v HN="$T/hn" -v HX="$T/hx" -v CO="$T/co" -v RO="$T/ro" -v CN="$T/new" -v DR="$T/dr" -v ARQ="$(arq "$N")" "$DE" "$E"; [ -z "$DRY" ] || { cat "$T/rv" "$T/dms"; return 0; }; if [ -n "$MAN" ] && [ -z "$PA" ] && [ "$(sed -n 2p "$T/co")" = 'ticket: not yet' ] && gclosed "$N"; then echo "$CLOSEDL" >> "$T/co"; fi; cat "$T/hn" >> "$D/halted"; cat "$T/an" >> "$D/analyst"
   [ ! -s "$T/hx" ] || { awk -F'\t' 'FILENAME == ARGV[1] { x[$1] = 1; next } !(($2 in x) && $3 == "i")' "$T/hx" "$D/halted" > "$T/h3" || exit 1; put "$D/halted" < "$T/h3" || exit 1; }   # 0.26.11.1.4 (R3): the released rows' i lines, as rule drops a line
   while IFS=$TAB read -r r e; do mkdir -p .vid/tw; grep -q "^engine-split $r " .vid/tw/handed 2>/dev/null || printf 'engine-split %s | stand-in: %s\n' "$r" "$e" >> .vid/tw/handed; done < "$T/sp"   # R11: once a row, never unwritten
   put "$D/counts" < "$T/new" || exit 1; for r in $(cat "$T/dr"); do grep -v "^$r " "$D/limits" > "$T/l" || true; put "$D/limits" < "$T/l" || exit 1; done

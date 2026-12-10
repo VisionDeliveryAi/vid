@@ -48,6 +48,11 @@ cmd_decide() { s=$1; KD=$C/$s; k=$(nk "$s"); [ -n "$k" ] || die "no close is out
 prior() { if [ -n "$CSM" ]; then for j in $(ls "$SD/$STG" | grep -E '^[0-9]+$' | sort -n); do [ "$j" -lt "$CSM" ] && [ -f "$SD/$STG/$j/${CK:-cs}/ask" ] && echo "$SD/$STG/$j/${CK:-cs}"; done
   else for j in $(ls "$KD" | grep -E '^[0-9]+$' | sort -n); do [ "$j" -lt "$k" ] && echo "$KD/$j"; done; fi; return 0; }
 # decide_k: the newest ask k of the folder KD, as a step close (STG empty) or a stage's C3 (STG its number)
+# fixplan <" its rows">: a fix line's plan change, then its rows lined, whatever the change's result (a stop before the lined mark makes
+# the redo ask the change again; the fix line is not written twice)
+fixplan() { [ -z "$STG" ] || { psteps; EVS=$(awk -F'\t' -v r="$(echo $1 | cut -d' ' -f1)" '$2 == r { print $1; exit }' "$SX/ps"); }   # C3's fix: the step of its first red row
+  sh "$HERE/plan.sh" change other "a red close of $s:$1" --trigger test-evidence --evidence "step:${EVS:-$s}" --expect 'a fix ticket, then the close again' < /dev/null > .vid/round/pc 2>&1 || echo "plan-refused $s: $(tail -n 1 .vid/round/pc)"
+  printf '%s\n' $1 >> "$K/lined"; }
 decide_k() { K=$KD/$k; [ ! -f "$K/withdrawn" ] || return 0; n=$(akey issue); touch "$K/again" "$K/items" "$K/acted" "$K/lined" "$K/fixes"; : > "$SX/fo"
   prog now "reading the run report of $([ -z "$STG" ] && echo "step $s's close" || echo "stage $STG")"   # FB-3 D2
   sh "$HERE/results.sh" close $RA > /dev/null 2> .vid/round/ce || die "the close could not be read: $(tail -n 1 .vid/round/ce)"
@@ -125,19 +130,21 @@ decide_k() { K=$KD/$k; [ ! -f "$K/withdrawn" ] || return 0; n=$(akey issue); tou
   if [ -n "$CSM" ] && [ "${CK:-cs}" = cs ] && ! manual; then cut -f1 .vid/round/red | while read -r r; do [ "$(cnst "$r")" = unpublished ] || continue; l=$(cnl "$r")
     awk -v l="$l" -v r="$r" '{ x = $0; sub(/[ \t]*[|][ \t]*stand-in.*$/, "", x) } x != l { print; next } { n = split(x, p, /[ \t]*[|][ \t]*/); m = split(p[1], w, " "); o = "fix"; for (i = 2; i <= m; i++) if (w[i] != r) o = o " " w[i]; if (o == "fix") next
       k = split(p[2], q, "; "); y = ""; for (i = 1; i <= k; i++) if (index(q[i], r ": ") != 1) y = y (y == "" ? "" : "; ") q[i]; o = o " | " y; for (i = 3; i <= n; i++) o = o " | " p[i]; print o " | stand-in: RM" }' "$HAND" > .vid/round/hc && put "$HAND" < .vid/round/hc || exit 1; ev "close-unrun-cut step=$s row=$r"; done || exit 1; fi   # its row alone: the others keep their fix
+  # a fix line a stopped decide handed before its rows were lined: its plan change made now, then its rows lined, before any new row
+  awk -F'\t' -v LF="$K/lined" 'BEGIN { while ((getline l < LF) > 0) L[l] = 1 } { n = split($2, x, " "); u = ""; for (i = 1; i <= n; i++) if (!(x[i] in L)) u = u (u == "" ? "" : " ") x[i] } u != "" { print u }' "$K/fixes" > .vid/round/fp || exit 1
+  while IFS= read -r u; do fixplan " $u"; done < .vid/round/fp
   while IFS=$TAB read -r r w cs; do
     if ! grep -q "^$r$TAB" "$K/acted" && grep -qxF "$r" .vid/round/ow; then grep -qxF "$r" "$K/waits" || { echo "$r" >> "$K/waits"; echo "close-waits $s $r"; }; continue; fi   # another close's fix, or another ticket, holds it
-    if ! grep -q "^$r$TAB" "$K/acted"; then printf '%s\t%s\n' "$r" "$w" >> "$K/acted"; hfail "$r"; grep -qxF "$r close#$n" "$D/counts" 2>/dev/null || echo "$r close#$n" >> "$D/counts"; ev "close-failing step=$s row=$r issue=$n"; echo "failing $r"; fi
+    if ! grep -q "^$r$TAB" "$K/acted"; then hfail "$r"; grep -qxF "$r close#$n" "$D/counts" 2>/dev/null || echo "$r close#$n" >> "$D/counts"; printf '%s\t%s\n' "$r" "$w" >> "$K/acted"; ev "close-failing step=$s row=$r issue=$n"; echo "failing $r"; fi
     [ -z "$SHR" ] || continue   # R7: the owner's first
     grep -qxF "$r" "$K/lined" && continue
     lt=$(awk -v r="$r" '$1 == r { t = $3 } END { print t }' "$D/landed" 2>/dev/null)   # R4: a close asked before the row's landing is no earlier close
     b=$(for P in $(prior); do [ -z "$lt" ] || awk -v a="$(sed -n "s/^asked$TAB//p" "$P/ask" 2>/dev/null)" -v b="$lt" 'BEGIN { exit !(a > b) }' || continue; sed -n "s/^$r$TAB//p" "$P/acted" 2>/dev/null; done | tail -n 1)
     if [ -n "$b" ] && ! grep -qxF "allow $r" "$K/again" && ! grep -qxF 'allow shrink' "$K/again"; then item "twice $r now: $w · before: $b"; echo "close-twice $s $r"; continue; fi
-    echo "$r" >> "$K/lined"; new="$new $r"; why="$why${why:+; }$r: $w"; for c in $cs; do lk="$lk req-$n-$c-$(awk -F'|' -v c="$c" '$1 == c { print $3 }' "$K/chunks")"; done
+    new="$new $r"; why="$why${why:+; }$r: $w"; for c in $cs; do lk="$lk req-$n-$c-$(awk -F'|' -v c="$c" '$1 == c { print $3 }' "$K/chunks")"; done
   done < .vid/round/red
   if [ -n "$new" ]; then lk=$(printf '%s\n' $lk | awk '!s[$0]++' | paste -sd ',' - | sed 's/,/, /g'); l="fix$new | $why | ${LB:-close #$n of $s}: $lk"; f=$(printf '%s' "$l" | cksum | cut -d' ' -f1)
-    echo "$l | stand-in: RM" >> "$HAND"; printf '%s\t%s\n' "$f" "${new# }" >> "$K/fixes"; ev "close-fix step=$s issue=$n rows=$(echo $new | tr ' ' ,)"; echo "close-fix $s$new"
-    [ -z "$STG" ] || { psteps; EVS=$(awk -F'\t' -v r="$(echo $new | cut -d' ' -f1)" '$2 == r { print $1; exit }' "$SX/ps"); }   # C3's fix: the step of its first red row
-    sh "$HERE/plan.sh" change other "a red close of $s:$new" --trigger test-evidence --evidence "step:${EVS:-$s}" --expect 'a fix ticket, then the close again' > .vid/round/pc 2>&1 || echo "plan-refused $s: $(tail -n 1 .vid/round/pc)"; fi
+    grep -qxF "$l | stand-in: RM" "$HAND" || echo "$l | stand-in: RM" >> "$HAND"; grep -q "^$f$TAB" "$K/fixes" 2>/dev/null || printf '%s\t%s\n' "$f" "${new# }" >> "$K/fixes"; ev "close-fix step=$s issue=$n rows=$(echo $new | tr ' ' ,)"; echo "close-fix $s$new"
+    fixplan "$new"; fi
   # the ask's issue closed once nothing waits under it; the numbers; FB-7 D3: but a staging run's, open while its run can still pass at this build
   [ -f "$K/done" ] || [ -s "$K/waits-fix" ] || grep '^lost ' "$K/items" | grep -qv '^lost s1 ' || { numbers; { [ -n "$CSM" ] && [ "${CK:-cs}" = cs ]; } || gh_ close "$n" > /dev/null 2>&1 || true; : > "$K/done"; ev "close-done step=$s issue=$n"; echo "close-done $s"; }; return 0; }

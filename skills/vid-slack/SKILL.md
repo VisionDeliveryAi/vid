@@ -21,9 +21,10 @@ one draft: never send two drafts on one word.
 1. **Draft** (the owner asks for a reply, a chase or a reaction on Slack, or for a panel message to go there): read the target
    message with the connector (its author, its time, its first line, its link and its thread), write the text, then
    `sh checks/slack.sh draft --channel <name> <id> [--reply <link> <author> <time> "<first line>" | --react <emoji> <link> <author>
-   <time> "<first line>"] (--text-file <f> | --from <item>[:<k>])`. Write each person to tag as `@<handle>`. Show the card as
-   printed. A refusal for a handle not on the name list: look the person up with the connector, propose the line, and add it only
-   on the owner's words (`sh checks/slack.sh name <handle> <member id> "<name>" --words "<their words>"`), then draft again. Any
+   <time> "<first line>"] (--text-file <f> | --from <item>[:<k>])`. Write each person to tag as `@<handle>`, the handle from the
+   owner's list of the people, `.vid/next/people` (its third field), when the person is on it. Show the card as
+   printed. A refusal for a handle not on the name list: ask the owner who it is and their handle (never look a person up), then find
+   the member id of that handle alone with the connector, reading and writing nothing else of the person's, propose the line, and add it only on the owner's words (`sh checks/slack.sh name <handle> <member id> "<name>" --words "<their words>"`), then draft again. Any
    change, before or after approval, is a new draft with `--replaces S-<m>`: a draft never changes.
 2. **Approve** (the owner's `approve S-<n>`): `sh checks/slack.sh approve S-<n> --words "<their message>"`. Show the
    confirmation line as printed, and nothing else: no post.

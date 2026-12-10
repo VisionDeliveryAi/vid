@@ -387,7 +387,7 @@ lists() {
     END { for (i = 1; i <= n; i++) { r = o[i]; m = mk[r]; ow = (m ~ /(^| )(owed-[a-z]+|seam)( |$)/)
         if ((r in W) && K != "reached") { if (ow || index("; " CW, "; " r ": could not run there: ")) continue; k = r; sub(/^[A-Z]+-/, "", k)
           if (has(m, "protection")) { print "- " r ": make this row'"'"'s fail-if true, and nothing else; its disable: note, quoted:" > FL; d = dis[r]; sub(/[ \t]+$/, "", d); print "> " (d == "" ? "disable: none" : d) > FL }
-          else if (has(m, "journey")) print "- " ft[r] " (of the journey " r "): make this transition'"'"'s fail-if true, and nothing else" > FL
+          else if (has(m, "journey")) print "- " (ft[r] == "" ? r : ft[r]) " (of the journey " r "): make this transition'"'"'s fail-if true, and nothing else" > FL
           else if ((MN == "" || k % 10 == 0 || bug[r]) && !has(m, "service")) print "- " r ": make this row'"'"'s fail-if true, and nothing else" > FL; continue }
         if ((S[r] == "accepted" || S[r] == "accepted-by-ruling") && !ow && cl[r] != "limit" && (has(G, r) || has(m, "journey") || (has(m, "protection") && F[r] == "fp") || has(m, "shell") || has(m, "reachability") || has(m, "rule") || bug[r] || has(RC, r))) print "- " r > RG } }' "$T/rows"   # v0.26.10.26.4 (R5): an accepted rule row, kept armed
   touch "$T/reg" "$T/flt"; }

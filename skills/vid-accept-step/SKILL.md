@@ -27,6 +27,17 @@ More forms, in both modes:
   manual, while the team's own rules are on record (FB-5 B1.7), run it without `--hand`: the text is shown and nothing is written.
 - `/vid:vid-accept-step <ticket> <commit> accepted "<words>"` (FB-3 A4): `sh checks/round.sh accept <ticket> <commit> --outside "<words>"`,
   a ticket the owner accepted outside ViD, at a commit of main, on record by their words alone.
+  **ViD's own review first** (GitHub manual): a ticket has one review, once, and the owner sees it before the record. Under the lock (the
+  first step below), fetch the team's reports first, `sh checks/github.sh results-fetch`, so `<c>` is there to review. A record the entry
+  refuses gets no review: when `<c>` is not on main's first-parent line (`git --git-dir=.vid/code rev-list --first-parent main`), or the
+  ticket is accepted already, run the entry at once and say its refusal. When the ticket has
+  a recorded review, at whatever commit (`.vid/decide/review/grade-step-<n>-…`), show its lines that read breached or unclear and the sort's
+  words on them, a sort still pending finished first (`CLAUDE_PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT}" sh checks/review.sh due` names its
+  `to-sort <id> <k>`: "The review"'s step 1 with that id's commit, then its step 3). When it has none, make it at `<c12>` by "The review"'s
+  steps 1 to 3 below and show it so, in place of step 4's `accept`; when step 1 says `review #<n>: no pull request of this ticket was
+  found` (`.vid/decide/review/none-step-<n>` holds `<c>`), no merged pull request names the ticket and there is nothing to review: say so.
+  A reached ticket, or one that follows another, has none. Then run the `--outside` entry above, whatever the review found or could not
+  make: its findings never prevent the record, the owner's words alone make it. The `--rows` form, and GitHub auto, run no review.
 - `/vid:vid-accept-step rows <ids> accepted "<words>"` (FB-3 A4): `sh checks/round.sh accept --rows "<ids>" --outside "<words>"`, rows of no
   published ticket accepted before ViD kept records: ids and ranges (`ROW-001..ROW-013`), no commit.
 - Several tickets at once (FB-3 E1), as /vid mode's list of those that look accepted gives them: `sh checks/round.sh accept --tickets
@@ -139,6 +150,7 @@ read when the team gives them, never asked.
 | `decide #<n> <commit>` | `sh checks/round.sh accept <n> <commit>`, in /vid next's step 2, its lines said as below |
 | `review #<n> <c12>` (FB-3 A1.3) | Nothing is decided yet, and the ask stays owed: every row passes, and ViD's own review is due. Make it now, as "The review" above says, then the same `accept` again |
 | `decided #<n> <c12> ticket: …` | Posted once, on ticket #<n>'s issue, or on the step's own pull request when the ask is there: say it in one line, with each row it names. A `not yet` is the team's to act on: `passed at <c12>, not at this commit` is results at other files; a `request <row> — …` line asks one added test, and holds that one decision alone; one naming `no Decisions section — #<p>` waits for the team to add the section to that pull request's description, or `Decisions: none`, and ask again (a ticket whose writing asks for none is told it, and not held) |
+| `request not met — <row>: no test was added since <c12> (<words>)` | `accept` prints no line of it: after each `decided #<n> <c12>` or `accepted #<n> <c12>` line, read the decision, `.vid/decide/step-<n>-<c12>.txt`, and say each such line once, with the decision it follows: ViD's own review asked at <c12> for an added test of <row>, and no case naming it here is new since. It holds nothing, and the decision's word is as without it; nothing by hand |
 | `decided #<n> <c12> ticket: not yet — not on main` | The commit asked is not on main's own line, so no row moved: say so, and that the team asks again at a commit of main |
 | `accepted #<n> <c12>` | Say it once: ticket #<n> is accepted at <c12>; its acceptance is its merge, so its step's close is owed there |
 | `accepted #<n> <c12>, every row accepted already` | Say it once: ticket #<n> held only tests accepted already, so it is accepted at <c12>, nothing posted but the answer to an ask of the team's; its issue stays open until the team closes it |

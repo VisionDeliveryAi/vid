@@ -390,6 +390,16 @@ monitoring) are done here and recorded in DEPLOYMENT.md; an owner
 attestation (a provider's certification) is a DEPLOYMENT.md line, never a
 row (v0.9.1 3.6).
 
+**The sign-offs.** A row whose evidence is a named person's signature
+outside the tests reads `owed: sign-off — <who> · <record> · <gate>`
+(templates/INVENTORY.md); it is paid by ` · signed <date>` in the same
+field (/vid fix, "a sign-off received"). Before a gate runs, read `sh
+checks/inventory.sh --report` and, when any `OWED` line names a sign-off
+at that gate (`/vid deploy gate <N>`), or at a stage this deploy ships
+(`stage <N>`), tell the owner the gate's unpaid sign-offs, a line each —
+who signs, which record — and stop: the gate does not open on a signature
+not yet given, and the owner's yes never stands in for one.
+
 ## Taking the test site down (FB-2 A4)
 
 `/vid deploy down staging "<words>"`, at the owner's word alone, their own
@@ -491,6 +501,11 @@ When `.vid/RUN-STATE.md` says `mode: tickets`, this section replaces the rest of
 deploys nothing. DevAgent deploys, on ViD's okay on a ticket, and ViD reads its reports. This section holds the order of the okays
 and how each line is said, nothing more: when an okay is due, what it says, how a report is read and every refusal are
 `checks/close.sh`'s, and the owner's answers `checks/queue.sh`'s (each header says them).
+
+**The sign-offs, here too.** Before `close.sh deploy staging` or the production yes, read `sh checks/inventory.sh --report`: when
+an `OWED` line names a sign-off at that deploy's gates (staging gate 2, production gates 1 and 3) or at a stage it ships, tell the
+owner the unpaid sign-offs, a line each (who signs, which record), and stop: no okay is asked and no yes recorded until each is
+signed (the ` · signed <date>` part, through the door).
 
 ### The owner's commands
 

@@ -88,8 +88,15 @@
   | `prerequisite` | a fixture or interface contract the harness lacks (a test-author pass's `unwritable: missing prerequisite`) | what is missing; paid at which slice or boundary |
   | `spec-only` | a row ratified at a spec-only init whose test is not written yet (v0.26.10.9); develop's code skeleton writes it, or, in ticket mode, the ticket that carries it | exactly `first stage`; `ticket` for a row appended under ticket mode |
   | `owner-decision` | the existing visible-debt class | `OQ-n` |
+  | `sign-off` | evidence a named person signs off outside the harness (a signed form, a review by a person with the authority), on a ROW row only | `<who> · <record> · <gate>`, the gate `stage <N>` or `/vid deploy gate <1\|2\|3>`; paid by ` · signed <date>` appended to the same field |
   | `reverted` | **legacy** — written by 0.9.2's develop at the two-attempt bound; 0.9.3 never writes it (a row past the bound stays materialised and is held, below) and an upgraded project keeps the rows it has | the verdict's one-line reason, quoted |
   | `paid by /vid deploy gate <1\|2\|3>` | the v0.9.1 deploy-owed form above, verbatim | what the rung observes (its own `deploy-owed=N` and `paid-at:` semantics, never re-classed) |
+
+  A `sign-off` row is never a test: it goes into no step, and its gate
+  waits for it. Unsigned it is owed, and counted apart on the summary
+  line as `sign-off=S` after `deploy-owed=`; when the person signs, the
+  field gains ` · signed <date>` (/vid fix, "a sign-off received") and
+  the row is paid — legitimate on the par, no longer owed.
 
   The par (v0.9.2 R4): checks/inventory.sh prints `par: rows=R
   materialised=N legitimate=K (by class) deploy-owed=D other=J` under the

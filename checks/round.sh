@@ -3,7 +3,7 @@
 # while nothing is new. It reads no code, runs nothing and starts no agent. The session, skills/vid-run, does what does need judgement.
 # FP-P2 REC-1: every save the round makes is checked, the one after a stage's close among them: a save github.sh refuses (another folder
 # saved since, or the lock another session's) ends the round `error state-save`, its records kept in the folder.
-#   wait   R3's read each VID_WAIT_TICK seconds (60), with no model. Prints `new` as soon as something is new from the dev side, or `timeout` after
+#   wait   R3's read each VID_WAIT_TICK seconds (else `wait-tick:` in .vid/tw/settings, its last tick cut to the wait's end, else 60), with no model. Prints `new` as soon as something is new from the dev side, or `timeout` after
 #          VID_WAIT_MAX seconds (540); either way it renews the lock. ViD's own posts never end a wait. ECOSYSTEM (EC-3.2, EC-4.4): in a project
 #          in an ecosystem (a vid-ecosystem block, or .vid/ecosystem) each tick also makes one GET on the hub, its main (github.sh hub-list
 #          --main), which joins the signature, so a hub merge ends a wait `new`; the hub is never read further there.
@@ -266,7 +266,14 @@ refused() { keys; grep -qxF -e "$1 $KR" -e "$1 $KS" -e "$1 $KY" "$D/refused"; }
 # FP-P3 R7.5: rhold_ <step>, a step not started is published only when plan.sh ready prints `ready <step>`; else its start is refused,
 # one line, the lines it lacks as the why. rst_ <step>: 0 ready; 1 not ready, something it lacks RM's (anything but `waiting`); 2 it
 # waits on the owner alone
-rhold_() { _ro=$(sh "$HERE/plan.sh" ready "$1" 2>&1) && [ "$_ro" = "ready $1" ] && return 0
+# AC-4: rdn_, before a loop that may publish, the readiness of each plan step not started nor refused, read once into $L/rdn (plan.sh
+# ready --states, one load); rhold_ takes a not-ready step's lines from it, and reads a step it holds ready, or does not hold, by plan.sh
+# ready <step> itself, as before
+rdn_() { : > "$L/rdn"; [ "$C" = 0 ] || [ "$O" -lt "$C" ] || return 0; for _s in $(plan_steps); do started "$_s" || refused "start $_s" || echo "$_s"; done > "$L/rdl"
+  [ ! -s "$L/rdl" ] || sh "$HERE/plan.sh" ready --states $(cat "$L/rdl") > "$L/rdn" 2> /dev/null || : > "$L/rdn"; }
+rhold_() { if awk -F'\t' -v s="$1" '$1 == "state" && $2 == s && $3 != 0 { f = 1 } END { exit !f }' "$L/rdn" 2> /dev/null; then
+    _ro=$(awk -F'\t' -v s="$1" '$1 == "state" && $2 == s { print substr($0, length($1 $2 $3) + 4) }' "$L/rdn")
+  else _ro=$(sh "$HERE/plan.sh" ready "$1" 2>&1) && [ "$_ro" = "ready $1" ] && return 0; fi
   refuse "start $1" "not ready — $(printf '%s\n' "$_ro" | paste -sd ';' - | sed 's/;/; /g' | cut -c1-200)" ready; return 1; }
 rst_() { _ro=$(rdq_ "$1") && return 0; printf '%s\n' "$_ro" | grep -qv '^waiting ' && return 1; return 2; }
 # BL-B2 R6: rdq_ <step>, what plan.sh ready <step> prints (2>&1) and its exit, from the step's lines in $L/rds (plan.sh ready due --states,
@@ -414,10 +421,10 @@ reopen_() { touch "$D/reopened"; DU=''; for n in $(cow); do
     # owed: `new step <s>`, or `new skeleton` for the skeleton's own step
     [ -n "$DU" ] || DU=$(wr due 2>/dev/null | tr '\n' '|'); SK=$(plan_block | awk -F' [|] ' '{ for (i = 2; i <= NF; i++) if ($i == "kind: skeleton") { s = $1; sub(/^[ \t]*step[ \t]+/, "", s); print s; exit } }')
     case "|$DU" in *"|new step $s|"*) ;; *"|new skeleton|"*) [ "$s" = "$SK" ] || continue ;; *) continue ;; esac
-    grep -v "^closed $s " "$HAND" > "$L/h" || true; cat "$HAND" > "$L/h0"; put "$HAND" < "$L/h" || exit 1
-    k=''; for j in $(ls "$D/close/$s" 2>/dev/null | grep -E '^[0-9]+$' | sort -n); do [ -f "$D/close/$s/$j/ask" ] && k=$j; done
+    k=''; for j in $(ls "$D/close/$s" 2>/dev/null | grep -E '^[0-9]+$' | sort -n); do [ -f "$D/close/$s/$j/ask" ] && k=$j; done   # the withdrawn mark first, then the closed line dropped
     if [ -n "$k" ]; then [ -f "$D/close/$s/$k/withdrawn" ] || printf 'closed-outside #%s %s\n' "$n" "$(stamp)" > "$D/close/$s/$k/withdrawn"
     elif [ -f "$D/close/$s/ask" ] && [ ! -f "$D/close/$s/withdrawn" ]; then printf 'closed-outside #%s %s\n' "$n" "$(stamp)" > "$D/close/$s/withdrawn"; fi   # an ask not yet in a numbered folder
+    grep -v "^closed $s " "$HAND" > "$L/h" || true; cat "$HAND" > "$L/h0"; put "$HAND" < "$L/h" || exit 1
     ev "close-reopened step=$s ticket=$n"; echo "step-reopened $s #$n"; DID=1; done; }
 # PD §4: a flag's key is its whole line, `<word> <on>`, so an <on> of several words (a DevAgent's token and its report) is one flag; the event's on= has its spaces as -
 flag() { F="$F$1 $2
@@ -573,7 +580,7 @@ dvgo_() { [ -n "$DVON" ] || return 0; mkdir -p "$DVF" 2>/dev/null || return 0
   _p=$!; printf '%s\t%s\t%s\n' "$_p" "$(pstamp "$_p")" "$(date +%s)" > "$DVF/run" 2>/dev/null || :; }
 cmd_wait() { if [ "$(ghmode)" = auto ] && [ -f "$HERE/next-page.sh" ]; then { devagents 2>/dev/null || :; } | cut -f1 | grep -qv '^-$' && DVON=1; dvfin_ nowrite
     sh "$HERE/next-page.sh" console > /dev/null 2>&1 || :; [ ! -s .vid/console.failed ] || echo "console failed — $(sed -n '1s/^[^ ]* //p' .vid/console.failed)"; dvgo_; fi
-  T=${VID_WAIT_TICK:-60}; t0=$(date +%s); M=$((${VID_WAIT_MAX:-540} - t0 + W0)); printf 'start=%s\nmax=%s\n' "$t0" "$M" > "$L/wait" || exit 1; trap 'rm -f "$L/wait"; lock_free "$L/lock"' EXIT; while :; do read_; htick_; sig_ > "$L/now"; if ! cmp -s "$L/now" "$L/seen"; then r=new; break; fi; [ $(($(date +%s) - t0 + T)) -le "$M" ] || { r=timeout; break; }; sleep "$T"; dvfin_; dvgo_; done; dvfin_; renew; echo "$r"; }
+  TS=''; [ -n "${VID_WAIT_TICK:-}" ] || TS=$(sed -n 's/^wait-tick: *\([1-9][0-9]*\) *$/\1/p' .vid/tw/settings | tail -n 1); T=${VID_WAIT_TICK:-${TS:-60}}; t0=$(date +%s); M=$((${VID_WAIT_MAX:-540} - t0 + W0)); printf 'start=%s\nmax=%s\n' "$t0" "$M" > "$L/wait" || exit 1; trap 'rm -f "$L/wait"; lock_free "$L/lock"' EXIT; while :; do read_; htick_; sig_ > "$L/now"; if ! cmp -s "$L/now" "$L/seen"; then r=new; break; fi; [ $(($(date +%s) - t0 + T)) -le "$M" ] || { r=timeout; _w=$((M - $(date +%s) + t0)); [ -n "$TS" ] && [ "$_w" -gt 0 ] || break; T=$_w; TS=''; }; sleep "$T"; dvfin_; dvgo_; done; dvfin_; renew; echo "$r"; }
 fetch_() { gh_ results-fetch > /dev/null 2> "$L/e" || fail results-fetch "$(tail -n 1 "$L/e")"; FT=1; }
 # seen_ (FB-7 B7), at a step's end, once its save is made: what is new now kept as seen, and the notes of that same list the last one lacks printed, each once
 seen_() { sig_ | grep -v '^ask ' > "$L/sn" || true; grep '^note ' "$L/sn" | while IFS= read -r l; do grep -qxF -- "$l" "$L/seen" 2>/dev/null || printf '%s\n' "$l"; done > "$L/nt"; [ ! -s "$L/nt" ] || { cat "$L/nt"; DID=1; }
@@ -684,7 +691,7 @@ next_() { renew; read_; stray; regsync_; NL0=$(wc -l < "$LOG" | tr -d ' '); case
   gh_ tw-sync > "$L/o" 2> "$L/e" || fail tw-sync "$(tail -n 1 "$L/e")"; rm -f .vid/round/retry-tickets; due_
   gh_ tw-sync > "$L/o" 2> "$L/e" || fail tw-sync "$(tail -n 1 "$L/e")"; O=$(sed -n 's/.*open tickets //p' "$L/o" | tr ',' '\n' | grep -c '^[0-9]'); C=$(skey open-tickets); C=${C:-0}
   if routing_; then turn_; return 0; fi   # PD §5: while routing, in turn
-  KR=''; KS=''; for s in $(plan_steps); do started "$s" && continue; refused "start $s" && continue; [ "$C" = 0 ] || [ "$O" -lt "$C" ] || break
+  KR=''; KS=''; rdn_; for s in $(plan_steps); do started "$s" && continue; refused "start $s" && continue; [ "$C" = 0 ] || [ "$O" -lt "$C" ] || break
     rhold_ "$s" || continue   # FP-P3 R7.5: readiness first
     # GM-4 K1: the publish through the steps every publish takes (github.sh tw-publish: the admission, the write, its check, the post);
     # held (3) a refusal of its start, as plan.sh start's was; admitted with the write refused (4), due_ writes it again and refuses it
@@ -707,7 +714,7 @@ turn_() { holders_; KR=''; KS=''
   awk -F'\t' -v LG="$LOG" 'BEGIN { while ((getline l < LG) > 0) { n = split(l, x, " "); if (x[1] == "published") for (i = 3; i <= n; i++) if (x[i] ~ /^step=/) PS[x[2]] = substr(x[i], 6) } }
     FILENAME == ARGV[1] { if ($2 != "-" && $2 != "=") H[$1] = $2; else if ($2 == "=" && $3 != "-" && $3 !~ /,/) H[$1] = $3; next } FILENAME == ARGV[2] { SH[$1] = $2; next } FILENAME == ARGV[3] { C[$1] = 0; O[++k] = $1; next }
     { t = ($1 in H) ? H[$1] : SH[PS[$1]]; if (t in C) C[t]++ } END { for (i = 1; i <= k; i++) print O[i] "\t" C[O[i]] }' "$L/hn" "$L/sh" "$L/lv" "$L/on" > "$L/cnt"
-  : > "$L/ex"; while [ "$C" = 0 ] || [ "$O" -lt "$C" ]; do
+  rdn_; : > "$L/ex"; while [ "$C" = 0 ] || [ "$O" -lt "$C" ]; do
     t=$(awk -F'\t' 'FILENAME == ARGV[1] { X[$1] = 1; next } !($1 in X) && (b == "" || $2 + 0 < m) { b = $1; m = $2 + 0 } END { print b }' "$L/ex" "$L/cnt"); [ -n "$t" ] || break; got=''
     for s in $(t="$t" awk -F'\t' 'BEGIN { t = ENVIRON["t"] } $2 == t { print $1 }' "$L/sh"); do started "$s" && continue; refused "start $s" && continue
       rhold_ "$s" || continue   # FP-P3 R7.5: readiness first

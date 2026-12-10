@@ -7,6 +7,11 @@
 #   prd          the PRD (B2): the head's counts from prd.sh --report, the summary, the qualities, the features with
 #                every requirement in its latest wording, the decisions (the owner's and ViD's apart), the open
 #                questions, the appends as history, when it was agreed
+#   spec         the product specification, the team's page: the summary and the goals (the thesis, its evidence basis
+#                left out), the users and their journeys, the scope by phase, every requirement by feature as the prd
+#                page has it, each drawn with its stage (STAGES.md), phase and tier for the page's filters; none of the
+#                owner's material (answers, decisions, open questions, findings, history, ratifications). Made by name
+#                only, never by `all` or `for`; published only on the owner's yes, as every page
 #   foundation   BASELINE.md, ARCHITECTURE.md and DECISIONS.md as written (B3), each decision one line, ViD's proposals
 #                marked, the hosting answers by name, the blocks for ViD's own checks folded
 #   findings     the PRD's findings rows, grouped by what was done with them (B4)
@@ -34,20 +39,20 @@
 # .vid/pagelinks, changes no document it reads, and runs prd.sh, which writes nothing. A page whose document does not
 # exist yet is not made: the call says so in one line and exits 0. Only where .vid/ exists. VID_PAGES_LIMIT (bytes,
 # default 15 MB) is the size above which a page's line says it is too large to publish.
-# Usage: sh <plugin>/checks/pages.sh prd|foundation|findings|tests|stages|plan|book|all | cuts <folder>… | for <stop> | link <page> <address> | publish yes|no --words "<words>"
+# Usage: sh <plugin>/checks/pages.sh prd|spec|foundation|findings|tests|stages|plan|book|all | cuts <folder>… | for <stop> | link <page> <address> | publish yes|no --words "<words>"
 # serves: both (usability)
 set -eu
 LC_ALL=C; export LC_ALL
 GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS
 HERE=$(cd "$(dirname "$0")" && pwd -P); ME=$HERE/pages.sh
 TAB=$(printf '\t')
-ORDER='prd foundation findings tests cuts stages plan book'
+ORDER='prd spec foundation findings tests cuts stages plan book'
 say() { echo "ViD pages: $*"; }
 refuse() { echo "ViD pages: refused — $*" >&2; exit 2; }
-USAGE="sh $ME prd|foundation|findings|tests|stages|plan|book|all | cuts <folder>… | for <stop> | link <page> <address> | publish yes|no --words \"<words>\""
+USAGE="sh $ME prd|spec|foundation|findings|tests|stages|plan|book|all | cuts <folder>… | for <stop> | link <page> <address> | publish yes|no --words \"<words>\""
 CMD=${1:-}
 case $CMD in
-  prd|foundation|findings|plan|all|tests|stages|book) ;;
+  prd|spec|foundation|findings|plan|all|tests|stages|book) ;;
   cuts) [ $# -gt 1 ] || refuse "the cuts need their folders: $USAGE" ;;
   for) case ${2:-} in [2-9]) ;; *) refuse "the stops are 2 to 9: $USAGE" ;; esac ;;
   link) case " $ORDER " in *" ${2:-none} "*) ;; *) refuse "no page '${2:-}': the pages are $ORDER" ;; esac
@@ -133,10 +138,23 @@ function arms(s,   d, c, i, L, ch, o) { d = 0; c = ""; o = ""; i = 1; L = length
   return o "- " c "\n" }
 function entry(id,   r, o) { r = IR[id]
   o = "{at: " low(id) "}\n**" said(id) "** {id: " id "}\n\n"
+  if (mode == "spec") o = "{tags: stage=" SG[id] "; phase=" PH[id] "; tier=" fld(r, 3) "}\n" o
   if (id in FI) o = o "It fails if:\n\n" arms(FI[id]) "\n"
   if (fld(r, 3) == "T0") o = o "Must never break\n\n"
-  if (lab(r, "authority") == "provisional") o = o "Rests on a ViD decision\n\n"
+  if (lab(r, "authority") == "provisional" && mode != "spec") o = o "Rests on a ViD decision\n\n"
   return o }
+# the spec page: a section of PRD.md as written, its comments (whole lines, inline or over several lines), every line holding
+# a question (VID-QUESTION, RESOLVED (OQ-n)) and the ### part named <skip> left out
+function clean(t, skip,   n, a, i, o, c, sk, l, p, q, w) { n = split(t, a, "\n"); o = ""; c = 0; sk = 0
+  for (i = 1; i <= n; i++) { l = a[i]
+    if (c) { if (!(p = index(l, "-->"))) continue; c = 0; l = substr(l, p + 3); if (l ~ /^[ \t]*$/) continue }
+    w = (l ~ /<!--/); while ((p = index(l, "<!--")) > 0) { q = index(substr(l, p + 4), "-->"); if (!q) { l = substr(l, 1, p - 1); c = 1; break } l = substr(l, 1, p - 1) substr(l, p + q + 6) }
+    if (w && l ~ /^[ \t]*$/) continue
+    if (l ~ /VID-QUESTION:|RESOLVED:[ \t]*\(OQ-/) continue
+    if (l ~ /^### /) sk = (skip != "" && substr(l, 5) == skip)
+    if (!sk) o = o l "\n" }
+  return o }
+BEGIN { if (mode == "spec" && STF != "") while ((getline l < STF) > 0) { split(l, a, " "); if (!(a[1] in STG)) STG[a[1]] = a[2] } }
 function about(t,   n, a, i, x, o) { n = split(t, a, ","); o = ""
   for (i = 1; i <= n; i++) { x = trim(a[i]); if (x == "") continue; o = o (o == "" ? "" : "; ")
     if (x == "thesis") o = o "the summary"; else if (x == "seed") o = o "the owner'\''s first words"
@@ -163,6 +181,7 @@ file == 4 {
   if (inb == "" && $0 ~ /^## /) { sec = substr($0, 4); if (sec == "Appends" || sec == "Ratifications" || sec == "Thesis") next }
   if (sec == "Appends") { if (inb == "" && $0 ~ /^### /) { APH[++NAP] = substr($0, 5); next } if (NAP) APB[NAP] = APB[NAP] $0 "\n" }
   if (sec == "Thesis") TH = TH $0 "\n"
+  if (sec == "Actors and journeys" && $0 !~ /^## /) AJ = AJ $0 "\n"
   if (sec == "Ratifications" && $0 !~ /^[ \t]*$/) RAT = RAT $0 "\n"
   if (inb == "" && $0 ~ /^```vid-prd[a-z-]*[ \t]*$/) { inb = trim(substr($0, 4)); next }
   if (inb != "") { if ($0 ~ /^```/) { inb = ""; next } if ($0 ~ /^[ \t]*#/ || $0 ~ /^[ \t]*$/) next; id = fid($0)
@@ -190,6 +209,26 @@ END {
     split("Still open|Fixed|Your rulings|Noted", GH, "|")
     for (g = 1; g <= 4; g++) { print "## " GH[g] "\n"; printf "%s\n", (G[g] == "" ? "None.\n" : G[g]) }
     exit }
+  if (mode == "spec") {
+    for (i = 1; i <= NI; i++) { id = IO[i]; ph = lab(IR[id], "phase"); if (ph == "") ph = "pilot"; PH[id] = ph
+      SG[id] = (id !~ /^(REQ|INV)-/) ? "none" : (ph == "later") ? "later" : (id in STG) ? STG[id] : NOST ? "1" : "none"
+      if (!(ph in PS)) { PS[ph] = ++NPS; PO[NPS] = ph } }
+    print "[[contents]]\n"
+    print "## The summary and the goals\n"; printf "%s\n", clean(TH, "Evidence basis")
+    print "## The users and their journeys\n"; if (AJ == "") print "None are written yet.\n"; else printf "%s\n", clean(AJ, "")
+    print "## The scope by phase\n"
+    for (k = 0; k <= NPS; k++) { p = (k == 0) ? "pilot" : PO[k]; if ((k > 0 && p == "pilot") || !(p in PS)) continue
+      print "### " (p == "pilot" ? "In the first version" : p == "later" ? "Later" : "Phase " p) "\n"
+      for (i = 1; i <= NI; i++) if (PH[IO[i]] == p) print "- [" said(IO[i]) "](#" low(IO[i]) ") {id: " IO[i] "}"
+      print "" }
+    if (!NI) print "None are written yet.\n"
+    print "## The requirements by feature\n"
+    if (!NI && BLOCKS != "") printf "::: fold The requirements, as written\n%s\n:::\n\n", BLOCKS
+    for (i = 1; i <= NF2; i++) { f = FO[i]; h = fld(FR[f], 3); if (f in FC) { pd = FC[f]; sub(/^pilot demand /, "", pd); t0 = FT[f]; sub(/^T0 /, "", t0); h = h " — " pd (pd == 1 ? " requirement" : " requirements") " in the first version, " t0 " must never break" }
+      print "::: fold " h " {id: " f "}\n"; for (j = 1; j <= NI; j++) if (lab(IR[IO[j]], "feature") == f) { printf "%s", entry(IO[j]); DONE[IO[j]] = 1 }; print ":::\n" }
+    o = ""; for (j = 1; j <= NI; j++) if (!(IO[j] in DONE)) o = o entry(IO[j])
+    if (o != "") printf "::: fold Beyond the features\n\n%s:::\n\n", o
+    exit }
   print HEADL "\n"
   print "[[contents]]\n"
   print "## The summary\n"; printf "%s\n", TH
@@ -215,7 +254,14 @@ END {
   if (NAP) { print "\n## History: what changed after the final wording was agreed\n\nWording here may have been replaced since. Parts 2 to 6 show what holds now.\n"
     for (i = 1; i <= NAP; i++) printf "::: fold %s\n%s\n:::\n\n", APH[i], APB[i] }
   if (RAT != "") printf "\n## When it was agreed\n\n%s", RAT }'
-prd_md() {  # prd_md prd|findings: the page's markdown to $T/<NAME>.md
+# stagemap: $T/stmap, `<item> <its stage>` for each requirement and invariant STAGES.md stages (stages.sh scope, by the
+# lowest stage that holds it); NOST=1 when there is no STAGES.md or it cuts no stage (one stage); a scope that fails to read refuses the page
+stagemap() { : > "$T/stmap"; NOST=1; [ -f STAGES.md ] || return 0
+  _ks=$(sed -n '/^```vid-stages/,/^```/p' STAGES.md | sed -n 's/^[[:space:]]*STAGE-\([0-9][0-9]*\)[[:space:]]*|.*/\1/p' | sort -n -u); [ -n "$_ks" ] || return 0; NOST=''
+  for k in $_ks; do
+    sh "$HERE/stages.sh" scope --upto "$k" --reqs > "$T/sc" 2>/dev/null || refuse "the stages could not be read (stages.sh scope --upto $k failed), so no stage can be drawn"
+    { grep -E '^(REQ|INV)-[0-9]+$' "$T/sc" || true; } | sed "s/\$/ $k/" >> "$T/stmap"; done; }
+prd_md() {  # prd_md prd|findings|spec: the page's markdown to $T/<NAME>.md
   : > "$T/eff"; : > "$T/fi"; : > "$T/fe"; BL=''
   if grep -q '^```vid-prd$' PRD.md; then
     sh "$HERE/prd.sh" --effective PRD.md > "$T/eff" 2>/dev/null || true
@@ -232,7 +278,12 @@ prd_md() {  # prd_md prd|findings: the page's markdown to $T/<NAME>.md
       if (!(id in R)) O[++n] = id; R[id] = (t == "model_proposed") ? a : ""; M[id] = (t == "model_proposed") }
     END { for (k = 1; k <= n; k++) if (M[O[k]]) print O[k] "\t" R[O[k]] }' > "$T/atext"
   while IFS="$TAB" read -r ai at; do printf '%s\t%s\n' "$ai" "$(printf '%s\n' "$at" | cksum | cut -d' ' -f1)" >> "$T/sums"; done < "$T/atext"
-  if [ "$1" = prd ]; then
+  STF=''; NOST=''
+  if [ "$1" = spec ]; then
+    { sh "$HERE/prd.sh" PRD.md --pause 2>/dev/null || true; } > "$T/pause"
+    grep -E '^  FEAT-[0-9]+ \|' "$T/pause" > "$T/fe" || true
+    stagemap; STF=$T/stmap; HL=''; N=SPEC; TI="$NAME: the product specification"
+  elif [ "$1" = prd ]; then
     # one run: --pause prints the pause material and then the very line --report prints
     { sh "$HERE/prd.sh" PRD.md --pause 2>/dev/null || true; } > "$T/pause"
     grep -E '^  FEAT-[0-9]+ \|' "$T/pause" > "$T/fe" || true
@@ -242,10 +293,11 @@ prd_md() {  # prd_md prd|findings: the page's markdown to $T/<NAME>.md
     else HL="No counts: the PRD's own check printed none."; fi
     N=PRD; TI="$NAME: the product"
   else HL=''; N=FINDINGS; TI="$NAME: the findings"; fi
-  { printf '# %s\n\n' "$TI"; fresh PRD.md
-    awk -v mode="$1" -v NPOS="$NP" -v HEADL="$HL" -v BLOCKS="$BL" "$PRD_AWK" "$T/eff" "$T/fi" "$T/fe" "$T/sums" PRD.md; } > "$T/$N.md"
+  { printf '# %s\n\n' "$TI"; if [ "$1" = spec ]; then fresh PRD.md STAGES.md; else fresh PRD.md; fi
+    awk -v mode="$1" -v NPOS="$NP" -v HEADL="$HL" -v BLOCKS="$BL" -v STF="$STF" -v NOST="$NOST" "$PRD_AWK" "$T/eff" "$T/fi" "$T/fe" "$T/sums" PRD.md; } > "$T/$N.md"
 }
 page_prd() { [ -f PRD.md ] || { say "no PRD.md yet, so no page of the product"; return 0; }; prd_md prd; mk prd PRD "$NAME: the product"; }
+page_spec() { [ -f PRD.md ] || { say "no PRD.md yet, so no page of the product specification"; return 0; }; prd_md spec; mk spec SPEC "$NAME: the product specification"; }
 page_findings() { [ -f PRD.md ] || { say "no PRD.md yet, so no page of its findings"; return 0; }; prd_md findings; mk findings FINDINGS "$NAME: the findings"; }
 
 # --- the technical foundation (B3) ---------------------------------------------------------------------------------
@@ -293,12 +345,18 @@ function low(s) { return tolower(s) }
 function islab(f) { return f ~ /^(origin|proved-red|paid-at|golden|divergence|law-changed|module|match|protects|disable|chosen|credentials|probe|evidence|quirks|paying-step):/ }
 function kindw(k) { return k == "behavior" ? "a behaviour" : k == "surface" ? "a screen as drawn" : k == "journey" ? "a journey" : k == "shell" ? "the parts on every page" : k == "reachability" ? "a way to reach a screen" : k == "rule" ? "a rule checked across the product" : k == "hostility" ? "an attack tried" : k == "seam" ? "an outside service'\''s contract" : k }
 function why(t) { sub(/^owed:[ \t]*/, "", t); return t }
-function cls(t,   c) { t = why(t); if (t ~ /^paid by \/vid deploy gate/) return "deploy"; c = t; sub(/[ \t]+—.*/, "", c)
+function cls(t, id,   c) { t = why(t); if (t ~ /^paid by \/vid deploy gate/) return "deploy"; c = t; sub(/[ \t]+—.*/, "", c)
+  if (c == "sign-off") return (id ~ /^ROW-/ && sgok(t)) ? c : ""
   return (c ~ /^(guard-first|census-armed|probe-capture|golden-set|fixture-source|prerequisite|spec-only|owner-decision|reverted)$/) ? c : "" }
+# sgok <field, its owed: cut>: a sign-off in its form, as inventory.sh reads it (cls takes it on a ROW row alone): <who> · <record> · <gate>[ · signed <date>]
+function sgok(t,   p, n, a) { p = index(t, "— "); if (!p) return 0; n = split(substr(t, p + length("— ")), a, " · "); sub(/[ \t]+$/, "", a[n])
+  return (n == 3 || (n == 4 && a[4] ~ /^signed [0-9][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]$/)) && a[1] ~ /[^ \t]/ && a[2] ~ /[^ \t]/ && a[3] ~ /^(stage [0-9]+|\/vid deploy gate [123])$/ }
+# a sign-off paid: its field ends ` · signed <date>`
+function signed(t) { return t ~ / · signed [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][ \t]*$/ }
 function full(id,   o, x) { o = "{at: " low(id) "}\n**" TX[id] "** {id: " id "}\n\n"
   if (K[id] != "difference" && K[id] != "exception" && K[id] != "suppression") o = o "Kind: " kindw(K[id]) "\n\n"
   if (X[id] != "") { x = X[id]; while (match(x, /\001[^\002]*\002/)) x = substr(x, 1, RSTART - 1) refnow(substr(x, RSTART + 1, RLENGTH - 2)) substr(x, RSTART + RLENGTH); o = o x }
-  if (TS[id] ~ /^owed:/) o = o "Not tested yet: " why(TS[id]) "\n\n"
+  if (TS[id] ~ /^owed:/) o = o (cls(TS[id], id) == "sign-off" && signed(TS[id]) ? "Signed off: " : "Not tested yet: ") why(TS[id]) "\n\n"
   return o }
 function link(id) { return (id in K) ? "[" TX[id] "](#" low(id) ")" : "No current entry {id: " id "}" }
 # what the target of a finding names when it is no test: the summary, the first words of the owner, another document in
@@ -354,7 +412,7 @@ END {
   print o (ot > 0 ? " · Other kinds: " ot : "") "\n"
   print "[[contents]]\n"
   print "## Look here first\n"; nl = 0
-  for (i = 1; i <= NI; i++) { id = IO[i]; if (P[id] == 6 || K[id] == "seam" || TS[id] !~ /^owed:/) continue; c = cls(TS[id]); if (c != "owner-decision" && c != "") continue
+  for (i = 1; i <= NI; i++) { id = IO[i]; if (P[id] == 6 || K[id] == "seam" || TS[id] !~ /^owed:/) continue; c = cls(TS[id], id); if (c != "owner-decision" && c != "" && !(c == "sign-off" && !signed(TS[id]))) continue
     print "- " link(id) " — Not tested yet: " why(TS[id]); nl++ }
   for (i = 1; i <= NS; i++) { r = SF[i]; d = fld(r, 5); op = (d == ""); if (d ~ /^routed OQ-/) { q = d; sub(/^routed /, "", q); sub(/[^A-Z0-9-].*/, "", q); op = (q in OPEN) }
     # review fixes B1, B4, B5: each finding sorted by its own row (open, repaired, the rest: ruled on or noted); "No
@@ -502,7 +560,7 @@ page_book() {
         else echo "Not written yet: it comes at $w."; fi
         if [ "$n" = "$WCH" ]; then echo; echo "!!! Waiting on you: $WTI, $WN items. Answer in the panel or in the chat."; fi; fi; done; } > "$T/BOOK.md"
   mk book BOOK "$NAME: the product book"; }
-make_one() { case $1 in prd) page_prd ;; foundation) page_foundation ;; findings) page_findings ;; plan) page_plan ;; tests) page_tests ;; stages) page_stages ;; book) page_book ;; esac; }
+make_one() { case $1 in prd) page_prd ;; spec) page_spec ;; foundation) page_foundation ;; findings) page_findings ;; plan) page_plan ;; tests) page_tests ;; stages) page_stages ;; book) page_book ;; esac; }
 # from_index <id>: a page this call cannot make again, printed from its index line
 from_index() { if [ -f "$IDX" ]; then awk -F'\t' -v p="$1" '$1 == p' "$IDX" | while IFS="$TAB" read -r id ti ht _l _s; do line "$ti" "$ht" "$id"; done; fi; }
 

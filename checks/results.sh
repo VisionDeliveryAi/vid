@@ -15,7 +15,9 @@
 #       No engine, red, break or covers: line is asked; each is read when given, a red from red-<n or a sub-issue of it>-. Beside the rows:
 #       `fin TAB <row> TAB <the reports a case of it failed in>`, `near TAB <row> TAB <commit12>` (a row with no case there, and where one
 #       passed). FB-3 A1.4: the grade and the sort are ViD's own review's, by its record in .vid/decide/review/, and a `request: <row> —
-#       <words>` line for each test it line of the sort. GM-4 E3: a test the newest `amended <n>` log line names in added= or restated= is
+#       <words>` line for each test it line of the sort; `case TAB <row> TAB <name>`, one line a row and each distinct name of a case
+#       at the commit naming the row (a name whole, a comma in it included), so a later decision tells a test added since. GM-4 E3: a test
+#       the newest `amended <n>` log line names in added= or restated= is
 #       read only from reports made (their branch's commit) after that line, each report by itself; every other test from its
 #       publication, a landed one included. A test the ticket lists marked retired (GM-3 U4) is no row of the read
 #   at <n> [<commit>]                            FB-3 A1.3 (GitHub manual): the result reports at that commit whose form is right; with none named,
@@ -348,7 +350,9 @@ cmd_team() { case "$#:${1:-}" in 0:|1:--hand) ;; *) die 'usage — sh checks/res
   [ $# = 0 ] || { [ -n "$MAN" ] && [ -n "$(skey team-rules)" ]; } || { mkdir -p .vid/plan && put .vid/plan/TEAM-REPORTS.md < "$T/team"; } || exit 1; cat "$T/team"; }
 # the evidence, from the stream $T/in: the format's matching, red rule and faults
 EV=$HT'
-  function add(set, name, st, f, fbd,   i) { i = ++nc[set]; cn[set, i] = norm(name); cs[set, i] = st; cf[set, i] = f; cb[set, i] = " " fbd " " }
+  function add(set, name, st, f, fbd,   i) { i = ++nc[set]; cn[set, i] = norm(name); cr[set, i] = name; cs[set, i] = st; cf[set, i] = f; cb[set, i] = " " fbd " " }
+  # GitHub manual (POOL): `case TAB <row> TAB <name>`, each distinct name of a case at the commit that names the row, as scan matches it
+  function caselines(rid,   j, k, set) { for (j = 1; j <= ne; j++) { set = "h:" en[j]; for (k = 1; k <= nc[set]; k++) if (hit(cn[set, k], rid) && !((rid, cr[set, k]) in csd)) { csd[rid, cr[set, k]] = 1; print "case\t" rid "\t" cr[set, k] } } }
   function scan(set, id,   i, w) { sn = 0; sfail = 0; sbad = 0; serr = 0; ssu = 0; sline = ""; sbline = ""; sfb = ""
     for (i = 1; i <= nc[set]; i++) if (hit(cn[set, i], id)) { sn++; w = cs[set, i]; if (w == "failed") { sfail++; if (sline == "") sline = cf[set, i]; sfb = sfb cb[set, i] } else if (w != "passed") { sbad++; serr += (w == "errored"); ssu += (w == "errored" && cf[set, i] ~ /^setup:/); if (sbline == "") sbline = w ": " cf[set, i] } } }
   # FB-7 C6: a row with no case in an engine is missing, not failed; a case that failed, or stopped at setup:, in another engine replaces it, its words too (over)
@@ -417,6 +421,7 @@ EV=$HT'
       printf "%s\t%s\t%s\t%s\t%s\t%s\n", r, (c != "t" && kd[i] == "transition") ? "retested" : kd[i], RED, T3v, FVv, why(why(RW, TR), FR) }
     for (j = 1; j <= nsl; j++) print spl[j]
     for (j = 1; j <= nfin; j++) print fin[j]
+    if (POOL) for (i = 1; i <= nr; i++) { caselines(id[i]); if (bs[i] != id[i]) caselines(bs[i]) }
     for (j = 1; j <= ne; j++) if ((en[j] in xa) && cx[en[j]]) printf "engine %s: %d could not run\n", en[j], cx[en[j]]
     for (j = 1; j <= ng; j++) print gx[j]
     for (j = 1; j <= ngt; j++) { r = gt[j]; if (dwo[r] || (!LAT && !((r in fdir) || (bm[r] in fdir)))) print "open grade line: " r }   # a weak-test line closed by its break, and at any later head than that of the grade (v0.26.10.25.2 R3)

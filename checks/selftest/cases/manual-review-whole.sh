@@ -35,7 +35,7 @@ printf 'ROW-001 test it — a case that a second digest is refused — ROW-001 b
 ac_round accept "$AC_N" "$C"; grep -qx "decided #$AC_N $c12 ticket: not yet" "$T/out" && [ "$(ac_comments)" = $((c0 + 1)) ] || fail 'the request did not hold the decision, posted once'; ac_last > "$T/out"
 grep -q '^request ROW-001 — a case that a second digest is refused' "$T/out" && [ "$(grep -c '^request ' "$T/out")" = 1 ] && grep -q '^requests open' "$T/out" && ! grep -q 'review missing' "$T/out" || fail 'the decision does not ask the one request'
 ac_round accept "$AC_N" "$C"; [ "$(ac_comments)" = $((c0 + 1)) ] && ! grep -q '^accepted' "$T/out" || fail 'the same commit with no ask since was posted or accepted again'; rv due; [ ! -s "$T/out" ] || fail 'something is due after the sort'
-G1=grade-$id-1; work two; ac_ask "$C"; c0=$(ac_comments); ac_round accept "$AC_N" "$C"; [ "$RC" = 0 ] && grep -qx "accepted #$AC_N $c12" "$T/out" && [ "$(ac_comments)" = $((c0 + 1)) ] && ! { ac_last | grep -q '^request'; } || fail 'the next ask is not accepted, with no second review'
+G1=grade-$id-1; WX=' ROW-001-second=pass'; work two; WX=''; ac_ask "$C"; c0=$(ac_comments); ac_round accept "$AC_N" "$C"; [ "$RC" = 0 ] && grep -qx "accepted #$AC_N $c12" "$T/out" && [ "$(ac_comments)" = $((c0 + 1)) ] && ! { ac_last | grep -q '^request'; } || fail 'the next ask is not accepted, with no second review'
 A1=$c12; clean 'after the first ticket'
 # a second ticket the same, every row kept: accepted at once (it also holds ROW-006, accepted nowhere before: a ticket whose rows were
 # all accepted already is F-74's, accepted with no review)
