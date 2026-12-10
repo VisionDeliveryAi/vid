@@ -21,7 +21,8 @@ receives:
   - the effective PRD items the rows derive from (full blocks)
   - each row's authority bundle (v0.9.8, R5): those items, the
     decisions joined to the rows, the owner answers the items'
-    `source:` cites and the design states the rows' markers cite —
+    `source:` cites and each answer no `source:` cites whose `settles:` or `unchanged:` names one of those items or the brief's rows,
+    and the design states the rows' markers cite —
     sections 2, 3 and 15 of the brief, quoted at its commit
   - the harness client contract: tests/invariants/harness.* public
     surface and its docstrings; the actor kinds; the fixture law
@@ -111,12 +112,15 @@ header mandates.
 
 ## Batching, and the four doors (3.1)
 
-Behavior rows by REQ domain, ~25–30 per pass (the grading batch size,
-for the same reason: a pass holds one domain's coherence); journeys as
+Behavior rows in passes of at most about 25 rows, a REQ domain kept
+together where it fits (a pass holds one domain's coherence), a large
+domain split and small ones joined; journeys as
 one pass; shell and reachability as one pass; the surface rows as one
 pass (below). A pass keeps its batch and returns several small files —
 one row, or up to 5 related rows, a file (v0.9.8.1 R18; existing files
-stay as they are). Passes run in parallel; the caller collects, commits each
+stay as they are). Start every pass at once, never in waves: their test
+runs queue in the test manager, and waiting for it costs more than the
+queue. Passes run in parallel; the caller collects, commits each
 file unchanged as a free ledger addition (rhythm step 1), observes it red
 with a scoped run (3.7), and stamps `proved-red`. Every case names the
 row id it pays (the receipt joins cases to rows by it); a file pays only

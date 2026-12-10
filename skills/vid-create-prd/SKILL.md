@@ -970,7 +970,7 @@ not:
 | Completeness judgment (§7) | `passes/completeness-audit.md` | the ratified thesis, the effective item set, the ledger, the ratified contract with the catalog prompts | the authoring session's reasoning; any previous verdict |
 | Wording lens (§9b) | `passes/wording-lens.md` | every demand item's id, statement and fail-if (the effective set), the seed, the ratified thesis | the authoring session's reasoning; any previous verdict; the derived inventory; other passes' findings |
 | Whole-set review (§10) | `passes/whole-set-review.md` | `mode: whole` — the entire effective set with seed, sources, ledger, contract (at consolidation, 7b: the consolidated file plus the arm ledger); `mode: delta` (the append doors, and every re-read round of § "Reviews converge") — the effective set, the one append's rows and answers verbatim (a re-read: the rows the repair changed, their affected set, ViD's recommended answer to every open `needs_owner` finding), the open entries `sh checks/prd.sh --arms` lists for the delta's own rows, the seed, the contract | the authoring session's reasoning; any previous verdict |
-| Final review (vid-init) | `final-review.md`, in this skill's passes folder | the PRD without its `## Findings` section, its append sections' `vid-prd-findings` blocks and its `review:` lines; the design when there is one (`DESIGN-BRIEF.md`, `design/screens/` with its `index.json`, `design/tokens.css`); ARCHITECTURE.md, DECISIONS.md, BASELINE.md, INVENTORY.md, GRADING-CHECKLIST.md; after the cut, STAGES.md and the output of `sh checks/stages.sh check` and `counts` | the session's reasoning; any previous verdict |
+| Final review (vid-init; and the door run, § "Reviews converge") | `final-review.md`, in this skill's passes folder | the PRD without its `## Findings` section, its append sections' `vid-prd-findings` blocks and its `review:` lines; the design when there is one (`DESIGN-BRIEF.md`, `design/screens/` with its `index.json`, `design/tokens.css`); ARCHITECTURE.md, DECISIONS.md, BASELINE.md, INVENTORY.md, GRADING-CHECKLIST.md; after the cut, STAGES.md and the output of `sh checks/stages.sh check` and `counts`; at the door run, those documents as the change leaves them and each spec file's difference from the newest commit that added or changed a `review: final` line in PRD.md, less every `## Findings` section, `vid-prd-findings` block and `review:` line | the session's reasoning; any previous verdict; at the door run, the whole-set review's output for the same change |
 
 Every pass file opens with the same fixed header — the independence
 mechanism (a separate agent, no authoring- or build-session context, a
@@ -998,8 +998,9 @@ The one rule for every fresh review whose findings ViD repairs: the
 whole-set review (§10, and 7b), the append doors' delta reviews (vid-add
 §2, vid-fix (a), vid-develop's two-channel rule, vid-design §4,
 vid-test-inventory §5, vid-stage's answer; 0.26.10.29.3 R3) and the
-final passes (vid-init's, and the one after init's cut), and the
-inventory's strength pass (vid-test-inventory §3). The design
+final passes (vid-init's, and the one after init's cut), the
+promise-against-mechanism door run (below), and the inventory's strength
+pass (vid-test-inventory §3). The design
 door's consistency pass is not one: it already loops until the design is
 re-imported and the pass re-run empty. Nor is the contract panel (§2):
 ViD repairs nothing it says, and it stays one round, no loop.
@@ -1038,6 +1039,32 @@ ViD repairs nothing it says, and it stays one round, no loop.
 - **The record.** Every round's rows go in the review's one findings
   block, and its `review:` line names the round it ended on (§ "The
   findings record").
+- **The promise-against-mechanism door run.** Only in a project whose
+  INVENTORY.md, as the change leaves it, holds a seam row carrying
+  `shared:` (a project with none runs as before: no lens, no heading, no
+  `final:` line): every add (vid-add), every fix (vid-fix) and every
+  incorporation (develop and the GitHub modes, a mechanism-only one
+  included) also runs
+  `passes/final-review.md` in `mode: delta`, the promise-against-mechanism
+  lens alone ("The door run" there), on every change; the pass decides
+  whether the change reaches a promise. A change made at another door
+  listed above, or outside any door, is read at the next run, through its
+  difference. In the GitHub modes it runs once
+  the draft's whole change is in the working tree, before `land.sh
+  draft`; in develop after the door's rows are committed (their tests
+  red first) and before any implementation change. Its record, in every
+  mode, is a sub-heading of its own under `## Findings`,
+  `### <date> — promise against mechanism, run <k>` (`<k>` counting that
+  day's runs from 1; every round of one run under its one heading),
+  holding its `vid-prd-findings` block (pass `final`) and the line
+  `review: final, round <r>, <n> findings, read: <files>`; a run that
+  returns `none` in round 1 is still recorded, `round 1, 0 findings`.
+  That line is where the next run's difference starts: the newest commit
+  that added or changed a `review: final` line in PRD.md. In develop the
+  record is a PRD.md commit of its own, its repairs further commits of
+  the door; in the GitHub modes it is written in the working tree and
+  lands with the draft, its last round's rows joining the draft's review
+  file as `final:` lines (vid-fix, the ticket-mode door's step 3).
 
 ### The second reader (0.26.10.29.3 phase 2, R5)
 
@@ -1056,7 +1083,9 @@ ViD repairs nothing it says, and it stays one round, no loop.
   reviewers` prints `yes`, every round of the whole-mode reviews — §10
   at pause 3, 7b, the final passes, and the strength pass's table pass
   in `mode: whole` (vid-test-inventory §3) — has Codex as a second reader
-  beside the fresh agent. The delta reviews of appends keep one reader.
+  beside the fresh agent. The delta reviews of appends keep one reader, except the promise-against-mechanism door runs
+  (§ "Reviews converge"), which are read as the whole-mode reviews are: `reviewers ask` first when it prints its question
+  (it may be the first review on the machine), then Codex beside the fresh agent when `reviewers` prints `yes`.
   Each reader reads the whole input: two readers are not a split of the
   work (the one-writer rule).
 - **How.** Write the pass's brief to `.vid/briefs/<pass>-<n>.md`: the

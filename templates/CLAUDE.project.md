@@ -421,7 +421,7 @@ session — names and locations only.
 
 The PRD base is immutable after init. All change is append. Later appends win.
 Consolidation is a scheduled event, not a rescue — the only maintenance
-operation in this method: after the init sitting (before the initial commit)
+operation in this method: after the init sitting (before the spec commit)
 and after every grade adjudication (after the last fix batch, before the final
 report), the PRD is re-ratified as its effective content. 7a is the mechanical
 copy, `sh checks/prd-consolidate.sh` — the seed to SEED.md, the effective rows

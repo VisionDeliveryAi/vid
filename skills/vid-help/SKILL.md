@@ -23,6 +23,8 @@ a version from memory.
 
 The two GitHub modes are ticket mode, the mechanism the plan and run rows below name.
 
+What "accepted" stands on in each mode, and what each takes on trust: `${CLAUDE_PLUGIN_ROOT}/docs/tutorials/WHAT-EACH-MODE-PROVES.md`.
+
 ## The verbs — present this table
 
 Each verb is typed as Claude Code shows it, `/vid:vid-<verb>` (v0.26.10.26.7): the plugin is `vid`, and each verb is one of its skills.

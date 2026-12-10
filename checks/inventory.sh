@@ -236,7 +236,7 @@ if [ "${1:-}" = impact ]; then
     exit 0
   fi
   : > "$IMT/sets"
-  case "$(imblk "$IMT/inv.new" | grep -v '^[[:space:]]*$' | head -n 1 | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')" in
+  case "$(imblk "$IMT/inv.new" | grep -v '^[[:space:]]*$' | sed -n 1p | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')" in
     'grammar: 0.9.3')
       imblk "$IMT/inv.old" | grep -E '^[[:space:]]*ROW-' > "$IMT/old" || true
       imblk "$IMT/inv.new" | grep -E '^[[:space:]]*ROW-' > "$IMT/new" || true
@@ -318,7 +318,7 @@ fi
 
 BLOCK=$(sed -n '/^```vid-inventory/,/^```$/p' INVENTORY.md | sed '1d;$d' || true)
 GRAMMAR=legacy; G93=no
-GL=$(printf '%s\n' "$BLOCK" | grep -v '^[[:space:]]*$' | head -n 1 | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+GL=$(printf '%s\n' "$BLOCK" | grep -v '^[[:space:]]*$' | sed -n 1p | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
 case "$GL" in 'grammar: 0.9.2') GRAMMAR=0.9.2 ;; 'grammar: 0.9.3') GRAMMAR=0.9.2; G93=yes ;; esac
 # 0.26.10.28.1 (9.1 R5, F2): the court refuses a grammar line it does not know, which it would read as the oldest; a block
 # with no grammar: line keeps the oldest reading, and the flags read the line as before
@@ -396,10 +396,10 @@ prot_reqs() {
   for p in $1; do
     case "$p" in
       RULE-*)
-        prow=$(printf '%s\n' "$RULES" | grep -E "^[[:space:]]*rule[[:space:]]*\|[[:space:]]*$p[[:space:]]*\|" | head -n 1 || true)
+        prow=$(printf '%s\n' "$RULES" | grep -E "^[[:space:]]*rule[[:space:]]*\|[[:space:]]*$p[[:space:]]*\|" | sed -n 1p || true)
         [ -n "$prow" ] && labeled "$prow" origin | tr ' ,' '\n\n' ;;
       ROW-*)
-        prow=$(printf '%s\n' "$ROWS" | grep -E "^[[:space:]]*$p[[:space:]]*\|" | head -n 1 || true)
+        prow=$(printf '%s\n' "$ROWS" | grep -E "^[[:space:]]*$p[[:space:]]*\|" | sed -n 1p || true)
         [ -n "$prow" ] && { field "$prow" 7 | tr ' ,' '\n\n'; labeled "$prow" origin | tr ' ,' '\n\n'; } ;;
     esac
   done
@@ -629,7 +629,7 @@ for r in $ROWS; do
     MISSING_TESTS=$((MISSING_TESTS + 1))
   fi
   if [ -n "$d" ]; then
-    drow=$(printf '%s\n' "$DIFS" | grep -E "^[[:space:]]*difference[[:space:]]*\|[[:space:]]*$d[[:space:]]*\|" | head -n 1 || true)
+    drow=$(printf '%s\n' "$DIFS" | grep -E "^[[:space:]]*difference[[:space:]]*\|[[:space:]]*$d[[:space:]]*\|" | sed -n 1p || true)
     if [ -z "$drow" ]; then
       echo "GAP  $id — divergence: $d names no difference row; the divergence a golden set is deferred behind must be ratified."
       MISSING_TESTS=$((MISSING_TESTS + 1))
@@ -814,8 +814,10 @@ if [ "$ROUTESRC" = yes ]; then
     for p in $PREFIXES; do
       case "$p" in tests*|checks*|design*) continue ;; esac
       [ -e "$p" ] || continue
-      if grep -rE "(\"$subject[\"?]|'$subject['?]|\`$subject[\`?])" --exclude='*.md' "$p" 2>/dev/null \
-        | grep -vE "^[^:]*$subject[^:]*:" | grep -q .; then
+      # read to the end, never grep -q: a reader closing early leaves its writer a broken pipe when SIGPIPE is ignored
+      LNK=$(grep -rE "(\"$subject[\"?]|'$subject['?]|\`$subject[\`?])" --exclude='*.md' "$p" 2>/dev/null \
+        | grep -vE "^[^:]*$subject[^:]*:" || true)
+      if [ -n "$LNK" ]; then
         LINKED=yes; break
       fi
     done

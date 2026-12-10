@@ -64,8 +64,9 @@
 #             are read at that commit in place of the applied commit's (the golden sets too); `check` takes `--plan-md <file>` too,
 #             read in place of HEAD's PLAN.md. Outside GitHub manual, and with rows --newest, both are refused
 #   review --in <file>   records a review pass's output (`finding <row id> | <why>` lines, or `none`) in
-#             .vid/plan/review — `review <r> hash=<h> findings=<k> at=<t>`, then `finding <n> review=<r> hash=<h> |
-#             <row id> | <why>` each; an empty output, a line out of form or one naming no row ViD added refuses it. low-1 (R5):
+#             .vid/plan/review — `review <r> hash=<h> findings=<k> key=<rk> at=<t>`, then `finding <n> review=<r> hash=<h> key=<rk> |
+#             <row id> | <why>` each, h the spec files' hash and rk the review's key (rvhash: PRD.md, PLAN.md and the rows ViD
+#             added), by which every lookup finds this plan's review and findings (a line with no key=, by its hash=); an empty output, a line out of form or one naming no row ViD added refuses it. low-1 (R5):
 #             at most 3 rounds a sitting (rounds()); once they close it records nothing, says why, and exits 0, ratify needs no
 #             review at the current hash, the open findings are those at the newest review's hash, and the page notes the close
 #             in place of "no review of this plan"
@@ -97,6 +98,8 @@
 #             the check is clean: a recorded plan change keeps the ratification. GM-2 T6, T7: in GitHub manual a size flag is no
 #             flag here (the move shows it as a warning), so it never shuts the writer's gate
 #   hash      the spec files' hash: PRD.md, INVENTORY.md, STAGES.md, GRADING-CHECKLIST.md, ARCHITECTURE.md, PLAN.md
+#   reviewed  yes when a review of the rows ViD added is this plan's (its key the current rvhash, or, with no key=, its hash the
+#             spec files' hash), else no
 #   setup <key> <answer> --words "<the owner's words>"   (v0.26.10.26.7, R11) one setup answer: layout, team (one line each),
 #             split, repo, spec-repo ("not yet" writes no key), spec-path and spec-stamp (GM-4 K13, J4: with layout one, the
 #             code repository's folder the spec is published into, a plain path from its top, read as docs/specs while missing;
@@ -144,7 +147,7 @@
 #   prd-form  (0.26.10.28.1, stage 9 R6, CK-R-006) refuses a PRD.md in the legacy block form (no ```vid-prd block) in one line,
 #             exit 1, naming /vid create-prd's import door; silent, exit 0, on an enriched PRD or none
 # Usage: sh checks/planner.sh check | prereq | prd-form | rows [--short|--added|--newest] | teams | steps | setsup | placements … | review --in <file> | page | counts |
-#        answer <n> keep --words "<…>" | ratify --words "<…>" | reratify … | ratified | hash
+#        answer <n> keep --words "<…>" | ratify --words "<…>" | reratify … | ratified | hash | reviewed
 # BL2-2 (R1, R3): one part kept (lib.sh keep), only beneath a read entry in GitHub manual (next.sh, replan.sh ready, plan.sh warnings):
 #   planner   rows (but --added), steps and teams, the model's tables, whatever their arguments: subject the arguments; no read line
 #             (the model reads the events' plan-change and step-start lines, which every part selects; only placements reads the read)
@@ -209,6 +212,9 @@ dvset() { TB=$(printf '\t'); printf '%s\n' "$1" | sed 's/^[[:space:]]*devagent:[
       for (i = 1; i <= nn; i++) { print "devagent: " W[i] > OUT; v = v (i > 1 ? " ; " : "") W[i]; KEEP[NM[i]] = 1 } print v > VAL
       printf "" > DRP; for (j = 1; j <= nold; j++) if (!(OLN[j] in KEEP)) print OLN[j] "\t" OLT[j] > DRP }' f=0 "$T/dvs" f=1 "$T/dvold" f=2 "$T/dvdrop" f=3 "$T/dvnew"; }
 hash() { for f in PRD.md INVENTORY.md STAGES.md GRADING-CHECKLIST.md ARCHITECTURE.md PLAN.md; do printf '== %s\n' "$f"; if [ -f "$f" ]; then cat "$f"; fi; done | git hash-object --stdin | cut -c1-12; }
+# rvhash: the row review's key, the hash of what its reviewer reads — PRD.md, PLAN.md and the rows ViD added (`origin: plan`)
+rvhash() { { for f in PRD.md PLAN.md; do printf '== %s\n' "$f"; if [ -f "$f" ]; then cat "$f"; fi; done; printf '== rows\n'
+    if [ -f INVENTORY.md ]; then block vid-inventory INVENTORY.md | grep -E '[|][[:space:]]*origin: plan( |$)' || true; fi; } | git hash-object --stdin | cut -c1-12; }
 RV=.vid/plan/review
 # words --words "<…>": OW, the owner's words — one line, not empty
 words() { [ "${1:-}" = --words ] && [ -n "${2:-}" ] || die "usage — … --words \"<the owner's words>\""
@@ -277,7 +283,10 @@ inventory() {
   LC_ALL=C awk -v IT="$T/items" -v FL="$T/iflags" -v OUT="$T/irows" '
     function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
     function flag(k, id, why) { print k " " id " — " why > FL }
-    function add(c, s) { return c == "" ? s : c " · " s }
+    # add: a carried field joined to the others with " · ", every " · " inside its value (again until none is left, as matches
+    # overlap) made " - " first, so the separator comes
+    # only from the join and no value reads as another field
+    function add(c, s) { while (gsub(/ · /, " - ", s)) ; return c == "" ? s : c " · " s }
     function items(s,   n, a, i, o) { n = split(s, a, /[ ,]+/); o = ""
       for (i = 1; i <= n; i++) if ((a[i] in KD) && index(" " o " ", " " a[i] " ") == 0) o = o (o == "" ? "" : " ") a[i]; return o }
     function path(s) { sub(/[ \t].*/, "", s); return s ~ /\// }
@@ -697,13 +706,15 @@ model() {
       { print }' .vid/tw/to-place "$T/flags" > "$T/fl1"; mv "$T/fl1" "$T/flags"
   fi
 }
-# reviewed <hash>: prints yes when a review has that hash, else no; $T/open holds every finding of every review with
-# that hash that has no answer, `<n> | <row id> | <why>` each (a later review never closes an earlier finding)
+# reviewed <hash> <key>: prints yes when a review is this plan's, else no; $T/open holds every finding of every such review
+# that has no answer, `<n> | <row id> | <why>` each (a later review never closes an earlier finding). A review or finding line
+# with key= is this plan's when its key is <key> (rvhash); one without (written before the key) when its hash= is <hash>
 reviewed() {
   : > "$T/open"; [ -f "$RV" ] || { echo no; return 0; }
-  awk -v h="hash=$1" -v O="$T/open" '
-    $1 == "review" && $3 == h { last = $2 }
-    $1 == "finding" && $4 == h { t = $0; sub(/^[^|]*\|[ \t]*/, "", t); ft[$2] = t; no[++n] = $2 }
+  awk -v h="hash=$1" -v k="key=$2" -v O="$T/open" '
+    function mine(p,   i) { for (i = p; i <= NF && $i != "|"; i++) if ($i ~ /^key=/) return $i == k; return $p == h }
+    $1 == "review" && mine(3) { last = $2 }
+    $1 == "finding" && mine(4) { t = $0; sub(/^[^|]*\|[ \t]*/, "", t); ft[$2] = t; no[++n] = $2 }
     $1 == "answer" { ans[$2] = 1 }
     END { for (i = 1; i <= n; i++) { k = no[i]; if (!(k in ans)) print k " | " ft[k] > O }
       print (last == "" ? "no" : "yes") }' "$RV"
@@ -719,9 +730,10 @@ rounds() { [ -f "$RV" ] || return 0
     END { s = hm ? mk : at + 0; for (i = s + 1; i <= n; i++) {
         if (i - s == 3) { print r[i] " " h[i] " it was the 3rd review of this sitting"; exit }
         if (i - s >= 2 && k[i] >= k[i - 1]) { print r[i] " " h[i] " review number " r[i] " found " k[i] ", no fewer than review number " r[i - 1] "\047s " k[i - 1]; exit } } }' "$RV"; }
-# openat <hash>: RVD and $T/open as reviewed() gives them for <hash>; once the rounds close (CL, low-1 R5), for NH, the hash of the
-# newest review line (in a history the base wrote, that can be a review after the one that closed them)
-openat() { CL=$(rounds); NH=''; if [ -n "$CL" ]; then NH=$(sed -n 's/^review [0-9][0-9]* hash=\([0-9a-f]*\) .*/\1/p' "$RV" | tail -n 1); RVD=$(reviewed "$NH"); else RVD=$(reviewed "$1"); fi; }
+# openat <hash> <key>: RVD and $T/open as reviewed() gives them for <hash> and <key>; once the rounds close (CL, low-1 R5), for NH and
+# NK, the hash and key of the newest review line (in a history the base wrote, that can be a review after the one that closed them)
+openat() { CL=$(rounds); NH=''; NK=''; if [ -n "$CL" ]; then NL=$(grep '^review [0-9][0-9]* hash=' "$RV" | tail -n 1); NH=$(printf '%s\n' "$NL" | sed -n 's/^review [0-9][0-9]* hash=\([0-9a-f]*\) .*/\1/p')
+    NK=$(printf '%s\n' "$NL" | tr ' ' '\n' | sed -n 's/^key=//p'); RVD=$(reviewed "$NH" "$NK"); else RVD=$(reviewed "$1" "$2"); fi; }
 
 # counts (R5): every column from the rows table, each row after its move; inventory= is rows less seams and ViD's own
 counts() {
@@ -1041,13 +1053,14 @@ case "$CMD" in
     [ -n "$PDIR" ] || die "placements $PSUB: it takes a folder"
     case $PSUB in write) placewrite "$PDIR" ;; result) placeresult "$PDIR" ;; show) model; planned; placeshow "$PDIR" ;; esac ;;
   hash) hash ;;
+  reviewed) reviewed "$(hash)" "$(rvhash)" ;;   # yes when a review of the rows ViD added is this plan's (its key, or a keyless one's hash)
   prereq) gaps ;;
   prd-form) [ ! -f PRD.md ] || grep -q '^```vid-prd' PRD.md || { echo "ViD plan: refused — PRD.md is in the legacy block form, with no \`\`\`vid-prd block: ticket mode reads only the enriched PRD. Bring it in through /vid create-prd's import door." >&2; exit 1; } ;;
   counts) model; counts ;;
   page)
-    model; gaps >> "$T/notes"; H=$(hash); P=.vid/plan/PLAN-PAGE.md; mkdir -p .vid/plan
-    openat "$H"; if [ -n "$CL" ]; then CR=${CL%% *}   # low-1 (R5): the rounds closed: no "no review" flag, a note
-      echo "the rounds of review are closed after review number $CR (${CL#* * }): PL fixes nothing more on its own; each open finding is the owner's, to keep or to have fixed$([ "$NH" = "$H" ] || echo "; the spec has changed since the newest review, and those changes are not reviewed")" >> "$T/notes"; fi
+    model; gaps >> "$T/notes"; H=$(hash); K=$(rvhash); P=.vid/plan/PLAN-PAGE.md; mkdir -p .vid/plan
+    openat "$H" "$K"; if [ -n "$CL" ]; then CR=${CL%% *}   # low-1 (R5): the rounds closed: no "no review" flag, a note
+      echo "the rounds of review are closed after review number $CR (${CL#* * }): PL fixes nothing more on its own; each open finding is the owner's, to keep or to have fixed$(if [ -n "$NK" ]; then [ "$NK" = "$K" ]; else [ "$NH" = "$H" ]; fi || echo "; the spec has changed since the newest review, and those changes are not reviewed")" >> "$T/notes"; fi
     NAME=$(sed -n 's/^# \(.*\) — PRD[[:space:]]*$/\1/p' PRD.md | head -n 1); [ -n "$NAME" ] || NAME='The product'
     { sed 's/^/- /' "$T/flags"; sed 's/^\([0-9]*\) | \([^|]*[^| ]\) *| */- finding \1 on \2, not answered: /' "$T/open"
       if [ "$RVD" = no ]; then echo '- no review of this plan'; fi; } > "$T/fl"
@@ -1096,7 +1109,7 @@ case "$CMD" in
   review)
     [ "${1:-}" = --in ] && [ -n "${2:-}" ] && RIN=$(ab "$2") && [ -f "$RIN" ] || die 'usage — sh checks/planner.sh review --in <file>'
     CL=$(rounds); if [ -n "$CL" ]; then echo "planner: the rounds of review are closed after review number ${CL%% *} (${CL#* * }); nothing recorded: each open finding is the owner's, to keep (answer <n> keep) or to have fixed (answer <n> fixed)"; exit 0; fi   # low-1 (R5)
-    model; H=$(hash); awk -F'\t' '$11 ~ /(^| · )origin: plan( |$)/ { print $1 }' "$T/rows" > "$T/ids"
+    model; H=$(hash); K=$(rvhash); awk -F'\t' '$11 ~ /(^| · )origin: plan( |$)/ { print $1 }' "$T/rows" > "$T/ids"
     awk -v IDS="$T/ids" 'BEGIN { while ((getline l < IDS) > 0) ok[l] = 1 }
       { l = $0; gsub(/^[ \t]+|[ \t]+$/, "", l) }
       l == "" { next }
@@ -1109,17 +1122,17 @@ case "$CMD" in
       END { if (!said) { print "ViD planner: the output is empty; a pass that finds nothing says none" > "/dev/stderr"; bad = 1 } exit bad }' "$RIN" > "$T/found" || die 'review refused — the output is out of form (above); nothing recorded'
     mkdir -p .vid/plan; touch "$RV"
     r=$(( $(grep -c '^review ' "$RV" || true) + 1 )); n=$(grep -c '^finding ' "$RV" || true); k=$(grep -c . "$T/found" || true)
-    printf 'review %s hash=%s findings=%s at=%s\n' "$r" "$H" "$k" "$(now)" >> "$RV"
-    awk -F'\t' -v n="$n" -v r="$r" -v h="$H" '{ printf "finding %d review=%s hash=%s | %s | %s\n", n + NR, r, h, $1, $2 }' "$T/found" >> "$RV"
+    printf 'review %s hash=%s findings=%s key=%s at=%s\n' "$r" "$H" "$k" "$K" "$(now)" >> "$RV"
+    awk -F'\t' -v n="$n" -v r="$r" -v h="$H" -v kk="$K" '{ printf "finding %d review=%s hash=%s key=%s | %s | %s\n", n + NR, r, h, kk, $1, $2 }' "$T/found" >> "$RV"
     echo "planner: review $r recorded — $k findings, hash $H" ;;
   answer)
     n=${1:-}; A=${2:-}; case $A in keep|fixed) ;; *) die "usage — sh checks/planner.sh answer <n> keep|fixed --words \"<the owner's words>\"" ;; esac
-    shift 2; words "$@"; H=$(hash); openat "$H"
+    shift 2; words "$@"; H=$(hash); openat "$H" "$(rvhash)"
     awk -v n="$n" '$1 == n { f = 1 } END { exit !f }' "$T/open" || die "finding $n is no unanswered finding of this plan's review"
     printf 'answer %s %s hash=%s at=%s words=%s\n' "$n" "$A" "$H" "$(now)" "$OW" >> "$RV"
     if [ "$A" = keep ]; then echo "planner: finding $n kept as written, in the owner's words"; else echo "planner: finding $n answered fixed, in the owner's words"; fi ;;
   ratify)
-    words "$@"; model; H=$(hash); openat "$H"   # low-1 (R5): once the rounds close, no review at this hash is needed
+    words "$@"; model; H=$(hash); openat "$H" "$(rvhash)"   # low-1 (R5): once the rounds close, no review at this hash is needed
     # GM-3 U4 (GM M4): in GitHub manual a size flag is a warning in ratify too, as ratified reads it: the page shows it, and a
     # top-up over rule A's ceiling never refuses the ratification
     if [ -n "$MAN" ]; then grep -v '^size ' "$T/flags" > "$T/flags.g" || :; cat "$T/flags.g" > "$T/flags"; fi
@@ -1234,5 +1247,5 @@ case "$CMD" in
     model; if [ -n "$MAN" ]; then grep -v '^size ' "$T/flags" > "$T/flags.g" || :; cat "$T/flags.g" > "$T/flags"; fi
     [ ! -s "$T/flags" ] || { echo "planner: not ratified — planner.sh check flags the plan ($(head -n 1 "$T/flags"))" >&2; exit 1; }
     echo "planner: ratified, hash $H, plan $(phash)" ;;
-  *) die "unknown subcommand $CMD — check, prereq, rows, review, page, counts, answer, ratify, reratify, ratified, hash, setup" ;;
+  *) die "unknown subcommand $CMD — check, prereq, rows, review, page, counts, answer, ratify, reratify, ratified, hash, reviewed, setup" ;;
 esac

@@ -156,7 +156,7 @@ sh checks/test.sh --role close >out.txt 2>&1 || true
 grep -q 'context-has-main=yes' stub.log && grep -q 'context-has-scratch=no' stub.log || { echo 'test-selector-lock: the gated full run did not test HEAD' >&2; exit 1; }
 KF=$(ls .vid/ledger-results | grep -E "^$SHA\.run-[0-9TZ]+-[0-9]+\.full\.xml\$" || true)
 [ -n "$KF" ] && cmp -s ".vid/ledger-results/$KF" ".vid/ledger-results/$SHA.full.xml" || { echo 'test-selector-lock: no kept full receipt with its copy' >&2; ls .vid/ledger-results >&2; exit 1; }
-grep "^ledger-run " .vid/metrics-events | tail -n 1 | grep -qE "kind=full report=$KF status=1 role=close tree=[0-9a-f]+ run=[0-9TZ]+-[0-9]+ overhead=[0-9]+ $ATRE\$" || { tail -n 1 .vid/metrics-events >&2; exit 1; }
+grep "^ledger-run " .vid/metrics-events | tail -n 1 | grep -qE "kind=full report=$KF status=1 role=close tree=[0-9a-f]+ run=[0-9TZ]+-[0-9]+( waited=[0-9]+)? overhead=[0-9]+ $ATRE\$" || { tail -n 1 .vid/metrics-events >&2; exit 1; }
 rm -f scratch.txt
 # 10. dirty: the full run refused, the scoped not
 printf '# Purpose: toy, edited\n' > app/main.py
@@ -177,6 +177,6 @@ rm -rf .vid/ledger.lock
 N=$(ls .vid/ledger-results | wc -l | tr -d ' ')
 STUB_MODE=kill sh checks/test.sh --role builder -- 'tests/invariants' >out.txt 2>&1 && exit 1
 [ "$(ls .vid/ledger-results | wc -l | tr -d ' ')" -eq "$N" ] || exit 1
-grep "^ledger-run " .vid/metrics-events | tail -n 1 | grep -qE "kind=scoped report=none status=137 role=builder tree=[0-9a-f]+ run=[0-9TZ]+-[0-9]+ $ATRE\$" || { tail -n 1 .vid/metrics-events >&2; exit 1; }
+grep "^ledger-run " .vid/metrics-events | tail -n 1 | grep -qE "kind=scoped report=none status=137 role=builder tree=[0-9a-f]+ run=[0-9TZ]+-[0-9]+( waited=[0-9]+)? $ATRE\$" || { tail -n 1 .vid/metrics-events >&2; exit 1; }
 [ ! -d .vid/ledger.lock ] && [ -z "$(ls .vid/runs 2>/dev/null)" ] || exit 1
 exit 0

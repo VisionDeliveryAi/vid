@@ -11,7 +11,7 @@ Independence is a mechanism here, not a property.
 
 <!-- Moved verbatim from vid-test-inventory SKILL.md §2 (the lens brief and the universal floor) — v0.9.1 spec 3.1. -->
 
-receives: the effective PRD; the derived rows as ids and obligations; the universal floor below; the seed proposals; the one-question brief. A later round additionally receives the accepted candidate list so far.
+receives: the effective PRD; the derived rows as ids and obligations; the universal floor below; the seed proposals; the one-question brief; when a seam row carries `shared:` or the sitting proposes it, the seam rows carrying `shared:` or proposed to carry it at this sitting (at init, before the rows are written, the seams the sitting proposes to mark, named from the record), and the shared-store shapes below. A later round additionally receives the accepted candidate list so far.
 must not receive: the other lenses' output (blind to the other lenses); the rejected candidates; the verdicts; the calling session's reasoning; any previous verdict.
 
 **The lenses.** Derive the expert lenses FROM the PRD's own genus
@@ -118,3 +118,46 @@ or not at all. A shape that fires nothing across two runs is dropped
     what one run leaves, or is refused as done already.
 28. Two changes to the same record at the same time: neither is lost
     without the person who made it being told.
+
+**Shared-store shapes — a store other live systems also write.** Given to
+the lenses only when a seam row carries `shared:`, or the sitting
+proposes it (vid-test-inventory §4.2), and applied only to promises that
+cross such a seam; a project with neither is offered none of them. A
+lens applies them only to promises crossing a seam it was given as
+carrying `shared:` or proposed to carry it (its row, or at init, before
+the rows are written, the seam the sitting proposes to mark); given none,
+it applies none.
+In
+append mode, the lenses scoped to the delta, they apply to the delta's
+promises that cross a shared seam; when the delta adds `shared:` to a
+seam row, to every promise crossing that seam, changed or not. Each
+candidate they raise passes the bar above like any other and is ratified
+or struck by the owner; a mark struck at ratification takes the
+candidates raised for its seam with it. (P) and (E) mean what they mean
+in the floor: a ratified (P) shape spawns its hostility sibling under
+§4.3. The floor's drop rule applies to these eight: a shape that fires
+nothing across two runs of shared-store projects is dropped.
+
+- **S1.** A promise about another system's changes says whether it
+  delivers every change or the latest state. Its rows: two changes
+  between reads, a deletion, and a replay after a later change.
+- **S2.** A reader that follows another system's changes by position
+  never moves past a change still uncommitted. Its row: two writers
+  committing out of order. (P)
+- **S3.** Work acknowledged as accepted survives the loss of any store
+  holding it. Its row: lose that store between accept and apply. (P)
+- **S4.** A comparison of two copies names the common point both sides
+  are read at. Its row: a record changed between the two reads is
+  neither a mismatch nor left out.
+- **S5.** Every deletion the product must follow can be attributed to
+  its owner after the record is gone. Its row: a hard deletion of a part
+  of a record.
+- **S6.** A version over a record of several parts moves when a part is
+  added, changed or removed, and is one comparable value. Its rows: a
+  part added and a part removed, each racing a write. (P)
+- **S7.** Content entering by any path passes the same check. A rule row
+  with a census of intake paths. (E)
+- **S8.** Every time-boxed operation on the shared store is rehearsed at
+  representative size against its window before it first runs for real.
+  A deploy-owed row (vid-test-inventory §1, "Executor routing — the
+  deploy-owed rows").

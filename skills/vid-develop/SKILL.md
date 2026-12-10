@@ -601,7 +601,7 @@ and the current receipt's name; (6) the test requests: type, rows, and the selec
 (8) links to the full sources under `further reading (optional)`; a
 grader's and test-author's brief adds (15) the rest of
 each row's authority bundle (v0.9.8 3.3, R5): the owner answers the
-section 2 items' `source:` cites, each as its latest row, and the design
+section 2 items' `source:` cites and each answer no `source:` cites whose `settles:` or `unchanged:` names one of those items or the brief's rows, each as its latest row, and the design
 states the rows' markers cite, with the files under design/ holding them —
 `sh checks/brief.sh authority --row <ROW-id>` prints one row's bundle. A
 builder's brief has no (4) — CLAUDE.md is loaded into every agent — and

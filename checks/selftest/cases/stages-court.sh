@@ -5,7 +5,7 @@
 # court says nothing). Creating STAGES.md with no owner answer in the message is refused by commit-msg (by=stages);
 # with `Stages: A-001` it lands. Then each R4 refusal convicts on its own fixture, each by=stages: a pilot feature in
 # no stage; in two; a split: naming an unknown id; a split: naming a later item; a ROW spanning stages with no row:
-# line; a requirement whose rows all sit in a later stage; a needs: edge to a later stage, directly and only
+# line (its stages listed in order, `stages 1,2`, also when it names its stage-2 item first); a requirement whose rows all sit in a later stage; a needs: edge to a later stage, directly and only
 # transitively; a cycle. commit-msg refuses a membership change and a deletion of STAGES.md with no answer. R5: a
 # commit adding a new feature to the PRD may leave it unplaced; the next commit is refused until it is placed.
 # Env: CHECKS.
@@ -55,6 +55,10 @@ st_stages 'STAGE-1 | a | features: FEAT-01 FEAT-02' 'STAGE-2 | b | features: FEA
 bad 'a later item' 'split: REQ-005 is phase: later'
 st_stages 'STAGE-1 | a | features: FEAT-01 FEAT-02' 'STAGE-2 | b | features: FEAT-03' "$B"
 bad 'a spanning row with no row: line' 'ROW-006 derives from items of stages 1,2 and no row: line places it'
+sed 's/^\(ROW-006 | .*| \)REQ-002, REQ-004\( | tests\/.*\)$/\1REQ-004, REQ-002\2/' INVENTORY.md > "$T/i" && cp "$T/i" INVENTORY.md
+grep -q '^ROW-006 .*| REQ-004, REQ-002 | tests/' INVENTORY.md || fail 'ROW-006 does not name its stage-2 item first'
+st_stages 'STAGE-1 | a | features: FEAT-01 FEAT-02' 'STAGE-2 | b | features: FEAT-03' "$B"
+bad 'a spanning row naming its stage-2 item first' 'ROW-006 derives from items of stages 1,2 and no row: line places it'
 st_stages 'STAGE-1 | a | features: FEAT-01 FEAT-02' 'STAGE-2 | b | features: FEAT-03' "$B" "$R" 'row: ROW-002 -> STAGE-2'
 bad 'a requirement proven only later' 'REQ-002 is in stage 1 but every row covering it is in a later stage'
 st_stages 'STAGE-1 | a | features: FEAT-01 FEAT-02' 'STAGE-2 | b | features: FEAT-03' "$B" "$R" 'needs: FEAT-01 needs FEAT-03 — a module'

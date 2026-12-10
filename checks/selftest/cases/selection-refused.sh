@@ -1,8 +1,9 @@
 #!/bin/sh
-# Purpose: selftest case — a selection word with a space or a quote is
-# refused at once (v0.9.7.0.9 spec 3.3, R3). `request -- -k 'a or b'` is
-# refused naming the word, with no ticket and no stack; so is a quoted word,
-# and a spaced --deployed-selection word; the direct run refuses the same
+# Purpose: selftest case — a selection word with a space, a quote or a shell
+# character is refused at once (v0.9.7.0.9 spec 3.3, R3). `request -- -k 'a or b'`
+# is refused naming the word, with no ticket and no stack; so is a quoted word,
+# a word holding a pipe or a bracket (`--grep 'a|b'`, `'ROW-(1|2)'`), which the
+# harness command's shell would parse, and a spaced --deployed-selection word; the direct run refuses the same
 # words before any lock or stack. A selection without such a word goes
 # through request → serve → run with the selector string and its receipt's
 # hash exactly as before: `-- tests/x.py::t1 tests/y.py::t2` reaches the
@@ -16,7 +17,7 @@ fail() { echo "selection-refused: $*" >&2; cat "$T/out" "$STUB_LOG" >&2 2>/dev/n
 refused() { # <word> <arguments…>: refused, exit 2, naming the word; no ticket, no stack call
   _w=$1; shift; : > "$STUB_LOG"; RC=0; sh checks/test.sh "$@" > "$T/out" 2>&1 || RC=$?
   [ "$RC" -eq 2 ] || fail "not refused (exit $RC): $*"
-  grep -qF "ViD test: refused — the selection word '$_w' holds a space or a quote, which the harness command can't carry; select by test ids, without spaces" "$T/out" || fail "the refusal does not name '$_w': $*"
+  grep -qF "ViD test: refused — the selection word '$_w' holds a space, a quote or a shell character, which the harness command can't carry; select by test ids, without spaces" "$T/out" || fail "the refusal does not name '$_w': $*"
   [ ! -s "$STUB_LOG" ] || fail "a stack was called: $*"
   [ -z "$(ls .vid/requests 2>/dev/null)" ] || fail "a ticket was made: $*"
   [ ! -d .vid/ledger.lock ] || fail "the lock was left: $*"
@@ -25,6 +26,8 @@ gated_repo "$T/r"; gate_on
 refused 'a or b' request --type iterate --role builder --try t1 --rows ROW-001 --why 'a spaced word' -- -k 'a or b'
 refused "it's" request --type iterate --role builder --try t1 --rows ROW-001 --why 'a quoted word' -- -k "it's"
 refused 'x"y' request --type iterate --role builder --try t1 --rows ROW-001 --why 'a double quote' -- 'x"y'
+refused 'a|b' request --type iterate --role builder --try t1 --rows ROW-001 --why 'a pipe' -- --grep 'a|b'
+refused 'ROW-(1|2)' request --type iterate --role builder --try t1 --rows ROW-001 --why 'a bracket' -- 'ROW-(1|2)'
 refused 'd e' request --type iterate --role builder --try t1 --rows ROW-001 --why 'a spaced deployed word' -- tests/x --deployed-selection 'd e'
 # the direct run, outside the gate (inside it every run is a request)
 printf 'run: complete\n' > .vid/RUN-STATE.md

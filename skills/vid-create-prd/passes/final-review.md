@@ -13,9 +13,9 @@ Independence is a mechanism here, not a property.
 its labelling pass and once more after init's stage cut. -->
 
 mode: whole | delta
-when: at init — after step 6's budget lines, before step 7's labelling pass; after init's stage cut — once, after STAGES.md is committed
-receives: mode whole — the PRD without its `## Findings` section, without its append sections' `vid-prd-findings` blocks and without its `review:` lines; the design when there is one (`DESIGN-BRIEF.md`, `design/screens/` with its `index.json`, `design/tokens.css`); ARCHITECTURE.md, DECISIONS.md, BASELINE.md, INVENTORY.md, GRADING-CHECKLIST.md; after the cut, also STAGES.md and the output of `sh checks/stages.sh check` and `sh checks/stages.sh counts`, run on the committed STAGES.md. mode delta — the same documents, the rows the last repair changed, their affected set, and ViD's recommended answer to every open `needs_owner` finding.
-must not receive: the session's reasoning; any earlier verdict — the PRD's findings, the append reviews' records, a previous round's findings.
+when: at init — after step 6's budget lines, before step 7's labelling pass; after init's stage cut — once, after STAGES.md is committed; the door run — only in a project whose INVENTORY.md, as the change leaves it, holds a seam row carrying `shared:`, the promise-against-mechanism lens alone in `mode: delta`, at every add, fix and incorporation (vid-create-prd, "Reviews converge"; "The door run" below); a project with no such row has no door run
+receives: mode whole — the PRD without its `## Findings` section, without its append sections' `vid-prd-findings` blocks and without its `review:` lines; the design when there is one (`DESIGN-BRIEF.md`, `design/screens/` with its `index.json`, `design/tokens.css`); ARCHITECTURE.md, DECISIONS.md, BASELINE.md, INVENTORY.md, GRADING-CHECKLIST.md; after the cut, also STAGES.md and the output of `sh checks/stages.sh check` and `sh checks/stages.sh counts`, run on the committed STAGES.md. mode delta — the same documents, the rows the last repair changed, their affected set, and ViD's recommended answer to every open `needs_owner` finding. the door run — the documents above as the change leaves them, and the difference since the last final review: each spec file's difference from the newest commit that added or changed a `review: final` line in PRD.md to the tree as the change leaves it, verbatim, less every `## Findings` section, every `vid-prd-findings` block and every `review:` line, as mode whole's PRD is stripped; with no such commit in PRD.md's history, the difference is each spec file whole, from the empty tree, and the run is judged as on a first mark (below); a re-read round of the door run receives what mode delta's does.
+must not receive: the session's reasoning; any earlier verdict — the PRD's findings, the append reviews' records, a previous round's findings; at the door run, the whole-set review's output for the same change.
 
 A fresh pass over the whole spec: every document the project's build
 will be held to, read together, as one record. It reads the documents as
@@ -54,6 +54,23 @@ finiteness mandate applies verbatim:
   `stages.sh counts` output you were given; no stage needs what only a
   later stage builds (a prerequisite, a row, a service or a screen placed
   in a later stage than the stage that needs it).
+- **Promise against mechanism.** Only when INVENTORY.md, as the documents
+  given leave it, holds at least one seam row carrying `shared:` (a data
+  store other live systems also write); with none, this lens does not
+  apply. For each promise that crosses a seam marked `shared:`, name the
+  mechanism DECISIONS.md or ARCHITECTURE.md chose to deliver it. Judge
+  whether that mechanism's documented behaviour delivers the promise as
+  worded, for every backing source the promise names. Check ordering and
+  completeness; coalescing and retention; deletions; isolation between
+  concurrent writers; the durability of work already acknowledged; and
+  recovery after a crash between two stores' commits, creations
+  included. A promise that no named mechanism delivers, or that it
+  delivers for one source only, is a finding; so is a promise crossing a
+  shared seam with no mechanism named. Its finding names both sides in
+  its target: the promise's id and the decision line's
+  (`DECISIONS.md:D-NNN`), or `ARCHITECTURE.md` where no decision line
+  names the mechanism. In mode whole it applies with the other lenses,
+  to every promise crossing a shared seam.
 
 ## Delta mode (a re-read round)
 
@@ -63,8 +80,29 @@ Report **blocking findings only**, on what changed: a repair that is
 itself wrong, a contradiction the repair made or left on another side, a
 side of a ruling the repair did not carry. The soundness lens also judges
 each recommended answer you were given: would the product, built on that
-answer, harm the user or defeat its own purpose? Named ids are the
-minimum, never the scope; what did not change is not re-judged.
+answer, harm the user or defeat its own purpose? An answer the owner has
+already given (its `human` answer row, `A-NNN`, on record) is not judged
+again and draws no finding asking to confirm it; a finding that the
+answer contradicts another row stays allowed. Named ids are the minimum,
+never the scope; what did not change is not re-judged. One
+exception, the first mark: when the difference a door run receives adds
+`shared:` to a seam row, every promise crossing that seam is judged,
+changed or not.
+
+## The door run (the promise-against-mechanism lens alone)
+
+Only in a project whose INVENTORY.md, as the change leaves it, holds a
+seam row carrying `shared:`; a project with none never runs it. Apply
+the promise-against-mechanism lens alone, in `mode: delta`, to what the
+difference since the last final review reaches: the promises it touches
+that cross a shared seam, and the promises whose mechanism it touches (a
+decision line added, amended or marked replaced; an ARCHITECTURE.md
+line; a seam row). You decide this, not the caller, which runs you on
+every change of such a project: a change that reaches none returns
+`none`. At a first mark (above), every promise crossing the newly marked
+seam. Every change in the difference is read, whoever made it and by
+whatever route; never the reason it was made. Your findings take the
+form and triage classes below, unchanged.
 
 ## Your findings
 

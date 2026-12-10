@@ -9,8 +9,8 @@
 #       v0.26.10.26.7 (R4): the landing's dry run first; refused, no draft is made and the tree stays; FP-P2 F-46: every other line
 #       the dry run wrote (a refusing hook's) is printed first, indented, under `ViD land: the dry run's checks said:`, the refusal last. --replaces <n> marks
 #       draft n replaced (`replaced <n>`), and its Q line closes. --review <file> (R5) is required: the fresh-agent review's
-#       output, `none` or `finding <id>[, <id>…] | <why>` lines, each id a row of the draft's or one its PRD.md defines (an item, a
-#       mechanism, a dimension or an answer), kept as <n>/review, the file given byte for byte
+#       output, `none` or `finding <id>[, <id>…] | <why>` lines, each id a row of the draft's, one its PRD.md defines (an item, a
+#       mechanism, a dimension or an answer) or a decision line `D-NNN` its DECISIONS.md holds, kept as <n>/review, the file given byte for byte
 #       IR I5: --map <file>, an incorporation's map, kept beside the review as <n>/map: required when the why begins
 #       `/vid incorporate:` (as /vid add's begins `/vid add:`), refused on any other draft. Its entries, one a line (a blank line
 #       or one beginning # skipped): a change `<file> | <where> | today: … | change: … | record: …`, `left: …` or `open: …`
@@ -175,7 +175,7 @@ cmd_draft() { WHY=''; PL=''; FOR=''; RPL=''; RV=''; MP=''; while [ $# -ge 2 ]; d
   # IR I5: an incorporation's draft carries its map; no other draft does
   case $WHY in '/vid incorporate:'*) [ -n "$MP" ] || ref 'no --map: an incorporation drafts with its map, every place the record changes and every place left'; [ -s "$MP" ] || ref "--map $MP: no map there" ;;
     *) [ -z "$MP" ] || ref '--map is an incorporation'"'"'s, whose why begins /vid incorporate:' ;; esac
-  [ -n "$RV" ] || ref 'no --review: a fresh agent reviews the change over the rows it touches first, and its output (finding <id>[, <id>…] | <why> lines, or none) is the draft'"'"'s record'
+  [ -n "$RV" ] || ref 'no --review: a fresh agent reviews the change over the rows it touches first, and its output (finding <id>[, <id>…] | <why> lines, or none; each id a row of the draft'"'"'s, an id its PRD.md defines, or a decision line D-NNN its DECISIONS.md holds) is the draft'"'"'s record'
   [ -s "$RV" ] || ref "--review $RV: no review output there"
   if [ -n "$RPL" ]; then O=$DR/$RPL; [ -f "$O/base" ] || die "--replaces $RPL: no draft $RPL"; for z in landed declined replaced; do [ ! -f "$O/$z" ] || ref "--replaces $RPL: draft $RPL is $z already"; done; fi
   CH=''; for f in $SPEC; do [ -z "$(git status --porcelain -- "$f" 2>/dev/null)" ] || CH="$CH $f"; done
@@ -201,9 +201,12 @@ cmd_draft() { WHY=''; PL=''; FOR=''; RPL=''; RV=''; MP=''; while [ $# -ge 2 ]; d
   # v0.26.10.26.7 (R5 b, W-6): the review's record, as planner.sh review --in records the planner's: `none` alone, or one
   # `finding <id>[, <id>…] | <why>` a line, each id a row the draft resets, adds, reaches or records, or one the draft's PRD.md
   # defines (its copy, else the base's): an item, a mechanism, a dimension or an answer, a row of its vid-prd, vid-prd-mechanisms,
-  # vid-prd-contract or vid-prd-answers block, as the review pass may target them (a contradiction names every side)
+  # vid-prd-contract or vid-prd-answers block, as the review pass may target them (a contradiction names every side); and a decision
+  # line's id, `- **D-NNN** …`, that the draft's DECISIONS.md holds (its copy, else the base's): the mechanism's side of a finding
   awk -F'\t' '{ print $2 }' "$X/sets" > "$T/sid"; if [ -f "$X/files/PRD.md" ]; then cat "$X/files/PRD.md"; else git show "$(cat "$X/base"):PRD.md" 2>/dev/null || :; fi |
     awk '/^```vid-prd(-mechanisms|-contract|-answers)?[ \t]*$/ { b = 1; next } /^```/ { b = 0; next } b && match($0, /^[ \t]*[A-Z][A-Za-z0-9]*-[A-Za-z0-9_-]+( AMENDED)?[ \t]*\|/) { x = substr($0, 1, RLENGTH - 1); gsub(/^[ \t]+|[ \t]+$/, "", x); sub(/ AMENDED$/, "", x); print x }' >> "$T/sid"
+  if [ -f "$X/files/DECISIONS.md" ]; then cat "$X/files/DECISIONS.md"; else git show "$(cat "$X/base"):DECISIONS.md" 2>/dev/null || :; fi |
+    awk 'match($0, /^- \*\*D-[0-9]+\*\*/) { print substr($0, 5, RLENGTH - 6) }' >> "$T/sid"
   RB=$(awk -v S="$T/sid" 'BEGIN { while ((getline l < S) > 0) I[l] = 1 } !NF { next } { n++ }
       /^none[ \t]*$/ { z++; next } /^finding [A-Z][A-Za-z0-9]*-[A-Za-z0-9_-]+([ \t]*,[ \t]*[A-Z][A-Za-z0-9]*-[A-Za-z0-9_-]+)* \| ./ { t = substr($0, 9, index($0, " | ") - 9); k = split(t, d, /[ \t]*,[ \t]*/)
         for (i = 1; i <= k; i++) if (!(d[i] in I)) { print "line " NR " names " d[i] ", no row of the draft"; exit } next }

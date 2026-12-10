@@ -32,7 +32,9 @@
 #       of a published ticket. It reads the plan's rows (planner.sh rows) and the log, and posts nothing; round.sh accept writes the merge lines
 #   outside --ticket <n> --already --test | outside --ticket <n> --at <commit> --already   (GitHub manual) a ticket accepted already: each of its rows
 #       (its newest rows=, and the ones it lists retired) one the sort above leaves (accepted already, owed already, a known limit, retired, a
-#       record, not a test), and at least one accepted or owed already. --test reads only: exit 0 when it is so, else 1, writing no record. With
+#       record, not a test), and at least one accepted or owed already; and the ticket owed no review of ViD's own (its writing a `- follows:`
+#       line, or `- kind: reached`) with no unit merged under it (umap): any other is decided as every ticket is, its review and requests
+#       holding it. --test reads only: exit 0 when it is so, else 1, writing no record. With
 #       --at, no words: refused unless it is so; else the ticket's accepted-at line at that commit and one `accepted-already ticket=<n>
 #       commit=<c12>` event, and no row state, ruling, count or handed line; round.sh accept writes the merge lines
 #   queue                                                   .vid/decide/queue.html: the headline, each held row with its record
@@ -301,9 +303,14 @@ cmd_outside() { N=''; AT=''; WD=''; IDS=''; RW=''; NT=''; AL=''; TS=''; HW=''; u
   awk -F'\t' -v HF=.vid/tw/handed -v UF="$D/rulings" -v RF="$T/rtd" -v PF="$T/pr" 'BEGIN { while ((getline l < HF) > 0) { split(l, w, " "); if (w[1] == "row") S[w[2]] = w[3] } while ((getline l < UF) > 0) { split(l, x, "\t"); U[x[2]] = x[3] } while ((getline l < RF) > 0) R[l] = 1
       while ((getline l < PF) > 0) { split(l, x, "\t"); if (x[2] == "tr") { if (U[x[1]] != "limit") T[x[3]] = T[x[3]] " " x[1] } else { K[x[1]] = x[2]; C[x[1]] = x[6]; M[x[1]] = x[7] } } }
     { r = $1; z = S[r]; v = "ok"; if (r in R) v = "retired"; else if (z == "known-limit" || C[r] == "limit" || U[r] == "limit") v = "a known limit"; else if (K[r] == "record") v = "a record, not a test"; else if (z ~ /^(accepted|accepted-by-ruling|paid)$/) v = "accepted already"; else if (z == "owed") v = "owed already"; else if (M[r] ~ /(^| )(owed-[a-z]+|seam)( |$)/) v = "owed"; print r "\t" v "\t" T[r] }' "$T/ids" > "$T/od" || exit 1
-  # --already: accepted already, by this sort alone (the one test of round.sh's listing and of its acceptance)
+  # --already: accepted already, by this sort (the one test of round.sh's listing and of its acceptance), and only for a ticket
+  # owed no review of ViD's own (a follow-up, a reached ticket) with no unit merged under it: any other goes through the decision
   if [ -n "$AL" ]; then awk -F'\t' '$2 == "accepted already" || $2 == "owed already" { a = 1; next } $2 != "a known limit" && $2 != "retired" && $2 != "a record, not a test" { b = 1 } END { exit !(a && !b) }' "$T/od" || {
       [ -z "$TS" ] || exit 1; ref "ticket $N is not accepted already: $(awk -F'\t' '$2 == "ok" || $2 == "owed" { printf "%s%s %s", (n++ ? ", " : ""), $1, ($2 == "ok") ? "not accepted" : "owed" }' "$T/od")"; }
+    _af=.vid/tw/out/issue-$N.md; _ak=$(sed -n 's/^- kind: //p' "$_af" 2>/dev/null | head -n 1); _aw=$(sed -n 's/^- follows: //p' "$_af" 2>/dev/null | head -n 1)
+    if [ "$_ak" != reached ] && [ -z "$_aw" ]; then [ -z "$TS" ] || exit 1; ref "ticket $N is not accepted already: it is owed ViD's own review, so it is decided as every ticket is"; fi
+    _au=''; [ ! -s "$D/unit-merges" ] || _au=$(umap | awk -F'\t' -v n="$N" '$2 == n && $4 != "-" && $4 != "" { printf "%s#%s", (k++ ? ", " : ""), $1 }')
+    if [ -n "$_au" ]; then [ -z "$TS" ] || exit 1; ref "ticket $N is not accepted already: $_au merged under it, so it is decided as every ticket is"; fi
     [ -z "$TS" ] || exit 0
     awk -v n="$N" '$2 == n { f = 1 } END { exit !f }' "$D/accepted-at" || printf '%s %s %s at=%s\n' "$P" "$N" "$H" "$W" >> "$D/accepted-at"
     ev "accepted-already ticket=$N commit=$H"; echo "recorded ticket $N accepted at $H: every row accepted already"; return 0; fi

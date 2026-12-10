@@ -39,17 +39,23 @@ grep -q blocked "$T/gh/issues/$N/labels" 2>/dev/null || fail 'the label came off
 qs status; ok '^== where things stand'; ok "question:$N:1 — Blue, as the spec says"; for k in tickets: rows: 'steps closed:' 'open questions:' 'plan changes since' flags: elapsed: stage: now: left: tests: 'test state:' debt: landings: cost: hardening: estimate:; do ok "^$k"; done
 # an owner's question: asked, a Q line; answered, the line closes; the last question answered, the label off
 C0=$(ls "$T/gh/issues/$N/comments" | grep -c .); mkdir -p "$T/failgh"; printf '#!/bin/sh\n[ "$1 $2" = "issue comment" ] && exit 1\nexec %s "$@"\n' "$(command -v gh)" > "$T/failgh/gh"; chmod +x "$T/failgh/gh"
-RC=0; PATH="$T/failgh:$PATH" sh "$QS" ask "$N:3" > "$T/out" 2>&1 || RC=$?; ok "^waiting-comment-failed $N$"; [ "$(ls "$T/gh/issues/$N/comments" | grep -c .)" = "$C0" ] || fail 'a failed comment was posted'   # tried again at the next ask
-qs ask "$N:3"; qs sync; line "· gates #$N · Question: ROW-003 needs the owner"; QN=$(sed -n "s/^- \(Q[0-9]*\) · .*needs the owner.*/\1/p" .vid/RUN-STATE.md)
-# v0.26.10.26.7 (R8): the dev side hears, once, that it waits; the comment holds no question text, so no scan reads it as the answer
-[ "$(ls "$T/gh/issues/$N/comments" | grep -c .)" = $((C0 + 1)) ] || fail 'no waiting comment'; last=$(ls "$T/gh/issues/$N/comments" | sort -n | tail -n 1)
-[ "$(cat "$T/gh/issues/$N/comments/$last")" = "RM: this question waits on the lead ($QN); go on with what it does not block." ] || fail "the waiting comment: $(cat "$T/gh/issues/$N/comments/$last")"
-qs ask "$N:3"; [ "$(ls "$T/gh/issues/$N/comments" | grep -c .)" = $((C0 + 1)) ] || fail 'the waiting comment was posted twice'
+qs ask "$N:3"; [ "$(ls "$T/gh/issues/$N/comments" | grep -c .)" = "$C0" ] && ! grep -q '^waiting-comment-failed' "$T/out" || fail 'a waiting comment right after the ask'
+RC=0; PATH="$T/failgh:$PATH" sh "$QS" sync > "$T/out" 2>&1 || RC=$?; ok "^waiting-comment-failed $N$"; [ "$(ls "$T/gh/issues/$N/comments" | grep -c .)" = "$C0" ] || fail 'a failed comment was posted'   # tried again at the next sync
+qs sync; line "· gates #$N · Question: ROW-003 needs the owner"; QN=$(sed -n "s/^- \(Q[0-9]*\) · .*needs the owner.*/\1/p" .vid/RUN-STATE.md)
+# the dev side hears, once, at the sync after the ask, that it waits; the comment holds no question text, so no scan reads it as the answer
+[ "$(ls "$T/gh/issues/$N/comments" | grep -c .)" = $((C0 + 1)) ] || fail 'no waiting comment after the sync'; last=$(ls "$T/gh/issues/$N/comments" | sort -n | tail -n 1)
+[ "$(cat "$T/gh/issues/$N/comments/$last")" = "RM: this question waits on the owner ($QN); go on with what it does not block." ] || fail "the waiting comment: $(cat "$T/gh/issues/$N/comments/$last")"
+qs ask "$N:3"; qs sync; [ "$(ls "$T/gh/issues/$N/comments" | grep -c .)" = $((C0 + 1)) ] || fail 'the waiting comment was posted twice'
 sh "$GS" round-read > .vid/round/read 2>/dev/null; printf 'open\t4\t%s\t%s\tfalse\t\t1\t1\t2026-11-09T10:00:00Z\t\n' "$N" "$H" >> .vid/round/read; qs sync
 awk -F'\t' -v k="$N:3" '$1 == k { print $4 }' .vid/decide/queue/questions | grep -qx asked || fail "the scan read the waiting comment as the answer: $(grep "^$N:3" .vid/decide/queue/questions)"; line "· gates #$N · Question: ROW-003 needs the owner"
 qs answer "$N:2" --by RM 'One a day stands'; grep -q blocked "$T/gh/issues/$N/labels" || fail 'the label came off with a question still asked'
 qs answer "$QN" 'Yes, public'; [ "$RC" = 0 ] || fail "the owner's answer failed"; qs sync; ! grep -q 'needs the owner' .vid/RUN-STATE.md || fail "the owner's question stays after its answer"
 ! grep -q blocked "$T/gh/issues/$N/labels" 2>/dev/null || fail 'the label stayed with no question left'
+# a question asked and answered before the next sync: no waiting comment for it, ever
+cm "$N" 'Question: ROW-004 needs the owner too: may it run hourly?'; sh "$GS" round-read > .vid/round/read 2>/dev/null; printf 'open\t4\t%s\t%s\tfalse\t\t1\t1\t2026-11-09T10:00:00Z\t\n' "$N" "$H" >> .vid/round/read; qs sync
+K4=$(awk -F'\t' 'index($3, "may it run hourly") { print $1; exit }' .vid/decide/queue/questions); [ -n "$K4" ] || fail 'the new question was not scanned'
+qs ask "$K4"; Q4=$(sed -n 's/^asked \(Q[0-9]*\)$/\1/p' "$T/out"); [ -n "$Q4" ] || fail 'the new question was not asked'; qs answer "$Q4" 'No, daily'; [ "$RC" = 0 ] || fail "the owner's answer to the new question failed"
+qs sync; qs sync; ! grep -lE "waits on the [a-z]+ \\($Q4\\)" "$T/gh/issues/$N/comments"/* > /dev/null 2>&1 || fail 'a waiting comment for a question answered before the sync'
 # a finding ruled known: in the next ticket's known section, quoted, and the ticket passes the check
 FQ=$(sed -n 's/^- \(Q[0-9]*\) · .*findings of #.*/\1/p' .vid/RUN-STATE.md); qs answer "$FQ" 2 known 'drift is known'; grep -qx 'rule low — names drift' .vid/tw/known-findings || fail 'the known finding was not recorded'
 qs answer "$FQ" 1 fix 'fix it'; grep -q "finding:$N:1${TAB}fix${TAB}fix it${TAB}owner${TAB}to the door: SP drafts its row" .vid/decide/queue/answers || fail 'a fix ruling is not recorded for the door'

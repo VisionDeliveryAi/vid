@@ -638,7 +638,12 @@ $k"; NEWQ="$NEWQ${NEWQ:+; }$qn: $(cap "$qt") — it holds up $qg"
   # 0.26.11.1.3 (R4): keyed on the text of the lines it cannot read, so the same line is told once, whatever questions come beside it
   if [ -n "$QKEY" ] && { [ "${QK:-x}" != "$NQ" ] || [ "$NQRAW" != "$NQ" ]; }; then
     _uq=$(printf '%s\n' "$QSEC" | { if [ -n "$QLINES" ]; then grep -vxF -e "$QLINES" || true; else cat; fi; } | cksum | cut -d' ' -f1)
-    notify "qlist.$_uq" "ViD: the build's list of questions to you can't be read, so a question may be missing from these notices. Open its session and ask what it is waiting on."
+    # the cause named: the first line that is not a question, else (every line one) the questions: line whose count is off
+    _ul=$(printf '%s\n' "$QSEC" | { if [ -n "$QLINES" ]; then grep -vxF -e "$QLINES" || true; else cat; fi; } | sed -n 1p)
+    cut80() { printf '%s' "$1" | awk '{ s = $0; if (length(s) > 80) s = substr(s, 1, 77) "..."; printf "%s", s }'; }
+    if [ -n "$_ul" ]; then _uc="\"$(cut80 "$_ul")\" is not a question line (- Q<n> · asked <time> · gates <what> · <question>)"
+    else _uc="the line \"questions: $(cut80 "$QKEY")\" does not count the $NQ question$( [ "$NQ" -eq 1 ] || echo s) listed"; fi
+    notify "qlist.$_uq" "ViD: the build's list of questions to you can't be read, so a question may be missing from these notices: $_uc; notes go under Dependencies discovered. Open its session and ask what it is waiting on."
   fi
   # waiting on the owner: when the episode begins, then once a day while it lasts
   if [ "$RUN" = waiting ] && [ "$NQ" -gt 0 ]; then

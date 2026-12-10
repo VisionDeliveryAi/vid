@@ -9,7 +9,11 @@ per-run performance.
 
 **The shipped plugin's library starts empty** — the plugin ships no
 stack-specific and no domain-specific content anywhere; everything here is
-put here by promotion from real runs. The only shipped file with substance
+put here by promotion from real runs. The one exception ships outside
+this folder: the shared-store shapes in
+`skills/vid-test-inventory/passes/genus-lens.md`, the one shipped domain
+content, offered only for a seam marked `shared:` and dropped by the same
+two-run rule as everything here. The only shipped file with substance
 is `extractors/README.md`: the stack-agnostic extractor contract and class
 catalog, with the v0.6 worked example as documentation.
 

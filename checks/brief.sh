@@ -596,9 +596,12 @@ abase() {
 mgr_session() { sed -n 's/^session:[[:space:]]*//p' .vid/RUN-STATE.md 2>/dev/null | head -n 1 | awk '{ print $1 }'; }
 mgr_transcript() {
   _sid=$(mgr_session); [ -n "$_sid" ] && [ -f .vid/metrics-events ] || return 0
-  awk -v s="id=$_sid" '$1 == "session" { hit = 0; for (i = 2; i <= NF; i++) if ($i == s) hit = 1; if (!hit) next
-      p = index($0, " transcript="); if (!p) next; t = substr($0, p + 12); if (substr(t, 1, 1) == "\"") { t = substr(t, 2); q = index(t, "\""); t = substr(t, 1, q - 1) } else sub(/ .*/, "", t); last = t }
-    END { if (last != "" && last != "-") print last }' .vid/metrics-events
+  # with no session event naming that session (the session that made the project writes none), the newest agent-start of it, whose
+  # transcript= is its parent's, the run manager's own
+  awk -v s="id=$_sid" -v a="session=$_sid" '$1 == "session" || $1 == "agent-start" { hit = 0; for (i = 2; i <= NF; i++) if ($i == ($1 == "session" ? s : a)) hit = 1; if (!hit) next
+      if ($1 == "session") named = 1
+      p = index($0, " transcript="); if (!p) next; t = substr($0, p + 12); if (substr(t, 1, 1) == "\"") { t = substr(t, 2); q = index(t, "\""); t = substr(t, 1, q - 1) } else sub(/ .*/, "", t); if ($1 == "session") last = t; else alast = t }
+    END { if (!named) last = alast; if (last != "" && last != "-") print last }' .vid/metrics-events
 }
 # usage_ctx: the last assistant entry's context on stdin — input + cache read + cache creation (as `return` counts each call)
 USAGECTX='function num(s, k,   p, t) { p = index(s, "\"" k "\":"); if (!p) return 0; t = substr(s, p + length(k) + 3); match(t, /^[0-9]+/); return (RLENGTH > 0) ? substr(t, 1, RLENGTH) + 0 : 0 }
@@ -991,12 +994,12 @@ if [ "${1:-}" = write ]; then
     ansrows "$W/prd.ref" > "$W/ans.ref"; if [ -f PRD.md ]; then ansrows PRD.md > "$W/ans.wt"; else : > "$W/ans.wt"; fi
     awk -F'|' '{ for (i = 2; i <= NF; i++) { f = $i; gsub(/^[ \t]+|[ \t]+$/, "", f); if (index(f, "source:") == 1) while (match(f, /A-[0-9]+/)) { print substr(f, RSTART, RLENGTH); f = substr(f, RSTART + RLENGTH) } } }' "$W/items" | awk '!s[$0]++' > "$W/aids"
     # the answers no source: cites, each read at its newest row: quoted-at's, and for a test author the working tree's over it
-    if [ "$WROLE" = test-author ]; then cat "$W/ans.ref" "$W/ans.wt"; else cat "$W/ans.ref"; fi | awk -F'\t' '{ if (!($1 in L)) O[++n] = $1; L[$1] = $2 } END { for (i = 1; i <= n; i++) print O[i] "\t" L[O[i]] }' > "$W/ans.all"
+    if [ "$WROLE" = test-author ]; then cat "$W/ans.ref" "$W/ans.wt"; else cat "$W/ans.ref"; fi | awk -F'\t' '{ if (!($1 in L)) O[++n] = $1; L[$1] = substr($0, length($1) + 2) } END { for (i = 1; i <= n; i++) print O[i] "\t" L[O[i]] }' > "$W/ans.all"
     awk -F'\t' -v IT="$W/itemids" -v IDS="$W/ids" -v C="$W/aids" 'BEGIN { while ((getline l < IT) > 0) N[l] = 1; while ((getline l < IDS) > 0) N[l] = 1; while ((getline l < C) > 0) CI[l] = 1 }
-      !($1 in CI) { n = split($2, f, "|"); for (i = 2; i <= n; i++) { x = f[i]; gsub(/^[ \t]+|[ \t]+$/, "", x); if (x !~ /^(settles|unchanged):/) continue
+      !($1 in CI) { n = split(substr($0, length($1) + 2), f, "|"); for (i = 2; i <= n; i++) { x = f[i]; gsub(/^[ \t]+|[ \t]+$/, "", x); if (x !~ /^(settles|unchanged):/) continue
           sub(/^[a-z]+:[ \t]*/, "", x); m = split(x, a, /[ ,]+/); for (k = 1; k <= m; k++) if (a[k] in N) { print $1; next } } }' "$W/ans.all" | sort -t- -k2,2n >> "$W/aids"
     for _a in $(cat "$W/aids"); do
-      _r=$(awk -F'\t' -v a="$_a" '$1 == a { print $2 }' "$W/ans.ref"); _w=$(awk -F'\t' -v a="$_a" '$1 == a { print $2 }' "$W/ans.wt")
+      _r=$(awk -F'\t' -v a="$_a" '$1 == a { print substr($0, length($1) + 2) }' "$W/ans.ref"); _w=$(awk -F'\t' -v a="$_a" '$1 == a { print substr($0, length($1) + 2) }' "$W/ans.wt")
       if [ "$WROLE" = test-author ] && [ -n "$_w" ] && [ "$_w" != "$_r" ]; then PA="$PA${PA:+ }$_a"; _r=$_w; fi
       [ -n "$_r" ] && printf '%s\n' "$_r" >> "$W/s15a"
     done
@@ -1311,7 +1314,7 @@ if [ "${1:-}" = write ]; then
       printf '\n## 14 continuation\n\npackage: %s    manifest: %s\nreport: %s\nlaw: %s\n' "$WCONT" "$(git hash-object "$WCONT/manifest")" "$(sed -n 's/^report=//p' "$WCONT/manifest" | head -n 1)" "${WLAW:-none}"
     fi
     case "$WROLE" in test-author|grader)
-      printf '\n## 15 authority\n\nanswers (the items'"'"' source:, followed):\n'; [ -s "$W/s15a" ] && cat "$W/s15a" || echo none
+      printf '\n## 15 authority\n\nanswers (the items'"'"' source:, then settles: and unchanged:):\n'; [ -s "$W/s15a" ] && cat "$W/s15a" || echo none
       printf '\ndesign states (the rows'"'"' markers, and the files under design/ holding each):\n'; [ -s "$W/s15d" ] && cat "$W/s15d" || echo none
       [ -s "$W/s15c" ] && { printf '\ncomponent canvases (each screen'"'"'s, apart from its markers):\n'; cat "$W/s15c"; } ;;
     esac

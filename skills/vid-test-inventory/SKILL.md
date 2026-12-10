@@ -653,6 +653,22 @@ change is an inventory amendment, the owner's. A member seam never carries
 `place: dev`: its real neighbour is proved at staging, against the
 member's deployed copy (above).
 
+**A store other live systems also write: `shared:`.** Whoever writes a
+seam row (this sitting, and every door that writes or amends one)
+proposes `| shared: <the other systems that also write it>` on it when
+the record (the PRD, ARCHITECTURE.md, DECISIONS.md, the owner's answers)
+says other live systems also write the store behind that service, naming
+them in product words; the owner ratifies or strikes it with the row, as
+every seam row, and no new question is asked. The proposal comes first:
+at init and in append mode it is made from the record before §2's genus
+lenses start (in init mode the seam rows themselves are written here,
+after the lenses), and the proposed mark gates the shared-store shapes
+(`passes/genus-lens.md`) for that sitting; struck at ratification, the
+candidates the shapes raised for that seam fall with it. A later change
+to it is an inventory amendment, the owner's. No court reads it: the
+final review's lens on promise against mechanism (vid-create-prd) and the
+shared-store shapes read it as text.
+
 ### 4.3 Hostility rows — the must-never-happen list
 
 **Hostility rows ratify here too (§4.1)** — one sibling row per ratified
@@ -1149,7 +1165,7 @@ Each brief names what the sub-session receives — and what it must not:
 
 | Pass | File | Receives | Must not receive |
 |---|---|---|---|
-| Genus lens (§2) | `passes/genus-lens.md` | the effective PRD; the derived rows as ids and obligations; the universal floor; the seed proposals; the one-question brief; a later round additionally the accepted candidate list so far | the other lenses' output (blind to them); the rejected candidates; the verdicts; this session's reasoning; any previous verdict |
+| Genus lens (§2) | `passes/genus-lens.md` | the effective PRD; the derived rows as ids and obligations; the universal floor; the seed proposals; the one-question brief; when a seam row carries `shared:` or the sitting proposes it (§4.2), the seam rows carrying `shared:` or proposed to carry it at this sitting (at init, before the rows are written, the seams the sitting proposes to mark), and the shared-store shapes; a later round additionally the accepted candidate list so far | the other lenses' output (blind to them); the rejected candidates; the verdicts; this session's reasoning; any previous verdict |
 | Counterexample lens, the strength pass (§3, §6's round) | `passes/counterexample-lens.md` | a row batch's rows verbatim with the items they derive from, or (the table pass) the whole derived table — in mode delta the delta's rows and the rows sharing a subject with them, a later round the rows that changed; the effective PRD; BASELINE.md's test environment; ARCHITECTURE.md's seam rows and its `## What the tests need`; the table pass, the open entries of `prd.sh --arms`; the two-question brief | the build or tuning context — which is also why it, and never this session, proposes golden queries; this session's reasoning; any previous verdict |
 | Delta coherence review (§5) | `skills/vid-create-prd/passes/whole-set-review.md` in `mode: delta` | the effective PRD; the sitting's append verbatim; the seed; the contract; the open entries `sh checks/prd.sh --arms` lists for the append's own rows (0.26.10.29.4, phase 3 R4) | this session's reasoning; any previous verdict |
 | Test author — behavior, journeys, shell/reachability batches (§6; v0.9.2 3.1, 3.5) | `passes/test-author.md` | the batch's rows verbatim (for journeys the `transitions:` list); the effective items they derive from; the harness client contract (its public surface, the actor kinds, the fixture law, the Provenance rule); every existing file under tests/; the route table; the boundary rule | any application source, template, stylesheet or migration; the build session's plan, slice decomposition or reasoning; another batch's output; a previous author's verdict |

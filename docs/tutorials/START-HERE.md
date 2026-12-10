@@ -39,6 +39,9 @@ The spec is the same in all three. What changes is who builds, and where the rec
 | **GitHub auto** | ViD's own DevAgent, the dev side that ships with ViD | GitHub: every piece of work is a ticket and a pull request you can read, and nothing merges without ViD's acceptance. DevAgent deploys the finished product to the host you choose, production after your yes | You want the same building done for you, with the work on GitHub so that others can follow it, or as a first step toward a team |
 | **GitHub manual** | Your own developers | GitHub: ViD writes the tickets and checks what comes back, at each call you make | You have a team. ViD keeps the product side; your people build, with their own tools |
 
+The word "accepted" stands on different proof in each mode: [What each mode proves](WHAT-EACH-MODE-PROVES.md) says what, and
+what each mode takes on trust.
+
 ---
 
 ## Where to go next

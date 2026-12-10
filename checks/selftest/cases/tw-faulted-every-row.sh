@@ -1,8 +1,10 @@
 #!/bin/sh
 # Purpose: selftest case — every row of a new GitHub auto ticket is faulted (writer.sh lists()). On TW's toy, ROW-011 made an
 # ordinary row and a step S06 cut of ROW-011, ROW-012 and ROW-013 (no number a multiple of ten), HOS-001, a protection row, and
-# ROW-030, a row added whose number is a multiple of ten: (c) S06's ticket written under GitHub manual faults ROW-030 and HOS-001
-# alone, HOS-001 with its disable: note, as before; (a) the same step's GitHub auto ticket faults all five, HOS-001 with its
+# ROW-030, a row added whose number is a multiple of ten: (c) ROW-013 and ROW-011 made findings' rows (`origin: finding of …`,
+# `origin: finding-007`) and ROW-012 given the subject `origin: finding` (its origin unchanged), S06's ticket
+# written under GitHub manual faults ROW-011 and ROW-013 (findings' rows, whatever their numbers), ROW-030 and HOS-001 alone, HOS-001 with its
+# disable: note, as before; (a) the same step's GitHub auto ticket faults all five, HOS-001 with its
 # disable: note, each other row by the plain line; (b) a fix ticket for ROW-012 faults it. (d) That auto ticket, through the
 # results reader and the decision, on made-up reports (fixtures/results-reports.sh), ROW-011, ROW-012, ROW-013 and HOS-001 red
 # at T2 and passing at T3: ROW-011, whose test still passes under its fault, reads failing, its fault not proven; ROW-012, with
@@ -24,15 +26,22 @@ pt_rs 's/^\(step S02 .*rows: ROW-001 ROW-005 ROW-008\) ROW-012 ROW-013 \(ROW-015
 awk '{ print } /^step S05 / { print "step S06 | name: the backup time, the listings at size and a feed read twice | modules: ingest digest | builds-on: S01 | rows: ROW-011 ROW-012 ROW-013 ROW-030 HOS-001 | lane: devagent" } /^needs ROW-017 / { print "needs ROW-011 ROW-012 ROW-013 ROW-030 HOS-001 | -" }' .vid/RUN-STATE.md > R.x && cat R.x > .vid/RUN-STATE.md && rm R.x
 grep -q '^step S06 .*rows: ROW-011 ROW-012 ROW-013 ROW-030 HOS-001 ' .vid/RUN-STATE.md && grep -q '^ROW-030 ' INVENTORY.md && ! grep -q '^step S0[24] .*\(ROW-01[123]\|HOS-001\) ' .vid/RUN-STATE.md || fail 'the toy holds no step S06 of the four rows'
 g add -A; g commit -qm 'S06'; pt_record; tw_ratify 'Yes, publish it' || fail 'the plan was not ratified again'
-# (c) GitHub manual: as fm_toy (fixtures/form.sh) sets it up, then S06's ticket written
+# (c) GitHub manual: as fm_toy (fixtures/form.sh) sets it up, ROW-011 and ROW-013 findings' rows, the plan ratified again, then S06's ticket written
 for l in 'engines chromium firefox' 'row ROW-003 accepted' 'row ROW-004 accepted' 'closed S01' 'candidate 0' 'staged 0'; do tw_hand "$l"; done
 printf 'state-repo: owner/vid-state\nissue-form: forms/issue.md\n' >> .vid/tw/settings
 gh repo create owner/code-spec --private > /dev/null; gh repo create owner/vid-state --private > /dev/null
-mkdir -p forms; fm_form forms/issue.md; g add forms/issue.md; g commit -qm 'the issue form'; git rev-parse HEAD > .vid/tw/applied
+sed 's/^\(ROW-013 | .*\)| origin: domain property-form$/\1| origin: finding of stage 1/' INVENTORY.md > "$T/i" && cat "$T/i" > INVENTORY.md
+grep -q '^ROW-013 .*| origin: finding of stage 1$' INVENTORY.md || fail 'ROW-013 was not made a finding'"'"'s row'
+sed 's/^\(ROW-012 | [^|]* | \)[^|]*|/\1origin: finding |/' INVENTORY.md > "$T/i" && cat "$T/i" > INVENTORY.md
+grep -q '^ROW-012 | [^|]* | origin: finding | ' INVENTORY.md || fail 'ROW-012 was not given the subject origin: finding'
+sed 's/^\(ROW-011 | .*\)| origin: REQ-010$/\1| origin: finding-007/' INVENTORY.md > "$T/i" && cat "$T/i" > INVENTORY.md
+grep -q '^ROW-011 .*| origin: finding-007$' INVENTORY.md || fail 'ROW-011 was not made a finding'"'"'s row by number'
+mkdir -p forms; fm_form forms/issue.md; g add forms/issue.md INVENTORY.md; g commit -qm 'the issue form, ROW-011 and ROW-013 findings'"'"' rows, ROW-012 a subject of those words'; git rev-parse HEAD > .vid/tw/applied
 printf 'setup-answered key=state-repo value="owner/vid-state" words="that one" at=2026-11-19T09:00:00Z\nsetup-answered key=github-mode value="manual" words="by hand" at=2026-11-19T09:00:00Z\n' >> .vid/plan/setup
+tw_ratify 'Yes, publish it' || fail 'the plan was not ratified in manual'
 fm_prep S06 || fail "S06's ticket was not written under GitHub manual"; M=$FM_F
-[ "$(ids "$M")" = 'ROW-030 HOS-001' ] || fail "(c) under GitHub manual S06 faults $(ids "$M")"
-[ "$(sec "$M" 'Faulted rows')" = "$(printf -- '- ROW-030: %s\n- HOS-001: %s; its disable: note, quoted:\n> disable: remove the merge by source id from the ingest' "$PL" "$PL")" ] || fail "(c) HOS-001's line under GitHub manual is not as before"
+[ "$(ids "$M")" = 'ROW-011 ROW-013 ROW-030 HOS-001' ] || fail "(c) under GitHub manual S06 faults $(ids "$M")"
+[ "$(sec "$M" 'Faulted rows')" = "$(printf -- '- ROW-011: %s\n- ROW-013: %s\n- ROW-030: %s\n- HOS-001: %s; its disable: note, quoted:\n> disable: remove the merge by source id from the ingest' "$PL" "$PL" "$PL" "$PL")" ] || fail "(c) the finding's row or HOS-001's line under GitHub manual is not as it should be"
 rm -f "$M" "${M%.md}.meta"
 # (a) GitHub auto: the same step's ticket, posted
 printf 'setup-answered key=github-mode value="auto" words="auto, for the toy" at=2026-11-19T09:10:00Z\n' >> .vid/plan/setup

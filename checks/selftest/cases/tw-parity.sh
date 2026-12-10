@@ -5,9 +5,9 @@
 # the same step and the same ROW rows, develop's writer taking ROW rows only. S05: the ticket's quoted Rows, Requirements,
 # Decisions, Rules and step lines equal the brief's sections 1, 2, 3, 11 and 10, but for §1.1's named differences (FP-P3 R1: a decision
 # the ticket does not quote in full is its index line, after those it does): the
-# golden: field a ticket leaves out; the answers, which develop's builder brief does not carry; the plan's shared: line;
+# golden: field a ticket leaves out; a ROW's owed: field less each word holding a / not starting /vid (S2L-f); the answers, which develop's builder brief does not carry; the plan's shared: line;
 # §10's `plan:` line; and Amendment 1's rewrites (v0.26.10.12.3.1): no `owed: prerequisite` note, "(ViD's records)" for a
-# .vid/ path or an artifact link, the owner's chosen or confirmed words and an answer's quote stated by id. S03: each ROW row's line equals section 1's; each other row's equals its inventory line less a
+# .vid/ path or an artifact link, the owner's chosen or confirmed words and an answer's quote stated by id. S03: each ROW row's line equals section 1's, less the same owed: words; each other row's equals its inventory line less a
 # one-path census, a seam's evidence path, module: and match:; sections 2, 3 and 11 hold in order within the ticket's,
 # whose other lines come only from the rows develop gives no builder brief; the step lines are equal. Env: CHECKS.
 set -eu
@@ -30,6 +30,7 @@ treq() { awk '$0 == "## Requirements" { on = 1; next } on && /^The answers they 
 same() { cmp -s "$1" "$2" || { diff "$1" "$2" >&2; fail "$3"; }; }
 a1() { sed -e 's/ | owed: prerequisite[^|]*|/ |/' -e 's/owner chose:\{0,1\} "[^"]*"\(,\{0,1\} \(and \)\{0,1\}"[^"]*"\)*/chosen by the owner/g' -e 's/owner: "[^"]*"/confirmed by the owner/g' \
   -e 's/A: "[^"]*"; /A: /g' -e "s#\(https\{0,1\}://\)\{0,1\}claude\.ai/[^ )]*artifact/[A-Za-z0-9_-]*#(ViD's records)#g" -e "s#[^ \"(),;]*\.vid/[^ \"(),;]*#(ViD's records)#g"; }   # Amendment 1's rewrites
+owd() { awk -F'|' -v OFS='|' '$1 ~ /^[ \t]*ROW-/ && $8 ~ /^[ \t]*owed:/ { n = split($8, w, " "); o = ""; for (j = 1; j <= n; j++) if (!index(w[j], "/") || index(w[j], "/vid") == 1) o = o (o == "" ? "" : " ") w[j]; $8 = " " o " "; l = $0; sub(/[ \t]+$/, "", l); print l; next } { print }'; }   # S2L-f: a ROW's owed: field less its test path
 # FP-P3 R1: dix <the ticket's Decisions>, develop's section 3 in the ticket's form: a decision the ticket quotes in full as it is, every
 # other one its index line (`- D-<n>: ` and its words, cut at a word end within 120 characters, "…" when cut), the full ones first
 dix() { LC_ALL=C awk -v TF="$1" 'BEGIN { while ((getline l < TF) > 0) if (match(l, /^- \*\*D-[0-9]+\*\*/)) F[substr(l, 1, RLENGTH)] = 1 }
@@ -38,7 +39,7 @@ dix() { LC_ALL=C awk -v TF="$1" 'BEGIN { while ((getline l < TF) > 0) if (match(
     { print } END { for (i = 1; i <= n; i++) print X[i] }'; }
 # S05: equal but for the named differences
 brief 1 S05 ROW-017; B5=$B
-dsec "$B5" 1 | a1 | sed -e 's/ | golden: [^|]*| / | /' -e 's/ | golden: [^|]*$//' > "$T/d1"; tsec "$F5" Rows > "$T/t1"; same "$T/d1" "$T/t1" "S05's rows are not develop's section 1 less the golden: field"
+dsec "$B5" 1 | owd | a1 | sed -e 's/ | golden: [^|]*| / | /' -e 's/ | golden: [^|]*$//' > "$T/d1"; tsec "$F5" Rows > "$T/t1"; same "$T/d1" "$T/t1" "S05's rows are not develop's section 1 less the golden: field"
 dsec "$B5" 2 | a1 > "$T/d2"; treq "$F5" > "$T/t2"; same "$T/d2" "$T/t2" "S05's requirements are not develop's section 2"
 tsec "$F5" Decisions > "$T/t3"; dsec "$B5" 3 | a1 | dix "$T/t3" > "$T/d3"; same "$T/d3" "$T/t3" "S05's decisions are not develop's section 3"
 dsec "$B5" 11 > "$T/d11"; tsec "$F5" 'Rules that bear on these rows' > "$T/t11"; same "$T/d11" "$T/t11" "S05's rules are not develop's section 11"
@@ -47,7 +48,7 @@ dsec "$B5" 10 | grep -v '^plan: ' > "$T/d10"; tsec "$F5" 'The step' | grep -v '^
 grep -q '^> shared: web$' "$F5" || fail 'the ticket lacks the plan'"'"'s shared: line'
 # S03: the ROW rows against develop's section 1, the other kinds against their own inventory lines
 brief 2 S03 ROW-006,ROW-007,ROW-010,ROW-014,ROW-019; B3=$B
-tsec "$T3" Rows | grep '^ROW-' > "$T/t1"; dsec "$B3" 1 | a1 > "$T/d1"; same "$T/d1" "$T/t1" "S03's ROW rows are not develop's section 1"
+tsec "$T3" Rows | grep '^ROW-' > "$T/t1"; dsec "$B3" 1 | owd | a1 > "$T/d1"; same "$T/d1" "$T/t1" "S03's ROW rows are not develop's section 1"
 tsec "$T3" Rows | grep -v '^ROW-' > "$T/t1o"
 for id in RULE-001 RULE-002 RULE-003 HOS-002 HOS-004 SEAM-001 HOS-005; do grep "^[a-z]* | $id |" INVENTORY.md; done |
   sed -e 's# | checks/extractors/invariant.unsubscribe.sh | # | #' -e 's# | evidence: tests/contract/[^|]*| # | #' -e 's# | module: [^|]*| # | #' -e 's# | match: [^|]*$##' > "$T/i1o"

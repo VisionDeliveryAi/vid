@@ -6,7 +6,8 @@
 # faulted protection row; RULE-001; DIF-001 owed; SEAM-001; regression row ROW-009), #5 a reached ticket (ROW-001, DIF-001). Helpers:
 # `rr_cases <case>…` prints a cases file, each case `name=pass`, `name=skip`, `name=fail:<message>` or `name=err:<message>`; `rr_put
 # <id> <file> <text>` writes a report's file in $T/r/<id>; `rr_send <id>` pushes that folder alone as vid-results/<id>; `rr_good` sends red-3-1,
-# pr-4-<head12>-1, grade-pr-4-<head12>-1 and sort-pr-4-<head12>-1 in good form, each row as its own case. Env: T.
+# pr-4-<head12>-1, grade-pr-4-<head12>-1 and sort-pr-4-<head12>-1 in good form, each row as its own case; `rr_hold`, the decide-hold
+# cases' setup. Env: T.
 rr_git() { git -c user.email=rr@selftest -c user.name=rr "$@"; }
 rr_project() {
   mkdir -p "$T/p/.vid/tw/out" "$T/r"; cd "$T/p"; git init -q --bare .vid/code; git --git-dir=.vid/code symbolic-ref HEAD refs/heads/main
@@ -48,3 +49,16 @@ rr_good() { rr_put red-3-1 results.txt "$(printf 'by: TM\ncommit: %s\nrows: ROW-
   A=pr-4-$RR_H12-1; rr_put "$A" results.txt "$(printf 'by: TM\ncommit: %s\nenvironments: 2\ncovers: RULE-001 3\nstand-in: clock — a fake — the real one' "$RR_H")"; rr_put "$A" cases-alpha.xml "$(rr_cases $RR_ALL)"; rr_send "$A"
   G=grade-pr-4-$RR_H12-1; rr_put "$G" grade.txt "$(printf 'by: GR\ncommit: %s\nROW-001 kept — seen\nROW-002-T1 kept — seen\nROW-002-T2 kept — seen\nHOS-001 kept — seen\nRULE-001 kept — seen\nDIF-001 kept — seen\nSEAM-001 unclear — which feed?\nfinding: bug — a stray route' "$RR_H")"; rr_send "$G"
   G=sort-pr-4-$RR_H12-1; rr_put "$G" sorted.txt "$(printf 'by: SR\ncommit: %s\nSEAM-001 note it — a note — SEAM-001 unclear — which feed?\nROW-001 drop it — a drop — ROW-001 breached test — not in use' "$RR_H")"; rr_send "$G"; }
+# rr_hold: the decide-hold cases' setup (decide-hold.sh, decide-hold-scenes.sh), which source tickets.sh first: RS and DS name results.sh
+# and decide.sh; rr_project, an empty RUN-STATE.md and the ticket writer's settings; the fake gh, answering a pull request's labels and
+# body itself; issues #3 and #5 open and pull request #4; commits $C3 to $C7 pushed to the code repository's main. Env: T, CHECKS.
+rr_hold() {
+  RS=$CHECKS/results.sh; DS=$CHECKS/decide.sh; rr_project; : > .vid/RUN-STATE.md; printf 'repo: owner/code\nlabels-prefix:\n' > .vid/tw/settings
+  git init -q --bare "$T/code.git"; gh_fake; mv "$T/bin/gh" "$T/bin/gh-fake"
+  cat > "$T/bin/gh" <<'G'
+#!/bin/sh
+case "$1 $2 ${7:-}" in 'pr view labels') echo; exit 0 ;; 'pr view body') printf 'ticket: #x\n\nDecisions: none\n'; exit 0 ;; esac
+exec "$(dirname "$0")/gh-fake" "$@"
+G
+  chmod +x "$T/bin/gh"; for n in 3 5; do mkdir -p "$T/gh/issues/$n/comments"; echo OPEN > "$T/gh/issues/$n/state"; done; mkdir -p "$T/gh/prs/4/comments"
+  for n in 3 4 5 6 7; do echo "$n" > "$T/w/n$n"; git -C "$T/w" add -A; rr_git -C "$T/w" commit -qm "n$n"; eval "C$n=\$(git -C \"\$T/w\" rev-parse HEAD)"; done; git -C "$T/w" push -q "$T/p/.vid/code" main; }

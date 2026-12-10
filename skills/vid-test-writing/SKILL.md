@@ -90,6 +90,12 @@ each run gives one other value for a free part, not every one, so a
 consumer leaning on, say, one field order may pass a run and fail a later
 one, or staging.
 
+**The provider row's test** sets up the state each example assumes
+through the paths production uses, and checks each free part as any
+value. An example that fixes a value the system cannot be made to give
+is a `Question: architecture —` asking for a new version with that part
+free, never a fixture made by hand.
+
 ### The mistakes catalogue
 
 Each was found in a real run; each passes a wrong product:

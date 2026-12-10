@@ -6,7 +6,9 @@
 # next tick sends nothing, a question re-asked under a reused number (a new
 # `asked` time) is notified on its own, a `questions:` count that
 # disagrees with the lines gives one "can't be read" notice, and so does a
-# line written `Q3:`, once: a new question asked beside it raises no second (0.26.11.1.3, R4). Env: CHECKS.
+# line written `Q3:`, once: a new question asked beside it raises no second (0.26.11.1.3, R4). Each such
+# notice names its cause: the `questions:` line as written when only the count is off, else the first line
+# that is not a question, cut to about 80 characters, and says notes go under Dependencies discovered. Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 cd "$T"; CASE=notice-questions
@@ -31,6 +33,7 @@ tail -n 1 "$T/notify.log" | grep -qx "ViD: a question is waiting — Which curre
 rs active "$Q1B
 $Q2" '3 open · next Q9'
 tick; [ "$(nnote "can't be read")" -eq 1 ] || fail 'a count that disagrees with the lines gave no notice'
+tail -n 1 "$T/notify.log" | grep -qF 'the line "questions: 3 open · next Q9" does not count the 2 questions listed' || fail 'the count notice does not name the questions: line'
 tick; [ "$(nnote "can't be read")" -eq 1 ] || fail 'the unreadable-list notice repeated'
 rs active "$Q1B
 $Q2"
@@ -39,6 +42,8 @@ rs active "$Q1B
 $Q2
 Q3: is the export weekly?" '3 open · next Q9'
 tick; [ "$(nnote "can't be read")" -eq 2 ] || fail 'a line written Q3: gave no notice'
+tail -n 1 "$T/notify.log" | grep -qF '"Q3: is the export weekly?" is not a question line' || fail 'the notice does not name the line that is not a question'
+tail -n 1 "$T/notify.log" | grep -qF 'notes go under Dependencies discovered' || fail 'the notice does not say where notes go'
 # 0.26.11.1.3 (R4): the notice is keyed on the text it cannot read, so a new question asked beside the same line raises it no more
 Q4="- Q4 · asked $(ago 1) · gates ROW-009 · May the export be a file?"
 rs active "$Q1B
@@ -46,5 +51,14 @@ $Q2
 $Q4
 Q3: is the export weekly?" '4 open · next Q9'
 tick; [ "$(nnote "can't be read")" -eq 2 ] || fail 'one unreadable line raised the notice again after a new question'
+# a long note written under the questions: named cut to about 80 characters
+N5='Note: the export question waits on the billing team, who said they would answer after the quarterly review meeting'
+rs active "$Q1B
+$Q2
+$Q4
+$N5" '3 open · next Q9'
+tick; [ "$(nnote "can't be read")" -eq 3 ] || fail 'a note under the questions gave no notice'
+tail -n 1 "$T/notify.log" | grep -qF '"Note: the export question waits on the billing team, who said they would' || fail 'the notice does not name the note'
+! tail -n 1 "$T/notify.log" | grep -qF 'quarterly review meeting' || fail 'the named line is not cut to about 80 characters'
 [ ! -f .vid/NUDGE ] || fail 'a question was nudged'
 exit 0

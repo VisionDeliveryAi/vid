@@ -225,6 +225,7 @@ while IFS= read -r l; do w=${l#| }; c1=${w%% | *}; c2=${w#* | }
   [ "$n" -le 1 ] || fail "a row of the run's table names two skills: $c1"
   if [ "$n" = 0 ]; then case $c1 in '`main-changed`'*|'`update`'|'`flag devagent-quiet <items>: no sign since <UTC>`'*|'`flag devagent-stopped <id>: <why>`'*|'`flag ticket-left <n>: <why>`'*|'`registry #<n> made`'*|'`flag devagent-waiting <token>'*|'`flag devagent-retiring <token>'*|'`flag bare-mark <n>'*|'`flag open-tickets <n> <m>'*|'`flag rule-a <token>'*|'`flag devagent-stopped <token> <id>'*|'`flag <word> <what>`'|'`error <step> …`'|'`lock-lost`'|'`busy: round.sh <what>, since <UTC>, pid <p>`'*|'`stop <why>`'|'`idle`') ;;
     '`watch unread — <why>`'*|'`board #<n> made`'*) ;;   # ENGINEERS-WATCH EW-4.1, EW-4.7: the watch read's and the board's lines, each told to the owner, the run's own
+    '`waiting-comment-failed <n>`'*) ;;   # phase 7 T3-4: the waiting notice not posted, posted again by the next sync, the run's own
     *) fail "a row of the run's table names no skill and is not one the run keeps: $c1" ;; esac; fi; done < "$T0"
 # PD §5: the open-tickets row says the `open-tickets:` line of .vid/tw/settings is the owner's to change, and names no command
 # planner.sh's setup refuses: every `planner.sh setup <key>` in it a key the setup takes

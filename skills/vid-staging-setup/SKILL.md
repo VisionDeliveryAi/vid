@@ -56,7 +56,9 @@ head):
 - `section where`: each question of the batch but the spend cap and
   the access, as an `item`, its `choice` lines the choices you give and
   its `recommend` line where you have one (`recommend | none` where you
-  have none);
+  have none). A recommendation rests on the product's needs (where its
+  users are, the law, the spend cap, what the stack needs), never on the
+  tools or connectors this session has;
 - `section access`: one `item` for how ViD gets access, and nothing
   under it: no `detail`, `choice` or `recommend` line. Every item of the
   section is asked on its own, and `face.sh` adds its fixed line itself

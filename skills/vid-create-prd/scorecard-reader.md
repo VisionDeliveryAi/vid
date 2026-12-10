@@ -21,7 +21,9 @@ candidate list.
     buyers or the business get.
   - *builder setting*: any sensible value serves the product.
   - *restatement*: already settled in the seed, thesis or an owner
-    answer, so no question remains.
+    answer, so no question remains. A choice the seed or an owner answer
+    hands to ViD ("your choice", "use your defaults") is settled, so a
+    restatement.
 - `complete`: the target is a rule of the previous version. Search the
   current version for the rule(s) that keep it.
   - *kept*: its content and importance survive.

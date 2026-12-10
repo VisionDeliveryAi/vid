@@ -218,7 +218,9 @@ side and why they won't collide; every planned row (`planner.sh rows`, every kin
 limit, a later-phase row or a record, a step's rows of one stage, a journey listed by its id, ranges such as
 `RULE-001..RULE-003` allowed; no step over rule A's ceiling, 60 rows with a journey counted once (or what
 `.vid/budget` records), a bigger one split; and every stage planned at the first go, later stages a draft planned again
-at each stage's close, as the prose says.
+at each stage's close, as the prose says. When the seed or an owner answer asks for no skeleton, the skeleton step stays,
+and the prose below the block, which the plan page shows, says so in one line, with why: it sets up the stack and the
+test harness every later step needs.
 
 **Planning to the setup** (v0.26.10.12.3.1, R6; guidance to weigh, not a rule). Plan to the setup's teams: each step
 in one lane, a team's lanes side by side; a strict team's lanes hold only steps of its area, a core team's mostly its

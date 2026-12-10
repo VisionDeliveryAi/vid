@@ -4,7 +4,9 @@
 # stop that names it, DEPLOYMENT.md recording the release path, and another value a stop. vid-deploy's credential boundary names the
 # option and that nothing is provisioned under it. DevAgent's deployer role names `infrastructure: provided`, `resources:` and `ready:`,
 # that it sets nothing up under the option and that its question names each missing resource; setup.md lists the three record
-# lines; DevAgent's README names both options and leaves `resources:` and `ready:` out of the notes. Skips where skills/ or devagent/ is absent (a project's layout). Env: CHECKS.
+# lines; DevAgent's README names both options and leaves `resources:` and `ready:` out of the notes. The deployer role, setup.md and the README
+# each say that a staging or production reachable only inside the team's private network needs DevAgent to run on a machine inside it.
+# Skips where skills/ or devagent/ is absent (a project's layout). Env: CHECKS.
 # selftest-reads: the files skills/vid-staging-setup/SKILL.md, skills/vid-deploy/SKILL.md, devagent/agents/deployer.md, devagent/test-manager/setup.md, devagent/README.md — the texts it reads by name
 set -eu
 R=$(cd "$CHECKS/.." && pwd -P); [ -d "$R/devagent" ] && [ -d "$R/skills" ] || { echo 'needs skills/ and devagent/'; exit 77; }
@@ -20,4 +22,5 @@ CB=$(sec "$DE" '## The credential boundary (hard law)'); in_ "$CB" '`infrastruct
 D=$(tr -s '[:space:]' ' ' < "$DPM"); for l in '`infrastructure: provided`' '`resources:' '`ready:' 'set nothing up' 'naming each missing resource'; do in_ "$D" "$l" 'deployer.md'; done
 for k in infrastructure resources ready; do grep -q "^$k: " "$SU" || fail "setup.md does not list $k:"; done
 N=$(tr -s '[:space:]' ' ' < "$RD"); for l in '`infrastructure: provided`' '`resources:`' '`ready:`' '`production-logs:`, `resources:` and `ready:` lines'; do in_ "$N" "$l" "DevAgent's README"; done
+for f in "$DPM" "$SU" "$RD"; do in_ "$(tr -s '[:space:]' ' ' < "$f")" 'needs DevAgent to run on a machine inside' "${f#"$R"/}"; done
 echo 'deploy-options-text: ok'

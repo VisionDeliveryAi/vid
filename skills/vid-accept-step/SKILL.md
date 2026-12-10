@@ -116,7 +116,9 @@ decides nothing: it prints `decide #<n> <commit>` for each ticket owed a decisio
 entry of every decision here (GM-4 E13), in /vid next's step 2 or by the owner's command. A later ticket whose every test is accepted already
 (a follow-up whose rows the step's first ticket had accepted) is listed so too, at main's newest commit unless an ask of the team's
 lists it already, and `accept` records it accepted at that commit of main, posting nothing but the answer to an unanswered ask:
-`accepted #<n> <c12>, every row accepted already`. At a commit of main the ticket's acceptance is
+`accepted #<n> <c12>, every row accepted already`. Only a follow-up or a reached ticket, owed no review of ViD's own and with no piece
+merged under it, is accepted so; any other ticket whose tests were all accepted elsewhere is decided as every ticket is, so ViD's own
+review and its requests hold it until the team has done what they ask. At a commit of main the ticket's acceptance is
 its merge: the step's close reads it there (the vid-step-close skill). Asked on its own pull request, it is decided from the reports at
 that head and answered there, once; nothing is on record until that head is merged on main's own line, and then the next call, or the
 same one when it was merged already, records the acceptance at that merge and posts nothing.

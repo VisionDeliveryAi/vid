@@ -12,10 +12,12 @@
 # seam `credentials: held | probe: owed` no client touches → the inventory
 # court names it OWED, strict-gaps 1, "not complete"; with everything met
 # → "complete, 1 rows at deploy, 1 later", the `completion` event recorded
-# and RUN-STATE's `run:` set to complete. Env: CHECKS.
+# and RUN-STATE's `run:` set to complete. The inventory court's report is
+# read only after the court exits 0, so a court that dies fails the case
+# rather than passing a negative grep. Env: CHECKS.
 set -eu
 ATRE='at=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'   # v0.9.5 3.11: every event line ends ` at=<UTC>`
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d); IO=$(mktemp); trap 'rm -rf "$T" "$IO"' EXIT   # IO: the inventory court's output, read after its exit, outside the toy repository
 cd "$T"
 git init -q
 g() { git -c user.email=vid@selftest -c user.name=vid "$@"; }
@@ -79,10 +81,12 @@ sh checks/metrics.sh completion | grep -qx 'completion unmet=0 strict-gaps=0' ||
 # one owed seam no client touches
 B=$(git rev-parse HEAD)
 state '007' "$(row 005 'owed: paid by /vid deploy gate 2 — the platform worker consumes it'; row 007; echo 'seam | SEAM-001 | mailer | receipts | chosen: D-001 | credentials: held | probe: owed | evidence: owed | quirks: none yet')"
-sh checks/inventory.sh --report | grep -q '^OWED  SEAM-001 (mailer) — probe: owed' || fail 'the inventory court does not name the owed seam'
-sh checks/inventory.sh --report | grep -q 'seam-probes=1)' || fail 'the summary does not count it'
+sh checks/inventory.sh --report > "$IO" 2>&1 || fail 'the inventory court failed on an owed seam'
+grep -q '^OWED  SEAM-001 (mailer) — probe: owed' "$IO" || fail 'the inventory court does not name the owed seam'
+grep -q 'seam-probes=1)' "$IO" || fail 'the summary does not count it'
 sh checks/metrics.sh completion | grep -qx 'completion unmet=0 strict-gaps=1' || fail 'an owed seam is not a strict gap'
 # gated: the same seam under a 0.9.2 block is no debt (0.9.2's reading)
 sed 's/^grammar: 0.9.3$/grammar: 0.9.2/' INVENTORY.md > i && mv i INVENTORY.md
-sh checks/inventory.sh --report | grep -q 'OWED  SEAM-001' && fail 'the owed seam was debt under a 0.9.2 block'
+sh checks/inventory.sh --report > "$IO" 2>&1 || fail 'the inventory court failed under a 0.9.2 block'
+grep -q 'OWED  SEAM-001' "$IO" && fail 'the owed seam was debt under a 0.9.2 block'
 exit 0

@@ -433,7 +433,7 @@ elif [ ! -f ".vid/plans/$R.plan" ] || [ "$(plan_block | sh "$HERE/plan.sh" canon
 H=$(pl hash) || ref 'the spec could not be read at the applied commit'
 # with no row ViD added there is nothing to review, and the review that ratify needs says so
 if [ -z "$RV" ] && [ -z "$(pl rows --added)" ]; then printf 'none\n' > "$W/rv0"; RV=$W/rv0; fi
-if [ -n "$RV" ] && ! grep -qs "^review [0-9]* hash=$H " .vid/plan/review; then pl review --in "$RV" > "$W/rv" 2>&1 || { sed 's/^/    /' "$W/rv" >&2; ref 'the review was refused'; }; fi
+if [ -n "$RV" ] && [ "$(pl reviewed 2>/dev/null)" != yes ]; then pl review --in "$RV" > "$W/rv" 2>&1 || { sed 's/^/    /' "$W/rv" >&2; ref 'the review was refused'; }; fi
 
 prog on 'Checking the plan'
 # 8. the ratification: the list of rows to place written whole, so the check first sees every place flag

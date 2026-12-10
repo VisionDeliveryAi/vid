@@ -75,6 +75,9 @@ die() { echo "dm.sh: $*" >&2; exit 1; }
 CMD=${1:-}; [ $# -eq 0 ] || shift
 HERE=$(cd "$(dirname "$0")" && pwd -P); ROOT=$(dirname "$(dirname "$HERE")"); TAB=$(printf '\t')
 MODEL0=claude-opus-5-5   # the dev side's one model name, for a job note with no model: (R4)
+# NPRIV: the dev setup record's lines the notes never hold, the host's command lines the deployer writes again before each deploy; read
+# by the claim and by the save alike
+NPRIV='^(host-login|deploy|production-logs|resources|ready):'
 W=${DM_WORK:-$PWD}; N=$W/dm-note.txt
 # invid <folder>: the nearest folder at or above it that holds .vid, ViD's records; nothing when none
 invid() { d=$1; while :; do [ ! -e "$d/.vid" ] || { echo "$d"; return 0; }; [ "$d" != / ] || return 0; d=$(dirname "$d"); done; }
@@ -360,7 +363,7 @@ haltq() { trap '' TERM INT; LS=stopped; LW=$1; echo "$(now) the loop stopped: $1
 # that is said once in dm-report.txt; a read that fails is a no for this save alone
 hasmain() { [ ! -f "$W/clones/dm/.git/dm-main" ] || return 0; x=$(git ls-remote "$1" refs/heads/main 2>/dev/null) || return 1
   if [ -n "$x" ]; then : > "$W/clones/dm/.git/dm-main" 2>/dev/null || true; return 0; fi
-  grep -qF ' the code repository has no main yet:' "$W/dm-report.txt" 2>/dev/null || echo "$(now) the code repository has no main yet: nothing is pushed to it, no notes and no stopped report, until it has" >> "$W/dm-report.txt"; return 1; }
+  grep -qF ' the code repository has no main yet:' "$W/dm-report.txt" 2>/dev/null || echo "$(now) the code repository has no main yet: DevAgent's notes and stopped reports wait until it has; the skeleton's ticket pushes main's first commit" >> "$W/dm-report.txt"; return 1; }
 # nbr (PD §3): the notes branch, vid-dev/notes, or vid-dev/notes-<token> for a named start
 nbr() { t=${TK:-$(key token)}; echo "vid-dev/notes${t:+-$t}"; }
 # said <why> (v0.26.10.28.6, R3): a stop said where ViD reads it, open work or none. The stopped report, `stopped-<k>/results.txt` (by: DM, the stop's
@@ -446,7 +449,7 @@ fid() { [ -s "$W/dm-folder-id" ] || { f_i=$(od -An -N8 -tx1 /dev/urandom 2>/dev/
 # CW the reason), unless OV holds the engineer's own words, which the claim records in dm-report.txt; working or waiting under this folder's id
 # goes on; the words start over the copy the first read found alone, never one that claimed since. Otherwise this folder's id is saved to the notes in a commit whose parent is the very head checked, pushed only while that is still
 # the head (never rebuilt on a newer one); a head that moved is read again and judged again. dm-claimed marks a claim made. 2: the notes could
-# not be read or claimed; 3: the code repository has no main, so nothing is pushed and the start goes on as before
+# not be read or claimed; 3: the code repository has no main, so no notes are pushed and the start goes on as before
 claim() { CW=''; c_n=0; c_k=''; NB=$(nbr); c_u=$(gh repo view "$(key repo)" --json url --jq .url 2>/dev/null) || return 2; c_me=$(fid) || return 2; ngit || return 2; c_g() { git --git-dir="$W/.notes.git" "$@"; }
   while :; do c_x=$(git ls-remote "$c_u" refs/heads/main "refs/heads/$NB" 2>/dev/null) || return 2; printf '%s\n' "$c_x" | grep -q '[[:space:]]refs/heads/main$' || return 3
     c_h=''; c_l=''; if printf '%s\n' "$c_x" | grep -q "[[:space:]]refs/heads/$NB\$"; then c_g fetch -q "$c_u" "+refs/heads/$NB:refs/remotes/claim" 2>/dev/null || return 2
@@ -457,7 +460,7 @@ claim() { CW=''; c_n=0; c_k=''; NB=$(nbr); c_u=$(gh repo view "$(key repo)" --js
         if [ -z "$(printf '%s' "${OV:-}" | tr -d '[:space:]')" ] || [ "$c_k" != "$c_i" ]; then CW="$(key name) runs in another work folder: its notes say $c_s there, last saved at $c_w. Stop it there first; once it is stopped, or its machine is gone, start it again here with your own words: dm.sh here (or up) $(sq "$(key repo)") $(sq "$(key name)") \"<your own words>\""; return 1; fi
         c_o="$(now) started over the copy of another work folder (folder $c_i, its notes $c_s, last saved at $c_w), on the engineer's words: $(printf '%s' "$OV" | tr '\t\r\n' '   ')"; fi ;; esac
     c_t=$W/.notes.git/claim-index; rm -f "$c_t"; if [ -n "$c_h" ]; then GIT_INDEX_FILE=$c_t c_g read-tree "$c_h" || return 2; else GIT_INDEX_FILE=$c_t c_g read-tree --empty || return 2; fi
-    if [ -n "$c_h" ] && c_g cat-file -e "$c_h:dev-setup.txt" 2>/dev/null; then c_b=$(c_g show "$c_h:dev-setup.txt" | { grep -vE '^(host-login|deploy|production-logs|resources|ready):' || true; } | c_g hash-object -w --stdin) && GIT_INDEX_FILE=$c_t c_g update-index --add --cacheinfo "100644,$c_b,dev-setup.txt" || return 2; fi
+    if [ -n "$c_h" ] && c_g cat-file -e "$c_h:dev-setup.txt" 2>/dev/null; then c_b=$(c_g show "$c_h:dev-setup.txt" | { grep -vE "$NPRIV" || true; } | c_g hash-object -w --stdin) && GIT_INDEX_FILE=$c_t c_g update-index --add --cacheinfo "100644,$c_b,dev-setup.txt" || return 2; fi
     c_b=$(printf 'state\twaiting\t%s\t-\t%s\n' "$(now)" "$c_me" | c_g hash-object -w --stdin) && GIT_INDEX_FILE=$c_t c_g update-index --add --cacheinfo "100644,$c_b,live.txt" || return 2
     if [ -n "$c_o" ]; then c_b=$({ [ -z "$c_h" ] || c_g show "$c_h:dm-report.txt" 2>/dev/null || true; printf '%s\n' "$c_o"; } | c_g hash-object -w --stdin) && GIT_INDEX_FILE=$c_t c_g update-index --add --cacheinfo "100644,$c_b,dm-report.txt" || return 2; fi
     c_r=$(GIT_INDEX_FILE=$c_t c_g write-tree) && c_c=$(c_g -c user.name='DevAgent DM' -c user.email=dev@devagent.invalid commit-tree "$c_r" ${c_h:+-p "$c_h"} -m 'dev notes — the name claimed' -m 'Role: DM') || { rm -f "$c_t"; return 2; }; rm -f "$c_t"
@@ -482,7 +485,7 @@ nsave() { U=$(git -C "$W/clones/dm" remote get-url origin 2>/dev/null) || return
   while IFS= read -r n_f; do [ -f "$W/$n_f" ] || continue; n_z=$(wc -c < "$W/$n_f" 2> /dev/null | tr -d ' '); n_b=''
     if [ "$n_f" = dm-report.txt ] && [ "${n_z:-0}" -gt 1048575 ]; then n_b=$(tail -c 1048575 "$W/$n_f" | sed 1d | ng hash-object -w --stdin) || n_b=''
     # the dev setup record less the host's command lines the deployer writes again before each deploy; the folder's own file unchanged
-    elif [ "$n_f" = dev-setup.txt ] && [ "${n_z:-0}" -le 1048576 ]; then n_b=$({ grep -vE '^(host-login|deploy|production-logs|resources|ready):' "$W/$n_f" || true; } | ng hash-object -w --stdin) || n_b=''
+    elif [ "$n_f" = dev-setup.txt ] && [ "${n_z:-0}" -le 1048576 ]; then n_b=$({ grep -vE "$NPRIV" "$W/$n_f" || true; } | ng hash-object -w --stdin) || n_b=''
     elif [ "${n_z:-0}" -gt 1048576 ]; then n_lo="${n_lo:+$n_lo, }$n_f"; continue; else n_b=$(ng hash-object -w -- "$W/$n_f") || n_b=''; fi
     [ -n "$n_b" ] && ng update-index --add --cacheinfo "100644,$n_b,$n_f" || { rm -f "$NG/save-list"; ntell "$n_f could not be put in the notes"; return 0; }; done < "$NG/save-list"
   n_t=$(ng write-tree) || n_t=''; rm -f "$NG/save-list"; [ -n "$n_t" ] || { ntell 'the notes tree could not be written'; return 0; }; n_r=''

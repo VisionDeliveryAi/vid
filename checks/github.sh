@@ -1208,7 +1208,7 @@ $1"; shift ;; esac; done
     LL=$(gn git ls-remote "$SU" refs/heads/vid-state/lock 2>/dev/null) || gref 'the lock could not be read'; LO=$(printf '%s' "$LL" | cut -f1); LS=''
     if [ -n "$LO" ]; then git init -q "$W/hl"; gn git -C "$W/hl" fetch -q "$SU" refs/heads/vid-state/lock && LS=$(git -C "$W/hl" show FETCH_HEAD:lock | sed -n 's/^session: //p') || gref 'the lock could not be read'; fi
     HM=${CLAUDE_CODE_SESSION_ID:-$(cat .vid/lock-session 2>/dev/null)}; FR=''; HS=''
-    hfail() { [ -z "$FR" ] || sh "$0" lock-free > /dev/null 2>&1 || echo "ViD github: the lock this call took could not be freed" >&2; gref "$1"; }
+    hfail() { [ -z "$FR" ] || sh "$0" lock-free > "$W/lf" 2>&1 || echo "ViD github: the lock this call took could not be freed: $(tail -n 1 "$W/lf")" >&2; gref "$1"; }
     BR=''; if [ -n "$LO" ] && [ -n "$HM" ] && [ "$LS" = "$HM" ]; then sh "$0" lock-renew > "$W/hk" 2>&1 || { sed 's/^/    /' "$W/hk" >&2; gref "the run's lock could not be renewed — nothing written"; }; BR=1
     else HS=${CLAUDE_CODE_SESSION_ID:-hand-$$-$(date +%s)}; sh "$0" lock-take "$HS" > "$W/hk" 2>&1 || { sed 's/^/    /' "$W/hk" >&2; gref "the run's lock is another live session's — nothing written"; }
       # freed at the end only when this take found no holder, or a cold one: a lock this session already held (taken since the read) stays
@@ -1269,7 +1269,7 @@ $1"; shift ;; esac; done
     [ "$K" = publish ] || [ "$rc" != 4 ] || { sed 's/^/    /' "$W/ho" >&2; hfail 'the ticket could not be written — nothing posted'; }
     # GM-4 K1: a publish the admission held records nothing: its lines printed, the lock this call took freed, exit 3. One admitted whose
     # write was refused (tw-publish's 4) posted nothing, but its admission is recorded: saved below, then refused
-    if [ "$rc" = 3 ]; then cat "$W/ho"; [ -z "$FR" ] || sh "$0" lock-free > /dev/null 2>&1 || echo "ViD github: the lock this call took could not be freed" >&2; exit 3; fi
+    if [ "$rc" = 3 ]; then cat "$W/ho"; [ -z "$FR" ] || sh "$0" lock-free > "$W/lf" 2>&1 || echo "ViD github: the lock this call took could not be freed: $(tail -n 1 "$W/lf")" >&2; exit 3; fi
     AD=''; [ "$rc" != 4 ] || AD=1
     # 0.26.10.29.2 (R12): saved only when the act wrote to the log, and only from a folder at the saved head. An act that
     # failed with nothing in the log may still have changed the issue, and the message says so; FP-P2 REC-1: the save itself refuses
@@ -1283,7 +1283,7 @@ $1"; shift ;; esac; done
     [ -z "$AD" ] || { sed 's/^/    /' "$W/ho" >&2; hfail "step $SJ is admitted and saved, but its ticket could not be written (the lines above) — nothing posted"; }
     [ -z "$APART" ] || { sed 's/^/    /' "$W/ho" >&2; hfail "amended and saved:$AOK; not amended:$ANO (the lines above say why)"; }   # BL-B1 R6
     [ "$rc" = 0 ] || { sed 's/^/    /' "$W/ho" >&2; hfail 'the act failed part way (the lines above say where); what it recorded is saved'; }; cat "$W/ho"
-    if [ -n "$FR" ]; then sh "$0" lock-free > /dev/null 2>&1 || gref 'posted and saved, but the lock this call took could not be freed'; echo 'ViD github: the records saved; the lock freed'
+    if [ -n "$FR" ]; then sh "$0" lock-free > "$W/lf" 2>&1 || gref "posted and saved, but the lock this call took could not be freed: $(tail -n 1 "$W/lf")"; echo 'ViD github: the records saved; the lock freed'
     else echo "ViD github: the records saved; the run's lock kept"; fi; exit 0 ;;
 
   state-setup)   # GM-1 S2 (M15): ViD's own private state repository, state-repo:, made private when missing, or checked private; never repo: or spec-repo: (FB-3 B2: xlocal, the old spec repository may be it)

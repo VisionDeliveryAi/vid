@@ -5,7 +5,8 @@
 # hosted production's instance files. Its save pushes the record without its `host-login:`, `deploy:`, `production-logs:`, `resources:` and
 # `ready:` lines and with every other line, `infrastructure: provided` among them, in order; the instance
 # files all; and the folder's own record unchanged. A lost folder's restore brings the record back as the notes hold it: still hosted, its
-# addresses and its sign-in lines those of before. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
+# addresses and its sign-in lines those of before. A named DevAgent's claim leaves the same lines out: notes pushed by hand holding them,
+# the claim its next save makes once main exists holds every other line, in order. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
 # selftest-reads: the files devagent/dev-manager/dm.sh — the script it runs by name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
@@ -56,4 +57,18 @@ W2=$T/w2; mkdir -p "$W2"; note "$W2" 2; RC=0; sh "$DM" here "$T/note.2" > "$T/ou
 cmp -s "$W2/dev-setup.txt" "$T/kept" || fail "the lost folder's record is not the one the notes hold: $(diff "$T/kept" "$W2/dev-setup.txt" 2>&1 | head -n 5)"
 [ "$(cat "$W2/production/hosted" 2>/dev/null)" = p1-1 ] && [ "$(cat "$W2/production/p1-1/addr" 2>/dev/null)" = https://toy.example.invalid ] && grep -qx 'host: hostco' "$W2/dev-setup.txt" || fail 'the lost folder came back unhosted'
 [ "$(grep -E '^(signin|production-signin|staging-address|production-address):' "$W2/dev-setup.txt")" = "$(grep -E '^(signin|production-signin|staging-address|production-address):' "$T/whole")" ] || fail "the lost folder's sign-in or address lines are not those of before"
+# a named DevAgent's claim: started while the code repository has no main, then main made and notes pushed by hand holding a `ready:` and
+# a `host-login:` line; its next save claims the name, and the claim's commit holds neither line
+git init -q --bare "$T/c2.git"; git -C "$T/c2.git" symbolic-ref HEAD refs/heads/main; echo "$T/c2.git" > "$T/gh/remote"
+printf 'vid: registry\nlabels-prefix: \ndevagent-form: 1\ndevagent: toy-n | token: toy-n | engineer: ann | time-limit: 86400 | agent-time-limit: 10800 | agent-turn-limit: 500\n' > "$T/reg"
+gh issue create -R owner/code --title 'ViD: the DevAgent registry' --body-file "$T/reg" --label registry > /dev/null
+W3=$T/w3; mkdir -p "$W3"; RC=0; (cd "$W3" && sh "$DM" here owner/code toy-n) > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "a named here before main ($RC)"
+git -C "$T/s" push -q "$T/c2.git" HEAD:refs/heads/main
+git init -q "$T/h"; cp "$T/whole" "$T/h/dev-setup.txt"; git -C "$T/h" add dev-setup.txt; git -C "$T/h" -c user.email=a@b -c user.name=a commit -qm 'notes by hand'; git -C "$T/h" push -q "$T/c2.git" HEAD:refs/heads/vid-dev/notes-toy-n
+[ ! -f "$W3/dm-claimed" ] || fail 'the name was claimed before main'
+RC=0; (cd "$W3" && DM_WORK=$W3 sh "$DM" next) > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "the named next ($RC)"
+CC=$(git -C "$T/c2.git" log --format=%H --grep='the name claimed' refs/heads/vid-dev/notes-toy-n | head -n 1); [ -n "$CC" ] || fail 'the named next made no claim'
+git -C "$T/c2.git" show "$CC:dev-setup.txt" > "$T/claimed" 2>/dev/null || fail "the claim's commit dropped the record"
+! grep -Eq '^(host-login|ready):' "$T/claimed" || fail "the claim's commit holds a command line written again before each deploy: $(grep -E '^(host-login|ready):' "$T/claimed")"
+cmp -s "$T/claimed" "$T/kept" || fail "the claim's record is not every other line, in order: $(diff "$T/kept" "$T/claimed" | head -n 5)"
 echo 'devagent-notes-private: ok'

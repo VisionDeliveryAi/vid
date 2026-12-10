@@ -274,8 +274,8 @@
 # v0.9.7.0.9 (3.2, R2): a capped run set a floor on its rows' estimates —
 #   removed by v0.26.10.4 (R5): a run stopped on silence says nothing about
 #   its rows' duration. A capped run still keeps no receipt.
-# v0.9.7.0.9 (3.3, R3): a selection word holding whitespace or a quote is
-#   refused at once — by `request` before a ticket, by the direct run
+# v0.9.7.0.9 (3.3, R3): a selection word holding whitespace, a quote or a
+#   shell character (| & ; < > ( ) $ or the backquote) is refused at once — by `request` before a ticket, by the direct run
 #   before any stack — naming the word: the harness command can't carry it.
 #   `serve` passes the ticket's selection as its words, one per argument,
 #   so the joined string and its hash are unchanged.
@@ -409,8 +409,9 @@ TX=$(printf '\t')
 rq_die() { echo "ViD test: refused — $*" >&2; exit 2; }
 rq_usage() { echo 'ViD test: usage — sh checks/test.sh request --type prove-red|iterate|close|checkpoint|full|deployed|staging --role <role> [--try <id>] [--purpose proof] --why "<one line>" [--rows <ROW-id,…> | --rows-file <path>] [--steps <id,…>] [--expect <seconds>] [--stage <N>] [-- <selection> [--deployed-selection <selection>]] | request --type close --role orchestrator --steps <id,…> --batch --phase1 <file> --phase2 <file> --why "<one line>" | wait <ticket> | cancel --try <id>|--ticket <id> [--by <who>] | analyst-due' >&2; exit 2; }
 rq_kv() { sed -n "s/^$1=//p" "$2" 2>/dev/null | head -n 1; }
-# v0.9.7.0.9 (3.3, R3): a selection word holding whitespace or a quote, which the harness command can't carry — refused at once
-selword() { case "$1" in *[[:space:]]*|*\'*|*\"*) echo "ViD test: refused — the selection word '$1' holds a space or a quote, which the harness command can't carry; select by test ids, without spaces" >&2; exit 2 ;; esac; }
+# v0.9.7.0.9 (3.3, R3): a selection word holding whitespace or a quote, which the harness command can't carry — refused at once;
+# so is one holding a shell character (| & ; < > ( ) $ or the backquote): the harness command's shell parses the selection
+selword() { case "$1" in *[[:space:]]*|*\'*|*\"*|*[\|\&\;\<\>\(\)\$\`]*) echo "ViD test: refused — the selection word '$1' holds a space, a quote or a shell character, which the harness command can't carry; select by test ids, without spaces" >&2; exit 2 ;; esac; }
 rq_put() { printf '%s\n' "$2" > "$1.tmp.$$" && mv "$1.tmp.$$" "$1"; }   # one value, replaced whole
 # pid_alive <pid>: the process exists — v0.9.7.1 (found in rehearsal R-6): a run started inside an agent's sandbox can't
 # signal other processes (kill -0 says "Operation not permitted"); only "No such process" means gone
@@ -2153,14 +2154,16 @@ svc_start() { [ "$GATED" = yes ] && [ -n "$TD" ] && [ -n "$DOCKER" ] || return 0
 svc_stop() { [ -n "$SWPID" ] || return 0; kill "$SWPID" 2>/dev/null || true; wait "$SWPID" 2>/dev/null || true; SWPID=''; }
 # svc_states <pass>: the ticket's services.<pass>.txt — name, state, exit, memory kill, health, restarts, started-at,
 # kept-healthy-at (v0.9.8 R17, was ready-at: the first passing check Docker still kept in its rolling health log when
-# ViD read it — not when the service became ready; else -), finished-at
+# ViD read it — not when the service became ready; else -), finished-at. Written beside it and moved into place, so a
+# reader that sees the file sees it whole
 svc_states() {
   [ -n "$TD" ] && [ -n "$DOCKER" ] || return 0
   _sf='{{.Name}}|{{.State.Status}}|{{.State.ExitCode}}|{{.State.OOMKilled}}|{{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}|{{.RestartCount}}|{{.State.StartedAt}}|{{.State.FinishedAt}}|{{if .State.Health}}{{range .State.Health.Log}}{{if eq .ExitCode 0}}{{json .End}} {{end}}{{end}}{{end}}'
   { echo '# name state exit memory-kill health restarts started-at kept-healthy-at finished-at'
     svc_inspect "$_sf" | awk -F'|' 'NF >= 8 { n = $1; sub(/^\//, "", n); r = $9; sub(/^ +/, "", r); sub(/ .*/, "", r); gsub(/"/, "", r); if (r == "") r = "-"; f = $8; if (f ~ /^0001-/) f = "-"
       print n " state=" $2 " exit=" $3 " memory-kill=" ($4 == "true" ? "yes" : "no") " health=" $5 " restarts=" $6 " started-at=" $7 " kept-healthy-at=" r " finished-at=" f }'
-  } > "$TD/services.$1.txt" 2>/dev/null || true
+  } > "$TD/services.$1.txt.tmp.$$" 2>/dev/null || true
+  mv -f "$TD/services.$1.txt.tmp.$$" "$TD/services.$1.txt" 2>/dev/null || rm -f "$TD/services.$1.txt.tmp.$$" 2>/dev/null || true
 }
 # tl_save <pass> [--profile deployed]: the ticket's timeline.<pass>.log — the stack's own lines with their times, the
 # last 20000 and at most 20 MB, best-effort, at most 60 s; after the pass's result, before its down

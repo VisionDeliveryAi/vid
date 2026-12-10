@@ -1,7 +1,8 @@
 #!/bin/sh
 # Purpose: ViD court — every new staged file must land under a path prefix from
 # the ```vid-placement block in CLAUDE.md (a line may be an exact filename).
-# Root doc/config files, checks/, tests/ are always allowed. Fails closed.
+# Root doc/config files (a root `<tool>.config.<ext>` too, whatever it is written in; under a folder the map rules),
+# checks/, tests/ are always allowed. Fails closed.
 # 0.26.10.29.3 (R8, F33): so is .claude/settings.json, the one file under .claude/ init writes, on the owner's yes.
 # FB-1 A1: in ticket mode (RUN-STATE's mode: tickets, inventory.sh's test) it passes before the CLAUDE.md test: ViD's
 # repository holds no app source there, so there is nothing to place.
@@ -26,7 +27,7 @@ for f in $(git diff --cached --name-only --diff-filter=A); do
     */*) ;;
     *)
       case "$f" in
-        *.md|*.yml|*.yaml|*.toml|*.json|*.lock|*.txt|.*|LICENSE*|Makefile*|Dockerfile*) continue ;;
+        *.md|*.yml|*.yaml|*.toml|*.json|*.lock|*.txt|*.config.*|.*|LICENSE*|Makefile*|Dockerfile*) continue ;;
       esac
       ;;
   esac

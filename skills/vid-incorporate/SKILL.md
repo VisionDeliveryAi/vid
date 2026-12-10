@@ -106,6 +106,11 @@ decisions, PRD) and its counts; the rows' lines (their changes and their `left:`
   the source, `(/vid incorporate)`, the answers block with the owner's answer, the items in the PRD's grammar, the
   wording lens, the whole-set review in delta mode and its findings record, and the placement in STAGES.md a new
   pilot feature needs. Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes. A record that changes no promise appends nothing to the PRD.
+- **The promise-against-mechanism lens.** Only in a project whose INVENTORY.md, as the incorporation leaves it, holds a
+  seam row carrying `shared:` (with none, no lens runs): every incorporation, a mechanism-only one included, runs the
+  final review's lens alone (vid-create-prd, "Reviews converge"), where §5 says for its mode. Its record is a
+  `### <date> — promise against mechanism, run <k>` heading under PRD.md's `## Findings`, with its `PRD.md` change line
+  on the map, as append mode's own records (§4).
 - **A pin added or moved** (a `consumes:` line of the `vid-ecosystem` block, EC-2.3, EC-10.1) is an architecture change,
   the owner's: ARCHITECTURE.md and DECISIONS.md change in the same landing. The decision line's `applies-to:` names the
   rows and requirements the pin bears on; its text names the `via` seams (a seam id is no label). Each seam row the
@@ -178,7 +183,10 @@ Outside a develop run, in /vid:vid-add's order, so no law file is left dirty und
    record `sh checks/event.sh "stage name=incorporate state=end session=$CLAUDE_CODE_SESSION_ID"`, so the plan's guard
    holds nothing open, and stop.
 3. Then §4 over the landed decision lines: ratified, the rows' lines join the map, `check` with `--base`, and the rows
-   committed as append mode makes them, red and stamped.
+   committed as append mode makes them, red and stamped. Then, only in a project whose INVENTORY.md, as the rows leave it,
+   holds a seam row carrying `shared:` (with none, step 4 follows), the promise-against-mechanism lens (§3), after the
+   door's rows are committed and before any implementation change and the hand-over: its record's line joins the map,
+   `check` with `--base`, and the record is a PRD.md commit of its own, its repairs further commits of the incorporation.
 4. The hand-over: record `sh checks/event.sh "stage name=incorporate state=end session=$CLAUDE_CODE_SESSION_ID"`,
    tell the owner the rows' counts in one line, then invoke the vid-develop skill (the Skill tool) and go on from its
    "Before any work". Inside develop the rows join the plan through `sh checks/plan.sh change add "<why>" --trigger
@@ -192,7 +200,10 @@ Outside a develop run, in /vid:vid-add's order, so no law file is left dirty und
 A draft through the door, the vid-fix skill's ticket-mode branch: no stage event, nothing committed. In the working tree: the spec
 text, the rows ratified (§4), the map whole, `check`, the plan block as it will stand in a file (the step each new row
 goes in, or a new step). Then the whole-set review in delta mode by a fresh agent, its output (`none`, or
-`finding <id>[, <id>…] | <why>` lines) in a file.
+`finding <id>[, <id>…] | <why>` lines) in a file. Then, only in a project whose INVENTORY.md, as the tree leaves it,
+holds a seam row carrying `shared:` (with none, no lens runs), the promise-against-mechanism lens (§3) on the whole
+change in the tree, a mechanism-only incorporation included: its record in PRD.md, its line on the map, and its last
+round's rows joining the same file as `final:` lines after the whole-set review's, as the door's step 3 says.
 
 The work is kept as it goes, so a session that ends leaves it for the next: once the rows are ratified, once the map is
 shown, and once the review's file is written,

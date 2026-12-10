@@ -24,12 +24,14 @@ ac_project "$T/p" || fail 'the toy could not be made'; ac_plan || fail 'the plan
 wsum() { find .vid/decide .vid/tw .vid/metrics-events -type f ! -path '*/tmp.*' -exec cksum {} + | sort | cksum; }
 # issue <n> <step> <row>…: a published ticket's writing and its log line
 issue() { _n=$1; _s=$2; shift 2; { mn_ticket "$_n" "$_s" step "$@"; printf '\n## Engines\n\n- primary: alpha\n'; } > ".vid/tw/out/issue-$_n.md"; printf 'published %s kind=step step=%s rows=%s at=2026-11-18T10:00:00Z\n' "$_n" "$_s" "$(echo "$@" | tr ' ' ,)" >> .vid/tw/log; }
+# fw <n> <earlier>: the ticket's `- follows: #<earlier>` line, after its header's rows, as a follow-up's writing carries it
+fw() { awk -v f="$2" '{ print } /^- rows: / { print "- follows: #" f }' ".vid/tw/out/issue-$1.md" > "$T/fw" && cat "$T/fw" > ".vid/tw/out/issue-$1.md"; }
 # the first ticket of S02 holds ROW-001, ROW-012 and DIF-002 (staging-owed)
 { mn_ticket "$AC_N" S02 step ROW-001 ROW-012 DIF-002; printf '\n## Engines\n\n- primary: alpha\n'; } > ".vid/tw/out/issue-$AC_N.md"
 sed "s/^published $AC_N kind=step step=S02 rows=ROW-001,ROW-012 /published $AC_N kind=step step=S02 rows=ROW-001,ROW-012,DIF-002 /" .vid/tw/log > "$T/lg" && cat "$T/lg" > .vid/tw/log
 printf 'engines alpha | stand-in: owner at 2026-11-18T09:00:00Z, words "alpha"\n' >> .vid/tw/handed
 # its follow-up, published after it; controls: one with a row not yet accepted, one with a row newly owed, one withdrawn
-F=$(gh_issue 'Follow-up S02'); issue "$F" S02 ROW-001 DIF-002
+F=$(gh_issue 'Follow-up S02'); issue "$F" S02 ROW-001 DIF-002; fw "$F" "$AC_N"
 C1=$(gh_issue 'Step S03'); issue "$C1" S03 ROW-012 ROW-006
 C2=$(gh_issue 'Step S03 again'); issue "$C2" S03 ROW-001 SEAM-001
 C4=$(gh_issue 'Step S03 accepted'); issue "$C4" S03 ROW-001; mkdir -p .vid/decide; printf 'step-%s %s abcdef123456 at=2026-11-19T09:00:00Z\n' "$C4" "$C4" >> .vid/decide/accepted-at
@@ -69,7 +71,7 @@ grep -q "^step-$F $F $c12 at=" $D/accepted-at && grep -qx "$(printf 'step-%s-%s\
 [ "$(grep -c "^accepted-already ticket=$F commit=$c12 at=" .vid/metrics-events)" = 1 ] || fail 'the accepted-already event is not there, once'
 ! grep -q "^accepted-outside ticket=$F " .vid/metrics-events || fail 'an accepted-outside event was written for the follow-up'
 # a second follow-up the team asks about: listed once, by its ask, and the ask answered at its acceptance
-F3=$(gh_issue 'Follow-up S02 asked'); issue "$F3" S02 ROW-001 DIF-002; printf 'vid: decide %s\nby: MR\n' "$AC_C" > "$T/ask"; gh issue comment "$F3" -R owner/code --body-file "$T/ask" > /dev/null
+F3=$(gh_issue 'Follow-up S02 asked'); issue "$F3" S02 ROW-001 DIF-002; fw "$F3" "$AC_N"; printf 'vid: decide %s\nby: MR\n' "$AC_C" > "$T/ask"; gh issue comment "$F3" -R owner/code --body-file "$T/ask" > /dev/null
 f3c() { ls "$FAKEGH/issues/$F3/comments" 2>/dev/null | grep -c . || true; }; k0=$(f3c)
 ac_round step; [ "$(grep -c "^decide #$F3 " "$T/out")" = 1 ] && grep -qx "decide #$F3 $AC_C" "$T/out" || fail 'the asked follow-up is not listed once, by its ask'
 ac_round accept "$F3" "$AC_C"; grep -qx "accepted #$F3 $c12, every row accepted already" "$T/out" && [ "$(f3c)" = $((k0 + 1)) ] || fail "the asked follow-up's acceptance did not answer its ask, once"
@@ -81,7 +83,7 @@ sh "$CHECKS/close.sh" owed > "$T/out" 2>&1; grep -qx 'close S02' "$T/out" || fai
 # GitHub auto: a ticket whose every row is accepted already is not listed
 F2=$(gh_issue 'Follow-up S02 again'); issue "$F2" S02 ROW-001 DIF-002
 # the sort's other verdicts: owed already alone is accepted already; a known limit alone is not
-printf 'row ROW-015 known-limit | stand-in: decision\n' >> .vid/tw/handed; C6=$(gh_issue 'Step S03 owed'); issue "$C6" S03 DIF-002; C7=$(gh_issue 'Step S03 limit'); issue "$C7" S03 ROW-015
+printf 'row ROW-015 known-limit | stand-in: decision\n' >> .vid/tw/handed; C6=$(gh_issue 'Step S03 owed'); issue "$C6" S03 DIF-002; fw "$C6" "$C1"; C7=$(gh_issue 'Step S03 limit'); issue "$C7" S03 ROW-015
 sh "$CHECKS/decide.sh" outside --ticket "$C6" --already --test > "$T/out" 2>&1 || fail 'a ticket whose one row is owed already is not accepted already'
 r=0; sh "$CHECKS/decide.sh" outside --ticket "$C7" --already --test > "$T/out" 2>&1 || r=$?; [ "$r" = 1 ] || fail "a ticket whose one row is a known limit: exit $r"
 printf 'setup-answered key=github-mode value="auto" words="back to auto" at=2026-11-20T09:00:00Z\n' >> .vid/plan/setup

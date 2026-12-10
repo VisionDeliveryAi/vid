@@ -247,7 +247,8 @@ Fill every template; no placeholder survives. Specifics that matter:
   checks/coverage.sh counts them; resolving one rewrites its line
   `RESOLVED: (OQ-n) A-NNN — …` in the same commit as the answer and the
   amendment). Init adds nothing to the base and
-  edits nothing above `## Appends`; a product decision init makes later
+  edits nothing above `## Appends` but through its consolidation (call
+  point 1); a product decision init makes later
   (a design read-back, a lifecycle ruling at ratification 3) lands as a
   typed row append in the fix/add grammar. Write the rulings as an edits file and apply it with `sh "${CLAUDE_PLUGIN_ROOT}/checks/prd-apply.sh" PRD.md <file>`; never edit the machine blocks by hand or with a script of your own.
 - **BASELINE.md** — stack table where FORBIDDEN alternatives are NAMED (the
@@ -512,7 +513,8 @@ template message:
 
     VID_ROLE=fix git commit -m "..."
 
-It installs `checks/`, so the hook's exemption (it skips the standalone
+The spec commit's message gives no counts: the hand-back gives them, from the scripts.
+The spec commit installs `checks/`, so the hook's exemption (it skips the standalone
 rule while HEAD carries no `checks/`) applies to it exactly as it applied to
 the initial commit, and to no later commit; the presence-gated courts,
 prd.sh included, run on it. No red gate and no proved-red stamp here: no

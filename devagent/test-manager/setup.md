@@ -119,9 +119,13 @@ deploy: <command>                          deploys the checkout it runs in to TA
 host-down: <command>                       (FB-2 A4) optional: stops the hosted staging (TARGET=staging, BASE_URL its address), deleting no data;
                                            a take-down okay runs it, and with none a hosted staging is not taken down
 production-logs: <words>                   where production's logs are read on the host
-ready: <command>                           optional, with host: alone: exits 0 once the hosted instance is up, for an address that answers
-                                           only inside the team's network; deploy.sh runs it once in the instance's checkout, bounded by
-                                           ready-seconds:, in place of its web check, and on a rollback's or restore's wait
+ready: <command>                           optional, with host: alone: the host's own readiness wait, used from inside the team's private
+                                           network: exits 0 once the hosted instance is up; deploy.sh runs it once in the instance's checkout,
+                                           bounded by ready-seconds:, in place of its web check, and on a rollback's or restore's wait. A
+                                           staging or production reachable only inside that network needs DevAgent to run on a machine inside
+                                           it, and the walk needs the machine ViD runs on to reach it (for example through the network's VPN):
+                                           a hosted address that gives the deployer's machine no answer is a stop on the okay, its question
+                                           naming the address, as a missing resource is, never a ready: line
 infrastructure: provided                   optional, with host: alone: the team's own infrastructure code owns the base of staging and
                                            production, and a deploy only releases onto it; deploy.sh refuses any other value
 resources: <command>                       needed with infrastructure: provided: exits 0 while every resource the team's infrastructure

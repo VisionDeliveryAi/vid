@@ -71,9 +71,11 @@
 #   stage-of <id>  prints the id's stage, or `later`; exit 2 for an unknown id.
 #   current        the current stage: RUN-STATE's `stage:` (when absent the lowest stage: 0 with STAGE-0, else 1).
 #   counts         amendment 1 (R1a): per stage `stage <k> requirements=<REQ ids> rows=<obligations> journeys=<n> | <name>`
-#                  — the same numbers as `scope --upto k [--reqs]` minus `--upto k-1`; journeys= (0.26.10.29.4, phase 4
-#                  R3) the stage's ROW rows of kind journey — then `row-lines=<n>`, the block's row: lines (rows placed
-#                  by hand). The ladder's counts, run in each rung's scratch copy.
+#                  — rows= as `scope --upto k` minus `--upto k-1`, requirements= the REQ ids alone of `--reqs`'s
+#                  difference (its INV ids are not counted); journeys= (0.26.10.29.4, phase 4 R3) the stage's ROW rows
+#                  of kind journey — then `row-lines=<n>`, the block's row: lines (rows placed by hand). The ladder's
+#                  counts, run in each rung's scratch copy. A cut the court refuses gives no figures: exit 1,
+#                  `counts: refused — the stage cut does not hold: <its first refusal>` on stderr, as `debt`.
 #   deploy [--target staging|production] [--platform none|present] [--tree <dir>]   R11–R15, deploy's
 #                  reading; v0.26.10.7 (R2, R11): two targets (see `deploy` below).
 #   candidate --target staging|production   v0.26.10.7 (R2): the candidate alone, one line for the readers
@@ -233,12 +235,15 @@ resolve() {
       if ((0 in SD) && !R0) err("STAGE-0 holds no row: no row: line places a row in it (row: ROW-x -> STAGE-0)")
       for (i = 1; i <= nr; i++) { id = RO[i]; c = RC[id]
         if (c == "ROW") {
-          m = split(RI[id], a, " "); any = 0; lat = 0; S = ""; mx = 0; split("", seen)
+          m = split(RI[id], a, " "); any = 0; lat = 0; S = ""; mx = 0; mn = ""; split("", seen)
           for (k = 1; k <= m; k++) { if (a[k] == "") continue; any++; s = ST[a[k]]
             if (s == "later") { lat++; continue } if (s == "-") continue
-            if (!(s in seen)) { seen[s] = 1; S = S (S == "" ? "" : ",") s } if (s + 0 > mx) mx = s + 0 }
+            seen[s] = 1; if (s + 0 > mx) mx = s + 0; if (s != "" && (mn == "" || s + 0 < mn)) mn = s + 0 }
+          for (q = 0; q <= mx; q++) if ((q "") in seen) S = S (S == "" ? "" : ",") q   # the stages in numeric order, whatever order the row names its items in
           if (id in RL) { if (any && lat == any) { nl = 0; for (k = 1; k <= m; k++) if (a[k] in NL) nl = 1   # phase 4 R5: kept at the commit making them later
-              if (!nl) err("row: " id " is placed, but every item it derives from is phase: later"); OS[id] = "later" } else OS[id] = RL[id] }
+              if (!nl) err("row: " id " is placed, but every item it derives from is phase: later"); OS[id] = "later" }
+            else { OS[id] = RL[id]   # stage 0 exempt: the skeleton is fed by row: lines alone
+              if (RL[id] + 0 > 0 && mn != "" && RL[id] + 0 < mn) err("row: " id " -> STAGE-" RL[id] " places it before every item it derives from (the earliest: STAGE-" mn ")") } }
           else if (any && lat == any) OS[id] = "later"
           else if (S == "") OS[id] = 1
           # BL-B2 R2: the refusal names the line to add, at the later of mx and the stage that builds the screen of the row (R8), so it passes R8
@@ -352,6 +357,8 @@ case "$CMD" in
   current) current; exit 0 ;;
   counts)
     load work; resolve
+    # a cut the court refuses has no figures: refused as `debt` is, the first refusal said
+    if grep -q "^err " "$T/table"; then echo "counts: refused — the stage cut does not hold: $(sed -n "s/^err //p" "$T/table" | sed -n 1p)" >&2; exit 1; fi
     # the block is read in BEGIN: an empty block (no STAGES.md — the single-stage rung) must not swallow the table
     awk -v sf="$T/stages" 'BEGIN { while ((getline l < sf) > 0) { if (l ~ /^[ \t]*STAGE-[0-9]+[ \t]*\|/) { n = split(l, f, "|"); id = f[1]; gsub(/^[ \t]+|[ \t]+$/, "", id); sub(/^STAGE-/, "", id); nm = f[2]; gsub(/^[ \t]+|[ \t]+$/, "", nm); NM[id + 0] = nm } if (l ~ /^[ \t]*row:/) rl++ } }
       $1 == "nstages" { K = $2 + 0 } $1 == "item" && $2 ~ /^REQ-/ && $3 ~ /^[0-9]+$/ { R[$3 + 0]++ } $1 == "obl" && $3 ~ /^[0-9]+$/ { O[$3 + 0]++; if ($4 == "ROW" && $6 == "journey") J[$3 + 0]++ }

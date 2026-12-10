@@ -26,7 +26,11 @@ ticket`, with any checklist line in GRADING-CHECKLIST.md, and the plan
 block as it will stand in a file: the step each new row goes in, or a new
 step with its name, modules, lane, builds-on and `needs` line. Keep §4's
 count: first the whole-set review in delta mode by a fresh agent, its
-output (`none`, or `finding <id>[, <id>…] | <why>` lines) in a file; then `sh
+output (`none`, or `finding <id>[, <id>…] | <why>` lines) in a file; then,
+only in a project whose INVENTORY.md, as the add leaves it, holds a seam
+row carrying `shared:` (with none, no lens runs), the promise-against-mechanism
+lens alone, its record under PRD.md's `## Findings` and its last round's
+rows joining that file as `final:` lines, as the door's step 3 says; then `sh
 checks/land.sh draft --review <that file> --why "/vid add: <the add, in a line>"
 --plan <the block file>` prints it (refused, it names the check and keeps
 the tree: v0.26.10.26.7, R4, R5); the door's ask and landing take it from
@@ -209,7 +213,13 @@ committed unchanged with its `Tests-by:` trailer — and stamped
 `proved-red` at the parent sha where each was observed red, in the
 numbered rhythm (test, then row, then code); a row the passes cannot
 write is deferred only by the closed vocabulary (`owed: <class> —
-<detail>`), and the par line over the delta must hold. Develop then burns them down like any other rows. Rows the feature
+<detail>`), and the par line over the delta must hold. Then, only in a
+project whose INVENTORY.md, as the rows leave it, holds a seam row carrying
+`shared:` (with none, no lens runs), the promise-against-mechanism lens
+alone (vid-create-prd, "Reviews converge"), after the door's rows are
+committed (their tests red first) and before any implementation change, so
+a `shared:` the rows add is read: its record a PRD.md commit of its own
+under `## Findings`, its repairs further commits of the add. Develop then burns them down like any other rows. Rows the feature
 needs that this sitting did not derive are develop's per-route additions,
 as always — never silent, never a substitute for the sitting.
 

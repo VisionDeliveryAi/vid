@@ -241,7 +241,7 @@ is visible to the vacuity extractor.
 
 ## Provider seam rows (v0.8 — read by checks/seams.sh)
 
-    seam | SEAM-NNN | service | purpose | chosen: D-NNN | credentials: <held|not-yet|never> | probe: <owed | probed(YYYY-MM-DD) | unreachable-risk(reason)> | evidence: <contract-test path + captured-response path, or owed> | quirks: <one per ";", or "none yet"> [| module: <module id>] [| place: dev] [| peer: <member>|outside]
+    seam | SEAM-NNN | service | purpose | chosen: D-NNN | credentials: <held|not-yet|never> | probe: <owed | probed(YYYY-MM-DD) | unreachable-risk(reason)> | evidence: <contract-test path + captured-response path, or owed> | quirks: <one per ";", or "none yet"> [| module: <module id>] [| place: dev] [| peer: <member>|outside] [| shared: <the other systems that also write it>]
 
 - One row per EXTERNAL service the product depends on — payments, mail,
   feeds, search, auth, storage: anything on the other side of the network
@@ -283,6 +283,15 @@ is visible to the vacuity extractor.
   hub read (`checks/ecosystem.sh read`) raises an `eco-seam` line for a row
   without it, a peer that is neither a member nor `outside`, a member seam
   no pin names, and a pin's seam whose peer is not its provider.
+- Optional `| shared: <the other systems that also write it>`, after
+  `peer:`, says the service is a data store that other live systems also
+  write, and names them in product words. It is proposed from the record
+  and ratified with the row (vid-test-inventory §4.2). The final review's
+  lens on promise against mechanism (vid-create-prd) and the genus lens's
+  shared-store shapes (vid-test-inventory) read it; a project with no row
+  carrying it, nor one proposed at the sitting, is offered neither. No
+  court reads it: checks/inventory.sh
+  and checks/seams.sh read the row as one without it.
 - Optional trailing `| match: <tokens>` names the greppable tokens that
   identify code touching this seam (client-library import names,
   hostnames, space-separated). Absent, the service field is the match

@@ -62,6 +62,9 @@ verb is a slash command of the plugin, `/vid:vid-<verb>`: type `/vid` to see the
 
 The two GitHub modes are what the verbs below call ticket mode.
 
+What "accepted" stands on in each mode (who builds, who writes the tests, what a requirement is decided from, and what ViD takes
+on trust): [What each mode proves](docs/tutorials/WHAT-EACH-MODE-PROVES.md).
+
 ## Getting started
 
 ViD has been run across versions on real products. The most recent built
@@ -97,7 +100,7 @@ The three commands in the Install section above.
 An install is checked the way ViD checks anything: the judges prove they
 convict, and one real init completes. Three steps, in order:
 
-1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.6.0**.
+1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.7.0**.
 2. **Court self-test.** Ask Claude: *"Run ViD's court self-test suite —
    `checks/selftest/run.sh` under the installed plugin root — and report
    the verdict line."* Expected: every case that ran convicts, `selftest:

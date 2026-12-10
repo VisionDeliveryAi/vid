@@ -30,7 +30,8 @@ coverage question:
 domain and axis, one fresh reader per batch, as §6 batches its
 test-author passes, so each reader holds its whole batch. For every row, rule, hostility row
 and checklist line of your batch, in every mode, ask six closed
-questions first, in this order; a "no" is a finding, its evidence the
+questions first (and the seventh below, where ARCHITECTURE.md has
+`## What the tests need`), in this order; a "no" is a finding, its evidence the
 wrong product it lets pass:
 
 1. **A closed population.** A row that says any, each, every or all
@@ -94,7 +95,7 @@ wrong product it lets pass:
 Then ask: *what believable wrong product would still pass this?* Report
 only the rows where one exists, each with the wrong product and the
 smallest row or observation that would catch it. A row that passes all
-six and already fails every believable wrong product draws no finding.
+the closed questions and already fails every believable wrong product draws no finding.
 
 **Over the whole table, in one pass** (batch `table`, run beside the
 batches), four questions and two more:
@@ -134,7 +135,7 @@ rows and checklist lines, in the per-row batches alone; the table pass
 does not run. Each comes with its step from the plan block (the step's
 name, its `builds-on:` and its `modules:`) where it has one, and
 otherwise with the plan's reason it has none (a record, a later phase,
-a known limit; a checklist line, none). The six closed questions and
+a known limit; a checklist line, none). The closed questions and
 the open question run as above; with the step in view, the open
 question also asks what the step can show of the row.
 
@@ -159,7 +160,7 @@ to the caller as that mode's findings do (below), the question named
 "What the design gives it", refusing nothing.
 
 **In mode `plan`, your output** is one line a finding: the row, the
-question (one of the six by its name, or the open one) and the wrong
+question (one of the closed questions by its name, or the open one) and the wrong
 product it lets pass; with no finding, the line `none`. The caller
 writes them in the plan's prose under the heading "How strong the tests
 are", then a count: they are written as no pass, take no tier routing

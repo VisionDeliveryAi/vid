@@ -149,7 +149,8 @@ architecture —`. An example's text is its `example` line and the free lines un
 line beginning `free:` names the parts of that example, in its input or its answer, that may take other values (`free: the buyer,
 the order number, the time`); a value the examples repeat stays one value (EX-2's order number is EX-1's). It is part of the
 example's text, so a published example cannot gain or lose a free part; only a new version can. Where ViD writes a provider's
-block, in every mode, it writes each example's `free:` line with the version. Example ids keep their meaning: a changed
+block, in every mode, it writes each example's `free:` line with the version. Every value the provider's own data assigns
+(an id, a number, a time) is named free. Example ids keep their meaning: a changed
 example takes a new id, and once its version is published an example is never changed or removed (check refuses it), so a changed
 promise is a new version. The provider's block travels to the hub at propose, and from the hub to each consumer as a verbatim copy
 at join and at the door that lands or moves a pin; the hub's interface form reads it whole.

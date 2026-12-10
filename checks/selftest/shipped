@@ -24,6 +24,7 @@ analyst-setup.sh
 analyst-slow.sh
 answer-direct-read.sh
 answer-skill.sh
+answer-tab-joined.sh
 answer-verb.sh
 append-in-head-not-judged.sh
 append-without-review-refused.sh
@@ -135,6 +136,7 @@ currency-modules.sh
 currency-tests.sh
 cycle-verbs.sh
 death-record.sh
+decide-hold-scenes.sh
 decisions-add.sh
 decisions-replaced-mark.sh
 delegated-answer-cannot-withdraw.sh
@@ -170,6 +172,7 @@ devagent-red-scoped.sh
 devagent-setup-measure.sh
 direct-refused.sh
 docs-deploy-host.sh
+docs-mode-proof.sh
 door-keeps-architecture.sh
 door-once.sh
 dp-r1-devagent-text.sh
@@ -347,6 +350,7 @@ interrupt-wrapper.sh
 invalidated.sh
 inventory-census-init-text.sh
 inventory-cites-follows-chain.sh
+inventory-no-broken-pipe.sh
 inventory-note-tier0-arm-probes.sh
 inventory-notes-control-sibling.sh
 inventory-par.sh
@@ -363,6 +367,7 @@ land-draft-new-row-label.sh
 land-draft-req-label.sh
 land-one-step.sh
 land-recut-new-req-open-stage.sh
+land-review-decisions.sh
 land-review-targets.sh
 land-rollback-files.sh
 land-stopped-recover.sh
@@ -374,8 +379,11 @@ ledger-imports.sh
 leftovers-live-claude-agent.sh
 leftovers.sh
 lock-free-default.sh
+lock-free-says-why.sh
 logs-kept.sh
+manager-cost-no-session-event.sh
 manual-admit-unheld.sh
+manual-already-held.sh
 manual-amend-form.sh
 manual-amend-left-said.sh
 manual-amend-owed.sh
@@ -508,6 +516,7 @@ pass-not-completed.sh
 passes.sh
 piece-ask-off.sh
 placement-allows-settings.sh
+placement-root-config.sh
 placement.sh
 plan-admit-dry.sh
 plan-change-added.sh
@@ -528,7 +537,9 @@ plan-strength-text.sh
 plan-struck-row.sh
 plan-warnings-auto.sh
 plan-warnings.sh
+planner-field-separator.sh
 planner-mode-rulings.sh
+planner-review-key.sh
 planner-setup-layout-one.sh
 planner-size.sh
 post-rules-again.sh
@@ -673,6 +684,9 @@ service-death.sh
 share-build-copy-fallback.sh
 share-push-code-repo.sh
 share-short-name.sh
+shared-seam-courts.sh
+shared-store-lens-text.sh
+shared-store-shapes-text.sh
 skeleton-real-run.sh
 skill-connect-plugin-copy.sh
 skip-add.sh
@@ -689,8 +703,10 @@ spec-publish-titles.sh
 stage-close-verb.sh
 stage-pairing.sh
 stages-counts-journeys.sh
+stages-counts-refused.sh
 stages-defer-allowance.sh
 stages-msg-rules-line.sh
+stages-row-before-items.sh
 stages-row-line-hint.sh
 stages-rule-default-without-line.sh
 stages-rule-domain-stage-1.sh
@@ -707,6 +723,7 @@ state-restore-keeps.sh
 state-restore-unread.sh
 state-round-read.sh
 state-save-guard.sh
+state-save-no-queue-scratch.sh
 status-plan-changes.sh
 step-base.sh
 step-close-verb.sh
@@ -753,11 +770,14 @@ tw-answers-settles.sh
 tw-decisions-index.sh
 tw-exception-rows.sh
 tw-faulted-every-row.sh
+tw-fresh-inputs.sh
 tw-hand-blank-alone.sh
 tw-hand-named-only.sh
 tw-hand-spec-publish.sh
 tw-known-filter.sh
 tw-note.sh
+tw-owed-path.sh
+tw-skeleton-hosting-tests.sh
 tw-skeleton-testability.sh
 tw-slash-words.sh
 unchanged-answer-and-mechanism.sh
@@ -785,6 +805,7 @@ windows-wsl-notice.sh
 windows-wsl-routes-court.sh
 work-package.sh
 writer-amend-held.sh
+writer-ruling-after-withdrawal.sh
 agent-files.sh
 brief-called-modules.sh
 brief-command.sh

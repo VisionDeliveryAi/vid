@@ -13,8 +13,9 @@
 #             the uncommitted-change check covers PLAN.md and the issue form (issue-form:) alone
 #   write note <n>   (FP-P3 R3, GitHub auto) the note of open ticket n, note_ below: one comment, posted by github.sh tw-act note <n>
 #   write skeleton | step <S> | fix <key|row> | reached | amend <n>   the gate first; then the ticket into
-#             .vid/tw/out/<kind>-<arg>.md, its path printed, and <file>.meta (its log line's fields, then `sent <row>
-#             <hash>` per row) for github.sh tw-post; then the check. A step ticket holds the started step's rows less
+#             .vid/tw/out/<kind>-<arg>.md, its path printed, and <file>.meta (its log line's fields, then `inputs at=<commit>
+#             hand=<cksum>`, the commit its quotes were read at and .vid/tw/handed's cksum, then `sent <row> <hash>` per row) for
+#             github.sh tw-post; then the check. A step ticket holds the started step's rows less
 #             known limits, rows in an open ticket and rows sent unchanged; a fix ticket one unpublished fix line,
 #             by its key or the oldest holding the row, its rows less known limits, in the step of the close it names
 #             (`close #<n> of <S>`), else the first row's own started step (v0.26.10.25.4 R1, R2); `reached` the rows a ruling reached, in a ticket of their own;
@@ -66,7 +67,8 @@
 #   topup <added> <tests>   (GM-2 T6) the size flag, the one rule the listing and the amendment read: printed, exit 0, when more
 #             than 5 tests are added, or more than a fifth of the <tests> a ticket held at its last writing; else nothing
 #   fresh <file> [<n>]   exit 1, one line per thing moved since the file was written (github.sh tw-post asks it first):
-#             the plan's recorded hash, the newest export, or its ticket work (new, or the amendment of #n) not owed now; BL-B1 R6:
+#             the plan's recorded hash, the newest export, the commit its quotes are read at, .vid/tw/handed, or its ticket work
+#             (new, or the amendment of #n) not owed now; BL-B1 R6:
 #             with <n>, what is owed read for ticket n alone
 #   pending   (v0.26.10.26.7, R9) the reached rows of rulings no open ticket holds yet, `<row> <step>` a line (`-` in no step)
 #   where <n>  (0.26.10.29.2, R3, R11) where each row of ticket n went, `- <row> (<promise>): <where>` a line, for its withdrawal's comment
@@ -286,9 +288,9 @@ reqs() {
   awk -F'|' '{ for (i = 2; i <= NF; i++) { f = $i; gsub(/^[ \t]+|[ \t]+$/, "", f); if (index(f, "source:") == 1) while (match(f, /A-[0-9]+/)) { print substr(f, RSTART, RLENGTH); f = substr(f, RSTART + RLENGTH) } } }' "$T/items" | awk '!s[$0]++' > "$T/anc"
   # then each answer no source: cites whose settles: or unchanged: names one of the ticket's items or rows, in the answers' order
   awk -F'\t' -v IT="$T/itemids" -v IDS="$T/ids" -v C="$T/anc" 'BEGIN { while ((getline l < IT) > 0) N[l] = 1; while ((getline l < IDS) > 0) N[l] = 1; while ((getline l < C) > 0) CI[l] = 1 }
-    !($1 in CI) { n = split($2, f, "|"); for (i = 2; i <= n; i++) { x = f[i]; gsub(/^[ \t]+|[ \t]+$/, "", x); if (x !~ /^(settles|unchanged):/) continue
+    !($1 in CI) { n = split(substr($0, length($1) + 2), f, "|"); for (i = 2; i <= n; i++) { x = f[i]; gsub(/^[ \t]+|[ \t]+$/, "", x); if (x !~ /^(settles|unchanged):/) continue
         sub(/^[a-z]+:[ \t]*/, "", x); m = split(x, a, /[ ,]+/); for (k = 1; k <= m; k++) if (a[k] in N) { print $1; next } } }' "$T/ansall" | sort -t- -k2,2n >> "$T/anc"
-  awk -F'\t' 'NR == FNR { L[$1] = $2; next } ($1 in L) { print L[$1] }' "$T/ansall" "$T/anc" > "$T/ans"
+  awk -F'\t' 'NR == FNR { L[$1] = substr($0, length($1) + 2); next } ($1 in L) { print L[$1] }' "$T/ansall" "$T/anc" > "$T/ans"
   awk -F'|' -v idf="$T/itemids" "$WHOLE"' BEGIN { while ((getline l < idf) > 0) if (l != "") I[++ni] = l }
     { k1 = $1; gsub(/^[ \t]+|[ \t]+$/, "", k1); if (k1 != "rule") next
       for (i = 2; i <= NF; i++) { f = $i; gsub(/^[ \t]+|[ \t]+$/, "", f); if (index(f, "origin:") != 1) continue; for (k = 1; k <= ni; k++) if (has(f, I[k])) { print; next } } }' "$T/inv" > "$T/rules"
@@ -355,13 +357,15 @@ reqs() {
 }
 # rowsec: each row's inventory line less the fields a ticket leaves out (a test path, proved-red:, golden:, a one-path census, a
 # seam's evidence paths, module:, match:), quoted, then its marks, a fix's reason. A rule's or hostility row's test or
-# census field that is one path is the path left out
+# census field that is one path is the path left out; a ROW's `owed:` test field is kept less each word holding a / that does
+# not start /vid (a test path the field names; `owed: paid by /vid deploy gate N` stays whole)
 rowsec() {
   awk -F'|' -v ST="$T/rows" "$TR$A1"' function clean(v,   n, a, i, o) { n = split(v, a, " "); o = ""; for (i = 1; i <= n; i++) o = o (o == "" ? "" : " ") (prof(a[i]) != "" ? "(a word)" : a[i]); return o }
     BEGIN { while ((getline l < ST) > 0) { split(l, a, "\t"); if (a[2] == "row") { M[a[1]] = a[7]; if (index(a[11], "actor: (process)") || a[7] ~ /journey/) P[a[1]] = 1 } } }
     { k = tr($1); id = (k ~ /^(rule|difference|exception|suppression|hostility|seam)$/) ? tr($2) : k; m = split($0, f, "|"); o = ""
       for (i = 1; i <= m; i++) { x = tr(f[i]); y = x; sub(/[ \t].*/, "", y)
         if (x ~ /^(proved-red|golden|module|match):/ || (x ~ /^evidence:/ && x !~ /^evidence:[ \t]*owed$/) || (k ~ /^ROW-/ && i == 8 && x !~ /^owed:/ && y ~ /\//) || x ~ /^owed:[ \t]*prerequisite/ || (k ~ /^(rule|hostility)$/ && i >= 4 && x !~ /[ \t:]/ && x ~ /\//)) continue
+        if (k ~ /^ROW-/ && i == 8 && x ~ /^owed:/) { n8 = split(f[i], w8, " "); o8 = ""; for (j = 1; j <= n8; j++) if (!index(w8[j], "/") || index(w8[j], "/vid") == 1) o8 = o8 (o8 == "" ? "" : " ") w8[j]; f[i] = " " o8 " " }
         o = o (o == "" ? "" : "|") f[i] }
       sub(/[ \t]+$/, "", o); print "> " o; print "- " id " marks: " (M[id] == "" ? "none" : M[id]) (id in P ? "; run with the product'"'"'s processes" : "")
       if (W != "") { m = split(W, wp, "; "); v = W; for (j = 1; j <= m; j++) if (index(wp[j], id ": ") == 1) { v = substr(wp[j], length(id) + 3); break } print "- " id ((v ~ /^could not run there: /) ? " " clean(v) "; make its test run on the deployed test site" : " failed: " clean(v)) } }' W="${WHY:-}" "$T/rl"; }   # PB-5: a row of a staging run that could not run there
@@ -371,19 +375,20 @@ rowsec() {
 # its disable: note, a journey's lowest transition, every other row, a service row (FB-4 A2) apart); in GitHub auto a ticket so
 # lists every row but its deploy-owed, seam and service rows, a row that could not run on the deployed test site and a journey's
 # other transitions, and each needs its fault at the head, red or not; in GitHub manual, of the other rows, only one whose number
-# is a multiple of ten is listed; a reached-rows ticket's rows are regression rows, faulted only when retested (T4)
+# is a multiple of ten is listed, and a row of a finding (`origin: finding`) always; a reached-rows ticket's rows are regression
+# rows, faulted only when retested (T4)
 lists() {
   G=$(awk -F'\t' '$6 == "skeleton" { print $5; exit }' "$T/steps")   # GM M8: GitHub manual decides on the team's own results; MN keeps its faulted rows as before
   awk -F'\t' -v IDS="$T/ids" -v ST="$T/st" -v G=" $G " -v RC=" $REACH " -v RG="$T/reg" -v FL="$T/flt" -v K="$K" -v CW="${WHY:-}" -v MN="$(! manual || echo 1)" '
     BEGIN { while ((getline l < IDS) > 0) W[l] = 1; while ((getline l < ST) > 0) { split(l, a, "\t"); if (a[1] == "rs") { S[a[2]] = a[3]; F[a[2]] = a[4] } } }
     function has(m, x) { return index(" " m " ", " " x " ") }
     $2 == "tr" { k = $1; sub(/.*-T/, "", k); if (!($3 in lo) || k + 0 < lo[$3]) { lo[$3] = k + 0; ft[$3] = $1 } next }
-    $2 == "row" { o[++n] = $1; mk[$1] = $7; cl[$1] = $6; d = $11; dis[$1] = ""; p = index(d, "disable: "); if (p) { x = substr(d, p); q = index(x, " · "); dis[$1] = q ? substr(x, 1, q - 1) : x } bug[$1] = (d ~ /origin: finding/) }
+    $2 == "row" { o[++n] = $1; mk[$1] = $7; cl[$1] = $6; d = $11; dis[$1] = ""; p = index(d, "disable: "); if (p) { x = substr(d, p); q = index(x, " · "); dis[$1] = q ? substr(x, 1, q - 1) : x } bug[$1] = (d ~ /(^| · )origin: finding([ -]|$)/) }
     END { for (i = 1; i <= n; i++) { r = o[i]; m = mk[r]; ow = (m ~ /(^| )(owed-[a-z]+|seam)( |$)/)
         if ((r in W) && K != "reached") { if (ow || index("; " CW, "; " r ": could not run there: ")) continue; k = r; sub(/^[A-Z]+-/, "", k)
           if (has(m, "protection")) { print "- " r ": make this row'"'"'s fail-if true, and nothing else; its disable: note, quoted:" > FL; d = dis[r]; sub(/[ \t]+$/, "", d); print "> " (d == "" ? "disable: none" : d) > FL }
           else if (has(m, "journey")) print "- " ft[r] " (of the journey " r "): make this transition'"'"'s fail-if true, and nothing else" > FL
-          else if ((MN == "" || k % 10 == 0) && !has(m, "service")) print "- " r ": make this row'"'"'s fail-if true, and nothing else" > FL; continue }
+          else if ((MN == "" || k % 10 == 0 || bug[r]) && !has(m, "service")) print "- " r ": make this row'"'"'s fail-if true, and nothing else" > FL; continue }
         if ((S[r] == "accepted" || S[r] == "accepted-by-ruling") && !ow && cl[r] != "limit" && (has(G, r) || has(m, "journey") || (has(m, "protection") && F[r] == "fp") || has(m, "shell") || has(m, "reachability") || has(m, "rule") || bug[r] || has(RC, r))) print "- " r > RG } }' "$T/rows"   # v0.26.10.26.4 (R5): an accepted rule row, kept armed
   touch "$T/reg" "$T/flt"; }
 q_() { if [ -s "$1" ]; then q "$1"; else echo none; fi; }
@@ -592,6 +597,7 @@ ticket() {
   awk "$A1"' /^## / { s = substr($0, 4) } /^>/ { $0 = unptr($0); if (isr(s, $0)) $0 = unq($0); $0 = profx($0) } NR == 1 || (s == "Header" && /^- stage: /) { $0 = profx($0) } { print }' "$T/wf" > "$T/a1" || exit 1; put "$F" < "$T/a1" || exit 1   # Amendment 1
   regtell
   { printf 'kind=%s step=%s rows=%s %sreached=%s rulings=%s fix=%s qhash=%s plan=%s base=%s export=%s\n' "$K" "$S" "$(paste -sd , "$T/ids")" "${RET:+retired=$(echo $RET | tr ' ' ,) }" "$(echo $REACH | tr ' ' ,)" "$(echo $RUL | tr ' ' ,)" "${FIXL:--}" "$(qhash "$F")" "$PH" "$BASE" "$EXP"
+    inputs   # the commit its quotes were read at and the handed records it was written from, for fresh
     [ -z "$AMW" ] || { printf 'why %s\n' "$AMW"; sed 's/^/tell /' "$T/tell"; }; for r in $(cat "$T/ids"); do printf 'sent %s %s\n' "$r" "$(rhash "$r")"; done; } > "$T/wm" || exit 1; put "${F%.md}.meta" < "$T/wm" || exit 1
 }
 # 0.26.10.29.2 (R3): earlier, the `- earlier work: ticket #<n>[, pull request #<p>]` lines of the ticket being written: each ticket a
@@ -663,6 +669,7 @@ check() {
     sec == "Roles" { rb = rb l "\n" }
     sec == "Rows" && l ~ /^- [A-Z][A-Z0-9]*-[0-9][0-9A-Z-]* marks: retired; / { rtd = 1 }   # GM-3 U4: a test listed retired
     sec == "The stack and hosting" && l ~ /^The (stack|hosting), decided at init:/ { part = substr(l, 5, 5); next }
+    sec == "The stack and hosting" && index(l, "What the tests need") == 1 { part = "tests"; next }   # the lead line stack() prints: the quoted lines after it count as neither
     sec == "The stack and hosting" && l ~ /^>/ && l != ">" { sh[part]++ }
     END { K = hv["kind"]; if (K !~ /^(skeleton|step|fix|reached)$/) { ref("item: the header'"'"'s kind is missing, or not skeleton, step, fix or reached"); K = "step" }
       want = "Header|The step|Rows|Requirements|Decisions|Rules that bear on these rows|Laws|Non-goals|" (K == "skeleton" ? "The stack and hosting" : "Engines|Regression rows|Faulted rows|Rows a ruling reached") "|Grading checklist and records|Golden sets|History|" (K == "skeleton" ? "" : "Test lessons|") "Known, ruled by the owner|Further reading|Roles|Asks"
@@ -699,8 +706,8 @@ parts_() {
   while IFS='	' read -r a b; do k=$((k + 1)); o=$3/part-$k.md; { printf 'Ticket #%s, part %s of %s, writing %s.\n\n' "$2" "$k" "$NP" "$H"; sed -n "${a},${b}p" "$1"; } > "$o"
     [ "$(wc -c < "$o")" -le "$LIM" ] || { echo "item: part $k is over 60,000 bytes" >&2; return 1; }; printf '%s\n' "$o"; done < "$3/ranges"; }
 # the open tickets' rows; listed <key>: every value a published or amended line gives the key; unruled: each ruling (a
-# handed reached line, by its line) no ticket has listed, `<line>\t<row>`; pendreach: REACH and RUL, those rulings'
-# rows in no open ticket and the rulings
+# handed reached line, by its line) no ticket but a withdrawn one has listed, `<line>\t<row>`; pendreach: REACH and RUL, those
+# rulings' rows in no open ticket and no known limit, and the rulings
 # v0.26.10.25.5 (R4): pubt <n>, ticket n's first publication; stl <n>, the ids landed after it (.vid/decide/landed), never in it;
 # lnew <step>, the step's landed rows no ticket published since their landing holds, known limits apart
 # by the log's order, a landing's `landed … ids=` line (checks/land.sh) against each ticket's `published` line, never by the second
@@ -716,8 +723,12 @@ openrows() { for n in $(opn); do stl "$n" > "$T/sl.$n"; fld "$(tk "$n")" rows | 
 # 0.26.10.29.2 (R4): listed reads the closed-outside log, so a fix line or a ruling a ticket closed outside carried is owed a new ticket,
 # whatever its kind and stage; its rows accepted on that ticket's unmerged pull request go out too (known limits left out, lim)
 listed() { awk "$KV"' $1 == "published" || $1 == "amended" { print kv(k) }' k="$1" "$T/lgc" | tr , '\n' | grep -v '^-*$' | sort -u; }
-unruled() { listed rulings > "$T/lu"; awk -F'\t' -v LU="$T/lu" 'BEGIN { while ((getline l < LU) > 0) D[l] = 1 } $1 == "reached" && !($4 in D) { print $4 "\t" $2 }' "$T/st"; }
-pendreach() { openrows > "$T/or"; unruled | awk -F'\t' -v OR="$T/or" 'BEGIN { while ((getline l < OR) > 0) O[l] = 1 } !($2 in O)' > "$T/pr"
+# unruled reads the rulings from the whole log less every ticket a `withdrawn` line names, whatever the withdrawal, so a ruling only a
+# withdrawn ticket carried goes out again ($T/lgc stays the rows' log); pendreach leaves out the rows lim reads as known limits
+unruled() { awk "$KV"' $1 == "withdrawn" { W[$2] = 1; next } $1 == "published" || $1 == "amended" { N[++n] = $2; V[n] = kv("rulings") }
+    END { for (i = 1; i <= n; i++) if (!(N[i] in W)) print V[i] }' "$T/lg" | tr , '\n' | grep -v '^-*$' | sort -u > "$T/lu"; awk -F'\t' -v LU="$T/lu" 'BEGIN { while ((getline l < LU) > 0) D[l] = 1 } $1 == "reached" && !($4 in D) { print $4 "\t" $2 }' "$T/st"; }
+pendreach() { openrows > "$T/or"; unruled | awk -F'\t' -v OR="$T/or" 'BEGIN { while ((getline l < OR) > 0) O[l] = 1 } !($2 in O)' > "$T/pr0"
+  while IFS='	' read -r _rl _rr; do lim "$_rr" || printf '%s\t%s\n' "$_rl" "$_rr"; done < "$T/pr0" > "$T/pr"
   REACH=$(cut -f2 "$T/pr" | awk '!s[$0]++' | paste -sd ' ' -); RUL=$(cut -f1 "$T/pr" | paste -sd ' ' -); }
 stepof() { awk -F'\t' -v r="$1" '{ n = split($5, a, " "); for (i = 1; i <= n; i++) if (a[i] == r) { print $1; exit } }' "$T/steps"; }
 # sopen <step>: an open ticket of the step; fup <step> [<n>]: the step's newest step or skeleton ticket published (before
@@ -961,7 +972,7 @@ due() {
   cat "$T/due"; grep -q '^new ' "$T/due" || { pendreach; [ -z "$REACH" ]; } || echo 'new reached'; }
 # FP-P3 R3: note_ <n>, open ticket n written again as an amendment would write it, then compared with its newest writing posted or
 # noted (.vid/tw/out/issue-<n>.md, or noted-<n>.md when a note is newest): the note into .vid/tw/out/note-<n>.md, the new writing
-# beside it (note-<n>.writing, kept as noted-<n>.md once posted) and its meta (`kind=note ticket= qhash= plan= export=`). Its lines
+# beside it (note-<n>.writing, kept as noted-<n>.md once posted) and its meta (`kind=note ticket= qhash= plan= export=`, then its inputs line). Its lines
 # name each decision added, changed or no longer carried (a decision changed only from in full to an index line, or back, is not
 # changed), then the other quoted sections whose text differs; its quoted words pass the writer's rewriting and its check. The meta's
 # named= counts them
@@ -986,13 +997,21 @@ note_() { N=$1; case $N in ''|*[!0-9]*) die 'usage — sh checks/writer.sh write
   [ ! -s "$T/ref" ] || { sed 's/^/ViD writer: check refused — /' "$T/ref" >&2; exit 1; }
   F=$OUT/note-$N.md; put "$F" < "$T/nt" || exit 1; put "$OUT/note-$N.writing" < "$T/nw.md" || exit 1
   # named=: how many decisions and sections the note names; 0 (a writing changed only in form, the upgrade's in-full to index lines) is posted by no one (github.sh tw-act note)
-  printf 'kind=note ticket=%s qhash=%s plan=%s export=%s named=%s\n' "$N" "$(qhash "$T/nw.md")" "$PH" "$EXP" "$(($(wc -l < "$T/nd") + _c))" | put "${F%.md}.meta" || exit 1; echo "$F"; }
+  { printf 'kind=note ticket=%s qhash=%s plan=%s export=%s named=%s\n' "$N" "$(qhash "$T/nw.md")" "$PH" "$EXP" "$(($(wc -l < "$T/nd") + _c))"; inputs; } | put "${F%.md}.meta" || exit 1; echo "$F"; }
+# inputs: a meta's `inputs at=<the commit its quotes were read at> hand=<cksum of .vid/tw/handed>` line, a line of its own after the
+# first, which is the log line's fields (whose at= is the time it was posted); fresh compares both
+hsum() { cksum < "$HF" | cut -d' ' -f1; }
+inputs() { printf 'inputs at=%s hand=%s\n' "$AT" "$(hsum)"; }
 # fresh <file> [<n>] (fix 2): one line per thing that moved since the file was written — the plan's recorded hash, the
-# newest export, and its ticket work (new, or the amendment of #n), which due must owe now — so no stale file is posted
+# newest export, the commit its quotes are read at, the handed records, and its ticket work (new, or the amendment of #n), which due must owe now — so no stale file is posted
 fresh() {
   M=$(sed -n 1p "${1%.md}.meta"); NB=$(sed -n 's/^- number: //p' "$1" | head -n 1); EXP=$(awk '$1 == "export" { v = $2 } END { print v }' "$T/lg")
   [ "$(fld "$M" plan)" = "$PH" ] || echo "the plan moved: $1 was written for the plan $(fld "$M" plan); the recorded plan is now $PH"
   [ "$(fld "$M" export)" = "$EXP" ] || echo "the export moved: $1 was written at the export $(fld "$M" export); the newest is ${EXP:-none}"
+  # the commit its quotes were read at, and the handed records (a meta with no inputs line, written before them, is stale once)
+  I=$(sed -n 's/^inputs //p' "${1%.md}.meta" | head -n 1)
+  [ "$(fld "$I" at)" = "$AT" ] || echo "the spec moved: $1 was written at the commit $(fld "$I" at | grep . || echo '(not recorded)'); the spec is now read at $AT"
+  [ "$(fld "$I" hand)" = "$(hsum)" ] || echo "the handed records moved: .vid/tw/handed changed since $1 was written"
   case $(fld "$M" kind) in skeleton) w='new skeleton' ;; step) w="new step $(fld "$M" step)" ;; fix) w="new fix $(fld "$M" fix)" ;; note) w="note $(fld "$M" ticket)" ;; *) w='new reached' ;; esac
   [ "$(fld "$M" kind)" != fix ] || for r in $(fld "$M" rows | tr , ' '); do ! lim "$r" || echo "the fix rows moved: $r is now a known limit, and $1 still holds it"; done
   # FP-P3 R3: a note (writer.sh write note <n>) is fresh while due owes `note <n>`; an amendment while it owes `amend <n>` or `note <n>`

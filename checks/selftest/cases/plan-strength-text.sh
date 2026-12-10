@@ -80,7 +80,7 @@ for t in 'a never-row: it passes now only because the surface is not there' 'its
 # §3.4 the genus floor: shapes 24 to 28 after shape 23, no (P) or (E)
 awk '/^23\. / { t = NR } /^24\. / { a = NR } /^25\. / { b = NR } /^26\. / { c = NR } /^27\. / { d = NR } /^28\. / { e = NR } /^29\. / { x = 1 }
   END { exit !(t && t < a && a < b && b < c && c < d && d < e && !x) }' "$G" || no 'the genus floor does not hold shapes 24 to 28 after shape 23'
-N=$(awk '/^24\. / { on = 1 } on' "$G" | flat)
+N=$(awk '/^24\. / { on = 1 } on && /^$/ { exit } on' "$G" | flat)
 for t in '24. Values that are equal or just touch (two ranges sharing an end, two periods meeting at one moment, two equal scores) are kept apart, joined or refused as the PRD says, at the touching point itself.' \
   '25. Where items rank equal, the order shown is the one the PRD states, and the same on every view of the same data.' \
   '26. Every computed amount has a stated rounding, a tie included, and a stated result past its largest value.' \
