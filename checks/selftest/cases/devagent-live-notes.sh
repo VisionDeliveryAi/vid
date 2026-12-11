@@ -119,7 +119,7 @@ step next; nb runs.txt | grep -qx "r-dead2${TAB}req-9-p9c1${TAB}-${TAB}2026-12-0
 [ ! -d "$W/.notes.lock" ] || fail 'the save left the lock it took over'
 # run.sh start and the run's end each post the run, in a conversation
 D4=$(sh "$RUN" start --setup "$S" --ask "pr-3-$H" --commit "$SP_C" --select ROW-003 --engines alpha)
-nb live.txt | grep -Eqx "run${TAB}${D4##*/}${TAB}pr-3-$H${TAB}${ISO}" || fail "run.sh start did not post the run going: $(nb live.txt)"
+n=0; until nb live.txt | grep -Eqx "run${TAB}${D4##*/}${TAB}pr-3-$H${TAB}${ISO}"; do n=$((n + 1)); [ "$n" -lt 50 ] || fail "run.sh start did not post the run going: $(nb live.txt)"; sleep 0.2; done
 RC=0; sh "$RUN" wait "$D4" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "the started run ($RC)"
 nb runs.txt | grep -Eqx "${D4##*/}${TAB}pr-3-$H${TAB}pr-3-$H-1${TAB}${ISO}${TAB}${ISO}${TAB}[0-9]+${TAB}0" || fail "the run's end did not post it in runs.txt: $(nb runs.txt)"
 ! nb live.txt | grep -q '^run' || fail "the ended run is still posted going: $(nb live.txt)"

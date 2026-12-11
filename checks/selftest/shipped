@@ -125,6 +125,7 @@ contract-provider-row.sh
 contract-provides-drift.sh
 contract-seam.sh
 contract-skill-text.sh
+convergence-words.sh
 cost-shell-target.sh
 court-counts-open-oq.sh
 court-refuses-crlf.sh
@@ -140,6 +141,9 @@ currency-tests.sh
 cycle-verbs.sh
 death-record.sh
 decide-hold-scenes.sh
+decide-stop-brief.sh
+decide-stop.sh
+decide-trend.sh
 decisions-add.sh
 decisions-replaced-mark.sh
 delegated-answer-cannot-withdraw.sh
@@ -169,6 +173,7 @@ design-work-copy.sh
 devagent-conversation.sh
 devagent-fixer-scope.sh
 devagent-grader-rule.sh
+devagent-net-limit.sh
 devagent-provided-infra.sh
 devagent-ready-command.sh
 devagent-red-scoped.sh
@@ -605,6 +610,8 @@ proved-red-join.sh
 publish-home.sh
 publish-lock-held.sh
 publish-lock.sh
+queue-close-offers.sh
+queue-held-followup.sh
 queue-question-forms.sh
 queue-section-foreign.sh
 quiet-notice.sh
@@ -673,6 +680,7 @@ round-ready-hold.sh
 round-ready-once.sh
 round-ready-repeat.sh
 round-spec-publish-one.sh
+round-stop-line.sh
 round-wait-question.sh
 row-id-spelling.sh
 row-review-once.sh

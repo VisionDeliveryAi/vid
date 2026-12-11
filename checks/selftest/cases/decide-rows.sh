@@ -13,6 +13,8 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/results-reports.sh"
 fail() { echo "decide-rows: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 RS=$CHECKS/results.sh; DS=$CHECKS/decide.sh; rr_project; : > .vid/RUN-STATE.md; printf 'repo: owner/code\nlabels-prefix:\n' > .vid/tw/settings
+# these scenes count a ticket's heads for its holds alone: each decision starts with no trend and no stop (a step's convergence: decide-stop.sh)
+printf '#!/bin/sh\nrm -f .vid/decide/trend .vid/decide/stops\nexec sh "%s" "$@"\n' "$DS" > "$T/ds"; DS=$T/ds
 git init -q --bare "$T/code.git"; gh_fake; mv "$T/bin/gh" "$T/bin/gh-fake"
 cat > "$T/bin/gh" <<'G'
 #!/bin/sh

@@ -65,6 +65,7 @@ ROW-003 passing
 split — every engine is now asked: alpha beta
 sort evidence missing — no sort report
 Fix the whole harm, not the instance named: name what must not happen, find every other way to it, and fix those too.
+trend — 1 of 4 decisions: 1 of 4 rows accepted
 
 -- held and counts
 ROW-001 <one>
@@ -97,6 +98,7 @@ ROW-012 evidence missing — report refused, pr-P-<two>-1; no fault folder, pr-P
 RULE-001 held — evidence missing — report refused, pr-P-<two>-1
 ROW-003 evidence missing — report refused, pr-P-<two>-1
 sort evidence missing — no sort report
+trend — 2 of 4 decisions: 0 of 4 rows accepted, 1 at <one>
 
 -- held and counts
 ROW-001 <one>
@@ -132,6 +134,7 @@ ROW-001 accepted
 ROW-012 accepted
 RULE-001 held — it passes at this head, and waits on an answer
 ROW-003 passing
+trend — 3 of 4 decisions: 3 of 4 rows accepted, 0 at <two>
 
 -- held and counts
 RULE-001 pr-P-<one>-1
@@ -163,6 +166,7 @@ ROW-001 accepted
 ROW-012 accepted
 RULE-001 accepted
 ROW-003 passing
+trend — 3 of 8 decisions: 4 of 4 rows accepted, 0 at <two>
 
 -- held and counts
 ROW-001	accepted	accepted

@@ -322,7 +322,7 @@ ROW-13 breached product — <reason>
 ROW-14 unclear — <the question>
 REQ-3 facade — <reason>
 finding: bug high — <what> — <where it shows> — <how to reproduce>
-finding: rule — <one line>
+finding: rule low — <one line>
 ```
 
 A ticket has one grade, at its first head, the head its first `vid: decide` names: one line per row or transition, every row, from two fresh readers joined. A row both keep reads the first's line; a row one breaches reads that line, word for word; a row both breach in other words reads the stronger line, then ` — also: ` and the other's line less its row id. No later head has a grade, and one pushed is not read. A line is `kept`; `breached product` (the product is wrong) or `breached test` (the test
@@ -331,8 +331,10 @@ ask have one line per requirement. S1's issue, labelled `grade`, names the stage
 `grade.txt` holds one line for each, `REQ-<n> pass|partial|facade|absent — <reason>` (facade: it looks built, and isn't),
 and no other requirement. Then `vid: reported s1-<k>` on the issue; a `vid: again s1`, or ViD's comment saying why the report is not read, asks a
 new attempt. The findings follow: anything seen outside the rows, tagged `bug` (one case) or
-`rule` (holds everywhere). After the tag a finding may give `high`, `medium` or `low`, then what, where it shows and how to reproduce it, each after
-a dash; a plain line still reads, and sorts last. A breach that disputes how far a row reaches begins its reason `scope:`, and is read as `unclear`.
+`rule` (holds everywhere). After the tag a finding gives its severity, measured against the product's promise: `high`, a user meets real
+harm (data, money, safety or access); `medium`, the product breaks a promise without that harm; `low`, only a test or a wording is wrong and
+the product keeps its promise. Then what, where it shows and how to reproduce it, each after a dash; an older line with no severity still
+reads, counted low, and sorts last. A breach that disputes how far a row reaches begins its reason `scope:`, and is read as `unclear`.
 
 **A grade ask** is an issue labelled `grade` whose body begins `grade: ask-<n>`, n its own number, then `commit:`, the commit
 to grade, and `requirements:`, the ones asked (`none` for a robustify ask). Its report's `commit:` is the ask's commit; any other is not
@@ -340,7 +342,7 @@ read. It may also name, each on a line of its own after those three:
 - `vs: <commit>`: each requirement graded at both, its line running on, `REQ-<n> <word> — <reason> — vs: <word> — <reason>`, the second at
   the `vs:` commit. A line with no second word, or a second word outside the four, is not read;
 - `robustify: <area>; <area>; …`: three to five areas, graded as built, with no requirement line; each protection an area lacks is
-  `finding: rule — <the invariant, in plain words>`, naming every place it must hold, and never a command.
+  `finding: rule <severity> — <the invariant, in plain words>`, naming every place it must hold, and never a command.
 
 A focus-areas line, when the ask has one, says what to grade first and deepest. A grade ask asks each finding's severity after its tag.
 

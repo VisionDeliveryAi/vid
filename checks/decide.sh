@@ -40,6 +40,7 @@
 #   queue                                                   .vid/decide/queue.html: the headline, each held row with its record
 #       and the four answers, the findings ranked
 #   rule <row> accept|limit|amend|more <n> [--by <who>]   records the owner's answer for a held row; limit takes any row a decision has read
+#   stop-brief <ticket or pull request>   the analyst's brief for the ticket's newest stop (conv_, a step's convergence), its path printed: `brief <path>`
 # .vid/decide/: counts (<row> <head12 or report id>, once each), limits (<row> <n>), rulings (date, row, word, words, who; tab),
 # log (date, pull request, head12, row, state; tab), state (each row's newest decision), rows/<row>.txt (its record),
 # pr-<p>-<head12>.rows (row, journey, state, what stands under a hold, fault, line, undone, t3, what it has failed as on this pull request, w or p, 1 when a later head must shrink past it, the same before this head; tab), last-pr-<p>
@@ -105,7 +106,7 @@ DE='function why(a, b) { return (a == "") ? b : (b == "") ? a : a "; " b }
   BEGIN { FS = "\t"; SP = 0; NCW = "evidence missing — no case of it in the results at this commit (a test is found by the row\047s id in its name)"
     while ((getline l < CF) > 0) { split(l, x, " "); cnt[x[1]]++; if (x[2] ~ /-/) ev[x[1]]++; have[x[1] " " x[2]] = 1; c0[++n0] = l }
     while ((getline l < LF) > 0) { split(l, x, " "); lim[x[1]] = x[2] }
-    while ((getline l < UF) > 0) { split(l, x, "\t"); rul[x[2]] = x[3] } while ((getline l < SF) > 0) { split(l, x, "\t"); sf[x[1]] = x[2] } while ((getline l < HF) > 0) { split(l, x, "\t"); hal[x[2]] = (x[3] == "") ? 1 : 2 }
+    while ((getline l < UF) > 0) { split(l, x, "\t"); rul[x[2]] = x[3] } while ((getline l < SF) > 0) { split(l, x, "\t"); sf[x[1]] = x[2] } while ((getline l < STP) > 0) { split(l, x, "\t"); if (x[1] == N) sp[x[2]] = 1 } while ((getline l < HF) > 0) { split(l, x, "\t"); if (x[3] == "s") { if (x[1] in sp) hal[x[2]] = 3 } else if (hal[x[2]] != 3) hal[x[2]] = (x[3] == "") ? 1 : 2 }   # s: a step stopped (conv_), held until a ruling
     while ((getline l < NCF) > 0) noc[l] = 1   # GM-4 E3: amended since the decision before, so its fault proof is not carried
     while ((getline l < PF) > 0) { split(l, x, "\t"); b1 = x[1]; sub(/-T[0-9]+$/, "", b1); pf[x[1]] = x[3]; pv[x[1]] = ((x[1] in noc) || (b1 in noc)) ? "" : x[5]; sb[x[1]] = (PH == H) ? x[11] : x[9]; if (x[10] == 1) { was[x[1]] = 1; nw++ }; NQ[x[1]] = (MAN == "" && x[6] == NCW) }   # FB-7 C6: NQ, a row with no case then, which by itself owes no break; one owed before it is kept owed (nc, below)
     while ((getline l < IF) > 0) { split(l, x, "\t"); ni++; irow[ni] = x[1]; item[ni] = x[2]; own[x[1], x[2]] = 1 } while ((getline l < OWF) > 0) cfl[l] = 1; while ((getline l < STF) > 0) stl[l] = 1 }
@@ -145,10 +146,10 @@ DE='function why(a, b) { return (a == "") ? b : (b == "") ? a : a "; " b }
       if (!ruled) { if (S == "failing") { if (!(R " " H in have)) { have[R " " H] = 1; cnt[R]++; ad[++na] = R " " H } } else if (S == "evidence missing") { nk = split(K, kk, " "); for (j = 1; j <= nk; j++) if (!(R " " kk[j] in have)) { have[R " " kk[j]] = 1; cnt[R]++; ev[R]++; ad[++na] = R " " kk[j] } } }
       rl = 0; if ((S == "accepted" || S == "passing") && (R in hal) && hal[R] == 2) { delete hal[R]; print R > HX; rl = 1 }   # 0.26.11.1.4 (R3): a head that proves the row releases its inconclusive halt; FP-P4 §8: and drops its count
       if ((S == "accepted" || S == "passing" || S == "accepted by ruling") && (!wash || rl) && !(R in hal)) { cnt[R] = 0; ev[R] = 0; drop[R] = 1 }
-      atl = ((((S == "evidence missing" && sf[R] != "held") ? ev[R] : cnt[R]) + 0 >= L) && !fp); FI = S; if (!ruled && S != "its state stands" && (atl || heldby(R, B) || (R in hal))) FI = "held"
+      atl = ((((S == "evidence missing" && sf[R] != "held") ? ev[R] : cnt[R]) + 0 >= L) && !fp); FI = S; if (((!ruled && S != "its state stands") || hal[R] == 3) && (atl || heldby(R, B) || (R in hal))) FI = "held"
       if (ih && atl && !(R in hal)) { hal[R] = 2; print P "\t" R "\ti" >> HN }   # FP-P4 §8: an inconclusive fault counts as evidence missing; held only at the limit of its own count, recorded then as its halt (line check: never for a hold by another row)
       if (S == "failing") TX = "failing, a " (prod ? "product failure" : "weak test") " — " why(fr, mr) (weak ? sibs(B) : "") earlier(R); else if (S == "evidence missing") TX = S " — " mr; else TX = S
-      if ((R in hal) && hal[R] == 1) TX = "held — it did not shrink — " TX; else if (FI == "held") TX = (S == "failing" || S == "evidence missing" || S == "question open") ? "held — " TX : "held — it passes at this head, and waits on an answer"
+      if ((R in hal) && hal[R] == 3) TX = "held — the step stopped — " ((S == "accepted" || S == "passing") ? "it passes at this head, and waits on an answer" : TX); else if ((R in hal) && hal[R] == 1) TX = "held — it did not shrink — " TX; else if (FI == "held") TX = (S == "failing" || S == "evidence missing" || S == "question open") ? "held — " TX : "held — it passes at this head, and waits on an answer"
       FIa[i] = FI; TXa[i] = TX; Sa[i] = S; pa[i] = prod; ua[i] = undo; Ba[i] = B; s0a[i] = s0; se[i] = s0 ((S == "failing" && !index(s0, prod ? "p" : "w")) ? (prod ? "p" : "w") : ""); fs[i] = (S == "failing" && (PH != H || (R in was) || (pf[R] != "failing" && pf[R] != "held"))); mv = (S == "failing" && prod && !index(s0, "p") && ((R in was) || (R in ls))); if (S == "failing" && !mv) { nn++; rs[i] = 1 } }
     if (PH != "" && PH != H && nw && nn && nn >= nw) for (i = 1; i <= n; i++) if (rs[i] && !(r[i] in hal)) { hal[r[i]] = 1; print P "\t" r[i] >> HN; FIa[i] = "held"; sub(/^held — /, "", TXa[i]); TXa[i] = "held — it did not shrink — " TXa[i] }
     for (i = 1; i <= n; i++) { R = r[i]; B = Ba[i]; FI = FIa[i]; TX = TXa[i]; S = Sa[i]; prod = pa[i]; undo = ua[i]
@@ -196,6 +197,37 @@ units() { _ur=.vid/round/read; [ -f "$_ur" ] || _ur=/dev/null
 arq() { units > "$T/un" || :; awk -F'\t' -v n="$1" -v A="$D/queue/answers" 'BEGIN { M[n] = 1; while ((getline l < A) > 0) { split(l, x, "\t"); X[x[2]] = 1 } }
     FILENAME == ARGV[1] { if ($2 == n) M[$1] = 1; next }
     ($2 in M) && index($3, "Question: architecture —") == 1 && $4 != "answered" && !(("question:" $1) in X) { k = k (k == "" ? "" : " ") $1 } END { print k }' "$T/un" "$D/queue/questions" 2>/dev/null || :; }
+# conv_ (a step's convergence): after the decision's table, never --dry. The trend line, at every decision; .vid/decide/trend, one line a
+# ticket and head, `<ticket> TAB <KP> TAB <head12> TAB <k> TAB <a> TAB <n> TAB <accepted base rows,|-> TAB <B> TAB <rulings read>`, k the
+# ticket's heads decided, a of n base rows accepted, B the budget: 4, raised by each `more <N>` ruled on its rows since the line before to
+# the k it was ruled at plus N, and past a stop's k. A `not yet` with a row in the state failing stops at k >= B, or when fewer rows are
+# accepted than at the head before with a row reopened (accepted there, failing here): each failing or evidence-missing row a halted
+# line `<P> TAB <row> TAB s`, held until a ruling (the table reads s), one line of .vid/decide/stops a stop, `<ticket> TAB <P> TAB <head12>
+# TAB <k> TAB <time> TAB <why>`; and `stopped — …` while a row of the ticket is so held
+conv_() { touch "$D/trend" "$D/stops"; NR0=$(grep -c . "$D/rulings" || true)
+  awk -F'\t' -v OFS='\t' -v N="$N" -v P="$P" -v KP="$KP" -v H="$H" -v W="$W" -v NR0="$NR0" -v TF="$D/trend" -v SF="$D/stops" -v UF="$D/rulings" -v HF="$D/halted" -v CO="$T/co" \
+    -v RO2="$T/ro2" -v CO2="$T/co2" -v TR2="$T/tr2" -v HN="$T/hn" -v SN="$T/sn" '
+    BEGIN { A["accepted"] = A["accepted by ruling"] = A["owed"] = A["known limit"] = A["passing"] = A["its state stands"] = 1
+      printf "" > RO2; while ((getline l < TF) > 0) { split(l, x, "\t"); if (x[1] != N) continue; nt++; tl[nt] = l; if (x[3] == H) { me = l; mk = x[4] } }
+      while ((getline l < SF) > 0) { split(l, x, "\t"); if (x[1] != N) continue; sp[x[2]] = 1; sP = x[2]; sk = x[4] + 0; sw = x[6]; if (x[3] == H) sat = 1 }
+      while ((getline l < CO) > 0) cl[++nc] = l }
+    { r[++n] = $0; B0 = $2; if (!(B0 in seen)) { seen[B0] = 1; bo[++nb] = B0 } if (!($3 in A)) na[B0] = 1; if ($4 == "failing") { fl[B0] = 1; anyf = 1 } }
+    END { a = 0; acc = ""; for (i = 1; i <= nb; i++) if (!(bo[i] in na)) { a++; acc = acc (acc == "" ? "" : ",") bo[i] } if (acc == "") acc = "-"
+      k = (me != "") ? mk + 0 : nt + 1; for (j = 1; j <= nt; j++) { split(tl[j], x, "\t"); if (x[4] + 0 < k && x[4] + 0 > pk) { pk = x[4] + 0; pl = tl[j] } } j = 0; split((me != "") ? me : pl, b, "\t"); Bd = (b[8] != "") ? b[8] + 0 : 4; rs = b[9] + 0; kr = (me != "") ? k : k - 1
+      while ((getline l < UF) > 0) { if (++j <= rs) continue; split(l, x, "\t"); bb = x[2]; sub(/-T[0-9]+$/, "", bb); if (x[3] == "more" && (bb in seen) && kr + x[4] > Bd) Bd = kr + x[4] }
+      if (sk && sk + 1 > Bd) Bd = sk + 1
+      split(pl, q, "\t"); ap = q[5]; rp = ""; if (pl != "") { m = split(q[7], pa, ","); for (j = 1; j <= m; j++) if ((pa[j] in fl)) rp = rp (rp == "" ? "" : ", ") pa[j] }
+      while ((getline l < HF) > 0) { split(l, x, "\t"); bb = x[2]; sub(/-T[0-9]+$/, "", bb); if (x[3] == "s" && (x[1] in sp) && (bb in seen)) { pend = 1; hs[x[2]] = 1 } }
+      st = 0; if (index(cl[2], "not yet") && anyf && !sat) { if (k >= Bd) { st = 1; why = "the budget is spent, " k " of " Bd } else if (pl != "" && a < ap + 0 && rp != "") { st = 1; why = "it went backwards, " a " of " nb " accepted, " ap " before" } }
+      if (st && !pend) { print N, P, H, k, W, why > SN; sk = k; sw = why; sP = P }
+      for (i = 1; i <= n; i++) { split(r[i], f, "\t"); if (st && (f[4] == "failing" || f[4] == "evidence missing") && !(f[1] in hs)) { print ((sP != "") ? sP : P), f[1], "s" >> HN; t = f[6]; sub(/^held — (it did not shrink — )?/, "", t)
+          f[3] = "held"; f[6] = "held — the step stopped — " t; NL[f[1]] = f[1] " " f[6]; o = f[1]; for (j = 2; j <= 11; j++) o = o OFS f[j]; r[i] = o; pend = 1 } print r[i] > RO2 }
+      for (i = 1; i <= nc; i++) { split(cl[i], w, " "); print ((i > 2 && (w[1] in NL)) ? NL[w[1]] : cl[i]) > CO2 }
+      print "trend — " k " of " Bd " decisions: " a " of " nb + 0 " rows accepted" ((pl != "") ? ", " ap " at " q[3] : "") ((rp != "") ? "; reopened: " rp : "") > CO2
+      if (pend) print "stopped — " sw ": each row not accepted waits on the owner\047s ruling" > CO2
+      close(TF); while ((getline l < TF) > 0) { split(l, x, "\t"); if (x[1] == N && x[3] == H) { if (!dn) print N, KP, H, k, a, nb, acc, Bd, NR0 > TR2; dn = 1 } else print l > TR2 }
+      if (!dn) print N, KP, H, k, a, nb, acc, Bd, NR0 > TR2 }' "$T/ro" || exit 1
+  cp "$T/ro2" "$T/ro" && cp "$T/co2" "$T/co" && put "$D/trend" < "$T/tr2" || exit 1; [ ! -s "$T/sn" ] || cat "$T/sn" >> "$D/stops"; }
 cmd_decide() { N=''; P=''; HD=''; POST=''; AT=''; DRY=''; while [ $# -gt 0 ]; do case $1 in --post) POST=1; shift ;; --dry) DRY=1; shift ;; --ticket) N=$2; shift 2 ;; --pr) P=$2; shift 2 ;; --head) HD=$2; shift 2 ;; --at) AT=$2; shift 2 ;; *) die "unknown $1" ;; esac; done
   if [ -n "$AT" ]; then [ -n "$N" ] && [ -z "$P$HD" ] || die 'usage — sh checks/decide.sh decide --ticket <n> --at <commit> [--post]'; HD=$AT; P=step-$N; KP=step-$N
   else [ -n "$N" ] && [ -n "$P" ] && [ -n "$HD" ] && [ -z "$DRY" ] || die 'usage — sh checks/decide.sh decide --ticket <n> --pr <p> --head <commit> [--post] | --ticket <n> --at <commit> [--post]'; KP=pr-$P; fi
@@ -237,7 +269,7 @@ cmd_decide() { N=''; P=''; HD=''; POST=''; AT=''; DRY=''; while [ $# -gt 0 ]; do
   # nothing that decision proved is carried past the amendment
   : > "$T/noc"; if manual && [ -n "$PH" ] && [ -f .vid/tw/log ]; then PW=$(awk -F'\t' -v p="$P" -v h="$PH" '$2 == p && $3 == h { t = $1 } END { print t }' "$D/log")
     [ -z "$PW" ] || awk -v n="$N" -v w="$PW" '$1 == "amended" && $2 == n { a = ""; for (i = 3; i <= NF; i++) if ($i ~ /^at=/) a = substr($i, 4); if (a <= w) next; for (i = 3; i <= NF; i++) if ($i ~ /^(added|restated)=/) { m = split(substr($i, index($i, "=") + 1), q, ","); for (j = 1; j <= m; j++) if (q[j] != "" && q[j] != "-") print q[j] } }' .vid/tw/log > "$T/noc"; fi
-  W=$(now); awk -v N="$N" -v P="$P" -v KP="$KP" -v NCF="$T/noc" -v DMF="$T/dms" -v MAN="$MAN" -v DMT="$DMT" -v TRU="$TRU" -v NONE="$NONE" -v RQH="$RQH" -v RQO="$RQO" -v RQC="$RQ" -v RVF="$T/rv" -v H="$H" -v KD="$KD" -v FW="$FW" -v BL="$BL" -v DMS="$DMS" -v DECL="$DECL" -v SPH="$SPH" -v NASK="$NASK" -v AH="$AH" -v SPF="$T/sp" -v ANF="$T/an" -v NOWT="$W" -v RD="$RDD" -v CF="$D/counts" -v LF="$D/limits" -v UF="$D/rulings" -v IF="$T/items" -v SF="$D/state" -v PF="$D/$KP-$PH.rows" -v PH="$PH" -v HF="$D/halted" -v OWF="$T/ow" -v STF="$T/stale" -v HN="$T/hn" -v HX="$T/hx" -v CO="$T/co" -v RO="$T/ro" -v CN="$T/new" -v DR="$T/dr" -v ARQ="$(arq "$N")" "$DE" "$E"; [ -z "$DRY" ] || { cat "$T/rv" "$T/dms"; return 0; }; if [ -n "$MAN" ] && [ -z "$PA" ] && [ "$(sed -n 2p "$T/co")" = 'ticket: not yet' ] && gclosed "$N"; then echo "$CLOSEDL" >> "$T/co"; fi; cat "$T/hn" >> "$D/halted"; cat "$T/an" >> "$D/analyst"
+  W=$(now); awk -v N="$N" -v P="$P" -v KP="$KP" -v NCF="$T/noc" -v DMF="$T/dms" -v MAN="$MAN" -v DMT="$DMT" -v TRU="$TRU" -v NONE="$NONE" -v RQH="$RQH" -v RQO="$RQO" -v RQC="$RQ" -v RVF="$T/rv" -v H="$H" -v KD="$KD" -v FW="$FW" -v BL="$BL" -v DMS="$DMS" -v DECL="$DECL" -v SPH="$SPH" -v NASK="$NASK" -v AH="$AH" -v SPF="$T/sp" -v ANF="$T/an" -v NOWT="$W" -v RD="$RDD" -v CF="$D/counts" -v LF="$D/limits" -v UF="$D/rulings" -v IF="$T/items" -v SF="$D/state" -v PF="$D/$KP-$PH.rows" -v PH="$PH" -v HF="$D/halted" -v STP="$D/stops" -v OWF="$T/ow" -v STF="$T/stale" -v HN="$T/hn" -v HX="$T/hx" -v CO="$T/co" -v RO="$T/ro" -v CN="$T/new" -v DR="$T/dr" -v ARQ="$(arq "$N")" "$DE" "$E"; [ -z "$DRY" ] || { cat "$T/rv" "$T/dms"; return 0; }; : > "$T/sn"; conv_; if [ -n "$MAN" ] && [ -z "$PA" ] && [ "$(sed -n 2p "$T/co")" = 'ticket: not yet' ] && gclosed "$N"; then echo "$CLOSEDL" >> "$T/co"; fi; cat "$T/hn" >> "$D/halted"; cat "$T/an" >> "$D/analyst"
   [ ! -s "$T/hx" ] || { awk -F'\t' 'FILENAME == ARGV[1] { x[$1] = 1; next } !(($2 in x) && $3 == "i")' "$T/hx" "$D/halted" > "$T/h3" || exit 1; put "$D/halted" < "$T/h3" || exit 1; }   # 0.26.11.1.4 (R3): the released rows' i lines, as rule drops a line
   while IFS=$TAB read -r r e; do mkdir -p .vid/tw; grep -q "^engine-split $r " .vid/tw/handed 2>/dev/null || printf 'engine-split %s | stand-in: %s\n' "$r" "$e" >> .vid/tw/handed; done < "$T/sp"   # R11: once a row, never unwritten
   put "$D/counts" < "$T/new" || exit 1; for r in $(cat "$T/dr"); do grep -v "^$r " "$D/limits" > "$T/l" || true; put "$D/limits" < "$T/l" || exit 1; done
@@ -332,10 +364,23 @@ cmd_outside() { N=''; AT=''; WD=''; IDS=''; RW=''; NT=''; AL=''; TS=''; HW=''; u
     awk 'FILENAME == ARGV[1] { n[$1] = 1; next } !($1 in n)' "$T/ox" "$D/counts" > "$T/c" && put "$D/counts" < "$T/c" || exit 1; awk -F'\t' 'FILENAME == ARGV[1] { n[$1] = 1; next } !($2 in n)' "$T/ox" "$D/halted" > "$T/h2" && put "$D/halted" < "$T/h2" || exit 1; fi
   [ -z "$N" ] || awk -v n="$N" '$2 == n { f = 1 } END { exit !f }' "$D/accepted-at" || printf '%s %s %s at=%s\n' "$P" "$N" "$H" "$W" >> "$D/accepted-at"
   ev "accepted-outside ticket=${N:--} rows=${DONE:--} commit=$H words=\"$WD\"${NT:+ note=\"$NT\"}"; n=$(printf '%s' "$DONE" | awk -F, '{ print NF }'); echo "recorded ${n:-0} rows accepted outside ViD, by the owner's words${DONE:+ — $DONE}"; }
+# stop-brief <ticket>: the brief of one fresh analyst for the ticket's newest stop, .vid/decide/stop/<ticket>-<head12>/brief.md: what to read,
+# where to write, then the pass (skills/vid-accept-step/passes/stop.md, found as review.sh finds its own). Refused, exit 1, with no stop
+cmd_stopbrief() { N=${1:-}; case $N in ''|*[!0-9]*) die 'usage — sh checks/decide.sh stop-brief <ticket>' ;; esac
+  L=$(awk -F'\t' -v n="$N" '$1 == n || $2 == n { l = $0 } END { print l }' "$D/stops" 2>/dev/null); [ -n "$L" ] || ref "ticket $N has no stop"
+  N=$(printf '%s\n' "$L" | cut -f1); SH=$(printf '%s\n' "$L" | cut -f3); O=$D/stop/$N-$SH; mkdir -p "$O"
+  _pr=${CLAUDE_PLUGIN_ROOT:-}; [ -n "$_pr" ] && [ -f "$_pr/skills/vid-accept-step/passes/stop.md" ] || _pr=$(cd "$HERE/.." && pwd); PS=$_pr/skills/vid-accept-step/passes/stop.md
+  [ -f "$PS" ] || die "the analyst's pass is not found (set CLAUDE_PLUGIN_ROOT): no $PS"
+  { printf '# Why ticket #%s did not converge: the analyst'"'"'s brief\n\nRepository: %s\nWrite your analysis to: %s/analysis.md\n\n' "$N" "$PWD" "$O"
+    printf 'The stop: %s\n\nRead, and nothing else:\n- the published ticket: .vid/tw/out/issue-%s.md\n' "$(printf '%s\n' "$L" | tr '\t' ' ')" "$N"
+    awk -F'\t' -v n="$N" '$1 == n { print "- head " $3 ", " $4 " of its decisions (" $5 " of " $6 " rows accepted): .vid/decide/" $2 "-" $3 ".txt, its evidence .vid/results/" $2 "-" $3 ".txt" }' "$D/trend"
+    printf -- '- the stops: .vid/decide/stops; the rulings: .vid/decide/rulings (the ticket'"'"'s rows alone)\n\n'; cat "$PS"; } > "$O/brief.md" || exit 1
+  echo "brief $O/brief.md"; }
 CMD=${1:-}; [ $# -gt 0 ] && shift
 case $CMD in
   decide) cmd_decide "$@" ;; merged) cmd_merged "$@" ;; rule) cmd_rule "$@" ;; outside) cmd_outside "$@" ;; queue) cmd_queue "$@" ;;
+  stop-brief) cmd_stopbrief "$@" ;;
   units) units ;;   # DR-8.3: read only
   umap) case ${1:-} in ''|--withdrawn) [ ! -f "$D/unit-merges" ] || umap "${1:-}" ;; *) die 'usage — sh checks/decide.sh umap [--withdrawn]' ;; esac ;;   # GM-4 E9
-  *) die 'usage — sh checks/decide.sh decide|merged|outside|queue|rule|umap …' ;;
+  *) die 'usage — sh checks/decide.sh decide|merged|outside|queue|rule|stop-brief|umap …' ;;
 esac

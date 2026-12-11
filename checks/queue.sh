@@ -20,7 +20,7 @@
 #                                              /vid fix review, say) before any draft: recorded in .vid/decide/queue/own, synced, `asked
 #                                              Q<n> own <id>`; an item `own:<id>` until answered "<words>", which posts nothing and prints
 #                                              `door: /vid fix — the owner answered ViD's question own:<id>: <words> · draft with that answer`
-#   answer <Q<n>|<n>:<k>> [--by RM|delegate|stand-in] … held row: a | b <N> | c | d "<words>"; question: "<words>", posted as `RM:`; findings:
+#   answer <Q<n>|<n>:<k>> [--by RM|delegate|stand-in] … held row: a | b <N> | c | d | e "<words>" (e: a known limit and a follow-up row); question: "<words>", posted as `RM:`; findings:
 #                                              <finding> fix|row|known|no "<words>"; close: again|limit "<words>". Recorded with who and an event
 #   GM-4 F4 (D6): with `owner-questions: all` in .vid/tw/settings (the switch to GitHub manual writes it), every question is the
 #                                              owner's: one only seen is a `Q<n>` line too, sync prints no `question <n> <k>` for it, and
@@ -107,6 +107,11 @@ case ${1:-} in closes) QW=$(mktemp -d) ;; *) QW=$(mktemp -d "$PWD/$D/tmp.XXXXXX"
 # `owner-questions:` line at all too (a project switched before the setting was written), the switch to auto alone taking it out
 ownerq() { grep -qx 'owner-questions: all' .vid/tw/settings 2>/dev/null && return 0; manual && ! grep -q '^owner-questions:' .vid/tw/settings 2>/dev/null; }
 die() { echo "ViD queue: $*" >&2; exit 1; }
+# intostep <ticket or pull request>: where a row drafted for that ticket goes (a step's convergence), told at the ruling: ` · into step <S>,
+# sent in its follow-up ticket after #<n>` (GitHub auto: the open ticket never takes it), or ` · into step <S>, placed by the re-plan`
+intostep() { _t=$1; _s=$(awk -v n="$_t" '$1 == "published" && $2 == n { for (i = 3; i <= NF; i++) if ($i ~ /^step=/) s = substr($i, 6) } END { print s }' .vid/tw/log 2>/dev/null)
+  [ -n "$_s" ] || { _t=$(awk -F'\t' -v p="$_t" '($1 == "open" || $1 == "merged") && $2 == p { print $3; exit }' "$RD" 2>/dev/null); _s=$(awk -v n="$_t" '$1 == "published" && $2 == n { for (i = 3; i <= NF; i++) if ($i ~ /^step=/) s = substr($i, 6) } END { print s }' .vid/tw/log 2>/dev/null); }
+  [ -n "$_s" ] || return 0; if manual; then printf ' · into step %s, placed by the re-plan' "$_s"; else printf ' · into step %s, sent in its follow-up ticket after #%s' "$_s" "$_t"; fi; }
 PX=$(skey labels-prefix)
 # items: `<key> TAB <gates> TAB <the item's words>`, each open item once, from the records as they stand
 # GM-4 E2: and the newest decision of each ticket with an ask (last-step-<n>), in both modes, an accepted one (its merge in merges) aside;
@@ -125,7 +130,7 @@ held_items() { : > "$Q/hs0"; { awk -F'\t' '$1 == "open" { print "pr-" $2 "\t" $3
       $3 == "held" && ("held:" $1 in AM) { print "held:" $1 "\t#" t "\theld " $1 " · #" t " · amended by the owner: SP drafts it through /vid fix, and its draft is asked as its own line"; next }
       $3 == "held" { w = $6; sub(/^held — /, "", w); a = ($4 == "evidence missing" && $8 == "passed"); weak = index($6, "a weak test") && index($6, "not proven"); prod = index($6, "a product failure") || index($6, "passes at this head")
         r = ("held:" $1 in R) ? R["held:" $1] : a ? "a — its tests pass and its evidence alone is missing" : weak ? "c — the corrected test still misses its break" : "b — 1 more round"
-        print "held:" $1 "\t#" t "\theld " $1 " · #" t " · " w " · how far? " (a ? "(a) accept by ruling " : "") "(b) N more rounds (c) a known limit (d) amend · recommended: " r }' "$f"; done; }
+        print "held:" $1 "\t#" t "\theld " $1 " · #" t " · " w " · severity: " (index((index($6, " — earlier:") ? substr($6, 1, index($6, " — earlier:")) : $6), "a product failure") ? "medium" : "low") " · how far? " (a ? "(a) accept by ruling " : "") "(b) N more rounds (c) a known limit (d) amend (e) a follow-up · recommended: " r }' "$f"; done; }
 # GM-4 F4 (D6): when every question is the owner's, one only seen is a line too
 # DR-8.2 (ENGINEERS-WATCH): the team lead's ruling, a watch finding of kind evidence by the `team-lead:` login (its watch line's author) whose
 # about: names the question's key (q#<n>:<k>) and which holds ruling:, read from .vid/round/watch, shown as ViD's recommendation
@@ -696,9 +701,11 @@ cmd_answer() { [ $# -ge 2 ] || die 'usage — answer <Q<n>|<n>:<k>|<key>> [--by 
       wn=$(awk -F'\t' -v i="${k#own:}" '$1 == i && $5 ~ /^watch:[0-9]+$/ { print substr($5, 7); exit }' "$Q/own"); [ -z "$wn" ] || wpost "$wn" ruling "$(printf 'RM: answered —\n\n%s' "$*")" || : ;;
     specpr:*) die "$QT takes no answer: merge pull request #${k#specpr:} on GitHub; its line closes once the read shows it merged" ;;   # GM-4 K13 (J4)
     devagent-unknown:*) die "$QT takes no answer: add ${k#devagent-unknown:} through the setup (sh checks/planner.sh setup devagent); its line closes once it is registered" ;;   # PD §2.4
-    held:*) r=${k#held:}; v=$1; shift; case $v in a) w=accept ;; b) w="more ${1:-1}"; [ $# -gt 0 ] && shift ;; c) w=limit ;; d) w=amend ;; *) die 'a held row: a, b <N>, c or d' ;; esac
-      sh "$HERE/decide.sh" rule "$r" $w --by "$BY" > /dev/null || die "the ruling on $r was refused"; rec "$k" "$v" "$*" "$BY" "${w%% *}"
-      [ "$v" != d ] || echo "door: /vid fix — amend ${r%-T[0-9]*} in the owner's words: $*" ;;
+    held:*) r=${k#held:}; v=$1; shift; case $v in a) w=accept ;; b) w="more ${1:-1}"; [ $# -gt 0 ] && shift ;; c|e) w=limit ;; d) w=amend ;; *) die 'a held row: a, b <N>, c, d or e' ;; esac
+      sh "$HERE/decide.sh" rule "$r" $w --by "$BY" > /dev/null || die "the ruling on $r was refused"; rec "$k" "$v" "$*" "$BY" "$([ "$v" = e ] && echo follow-up || echo "${w%% *}")"
+      [ "$v" != d ] || echo "door: /vid fix — amend ${r%-T[0-9]*} in the owner's words: $*"
+      # e (a step's convergence): a known limit of this ticket, and a new row for the same promise in the row's own step
+      [ "$v" != e ] || { tk=$(awk -F'\t' -v r="$r" '$1 == r { print $4 }' "$D/state" | sed 's/^step-//'); echo "door: /vid fix — a follow-up of ${r%-T[0-9]*}: a new row for its promise, ${r%-T[0-9]*} now a known limit of its ticket (the owner: $*)$(intostep "$tk")"; } ;;
     # GM-4 F4: one answer path in every mode: posted as `RM: <the question's line>` and the words, or `there`, answered on GitHub by
     # the owner, posting nothing; a second answer refused
     question:*) i=${k#question:}; n=${i%%:*}; how=posted; [ "${1:-}" != there ] || { how=there; shift; }
@@ -753,7 +760,7 @@ cmd_answer() { [ $# -ge 2 ] || die 'usage — answer <Q<n>|<n>:<k>|<key>> [--by 
     findings:*|finding:*) tk=${k#*:}; tk=${tk%%:*}; f=$1; v=$2; shift 2; case $v in fix|row|known|no) ;; *) die 'a finding: fix, row, known or no' ;; esac
       p=$(awk -F'\t' -v t="$tk" '$2 == t { p = $1 } END { print p }' "$Q/prs" 2>/dev/null); [ -n "$p" ] || p=$(awk -F'\t' -v t="$tk" '($1 == "open" || $1 == "merged") && $3 == t { print $2; exit }' "$RD"); l=$(fnd "$p" | sed -n "${f}p"); [ -n "$l" ] || die "no finding $f of #$tk"
       [ "$v" != known ] || { grep -qxF "$l" .vid/tw/known-findings 2>/dev/null || echo "$l" >> .vid/tw/known-findings; }; rec "finding:$tk:$f" "$v" "$*" "$BY" "$([ "$v" = no ] || [ "$v" = known ] && echo ruled || echo 'to the door: SP drafts its row')"
-      case $v in fix|row) echo "finding:$tk:$f" >> "$Q/doors"; echo "door: /vid fix — a new row for the finding of #$tk: $l (the owner: $*) · draft it with --for finding:$tk:$f" ;; esac ;;
+      case $v in fix|row) echo "finding:$tk:$f" >> "$Q/doors"; echo "door: /vid fix — a new row for the finding of #$tk: $l (the owner: $*) · draft it with --for finding:$tk:$f$(intostep "$tk")" ;; esac ;;
     production:*) [ "$BY" = owner ] || die 'the production yes is the owner'"'"'s alone'; v=${1:-}; [ $# -gt 0 ] && shift; case $v in yes|no|grade) ;; *) die 'production: yes, no or grade' ;; esac
       if [ "$v" = grade ]; then oopen || die 'no grade is offered here: answered already, or production has a commit'   # v0.26.10.27.4 (R4)
         sfile PRD.md > "$Q/prd"; LV=$(sh "$HERE/prd.sh" --effective "$Q/prd" 2>/dev/null | awk -F'|' '{ k = $1; gsub(/[ \t]/, "", k); l = 0; for (i = 3; i <= NF; i++) if ($i ~ /phase:[ \t]*later/) l = 1 } k ~ /^REQ-[0-9]/ && !l { print k }' | sort -u | paste -sd ' ' -)
@@ -1129,12 +1136,15 @@ cmd_raise() { [ $# -eq 1 ] && [ -f "$1" ] || die 'usage — raise <the call'"'"'
     END { if (KP) for (i = 1; i <= no; i++) if (!(OK[i] in N)) print OL[i] }' "$1" > "$Q/ra" || exit 1
   put "$Q/raised" < "$Q/ra" || exit 1; echo "$g" > "$Q/rn" && put "$Q/raises" < "$Q/rn" || exit 1; NPW=''; cmd_scan; cmd_sync > /dev/null; [ -n "$NPW" ] || so_list   # FB-5 A1: the board is of this call's read and lines, whatever the list did
   echo "raised $(grep -c . "$Q/raised" || true), $(awk -F'\t' -v g="$(cat "$Q/raises")" '$2 == g' "$Q/raised" | grep -c . || true) new"; }
-# GM-4 K6, I6: ans <key>, the answers a Q line takes, as answer takes them
-ans() { case $1 in held:*) echo 'a | b <N> | c | d "<words>"' ;; question:*) echo '"<words>" | there "<words>"' ;; findings:*|finding:*) echo '<finding> fix|row|known|no "<words>"' ;;
+# GM-4 K6, I6: ans <key>, the answers a Q line takes, as answer takes them; a close's as its kind takes them (phase 8 part 8): a red chunk limit alone; a deploy D1, D2, the rehearsal,
+# the rest chunk or S1 lost again alone; a walk close without the walk only where its line offers it
+ans() { case $1 in held:*) echo 'a | b <N> | c | d | e "<words>"' ;; question:*) echo '"<words>" | there "<words>"' ;; findings:*|finding:*) echo '<finding> fix|row|known|no "<words>"' ;;
     production-lost:*) echo 'known <commit>|none "<words>"' ;; production:*) echo 'yes|no|grade "<words>"' ;; grade:*:lost) echo 'again|no "<words>"' ;; grade:*) echo 'row|fix|no|known "<words>"' ;;
     stage:*) echo 'row|fix|no|known "<words>" | later <M> "<words>"' ;; context:window|draft:*) echo 'yes|no "<words>"' ;; hold:*) echo 'continue "<words>"' ;; pduty:*) echo 'known "<words>"' ;;
     close:*/cs:stand-in:*) echo 'limit|again "<words>"' ;; close:*/d1:notreal:*) echo 'again|known|row "<words>"' ;; close:*/d1:notdone:*) echo 'again|known "<words>"' ;;
-    close:*/w1:*) echo 'again "<words>" | close without the walk' ;; close:*) echo 'again|limit "<words>"' ;; trigger:*:critical:*) echo 'decline|done "<words>"' ;; trigger:*) echo 'decline "<words>"' ;; move:*) echo 'done "<words>"' ;; specpr:*) echo 'none: merged on GitHub' ;; devagent-unknown:*) echo 'none: added through the setup' ;; *) echo '"<words>"' ;; esac; }
+    close:*/w1:refused:*) echo 'again "<words>"' ;;
+    close:*/w1:*) if awk -F'\t' -v k="$1" '$1 == k && index($3, "; or, yours alone, close without the walk: the stage closes with the walk a known limit") { f = 1 } END { exit !f }' "$Q/items" 2>/dev/null; then echo 'again "<words>" | close without the walk'; else echo 'again "<words>"'; fi ;;
+    close:*:red:*) echo 'limit "<words>"' ;; close:*/d1:*|close:*/rh:*|close:*/d2:*|close:*:lost:p1cx|close:*:lost:p1cx:*|close:*:lost:s1|close:*:lost:s1:*) echo 'again "<words>"' ;; close:*) echo 'again|limit "<words>"' ;; trigger:*:critical:*) echo 'decline|done "<words>"' ;; trigger:*) echo 'decline "<words>"' ;; move:*) echo 'done "<words>"' ;; specpr:*) echo 'none: merged on GitHub' ;; devagent-unknown:*) echo 'none: added through the setup' ;; *) echo '"<words>"' ;; esac; }
 # FB-3 C5: list --short, the same lines as shown: the open lines of one trigger kind, or of one move kind, on one line, `<Q numbers> TAB
 # trigger:<what>|move:<kind> TAB <the one answer> TAB <count>: <Q n> <subject>, …: <evidence>; …`; a kind of one line as list prints it
 cmd_list() { [ $# -eq 0 ] || { [ $# -eq 1 ] && [ "$1" = --short ]; } || die 'usage — list [--short]'; cmd_scan; cmd_sync > /dev/null

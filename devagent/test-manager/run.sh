@@ -49,14 +49,18 @@ set -eu
 if [ -z "${GIT_HTTP_LOW_SPEED_LIMIT:-}" ] && [ -z "$(git config --get-urlmatch http.lowSpeedLimit https://github.com 2>/dev/null || true)" ]; then GIT_HTTP_LOW_SPEED_LIMIT=1; export GIT_HTTP_LOW_SPEED_LIMIT; fi
 if [ -z "${GIT_HTTP_LOW_SPEED_TIME:-}" ] && [ -z "$(git config --get-urlmatch http.lowSpeedTime https://github.com 2>/dev/null || true)" ]; then GIT_HTTP_LOW_SPEED_TIME=60; export GIT_HTTP_LOW_SPEED_TIME; fi
 if [ -z "${GIT_SSH_COMMAND:-}${GIT_SSH:-}" ] && [ -z "$(git config --get core.sshCommand 2>/dev/null || true)" ]; then GIT_SSH_COMMAND='ssh -o ConnectTimeout=60 -o ServerAliveInterval=15 -o ServerAliveCountMax=4'; export GIT_SSH_COMMAND; fi
-die() { echo "run.sh: $*" >&2; exit 1; }
+die() { echo "run.sh: $*${NETW:+ ($NETW)}" >&2; exit 1; }
 # mvr <from> <to> (0.26.11.1.4, R6): a rename tried up to 5 times, 1 s apart, since a synced folder may refuse one for a moment; non-zero, the two as
 # they were, when every try fails. ViD's own record writes use the same helper; this script loads none of ViD's
 mvr() { _mn=1; until mv -f "$1" "$2"; do [ "$_mn" -lt 5 ] || return 1; _mn=$((_mn + 1)); sleep 1; done; }
 # BL2-1 D1: utc, the record's time; rended <run folder> <exit> <report>: the end's three lines, once; dmlive: dm.sh live, in a conversation's work folder alone
 RD=$(cd "$(dirname "$0")" && pwd -P); utc() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
+# every git ls-remote, fetch, push, pull and clone with a time limit and one more try, a stop said on standard error and kept in NETW (devagent/net.sh)
+NETN=run.sh; . "$RD/../net.sh"
 rended() { [ -f "$1/run.txt" ] && ! grep -q '^ended ' "$1/run.txt" || return 0; printf 'ended %s\nexit %s\nreport %s\n' "$(utc)" "$2" "$3" >> "$1/run.txt"; }
+# dmlive bg: detached, at start, which so never waits on the notes save (phase 8 part 8)
 dmlive() { [ "$(sed -n 's/^agents: *//p' "$W/dm-note.txt" 2>/dev/null | head -n 1 | sed 's/[[:space:]]*$//')" = conversation ] || return 0
+  if [ -n "${1:-}" ]; then DM_WORK=$W nohup sh "$RD/../dev-manager/dm.sh" live > /dev/null 2>&1 < /dev/null 9>&- & return 0; fi
   DM_WORK=$W sh "$RD/../dev-manager/dm.sh" live > /dev/null 2>&1 < /dev/null || true; }
 CMD=${1:-}; [ $# -eq 0 ] || shift
 # stamp <pid>: its start, as nothing moves it (v0.26.10.25.2.1, F-003, F-016): the boot's id and /proc's start in ticks on Linux and WSL, where ps's start
@@ -148,14 +152,15 @@ W=$(cd "$(dirname "$SETUP")" && pwd -P); SETUP=$W/$(basename "$SETUP"); PE=$(key
 [ "$KEYS" = repo ] || MAXE=$(smax "$SETUP") || die "the record's max-environments: could not be read as a whole number, 1 or more"
 d=$W; while :; do [ ! -e "$d/.vid" ] || die "the work folder is in $d, a folder of ViD's records"; [ "$d" != / ] || break; d=$(dirname "$d"); done
 REPO=$(key repo); full() { case $1 in *[!0-9a-f]*|'') die 'the commit must be a full id' ;; esac; [ "${#1}" -eq 40 ] || die 'the commit must be a full id'; }
-# attempts: the newest attempt at $ASK; when git cannot read the branches, its words, whole, and exit 1, so every caller says why (F-005)
-attempts() { o=$(git ls-remote --heads "$REPO" "vid-results/$ASK-*" 2>&1) || { echo "the results branches of $REPO could not be read: $(printf '%s' "$o" | tr '\n' ' ')"; return 1; }; printf '%s\n' "$o" | sed -n "s|.*refs/heads/vid-results/$ASK-\([0-9][0-9]*\)\$|\1|p" | sort -n | tail -n 1; }
+# attempts: the newest attempt at $ASK; when git cannot read the branches, its words, whole, and exit 1, so every caller says why (F-005);
+# the read's stop lines (fd 9) are among the words, and said on stderr when a second try answered
+attempts() { o=$(git ls-remote --heads "$REPO" "vid-results/$ASK-*" 2>&1 9>&1) || { echo "the results branches of $REPO could not be read: $(printf '%s' "$o" | tr '\n' ' ')"; return 1; }; { printf '%s\n' "$o" | grep '^run.sh: ' >&2 || true; }; printf '%s\n' "$o" | sed -n "s|.*refs/heads/vid-results/$ASK-\([0-9][0-9]*\)\$|\1|p" | sort -n | tail -n 1; }
 # mkrep makes R, the report's repository, in a new folder of the machine's temporary space, never the run folder (a synced mount may refuse
 # a repository there); pushrep builds it, pushes it and removes the folder, each step that fails named in PW, which the caller's result says
 mkrep() { PW=''; RT=$(mktemp -d "${TMPDIR:-/tmp}/vid-report.XXXXXX" 2>/dev/null) || { PW="no folder could be made in the temporary space ${TMPDIR:-/tmp}"; return 1; }; R=$RT/report; mkdir "$R" || { rm -rf "$RT"; PW="no folder could be made in $RT"; return 1; }; }
 pushrep() { PW=''; if ! git -C "$R" init -q > /dev/null 2>&1; then PW="git init failed in $R"; elif ! git -C "$R" add "$ID" > /dev/null 2>&1; then PW='git add failed'
   elif ! git -C "$R" -c user.name="DevAgent $1" -c user.email=dev@devagent.invalid commit -qm "$ID" -m "Role: $1" > /dev/null 2>&1; then PW='git commit failed'
-  else n=0; until git -C "$R" push -q "$REPO" "HEAD:refs/heads/vid-results/$ID" > /dev/null 2>&1; do n=$((n + 1)); [ "$n" -lt 3 ] || { PW='the push was refused 3 times'; break; }; sleep 3; done; fi
+  else n=0; until git -C "$R" push -q "$REPO" "HEAD:refs/heads/vid-results/$ID" > /dev/null 2>&1; do n=$((n + 1)); [ -z "$NETW" ] || { PW=$NETW; break; }; [ "$n" -lt 3 ] || { PW='the push was refused 3 times'; break; }; sleep 3; done; fi
   rm -rf "$RT"; [ -z "$PW" ]; }
 if [ "$CMD" = blind ]; then full "$COMMIT"; mkdir -p "$W/blind"; B=$(mktemp -d "$W/blind/copy.XXXXXX")
   git clone -q "$REPO" "$B" 2>/dev/null || die "$REPO could not be cloned"; git -C "$B" cat-file -e "$COMMIT^{commit}" 2>/dev/null || die "$COMMIT is not on origin"
@@ -223,13 +228,13 @@ fi
 if [ "$CMD" = start ]; then
   D=$W/runs/$(date -u '+%Y%m%dT%H%M%SZ')-$$; mkdir -p "$D"; printf 'ask %s\nstarted %s\n' "${ASK:-here}" "$(utc)" > "$D/run.txt"   # BL2-1 D1
   beat   # its first beat before start returns
-  nohup sh "$0" run --dir "$D" "$@" > "$D/supervisor" 2>&1 < /dev/null &
-  echo $! > "$D/pid"; dmlive; echo "$D"; exit 0
+  nohup sh "$0" run --dir "$D" "$@" > "$D/supervisor" 2>&1 < /dev/null 9>&- &
+  echo $! > "$D/pid"; dmlive bg; echo "$D"; exit 0
 fi
 [ -n "$D" ] || { D=$W/runs/$(date -u '+%Y%m%dT%H%M%SZ')-$$; mkdir -p "$D"; }
 echo $$ > "$D/pid"; stamp $$ > "$D/lstart.t" && mvr "$D/lstart.t" "$D/lstart"   # whole or not there: a half-written start reads as no start, never another's
 # the beat, every 2 s while this run's process lives and has written no exit (finish writes it last); gone with the run
-beat; RP=$$; ( trap - TERM INT; while kill -0 "$RP" 2>/dev/null && [ ! -f "$D/exit" ]; do beat || true; sleep 2; done; rm -f "$D/beat" ) > /dev/null 2>&1 < /dev/null &
+beat; RP=$$; ( trap - TERM INT; while kill -0 "$RP" 2>/dev/null && [ ! -f "$D/exit" ]; do beat || true; sleep 2; done; rm -f "$D/beat" ) > /dev/null 2>&1 < /dev/null 9>&- &
 [ -f "$D/run.txt" ] || { printf 'ask %s\nstarted %s\n' "${ASK:-here}" "$(utc)" > "$D/run.txt"; dmlive; }   # BL2-1 D1: start wrote it, and posted it, for a detached run
 LOG=$D/log; : > "$LOG"; : > "$D/groups"; : > "$D/covers"; CO=$D/checkout
 RUN_ID=run$$; CASE_LIMIT=$(key case-limit); ALL=$(key engines); [ -n "$ENGINES" ] || ENGINES=$ALL
@@ -252,7 +257,7 @@ whole() { case $ASK in req-*-p1cx) [ -s "$1" ] || return 1 ;; *) grep -q "<testc
 # step <start|tests|stop> <command>: its own process group, its output in the log, but start's in start.log: the product
 # inherits that, and only what the tests print counts as not silent. One tick a second, counted, so a host sleep never
 # counts. The watcher, on the step's own output, sets WHY and takes the group down. RC is the command's exit.
-step() { O=$LOG; [ "$1" != start ] || O=$D/start.log; set -m; ( cd "$CO" && exec sh -c "$2" ) >> "$O" 2>&1 < /dev/null & P=$!; set +m
+step() { O=$LOG; [ "$1" != start ] || O=$D/start.log; set -m; ( cd "$CO" && exec sh -c "$2" ) >> "$O" 2>&1 < /dev/null 9>&- & P=$!; set +m
   echo "$P" >> "$D/groups"; SI=0; SU=0; SZ=$(wc -c < "$O"); LO=$(date -u '+%Y-%m-%dT%H:%M:%SZ'); SV=0
   while kill -0 "$P" 2>/dev/null; do sleep 1; AW=$((AW + 1)); SU=$((SU + 1)); SV=$((SV + 1)); B=$(wc -c < "$O")
     if [ "$B" != "$SZ" ]; then SZ=$B; SI=0; LO=$(date -u '+%Y-%m-%dT%H:%M:%SZ'); else SI=$((SI + 1)); fi

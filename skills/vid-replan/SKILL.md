@@ -77,7 +77,8 @@ The order:
    refusal is said in plain words and the move stops there.
 2. **The candidate.** Write it in `.vid/next/candidate/`, replaced whole, in the forms `replan.sh`'s header gives (`block`,
    `PLAN.md` only when the candidate needs it, `changes`, `left`), from the plan as ratified (RUN-STATE's plan block) at
-   HEAD's spec, by the rules above, each pending and to-place row placed or left in no step with why.
+   HEAD's spec, by the rules above, each pending and to-place row placed or left in no step with why. A row drafted for a ticket's
+   finding or a held row's follow-up is placed in that ticket's own step, never a new step.
 3. **The review.** Invoke the `vid-row-review` skill when step 1 said `review needed`, with the rows `sh checks/planner.sh
    rows --added --at HEAD` prints, its output saved as `.vid/next/candidate/review`. With `review none`, there is nothing to
    review.

@@ -63,7 +63,7 @@
 # FB-7 B4: `next` ends with `vid-silent <n> <minutes>` for each ticket whose `vid: decide` at its pull request's head has had no decision for over 30 minutes. The loop
 # writes it to dm-report.txt once while it stands (dm-loop.silent: the tickets said), and follow shows it beside the stops; nothing is stopped or posted.
 # FP-P4 §9: an `unlabelled <k>` line the same, once while it stands (dm-loop.unlabelled), and follow shows it as `unlabelled: …`.
-# Shorter times, for the self-test: DM_TICK 60, DM_IDLE 600, DM_IDLE_TICK 300, DM_QUIET 1200, DM_WAIT 200, DM_FIRST 30, DM_DOWN 120. DM_AGENT_CLAUDE: a stand-in for claude, for every role but the dev manager.
+# Shorter times, for the self-test: DM_TICK 60, DM_IDLE 600, DM_IDLE_TICK 300, DM_QUIET 1200, DM_WAIT 200, DM_FIRST 30, DM_DOWN 120, DM_SAVE 60, DM_POST 30, and net.sh's DM_NET 120, DM_NET_MOVE 600, DM_NET_LONG 3600. DM_AGENT_CLAUDE: a stand-in for claude, for every role but the dev manager.
 # serves: dev side (0.26.10.28.4, M9)
 set -eu
 # FIX-BATCH-T2 (OW-1): a git call to GitHub that moves nothing ends (https: under 1 byte a second for 60 seconds; ssh: a handshake
@@ -71,9 +71,18 @@ set -eu
 if [ -z "${GIT_HTTP_LOW_SPEED_LIMIT:-}" ] && [ -z "$(git config --get-urlmatch http.lowSpeedLimit https://github.com 2>/dev/null || true)" ]; then GIT_HTTP_LOW_SPEED_LIMIT=1; export GIT_HTTP_LOW_SPEED_LIMIT; fi
 if [ -z "${GIT_HTTP_LOW_SPEED_TIME:-}" ] && [ -z "$(git config --get-urlmatch http.lowSpeedTime https://github.com 2>/dev/null || true)" ]; then GIT_HTTP_LOW_SPEED_TIME=60; export GIT_HTTP_LOW_SPEED_TIME; fi
 if [ -z "${GIT_SSH_COMMAND:-}${GIT_SSH:-}" ] && [ -z "$(git config --get core.sshCommand 2>/dev/null || true)" ]; then GIT_SSH_COMMAND='ssh -o ConnectTimeout=60 -o ServerAliveInterval=15 -o ServerAliveCountMax=4'; export GIT_SSH_COMMAND; fi
-die() { echo "dm.sh: $*" >&2; exit 1; }
+die() { net_out || true; echo "dm.sh: $*" >&2; exit 1; }
 CMD=${1:-}; [ $# -eq 0 ] || shift
 HERE=$(cd "$(dirname "$0")" && pwd -P); ROOT=$(dirname "$(dirname "$HERE")"); TAB=$(printf '\t')
+# every gh call and git's ls-remote, fetch, push, pull and clone with a time limit and one more try (devagent/net.sh). A stop is said in
+# dm-report.txt and kept in .net.<pid> (the process's own; its subshells share the pid), which net_out writes on standard error and
+# removes: at die, at a conversation step's save and at the process's exit (its EXIT trap; up's own trap calls it too), so it is said
+# whatever the call site did with git's or gh's own error words; net_tell keeps a line there alone
+NETN=dm.sh; . "$HERE/../net.sh"
+net_say() { if [ -f "${W:-}/dm-note.txt" ]; then echo "$(now) $1" >> "$W/dm-report.txt"; fi; net_tell "$1"; }
+net_tell() { if [ -f "${W:-}/dm-note.txt" ]; then echo "dm.sh: $1" >> "$W/.net.$$"; else echo "dm.sh: $1" >&9; fi; }
+net_out() { [ -n "${W:-}" ] && [ -f "$W/.net.$$" ] || return 0; cat "$W/.net.$$" >&2; rm -f "$W/.net.$$"; }
+trap 'net_out || true' EXIT
 MODEL0=claude-opus-5-5   # the dev side's one model name, for a job note with no model: (R4)
 # NPRIV: the dev setup record's lines the notes never hold, the host's command lines the deployer writes again before each deploy; read
 # by the claim and by the save alike
@@ -148,7 +157,7 @@ cmd_start() { [ $# -eq 3 ] || die 'usage: dm.sh start <role> <job note> <clone>'
   if conv "$N"; then echo conversation > "$A/mode"; printf '%s\nprompt: Run every shell command in %s, with DM_WORK=%s set. Read %s whole, then your job note, %s/note, and do as they say.\nmodel: %s\nlimits: %s turns, %s seconds: yours to keep, as dm.sh keeps neither here\nhand-back: %s/handback\nthen: write the helper'"'"'s final message, whole, to the hand-back, then run dm.sh done %s <seconds>\n' \
     "${A##*/}" "$(sq "$C")" "$(sq "$W")" "$F" "$A" "$MD" "$TU" "$(key agent-time-limit)" "$A" "${A##*/}"; return 0; fi   # 0.26.11.1.3 (R5): nothing started
   set -m; ( cd "$C" || exit 1; exec nohup sh -c 'sh "$2" stamp $$ > "$1/lstart"; echo $$ > "$1/pid"; shift 2; exec "$@"' sh "$A" "$ROOT/devagent/test-manager/run.sh" "$B" -p "Read $F whole, then your job note, $A/note, and do as they say." --model "$MD" --settings '{"enabledPlugins":{"vid@vid":false}}' \
-      --output-format stream-json --verbose --max-turns "$TU" --add-dir "$W" "$ROOT" --allowedTools $T ) > "$A/log" 2> "$A/err" < /dev/null &   # a group of its own: an agent outlives the dev manager that started it
+      --output-format stream-json --verbose --max-turns "$TU" --add-dir "$W" "$ROOT" --allowedTools $T ) > "$A/log" 2> "$A/err" < /dev/null 9>&- &   # a group of its own: an agent outlives the dev manager that started it
   set +m
   n=0; while [ "$n" -lt "${DM_FIRST:-30}" ] && [ -z "$(modelof "$A")" ]; do alive "$A" || [ ! -f "$A/pid" ] || break; sleep 1; n=$((n + 1)); done
   model "$A" || die "${A##*/} showed $(cat "$A/refused"), not $MD: stopped"; echo "${A##*/}"; }
@@ -360,8 +369,8 @@ halt() { trap '' TERM INT; LS=stopped; LW=$1; echo "$(now) the loop stopped: $1"
 # dm-report.txt and the notes saved, but no stopped report and no `vid: stopped`, which ViD would read as the stop of a DevAgent it routes to
 haltq() { trap '' TERM INT; LS=stopped; LW=$1; echo "$(now) the loop stopped: $1" >> "$W/dm-report.txt"; date +%s >> "$W/dm-loop.start"; for i in $(agents); do a=$W/agents/$i; [ ! -f "$a/pid" ] || stop_ "$a"; done; notes_save; rm -f "$W/dm-claimed"; exit 0; }
 # hasmain <url> (PD §2.4): the code repository has main. Before it has, no branch is pushed to it (GitHub keeps the first as its default branch), and
-# that is said once in dm-report.txt; a read that fails is a no for this save alone
-hasmain() { [ ! -f "$W/clones/dm/.git/dm-main" ] || return 0; x=$(git ls-remote "$1" refs/heads/main 2>/dev/null) || return 1
+# that is said once in dm-report.txt (1); a read that fails or is stopped is 2, a no for this save alone, which a save tells as a failed one
+hasmain() { [ ! -f "$W/clones/dm/.git/dm-main" ] || return 0; x=$(git ls-remote "$1" refs/heads/main 2>/dev/null) || return 2
   if [ -n "$x" ]; then : > "$W/clones/dm/.git/dm-main" 2>/dev/null || true; return 0; fi
   grep -qF ' the code repository has no main yet:' "$W/dm-report.txt" 2>/dev/null || echo "$(now) the code repository has no main yet: DevAgent's notes and stopped reports wait until it has; the skeleton's ticket pushes main's first commit" >> "$W/dm-report.txt"; return 1; }
 # nbr (PD §3): the notes branch, vid-dev/notes, or vid-dev/notes-<token> for a named start
@@ -372,7 +381,8 @@ nbr() { t=${TK:-$(key token)}; echo "vid-dev/notes${t:+-$t}"; }
 # PD §3: a named start's report is stopped-<token>-<k>, k over that exact form, and `vid: stopped` goes on each issue whose earliest mark is its own;
 # PD §2.4: no report while the code repository has no main
 said() { C=$W/clones/dm; U=$(git -C "$C" remote get-url origin 2>/dev/null) || { echo "$(now) the stop could not be said: no clone of the repository" >> "$W/dm-report.txt"; return 0; }; TK=$(key token); s=stopped${TK:+-$TK}
-  if hasmain "$U"; then k=$(git -C "$C" ls-remote --heads "$U" "vid-results/$s-*" 2>/dev/null | sed -n "s|.*refs/heads/vid-results/$s-\([0-9][0-9]*\)\$|\1|p" | sort -n | tail -n 1); k=$((${k:-0} + 1)); id=$s-$k
+  s_hm=0; hasmain "$U" || s_hm=$?; [ "$s_hm" != 2 ] || { echo "$(now) the stopped report was not pushed: the code repository could not be read" >> "$W/dm-report.txt"; net_tell 'the stopped report was not pushed: the code repository could not be read'; }
+  if [ "$s_hm" = 0 ]; then k=$(git -C "$C" ls-remote --heads "$U" "vid-results/$s-*" 2>/dev/null | sed -n "s|.*refs/heads/vid-results/$s-\([0-9][0-9]*\)\$|\1|p" | sort -n | tail -n 1); k=$((${k:-0} + 1)); id=$s-$k
   r=$(printf 'by: DM\nstopped: %s\nat: %s\n' "$1" "$(now)" | git -C "$C" hash-object -w --stdin) && t=$(printf '100644 blob %s\tresults.txt\n' "$r" | git -C "$C" mktree) && t=$(printf '040000 tree %s\t%s\n' "$t" "$id" | git -C "$C" mktree) \
     && c=$(git -C "$C" -c user.name='DevAgent DM' -c user.email=dev@devagent.invalid commit-tree "$t" -m "$id" -m 'Role: DM') && git -C "$C" push -q "$U" "$c:refs/heads/vid-results/$id" 2>/dev/null \
     || echo "$(now) the stopped report could not be pushed" >> "$W/dm-report.txt"; fi
@@ -382,7 +392,7 @@ said() { C=$W/clones/dm; U=$(git -C "$C" remote get-url origin 2>/dev/null) || {
   for n in $(if [ -n "$TK" ]; then awk -F'\t' -v l=",${P}ticket," -v u=",${P}run," -v g=",${P}grade," -v y=",${P}deploy," '(index("," $2 ",", l) || index("," $2 ",", u) || index("," $2 ",", g) || index("," $2 ",", y)) { print $1 }' "$W/.said.$$" | while read -r x; do
       [ "$(awk -F'\t' -v n="$x" '$1 == n { print $3 }' "$W/.said.$$" | tr '\001' '\n' | emark "$x")" != "$TK" ] || echo "$x"; done
     else awk -F'\t' -v l=",${P}ticket," -v u=",${P}run," -v g=",${P}grade," -v y=",${P}deploy," '(index("," $2 ",", l) || index("," $2 ",", u) || index("," $2 ",", g) || index("," $2 ",", y)) { m = split($3, c, "\001"); for (i = 1; i <= m; i++) if (c[i] == "vid: claimed" || c[i] == "vid: started") { print $1; break } }' "$W/.said.$$"; fi); do
-    gh issue comment "$n" -R "$R" --body-file "$W/.said.$$.c" > /dev/null 2>&1 || echo "$(now) the stop could not be said on #$n" >> "$W/dm-report.txt"; done; rm -f "$W/.said.$$" "$W/.said.$$.c"; }
+    gh issue comment "$n" -R "$R" --body-file "$W/.said.$$.c" > /dev/null 2>&1 || { echo "$(now) the stop could not be said on #$n" >> "$W/dm-report.txt"; [ -z "$NETW" ] || break; }; done; rm -f "$W/.said.$$" "$W/.said.$$.c"; }
 # DevAgent's own records on vid-dev/notes of the code repository (v0.26.10.25.1 R9), so a lost folder comes back: saved each tick of a pass, at its end and at a halt, a commit only when something changed;
 # BL2-1 D1: and at any tick or conversation step where live.txt or runs.txt changed
 # PD §3: a named start's on vid-dev/notes-<token>; PD §2.4: nothing while the code repository has no main
@@ -401,14 +411,19 @@ nlist() { ( cd "$1" 2>/dev/null || exit 0; for f in dm-note.txt dm-registry.txt 
 # BL2-1 D1: one save at a time in the work folder (nlock), as a run's end in a conversation saves beside the conversation's own steps; what
 # DevAgent alone knows is worked out under the lock (livew), so the read of the run folders, live.txt's rewrite, runs.txt's append and its fold
 # are one process's at a time; a lock whose holder is gone, or is this process, is taken over; one held past 120 s skips this save
-notes_save() { nlock || return 0; livew; n_rc=0; nsave || n_rc=$?; rm -rf "$W/.notes.lock"; return "$n_rc"; }
+# Phase 8 part 8: a save is bounded. nbud sets its budget, DM_SAVE (60 s), for the lock's wait and its own GitHub calls (net.sh's NET_U), and
+# the posts' (npost, DM_POST, 30 s) for ntell's and nsaved's, each tried once; `nbud end` ends both with the save
+notes_save() { nbud; nlock || { nbud end; return 0; }; livew; n_rc=0; nsave || n_rc=$?; rm -rf "$W/.notes.lock"; nbud end; return "$n_rc"; }
+nbud() { NET_US=''; NPU=''; if [ -z "${1:-}" ]; then NET_U=$(($(date +%s) + ${DM_SAVE:-60})); NET_UB="the notes save's ${DM_SAVE:-60} s"; else NET_U=''; NET_UB=''; fi; }
+npost() { p_u=$NET_U; p_b=$NET_UB; p_s=$NET_US; [ -n "${NPU:-}" ] || NPU=$(($(date +%s) + ${DM_POST:-30})); NET_U=$NPU; NET_UB="the posts' ${DM_POST:-30} s"; NET_US=''; NET_R1=1; }
+npend() { NET_U=$p_u; NET_UB=$p_b; NET_US=$p_s; NET_R1=''; }
 nlock() { l_k=0; while ! mkdir "$W/.notes.lock" 2>/dev/null; do l_h=$(cat "$W/.notes.lock/pid" 2>/dev/null || true)
     if [ -n "$l_h" ] && { [ "$l_h" = $$ ] || ! sh "$ROOT/devagent/test-manager/run.sh" is "$l_h" "$W/.notes.lock/at"; }; then rm -rf "$W/.notes.lock"; continue; fi
-    l_k=$((l_k + 1)); [ "$l_k" -lt 120 ] || return 1; sleep 1; done
+    l_k=$((l_k + 1)); if [ "$l_k" -ge 120 ] || { [ -n "$NET_U" ] && [ "$(date +%s)" -ge "$NET_U" ]; }; then net_say "the notes save was skipped: another save in this folder held the lock (pid ${l_h:-?}); the next save makes it"; return 1; fi; sleep 1; done
   sh "$ROOT/devagent/test-manager/run.sh" stamp $$ > "$W/.notes.lock/at" 2>/dev/null || true; echo $$ > "$W/.notes.lock/pid"; }
 # lsync [stop] (BL2-1 D1): under the lock, live.txt and runs.txt worked out, and saved when either differs from the notes as GitHub last held them
 # (a save that failed is tried again); with stop, nothing when live.txt says stopped once the lock is taken (dm.sh live: a stop stands)
-lsync() { nlock || return 0; if [ -z "${1:-}" ] || [ "$(sed -n 1p "$W/live.txt" 2>/dev/null | cut -f2)" != stopped ]; then livew; ! lchg || nsave || true; fi; rm -rf "$W/.notes.lock"; }
+lsync() { nbud; nlock || { nbud end; return 0; }; if [ -z "${1:-}" ] || [ "$(sed -n 1p "$W/live.txt" 2>/dev/null | cut -f2)" != stopped ]; then livew; ! lchg || nsave || true; fi; rm -rf "$W/.notes.lock"; nbud end; }
 lchg() { [ -d "$W/.notes.git" ] || return 0; for l_f in live.txt runs.txt; do [ -f "$W/$l_f" ] || continue; l_a=$(git --git-dir="$W/.notes.git" rev-parse -q --verify "refs/heads/notes:$l_f" 2>/dev/null) || return 0
     [ "$l_a" = "$(git --git-dir="$W/.notes.git" hash-object -- "$W/$l_f" 2>/dev/null)" ] || return 0; done; return 1; }
 # livew (BL2-1 D1): live.txt rewritten whole, tab-separated: `state <working|waiting|stopped> <since> <why or -> <the folder's id>`; then, but under a stop, `agent <role>
@@ -465,14 +480,14 @@ claim() { CW=''; c_n=0; c_k=''; NB=$(nbr); c_u=$(gh repo view "$(key repo)" --js
     if [ -n "$c_o" ]; then c_b=$({ [ -z "$c_h" ] || c_g show "$c_h:dm-report.txt" 2>/dev/null || true; printf '%s\n' "$c_o"; } | c_g hash-object -w --stdin) && GIT_INDEX_FILE=$c_t c_g update-index --add --cacheinfo "100644,$c_b,dm-report.txt" || return 2; fi
     c_r=$(GIT_INDEX_FILE=$c_t c_g write-tree) && c_c=$(c_g -c user.name='DevAgent DM' -c user.email=dev@devagent.invalid commit-tree "$c_r" ${c_h:+-p "$c_h"} -m 'dev notes — the name claimed' -m 'Role: DM') || { rm -f "$c_t"; return 2; }; rm -f "$c_t"
     if c_g push -q "$c_u" "$c_c:refs/heads/$NB" 2>/dev/null; then c_g update-ref refs/heads/notes "$c_c" 2>/dev/null || true; [ -z "$c_o" ] || printf '%s\n' "$c_o" >> "$W/dm-report.txt"; : > "$W/dm-claimed"; return 0; fi
-    c_n=$((c_n + 1)); [ "$c_n" -lt 5 ] || return 2; done; }
+    c_n=$((c_n + 1)); [ "$c_n" -lt 5 ] && [ -z "$NETW" ] || return 2; done; }
 # sclaim: a named start's claim (here, up): made afresh at each start; refused, the start stops and says why; before main it goes on, as before
 sclaim() { [ -n "$TK" ] || return 0; rm -f "$W/dm-claimed"; c_e=0; claim || c_e=$?; case $c_e in 1) outc end; die "not started: $CW" ;; 2) die 'not started: the notes on GitHub could not be read to claim the name; try again' ;; esac; }
 # outc <word>: in a conversation's work folder, the last outcome of next or check, which the Stop hook reads: end, next, missing or ready
 outc() { o_w=${2:-$W}; [ -d "$o_w" ] && conv "$o_w/dm-note.txt" || return 0; printf '%s\n' "$1" > "$o_w/dm-outcome.txt.$$" && mv -f "$o_w/dm-outcome.txt.$$" "$o_w/dm-outcome.txt" || true; }
 # cwords: a refused claim's reason in dm-report.txt, once while it stands
 cwords() { tail -n 1 "$W/dm-report.txt" 2>/dev/null | grep -qF "not saved: $CW" || echo "$(now) not saved: $CW" >> "$W/dm-report.txt"; }
-nsave() { U=$(git -C "$W/clones/dm" remote get-url origin 2>/dev/null) || return 0; hasmain "$U" || return 0; NB=$(nbr); NG=$W/.notes.git; ng() { git --git-dir="$NG" --work-tree="$W" "$@"; }
+nsave() { U=$(git -C "$W/clones/dm" remote get-url origin 2>/dev/null) || return 0; n_hm=0; hasmain "$U" || n_hm=$?; [ "$n_hm" != 2 ] || ntell 'the code repository could not be read'; [ "$n_hm" = 0 ] || return 0; NB=$(nbr); NG=$W/.notes.git; ng() { git --git-dir="$NG" --work-tree="$W" "$@"; }
   ngit || { ntell 'the local notes repository could not be made'; return 0; }
   # a named DevAgent's first save after main claims the name, by claim's rule; refused, it saves nothing
   if [ -n "$(key token)" ] && [ ! -f "$W/dm-claimed" ]; then n_c=0; claim || n_c=$?; case $n_c in 1) cwords; return 0 ;; 2) ntell 'the notes head could not be read'; return 0 ;; esac; NB=$(nbr); fi
@@ -491,30 +506,32 @@ nsave() { U=$(git -C "$W/clones/dm" remote get-url origin 2>/dev/null) || return
   n_t=$(ng write-tree) || n_t=''; rm -f "$NG/save-list"; [ -n "$n_t" ] || { ntell 'the notes tree could not be written'; return 0; }; n_r=''
   if { [ -n "$n_h" ] && [ "$(ng rev-parse "$n_h^{tree}" 2> /dev/null)" = "$n_t" ]; } || { [ -z "$n_h" ] && [ -z "$(ng ls-tree "$n_t")" ]; }; then n_c=$n_h
   else n_m='dev notes'; [ -z "$n_lo" ] || n_m="dev notes — left out: $n_lo"; n_c=$(ng -c user.name='DevAgent DM' -c user.email=dev@devagent.invalid commit-tree "$n_t" ${n_h:+-p "$n_h"} -m "$n_m" -m 'Role: DM') || { ntell 'the notes commit could not be made'; return 0; }
-    n_e=$(ng push -q "$U" "$n_c:refs/heads/$NB" 2>&1) || { n_r=$(printf '%s\n' "$n_e" | sed -n 's/^remote: *//p' | grep . | tail -n 1); [ -n "$n_r" ] || n_r=$(printf '%s\n' "$n_e" | grep . | tail -n 1); n_r=${n_r:-the push was refused}; }; fi
+    ng push -q "$U" "$n_c:refs/heads/$NB" > /dev/null 2> "$NG/push.err" || { n_e=$(cat "$NG/push.err" 2> /dev/null || true); n_r=$(printf '%s\n' "$n_e" | sed -n 's/^remote: *//p' | grep . | tail -n 1); [ -n "$n_r" ] || n_r=$(printf '%s\n' "$n_e" | grep . | tail -n 1); n_r=${NETW:-${n_r:-the push was refused}}; }; rm -f "$NG/push.err"; fi
   [ -n "$n_r" ] || [ -z "$n_c" ] || ng update-ref refs/heads/notes "$n_c" 2> /dev/null || true
   if [ -n "$n_r" ]; then ntell "$n_r"; elif [ -n "$n_lo" ]; then ntell "left out: $n_lo"; else nsaved; fi; return 0; }
 ntok() { n_o=$(key token); echo "${n_o:--}"; }
 # ntell <reason>: dm-report.txt's line; then `vid: notes not saved <token> — <reason>` on the pass's ticket (dm-notes.ticket, the newest claim or
 # work line's) while it is open, once while the failure stands: dm-notes.failed holds the tickets told. With no open ticket, nothing is posted
-ntell() { echo "$(now) the notes could not be saved: $1" >> "$W/dm-report.txt"; n_k=$(cat "$W/dm-notes.ticket" 2>/dev/null || true); case $n_k in ''|*[!0-9]*) return 0 ;; esac
+ntell() { npost; ntell_ "$1"; npend; net_tell "the notes were not saved: $1; the next save tries again"; }
+ntell_() { echo "$(now) the notes could not be saved: $1" >> "$W/dm-report.txt"; n_k=$(cat "$W/dm-notes.ticket" 2>/dev/null || true); case $n_k in ''|*[!0-9]*) return 0 ;; esac
   ! grep -qx "$n_k" "$W/dm-notes.failed" 2>/dev/null || return 0; [ "$(gh issue view "$n_k" -R "$(key repo)" --json state --jq .state 2>/dev/null)" = OPEN ] || return 0
   printf 'vid: notes not saved %s — %s\nby: DM\n' "$(ntok)" "$1" > "$W/.nns.$$"; if gh issue comment "$n_k" -R "$(key repo)" --body-file "$W/.nns.$$" > /dev/null 2>&1; then echo "$n_k" >> "$W/dm-notes.failed"
   else echo "$(now) the notes not saved could not be said on #$n_k" >> "$W/dm-report.txt"; fi; rm -f "$W/.nns.$$"; }
 # nsaved: a whole save, `vid: notes saved <token>` on each ticket told, open or closed, and dm-notes.failed cleared (a ticket not reached kept)
-nsaved() { [ -s "$W/dm-notes.failed" ] || { rm -f "$W/dm-notes.failed"; return 0; }; printf 'vid: notes saved %s\nby: DM\n' "$(ntok)" > "$W/.nns.$$"; : > "$W/.nnf.$$"
+nsaved() { npost; nsaved_; npend; }
+nsaved_() { [ -s "$W/dm-notes.failed" ] || { rm -f "$W/dm-notes.failed"; return 0; }; printf 'vid: notes saved %s\nby: DM\n' "$(ntok)" > "$W/.nns.$$"; : > "$W/.nnf.$$"
   sort -nu "$W/dm-notes.failed" | while IFS= read -r n_k; do gh issue comment "$n_k" -R "$(key repo)" --body-file "$W/.nns.$$" > /dev/null 2>&1 || echo "$n_k" >> "$W/.nnf.$$"; done
   if [ -s "$W/.nnf.$$" ]; then mv "$W/.nnf.$$" "$W/dm-notes.failed"; else rm -f "$W/.nnf.$$" "$W/dm-notes.failed"; fi; rm -f "$W/.nns.$$"; }
 # pt <next's lines>: the pass's ticket, the first claim or work line's, kept in dm-notes.ticket for ntell
 pt() { n_k=$(printf '%s\n' "$1" | sed -nE 's/^(claim|work) ([0-9]+)$/\2/p' | head -n 1); [ -z "$n_k" ] || echo "$n_k" > "$W/dm-notes.ticket"; }
 # notes_back (EW-7.1): a lost folder's list back from its notes branch, nothing off it
-notes_back() { [ ! -f "$W/dev-setup.txt" ] && [ ! -d "$W/tickets" ] || return 0; U=$(gh repo view "${RN:-$(key repo)}" --json url --jq .url) || return 0; NB=$(nbr); T=$W/.notes.back; git clone -q --single-branch -b "$NB" "$U" "$T" 2>/dev/null || { rm -rf "$T"; return 0; }
+notes_back() { [ ! -f "$W/dev-setup.txt" ] && [ ! -d "$W/tickets" ] || return 0; U=$(gh repo view "${RN:-$(key repo)}" --json url --jq .url) || return 0; NB=$(nbr); T=$W/.notes.back; NET_K=move; git clone -q --single-branch -b "$NB" "$U" "$T" 2>/dev/null || { NET_K=''; rm -rf "$T"; return 0; }; NET_K=''
   nlist "$T" | while IFS= read -r f; do mkdir -p "$W/$(dirname "$f")"; cp "$T/$f" "$W/$f"; done; rm -rf "$T"; echo "$(now) the notes came back from $NB" >> "$W/dm-report.txt"; }
 clone_dm() { C=$W/clones/dm; [ -d "$C" ] || { mkdir -p "$W/clones"; git clone -q "$(gh repo view "${RN:-$(key repo)}" --json url --jq .url)" "$C" || die 'the repository could not be cloned'; }; }
 cmd_loop() { T0=$(date +%s); echo "$T0" > "$W/dm-loop.start"; IDLE=$T0; DM=''; BEGAN=''; SAME=0; NR=''; NV=0; C=$W/clones/dm; trap 'halt "stopped by a signal"' TERM INT
   if [ -n "$(key token)" ]; then q=$(mktemp); cp "$N" "$q"; notes_back; cat "$q" > "$N"; rm -f "$q"; else notes_back; fi; clone_dm; TF=$(key token); TL=$(key time-limit)   # PD §3: a named start's read once, so a manifest changed never stops the loop; a job note's at every tick, as before
   while :; do [ ! -f "$W/dm-stop" ] || halt "the stop file: $(cat "$W/dm-stop")"; for i in $(agents); do overtime "$W/agents/$i" || true; done; { [ -n "$TF" ] && [ -n "$TL" ]; } || TL=$(key time-limit); [ -z "$TL" ] || [ $(($(date +%s) - T0)) -lt "$TL" ] || halt "the time limit: ${TL}s"
-    LS=waiting; [ -z "$DM" ] || LS=working; lsync   # BL2-1 D1: every tick, idle ones too: working from the tick a pass starts, waiting from the one that finds it ended
+    LS=waiting; [ -z "$DM" ] || LS=working; lsync; net_out   # BL2-1 D1: every tick, idle ones too: working from the tick a pass starts, waiting from the one that finds it ended
     if [ -n "$DM" ] && alive "$W/agents/$DM"; then [ "$(silence "$W/agents/$DM")" -lt "${DM_QUIET:-1200}" ] || stop_ "$W/agents/$DM"; notes_save
       [ "$(date +%s)" -lt "$NV" ] || { NV=$(($(date +%s) + ${DM_IDLE_TICK:-300})); ! x=$(cmd_next) || silences "$x"; }   # FB-7 B4: ViD silent while a pass runs
       sleep "${DM_TICK:-60}"; continue; fi
@@ -539,10 +556,10 @@ cmd_check() { if named "$@"; then check_named; return; fi; [ -f "${1:-}" ] || di
   elif claude auth --help 2>/dev/null | grep -q '^ *status'; then claude auth status --json 2>/dev/null | grep -q '"loggedIn": *true' || miss 'claude signed in (claude auth status)'
   else echo "unchecked: claude's sign-in, which this claude cannot show without a model turn"; fi
   R=$(sed -n 's/^repo: *//p' "$f" | head -n 1)
-  if ! command -v gh > /dev/null 2>&1; then miss 'gh on the PATH'; elif ! gh auth status > /dev/null 2>&1; then miss 'gh signed in (gh auth status)'
+  if ! net_has gh; then miss 'gh on the PATH'; elif ! gh auth status > /dev/null 2>&1; then miss 'gh signed in (gh auth status)'
   elif [ -n "$R" ]; then q=$(gh repo view "$R" --json viewerPermission --jq .viewerPermission 2>/dev/null || true); case $q in WRITE|MAINTAIN|ADMIN) ;; *) miss "write access to $R, the note's repo: (gh gives ${q:-no answer})" ;; esac; fi
   docker info > /dev/null 2>&1 || miss 'Docker answering (docker info)'
-  command -v git > /dev/null 2>&1 || miss 'git on the PATH'
+  net_has git || miss 'git on the PATH'
   grep -q '^labels-prefix:' "$f" || miss "the job note's labels-prefix:"
   for x in repo work; do [ -n "$(sed -n "s/^$x: *//p" "$f" | head -n 1)" ] || miss "the job note's $x:"; done
   for x in time-limit agent-time-limit agent-turn-limit; do case $(sed -n "s/^$x: *//p" "$f" | head -n 1) in ''|*[!0-9]*) miss "the job note's $x:, a whole number" ;; esac; done
@@ -562,11 +579,11 @@ check_named() { k=0; miss() { echo "missing: $*"; k=$((k + 1)); }; W=$(cd "$W" &
   elif ! command -v claude > /dev/null 2>&1; then miss 'claude on the PATH'
   elif claude auth --help 2>/dev/null | grep -q '^ *status'; then claude auth status --json 2>/dev/null | grep -q '"loggedIn": *true' || miss 'claude signed in (claude auth status)'
   else echo "unchecked: claude's sign-in, which this claude cannot show without a model turn"; fi
-  if ! command -v gh > /dev/null 2>&1; then miss 'gh on the PATH'; elif ! gh auth status > /dev/null 2>&1; then miss 'gh signed in (gh auth status)'
+  if ! net_has gh; then miss 'gh on the PATH'; elif ! gh auth status > /dev/null 2>&1; then miss 'gh signed in (gh auth status)'
   else q=$(gh repo view "$RN" --json viewerPermission --jq .viewerPermission 2>/dev/null || true); case $q in WRITE|MAINTAIN|ADMIN) ;; *) miss "write access to $RN (gh gives ${q:-no answer})" ;; esac
     r=0; x=$(reg ro) || r=1; case $x in 'wait registry') echo "waiting: no registry issue on $RN holds $NM yet: the loop, or next --wait, waits for one" ;; 'stop '*|'end '*) miss "${x#* }" ;; *) [ "$r" = 0 ] || miss "the registry issue on $RN read" ;; esac; fi
   docker info > /dev/null 2>&1 || miss 'Docker answering (docker info)'
-  command -v git > /dev/null 2>&1 || miss 'git on the PATH'
+  net_has git || miss 'git on the PATH'
   x=$(key model | sed 's/[[:space:]]*$//'); case $x in ''|claude-[a-z0-9]*) case $x in *[!a-z0-9.-]*) miss "the registry's model: for $NM, the exact name a first message shows, as $MODEL0 (not '$x')" ;; esac ;; *) miss "the registry's model: for $NM, the exact name a first message shows, as $MODEL0 (not '$x')" ;; esac
   echo "agents: ${a:-not set}"; [ "$k" = 0 ] || { echo "$k missing"; outc missing; return 1; }; echo ready; outc ready; }
 # here <job note> (0.26.11.1.3, R5): agents: conversation's start, with the loop's own start safeguards; prints the DM_WORK line for every later call
@@ -589,10 +606,10 @@ cmd_here() { if named "$@"; then W=$(cd "$W" && pwd -P); N=$W/dm-note.txt; v=$(i
 cmd_done() { A=$(folder "${1:-}"); [ -f "$A/mode" ] || die "${1:-} runs through the claude command: its end is read from its process"; case ${2:-} in ''|*[!0-9]*) die 'usage: dm.sh done <id> <seconds>, a whole number' ;; esac
   cdone "$A" "$2" || die "${1:-} is done already"; echo "${A##*/} done: its hand-back is $A/handback"; }
 # csave, stopped <why> (FB-7 B5): a conversation's notes saved, and its stop said; with agents: command the loop does both
-csave() { ! conv "$N" || notes_save || true; }
+csave() { ! conv "$N" || notes_save || true; net_out; }
 cmd_stopped() { conv "$N" || die 'stopped is for a job note with agents: conversation: a loop says its own stop'; [ -n "${1:-}" ] || die 'usage: dm.sh stopped "<why>"'
-  [ -n "$(key repo)" ] || die "no repo: in $N"; echo "$(now) the conversation stopped: $1" >> "$W/dm-report.txt"; n0=$(rlines); said "$1"; LS=stopped; LW=$1; x=$(sed "1,${n0}d" "$W/dm-report.txt" | grep -vF ' the code repository has no main yet:' || true); notes_save; rm -f "$W/dm-claimed"   # PD §2.4: no report before main is no failure
-  [ -z "$x" ] || { printf '%s\n' "$x"; return 1; }; echo "the stop is said: $1"; }   # said's lines in dm-report.txt are what failed
+  [ -n "$(key repo)" ] || die "no repo: in $N"; echo "$(now) the conversation stopped: $1" >> "$W/dm-report.txt"; n0=$(rlines); said "$1"; LS=stopped; LW=$1; s_x=$(sed "1,${n0}d" "$W/dm-report.txt" | grep -vF ' the code repository has no main yet:' | grep -v ' gave no answer in [0-9]* s; trying once more$' || true); notes_save; rm -f "$W/dm-claimed"   # PD §2.4: no report before main is no failure
+  [ -z "$s_x" ] || { printf '%s\n' "$s_x"; return 1; }; echo "the stop is said: $1"; }   # said's lines in dm-report.txt are what failed (s_x: the save's main read sets x)
 # lalive: the loop dm-loop.pid records lives, the process its start stamp names
 lalive() { [ -f "$W/dm-loop.pid" ] || return 1; LP=$(sed -n 1p "$W/dm-loop.pid"); q=$(mktemp) || return 1; sed 1d "$W/dm-loop.pid" > "$q"; r=0; sh "$ROOT/devagent/test-manager/run.sh" is "$LP" "$q" || r=1; rm -f "$q"; return "$r"; }   # the stamp in a temporary file outside the work folder, so list writes nothing there (R5)
 # up <job note> (R2): check, then `dm.sh loop` detached, exactly as a loop started by hand: nothing of the note or the environment is changed
@@ -605,11 +622,11 @@ cmd_up() { if named "$@"; then cmd_check "$@" || die 'not started: the lines abo
   # one up at a time: .up.lock, held from the liveness check to the recorded pid; a standing one is never
   # removed by another up, which refuses and names it (one a killed up left is removed by hand)
   mkdir "$W/.up.lock" 2>/dev/null || die "another dm.sh up is starting a loop in $W now, or one was stopped midway: remove $W/.up.lock if no dm.sh up runs"
-  trap 'rmdir "$W/.up.lock" 2>/dev/null' EXIT
+  trap 'rmdir "$W/.up.lock" 2>/dev/null; net_out || true' EXIT
   ! lalive || die "a loop runs already in $W, pid $LP: dm.sh down first"
   sclaim   # one name, one live copy, claimed before the loop starts
   rm -f "$W/dm-stop" "$W/dm-loop.pid"   # the stop file an earlier down left would halt the new loop at its first tick
-  set -m; nohup sh -c '{ echo $$; sh "$2" stamp $$; } > "$1.t" && mv "$1.t" "$1"; shift 2; exec "$@"' sh "$W/dm-loop.pid" "$ROOT/devagent/test-manager/run.sh" sh "$HERE/dm.sh" loop "$NT" > "$W/dm-loop.log" 2>&1 < /dev/null &
+  set -m; nohup sh -c '{ echo $$; sh "$2" stamp $$; } > "$1.t" && mv "$1.t" "$1"; shift 2; exec "$@"' sh "$W/dm-loop.pid" "$ROOT/devagent/test-manager/run.sh" sh "$HERE/dm.sh" loop "$NT" > "$W/dm-loop.log" 2>&1 < /dev/null 9>&- &
   set +m; n=0; while [ ! -s "$W/dm-loop.pid" ] && [ "$n" -lt 20 ]; do sleep 1; n=$((n + 1)); done; [ -s "$W/dm-loop.pid" ] || die "the loop did not start: $W/dm-loop.log"
   echo "the loop runs, pid $(sed -n 1p "$W/dm-loop.pid"), its output in $W/dm-loop.log. Stop it with: $SL"; }
 # down [<job note>] (R2): the stop file, then at most 120 seconds for the recorded loop to end; nothing is signalled

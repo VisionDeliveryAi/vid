@@ -50,16 +50,15 @@ departs from it is a finding, and a screen that exists only in the design is `ab
 - **focus areas:** grade them first and deepest; every requirement asked is still graded whole;
 - **vs:** your job note names a second blind copy at the `vs:` commit. Each line runs on: `REQ-<n> <word> — <reason> — vs: <word> — <reason>`,
   the first at the ask's commit, the second at the `vs:` commit, each resting on its own copy alone;
-- **robustify:** grade each area named as built, and give each protection it lacks as `finding: rule — <the invariant, in plain words>`,
+- **robustify:** grade each area named as built, and give each protection it lacks as `finding: rule <severity> — <the invariant, in plain words>`,
   naming every place it must hold; no command. Your file then holds its `by:` and `commit:` lines and finding lines alone: no requirement
   line, and no line saying how an area is built, which run.sh refuses.
 
-A grade ask gives each finding its severity, high, medium or low, after its tag: `finding: bug high — <line>`.
+Every finding gives its severity after its tag, `high`, `medium` or `low`, measured against the product's promise as docs/RESULTS-FORMAT.md defines them: `finding: bug high — <line>`.
 
 ## The findings
 
-After the requirement lines, each finding on a line of its own, `finding: bug — <line>` or `finding: rule — <line>`: its severity in
-plain words, where it shows (file:line) and how to reproduce it. **The tag:** if the fix is "add the protection that already exists
+After the requirement lines, each finding on a line of its own, `finding: bug <severity> — <line>` or `finding: rule <severity> — <line>`, the line saying what it is, where it shows (file:line) and how to reproduce it. **The tag:** if the fix is "add the protection that already exists
 somewhere else", it is a rule, not a bug: name the invariant and every place it must hold.
 
 ## The file

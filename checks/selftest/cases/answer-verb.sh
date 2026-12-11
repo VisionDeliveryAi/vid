@@ -54,7 +54,7 @@ awk '/^## Open product questions/ { on = 1; next } on && /^## / { exit } on && /
 cut -f1 "$T/list" > "$T/lq"; cmp -s "$T/sec" "$T/lq" || fail "the list is not the section's open lines in order: $(paste -sd ' ' "$T/lq") vs $(paste -sd ' ' "$T/sec")"
 grep -q "^$Q3${TB}question:$N:3${TB}\"<words>\" | there \"<words>\"${TB}TA: question on ROW-003, may the list be public?\$" "$T/list" || fail "the question's line: $(grep "^$Q3" "$T/list")"
 grep -q "^Q[0-9]*${TB}findings:$N${TB}<finding> fix|row|known|no \"<words>\"${TB}findings of #$N" "$T/list" || fail "the findings' line: $(cat "$T/list")"
-grep -q "^$QH${TB}held:ROW-003${TB}a | b <N> | c | d \"<words>\"${TB}held ROW-003" "$T/list" || fail "the held row's line: $(grep 'held:' "$T/list")"
+grep -q "^$QH${TB}held:ROW-003${TB}a | b <N> | c | d | e \"<words>\"${TB}held ROW-003" "$T/list" || fail "the held row's line: $(grep 'held:' "$T/list")"
 # K6: a finding's ruling and a production yes with no words: refused, naming the words, nothing recorded
 QF=$(awk -F'\t' -v k="findings:$N" '$2 == k { print $1; exit }' "$T/list"); [ -n "$QF" ] || fail 'no Q line for the findings'
 qs answer "$QF" 1 known; [ "$RC" != 0 ] && grep -q "needs the owner's words" "$T/out" || fail "a finding's ruling with no words was taken ($RC): $(cat "$T/out")"

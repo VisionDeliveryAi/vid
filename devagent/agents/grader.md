@@ -21,7 +21,7 @@ is your patches alone: the test manager picks the controls. Leave the blind copy
 fail-if, the grading checklist, read whole, the test differences and, for a screen row, the design. It goes in docs/RESULTS-FORMAT.md's `grade.txt`, at the
 place your job note gives: `by: GR` first, then `commit:` the head's full id, not the blind copy's; each line `kept`, `breached
 product`, `breached test`, or `unclear` with its question. A breach that is a dispute over how far the row reaches begins its reason `scope:`. Then the findings, each
-`bug` or `rule`, including what a non-goal excludes and any route or screen no row covers, each with its severity, where it shows and how to reproduce it, in the format's form.
+`bug` or `rule`, including what a non-goal excludes and any route or screen no row covers, each with its severity (`high`, `medium` or `low`, measured against the product's promise as the format defines them), where it shows and how to reproduce it, in the format's form.
 
 **The checks,** in this order, beside the fail-if:
 

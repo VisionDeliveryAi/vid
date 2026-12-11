@@ -12,6 +12,8 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/results-reports.sh"
 fail() { echo "decide-hold-scenes: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 rr_hold
+# these scenes count a ticket's heads for its holds alone: each decision starts with no trend and no stop (a step's convergence: decide-stop.sh)
+printf '#!/bin/sh\nrm -f .vid/decide/trend .vid/decide/stops\nexec sh "%s" "$@"\n' "$DS" > "$T/ds"; DS=$T/ds
 is() { grep -q "^$1 $2" "$T/out" || fail "no line: $1 $2"; }
 n() { awk -v r="$1" '$1 == r { c++ } END { print c + 0 }' .vid/decide/counts; }
 rr_good

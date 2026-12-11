@@ -85,10 +85,12 @@ set -eu
 if [ -z "${GIT_HTTP_LOW_SPEED_LIMIT:-}" ] && [ -z "$(git config --get-urlmatch http.lowSpeedLimit https://github.com 2>/dev/null || true)" ]; then GIT_HTTP_LOW_SPEED_LIMIT=1; export GIT_HTTP_LOW_SPEED_LIMIT; fi
 if [ -z "${GIT_HTTP_LOW_SPEED_TIME:-}" ] && [ -z "$(git config --get-urlmatch http.lowSpeedTime https://github.com 2>/dev/null || true)" ]; then GIT_HTTP_LOW_SPEED_TIME=60; export GIT_HTTP_LOW_SPEED_TIME; fi
 if [ -z "${GIT_SSH_COMMAND:-}${GIT_SSH:-}" ] && [ -z "$(git config --get core.sshCommand 2>/dev/null || true)" ]; then GIT_SSH_COMMAND='ssh -o ConnectTimeout=60 -o ServerAliveInterval=15 -o ServerAliveCountMax=4'; export GIT_SSH_COMMAND; fi
-die() { echo "deploy.sh: $*" >&2; exit 1; }
+die() { echo "deploy.sh: $*${NETW:+ ($NETW)}" >&2; exit 1; }
 CMD=${1:-}; [ $# -eq 0 ] || shift
 case $CMD in deploy|stop|live|production|rollback|restore) ;; *) die 'usage: deploy.sh deploy|stop|live|production|rollback|restore …, see its head' ;; esac
 HERE=$(cd "$(dirname "$0")" && pwd -P); RUN=$(dirname "$HERE")/test-manager/run.sh
+# every git ls-remote, fetch, push, pull and clone with a time limit and one more try, a stop said on standard error and kept in NETW (devagent/net.sh)
+NETN=deploy.sh; . "$HERE/../net.sh"
 SETUP=''; ASK=''; COMMIT=''; SEED=synthetic; PC=''; FS=''; TG=''; LW=''; REP=''
 while [ $# -gt 0 ]; do [ "$1" != --lose-writes ] || { LW=1; shift; continue; }; [ $# -ge 2 ] || die "$1 needs a value"
   case $1 in --setup) SETUP=$2 ;; --ask) ASK=$2 ;; --commit) COMMIT=$2 ;; --seed) SEED=$2 ;; --product-change) PC=$2 ;; --fail-step) FS=$2 ;; --target) TG=$2 ;; --report) REP=$2 ;; *) die "unknown $1" ;; esac; shift 2; done
@@ -122,7 +124,7 @@ names() { RUN_ID=$(cat "$1/id"); TARGET=$(cat "$1/target" 2>/dev/null || echo st
 hprod() { names "$1"; TARGET=production; BASE_URL=$PA; PORT=''; DATA_DIR=''; STAGING=''; SEED=''; export TARGET BASE_URL PORT DATA_DIR STAGING SEED; }
 # bounded <seconds> <folder> <command> [<where>]: the command in the folder's checkout, or where, its own process group, recorded; stopped by its group past the
 # seconds. RC its exit, 124 when stopped
-bounded() { set -m; ( cd "${4:-$2/checkout}" && exec nohup sh -c "$3" ) >> "$2/log" 2>&1 < /dev/null & P=$!; set +m; echo "$P" >> "$2/groups"; n=0
+bounded() { set -m; ( cd "${4:-$2/checkout}" && exec nohup sh -c "$3" ) >> "$2/log" 2>&1 < /dev/null 9>&- & P=$!; set +m; echo "$P" >> "$2/groups"; n=0
   while kill -0 "$P" 2>/dev/null && [ "$n" -lt "$1" ]; do sleep 1; n=$((n + 1)); done
   if kill -0 "$P" 2>/dev/null; then kill -s TERM -- "-$P" 2>/dev/null || true; sleep 1; kill -s KILL -- "-$P" 2>/dev/null || true; fi
   RC=0; wait "$P" 2>/dev/null || RC=$?; [ "$n" -lt "$1" ] || RC=124; }
@@ -184,7 +186,7 @@ xml() { tail -n 20 "$D/log" 2>/dev/null | LC_ALL=C tr -d '\000-\010\013\014\016-
         else printf "  <testcase name=\"%s\" time=\"%s\"/>\n", s[i], t[i]
       print "</testsuite>" }' "$D/cases" > "$D/report/$ID/deploy.xml"; rm -f "$D/tail"; }
 push() { R=$D/report; git -C "$R" init -q; git -C "$R" add "$ID"; git -C "$R" -c user.name='DevAgent DP' -c user.email=dev@devagent.invalid commit -qm "$ID" -m "Role: DP" > /dev/null 2>&1
-  n=0; until git -C "$R" push -q "$REPO" "HEAD:refs/heads/vid-results/$ID" > /dev/null 2>&1; do n=$((n + 1)); [ "$n" -lt 3 ] || return 1; sleep 3; done; }
+  n=0; until git -C "$R" push -q "$REPO" "HEAD:refs/heads/vid-results/$ID" > /dev/null 2>&1; do n=$((n + 1)); [ -z "$NETW" ] && [ "$n" -lt 3 ] || return 1; sleep 3; done; }
 # change.txt, the rehearsal's, every outcome: the record's word alone, as differs: is
 chg() { { echo "migrates: $(key change-migrates | grep . || echo no)"; for k in drops rewrites services; do v=$(sed -n "s/^change-$k: *//p" "$SETUP" | grep . || true)
       if [ -n "$v" ] && [ "$v" != none ]; then printf '%s\n' "$v" | sed "s/^/$k: /"; elif [ "$k" != rewrites ]; then echo "$k: none"; fi; done; } > "$D/report/$ID/change.txt"; }

@@ -64,7 +64,8 @@
 #          is answered `ticket: accepted at <its merge's commit12>; its close runs there`, nothing decided again; a ticket closed
 #          as completed is decided as an open one (FB-6 A1), one closed for another reason refused, naming /vid:vid-tickets reopen and withdraw (E6). Lines: `decided #<n> <c12> <the ticket line>`,
 #          `accepted #<n> <c12>`, `refused #<n> <why>`; FB-1 C2: after each `decided` line, in step and accept alike, one `weak <row>
-#          <#n or pull request> <head 12> — <the row's text>` line for each row of that decision reading `failing, a weak test`. In GitHub auto it decides the open pull request naming the ticket at its
+#          <#n or pull request> <head 12> — <the row's text>` line for each row of that decision reading `failing, a weak test`, then `stopped <#n or pull request> <head 12> — <why>` once, when that
+#          decision stopped the ticket's step (decide.sh conv_). In GitHub auto it decides the open pull request naming the ticket at its
 #          head, as step does, at the owner's word (`decided <p> <head12> …`)
 #   accept <ticket> <commit> --outside "<words>" | accept --rows "<ids>" --outside "<words>"   FB-3 A4, both modes: what the owner accepted outside
 #          ViD, recorded by their words (decide.sh outside): a ticket, at a commit of main's first-parent line, its merge line as an
@@ -289,19 +290,22 @@ refuse() { case $2 in *' has an uncommitted change') : > "$L/retry-tickets"; ech
 said() { printf '%s\t%s\t%s\t%s\n' "$(stamp)" "$1" "$2" "$3" >> .vid/tw/stood-in-answers.txt; }
 # the switch: never a held product failure
 table() { awk -F'\t' '$3 == "held" { print $1 "\t" $4 "\t" ($8 == "" ? "-" : $8) "\t" $6 }' "$D/pr-$1-$2.rows" > "$L/rows"
-  while IFS=$TAB read -r r un t3 l <&3; do case $l in *'a product failure'*) continue ;; esac
+  while IFS=$TAB read -r r un t3 l <&3; do case $l in *'a product failure'*|'held — the step stopped'*) continue ;; esac   # a step's stop: the owner's alone
     if [ "$un" = 'evidence missing' ] && [ "$t3" = passed ]; then w=accept; c='held, its tests passing, only its evidence missing'; else case $l in *'a weak test'*) w=limit; c='a held weak test' ;; *) continue ;; esac; fi
     dec rule "$r" "$w" --by stand-in > /dev/null 2>&1 && said "$r" "$w" "$c"; done 3< "$L/rows"; }
 # FB-1 C2: weak_ <posted decision> <#n or pull request> <head 12>, right after a `decided` line: one `weak <row> <#n or pull request>
 # <head 12> — <the row's text>` line for each row line of the posted decision reading `failing, a weak test`, so the session runs
 # the lesson (vid-accept-step)
 weak_() { awk -v w="$2" -v h="$3" 'NR > 2 && index($0, "failing, a weak test") { t = substr($0, length($1) + 2); print "weak " $1 " " w " " h " — " t }' "$1" 2>/dev/null || true; }
+# stop_ <stops lines before the step> <#n or pull request> <head 12>, right after a `decided` line (a step's convergence): `stopped <#n or
+# pull request> <head 12> — <why>` once, when this step's decision recorded a new stop (.vid/decide/stops), never at a later re-decision
+stop_() { awk -F'\t' -v s0="$1" -v w="$2" -v h="$3" 'NR > s0 + 0 && $3 == h { print "stopped " w " " h " — " $6 }' "$D/stops" 2>/dev/null || true; }
 # FB-5 B1.8 (GitHub manual): lacks_ <ticket> <commit>, at a decision's end: what the team's older form lacked, one line to the owner, never posted:
 # results.sh lacks', and $L/dry's `no Decisions section` lines
 lacks_() { { sh "$HERE/results.sh" lacks --ticket "$1" --at "$2" 2>/dev/null; grep '^no Decisions section — ' "$L/dry"; } | awk -v n="$1" -v h="$(printf %.12s "$2")" '{ t = t (t == "" ? "" : "; ") $0 } END { if (t != "") print "lacks #" n " " h " — " t }'; }
 # ask <ticket> <pr> <head> ask|re: `ask`, a `vid: decide` newer than its answer, is always answered, unchanged or not; `re`, a re-decide a ruling
 # or an answer started, is posted only when it differs from the decision posted at that head (v0.26.10.28.6, R4)
-ask() { t=$1; p=$2; H=$3; h=$(printf %s "$H" | cut -c1-12); m=${4:-ask}
+ask() { t=$1; p=$2; H=$3; h=$(printf %s "$H" | cut -c1-12); m=${4:-ask}; S0=$(grep -c . "$D/stops" 2>/dev/null || true)
   sh "$HERE/results.sh" read --ticket "$t" --pr "$p" --head "$H" > /dev/null 2> "$L/e" || fail results "$(tail -n 1 "$L/e")"
   dec decide --ticket "$t" --pr "$p" --head "$H" > /dev/null 2> "$L/e" || fail decide "$(tail -n 1 "$L/e")"; dec queue > /dev/null 2>&1
   if [ "$(skey stand-in)" = on ]; then table "$p" "$h"; dec decide --ticket "$t" --pr "$p" --head "$H" > /dev/null 2> "$L/e" || fail decide "$(tail -n 1 "$L/e")"; dec queue > /dev/null 2>&1; fi
@@ -309,7 +313,7 @@ ask() { t=$1; p=$2; H=$3; h=$(printf %s "$H" | cut -c1-12); m=${4:-ask}
   b=''; [ ! -f "$D/posted-pr-$p-$h" ] || b=$(cksum < "$D/posted-pr-$p-$h")
   dec decide --ticket "$t" --pr "$p" --head "$H" --post > /dev/null 2> "$L/e" || fail post "$(tail -n 1 "$L/e")"
   a=''; [ ! -f "$D/posted-pr-$p-$h" ] || a=$(cksum < "$D/posted-pr-$p-$h")
-  [ "$m" = ask ] || [ "$a" != "$b" ] || return 0; echo "decided $p $h $(sed -n 2p "$D/posted-pr-$p-$h")"; weak_ "$D/posted-pr-$p-$h" "$p" "$h"; DID=1; }
+  [ "$m" = ask ] || [ "$a" != "$b" ] || return 0; echo "decided $p $h $(sed -n 2p "$D/posted-pr-$p-$h")"; weak_ "$D/posted-pr-$p-$h" "$p" "$h"; stop_ "$S0" "$p" "$h"; DID=1; }
 # touch_ (R4): what the rulings and answers added since the last step touch, in $L/touch: `row <id>` for a ruling's row and a held row's answer,
 # `on <n>` for a question's issue or pull request, `ticket <n>` for a finding's ticket. `ruled` holds the two files' line counts; an older
 # one-number form that matches their sum reads as nothing new, and any other as everything new. Only the lines there now are read, and
@@ -816,7 +820,7 @@ cmd_accept() { OS=''; OW=''; RS=''; RW=''; TS=''; TL=''; n=''; c=''; k=0; while 
   sh "$HERE/results.sh" read --ticket "$n" --at "$C" > /dev/null 2> "$L/e" || fail results "$(tail -n 1 "$L/e")"
   # FB-3 A1.3: a decision that would be accepted but for ViD's own review: nothing decided, nothing posted, the ask still owed
   dec decide --ticket "$n" --at "$C" --dry > "$L/dry" 2> "$L/e" || fail decide "$(tail -n 1 "$L/e")"; ! grep -qx review "$L/dry" || { echo "review #$n $h"; return 0; }
-  dec decide --ticket "$n" --at "$C" > /dev/null 2> "$L/e" || fail decide "$(tail -n 1 "$L/e")"; dec queue > /dev/null 2>&1
+  S0=$(grep -c . "$D/stops" 2>/dev/null || true); dec decide --ticket "$n" --at "$C" > /dev/null 2> "$L/e" || fail decide "$(tail -n 1 "$L/e")"; dec queue > /dev/null 2>&1
   gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"; if [ -n "$PA" ]; then AP=''; ! grep -qxF "$n$TAB$C$TAB$PA" "$L/ta" || AP=1; else AP=''; [ "$C" != "$AQ" ] || AP=1; fi; [ -z "$AP" ] || rm -f "$D/posted-step-$n-$h"   # an ask always gets its answer
   b=''; [ ! -f "$D/posted-step-$n-$h" ] || b=$(cksum < "$D/posted-step-$n-$h")
   dec decide --ticket "$n" --at "$C" --post > /dev/null 2> "$L/e" || fail post "$(tail -n 1 "$L/e")"
@@ -830,7 +834,7 @@ cmd_accept() { OS=''; OW=''; RS=''; RW=''; TS=''; TL=''; n=''; c=''; k=0; while 
   : > "$L/rec"; if [ "$TL" = 'ticket: accepted' ] && [ -n "$PA" ]; then prec_ "$n" own > "$L/rec" || fail merged "$PE"; fi
   sh "$HERE/queue.sh" sync > /dev/null 2> "$L/e" || fail queue "$(tail -n 1 "$L/e")"   # K6: a held row a Q line
   gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"
-  if [ "$a" != "$b" ] || [ -n "$AP" ]; then echo "decided #$n $h $TL"; weak_ "$D/posted-step-$n-$h" "#$n" "$h"; fi
+  if [ "$a" != "$b" ] || [ -n "$AP" ]; then echo "decided #$n $h $TL"; weak_ "$D/posted-step-$n-$h" "#$n" "$h"; stop_ "$S0" "#$n" "$h"; fi
   if [ "$TL" = 'ticket: accepted' ]; then if [ -z "$PA" ]; then echo "accepted #$n $h"; else cat "$L/rec"; fi; fi; lacks_ "$n" "$C"; DID=1; }
 CMD=${1:-}
 cmd_read() { [ $# -eq 0 ] || { echo 'usage: sh checks/round.sh read' >&2; exit 2; }; prog on 'Reading GitHub'; rd_ || { rneed 'a look at the chat: GitHub could not be read'; sed 's/^/    /' "$L/e" >&2; echo 'ViD round: the read failed (the lines above) — .vid/round/read is as it was' >&2; exit 1; }; hub_; ! manual || { wsay_; bsync_; }; folder_; prog on 'Working out what changed'; }

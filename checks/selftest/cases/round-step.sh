@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: selftest case — ViD's round (v0.26.10.25.1 R4, R5, R8, R10), checks/round.sh on the toy and the fake gh. next publishes, a refusal once; a stray ticket stops; an ask is decided, saved before it is posted; a
 # merge recorded once, its issue closed, the interim closed written; a merge with no decision, one line; a question beside a ticket that goes on; a held row waits, nothing answered; the switch, labelled, and a held product
-# failure answered by nothing; the alarms, once; a lost lock; a pause; wait; nothing-left, held back by a grade ask out and not by a lost one; the read's calls; vid-run's stops and never-list. Env: CHECKS.
+# failure answered by nothing, nor a row a step's stop holds; the alarms, once; a lost lock; a pause; wait; nothing-left, held back by a grade ask out and not by a lost one; the read's calls; vid-run's stops and never-list. Env: CHECKS.
 # selftest-limit: 1440 s — 318 to 476 s alone under load, past 900 s in the suite (FB-2 C1, the runner's rule, ×3)
 # selftest-reads: the files skills/vid-run/SKILL.md, skills/vid-connect/SKILL.md, skills/vid-help/SKILL.md, skills/vid-add/SKILL.md — the skill texts it reads by name
 set -eu
@@ -47,7 +47,10 @@ Ro=$(sed -n 's/^held //p' "$T/out" | head -n 1); [ -n "$Ro" ] || fail 'no held r
 # a question labelled on the pull request reaches the round
 printf 'blocked\n' > "$T/gh/prs/$P2/labels"; rd step; ok "^question $P2$"; printf '' > "$T/gh/prs/$P2/labels"
 # the switch: a held row with its evidence missing accepted, labelled; a held product failure answered by nothing
-printf 'stand-in: on\n' >> .vid/tw/settings; ask "$P2" "$H2"; rd step; grep -q 'accept' .vid/tw/stood-in-answers.txt && grep -q 'stand-in' .vid/decide/rulings || fail 'the switch did not answer'; last=$(ls "$T/gh/prs/$P2/comments" | sort -n | tail -n 1); grep -q 'accepted by ruling' "$T/gh/prs/$P2/comments/$last" || fail 'the switch reached no decision'
+# a step's stop: a row held by it (its halted s line) is the owner's alone, the switch on or off
+awk -F'\t' -v p="$P2" '$3 == "held" { print p "\t" $1 "\ts" }' ".vid/decide/pr-$P2-$h2.rows" > "$T/s"; [ -s "$T/s" ] || fail 'the scene is wrong: no held row on the second pull request'; cp .vid/decide/halted "$T/h0"; cat "$T/s" >> .vid/decide/halted; printf '%s\t%s\t%s\t4\tt\tthe budget is spent, 4 of 4\n' "$N2" "$P2" "$h2" > .vid/decide/stops
+printf 'stand-in: on\n' >> .vid/tw/settings; ask "$P2" "$H2"; rd step; [ ! -f .vid/tw/stood-in-answers.txt ] || fail 'the switch answered a row held by a step stop'; cp "$T/h0" .vid/decide/halted; rm -f .vid/decide/stops
+ask "$P2" "$H2"; rd step; grep -q 'accept' .vid/tw/stood-in-answers.txt && grep -q 'stand-in' .vid/decide/rulings || fail 'the switch did not answer'; last=$(ls "$T/gh/prs/$P2/comments" | sort -n | tail -n 1); grep -q 'accepted by ruling' "$T/gh/prs/$P2/comments/$last" || fail 'the switch reached no decision'
 H3=$(br ticket-$N); P3=$(pr ticket-$N "$N"); h3=$(printf %s "$H3" | cut -c1-12); rep "pr-$P3-$h3-1" "$H3" ROW-001=fail:broke; ask "$P3" "$H3"; rd step; H4=$(br ticket-$N); h4=$(printf %s "$H4" | cut -c1-12); rep "pr-$P3-$h4-1" "$H4" ROW-001=fail:broke; ask "$P3" "$H4"; c0=$(wc -l < .vid/tw/stood-in-answers.txt); rd step; ok '^held ROW-001'; [ "$(wc -l < .vid/tw/stood-in-answers.txt)" = "$c0" ] || fail 'the table answered a held product failure'
 sed -i.b '/^stand-in: on$/d' .vid/tw/settings; rm -f .vid/tw/settings.b
 # the alarms, each once until it clears; incidents on the progress line
