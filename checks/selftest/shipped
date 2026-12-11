@@ -637,6 +637,7 @@ reentry.sh
 refused-admission.sh
 refused-commit-msg.sh
 refused-pre-commit.sh
+replan-apply-early-refusals.sh
 replan-apply-one-refused.sh
 replan-apply-spec-publish.sh
 replan-apply-tw-hand.sh

@@ -52,6 +52,9 @@
 #             line in the block's order, the seam table's order in one step: a module whose Owned tables/data cell of
 #             ARCHITECTURE.md's seam table holds something (none…, empty or a dash: nothing), with the first step naming it in
 #             modules:; one in shared: alone is the skeleton's; one in neither has the step `-`, last. Nothing without that column (--at as check takes it)
+#   titles [--block <file>]   (SP-F69 hotfix) in GitHub manual, the issue form's title for every step against the title-rule and the
+#             team's issue title rules, as ratify checks it (ttcheck): one line a break, `<step>'s title "<title>" does not match the
+#             rule <rule>`; none, nothing (--block and --at as check takes them). Exit 0 either way: it judges, refuses nothing
 # GitHub manual (GM-1 S3, S4; lib.sh's manual): every subcommand but setup and rows --newest reads PRD.md, INVENTORY.md,
 #             STAGES.md, GRADING-CHECKLIST.md and ARCHITECTURE.md at .vid/tw/applied's commit and PLAN.md at HEAD, and refuses
 #             when that names no commit (reratify refuses outright: the door lands nothing); P1's check of INVENTORY.md against
@@ -1010,6 +1013,8 @@ snap() { C=${AT:-$(applied)}; if [ -z "$C" ] || ! git cat-file -e "$C^{commit}" 
 # applied STAGES.md) and the title-only fills. Each step whose title a rule of <rules file> (an extended regular expression a line)
 # does not match: `<step>'s title "<title>" does not match the rule <rule>` in $T/ttw. A title holding a placeholder only a written
 # ticket gives is not checked: one line on stdout naming it. No form, no rule or no plan block: nothing checked
+# ttrules (SP-F69 hotfix: ratify's and titles' one list): GM M7, in GitHub manual the title-rule and the team's issue title rules of .vid/tw/post-rules
+ttrules() { [ -z "$MAN" ] || { skey title-rule; [ ! -f .vid/tw/post-rules ] || tr -d '\r' < .vid/tw/post-rules | awk -F'\t' '$1 == "rule" && ($2 == "issue" || $2 == "ticket") && $3 == "title" { print $4 }'; }; }
 ttcheck() { : > "$T/ttw"; [ -s "$1" ] || return 0; _tf=$(skey issue-form); [ -n "$_tf" ] || return 0; _tr=${ORIG:-$PWD}
   plan_block | tr '\t' ' ' | awk -F'|' 'function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s } /^[ \t]*step[ \t]/ { id = tr($1); sub(/^step[ \t]+/, "", id); nm = ln = fk = md = ""
       for (i = 2; i <= NF; i++) { x = tr($i); if (x ~ /^name:/) nm = tr(substr(x, 6)); else if (x ~ /^lane:/) ln = tr(substr(x, 6)); else if (x ~ /^fakes:/) fk = tr(substr(x, 7)); else if (x ~ /^modules:/) { split(tr(substr(x, 9)), mm, /[ ,]+/); md = mm[1] } }
@@ -1018,7 +1023,7 @@ ttcheck() { : > "$T/ttw"; [ -s "$1" ] || return 0; _tf=$(skey issue-form); [ -n 
   _tp=$(sed -n 1p "$T/ttf" | grep -oE '[{](tests(:[a-z]+)?|requirements|blocked-by|not-yet-ticketed)[}]' | head -n 1 || :)
   if [ -n "$_tp" ]; then echo "planner: the issue form's title (issue-form: $_tf) is checked at the post: $_tp"; return 0; fi
   if [ -n "${2:-}" ]; then cp "$2" "$T/tts"; else sh "$0" steps > "$T/tts" 2>/dev/null || : > "$T/tts"; fi
-  _ta=$(cd "$_tr" && applied); git -C "$_tr" show "$_ta:STAGES.md" > "$T/ttg" 2>/dev/null || : > "$T/ttg"
+  _ta=${SNAPC:-$(cd "$_tr" && applied)}; git -C "$_tr" show "$_ta:STAGES.md" > "$T/ttg" 2>/dev/null || : > "$T/ttg"
   _tip=$(skey issue-parent); case $_tip in none|*[!0-9]*) _tip='' ;; esac
   # `|` between the fields, never a tab, which read joins when a field is empty
   while IFS='|' read -r _ti _tn _tl _tk _tm; do _tg=$(awk -F'\t' -v s="$_ti" '$1 == s { print $3; exit }' "$T/tts")
@@ -1042,8 +1047,8 @@ case $CMD in rows|steps|teams) if [ "${1:-}" != --added ] && keepon; then _ka=$C
 # GM-1 S3 (§5), GM M3 (nothing reaches the team before the apply, so the door lands no change): `rows --newest` reads the working tree in every mode; in GitHub manual every other subcommand but setup reads
 # the spec at the applied commit (snap), and reratify, the door's landing, is refused there
 NEWEST=''; if [ "$CMD" = rows ] && [ "${1:-}" = --newest ]; then NEWEST=1; shift; fi
-# GM-3 U2, U3, GM M3 (a candidate read against the applied commit, before the apply): --at <commit> (check, rows, hash, steps, setsup, placements) and --plan-md <file> (check, steps, placements), taken out of the arguments wherever they stand
-case "$CMD" in check|rows|hash|steps|setsup|placements) _n=$#; _i=0; while [ "$_i" -lt "$_n" ]; do _a=$1; shift; _i=$((_i + 1))
+# GM-3 U2, U3, GM M3 (a candidate read against the applied commit, before the apply): --at <commit> (check, rows, hash, steps, setsup, placements, titles) and --plan-md <file> (check, steps, placements), taken out of the arguments wherever they stand
+case "$CMD" in check|rows|hash|steps|setsup|placements|titles) _n=$#; _i=0; while [ "$_i" -lt "$_n" ]; do _a=$1; shift; _i=$((_i + 1))
     if [ "$_a" = --at ] || { [ "$_a" = --plan-md ] && { [ "$CMD" = check ] || [ "$CMD" = steps ] || [ "$CMD" = placements ]; }; }; then [ "$_i" -lt "$_n" ] || die "$_a takes a value"; _v=$1; shift; _i=$((_i + 1))
       if [ "$_a" = --at ]; then AT=$(git rev-parse -q --verify "$_v^{commit}" 2>/dev/null) || die "--at $_v names no commit"; else [ -f "$_v" ] || die "--plan-md $_v: no such file"; PMD=$(cd "$(dirname "$_v")" && pwd -P)/$(basename "$_v"); fi
     else set -- "$@" "$_a"; fi; done
@@ -1071,6 +1076,10 @@ case "$CMD" in
   steps)   # GM-4 F10: --block <file> reads that plan block in place of RUN-STATE's, as check does (the re-plan's candidate)
     while [ $# -ge 2 ]; do case $1 in --block) BLK=$(ab "$2"); [ -f "$BLK" ] || die "--block $BLK: no such file" ;; *) die "steps: unknown $1" ;; esac; shift 2; done
     [ $# -eq 0 ] || die "steps: unknown $1"; model; cat "$T/steps" ;;
+  titles)   # SP-F69 hotfix: --block as steps takes it; ratify's check of the titles, judged alone, for the listing and the apply
+    while [ $# -ge 2 ]; do case $1 in --block) BLK=$(ab "$2"); [ -f "$BLK" ] || die "--block $BLK: no such file" ;; *) die "titles: unknown $1" ;; esac; shift 2; done
+    [ $# -eq 0 ] || die "titles: unknown $1"; [ -n "$MAN" ] || exit 0   # GM M7: GitHub manual's own issue form
+    ttrules | grep -v '^$' > "$T/ttr" || :; [ -s "$T/ttr" ] && [ -n "$(skey issue-form)" ] || exit 0; model; ttcheck "$T/ttr" "$T/steps" > /dev/null; cat "$T/ttw" ;;
   setsup)   # FB-4 A5: --block as steps takes it
     while [ $# -ge 2 ]; do case $1 in --block) BLK=$(ab "$2"); [ -f "$BLK" ] || die "--block $BLK: no such file" ;; *) die "setsup: unknown $1" ;; esac; shift 2; done
     [ $# -eq 0 ] || die "setsup: unknown $1"; setsup ;;
@@ -1176,7 +1185,7 @@ case "$CMD" in
       # ratification, /vid mode's own call, is asked for none)
       case ${VID_CALLER:-} in mode|mode-auto) ;; *) [ -s .vid/plan/ratified ] || grep -q '^published ' .vid/tw/log 2>/dev/null || [ -f .vid/plan/placement/result ] || echo 'two readers have not read the placements (no .vid/plan/placement/result): the vid-placement-review skill, then the page again' ;; esac
       # GM M7 (the project's own issue form): in GitHub manual, its title for every step against the title-rule and the team's issue title rules
-      { [ -z "$MAN" ] || { skey title-rule; [ ! -f .vid/tw/post-rules ] || tr -d '\r' < .vid/tw/post-rules | awk -F'\t' '$1 == "rule" && ($2 == "issue" || $2 == "ticket") && $3 == "title" { print $4 }'; }; } | grep -v '^$' > "$T/ttr" || :
+      ttrules | grep -v '^$' > "$T/ttr" || :
       ttcheck "$T/ttr" "$T/steps" >&2; cat "$T/ttw"; } > "$T/why"
     if [ -s "$T/why" ]; then sed 's/^/ViD planner: ratify refused — /' "$T/why" >&2; exit 1; fi
     mkdir -p .vid/plan; printf 'ratified hash=%s plan=%s at=%s words=%s\n' "$H" "$(phash)" "$(now)" "$OW" >> .vid/plan/ratified

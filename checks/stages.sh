@@ -6,7 +6,7 @@
 #                                                  no features: field) for a stage whose requirements come only
 #                                                  from split: lines — two usable stages inside one feature
 #   split: REQ-x[ REQ-y …] -> STAGE-<n>             requirements a split feature puts in another stage
-#   row: <ROW|RULE|DIF|EXC|SUP>-x -> STAGE-<n>       a row placed (a ROW whose items span stages; a census row later)
+#   row: <ROW|RULE|DIF|EXC|SUP>-x -> STAGE-<n>       a row placed (a ROW whose items span stages, or earlier than its items, SC-10; a census row later)
 #   needs: FEAT-a needs FEAT-b — <source>          an ordering edge, with its source
 #   outside: STAGE-<n> needs <id> v<n> published — <cite>   EC-4.1 (ECOSYSTEM): a stage held until a version of another
 #   outside: STAGE-<n> needs gate <system>/<id> met — <cite>  system's interface is published, or its gate met, on the
@@ -242,8 +242,8 @@ resolve() {
           for (q = 0; q <= mx; q++) if ((q "") in seen) S = S (S == "" ? "" : ",") q   # the stages in numeric order, whatever order the row names its items in
           if (id in RL) { if (any && lat == any) { nl = 0; for (k = 1; k <= m; k++) if (a[k] in NL) nl = 1   # phase 4 R5: kept at the commit making them later
               if (!nl) err("row: " id " is placed, but every item it derives from is phase: later"); OS[id] = "later" }
-            else { OS[id] = RL[id]   # stage 0 exempt: the skeleton is fed by row: lines alone
-              if (RL[id] + 0 > 0 && mn != "" && RL[id] + 0 < mn) err("row: " id " -> STAGE-" RL[id] " places it before every item it derives from (the earliest: STAGE-" mn ")") } }
+            else OS[id] = RL[id] }   # the stage of the row: line, stage 0 too (the skeleton is fed by row: lines alone); SC-10 (the
+            # ruling of the owner, 2026-12-11): a row: line placing a row before every item it derives from is the ratified placement of the owner, accepted
           else if (any && lat == any) OS[id] = "later"
           else if (S == "") OS[id] = 1
           # BL-B2 R2: the refusal names the line to add, at the later of mx and the stage that builds the screen of the row (R8), so it passes R8

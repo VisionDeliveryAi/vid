@@ -97,6 +97,8 @@
 #              next apply's words keep it. The review must be the one the page showed (review-hash, kept as the page was written): one
 #              changed since refuses (exit 1), shown again, before any finding is kept. Then, before anything is recorded: the check again on its block (a rule- line refuses,
 #              exit 1), and steps 1 to 5 on a scratch copy of the repository (land.sh's dry run; a refusal there refuses, exit 1).
+#              SP-F69 hotfix: the check and the issue form's titles (planner.sh titles) each run, the dry run too once the check holds,
+#              and one refusal names every reason they found; a dry run stopped before its ratification says its later steps were not reached
 #              Then, inside the call's stage (vid-connect's, GM-4 F2; with the gate off the apply is refused), in order: (1) .vid/tw/applied set
 #              to the target and a line of .vid/tw/applied.log (`<commit>\t<at>\tapply`; the one in force first, `seed`, when the
 #              log is empty), the proposal's PLAN.md committed when it differs from HEAD's; (2) .vid/tw/to-place written whole: a row
@@ -132,7 +134,9 @@
 #              analysis is needed first, why: BL-B1 R3.2, for a stale analysis each part changed named, as stale_ says it; none: nothing pending), with own `own\t<fresh|due|refused>\t<why or ->` (FB-3 C5: its
 #              proposal made and fresh; not made, or stale; not to be made, .vid/next/own-refused's reason while what the making read
 #              stands), then `review\t<needed|none>`, then, with the apply or its own proposal's making listed, its missing engines and
-#              settings `needs` lines (FB-4 A3), said with the move before the owner's yes. Records nothing
+#              settings `needs` lines (FB-4 A3), said with the move before the owner's yes; and (SP-F69 hotfix, early_) a `title` line
+#              for each title the issue form gives that breaks a title rule, and a `dup` line for each follow-up an open issue of the
+#              round read likely duplicates. Records nothing
 #   own        the apply's own proposal written into .vid/next/proposal/ (as analyse writes one, made: own; the seconds it took
 #              an `own` line of .vid/tw/took, FB-3 C5, BL-B1 R7); its first output `expected: …` (lib.sh took); refused when anything pending adds a test, or nothing is pending, or it cannot be made (its first
 #              refusal line, kept in .vid/next/own-refused with a hash of what the making read). Records and posts nothing
@@ -238,12 +242,14 @@ stale_() { parts_ all > "$T/pnow"
 # the spec files, the golden sets), taken from the folder's own content once written, since a commit's files never change; issue-form
 # and repo, the settings spec-export reads (the issue form's path and its blob at the target, and repo:, which TEAM-PLAN.md is made
 # from; TEST-DIFFERENCES.md's input, INVENTORY.md, is an at line); handed (.vid/tw/handed); limit (the open-tickets limit). HEAD, the
-# made, target and hash files and replan.sh hash are in none, so a proposal analysed again with the same content has the same lines
-content_() { _cd=$1; _tg=$(cat "$_cd/target" 2>/dev/null)
+# made, target and hash files and replan.sh hash are in none, so a proposal analysed again with the same content has the same lines.
+# SP-F69 hotfix: the issue form itself is in none (no `at` line of its path, and issue-form its path alone, not its blob), so a change to
+# the form alone never shows the move again; the apply reads the form as it stands, and its dry run and its title check judge it
+content_() { _cd=$1; _tg=$(cat "$_cd/target" 2>/dev/null); _xf=$(skey issue-form)
   for _f in block PLAN.md changes amend posts publish followup taken-out team-in moves review placements left args; do printf '%s\t%s\n' "$_f" "$({ cat "$_cd/$_f" 2>/dev/null || :; } | h12_)"; done
   printf 'warnings\t%s\n' "$({ sed -E 's/[0-9]+ days?( ago)?//g' "$_cd/warnings" 2>/dev/null || :; } | h12_)"
-  if [ -s "$_cd/content" ]; then grep '^at ' "$_cd/content" || :; elif [ -n "$_tg" ]; then atfiles_ "$_tg" "${2:-/dev/null}"; fi
-  _xf=$(skey issue-form); printf 'issue-form\t%s\n' "$(printf '%s\t%s\n' "$_xf" "$( [ -z "$_xf" ] || git rev-parse -q --verify "$_tg:$_xf" 2>/dev/null || :)" | h12_)"
+  if [ -s "$_cd/content" ]; then grep '^at ' "$_cd/content" || :; elif [ -n "$_tg" ]; then atfiles_ "$_tg" "${2:-/dev/null}"; fi | awk -F'\t' -v x="at ${_xf%/}" '$1 != x'
+  printf 'issue-form\t%s\n' "$(printf '%s\n' "$_xf" | h12_)"
   printf 'repo\t%s\n' "$(skey repo | h12_)"; printf 'handed\t%s\n' "$({ cat .vid/tw/handed 2>/dev/null || :; } | h12_)"
   printf 'limit\t%s\n' "$({ grep '^open-tickets:' .vid/tw/settings 2>/dev/null || :; } | h12_)"; }
 
@@ -847,14 +853,26 @@ apply_() { WD=''; RVF=''; while [ $# -gt 0 ]; do case $1 in --words) [ $# -ge 2 
     ref "the proposal's review changed since its page showed it (above): shown again; your next implement-replan words keep each finding as written, or run the analysis again"; fi
   # checked whole before anything is recorded: the check again, then steps 1 to 5 on a scratch copy (land.sh's dry run)
   awk -F'\t' -v OFS='\t' '$2 == "dropped" { print $1, $3 }' "$P/amend" > "$T/tdrop"   # the tests the owner named taken out, as the analysis judged them
-  judge "$P/block"; if grep -q '^rule-' "$T/jo"; then grep '^rule-' "$T/jo" >&2; ref "the proposal breaks $(grep -c '^rule-' "$T/jo") re-plan rule(s) (above): nothing applied"; fi
-  TGT=$(cat "$P/target"); SC=$T/sc; git clone -q -c core.longpaths=true --no-hardlinks . "$SC" 2> "$T/e" || ref "no scratch copy for the dry run: $(tail -n 1 "$T/e")"
+  # SP-F69 hotfix: the checks that hang on no other each run, and one refusal names every reason they find: the re-plan rules (the
+  # planner's flags among them) and the issue form's titles (planner.sh titles, the ratification's own check, run alone so it is named
+  # wherever the apply stops); the dry run, which replays the block, only once the rules hold, and its steps in order, a step that
+  # refuses before the ratification leaving the later ones not reached
+  judge "$P/block"; grep '^rule-' "$T/jo" > "$T/rbr" || :
+  TGT=$(cat "$P/target"); sh "$HERE/planner.sh" titles --block "$P/block" --at "$TGT" > "$T/ttb" 2> /dev/null || : > "$T/ttb"; : > "$T/drye"; DRF=''
+  if [ ! -s "$T/rbr" ]; then SC=$T/sc; git clone -q -c core.longpaths=true --no-hardlinks . "$SC" 2> "$T/e" || ref "no scratch copy for the dry run: $(tail -n 1 "$T/e")"
   BR=$(git symbolic-ref -q --short HEAD || true); if [ -n "$BR" ]; then git -C "$SC" checkout -q -B "$BR" HEAD 2>/dev/null; fi
   for k in core.hooksPath user.name user.email; do v=$(git config --get "$k" || true); [ -z "$v" ] || git -C "$SC" config "$k" "$v"; done
   [ ! -d checks ] || cp -R checks "$SC/"
   vid_scratch "$SC" || ref "no scratch copy of .vid/ for the dry run: nothing applied"   # FP-P2 F-052: lib.sh's one list
   rm -rf "$SC/.vid/next"/.proposal.*
-  ( cd "$SC" && steps15 ) > "$T/dry" 2> "$T/drye" || { sed 's/^/    /' "$T/drye" >&2; ref "the dry run of the apply's steps 1 to 5 refused: $(grep -v '^ ' "$T/drye" | tail -n 1): nothing applied"; }
+  ( cd "$SC" && steps15 ) > "$T/dry" 2> "$T/drye" || DRF=1; fi
+  if [ -s "$T/rbr" ] || [ -s "$T/ttb" ] || [ -n "$DRF" ]; then RWS=''
+    if [ -s "$T/rbr" ]; then cat "$T/rbr" >&2; RWS="the proposal breaks $(grep -c . "$T/rbr") re-plan rule(s), so its steps 1 to 5 were not tried on a scratch copy"; fi
+    if [ -n "$DRF" ]; then sed 's/^/    /' "$T/drye" >&2; _dw=$(grep -v '^ ' "$T/drye" | tail -n 1); RWS="the dry run of the apply's steps 1 to 5 refused: $_dw"
+      case $_dw in 'the ratification was refused'*) ;; *) RWS="$RWS; its later steps, the ratification among them, were not reached" ;; esac; fi
+    awk -v DF="$T/drye" 'BEGIN { while ((getline l < DF) > 0) d = d "\n" l } index(d, $0) == 0 { print "    the issue form: " $0 }' "$T/ttb" >&2
+    [ ! -s "$T/ttb" ] || RWS="${RWS:+$RWS; }the issue form's title breaks the team's title rules for $(grep -c . "$T/ttb") step(s)"
+    ref "$RWS (above): nothing applied"; fi
   # the apply: steps 1 to 5 (rolled back whole if one fails), then the posts, inside the call's stage (GM-4 F2: none of its own)
   for f in .vid/tw/applied .vid/tw/applied.log .vid/tw/to-place .vid/next/team-answers .vid/RUN-STATE.md .vid/metrics-events; do if [ -f "$f" ]; then cp "$f" "$T/bk.$(echo "$f" | tr / _)"; fi; done
   mkdir -p .vid/plan .vid/plans; cp -R .vid/plan "$T/bk-plan"; cp -R .vid/plans "$T/bk-plans"; H0=$(git rev-parse HEAD)
@@ -932,6 +950,20 @@ apply_() { WD=''; RVF=''; while [ $# -gt 0 ]; do case $1 in --words) [ $# -ge 2 
   echo "ViD replan: applied — the applied version $(printf %.12s "$TGT"), the plan $(cat .vid/next/applied-proposal/block-hash) ratified in the owner's words"
   exit "$RCP"; }
 
+# early_ (SP-F69 hotfix): for the listing, said before the owner's yes and refusing nothing: `title\t<break>`, each step whose title the
+# issue form gives breaks a title rule (planner.sh titles, the ratification's own check, on the kept proposal's block, else the plan's, at
+# HEAD); `dup\t<step>\t#<n>\t<title>`, each follow-up of the kept proposal whose step id the title of an open issue of the round read holds
+# (a sub-issue, or one assigned to the owner; one the log publishes apart), a likely duplicate
+early_() { if [ -f .vid/next/proposal/block ]; then set -- --block .vid/next/proposal/block; else set --; fi
+  { sh "$HERE/planner.sh" titles "$@" --at HEAD 2> /dev/null || :; } | sed 's/^/title	/'
+  [ -s .vid/next/proposal/followup ] && [ -f .vid/round/read ] || return 0
+  awk -F'\t' -v FU=.vid/next/proposal/followup 'BEGIN { while ((getline l < FU) > 0) { split(l, a, "\t"); if (a[1] != "") S[++ns] = a[1] }
+      while ((getline l < ".vid/tw/log") > 0) { split(l, a, " "); if (a[1] == "published") P[a[2]] = 1; else if (a[1] == "withdrawn") delete P[a[2]] } }
+    function holds(t, id,   o, i, b, c, L) { L = length(id); o = 0; while ((i = index(substr(t, o + 1), id)) > 0) { i += o; b = (i > 1) ? substr(t, i - 1, 1) : ""; c = substr(t, i + L, 1)
+        if (b !~ /[A-Za-z0-9_.-]/ && c !~ /[A-Za-z0-9_-]/ && !(c == "." && substr(t, i + L + 1, 1) ~ /[A-Za-z0-9]/)) return 1; o = i } return 0 }
+    { n = ""; if ($1 == "sub" && $5 == "OPEN") { n = $4; t = $7 } else if ($1 == "assigned") { n = $2; t = $5 } }
+    n != "" && !(n in P) { for (i = 1; i <= ns; i++) if (holds(t, S[i]) && !((S[i] SUBSEP n) in D)) { D[S[i], n] = 1; print "dup\t" S[i] "\t#" n "\t" t } }' .vid/round/read; }
+
 # ready: for the call's listing (U6), one line `apply <analysis|own|analyse|none>\t<why or the block hash or ->`, then `review <needed|none>`
 ready_() { reads_
   if [ "$(made_)" = analysis ] && fresh_; then printf 'apply\tanalysis\t%s\n' "$(cat .vid/next/proposal/block-hash)"
@@ -967,7 +999,8 @@ case $sub in
   analyse) ;;
   apply) VIDK_OFF=1; export VIDK_OFF; parseargs; apply_ "$@" ;;   # BL2-2 R1: a write path, which keeps and reuses nothing, nor any read beneath it
   # FB-4 A3: with implement-replan listed, what its posts need and lack
-  ready) [ $# -eq 0 ] || usage; keepstart; parseargs; ready_ > "$T/rdo"; cat "$T/rdo"; ! grep -q "^apply${TAB}\(analysis\|own\)$TAB" "$T/rdo" || grep -q "^own${TAB}refused" "$T/rdo" || needs_ apply | awk -F'\t' '$3 == "missing" && $2 ~ /^(engines|settings)$/'; exit 0 ;;
+  ready) [ $# -eq 0 ] || usage; keepstart; parseargs; ready_ > "$T/rdo"; cat "$T/rdo"
+    if grep -q "^apply${TAB}\(analysis\|own\)$TAB" "$T/rdo" && ! grep -q "^own${TAB}refused" "$T/rdo"; then needs_ apply | awk -F'\t' '$3 == "missing" && $2 ~ /^(engines|settings)$/'; early_; fi; exit 0 ;;
   own) [ $# -eq 0 ] || usage; parseargs; reads_; scope_; adds_; [ ! -s "$T/adds" ] || { sed 's/^/    /' "$T/adds" >&2; ref 'something pending adds a test (above): the apply needs the analysis'; }
     [ -s "$T/pend" ] || ref 'nothing is pending'; own_; echo "ViD replan: the apply's own proposal is in .vid/next/proposal/ — the plan block $(cat .vid/next/proposal/block-hash); nothing recorded or posted"; exit 0 ;;
   page) [ $# -eq 0 ] || usage; reads_; P=.vid/next/proposal; [ -f "$P/block" ] || ref 'no proposal: .vid/next/proposal/ holds none (the analysis makes it)'

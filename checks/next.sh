@@ -671,9 +671,14 @@ triggers_() {
   # BL-B1 R7.2: and how long its posts should take, the newest amend and publish seconds of .vid/tw/took times the proposal's posts of each
   # kind (a follow-up is a publish), outside its hash as the rest is
   _es=''; if grep -Eq "^move${TAB}implement-replan${TAB}.*(applies the analysis|with its own proposal)" "$T/o3" && [ -f .vid/next/proposal/posts ]; then _es=$(postsexp_ .vid/next/proposal/posts); fi
-  awk -F'\t' -v OFS='\t' -v ES="$_es" -v RD="$T/rdy" -v PH="$(awk -F'\t' '$1 == "RDY" && $2 == "ph" { print $3; exit }' "$T/f")" 'BEGIN { while ((getline l < RD) > 0) { split(l, a, "\t"); if (a[1] == "needs") n = n (n == "" ? "" : "; ") a[6] } }
+  # SP-F69 hotfix: and, outside its hash too, said before the yes and refusing nothing, the issue form's title breaks (replan.sh ready's
+  # title lines, the ratification's own check: the apply refuses on them) and each follow-up an open issue of the read likely duplicates
+  awk -F'\t' -v OFS='\t' -v ES="$_es" -v RD="$T/rdy" -v PH="$(awk -F'\t' '$1 == "RDY" && $2 == "ph" { print $3; exit }' "$T/f")" 'BEGIN { while ((getline l < RD) > 0) { split(l, a, "\t"); if (a[1] == "needs") n = n (n == "" ? "" : "; ") a[6]
+        else if (a[1] == "title") { if (++nt <= 3) tw = tw (tw == "" ? "" : "; ") a[2] } else if (a[1] == "dup") dp = dp "; follow-up " a[2] " is likely a duplicate: open " a[3] " \"" a[4] "\" holds its id, and the apply posts it all the same" } }
     $1 == "move" && $2 == "implement-replan" && PH != "" && index($5, "applies the analysis") == 1 { $5 = $5 "; the proposal its page shows: " PH }
     $1 == "move" && $2 == "implement-replan" && ES != "" { $5 = $5 "; " ES }
+    nt && $1 == "move" && $2 == "implement-replan" { $5 = $5 "; the issue form'"'"'s title breaks the team'"'"'s title rules for " nt " step" (nt == 1 ? "" : "s") ", so the apply refuses until the form is fixed: " tw (nt > 3 ? "; and " (nt - 3) " more" : "") }
+    dp != "" && $1 == "move" && $2 == "implement-replan" { $5 = $5 dp }
     n != "" && $1 == "move" && $2 == "implement-replan" { $5 = $5 "; missing for its posts: " n } { print }' "$T/o3"; }
 # short_ <lines file> (FB-3 C5): the call's lines as shown, one line a kind: the counted lines of a kind, the triggers of a tier and what,
 # the quiet lines of a tier, what and state, the sub-issues of a ticket and the warnings of a move's kind and limit (after the moves),

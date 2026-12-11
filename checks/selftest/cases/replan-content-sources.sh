@@ -2,7 +2,7 @@
 # Purpose: selftest case — the proposal's content holds the files it reads at its target (BL-B1 R5.1, R3.2). On the form fixture's
 # toy (fixtures/form.sh), S02 posted as #N2; ROW-021 added and committed (pending); the analysis of a candidate putting it in a new
 # step S06 keeps .vid/next/proposal/content with an `at <path>` line for each file it reads at its target, BASELINE.md (an export
-# source) and the issue form issue-form: names among them. A commit changing BASELINE.md alone, analysed again with the same
+# source) among them, and none for the issue form issue-form: names (SP-F69 hotfix: the form is in no fingerprint). A commit changing BASELINE.md alone, analysed again with the same
 # candidate, changes `replan.sh content`'s fingerprint. A commit changing the issue form alone makes the proposal stale naming the
 # files it reads at HEAD, and the stale line never says the yes stands. BL-B1 line check (R5.1, one shared list): github.sh's export
 # loop reads lib.sh's $EXPORTP and writes out none of its paths. Env: CHECKS.
@@ -33,8 +33,8 @@ analyse() { sh "$CHECKS/next.sh" read > "$T/out" 2>&1 || fail 'next.sh read fail
 fp() { sh "$CHECKS/replan.sh" content > "$T/cn" 2> "$T/out" || fail 'replan.sh content failed'; git hash-object "$T/cn" | cut -c1-12; }
 analyse 'the first'
 P=.vid/next/proposal; cp "$P/content" "$T/out"
-grep -q "^at BASELINE.md${TB}[0-9a-f]\{12\}\$" "$P/content" && grep -q "^at forms/issue.md${TB}[0-9a-f]\{12\}\$" "$P/content" ||
-  fail 'the first analysis keeps no `at` line for BASELINE.md, an export source, or for the issue form'
+grep -q "^at BASELINE.md${TB}[0-9a-f]\{12\}\$" "$P/content" && ! grep -q "^at forms/issue.md${TB}" "$P/content" ||
+  fail 'the first analysis keeps no `at` line for BASELINE.md, an export source, or keeps one for the issue form'
 F0=$(fp)
 printf '\n## A later note\n\nthe toy owner chose one more thing\n' >> BASELINE.md; g commit -qam 'BASELINE.md changed alone'
 analyse 'BASELINE.md changed'; F1=$(fp)
