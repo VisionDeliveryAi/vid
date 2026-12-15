@@ -40,7 +40,7 @@ mainc() { m=$(sed -n 's/^sync main=\([0-9a-f]*\) .*/\1/p' .vid/tw/log 2>/dev/nul
 spec_() { if manual; then SPD=$T/spec; mkdir -p "$SPD"; _sa=$(applied); for _f in PRD.md INVENTORY.md STAGES.md; do { [ -n "$_sa" ] && git show "$_sa:./$_f" > "$SPD/$_f" 2>/dev/null; } || rm -f "$SPD/$_f"; done; else SPD=$PWD; fi; }
 sf() { printf '%s/%s\n' "${SPD:-$PWD}" "$1"; }
 # live: the effective requirements; with `pilot`, those not `phase: later`
-live() { sh "$HERE/prd.sh" --effective "$(sf PRD.md)" 2>/dev/null | awk -F'|' -v P="${1:-}" '{ k = $1; gsub(/[ \t]/, "", k); l = 0; for (i = 3; i <= NF; i++) { x = $i; gsub(/^[ \t]+|[ \t]+$/, "", x); if (x ~ /^phase:[ \t]*later$/) l = 1 } } k ~ /^REQ-[0-9]/ && !(P == "pilot" && l) { print k }' | sort -u; }
+live() { model prd "$(sf PRD.md)" 2>/dev/null | awk -F'|' -v P="${1:-}" '{ k = $1; gsub(/[ \t]/, "", k); l = 0; for (i = 3; i <= NF; i++) { x = $i; gsub(/^[ \t]+|[ \t]+$/, "", x); if (x ~ /^phase:[ \t]*later$/) l = 1 } } k ~ /^REQ-[0-9]/ && !(P == "pilot" && l) { print k }' | sort -u; }
 
 cmd_ask() { RQ=''; FO=''; VS=''; RB=''; AC=''; while [ $# -ge 2 ]; do case $1 in --reqs) RQ=$2 ;; --focus) FO=$2 ;; --vs) VS=$2 ;; --robustify) RB=$2 ;; --commit) AC=$2 ;; *) die "unknown $1" ;; esac; shift 2; done
   [ $# -eq 0 ] || die "unknown $1"

@@ -154,14 +154,16 @@
 #             exit 1, naming /vid create-prd's import door; silent, exit 0, on an enriched PRD or none
 # Usage: sh checks/planner.sh check | prereq | prd-form | rows [--short|--added|--newest] | teams | steps | setsup | placements … | review --in <file> | page | counts |
 #        answer <n> keep --words "<…>" | ratify --words "<…>" | reratify … | ratified | hash | reviewed
-# BL2-2 (R1, R3): one part kept (lib.sh keep), only beneath a read entry in GitHub manual (next.sh, replan.sh ready, plan.sh warnings):
-#   planner   rows (but --added), steps and teams, the model's tables, whatever their arguments: subject the arguments; no read line
-#             (the model reads the events' plan-change and step-start lines, which every part selects; only placements reads the read)
+# Call-cost part 6 (§4.3): one part of the call (lib.sh dpart), beneath a read entry (next.sh, replan.sh ready, plan.sh warnings):
+#   planner   rows (but --added), steps and teams, the model's tables, whatever their arguments: subject the arguments
+# Call-cost part 5 (§4.2): the model's parts kept by the content they read (lib.sh model, mkept): the effective PRD (model prd), the
+#   stage table, every stage in one load (model stages, sliced by meach), the inventory rows (minv) and the pass (plmodel: rows, steps,
+#   teams, lanes, notes and flags), what each reads named beside it; the golden files and .vid/tw/to-place read each time
 # serves: tickets (0.26.10.28.4, M9)
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib.sh"   # 0.26.10.28.4 (9.3 R3): the shared helpers, lib.sh beside this file
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d); T0=$T; trap 'rm -rf "$T0"' EXIT   # T0: the pass works in a folder of its own beneath it (plmodel)
 MAN=''; ORIG=''; SNAPC=''; AT=''; PMD=''   # GM-1 S3: set in GitHub manual, read at the applied commit; ORIG the project's top once snap moved in
 die() { echo "ViD planner: $*" >&2; exit 2; }
 # DVF (PD §2.1): dform(<a devagent: line, its key left out>), "" for a line in form, else why; it sets DN, the name, DLS, the lanes as
@@ -267,12 +269,13 @@ load() {
   [ -f PRD.md ] || die 'no PRD.md here — run at the top of ViD'"'"'s repository'
   [ -f INVENTORY.md ] || die 'no INVENTORY.md here — the ratified test inventory (/vid init)'
   [ "${1:-}" = rows ] || [ -f PLAN.md ] || die 'no PLAN.md here (templates/PLAN.md)'
-  sh "$HERE/prd.sh" PRD.md --effective > "$T/eff" 2>/dev/null || die 'prd.sh --effective failed on PRD.md'
+  model prd PRD.md > "$T/eff" 2>/dev/null || die 'prd.sh --effective failed on PRD.md'
   if [ -f STAGES.md ]; then
     block vid-stages STAGES.md | sed 's/^[[:space:]]*//' | sed -n 's/^STAGE-\([0-9][0-9]*\)[[:space:]]*|[[:space:]]*\([^|]*[^|[:space:]]\)[[:space:]]*|.*/\1	\2/p' | sort -n > "$T/stages"
   else printf '1\tthe product\n' > "$T/stages"; fi
   : > "$T/stageof"
-  while IFS='	' read -r k _; do mustread "$T/sq" stages scope --upto "$k" --reqs; sed "s/\$/ $k/" "$T/sq" >> "$T/stageof"; done < "$T/stages"   # R6: never an empty stage
+  # call-cost part 5: every stage's scope from one stage table (model stages), refused in the words of the first stage's scope
+  if [ -s "$T/stages" ]; then mustab "$T/stab" --upto "$(sed -n '1s/	.*//p' "$T/stages")" --reqs; meach "$T/stab" "$T/stages" > "$T/stageof"; fi   # R6: never an empty stage
   awk -F'[[:space:]]*[|][[:space:]]*' -v SO="$T/stageof" 'BEGIN { while ((getline l < SO) > 0) { split(l, a, " "); if (!(a[1] in st)) st[a[1]] = a[2] } }
     $1 ~ /^(REQ|INV)-[0-9]+$/ { ph = "pilot"
     for (i = 4; i <= NF; i++) if ($i ~ /^phase: /) { ph = $i; sub(/^phase: /, "", ph) }
@@ -283,6 +286,12 @@ load() {
   if [ -n "${BLK:-}" ]; then cat "$BLK"; else plan_block; fi > "$T/stepsblk" || true; mods > "$T/mods" || true; cat .vid/tw/settings > "$T/set" 2>/dev/null || :; touch "$T/stepsblk" "$T/mods" "$T/set"
 }
 
+# minv (call-cost part 5): inventory's three files, kept by what it reads, $T/items and $T/inv, and the code (planner.sh, lib.sh):
+# `grep -n '"\$T/' checks/planner.sh` within inventory: IT, FL, OUT, NI and "$T/inv" alone
+minv() { _ik=''; ! mdir || _ik=$({ echo 'model inventory 1'; mcode planner.sh lib.sh; mfiles "$T/items" "$T/inv"; } | git hash-object --stdin) || _ik=''
+  rm -rf "$T/ik"; mkdir "$T/ik"; MKF=$T/ik; mkept inventory "$_ik" files minvw
+  for _if in irows iflags inotes; do [ ! -f "$T/ik/$_if" ] || cp "$T/ik/$_if" "$T/$_if"; done; }
+minvw() { cp "$T/items" "$T/inv" "$MKF/"; T=$MKF; inventory; rm -f "$T/items" "$T/inv"; }
 # inventory: $T/irows (id kind parent items marks promise failif carried golden added, tab-separated, in the inventory's
 # order, each journey's transitions after it), $T/iflags (unread) and $T/inotes (each journey with no transitions, read as one
 # row, a page note) from $T/inv, by §2
@@ -383,24 +392,11 @@ inventory() {
   touch "$T/iflags" "$T/irows" "$T/inotes"
 }
 
-# model: $T/flags (one line per breach), $T/rows (the rows table, tab-separated: id kind parent items stage class
+# plcore: $T/flags (one line per breach), $T/rows (the rows table, tab-separated: id kind parent items stage class
 # marks promise failif classtext carried golden), $T/steps (id name stage rows builds skeleton modules kind lane count,
 # tab-separated, the rows expanded), $T/shared (the shared: line)
-model() {
-  load "${1:-}"; inventory
-  # GM-3 S2, under D4 (a step's stage is its own, no ticket held back by stage) and GM M4: in GitHub manual a step with a published ticket (the log's published line, not withdrawn) is of the stage its
-  # recorded writing's header names (`- stage: <k>`), its first ticket of kind step or skeleton: $T/pubst, `<step> <k>` a line
-  : > "$T/pubst"; if [ -n "$MAN" ] && [ -f .vid/tw/log ]; then
-    awk 'function kv(k,   i) { for (i = 3; i <= NF; i++) if (index($i, k "=") == 1) return substr($i, length(k) + 2); return "" }
-      $1 == "withdrawn" { W[$2] = 1 } $1 == "published" && $2 ~ /^[0-9]+$/ && !($2 in K) { O[++n] = $2; K[$2] = kv("kind"); S[$2] = kv("step") }
-      END { for (i = 1; i <= n; i++) if (!(O[i] in W) && K[O[i]] ~ /^(step|skeleton)$/ && S[O[i]] != "") print O[i] " " S[O[i]] }' .vid/tw/log |
-    while read -r n s; do [ -f ".vid/tw/out/issue-$n.md" ] || continue
-      k=$(awk '/^## / { h = ($0 ~ /^## Header[ \t]*$/); next } h && index($0, "- stage: ") == 1 { v = substr($0, 10); sub(/,.*/, "", v); gsub(/[ \t]/, "", v); print v; exit }' ".vid/tw/out/issue-$n.md")
-      case $k in ''|*[!0-9]*) ;; *) echo "$s $k" ;; esac; done > "$T/pubst"; fi
-  # FP-P3 R8: the started steps, as the ticket writer reads them (writer.sh's started): a step-start event names it; in GitHub
-  # manual a published or amended ticket of the step too
-  { awk '$1 == "step-start" { for (i = 2; i <= NF; i++) if (index($i, "step=") == 1) print substr($i, 6) }' .vid/metrics-events 2>/dev/null || :
-    [ -z "$MAN" ] || awk '$1 == "published" || $1 == "amended" { for (i = 3; i <= NF; i++) if (index($i, "step=") == 1) print substr($i, 6) }' .vid/tw/log 2>/dev/null || :; } > "$T/started"   # GM-3 U4, GM M2: as writer.sh's started, a ticket the switch took over has no step-start event
+plcore() {
+  load "${1:-}"; minv
   awk -v MAN="$MAN" -v FL="$T/flags" -v RW="$T/rows" -v SP="$T/steps" -v SH="$T/shared" -v CEIL="$(ceil)" -v TM="$T/teams" -v LN="$T/lanes" -v NO="$T/notes" "$DVF"'
     function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
     function on(l, x,   n, a, i) { n = split(l, a, /[ ,]+/); for (i = 1; i <= n; i++) if (a[i] == x) return 1; return 0 }
@@ -637,8 +633,7 @@ model() {
   touch "$T/flags" "$T/rows" "$T/steps" "$T/shared" "$T/teams" "$T/lanes" "$T/notes"; cat "$T/inotes" >> "$T/notes"   # the inventory's notes
   cat "$T/iflags" "$T/flags" > "$T/fl0"
   if [ -f PLAN.md ] && grep -q '^```vid-steps' PLAN.md; then echo "form PLAN.md — a vid-steps block; the steps are RUN-STATE's plan block, in develop's form" >> "$T/fl0"; fi
-  # in GitHub manual a golden set is read at the applied commit, as the rows that cite it are
-  awk -F'\t' '$12 != "-" { print $1 "\t" $12 }' "$T/rows" | while IFS='	' read -r id g; do if [ -n "${ORIG:-}" ]; then [ "$(git -C "$ORIG" cat-file -t "$SNAPC:./$g" 2>/dev/null)" = blob ]; else [ -f "$g" ]; fi || echo "golden $id — its golden set is not in ViD's repository"; done >> "$T/fl0"
+  mv "$T/fl0" "$T/fla"; : > "$T/fl0"   # call-cost part 5: the golden files' flags come between, read each time (plmodel)
   # P1: inside a repository, INVENTORY.md changes since HEAD only in its origin: plan rows
   # GM-1 S3, GM M3 (the spec as the team has it): in GitHub manual the inventory read is the applied commit's, a commit by definition: P1 does not apply
   if [ -z "$MAN" ] && git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
@@ -705,7 +700,32 @@ model() {
   # FB-3 C2: the stage court on the STAGES.md read here, each refusal a flag, so no page or ratification takes a cut it refuses (not
   # run for a reading of the rows, the teams or the steps alone, which prints no flag)
   case $CMD in rows|teams|steps|placements) ;; *) [ ! -f STAGES.md ] || sh "$HERE/stages.sh" check --work 2> /dev/null > "$T/sco" || sed -n 's/^STAGES  /stages STAGES.md — /p' "$T/sco" >> "$T/fl0" ;; esac
-  mv "$T/fl0" "$T/flags"
+  mv "$T/fl0" "$T/flb"
+}
+# pstart: $T/pubst and $T/started, which the pass reads and its key holds (plmodel)
+pstart() {
+  # GM-3 S2, under D4 (a step's stage is its own, no ticket held back by stage) and GM M4: in GitHub manual a step with a published ticket (the log's published line, not withdrawn) is of the stage its
+  # recorded writing's header names (`- stage: <k>`), its first ticket of kind step or skeleton: $T/pubst, `<step> <k>` a line
+  : > "$T/pubst"; if [ -n "$MAN" ] && [ -f .vid/tw/log ]; then
+    awk 'function kv(k,   i) { for (i = 3; i <= NF; i++) if (index($i, k "=") == 1) return substr($i, length(k) + 2); return "" }
+      $1 == "withdrawn" { W[$2] = 1 } $1 == "published" && $2 ~ /^[0-9]+$/ && !($2 in K) { O[++n] = $2; K[$2] = kv("kind"); S[$2] = kv("step") }
+      END { for (i = 1; i <= n; i++) if (!(O[i] in W) && K[O[i]] ~ /^(step|skeleton)$/ && S[O[i]] != "") print O[i] " " S[O[i]] }' .vid/tw/log |
+    while read -r n s; do [ -f ".vid/tw/out/issue-$n.md" ] || continue
+      k=$(awk '/^## / { h = ($0 ~ /^## Header[ \t]*$/); next } h && index($0, "- stage: ") == 1 { v = substr($0, 10); sub(/,.*/, "", v); gsub(/[ \t]/, "", v); print v; exit }' ".vid/tw/out/issue-$n.md")
+      case $k in ''|*[!0-9]*) ;; *) echo "$s $k" ;; esac; done > "$T/pubst"; fi
+  # FP-P3 R8: the started steps, as the ticket writer reads them (writer.sh's started): a step-start event names it; in GitHub
+  # manual a published or amended ticket of the step too
+  { awk '$1 == "step-start" { for (i = 2; i <= NF; i++) if (index($i, "step=") == 1) print substr($i, 6) }' .vid/metrics-events 2>/dev/null || :
+    [ -z "$MAN" ] || awk '$1 == "published" || $1 == "amended" { for (i = 3; i <= NF; i++) if (index($i, "step=") == 1) print substr($i, 6) }' .vid/tw/log 2>/dev/null || :; } > "$T/started"   # GM-3 U4, GM M2: as writer.sh's started, a ticket the switch took over has no step-start event
+}
+# plmodel [rows] (call-cost part 5, §4.2): the pass (plcore) kept by what it reads (pmat), its files laid back in $T; then the flags
+# of the golden files and, in GitHub manual, the rows .vid/tw/to-place lists, read each time
+plmodel() { pstart; _pk=''; ! mdir || _pk=$(pmat "${1:-}" | git hash-object --stdin) || _pk=''
+  rm -rf "$T/pk"; mkdir "$T/pk"; cp "$T/pubst" "$T/started" "$T/pk/"; MKF=$T/pk; mkept plan "$_pk" files plw "${1:-}"
+  cp -R "$T/pk/." "$T/"; cp "$T/fla" "$T/fl0"
+  # in GitHub manual a golden set is read at the applied commit, as the rows that cite it are
+  awk -F'\t' '$12 != "-" { print $1 "\t" $12 }' "$T/rows" | while IFS='	' read -r id g; do if [ -n "${ORIG:-}" ]; then [ "$(git -C "$ORIG" cat-file -t "$SNAPC:./$g" 2>/dev/null)" = blob ]; else [ -f "$g" ]; fi || echo "golden $id — its golden set is not in ViD's repository"; done >> "$T/fl0"
+  cat "$T/flb" >> "$T/fl0"; mv "$T/fl0" "$T/flags"
   # GM-1 S3 (§5), GM M2 (rows to place, in the owner's words): in GitHub manual a row .vid/tw/to-place lists in the place its flag names (no-step, other-stage) is no flag: it
   # goes to $T/toplace, `<row>\t<no-step|other-stage>\t<where>\t<the owner's words>`, for the page
   : > "$T/toplace"
@@ -715,6 +735,23 @@ model() {
       { print }' .vid/tw/to-place "$T/flags" > "$T/fl1"; mv "$T/fl1" "$T/flags"
   fi
 }
+plw() { T=$MKF; plcore "$@"; }
+# pmat [rows]: the pass's key's material, the content of what plcore reads. `grep -n '[A-Z]*\.md\|\.vid/\|"\$HERE/\|git \|ORIG\|VID_\|CEILOV\|\$CMD\|\$MAN'
+# checks/planner.sh` within load, inventory, ceil, mods, plcore and the lib.sh helpers they call (plan_block, block, skey, ghmode,
+# manual, noxr): PRD.md, STAGES.md, INVENTORY.md, PLAN.md, ARCHITECTURE.md (mods, ecosystem.sh's parse), .vid/tw/settings (load's set,
+# skey), .vid/budget and the plan-change events (ceil), .vid/plan/ratified and .vid/plan/setup (ghmode, the setup flags), RUN-STATE's
+# plan block or --block's file, the staged copies eol.sh's test reads (prd.sh, stages.sh), $T/pubst and $T/started (pstart: the tw
+# log, the published tickets' copies, the step-start events), HEAD's INVENTORY.md outside GitHub manual (P1), MAN, VID_CALLER,
+# CEILOV, the subcommand's class (the stage court run or not) and load's argument; code planner, lib, stages, prd, eol, ecosystem,
+# lib/wsl. The golden files (ORIG, SNAPC) and .vid/tw/to-place are read after it, never kept
+pmat() { echo 'model plan 1'; echo "arg ${1:-}"; case $CMD in rows|teams|steps|placements) echo nochk ;; *) echo chk ;; esac
+  echo "man ${MAN:-}"; echo "caller ${VID_CALLER:-}"; echo "ceil ${CEILOV:-}"   # GM M3: the reading in GitHub manual (the applied commit) is in the key
+  mcode planner.sh lib.sh stages.sh prd.sh eol.sh ecosystem.sh lib/wsl.sh
+  mfiles PRD.md STAGES.md INVENTORY.md PLAN.md ARCHITECTURE.md .vid/tw/settings .vid/budget .vid/plan/ratified .vid/plan/setup
+  if [ -n "${BLK:-}" ]; then echo blk; mfiles "$BLK"; else echo rs; plan_block | git hash-object --stdin; fi
+  mstaged PRD.md STAGES.md INVENTORY.md; grep '^plan-change ' .vid/metrics-events 2>/dev/null | git hash-object --stdin
+  echo pubst; cat "$T/pubst"; echo started; cat "$T/started"
+  if [ -z "$MAN" ] && git rev-parse --is-inside-work-tree > /dev/null 2>&1; then echo local; git rev-parse -q --verify HEAD:./INVENTORY.md || echo none; fi; }   # GM M3: P1 outside GitHub manual alone, as plcore reads it
 # reviewed <hash> <key>: prints yes when a review is this plan's, else no; $T/open holds every finding of every such review
 # that has no answer, `<n> | <row id> | <why>` each (a later review never closes an earlier finding). A review or finding line
 # with key= is this plan's when its key is <key> (rvhash); one without (written before the key) when its hash= is <hash>
@@ -871,7 +908,7 @@ FIDS='function fids(s,   n, a, i, o) { gsub(/[,;]/, " ", s); n = split(s, a, " "
 '
 PLW='planner: the two rounds of this review are recorded; a third round of one review is not recorded'
 # placewrite <dir>: the list and its parts. PAG --again, PAL --all, PSI --since's hash
-placewrite() { PD=$1; model; planned; pblk "$T/stepsblk" > "$T/cur"; : > "$T/base"; : > "$T/why"; FRM=''; PR=1
+placewrite() { PD=$1; plmodel; planned; pblk "$T/stepsblk" > "$T/cur"; : > "$T/base"; : > "$T/why"; FRM=''; PR=1
   if [ -n "$PAG" ]; then [ -f "$PD/result" ] && [ -f "$PD/reviewed" ] || die "placements --again: no first round is recorded in $PD (result, reviewed)"
     if grep -q '^placed round=2 ' "$PD/result"; then echo "$PLW"; echo 'listed 0'; return 0; fi
     PR=2; pblk "$PD/reviewed" > "$T/base"; FRM='the block the first round judged'
@@ -1038,12 +1075,13 @@ ttcheck() { : > "$T/ttw"; [ -s "$1" ] || return 0; _tf=$(skey issue-form); [ -n 
 ab() { case $1 in /*) printf '%s\n' "$1" ;; *) printf '%s\n' "${ORIG:-$PWD}/$1" ;; esac; }
 
 CMD=${1:-check}; [ $# -gt 0 ] && shift
-# BL2-2 R3: the rows, steps and teams tables kept (lib.sh keep), beneath a read entry in GitHub manual, at the repository's top before
-# the snap, so its own scratch copy is kept by this caller; the subject the subcommand and its arguments, a --block or --plan-md file
-# by its content. The table is worked out by this script run again with no base passed down, so nothing beneath it keeps
-case $CMD in rows|steps|teams) if [ "${1:-}" != --added ] && keepon; then _ka=$CMD; _kq=''
+# Call-cost part 6: the rows, steps and teams tables a part of the call (lib.sh dpart), beneath a read entry (its state passed down,
+# VIDD_STATE), at the repository's top before the snap, so its own scratch copy is kept by this caller; the subject the subcommand
+# and its arguments, a --block or --plan-md file by its content. The table is worked out by this script run again with no state
+# passed down, so nothing beneath it keeps
+case $CMD in rows|steps|teams) if [ "${1:-}" != --added ] && [ -n "${VIDD_STATE:-}" ] && [ "${VIDD_TOP:-}" = "$(pwd -P)" ]; then _ka=$CMD; _kq=''
     for _kz; do if [ -n "$_kq" ]; then _ka="$_ka $(cksum < "$_kz" 2>/dev/null | tr -d ' ')"; _kq=''; else _ka="$_ka $_kz"; case $_kz in --block|--plan-md) _kq=1 ;; esac; fi; done
-    _kr=0; keep planner "$_ka" '' env VIDK_BASE= sh "$0" "$CMD" "$@" || _kr=$?; exit "$_kr"; fi ;; esac
+    _kr=0; dpart planner "$_ka" '' env VIDD_STATE= sh "$0" "$CMD" "$@" || _kr=$?; exit "$_kr"; fi ;; esac
 # GM-1 S3 (§5), GM M3 (nothing reaches the team before the apply, so the door lands no change): `rows --newest` reads the working tree in every mode; in GitHub manual every other subcommand but setup reads
 # the spec at the applied commit (snap), and reratify, the door's landing, is refused there
 NEWEST=''; if [ "$CMD" = rows ] && [ "${1:-}" = --newest ]; then NEWEST=1; shift; fi
@@ -1053,6 +1091,7 @@ case "$CMD" in check|rows|hash|steps|setsup|placements|titles) _n=$#; _i=0; whil
       if [ "$_a" = --at ]; then AT=$(git rev-parse -q --verify "$_v^{commit}" 2>/dev/null) || die "--at $_v names no commit"; else [ -f "$_v" ] || die "--plan-md $_v: no such file"; PMD=$(cd "$(dirname "$_v")" && pwd -P)/$(basename "$_v"); fi
     else set -- "$@" "$_a"; fi; done
   if [ -n "$AT$PMD" ]; then [ -z "$NEWEST" ] || die 'rows --newest reads the working tree: it takes no --at'; manual || die '--at and --plan-md are GitHub manual'"'"'s (GM-3)'; fi ;; esac   # GM M3
+mdir || :   # call-cost part 5: the keep's folder named before snap moves where git finds no repository
 if [ "$CMD" != setup ] && [ -z "$NEWEST" ] && manual; then   # GM M3
   [ "$CMD" != reratify ] || { echo "ViD planner: refused — reratify: in GitHub manual the door lands no change, so nothing is re-ratified by a landing" >&2; exit 1; }
   MAN=1; snap; fi
@@ -1060,26 +1099,26 @@ case "$CMD" in
   check)   # 0.26.10.29.2 (R1): --block <file> reads that plan block in place of RUN-STATE's, --ceiling <n> sets rule A's ceiling (empty: as read)
     while [ $# -ge 2 ]; do case $1 in --block) BLK=$(ab "$2"); [ -f "$BLK" ] || die "--block $BLK: no such file" ;; --ceiling) CEILOV=$2; case $CEILOV in *[!0-9]*) die "--ceiling $CEILOV is no number" ;; esac ;; *) die "check: unknown $1" ;; esac; shift 2; done
     [ $# -eq 0 ] || die "check: unknown $1"
-    model
+    plmodel
     if [ -s "$T/flags" ]; then cat "$T/flags"; exit 1; fi
     echo "planner: clean — $(awk -F'\t' '$2 != "tr"' "$T/rows" | grep -c . || true) rows, $(grep -c . "$T/steps" || true) steps$([ ! -s "$T/toplace" ] || echo "; $(grep -c . "$T/toplace") to place")" ;;
   rows)
     if [ "${1:-}" = --added ]; then [ -f INVENTORY.md ] || die 'no INVENTORY.md here'; block vid-inventory INVENTORY.md | grep -E '[|][[:space:]]*origin: plan( |$)' || true; exit 0; fi
-    model rows; printf '# id\tkind\tparent\titems\tstage\tclass\tmarks\tpromise\tfail-if\tclass text\tcarried\tgolden\n'
+    plmodel rows; printf '# id\tkind\tparent\titems\tstage\tclass\tmarks\tpromise\tfail-if\tclass text\tcarried\tgolden\n'
     if [ "${1:-}" = --short ]; then LC_ALL=C awk -F'\t' -v OFS='\t' '{ p = $8; o = ""; c = 0
         for (i = 1; i <= length(p); i++) { b = substr(p, i, 1); if (b < "\200" || b > "\277") { if (++c > 80) break } o = o b }
         if (c > 80) o = o "…"; $8 = o; print }' "$T/rows"
     else cat "$T/rows"; fi ;;
   # GM-4 F10: the planner's own readings, for a reader that would otherwise write them again (next.sh): the setup's teams,
   # `<name> TAB <area> TAB <strict|core> TAB <people>`, and the plan's steps, `<step> TAB <name> TAB <its stage> TAB <rows> …`
-  teams) model; cat "$T/teams" ;;
+  teams) plmodel; cat "$T/teams" ;;
   steps)   # GM-4 F10: --block <file> reads that plan block in place of RUN-STATE's, as check does (the re-plan's candidate)
     while [ $# -ge 2 ]; do case $1 in --block) BLK=$(ab "$2"); [ -f "$BLK" ] || die "--block $BLK: no such file" ;; *) die "steps: unknown $1" ;; esac; shift 2; done
-    [ $# -eq 0 ] || die "steps: unknown $1"; model; cat "$T/steps" ;;
+    [ $# -eq 0 ] || die "steps: unknown $1"; plmodel; cat "$T/steps" ;;
   titles)   # SP-F69 hotfix: --block as steps takes it; ratify's check of the titles, judged alone, for the listing and the apply
     while [ $# -ge 2 ]; do case $1 in --block) BLK=$(ab "$2"); [ -f "$BLK" ] || die "--block $BLK: no such file" ;; *) die "titles: unknown $1" ;; esac; shift 2; done
     [ $# -eq 0 ] || die "titles: unknown $1"; [ -n "$MAN" ] || exit 0   # GM M7: GitHub manual's own issue form
-    ttrules | grep -v '^$' > "$T/ttr" || :; [ -s "$T/ttr" ] && [ -n "$(skey issue-form)" ] || exit 0; model; ttcheck "$T/ttr" "$T/steps" > /dev/null; cat "$T/ttw" ;;
+    ttrules | grep -v '^$' > "$T/ttr" || :; [ -s "$T/ttr" ] && [ -n "$(skey issue-form)" ] || exit 0; plmodel; ttcheck "$T/ttr" "$T/steps" > /dev/null; cat "$T/ttw" ;;
   setsup)   # FB-4 A5: --block as steps takes it
     while [ $# -ge 2 ]; do case $1 in --block) BLK=$(ab "$2"); [ -f "$BLK" ] || die "--block $BLK: no such file" ;; *) die "setsup: unknown $1" ;; esac; shift 2; done
     [ $# -eq 0 ] || die "setsup: unknown $1"; setsup ;;
@@ -1091,14 +1130,14 @@ case "$CMD" in
         --block) [ $# -ge 2 ] || die 'placements: --block takes a file'; BLK=$(ab "$2"); [ -f "$BLK" ] || die "--block $BLK: no such file"; shift 2 ;;
         -*) die "placements: unknown $1" ;; *) [ -z "$PDIR" ] || die "placements: unknown $1"; PDIR=$(ab "$1"); shift ;; esac; done
     [ -n "$PDIR" ] || die "placements $PSUB: it takes a folder"
-    case $PSUB in write) placewrite "$PDIR" ;; result) placeresult "$PDIR" ;; show) model; planned; placeshow "$PDIR" ;; esac ;;
+    case $PSUB in write) placewrite "$PDIR" ;; result) placeresult "$PDIR" ;; show) plmodel; planned; placeshow "$PDIR" ;; esac ;;
   hash) hash ;;
   reviewed) reviewed "$(hash)" "$(rvhash)" ;;   # yes when a review of the rows ViD added is this plan's (its key, or a keyless one's hash)
   prereq) gaps ;;
   prd-form) [ ! -f PRD.md ] || grep -q '^```vid-prd' PRD.md || { echo "ViD plan: refused — PRD.md is in the legacy block form, with no \`\`\`vid-prd block: ticket mode reads only the enriched PRD. Bring it in through /vid create-prd's import door." >&2; exit 1; } ;;
-  counts) model; counts ;;
+  counts) plmodel; counts ;;
   page)
-    model; gaps >> "$T/notes"; H=$(hash); K=$(rvhash); P=.vid/plan/PLAN-PAGE.md; mkdir -p .vid/plan
+    plmodel; gaps >> "$T/notes"; H=$(hash); K=$(rvhash); P=.vid/plan/PLAN-PAGE.md; mkdir -p .vid/plan
     openat "$H" "$K"; if [ -n "$CL" ]; then CR=${CL%% *}   # low-1 (R5): the rounds closed: no "no review" flag, a note
       echo "the rounds of review are closed after review number $CR (${CL#* * }): PL fixes nothing more on its own; each open finding is the owner's, to keep or to have fixed$(if [ -n "$NK" ]; then [ "$NK" = "$K" ]; else [ "$NH" = "$H" ]; fi || echo "; the spec has changed since the newest review, and those changes are not reviewed")" >> "$T/notes"; fi
     NAME=$(sed -n 's/^# \(.*\) — PRD[[:space:]]*$/\1/p' PRD.md | head -n 1); [ -n "$NAME" ] || NAME='The product'
@@ -1151,7 +1190,7 @@ case "$CMD" in
   review)
     [ "${1:-}" = --in ] && [ -n "${2:-}" ] && RIN=$(ab "$2") && [ -f "$RIN" ] || die 'usage — sh checks/planner.sh review --in <file>'
     CL=$(rounds); if [ -n "$CL" ]; then echo "planner: the rounds of review are closed after review number ${CL%% *} (${CL#* * }); nothing recorded: each open finding is the owner's, to keep (answer <n> keep) or to have fixed (answer <n> fixed)"; exit 0; fi   # low-1 (R5)
-    model; H=$(hash); K=$(rvhash); awk -F'\t' '$11 ~ /(^| · )origin: plan( |$)/ { print $1 }' "$T/rows" > "$T/ids"
+    plmodel; H=$(hash); K=$(rvhash); awk -F'\t' '$11 ~ /(^| · )origin: plan( |$)/ { print $1 }' "$T/rows" > "$T/ids"
     awk -v IDS="$T/ids" 'BEGIN { while ((getline l < IDS) > 0) ok[l] = 1 }
       { l = $0; gsub(/^[ \t]+|[ \t]+$/, "", l) }
       l == "" { next }
@@ -1174,7 +1213,7 @@ case "$CMD" in
     printf 'answer %s %s hash=%s at=%s words=%s\n' "$n" "$A" "$H" "$(now)" "$OW" >> "$RV"
     if [ "$A" = keep ]; then echo "planner: finding $n kept as written, in the owner's words"; else echo "planner: finding $n answered fixed, in the owner's words"; fi ;;
   ratify)
-    words "$@"; model; H=$(hash); openat "$H" "$(rvhash)"   # low-1 (R5): once the rounds close, no review at this hash is needed
+    words "$@"; plmodel; H=$(hash); openat "$H" "$(rvhash)"   # low-1 (R5): once the rounds close, no review at this hash is needed
     # GM-3 U4 (GM M4): in GitHub manual a size flag is a warning in ratify too, as ratified reads it: the page shows it, and a
     # top-up over rule A's ceiling never refuses the ratification
     if [ -n "$MAN" ]; then grep -v '^size ' "$T/flags" > "$T/flags.g" || :; cat "$T/flags.g" > "$T/flags"; fi
@@ -1277,7 +1316,7 @@ case "$CMD" in
     [ -n "$OW" ] && [ -n "$B" ] && [ -n "$TO" ] || die 'usage — sh checks/planner.sh reratify --words "<the owner'"'"'s yes>" --base <the draft'"'"'s base> --to <the landing'"'"'s last commit> --held <file,…>'
     git cat-file -e "$B^{commit}" 2>/dev/null && git cat-file -e "$TO^{commit}" 2>/dev/null || die "--base $B or --to $TO names no commit"
     hashat() { for f in PRD.md INVENTORY.md STAGES.md GRADING-CHECKLIST.md ARCHITECTURE.md PLAN.md; do printf '== %s\n' "$f"; git show "$1:$f" 2>/dev/null || true; done | git hash-object --stdin | cut -c1-12; }
-    model; HB=$(hashat "$B"); H=$(hash)
+    plmodel; HB=$(hashat "$B"); H=$(hash)
     { sed 's/^/a check flag is open: /' "$T/flags"
       L=$(tail -n 1 .vid/plan/ratified 2>/dev/null || true); case "$L" in "ratified hash=$HB "*) ;; *) echo "the spec files at the base $(printf %.12s "$B") (hash $HB) are not the newest ratified ones: a change no one ratified lies before the draft" ;; esac
       git merge-base --is-ancestor "$B" "$TO" 2>/dev/null || echo "the base $(printf %.12s "$B") is not an ancestor of $(printf %.12s "$TO")"
@@ -1295,7 +1334,7 @@ case "$CMD" in
     W=$(planok); [ -z "$W" ] || { echo "planner: not ratified — $W" >&2; exit 1; }
     # GM-2 T6, T7, GM M4 (no ticket held back for rule A's ceiling): in GitHub manual a size flag (rule A's ceiling) is a warning the move shows, never a
     # flag that shuts the gate behind it
-    model; if [ -n "$MAN" ]; then grep -v '^size ' "$T/flags" > "$T/flags.g" || :; cat "$T/flags.g" > "$T/flags"; fi
+    plmodel; if [ -n "$MAN" ]; then grep -v '^size ' "$T/flags" > "$T/flags.g" || :; cat "$T/flags.g" > "$T/flags"; fi
     [ ! -s "$T/flags" ] || { echo "planner: not ratified — planner.sh check flags the plan ($(head -n 1 "$T/flags"))" >&2; exit 1; }
     echo "planner: ratified, hash $H, plan $(phash)" ;;
   *) die "unknown subcommand $CMD — check, prereq, rows, review, page, counts, answer, ratify, reratify, ratified, hash, reviewed, setup" ;;

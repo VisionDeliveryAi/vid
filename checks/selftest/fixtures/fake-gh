@@ -57,7 +57,7 @@
 # makes it (the file removed; its remote, a bare repository at $FAKEGH/remote's path, made empty when not there; `--private` kept in
 # $FAKEGH/code-private, which `repo view --json isPrivate` then reads).
 # FB-5 C2: the open list's last column is the pull request's author (prs/<n>/author, else dev, the team's); `pr view` with --jq PBQ (below) prints, a
-# line each, its author, its commits' dates (prs/<n>/commits, one a line, else one), its reviews (prs/<n>/reviews, `<who> TAB <state> TAB
+# line each, its author, its commits' dates (prs/<n>/commits, one a line, else one; the first 100, as gh reads them), its reviews (prs/<n>/reviews, `<who> TAB <state> TAB
 # <when> TAB <first line>` a line) and its comments, each with its author (prs/<n>/cby/<k>, else toy, the viewer), date (cat/<k>) and
 # first line; with prs/<n>/view-fail it fails in that file's words. A `pr list` with --jq RPQ, or a `pr view` with --jq PBQ, whose --json
 # lacks a field that query names is refused (exit 1), since gh would give it empty: RPF and PBF, beside the queries, are those fields.
@@ -94,8 +94,12 @@ IFS='
 '   # a path with a space stays one word
 F=${FAKEGH:?the fake gh needs FAKEGH}
 mkdir -p "$F"
-_l=gh; for a in "$@"; do _l="$_l $(printf '%s' "$a" | tr '\n' ' ')"; done; printf '%s\n' "$_l" >> "$F/log"   # one line per call, in one write
+_l=gh; for a in "$@"; do _l="$_l $(printf '%s' "$a" | tr '\n' ' ')"; done; [ -n "${FAKEGH_SUB:-}" ] || printf '%s\n' "$_l" >> "$F/log"   # one line per call, in one write (none for rvmany's own answers)
 die() { echo "fake gh: $*" >&2; exit "${2:-1}"; }
+# Call-cost part 4: $FAKEGH/signed-out stands for a sign-in lost mid-call: every call fails as gh fails then, `gh auth status` with its
+# logged-out words, any other call with gh's own advice, exit 4
+if [ -f "$F/signed-out" ]; then if [ "${1:-} ${2:-}" = 'auth status' ]; then echo 'You are not logged into any GitHub hosts. To log in, run: gh auth login' >&2; exit 1; fi
+  printf 'To get started with GitHub CLI, please run:  gh auth login\nAlternatively, populate the GH_TOKEN environment variable with a GitHub API authentication token.\n' >&2; exit 4; fi
 nxt() { _n=$(cat "$F/next" 2>/dev/null || echo 0); _n=$((_n + 1)); echo "$_n" > "$F/next"; echo "$_n"; }
 REPO=$(cat "$F/repo" 2>/dev/null || echo owner/code)
 REMOTE=$(cat "$F/remote" 2>/dev/null || echo '')
@@ -139,7 +143,7 @@ RPF='number,headRefName,isDraft,headRefOid,labels,body,comments,updatedAt,author
 # needs <fields, comma-joined> <the call's arguments>
 needs() { _f=$1; shift; _js=,$(opt --json "$@"),; for _x in $(printf '%s\n' "$_f" | tr ',' '\n'); do case $_js in *,"$_x",*) ;; *) die "--json lacks $_x, which the --jq reads: $CMD" 1 ;; esac; done; }
 PBQ='def l1: ((.body // "") | split("\n") | .[0] // "" | rtrimstr("\r")); ["a", (.author.login // "-")], (.commits[] | ["c", .committedDate]), (.reviews[] | ["r", (.author.login // "-"), .state, (.submittedAt // ""), l1]), (.comments[] | ["m", (.author.login // "-"), (.viewerDidAuthor // false), .createdAt, l1]) | @tsv'
-pbq() { [ ! -f "$1/view-fail" ] || die "$(cat "$1/view-fail")" 1; printf 'a\t%s\n' "$(cat "$1/author" 2>/dev/null || echo dev)"; { cat "$1/commits" 2>/dev/null || echo 2026-11-20T08:00:00Z; } | sed 's/^/c	/'; [ ! -f "$1/reviews" ] || sed 's/^/r	/' "$1/reviews"
+pbq() { [ ! -f "$1/view-fail" ] || die "$(cat "$1/view-fail")" 1; printf 'a\t%s\n' "$(cat "$1/author" 2>/dev/null || echo dev)"; { cat "$1/commits" 2>/dev/null || echo 2026-11-20T08:00:00Z; } | head -n 100 | sed 's/^/c	/'; [ ! -f "$1/reviews" ] || sed 's/^/r	/' "$1/reviews"
   for _j in $(ls "$1/comments" 2>/dev/null | sort -n); do _b=$(cat "$1/cby/$_j" 2>/dev/null || echo toy); printf 'm\t%s\t%s\t%s\t%s\n' "$_b" "$([ "$_b" = "${FAKE_GH_LOGIN:-toy}" ] && echo true || echo false)" "$(cat "$1/cat/$_j" 2>/dev/null || echo 2026-11-20T09:00:00Z)" "$(head -n 1 "$1/comments/$_j")"; done; }
 RMQ='.[] | [.number, .headRefOid, (.mergeCommit.oid // "-"), (.body | split("\n") | .[0]), ([.comments[].body | split("\n") | .[0]] | join("\u0001"))] | @tsv'
 RIQ='.[] | [.number, ([.labels[].name] | join(",")), ([.comments[].body | split("\n") | .[0]] | join("\u0001")), .updatedAt] | @tsv'
@@ -162,7 +166,7 @@ DMRQ='.[] | select(.pull_request == null) | select(((.body // "") | split("\n") 
 DMCQ='.[] | .body | split("\n") | .[0]'
 # heads <dir> [<cut>]: its comments' first lines, \001-joined; a list's are cut to the first 100 (EW-0)
 heads() { for _j in $(ls "$1/comments" 2>/dev/null | sort -n | head -n "${2:-1000000}"); do head -n 1 "$1/comments/$_j"; done | awk 'NR > 1 { printf "\001" } { printf "%s", $0 }'; }
-upd() { cat "$1/updated" 2>/dev/null || date -u '+%Y-%m-%dT%H:%M:%SZ'; }
+upd() { cat "$1/updated" 2>/dev/null || { [ -z "${UPDNOW:-}" ] || { echo "$UPDNOW"; return 0; }; date -u '+%Y-%m-%dT%H:%M:%SZ'; }; }
 wlog() { printf '%s %s\n' "$1" "$2" >> "$TOP/writes"; }
 # hook <bare repository> <owner/name>: its update hook logs each ref pushed; GM-4 K12: and each push of the lock, a take or a free, in $F/locks
 hook() { mkdir -p "$1/hooks"; { printf '#!/bin/sh\nprintf "%%s push %%s\\n" %s "$1" >> %s\n' "'$2'" "'$F/writes'"
@@ -173,6 +177,7 @@ AQ='.[] | [.number, ([.labels[].name] | join(",")), ([.comments[].body | split("
 # FP-P3 R4: github.sh's list queries end with each item's comment count, as its list gives it (cut at 100); the forms without it kept
 RPQC=${RPQ%'] | @tsv'}', (.comments | length)] | @tsv'; RMQC=${RMQ%'] | @tsv'}', (.comments | length)] | @tsv'
 RIQC=${RIQ%'] | @tsv'}', (.comments | length)] | @tsv'; AQC=${AQ%'] | @tsv'}', (.comments | length)] | @tsv'
+AQB='.[] | ([.number, ([.labels[].name] | join(",")), ([.comments[].body | split("\n") | .[0]] | join("\u0001")), .title, (.comments | length)] | @tsv), (.number as $n | (.body // "") | split("\n")[] | "\u0002\t\($n)\t\(.)")'   # CALL-COST §5.1: and each body
 ccount() { _k=$(ls "$1/comments" 2>/dev/null | grep -c . || true); [ "$_k" -le 100 ] || _k=100; printf '\t%s' "$_k"; }
 SQ='.[] | [.number, .state, .title, ([.assignees[].login] | join(","))] | @tsv'
 RPL='.state + "\t" + ([.comments[].body | select(startswith("vid: replaced by"))] | length | tostring)'
@@ -218,7 +223,7 @@ $_x
 $_x
 "*) _ok=''; break ;; esac; done; [ -n "$_ok" ] || continue; fi
     if [ -n "$IAS" ]; then _ok=''; [ ! -f "$_d/assignees" ] || while IFS= read -r _x; do [ "$_x" != "$ME" ] || _ok=1; done < "$_d/assignees"; [ -n "$_ok" ] || continue; fi
-    echo "$_n"; done | sort -rn | head -n "$ILM" | sort -n; }
+    echo "$_n"; done | sort -rn | head -n "$ILM" | sort -n > "$F/is.$$"; xpages $(( ($(wc -l < "$F/is.$$") - 1) / 100 )); cat "$F/is.$$"; rm -f "$F/is.$$"; }
 # EW-0: the reads no query above names, put through jq as gh's --jq is: an issue or a pull request as gh's --json gives it (only the
 # fields --json names) or as the REST API gives it, in lists newest first; a list's comments cut to the first 100, as gh's JSON is,
 # a view's and the REST comments whole. A pull request's closingIssuesReferences are the issues its body closes (`Closes #<n>`,
@@ -271,7 +276,113 @@ gone() { jq -c --arg F "$1" 'with_entries(select(.key as $k | $F | split(",") | 
 rpage() { _pf=$F/rp.$$; : > "$_pf"; _pk=0; _pp=0; _r=0
   while IFS= read -r _o; do printf '%s\n' "$_o" >> "$_pf"; _pk=$((_pk + 1)); [ "$_pk" -ge "$3" ] || continue
     jq -s -c . "$_pf" | jout "$1" || _r=1; : > "$_pf"; _pk=0; _pp=$((_pp + 1)); [ -n "$2" ] || break; done
-  if [ "$_pk" != 0 ] || [ "$_pp" = 0 ]; then jq -s -c . "$_pf" | jout "$1" || _r=1; fi; rm -f "$_pf"; return $_r; }
+  if [ "$_pk" != 0 ] || [ "$_pp" = 0 ]; then jq -s -c . "$_pf" | jout "$1" || _r=1; _pp=$((_pp + 1)); fi; rm -f "$_pf"
+  xpages $((_pp - 1)); return $_r; }
+# xpages <k>: with FAKEGH_PAGES set (the call-cost counters), the k pages past a call's first noted there, as GitHub serves each page
+# as a request of its own
+xpages() { [ -z "${FAKEGH_PAGES:-}" ] || [ "$1" -le 0 ] || echo "$1" >> "$FAKEGH_PAGES"; }
+# CALL-COST §5.1 (part 2): github.sh round-read's batched read, `api graphql -F query=@<file> --jq <q>`, answered from the issue and
+# pull request folders as GitHub answers it: the text a query (else exit 64), GitHub's node limit kept (each connection's first or last
+# times its parents', at most 500,000 a query, at most 100 a connection: else the errors GitHub gives, no data). Each alias <k><n>:
+# issue(number: <n>) or pullRequest(number: <n>) is the issue's or pull request's fields its letter names (t a ticket: number, state,
+# stateReason, createdAt, updatedAt, body, assignees, labels, its first 100 sub-issues, each with number, state, title, assignees and
+# subIssuesSummary.total; s a node's sub-issues; c an issue's comments' bodies; p a pull request's author, its first 100 commits'
+# dates, its reviews and comments as PBQ reads them; r and m their next pages), a page of 100, its cursor o<offset> (after: the next).
+# An alias whose issue or pull request is not here, an issue's comments with issues/<n>/view-fail, a pull request with prs/<n>/view-fail:
+# null, and an error with its path, in GitHub's words or the file's; then gh's way: the JSON printed, `gh: <words>` on stderr, exit 1.
+# Else the answer through the --jq. $FAKEGH/read-gql-fail: no answer (exit 1, `HTTP 502`); $FAKEGH/read-gql-refuse: every query
+# refused in its words (an errors body with no path, exit 1); $FAKEGH/gql-skew, issue numbers a space apart: each ticket's body as the
+# batched read gives it ends with a line `(skewed)`; $FAKEGH/gql-hook: a script run after each answer, with the count of these reads
+# ($FAKEGH/gql-count); $FAKEGH/gql-aliases: a line a query, its aliases a space apart. Today's read: issues/<n>/sub-fail fails the GET
+# of that issue's sub-issues in the file's words
+GQNODE='{ q = q $0 " " } END { n = length(q); sp = 0; tot = 0; mx = 0; cn = 0; pe = 1
+  for (i = 1; i <= n; i++) { c = substr(q, i, 1)
+    if (c == "(") { j = index(substr(q, i), ")"); if (j == 0) j = 1; a = substr(q, i, j); i += j - 1; cn = 0; if (match(a, /(first|last): *[0-9]+/)) { v = substr(a, RSTART, RLENGTH); sub(/^[a-z]+: */, "", v); pe = v + 0; cn = 1; if (pe > mx) mx = pe } continue }
+    if (c == "{") { sp++; M[sp] = cn ? pe : 1; if (cn) { p = 1; for (k = 1; k <= sp; k++) p *= M[k]; tot += p } cn = 0; continue }
+    if (c == "}") { sp--; continue } }
+  print tot, mx }'
+GQANS='function rd(p,  l, s, k) { s = ""; k = 0; while ((getline l < p) > 0) s = s (k++ ? "\n" : "") l; close(p); return s }
+function ex(p,  l, r) { r = (getline l < p); close(p); return r >= 0 }
+function rp(s, a, b,  o, i) { o = ""; while ((i = index(s, a)) > 0) { o = o substr(s, 1, i - 1) b; s = substr(s, i + 1) } return o s }
+function js(s) { s = rp(s, "\\", "\\\\"); s = rp(s, "\"", "\\\""); s = rp(s, "\t", "\\t"); s = rp(s, "\r", "\\r"); s = rp(s, "\n", "\\n"); s = rp(s, "\001", "\\u0001"); s = rp(s, "\002", "\\u0002"); return "\"" s "\"" }
+function lns(p, A,  l, k) { k = 0; while ((getline l < p) > 0) if (l != "") A[++k] = l; close(p); return k }
+function lst(p, f,  A, k, i, s) { k = lns(p, A); s = ""; for (i = 1; i <= k; i++) s = s (i > 1 ? "," : "") "{\"" f "\":" js(A[i]) "}"; return "{\"nodes\":[" s "]}" }
+function pg(e, m, off) { return "\"pageInfo\":{\"hasNextPage\":" (e < m ? "true" : "false") ",\"endCursor\":" (e > off ? js("o" e) : "null") "}" }
+function srt(a, m,  i, j, t) { for (i = 2; i <= m; i++) { t = a[i]; for (j = i - 1; j >= 1 && a[j] + 0 > t + 0; j--) a[j + 1] = a[j]; a[j + 1] = t } }
+function subc(p, off,  a, m, e, i, s, x) { m = split(CH[p], a, " "); srt(a, m); e = off + 100; if (e > m) e = m; s = ""
+  for (i = off + 1; i <= e; i++) { x = a[i]; s = s (s == "" ? "" : ",") "{\"number\":" x ",\"state\":" js(ST[x]) ",\"title\":" js(TI[x]) ",\"assignees\":" lst(F "/issues/" x "/assignees", "login") ",\"subIssuesSummary\":{\"total\":" (NC[x] + 0) "}}" }
+  return "{" pg(e, m, off) ",\"nodes\":[" s "]}" }
+function cms(d, off, k,  cmd, l, a, m, e, i, s, b, by, at) { m = 0; cmd = "ls \"" d "/comments\" 2>/dev/null | sort -n"; while ((cmd | getline l) > 0) a[++m] = l; close(cmd); e = off + 100; if (e > m) e = m; s = ""
+  for (i = off + 1; i <= e; i++) { b = rd(d "/comments/" a[i]); if (k == "c") o = "{\"body\":" js(b) "}"
+    else { by = ex(d "/cby/" a[i]) ? rd(d "/cby/" a[i]) : "toy"; at = ex(d "/cat/" a[i]) ? rd(d "/cat/" a[i]) : "2026-11-20T09:00:00Z"
+      o = "{\"author\":{\"login\":" js(by) "},\"viewerDidAuthor\":" (by == ME ? "true" : "false") ",\"createdAt\":" js(at) ",\"body\":" js(b) "}" }
+    s = s (s == "" ? "" : ",") o }
+  return "{" pg(e, m, off) ",\"nodes\":[" s "]}" }
+function rvs(d, off,  A, m, e, i, s, x) { m = lns(d "/reviews", A); e = off + 100; if (e > m) e = m; s = ""
+  for (i = off + 1; i <= e; i++) { split(A[i], x, "\t"); s = s (s == "" ? "" : ",") "{\"author\":{\"login\":" js(x[1]) "},\"state\":" js(x[2]) ",\"submittedAt\":" js(x[3]) ",\"body\":" js(x[4]) "}" }
+  return "{" pg(e, m, off) ",\"nodes\":[" s "]}" }
+function err(al, w) { E = E (E == "" ? "" : ",") "{\"type\":\"NOT_FOUND\",\"path\":[\"repository\"," js(al) "],\"locations\":[{\"line\":1,\"column\":1}],\"message\":" js(w) "}"; EM = EM w "\n"; return "null" }
+{ d = F "/issues/" $0; if (!ex(d "/state")) next; ST[$0] = rd(d "/state"); sub(/\n.*/, "", ST[$0]); TI[$0] = rd(d "/title"); p = rd(d "/parent"); if (p != "") { CH[p] = CH[p] " " $0; NC[p]++ } }
+END { split(SK, z, " "); for (i in z) SKW[z[i]] = 1; qs = rd(Q); R = ""; RX = "[a-z][0-9]+: (issue|pullRequest)[(]number: [0-9]+[)] [{]"
+  while (match(qs, RX)) { h = substr(qs, RSTART, RLENGTH); rest = substr(qs, RSTART + RLENGTH)
+    if (match(rest, RX)) { sg = substr(rest, 1, RSTART - 1); qs = substr(rest, RSTART) } else { sg = rest; qs = "" }
+    al = h; sub(/:.*/, "", al); k = substr(al, 1, 1); n = h; sub(/^[^(]*[(]number: /, "", n); sub(/[)].*/, "", n)
+    off = 0; if (match(sg, /after: "o[0-9]+"/)) off = substr(sg, RSTART + 9, RLENGTH - 10) + 0
+    d = F "/issues/" n; pd = F "/prs/" n
+    if (k == "t" || k == "s" || k == "c" || k == "o") {
+      if (!(n in ST)) v = err(al, "Could not resolve to an Issue with the number of " n ".")
+      else if (k == "o") v = "{\"number\":" n ",\"state\":" js(ST[n]) "}"
+      else if (k == "t") { b = rd(d "/body"); if (n in SKW) b = b "\n(skewed)"
+        v = "{\"number\":" n ",\"state\":" js(ST[n]) ",\"stateReason\":" (ST[n] == "OPEN" ? "null" : js(ex(d "/reason") ? rd(d "/reason") : "COMPLETED")) ",\"createdAt\":" js(ex(d "/created") ? rd(d "/created") : "2026-11-01T09:00:00Z") ",\"updatedAt\":" js(ex(d "/updated") ? rd(d "/updated") : NOW) ",\"body\":" js(b) ",\"assignees\":" lst(d "/assignees", "login") ",\"labels\":" lst(d "/labels", "name") ",\"subIssues\":" subc(n, 0) "}" }
+      else if (k == "s") v = "{\"number\":" n ",\"subIssues\":" subc(n, off) "}"
+      else if (ex(d "/view-fail")) v = err(al, rd(d "/view-fail"))
+      else v = "{\"number\":" n ",\"comments\":" cms(d, off, "c") "}" }
+    else if (k == "p" || k == "r" || k == "m") {
+      if (!ex(pd "/state")) v = err(al, "Could not resolve to a PullRequest with the number of " n ".")
+      else if (ex(pd "/view-fail")) v = err(al, rd(pd "/view-fail"))
+      else if (k == "p") { m = lns(pd "/commits", CM); if (m == 0) { CM[1] = "2026-11-20T08:00:00Z"; m = 1 } c = ""; for (i = 1; i <= (m > 100 ? 100 : m); i++) c = c (c == "" ? "" : ",") "{\"commit\":{\"committedDate\":" js(CM[i]) "}}"
+        v = "{\"number\":" n ",\"author\":{\"login\":" js(ex(pd "/author") ? rd(pd "/author") : "dev") "},\"commits\":{\"nodes\":[" c "]},\"reviews\":" rvs(pd, 0) ",\"comments\":" cms(pd, 0, "m") "}"; delete CM }
+      else if (k == "r") v = "{\"number\":" n ",\"reviews\":" rvs(pd, off) "}"
+      else v = "{\"number\":" n ",\"comments\":" cms(pd, off, "m") "}" }
+    else { print "unknown alias " al > "/dev/stderr"; exit 64 }
+    R = R (R == "" ? "" : ",") js(al) ":" v }
+  printf "{\"data\":{\"repository\":{%s}}%s}\n", R, (E == "" ? "" : ",\"errors\":[" E "]"); if (E != "") { printf "%s", EM > (F "/gq.err") } }'
+gqfake() { _qf=$(opt -F "$@"); _qf=${_qf#query=@}; _jq=$(opt --jq "$@"); [ -f "$_qf" ] || die "open $_qf: no such file or directory" 1
+  [ "$(head -c 6 "$_qf")" = 'query ' ] && ! grep -q mutation "$_qf" || die 'only a query is understood from a query file' 64; needjq "$@"
+  _gc=$(($(cat "$F/gql-count" 2>/dev/null || echo 0) + 1)); echo "$_gc" > "$F/gql-count"; grep -oE "[a-z][0-9]+: (issue|pullRequest)[(]" "$_qf" | cut -d: -f1 | paste -sd " " - >> "$F/gql-aliases"
+  [ ! -f "$F/read-gql-fail" ] || die 'HTTP 502: Bad Gateway (https://api.github.com/graphql)' 1
+  if [ -f "$F/read-gql-refuse" ]; then printf '{"errors":[{"message":"%s"}]}\n' "$(cat "$F/read-gql-refuse")"; echo "gh: $(cat "$F/read-gql-refuse")" >&2; exit 1; fi
+  set -- $(awk "$GQNODE" "$_qf" | tr ' ' '\n')
+  if [ "$2" -gt 100 ]; then printf '{"errors":[{"type":"EXCESSIVE_PAGINATION","message":"Requesting %s records on the connection exceeds the `first` limit of 100 records."}]}\n' "$2"; echo "gh: Requesting $2 records on the connection exceeds the \`first\` limit of 100 records." >&2; exit 1; fi
+  if [ "$1" -gt 500000 ]; then printf '{"errors":[{"message":"This query requests up to %s possible nodes which exceeds the maximum of 500,000."}]}\n' "$1"; echo "gh: This query requests up to $1 possible nodes which exceeds the maximum of 500,000." >&2; exit 1; fi
+  rm -f "$F/gq.err"; if grep -q ': search(' "$_qf"; then gqsearch "$_qf" "$_jq"; exit $?; fi
+  ls "$F/issues" 2>/dev/null | awk -v F="$F" -v Q="$_qf" -v ME="$ME" -v NOW="$(date -u '+%Y-%m-%dT%H:%M:%SZ')" -v SK="$(cat "$F/gql-skew" 2>/dev/null)" "$GQANS" > "$F/gq.$$" || { rm -f "$F/gq.$$"; exit 64; }
+  _r=0; if [ -f "$F/gq.err" ]; then cat "$F/gq.$$"; sed 's/^/gh: /' "$F/gq.err" >&2; _r=1; else jout "$_jq" < "$F/gq.$$" || _r=1; fi; rm -f "$F/gq.$$" "$F/gq.err"
+  [ ! -f "$F/gql-hook" ] || sh "$F/gql-hook" "$_gc"; exit "$_r"; }
+# call-cost part 8 (§5.5): gqsearch <query file> <jq>, tw-outside's batched search: each alias x<n>: search(query: "repo:<code> is:pr
+# is:merged \"ticket: #<n>\" in:body", …) answered as the merged pull request list answers today's search here (every merged pull request,
+# newest first, the first 100: the search's words are not matched, the caller's selection is), each node its number and body;
+# issues/<n>/search-fail fails that alias alone, in the file's words (null, an error with its path), gh's way: the JSON, `gh: <words>`, exit 1
+gqsearch() { ls -d "$F"/prs/* 2>/dev/null | while read -r _d; do [ "$(cat "$_d/state" 2>/dev/null)" = MERGED ] && echo "${_d##*/}"; done | sort -rn | head -n 100 > "$F/gqs.$$"
+  awk -v F="$F" -v Q="$1" -v L="$F/gqs.$$" 'function rd(p,  l, s, k) { s = ""; k = 0; while ((getline l < p) > 0) s = s (k++ ? "\n" : "") l; close(p); return s }
+    function ex(p,  l, r) { r = (getline l < p); close(p); return r >= 0 }
+    function rp(s, a, b,  o, i) { o = ""; while ((i = index(s, a)) > 0) { o = o substr(s, 1, i - 1) b; s = substr(s, i + 1) } return o s }
+    function js(s) { s = rp(s, "\\", "\\\\"); s = rp(s, "\"", "\\\""); s = rp(s, "\t", "\\t"); s = rp(s, "\r", "\\r"); s = rp(s, "\n", "\\n"); return "\"" s "\"" }
+    BEGIN { while ((getline l < L) > 0) P[++np] = l; N = ""; for (i = 1; i <= np; i++) N = N (i > 1 ? "," : "") "{\"number\":" P[i] ",\"body\":" js(rd(F "/prs/" P[i] "/body")) "}"
+      qs = rd(Q); R = ""; E = ""
+      while (match(qs, /x[0-9]+: search[(]/)) { al = substr(qs, RSTART, RLENGTH); qs = substr(qs, RSTART + RLENGTH); sub(/:.*/, "", al); n = substr(al, 2)
+        if (ex(F "/issues/" n "/search-fail")) { w = rd(F "/issues/" n "/search-fail"); E = E (E == "" ? "" : ",") "{\"type\":\"SERVICE_UNAVAILABLE\",\"path\":[" js(al) "],\"message\":" js(w) "}"; EM = EM w "\n"; v = "null" }
+        else v = "{\"nodes\":[" N "]}"
+        R = R (R == "" ? "" : ",") js(al) ":" v }
+      printf "{\"data\":{%s}%s}\n", R, (E == "" ? "" : ",\"errors\":[" E "]"); if (E != "") printf "%s", EM > (F "/gq.err") }' > "$F/gq.$$"; rm -f "$F/gqs.$$"
+  _r=0; if [ -f "$F/gq.err" ]; then cat "$F/gq.$$"; sed 's/^/gh: /' "$F/gq.err" >&2; _r=1; else jout "$2" < "$F/gq.$$" || _r=1; fi; rm -f "$F/gq.$$" "$F/gq.err"; return "$_r"; }
+# rvmany <repo view's arguments> (call-cost part 4): --json naming two or more of url, isPrivate and viewerPermission, each answered as
+# the one field is (their reads and side effects too), as one JSON object put through --jq; any other --json left to the one field's answer
+rvmany() { _jf=$(opt --json "$@"); case $_jf in *,*) ;; *) return 0 ;; esac
+  for _f in $(printf '%s\n' "$_jf" | tr ',' '\n'); do case $_f in url|isPrivate|viewerPermission) ;; *) return 0 ;; esac; done; needjq "$@"; _js=''
+  for _f in $(printf '%s\n' "$_jf" | tr ',' '\n'); do _v=$(FAKEGH_SUB=1 sh "$0" repo view "$3" --json "$_f" 2>/dev/null) || die "no repository $3" 1
+    case $_f in isPrivate) ;; *) _v="\"$_v\"" ;; esac; _js="$_js${_js:+,}\"$_f\":$_v"; done
+  printf '{%s}\n' "$_js" | jout "$(opt --jq "$@")"; exit $?; }
 CMD="${1:-} ${2:-}"
 case "$CMD" in
   'auth status')
@@ -281,10 +392,10 @@ case "$CMD" in
   'repo view')
     _rd=$F/repos/$(printf '%s' "${3:-}" | tr '/' '%')
     if [ "${3:-}" != "$REPO" ] && [ -d "$_rd" ]; then
-      case "$(opt --json "$@")" in url) printf '%s url\n' "$3" >> "$F/reads"; pullsync "$_rd" "$(cat "$_rd/remote")"; cat "$_rd/remote" ;; isPrivate) cat "$_rd/private" ;; viewerPermission) cat "$_rd/perm" 2>/dev/null || echo ADMIN ;; *) printf '%s\n' "${3#*/}" ;; esac; exit 0; fi
+      rvmany "$@"; case "$(opt --json "$@")" in url) printf '%s url\n' "$3" >> "$F/reads"; pullsync "$_rd" "$(cat "$_rd/remote")"; cat "$_rd/remote" ;; isPrivate) cat "$_rd/private" ;; viewerPermission) cat "$_rd/perm" 2>/dev/null || echo ADMIN ;; *) printf '%s\n' "${3#*/}" ;; esac; exit 0; fi
     [ "${3:-}" = "$REPO" ] && [ ! -f "$F/no-code" ] || die "Could not resolve to a Repository with the name '${3:-}'." 1
     # its code repository honours a filter, as GitHub does, unless $FAKEGH/no-filter (0.26.10.28.4, M5)
-    case "$(opt --json "$@")" in url) git -C "$REMOTE" config uploadpack.allowFilter "$([ -f "$F/no-filter" ] && echo false || echo true)" 2>/dev/null || true; printf '%s\n' "$REMOTE" ;; isPrivate) cat "$F/code-private" 2>/dev/null || echo true ;; viewerPermission) cat "$F/perm" 2>/dev/null || echo ADMIN ;; *) printf '%s\n' "${REPO#*/}" ;; esac; exit 0 ;;
+    rvmany "$@"; case "$(opt --json "$@")" in url) git -C "$REMOTE" config uploadpack.allowFilter "$([ -f "$F/no-filter" ] && echo false || echo true)" 2>/dev/null || true; printf '%s\n' "$REMOTE" ;; isPrivate) cat "$F/code-private" 2>/dev/null || echo true ;; viewerPermission) cat "$F/perm" 2>/dev/null || echo ADMIN ;; *) printf '%s\n' "${REPO#*/}" ;; esac; exit 0 ;;
   'repo create')
     _n=${3:-}; case "$_n" in */*) ;; *) die "repo create: give owner/name" 1 ;; esac
     if [ "$_n" = "$REPO" ] && [ -f "$F/no-code" ]; then rm -f "$F/no-code"; [ -d "$REMOTE" ] || { git init -q --bare "$REMOTE" && git -C "$REMOTE" symbolic-ref HEAD refs/heads/main; }   # FB-2 A1
@@ -336,6 +447,10 @@ case "$CMD" in
     shift 2; chkrepo "$@"; q=$(opt --jq "$@"); iargs "$@"
     if [ "$q" = "$AQ" ] || [ "$q" = "$AQC" ]; then [ -n "$IAS" ] || die 'only --assignee @me is understood' 64
       for n in $(isel); do d=$F/issues/$n; printf '%s\t%s\t%s\t%s\n' "$n" "$(labels_of "$d")" "$(heads "$d" 100)" "$(cat "$d/title")$([ "$q" = "$AQ" ] || ccount "$d")"; done; exit 0; fi
+    # CALL-COST §5.1 (part 2): AQB, AQC's lines each followed by its issue's body, a line each, `\002 TAB <n> TAB <line>`, as jq splits it
+    if [ "$q" = "$AQB" ]; then [ -n "$IAS" ] || die 'only --assignee @me is understood' 64
+      for n in $(isel); do d=$F/issues/$n; printf '%s\t%s\t%s\t%s\n' "$n" "$(labels_of "$d")" "$(heads "$d" 100)" "$(cat "$d/title")$(ccount "$d")"
+        awk -v n="$n" '{ printf "\002\t%s\t%s\n", n, $0 } END { if (NR == 0) printf "\002\t%s\t\n", n }' "$d/body" 2>/dev/null || printf '\002\t%s\t\n' "$n"; done; exit 0; fi
     if [ "$q" = "$RIQ" ] || [ "$q" = "$RIQC" ]; then for n in $(isel); do d=$F/issues/$n; printf '%s\t%s\t%s\t%s\n' "$n" "$(labels_of "$d")" "$(heads "$d" 100)" "$(upd "$d")$([ "$q" = "$RIQ" ] || ccount "$d")"; done; exit 0; fi
     if [ "$q" = "$DMIQ" ] || [ "$q" = "$DMIQ1" ] || [ "$q" = "$DMIQ0" ]; then for n in $(isel); do d=$F/issues/$n; printf '%s\t%s\t%s\t%s\t%s\t%s%s\n' "$n" "$(labels_of "$d")" "$(heads "$d" 100)" "$(upd "$d")" "$(sed -n 's/^- chunk \([^,]*\),.*/\1/p' "$d/body" | paste -sd ' ' -)" "$(sed -n 's/^- stage: \([^,]*\).*/\1/p' "$d/body" | head -n 1 | grep . || echo 0)" "$([ "$q" = "$DMIQ0" ] || printf '\t'; [ "$q" = "$DMIQ0" ] || head -n 1 "$d/body"; [ "$q" != "$DMIQ" ] || printf '\t%s' "$(enby "$d")")"; done; exit 0; fi
     if [ "$q" = '.[] | [.number, .state] | @tsv' ]; then for n in $(isel); do printf '%s\t%s\n' "$n" "$(cat "$F/issues/$n/state")"; done; exit 0; fi   # GM-3 S1: github.sh tickets
@@ -370,7 +485,7 @@ case "$CMD" in
       *) _js=$(opt --json "$@"); [ -n "$_js" ] || die "unknown --jq for pr view: $q" 64; needjq "$@"; pjson "$d" 0 gql | gone "$_js" "$q" || exit 1 ;;   # EW-0
     esac; exit 0 ;;
   'pr list')
-    shift 2; chkrepo "$@"; q=$(opt --jq "$@")
+    shift 2; chkrepo "$@"; q=$(opt --jq "$@"); [ ! -f "$F/pr-list-fail" ] || die "$(cat "$F/pr-list-fail")" 1   # CALL-COST part 2: $FAKEGH/pr-list-fail fails every pr list in its words
     if [ "$q" = "$RPQ" ] || [ "$q" = "$RPQC" ] || [ "$q" = "$DMPQ" ] || [ "$q" = "$DMPQ0" ]; then needs "$RPF" "$@"; for d in $(ls -d "$F"/prs/* 2>/dev/null); do [ "$(cat "$d/state")" = OPEN ] || continue; h=$(cat "$d/headoid" 2>/dev/null || headsha "$(cat "$d/head")"); b=''; for _j in $(ls "$d/comments" 2>/dev/null | sort -n | head -n 100); do head -n 1 "$d/comments/$_j" | grep -q '^vid: decision ' && b=$(awk '{ printf "%s%s", (NR > 1 ? "\\n" : ""), $0 }' "$d/comments/$_j"); done
         printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "${d##*/}" "$(cat "$d/head")" "$(cat "$d/draft")" "$h" "$(labels_of "$d")" "$(head -n 1 "$d/body")" "$(heads "$d" 100)" "$b" "$(upd "$d")" "$(cat "$d/author" 2>/dev/null || echo dev)$(case $q in ("$RPQC") ccount "$d" ;; ("$RPQ") ;; (*) printf '\t%s' "$(ctimes "$d")" ;; esac; [ "$q" != "$DMPQ" ] || printf '\t%s' "$(enby "$d")")"; done | sort -n; exit 0; fi
     if [ "$q" = "$RMQ" ] || [ "$q" = "$RMQC" ] || [ "$q" = "$DMMQ" ]; then for d in $(ls -d "$F"/prs/* 2>/dev/null); do [ "$(cat "$d/state")" = MERGED ] || continue; printf '%s\t%s\t%s\t%s\t%s\n' "${d##*/}" "$(cat "$d/headoid" 2>/dev/null || headsha "$(cat "$d/head")")" "$(cat "$d/merge" 2>/dev/null || echo -)" "$(head -n 1 "$d/body")" "$(heads "$d" 100)$([ "$q" != "$RMQC" ] || ccount "$d")"; done | sort -rn | head -n "$(opt --limit "$@")"; exit 0; fi
@@ -424,7 +539,7 @@ case "$CMD" in
     [ -d "$F/artifacts/$r/$nm" ] || { echo "no artifact matches any of the names or patterns provided" >&2; exit 1; }
     mkdir -p "${dd:-.}"; cp -R "$F/artifacts/$r/$nm/." "${dd:-.}/"; exit 0 ;;
   'api graphql')
-    shift 2; q=$(opt -f "$@")
+    shift 2; case "$(opt -F "$@")" in query=@?*) gqfake "$@" ;; esac; q=$(opt -f "$@")   # CALL-COST §5.1: the batched read's query file
     # FB-3 A2: results-fetch's read, each c<k> (a commit: its id, date and author's name) and f<k> (a folder at a commit: its type and
     # id), as GitHub answers it, in its --jq's form; $FAKEGH/graphql-fail makes it fail, $FAKEGH/graphql-log counts the folders asked for
     case "$q" in 'query=query { repository(owner: '?"${REPO%%/*}"?', name: '?"${REPO#*/}"?') { c1: '*) [ ! -f "$F/graphql-fail" ] || die 'HTTP 502: Bad Gateway'
@@ -458,27 +573,32 @@ case "$CMD" in
           for d in $(ls -d "$F"/issues/* 2>/dev/null); do [ "$(cat "$d/state")" = OPEN ] && echo "${d##*/}"; done | sort -rn | page | while read -r _n; do [ "$(head -n 1 "$F/issues/$_n/body" | tr -d '\r')" = 'vid: registry' ] && echo "$_n"; done; exit 0; fi
         # EW-0: the REST list, newest first, issues and pull requests alike as GitHub lists them, by its labels (every one named), state
         # (open when none; a merged pull request is closed) and per_page (30 when none); never cut by a limit, never lagged
-        needjq "$@"; _rl=''; _rs=open; _rp=30
+        # CALL-COST §5.4 (part 8): and sort=updated with direction=desc, the newest updated first (the change probe's, watch.sh's views
+        # key's); an item with no updated file is updated now, this call's own now (the time and the call's pid), so a wait that probes it
+        # reads at every tick, two calls in one second apart
+        # with no --paginate only the page's own items are built: the probe's one item, whatever the number of issues here
+        needjq "$@"; _rl=''; _rs=open; _rp=30; _ru=''
         for _kv in $(printf '%s' "${path#*\?}" | tr '&' '\n'); do case "$_kv" in
+          sort=updated|direction=desc) [ "$_kv" = direction=desc ] || { _ru=1; UPDNOW="$(date -u '+%Y-%m-%dT%H:%M:%SZ')#$$"; } ;;
           labels=*) _rl=$(printf '%s' "${_kv#labels=}" | sed 's/%3[Aa]/:/g; s/%2[Cc]/,/g; s/%20/ /g; s/%25/%/g' | tr ',' '\n') ;;
           state=open|state=closed|state=all) _rs=${_kv#state=} ;; per_page=[0-9]*) _rp=${_kv#per_page=} ;;
-          *) die "the issues list understands labels, state and per_page alone, not: $_kv" 64 ;; esac; done
+          *) die "the issues list understands labels, state, per_page and sort=updated&direction=desc alone, not: $_kv" 64 ;; esac; done
         for d in "$F"/issues/* "$F"/prs/*; do [ -f "$d/state" ] || continue; _s=$(cat "$d/state"); case $_rs in open) [ "$_s" = OPEN ] || continue ;; closed) [ "$_s" != OPEN ] || continue ;; esac
           _ok=1; for _x in $_rl; do grep -qxF "$_x" "$d/labels" 2>/dev/null || { _ok=''; break; }; done; [ -n "$_ok" ] || continue
-          printf '%s %s\n' "${d##*/}" "${d%/*}"; done | sort -rn | while IFS=' ' read -r n _k; do case $_k in */prs) pjson "$F/prs/$n" 0 rest ;; *) ijson "$F/issues/$n" 0 rest ;; esac; done | rpage "$jq" "$PG" "$_rp" || exit 1 ;;
+          printf '%s %s %s\n' "${d##*/}" "$(upd "$d")" "${d%/*}"; done | if [ -n "$_ru" ]; then sort -k2,2r -k1,1rn; else sort -rn; fi | if [ -n "$PG" ]; then cat; else head -n "$_rp"; fi | while IFS=' ' read -r n _u _k; do case $_k in */prs) pjson "$F/prs/$n" 0 rest ;; *) ijson "$F/issues/$n" 0 rest ;; esac; done | rpage "$jq" "$PG" "$_rp" || exit 1 ;;
       "repos/$REPO/issues/"[0-9]*/comments|"repos/$REPO/issues/"[0-9]*/comments\?per_page=[0-9]*)   # PD §3: an issue's comments read whole, a GET alone, with --jq DMCQ (CMQ, ViD's round, is the same form)
         _rp=30; case "$path" in *\?per_page=*) _rp=${path##*per_page=}; path=${path%\?per_page=*} ;; esac
         n=${path#repos/$REPO/issues/}; n=${n%/comments}; case "$n" in ''|*[!0-9]*) die "unknown api path $path" 64 ;; esac
         d=$F/issues/$n; [ -d "$d" ] || d=$F/prs/$n; [ -d "$d" ] || die 'Not Found (HTTP 404)' 1   # EW-0: a pull request's comments too, as GitHub serves them here
         [ -z "$FLD" ] && { [ -z "$XSET" ] || [ "$X" = GET ]; } || die 'the comments are read with GET alone' 64
-        if [ "$jq" = "$DMCQ" ]; then for _j in $(ls "$d/comments" 2>/dev/null | sort -n); do head -n 1 "$d/comments/$_j" | tr -d '\r'; done | page; exit 0; fi
+        if [ "$jq" = "$DMCQ" ]; then [ -z "$PG" ] || xpages $(( ($(ls "$d/comments" 2>/dev/null | grep -c . || true) - 1) / _rp )); for _j in $(ls "$d/comments" 2>/dev/null | sort -n); do head -n 1 "$d/comments/$_j" | tr -d '\r'; done | page; exit 0; fi
         needjq "$@"; cjson "$d" 0 rest | jq -c '.[]' | rpage "$jq" "$PG" "$_rp" || exit 1 ;;   # EW-0: any other --jq, the REST comments whole
       "repos/$REPO/issues/"*/sub_issues)   # GM-1 S10: a GET; GM-2 T11: or a POST of one field, sub_issue_id
         n=${path#repos/$REPO/issues/}; n=${n%/sub_issues}; [ -d "$F/issues/$n" ] || die "no issue $n" 1
         if [ "$X" = POST ] && [ -n "$XSET" ]; then [ "$NF_" = 1 ] && [ -n "$SI" ] || die "a sub-issue is added with one field, sub_issue_id" 64
           c=$(iss "$SI"); [ -n "$c" ] || die "no issue with the id $SI" 1; [ ! -s "$F/issues/$c/parent" ] || die "Sub issue may only have one parent" 1
           wlog "$REPO" "sub-issue $n $c"; printf '%s' "$n" > "$F/issues/$c/parent"; echo "{\"number\":$c}"; exit 0; fi
-        [ -z "$FLD" ] && { [ -z "$XSET" ] || [ "$X" = GET ]; } || die "sub_issues is read with GET alone" 64; [ "$jq" = "$SQ" ] || die "unknown --jq for sub_issues: $jq" 64
+        [ -z "$FLD" ] && { [ -z "$XSET" ] || [ "$X" = GET ]; } || die "sub_issues is read with GET alone" 64; [ "$jq" = "$SQ" ] || die "unknown --jq for sub_issues: $jq" 64; [ ! -f "$F/issues/$n/sub-fail" ] || die "$(cat "$F/issues/$n/sub-fail")" 1   # CALL-COST §5.1: a node whose GET fails, in its words
         for d in $(ls -d "$F"/issues/* 2>/dev/null); do [ "$(cat "$d/parent" 2>/dev/null)" = "$n" ] || continue; printf '%s\t%s\t%s\t%s\n' "${d##*/}" "$(tr 'A-Z' 'a-z' < "$d/state")" "$(cat "$d/title")" "$(asg "$d")"; done | sort -n ;;
       "repos/$REPO/issues/"*/dependencies/blocked_by)   # GM-2 T11: a POST of one field, issue_id
         n=${path#repos/$REPO/issues/}; n=${n%/dependencies/blocked_by}; [ -d "$F/issues/$n" ] || die "no issue $n" 1

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Purpose: selftest case — the readiness hold in GitHub auto's round (FP-P3 R7.5), checks/round.sh on the ticket writer's toy and the
-# fake gh. With no read recorded, next publishes nothing and refuses each step once (`refused start S01: not ready …`), and a next
+# fake gh. With no read recorded, next publishes nothing and refuses each step once, in one line naming them (`refused start, not ready:
+# <k> steps — S01 …`, CALL-COST part 8), and a next
 # again refuses nothing anew; step prints `ready-due` for S01, which may start, and the first 3 others, at each step while their reads are owed, and no `nothing-left` while a read is owed, with no
 # ticket open. Each step read, its one gap asked of the owner (a question settlement): step prints `nothing-left`. The owner answers
 # S01's question: the next step prints `ready-due S01` again. RM settles it: the next `next` publishes S01. S02's question answered
@@ -18,8 +19,8 @@ sh "$GS" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; sh "$CHECKS/eve
 Q=.vid/decide/queue; mkdir -p "$Q"
 rdy() { sh "$CHECKS/plan.sh" ready "$@" > "$T/rdy" 2>&1 || { cat "$T/rdy" >&2; fail "plan.sh ready $* failed"; }; }
 # 1. no read: nothing published, each step refused once
-rd next; [ "$RC" = 0 ] || fail "next failed ($RC)"; no '^published'; ok '^refused start S01: not ready'
-rd next; [ "$RC" = 0 ] || fail "next again failed ($RC)"; no '^published'; no '^refused start S01'
+rd next; [ "$RC" = 0 ] || fail "next failed ($RC)"; no '^published'; ok '^refused start, not ready: [0-9]* steps — S01 '
+rd next; [ "$RC" = 0 ] || fail "next again failed ($RC)"; no '^published'; no '^refused start'
 # 2. ready-due for S01, which may start, and the first 3 others, at each step while their reads are owed; no nothing-left with no ticket open while a read is owed
 rd step; [ "$RC" = 0 ] || fail "step failed ($RC)"; ok '^ready-due S01$'; ok '^ready-due S02$'; ok '^ready-due S03$'; ok '^ready-due S04$'; no '^ready-due S05'; no '^nothing-left'; no '^idle'
 rd step; ok '^ready-due S01$'; ok '^ready-due S02$'; ok '^ready-due S03$'; ok '^ready-due S04$'; no '^nothing-left'
@@ -47,7 +48,7 @@ sh "$CHECKS/plan.sh" ready S01 > "$T/rdy" 2>&1 && fail 'S01 is still ready'
 tw_close 1; tw_hand 'engines chromium firefox'; tw_hand 'fix ROW-003 | ROW-003: ROW-003 in chromium | close #1 of S01: req-1-p1c1-1'
 rd next; [ "$RC" = 0 ] || fail "next failed ($RC)"; F=$(sed -n 's/^published \([0-9]*\)$/\1/p' "$T/out" | head -n 1)
 [ -n "$F" ] && grep -q "^published $F kind=fix " .vid/tw/log || fail 'the fix ticket of a started step was held'
-no '^refused start S01'
+no '^refused start, not ready: .* S01[ ;]'
 # 7. S02 settled is ready and leaves the list; a requirement changed alone makes it `unread spec`: ready-due S02. Read again, ready;
 # a second requirement change alone makes it `unread spec` again, the same print: ready-due S02 is said again
 reword() { awk -v a="$1" -v b="$2" '{ if ($0 ~ /^REQ-005 \|/) sub(a, b); print }' PRD.md > "$T/p" && cat "$T/p" > PRD.md && g add -A && g commit -qm "$3"; }

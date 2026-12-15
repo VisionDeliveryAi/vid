@@ -41,6 +41,8 @@ IFS='
 '
 PRD=./PRD.md; PREV=''; CANDS=''
 HERE=$(cd "$(dirname "$0")" && pwd)
+# effp <file>: prd.sh --effective of the file, through lib.sh's model (call-cost part 5: kept by content) when lib.sh is beside this file
+effp() { if [ -f "$HERE/lib.sh" ]; then sh "$HERE/lib.sh" model prd "$1"; else sh "$HERE/prd.sh" --effective "$1"; fi; }
 if [ "${1:-}" = --tally ]; then
   [ $# -eq 3 ] && [ -f "$2" ] && [ -f "$3" ] || { echo 'ViD scorecard: --tally <candidates> <reader output>' >&2; exit 2; }
   BRIEF="$HERE/../skills/vid-create-prd/scorecard-reader.md"; [ -f "$BRIEF" ] || BRIEF=/dev/null
@@ -79,11 +81,11 @@ trap 'rm -rf "$T"' EXIT INT TERM
 
 npos() { g=$(awk '/^## /{exit} /^grammar:[ \t]*[0-9.]+[ \t]*$/{print; exit}' "$1"); [ -n "$g" ] && echo 4 || echo 5; }
 answers() { sed -n '/^```vid-prd-answers$/,/^```$/p' "$1" | grep -v '^```' | grep -v '^[[:space:]]*#' | grep -v '^[[:space:]]*$' || true; }
-sh "$HERE/prd.sh" --effective "$PRD" > "$T/cur.rows"
+effp "$PRD" > "$T/cur.rows"
 answers "$PRD" > "$T/cur.ans"
 NPC=$(npos "$PRD")
 if [ -n "$PREV" ] && grep -q '^```vid-prd' "$PREV"; then
-  sh "$HERE/prd.sh" --effective "$PREV" > "$T/prev.rows"; answers "$PREV" > "$T/prev.ans"; NPP=$(npos "$PREV"); HASPREV=yes
+  effp "$PREV" > "$T/prev.rows"; answers "$PREV" > "$T/prev.ans"; NPP=$(npos "$PREV"); HASPREV=yes
 else : > "$T/prev.rows"; : > "$T/prev.ans"; NPP=4; HASPREV=no; fi
 [ -n "$PREV" ] || PREV=none
 # the pause material: its counts, never its verdict (the court runs at the commit)

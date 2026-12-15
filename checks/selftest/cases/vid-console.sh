@@ -11,7 +11,7 @@
 # file's completion follows; with no completion.outcome the report is drawn with `unknown` and the write succeeds. findings.md, each
 # stage's md and completion.md equal their records byte for byte; the board equals what watch.sh's parse gives for the same
 # `next-page.sh board` body (fixtures/watch-project.sh's board issue), but for its title and as-of.
-# A re-plan after a `round.sh next` that saved nothing reaches the file at the wait's start, before its first read. A write that fails
+# A re-plan after a `round.sh next` that saved nothing reaches the file at the wait's start, before its first tick. A write that fails
 # (.vid/face made unwritable) leaves the old file, writes .vid/console.failed, lets the save go on, and the wait prints `console failed —
 # <why>` once; the next good write removes it. The text: vid-run's skill names the ViD console once, with the owner answering in the
 # chat. The file is the DevAgent console's own (mode auto, the project's fields, no DevAgent's), its cards ViD's decision records:
@@ -128,7 +128,7 @@ OT=$T; ( . "$CHECKS/selftest/fixtures/watch-project.sh"; T=$OT/wt; mkdir -p "$T/
 jq -S '.board | del(.title, .asOf)' "$T/wt/w/.vid-watch/console.json" > "$T/wb"; jq -S '.board | del(.title, .asOf)' "$J" > "$T/vb"
 cmp -s "$T/wb" "$T/vb" || { diff "$T/wb" "$T/vb" > "$T/out" || :; fail "the board is not watch.sh's parse of the same body"; }
 
-# a re-plan after a round.sh next that saved nothing reaches the file at the wait's start, before its first read
+# a re-plan after a round.sh next that saved nothing reaches the file at the wait's start, before its first tick
 # (the re-plan is made while the run is active, as plan.sh's gate needs; the run is then stopped so that next publishes and saves nothing)
 sed 's/^step S05 | name: synonym-aware search, renamed |/step S05 | name: synonym-aware search, renamed again |/' .vid/RUN-STATE.md > "$T/rs" && cat "$T/rs" > .vid/RUN-STATE.md
 sh "$C/plan.sh" change other 'renamed once more' --trigger scope-change --evidence step:S05 --expect 'the step reads as renamed' > "$T/out" 2>&1 || fail 'plan.sh change refused the second re-plan'
@@ -136,7 +136,8 @@ grep -q '^plan-change .*why="renamed once more"' .vid/metrics-events || fail 'th
 sed 's/^run:.*/run: stopped by the self-test/' .vid/RUN-STATE.md > "$T/rs" && cat "$T/rs" > .vid/RUN-STATE.md
 cp "$J" "$T/j1"; sh "$C/round.sh" next > "$T/out" 2>&1 || :; cmp -s "$J" "$T/j1" || fail 'round.sh next wrote the console (it saves nothing here)'
 wt; [ "$(q '.replans[0].why')" = 'renamed once more' ] || fail 'the wait did not write the re-plan into the file'
-[ -z "$(find "$J" -newer .vid/round/read)" ] || fail 'the file was written after the wait'"'"'s first read'
+# CALL-COST part 8: a tick first probes (.vid/round/pb, each tick's) and reads only on a change, so the probe's file marks the first tick
+[ -z "$(find "$J" -newer .vid/round/pb)" ] || fail 'the file was written after the wait'"'"'s first tick'
 sed 's/^run:.*/run: active/' .vid/RUN-STATE.md > "$T/rs" && cat "$T/rs" > .vid/RUN-STATE.md
 
 # a write that fails: the old file kept, the failure in one line, the save goes on, the wait says it once; the next good write clears it

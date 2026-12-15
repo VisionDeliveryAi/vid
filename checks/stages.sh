@@ -68,6 +68,14 @@
 #                  --reqs the PRD items (requirements, invariants) of stages
 #                  1 to N follow. Without --upto: the current stage. Without
 #                  STAGES.md everything not later is stage 1.
+#                  scope --each "<N> <N>…" [--reqs] (call-cost part 5, first in SPEED-GM S2): the lines of scope --upto N
+#                  for each N in turn, each followed by a space and its N, from one stage table.
+#   table          (call-cost part 5) the stage table, every stage at once: the `item`, `obl`, `err`, `nstages` and
+#                  `lowstage` lines resolve works out (below), read from the working tree. scope, stage-of, counts and
+#                  check --work read it through lib.sh's model (the stage table kept by the content of STAGES.md, PRD.md
+#                  and INVENTORY.md, their staged copies and the scripts; one load for every stage, none while they are
+#                  unchanged), whose worker runs eol.sh's test first, as every subcommand here does; beside no lib.sh (a
+#                  checks/ folder holding some scripts alone) each works it out itself, as before.
 #   stage-of <id>  prints the id's stage, or `later`; exit 2 for an unknown id.
 #   current        the current stage: RUN-STATE's `stage:` (when absent the lowest stage: 0 with STAGE-0, else 1).
 #   counts         amendment 1 (R1a): per stage `stage <k> requirements=<REQ ids> rows=<obligations> journeys=<n> | <name>`
@@ -96,6 +104,8 @@ IFS='
 CMD=${1:-check}; [ $# -gt 0 ] && shift
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 HERE=$(cd "$(dirname "$0")" && pwd)
+# call-cost part 5: lib.sh's model, the stage table kept, when lib.sh is beside this file (HAVEM)
+HAVEM=''; if [ -f "$HERE/lib.sh" ]; then . "$HERE/lib.sh"; HAVEM=1; fi
 
 # src <mode> <file> <out>: the file as the mode reads it — index (`:file`), head (`HEAD:file`) or work (disk)
 src() {
@@ -298,14 +308,23 @@ membership() { block vid-stages "$1" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//;
 
 # 0.26.10.29.3 (R9, F53): eol.sh's test on the spec files this reads, before every subcommand — those that read STAGES.md
 # without load (current, the deploy readings) among them; a CR LF file is refused, never misread
-if [ -f "$HERE/eol.sh" ]; then sh "$HERE/eol.sh" file STAGES.md PRD.md INVENTORY.md || exit 1; fi
+# call-cost part 5: with lib.sh beside it, scope, stage-of, counts and check --work (MT) read the stage table through lib.sh's model
+# first, in this test's place: the model's worker (stages.sh table) runs the test, and a kept table was worked out from files that
+# passed it (their content and staged copies are its key); a refusal is its words and exit code. wload: then what load work
+# and resolve leave, HASST, $T/STAGES.md, $T/stages and $T/table, the table the model's; beside no lib.sh, load work and resolve
+MT=''; if [ -n "$HAVEM" ]; then case $CMD in scope|stage-of|counts) MT=1 ;; check) [ "${1:-}" != --work ] || MT=1 ;; esac; fi
+if [ -n "$MT" ]; then _mtr=0; model stages > "$T/mtab" || _mtr=$?; [ "$_mtr" = 0 ] || exit "$_mtr"
+elif [ -f "$HERE/eol.sh" ]; then sh "$HERE/eol.sh" file STAGES.md PRD.md INVENTORY.md || exit 1; fi
+wload() { if [ -n "$MT" ]; then HASST=no; src work STAGES.md "$T/STAGES.md" && HASST=yes; block vid-stages "$T/STAGES.md" > "$T/stages"; cp "$T/mtab" "$T/table"
+  else load work; resolve; fi; }
 
 case "$CMD" in
   check)   # FB-3 C2: --work reads the files on disk, for the planner's reading of a commit's
     _cw=index; case ${1:-} in '') ;; --work) _cw=work ;; *) echo 'ViD stages: usage — check [--work]' >&2; exit 2 ;; esac
-    load "$_cw"
-    [ "$HASST" = yes ] || exit 0
-    resolve
+    if [ "$_cw" = work ]; then wload; [ "$HASST" = yes ] || exit 0
+    else load "$_cw"
+      [ "$HASST" = yes ] || exit 0
+      resolve; fi
     # EC-4.1 (ECOSYSTEM): an outside: line, `outside: STAGE-n needs <id> v<n> published — <cite>` or `outside: STAGE-n needs gate
     # <system>/<id> met — <cite>`, by its form and on a stage the block holds — ecosystem.sh's parser, one refusal a bad line
     if grep -q '^[[:space:]]*outside:' "$T/stages"; then
@@ -341,22 +360,30 @@ case "$CMD" in
     echo 'Which stage a feature, requirement or row is in is the owner'"'"'s: name the answer that ratified it, e.g. "Stages: A-031 (the owner ratified the cut)".' >&2
     exit 1 ;;
   scope)
-    UPTO=''; REQS=no
-    while [ $# -gt 0 ]; do case "$1" in --upto) UPTO=${2:?--upto N}; shift 2 ;; --reqs) REQS=yes; shift ;; *) echo 'ViD stages: usage — scope [--upto N] [--reqs]' >&2; exit 2 ;; esac; done
+    UPTO=''; REQS=no; EACH=''
+    while [ $# -gt 0 ]; do case "$1" in --upto) UPTO=${2:?--upto N}; shift 2 ;; --each) EACH=${2:?--each "<N>…"}; shift 2 ;; --reqs) REQS=yes; shift ;; *) echo 'ViD stages: usage — scope [--upto N | --each "<N>…"] [--reqs]' >&2; exit 2 ;; esac; done
+    if [ -n "$EACH" ]; then [ -z "$UPTO" ] || { echo 'ViD stages: usage — scope [--upto N | --each "<N>…"] [--reqs]' >&2; exit 2; }
+      for _e in $(printf '%s\n' "$EACH" | tr ' ' '\n' | grep -v '^$'); do case "$_e" in *[!0-9]*) echo "ViD stages: --each takes stage numbers, not '$_e'" >&2; exit 2 ;; esac; done
+      wload
+      for _e in $(printf '%s\n' "$EACH" | tr ' ' '\n' | grep -v '^$'); do
+        awk -v n="$_e" '$1 == "obl" && $3 != "later" && $3 + 0 <= n { print $2 " " n }' "$T/table"
+        if [ "$REQS" = yes ]; then awk -v n="$_e" '$1 == "item" && $3 != "later" && $3 != "-" && $3 + 0 <= n && ($2 ~ /^(REQ|INV)-/) { print $2 " " n }' "$T/table"; fi; done
+      exit 0; fi
     [ -n "$UPTO" ] || UPTO=$(current)
     case "$UPTO" in ''|*[!0-9]*) echo "ViD stages: --upto takes a stage number, not '$UPTO'" >&2; exit 2 ;; esac
-    load work; resolve
+    wload
     awk -v n="$UPTO" '$1 == "obl" && $3 != "later" && $3 + 0 <= n { print $2 }' "$T/table"
     if [ "$REQS" = yes ]; then awk -v n="$UPTO" '$1 == "item" && $3 != "later" && $3 != "-" && $3 + 0 <= n && ($2 ~ /^(REQ|INV)-/) { print $2 }' "$T/table"; fi
     exit 0 ;;
+  table) load work; resolve; cat "$T/table"; exit 0 ;;   # call-cost part 5: the stage table, lib.sh's model's part
   stage-of)
-    ID=${1:?an id}; load work; resolve
+    ID=${1:?an id}; wload
     S=$(awk -v id="$ID" '($1 == "obl" || $1 == "item") && $2 == id { print $3; exit }' "$T/table")
     case "$S" in '') echo "ViD stages: $ID is no PRD item or inventory row" >&2; exit 2 ;; -) echo "ViD stages: $ID has no stage (no feature)" >&2; exit 2 ;; esac
     echo "$S"; exit 0 ;;
   current) current; exit 0 ;;
   counts)
-    load work; resolve
+    wload
     # a cut the court refuses has no figures: refused as `debt` is, the first refusal said
     if grep -q "^err " "$T/table"; then echo "counts: refused — the stage cut does not hold: $(sed -n "s/^err //p" "$T/table" | sed -n 1p)" >&2; exit 1; fi
     # the block is read in BEGIN: an empty block (no STAGES.md — the single-stage rung) must not swallow the table
@@ -365,7 +392,7 @@ case "$CMD" in
       END { if (K == 0) K = 1; for (k = ((0 in NM) ? 0 : 1); k <= K; k++) printf "stage %d requirements=%d rows=%d journeys=%d | %s\n", k, R[k], O[k], J[k], (k in NM ? NM[k] : "-"); printf "row-lines=%d\n", rl + 0 }' "$T/table"
     exit 0 ;;
   deploy|candidate|debt|hold|staging-auth) ;;   # below
-  *) echo 'ViD stages: usage — sh checks/stages.sh [check] | msg <file> | scope [--upto N] [--reqs] | stage-of <id> | current | counts | deploy [--target staging|production] [--by develop] [--platform none|present] [--tree <dir>] | candidate --target staging|production [--by develop] | debt --target production | hold --after N --words "<the owner'"'"'s words>" | hold --off [--setup] | staging-auth on|off --words "<the owner'"'"'s words>"' >&2; exit 2 ;;
+  *) echo 'ViD stages: usage — sh checks/stages.sh [check] | msg <file> | scope [--upto N | --each "<N>…"] [--reqs] | table | stage-of <id> | current | counts | deploy [--target staging|production] [--by develop] [--platform none|present] [--tree <dir>] | candidate --target staging|production [--by develop] | debt --target production | hold --after N --words "<the owner'"'"'s words>" | hold --off [--setup] | staging-auth on|off --words "<the owner'"'"'s words>"' >&2; exit 2 ;;
 esac
 
 

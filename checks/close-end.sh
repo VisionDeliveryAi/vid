@@ -1,6 +1,18 @@
 #!/bin/sh
 # Purpose: close.sh's part — the stage close at the newest candidate, its summary and the next plan (FB-2 C3). Sourced by checks/close.sh beside it, never run alone: its functions share close.sh's shell, records and variables.
 # serves: tickets
+# call-cost part 8 (K16): cgraph <file>, the commits named on stdin (a line each, none empty or a dash) and every commit they hold, as `git
+# rev-list --parents` prints them (a commit, then its parents), into <file>, by one git command over the list; a name not in .vid/code is
+# left out, and a failure leaves <file> empty. GLOAD reads it in an awk BEGIN part (the file CG) as P[<commit>], its parents; GFN defines
+# isanc(a, x): a is x or a commit x holds, as `anc a x` answers it (a commit not in .vid/code: no). LLOAD and LFN: limited for every row at
+# once, from the file ST (.vid/decide/state): lim(r), a known limit, or a journey every transition of which is one
+cgraph() { git --git-dir=.vid/code rev-list --parents --ignore-missing --stdin > "$1" 2>/dev/null || : > "$1"; }
+GLOAD='while ((getline l < CG) > 0) { _gi = index(l, " "); if (_gi) P[substr(l, 1, _gi - 1)] = substr(l, _gi + 1); else P[l] = "" }'
+GFN='function isanc(a, x,   st, n, c, i, m, q) { if (!(x in GX)) { GX[x] = 1; if (x in P) { n = 1; st[1] = x; GA[x, x] = 1
+    while (n) { c = st[n--]; m = split(P[c], q, " "); for (i = 1; i <= m; i++) if (!((x, q[i]) in GA)) { GA[x, q[i]] = 1; st[++n] = q[i] } } } } return ((x, a) in GA) }'
+LLOAD='while ((getline _ll < ST) > 0) { split(_ll, _lf, "\t"); _lk = (_lf[2] == "known limit"); if (_lk) LF[_lf[1]] = 1; _lx = _lf[1]; _lp = 0
+    while ((_li = index(_lx, "-T")) > 0) { _lp += _li - 1; _lq = substr(_lf[1], 1, _lp); LN[_lq]++; if (_lk) LK[_lq]++; _lx = substr(_lx, _li + 2); _lp += 2 } }'
+LFN='function lim(r) { return (r in LF) || (LN[r] && LN[r] == LK[r]) }'
 # --- v0.26.10.26.5 (R1, R2, R5): the stage close, at the newest candidate, from 7.1 to 7.4's records ---
 # sclosed <N>: the commit12 and candidate of the stage's newest close, `<commit12> <c>`
 sclosed() { sed -n "s/^stage-closed $1 | stand-in: RM at \([0-9a-f]*\) candidate \([0-9]*\).*/\1 \2/p" "$HAND" 2>/dev/null | tail -n 1; }
@@ -9,19 +21,46 @@ title() { awk -F'|' -v r="$1" '{ a = $1; gsub(/[ \t]/, "", a) } a == r { t = $4;
 rname() { q=$(printf '%s\n' "$1" > "$SX/r1"; rreqs "$SX/r1" | head -n 1); if [ -n "$q" ]; then n=$(title "$q"); [ -z "$n" ] || { echo "$n"; return; }; fi; plr; awk -F'\t' -v r="$1" '$1 == r { print $8; exit }' "$SX/plr"; }
 # srows <N>: the rows of the stage's steps (planner limits, later rows and records apart)
 srows() { psteps; plr; for s in $(stp "$1"); do awk -F'\t' -v s="$s" '$1 == s { print $2 }' "$SX/ps"; done | sort -u | awk -F'\t' 'FILENAME == ARGV[1] { if ($6 ~ /^(limit|later|record)$/) X[$1] = 1; next } !($1 in X)' "$SX/plr" -; }
-# stix <N> <commit>: the stage's steps' tickets merged at or before the commit
-stix() { for s in $(stp "$1"); do tix "$s" | cut -d' ' -f1; done | sort -u | while read -r t; do m=$(mrg "$t" | cut -d' ' -f2); [ -n "$m" ] && { [ "$m" = "$2" ] || anc "$m" "$2"; } && echo "$t"; done; }
+# stix <N> <commit> [<graph>]: the stage's steps' tickets merged at or before the commit. call-cost part 8 (K16): the tickets of every step
+# (tix's rule) and their merges in one awk each, and which merges the commit holds by one git command (cgraph), or from <graph> when given
+# (a cgraph file holding the commit), not three processes a ticket
+stix() { stp "$1" > "$SX/stp"; _sg=${3:-$SX/sg}; [ -n "${3:-}" ] || case $2 in ''|-*) : > "$_sg" ;; *) printf '%s\n' "$2" | cgraph "$_sg" ;; esac
+  awk -v SF="$SX/stp" 'BEGIN { while ((getline l < SF) > 0) S["step=" l] = 1 } $1 == "published" { for (i = 3; i <= NF; i++) if ($i in S) K[$2] = 1 } $1 == "withdrawn" { delete K[$2] } END { for (n in K) print n }' "$LOG" 2>/dev/null | sort -u |
+    awk -v X="$2" -v CG="$_sg" -v MP="$D/merged-prs" -v MG="$D/merges" -v RD="$RD" 'BEGIN { '"$MLOAD"'; '"$GLOAD"' } '"$GFN"' { t = $0; sub(/^[ \t]+/, "", t); sub(/[ \t]+$/, "", t); if (!(t in MV)) next; split(MV[t], w, " "); m = w[2] } m != "" && (m == X || isanc(m, X)) { print t }'; }
+# qtouch <mode> <reqs> <grades> <graph> (call-cost part 8, K16): of each requirement in <reqs> (a line each, in order), `3 <q> not graded`
+# when it has no grade, or `3 <q> graded before a merge that touched it` at the first merge kept that touches its rows (their tickets' rows,
+# trows) and that the commit of its grade's candidate does not hold, as cconds and endconds judged it a requirement and a merge at a time:
+# mode c, cconds's (grades: stage N's s1, `<q> TAB <verdict> TAB <candidate>`, the last line of q; rows: its inventory rows whose
+# requirement column holds q as cconds matched it), mode e, endconds's (grades: `<q> TAB <stage> TAB <candidate>` sorted, the last line of
+# q; rows: those whose column names q as a word). One awk over the records, the ancestry from <graph> (cgraph)
+qtouch() { awk -v Y="$1" -v GF="$3" -v SDN="$SD/${N:-}" -v SD="$SD" -v IV="$(sf INVENTORY.md)" -v MG="$D/merges" -v LG="$LOG" -v CG="$4" '
+  BEGIN { '"$GLOAD"'
+    while ((getline l < GF) > 0) { split(l, x, "\t"); if (Y == "c") { GH[x[1]] = (x[3] != ""); GD[x[1]] = SDN "/" x[3] } else { GH[x[1]] = 1; GD[x[1]] = SD "/" x[2] "/" x[3] } }
+    while ((getline l < LG) > 0) { n = split(l, w); if (w[1] == "published" || w[1] == "amended") for (i = 3; i <= n; i++) if (w[i] ~ /^rows=/) TR[w[2]] = substr(w[i], 6) }
+    while ((getline l < MG) > 0) { rdv(l, 4, v); if (v[4] == "" || v[4] == "-") continue; MT[++nm] = v[2]; MM[nm] = v[4] }
+    while ((getline l < IV) > 0) { if (!ir && l ~ /^```vid-inventory/) { ir = 1; IL[++ni] = l; continue } if (ir) { IL[++ni] = l; if (l ~ /^```$/) ir = 0 } } }
+  function rdv(l, n, v,   i) { sub(/^\t+/, "", l); sub(/\t+$/, "", l); for (i = 1; i < n; i++) if (match(l, /\t+/)) { v[i] = substr(l, 1, RSTART - 1); l = substr(l, RSTART + RLENGTH) } else { v[i] = l; l = "" } v[n] = l }
+  function touch(t,   n, z, i) { n = split(TR[t], z, ","); for (i = 1; i <= n; i++) if (z[i] !~ /^-*$/ && (z[i] in QS)) return 1; return 0 }
+  { q = $0; gsub(/^[ \t\n]+|[ \t\n]+$/, "", q); if (!GH[q]) { print "3 " q " not graded"; next }
+    Xg = ""; k0 = 0; f = GD[q] "/commit"; while ((getline l < f) > 0) Xg = (k0++ ? Xg "\n" : "") l; close(f); sub(/\n+$/, "", Xg)   # as $(cat <file>)
+    split("", QS); for (j = 1; j <= ni; j++) { split(IL[j], y, "|"); a = y[1]; gsub(/[ \t]/, "", a); if (a == "") continue
+      if (Y == "c") { if (index(" " y[7] " ", " " q) || index(y[7], q ",") || index(y[7], q " ")) QS[a] = 1 }
+      else { n = split(y[7], z, /[ ,]+/); for (i = 1; i <= n; i++) if (z[i] == q) { QS[a] = 1; break } } }
+    for (j = 1; j <= nm; j++) { if (!touch(MT[j])) continue; if (MM[j] == Xg || isanc(MM[j], Xg)) continue; print "3 " q " graded before a merge that touched it"; break } }
+  '"$GFN" "$2"; }
 # cconds <N>: each unmet condition of the close at the newest candidate, `<n> <why>` a line in $SX/cc<N>; exit 0 when none
 cconds() { N=$1; c=$(snc "$N"); F=$SD/$N/$c; U=$SX/cc$N; : > "$U"; [ -n "$c" ] && [ -f "$F/named" ] || { echo "0 no candidate" > "$U"; return 1; }; [ ! -f "$F/withdrawn" ] || { echo "0 its candidate $c withdrawn by a re-cut" > "$U"; return 1; }; X=$(cat "$F/commit"); plr
-  srows "$N" > "$SX/sr$N"; while read -r r; do w=$(hstate "$r"); mk=$(awk -F'\t' -v r="$r" '$1 == r { print $7 }' "$SX/plr")
-    case $w in paid|known-limit) ;; accepted|accepted-by-ruling) ! printf '%s\n' "$mk" | grep -qE '(^| )(seam|owed-staging)( |$)' || echo "1 $r $w, not paid at staging" ;; owed) printf '%s\n' "$mk" | grep -qE '(^| )owed-(rehearsal|production)( |$)' || echo "1 $r owed, not paid" ;; '') echo "1 $r not yet decided" ;; *) echo "1 $r $w" ;; esac; done < "$SX/sr$N" >> "$U"
+  # call-cost part 8 (K16): the rows' states and marks in one awk (HLOAD), not two processes a row
+  srows "$N" > "$SX/sr$N"; awk -v HD="$HAND" -v PL="$SX/plr" 'BEGIN { '"$HLOAD"'; while ((getline l < PL) > 0) { split(l, f, "\t"); MK[f[1]] = MK[f[1]] "\n" f[7] } }
+    function mk(r, re,   n, a, j) { n = split(MK[r], a, "\n"); for (j = 2; j <= n; j++) if (a[j] ~ re) return 1; return 0 }
+    { r = $0; gsub(/^[ \t]+|[ \t]+$/, "", r); w = H[r] } w == "paid" || w == "known-limit" { next } w == "accepted" || w == "accepted-by-ruling" { if (mk(r, "(^| )(seam|owed-staging)( |$)")) print "1 " r " " w ", not paid at staging"; next }
+    w == "owed" { if (!mk(r, "(^| )owed-(rehearsal|production)( |$)")) print "1 " r " owed, not paid"; next } w == "" { print "1 " r " not yet decided"; next } { print "1 " r " " w }' "$SX/sr$N" >> "$U"
   ! _hr=$(bheld "$N" "$F") || echo "1 $_hr landed, not decided" >> "$U"   # FB-7 A1
   [ -f "$F/passed" ] || echo "2 C3 not passed" >> "$U"; [ -f "$F/d1/passed" ] || echo "2 D1 not passed" >> "$U"; [ -f "$F/cs/passed" ] || echo "2 CS not passed" >> "$U"
-  sreqs "$N" > "$SX/rq.$N"; while read -r q; do g=$(awk -F'\t' -v q="$q" '$1 == q { c = $3 } END { print c }' "$SD/$N/s1" 2>/dev/null); [ -n "$g" ] || { echo "3 $q not graded" >> "$U"; continue; }
-    Xg=$(cat "$SD/$N/$g/commit" 2>/dev/null); sed -n '/^```vid-inventory/,/^```$/p' "$(sf INVENTORY.md)" | awk -F'|' -v q="$q" '{ a = $1; gsub(/[ \t]/, "", a); if (index(" " $7 " ", " " q) || index($7, q ",") || index($7, q " ")) print a }' | grep . > "$SX/qr" || true
-    while IFS=$TAB read -r p t H M; do [ -n "$M" ] && [ "$M" != - ] || continue; trows "$t" | grep -qxF -f "$SX/qr" || continue; [ "$M" = "$Xg" ] || anc "$M" "$Xg" || { echo "3 $q graded before a merge that touched it" >> "$U"; break; }; done < "$D/merges"; done < "$SX/rq.$N"
+  # call-cost part 8 (K16): every requirement against every merge in one awk (qtouch), the ancestry of stage N's candidates by one git command
+  sreqs "$N" > "$SX/rq.$N"; awk '!/^-*$/ && !/^-/' "$SD/$N"/*/commit 2>/dev/null | cgraph "$SX/cg$N"; qtouch c "$SX/rq.$N" "$SD/$N/s1" "$SX/cg$N" >> "$U"
   [ -f "$F/w1/done" ] || [ -f "$F/w1/none" ] || [ -f "$F/w1/limit" ] || echo "4 W1 not done" >> "$U"   # 0.26.10.28.6 (R1): no walk owed, or the owner's known limit
-  stix "$N" "$X" > "$SX/tk$N"; sh "$HERE/queue.sh" blockers --stage "$N" --tickets "$SX/tk$N" --rows "$SX/sr$N" --steps "$(stp "$N" | tr '\n' ' ')" 2>/dev/null | sed 's/^5 /5 a finding without the owner'"'"'s ruling: /; s/^6 /6 an item for the owner: /' >> "$U"
+  stix "$N" "$X" "$SX/cg$N" > "$SX/tk$N"; sh "$HERE/queue.sh" blockers --stage "$N" --tickets "$SX/tk$N" --rows "$SX/sr$N" --steps "$(stp "$N" | tr '\n' ' ')" 2>/dev/null | sed 's/^5 /5 a finding without the owner'"'"'s ruling: /; s/^6 /6 an item for the owner: /' >> "$U"
   [ ! -s "$U" ]; }
 # v0.26.10.27.4 (R2): endconds, the project's completion from the records alone, each unmet condition `<n> <why>` a line (every
 # unmet row once); exit 0 when none. It writes nothing but its own scratch. 1: the final stage's newest candidate closed, none due;
@@ -31,12 +70,12 @@ cconds() { N=$1; c=$(snc "$N"); F=$SD/$N/$c; U=$SX/cc$N; : > "$U"; [ -n "$c" ] &
 # or fix ruling once its draft landed or was declined
 endconds() { U=$SX/end; : > "$U"; F=$(finals); [ "$F" -ge 1 ] || F=1; c=$(snc "$F"); set -- $(sclosed "$F")
   if [ -z "$c" ] || [ "${2:-}" != "$c" ]; then echo "1 stage $F's newest candidate${c:+, $c,} is not closed" >> "$U"; fi; ! sdue "$F" || echo "1 a candidate is due for stage $F" >> "$U"
-  plr; awk -F'\t' '$2 == "row" { print $1 "\t" $5 "\t" $6 "\t" $7 }' "$SX/plr" | while IFS=$TAB read -r r g cl mk; do case "$g $cl" in *later*|*record*|*limit*) continue ;; esac; w=$(hstate "$r")
-      case $w in accepted|accepted-by-ruling|paid|known-limit) ;; owed) printf '%s\n' "$mk" | grep -qE '(^| )owed-(rehearsal|production)( |$)' || echo "2 $r owed, not paid" ;; '') echo "2 $r not yet decided" ;; *) echo "2 $r $w" ;; esac; done >> "$U"
+  # call-cost part 8 (K16): every row's state in one awk (HLOAD), its fields as `read` split them, not a process start a row
+  plr; awk -F'\t' -v HD="$HAND" 'BEGIN { '"$HLOAD"' } function rdv(l, n, v,   i) { sub(/^\t+/, "", l); sub(/\t+$/, "", l); for (i = 1; i < n; i++) if (match(l, /\t+/)) { v[i] = substr(l, 1, RSTART - 1); l = substr(l, RSTART + RLENGTH) } else { v[i] = l; l = "" } v[n] = l }
+    $2 == "row" { rdv($1 "\t" $5 "\t" $6 "\t" $7, 4, v); if ((v[2] " " v[3]) ~ /later|record|limit/) next; r = v[1]; w = H[r]
+      if (w ~ /^(accepted|accepted-by-ruling|paid|known-limit)$/) next; if (w == "owed") { if (v[4] !~ /(^| )owed-(rehearsal|production)( |$)/) print "2 " r " owed, not paid"; next } if (w == "") { print "2 " r " not yet decided"; next } print "2 " r " " w }' "$SX/plr" >> "$U"
   lreqs > "$SX/lq"; for f in $(ls "$SD"/*/s1 2>/dev/null); do x=${f%/s1}; x=${x##*/}; awk -F'\t' -v x="$x" '{ print $1 "\t" x "\t" $3 }' "$f"; done | sort -t"$TAB" -k1,1 -k2,2n -k3,3n > "$SX/g3"
-  while read -r q; do gl=$(awk -F'\t' -v q="$q" '$1 == q { l = $2 " " $3 } END { print l }' "$SX/g3"); [ -n "$gl" ] || { echo "3 $q not graded" >> "$U"; continue; }
-    Xg=$(cat "$SD/${gl% *}/${gl#* }/commit" 2>/dev/null); sed -n '/^```vid-inventory/,/^```$/p' "$(sf INVENTORY.md)" | awk -F'|' -v q="$q" '{ a = $1; gsub(/[ \t]/, "", a); n = split($7, t, /[ ,]+/); for (i = 1; i <= n; i++) if (t[i] == q) { print a; break } }' | grep . > "$SX/qr" || true
-    while IFS=$TAB read -r p t H M; do [ -n "$M" ] && [ "$M" != - ] || continue; trows "$t" | grep -qxF -f "$SX/qr" || continue; [ "$M" = "$Xg" ] || anc "$M" "$Xg" || { echo "3 $q graded before a merge that touched it" >> "$U"; break; }; done < "$D/merges"; done < "$SX/lq"
+  awk '!/^-*$/ && !/^-/' "$SD"/*/*/commit 2>/dev/null | cgraph "$SX/cge"; qtouch e "$SX/lq" "$SX/g3" "$SX/cge" >> "$U"   # call-cost part 8 (K16): one awk, one git command
   sh "$HERE/grade.sh" out 2>/dev/null | sed 's/^/3 a grade ask out: /' >> "$U"
   for f in $(ls "$SD"/*/*/s1ask 2>/dev/null); do x=${f%/s1ask}; [ -f "$x/s1done" ] || [ -f "$x/s1withdrawn" ] || echo "3 a stage grade out: ${x#$SD/}, #$(sed -n "s/^issue$TAB//p" "$f")"; done >> "$U"
   awk -F'\t' -v GC="$(gclosedl)" -v R=" $(onrec | tr '\n' ' ') " -v T=",${PX}ticket," '$1 == "issue" && !index(GC, " " $2 " ") && (index(R, " " $2 " ") || index("," $3 ",", T)) { print "4 ticket #" $2 " open" }' "$RD" 2>/dev/null >> "$U"; awk -F'\t' '$1 == "open" { print "4 pull request " $2 " open" }' "$RD" 2>/dev/null >> "$U"

@@ -2,7 +2,9 @@
 # Purpose: the ticket side's shared helpers (0.26.10.28.4, 9.3 R3, R4, M3, M4), each once: put, the settings reader, the plan-block reader, the
 # row-range expander, date to seconds, the timestamp, the answers not given by the owner (0.26.10.29.5, DP-1 R4), the event writer, the lock, the scratch copy's list (FP-P2 F-052) and the stopped landing's recovery (FP-P2 OW-5) and the slow commands' times (BL-B1 R7, took). Each of the 13 ticket scripts, and decisions.sh, loads it from
 # beside itself, `. "$HERE/lib.sh"`, after setting HERE; loaded, it defines these, sets one trap (mustread's, below) and runs nothing else. plan.sh
-# and develop's own scripts keep their own.
+# and develop's own scripts keep their own. Call-cost part 5: the spec model (model, below), which stages.sh loads it for too; run as a
+# script, `sh checks/lib.sh model <part> [<file or commit>]`, it gives one part, for a script that does not load it. Call-cost part 4: the
+# call's folder (vcf, vcall, below), which github.sh and connect.sh read.
 # serves: tickets
 # mvr <from> <to> (0.26.11.1.4, R6): the rename tried up to 5 times, 1 s apart, since a synced folder may refuse one for a moment; if every try fails,
 # non-zero, with the source and the target as they were. No copy fallback: a record copied over would be seen half written
@@ -302,130 +304,266 @@ steplane() { { cat .vid/tw/settings 2>/dev/null || :; printf '\001\n'; plan_bloc
     /^step[ \t]/ { id = $0; sub(/^step[ \t]+/, "", id); sub(/[ \t]*\|.*/, "", id); if (id != s) next; n = split($0, a, "|"); ln = ""
       for (i = 2; i <= n; i++) { f = ltrim(a[i]); if (f ~ /^lane:/) ln = ltrim(substr(f, 6)) }
       if (ln == "" || ln == "-") { if (nl == 1) for (x in LN) ln = x; else ln = "-" } else ln = lalias(ln); print ln; exit }'; }
-# ---- The kept results (BL2-2 R1, R2, R5, R6) ----
-# A part of a read (each script's header names the parts it keeps and the read lines each selects) is worked out once and kept in
-# the project's git folder, <git dir>/vid-cache/<part>/<entry>/<key>/, outside .vid/: never saved (github.sh state-save copies a
-# fixed list of .vid/ names, its bundle refs alone), and no read writes under .vid/. Keeping is on in GitHub manual alone, and only
-# beneath a read entry: next.sh triggers, pending, changes and differ, replan.sh ready and plan.sh warnings, each calling keepstart.
-# keepstart: the outermost read entry of a process tree, at the top of a git repository in GitHub manual, works out the code key
-#   (VIDK_CODE) and the base (VIDK_BASE) once, names the kept folder (VIDK_DIR) and the top it holds for (VIDK_TOP), and exports
-#   them to every script beneath it; with a base passed down it does nothing, and with VIDK_OFF set (replan.sh apply, a write path)
-#   neither. Any other entry neither reuses nor keeps and passes no base on, so a read entry it starts after a write works out its
-#   own base and sees the write. A part asked in another folder (a scratch copy of the spec) is worked out there, never kept.
-#   A base that cannot be worked out says nothing and sets VIDK_OFF, so keeping is off beneath it, as on a write path
-# The code key: every file under checks/ beside this one, the self-test's cases and fixtures apart, by name and content, worked out
-#   by the first script of a run and passed down, never read from a file: another ViD, or any change to a script, changes every key
-# The base, by content: the mode, HEAD, the index's entries, each tracked file the working tree changes, each untracked file outside
-#   .vid/ (a symlink by its target, a nested repository or linked worktree by its HEAD), and every file under .vid/, each clone there (a folder holding HEAD, objects/ and refs/) by its refs; read with
-#   GIT_OPTIONAL_LOCKS=0 and through git status, never git diff (which writes the index it refreshes), so the read writes no
-#   index. Less the exceptions, KEEPX, each with the search that shows it:
-#   - the files a call writes every time, found by comparing .vid/ between two calls on a made-up project that change nothing but
-#     GitHub. Two are read by kept parts, each of which selects its lines into its own key (ksel): .vid/round/read, whether it is
-#     there and, for a ticket's part, every line naming the ticket in a field of its own (`grep -n round/read checks/writer.sh
-#     checks/next.sh`: writer.sh's prn and mgd read lines whose third field is the ticket, next.sh's chg1 its unread and body lines,
-#     and the rest is next.sh's whole-plan pass, never kept); and .vid/metrics-events, every part its plan-change and step-start
-#     lines (`grep -n metrics-events checks/planner.sh checks/writer.sh checks/stages.sh`: model, load, started and chgs read those
-#     kinds alone; writer.sh's gate reads publish-approved, and gate is in no kept part; stages.sh's scope reads none). The rest
-#     no kept part reads: `grep -n -e face/ -e pages/ -e decide/queue -e read.prev -e round/rd -e connect-stage -e lock-at -e
-#     lock-session -e state-at -e next/lines -e hooks-off -e team-plan checks/next.sh checks/planner.sh checks/writer.sh checks/inventory.sh
-#     checks/prd.sh checks/stages.sh` finds them only in comments and in next.sh's tiers_, which is never kept
-#   - the lock folders (*.lock, *.lock.steal), held while a call runs
-#   - the owner's questions in .vid/RUN-STATE.md, its `questions:` line and its `## Open product questions` section (to the next
-#     `## ` heading), which queue.sh rewrites at a call whose raise adds or restates a question: the base reads RUN-STATE.md less
-#     them (krs). No kept part reads them: `grep -n -e 'Open product questions' -e 'questions:' checks/next.sh checks/planner.sh
-#     checks/writer.sh checks/inventory.sh checks/prd.sh checks/stages.sh` finds none, and planner.sh's prose, which reads to the
-#     file's end, is read by its plan page alone (`grep -n prose checks/planner.sh`), never kept
-#   - the variables that change nothing a kept part prints, left out of every key: VID_CALLER (its effect is the mode, in the
-#     base: `grep -n VID_CALLER checks/lib.sh`, manual alone), VID_NEXT_NOREADY (`grep -n VID_NEXT_NOREADY checks/next.sh`: read
-#     only by triggers_, the whole-plan pass) and the panel's VID_PROG_* (`grep -n VID_PROG checks/*.sh`: github.sh's posts alone)
-# An exception wrongly made is a wrong result reused, a file wrongly kept in the base only a part worked out again: the default is
-# the base
-KEEPX='^\.vid/(round/(read|read\.prev|rd)|metrics-events|connect-stage|lock-at|lock-session|state-at|next/lines|next/hooks-off|tw/team-plan-body)$|^\.vid/(face|pages|decide/queue)/|\.lock(\.steal)?(/|$)|^\.vid/RUN-STATE\.md$'
-# krs: .vid/RUN-STATE.md less the owner's questions (above), the blank lines just before its questions' section with them
-krs() { awk '/^## / { q = ($0 ~ /^## Open product questions[ \t]*$/) } q || /^questions:/ { b = ""; next } /^[ \t]*$/ { b = b $0 "\n"; next }
-  { printf "%s", b; b = ""; print } END { printf "%s", b }' .vid/RUN-STATE.md; }
-# kdir: the kept folder, <git dir>/vid-cache, made when missing; fails outside a git repository
-kdir() { _kg=$(git rev-parse --git-dir 2>/dev/null) && _kg=$(cd "$_kg" && pwd -P) && mkdir -p "$_kg/vid-cache" 2>/dev/null && printf '%s\n' "$_kg/vid-cache"; }
-# kcode <scratch folder>: the code key
-kcode() { _kh=$(cd "$HERE" && pwd -P) && ( cd "$_kh" && find . -type f ! -path './selftest/cases/*' ! -path './selftest/fixtures/*' | LC_ALL=C sort ) > "$1/c" &&
-  awk -v h="$_kh" '{ print h substr($0, 2) }' "$1/c" | git hash-object --stdin-paths > "$1/ch" && paste "$1/c" "$1/ch" | git hash-object --stdin; }   # whole paths: git reads a relative one from its top
-# kbase <scratch folder>: the base, run at the repository's top
-kbase() { _kb=$1; { echo 'mode manual'; echo "head $(git rev-parse -q --verify HEAD 2>/dev/null || echo none)"
-    GIT_OPTIONAL_LOCKS=0 git status --porcelain -z --no-renames --untracked-files=no > "$_kb/s" || return 1
-    GIT_OPTIONAL_LOCKS=0 git ls-files -s -z | tr '\000' '\n'; tr '\000' '\n' < "$_kb/s" | awk 'substr($0, 2, 1) == "D" { print "gone " substr($0, 4) }'; } > "$_kb/b" || return 1
-  find .vid -name objects -prune -o -type f -name HEAD -print 2>/dev/null | while IFS= read -r _kh; do _kh=${_kh%/HEAD}; [ ! -d "$_kh/objects" ] || [ ! -d "$_kh/refs" ] || printf '%s\n' "$_kh"; done > "$_kb/g"
-  set -- .vid; while IFS= read -r _kh; do set -- "$@" -path "$_kh" -prune -o; done < "$_kb/g"
-  { tr '\000' '\n' < "$_kb/s" | awk '{ y = substr($0, 2, 1) } y != " " && y != "D" { print substr($0, 4) }'
+# ---- The call's derived parts (call-cost design §4.3, §4.5; part 6) ----
+# BL2-2's keep (keepstart, kbase, keep, ksel, kcall's reuse counts) is cut (§4.5): nothing derived from the records is kept across
+# calls; the spec model alone is (model, below), by the content it reads. A part of the call (the call's lines, what the writer owes,
+# the re-plan's pending, the team's changes, the rows each ticket quotes that differ, the applied commit's rows table, readiness, the
+# publish warnings, the planner's tables, the owner's list) is worked out at most once between two writes of the call and kept in the
+# call's folder (vcf: <git dir>/vid-call, part 4's), under parts/: outside .vid/, never saved, never committed, read by no later
+# call (the end removes the folder). With no call's folder (no call running, GitHub auto's round until it has a folder of its own, a
+# scratch copy) nothing is kept and every part is worked out. VIDD_OFF set: every part worked out, nothing read or kept (the
+# equivalence court's fresh side).
+# Any write drops every part (§4.3): the parts are kept under the call's state, dstate, the content of everything a part may read, and a
+# part asked under another state finds every part dropped (parts/ emptied, then the new state written in it). So a write of any kind,
+# a record, a commit, a staged file, a spec file, the read merged after a post, drops them all, whoever writes it. The state: HEAD; the
+# index's entries; each tracked file the working tree changes and each untracked file outside .vid/ by its content (a symlink by its
+# target as text, never followed; a nested repository or linked worktree by its HEAD); every file under .vid/ by its content (a clone
+# there by its refs) but the panel's (.vid/face/), the pages (.vid/pages/) and the lock folders (*.lock, *.lock.steal), which a part's
+# own run and the panel write while a call runs and whose content no part's lines depend on (next-page.sh's plan.cache under .vid/face/
+# is keyed by the content it holds). In GitHub auto's round (its folder, vround: part 8) the round's scratch is in no state either: the
+# files of .vid/round/ but GitHub's reads and what they keep there (DROUNDIN: every name of .vid/round/ a script other than round.sh
+# and the close scripts reads, `grep -on '\.vid/round/[A-Za-z0-9_.-]*' checks/*.sh | grep -v '^checks/round.sh'`; round.sh's own
+# and the closes' scratch, read back by the process that wrote it, is not), .vid/decide/tmp.* (a work folder, never saved), and
+# .vid/lock-at and .vid/state-at (the lock's and the saves' own, read by github.sh alone), each written while nothing a part reads
+# changed. Read with GIT_OPTIONAL_LOCKS=0 and through git status, never git diff, so working it out writes no index.
+# The time is in no state: a part kept in a call is the call's (a day's count in a line is the one the call first worked out).
+# dstart: a read entry (next.sh triggers, pending, changes and differ, replan.sh ready, plan.sh warnings) works the state out once,
+#   at the top of the repository, and passes it (VIDD_STATE, VIDD_TOP) to every script beneath it, which writes nothing; any other
+#   script asking a part works the state out itself. A write path (replan.sh apply) passes none on
+# dpart <part> <subject> <files> <command> [<arg>…]: the command's result, reused or worked out. The result is what it prints (its
+#   standard output and standard error), its exit and the files named (in $T) it leaves. Kept only when whole: exit 0, nothing on
+#   standard error, no `unread` line, no $T/keep-not file left (a part's own word that what it printed is not whole, as writer.sh
+#   due1 leaves it). Its key is the part, the subject, the scripts' code (dcode: every *.sh and lib/*.sh of the script's folder by name and content,
+#   so the plugin's scripts and a project's checks/ brought to them share a part, and a copy that differs shares none) and the VID_
+#   variables (dvars), never in the state, so a script run under another variable drops nothing. dvars leaves out the panel's (VID_PROG_*), the call's folder's (VID_CALL_DIR), the counter's (VID_COUNT_D),
+#   next.sh read's (VID_READ_TICKETS), VID_NEXT_NOREADY (read by next.sh triggers_ alone, `grep -n VID_NEXT_NOREADY checks/*.sh`:
+#   the lines part names it in its subject) and VID_CALLER but its values mode and mode-auto (`grep -n 'VID_CALLER:-' checks/*.sh`:
+#   every script a part runs compares it with those alone, lib.sh's manual among them; next, round and none read alike); an entry is written whole in a scratch
+#   folder and moved into place. Each part worked out, reused or dropped adds a line to the folder's log (`worked|reused <part>
+#   <subject>`, `dropped`), which the cases read
+dvars() { export -p | while IFS= read -r _dvl; do case $_dvl in
+      *' VID_PROG_'*|*' VID_CALL_DIR='*|*' VID_COUNT_D='*|*' VID_CALLER='*|*' VID_NEXT_NOREADY='*|*' VID_READ_TICKETS='*) ;; *' VID_'*) printf '%s\n' "$_dvl" ;; esac; done
+  case ${VID_CALLER:-} in mode|mode-auto) echo "caller $VID_CALLER" ;; esac; }   # the shell's own list (export -p, sorted), no program started
+dcode() { [ -n "${VIDD_CODE:-}" ] && [ "${VIDD_CODEAT:-}" = "${HERE:-.}" ] && return 0
+  VIDD_CODE=$(cd "${HERE:-.}" && { ls *.sh lib/*.sh; cat *.sh lib/*.sh; } 2>/dev/null | git hash-object --stdin) && [ -n "$VIDD_CODE" ] || return 1; VIDD_CODEAT=${HERE:-.}; export VIDD_CODE VIDD_CODEAT; }
+DROUNDIN='read read.prev eco hub folder rules rules-at watch watch-unread code-main code-url code-results reports-skipped devagents dev board board-body review wait'
+dstate() { _db=$(mktemp -d) || return 1; _dsr=''; case ${VID_CALL_DIR:-} in */vid-round) _dsr=1 ;; esac
+  { echo "head $(git rev-parse -q --verify HEAD 2>/dev/null || echo none)"
+    GIT_OPTIONAL_LOCKS=0 git status --porcelain -z --no-renames --untracked-files=no > "$_db/s" || return 1
+    GIT_OPTIONAL_LOCKS=0 git ls-files -s -z | tr '\000' '\n'; tr '\000' '\n' < "$_db/s" | awk 'substr($0, 2, 1) == "D" { print "gone " substr($0, 4) }'; } > "$_db/b" || { rm -rf "$_db"; return 1; }
+  find .vid -name objects -prune -o -type f -name HEAD -print 2>/dev/null | while IFS= read -r _dh; do _dh=${_dh%/HEAD}; [ ! -d "$_dh/objects" ] || [ ! -d "$_dh/refs" ] || printf '%s\n' "$_dh"; done > "$_db/g"
+  set -- .vid; while IFS= read -r _dh; do set -- "$@" -path "$_dh" -prune -o; done < "$_db/g"
+  { tr '\000' '\n' < "$_db/s" | awk '{ y = substr($0, 2, 1) } y != " " && y != "D" { print substr($0, 4) }'
     GIT_OPTIONAL_LOCKS=0 git ls-files -o -z -- ':(exclude).vid' | tr '\000' '\n'
-    [ ! -d .vid ] || find "$@" -type f -print | LC_ALL=C grep -Ev "$KEEPX"; } | LC_ALL=C sort -u > "$_kb/w"
-  # a regular file by its content; a symlink by its target as text, never followed; any other entry git lists (a nested repository
-  # or a linked worktree, `sub/`) by its HEAD when it is a repository of its own, else none
-  : > "$_kb/wf"; : > "$_kb/wo"
-  while IFS= read -r _kh; do _kx=${_kh%/}
-    if [ -L "$_kx" ]; then printf 'link %s %s\n' "$_kx" "$(readlink "$_kx" 2>/dev/null || :)" >> "$_kb/wo"
-    elif [ -f "$_kx" ]; then printf '%s\n' "$_kh" >> "$_kb/wf"
-    else _kq=none; [ ! -e "$_kx/.git" ] || _kq=$(git -C "$_kx" rev-parse -q --verify HEAD 2>/dev/null) || _kq=none
-      printf 'entry %s %s\n' "$_kx" "$_kq" >> "$_kb/wo"; fi; done < "$_kb/w"
-  if [ -s "$_kb/wf" ]; then git hash-object --stdin-paths < "$_kb/wf" > "$_kb/wh" || return 1; paste "$_kb/wf" "$_kb/wh" >> "$_kb/b"; fi
-  cat "$_kb/wo" >> "$_kb/b"
-  [ ! -f .vid/RUN-STATE.md ] || { _kq=$(krs | git hash-object --stdin) || return 1; echo "run-state $_kq"; } >> "$_kb/b"
-  while IFS= read -r _kh; do echo "clone $_kh"; git --git-dir="$_kh" for-each-ref --format='%(objectname) %(refname)' 2>/dev/null; git --git-dir="$_kh" symbolic-ref -q HEAD 2>/dev/null || :; done < "$_kb/g" >> "$_kb/b"
-  git hash-object "$_kb/b"; }
-# keepstart: see above
-keepstart() { [ -z "${VIDK_BASE:-}" ] && [ -z "${VIDK_OFF:-}" ] || return 0; manual || return 0
-  [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = true ] && [ -z "$(git rev-parse --show-prefix 2>/dev/null)" ] || return 0
-  _kd=$(kdir) || return 0; _kw=$(mktemp -d "$_kd/.b.XXXXXX") || return 0
-  # a base that cannot be worked out: nothing of git's said, and keeping off for every entry beneath, which then does not try again
-  if _kc=$(kcode "$_kw" 2>/dev/null) && _kb=$(kbase "$_kw" 2>/dev/null); then VIDK_CODE=$_kc; VIDK_BASE=$_kb; VIDK_DIR=$_kd; VIDK_TOP=$(pwd -P); export VIDK_CODE VIDK_BASE VIDK_DIR VIDK_TOP
-  else VIDK_OFF=1; export VIDK_OFF; fi
-  rm -rf "$_kw"; }
-# keepon: keeping is on here, beneath a read entry, at the top it holds for
-keepon() { [ -n "${VIDK_BASE:-}" ] && [ -z "${VIDK_OFF:-}" ] && [ "$(pwd -P)" = "${VIDK_TOP:-}" ]; }
-# ksel [<ticket>]: the read lines a part selects: every part the events' plan-change and step-start lines; a ticket's part whether
-# .vid/round/read is there and every line of it naming the ticket in a field of its own
-ksel() { grep -E '^(plan-change|step-start) ' .vid/metrics-events 2>/dev/null || :; [ -n "$1" ] || return 0
-  if [ -f .vid/round/read ]; then echo 'read kept'; awk -F'\t' -v n="$1" '{ for (i = 1; i <= NF; i++) if ($i == n) { print; next } }' .vid/round/read; else echo 'no read kept'; fi; }
-# knote reused|worked|differed: the part counted in the call's note, while a call is running
-knote() { [ ! -f "$VIDK_DIR/call" ] || printf '%s\t%s\t%s\t%s\n' "$1" "$_kp" "$_ks" "$_kk" >> "$VIDK_DIR/call" 2>/dev/null || :; }
-# keep [-t <ticket>] <part> <subject> <files> <command> [<arg>…]: the command's result, reused or worked out. The result is what it
-# prints (its standard output and standard error), its exit and the files named (in $T) it leaves. With keeping off, the command as
-# it is. Reused while the kept result's key is the same, it was worked out less than 24 hours ago and the call is not --full (its
-# note's `full` line). Else worked out, in a subshell, and kept only when whole: exit 0, nothing on standard error, no `unread` line,
-# no $T/keep-not file left (a part's own word that what it printed is not whole, as writer.sh due1 leaves it);
-# a kept result with the same key, older than a day or replaced under --full, is compared with the new one, and a difference is
-# named in the call's note and in the kept folder's `differed`. An entry is written whole in a scratch folder and moved into place
-keep() { _kn=''; if [ "$1" = -t ]; then _kn=$2; shift 2; fi; _kp=$1; _ks=$2; _kf=$3; shift 3
-  keepon || { "$@"; return $?; }
-  _kv=$(env | LC_ALL=C grep '^VID_' | LC_ALL=C grep -v -e '^VID_CALLER=' -e '^VID_NEXT_NOREADY=' -e '^VID_PROG_' | LC_ALL=C sort || :)
-  _ke=$(printf '%s\n%s\n%s\n%s\n' "$_kp" "$_ks" "$_kn" "$_kv" | git hash-object --stdin) && _kk=$({ printf '%s\n%s\n%s\n' "$VIDK_CODE" "$VIDK_BASE" "$_ke"; ksel "$_kn"; } | git hash-object --stdin) &&
-    _kw=$(mktemp -d "$VIDK_DIR/.w.XXXXXX") || { "$@"; return $?; }
-  _ky=$VIDK_DIR/$_kp/$_ke; _ko=''; _kfu=''; ! grep -qx full "$VIDK_DIR/call" 2>/dev/null || _kfu=1
-  if [ -f "$_ky/$_kk/done" ] && cp -R "$_ky/$_kk" "$_kw/old" 2>/dev/null && [ -f "$_kw/old/done" ]; then _ko=1; fi
-  if [ -n "$_ko" ] && [ -z "$_kfu" ] && [ $(( $(date +%s) - $(cat "$_kw/old/at") )) -lt 86400 ]; then
-    for _kx in $_kf; do rm -rf "${T:?}/$_kx"; [ ! -e "$_kw/old/f/$_kx" ] || cp -R "$_kw/old/f/$_kx" "$T/$_kx"; done
-    cat "$_kw/old/out"; cat "$_kw/old/err" >&2; _kr=$(cat "$_kw/old/rc"); rm -rf "$_kw"; knote reused; return "$_kr"; fi
-  mkdir -p "$_kw/new/f"; rm -f "${T:-$_kw}/keep-not"
-  # the subshell fails where the command would have: -e as the caller has it, never ignored by keep's own test of the exit
-  case $- in *e*) _kse=1 ;; *) _kse='' ;; esac; set +e
-  ( [ -z "$_kse" ] || set -e; "$@" ) > "$_kw/new/out" 2> "$_kw/new/err"; _kr=$?; [ -z "$_kse" ] || set -e
-  if [ "$_kr" = 0 ] && [ ! -s "$_kw/new/err" ] && [ ! -e "${T:-$_kw}/keep-not" ] && ! grep -q '^unread[[:space:]]' "$_kw/new/out"; then
-    for _kx in $_kf; do [ ! -e "$T/$_kx" ] || ( cd "$T" && cp -R "$_kx" "$_kw/new/f/" ); done; echo "$_kr" > "$_kw/new/rc"; date +%s > "$_kw/new/at"
-    if [ -n "$_ko" ] && ! { cmp -s "$_kw/old/out" "$_kw/new/out" && cmp -s "$_kw/old/err" "$_kw/new/err" && cmp -s "$_kw/old/rc" "$_kw/new/rc" && diff -r "$_kw/old/f" "$_kw/new/f" > /dev/null 2>&1; }; then
-      knote differed; printf '%s\t%s\t%s\n' "$(stamp)" "$_kp" "$_ks" >> "$VIDK_DIR/differed" 2>/dev/null || :; fi
-    : > "$_kw/new/done"; mkdir -p "$_ky" && { mv "$_ky/$_kk" "$_kw/gone" 2>/dev/null || :; cp -R "$_kw/new" "$_kw/keep" && mv "$_kw/keep" "$_ky/$_kk" 2>/dev/null || :
-      for _kx in "$_ky"/*; do [ "$_kx" = "$_ky/$_kk" ] || mv "$_kx" "$_kw/" 2>/dev/null || :; done; }; fi
-  cat "$_kw/new/out"; cat "$_kw/new/err" >&2; rm -rf "$_kw"; knote worked; return "$_kr"; }
-# kcall start|full|end (R5, R6): the call's note, <the kept folder>/call, in GitHub manual alone: start, a new note (`start <seconds>`),
-# replacing one a call that died left, once the lock is held; full, its `full` line, every part of the call then worked out again
-# (refused with no note); end, the call's last line, `call: took <m> min <s> s; <r> of <n> parts reused[; <d> kept results differed:
-# <part> <subject>, …]`, its counts the note's, and the note set aside as call.last, so no later read adds to it
-kcall() { manual || return 0; _kc=$(kdir) || return 0
+    if [ ! -d .vid ]; then :; elif [ -z "$_dsr" ]; then find "$@" -type f -print | LC_ALL=C grep -Ev '^\.vid/(face|pages)/|\.lock(\.steal)?(/|$)'
+    else find "$@" -type f -print | LC_ALL=C awk -v K=" $DROUNDIN " '/^\.vid\/(face|pages)\// || /\.lock(\.steal)?(\/|$)/ || /^\.vid\/(lock-at|state-at)$/ || /^\.vid\/decide\/tmp\./ { next }
+        /^\.vid\/round\// { n = substr($0, 12); sub(/\/.*/, "", n); if (!index(K, " " n " ")) next } { print }'; fi; } | LC_ALL=C sort -u > "$_db/w"
+  : > "$_db/wf"; : > "$_db/wo"
+  while IFS= read -r _dh; do _dx=${_dh%/}
+    if [ -L "$_dx" ]; then printf 'link %s %s\n' "$_dx" "$(readlink "$_dx" 2>/dev/null || :)" >> "$_db/wo"
+    elif [ -f "$_dx" ]; then printf '%s\n' "$_dh" >> "$_db/wf"
+    else _dq=none; [ ! -e "$_dx/.git" ] || _dq=$(git -C "$_dx" rev-parse -q --verify HEAD 2>/dev/null) || _dq=none
+      printf 'entry %s %s\n' "$_dx" "$_dq" >> "$_db/wo"; fi; done < "$_db/w"
+  if [ -s "$_db/wf" ]; then git hash-object --no-filters --stdin-paths < "$_db/wf" > "$_db/wh" || { rm -rf "$_db"; return 1; }; paste "$_db/wf" "$_db/wh" >> "$_db/b"; fi
+  cat "$_db/wo" >> "$_db/b"
+  while IFS= read -r _dh; do echo "clone $_dh"; git --git-dir="$_dh" for-each-ref --format='%(objectname) %(refname)' 2>/dev/null; git --git-dir="$_dh" symbolic-ref -q HEAD 2>/dev/null || :; done < "$_db/g" >> "$_db/b"
+  git hash-object "$_db/b"; _dr=$?; rm -rf "$_db"; return "$_dr"; }
+# dstart: see above; nothing outside a call's folder, at a folder that is no repository's top, or with VIDD_OFF
+dstart() { [ -z "${VIDD_OFF:-}" ] && [ -e .git ] && vcf > /dev/null || return 0
+  [ -n "${VIDD_STATE:-}" ] && [ "${VIDD_TOP:-}" = "$(pwd -P)" ] && return 0
+  if _dss=$(dstate 2>/dev/null); then VIDD_STATE=$_dss; VIDD_TOP=$(pwd -P); export VIDD_STATE VIDD_TOP; fi; }
+# dpon: the parts' folder (DPD) under this state, the parts of another state dropped first; 1 when nothing is kept here
+dpon() { [ -z "${VIDD_OFF:-}" ] && [ -e .git ] || return 1; _dpc=$(vcf) || return 1
+  if [ -n "${VIDD_STATE:-}" ] && [ "${VIDD_TOP:-}" = "$(pwd -P)" ]; then _dps=$VIDD_STATE; else _dps=$(dstate 2>/dev/null) || return 1; fi
+  DPD=$_dpc/parts; _dpo=''; [ ! -f "$DPD/state" ] || IFS= read -r _dpo < "$DPD/state" || :
+  [ "$_dpo" = "$_dps" ] && return 0
+  [ ! -d "$DPD" ] || { mv "$DPD" "$_dpc/parts.gone.$$" 2>/dev/null && rm -rf "$_dpc/parts.gone.$$"; dplog dropped; } || :
+  mkdir -p "$DPD" 2>/dev/null && printf '%s\n' "$_dps" > "$DPD/.state.$$" && mv -f "$DPD/.state.$$" "$DPD/state" || return 1; }
+dpart() { _dpp=$1; _dpj=$2; _dpf=$3; shift 3
+  dpon || { "$@"; return $?; }
+  dcode && _dpk=$({ printf '%s\n%s\n%s\n' "$_dpp" "$_dpj" "$VIDD_CODE"; dvars; } | git hash-object --stdin) && _dpe=$DPD/$_dpp/$_dpk || { "$@"; return $?; }
+  if [ -f "$_dpe/done" ]; then
+    for _dpx in $_dpf; do [ ! -e "${T:?}/$_dpx" ] || rm -rf "${T:?}/$_dpx"; [ ! -e "$_dpe/f/$_dpx" ] || cp -R "$_dpe/f/$_dpx" "$T/$_dpx"; done
+    cat "$_dpe/out"; dplog "reused $_dpp $_dpj"; return 0; fi
+  # (the steps below start as few programs as they can: each test first, the shell's own where it can)
+  _dpw=$(mktemp -d "$DPD/.w.XXXXXX") || { "$@"; return $?; }; [ -z "$_dpf" ] || mkdir "$_dpw/f"; [ ! -e "${T:-$_dpw}/keep-not" ] || rm -f "${T:-$_dpw}/keep-not"
+  # the subshell fails where the command would have: -e as the caller has it, never ignored by the test of the exit here
+  case $- in *e*) _dpz=1 ;; *) _dpz='' ;; esac; set +e
+  ( [ -z "$_dpz" ] || set -e; "$@" ) > "$_dpw/out" 2> "$_dpw/err"; _dpr=$?; [ -z "$_dpz" ] || set -e
+  cat "$_dpw/out"; [ ! -s "$_dpw/err" ] || cat "$_dpw/err" >&2
+  if [ "$_dpr" = 0 ] && [ ! -s "$_dpw/err" ] && [ ! -e "${T:-$_dpw}/keep-not" ] && ! grep -q '^unread[[:space:]]' "$_dpw/out"; then
+    for _dpx in $_dpf; do [ ! -e "$T/$_dpx" ] || ( cd "$T" && cp -R "$_dpx" "$_dpw/f/" ); done; echo "$_dpr" > "$_dpw/rc"; : > "$_dpw/done"
+    { [ -d "$DPD/$_dpp" ] || mkdir -p "$DPD/$_dpp"; } 2>/dev/null && { [ ! -e "$_dpe" ] || rm -rf "$_dpe"; } && mv "$_dpw" "$_dpe" 2>/dev/null || :; fi
+  [ ! -e "$_dpw" ] || rm -rf "$_dpw"; dplog "worked $_dpp $_dpj"; return "$_dpr"; }
+# dplog <line>: a line of the call's plog (_dpc, the call's folder), and, VID_COUNT_D naming a file (the counter's, §10.1), `part <line>`
+# there too (part 8: the round's folder is removed at its end, so a count of the round reads its parts there)
+dplog() { printf '%s\n' "$1" >> "$_dpc/plog" 2>/dev/null; [ -z "${VID_COUNT_D:-}" ] || printf 'part %s\n' "$1" >> "$VID_COUNT_D" 2>/dev/null || :; }
+# ---- The call's folder (call-cost design §4.4, C5, C6; part 4) ----
+# <git dir>/vid-call, outside .vid/: never saved, never committed, in no kept result's base. connect.sh start fills it while it connects
+# (its own scratch folder, VID_CALL_DIR, before the lock is held) and puts it in place once it holds the lock, replacing one a call
+# that died left; connect.sh end sets it aside and removes it. Nothing in it is read by a later call. It holds:
+#   session  the call's session, the lock's holder: CLAUDE_CODE_SESSION_ID, else .vid/lock-session
+#   auth     gh's sign-in, as `gh auth status` printed it once at the connect (C6); github.sh's auth reads it, and drops it when a call
+#            fails and gh auth status then fails too, so a sign-in lost mid-call is refused with gh's words
+#   repos    the repositories' addresses and visibility, `<owner/name> TAB <url> TAB <true|false|-> TAB <permission or ->` a line,
+#            each read once a call (github.sh rurl, rpriv)
+#   heads    the state repository's address, then its heads as the restore read them (git ls-remote --heads): the lock's take
+#            right after it reads its lock there, once, and removes them
+#   count    one line a GitHub call: each gh call (ghc; a read of several pages, one line, but the hub's open pull requests a line a page, part 8), each git ls-remote and fetch (gn) and each push github.sh makes
+#   read, posted, hub   call-cost part 8, GitHub manual: round.sh's mark of a read made in this call; the issues this call's writes named
+#            since its last whole read (github.sh gpost), read again by own work's scoped reads; the hub's read once a call (ok or failed)
+# vcf: the folder this process uses, printed, or exit 1 with none: VID_CALL_DIR when set and a folder (connect.sh's, before the lock is
+# held and after its end set the folder aside; GitHub auto's round's, vround), else <git dir>/vid-call when its session is this
+# process's. None for GitHub auto's round (VID_CALLER=round in GitHub auto) but through VID_CALL_DIR, which only round.sh step and next
+# set (vround), so its wait uses none: GitHub manual's reads, steps and accepts carry the same mark and are the call's
+# vgd: the git dir, <here>/.git when it is a folder (no process), else git's answer; vme: this process's session, CLAUDE_CODE_SESSION_ID,
+# else .vid/lock-session's line; vline <file>: its first line (read, no process). Each read at every github.sh start, so none starts a program
+vgd() { if [ -d .git ]; then printf '%s\n' "$PWD/.git"; else git rev-parse --absolute-git-dir 2>/dev/null; fi; }
+vline() { _vl=''; [ -f "$1" ] && IFS= read -r _vl < "$1"; [ -n "$_vl" ] || return 1; printf '%s\n' "$_vl"; }
+vme() { if [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then printf '%s\n' "$CLAUDE_CODE_SESSION_ID"; else vline .vid/lock-session; fi; }
+vcf() { if [ -n "${VID_CALL_DIR:-}" ]; then [ -d "$VID_CALL_DIR" ] || return 1; printf '%s\n' "$VID_CALL_DIR"; return 0; fi
+  case ${VID_CALLER:-} in round) [ "$(ghmode)" != auto ] || return 1 ;; esac
+  _vg=$(vgd) && [ -n "$_vg" ] && [ -d "$_vg/vid-call" ] || return 1
+  _vm=$(vme) && _vs=$(vline "$_vg/vid-call/session") && [ "$_vs" = "$_vm" ] || return 1
+  printf '%s\n' "$_vg/vid-call"; }
+# vcall start <folder> | aside: start, the folder given put in place as <git dir>/vid-call, its session this process's (one a call that
+# died left replaced); aside, this session's folder renamed <git dir>/vid-call.end.<pid> and that path printed, so a start of another
+# session after the lock is freed never finds it, nor loses its own to this end. Each non-zero when it cannot
+vcall() { _vg=$(vgd) && [ -n "$_vg" ] || return 1; _vd=$_vg/vid-call; _vm=$(vme) || return 1
   case $1 in
-    start) rm -rf "$_kc/lines"; printf 'start %s\n' "$(date +%s)" | put "$_kc/call" ;;   # the lines are the running call's alone (next.sh lines_)
-    full) [ -f "$_kc/call" ] || return 1; grep -qx full "$_kc/call" || echo full >> "$_kc/call" ;;
-    end) [ -f "$_kc/call" ] || return 0
-      awk -F'\t' -v now="$(date +%s)" '$1 ~ /^start / { s = substr($1, 7) + 0 } $1 == "reused" { r++ } $1 == "reused" || $1 == "worked" { n++ }
-        $1 == "differed" { d++; D = D (D == "" ? "" : ", ") $2 " " $3 }
-        END { t = now - s; if (t < 0) t = 0; printf "call: took %d min %d s; %d of %d parts reused", int(t / 60), t % 60, r, n; if (d) printf "; %d kept results differed: %s", d, D; print "" }' "$_kc/call"
-      mvr "$_kc/call" "$_kc/call.last" 2>/dev/null || rm -f "$_kc/call"; rm -rf "$_kc/lines" ;;
+    start) [ -d "${2:-}" ] || return 1; printf '%s\n' "$_vm" > "$2/session" || return 1; rm -rf "$_vd"; mv "$2" "$_vd" ;;   # the folder given moved, not copied
+    aside) _vs=$(vline "$_vd/session") && [ "$_vs" = "$_vm" ] || return 1; mv "$_vd" "$_vd.end.$$" || return 1; printf '%s\n' "$_vd.end.$$" ;;
+    *) return 1 ;;
   esac; }
+# vround start | use | end (call-cost part 8, §4.4): GitHub auto's round's folder, <git dir>/vid-round, the call's folder of one round,
+# from round.sh step to the end of round.sh next, exported to every script they run as VID_CALL_DIR (vcf): the sign-in checked once,
+# the addresses, the count, the parts (dpart), as a call's. start, at step's start, a new one, any a round that died left replaced
+# (set aside, then removed); use, at next's start, the step's when its session is this process's (vme), else a new one; end, at
+# next's end, set aside and removed. round.sh wait, and every other process, sets none, so nothing in it is read by a later round.
+# VIDD_OFF set (the round's equivalence court's fresh side), none: the round as before part 8, with no folder (1, nothing written)
+vround() { [ -z "${VIDD_OFF:-}" ] || return 1; _vg=$(vgd) && [ -n "$_vg" ] && _vm=$(vme) || return 1; _vd=$_vg/vid-round
+  case $1 in
+    use) _vs=''; [ ! -d "$_vd" ] || _vs=$(vline "$_vd/session") || _vs=''; [ "$_vs" = "$_vm" ] || vround start || return 1 ;;
+    start) [ ! -e "$_vd" ] || { mv "$_vd" "$_vd.end.$$" && rm -rf "$_vd.end.$$"; } || return 1; mkdir "$_vd" && printf '%s\n' "$_vm" > "$_vd/session" || return 1 ;;
+    end) unset VID_CALL_DIR; [ ! -e "$_vd" ] || { mv "$_vd" "$_vd.end.$$" && rm -rf "$_vd.end.$$"; }; return 0 ;;
+    *) return 1 ;;
+  esac; VID_CALL_DIR=$_vd; export VID_CALL_DIR; }
+# ---- The spec model, kept by the content it reads (call-cost design §4.2, part 5) ----
+# model <part> [<file or commit>]: one part of the spec model on standard output, worked out at most once for one key and kept in the
+# project's git folder, <git dir>/vid-cache/spec-model/<part>/<key> (the kept folder, the one place a read may write), outside .vid/: never saved (github.sh state-save copies a fixed list of .vid/
+# names, and the state's bundle carries refs alone) and never committed; or in VIDM_DIR when a caller named it (mdir: the planner names
+# it before it moves into its scratch copy, where git finds no repository). The key is the content of what the part reads, never a
+# file's name, so each version a script reads has its own entry (the working tree's PRD.md, HEAD's, the applied commit's, the spec
+# folder's copy, a proposal's, a review's snapshot) and one content read under two names has one; the code key, the content of the
+# scripts that derive the part, is in the same hash, so a change to one of them works its parts out again. A part is kept only when
+# whole (exit 0, nothing on standard error); a kept part is printed alone, exit 0. A part's newest 64 entries are kept, the older
+# removed when one is added. VIDM_OFF set: every part worked out, nothing read or kept (the equivalence court's fresh side).
+# VID_COUNT_D naming a file: each part worked out adds `model <part> <its key's first 12>` to it, a kept one nothing (§10.1).
+# What each part reads, its key, with the search that shows its script reads nothing else:
+#   prd [<file>|<commit>]   prd.sh --effective of the file (PRD.md when none is named), or, when no such file is there, of the commit's
+#     PRD.md (its blob, read as a file of that content outside the project). Reads the file's content, there or not, and for a path
+#     inside the project (not absolute, not ../) the staged copy at that path from the top, which eol.sh's test reads; code prd.sh,
+#     eol.sh, lib/wsl.sh. `sed -n '/^PRD=/,/^  exit 0/p' checks/prd.sh` (to the --effective branch's exit): "$PRD", eol.sh and lib/wsl.sh
+#     beside it alone; `grep -n 'git \|"\$f"' checks/eol.sh` (crlf): the file and `git show ":$f"`
+#   stages   the stage table of the folder it is asked in, every stage at once: stages.sh table's item, obl, err, nstages and lowstage
+#     lines (load work, resolve), read by stages.sh scope, stage-of, counts and check --work, planner.sh's load and close-candidate.sh
+#     (mscope gives scope's lines from it). Reads STAGES.md, PRD.md and INVENTORY.md there, there or not, and their staged copies
+#     (eol.sh's test, as above); code stages.sh, prd.sh, eol.sh, lib.sh, lib/wsl.sh. `grep -n 'src work\|"\$HERE/' checks/stages.sh`:
+#     load reads the three through src, prd.sh the PRD's copy, eol.sh the three; resolve reads $T alone. HEAD's PRD.md is read by the
+#     court's index reading alone (stages.sh check, msg), which reads no kept table
+#   inventory, plan   planner.sh's inventory rows and its pass (its rows, steps, teams, lanes, notes and flags), worked out there through
+#     mkept, what each reads named beside it (planner.sh minv, pmat)
+#   inputs [<step>]   writer.sh inputs <step> --hash, every step of the recorded plan at once (writer.sh inputs --hash-all, `<step> TAB
+#     <hash>` a line), or the one step's hash; what it reads is named beside writer.sh inputs --key, which prints it
+#   impact <commit>   (call-cost part 6) inventory.sh impact --base <commit> --tickets --detail, next.sh pending's: what a change of the
+#     spec since the commit reaches. Reads the commit's INVENTORY.md, PRD.md and design/ (its archive), the working tree's INVENTORY.md
+#     and PRD.md and their staged copies (eol.sh's test) and the design/ folder's *.html and tokens.css by name and content; code
+#     inventory.sh, prd.sh, eol.sh, lib/wsl.sh, and the project's checks/prd.sh, eol.sh and lib/wsl.sh (impact runs its prd.sh when there is one). `sed -n
+#     '/^if \[ "${1:-}" = impact \]/,/^fi$/p' checks/inventory.sh` with imlooks and imdes above it: the files named and
+#     .vid/decide/state and .vid/tw/handed, which give its `state` lines alone, never printed under --detail
+# mdir: VIDM_DIR, named once and exported, so a script beneath keeps in the same folder wherever it runs (a worktree's in the common git
+# folder: the keys are content, so worktrees share it); 1 with VIDM_OFF, or outside a
+# repository with none named
+mdir() { [ -z "${VIDM_OFF:-}" ] || return 1; [ -z "${VIDM_DIR:-}" ] || return 0
+  _mdg=$(git rev-parse --git-common-dir 2>/dev/null) && _mdg=$(cd "$_mdg" && pwd -P) && mkdir -p "$_mdg/vid-cache/spec-model" 2>/dev/null || return 1
+  VIDM_DIR=$_mdg/vid-cache/spec-model; export VIDM_DIR; }
+# mfiles <file>…: the files' content, a `file` or `none` line each, then each one there's blob (one git process; whole paths, as git
+# hash-object reads a relative one from the repository's top). Names are not printed: a key is content, never a name
+# (raw bytes, --no-filters: a project's *.md eol=lf rule would read a CR LF copy as its LF one, which eol.sh refuses)
+mfiles() { _mfl=''; for _mfa; do if [ -f "$_mfa" ]; then echo file; case $_mfa in /*) ;; *) _mfa=$PWD/$_mfa ;; esac; _mfl="$_mfl$_mfa
+"; else echo none; fi; done; [ -z "$_mfl" ] || printf '%s' "$_mfl" | git hash-object --no-filters --stdin-paths; }
+# mcode <script>…: the code key's lines, each script beside this file, as mfiles gives it
+mcode() { for _mca; do set -- "$@" "$HERE/$_mca"; shift; done; mfiles "$@"; }
+# mstaged <file>…: the staged copy of each file named inside the project, from the repository's top (git ls-files -s), as eol.sh's test
+# reads it at ":<file>"; nothing outside a repository
+mstaged() { for _msa; do case $_msa in /*|../*) ;; *) set -- "$@" ":(top)${_msa#./}" ;; esac; shift; done
+  [ $# -eq 0 ] || git ls-files -s --full-name -- "$@" 2>/dev/null || :; }
+# mkept <part> <key> out|files <command> [<arg>…]: the keep. out: what the command prints is the part, printed here; files: the files the
+# command leaves in the folder MKF (the caller's, empty before) are the part, kept as one tar and laid back in MKF. The command runs in a
+# subshell, so a part worked out inside another's leaves the outer one's names as they were, and with -e set (a function of a set -eu
+# script stops at its first failing command, as it did called plainly; so mkept is never called where -e is ignored, as in an if, for
+# a function of the caller's). With no key, or no keep's folder, the command as it is. A part worked out is counted (VID_COUNT_D)
+# and runs with VIDM_IN naming the part, so the counters see each start beneath it as part of the one derivation
+mkept() { _mkp=$1; _mkk=$2; _mkm=$3; shift 3; _mke=''
+  if [ -n "$_mkk" ] && mdir; then _mke=$VIDM_DIR/$_mkp/$_mkk
+    if [ -f "$_mke" ]; then if [ "$_mkm" = out ]; then cat "$_mke" && return 0; elif tar xf "$_mke" -C "$MKF" 2>/dev/null; then return 0; fi; fi
+    mkdir -p "$VIDM_DIR/$_mkp" 2>/dev/null || _mke=''; fi
+  [ -z "${VID_COUNT_D:-}" ] || printf 'model %s %.12s\n' "$_mkp" "${_mkk:-none}" >> "$VID_COUNT_D"
+  _mko=$-; set +e
+  if [ -z "$_mke" ]; then ( set -e; VIDM_IN=$_mkp; export VIDM_IN; "$@" ); _mkr=$?
+  else _mkw=$(mktemp "$VIDM_DIR/$_mkp/.w.XXXXXX") || _mkw=$VIDM_DIR/$_mkp/.w.$$.$_mkk
+    if [ "$_mkm" = out ]; then ( set -e; VIDM_IN=$_mkp; export VIDM_IN; "$@" ) > "$_mkw" 2> "$_mkw.e"; _mkr=$?; cat "$_mkw"; [ ! -s "$_mkw.e" ] || cat "$_mkw.e" >&2
+      if [ "$_mkr" = 0 ] && [ ! -s "$_mkw.e" ]; then mv -f "$_mkw" "$_mke" 2>/dev/null; fi; rm -f "$_mkw" "$_mkw.e"
+    else ( set -e; VIDM_IN=$_mkp; export VIDM_IN; "$@" ); _mkr=$?; if [ "$_mkr" = 0 ] && tar cf "$_mkw" -C "$MKF" . 2>/dev/null; then mv -f "$_mkw" "$_mke" 2>/dev/null; fi; rm -f "$_mkw"; fi
+    mprune "$VIDM_DIR/$_mkp"; fi
+  case $_mko in *e*) set -e ;; esac; return "$_mkr"; }
+# mprune <part's folder>: its newest 64 entries kept, the older removed, and a scratch file a run that died left, after an hour
+mprune() { if [ "$(ls "$1" | wc -l)" -gt 64 ]; then ls -t "$1" | sed '1,64d' | while IFS= read -r _mpx; do rm -f "$1/$_mpx"; done; fi
+  find "$1" -name '.w.*' -mmin +60 -exec rm -f {} + 2>/dev/null || :; }
+# the workers: mw_stages, the stage table, stages.sh table in a process of its own; mw_prdc <commit>, prd.sh
+# --effective of the commit's PRD.md, written to a file outside the project first (none when the commit has none: prd.sh reads a
+# missing file as no PRD)
+mw_stages() { sh "$HERE/stages.sh" table; }
+mw_prdc() { _mwf=$(mktemp); git show "$1:PRD.md" > "$_mwf" 2>/dev/null || rm -f "$_mwf"; _mwr=0; sh "$HERE/prd.sh" --effective "$_mwf" || _mwr=$?; rm -f "$_mwf"; return "$_mwr"; }
+model() { _mpt=${1:-}; [ $# -eq 0 ] || shift; _mpk=''
+  case $_mpt in
+    prd) _mpa=${1:-PRD.md}
+      if [ -f "$_mpa" ] || [ -z "${1:-}" ] || ! _mpc=$(git rev-parse -q --verify "$_mpa^{commit}" 2>/dev/null); then
+        ! mdir || _mpk=$({ echo 'model prd 1'; mcode prd.sh eol.sh lib/wsl.sh; mfiles "$_mpa"; mstaged "$_mpa"; } | git hash-object --stdin) || _mpk=''
+        mkept prd "$_mpk" out sh "$HERE/prd.sh" --effective "$_mpa"
+      else ! mdir || _mpk=$({ echo 'model prd 1'; mcode prd.sh eol.sh lib/wsl.sh; if _mpb=$(git rev-parse -q --verify "$_mpc:PRD.md" 2>/dev/null); then echo file; echo "$_mpb"; else echo none; fi; } | git hash-object --stdin) || _mpk=''
+        mkept prd "$_mpk" out mw_prdc "$_mpc"; fi ;;
+    stages) ! mdir || _mpk=$({ echo 'model stages 1'; mcode stages.sh prd.sh eol.sh lib.sh lib/wsl.sh; mfiles STAGES.md PRD.md INVENTORY.md; mstaged STAGES.md PRD.md INVENTORY.md; } | git hash-object --stdin) || _mpk=''
+      mkept stages "$_mpk" out mw_stages ;;
+    inputs) if mdir && _mpm=$(sh "$HERE/writer.sh" inputs --key 2>/dev/null) && [ -n "$_mpm" ]; then
+        _mpk=$({ echo 'model inputs 1'; mcode writer.sh lib.sh prd.sh eol.sh lib/wsl.sh; printf '%s\n' "$_mpm"; } | git hash-object --stdin) || _mpk=''; fi
+      if [ -n "${1:-}" ]; then _mps=$1; mkept inputs "$_mpk" out sh "$HERE/writer.sh" inputs --hash-all | awk -F'\t' -v s="$_mps" '$1 == s { print $2 }'
+      else mkept inputs "$_mpk" out sh "$HERE/writer.sh" inputs --hash-all; fi ;;
+    impact) _mpb=$(git rev-parse -q --verify "${1:-HEAD}^{commit}" 2>/dev/null) || _mpb=''
+      if [ -n "$_mpb" ] && mdir; then _mpk=$({ echo 'model impact 1'; echo "$_mpb"; mcode inventory.sh prd.sh eol.sh lib/wsl.sh; mfiles checks/prd.sh checks/eol.sh checks/lib/wsl.sh INVENTORY.md PRD.md; mstaged INVENTORY.md PRD.md
+          if [ -d design ]; then find design -type f \( -name '*.html' -o -name tokens.css \) 2>/dev/null | LC_ALL=C sort > "${T:-/tmp}/.mpd.$$"; cat "${T:-/tmp}/.mpd.$$"
+            [ ! -s "${T:-/tmp}/.mpd.$$" ] || git hash-object --no-filters --stdin-paths < "${T:-/tmp}/.mpd.$$"; rm -f "${T:-/tmp}/.mpd.$$"; else echo 'no design'; fi; } | git hash-object --stdin) || _mpk=''; fi
+      mkept impact "$_mpk" out sh "$HERE/inventory.sh" impact --base "${1:-HEAD}" --tickets --detail ;;
+    *) echo "ViD model: no part ${_mpt:-(none)} — prd, stages, inputs or impact (planner.sh works out inventory and plan)" >&2; return 2 ;;
+  esac; }
+# mscope <table> <N> [--reqs]: stages.sh scope --upto <N> [--reqs]'s lines from a stage table (model stages): the obligations of the
+# stages up to N in the inventory's order, then, with --reqs, the PRD items (REQ, INV) of those stages
+mscope() { awk -v n="$2" -v r="${3:-}" '$1 == "obl" && $3 != "later" && $3 + 0 <= n { print $2; next }
+  r == "--reqs" && $1 == "item" && $3 != "later" && $3 != "-" && $3 + 0 <= n && ($2 ~ /^(REQ|INV)-/) { I[++ni] = $2 } END { for (i = 1; i <= ni; i++) print I[i] }' "$1"; }
+# meach <table> <stages file>: for each stage the file names (`<N> TAB …` a line), in its order, mscope <table> <N> --reqs's lines, each
+# followed by a space and N, as planner.sh's load had them from stages.sh scope run once a stage
+meach() { awk -v SF="$2" 'BEGIN { while ((getline l < SF) > 0) { split(l, a, "\t"); K[++nk] = a[1] } } { L[++nl] = $0 }
+  END { for (k = 1; k <= nk; k++) { n = K[k]; ni = 0
+      for (i = 1; i <= nl; i++) { split(L[i], f, " "); if (f[1] == "obl" && f[3] != "later" && f[3] + 0 <= n + 0) print f[2] " " n
+        else if (f[1] == "item" && f[3] != "later" && f[3] != "-" && f[3] + 0 <= n + 0 && f[2] ~ /^(REQ|INV)-/) I[++ni] = f[2] }
+      for (i = 1; i <= ni; i++) print I[i] " " n } }' "$1"; }
+# lstab <file> <the scope's arguments…>: the stage table (model stages, in the current folder) into <file> whole; a table that cannot be
+# worked out is refused as lread refuses the stage scope, in the words of the scope each reader ran before: `ViD <script>: refused — the
+# stage scope cannot be read (checks/stages.sh scope <the arguments>): <its first error line>`, and 1. mustab: the same, then the script
+# stops, as mustread
+lstab() { _lf=$1; shift; if model stages > "$_lf" 2> "$_lf.err"; then rm -f "$_lf.err"; return 0; fi
+  _le=$(grep -v '^[[:space:]]*$' "$_lf.err" 2>/dev/null | head -n 1); _la=$(printf ' %s' "$@")
+  echo "ViD $(basename "$0" .sh): refused — the stage scope cannot be read (checks/stages.sh scope$_la): ${_le:-it failed with no message}" >&2; rm -f "$_lf" "$_lf.err"; return 1; }
+mustab() { lstab "$@" || { kill -s USR1 $$ 2>/dev/null; exit 1; }; }
+# run as a script, never when loaded: `sh checks/lib.sh model <part> [<file or commit>]`
+case ${0##*/} in lib.sh) if [ "${1:-}" = model ]; then HERE=$(cd "$(dirname "$0")" && pwd); shift; model "$@"; exit $?; fi ;; esac

@@ -23,7 +23,8 @@ G
 chmod +x "$T/bin/gh"; for n in 1 2 3 5 7 11; do mkdir -p "$T/gh/issues/$n/comments"; echo OPEN > "$T/gh/issues/$n/state"; done; mkdir -p "$T/gh/prs/4/comments" "$T/gh/prs/9/comments" "$T/gh/prs/12/comments"
 NC='evidence missing — no case of it in the results at this commit (a test is found by the row'"'"'s id in its name)'
 rd() { sh "$RS" read --ticket "$1" --pr "$2" --head "$3" > "$T/out" 2>&1 || fail 'read exited 1'; cp "$T/out" "$T/ev"; }
-dc() { rd "${2:-3}" "${3:-4}" "$1"; RC=0; sh "$DS" decide --ticket "${2:-3}" --pr "${3:-4}" --head "$1" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "decide exited $RC"; }
+# each head judged alone: the step-stop rule's count of decisions (a budget of 4) is removed before each, its own cases' to prove
+dc() { rd "${2:-3}" "${3:-4}" "$1"; RC=0; rm -f .vid/decide/trend .vid/decide/stops; sh "$DS" decide --ticket "${2:-3}" --pr "${3:-4}" --head "$1" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "decide exited $RC"; }
 # has <row> <red> <t3> <fault> [<the whole reason>]: the evidence line; is <row> <the whole line>: the decision's; isnt <words>: nowhere in it
 has() { awk -F'\t' -v r="$1" -v a="$2" -v b="$3" -v c="$4" -v w="${5:-}" '$1 == r && $3 == a && $4 == b && $5 == c && (w == "" || index($6, w)) { f = 1 } END { exit !f }' "$T/ev" || { cp "$T/ev" "$T/out"; fail "no evidence line: $*"; }; }
 is() { grep -qxF "$1 $2" "$T/out" || fail "no line: $1 $2"; }

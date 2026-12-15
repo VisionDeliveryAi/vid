@@ -100,7 +100,7 @@ output is missing, to the end event at step 8.
 
 **Init makes the spec only (v0.26.10.9 R1, VS-3).** What init still does:
 steps 1 to 4, with the inventory at call point 1 only, its consolidation included; from step 6 only the
-copy of `checks/` (the shipped courts, helpers and self-test), `git config
+copy of `checks/` (the shipped courts, helpers and the self-test's runner and fixtures, less ViD's own cases), `git config
 core.longpaths true`, `git config core.hooksPath checks/hooks`, `.vid/budget` and the two host-settings
 questions; the final review (step 6b); the labelling pass; the spec
 commit (step 7); step 7b, the stage cut, with its final review; the
@@ -416,9 +416,11 @@ ticket mode the skeleton is the dev team's first ticket (/vid plan).
   ratified PRD from step 1 before the spec commit — metrics, watchdog,
   test runner, lawfiles, the event helper `event.sh` and
   `records-version` — the record contract this checks/ writes, the RECORDS.md
-  version its `records:` line names (v0.9.5 3.10) — selftest/ with its fixtures: the whole
-  directory, verbatim), then
-  `chmod +x checks/*.sh checks/hooks/* checks/selftest/run.sh checks/selftest/cases/*.sh`
+  version its `records:` line names (v0.9.5 3.10) — selftest/ with its runner, its shipped list and its fixtures,
+  verbatim), less ViD's own cases, every file of `checks/selftest/cases/` that `checks/selftest/shipped` names (a project never
+  runs them; the plugin keeps them, and the refresh leaves them out the same way): copy the whole directory, then
+  `grep -v '^#' checks/selftest/shipped | sed 's|^|checks/selftest/cases/|' | xargs rm -f --`; then
+  `chmod +x checks/*.sh checks/hooks/* checks/selftest/run.sh`
 - `git init` (if needed), then `git config core.longpaths true` (FIX-BATCH-T2 B-13: Git for Windows refuses a path past 260
   characters without it, and `checks/selftest/` holds deep ones; git elsewhere ignores the key) and
   `git config core.hooksPath checks/hooks` —

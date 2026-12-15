@@ -45,6 +45,8 @@ set -eu
 LC_ALL=C; export LC_ALL
 GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS
 HERE=$(cd "$(dirname "$0")" && pwd -P); ME=$HERE/pages.sh
+# effp <file>: prd.sh --effective of the file, through lib.sh's model (call-cost part 5: kept by content) when lib.sh is beside this file
+effp() { if [ -f "$HERE/lib.sh" ]; then sh "$HERE/lib.sh" model prd "$1"; else sh "$HERE/prd.sh" --effective "$1"; fi; }
 TAB=$(printf '\t')
 ORDER='prd spec foundation findings tests cuts stages plan book'
 say() { echo "ViD pages: $*"; }
@@ -264,9 +266,9 @@ stagemap() { : > "$T/stmap"; NOST=1; [ -f STAGES.md ] || return 0
 prd_md() {  # prd_md prd|findings|spec: the page's markdown to $T/<NAME>.md
   : > "$T/eff"; : > "$T/fi"; : > "$T/fe"; BL=''
   if grep -q '^```vid-prd$' PRD.md; then
-    sh "$HERE/prd.sh" --effective PRD.md > "$T/eff" 2>/dev/null || true
+    effp PRD.md > "$T/eff" 2>/dev/null || true
     sh "$HERE/prd.sh" --failifs PRD.md > "$T/fi" 2>/dev/null || true
-  else BL=$(sh "$HERE/prd.sh" --effective PRD.md 2>/dev/null || true); fi
+  else BL=$(effp PRD.md 2>/dev/null || true); fi
   # review fix 2: the grammar line as prd.sh reads it, above the first section only; without it five positions
   NP=5; [ -n "$(awk '/^## /{exit} /^grammar:[ \t]*[0-9.]+[ \t]*$/{print; exit}' PRD.md)" ] && NP=4
   # review fix 3: each ViD answer's sum, as prd.sh takes it (its A: words, white space collapsed, through cksum), so
@@ -452,7 +454,7 @@ END {
   print "## The grading checklist\n"; printf "%s\n", (GCT == "" ? "No grading checklist yet.\n" : GCT) }'
 page_tests() {
   [ -f INVENTORY.md ] || { say "no INVENTORY.md yet, so no page of the tests"; return 0; }
-  : > "$T/teff"; [ -f PRD.md ] && { sh "$HERE/prd.sh" --effective PRD.md > "$T/teff" 2>/dev/null || true; }
+  : > "$T/teff"; [ -f PRD.md ] && { effp PRD.md > "$T/teff" 2>/dev/null || true; }
   PRF=PRD.md; [ -f PRD.md ] || PRF="$T/teff"; GCF=GRADING-CHECKLIST.md; [ -f "$GCF" ] || { : > "$T/gc"; GCF="$T/gc"; }
   { printf '# %s\n\n' "$NAME: the tests"; fresh INVENTORY.md GRADING-CHECKLIST.md PRD.md
     awk -v EF="$T/teff" -v PR="$PRF" -v IV=INVENTORY.md -v GC="$GCF" "$TESTS_AWK" "$T/teff" "$PRF" INVENTORY.md "$GCF"; } > "$T/TESTS.md"

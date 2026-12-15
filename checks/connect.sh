@@ -49,10 +49,16 @@
 #   end             the call's stage ended (when the start opened it), in GitHub manual the plan by team written (FP-P1 F-45: github.sh
 #                   team-plan, its `team-plan made|written|unwritten` line as it prints it, a failure stopping nothing), the records saved
 #                   and the lock freed, one line each; the lock is freed even when the save fails (exit 1)
-# BL2-2 (R6): in GitHub manual, start writes the call's note in the kept folder (lib.sh kcall start) once the lock is held, so a start
-# refused at the lock leaves a running call's note as it was, and replaces a note a call that died left; end prints as its last line
-# `call: took <m> min <s> s; <r> of <n> parts reused[; <d> kept results differed: <part> <subject>, ...]` (lib.sh kcall end), every
-# end, a call whose moves were refused among them. connect.sh keeps no part of its own
+# Call-cost part 6 (§4.5): in GitHub manual, start writes the call's start time in its scratch call's folder (`start <seconds>`), put
+# in place once the lock is held, so a start refused at the lock leaves a running call as it was; end prints as its last line
+# `call: took <m> min <s> s; <g> GitHub calls` (BL2-2's kept results are cut: no parts reused or differing are named), every end, a
+# call whose moves were refused among them, its time and its count the folder's, set aside by the lock's free. connect.sh keeps no
+# part of its own
+# Call-cost part 4 (§4.4, C5, C6): the call's folder (lib.sh vcf, vcall). start fills its own scratch one (VID_CALL_DIR) while it connects,
+# the sign-in checked once, the repositories' addresses read once, the state repository's heads read once by the restore for the take,
+# and puts it in place as <git dir>/vid-call once the lock is held (one a call that died left replaced; /vid run's start puts none); every github.sh of the call then
+# reads it. Each end that frees the lock (end, a start ended after the take) sets it aside first and removes it after the free, so a start
+# of another session never finds it. <g>, its count of GitHub calls, the lock's free among them; `GitHub calls not counted` with no folder
 # FP-P2 OW-5: the start, after the mode and before the repositories and the restore, rolls back a landing stopped from outside first
 # (lib.sh landing_recover: land.sh recover when .vid/landing/ exists); a failed recovery ends the start with its line. Right after it,
 # a project whose ignore files leave .vid/ unignored gets the line .vid/ in the repository's info/exclude, never in .gitignore and
@@ -67,6 +73,10 @@ W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 gh_() { sh checks/github.sh "$@"; }
 say() { echo "connect $1: $(tail -n 1 "$W/o")"; }
 SN=${CLAUDE_CODE_SESSION_ID:-connect-$$-$(date +%s)}; CS=.vid/connect-stage
+# lfree_ <file> [<checks folder>]: the lock freed (the project's checks/github.sh lock-free, or the folder's, its words in the file), the call's folder set aside first (lib.sh vcall aside) and
+# counting the free, once this process holds the lock (HELD: a start past its take, and the end), so a start refused at the lock never
+# moves a running call's folder; LFC, the folder set aside (empty with none), for its count, removed by the caller
+LFC=; HELD=''; lfree_() { LFC=''; [ -z "$HELD" ] || LFC=$(vcall aside 2>/dev/null) || LFC=''; VID_CALL_DIR=$LFC sh "${2:-checks}/github.sh" lock-free > "$1" 2>&1; }
 # stend: the call's stage, when a connect opened it, ended
 stend() { [ -s "$CS" ] || { rm -f "$CS"; return 0; }; _s=$(head -n 1 "$CS"); sh checks/event.sh "stage name=replan state=end session=$_s" > /dev/null 2>&1 || return 1; rm -f "$CS"; }
 # FB-3 D2: MC, /vid mode's own call; OWN, this start named the parts; pstop [<what it needs>], the running part stopped, once
@@ -76,7 +86,7 @@ pcall() { [ -z "$MC" ] || return 0; if [ -n "$RUN" ]; then [ ! -f .vid/face/wait
   set -- 'Connecting and checking the project'; [ "$(sh "$HERE/next.sh" own-work 2>/dev/null)" != on ] || set -- "$@" "ViD's own work"
   prog parts "$@" 'Reading GitHub' 'Working out what changed' 'Your list' 'Saving the records'; OWN=1; prog on 'Connecting and checking the project'; }
 # stop_ <line>: a start ended once the lock is held: the line, the records saved, the lock freed, exit 1
-stop_() { echo "$1"; pstop; trap 'rm -rf "$W"' EXIT; gh_ state-save > /dev/null 2>&1 || echo 'connect records: not saved'; gh_ lock-free > "$W/lf" 2>&1 || echo "connect lock: could not be freed: $(tail -n 1 "$W/lf")"; exit 1; }
+stop_() { echo "$1"; pstop; trap 'rm -rf "$W"' EXIT; gh_ state-save > /dev/null 2>&1 || echo 'connect records: not saved'; lfree_ "$W/lf" || echo "connect lock: could not be freed: $(tail -n 1 "$W/lf")"; [ -z "$LFC" ] || rm -rf "$LFC"; exit 1; }
 # hooks_ (FB-1 A1): the commit checks switched on once the project's courts pass on the tree, or what refuses while they do not
 HO=.vid/next/hooks-off
 # hkey: the tree's key, HEAD and a cksum of the status, the diff from HEAD, the staged diff and each untracked, not ignored file's own cksum, .vid
@@ -108,6 +118,9 @@ case ${1:-} in
     # GM-1 S1, GM-4 F2: the run's start in GitHub manual refused first, before anything is restored, refreshed or written (a --state
     # folder, empty, has its mode only once restored: the mode step below refuses it there)
     if [ -n "$RUN" ] && manual; then echo 'connect mode: this project is in GitHub manual: call /vid next; nothing refreshed or written, no lock is held'; exit 1; fi
+    # call-cost part 4: the call's folder, this start's own until the lock is held (VID_CALL_DIR, which github.sh reads: lib.sh vcf)
+    mkdir "$W/call" && VID_CALL_DIR=$W/call && export VID_CALL_DIR || :
+    CST=$(date +%s)   # call-cost part 6: the call's time, from here (written in the call's folder once the mode is known, after a restore)
     if [ -n "$SR" ]; then sh "$HERE/github.sh" state-restore "$SR" > "$W/o" 2>&1 || { sed 's/^/    /' "$W/o" >&2; echo "connect records: not restored from $SR; no lock is held"; exit 1; }; say records; fi
     # GM-4 F2's order: the mode, the repositories, the restore and the lock, each through the plugin's own copy, and only then the
     # refresh, so a start refused at any of them, or behind the saved records, or under another session's lock, commits nothing
@@ -136,10 +149,13 @@ case ${1:-} in
     [ -z "$MC" ] || prog now 'bringing the records up to date'   # before the lock only /vid mode's own call has parts of its own
     sh "$HERE/github.sh" state-restore > "$W/o" 2>&1 || { sed 's/^/    /' "$W/o" >&2; echo 'connect records: not restored; no lock is held'; exit 1; }; say records
     # from before the take, any end but the ready one frees the lock (lock-free frees this session's lock alone)
-    trap 'pstop; sh "$HERE/github.sh" lock-free > /dev/null 2>&1; rm -rf "$W"' EXIT; trap 'exit 1' INT TERM
+    trap 'pstop; lfree_ /dev/null "$HERE"; [ -z "$LFC" ] || rm -rf "$LFC"; rm -rf "$W"' EXIT; trap 'exit 1' INT TERM
     [ -z "$MC" ] || prog now 'taking the turn'
     sh "$HERE/github.sh" lock-take > "$W/o" 2>&1 || { sed 's/^/    /' "$W/o" >&2; echo "connect lock: not taken ($(tail -n 1 "$W/o")); the call ends"; exit 1; }; say lock
-    kcall start   # BL2-2 R6: the call's note, once the lock is held (lib.sh kcall)
+    # call-cost part 4: the lock held, the call's folder put in place for every github.sh of the call (with none, the scratch one kept)
+    # /vid run's start (--run) puts none in place: the run never ends by connect.sh end, and GitHub auto's round keeps its own (§4.4)
+    ! manual || [ -n "$RUN" ] || [ ! -d "$W/call" ] || printf 'start %s\n' "$CST" > "$W/call/start" || :
+    HELD=1; if [ -z "$RUN" ] && [ -d "$W/call" ] && vcall start "$W/call"; then unset VID_CALL_DIR; fi
     pcall
     # GM-4 F3 (I2): the read the call before ended with, once, before any read of this call
     if [ -f .vid/round/read ]; then put .vid/round/read.prev < .vid/round/read || { echo 'connect read: .vid/round/read.prev could not be written; the lock freed'; exit 1; }; fi
@@ -154,7 +170,7 @@ case ${1:-} in
     hooks_   # FB-1 A1: the commit checks, on once they pass; it never ends the call
     prog now 'checking GitHub access'
     gh_ access > "$W/a" 2>&1; sed 's/^/connect /' "$W/a"
-    if ! grep -qx 'access: ok' "$W/a"; then pstop "GitHub ready: the chat says what is missing"; trap 'rm -rf "$W"' EXIT; gh_ lock-free > "$W/o" 2>&1 || { echo "connect lock: could not be freed: $(tail -n 1 "$W/o")"; exit 1; }; echo 'connect: GitHub is not ready; the lock freed, the call ends'; exit 1; fi
+    if ! grep -qx 'access: ok' "$W/a"; then pstop "GitHub ready: the chat says what is missing"; trap 'rm -rf "$W"' EXIT; lfree_ "$W/o" || { echo "connect lock: could not be freed: $(tail -n 1 "$W/o")"; [ -z "$LFC" ] || rm -rf "$LFC"; exit 1; }; [ -z "$LFC" ] || rm -rf "$LFC"; echo 'connect: GitHub is not ready; the lock freed, the call ends'; exit 1; fi
     if [ -z "$RUN" ]; then
       # GM-4 F2 (I4): the call's stage, once, unless a stage holds the gate on; one a call that died left open is ended first
       stend || stop_ 'connect stage: the stage an earlier call left open could not be ended (checks/event.sh); the call ends'
@@ -185,18 +201,22 @@ case ${1:-} in
   hooks) hooks_; exit 0 ;;
   refresh-no) [ -n "${2:-}" ] || { echo 'usage: sh connect.sh refresh-no "<the owner'"'"'s words>"' >&2; exit 2; }
     mkdir -p .vid/next; printf '%s at=%s\n' "$2" "$(now)" > "$W/n"; put .vid/next/refresh-no < "$W/n"; echo 'connect refresh: the owner said no; recorded'; exit 0 ;;
-  end) rc=0; [ -n "$MC" ] || prog on 'Saving the records'; if [ -s "$CS" ]; then if stend; then echo "connect stage: the call's stage ended"; else echo "connect stage: the end of the call's stage was not recorded"; rc=1; fi; fi
+  end) rc=0; HELD=1; [ -n "$MC" ] || prog on 'Saving the records'
     # FP-P1 F-45 (§14 design 3): in GitHub manual, the plan by team written to the code repository's branch vid-plan before the save
-    # (github.sh team-plan), its one line said; a failure stops nothing
-    if manual; then gh_ team-plan > "$W/o" 2>&1 || { grep -q '^team-plan ' "$W/o" || { _tw=$(tail -n 1 "$W/o" | sed 's/^ViD github: refused — //'); echo "team-plan unwritten — ${_tw:-no reply}" > "$W/o"; }; }
-      grep '^team-plan ' "$W/o" || :; fi
+    # (github.sh team-plan), its one line said; a failure stops nothing. Call-cost part 6 (K20): written before the stage's end is
+    # recorded, so its list is the one the call's sort made (no write between them); its line said after the stage's, as before
+    : > "$W/tp"; if manual; then gh_ team-plan > "$W/o" 2>&1 || { grep -q '^team-plan ' "$W/o" || { _tw=$(tail -n 1 "$W/o" | sed 's/^ViD github: refused — //'); echo "team-plan unwritten — ${_tw:-no reply}" > "$W/o"; }; }
+      grep '^team-plan ' "$W/o" > "$W/tp" || :; fi
+    if [ -s "$CS" ]; then if stend; then echo "connect stage: the call's stage ended"; else echo "connect stage: the end of the call's stage was not recorded"; rc=1; fi; fi
+    while IFS= read -r _l; do printf '%s\n' "$_l"; done < "$W/tp"
     gh_ state-save > "$W/o" 2>&1 || { sed 's/^/    /' "$W/o" >&2; rc=1; }; say records
-    # the call's last line worked out while the lock is still held, so no other session's start can put its note in between;
-    # printed last, as before
-    kcall end > "$W/kl" || :
-    gh_ lock-free > "$W/o" 2>&1 || rc=1; say lock
+    # the call's last line, printed last, as before: its time and its GitHub calls (call-cost part 4) the folder's, set aside by the
+    # lock's free (the free among them), so no other session's start reads or moves them; in GitHub manual alone (the folder's start)
+    lfree_ "$W/o" || rc=1; say lock; _kl=''
+    if [ -n "$LFC" ] && [ -d "$LFC" ]; then _g=$(grep -c . "$LFC/count" 2>/dev/null || :); _g="${_g:-0} GitHub calls"; _s=''; [ ! -f "$LFC/start" ] || read -r _sk _s < "$LFC/start" || :; rm -rf "$LFC"; else _g='GitHub calls not counted'; _s=''; fi
+    if [ -n "$_s" ]; then _t=$(( $(date +%s) - _s )); [ "$_t" -ge 0 ] || _t=0; _kl=$(printf 'call: took %d min %d s; %s' $((_t / 60)) $((_t % 60)) "$_g"); fi
     # FB-3 D2: no parts left, a stop apart
     if [ -z "$MC" ] && [ -f .vid/face/wait ] && ! grep -q "^stop$(printf '\t')" .vid/face/wait; then if [ "$rc" = 0 ]; then prog 'done'; else prog stop 'a look at the chat: the records were not saved, or the lock not freed'; fi; fi
-    cat "$W/kl"; exit "$rc" ;;   # BL2-2 R6: the call's last line
+    [ -z "$_kl" ] || printf '%s\n' "$_kl"; exit "$rc" ;;   # the call's last line (call-cost part 6)
   *) sed -n 's/^# Usage: /usage: /p' "$0" >&2; exit 2 ;;
 esac

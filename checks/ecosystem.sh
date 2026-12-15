@@ -184,7 +184,7 @@ hubshow() { hg cat-file -e "$1:$2" 2>/dev/null && hg show "$1:$2"; }
 # inforce <commit>: the project's rows in force at that commit, as `prd.sh --effective` prints them for its PRD.md (the machine
 # block alone, the latest row per id, AMENDED taken off); nothing when the commit holds no PRD.md. Kept per commit in $W
 inforce() { _ef=$W/inforce-$1; if [ ! -f "$_ef" ]; then : > "$_ef"
-    if git cat-file -e "$1:PRD.md" 2>/dev/null; then git show "$1:PRD.md" | tr -d '\r' > "$W/inforce.prd" && sh "$HERE/prd.sh" --effective "$W/inforce.prd" > "$_ef" 2>/dev/null || : > "$_ef"; fi; fi
+    if git cat-file -e "$1:PRD.md" 2>/dev/null; then git show "$1:PRD.md" | tr -d '\r' > "$W/inforce.prd" && model prd "$W/inforce.prd" > "$_ef" 2>/dev/null || : > "$_ef"; fi; fi
   cat "$_ef"; }
 
 # The parsers. Each reads a file, prints records as tab lines, and an unread line for a line that does not parse.

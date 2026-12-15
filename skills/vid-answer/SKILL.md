@@ -105,7 +105,9 @@ owner's answers, named in the call and passed to `next-move.sh call` as the vid-
 - `decline <what> ["<subject>"] "<words>"`: each open line of a trigger of that what (and subject) the last call raised, declined.
 - `done "<kind> <subject>" "<words>"`: a to-do of the list done in the owner's words, its `Q<n>` line answered `done`;
 - `team-change "#<n>" <id> yes "<words>"`, or `no`: the team's change to a published ticket's test taken in or declined; a yes
-  amends the ticket through the vid-tickets skill's one path, `github.sh tw-hand` (GM-4 F5), a no is one comment on it.
+  amends or withdraws each ticket it reaches through the vid-tickets skill's one path, `github.sh tw-hand` (GM-4 F5), all in one
+  pass, a no is one comment on it. Named with its kind, `team-change "#<n>" <id> added|dropped yes|no "<words>"`, it is taken in
+  the call whose read just found that change, though no earlier call showed it, when it is exactly as found (CALL-COST §7).
 
 Each open `Q<n>` line, with the answers it takes, is `queue.sh list --short`'s, one line a kind (`queue.sh list` gives each on its own), for the
 session: the owner's list is the panel's, sorted by the vid-sort skill. A `door:` line among the call's lines goes through the door, as above.

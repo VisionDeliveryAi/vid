@@ -17,7 +17,8 @@ ac_project "$T/p" || fail 'the toy could not be made'
 # tkt <n> <step> <row>…: a published ticket of those rows, a RULE row marked so
 tkt() { n=$1; s=$2; shift 2; { mn_ticket "$n" "$s" step "$@" | sed 's/^- \(RULE-[0-9]*\) marks: none$/- \1 marks: rule/'; printf '\n## Engines\n\n- primary: alpha\n- also: beta\n'; } > ".vid/tw/out/issue-$n.md"; printf 'published %s kind=step step=%s rows=%s at=2026-11-18T09:00:00Z\n' "$n" "$s" "$(echo "$*" | tr ' ' ,)" >> .vid/tw/log; }
 tkt "$AC_N" S02 ROW-001 ROW-002 ROW-004 ROW-006 ROW-010 ROW-012 ROW-020 RULE-001 RULE-002; c12=$(printf %s "$AC_C" | cut -c1-12)
-dec() { sh "$CHECKS/github.sh" results-fetch > /dev/null 2>&1 || fail 'results-fetch failed'; sh "$CHECKS/round.sh" read > "$T/out" 2>&1 || fail 'the read failed'
+# each decision judged alone: this case restates one ticket's rows again and again, and reads what is read, not a step's stop (decide-stop's)
+dec() { rm -f .vid/decide/trend .vid/decide/stops; sh "$CHECKS/github.sh" results-fetch > /dev/null 2>&1 || fail 'results-fetch failed'; sh "$CHECKS/round.sh" read > "$T/out" 2>&1 || fail 'the read failed'
   sh "$CHECKS/results.sh" read --ticket "$AC_N" --at "$1" > "$T/ev" 2> "$T/out" || fail 'the read of the reports failed'; sh "$CHECKS/decide.sh" decide --ticket "$AC_N" --at "$1" > "$T/out" 2>&1 || fail 'the decision failed'; }
 li() { grep -q -- "$1" "$T/out" || { cat "$T/ev" >> "$T/out"; fail "no line: $1"; }; }
 rr_put unit-1 results.txt "$(printf 'by: A. Person\r\ncommit: %s\r\ncovers: RULE-002 0\nstand-in: the mail service - a file' "$AC_C")"

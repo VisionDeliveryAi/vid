@@ -305,6 +305,8 @@ ROWLINES='BEGIN { b = a; gsub(/-/, "_", b) } function w(s, id,   p, q, o, x, y) 
 # tab-separated. v0.26.10.4 (R9, F-45): read from the table's own rows only (lines starting `|`): the header template
 # above the table, `role: builder|fixer|grader|test-author …`, split on `|` gave the fixer the cells `grader` and
 # `test-author    slice: <N> …`
+# effp <file>: checks/prd.sh --effective of the file, through lib.sh's model (call-cost part 5: kept by content) when checks/lib.sh is there
+effp() { if [ -f checks/lib.sh ]; then sh checks/lib.sh model prd "$1"; else sh checks/prd.sh --effective "$1"; fi; }
 rolecells() { case "$2" in grader) _rc='grader (slice close)' ;; *) _rc=$2 ;; esac
   sed -n '/^## Spawned roles/,/^## /p' "$1" | awk -F'|' -v r="$_rc" '/^\|/ { c = $2; gsub(/^[ \t]+|[ \t]+$/, "", c); if (c == r) { a = $3; b = $4; gsub(/^[ \t]+|[ \t]+$/, "", a); gsub(/^[ \t]+|[ \t]+$/, "", b); print a "\t" b; exit } }'; }
 locs() {
@@ -536,7 +538,7 @@ astate() {
   git show "$1:INVENTORY.md" 2>/dev/null | sed -n '/^```vid-inventory/,/^```$/p' | sed '1d;$d' > "$2/inv"
   git show "$1:PRD.md" > "$2/prd" 2>/dev/null || : > "$2/prd"
   git show "$1:DECISIONS.md" 2>/dev/null | grep -E '^- \*\*D-[0-9]+\*\*' > "$2/dec" || : > "$2/dec"
-  sh checks/prd.sh --effective "$2/prd" > "$2/eff" 2>/dev/null || : > "$2/eff"
+  effp "$2/prd" > "$2/eff" 2>/dev/null || : > "$2/eff"
   _ck="${ACACHE:-$2}/canon.$(git rev-parse -q --verify "$1:PRD.md" 2>/dev/null || echo none).$(git rev-parse -q --verify "$1:DECISIONS.md" 2>/dev/null || echo none)"
   [ -f "$_ck" ] || acanon "$2/prd" "$2/dec" > "$_ck"
   cp "$_ck" "$2/canon"
@@ -845,8 +847,8 @@ if [ "${1:-}" = write ]; then
   git show "HEAD:CLAUDE.md" > "$W/law" 2>/dev/null || : > "$W/law"
   [ -f checks/prd.sh ] || wrefuse 'checks/prd.sh is missing — the effective-set reader'
   git show "HEAD:PRD.md" > "$W/prd.ref" 2>/dev/null || : > "$W/prd.ref"
-  sh checks/prd.sh --effective "$W/prd.ref" > "$W/eff.ref" 2>/dev/null || : > "$W/eff.ref"
-  if [ -f PRD.md ]; then sh checks/prd.sh --effective PRD.md > "$W/eff.wt" 2>/dev/null || : > "$W/eff.wt"; else : > "$W/eff.wt"; fi
+  effp "$W/prd.ref" > "$W/eff.ref" 2>/dev/null || : > "$W/eff.ref"
+  if [ -f PRD.md ]; then effp PRD.md > "$W/eff.wt" 2>/dev/null || : > "$W/eff.wt"; else : > "$W/eff.wt"; fi
   [ "$WROLE" = grader ] && [ -z "$WRCPT" ] && wrefuse 'a grader brief names its receipt (--receipt)'
   RP=''; RT=''; RB=''; : > "$W/cons"
   # v0.9.7.0.12 (3.5, R5): --receipt <batch ticket> — the close batch's constituent receipts (published, retried or

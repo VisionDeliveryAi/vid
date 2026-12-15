@@ -99,11 +99,10 @@
 #             <rows,>` for each step owed a follow-up; in GitHub auto, due's lines alone. Read at VID_WRITER_AT when set, so the
 #             analysis sees what the apply will owe at its target, and with VID_WRITER_CLOSED (ticket numbers, space-separated: those
 #             the call's read shows closed) read as no longer open
-# BL2-2 (R1, R3): the parts kept (lib.sh keep), only beneath a read entry in GitHub manual (next.sh triggers, replan.sh ready); called
-# alone, the writer keeps and reuses nothing. Each selects the events' plan-change and step-start lines, and beside them, the read lines:
-#   prd     prd.sh --effective of PRD.md at the commit read (load): subject that commit; no read line
-#   due     due1, what one open ticket owes and the handovers it makes: the ticket; every line of .vid/round/read naming it (prn, mgd)
-#   owed    owed_, the steps owed a ticket (due's step loop): the plan; no read line (in GitHub manual it reads none)
+# Call-cost part 6 (§4.3): due (with --why or not, under the VID_ variables it runs with) is a part of the call (lib.sh dpart): worked
+# out at most once between two writes of the call, in one pass over the open tickets, and read from the call's folder by every site
+# that asks it in the call (next.sh triggers, github.sh, team-change.sh, close-step.sh, round.sh, replan.sh); with no call's folder,
+# worked out at each run. BL2-2's keep (its prd, due and owed parts) is cut: the effective PRD is the spec model's (lib.sh model)
 # Usage: sh checks/writer.sh gate | write skeleton|step <S>|fix <row>|reached|amend <n> [--cause "<line>"]|note <n> | topup <added> <tests> | check <file> | parts <f> <n> <dir> | due [--why] | pending | fresh <file> [<n>] | where <n> | cause <n> | handovers [<n>…] | name <step> <D-id,…> | inputs <step> [--hash] | ptr
 # serves: tickets (0.26.10.28.4, M9)
 set -eu
@@ -185,7 +184,7 @@ load() {
   git show "$AT:INVENTORY.md" > "$T/invf" 2>/dev/null || die "no INVENTORY.md at $AN"
   sed -n '/^```vid-inventory/,/^```$/p' "$T/invf" | sed '1d;$d' > "$T/inv"
   git show "$AT:PRD.md" > "$T/prd" 2>/dev/null || die "no PRD.md at $AN"
-  keep prd "$AT" '' sh "$HERE/prd.sh" --effective "$T/prd" > "$T/eff" 2>/dev/null || die "prd.sh --effective failed on PRD.md at $AN"
+  model prd "$T/prd" > "$T/eff" 2>/dev/null || die "prd.sh --effective failed on PRD.md at $AN"   # call-cost part 5: lib.sh's model, kept by content
   ! grep -q '^### REQ-' "$T/eff" || die 'a legacy PRD (### REQ- blocks): ticket mode reads the enriched form'
   { git show "$AT:DECISIONS.md" 2>/dev/null || true; } | grep -E '^- \*\*D-[0-9]+\*\*' > "$T/dec" || true
   { git show "$AT:ARCHITECTURE.md" 2>/dev/null || true; } > "$T/arch"
@@ -231,7 +230,10 @@ started() { grep "^step-start " .vid/metrics-events 2>/dev/null | grep -q " step
 tk() { awk -v n="$1" '($1 == "published" || $1 == "amended") && $2 == n { l = $0 } END { print l }' "$T/lg"; }
 opn() { awk "$KV"' $1 == "sync" { split("", O); m = split(kv("open"), a, ","); for (i = 1; i <= m; i++) if (a[i] ~ /^[0-9]+$/) O[a[i]] = 1 }
     $1 == "published" { O[$2] = 1 } $1 == "withdrawn" { W[$2] = 1 } END { for (t in O) if (!(t in W)) print t }' "$T/lg" | sort -n | { if [ -n "${VID_WRITER_CLOSED:-}" ]; then grep -vxF -f "$T/vwc"; else cat; fi; } || :; }
-fld() { printf '%s\n' "$1" | tr ' ' '\n' | sed -n "s/^$2=//p" | head -n 1; }
+# fld <line> <key>: the first <key>=<value> field's value of a space-separated line, a line of its own when there is one (call-cost
+# part 6: the shell's own split, no program started; as `tr ' ' '\n' | sed -n "s/^<key>=//p" | head -n 1` gave it)
+fld() { _fo=$-; _fi=$IFS; IFS=' '; set -f; _ff=''; for _fv in $1; do case $_fv in "$2="*) _ff=1; _fv=${_fv#"$2="}; break ;; esac; done
+  IFS=$_fi; case $_fo in *f*) ;; *) set +f ;; esac; [ -z "$_ff" ] || printf '%s\n' "$_fv"; }
 rowsof() { awk "$KV"' ($1 == "published" || $1 == "amended") && kv("step") == s { print kv("rows") }' s="$1" "${2:-$T/lg}" | tr ',' '\n' | grep -v '^-*$' | sort -u; }
 # BL-B1 R1 (F-48), GitHub manual: newst <step>, the step's newest open step or skeleton ticket, the one a row no ticket held goes to;
 # acc <row>, the handed record holds the row accepted (either accepted state)
@@ -919,9 +921,8 @@ dueset() { EXP=$(awk '$1 == "export" { v = $2 } END { print v }' "$T/lg"); opn >
   for _n; do grep -qx "$_n" "$T/dso" || continue; echo "$_n" >> "$T/duen"; ( NOTELL=1; amendset "$_n" ) > /dev/null 2>&1 || continue
     fld "$(tk "$_n")" rows | tr , '\n' > "$T/dsr"; grep -vxF -f "$T/dsr" "$T/ids" >> "$T/gain" || :; done
   if [ -s "$T/gain" ]; then for _m in $(cat "$T/dso"); do grep -qx "$_m" "$T/duen" && continue; ! fld "$(tk "$_m")" rows | tr , '\n' | grep -qxF -f "$T/gain" || echo "$_m" >> "$T/duen"; done; fi; DUEL=1; }
-# due1 <n> (BL2-2 R3): open ticket n's lines of due, and in $T/ho1 the handovers its amendment makes; kept per ticket (lib.sh keep),
-# selecting the read's lines that name it. When its amendment could not be worked out (an exit but 0, 3 or 4) it leaves
-# $T/keep-not, so nothing is kept of it; its lines are as they were
+# due1 <n>: open ticket n's lines of due, and in $T/ho1 the handovers its amendment makes. When its amendment could not be worked out
+# (an exit but 0, 3 or 4) it leaves $T/keep-not, so the call keeps nothing of due (lib.sh dpart); its lines are as they were
 due1() { n=$1; L=$(tk "$n"); k=$(fld "$L" kind); s=$(fld "$L" step)
   # GM-3 U4: in GitHub manual a ticket whose tests are all retired stays, amended: never withdrawn for it
   _ar=''; if manual; then _ar=1; for _r in $(fld "$L" rows | tr , ' '); do [ "$_r" = - ] && continue; ! awk -F'\t' -v r="$_r" '$1 == r { f = 1 } END { exit !f }' "$T/rows" || _ar=''; done
@@ -946,8 +947,7 @@ due1() { n=$1; L=$(tk "$n"); k=$(fld "$L" kind); s=$(fld "$L" step)
   elif [ "$rc" != 0 ] || rowchg "$n" "$L"; then if [ "$rc" = 0 ] && fld "$L" rows | tr , '\n' | grep -v '^-*$' | grep -qvxF -f "$T/ids"; then echo "2 amend $n"; printf '%s\ta\t%s\n' "$n" "$(fld "$L" rows | tr , '\n' | grep -v '^-*$' | grep -vxF -f "$T/ids" | paste -sd , -)" >> "$T/ho1"; else echo "3 amend $n"; fi
   elif [ "$(fld "$(sed -n 1p "$T/re.meta")" qhash)" != "$(fld "$(tkq "$n")" qhash)" ]; then echo "3 note $n"; fi
   case ${rc:-0} in 0|3|4) ;; *) : > "$T/keep-not" ;; esac; }
-# owed_ (BL2-2 R3): the steps owed a ticket, due's step loop; kept for the plan (lib.sh keep). In GitHub manual, where alone keeping
-# is on, it reads no line of the read (mgd, sopen and lnew read it only outside GitHub manual)
+# owed_: the steps owed a ticket, due's step loop
 owed_() {
   awk -F'\t' '{ print $1 "\t" $6 }' "$T/steps" | while IFS='	' read -r s kd; do started "$s" || continue
     if ! awk "$KV"' $1 == "published" && kv("step") == s && kv("kind") ~ /^(step|skeleton)$/ { f = 1 } END { exit !f }' s="$s" "$(lgof "$s")"; then
@@ -960,13 +960,13 @@ owed_() {
   done; }
 due() {
   EXP=$(awk '$1 == "export" { v = $2 } END { print v }' "$T/lg"); : > "$T/due"; : > "$T/ho"
-  for n in $(duen); do : > "$T/ho1"; keep -t "$n" due "$n" ho1 due1 "$n"; cat "$T/ho1" >> "$T/ho"; done > "$T/dt"   # 0.26.10.29.2 (R3): withdrawals, then the amendments of tickets losing rows, then the rest, so each loser's handover is logged before any ticket receiving its rows is written
+  for n in $(duen); do : > "$T/ho1"; ( due1 "$n" ); cat "$T/ho1" >> "$T/ho"; done > "$T/dt"   # 0.26.10.29.2 (R3): withdrawals, then the amendments of tickets losing rows, then the rest, so each loser's handover is logged before any ticket receiving its rows is written
   { grep -v '^[23] ' "$T/dt"; sed -n 's/^2 //p' "$T/dt"; sed -n 's/^3 //p' "$T/dt"; } || true
   # 0.26.10.29.2 (R3): $T/ho, the handovers these lines will make, `<n> TAB w|a TAB <rows>` (a withdrawal's every row, an
   # amendment's lost rows), for `handovers`: github.sh tw-handovers logs them before any ticket is written, so their order never matters
   { grep '^withdraw ' "$T/dt" || true; } | grep -v ' limits=\| retired=' | while read -r _w n _x; do printf '%s\tw\t%s\n' "$n" "$(fld "$(tk "$n")" rows)" >> "$T/ho"; done
   [ -z "${DUEL:-}" ] || return 0   # BL-B1 R6: limited, the named tickets' lines alone
-  keep owed plan '' owed_ > "$T/due"
+  ( owed_ ) > "$T/due"
   listed fix > "$T/lf"; awk -F'\t' -v LF="$T/lf" 'BEGIN { while ((getline l < LF) > 0) D[l] = 1 } $1 == "fix" && !($2 in D) && !s[$2]++ { print $2 "\t" $3 }' "$T/st" | while IFS='	' read -r k rs; do
     for r in $(printf '%s' "$rs" | tr , ' '); do lim "$r" || { echo "new fix $k"; break; }; done; done >> "$T/due"
   cat "$T/due"; grep -q '^new ' "$T/due" || { pendreach; [ -z "$REACH" ]; } || echo 'new reached'; }
@@ -1027,6 +1027,23 @@ fresh() {
 # name, stage, modules, rows) and the inventory's seam lines; --hash, the fingerprint plan.sh ready records (spec=): the rows' lines,
 # the requirements and answers and the decisions in full, less those whose enforced: is `readiness <this step>`, each decision line
 # with its label and replaced-by: mark stripped as the commit hook's unlabel strips one. It writes nothing
+# Call-cost part 5 (§4.2): inputs --hash-all, every step of the recorded plan's --hash from one load, `<step> TAB <hash>` a line (a step
+# whose hash cannot be worked out, an empty hash), the part lib.sh's `model inputs` keeps; inputs --key, what that part reads, its key's
+# material: the commit read (applied, or VID_WRITER_AT; a commit is its content: INVENTORY.md, PRD.md, DECISIONS.md, ARCHITECTURE.md),
+# the mode, VID_WRITER_AT and VID_WRITER_CLOSED, planner.sh rows's output (what load reads of it), the events' plan-change and
+# step-start lines and the plan files they name (PF, stepsec, started), .vid/tw/log, .vid/tw/handed, .vid/tw/named, .vid/budget and
+# .vid/tw/settings. `grep -n '\.vid/\|git \|"\$HERE/\|VID_' checks/writer.sh` within load, srows, lim, stepsec, reqs, started and inputs_
+# (the merge-base test of rwait reads commits, given by the commit read and .vid/tw/handed)
+inkey() { AT=$(applied); AT=${VID_WRITER_AT:-$AT}; echo "at $(git rev-parse -q --verify "${AT:-none}^{commit}" 2>/dev/null || echo none)"
+  if manual; then echo manual; else echo auto; fi; echo "wat ${VID_WRITER_AT:+1}"; echo "closed ${VID_WRITER_CLOSED:-}"   # GM M3: the mode read (the applied commit in GitHub manual) is in the key
+  if [ -n "${VID_WRITER_AT:-}" ]; then set -- --at "$AT"; else set --; fi
+  echo rows; { sh "$HERE/planner.sh" rows "$@" 2>/dev/null || echo failed; } | git hash-object --stdin
+  echo events; grep -E '^(plan-change|step-start) ' .vid/metrics-events 2>/dev/null | git hash-object --stdin
+  for _kh in $(grep '^plan-change ' .vid/metrics-events 2>/dev/null | sed -n 's/^plan-change what=[^ ]* hash=\([0-9a-f]*\) .*/\1/p' | sort -u); do echo "plan $_kh"; mfiles ".vid/plans/$_kh.plan"; done
+  echo files; mfiles "$LOG" "$HAND" .vid/tw/named .vid/budget "$SET"; }
+hashall() { mkdir "$T/h0"; for _hf in "$T"/*; do [ "$_hf" = "$T/h0" ] || cp -R "$_hf" "$T/h0/"; done; _hb=$T/h0
+  for _hs in $(cut -f1 "$T/steps"); do rm -rf "$T/hx"; cp -R "$_hb" "$T/hx"
+    set +e; _hh=$(set -e; T=$T/hx; S=$_hs; inputs_ --hash 2> /dev/null | tail -n 1 | cut -c1-12); set -e; printf '%s\t%s\n' "$_hs" "$_hh"; done; rm -rf "$T/hx"; }
 inputs_() {
   awk -F'\t' -v s="$S" '$1 == s { f = 1 } END { exit !f }' "$T/steps" || ref "${S:-(none)} is no step of the recorded plan $PH"
   srows "$S" | while IFS= read -r r; do lim "$r" || echo "$r"; done > "$T/ids"; stepsec "$S"; reqs
@@ -1059,7 +1076,8 @@ case "$CMD" in
   check) [ -f "${1:-}" ] || die 'usage — sh checks/writer.sh check <file>'; check "$1"
     if [ -s "$T/ref" ]; then sed 's/^/writer: check refused — /' "$T/ref"; exit 1; fi; echo "writer: check passed — $1" ;;
   parts) [ -f "${1:-}" ] && [ -n "${2:-}" ] && [ -n "${3:-}" ] || die 'usage — sh checks/writer.sh parts <file> <issue> <dir>'; parts_ "$1" "$2" "$3" ;;
-  due) case ${1:-} in ''|--why) ;; *) die 'usage — sh checks/writer.sh due [--why]' ;; esac; load; due; [ "${1:-}" != --why ] || why_ ;;   # GM-4 F7
+  due) case ${1:-} in ''|--why) ;; *) die 'usage — sh checks/writer.sh due [--why]' ;; esac
+    due_() { load; due; [ "${1:-}" != --why ] || why_; }; dpart due "${1:-} at=$(git rev-parse -q --verify "${VID_WRITER_AT:-HEAD}^{commit}" 2>/dev/null)" '' due_ "$@" ;;   # GM-4 F7; call-cost part 6: a part of the call, subject the commit VID_WRITER_AT resolves to
   topup) for _v in "${1:-x}" "${2:-x}"; do case $_v in *[!0-9]*) die 'usage — sh checks/writer.sh topup <added> <tests>' ;; esac; done   # GM-2 T6: the size flag, one rule
     if [ "$1" -gt 5 ]; then echo "$1 added, more than 5"; elif [ $(($1 * 5)) -gt "$2" ]; then echo "$1 added to $2, more than a fifth"; fi ;;
   where) load; where_ "${1:-}" ;;   # 0.26.10.29.2 (R3, R11)
@@ -1073,7 +1091,9 @@ case "$CMD" in
   pending) load; pendreach; for r in $REACH; do printf '%s %s\n' "$r" "$(stepof "$r" | grep . || echo -)"; done ;;   # v0.26.10.26.7 (R9): the reached rows no ticket holds yet, `<row> <step>`
   fresh) [ -f "${1:-}" ] && [ -f "${1%.md}.meta" ] || die 'usage — sh checks/writer.sh fresh <file> [<n>]'; load; fresh "$1" "${2:-}" > "$T/fr"
     if [ -s "$T/fr" ]; then sed 's/^/writer: stale — /' "$T/fr"; exit 1; fi; echo "writer: fresh — $1" ;;
-  inputs) S=${1:-}; [ -n "$S" ] && { [ $# -eq 1 ] || { [ $# -eq 2 ] && [ "$2" = --hash ]; }; } || die 'usage — sh checks/writer.sh inputs <step> [--hash]'   # FP-P3 R7.1
+  inputs) case ${1:-} in --key) [ $# -eq 1 ] || die 'usage — sh checks/writer.sh inputs --key'; inkey; exit 0 ;;   # call-cost part 5
+      --hash-all) [ $# -eq 1 ] || die 'usage — sh checks/writer.sh inputs --hash-all'; RO=1; load; hashall; exit 0 ;; esac
+    S=${1:-}; [ -n "$S" ] && { [ $# -eq 1 ] || { [ $# -eq 2 ] && [ "$2" = --hash ]; }; } || die 'usage — sh checks/writer.sh inputs <step> [--hash]'   # FP-P3 R7.1
     RO=1; load; inputs_ "${2:-}" ;;
   ptr) [ $# -eq 0 ] || die 'usage — sh checks/writer.sh ptr'; printf '%s\n' "$PTRF" ;;   # GM-4 F10: ptr and unptr, for next.sh's awk; reads and writes nothing
   *) die "unknown subcommand ${CMD:-(none)} — gate, write, check, parts, due, topup, pending, fresh, where, cause, handovers, name, inputs, ptr" ;;

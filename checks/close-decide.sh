@@ -148,3 +148,12 @@ decide_k() { K=$KD/$k; [ ! -f "$K/withdrawn" ] || return 0; n=$(akey issue); tou
     fixplan "$new"; fi
   # the ask's issue closed once nothing waits under it; the numbers; FB-7 D3: but a staging run's, open while its run can still pass at this build
   [ -f "$K/done" ] || [ -s "$K/waits-fix" ] || grep '^lost ' "$K/items" | grep -qv '^lost s1 ' || { numbers; { [ -n "$CSM" ] && [ "${CK:-cs}" = cs ]; } || gh_ close "$n" > /dev/null 2>&1 || true; : > "$K/done"; ev "close-done step=$s issue=$n"; echo "close-done $s"; }; return 0; }
+# round <owed file> <left file> (call-cost part 8, K15, CALL-COST-DESIGN §8.2 "Closes owed and decided"): what round.sh step ran as
+# owed, out and a decide a close, each a close.sh process of its own, in one: the libraries, the migration, the plan's rows and the stage
+# table once. Each decide runs in a subshell, so it starts from the state a process of its own had (its variables are its own); after it,
+# what a decide may change is worked out again where next needed (cfresh: the ticket writer's due, the plan's rows, steps and scopes)
+cfresh() { unset WDUE PEND; rm -f "$SX/plr" "$SX/plr0" "$SX/ps" "$SX/sst" "$SX"/up*; }
+cmd_dec() { case $1 in stage-*) cmd_decide_stage "${1#stage-}" ;; down-staging|down-production) cmd_dnread "${1#down-}" ;; *) cmd_decide "$1" ;; esac; }
+cmd_round() { cmd_owed > "$1" || exit 1; cat "$1"; { cmd_out; cmd_dnout; } > "$SX/rout" || exit 1; _dn=''
+  for _x in $(cut -d' ' -f2 "$SX/rout"); do ( cmd_dec "$_x" ) || exit 1; _dn=1; cfresh; done
+  if [ -n "$_dn" ]; then { cmd_owed; cmd_out; cmd_dnout; } > "$2" || exit 1; else cat "$1" "$SX/rout" > "$2"; fi; }

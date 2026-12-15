@@ -15,7 +15,9 @@ fail() { echo "refresh: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 export GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a@b GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a@b
 RF=$CHECKS/refresh.sh; [ -f "$RF" ] || fail 'no checks/refresh.sh'
 rf() { RC=0; sh "$RF" "$@" > "$T/out" 2>&1 || RC=$?; }
-same() { ( cd "$CHECKS" && find . -type f ) | while IFS= read -r f; do cmp -s "$CHECKS/$f" "checks/$f" || { echo "$f"; break; }; done; }
+# the plugin's files a project carries: all but ViD's own cases, the files of selftest/cases/ that selftest/shipped names (call-cost §6.1)
+same() { ( cd "$CHECKS" && find . -type f ) | awk -v s="$CHECKS/selftest/shipped" 'BEGIN { while ((getline x < s) > 0) S[x] = 1 }
+  !(substr($0, 1, 17) == "./selftest/cases/" && (substr($0, 18) in S))' | while IFS= read -r f; do cmp -s "$CHECKS/$f" "checks/$f" || { echo "$f"; break; }; done; }
 # no checks/ at all
 mkdir "$T/p1"; cd "$T/p1"; git init -q; echo x > PRD.md; git add PRD.md; git commit -qm init
 mkdir -p "$T/hk"; cp "$CHECKS/hooks/commit-msg" "$T/hk/commit-msg"; chmod +x "$T/hk/commit-msg"; git config core.hooksPath "$T/hk"   # ViD's commit-msg court, as in a project

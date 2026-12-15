@@ -5,7 +5,9 @@
 # more. Each person's newest approval or request for changes stands as GitHub holds it: after the newest commit and the author's or the
 # viewer's newest answer it is `after`, else `before`; a dismissed one is none; the comments of others after both are `said`, newest
 # first. The words (lib.sh pubwords) follow GitHub's state alone: a standing request first, then an approval, then a comment, else
-# "waits for an approval". A failed view is a `publish <n> unread` line, never an `unread` line, and the rest is read. Env: CHECKS.
+# "waits for an approval". A failed view is a `publish <n> unread` line, never an `unread` line, and the rest is read. The views are
+# today's form (.vid/tw/read-form `differs`, CALL-COST §5.1); in the batched form (`same`) every pull request read is one query, and a
+# failed one is its own `publish <n> unread` line still, the query asked again without it (read-batch-equal holds the two forms' lines equal). Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -15,7 +17,7 @@ fail() { echo "publish-review-read: $*" >&2; cat "$T/L" >&2 2>/dev/null; cat "$T
 TB=$(printf '\t')
 mn_project "$T/p"; printf 'mode: tickets\nplan: required\nrun: waiting\n' > .vid/RUN-STATE.md; : > .vid/tw/log
 mode() { printf 'setup-answered key=github-mode value="%s" words="the toy" at=2026-11-19T09:00:00Z\n' "$1" >> .vid/plan/setup; }
-mode manual
+mode manual; printf 'gql1 differs 1 2026-12-01T09:00:00Z\n' > .vid/tw/read-form
 H=0123456789abcdef0123456789abcdef01234567
 # pr <n> <author>: an open pull request, its one commit of 20 November; own <n>: the owner's own, in place of the one before ($O)
 # push <n> <when>; rev <n> <who> <state> <when> <first line>; com <n> <who> <when> <body>
@@ -71,6 +73,11 @@ has 'publish\t30\tpush\tbo\t2026-11-20T08:00:00Z'; has 'publish\t30\tstate\tana\
 echo 'HTTP 502: the read the case makes fail' > "$FAKEGH/prs/30/view-fail"; rd 'a failed view'
 grep -q "^publish${TB}30${TB}unread${TB}.*HTTP 502" "$T/L" || fail 'a failed view is not said'; ! grep -q "^unread$TB" "$T/L" || fail 'a failed view made the read a partial one'
 grep -q "^publish${TB}39${TB}push" "$T/L" && grep -q "^main$TB" "$T/L" || fail 'a failed view stopped the rest of the read'; words 30 'its reviews could not be read'; words 39 'waits for an approval'
+# the batched form: every pull request read in one query, no view, and the query again without the failed one, its own line, no `unread` line, the rest read
+printf 'gql1 same 1 2026-12-01T09:00:00Z\n' > .vid/tw/read-form; rd 'batched, a failed view'
+[ "$(views)" = 0 ] && [ "$(grep -c '^gh api graphql ' "$FAKEGH/log")" = 2 ] || fail 'in the batched form the pull requests are not one query, and one again without the failed one'
+grep -q "^publish${TB}30${TB}unread${TB}" "$T/L" && ! grep -q "^unread$TB" "$T/L" && grep -q "^publish${TB}39${TB}push" "$T/L" || fail 'in the batched form a failed pull request is not its own line'
+printf 'gql1 differs 1 2026-12-01T09:00:00Z\n' > .vid/tw/read-form
 # GitHub auto: the logged one alone, since the dev side may share the account
 rm -f "$FAKEGH/prs/30/view-fail"; mode auto; rd 'GitHub auto'; [ "$(views)" = 1 ] && grep -q "^publish${TB}30${TB}push" "$T/L" && ! grep -q "^publish${TB}39$TB" "$T/L" || fail 'GitHub auto does not read the logged publish alone'
 # no pull request of either: no call more

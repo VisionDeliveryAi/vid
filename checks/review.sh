@@ -107,7 +107,7 @@ cmd_prepare() { pass_
     grep -vxFf "$F/unread" "$X/rq" > "$F/reqs" || :; rm -rf "${RW:?}/$ID"
     { if [ "$AW" = stage ]; then printf '# ViD'"'"'s grade of stage %s: your brief\n\n' "$AN"; else printf '# ViD'"'"'s grade, the owner'"'"'s ask %s: your brief\n\n' "$n"; fi; head_; sect 'Every form' 'The stage form'
       printf '## The ask, as it was made\n\n'; sed 's/^/> /' "$AB" 2>/dev/null; printf '\n## The requirements you grade\n\n'; [ -s "$F/reqs" ] || echo 'none: finding lines alone'
-      sh "$HERE/prd.sh" --effective "$F/spec/PRD.md" > "$X/prd" 2>/dev/null || :; cat "$F/reqs" | while read -r r; do grep -E "^$r[ |]" "$X/prd" | head -n 1 | sed 's/^/> /' | grep . || echo "> $r |"
+      model prd "$F/spec/PRD.md" > "$X/prd" 2>/dev/null || :; cat "$F/reqs" | while read -r r; do grep -E "^$r[ |]" "$X/prd" | head -n 1 | sed 's/^/> /' | grep . || echo "> $r |"
         awk -F'\t' -v r="$r" 'FILENAME == ARGV[1] { if ($1 == r) T[$2] = 1; next } ($2 in T) { o = o " #" $1 ($4 == "vs" ? " (at vs: alone)" : $4 == "both" ? " (at both)" : "") } END { print "  pull requests:" (o == "" ? " none" : o) }' "$X/qt" "$X/pl"
         awk -F'\t' -v r="$r" '$1 == r { print $2 }' "$X/rr" > "$X/ri"; sed -n '/^```vid-inventory/,/^```$/p' "$F/spec/INVENTORY.md" | awk -F'|' -v I="$X/ri" 'BEGIN { while ((getline l < I) > 0) W[l] = 1 } { a = $1; b = $2; gsub(/[ \t]/, "", a); gsub(/[ \t]/, "", b) } (a in W) || (b in W) { print "  > " $0 }'; done
       [ ! -s "$F/unread" ] || printf '\nNot yours, no pull request of their tickets could be found (ViD writes their lines): %s\n' "$(paste -sd ' ' "$F/unread")"; spec__; } > "$F/brief.md"; fi

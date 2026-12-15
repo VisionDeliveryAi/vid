@@ -13,7 +13,10 @@
 #                      `list .vid/face/list.json`. No lock, no sync. A sort that cannot be read is refused, the list as it was; a
 #                      plan that cannot be read keeps the plan and the teams last written, says so under the counts, exit 1.
 #                      GitHub manual (FP-P1 F-45): beside the list, the team's copy .vid/face/team-plan.md by a rename and its
-#                      page .vid/pages/team-plan.html (page.sh); a plan that cannot be read leaves both as they were
+#                      page .vid/pages/team-plan.html (page.sh); a plan that cannot be read leaves both as they were.
+#                      Call-cost part 6 (K20): a part of the call (lib.sh dpon): within a call, made and written at most once between
+#                      two writes for one lines file (its content, the scripts' code and the VID_ variables the key), and not again while the files it
+#                      wrote are as it wrote them; so the end's team-plan uses the sort's (the raise writes none in a call, queue.sh)
 #   text [<lines file>]    GitHub manual: the plan and each team as text, a step a line
 # The team's copy (FP-P1 F-45, GitHub manual alone): Markdown drawn in make's one pass from the values that fill the list's plan and
 # teams, for the team (github.sh team-plan writes it to the branch vid-plan): a head (the title, a `Drawn at <time>.` line, the
@@ -566,7 +569,8 @@ devagents_() { _gm=$(ghmode); [ "$_gm" = auto ] || ref "the DevAgents' views are
   _r=$({ [ -f ARCHITECTURE.md ] && sed -n '/^```vid-code[[:space:]]*$/,/^```[[:space:]]*$/p' ARCHITECTURE.md | sed -n 's/^repo:[[:space:]]*//p' | head -n 1 | sed 's/[[:space:]]*$//'; } || :)
   [ -n "$_r" ] || _r=$(skey repo); [ -n "$_r" ] || dvend 1 'views unread — the setup names no code repository'
   printf 'repo: %s\n' "$_r" > "$T/wn"; cmp -s "$T/wn" "$DVF/watch-note.txt" || put "$DVF/watch-note.txt" < "$T/wn" || dvend 1 "views unread — $DVF/watch-note.txt could not be written"
-  _s=$(date +%s); _st=$(now); _rc=0; ( cd "$DVF" && exec sh "$HERE/watch.sh" views --every "$EV" ) < /dev/null > "$T/vo" 2>&1 || _rc=$?
+  # call-cost part 8 (§8.2): watch.sh's GitHub calls counted in this call's folder (lib.sh vcf), when there is one
+  _vc=$(vcf) || _vc=''; _s=$(date +%s); _st=$(now); _rc=0; ( cd "$DVF" && VID_CALL_DIR=$_vc exec sh "$HERE/watch.sh" views --every "$EV" ) < /dev/null > "$T/vo" 2>&1 || _rc=$?
   _l=$(grep -v '^[[:space:]]*$' "$T/vo" | tail -n 1 | sed 's/^ViD watch: //'); [ "$_rc" = 0 ] || case $_l in 'views unread'*) ;; *) _l="views unread — ${_l:-watch.sh views ended $_rc}" ;; esac
   if [ "$_rc" = 0 ]; then _w=$(cut -f1 "$DVF/readat" 2>/dev/null || :); case $_w in ''|*[!0-9]*) _w=0 ;; esac
     case $_l in 'views '[0-9]*' as of '*) printf '%s\t%s\n' "$_s" "${_l##* as of }" | put "$DVF/readat" ;;
@@ -579,12 +583,17 @@ case "${1:-}" in
   console) [ $# -eq 1 ] || die 'usage — sh checks/next-page.sh console'; console_ ;;   # BL-B5
   devagents) [ $# -eq 1 ] || die 'usage — sh checks/next-page.sh devagents'; devagents_ ;;   # BL2-1 D3.4
   write) [ $# -le 2 ] || die 'usage — sh checks/next-page.sh write|text [<lines file>]'; [ $# -lt 2 ] || [ -f "$2" ] || ref "no lines file at $2"
+    # call-cost part 6: the list kept in the call (its key the lines file's content, the code and the VID_ variables; its entry the files it wrote)
+    lhash() { cksum "$LJ" .vid/face/team-plan.md .vid/pages/team-plan.html 2>/dev/null || :; }; _lk=''
+    if dpon && dcode; then _lk=$DPD/list/$({ echo "list $VIDD_CODE"; if [ -f "$LN" ]; then git hash-object --no-filters "$LN"; else echo none; fi; dvars; } | git hash-object --stdin)
+      if [ -f "$_lk" ] && [ "$(cat "$_lk")" = "$(lhash)" ]; then echo 'reused list -' >> "${DPD%/parts}/plog"; echo "list $LJ"; exit 0; fi; fi
     make "$LN"; mkdir -p .vid/face || ref 'cannot write .vid/face'
     # FP-P1 F-45: the team's copy and its page, made before anything is written; none in GitHub auto, or from a plan not read
     [ ! -f "$T/tp" ] || sh "$HERE/page.sh" "$T/tp" --out "$T/tp.html" > /dev/null || ref 'the page of the team'"'"'s copy could not be made (page.sh)'
     cat "$T/head" "$T/board" | put "$LJ" || ref "$LJ could not be written"
     if [ -f "$T/tp" ]; then { put .vid/face/team-plan.md < "$T/tp" && mkdir -p .vid/pages && put .vid/pages/team-plan.html < "$T/tp.html"; } || ref 'the team'"'"'s copy could not be written'; fi
-    echo "list $LJ"; [ -z "$NOP" ] || exit 1 ;;
+    echo "list $LJ"; [ -z "$NOP" ] || exit 1
+    [ -z "$_lk" ] || { mkdir -p "${_lk%/*}" && lhash > "$_lk" && echo 'worked list -' >> "${DPD%/parts}/plog"; } 2>/dev/null || : ;;
   text) [ $# -le 2 ] || die 'usage — sh checks/next-page.sh write|text [<lines file>]'; [ $# -lt 2 ] || [ -f "$2" ] || ref "no lines file at $2"
     manual || ref 'the plan and the teams are GitHub manual'"'"'s (lib.sh manual)'
     make "$LN"; [ -z "$NOP" ] || exit 1; cat "$T/text" ;;

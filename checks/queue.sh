@@ -34,7 +34,9 @@
 #                                              no longer raised; a critical trigger answers decline or done "<words>", an important one
 #                                              decline "<words>", a move done "<words>" (off the to-do list). A trigger's key holds its tier
 #                                              and evidence key (next.sh evkeys), a move's its hash, so a change is a new line. A call whose
-#                                              lines hold an unread line (but due's) keeps what it no longer raises
+#                                              lines hold an unread line (but due's) keeps what it no longer raises. Call-cost part 6 (K20):
+#                                              inside a GitHub manual call (its folder in place, lib.sh vcf) it writes no list: the list is
+#                                              made once a call, at the sort (next-page.sh write keeps it, a part of the call)
 #   list                                       (GM-4 K6, I6) sync, then each open `Q<n>` line: `Q<n> TAB <key> TAB <the answers it takes>
 #                                              TAB <its words>`, in the section's order
 #   list --short                               (FB-3 C5) the same lines as shown, one line a trigger kind and a move kind
@@ -469,7 +471,7 @@ SOA='function ck(w, s,   i, h, g, c) { gsub(/[0-9]+ days?( ago)?/, "", w); w = w
   function words(s,   a) { return split(s, a, " ") }
   BEGIN { for (i = 1; i < 256; i++) OD[sprintf("%c", i)] = i
     while ((getline l < BL) > 0) { n = split(l, x, "\t"); if (n < 8 || x[3] == "done") continue; if (!(x[1] in ST)) OI[++no] = x[1]; KY[x[1]] = x[2]; ST[x[1]] = x[3]; WH[x[1]] = x[4]; WD[x[1]] = x[5]; NX[x[1]] = x[6]; NT[x[1]] = x[7]; CK[x[1]] = ck(x[5], x[8]) } }'
-NPW=''; so_list() { NPW=1; sh "$HERE/next-page.sh" write > /dev/null 2>&1 || :; }   # the panel's list (.vid/face/list.json), never failing the queue
+NPW=''; SOD=''; so_list() { NPW=1; [ -z "$SOD" ] || return 0; sh "$HERE/next-page.sh" write > /dev/null 2>&1 || :; }   # the panel's list (.vid/face/list.json), never failing the queue; SOD, the raise's in a call: none (call-cost part 6)
 # so_ids: the ids bl_sync changed ($Q/bm, `<old> TAB <new>`), followed in the sort; under the backlog's lock
 so_ids() { [ -s "$Q/bm" ] && [ -f "$SO" ] || return 0
   awk -v M="$Q/bm" 'BEGIN { while ((getline l < M) > 0) { split(l, x, "\t"); N[x[1]] = x[2] } }
@@ -763,7 +765,7 @@ cmd_answer() { [ $# -ge 2 ] || die 'usage — answer <Q<n>|<n>:<k>|<key>> [--by 
       case $v in fix|row) echo "finding:$tk:$f" >> "$Q/doors"; echo "door: /vid fix — a new row for the finding of #$tk: $l (the owner: $*) · draft it with --for finding:$tk:$f$(intostep "$tk")" ;; esac ;;
     production:*) [ "$BY" = owner ] || die 'the production yes is the owner'"'"'s alone'; v=${1:-}; [ $# -gt 0 ] && shift; case $v in yes|no|grade) ;; *) die 'production: yes, no or grade' ;; esac
       if [ "$v" = grade ]; then oopen || die 'no grade is offered here: answered already, or production has a commit'   # v0.26.10.27.4 (R4)
-        sfile PRD.md > "$Q/prd"; LV=$(sh "$HERE/prd.sh" --effective "$Q/prd" 2>/dev/null | awk -F'|' '{ k = $1; gsub(/[ \t]/, "", k); l = 0; for (i = 3; i <= NF; i++) if ($i ~ /phase:[ \t]*later/) l = 1 } k ~ /^REQ-[0-9]/ && !l { print k }' | sort -u | paste -sd ' ' -)
+        sfile PRD.md > "$Q/prd"; LV=$(model prd "$Q/prd" 2>/dev/null | awk -F'|' '{ k = $1; gsub(/[ \t]/, "", k); l = 0; for (i = 3; i <= NF; i++) if ($i ~ /phase:[ \t]*later/) l = 1 } k ~ /^REQ-[0-9]/ && !l { print k }' | sort -u | paste -sd ' ' -)
         # the ask at the item's own candidate
         PC=$(cat "$D/stage/$(echo "$k" | cut -d: -f2)/$(echo "$k" | cut -d: -f3)/commit" 2>/dev/null); sh "$HERE/grade.sh" ask --reqs "$LV" ${PC:+--commit "$PC"} > "$Q/ga" 2>&1 || die "the grade could not be asked: $(tail -n 1 "$Q/ga")"; n=$(sed -n 's/^asked \([0-9]*\) grade .*/\1/p' "$Q/ga")
         echo "grade $n" > "$Q/offer"; rec "$k" grade "$*" "$BY" "grade ask #$n"; ev "production-grade ask=$n"; echo "asked $n grade before the first go-live"; grep '^review ' "$Q/ga" || :   # FB-3 A1.6: in GitHub manual ViD makes it
@@ -1134,6 +1136,7 @@ cmd_raise() { [ $# -eq 1 ] && [ -f "$1" ] || die 'usage — raise <the call'"'"'
     $1 == "trigger" || $1 == "quiet" { getline e < RK; split(e, E, "\t"); if ($1 == "quiet" && $6 == "minor") next; one("trigger:" $3 ":" $2 ":" substr(E[4], 1, 12) ":" $4, $2, $2 " trigger " $3 " " $4 ": " $5); next }
     $1 == "move" { one("move:" $2 ":" substr($4, 1, 12) ":" $3, "move", $2 " " $3 ": " $5) }
     END { if (KP) for (i = 1; i <= no; i++) if (!(OK[i] in N)) print OL[i] }' "$1" > "$Q/ra" || exit 1
+  ! manual || ! vcf > /dev/null || SOD=1   # call-cost part 6 (K20): in a GitHub manual call the list is the sort's, made once a call
   put "$Q/raised" < "$Q/ra" || exit 1; echo "$g" > "$Q/rn" && put "$Q/raises" < "$Q/rn" || exit 1; NPW=''; cmd_scan; cmd_sync > /dev/null; [ -n "$NPW" ] || so_list   # FB-5 A1: the board is of this call's read and lines, whatever the list did
   echo "raised $(grep -c . "$Q/raised" || true), $(awk -F'\t' -v g="$(cat "$Q/raises")" '$2 == g' "$Q/raised" | grep -c . || true) new"; }
 # GM-4 K6, I6: ans <key>, the answers a Q line takes, as answer takes them; a close's as its kind takes them (phase 8 part 8): a red chunk limit alone; a deploy D1, D2, the rehearsal,

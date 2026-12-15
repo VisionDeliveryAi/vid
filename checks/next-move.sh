@@ -9,7 +9,15 @@
 #     2. each move named, in the order named: checked against the listing (a move of the call's lines whose hash is the one the
 #        last call raised, GM-4 F4: .vid/decide/queue/raised; else `again`, its move and warning lines printed, and not done); done;
 #        the records saved (github.sh state-save) before the next starts. Before each later move the call's lines are made again
-#        from the records, with no new read, and the call's lock renewed (github.sh lock-renew). A `done` of a to-do that is a move
+#        from the records, with no new read; before each move that runs after another, and before a ticket move, the call's lock renewed (github.sh lock-renew). CALL-COST §8.1 (K19,
+#        part 7): a ticket move (publish, amend, withdraw, reopen, team-change) renews and saves once, here: its ticket path
+#        (github.sh tw-hand) runs under VID_MOVE_LOCK, borrowing the lock just renewed with no read or renewal of its own and
+#        leaving the records to the move's save. CALL-COST §7 (K10, part 7): a team change the last call did not raise is
+#        taken in this call when the move names it with its kind, `team-change #<n> <id> added|dropped yes|no "<words>"`, and this
+#        call's lines hold that change as named: its kind the one named, its hash the one this call's listing printed (no earlier
+#        move of the call changed it), its line naming no other ticket and no `withdraw` warning on it; said first, `first shown
+#        in this call, taken on your words: team-change #<n> <id>`, then its move and warning lines. Any other move not raised
+#        is shown again, not done, as before. A `done` of a to-do that is a move
 #        of the lines is checked as that move. A refusal stops that move alone, naming its step and its words; a save that fails
 #        stops the call, the moves after it not done;
 #        FB-3 C5 (g): the call never makes the re-plan's own proposal. While one is due and none fresh stands (next.sh triggers'
@@ -57,8 +65,9 @@
 #        trigger of that what (and subject) the last call raised and no answer closed
 #   done "<kind> <subject>" "<words>"   (T12; vid-answer, GM-4 F4) queue.sh answer … done "<words>" for the `Q<n>` line of that move,
 #        or of that critical trigger, the last call raised: off the to-do list
-#   team-change #<n> <id> yes|no "<words>"   (T7; vid-answer) team-change.sh <n> <id> yes|no "<words>", which amends or withdraws
-#        each ticket the change reaches through the one ticket path
+#   team-change #<n> <id> [added|dropped] yes|no "<words>"   (T7; vid-answer) team-change.sh <n> <id> yes|no "<words>", which amends or
+#        withdraws each ticket the change reaches through the one ticket path, all of them in one pass (CALL-COST K17); the kind,
+#        added or dropped, needed only for a change the last call did not raise (CALL-COST §7), and checked whenever named
 #   After any move, each ticket it amended, withdrew or reopened is read back from GitHub (the one read, next.sh read) into
 #   .vid/round/read (T10)
 #   GM-3 U6, the re-plan's three moves (vid-replan), each checked against the listing as every move is:
@@ -144,7 +153,10 @@ i=0; while [ $i -lt "$NM" ]; do i=$((i + 1)); F=$W/m/$i; na=$(grep -c '' "$F"); 
     answer) [ "$na" -ge 3 ] && printf '%s' "$s" | grep -Eq '^(#?[0-9]+:[0-9]+|Q[0-9]+)$' || { echo 'ViD next-move: usage — answer <#<n>:<k>|Q<n>> [<its answer>…] "<words>"' >&2; exit 2; } ;;
     decline) [ "$na" = 3 ] || [ "$na" = 4 ] || { echo 'ViD next-move: usage — decline <what> [<subject>] "<words>"' >&2; exit 2; } ;;
     amend|withdraw|reopen) [ "$na" = 3 ] && printf '%s' "$s" | grep -Eq '^#?[0-9]+$' || { echo "ViD next-move: usage — $k #<n> \"<words>\"" >&2; exit 2; } ;;
-    team-change) [ "$na" = 5 ] && printf '%s' "$s" | grep -Eq '^#?[0-9]+$' && case $(arg 4) in yes|no) true ;; *) false ;; esac || { echo 'ViD next-move: usage — team-change #<n> <id> yes|no "<words>"' >&2; exit 2; } ;;
+    # CALL-COST §7 (part 7): the kind, added or dropped, between the id and the answer, named for a change the last call did not raise
+    team-change) printf '%s' "$s" | grep -Eq '^#?[0-9]+$' && { { [ "$na" = 5 ] && case $(arg 4) in yes|no) true ;; *) false ;; esac; } ||
+        { [ "$na" = 6 ] && case $(arg 4) in added|dropped) true ;; *) false ;; esac && case $(arg 5) in yes|no) true ;; *) false ;; esac; }; } ||
+        { echo 'ViD next-move: usage — team-change #<n> <id> [added|dropped] yes|no "<words>"' >&2; exit 2; } ;;
     # GM-3 U6: planning-analysis's arguments are replan.sh scope's to judge; it is the last move named, since its analysis runs after them
     planning-analysis) [ "$i" = "$NM" ] || { echo 'ViD next-move: usage — planning-analysis is the last move named: its analysis runs after the call'"'"'s other moves' >&2; exit 2; } ;;
     implement-replan) [ "$na" = 2 ] || { [ "$na" = 4 ] && [ "$(arg 3)" = --review ]; } || { echo 'ViD next-move: usage — implement-replan "<words>" [--review <file>]' >&2; exit 2; }
@@ -156,10 +168,13 @@ i=0; while [ $i -lt "$NM" ]; do i=$((i + 1)); F=$W/m/$i; na=$(grep -c '' "$F"); 
 
 manual || ref 'the moves are GitHub manual'"'"'s (/vid next): this project is not in it'
 [ -f .vid/round/read ] || ref "no read of this call (.vid/round/read): the call's read comes first (vid-read)"
+# CALL-COST §5.1 (part 2): the read check's lines its read kept (github.sh rfsay), printed once by the call after it
+[ ! -s .vid/tw/read-said ] || { cat .vid/tw/read-said; rm -f .vid/tw/read-said; }
 # lines <file>: the call's lines, next.sh triggers from the records
 lines() { sh "$HERE/next.sh" triggers > "$1" 2> "$W/te" && return 0; sed 's/^/    /' "$W/te" >&2; return 1; }
 prog on 'Working out what changed'   # FB-3 D2
 lines "$W/L" || ref "the call's lines could not be made (next.sh triggers): no move is done"
+cp "$W/L" "$W/L0"   # CALL-COST §7 (part 7): this call's listing, as step 4 printed it (the same lines, no write between), for a move first shown here
 # FB-3 C5 (g): duep <lines>: the one question of an own proposal due and not made; nothing is made here, the move named makes it
 duep() { _c=$(awk -F'\t' '$1 == "context" && $2 == "proposal" && $3 == "due" { print $4; exit }' "$1"); [ -n "$_c" ] || return 0
   _s=$(took last own)   # BL-B1 R7: .vid/tw/took's newest own line (lib.sh took)
@@ -183,11 +198,25 @@ raised() { awk -F'\t' -v w="$1" -v k="$2" -v s="${3-}" 'BEGIN { x = (w == "move"
 chk() { _h=$(awk -F'\t' -v k="$1" -v s="$2" '$1 == "move" && $2 == k && $3 == s { print $4; exit }' "$W/L")
   _o=$(raised move "$1" "$2" | cut -f2 | head -n 1)
   [ -n "$_h" ] || { WHY="it is no move of the call's lines now"; return 1; }
-  [ -n "$_o" ] || { WHY='the listing the owner saw did not show it'; return 2; }
+  # CALL-COST §7 (part 7): a team change named with its kind is taken only as the read found it: the kind its line names
+  if [ "$1" = team-change ] && [ -n "$TK" ]; then _k=$(tckind "$2")
+    [ "$_k" = "$TK" ] || { WHY="the read found ${_k:-no added or dropped} ${2#* } on ${2%% *}, not $TK"; return 2; }; fi
+  if [ -z "$_o" ]; then WHY='the listing the owner saw did not show it'
+    # CALL-COST §7 (part 7): a team change named with its kind, as this call's listing showed it, taken here (FIRST); else shown again
+    if [ "$1" = team-change ] && [ -n "$TK" ]; then fsc "$2" "$_h" && { FIRST=1; return 0; }; fi; return 2; fi
   # FB-3 C5 (g): an implement-replan whose line is the due one only makes and shows, whatever the listing held (replan.sh apply's exit 4)
   [ "$1" != implement-replan ] || ! grep -q "^context${TAB}proposal${TAB}due${TAB}" "$W/L" || return 0
   if [ "$1" = implement-replan ] && [ -s .vid/next/listed-content ] && [ -f .vid/next/proposal/target ]; then lcj || return 2; return 0; fi
   [ "$(printf %.12s "$_h")" = "$_o" ] || { WHY='what it would do, or its warnings, changed since the listing'; return 2; }; return 0; }
+# CALL-COST §7 (part 7): tckind <#n id>, the kind (added or dropped) the call's team-change line for it names; fsc <#n id> <hash>, a
+# team change no earlier call raised, taken in this call when exactly as found: its hash the one this call's listing printed
+# ($W/L0), its line naming no ticket but #n, no `withdraw` warning on it; else 1, WHY saying which
+tckind() { awk -F'\t' -v s="$1" '$1 == "move" && $2 == "team-change" && $3 == s { x = $5; sub(/^takes in or declines: /, "", x); sub(/ .*/, "", x); print x; exit }' "$W/L"; }
+fsc() { _l=$(awk -F'\t' -v s="$1" '$1 == "move" && $2 == "team-change" && $3 == s { print $4; exit }' "$W/L0")
+  [ "$_l" = "$2" ] || { WHY="$WHY, and it changed since this call's listing showed it$( [ -n "$_l" ] && [ "$RAN" ] && echo ': an earlier move of this call changed what it would do, or its warnings' )"; return 1; }
+  _x=$(awk -F'\t' -v s="$1" '$1 == "move" && $2 == "team-change" && $3 == s { x = $5; while (match(x, /#[0-9]+/)) { t = substr(x, RSTART, RLENGTH); x = substr(x, RSTART + RLENGTH); if (t != n && !(t in o)) { o[t] = 1; l = l (l == "" ? "" : ", ") t } } print l; exit }' n="${1%% *}" "$W/L")
+  [ -z "$_x" ] || { WHY="$WHY, and its yes reaches another ticket ($_x)"; return 1; }
+  ! awk -F'\t' -v s="$1" '$1 == "warning" && $2 == "team-change" && $3 == s && $4 == "withdraw" { f = 1 } END { exit !f }' "$W/L" || { WHY="$WHY, and its yes withdraws ${1%% *}"; return 1; }; }
 # lcj: BL-B1 R5.3 (F-52): implement-replan's yes judged on the content the listing kept (.vid/next/listed-content): 0 the same
 # fingerprint, SAME the one line when the proposal was made again since; 2 another, WHY naming each item of the content that differs
 lcj() { sh "$HERE/replan.sh" content > "$W/cn" 2> /dev/null || : > "$W/cn"; _fl=$(head -n 1 .vid/next/listed-content | cut -f1); _pl=$(head -n 1 .vid/next/listed-content | cut -f2)
@@ -201,9 +230,11 @@ open_() { ! awk -F'\t' -v k="$1" '$2 == k { f = 1 } END { exit !f }' "$QD/answer
 mvlines() { awk -F'\t' -v k="$1" -v s="$2" '($1 == "move" || $1 == "warning") && $2 == k && $3 == s' "$W/L"; }
 # rread <why>: the call's read read again after a move posted, through the one read (GM-4 F3, next.sh read, round.sh read's), so the
 # next move and the page read GitHub as it holds the tickets now; a read that fails leaves the call's read as it was, said once
-rread() { sh "$HERE/next.sh" read > "$W/rr" 2>&1 || echo "    the call's read could not be read again after $1: it stays as it was before the move ($(grep -v '^[[:space:]]*$' "$W/rr" | tail -n 1))"; }
+# CALL-COST §5.3 (part 2): rread <why> <tickets>, the read scoped (github.sh round-read's rscope): the tickets named, `-` none, and any
+# the call's read holds no line of read afresh with the pull-request lists, every other line kept from the call's read
+rread() { VID_READ_TICKETS=${2:--} sh "$HERE/next.sh" read > "$W/rr" 2>&1 || echo "    the call's read could not be read again after $1: it stays as it was before the move ($(grep -v '^[[:space:]]*$' "$W/rr" | tail -n 1))"; }
 # radd <n>: after a publish, the new ticket's `ticket` line and its body as GitHub holds them, by the one read
-radd() { rread "#$1's publish"; }
+radd() { rread "#$1's publish" -; }
 # GM-4 K1 (J1): hand <kind> <n or step> <its options…>: the move through the one ticket path, github.sh tw-hand, the vid-tickets
 # skill's entry (its preparation, its checks, the post and the save its own), the owner's words given; its output kept, HRC its exit,
 # HL the log's line count before it
@@ -215,7 +246,7 @@ lastl() { grep -v '^[[:space:]]*$' "$W/so" | tail -n 1; }
 # rback <the log's line count before the move>: when the move amended, withdrew or reopened a ticket (its `amended`, `withdrawn` or `reopened` lines in the
 # log since), the call's read read again through the one read (rread), so the next move and the page read each issue as GitHub holds
 # it; a withdrawn one the read leaves out, as the log withdraws it
-rback() { awk -v n0="$1" 'NR > n0 && ($1 == "amended" || $1 == "withdrawn" || $1 == "reopened") { f = 1 } END { exit !f }' .vid/tw/log 2> /dev/null || return 0; rread 'the move'; }
+rback() { _rt=$(awk -v n0="$1" 'NR > n0 && ($1 == "amended" || $1 == "withdrawn" || $1 == "reopened") { print $2 }' .vid/tw/log 2> /dev/null | sort -un | paste -sd ' ' -); [ -n "$_rt" ] || return 0; rread 'the move' "$_rt"; }   # CALL-COST §5.3: those tickets scoped
 # GM-4 K1 (J1): amend, withdraw and reopen through tw-hand; done once the log holds the act, though a later part of it failed
 # BL-B1 R6 (F-54): mv_amends, the call's amend moves from this one on, in the owner's order, in one tw-hand amend call (one preparation),
 # each with its own words; each later one checked against the listing as its own move is, a refused check refusing it alone, and
@@ -237,8 +268,8 @@ mv_tick() { _l=$1; _d=$2; N=${MS#\#}; hand "$MK" "$N" --words "$(arg 3)"
   logged "$_l" "$N" || { no 'the ticket path' "$(lastl)"; return 0; }
   if [ "$HRC" = 0 ]; then echo "done $MK $MS: $_d in the owner's words"; else echo "done $MK $MS: $_d and recorded; then refused: $(lastl)"; fi
   grep '^left #[0-9]' "$W/so" || :; }   # FP-P1 F-39: what an amendment left in the body, as tw-hand says it
-mv_team() { N=${MS%% *}; N=${N#\#}; ID=$(arg 3); AN=$(arg 4); WD=$(arg 5); NA=$(grep -c '' .vid/next/team-answers 2> /dev/null || echo 0); PRC=0
-  sh "$HERE/team-change.sh" "$N" "$ID" "$AN" "$WD" > "$W/so" 2>&1 || PRC=$?
+mv_team() { N=${MS%% *}; N=${N#\#}; ID=$(arg 3); if [ "$na" = 6 ]; then AN=$(arg 5); WD=$(arg 6); else AN=$(arg 4); WD=$(arg 5); fi; NA=$(grep -c '' .vid/next/team-answers 2> /dev/null || echo 0); PRC=0
+  VID_FIRST_SHOWN=$FIRST sh "$HERE/team-change.sh" "$N" "$ID" "$AN" "$WD" > "$W/so" 2>&1 || PRC=$?   # CALL-COST §7: the record says so
   awk -F'\t' -v n0="$NA" -v n="$N" -v id="$ID" 'NR > n0 && $1 == n && $3 == id { f = 1 } END { exit !f }' .vid/next/team-answers 2> /dev/null || { no 'the team change' "$(grep -v '^[[:space:]]*$' "$W/so" | tail -n 1)"; return 0; }
   if [ "$PRC" = 0 ]; then echo "done team-change $MS: $AN, in the owner's words"; else echo "done team-change $MS: $AN recorded; then: $(grep -v '^[[:space:]]*$' "$W/so" | tail -n 1)"; fi
   [ ! -s "$W/so" ] || grep -v '^[[:space:]]*$' "$W/so" | sed 's/^/    /'; }
@@ -300,34 +331,41 @@ mv_done() { WD=$(arg 3); DK=${MS%% *}; DS=${MS#* }; [ "$DS" != "$MS" ] || DS=''
   [ -s "$W/dk" ] || { no 'the to-do' "\"$MS\" is no to-do on your list: the last call raised no such move or critical trigger, or it is answered already"; return 0; }
   while IFS= read -r _k; do step 'the to-do' sh "$HERE/queue.sh" answer "$_k" done "$WD" < /dev/null || return 0; done < "$W/dk"; echo "done done $MS: off the to-do list, in the owner's words"; }
 
-i=0; RAN=''; AMV=''; while [ $i -lt "$NM" ]; do i=$((i + 1)); F=$W/m/$i; na=$(grep -c '' "$F"); MK=$(arg 1); MS=$(arg 2)
+tmove() { case $MK in publish|amend|withdraw|reopen|team-change) return 0 ;; esac; return 1; }   # a ticket move (K19)
+i=0; RAN=''; AMV=''; while [ $i -lt "$NM" ]; do i=$((i + 1)); F=$W/m/$i; na=$(grep -c '' "$F"); MK=$(arg 1); MS=$(arg 2); TK=''; FIRST=''
   case " $AMV " in *" $i "*) continue ;; esac   # BL-B1 R6: an amend move already done in the call's one amendment
   [ -z "$RAN" ] || lines "$W/L" || { PST='a look at the chat: what changed could not be worked out again, so the moves after it were not done'; echo "not done $MK $MS: the call's lines could not be made again; the moves after it are not done"; exit 1; }
-  # the call's lock renewed before each move after the first, so a long call keeps it
-  [ "$i" = 1 ] || sh "$HERE/github.sh" lock-renew > "$W/lr" 2>&1 || { PST="a look at the chat: the call's lock could not be renewed, so the moves after it were not done"; sed 's/^/    /' "$W/lr"; echo "not done $MK $MS: the call's lock could not be renewed; the moves after it are not done"; exit 1; }
   case $MK in
     planning-analysis|implement-replan) MS=- ;;
     answer) case $MS in Q*) ;; *) MS="#${MS#\#}" ;; esac ;; amend|withdraw|reopen) MS="#${MS#\#}" ;; team-change) MS="#${MS#\#} $(arg 3)" ;;
   esac
   case $MK in
-    publish|amend|withdraw|reopen|team-change|planning-analysis|implement-replan|walk-stage|read-walk|write-summary) rc=0; SAME=''; chk "$MK" "$MS" || rc=$?
+    publish|amend|withdraw|reopen|team-change|planning-analysis|implement-replan|walk-stage|read-walk|write-summary) rc=0; SAME=''
+      [ "$MK" != team-change ] || [ "$na" != 6 ] || TK=$(arg 4); chk "$MK" "$MS" || rc=$?
       # GM-3 U6: an implement-replan the lines no longer list has no fresh proposal now: planning-analysis says why
       if [ "$rc" = 1 ] && [ "$MK" = implement-replan ]; then echo "again implement-replan -: no proposal is ready to apply now; planning-analysis says why; shown again, not done"; mvlines planning-analysis -; continue; fi
       if [ "$rc" = 1 ]; then echo "not done $MK $MS: $WHY"; continue; fi
       if [ "$rc" = 2 ]; then echo "again $MK $MS: $WHY; shown again, not done"; mvlines "$MK" "$MS"; continue; fi
       # planning-analysis: checked, and done by the vid-replan skill after the call's moves; nothing here records or saves
       if [ "$MK" = planning-analysis ]; then mv_analysis; continue; fi
-      [ -z "$SAME" ] || echo "$MK $MS: $SAME" ;;   # BL-B1 R5.3: the one line
+      [ -z "$SAME" ] || echo "$MK $MS: $SAME"   # BL-B1 R5.3: the one line
+      # CALL-COST §7 (part 7): a team change this call found, taken on the owner's words and said so, its move and warning lines its evidence
+      [ -z "$FIRST" ] || { echo "first shown in this call, taken on your words: $MK $MS"; mvlines "$MK" "$MS"; } ;;
     # a to-do that is a move of the call's lines is checked as its move is; a trigger's, and a decline, answer the queue's line,
     # whose key holds the evidence the owner saw (GM-4 F4)
     done) DK=${MS%% *}; DS=${MS#* }; [ "$DS" != "$MS" ] || DS=''
       if awk -F'\t' -v k="$DK" -v s="$DS" '$1 == "move" && $2 == k && $3 == s { f = 1 } END { exit !f }' "$W/L"; then rc=0; chk "$DK" "$DS" || rc=$?
         if [ "$rc" != 0 ]; then echo "again $MK $MS: $WHY; shown again, not done"; mvlines "$DK" "$DS"; continue; fi; fi ;;
   esac
+  # the call's lock renewed before each move that runs after another, so a long call keeps it; CALL-COST §8.1 (K19, part 7): and
+  # before a ticket move, the first too, its one renewal (its ticket path borrows it)
+  [ -z "$RAN" ] && ! tmove || sh "$HERE/github.sh" lock-renew > "$W/lr" 2>&1 || { PST="a look at the chat: the call's lock could not be renewed, so the moves after it were not done"; sed 's/^/    /' "$W/lr"; echo "not done $MK $MS: the call's lock could not be renewed; the moves after it are not done"; exit 1; }
   : > "$W/so"; RAN=1; NL0=$(grep -c '' .vid/tw/log 2> /dev/null || echo 0)
+  # CALL-COST §8.1 (K19, part 7): a ticket move's ticket path borrows the lock renewed above and leaves the records to the save below
+  if tmove; then VID_MOVE_LOCK=1; export VID_MOVE_LOCK; else unset VID_MOVE_LOCK; fi
   case $MK in publish) mv_publish ;; engines) mv_engines ;; own-work) mv_ownwork ;; answer) mv_answer ;; decline) mv_decline ;; done) mv_done ;; amend) mv_amends ;; withdraw) mv_tick withdrawn withdrawn ;; reopen) mv_tick reopened reopened ;; team-change) mv_team ;;
     implement-replan) mv_apply ;; walk-stage|read-walk|write-summary) mv_stage ;; esac
-  rback "$NL0"
+  unset VID_MOVE_LOCK; rback "$NL0"
   sh "$HERE/github.sh" state-save > "$W/sv" 2>&1 || { PST='a look at the chat: the records were not saved, so the moves after it were not done'; sed 's/^/    /' "$W/sv"; echo "not saved: the records after $MK $MS could not be saved ($(tail -n 1 "$W/sv")); the moves after it are not done"; exit 1; }
 done
 

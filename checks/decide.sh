@@ -228,6 +228,15 @@ conv_() { touch "$D/trend" "$D/stops"; NR0=$(grep -c . "$D/rulings" || true)
       close(TF); while ((getline l < TF) > 0) { split(l, x, "\t"); if (x[1] == N && x[3] == H) { if (!dn) print N, KP, H, k, a, nb, acc, Bd, NR0 > TR2; dn = 1 } else print l > TR2 }
       if (!dn) print N, KP, H, k, a, nb, acc, Bd, NR0 > TR2 }' "$T/ro" || exit 1
   cp "$T/ro2" "$T/ro" && cp "$T/co2" "$T/co" && put "$D/trend" < "$T/tr2" || exit 1; [ ! -s "$T/sn" ] || cat "$T/sn" >> "$D/stops"; }
+# call-cost part 8 (§8.2): ar_ <ask-reads' reads…>, the ask's reads in one github.sh process (ask-reads), into $VID_ASK_READS when the
+# caller names a folder (round.sh, one ask: its decide, --dry and --post read once), else this process's own; kept there under the reads
+# asked (key), so a later decide of the same ask reads nothing again. No read asked, no process. arget_ <body-<pr>|blocked>: one read's
+# output, or its words on stderr and exit 1 (a process that failed whole fails each)
+ar_() { AR=$T/ar; [ -z "${VID_ASK_READS:-}" ] || AR=$VID_ASK_READS; [ $# -gt 0 ] || return 0; _ak="$*"; [ "$(cat "$AR/key" 2>/dev/null)" != "$_ak" ] || return 0
+  rm -rf "$AR"; mkdir -p "$AR" || exit 1; if ! sh "$HERE/github.sh" ask-reads "$AR" "$@" > /dev/null 2> "$T/are"; then
+    while [ $# -gt 0 ]; do case $1 in body) put "$AR/fail-body-$2" < "$T/are"; shift 2 ;; blocked) put "$AR/fail-blocked" < "$T/are"; shift 3 ;; *) shift ;; esac; done; else cat "$T/are" >&2; fi
+  printf '%s\n' "$_ak" > "$AR/key"; }
+arget_() { if [ -f "$AR/fail-$1" ]; then cat "$AR/fail-$1" >&2; return 1; fi; cat "$AR/$1" 2>/dev/null; }
 cmd_decide() { N=''; P=''; HD=''; POST=''; AT=''; DRY=''; while [ $# -gt 0 ]; do case $1 in --post) POST=1; shift ;; --dry) DRY=1; shift ;; --ticket) N=$2; shift 2 ;; --pr) P=$2; shift 2 ;; --head) HD=$2; shift 2 ;; --at) AT=$2; shift 2 ;; *) die "unknown $1" ;; esac; done
   if [ -n "$AT" ]; then [ -n "$N" ] && [ -z "$P$HD" ] || die 'usage — sh checks/decide.sh decide --ticket <n> --at <commit> [--post]'; HD=$AT; P=step-$N; KP=step-$N
   else [ -n "$N" ] && [ -n "$P" ] && [ -n "$HD" ] && [ -z "$DRY" ] || die 'usage — sh checks/decide.sh decide --ticket <n> --pr <p> --head <commit> [--post] | --ticket <n> --at <commit> [--post]'; KP=pr-$P; fi
@@ -238,17 +247,22 @@ cmd_decide() { N=''; P=''; HD=''; POST=''; AT=''; DRY=''; while [ $# -gt 0 ]; do
   # FB-5 B1.4 (GitHub manual): PA, the step's own pull request whose ask stands at this head (round.sh's pr-asks): its description is read too, the
   # reply goes on it, and with the ticket closed in the read the label is read as GitHub auto reads one
   PA=''; [ -z "$AT" ] || ! manual || PA=$(awk -F'\t' -v n="$N" -v c="$HD" '$2 == n && $3 == c { p = $1 } END { if (p != "") print p }' "$D/pr-asks" 2>/dev/null || true)
-  DMS=''; : > "$T/dms"; if [ -z "$AT" ]; then sh "$HERE/github.sh" pr-body "$P" > "$T/body" || die 'the description could not be read'; [ "$(sh "$HERE/decisions.sh" section "$T/body" | head -n 1)" != missing ] || DMS=1
-    BL=$(sh "$HERE/github.sh" decide-blocked "$N" "$P") || die 'the labels could not be read'
+  # call-cost part 8 (§8.2): the ask's reads (the descriptions, the blocked label) in one github.sh process, ask-reads (ar_), each then
+  # taken in today's order with today's refusal (arget_)
+  DMS=''; : > "$T/dms"; if [ -z "$AT" ]; then ar_ body "$P" blocked "$N" "$P"; arget_ "body-$P" > "$T/body" || die 'the description could not be read'; [ "$(sh "$HERE/decisions.sh" section "$T/body" | head -n 1)" != missing ] || DMS=1
+    BL=$(arget_ blocked) || die 'the labels could not be read'
   else   # GM-4 E2: each unit merged under the ticket at or before the commit, its description read again now; the label on the ticket alone
     { [ -z "$PA" ] || printf '%s\t%s\t-\t%s\n' "$PA" "$N" "$HD"; [ ! -s "$D/unit-merges" ] || umap | awk -F'\t' -v p="$PA" '$1 != p'; } | while IFS=$TAB read -r up ut uh um; do [ "$ut" = "$N" ] && [ "$um" != - ] || continue
-      git --git-dir=.vid/code merge-base --is-ancestor "$um" "$HD" 2>/dev/null || continue
-      sh "$HERE/github.sh" pr-body "$up" > "$T/ub" || die "the description of pull request $up could not be read"
-      [ "$(sh "$HERE/decisions.sh" section "$T/ub" | head -n 1)" != missing ] || echo "no Decisions section — #$up" >> "$T/dms"; done
+      git --git-dir=.vid/code merge-base --is-ancestor "$um" "$HD" 2>/dev/null || continue; echo "$up"; done > "$T/ups"
+    # FB-6 A1.2: a closed ticket's line in the read (github.sh round-read) is no open issue's, so its own pull request's label holds it as before
+    ABL=''; [ -z "$PA" ] || [ ! -f .vid/round/read ] || { awk -F'\t' -v n="$N" '$1 == "issue" && $2 == n { f = 1 } END { exit !f }' .vid/round/read && ! gclosed "$N"; } || ABL=1
+    ar_ $(sed 's/^/body /' "$T/ups") ${ABL:+blocked "$N" "$PA"}
+    # a description that cannot be read is said and ends the units' reads, the decision going on, as when they were read in the pipe's own shell
+    while read -r up; do arget_ "body-$up" > "$T/ub" || { ( die "the description of pull request $up could not be read" ); break; }
+      [ "$(sh "$HERE/decisions.sh" section "$T/ub" | head -n 1)" != missing ] || echo "no Decisions section — #$up" >> "$T/dms"; done < "$T/ups"
     [ -f .vid/round/read ] || die "no read of this call (.vid/round/read): the ticket's labels come from it"
     BL=$(awk -F'\t' -v n="$N" -v px="$(skey labels-prefix)" "$BLKL"'$1 == "issue" && $2 == n && blkl($3, px) != "" { print "blocked"; exit }' .vid/round/read)
-    # FB-6 A1.2: a closed ticket's line in the read (github.sh round-read) is no open issue's, so its own pull request's label holds it as before
-    [ -z "$PA" ] || { awk -F'\t' -v n="$N" '$1 == "issue" && $2 == n { f = 1 } END { exit !f }' .vid/round/read && ! gclosed "$N"; } || BL=$(sh "$HERE/github.sh" decide-blocked "$N" "$PA") || die 'the labels could not be read'; fi
+    [ -z "$ABL" ] || BL=$(arget_ blocked) || die 'the labels could not be read'; fi
   # FB-3 A1 (GitHub manual): MAN; DMT, the ticket as published asks for no Decisions section, so a unit without one is told and holds nothing;
   # NONE, the review found no merged pull request of the ticket (review.sh prepare's none-step-<n>, at this commit); RQH, the review's requests hold this decision:
   # never posted yet, or posted at this commit and no ask since (round.sh accept drops posted- at an ask); rows/ a copy for --dry

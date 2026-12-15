@@ -46,8 +46,9 @@ for f in "$CHECKS"/*.sh; do case ${f##*/} in github.sh|round.sh) continue ;; esa
   grep -n 'round-read' "$f" | grep -v '^[0-9]*:[[:space:]]*#' | sed "s|^|${f##*/}:|"
   grep -nE '(put|>>?) *"?\.vid/round/read([^.a-z]|$)' "$f" | grep -v '^[0-9]*:[[:space:]]*#' | sed "s|^|${f##*/}:|"; done > "$T/out"
 [ ! -s "$T/out" ] || fail 'a script reads GitHub, or writes the one read, outside round.sh read (above)'
-# (the times left out: the fake gives an issue's updated time as the clock reads it, so two reads a second apart differ there alone)
-nt() { sed -E 's/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z/<t>/g' "$1"; }
+# (the times left out: the fake gives an issue's updated time as the clock reads it, so two reads a second apart differ there alone;
+# and an unread line's words, gh's own: CALL-COST §5.1, the first read is the read's check, its lines today's read's, the next batched)
+nt() { sed -E 's/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z/<t>/g' "$1" | awk -F'\t' -v OFS='\t' '$1 == "unread" { $4 = "-" } { print }'; }
 nt .vid/round/read > "$T/r1"; sh "$CHECKS/next.sh" read > "$T/out" 2>&1 || fail 'next.sh read failed in GitHub manual'
 nt .vid/round/read > "$T/r2"; cmp -s "$T/r1" "$T/r2" || { diff "$T/r1" "$T/r2" > "$T/out" || :; fail "next.sh read's read is not round.sh read's"; }
 # GitHub auto: the round read alone

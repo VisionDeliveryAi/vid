@@ -18,12 +18,15 @@ rd() { RC=0; sh "$RO" "$@" > "$T/out" 2>&1 || RC=$?; }
 sh "$GS" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=33'; sh "$GS" lock-take t > "$T/out" 2>&1 || fail 'no lock'
 tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; grep -q '^published 1$' "$T/out" || fail 'next'; rd step
-# the shims: with HANG set, gh hangs in a list while $T/hang is there; with RACE set, the first look at GitHub's lock is followed by $T/race's command
+# the shims: with HANG set, gh hangs in a list while $T/hang is there; while $T/race is there, the first look at GitHub's lock, or
+# the first push to it with a lease (a renewal's one call, call-cost part 4, which looks at the lock only when that push is refused),
+# is preceded or followed by $T/race's command: the race falls between what the renewal knows of the lock and its push
 mkdir -p "$T/shim"; RG=$(command -v git); RH=$(command -v gh)
 printf '#!/bin/sh\ncase "$1 $2" in "pr list") while [ -n "${HANG:-}" ] && [ -f "%s/hang" ]; do : > "%s/hung"; sleep 1; done ;; esac\nexec "%s" "$@"\n' "$T" "$T" "$RH" > "$T/shim/gh"
 cat > "$T/shim/git" <<G
 #!/bin/sh
-case "\$*" in "ls-remote "*refs/heads/vid-state/lock) if [ -f "$T/race" ]; then o=\$("$RG" "\$@"); rc=\$?; mv "$T/race" "$T/raced"; sh "$T/raced" > "$T/raced.out" 2>&1; printf '%s\n' "\$o"; exit \$rc; fi ;; esac
+case "\$*" in "ls-remote "*refs/heads/vid-state/lock) if [ -f "$T/race" ]; then o=\$("$RG" "\$@"); rc=\$?; mv "$T/race" "$T/raced"; sh "$T/raced" > "$T/raced.out" 2>&1; printf '%s\n' "\$o"; exit \$rc; fi ;;
+  *" push "*--force-with-lease=*:refs/heads/vid-state/lock) if [ -f "$T/race" ]; then mv "$T/race" "$T/raced"; sh "$T/raced" > "$T/raced.out" 2>&1; fi ;; esac
 exec "$RG" "\$@"
 G
 chmod +x "$T/shim/gh" "$T/shim/git"

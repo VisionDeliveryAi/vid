@@ -227,6 +227,7 @@ eco-define-reconcile.sh
 eco-develop-wait.sh
 eco-due.sh
 eco-forms.sh
+eco-hub-once.sh
 eco-impact-post.sh
 eco-impact-unjudged.sh
 eco-impact.sh
@@ -428,6 +429,7 @@ manual-merges.sh
 manual-move-changed.sh
 manual-moves-unheld.sh
 manual-okay-later-work.sh
+manual-own-reads.sh
 manual-own-work-applied.sh
 manual-own-work.sh
 manual-pending-read.sh
@@ -495,11 +497,10 @@ next-changes.sh
 next-copies-cut.sh
 next-count.sh
 next-dropped-reworded.sh
-next-keep-calls.sh
-next-keep-full.sh
-next-keep-inputs.sh
-next-keep-write.sh
-next-once.sh
+next-named-move.sh
+next-parts-inputs.sh
+next-parts-once.sh
+next-parts-write.sh
 next-phase1-call.sh
 next-read.sh
 next-same-blanked.sh
@@ -674,6 +675,7 @@ review-rounds-pointers.sh
 reviewers-asked-once.sh
 role-required.sh
 role-test-author.sh
+round-ask-reads.sh
 round-due-one-path.sh
 round-large-quick.sh
 round-read-pages.sh
@@ -723,6 +725,8 @@ slack-every-call-text.sh
 slice-tripwires.sh
 slot-memory.sh
 sort-prove-real.sh
+spec-model-court.sh
+spec-model-keep.sh
 spec-publish-ask-folder.sh
 spec-publish-hand-route.sh
 spec-publish-one.sh
@@ -768,6 +772,7 @@ summary-tripwires.sh
 surface-identifiers.sh
 surface-instrument.sh
 team-change-hand.sh
+team-change-one-pass.sh
 teardown-failed.sh
 teardown-paths.sh
 test-edit-data.sh
@@ -789,6 +794,7 @@ testenv-pick.sh
 testenv-prove.sh
 testenv-request.sh
 ticket-form-setup.sh
+ticket-outside-batch.sh
 tickets-verb-move.sh
 tickets-verb.sh
 timeline-saved.sh
@@ -1576,3 +1582,19 @@ slack-skill-text.sh
 devagent-live-notes.sh
 design-hooks.sh
 state-save-design.sh
+call-cost-budget-gm.sh
+call-cost-budget-ga.sh
+call-cost-fidelity.sh
+call-cost-loops.sh
+call-cost-parts-court.sh
+call-cost-round-court.sh
+call-cost-round-folder.sh
+refresh-one-pass.sh
+refresh-own-cases.sh
+read-batch-check.sh
+read-batch-equal.sh
+read-scoped.sh
+call-folder.sh
+close-merge-order.sh
+close-round-once.sh
+round-wait-probe.sh

@@ -4,8 +4,10 @@
 # S04 into S06), the fake gh: 50 of the new steps' tickets merged, their rows accepted or owed, every seventh failing, and a landed file
 # of 2,300 lines over them. `close.sh owed` and `close.sh why` each finish within a generous bound (lopen and sdue read the records in
 # one pass, not a process start a row), and why counts stage 1's failing rows. `round.sh next` refuses each of the 106 steps not started
-# once, `not ready — ` and plan.sh ready's lines for it, reading every step's readiness in one `plan.sh ready --states` call and none by
-# itself, within a bound; a next again refuses none anew. Env: CHECKS.
+# once, reading every step's readiness in one `plan.sh ready --states` call and none by itself, within a bound: CALL-COST §8.2 (part 8)
+# in one line naming the count and the steps (`refused start, not ready: 106 steps — …`), each step's reasons plan.sh ready's lines in
+# its round-refused event as before; its second tw-sync not run when nothing was published or withdrawn (one tw-sync); a next again refuses
+# none anew. A round step works the open tickets out once (open_'s one awk, its OMP= variable), whatever the number of its callers. Env: CHECKS.
 # selftest-reads: its fixture alone — copies checks/ into its scratch folder
 set -eu
 HOME=$(mktemp -d); export HOME; unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
@@ -48,12 +50,22 @@ tm why; F=$(awk 'NR % 7 == 0' "$T/lr" | wc -l | tr -d ' '); ok "^1: no candidate
 sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=29'; sh "$GS" lock-take t > "$T/out" 2>&1 || fail 'no lock'
 CK=$T/ck; mkdir "$CK"; for f in "$CHECKS"/*; do [ "${f##*/}" = selftest ] || cp -R "$f" "$CK/"; done; mv "$CK/plan.sh" "$CK/plan-real.sh"
 printf '#!/bin/sh\n# Purpose: plan.sh, its calls logged\necho "$*" >> "%s"\nexec sh "$(dirname "$0")/plan-real.sh" "$@"\n' "$T/log" > "$CK/plan.sh"
-nx() { : > "$T/log"; s0=$(date +%s); RC=0; sh "$CK/round.sh" next > "$T/out" 2>&1 || RC=$?; e=$(( $(date +%s) - s0 )); [ "$RC" = 0 ] || fail "next exited $RC"; [ "$e" -le "$B" ] || fail "next took $e s, over $B s"; }
+mv "$CK/github.sh" "$CK/github-real.sh"; printf '#!/bin/sh\n# Purpose: github.sh, its calls logged\necho "$*" >> "%s"\nexec sh "$(dirname "$0")/github-real.sh" "$@"\n' "$T/glog" > "$CK/github.sh"
+nx() { : > "$T/log"; : > "$T/glog"; s0=$(date +%s); RC=0; sh "$CK/round.sh" next > "$T/out" 2>&1 || RC=$?; e=$(( $(date +%s) - s0 )); [ "$RC" = 0 ] || fail "next exited $RC"; [ "$e" -le "$B" ] || fail "next took $e s, over $B s"; }
 nx; no '^published'
-N=$(grep -c '^refused start S[0-9]*: not ready — unread ' "$T/out" || true); [ "$N" = 106 ] || fail "next refused $N steps not ready, not 106"
+N=$(grep -c '^refused start, not ready: ' "$T/out" || true); [ "$N" = 1 ] || fail "next said the steps not ready in $N lines, not one"
+N=$(sed -n 's/^refused start, not ready: \([0-9]*\) steps — \(.*\); each one.s reasons: sh checks\/plan.sh ready <step>$/\1 \2/p' "$T/out"); set -- $N
+[ "${1:-}" = 106 ] && [ $# = 107 ] || fail "the line does not name 106 steps: $(grep '^refused start' "$T/out" | cut -c1-200)"
+! grep -q '^refused start S' "$T/out" || fail 'a step not ready was said in a line of its own'
+[ "$(awk '$1 == "tw-sync"' "$T/glog" | wc -l | tr -d ' ')" = 1 ] || fail "next synced $(awk '$1 == "tw-sync"' "$T/glog" | wc -l | tr -d ' ') times with nothing published or withdrawn, not once"
 [ "$(awk '$1 == "ready" && $2 == "--states"' "$T/log" | wc -l | tr -d ' ')" = 1 ] || fail "not one plan.sh ready --states call: $(awk '$1 == "ready"' "$T/log" | head -n 3 | paste -sd ';' -)"
 ! awk '$1 == "ready" && $2 ~ /^S[0-9]/' "$T/log" | grep -q . || fail "plan.sh ready read a step by itself: $(awk '$1 == "ready" && $2 ~ /^S[0-9]/' "$T/log" | head -n 3 | paste -sd ';' -)"
-for s in S01 S06 S150 S199; do w=$(sh "$CHECKS/plan.sh" ready "$s" 2>&1 | paste -sd ';' - | sed 's/;/; /g' | cut -c1-200) || true
-  grep -qxF "refused start $s: not ready — $w" "$T/out" || fail "the refusal of $s is not plan.sh ready $s's lines"; done
+for s in S01 S06 S150 S199; do printf '%s\n' "$N" | tr ' ' '\n' | grep -qx "$s" || fail "the line does not name $s"
+  w=$(sh "$CHECKS/plan.sh" ready "$s" 2>&1 | paste -sd ';' - | sed 's/;/; /g' | cut -c1-200 | tr ' \t' '--') || true
+  grep -qF -- "round-refused what=start-$s why=not-ready-—-$w" .vid/metrics-events || fail "the refusal of $s is not kept with plan.sh ready $s's lines"; done
 nx; no '^published'; no '^refused start'
+# a round step: the open tickets worked out once (open_'s awk, its OMP= variable), though five places ask for them
+mkdir "$T/shim"; printf '#!/bin/sh\n# Purpose: awk, its open-ticket runs logged\ncase "$*" in *"OMP=.vid/decide/merged-prs"*) echo open >> "%s" ;; esac\nexec %s "$@"\n' "$T/olog" "$(command -v awk)" > "$T/shim/awk"; chmod +x "$T/shim/awk"
+: > "$T/olog"; s0=$(date +%s); RC=0; PATH="$T/shim:$PATH" sh "$CK/round.sh" step > "$T/out" 2>&1 || RC=$?; e=$(( $(date +%s) - s0 )); [ "$RC" = 0 ] || fail "step exited $RC"; [ "$e" -le "$B" ] || fail "step took $e s, over $B s"
+[ "$(grep -c . "$T/olog" || true)" = 1 ] || fail "a step worked the open tickets out $(grep -c . "$T/olog" || true) times, not once"
 exit 0

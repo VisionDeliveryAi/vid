@@ -17,10 +17,13 @@
 # `no-step`, with the words. Then plan.sh change rows, trigger owner-answer, evidence ticket:<n>, the words its why (refused: the
 # block and the to-place list restored, nothing recorded). The answer is recorded at once; then each ticket the change reaches
 # (ticket n, and the open tickets of the step the test left), in the order writer.sh due gives, is withdrawn or amended through K1's
-# one path (GM-4 F5: github.sh tw-hand withdraw|amend <m> --words --cause, with the lock, the saved records and the save), on the same
-# words, its cause the change taken in.
+# one path (GM-4 F5), on the same words, its cause the change taken in: CALL-COST K17 (part 7), all of them in one pass,
+# `github.sh tw-hand amend <m> --words --cause … --withdraw <k> --words --cause …`, one lock, export, sync, scoped read and handovers,
+# and one save (none of its own inside a /vid next move, whose save follows it).
 # no: one comment on ticket n (github.sh tw-team-no), saying the test stays as the ticket had it; then the answer recorded.
-# The record, .vid/next/team-answers (GM-2 §5): `<n>\t<added|dropped>\t<id>\t<evidence hash>\t<yes|no>\t<at>\t<words>`, appended;
+# The record, .vid/next/team-answers (GM-2 §5): `<n>\t<added|dropped>\t<id>\t<evidence hash>\t<yes|no>\t<at>\t<words>`, appended,
+# CALL-COST §7 (part 7): with `\tfirst shown in this call, taken on your words` after the words when next-move.sh took it in the call
+# that first showed it (VID_FIRST_SHOWN);
 # next.sh changes reads it and offers the change again only once its evidence changes.
 # Exit 0 done; 1 refused (named), or a ticket left owed after the plan change was recorded (said so); 2 usage.
 # serves: tickets
@@ -47,7 +50,7 @@ sh "$HERE/next.sh" changes > "$T/ch" 2> "$T/che" || { sed 's/^/    /' "$T/che" >
 C=$(awk -F'\t' -v n="$N" -v id="$ID" '($1 == "added" || $1 == "dropped") && $2 == n && $3 == id { print; exit }' "$T/ch")
 [ -n "$C" ] || ref "next.sh changes lists no change of $ID on #$N: answered with its evidence unchanged, or no change"
 KD=$(printf '%s' "$C" | cut -f1); ST=$(printf '%s' "$C" | cut -f4); EV=$(printf '%s' "$C" | cut -f5)
-record() { mkdir -p .vid/next; printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$N" "$KD" "$ID" "$EV" "$AN" "$(now)" "$WQ" >> .vid/next/team-answers; }
+record() { mkdir -p .vid/next; printf '%s\t%s\t%s\t%s\t%s\t%s\t%s%s\n' "$N" "$KD" "$ID" "$EV" "$AN" "$(now)" "$WQ" "${VID_FIRST_SHOWN:+	first shown in this call, taken on your words}" >> .vid/next/team-answers; }
 if [ "$AN" = no ]; then
   sh "$HERE/github.sh" tw-team-no "$N" "$ID" "$KD" > "$T/no" 2>&1 || { sed 's/^/    /' "$T/no" >&2; ref "the comment on #$N could not be posted — nothing recorded"; }
   record; echo "ViD team-change: no — $KD $ID on #$N: the test stays as the ticket had it; one comment posted, the answer recorded"; exit 0; fi
@@ -118,10 +121,12 @@ echo "ViD team-change: yes — $KD $ID on #$N: the plan change recorded$([ ! -s 
 owed() { echo "ViD team-change: the plan change and the answer are recorded; $1 — it stays owed, a move at the next call" >&2; exit 1; }
 sh "$HERE/writer.sh" due > "$T/due" 2>&1 || { sed 's/^/    /' "$T/due" >&2; owed 'writer.sh due failed, so no ticket was changed'; }
 if [ "$KD" = added ]; then CN="the team's addition of $ID to this ticket, taken in"; else CN="the team's removal of $ID from this ticket, taken in"; fi
+# CALL-COST K17 (part 7): the reached tickets, withdrawals and amendments mixed, in writer.sh due's order, in one tw-hand pass
+set --; TL=''
 while read -r k m _r; do grep -qx "$m" "$T/reach" || continue; if [ "$m" = "$N" ]; then c=$CN; else c="$ID moves to step $TS, ticket #$N, where the team added it"; fi
-  case $k in
-    withdraw) sh "$HERE/github.sh" tw-hand withdraw "$m" --words "$WQ" --cause "$c" > "$T/o" 2>&1 || { sed 's/^/    /' "$T/o" >&2; owed "the withdrawal of #$m failed"; } ;;
-    amend) sh "$HERE/github.sh" tw-hand amend "$m" --words "$WQ" --cause "$c" > "$T/o" 2>&1 || { sed 's/^/    /' "$T/o" >&2; owed "the amendment of #$m failed"; } ;;
-    *) continue ;; esac
-  sed 's/^/    /' "$T/o"; done < "$T/due"
+  case $k in withdraw) set -- "$@" --withdraw "$m" ;; amend) set -- "$@" "$m" ;; *) continue ;; esac
+  set -- "$@" --words "$WQ" --cause "$c"; TL="$TL #$m"; done < "$T/due"
+[ $# -gt 0 ] || exit 0
+sh "$HERE/github.sh" tw-hand amend "$@" > "$T/o" 2>&1 || { sed 's/^/    /' "$T/o" >&2; owed "the ticket writing of$TL failed"; }
+sed 's/^/    /' "$T/o"
 exit 0

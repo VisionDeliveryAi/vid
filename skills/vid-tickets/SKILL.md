@@ -78,9 +78,9 @@ writer.sh's, not TW's choice. The rows are the inventory's lines, less what V2 l
 ## Readiness (FP-P3 R7)
 
 In GitHub auto a step not started goes out only once `sh checks/plan.sh ready <step>` prints `ready <step>`: the round holds it
-(`refused start <step>: not ready — …`, one line, tried again once a read or a settlement is recorded) and asks for it ahead, while
-the step still waits for its turn (`ready-due <step>` from `round.sh step`). A step already started owes no read: its follow-up,
-fix and reached tickets go out as before. The owner's own `/vid:vid-tickets publish` is the owner's word and passes. GitHub manual has no hold (GM M12: its holds are warnings the owner reads). On `ready-due <step>` or that refusal, run `sh checks/plan.sh ready <step>` and do what each line it prints asks:
+(`refused start, not ready: <k> step(s) — <step> …; …`, one line naming every step so refused, each tried again once a read or a
+settlement is recorded; its reasons are what `plan.sh ready <step>` prints) and asks for it ahead, while the step still waits for its turn (`ready-due <step>` from `round.sh step`). A step already started owes no read: its follow-up,
+fix and reached tickets go out as before. The owner's own `/vid:vid-tickets publish` is the owner's word and passes. GitHub manual has no hold (GM M12: its holds are warnings the owner reads). On `ready-due <step>` or that refusal, for each step it names run `sh checks/plan.sh ready <step>` and do what each line it prints asks:
 
 1. **`unread …`** (no read, a row added or changed, the step's line changed, or the spec the rows rest on changed, a landing among
    it): the read. Spawn a fresh agent with the Agent tool, general-purpose, in the foreground, by `passes/readiness.md`: its prompt

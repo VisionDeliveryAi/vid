@@ -172,9 +172,9 @@
 # Exit: scope, hash, content, ready 0; check 0 clean (warnings printed or not), 1 a breach; analyse, own and page 0 written, 1 refused (named);
 # apply 0 applied and every post out, 3 applied with a post left owed, 1 refused (named, nothing recorded), 4 the proposal stale
 # (analyse again); 2 usage, or a read that failed (named).
-# BL2-2 (R1): ready is a read entry (lib.sh keepstart): the parts beneath it, the planner's rows tables and next.sh's pending, changes
-# and differ, are kept and reused (lib.sh keep); it keeps no part of its own. apply is a write path: it keeps and reuses nothing, nor
-# does any read beneath it (VIDK_OFF)
+# Call-cost part 6 (§4.3): ready is a read entry (lib.sh dstart) and a part of the call (lib.sh dpart, its lines whole): the parts
+# beneath it, the planner's tables and next.sh's pending, changes, differ and lines, are the call's, worked out once between two
+# writes. apply is a write path: it passes no state on, so each part asked beneath it works the state out after the writes before it
 # Usage: sh checks/replan.sh scope [<args>] | check <block> [without #<n> <id>]… | analyse [--candidate <dir>] [<args>] | hash | content | apply --words "<words>" [--review <file>] | ready | own | page
 # serves: tickets
 set -eu
@@ -627,7 +627,7 @@ rpw_() { _d=$1; pwprep_ "$_d" || return 1
   # what a test comes from: impact from the applied commit to HEAD (a reached line names the items), the items' titles at HEAD
   git show HEAD:PRD.md > "$T/pw.prd" 2>/dev/null || : > "$T/pw.prd"; git show HEAD:INVENTORY.md > "$T/pw.inv" 2>/dev/null || : > "$T/pw.inv"
   sh "$HERE/inventory.sh" impact --base "$A" --prd "$T/pw.prd" --inventory "$T/pw.inv" --detail --tickets > "$T/pw.imp" 2> "$T/e" || return 1
-  { sh "$HERE/prd.sh" --effective "$T/pw.prd" 2>/dev/null | awk -F'|' '{ k = $1; gsub(/[ \t]/, "", k); sub(/AMENDED$/, "", k); t = $4; gsub(/^[ \t]+|[ \t]+$/, "", t); if (k != "" && t != "") print k "\t" t }'
+  { model prd "$T/pw.prd" 2>/dev/null | awk -F'|' '{ k = $1; gsub(/[ \t]/, "", k); sub(/AMENDED$/, "", k); t = $4; gsub(/^[ \t]+|[ \t]+$/, "", t); if (k != "" && t != "") print k "\t" t }'
     git show HEAD:DECISIONS.md 2>/dev/null | sed -n 's/^- \*\*\(D-[0-9]*\)\*\* *\([^|]*\).*/\1	\2/p' | sed 's/[[:space:]]*$//'; } > "$T/pw.tt"
   # a follow-up's tests: reworded or to re-check as due sorts them, by impact from the own commit of the closed ticket that last held each
   : > "$T/pw.fk"; if [ -s "$_d/followup" ]; then
@@ -997,10 +997,12 @@ case $sub in
   content) [ $# -eq 0 ] || usage; manual || ref 'the re-plan runs in GitHub manual alone'; [ -f .vid/next/proposal/target ] || ref 'no proposal is kept (.vid/next/proposal)'
     content_ .vid/next/proposal; exit 0 ;;
   analyse) ;;
-  apply) VIDK_OFF=1; export VIDK_OFF; parseargs; apply_ "$@" ;;   # BL2-2 R1: a write path, which keeps and reuses nothing, nor any read beneath it
+  apply) unset VIDD_STATE VIDD_TOP; parseargs; apply_ "$@" ;;   # call-cost part 6: a write path, which passes no state on
   # FB-4 A3: with implement-replan listed, what its posts need and lack
-  ready) [ $# -eq 0 ] || usage; keepstart; parseargs; ready_ > "$T/rdo"; cat "$T/rdo"
-    if grep -q "^apply${TAB}\(analysis\|own\)$TAB" "$T/rdo" && ! grep -q "^own${TAB}refused" "$T/rdo"; then needs_ apply | awk -F'\t' '$3 == "missing" && $2 ~ /^(engines|settings)$/'; early_; fi; exit 0 ;;
+  ready) [ $# -eq 0 ] || usage; dstart
+    rdall_() { parseargs; ready_ > "$T/rdo"; cat "$T/rdo"
+      if grep -q "^apply${TAB}\(analysis\|own\)$TAB" "$T/rdo" && ! grep -q "^own${TAB}refused" "$T/rdo"; then needs_ apply | awk -F'\t' '$3 == "missing" && $2 ~ /^(engines|settings)$/'; early_; fi; }
+    dpart ready '' '' rdall_; exit $? ;;
   own) [ $# -eq 0 ] || usage; parseargs; reads_; scope_; adds_; [ ! -s "$T/adds" ] || { sed 's/^/    /' "$T/adds" >&2; ref 'something pending adds a test (above): the apply needs the analysis'; }
     [ -s "$T/pend" ] || ref 'nothing is pending'; own_; echo "ViD replan: the apply's own proposal is in .vid/next/proposal/ — the plan block $(cat .vid/next/proposal/block-hash); nothing recorded or posted"; exit 0 ;;
   page) [ $# -eq 0 ] || usage; reads_; P=.vid/next/proposal; [ -f "$P/block" ] || ref 'no proposal: .vid/next/proposal/ holds none (the analysis makes it)'

@@ -24,8 +24,7 @@ sh "$GS" tw-post --words 'Yes, publish S02' "$FM_F" > "$T/out" 2>&1 || fail 'S02
 N2=$(sed -n 's/^ViD github: [a-z]* ticket #\([0-9]*\).*/\1/p' "$T/out"); pr_calls > "$T/calls"
 cat > "$T/today" <<'EOF'
 gh auth status
-gh repo view owner/vid-state --json isPrivate --jq .isPrivate
-gh repo view owner/vid-state --json url --jq .url
+gh repo view owner/vid-state --json isPrivate,url --jq "\(.isPrivate)\t\(.url)"
 gh repo view owner/code-spec --json url --jq .url
 gh label create ticket -R owner/code --force --description ViD: a ticket
 gh label create blocked -R owner/code --force --description ViD: a question stops this

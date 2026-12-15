@@ -66,9 +66,9 @@ rd sh "$C2/queue.sh" status; refused 'queue.sh status' "ViD queue: $PLR"
 rm -f "$T/plfail"
 # the stage's requirements unreadable: never "every requirement graded"; planner.sh's own scope read
 sh "$C2/planner.sh" rows > "$T/plc" && mv "$T/plc" "$T/plcache"   # the rows as they read now, so the stage's requirements alone are unreadable
-echo '* scope --upto 2 --reqs' > "$T/stfail"; rd sh "$C2/close.sh" conds 2; refused "close.sh's stage conditions, the requirements unreadable" "ViD close: $SCR 2 --reqs): ViD stages:"
+echo '* table' > "$T/stfail"; rd env VIDM_OFF=1 sh "$C2/close.sh" conds 2; refused "close.sh's stage conditions, the requirements unreadable" "ViD close: $SCR 2"   # call-cost part 5: one stage table (stages.sh table) for every scope, read fresh (VIDM_OFF: a kept one is read without it)
 ! grep -q '^3 ' "$T/out" || fail 'the stage conditions read the requirements as graded'
-rm -f "$T/plcache"; echo '* scope --upto*' > "$T/stfail"; rd sh "$C2/planner.sh" rows; refused 'planner.sh rows, its scope unreadable' "$SCR 0 --reqs): ViD stages:"   # the copy's planner, planner.real.sh, names itself so
+rm -f "$T/plcache"; echo '* table' > "$T/stfail"; rd env VIDM_OFF=1 sh "$C2/planner.sh" rows; refused 'planner.sh rows, its scope unreadable' "$SCR 0 --reqs): ViD stages:"   # the copy's planner, planner.real.sh, names itself so
 # a re-cut whose draft cut cannot be read: refused, naming the read, no candidate withdrawn
 { cat PRD.md; printf '\n### 2026-11-15 (the self-test)\n\n```vid-prd-answers\nA-311 | human | 2026-11-15 | Q: how should the product be delivered — in which stages? | A: the synonyms wait for a stage 3 | settles: contract\n```\n'; } > "$T/p" && cp "$T/p" PRD.md
 awk '{ print } /^STAGE-2 \| Synonym-aware search/ { print "STAGE-3 | Synonyms, later | features: -"; print "split: REQ-003 -> STAGE-3" }' STAGES.md > "$T/s" && cp "$T/s" STAGES.md
@@ -101,7 +101,9 @@ for f in "$CHECKS"/*.sh; do case ${f##*/} in test.sh) continue ;; esac   # test.
       if (!raw && !lib) continue
       if (s ~ /[|][|] *(true|:)/ || s ~ /(rows|scope)[^|]*[^|][|][^|]/ || (raw && s !~ /(rows|scope)[^|&]*([|][|]|&&)/) || (s ~ /lread / && s !~ /[|][|]/)) print F ":" FNR ":" s } }' "$f"; done > "$T/sw"
 [ ! -s "$T/sw" ] || { cp "$T/sw" "$T/out"; fail "$(grep -c . "$T/sw") reads swallow a failure"; }
-for x in 'close-candidate 4' 'end 1' 'grade 1' 'land 2' 'planner 1' 'queue 1' 'walk 2'; do n=$(grep -cE '(lread|mustread) [^ ]+ (planner rows|stages scope)' "$CHECKS/${x% *}.sh" || true)
+# call-cost part 5: lib.sh's lstab and mustab read the stage table in the stage scope's place, refused in its words (close-candidate's
+# two scope reads are one table now)
+for x in 'close-candidate 2' 'end 1' 'grade 1' 'land 2' 'planner 1' 'queue 1' 'walk 2'; do n=$(grep -cE '(lread|mustread) [^ ]+ (planner rows|stages scope)|(lstab|mustab) "' "$CHECKS/${x% *}.sh" || true)
   [ "$n" = "${x#* }" ] || fail "${x% *}.sh reads the plan's rows or the scope $n times through lib.sh's reader, not ${x#* }"; done
 [ "$(grep -c 'cannot be read (checks/' "$CHECKS/plan.sh")" -ge 3 ] && [ "$(grep -c 'scope93 [a-z-]* ' "$CHECKS/metrics.sh")" -ge 3 ] || fail 'plan.sh or metrics.sh lost an inline check'
 exit 0

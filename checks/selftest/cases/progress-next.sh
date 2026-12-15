@@ -2,7 +2,7 @@
 # Purpose: selftest case — the progress of a /vid next call and of a direct one (FB-3 D2). On GitHub manual's toy (fixtures/manual.sh),
 # its checks/ a copy whose face.sh records its arguments: connect.sh start, once it holds the lock, names the call's parts, the first
 # running, ViD's own work among them only when it is on, and says what it does as it goes; round.sh step is ViD's own work; the one
-# read is Reading GitHub, `ticket <i> of <n>` each, and, read, Working out what changed; results-fetch and the closes' report reads say
+# read is Reading GitHub, `reading <n> tickets` and `<n> tickets read` (CALL-COST K6: not one a ticket), and, read, Working out what changed; results-fetch and the closes' report reads say
 # so, and so does the sort of the list (FB-5 A1); connect.sh end is Saving the records and leaves no parts, but keeps a stop. GitHub auto names the same. A start refused before
 # the lock writes nothing under .vid/face; one that ends after it leaves the part stopped, with what it needs. In /vid mode's own call
 # the connect names and clears no parts, and says its words alone. A read with no parts named writes nothing under .vid/face; a
@@ -40,7 +40,7 @@ on Connecting and checking the project' ] || fail 'the start did not name the pa
 has "now checking the project's rules" 'the start does not say what it does'; has 'now checking GitHub access' 'the start does not say what it does'
 [ "$(run_)" = 'Connecting and checking the project' ] || fail "after the start the running part is $(run_)"
 : > "$T/calls"; sh checks/round.sh read > "$T/out" 2>&1 || fail 'the read failed'
-calls; printf '%s\n' 'on Reading GitHub' 'now ticket 1 of 2' 'now ticket 2 of 2' 'on Working out what changed' > "$T/x"; cmp -s "$T/x" "$T/w" || fail 'the read does not say its part, each ticket and the next part, in order'
+calls; printf '%s\n' 'on Reading GitHub' 'now reading 2 tickets' 'now 2 tickets read' 'on Working out what changed' > "$T/x"; cmp -s "$T/x" "$T/w" || fail 'the read does not say its part, its tickets at their start and end (CALL-COST K6) and the next part, in order'
 [ "$(run_)" = 'Working out what changed' ] || fail "after the read the running part is $(run_)"
 : > "$T/calls"; sh checks/next-move.sh call > "$T/out" 2>&1 || fail 'the call'"'"'s show failed'
 calls; printf '%s\n' 'on Working out what changed' 'on Your list' > "$T/x"; cmp -s "$T/x" "$T/w" || fail 'the call does not say its last two parts, in order'
@@ -64,7 +64,10 @@ mv_; [ "$RC" = 1 ] && grep -q 'could not be kept' "$T/out" || fail "with the lis
 lst 'a look at the chat: your list could not be kept'; st | grep -qF '{"name":"Your list","state":"stopped"}' || fail "the part the list failed at is not stopped: $(st)"
 C end; [ "$RC" = 0 ] || fail 'the end failed'; st | grep -q '"stop":"a look at the chat: your list' || fail 'the end dropped the stop of a call whose list was not kept'
 rm checks/queue-real.sh; mv "$T/qreal.sh" checks/queue.sh
-C start; sh checks/round.sh read > /dev/null 2>&1; mkdir "$T/nosave"; printf '#!/bin/sh\ncase "$*" in *vid-state*) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v gh)" > "$T/nosave/gh"; chmod +x "$T/nosave/gh"
+# the records not to be saved: gh refuses the state repository, and git its records' push (in a call, the save reads its address
+# kept by the start and makes no gh call: call-cost part 4)
+C start; sh checks/round.sh read > /dev/null 2>&1; mkdir "$T/nosave"; printf '#!/bin/sh\ncase "$*" in *vid-state*) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v gh)" > "$T/nosave/gh"
+printf '#!/bin/sh\ncase "$*" in *" push "*vid-state/records*) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v git)" > "$T/nosave/git"; chmod +x "$T/nosave/gh" "$T/nosave/git"
 : > "$T/calls"; RC=0; PATH="$T/nosave:$PATH" sh checks/next-move.sh call own-work off 'no more' > "$T/out" 2>&1 || RC=$?; calls; [ "$RC" = 1 ] && grep -q '^not saved' "$T/out" || fail "with the records not to be saved the call exited $RC"
 lst 'a look at the chat: the records were not saved, so the moves after it were not done'; C end
 C start; mv .vid/round/read "$T/rd"; mv_; [ "$RC" = 1 ] || fail "with no read the call exited $RC"; lst 'a look at the chat, which says why it stopped'

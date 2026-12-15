@@ -18,20 +18,28 @@ The call's order, nothing more: every tier, warning, count, check and every move
 1. **Connect.** Invoke the `vid-connect` skill (the Skill tool) and do its connect, for every caller. Where it ends the call,
    end. Its start opens the call's stage: every move below runs in it. The panel beside the chat shows the call's parts as they
    run; the scripts say them (FB-3 D2).
-   With `/vid next --full`, right after the connect: `sh "${CLAUDE_PLUGIN_ROOT}/checks/next.sh" full`, and say its line: every
-   part of the call is worked out again, none reused, and each kept result compared (BL2-2 R5). Without it the call reuses
-   the parts an earlier read worked out on the same inputs, less than a day ago.
-2. **ViD's own work by its rules,** behind the owner's switch: `sh "${CLAUDE_PLUGIN_ROOT}/checks/next.sh" own-work`.
-   - Unless it prints `on`: say in one line that ViD's own work is off, with the move that turns it on, `own-work on "<your words>"`, and run nothing here. Each `context ask` line step 5 shows is then said with its command, and each `context unit-ask` line with its words (a piece's ask: its step's ticket and that ticket's command, or that it names none, and where the team's rules are), as the vid-accept-step skill says them. A `context closed` line is said so with own work on too.
-   - With it on, these in order, one line each, every line they print said as its skill says:
-     - Invoke the `vid-accept-step` skill (the Skill tool): `sh "${CLAUDE_PLUGIN_ROOT}/checks/round.sh" step`, then `sh "${CLAUDE_PLUGIN_ROOT}/checks/round.sh" accept <n> <commit>` for each `decide` line it printed;
-     - Invoke the `vid-step-close` skill (the Skill tool): the close's lines those printed;
-     - Invoke the `vid-stage-close` skill (the Skill tool): the stage's lines those printed, the end among them;
-     - Invoke the `vid-deploy` skill (the Skill tool): the okays' and the deploys' lines those printed;
-     - Invoke the `vid-grade` skill (the Skill tool): the grade asks' lines those printed;
-     - `sh "${CLAUDE_PLUGIN_ROOT}/checks/round.sh" asks`: the owed asks, okays and stage close, the step's close among them, each said as its skill says.
-3. **Read.** Invoke the `vid-read` skill.
-4. **Triggers, warnings, moves.** Invoke the `vid-triggers` skill. In a system of an ecosystem its lines hold the hub's too (ECOSYSTEM
+2. **ViD's own work by its rules, on the call's read** (CALL-COST §8.1, §9). First the call's one read, step 3's,
+   `sh "${CLAUDE_PLUGIN_ROOT}/checks/round.sh" read`, made now, before own work, whether own work is on or off: the entries below read
+   it, each with a scoped read of its own tickets and of what it posted, and none makes a whole read of its own. Then the owner's
+   switch: `sh "${CLAUDE_PLUGIN_ROOT}/checks/next.sh" own-work`.
+   - Unless it prints `on`: say in one line that ViD's own work is off, with the move that turns it on, `own-work on "<your words>"`, and run nothing more here. Each `context ask` line step 5 shows is then said with its command, and each `context unit-ask` line with its words (a piece's ask: its step's ticket and that ticket's command, or that it names none, and where the team's rules are), as the vid-accept-step skill says them. A `context closed` line is said so with own work on too.
+   - With it on, these in order, one line each. A skill is invoked only for a line of its kind the entries printed, and those lines are said as it says them:
+     - `sh "${CLAUDE_PLUGIN_ROOT}/checks/round.sh" step`; when it printed a line of a ticket's decision, a `decide` line among them: Invoke the `vid-accept-step` skill (the Skill tool), then `sh "${CLAUDE_PLUGIN_ROOT}/checks/round.sh" accept <n> <commit>` for each `decide` line it printed;
+     - Invoke the `vid-step-close` skill (the Skill tool) only for the close's lines those printed;
+     - Invoke the `vid-stage-close` skill (the Skill tool) only for the stage's lines those printed, the end among them;
+     - Invoke the `vid-deploy` skill (the Skill tool) only for the okays' and the deploys' lines those printed;
+     - Invoke the `vid-grade` skill (the Skill tool) only for the grade asks' lines those printed;
+     - `sh "${CLAUDE_PLUGIN_ROOT}/checks/round.sh" asks`: the owed asks, okays and stage close, the step's close among them, each said as its skill says, that skill invoked first when no earlier line was of its kind.
+     None of those five skills is invoked for a kind with no line: say "nothing owed" for those kinds, in one line. A line whose kind is unclear: invoke the skill it may be of, then say it.
+3. **Read.** The call's read, made at step 2's start: say each line it printed, in plain words; its watch and board lines as step 6 says them.
+   The call needs the vid-read skill's entry alone (CALL-COST §9): Invoke the `vid-read` skill (the Skill tool) only when the read
+   exited 1 or printed a line saying that a part could not be read (the folder's, the hub's or the watch's), and say those as it says.
+   On exit 1 `.vid/round/read` is as it was, and the call goes on. One other case loads it, at step 1: a connect that reads Slack channels
+   does so by its Slack steps, and GitHub's read is not made there. The read's `unread` lines come with step 4's lines.
+4. **Triggers, warnings, moves.** `sh "${CLAUDE_PLUGIN_ROOT}/checks/next.sh" triggers --short`, the vid-triggers skill's entry: its
+   lines as it prints them, in plain words, keeping each number as printed; an `unread` line says what could not be read, and why.
+   Invoke the `vid-triggers` skill (the Skill tool) only when it printed a `context folder` or a `context publish` line, and say those as it says (CALL-COST §9).
+   In a system of an ecosystem its lines hold the hub's too (ECOSYSTEM
    EC-3.7): `context hub-changed` and `context hub-proposal` are judged at this call, each by the command its line names
    (`ecosystem.sh judged`, `judged-pr`), shown at every call until judged, and `context hub-baseline` is said once; `hub-pending`,
    `eco-due`, `eco-index`, `eco-provides` and `eco-seam` are triggers in their tiers.
@@ -73,6 +81,13 @@ The call's order, nothing more: every tier, warning, count, check and every move
    what was done; what was refused, at which step and in what words; what is shown again and why (not done: the owner names
    it again if they still want it); then the lines after the moves.
 
+   **A team change this call found** (CALL-COST §7). A move no earlier call showed is shown again, not done, with one exception:
+   a team change named with its kind, added or dropped, as the vid-answer skill gives it, when this call's read found exactly
+   that change (the kind named, nothing changed since this call's lines showed it, its yes reaching no other ticket and not
+   withdrawing it). It is done in this call: say its line `first shown in this call, taken on your words: team-change #<n> <id>`
+   and the move and warning lines after it, its evidence, before what was done. Add the kind only as the owner named it; never
+   add one to a move they named without it.
+
    **The analysis.** Invoke the `vid-replan` skill (the Skill tool) only when the script printed `checked
    planning-analysis`, with that move's arguments as the owner named them, after the other moves and before step 7; then the
    call's listing made again from the new proposal: `sh "${CLAUDE_PLUGIN_ROOT}/checks/next-move.sh" call`, with no move, its
@@ -81,8 +96,8 @@ The call's order, nothing more: every tier, warning, count, check and every move
 7. **Sort,** in a call with moves or without, after the moves and the analysis's listing. Invoke the `vid-sort` skill (the Skill tool): it sorts what the call
    left open into the owner's panel. Say its one line, the last of the call's but the end's; a sort that could not be made stops nothing.
 8. **Save.** vid-connect's end: the records saved, the lock freed. Run it however the call ends once the start held the
-   lock, a failure included. Say the end's `call:` line, as it prints it, as the call's last line: how long the call took, how
-   many of its parts it reused, and any kept result that differed, named for the owner to report (BL2-2 R6).
+   lock, a failure included. Say the end's `call:` line, as it prints it, as the call's last line: how long the call took and
+   how many GitHub calls it made.
 
 **After the call,** once vid-connect's end has saved the records and freed the lock: when it made a re-plan proposal, the
 `vid-replan` skill's show of it, its section "The re-plan page". Where there is no panel, `/vid:vid-answer backlog` (`sh checks/queue.sh backlog`) says the list, when the owner asks.

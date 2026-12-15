@@ -319,7 +319,7 @@ Q=$(grep -rn 'VID-QUESTION:' --exclude-dir=.git --exclude-dir=.vid --exclude-dir
 # v0.26.10.5 (R8): scoped, a marker whose ids (an OQ carrier read as the PRD items citing it) all lie outside the
 # scope file is left out; a marker naming nothing counts
 if [ -n "$ROWSF" ]; then
-  EFFP=''; [ -f PRD.md ] && [ -f checks/prd.sh ] && EFFP=$(sh checks/prd.sh --effective PRD.md 2>/dev/null || true)
+  EFFP=''; [ -f PRD.md ] && [ -f checks/prd.sh ] && EFFP=$(if [ -f checks/lib.sh ]; then sh checks/lib.sh model prd PRD.md; else sh checks/prd.sh --effective PRD.md; fi 2>/dev/null || true)
   Q=$(grep -rh 'VID-QUESTION:' --exclude-dir=.git --exclude-dir=.vid --exclude-dir=checks --exclude=CLAUDE.md --exclude='PRD-HISTORY-*.md' --exclude=SEED.md . 2>/dev/null | while IFS= read -r _l; do
       _ids=$(printf '%s\n' "$_l" | grep -oE '(REQ|INV|ROW|HOS|RULE|DIF|EXC|SUP)-[0-9]+' || true)
       for _oq in $(printf '%s\n' "$_l" | grep -oE 'OQ-[0-9]+' || true); do

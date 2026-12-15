@@ -7,7 +7,7 @@
 # nothing else; two rowless findings of one grade are two cards, each checked on its own; refresh reads only the reads named, writes
 # nothing to GitHub, and asks git for no file of the code (the paths it asked for are listed); in GitHub manual a merged pull request
 # found by its closing reference to a ticket's sub-issue gives its commit's Decisions line as a card on that ticket; the newest grade and sort are the newest by time, not by name; a recorded decision `— decided by <login>` is that
-# login's. Env: CHECKS.
+# login's; call-cost part 8: a refresh in a ViD call's folder counts each gh call there, the sub-issues one batched query. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -98,6 +98,12 @@ ws refresh; [ "$RC" = 0 ] || fail "refresh in GitHub manual exited $RC"
 ws card 'pr#32.1'; [ "$RC" = 0 ] || fail 'GitHub manual: the pull request that closes a sub-issue of #30 made no card'
 grep -qx 'what: keep shares in one table' "$T/out" && grep -q '^when: .*ticket #30, pull request #32' "$T/out" || fail "pr#32.1 is not the commit's Decisions line on ticket #30: $(grep -E '^(what|when):' "$T/out" | paste -sd ';' -)"
 grep -qx 'moved: none' "$T/out" || fail 'a pull request with no Decisions section has its commit lines read as dropped'
+# call-cost part 8 (CALL-COST §8.2): in a ViD call's folder (VID_CALL_DIR) each gh call of a refresh is a line of the call's count, and
+# the tickets' sub-issues are read in one batched query, no GET a ticket; the cards as above
+mkdir -p "$T/vcf"; g0=$(grep -c . "$T/gh/log"); VID_CALL_DIR=$T/vcf; export VID_CALL_DIR; ws refresh; unset VID_CALL_DIR; [ "$RC" = 0 ] || fail "a counted refresh in GitHub manual exited $RC"
+sed -n "$((g0 + 1)),\$p" "$T/gh/log" > "$T/g"; [ "$(grep -c . "$T/vcf/count")" = "$(grep -c . "$T/g")" ] || fail "the call's count holds $(grep -c . "$T/vcf/count") lines for $(grep -c . "$T/g") gh calls"
+! grep -q '/sub_issues' "$T/g" && [ "$(grep -c '^gh api graphql ' "$T/g")" = 1 ] || fail "the sub-issues were not one batched query: $(grep -c '/sub_issues' "$T/g") GETs, $(grep -c '^gh api graphql ' "$T/g") queries"
+ws card 'pr#32.1'; grep -qx 'what: keep shares in one table' "$T/out" || fail 'after a counted refresh, pr#32.1 is not the commit'"'"'s Decisions line'
 ws trace 'pr#32.1'; grep -q '^ticket: #30 S1\.4.* — ticket #30' "$T/out" || fail "the trace of pr#32.1 does not name ticket #30: $(grep '^ticket:' "$T/out")"
 # in GitHub manual ViD decides a ticket, its decision a comment on the ticket: its acceptance and its known limit are cards, and its rows' results
 wp_comment 30 vid-bot 2026-11-19T12:00:00Z "vid: decision $M32

@@ -5,6 +5,19 @@
 tix() { awk -v s="step=$1" '$1 == "published" { k = ""; f = 0; for (i = 3; i <= NF; i++) { if ($i == s) f = 1; if ($i ~ /^kind=/) k = substr($i, 6) } if (f) K[$2] = k } $1 == "withdrawn" { delete K[$2] } END { for (n in K) print n, K[n] }' "$LOG" 2>/dev/null; }
 # the merge of a ticket, `<pr> <merge commit>`, from the merges kept and the round's read
 mrg() { { cat "$D/merges" 2>/dev/null; awk -F'\t' '$1 == "merged" { print $2 "\t" $3 "\t" $4 "\t" $5 }' "$RD" 2>/dev/null; } | awk -F'\t' -v t="$1" -v M="$D/merged-prs" 'BEGIN { while ((getline l < M) > 0) m[l] = 1 } $2 == t && ($1 in m) && $4 != "-" { print $1, $4; exit }'; }
+# call-cost part 8 (K16): MLOAD, mrg for every ticket at once (an awk BEGIN part; the files MP, MG, RD): MV[<ticket>], `<pr> <merge>` as mrg
+# prints it. munm: of the tickets on stdin (the number first), those with no merge; mcom: each one's merge commit as mrg | cut -f2 prints it
+MLOAD='while ((getline _ml < MP) > 0) _mp[_ml] = 1; while ((getline _ml < MG) > 0) { split(_ml, _mf, "\t"); if (!(_mf[2] in MV) && (_mf[1] in _mp) && _mf[4] != "-") MV[_mf[2]] = _mf[1] " " _mf[4] }
+  while ((getline _ml < RD) > 0) { split(_ml, _mf, "\t"); if (_mf[1] == "merged" && !(_mf[3] in MV) && (_mf[2] in _mp) && _mf[5] != "-") MV[_mf[3]] = _mf[2] " " _mf[5] }'
+munm() { awk -v MP="$D/merged-prs" -v MG="$D/merges" -v RD="$RD" 'BEGIN { '"$MLOAD"' } !($1 in MV) { print $1 }'; }
+mcom() { awk -v MP="$D/merged-prs" -v MG="$D/merges" -v RD="$RD" 'BEGIN { '"$MLOAD"' } ($1 in MV) { split(MV[$1], w, " "); print w[2] }'; }
+# K12: nmerge, of the merges on stdin (a line each, in the list's order; empty or dash lines left out) the one that holds every other, by one
+# git merge-base --independent: one result, it; several, or the command failing (a merge not in .vid/code), the last listed; one commit, it
+nmerge() { _nl=$(awk '!/^-*$/'); [ -n "$_nl" ] || return 0; _n1=''; _nd=''; _nz=''; for _c in $_nl; do [ -n "$_n1" ] || _n1=$_c; [ "$_c" = "$_n1" ] || _nd=1; _nz=$_c; done
+  [ -n "$_nd" ] || { echo "$_nz"; return 0; }; _ni=$(git --git-dir=.vid/code merge-base --independent $_nl 2>/dev/null) || _ni=''
+  case $_ni in ''|*"$NL"*) echo "$_nz"; return 0 ;; esac; _nr=''; for _c in $_nl; do case $_ni in "$_c"*) _nr=$_c ;; esac; done; echo "${_nr:-$_ni}"; }
+NL='
+'
 closed() { grep -q "^closed $1 " "$HAND" 2>/dev/null; }
 steps() { awk '$1 == "published" { for (i = 3; i <= NF; i++) if ($i ~ /^step=/) print substr($i, 6) }' "$LOG" 2>/dev/null | sort -u; }
 # R3: a step's asks by number, each with its ask file, the newest k; a step's records of 0.26.10.25.3 move to ask 1
@@ -39,7 +52,7 @@ rtix() { awk -v RF="$1" -v RR="${2:-/dev/null}" 'BEGIN { while ((getline l < RF)
     n = split(r, a, ","); for (j = 1; j <= n; j++) if (a[j] in H) T[$2] = 1   # a recorded reached row any ticket holds, an open one not yet amended too
     n = split(x, a, ","); for (j = 1; j <= n; j++) if (a[j] in W) T[$2] = 1 } $1 == "withdrawn" { delete T[$2] } END { for (t in T) print t }' "$LOG" 2>/dev/null; }
 rwait() { rrows "$1" | sort -u > .vid/round/rr; [ -s .vid/round/rr ] || return 1; k0=$(nk "$1"); : > .vid/round/rh; [ -z "$k0" ] || cat "$C/$1/$k0/reached" > .vid/round/rh 2>/dev/null || true
-  for n in $(rtix .vid/round/rr .vid/round/rh); do [ -n "$(mrg "$n")" ] || return 0; done; return 1; }
+  [ -n "$(rtix .vid/round/rr .vid/round/rh | munm)" ]; }   # call-cost part 8 (K16): the tickets' merges in one awk
 rpend() { [ -n "${PEND+x}" ] || PEND=$(sh "$HERE/writer.sh" pending 2>/dev/null || true); [ -n "$PEND" ] || return 1
   { rrows "$1"; k0=$(nk "$1"); [ -z "$k0" ] || cut -d' ' -f1 "$C/$1/$k0/rows" 2>/dev/null || true; } | sort -u > .vid/round/rp
   printf '%s\n' "$PEND" | awk -v s="$1" -v RF=.vid/round/rp 'BEGIN { while ((getline l < RF) > 0) W[l] = 1 } ($1 in W) || $2 == s { f = 1 } END { exit !f }'; }
@@ -55,7 +68,7 @@ owed1() { WHY='closed already'; closed "$1" && return 1; k=$(nk "$1"); [ -z "$k"
   if [ -n "$k" ] && lwait "$C/$1/$k/withdrawn"; then WHY="its close ask $k was withdrawn by the landing $LW, which the applied commit does not hold yet"; return 1; fi
   t=$(tix "$1"); WHY="no ticket of $1 is published"; [ -n "$t" ] || return 1
   WHY="no step ticket of $1 is published"; printf '%s\n' "$t" | grep -qE ' (step|skeleton)$' || return 1
-  u=$(printf '%s\n' "$t" | while read -r n x; do [ -n "$(mrg "$n")" ] || echo "$n"; done | sort -n | sed 's/^/#/' | paste -sd ' ' -)
+  u=$(printf '%s\n' "$t" | munm | sort -n | sed 's/^/#/' | paste -sd ' ' -)   # call-cost part 8 (K16): one awk for the tickets' merges
   WHY="$u has no merge on record"; case $u in *' '*) WHY="$u have no merge on record" ;; esac; [ -z "$u" ] || return 1
   WHY='a ticket holding its reached rows has no merge on record'; ! rwait "$1" || return 1; WHY="the ticket writer owes $1 a ticket"; ! wdue "$1" || return 1
   # FB-3 A1.5: in GitHub manual no close is owed while no engines are named, so round.sh asks never stops on it
@@ -113,18 +126,37 @@ reclose() { for W in $(ls "$C"/${1:-*}/*/withdrawn 2>/dev/null); do s=$(basename
   for x in $(ls "$SD" 2>/dev/null); do c=$(snc "$x"); [ -z "$c" ] || [ ! -f "$SD/$x/$c/named" ] || replaced "$x" "$c"; done; return 0; }   # FB-7 A1, D3
 # owned [<step>]: each row the newest ask of a step, but that one, found red whose fix line's ticket has not merged; in a subshell, so
 # its loop leaves the caller's variables
-cmd_owned() ( { for s in $(ls "$C" 2>/dev/null); do echo "$s $C/$s/$(nk "$s")"; done; for x in $(ls "$SD" 2>/dev/null); do echo "stage-$x $SD/$x/$(snc "$x")"; echo "cs-$x $SD/$x/$(snc "$x")/cs"; done; } | while read -r s F; do [ "$s" != "${1:-}" ] || continue; [ -f "$F/acted" ] || continue   # v0.26.10.26.1: a stage's newest C3 too
-    a=$(sed -n "s/^asked$TAB//p" "$F/ask" | head -n 1); cut -f1 "$F/acted" | while read -r r; do   # v0.26.10.25.5: a row landed since the ask is no one's
-      awk -v r="$r" -v a="$a" '$1 == r { t = $3 } END { exit !(t != "" && t > a) }' "$D/landed" 2>/dev/null && continue
-      f=$(awk -F'\t' -v r="$r" '{ n = split($2, a, " "); for (i = 1; i <= n; i++) if (a[i] == r) k = $1 } END { print k }' "$F/fixes" 2>/dev/null)
-      if [ -n "$f" ]; then t=$(fixt "$f"); [ -n "$t" ] && { [ -n "$(mrg "$t")" ] || gone "$t"; } && continue; fi; limited "$r" || echo "$r"; done; done | sort -u )
+# call-cost part 8 (K16, §8.2 "owned over all acted rows in one pass"): every close's newest ask found at once (find), and every acted row of
+# them judged in one awk, by the rules above: the landed times, each fix line's ticket (fixt), its merge (MLOAD) or its withdrawal (gone),
+# the known limits (limited, LLOAD) read once each, not a dozen process starts a row
+cmd_owned() ( find "$C" "$SD" -mindepth 3 -maxdepth 3 -type f -name ask 2>/dev/null | awk -v C="$C/" -v SD="$SD/" -v X="${1:-}" -v LD="$D/landed" -v LG="$LOG" -v ST="$D/state" -v MP="$D/merged-prs" -v MG="$D/merges" -v RD="$RD" '
+  BEGIN { '"$MLOAD"'; '"$LLOAD"'
+    while ((getline l < LD) > 0) { split(l, f); LT[f[1]] = f[3] }
+    while ((getline l < LG) > 0) { n = split(l, f); if (f[1] == "published") for (i = 3; i <= n; i++) if (index(f[i], "fix=") == 1) FT[substr(f[i], 5)] = f[2]
+      if (f[1] == "withdrawn" && f[3] != "decision=closed-outside") GN[f[2]] = 1 } }
+  { p = $0; if (index(p, C) == 1) { y = "s"; p = substr(p, length(C) + 1) } else if (index(p, SD) == 1) { y = "x"; p = substr(p, length(SD) + 1) } else next
+    if (split(p, w, "/") != 3 || w[2] !~ /^[0-9]+$/) next; if (!((y, w[1]) in K) || w[2] + 0 > K[y, w[1]] + 0) K[y, w[1]] = w[2] }
+  END { for (q in K) { split(q, w, SUBSEP); if (w[1] == "s") own(w[2], C w[2] "/" K[q]); else { own("stage-" w[2], SD w[2] "/" K[q]); own("cs-" w[2], SD w[2] "/" K[q] "/cs") } } }
+  function own(s, F,   a, l, x, z, n, i, r, t, fk) { if (s == X) return; a = ""; while ((getline l < (F "/ask")) > 0) if (a == "" && index(l, "asked\t") == 1) { a = substr(l, 7); break } close(F "/ask")
+    split("", FX); while ((getline l < (F "/fixes")) > 0) { split(l, x, "\t"); n = split(x[2], z, " "); for (i = 1; i <= n; i++) FX[z[i]] = x[1] } close(F "/fixes")
+    while ((getline l < (F "/acted")) > 0) { r = l; sub(/\t.*/, "", r); gsub(/^[ \t]+|[ \t]+$/, "", r)   # cut -f1, then read
+      t = LT[r]; if (t != "" && t > a) continue
+      fk = FX[r]; if (fk != "") { t = FT[fk]; if (t != "" && ((t in MV) || (t in GN))) continue }
+      if (!lim(r)) print r }
+    close(F "/acted") }
+  '"$LFN" | sort -u )
 # the rows of the open fix tickets, whatever wrote their fix lines
 fxo() { awk '$1 == "published" { k = ""; r = ""; for (i = 3; i <= NF; i++) { if ($i ~ /^kind=/) k = substr($i, 6); if ($i ~ /^rows=/) r = substr($i, 6) } if (k == "fix") F[$2] = r } $1 == "withdrawn" { delete F[$2] } END { for (n in F) print n, F[n] }' "$LOG" 2>/dev/null | while read -r n r; do [ -n "$(mrg "$n")" ] || printf '%s\n' "$r" | tr , '\n'; done; }
 # FB-7 A2: the held rows at a commit, one set: orows [<commit>], the rows (amendments read) of every published ticket of any kind, not
 # withdrawn, with no merge on record or, with a commit, whose merge the commit does not hold (a merge whose commit is not in .vid/code
 # cannot be judged, and counts as held); hrows <run> <commit>, those and the rows another close found red and owns (cmd_owned)
-orows() { awk '$1 == "published" || $1 == "amended" { f = 0; for (i = 3; i <= NF; i++) if ($i ~ /^rows=/) { r = substr($i, 6); f = 1 } if ($1 == "published") F[$2] = f ? r : ""; else if (f && ($2 in F)) F[$2] = r } $1 == "withdrawn" { delete F[$2] } END { for (n in F) print n, F[n] }' "$LOG" 2>/dev/null | while read -r _on _or; do
-    _om=$(mrg "$_on" | cut -d' ' -f2); if [ -n "$_om" ]; then [ -n "${1:-}" ] && [ "$_om" != "$1" ] && git --git-dir=.vid/code cat-file -e "$_om^{commit}" 2>/dev/null && ! anc "$_om" "$1" || continue; fi; printf '%s\n' "$_or" | tr , '\n'; done | grep -v '^-*$' || true; }
+# call-cost part 8 (K16): the tickets and their merges in one awk (MLOAD), and, with a commit, which merges it holds and which are in
+# .vid/code by one git command (cgraph), not three processes a ticket
+orows() { awk -v X="${1:-}" -v NM="$SX/onm" -v MP="$D/merged-prs" -v MG="$D/merges" -v RD="$RD" 'BEGIN { '"$MLOAD"'; printf "" > NM }
+    $1 == "published" || $1 == "amended" { f = 0; for (i = 3; i <= NF; i++) if ($i ~ /^rows=/) { r = substr($i, 6); f = 1 } if ($1 == "published") F[$2] = f ? r : ""; else if (f && ($2 in F)) F[$2] = r } $1 == "withdrawn" { delete F[$2] }
+    END { for (n in F) { m = ""; if (n in MV) { split(MV[n], w, " "); m = w[2] } print n "\t" m "\t" F[n]; if (X != "" && m != "" && m != X && m !~ /^-/) { if (!k++ && X !~ /^-/) print X > NM; print m > NM } } }' "$LOG" 2>/dev/null > "$SX/ort"
+  : > "$SX/org"; [ ! -s "$SX/onm" ] || cgraph "$SX/org" < "$SX/onm"
+  awk -F'\t' -v X="${1:-}" -v CG="$SX/org" 'BEGIN { '"$GLOAD"' } '"$GFN"' $2 == "" || (X != "" && $2 != X && ($2 in P) && !isanc($2, X)) { n = split($3, w, ","); for (i = 1; i <= n; i++) if (w[i] !~ /^-*$/) print w[i] }' "$SX/ort"; }
 hrows() { { cmd_owned "$1"; orows "$2"; } | sort -u; }
 # a row's marks and kind in its ticket file; deploy-owed rows and known limits are left out
 tfile() { n=$(awk -v r="$1" '($1 == "published" || $1 == "amended") { for (i = 3; i <= NF; i++) if ($i ~ /^rows=/ && index("," substr($i, 6) ",", "," r ",")) n = $2 } END { print n }' "$LOG" 2>/dev/null)
@@ -143,10 +175,10 @@ crep() { if manual; then printf 'its results.txt beginning by: and the name of w
 cmd_ask() { s=$1; owed1 "$s" || die "no close is owed for $s"; E=$(sed -n 's/^engines \(.*\) | stand-in.*/\1/p' "$HAND" | tail -n 1); [ -n "$E" ] || die 'the handed record names no engines yet'
   set -- $E; P1=$1; shift; P2=$*; M=$(skey close-chunk-minutes); M=${M:-20}; p=$(nk "$s"); k=$(( ${p:-0} + 1 )); K=$C/$s/$k
   # the commit: the merge of the step's tickets, its fix tickets too, that holds every other's, whatever order they were read in
-  MS=$(for n in $(tix "$s" | cut -d' ' -f1); do mrg "$n" | cut -d' ' -f2; done; rrows "$s" | sort -u > .vid/round/rr; { [ -z "$p" ] || cat "$C/$s/$p/reached" 2>/dev/null; } > .vid/round/rh; for n in $(rtix .vid/round/rr .vid/round/rh); do mrg "$n" | cut -d' ' -f2; done
-    [ -z "$p" ] || [ ! -s "$C/$s/$p/waits" ] || for n in $(rtix /dev/null "$C/$s/$p/waits"); do mrg "$n" | cut -d' ' -f2; done); last=''   # R9: and the tickets that held its reached rows; FB-7 A2: and those its waiting rows waited on
-  for c in $MS; do a=1; for o in $MS; do [ "$o" = "$c" ] || git --git-dir=.vid/code merge-base --is-ancestor "$o" "$c" 2>/dev/null || a=''; done; [ -z "$a" ] || last=$c; done
-  [ -n "$last" ] || last=$(printf '%s\n' "$MS" | tail -n 1); [ -n "$last" ] || die "no merge commit for $s"
+  # call-cost part 8: the tickets' merges in one awk (mcom), the newest by one git command (nmerge, K12)
+  MS=$( { tix "$s" | cut -d' ' -f1; rrows "$s" | sort -u > .vid/round/rr; { [ -z "$p" ] || cat "$C/$s/$p/reached" 2>/dev/null; } > .vid/round/rh; rtix .vid/round/rr .vid/round/rh
+    [ -z "$p" ] || [ ! -s "$C/$s/$p/waits" ] || rtix /dev/null "$C/$s/$p/waits"; } | mcom)   # R9: and the tickets that held its reached rows; FB-7 A2: and those its waiting rows waited on
+  last=$(printf '%s\n' "$MS" | nmerge); [ -n "$last" ] || die "no merge commit for $s"
   # the rows: its tickets' and the steps' it builds on, rows and regression rows, and every row an earlier ask covered; less deploy-owed rows,
   # known limits, and the rows held at that commit (FB-7 A2): in a ticket whose merge it does not hold, or found red by another close (V2 §5.3 step 18)
   B=$(plan_block | awk -F' [|] ' -v s="step $s" '$1 == s { for (i = 2; i <= NF; i++) if ($i ~ /^builds-on: /) { sub(/^builds-on: /, "", $i); print $i } }' | tr ' ' '\n' | grep -v '^-$' | grep .)

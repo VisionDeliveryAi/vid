@@ -64,7 +64,7 @@ Run `round.sh wait` and `round.sh step` yourself, in the foreground, in this tur
 | `flag devagent-stopped <token> <id>: <why>`, `flag devagent-quiet <token> <items>: no sign since <UTC>`, `flag ticket-hours <n> <token>` (PD §4, while routing) | As the lines for them above, for that one DevAgent, by its name in the registry: start it again with its start line, `/vid:vid-devagent <owner/repo> <name>` in a new conversation in its work folder, the default (or, with the command line, `sh <dm.sh> up <owner/repo> <name>` in the background, which needs `agents: command` in that folder's `dm-note.txt`), never a job note; its lanes move to another only by the registry answered again, `sh checks/planner.sh setup devagent "<the whole registry>" --words "<their words>"`. It stops nothing, and ViD starts nothing |
 | `flag ticket-left <n>: <why>` (FB-2 A3) | Tell the owner once, in one line: `DevAgent left ticket #<n>: <why>. When what it needs is in place, /vid:vid-tickets reopen #<n> "<your words>" has it taken up again.` It stops nothing |
 | `flag <word> <what>` | Say it to the owner in plain words, once. It stops nothing |
-| `ready-due <step>`, `refused start <step>: not ready — …` (FP-P3 R7.5) | The vid-tickets skill's Readiness section, in /vid run: read and settle what `sh checks/plan.sh ready <step>` prints, then `sh checks/round.sh next` once the step is `ready` |
+| `ready-due <step>`, `refused start, not ready: <k> step(s) — <step> <step> …; …` (FP-P3 R7.5; one line for every step refused so, CALL-COST part 8) | The vid-tickets skill's Readiness section, in /vid run, for each step named: read and settle what `sh checks/plan.sh ready <step>` prints, then `sh checks/round.sh next` once the step is `ready` |
 | `refused <what>: <why>` | The vid-replan skill's line for it, in /vid run |
 | `error <step> …` | Read it, and go on. A third error running is a stop, below |
 | `lock-lost` | Stop at once, and write nothing |
@@ -73,10 +73,10 @@ Run `round.sh wait` and `round.sh step` yourself, in the foreground, in this tur
 | `nothing-left` | The vid-stage-close skill's line for it, in /vid run: its `complete`, its `unmet <n>`, and a `nothing-left` before the final close, each end the run as the stops below say |
 | `idle` | Back to 1 |
 
-3. **Re-plan** after a step that printed something new: Invoke the `vid-triggers` skill and say its lines (GM-4 K9). A line that calls for a re-plan, its or the round's, is the `vid-replan` skill's GitHub auto paragraph: the run manager's own re-plan, `plan.sh change`, by the rules every change is made by, read where they stand.
+3. **Re-plan** after a step that printed something new: the vid-triggers skill's lines, `sh checks/next.sh triggers --short`, said (GM-4 K9). Invoke the `vid-triggers` skill only when its text is not in this session (the start loads it, and a compaction keeps it): a skill is loaded only on a line of its kind, and once (CALL-COST §9). A line that calls for a re-plan, its or the round's, is the `vid-replan` skill's GitHub auto paragraph: the run manager's own re-plan, `plan.sh change`, by the rules every change is made by, read where they stand.
 4. `sh checks/round.sh next`, when a step reported something new, `main-changed`, `retry tickets` or `retry spec-publish <12>` among it, or the plan changed: the vid-tickets skill's round, which publishes what the plan now lets go out; say each line it prints as that skill says. The owner's own `/vid:vid-tickets` call in this conversation borrows the run's lock and leaves it held, as that skill says.
 
-5. **Sort** (FB-5 A1), after a step that raised or changed an item of the owner's list: Invoke the `vid-sort` skill and say its one line; with nothing new, changed or moved it reads and sorts nothing.
+5. **Sort** (FB-5 A1), after a step that raised or changed an item of the owner's list: the vid-sort skill's sort, its one line said (Invoke the `vid-sort` skill only when its text is not in this session, as in 3); with nothing new, changed or moved it reads and sorts nothing.
 
 **After any owner message** (v0.26.10.26.7, R3), act on it, say in one line what you did, then go on at 2. An answer that lands
 a draft runs in the background (the vid-answer skill's step 3): until its task ends (its notice), go on at nothing, neither 2

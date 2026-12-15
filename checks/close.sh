@@ -36,6 +36,8 @@
 #   (v0.26.10.25.5, R5) a step that gains a row at a landing is open again: its newest ask withdrawn (withdrawn), read no more, and a
 #                   close owed again by the first rule, once the writer owes the step no ticket; the writer owing it one holds any close
 #   owned           the rows a close found red whose fix has not merged, one a line: a ticket that lists one as a regression row lets it stand
+#   round <owed file> <left file>   (call-cost part 8, K15) round.sh step's closes in one process: owed (its lines into <owed file> too),
+#                   a decide for each close out, and into <left file> what owed and out print after them (close-decide.sh cmd_round)
 #   (v0.26.10.26.2) owed also prints `okay staging <N>` once the newest candidate's C3 passed and staging is free, and `cs <N>` once its
 #                   D1 passed; okay --stage <N> posts the okay for DevAgent's deploy, labelled <prefix>deploy, in <c>/d1/; ask --cs <N> asks
 #                   CS, the staging run, in <c>/cs/; decide --stage <N> reads both too; a seam or staging-owed row CS passes is paid
@@ -153,6 +155,7 @@ cmd_deploy() { case ${1:-} in
   *) die 'usage — deploy staging [<N>] | deploy production "<words>" | deploy down staging "<words>" | deploy down production "<words>"' ;; esac; }
 CMD=${1:-}; [ $# -eq 0 ] || shift
 case $CMD in owed) cmd_owed ;; out) cmd_out; cmd_dnout ;; owned) cmd_owned ;; why) cmd_why ;;
+  round) [ $# -eq 2 ] || die 'usage — round <owed file> <left file>'; cmd_round "$1" "$2" ;;   # call-cost part 8 (K15)
   ask) [ -n "${1:-}" ] || die 'usage — ask <step> | --stage <N> | --cs <N>'; case $1 in --stage) cmd_ask_stage "${2:?}" ;; --cs) cmd_ask_cs "${2:?}" ;; --cr) cmd_ask_cs "${2:?}" cr ;; --cp) cmd_ask_cs "${2:?}" cp ;; *) cmd_ask "$1" ;; esac ;;
   okay) case ${1:-} in --stage) cmd_okay "${2:?}" ;; --rehearsal) cmd_okay_p rh "${2:?}" ;; --production) cmd_okay_p d2 "${2:?}" ;; *) die 'usage — okay --stage|--rehearsal|--production <N>' ;; esac ;;
   close-stage) [ "${1:-}" = --stage ] || die 'usage — close-stage --stage <N>'; cmd_close_stage "$@" ;;
@@ -169,5 +172,5 @@ case $CMD in owed) cmd_owed ;; out) cmd_out; cmd_dnout ;; owned) cmd_owned ;; wh
   corrected) N0=${1:?}; set -- $(sclosed "$N0") ; [ -n "${1:-}" ] || exit 1; X=$(git --git-dir=.vid/code rev-parse "$1" 2>/dev/null); srows "$N0" > "$SX/crw"
     while IFS=$TAB read -r p t H M; do [ -n "$M" ] && [ "$M" != - ] || continue; [ "$M" = "$X" ] || anc "$M" "$X" && continue; trows "$t" | grep -qxF -f "$SX/crw" && exit 0; done < "$D/merges"; exit 1 ;;
   step) [ $# -eq 1 ] || die 'usage — step <step>'; cmd_step "$1" ;;
-  decide) [ -n "${1:-}" ] || die 'usage — decide <step> | --stage <N>'; case $1 in --stage) cmd_decide_stage "${2:?}" ;; stage-*) cmd_decide_stage "${1#stage-}" ;; down-staging|down-production) cmd_dnread "${1#down-}" ;; *) cmd_decide "$1" ;; esac ;;
-  *) echo 'usage: sh checks/close.sh owed|out|owned|step <step>|stage <N>|walk <N>|read-walk <N>|summary <N>|deploy staging [<N>]|deploy production "<words>"|deploy down staging "<words>"|deploy down production "<words>"|ask <step>|--stage <N>|--cs <N>|okay --stage <N>|decide <step>|--stage <N>' >&2; exit 2 ;; esac
+  decide) [ -n "${1:-}" ] || die 'usage — decide <step> | --stage <N>'; case $1 in --stage) cmd_decide_stage "${2:?}" ;; *) cmd_dec "$1" ;; esac ;;
+  *) echo 'usage: sh checks/close.sh owed|out|owned|round <owed file> <left file>|step <step>|stage <N>|walk <N>|read-walk <N>|summary <N>|deploy staging [<N>]|deploy production "<words>"|deploy down staging "<words>"|deploy down production "<words>"|ask <step>|--stage <N>|--cs <N>|okay --stage <N>|decide <step>|--stage <N>' >&2; exit 2 ;; esac

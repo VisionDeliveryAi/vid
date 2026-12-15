@@ -347,8 +347,8 @@
 #                      its exit; then ready due's lines. round.sh step reads every step's readiness from it.
 #   ready --states <step>…   AC-4: one load; for each step named (in the recorded plan, not started) its `state` lines, as ready due
 #                      --states prints them, with no walk. round.sh next reads the steps it may publish from it.
-# BL2-2 (R1): warnings is a read entry (lib.sh keepstart): in GitHub manual the rows and steps tables it reads are the planner's kept
-# part (planner.sh); it keeps no part of its own, and its lines are worked out at every run
+# Call-cost part 6 (§4.3): warnings is a read entry (lib.sh dstart): the rows and steps tables it reads are the planner's parts of the
+# call (planner.sh); next.sh keeps its lines as a part of the call
 # Usage: sh checks/plan.sh gate | home-of | home --brief <f> | check | change <what> "<why>" [--trigger … --expect … ] [--not-needed-by <ids> "<why>"] | strategy <s> --by owner --words "<…>" | start <id> | admit --brief <f> | map [--all] | charged | base <id> | parse [<file>] | redstamp --staged | skeleton | guard --paths - | run-start | warnings <step>… | admit <step> | ready <step> [read <file> | settle <k> <how> [<ref>] "<words>"] | ready due [--states [<step>…]] | ready --states <step>…
 # serves: both (0.26.10.28.4, M9)
 set -u
@@ -1050,7 +1050,7 @@ guard() {
 # and next.sh's predicates (moved here, not changed). Read at the top of ViD's repository, in a subshell holding lib.sh's helpers
 # (manual, epoch, lread); it writes nothing. A step the plan lacks, or a read that fails, refuses (exit 1), no line printed
 warnings_() { (
-  HERE=$(cd "$(dirname "$0")" && pwd); . "$LIBF"; cd "$(top)" || exit 1; keepstart; tmpd; WD=$TMPD/warn; rm -rf "$WD"; mkdir -p "$WD"; TB=$(printf '\t')
+  HERE=$(cd "$(dirname "$0")" && pwd); . "$LIBF"; cd "$(top)" || exit 1; dstart; tmpd; WD=$TMPD/warn; rm -rf "$WD"; mkdir -p "$WD"; TB=$(printf '\t')
   lread "$WD/rows" planner rows --newest || exit 1; lread "$WD/steps" planner steps || exit 1
   for _ws; do awk -F'\t' -v s="$_ws" '$1 == s { f = 1 } END { exit !f }' "$WD/steps" || { echo "ViD plan: refused — no step $_ws in the plan (sh checks/planner.sh steps)" >&2; exit 1; }; done
   RDF=.vid/round/read; LOGF=.vid/tw/log
@@ -1157,8 +1157,14 @@ rd_mods() { awk -F'\t' -v s="$1" '$1 == "step" && $2 == s { print $4 }' "$TMPD/r
 # rd_line <step>: the hash of its line in the recorded plan, its rows and lane aside (its name, modules, builds-on and kind)
 rd_line() { awk -F'\t' -v s="$1" '$1 == "step" && $2 == s { print $3 "\t" $4 "\t" $5 "\t" $7 }' "$TMPD/rp" | h256; }
 rd_rhash() { awk -F'\t' -v r="$1" '$1 == r { print substr($0, length(r) + 2); exit }' "$TMPD/ri" | git hash-object --stdin | cut -c1-12; }
-# rd_spec <step>: R7.1's fingerprint, the writer's own (writer.sh inputs <step> --hash)
-rd_spec() { ( cd "$H" && sh "${LIBF%/lib.sh}/writer.sh" inputs "$1" --hash ) 2> /dev/null | tail -n 1 | cut -c1-12; }
+# rd_spec <step>: R7.1's fingerprint, the writer's own (writer.sh inputs <step> --hash). Call-cost part 5: every step's at once, lib.sh's
+# model inputs (kept by what the writer reads), read once a process and home into $TMPD when there is one (nothing this script writes
+# between two readings is read by the writer's inputs: ready records its events and .vid/tw/ready alone)
+rd_spec() { if [ ! -f "$LIBF" ]; then ( cd "$H" && sh "${LIBF%/lib.sh}/writer.sh" inputs "$1" --hash ) 2> /dev/null | tail -n 1 | cut -c1-12
+  elif [ -n "$TMPD" ] && [ -d "$TMPD" ]; then _rsf=$TMPD/rspec.$(printf '%s' "$H" | cksum | cut -d' ' -f1)
+    [ -f "$_rsf" ] || ( cd "$H" && HERE=${LIBF%/lib.sh} && . "$LIBF" && model inputs ) > "$_rsf" 2> /dev/null || :
+    awk -F'\t' -v s="$1" '$1 == s { print $2; exit }' "$_rsf"
+  else ( cd "$H" && HERE=${LIBF%/lib.sh} && . "$LIBF" && model inputs "$1" ) 2> /dev/null | tail -n 1 | cut -c1-12; fi; }
 rd_now() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
 # rd_state <step>: what the step lacks, one line each, or `ready <step>`
 rd_state() {
@@ -1300,29 +1306,52 @@ rd_seam() {
     awk -F'\t' -v BR="$TMPD/br" 'BEGIN { while ((getline l < BR) > 0) B[l] = 1 } ($1 in B) && $2 == "row" && $7 !~ /(^| )(seam|owed-[a-z]+)( |$)/ { f = 1 } END { exit !f }' "$TMPD/prow" && return 0; done
   echo "ViD plan: refused — in the recorded plan $1 builds on no step holding $2 and a row tested at its head (a row with no seam or owed- mark, or $2 itself placed place: dev)" >&2; return 1
 }
+# Call-cost part 8 (§8.2 "Readiness"): a step's readiness (what rd_state prints, and its exit) is a part of the call (lib.sh dpon, the
+# call's folder and its state: in GitHub auto the round's, from round.sh step to the end of next), worked out at most once between two
+# writes: kept in $RDK/<step> (its exit, then its lines), reused by every read-only `ready` (due, --states, <step>) under the same state
+# and code (dcode) and VID_ variables (dvars), and dropped with every part at any write. A step's state read by the walk or --states
+# is kept as in the plan and not started (<step>.in), one --states skipped as started or not in the plan as such (<step>.out); so a
+# `ready --states` whose every step is kept, and a `ready <step>` kept, need no rd_load. Each logged `worked|reused ready <step>` in
+# the call's plog (and as lib.sh dplog, in VID_COUNT_D). Nothing kept outside a call's folder, at a home that is not the folder's top, or with VIDD_OFF
+rd_kon() { RDK=''; [ -f "$LIBF" ] && [ -z "${VIDD_OFF:-}" ] && [ -e .git ] && [ "$(cd "$H" && pwd -P)" = "$(pwd -P)" ] || return 0
+  RDK=$(HERE=${LIBF%/lib.sh}; . "$LIBF" && dpon && dcode && printf '%s/ready/%s\n' "$DPD" "$({ printf 'ready\n%s\n' "$VIDD_CODE"; dvars; } | git hash-object --stdin)") 2> /dev/null || RDK=''
+  [ -z "$RDK" ] || mkdir -p "$RDK" 2> /dev/null || RDK=''; }
+rd_kok() { case $1 in ''|.*|*/*|*[!A-Za-z0-9._-]*) return 1 ;; esac; [ -n "$RDK" ]; }
+rd_klog() { printf '%s ready %s\n' "$1" "$2" >> "${RDK%/parts/ready/*}/plog" 2> /dev/null || :; [ -z "${VID_COUNT_D:-}" ] || printf 'part %s ready %s\n' "$1" "$2" >> "$VID_COUNT_D" 2> /dev/null || :; }
+# rd_kst <step>: rd_state's lines and exit, the kept ones when there are; rd_kin <step> in|out: the step's filter kept
+rd_kst() { if rd_kok "$1" && [ -f "$RDK/$1" ]; then { IFS= read -r _ke; cat; } < "$RDK/$1"; rd_klog reused "$1"; return "$_ke"; fi
+  _ke=0; rd_state "$1" > "$TMPD/rks" || _ke=$?; cat "$TMPD/rks"
+  if rd_kok "$1"; then case $_ke in 0|3) { echo "$_ke"; cat "$TMPD/rks"; } > "$RDK/.$1.$$" && mv -f "$RDK/.$1.$$" "$RDK/$1" 2> /dev/null || rm -f "$RDK/.$1.$$" ;; esac; rd_klog worked "$1"; fi
+  return "$_ke"; }
+rd_kin() { ! rd_kok "$1" || : > "$RDK/$1.$2" 2> /dev/null || :; }
 ready_() {
-  H=$(home_of 2> /dev/null) || H=$(top); rd_load || return 1
+  H=$(home_of 2> /dev/null) || H=$(top); RDK=''; case ${2:-} in read|settle) ;; *) rd_kon ;; esac   # a read or a settle writes: kept nothing
+  if [ -n "$RDK" ] && [ "$1" = --states ] && [ $# -gt 1 ]; then _ka=1; shift; for _s in "$@"; do rd_kok "$_s" && { [ -f "$RDK/$_s.out" ] || { [ -f "$RDK/$_s.in" ] && [ -f "$RDK/$_s" ]; }; } || { _ka=''; break; }; done
+    if [ -n "$_ka" ]; then tmpd; for _s in "$@"; do [ -f "$RDK/$_s.in" ] || continue; _e=0; rd_kst "$_s" > "$TMPD/rso" || _e=$?; awk -v s="$_s" -v e="$_e" '{ print "state\t" s "\t" e "\t" $0 }' "$TMPD/rso"; done; return 0; fi
+    set -- --states "$@"; fi
+  if [ -n "$RDK" ] && [ $# -eq 1 ] && [ "$1" != due ] && [ "$1" != --states ] && rd_kok "$1" && [ -f "$RDK/$1" ]; then tmpd; rd_kst "$1"; return $?; fi
+  rd_load || return 1
   # BL-B2 R5: with --states, each step walked (and each named the walk did not reach, in the plan and not started) as `state<TAB><step><TAB>
   # <exit><TAB><line>` a line of what ready <step> prints, then the ready-due lines: one rd_load for a round step's every read.
   # The steps due: first, always, each not ready that the admission would let start now (admit_step as `admit` judges it, DRY, the
   # readiness aside: rd_can), then the first 3 others not ready, in plan order. The walk goes on past those 3 only to a step the
   # admission lets start; the admissions of one call share their reads of the stage scope and the plan's rows (amemo)
-  rd_sl() { echo "$1" >> "$TMPD/rwk"; _e=0; rd_state "$1" > "$TMPD/rso" || _e=$?; awk -v s="$1" -v e="$_e" '{ print "state\t" s "\t" e "\t" $0 }' "$TMPD/rso"; return "$_e"; }
+  rd_sl() { echo "$1" >> "$TMPD/rwk"; rd_kin "$1" in; _e=0; rd_kst "$1" > "$TMPD/rso" || _e=$?; awk -v s="$1" -v e="$_e" '{ print "state\t" s "\t" e "\t" $0 }' "$TMPD/rso"; return "$_e"; }
   # AC-4: --states <step>…, the state lines of the steps named alone (in the recorded plan, not started), with no walk: one rd_load
   # for round.sh next's every read
-  if [ "$1" = --states ]; then shift; for _s in "$@"; do grep -qxF -- "$_s" "$TMPD/rst" || ! rd_has "$_s" || rd_sl "$_s" || :; done; return 0; fi
+  if [ "$1" = --states ]; then shift; for _s in "$@"; do if grep -qxF -- "$_s" "$TMPD/rst" || ! rd_has "$_s"; then rd_kin "$_s" out; else rd_sl "$_s" || :; fi; done; return 0; fi
   if [ "$1" = due ]; then shift; _st=''; [ "${1:-}" != --states ] || { _st=1; shift; }; [ -n "$_st" ] || [ $# -eq 0 ] || usage; _n=0; : > "$TMPD/rdue"; : > "$TMPD/rdf"; : > "$TMPD/rwk"
     ADMEMO=$TMPD/admemo; mkdir -p "$ADMEMO"
     rd_can() { ( TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; DRY=yes; GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS; admit_step "$1" HEAD ) > /dev/null 2>&1; }
-    rd_walk() { if [ -n "$_st" ]; then rd_sl "$1"; else rd_state "$1" > /dev/null; fi; }
+    rd_walk() { if [ -n "$_st" ]; then rd_sl "$1"; else rd_kin "$1" in; rd_kst "$1" > /dev/null; fi; }
     for _s in $(awk -F'\t' '$1 == "step" { print $2 }' "$TMPD/rp"); do grep -qxF "$_s" "$TMPD/rst" && continue
       if [ "$_n" -lt 3 ]; then rd_walk "$_s" && continue; if rd_can "$_s"; then echo "ready-due $_s" >> "$TMPD/rdf"; else echo "ready-due $_s" >> "$TMPD/rdue"; _n=$((_n + 1)); fi
       else rd_can "$_s" || continue; rd_walk "$_s" || echo "ready-due $_s" >> "$TMPD/rdf"; fi; done
-    [ -z "$_st" ] || for _s in "$@"; do grep -qxF -- "$_s" "$TMPD/rwk" || grep -qxF -- "$_s" "$TMPD/rst" || ! rd_has "$_s" || rd_sl "$_s" || :; done
+    [ -z "$_st" ] || for _s in "$@"; do grep -qxF -- "$_s" "$TMPD/rwk" && continue; if grep -qxF -- "$_s" "$TMPD/rst" || ! rd_has "$_s"; then rd_kin "$_s" out; else rd_sl "$_s" || :; fi; done
     cat "$TMPD/rdf" "$TMPD/rdue"; return 0; fi
   rd_has "$1" || { echo "ViD plan: refused — no step $1 in the recorded plan $RPH" >&2; return 1; }
   case "${2:-}" in
-    '') [ $# -eq 1 ] || usage; rd_state "$1"; return $? ;;
+    '') [ $# -eq 1 ] || usage; rd_kst "$1"; return $? ;;
     read) [ $# -eq 3 ] || usage; rd_read "$1" "$3"; return $? ;;
     settle) [ $# -ge 5 ] || usage; if [ "$4" = none ]; then [ $# -eq 5 ] || usage; rd_settle "$1" "$3" none - "$5"; else [ $# -eq 6 ] || usage; rd_settle "$1" "$3" "$4" "$5" "$6"; fi; return $? ;;
     *) usage ;;

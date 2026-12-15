@@ -40,7 +40,8 @@ refused() { [ "$RC" != 0 ] && grep -Eq 'last saved at [0-9]{4}-[0-9]{2}-[0-9]{2}
 start a here; [ "$RC" = 0 ] || fail "the first folder's here ($RC)"; step a next; [ "$RC" = 0 ] || fail "the first folder's next ($RC)"
 IA=$(nl | cut -f5); printf '%s\n' "$IA" | grep -Eqx '[0-9a-f]{16,}' || fail "live.txt carries no folder id: $(nl)"
 H0=$(hostname 2>/dev/null || echo none-such); U0=$(id -un 2>/dev/null || echo none-such)
-! git -C "$CG" show "$NB:live.txt" | grep -qF -e "$T" -e "$H0" -e "$U0" || fail "live.txt holds machine, path or user text: $(git -C "$CG" show "$NB:live.txt")"
+# the random id is taken out first: its hex digits can spell a short user name
+! git -C "$CG" show "$NB:live.txt" | sed "s/$IA//g" | grep -qF -e "$T" -e "$H0" -e "$U0" || fail "live.txt holds machine, path or user text: $(git -C "$CG" show "$NB:live.txt")"
 grep -rqF "$IA" "$T/wa" --exclude=live.txt || fail 'the id is not kept in a file of the folder'
 for f in $(cd "$T/wa" && grep -rlF "$IA" . | sed 's|^\./||'); do [ "$f" = live.txt ] || ! git -C "$CG" cat-file -e "$NB:$f" 2>/dev/null || fail "the id's own file, $f, is on the notes"; done
 # the second folder: check brings the notes back, then here is refused; up with agents: command is refused; nothing is pushed

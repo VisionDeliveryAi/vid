@@ -3,7 +3,7 @@
 # On the GitHub manual toy, its state repository holding the lock: (a) with the repository's URL on a local server that accepts
 # and sends nothing (python3; without it the scene is skipped and the case says so), lock-renew under GIT_HTTP_LOW_SPEED_TIME=2
 # and github.sh's own limit ends refused, the lock "could not be read", within 20 seconds (stopped by the case at 30 when it does
-# not). A stand-in git first on PATH that logs each ls-remote's environment: (b) github.sh's calls carry GIT_HTTP_LOW_SPEED_LIMIT=1,
+# not). A stand-in git first on PATH that logs each ls-remote's and push's environment: (b) github.sh's calls carry GIT_HTTP_LOW_SPEED_LIMIT=1,
 # GIT_HTTP_LOW_SPEED_TIME=60 and an ssh command with ConnectTimeout and both keep-alives when none is set; the case's own time
 # when it sets one; neither http variable under a global http.lowSpeedLimit and http.lowSpeedTime; no time under a
 # GitHub-specific http.https://github.com.lowSpeedTime; no ssh command under core.sshCommand. (c) An ls-remote failing once with
@@ -27,10 +27,12 @@ CLAUDE_CODE_SESSION_ID=st-a; export CLAUDE_CODE_SESSION_ID; GIT_CONFIG_GLOBAL=$T
 sh "$GS" lock-take > "$T/out" 2>&1 || fail 'the first lock-take failed'
 # (b), (c): the stand-in
 RG=$(command -v git); mkdir -p "$T/sbin"; GLOG=$T/glog; GFAIL=$T/gfail; export GLOG GFAIL
-printf '#!/bin/sh\nfor a; do case $a in ls-remote) printf "L=%%s T=%%s S=%%s\\n" "${GIT_HTTP_LOW_SPEED_LIMIT:-}" "${GIT_HTTP_LOW_SPEED_TIME:-}" "${GIT_SSH_COMMAND:-}" >> "$GLOG"\n  if [ -s "$GFAIL" ]; then c=$(cat "$GFAIL"); : > "$GFAIL"; echo "fatal: the remote end hung up unexpectedly" >&2; exit "$c"; fi; break ;; esac; done\nexec "%s" "$@"\n' "$RG" > "$T/sbin/git"; chmod +x "$T/sbin/git"
-st() { : > "$GLOG"; RC=0; env PATH="$T/sbin:$PATH" "$@" sh "$GS" lock-renew > "$T/out" 2>&1 || RC=$?; }
+printf '#!/bin/sh\nfor a; do case $a in ls-remote) printf "L=%%s T=%%s S=%%s\\n" "${GIT_HTTP_LOW_SPEED_LIMIT:-}" "${GIT_HTTP_LOW_SPEED_TIME:-}" "${GIT_SSH_COMMAND:-}" >> "$GLOG"\n  if [ -s "$GFAIL" ]; then c=$(cat "$GFAIL"); : > "$GFAIL"; echo "fatal: the remote end hung up unexpectedly" >&2; exit "$c"; fi; break ;; push) printf "L=%%s T=%%s S=%%s\\n" "${GIT_HTTP_LOW_SPEED_LIMIT:-}" "${GIT_HTTP_LOW_SPEED_TIME:-}" "${GIT_SSH_COMMAND:-}" >> "$GLOG.push"; break ;; esac; done\nexec "%s" "$@"\n' "$RG" > "$T/sbin/git"; chmod +x "$T/sbin/git"
+# each renew reads the lock: without .vid/lock-at, or a renew of this folder's own last lock pushes with no read (call-cost part 4)
+st() { : > "$GLOG"; : > "$GLOG.push"; rm -f .vid/lock-at; RC=0; env PATH="$T/sbin:$PATH" "$@" sh "$GS" lock-renew > "$T/out" 2>&1 || RC=$?; }
 st; [ "$RC" = 0 ] || fail "(b) lock-renew failed ($RC)"
 grep -qx 'L=1 T=60 S=ssh -o ConnectTimeout=60 -o ServerAliveInterval=15 -o ServerAliveCountMax=4' "$GLOG" || fail "(b) the defaults are not set: $(head -n 1 "$GLOG")"
+grep -qx 'L=1 T=60 S=ssh -o ConnectTimeout=60 -o ServerAliveInterval=15 -o ServerAliveCountMax=4' "$GLOG.push" || fail "(b) the defaults are not set on the push: $(head -n 1 "$GLOG.push")"
 st GIT_HTTP_LOW_SPEED_TIME=7; grep -q '^L=1 T=7 ' "$GLOG" || fail "(b) the environment's own time was overridden: $(head -n 1 "$GLOG")"
 printf '[http]\n\tlowSpeedLimit = 5\n\tlowSpeedTime = 9\n' > "$T/gc"; st; grep -q '^L= T= ' "$GLOG" || fail "(b) a global http.lowSpeed setting was overridden: $(head -n 1 "$GLOG")"
 printf '[http "https://github.com"]\n\tlowSpeedTime = 300\n' > "$T/gc"; st; grep -q '^L=1 T= ' "$GLOG" || fail "(b) a GitHub-specific http.lowSpeedTime was overridden: $(head -n 1 "$GLOG")"

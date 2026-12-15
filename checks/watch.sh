@@ -40,6 +40,10 @@ REPO=$(nv repo); LOGIN=$(nv login); DEV=$(nv devagent); ENVW=$(nv environment)
 [ -n "$REPO" ] && { [ -n "$LOGIN" ] || [ "${1:-}" = views ]; } || die "$NOTE names no repo: or no login:"
 W=.vid-watch; RD=$W/read; mkdir -p "$W"
 G() { git --git-dir="$W/code.git" "$@"; }
+# call-cost part 8 (§8.2, §5.6): every gh call of this script through ghw, a line `gh <command> <sub>` in the call's count when ViD's call
+# names its folder (VID_CALL_DIR, next-page.sh's devagents), as github.sh's ghc counts; none outside a ViD call
+WCF=''; [ -z "${VID_CALL_DIR:-}" ] || [ ! -d "$VID_CALL_DIR" ] || WCF=$VID_CALL_DIR
+ghw() { [ -z "$WCF" ] || printf 'gh %s %s\n' "$1" "${2:-}" >> "$WCF/count" 2>/dev/null || :; gh "$@"; }
 enc() { printf '%s' "$1" | sed 's/%/%25/g; s/:/%3A/g; s/ /%20/g; s/,/%2C/g'; }
 utc() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
 # the reads' queries: an issue (REST), its comments (REST), the pull requests with their commits; a body's newlines as \036, one line a record
@@ -56,15 +60,30 @@ fl1() { awk -F'\t' '{ split($8, a, "\036"); print a[1] }'; }
 # D2: the runs' minutes are summed from its every line); live.txt and runs.txt, what DevAgent posts of its own machine (BL2-1 D1)
 notesof() { for f in agents.txt known-limits.txt dm-report.txt live.txt runs.txt $(G ls-tree --name-only "$1" tickets/ | grep -E '^tickets/[0-9]+\.txt$'); do G cat-file -e "$1:$f" 2>/dev/null || continue
     if [ "$f" = runs.txt ]; then G show "$1:$f" | tr -d '\r'; else G show "$1:$f" | tr -d '\r' | tail -n 400; fi | awk -v f="$f" '{ gsub(/\t/, "\037"); print f "\t" $0 }'; done; }
+# wsubs (call-cost part 8, §8.2 and §5.1): in GitHub manual, each ticket's sub-issues, `<sub-issue> TAB <ticket>` in $N/subs: 100 tickets a
+# GraphQL query, each its own alias, every page (a ticket with more than 100 asked again after its cursor); a query that fails reads its
+# tickets not yet read one at a time, as before (the first page each, a failure none)
+WSJ='.data.repository | to_entries[] | select(.value != null) | .value as $v | ($v.subIssues.nodes[] | ["S", $v.number, .number] | @tsv), (["P", $v.number, ($v.subIssues.pageInfo.hasNextPage | tostring), ($v.subIssues.pageInfo.endCursor // "")] | @tsv)'
+wsubs() { : > "$N/subs"; rm -f "$N"/sc.*; [ -s "$N/tknums" ] || return 0; split -l 100 "$N/tknums" "$N/sc."
+  for c in "$N"/sc.*; do awk '{ print $1 "\t" }' "$c" > "$N/sq.todo"
+    while [ -s "$N/sq.todo" ]; do
+      awk -F'\t' -v O="${REPO%%/*}" -v R="${REPO#*/}" 'BEGIN { printf "query { repository(owner: \"%s\", name: \"%s\") {", O, R }
+        { printf " s%s: issue(number: %s) { number subIssues(first: 100%s) { nodes { number } pageInfo { hasNextPage endCursor } } }", $1, $1, ($2 == "" ? "" : ", after: \"" $2 "\"") }
+        END { print " } }" }' "$N/sq.todo" > "$N/sq.q"
+      if ghw api graphql -F query=@"$N/sq.q" --jq "$WSJ" > "$N/sq.o" 2>/dev/null; then
+        tr -d '\r' < "$N/sq.o" | awk -F'\t' '$1 == "S" { print $3 "\t" $2 }' >> "$N/subs"
+        tr -d '\r' < "$N/sq.o" | awk -F'\t' '$1 == "P" && $3 == "true" && $4 != "" { print $2 "\t" $4 }' > "$N/sq.next"; mv "$N/sq.next" "$N/sq.todo"
+      else awk -F'\t' '$2 == "" { print $1 }' "$N/sq.todo" | while read -r t; do ghw api "repos/$REPO/issues/$t/sub_issues" --jq "$SQ" 2>/dev/null | awk -F'\t' -v t="$t" '{ print $1 "\t" t }'; done >> "$N/subs"; : > "$N/sq.todo"; fi
+    done; done; rm -f "$N"/sc.* "$N/sq.todo" "$N/sq.q" "$N/sq.o"; }
 rdgh() { N=$W/read.new; rm -rf "$N"; mkdir -p "$N"; NOW=$(utc); BWHY=''
   # the registry and the board: by their numbers once found, else one complete paged list of open issues (as dm.sh finds the registry)
   RG=$(cat "$W/registry-number" 2>/dev/null || true); BN=$(cat "$W/board-number" 2>/dev/null || true); : > "$N/rg"; : > "$N/bd"
-  if [ -n "$RG" ]; then gh api "repos/$REPO/issues/$RG" --jq "$QI1" > "$N/rg" 2>/dev/null || : > "$N/rg"
+  if [ -n "$RG" ]; then ghw api "repos/$REPO/issues/$RG" --jq "$QI1" > "$N/rg" 2>/dev/null || : > "$N/rg"
     [ "$(fl1 < "$N/rg")" = 'vid: registry' ] && awk -F'\t' '$2 == "open"' "$N/rg" | grep -q . || { RG=''; : > "$N/rg"; }; fi
-  if [ -n "$BN" ]; then gh api "repos/$REPO/issues/$BN" --jq "$QI1" > "$N/bd" 2>/dev/null || : > "$N/bd"
+  if [ -n "$BN" ]; then ghw api "repos/$REPO/issues/$BN" --jq "$QI1" > "$N/bd" 2>/dev/null || : > "$N/bd"
     [ "$(fl1 < "$N/bd")" = 'vid: watch board' ] && awk -F'\t' '$2 == "open"' "$N/bd" | grep -q . || { BN=''; : > "$N/bd"; }; fi
   if [ -z "$RG" ] || [ -z "$BN" ]; then
-    gh api "repos/$REPO/issues?state=open&per_page=100" --paginate --jq "$QI" > "$N/open" 2> "$N/err" || die "GitHub could not be read (the open issues): $(head -n 1 "$N/err") — the last read is kept"
+    ghw api "repos/$REPO/issues?state=open&per_page=100" --paginate --jq "$QI" > "$N/open" 2> "$N/err" || die "GitHub could not be read (the open issues): $(head -n 1 "$N/err") — the last read is kept"
     [ -n "$RG" ] || { awk -F'\t' '$5 == "issue" { split($8, a, "\036"); if (a[1] == "vid: registry") { print; exit } }' "$N/open" > "$N/rg"; RG=$(cut -f1 "$N/rg"); }
     [ -n "$BN" ] || { awk -F'\t' '$5 == "issue" { split($8, a, "\036"); if (a[1] == "vid: watch board") { print; exit } }' "$N/open" > "$N/bd"; BN=$(cut -f1 "$N/bd"); }
     rm -f "$N/open"; fi
@@ -74,13 +93,13 @@ rdgh() { N=$W/read.new; rm -rf "$N"; mkdir -p "$N"; NOW=$(utc); BWHY=''
   BL() { awk -F'\t' -v k="$1" '{ n = split($8, a, "\036"); for (i = 1; i <= n; i++) if (index(a[i], k ": ") == 1) { print substr(a[i], length(k) + 3); exit } }' "$N/bd"; }
   MODE=$(BL mode); SPEC=$(BL spec)
   # the tickets and the watch issues, open and closed, each list paged whole
-  gh api "repos/$REPO/issues?labels=$(enc "${PFX}ticket")&state=all&per_page=100" --paginate --jq "$QI" > "$N/tk" 2> "$N/err" || die "GitHub could not be read (the tickets): $(head -n 1 "$N/err") — the last read is kept"
-  gh api "repos/$REPO/issues?labels=$(enc "${PFX}watch")&state=all&per_page=100" --paginate --jq "$QI" > "$N/wt" 2> "$N/err" || die "GitHub could not be read (the watch issues): $(head -n 1 "$N/err") — the last read is kept"
+  ghw api "repos/$REPO/issues?labels=$(enc "${PFX}ticket")&state=all&per_page=100" --paginate --jq "$QI" > "$N/tk" 2> "$N/err" || die "GitHub could not be read (the tickets): $(head -n 1 "$N/err") — the last read is kept"
+  ghw api "repos/$REPO/issues?labels=$(enc "${PFX}watch")&state=all&per_page=100" --paginate --jq "$QI" > "$N/wt" 2> "$N/err" || die "GitHub could not be read (the watch issues): $(head -n 1 "$N/err") — the last read is kept"
   # the pull requests: open and merged ones whose description begins ticket: #, their commits read below (in GitHub manual also those that
   # close a ticket or one of its sub-issues, by GitHub's closing references, as review.sh finds them; subs, each sub-issue and its ticket)
-  gh pr list -R "$REPO" --state all --limit 1000 --json number,state,body,headRefOid,mergeCommit,closingIssuesReferences,updatedAt --jq "$QP" > "$N/pa" 2> "$N/err" || die "GitHub could not be read (the pull requests): $(head -n 1 "$N/err") — the last read is kept"
+  ghw pr list -R "$REPO" --state all --limit 1000 --json number,state,body,headRefOid,mergeCommit,closingIssuesReferences,updatedAt --jq "$QP" > "$N/pa" 2> "$N/err" || die "GitHub could not be read (the pull requests): $(head -n 1 "$N/err") — the last read is kept"
   awk -F'\t' '$1 == "issue" || $5 == "issue"' "$N/tk" | cut -f1 > "$N/tknums"
-  if [ "$MODE" = manual ]; then for t in $(cat "$N/tknums"); do gh api "repos/$REPO/issues/$t/sub_issues" --jq "$SQ" 2>/dev/null | awk -F'\t' -v t="$t" '{ print $1 "\t" t }'; done > "$N/subs"; else : > "$N/subs"; fi
+  if [ "$MODE" = manual ]; then wsubs; else : > "$N/subs"; fi
   awk -F'\t' -v M="$MODE" 'FILENAME == ARGV[1] { K[$1] = 1; next } FILENAME == ARGV[2] { K[$1] = 1; next }
     $1 == "pr" { split($8, a, "\036"); ok = (a[1] ~ /^ticket: #[0-9]+/); if (!ok && M == "manual") { n = split($7, c, ","); for (i = 1; i <= n; i++) if (c[i] in K) ok = 1 }
       if (ok && $3 != "CLOSED") print }' "$N/tknums" "$N/subs" "$N/pa" > "$N/prs"; rm -f "$N/pa"
@@ -96,11 +115,11 @@ rdgh() { N=$W/read.new; rm -rf "$N"; mkdir -p "$N"; NOW=$(utc); BWHY=''
   # views and refresh alike); otherwise the commits the last read kept, each after its pull request's line
   : > "$N/prc"; while IFS= read -r p; do printf '%s\n' "$p" >> "$N/prc"; n=$(printf '%s\n' "$p" | cut -f2)
     if [ -f "$RD/upd" ] && [ -f "$RD/prs" ] && grep -qxF "$(awk -F'\t' -v n="$n" '$1 == n { print; exit }' "$N/upd")" "$RD/upd"; then awk -F'\t' -v n="$n" '$1 == "commit" && $2 == n' "$RD/prs" >> "$N/prc"; continue; fi
-    gh pr view "$n" -R "$REPO" --json number,commits --jq "$QPC" >> "$N/prc" 2> "$N/err" || die "GitHub could not be read (the commits of pull request #$n): $(head -n 1 "$N/err") — the last read is kept"
+    ghw pr view "$n" -R "$REPO" --json number,commits --jq "$QPC" >> "$N/prc" 2> "$N/err" || die "GitHub could not be read (the commits of pull request #$n): $(head -n 1 "$N/err") — the last read is kept"
   done < "$N/prs"; mv "$N/prc" "$N/prs"
   : > "$N/comments"; : > "$N/keep"; for n in $(cat "$N/tknums"; awk -F'\t' '$1 == "pr" { print $2 }' "$N/prs"; awk -F'\t' '$5 == "issue" { print $1 }' "$N/wt"); do
     if [ -z "$CWH" ] && grep -qxF "$(awk -F'\t' -v n="$n" '$1 == n { print; exit }' "$N/upd")" "$RD/upd"; then echo "$n" >> "$N/keep"; continue; fi
-    gh api "repos/$REPO/issues/$n/comments" --paginate --jq "$QC" > "$N/c1" 2> "$N/err" || die "GitHub could not be read (the comments of #$n): $(head -n 1 "$N/err") — the last read is kept"
+    ghw api "repos/$REPO/issues/$n/comments" --paginate --jq "$QC" > "$N/c1" 2> "$N/err" || die "GitHub could not be read (the comments of #$n): $(head -n 1 "$N/err") — the last read is kept"
     awk -v n="$n" '{ print n "\t" NR "\t" $0 }' "$N/c1" >> "$N/comments"; done
   [ ! -s "$N/keep" ] || awk -F'\t' 'FILENAME == ARGV[1] { K[$1] = 1; next } $1 in K' "$N/keep" "$RD/comments" >> "$N/comments"; rm -f "$N/c1" "$N/tk" "$N/wt" "$N/err" "$N/keep"
   # the code repository's reports and this DevAgent's notes, and the export's main: a bare fetch, no checkout
@@ -110,13 +129,13 @@ rdgh() { N=$W/read.new; rm -rf "$N"; mkdir -p "$N"; NOW=$(utc); BWHY=''
       if (nm != d) continue; for (j = 2; j <= m; j++) if (f[j] ~ /^engineer: /) { print substr(f[j], 11); exit } } }' "$N/rg")
   if [ -n "$TOK" ]; then NB=refs/heads/vid-dev/notes-$TOK; else NB=refs/heads/vid-dev/notes; fi
   SR=${SPEC%% *}; SP=${SPEC#* }; [ "$SP" != "$SPEC" ] || SP=-; [ "$SP" != - ] || SP=''
-  if [ -n "$VIEWS" ]; then U=$VU; else U=$(gh repo view "$REPO" --json url --jq .url 2> "$N/err") && [ -n "$U" ] || die "the code repository's address could not be read: $(head -n 1 "$N/err")"; fi
+  if [ -n "$VIEWS" ]; then U=$VU; else U=$(ghw repo view "$REPO" --json url --jq .url 2> "$N/err") && [ -n "$U" ] || die "the code repository's address could not be read: $(head -n 1 "$N/err")"; fi
   [ -d "$W/code.git" ] || git init -q --bare "$W/code.git" || die 'the local copy .vid-watch/code.git could not be made'
   # BL2-1 D3.3: views fetches every DevAgent's notes branch and the reports, never main or the export, from the refs its key read
   if [ -n "$VIEWS" ]; then cp "$W/views-refs" "$N/refs"; else G ls-remote "$U" > "$N/refs" 2> "$N/err" || die "the code repository's branches could not be read: $(head -n 1 "$N/err") — the last read is kept"; fi
   awk -v nb="$NB" -v vw="$VIEWS" -v sm="$([ -z "$VIEWS" ] && [ "$SR" = "$REPO" ] && echo 1)" '$2 ~ /^refs\/heads\/vid-results\// || $2 == nb || (vw && $2 ~ /^refs\/heads\/vid-dev\/notes(-[^\/]+)?$/) { print "+" $2 ":" $2 } sm && $2 == "refs/heads/main" { print "+refs/heads/main:refs/watch/spec" }' "$N/refs" > "$N/specs"
   [ ! -s "$N/specs" ] || G fetch -q "$U" $(cat "$N/specs") 2> "$N/err" || die "the code repository's reports could not be fetched: $(head -n 1 "$N/err") — the last read is kept"
-  if [ -z "$VIEWS" ] && [ -n "$SR" ] && [ "$SR" != "$REPO" ]; then SU=$(gh repo view "$SR" --json url --jq .url 2>/dev/null) && [ -n "$SU" ] && G fetch -q "$SU" +refs/heads/main:refs/watch/spec 2>/dev/null || BWHY=${BWHY:-"the spec repository $SR could not be read"}; fi
+  if [ -z "$VIEWS" ] && [ -n "$SR" ] && [ "$SR" != "$REPO" ]; then SU=$(ghw repo view "$SR" --json url --jq .url 2>/dev/null) && [ -n "$SU" ] && G fetch -q "$SU" +refs/heads/main:refs/watch/spec 2>/dev/null || BWHY=${BWHY:-"the spec repository $SR could not be read"}; fi
   G for-each-ref --format='%(refname)' refs/heads/vid-results/ refs/heads/vid-dev/ | while IFS= read -r r; do awk -v r="$r" '$2 == r { f = 1 } END { exit !f }' "$N/refs" || G update-ref -d "$r"; done
   # the reports' own files, the notes' records and the export's two files: each read by its path, nothing else
   : > "$N/reports"; : > "$N/rtimes"; for id in $(G for-each-ref --format='%(refname)' refs/heads/vid-results/ | sed 's#^refs/heads/vid-results/##'); do
@@ -571,10 +590,10 @@ views() { EV=0; case "${1:-}" in '') ;; --every) EV=${2:-}; case $EV in ''|*[!0-
   if [ -z "${GIT_HTTP_LOW_SPEED_TIME:-}" ]; then GIT_HTTP_LOW_SPEED_TIME=60; export GIT_HTTP_LOW_SPEED_TIME; fi
   # the key, two reads: the code repository's refs and the newest updated_at of its issues and pull requests
   VU=$(cat "$W/views-url" 2>/dev/null || true)
-  if [ -z "$VU" ]; then VU=$(gh repo view "$REPO" --json url --jq .url 2> "$W/views-err") && [ -n "$VU" ] || die "the code repository's address could not be read: $(head -n 1 "$W/views-err")"; echo "$VU" > "$W/views-url"; fi
+  if [ -z "$VU" ]; then VU=$(ghw repo view "$REPO" --json url --jq .url 2> "$W/views-err") && [ -n "$VU" ] || die "the code repository's address could not be read: $(head -n 1 "$W/views-err")"; echo "$VU" > "$W/views-url"; fi
   [ -d "$W/code.git" ] || git init -q --bare "$W/code.git" || die 'the local copy .vid-watch/code.git could not be made'
   G ls-remote "$VU" > "$W/views-refs" 2> "$W/views-err" || die "the code repository's branches could not be read: $(head -n 1 "$W/views-err")"
-  VUP=$(gh api "repos/$REPO/issues?state=all&sort=updated&direction=desc&per_page=1" --jq '.[0].updated_at // ""' 2> "$W/views-err") || die "GitHub could not be read (the newest change): $(head -n 1 "$W/views-err")"
+  VUP=$(ghw api "repos/$REPO/issues?state=all&sort=updated&direction=desc&per_page=1" --jq '.[0].updated_at // ""' 2> "$W/views-err") || die "GitHub could not be read (the newest change): $(head -n 1 "$W/views-err")"
   KEY="$(cksum < "$W/views-refs") $VUP"
   # BL2-1 D3.3: a whole read of the comments 24 hours old or more (cfull) is never held by an unchanged key
   CFA=$(cat "$RD/cfull" 2>/dev/null || echo 0); case $CFA in ''|*[!0-9]*) CFA=0 ;; esac
@@ -587,7 +606,7 @@ stage() { bline counts | sed -n 's/^stage \([0-9][0-9]*\) .*/\1/p'; }
 # the engineer's own log for the stage: found in the read (its first line, its author the login), else made, once
 logno() { _s=$1; _n=$(awk -F'\t' -v l="$LOGIN" -v s="$_s" '$1 == "watch" && $4 == l && $3 == "open" { split($9, a, "\036"); if (a[1] == "vid: watch log " l " stage " s) { print $2; exit } }' "$RD/issues")
   [ -z "$_n" ] || { echo "$_n"; return 0; }; printf 'vid: watch log %s stage %s\n' "$LOGIN" "$_s" > "$W/post.body"
-  _u=$(gh issue create -R "$REPO" --title "watch log $LOGIN stage $_s" --label "$(meta prefix)watch" --body-file "$W/post.body") || die "the log for stage $_s could not be made"
+  _u=$(ghw issue create -R "$REPO" --title "watch log $LOGIN stage $_s" --label "$(meta prefix)watch" --body-file "$W/post.body") || die "the log for stage $_s could not be made"
   printf '%s\n' "$_u" | sed -n 's#.*/issues/\([0-9][0-9]*\).*#\1#p' | tail -n 1; }
 # EW-3 check: the finding's form, a line a field
 ckp() { cat <<'AWK'
@@ -651,7 +670,7 @@ case $CMD in
 '*) die 'refused — the check is one line: nothing posted' ;; esac
         S=$(stage); [ -n "$S" ] || die 'refused — the board names no stage now: nothing posted'; N=$(logno "$S"); [ -n "$N" ] || die 'the log could not be found or made'
         printf '%s' "$IDS" | awk -v v="$V${NR:+ $NR}" -v l="$L" 'NF { print "checked: " $0 " " v " — " l }' > "$W/post.body"
-        gh issue comment "$N" -R "$REPO" --body-file "$W/post.body" || die 'the check could not be posted'; fresh; echo "posted on the stage $S log #$N" ;;
+        ghw issue comment "$N" -R "$REPO" --body-file "$W/post.body" || die 'the check could not be posted'; fresh; echo "posted on the stage $S log #$N" ;;
       probe) [ $# -ge 2 ] && [ -f "$2" ] || die 'usage: post probe <id> <file> [--on #<n>]'; ID=$1; PF=$2; ON=''; [ "${3:-}" != --on ] || ON=${4#\#}; cardrow "$ID" > /dev/null || die "refused — no card $ID: nothing posted"
         K1=$(awk -F'\t' -v i="$ID" '{ split($6, a, "\036"); p = "vid: probe " i " attempt "; if (index(a[1], p) == 1) { k = substr(a[1], length(p) + 1) + 0; if (k > m) m = k } } END { print m + 1 }' "$RD/comments")
         W1=$(awk -v i="$ID" -v k="$K1" 'NR == 1 { if ($0 != "vid: probe " i " attempt " k) { print "the first line is vid: probe " i " attempt " k; exit } next }
@@ -661,10 +680,10 @@ case $CMD in
             if (L[n] !~ /^observed: [^ ]+ (confirmed|refuted|inconclusive) — ./) { print "the last line is observed: <commit> confirmed|refuted|inconclusive — <summary>"; exit } if (n != c + 1) print "observed: is the line right after the fenced block" }' "$PF")
         [ -z "$W1" ] || die "refused — $W1: nothing posted"
         if [ -n "$ON" ]; then N=$ON; else S=$(stage); [ -n "$S" ] || die 'refused — the board names no stage now'; N=$(logno "$S"); fi
-        gh issue comment "$N" -R "$REPO" --body-file "$PF" || die 'the probe could not be posted'; fresh; echo "posted the probe of $ID, attempt $K1, on #$N" ;;
+        ghw issue comment "$N" -R "$REPO" --body-file "$PF" || die 'the probe could not be posted'; fresh; echo "posted the probe of $ID, attempt $K1, on #$N" ;;
       finding) [ $# -eq 1 ] && [ -f "$1" ] || die 'usage: post finding <file>'; chk "$1" > "$W/check.out" || { cat "$W/check.out"; die 'refused — check marks a field: nothing opened'; }
         KD=$(sed -n 's/^kind: *//p' "$1" | head -n 1); TL=$(sed -n 's/^promise: *//p' "$1" | head -n 1); [ -n "$TL" ] || TL=$(sed -n 's/^saw: *//p' "$1" | head -n 1)
-        U=$(gh issue create -R "$REPO" --title "$KD: $(printf '%s' "$TL" | cut -c1-60)" --label "$(meta prefix)watch" --body-file "$1") || die 'the finding could not be opened'
+        U=$(ghw issue create -R "$REPO" --title "$KD: $(printf '%s' "$TL" | cut -c1-60)" --label "$(meta prefix)watch" --body-file "$1") || die 'the finding could not be opened'
         rm -f "$W/form"; fresh; echo "opened $U" ;;
       decision) [ $# -eq 3 ] || die 'usage: post decision <ticket> "<what>" "<why>"'; T=${1#\#}; WH=$2; WY=$3
         [ "$(meta mode)" != manual ] || die "refused — the board says mode: manual: in GitHub manual the dev side is the team's own, and an engineer's decision goes nowhere: nothing posted"
@@ -677,7 +696,7 @@ case $CMD in
         P=$(awk -F'\t' -v t="$T" '$1 == "pr" && $3 == "OPEN" { split($8, a, "\036"); x = a[1]; sub(/^ticket: #/, "", x); sub(/[^0-9].*/, "", x); if (x == t) p = $2 } END { print p }' "$RD/prs"); N=${P:-$T}
         KEY=$LOGIN-$(utc); k=1; KK=$KEY; while awk -F'\t' -v n="$N" -v k="$KK" '$1 == n { split($6, a, "\036"); if (a[1] == "EN: decision " k) f = 1 } END { exit !f }' "$RD/comments"; do k=$((k + 1)); KK=$KEY-$k; done
         printf 'EN: decision %s\n%s | why: %s\nby: %s\n' "$KK" "$WH" "$WY" "$LOGIN" > "$W/post.body"
-        if [ -n "$P" ]; then gh pr comment "$P" -R "$REPO" --body-file "$W/post.body"; else gh issue comment "$T" -R "$REPO" --body-file "$W/post.body"; fi || die 'the decision could not be posted'
+        if [ -n "$P" ]; then ghw pr comment "$P" -R "$REPO" --body-file "$W/post.body"; else ghw issue comment "$T" -R "$REPO" --body-file "$W/post.body"; fi || die 'the decision could not be posted'
         fresh; echo "posted EN: decision $KK on #$N" ;;
       *) die 'usage: post checked|probe|finding|decision …' ;; esac ;;
   mark) [ $# -ge 3 ] || die 'usage: mark <id> flag 9|10|11 "<why>", or mark <id> size read|probe|real'; cardrow "$1" > /dev/null || die "no card $1"
