@@ -1598,3 +1598,5 @@ call-folder.sh
 close-merge-order.sh
 close-round-once.sh
 round-wait-probe.sh
+refresh-retired.sh
+retired-list.sh

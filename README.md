@@ -100,13 +100,13 @@ The three commands in the Install section above.
 An install is checked the way ViD checks anything: the judges prove they
 convict, and one real init completes. Three steps, in order:
 
-1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.10.0**.
+1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.10.1**.
 2. **Court self-test.** Ask Claude: *"Run ViD's court self-test suite —
    `checks/selftest/run.sh` under the installed plugin root — and report
    the verdict line."* Expected: every case that ran convicts, `selftest:
-   <n>/<n> courts convict, 1 skipped`. The skipped one is view-page-diff, which
-   checks only in ViD's own repository (it needs the design pack, which is not
-   shipped); a skipped case prints `skipped — <what it needs>` and fails
+   <n>/<n> courts convict, 2 skipped`. The skipped ones are view-page-diff and
+   retired-list, which check only in ViD's own repository (they need the design
+   pack and the published versions, which are not shipped); a skipped case prints `skipped — <what it needs>` and fails
    nothing. A case that hangs is stopped at its time limit and reported `TIMED
    OUT`; a failed case's last 20 lines print under it. A line ending "rescued by a
    retry" is not a clean pass. A court that fails to convict its

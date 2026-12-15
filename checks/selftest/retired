@@ -1,0 +1,43 @@
+# Purpose: the self-test cases ViD published and later removed, one `<file name> <blob id>` a line, a line for each form published.
+# refresh.sh removes them from a project's checks/selftest/cases/, as it does the cases selftest/shipped names; a project's own case of
+# the same name is kept. Removing a case from cases/ and shipped adds its lines here: checks/selftest/cases/retired-list.sh is red until then.
+approve-match-head.sh 5efc01068fb3574e2ea58eeecce8ce903264f83b
+cap-clock-from-test-start.sh d9356eab5e0a63d2d7d3ca1eb23dba252a897ad8
+cap-no-sleep-unchanged.sh aaaecebb3d0a83066b7b0963f12f099bf3951adf
+cap-retry-figure.sh 82852a578a4763d452d367063e00364ba9d9b334
+cap-sleep-extends-deadline.sh 01a75b4e2e7a1a02396309858c8703530d6b03f0
+ci-forecast.sh d5b78b3ffcc2a3c0c423d0b607fba4c427ff54d2
+ci-old-skeleton.sh 2f9018732e11294ff7ce3507ad9de229ab052897
+ci-scope-import.sh bed3830cdb266870cee30bfc4742f403f6b26211
+ci-skeleton.sh c202b0510519ed0bbdfeda9175a152d60fd96421
+claim-race.sh 84e528f625bed2d166bd741a26d3047da050d77b
+design-question.sh 16cfed51cab2fb75e3bf085485e77c2d9364c701
+design-question.sh 5dd11cb599cb03e3cccb49d047ebd133593c1bd9
+design-question.sh acdfb7e660c3d652bce9610510b0260b11492156
+estimate-capped-floor.sh 1394ab4f1af4984598f95b3cedae356cf06942b4
+estimate-capped-floor.sh 3f878ae40b4642dcfa570a95739382b5410350db
+estimate-capped-floor.sh 4c82bb2c533ac973170e4bd9936fe9a6a352aeed
+github-publish.sh 43b4def646759756277fbcde4ce1ac518bf88315
+github-review.sh e0f6718bf0e65a6951e2a9ce47b9191b5697b1be
+junit-reader.sh 873a680d502b0746359c4c5664fc1a2441a9bfde
+next-keep-calls.sh 59537a81843dd45e5302b74e5317e0595e2e17d9
+next-keep-full.sh 3bd14730bd7d5d4602b7b9705fb7f9c885e66cb8
+next-keep-inputs.sh d88c20e0ee43ad121f62f081eeedb223611e50bb
+next-keep-write.sh bdbde22e2c3c028edd559090aaa5df52646a2c52
+next-once.sh 08f8ab4912e9d2e77d4da194fd7c586faf3cb462
+notify.sh 2684645f441d9ceca497acb6900235b5c5b551c2
+pull-pending.sh 4440d0785c3a6190f88f2f7e44fd37444a4833d3
+push-guard.sh b965be31beea4f6c987b4f5cb7891a9a5f4e1e14
+return-check.sh db8ebcb6ccdc0aa883a114453513aba138e81426
+run-full.sh 891ee9e5a8289e6a4e2d278867ab1bc9a7199857
+selftest-cert-concurrent.sh 50ffd7fd5e1e2350f12bd5129cd66ccb4ec0165c
+selftest-cert-corrupt.sh a667df9b753855f34771404001b188140fcf67a9
+selftest-cert-reuse.sh 75071e33523f4b7031332850226f3762cd6994e9
+selftest-cert-unstaged.sh cc420a843d28299083637cfcfd2fd05694342bf5
+selftest-memo.sh 8898aa8182a27d76237c602701998da35da52499
+selftest-memo.sh d6be4448d6d154de912d65d3c23d2d4fd5a7f4c5
+selftest-rescued-no-certificate.sh 553ea8facb6f8faf78f0f1be85c12805acd00d79
+stand-in-usage.sh b65cae751700335b8ffe1ae48c02fb8414a32c15
+ticket-import.sh 94d0a70f211eb02286ce3116d059cbfb6530c5e6
+ticket-parts.sh 14afd13357e166ae25b9b54d6830abe5b09c3cb9
+ticket-resume.sh cdfccdae5d4420167251a30f44650ad28277e090
