@@ -18,7 +18,8 @@
 # Rollback deploys the earlier commit; with none before it, refused, exit 1, nothing taken down: DP asks the owner. stop --target production refuses a hosted one.
 # STAGING, D1 (the default target), local: at the named commit, in a clean checkout, the product brought up locally by the dev setup record's start: (setup.md, beside
 # run.sh) on a free local port, with the synthetic seed:
-#   report.txt   by: DP, commit:, outcome: passed or outcome: failed <step>, and for a failed one product change: yes|no; 0.26.10.29.5 (DP-1 R2), every
+#   report.txt   by: DP, commit:, outcome: passed or outcome: failed <step>, and for a failed one product change: yes|no, or change: tooling (DEVAGENT-COMMS §5.3);
+#                0.26.10.29.5 (DP-1 R2), every
 #                report of every target: a decision: <what> | why: <why> line for each of the record's decision: lines, or decisions: none
 #   deploy.xml   JUnit, one testcase a deploy step: checkout, start, seed (when the record has seed:), ready (the port answers)
 #   staging.txt  a passed one's: staging: http://127.0.0.1:<port>; a signin: <role> <address> line for each of the record's signin: <role> /<path> lines;
@@ -56,20 +57,23 @@
 # production or rehearsal), STAGING (1 on staging), SEED (synthetic or production on staging, sample on a local production), DATA_DIR (the store of a local
 # production or the rehearsal), DUMP (the dump to write or read) and an empty NO_PRODUCT. Each process group an instance starts is recorded with its members'
 # starts, and stopped by its id when it goes, after the record's stop: (a local copy's alone).
-#   deploy.sh deploy --setup <record> --ask deploy-<issue> --commit <full id> [--target staging|production|rehearsal] [--seed synthetic|production] [--product-change no|yes]
-#                    a failed step is pushed only with --product-change, DP's judgement whether its fix needs a commit to the code repository: without one,
+#   deploy.sh deploy --setup <record> --ask deploy-<issue> --commit <full id> [--target staging|production|rehearsal] [--seed synthetic|production] [--product-change no|yes|tooling]
+#                    a failed step is pushed only with --product-change, DP's judgement whether its fix needs a commit to the code repository: no; yes, one
+#                    that changes the product; or tooling, one that changes only the release's own scripts there (a deploy or a check script). Without one,
 #                    nothing is pushed, the log is named, exit 4, and DP judges and runs the same command with it; --seed production, a hosted staging's alone
-#   deploy.sh deploy … --fail-step <step> --product-change no|yes
+#   deploy.sh deploy … --fail-step <step> --product-change no|yes|tooling
 #                    the labelled plant, for a test alone: a failed step reported, nothing deployed, the live instance untouched (production's backup taken first)
 #   deploy.sh stop [--setup <record>] --ask deploy-<issue>   stops the live local staging, or destroys the live rehearsal, when it is that okay's
 #   deploy.sh stop [--setup <record>] --target production    takes DevAgent's local production down, its store kept: the end of a test alone
-#   deploy.sh stop [--setup <record>] --target staging|production --report deploy-<issue> --commit <full id>   (FB-2 A4) a take-down okay's:
+#   deploy.sh stop [--setup <record>] --target staging|production --report deploy-<issue> --commit <full id> [--product-change no|tooling]   (FB-2 A4) a take-down okay's:
 #                    what of that target is live goes, its store kept: a local staging or the local live copy by its recorded groups; a
 #                    hosted staging by the record's host-down: (TARGET=staging, BASE_URL its address), then its address giving no web answer
 #                    within ready-seconds:; with no host-down:, nothing stopped. A hosted production is refused, as above. The report pushed
 #                    alone on vid-results/deploy-<issue>-<k>: report.txt, by: DP, commit:, decisions: none, outcome: down or outcome: failed
 #                    down — <why>, and down: <target> <address>; a report whose push failed is kept, and the same command pushes it, nothing
-#                    repeated. After the live copy's, production takes no deploy until it is recovered
+#                    repeated. A host-down: that fails, or leaves the address answering, is kept
+#                    and nothing pushed (exit 4) until it is judged by its log: the same command with --product-change tooling, when its fix is a commit that changes
+#                    the release's own script, pushes that report with change: tooling, with no as it is, and runs nothing again; without one, it is tried again. After the live copy's, production takes no deploy until it is recovered
 #   deploy.sh rollback|restore [--setup <record>] --ask deploy-<issue> [--lose-writes]   prints recovered <the commit production runs now, or none> — <what it did>
 #   deploy.sh live [--setup <record>]         live <id> <address>, or live none; and rehearsal <id> <address> while one is up
 #   deploy.sh production [--setup <record>]   production <commit> <address>, production down — …, production stopped — …, or production none
@@ -96,6 +100,7 @@ while [ $# -gt 0 ]; do [ "$1" != --lose-writes ] || { LW=1; shift; continue; }; 
   case $1 in --setup) SETUP=$2 ;; --ask) ASK=$2 ;; --commit) COMMIT=$2 ;; --seed) SEED=$2 ;; --product-change) PC=$2 ;; --fail-step) FS=$2 ;; --target) TG=$2 ;; --report) REP=$2 ;; *) die "unknown $1" ;; esac; shift 2; done
 case $TG in ''|staging|rehearsal|production) ;; *) die "--target is staging, rehearsal or production, not '$TG'" ;; esac
 [ -z "$REP" ] || { [ "$CMD" = stop ] && [ -z "$ASK" ] && { [ "$TG" = staging ] || [ "$TG" = production ]; } && printf '%s\n' "$REP" | grep -Eqx 'deploy-[0-9]+'; } || die 'a take-down is stop --target staging|production --report deploy-<issue> --commit <the commit>'   # FB-2 A4
+[ -z "$REP" ] || case $PC in ''|no|tooling) ;; *) die "a take-down's --product-change is no or tooling, not '$PC'" ;; esac
 [ -z "$TG" ] || [ "$CMD" = deploy ] || [ "$CMD:$TG" = stop:production ] || [ -n "$REP" ] || die '--target goes with deploy, or with stop as --target production'
 [ -z "$LW" ] || [ "$CMD" = restore ] || die "--lose-writes is a restore's alone"
 TG=${TG:-staging}
@@ -193,8 +198,10 @@ chg() { { echo "migrates: $(key change-migrates | grep . || echo no)"; for k in 
 # 0.26.10.29.5 (DP-1 R2): every report states its decisions: the record's decision: lines, each one of this deploy's choices in DP's
 # words (`decision: <what> | why: <why>`), or decisions: none; ViD refuses a report with neither
 decs() { _v=$(sed -n 's/^decision: *//p' "$SETUP" | grep . || true); if [ -n "$_v" ]; then printf '%s\n' "$_v" | sed 's/^/decision: /'; else echo 'decisions: none'; fi; }
+# pcl: the judgement's line, product change: yes|no, or change: tooling (DEVAGENT-COMMS §5.3); nothing with none
+pcl() { case $PC in '') ;; tooling) echo 'change: tooling' ;; *) echo "product change: $PC" ;; esac; }
 # report [<failed step>]; a rehearsal's kept: lines, once its kept step ran, after the outcome (0.26.11.1.1 R5)
-report() { { echo 'by: DP'; echo "commit: $COMMIT"; decs; if [ -z "${1:-}" ]; then echo 'outcome: passed'; else echo "outcome: failed $1"; [ -z "$PC" ] || echo "product change: $PC"; fi
+report() { { echo 'by: DP'; echo "commit: $COMMIT"; decs; if [ -z "${1:-}" ]; then echo 'outcome: passed'; else echo "outcome: failed $1"; pcl; fi
     [ "$TG" != rehearsal ] || [ ! -s "$D/kept" ] || cat "$D/kept"; } > "$D/report/$ID/report.txt"
   [ "$TG" != rehearsal ] || chg; xml; }
 # 0.26.11.1.1 (R3): the duties of a D1 and a D2, and duties.txt, a passed one's alone
@@ -205,9 +212,9 @@ pushed() { push || die "not pushed: vid-results/$ID"; echo "pushed vid-results/$
 # failed <step>: the instance that was coming up goes; pushed with a judgement, else nothing pushed and exit 4 (production's report kept for it)
 failed() { if [ "$TG" = rehearsal ]; then destroy "$D"; else down "$D"; fi
   if [ -z "$PC" ]; then if [ "$TG" = production ]; then report "$1"; echo "$ID" > "$PF/unpushed"; W4="production $(if [ -f "$PF/down" ]; then echo 'is down'; elif [ -n "${FIRST:-}" ]; then echo 'never ran before it'; else echo 'runs as it did'; fi); "; fi
-    echo "deploy.sh: failed $1, nothing pushed: ${W4:-}its log is $D/log; judge whether the fix needs a commit to the code repository and run the same command with --product-change yes|no" >&2; exit 4; fi
+    echo "deploy.sh: failed $1, nothing pushed: ${W4:-}its log is $D/log; judge whether the fix needs a commit to the code repository and run the same command with --product-change yes|no, or tooling when that commit changes only the release's own scripts" >&2; exit 4; fi
   report "$1"; pushed; }
-plant_() { echo "the labelled plant: a failed $1, product change: $PC" >> "$D/log"; rm -rf "$D/checkout"; report "$1"; pushed; }
+plant_() { echo "the labelled plant: a failed $1, $(pcl)" >> "$D/log"; rm -rf "$D/checkout"; report "$1"; pushed; }
 # run_ <step> <command> [<where>]: the command bounded in the instance, its case; a failure is the step's
 run_() { t=$(now); bounded "$SUL" "$D" "$2" "${3:-}"; members "$D"; [ "$RC" = 0 ] || { case_ "$1" $(($(now) - t)) "$([ "$RC" = 124 ] && echo "$1 past its limit" || echo "exit $RC")"; failed "$1"; }; case_ "$1" $(($(now) - t)) ''; }
 # ready_ <step>: the port answering, or for a hosted instance its address giving any web answer, within ready-seconds:; with the record's
@@ -251,16 +258,20 @@ if [ -n "$REP" ]; then case $COMMIT in *[!0-9a-f]*|'') die 'the commit must be a
   K=$(printf '%s\n' "$o" | sed -n "s|.*refs/heads/vid-results/$ASK-\([0-9][0-9]*\)\$|\1|p" | sort -n | tail -n 1); ID=$ASK-$((${K:-0} + 1)); D=$W/down/$ID
   # FB-2 A4: a report of this attempt kept here, its push failed: pushed again, as it is, and nothing repeated
   [ ! -f "$D/report/$ID/report.txt" ] || { push || die "not pushed: vid-results/$ID"; echo "pushed vid-results/$ID"; exit 0; }
-  res "$TG"; rm -rf "$D"; mkdir -p "$D/report/$ID"; : > "$D/log"; : > "$D/groups"; WHY=''; A=''
-  if [ "$TG" = production ]; then if [ -n "$PL" ]; then A=http://127.0.0.1:$(cat "$PF/$PL/port"); down "$PF/$PL"; rm -f "$PF/live"; ! up "${A##*:}" || WHY="$A still answers"; else WHY='no live copy runs here'; fi
+  if [ -n "$PC" ]; then [ -f "$D/held" ] && [ "$TG" = staging ] || die "no failed host-down: of $ASK is kept here to judge: run the take-down without --product-change"
+  else res "$TG"; rm -rf "$D"; fi; mkdir -p "$D/report/$ID"; : >> "$D/log"; : > "$D/groups"; WHY=''; A=''
+  if [ -n "$PC" ]; then WHY=$(cat "$D/held"); A=$SA
+  elif [ "$TG" = production ]; then if [ -n "$PL" ]; then A=http://127.0.0.1:$(cat "$PF/$PL/port"); down "$PF/$PL"; rm -f "$PF/live"; ! up "${A##*:}" || WHY="$A still answers"; else WHY='no live copy runs here'; fi
   elif [ -n "$HO" ]; then A=$SA; if [ -z "$(key host-down)" ]; then WHY='the record names no host-down:'
     else RUN_ID=$ID; TARGET=staging; BASE_URL=$SA; PORT=''; DATA_DIR=''; STAGING=1; export RUN_ID TARGET BASE_URL PORT DATA_DIR STAGING; bounded "$SUL" "$D" "$(key host-down)" "$W"
       if [ "$RC" != 0 ]; then WHY="host-down: exited $RC (its log: $D/log)"
       else L=$(key ready-seconds | grep . || echo 120); t=$(now); while answers "$SA" && [ $(($(now) - t)) -lt "$L" ]; do sleep 1; done
-        if answers "$SA"; then WHY="$SA still answers after host-down:"; else [ -z "$LIVE" ] || { rm -rf "$SF/$LIVE/checkout"; rm -f "$SF/live"; }; fi; fi; fi
+        if answers "$SA"; then WHY="$SA still answers after host-down:"; else [ -z "$LIVE" ] || { rm -rf "$SF/$LIVE/checkout"; rm -f "$SF/live"; }; fi; fi
+      # DEVAGENT-COMMS §5.3: judged before it is reported, as a deploy's failed step is
+      [ -z "$WHY" ] || { printf '%s\n' "$WHY" > "$D/held"; rm -rf "$D/report"; echo "deploy.sh: failed down, nothing pushed: $WHY; judge by its log, $D/log: the same command with --product-change no, or tooling when the fix is a commit that changes the release's own script, or without it to try again" >&2; exit 4; }; fi
   elif [ -n "$LIVE" ]; then A=http://127.0.0.1:$(cat "$SF/$LIVE/port"); down "$SF/$LIVE"; rm -f "$SF/live"; ! up "${A##*:}" || WHY="$A still answers"
   else WHY='no staging runs here'; fi
-  { echo 'by: DP'; echo "commit: $COMMIT"; echo 'decisions: none'; if [ -z "$WHY" ]; then echo 'outcome: down'; else echo "outcome: failed down — $WHY"; fi; [ -z "$A" ] || echo "down: $TG $A"; } > "$D/report/$ID/report.txt"
+  { echo 'by: DP'; echo "commit: $COMMIT"; echo 'decisions: none'; if [ -z "$WHY" ]; then echo 'outcome: down'; else echo "outcome: failed down — $WHY"; [ "$PC" != tooling ] || pcl; fi; [ -z "$A" ] || echo "down: $TG $A"; } > "$D/report/$ID/report.txt"
   push || die "not pushed: vid-results/$ID"; echo "pushed vid-results/$ID"; exit 0; fi
 if [ "$CMD" = rollback ] || [ "$CMD" = restore ]; then TG=production; lock; state; login; [ ! -f "$PF/unpushed" ] || die "the failed deploy $(cat "$PF/unpushed") is not pushed yet: push its report first, with --product-change"
   A=$(ls -d "$PF/$ASK"-[0-9]* 2>/dev/null | sed 's|.*-||' | sort -n | tail -n 1); [ -n "$A" ] || die "no production deploy of $ASK here"
@@ -296,8 +307,8 @@ case $COMMIT in *[!0-9a-f]*|'') die 'the commit must be a full id' ;; esac; [ "$
 case $SEED in synthetic) ;; production) [ -n "$HO" ] || die "--seed production is a hosted staging's alone: with no host: line in the record, staging is a local copy, which holds no production data; DevAgent deploys it on the synthetic seed"
     [ "$TG" = staging ] || die '--seed production goes with a staging deploy' ;;
   *) die "--seed is synthetic, or production on a hosted staging, not '$SEED': another seed is an owner-only step, DP's question on the okay" ;; esac
-case $PC in ''|yes|no) ;; *) die "--product-change is yes or no, not '$PC'" ;; esac
-[ -z "$FS" ] || { printf '%s\n' "$FS" | grep -Eqx '[a-z][a-z0-9-]*' || die "a step is one word, not '$FS'"; [ -n "$PC" ] || die 'a plant needs --product-change yes|no'; }
+case $PC in ''|yes|no|tooling) ;; *) die "--product-change is yes or no, or tooling, not '$PC'" ;; esac
+[ -z "$FS" ] || { printf '%s\n' "$FS" | grep -Eqx '[a-z][a-z0-9-]*' || die "a step is one word, not '$FS'"; [ -n "$PC" ] || die 'a plant needs --product-change yes|no|tooling'; }
 if [ -n "$HO" ] && [ "$TG" != rehearsal ]; then [ -n "$FS" ] || hk deploy; [ "$TG" = staging ] && hk staging-address || hk production-address
   case "$SA $PA" in *[[:space:]]*[[:space:]]*) die 'a hosted address is one word, http:// or https://' ;; esac
 else [ -n "$FS" ] || [ -n "$(key start)" ] || { [ "$TG" = rehearsal ] && [ -n "$(key sealed-start)" ]; } || die 'the record has no start: line'; fi
@@ -328,10 +339,10 @@ o=$(git ls-remote --heads "$REPO" "vid-results/$ASK-*" 2>&1) || die "the results
 K=$(printf '%s\n' "$o" | sed -n "s|.*refs/heads/vid-results/$ASK-\([0-9][0-9]*\)\$|\1|p" | sort -n | tail -n 1); ID=$ASK-$((${K:-0} + 1))
 case $TG in staging) D=$SF/$ID; [ "$LIVE" != "$ID" ] || die "$ID is live and not pushed: stop it first" ;; production) D=$PF/$ID ;; rehearsal) D=$HF/$ID; [ "$HL" != "$ID" ] || die "$ID is live and not pushed: stop it first" ;; esac
 if [ "$TG" = production ] && [ -f "$PF/unpushed" ]; then U=$(cat "$PF/unpushed")
-  [ "$U" = "$ID" ] || die "the failed production deploy $U waits for its judgement: the same command as it, with --product-change yes|no, pushes its report"
-  [ -n "$PC" ] && [ -z "$FS" ] || die "$ID failed and is not pushed: the same command with --product-change yes|no, and no plant, pushes its report"
+  [ "$U" = "$ID" ] || die "the failed production deploy $U waits for its judgement: the same command as it, with --product-change yes|no|tooling, pushes its report"
+  [ -n "$PC" ] && [ -z "$FS" ] || die "$ID failed and is not pushed: the same command with --product-change yes|no|tooling, and no plant, pushes its report"
   [ "$(sed -n 's/^commit: //p' "$D/report/$ID/report.txt")" = "$COMMIT" ] || die "the kept report of $ID is of another commit"
-  echo "product change: $PC" >> "$D/report/$ID/report.txt"; push || die "not pushed: vid-results/$ID"; rm -f "$PF/unpushed"; echo "pushed vid-results/$ID"; exit 0; fi
+  pcl >> "$D/report/$ID/report.txt"; push || die "not pushed: vid-results/$ID"; rm -f "$PF/unpushed"; echo "pushed vid-results/$ID"; exit 0; fi
 FIRST=''; if [ "$TG" = production ]; then case $(pstate) in down) die "production is down since $(cat "$PF/down") failed: recover it first, deploy.sh rollback or restore" ;; stopped) die 'the DevAgent production is stopped: nothing to back up from' ;; esac
   if [ -n "$HO" ]; then [ -f "$PF/hosted" ] || FIRST=1; [ -z "$FIRST" ] || [ -n "$FS" ] || hk production-logs
   else [ -d "$PF/data" ] || FIRST=1; [ -z "$FIRST" ] || [ -n "$FS" ] || [ -n "$(key production-seed)" ] || die 'the record has no production-seed: line: the DevAgent production is seeded once, on its first deploy, with labelled sample data'; fi; mkdir -p "$PF"; fi

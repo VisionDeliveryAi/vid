@@ -31,8 +31,11 @@ below, whole, in its file; this file says only where to find it and what differs
 3. The stack and the hosting are read from the skeleton ticket's "The stack and hosting" and the okay's quote of the hosting, not from BASELINE or
    ARCHITECTURE.md, which the code repository does not hold.
 4. A stop for the owner's hands (a log-in, an account, terms, payment details, a value, a missing host tool) is a `Question:` comment on the okay, with
-   `by: DP` on its second line, naming the step, then the blocked label; nothing more on that okay until the answer, a comment begun `RM:`.
-5. A host-shaped fix that needs a commit to the code repository is a product change: `--product-change yes`.
+   `by: DP` on its second line, naming the step, then the blocked label; nothing more on that okay until the answer, a comment begun `RM:`. Whatever you need
+   from ViD is such a question: never a line that tells ViD what comment to write.
+5. A host-shaped fix that needs a commit to the code repository is a product change: `--product-change yes`. When that commit changes only the release's own
+   scripts there (a deploy script, a check script, the release's set-up) and nothing the product does, it is `--product-change tooling`: ViD closes the okay,
+   gives the dev manager a task ticket for the fix, and a new okay follows at a commit that holds it. You open no pull request and commit nothing.
 6. A staging difference no line declares is a `differs:` line, never a stop.
 7. The claim, the test runs, the rehearsal's run, the owner's yes and the tag are ViD's, done before or after the okay: the deployer asks no production yes and
    pushes no tag.
@@ -69,7 +72,8 @@ below, whole, in its file; this file says only where to find it and what differs
   `Prove it real:` paragraph, keyed by that okay's issue and the check's number; a later line of a key replaces an earlier one, and `deploy.sh` copies the
   okay's own lines into staging.txt. Each check runs where the product's people run it, with the real outside services and a real sign-in. On their kind
   of machine, run the check first, write its line, then deploy. On a hosted staging the check needs the candidate up: deploy, run the check on the staging
-  that deploy brought up, write its line, then deploy again as the okay's next attempt. A check you cannot run is `not done`, with why: the owner decides.
+  that deploy brought up, write its line, then deploy again as the okay's next attempt. A check you cannot run is `not done`, with why: the owner decides. One that fails because its own
+  script in the code repository is wrong is `real: #<issue>-<n> not done — tooling: <why>`: ViD has that script fixed by a task ticket.
 - `kept: <command>`, for the rehearsal: it sees `DUMP` (the dump restored) and `DATA_DIR` (the migrated copy), prints `kept: <table> — <n> rows` for each
   table the product only ever adds to, or `kept: none — <why>`, and exits non-zero on a row lost or changed.
 

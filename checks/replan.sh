@@ -13,8 +13,9 @@
 #              writer's at HEAD, next.sh pending, changes and triggers), folder (B1's read kept, the spec the folder holds) and accepted
 #              (the tickets closed and not accepted) for the analysis, folder and accepted never ending it; call (the call's stage),
 #              engines, settings (writer.sh gate less the ratification, the issue form at HEAD, and, with layout: one, spec-publish:
-#              not hand and the team's rules on record, each refusal of post-rules.sh trailer pr and commit, which the spec publish
-#              checks before any write, ending "— /vid:vid-mode manual takes stock again") and publish (layout: one with
+#              not hand and the team's rules on record, each refusal of post-rules.sh trailer pr and commit and first-line pr, which the
+#              spec publish checks before any write; SP-F70: with the rules on record, that the read found them changed since (lib.sh
+#              ruleschg); both ending "— /vid:vid-mode manual takes stock again") and publish (layout: one with
 #              spec-publish: hand, the team's, after the apply) for the apply. Then
 #              what an analysis with these arguments covers, tab-separated, one line each: `target <HEAD>`, `applied <commit>`;
 #              next.sh pending's lines as it prints them (a failure, or an `unread` line, refuses: nothing pending is never read
@@ -72,7 +73,10 @@
 #              form (`none`, or `finding <row ViD added> | <why>` lines), FB-4 A1: placements listed (planner.sh placements write) and no
 #              placement/result in the candidate, two readers' (the vid-placement-review skill; a finding refuses nothing; the apply's own
 #              proposal needs none). Refused too while HEAD's spec files differ from the
-#              working tree's (the analysis targets HEAD). Then .vid/next/proposal/ written whole, and its page rendered
+#              working tree's (the analysis targets HEAD), and, SP-F72, while the apply's steps 1 to 4 (below), the plan change the last,
+#              refuse on a scratch copy of the repository, tried when the block is not the newest recorded plan's and the call's stage is on
+#              (with it off, one line on stderr says it was not tried): its reason, nothing kept,
+#              so the plan step's refusal is met here and not after the owner's yes. Then .vid/next/proposal/ written whole, and its page rendered
 #              (checks/page.sh) to .vid/pages/REPLAN-PAGE.html
 #   hash       the hash the apply recomputes and compares (exit 0, 12 hex; BL-B1 R3): over what can change the proposal, each a part
 #              (parts_): the applied commit, the newest recorded plan (the newest plan-change's hash=), of .vid/tw/log only its ticket
@@ -211,9 +215,10 @@ atfiles_() { { printf '%s\n' $SPECF $EXPORTP; skey issue-form; awk -F'\t' '!/^#/
 parts_() { _pd=$T/parts; rm -rf "$_pd"; mkdir -p "$_pd"
   applied > "$_pd/applied" 2>/dev/null || :
   grep '^plan-change ' .vid/metrics-events 2>/dev/null | tail -n 1 | sed -n 's/^plan-change what=[^ ]* hash=\([0-9a-f]*\) .*/\1/p' > "$_pd/plan"
-  awk -v D="$_pd" '$1 == "published" || $1 == "amended" || $1 == "withdrawn" { f = D "/log #" $2; print >> f; close(f) }' .vid/tw/log 2>/dev/null || :
+  awk -v D="$_pd" '$1 == "published" && $3 == "kind=task" { K[$2] = 1 } ($2 in K) { next } $1 == "published" || $1 == "amended" || $1 == "withdrawn" { f = D "/log #" $2; print >> f; close(f) }' .vid/tw/log 2>/dev/null || :
+  { awk -F'\t' '$1 == "ticket" { print $2 "\t" $0 }' .vid/round/read 2>/dev/null || :; } | notask | cut -f2- > "$T/rdt"   # a task is no step's ticket (the DevAgent communication design §4.3)
   { cat .vid/tw/to-place 2>/dev/null || :; } > "$_pd/to-place"; { cat .vid/next/team-answers 2>/dev/null || :; } > "$_pd/team-answers"
-  awk -F'\t' -v D="$_pd" '$1 == "ticket" { f = D "/state #" $2; print $2 "\t" $3 > f; close(f) }' .vid/round/read 2>/dev/null || :
+  awk -F'\t' -v D="$_pd" '$1 == "ticket" { f = D "/state #" $2; print $2 "\t" $3 > f; close(f) }' "$T/rdt" 2>/dev/null || :
   : > "$_pd/changes"; if nx_ chg changes; then awk -F'\t' -v D="$_pd" '($1 == "added" || $1 == "dropped") && $2 ~ /^[0-9]+$/ { f = D "/tests #" $2; print $1 "\t" $2 "\t" $3 "\t" $4 >> f; close(f); next }
       { f = D "/changes"; print >> f; close(f) }' "$T/chg"; else echo unread > "$_pd/changes"; fi
   if [ "${1:-}" = all ]; then git rev-parse -q --verify HEAD^{commit} > "$_pd/HEAD" 2>/dev/null || :; atfiles_ HEAD "$T/rh" > "$_pd/files at HEAD"; fi
@@ -269,11 +274,11 @@ BP="$RNG$TRIM"'
   l ~ /^(shared|protected):/ { k = l; sub(/:.*/, "", k); v = l; sub(/^[^:]*:/, "", v); print k ":\t\t" srt(ex(v)) "\t" }'
 
 # tickets_ <out>: each open published ticket, `<n>\t<step>\t<rows, space-separated>\t<its at=>\t<its kind=>`: its newest published or
-# amended log line, not withdrawn, not CLOSED in the call's read
+# amended log line, not withdrawn, not CLOSED in the call's read, and no task
 tickets_() { awk -v RD=.vid/round/read 'BEGIN { while ((getline l < RD) > 0) { split(l, a, "\t"); if (a[1] == "ticket" && a[3] == "CLOSED") C[a[2]] = 1 } }
     $1 == "withdrawn" { W[$2] = 1 } ($1 == "published" || $1 == "amended") { L[$2] = $0 }
     END { for (n in L) if (!(n in W) && !(n in C)) { s = ""; r = ""; t = ""; k = ""; m = split(L[n], f, " "); for (j = 3; j <= m; j++) { if (f[j] ~ /^step=/) s = substr(f[j], 6); if (f[j] ~ /^rows=/) r = substr(f[j], 6); if (f[j] ~ /^at=/ && t == "") t = substr(f[j], 4); if (f[j] ~ /^kind=/) k = substr(f[j], 6) }
-      gsub(/,/, " ", r); print n "\t" s "\t" r "\t" t "\t" k } }' .vid/tw/log 2>/dev/null | sort -n > "$1"; }
+      gsub(/,/, " ", r); print n "\t" s "\t" r "\t" t "\t" k } }' .vid/tw/log 2>/dev/null | notask | sort -n > "$1"; }
 
 # reads_: the reads every subcommand but hash shares, into $T: rh, ra (the rows tables at HEAD and at the applied commit), md
 # (`<id>\t<module>` at HEAD), tk (tickets_), rb (the ratified block), rs (it parsed), hpm (HEAD's PLAN.md)
@@ -475,10 +480,12 @@ needs_() { _nh=$(git rev-parse -q --verify HEAD^{commit} 2>/dev/null) || _nh='';
   # settings: GIT_OPTIONAL_LOCKS=0, so the gate's git status writes no index: ready runs on a read's path
   _w=$(skey issue-form); { GIT_OPTIONAL_LOCKS=0 sh "$HERE/writer.sh" gate 2>&1 | sed -n 's/^writer: gate — //p' | grep -v '^the plan is not ratified' || :
     [ -z "$_w" ] || [ "$(git cat-file -t "HEAD:$_w" 2>/dev/null)" = blob ] || echo "issue-form: $_w is no file committed at HEAD — commit it, or sh checks/planner.sh setup issue-form <path> --words \"<words>\""
-    # the trailer rules the spec publish checks before any write (github.sh spcheck): with ViD's own publish into one repository and
+    # SP-F70: the team's rules changed since ViD read them, as the call's read found (lib.sh ruleschg): said with the move, before the yes
+    _rc=$(ruleschg); [ -z "$_rc" ] || echo "the team's rules for ViD's posts may have changed since ViD read them ($_rc): a post may break them — /vid:vid-mode manual takes stock again"
+    # the trailer and first-line rules the spec publish checks before any write (github.sh spcheck): with ViD's own publish into one repository and
     # the team's rules on record (a rule or form line), each refusal of post-rules.sh trailer, the number not known yet
     if [ "$(skey layout)" = one ] && [ "$(skey spec-publish)" != hand ] && [ -f .vid/tw/post-rules ] && tr -d '\r' < .vid/tw/post-rules | grep -qE "^(rule|form)$TAB"; then
-      for _tp in pr commit; do sh "$HERE/post-rules.sh" trailer "$_tp" '{issue}' > "$T/ptr" 2>&1 ||
+      for _tp in 'trailer pr' 'trailer commit' 'first-line pr'; do sh "$HERE/post-rules.sh" "${_tp% *}" "${_tp#* }" '{issue}' > "$T/ptr" 2>&1 ||
         grep -v '^[[:space:]]*$' "$T/ptr" | sed -e 's|:[[:space:]]*/vid mode manual takes stock again$||' -e 's|$| — /vid:vid-mode manual takes stock again|'; done; fi; } |
     sed -e 's|^the settings name no \([a-z-]*\): .*|& — sh checks/planner.sh setup \1 <owner>/<name> --words "<words>"|' -e 's|^spec-repo: .*|& — sh checks/planner.sh setup spec-repo <owner>/<name> --words "<words>"|' \
       -e 's|^the settings have no labels-prefix: .*|& — any answer sh checks/planner.sh setup records writes it|' -e 's|^open-tickets: .*|& — correct the line of .vid/tw/settings|' -e 's|has an uncommitted change$|& — commit it|' > "$T/nw"
@@ -780,8 +787,17 @@ keptin_() { awk -F'\t' -v CS="$1" -v RSF="$T/rs" -v PST="$T/pst" -v RH="$T/rh" '
     while ((getline l < PST) > 0) { split(l, a, "\t"); st[a[1]] = a[3] } while ((getline l < RH) > 0) { split(l, a, "\t"); sg[a[1]] = a[5] } }
   NF && ($1 in c) && c[$1] == o[$1] && st[c[$1]] != sg[$1] { print $1 }' .vid/tw/to-place 2>/dev/null || :; }
 
+# scratch_ <what it is for>: $SC, the scratch copy of the repository a dry run works in: a clone, its branch and settings, the checks as the
+# working tree holds them, .vid/ by lib.sh's one list (vid_scratch, FP-P2 F-052) and no half-made proposal; 1, SCW saying why
+scratch_() { SCW=''; SC=$T/sc; git clone -q -c core.longpaths=true --no-hardlinks . "$SC" 2> "$T/e" || { SCW="no scratch copy for $1: $(tail -n 1 "$T/e")"; return 1; }
+  BR=$(git symbolic-ref -q --short HEAD || true); if [ -n "$BR" ]; then git -C "$SC" checkout -q -B "$BR" HEAD 2>/dev/null; fi
+  for k in core.hooksPath user.name user.email; do v=$(git config --get "$k" || true); [ -z "$v" ] || git -C "$SC" config "$k" "$v"; done
+  [ ! -d checks ] || cp -R checks "$SC/"
+  vid_scratch "$SC" || { SCW="no scratch copy of .vid/ for $1"; return 1; }
+  rm -rf "$SC/.vid/next"/.proposal.*; }
+
 # steps15: the apply's steps 1 to 5, in the repository at the working directory (ViD's, or the dry run's scratch copy), the proposal
-# at .vid/next/proposal; WD the owner's words (one line), TGT the target. Prints a line each thing recorded; 1 on the first refusal
+# at .vid/next/proposal; with PO=--plan-only (SP-F72, the analysis's try), up to the plan change; WD the owner's words (one line), TGT the target. Prints a line each thing recorded; 1 on the first refusal
 steps15() { P=.vid/next/proposal; N0=$(now)
   # 1. the applied commit, logged; the proposal's PLAN.md committed when it differs from HEAD's
   A0=$(applied); mkdir -p .vid/tw; touch .vid/tw/applied.log
@@ -824,7 +840,7 @@ Owner: \"$WD\"" -- PLAN.md > "$T/cm" 2>&1 || { sed 's/^/    /' "$T/cm" >&2; echo
   pcargs_ "$P/changes" "$TGT"   # FIX-BATCH-T3 (F-35): the one building of the plan change's arguments, the check's too
   if [ -n "$EV" ]; then set -- --evidence "$EV"; else set --; fi
   ! grep -q "^spec${TAB}STAGES.md${TAB}" "$P/pending" || set -- "$@" --stages "$TGT"
-  if sh "$HERE/land.sh" step --block "$P/block" --if-new --why "the re-plan applied on the owner's yes: $WD" --trigger "$TG" "$@" --expect "$EX" --review "$P/review" --words "$WD" 2> "$T/lse"; then sed 's/^ViD land: //' "$T/lse" >&2
+  if sh "$HERE/land.sh" step --block "$P/block" --if-new --why "the re-plan applied on the owner's yes: $WD" --trigger "$TG" "$@" --expect "$EX" ${PO:-} --review "$P/review" --words "$WD" 2> "$T/lse"; then sed 's/^ViD land: //' "$T/lse" >&2
   else sed 's/^ViD land: //' "$T/lse" >&2; return 1; fi; }
 
 # apply_ --words "<words>" [--review <file>]
@@ -859,12 +875,7 @@ apply_() { WD=''; RVF=''; while [ $# -gt 0 ]; do case $1 in --words) [ $# -ge 2 
   # refuses before the ratification leaving the later ones not reached
   judge "$P/block"; grep '^rule-' "$T/jo" > "$T/rbr" || :
   TGT=$(cat "$P/target"); sh "$HERE/planner.sh" titles --block "$P/block" --at "$TGT" > "$T/ttb" 2> /dev/null || : > "$T/ttb"; : > "$T/drye"; DRF=''
-  if [ ! -s "$T/rbr" ]; then SC=$T/sc; git clone -q -c core.longpaths=true --no-hardlinks . "$SC" 2> "$T/e" || ref "no scratch copy for the dry run: $(tail -n 1 "$T/e")"
-  BR=$(git symbolic-ref -q --short HEAD || true); if [ -n "$BR" ]; then git -C "$SC" checkout -q -B "$BR" HEAD 2>/dev/null; fi
-  for k in core.hooksPath user.name user.email; do v=$(git config --get "$k" || true); [ -z "$v" ] || git -C "$SC" config "$k" "$v"; done
-  [ ! -d checks ] || cp -R checks "$SC/"
-  vid_scratch "$SC" || ref "no scratch copy of .vid/ for the dry run: nothing applied"   # FP-P2 F-052: lib.sh's one list
-  rm -rf "$SC/.vid/next"/.proposal.*
+  if [ ! -s "$T/rbr" ]; then scratch_ 'the dry run' || ref "$SCW: nothing applied"
   ( cd "$SC" && steps15 ) > "$T/dry" 2> "$T/drye" || DRF=1; fi
   if [ -s "$T/rbr" ] || [ -s "$T/ttb" ] || [ -n "$DRF" ]; then RWS=''
     if [ -s "$T/rbr" ]; then cat "$T/rbr" >&2; RWS="the proposal breaks $(grep -c . "$T/rbr") re-plan rule(s), so its steps 1 to 5 were not tried on a scratch copy"; fi
@@ -1095,10 +1106,9 @@ awk -F'\t' -v OFS='\t' -v RS_="$T/rs" 'BEGIN { while ((getline l < RS_) > 0) { s
   END { for (x in f) if (!(x in t)) print x, f[x], "-" }' "$T/cs" | sort > "$PD/moves"
 # warnings: the check's, then each published step's GM M12 warnings on a scratch copy: the candidate's block in RUN-STATE, HEAD applied
 awk '/^(size|builds|held) / { k = $1; id = $2; w = $0; p = index(w, " \342\200\224 "); print k "\t" id "\t" substr(w, p + 5) }' "$T/jo" > "$PD/warnings"
-if [ -s "$PD/publish" ]; then
-  SC=$T/sc; git clone -q -c core.longpaths=true --no-hardlinks . "$SC" 2> "$T/e" || fail_ "no scratch copy for the new steps' warnings: $(tail -n 1 "$T/e")"
-  vid_scratch "$SC" '.proposal.*' || fail_ "no scratch copy of .vid/ for the new steps' warnings"   # FP-P2 F-052: lib.sh's one list
-  rm -rf "$SC/.vid/next/proposal" "$SC/.vid/next/candidate" "$SC/.vid/next"/.proposal.*; printf '%s\n' "$HD" > "$SC/.vid/tw/applied"; cp "$T/cpm" "$SC/PLAN.md"
+SC=''; if [ -s "$PD/publish" ]; then
+  scratch_ "the new steps' warnings" || fail_ "$SCW"
+  rm -rf "$SC/.vid/next/proposal" "$SC/.vid/next/candidate"; printf '%s\n' "$HD" > "$SC/.vid/tw/applied"; cp "$T/cpm" "$SC/PLAN.md"
   awk -v NB="$C/block" 'BEGIN { while ((getline l < NB) > 0) K[++k] = l } /^## The plan/ { s = 1 } s && !d && /^```vid-plan[ \t]*$/ { print; for (i = 1; i <= k; i++) print K[i]; b = 1; d = 1; next } b && /^```[ \t]*$/ { b = 0 } !b { print }' .vid/RUN-STATE.md > "$SC/.vid/RUN-STATE.md"
   ( cd "$SC" && sh "$HERE/next.sh" triggers ) > "$T/m12" 2> "$T/e" || { sed 's/^/    /' "$T/e" >&2; fail_ "the new steps' warnings could not be read (next.sh triggers on a scratch copy holding the candidate)"; }
   awk -F'\t' -v OFS='\t' -v PB="$PD/publish" 'BEGIN { while ((getline l < PB) > 0) P[l] = 1 } $1 == "warning" && $2 == "publish" && ($3 in P) { print $4, $3, $5 "; " $6 }' "$T/m12" >> "$PD/warnings"
@@ -1112,6 +1122,18 @@ fi
   awk -F'\t' -v OFS='\t' '$1 == "trigger" { print "trigger", $2, $3 }' "$T/c-left"
   awk -F'\t' -v OFS='\t' '{ print "team", "#" $1 " " $2, "left out in the owner" "\047" "s words: without #" $1 " " $2 }' "$T/tout"
   awk -F'\t' -v OFS='\t' '$1 == "step" { print "step", $2, "not published by the apply, in the owner" "\047" "s words: without " $2 }' "$T/wo"; } > "$PD/left"
+
+# SP-F72: the apply's steps up to the plan change, tried here on a scratch copy (the warnings' own when it was made, its three files put
+# back), so what the plan step refuses is said now and never first after the owner's yes; nothing to try while the block is the newest
+# recorded plan. The plan step needs the call's stage, vid-connect's to open and copied with .vid/: with the gate off it is not tried, and said
+_lp=$(grep '^plan-change ' .vid/metrics-events 2>/dev/null | tail -n 1 | sed -n 's/^plan-change what=[^ ]* hash=\([0-9a-f]*\) .*/\1/p')
+if [ "$_lp" = "$(cat "$PD/block-hash")" ]; then :; elif ! _g=$(sh "$HERE/plan.sh" gate 2>/dev/null); then echo "ViD replan: the plan change was not tried, the call's stage is not on: ${_g#off }" >&2; else
+  if [ -n "$SC" ]; then for f in .vid/RUN-STATE.md .vid/tw/applied; do cp "$f" "$SC/$f" 2>/dev/null || rm -f "$SC/$f"; done; git -C "$SC" checkout -q HEAD -- PLAN.md || :
+  else scratch_ "the plan change's try" || fail_ "$SCW"; fi
+  rm -rf "$SC/.vid/next/proposal"; mkdir -p "$SC/.vid/next"; cp -R "$PD" "$SC/.vid/next/proposal"
+  ( cd "$SC" && WD='the analysis, on a scratch copy' TGT=$HD PO=--plan-only && steps15 ) > "$T/dry" 2> "$T/drye" || { sed 's/^/    /' "$T/drye" >&2
+    fail_ "the plan's own checks refuse the candidate, as the apply would meet them: $(grep -v '^ ' "$T/drye" | tail -n 1) (above) — nothing written"; }
+fi
 
 # BL-B1 R5.2: what the apply posts and records, item by item; written beside it, then put in place, since content_ keeps a proposal's
 # own content's `at` lines once its content file is there, and the file a redirection makes is there before content_ writes a line

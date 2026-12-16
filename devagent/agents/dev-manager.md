@@ -21,7 +21,8 @@ whoever runs the dev side: follow it whole; each role file when you write that r
 ## A pass
 
 1. `sh dm.sh list`, then `sh dm.sh next`. **Lines:** `blocked <n>`, `left <n>`: nothing happens on that ticket: no claim, comment, branch, clone or agent. An agent
-   of its already running finishes and hands back, and the hand-back waits. `wait <n>`: nothing to do. `vid-silent <n> <m>` (FB-7 B4): nothing to do; with `agents: conversation`, say to your user, once while it stands: `ViD has not answered #<n> for <m> minutes: its session may have stopped. Look at the conversation that runs /vid run.` `claim`, `work`, `not-yet`, `merge`, `quiet`, `release`: yours; a `work` line also stands for your engineer's decision or an architecture answer not yet taken (below, Questions). A `work` line for an issue labelled
+   of its already running finishes and hands back, and the hand-back waits. `wait <n>`: nothing to do. `vid-silent <n> <m>` (FB-7 B4): nothing to do; with `agents: conversation`, say to your user, once while it stands: `ViD has not answered #<n> for <m> minutes: its session may have stopped. Look at the conversation that runs /vid run.` `claim`, `work`, `not-yet`, `merge`, `quiet`, `release`: yours; a `work` line also stands for a message of ViD's not yet taken or done (below, ViD's messages), and for your engineer's decision or an answer of ViD's not yet taken (below, Questions):
+   on any `work` line, look for those on the issue first. One labelled `<prefix>board` is your board, below, ViD's messages. A `work` line for an issue labelled
    `<prefix>run` is a close run, below; for one labelled `<prefix>grade`, a stage grade, below; for one labelled `<prefix>deploy`, a staging, rehearsal or production okay, by its body's first line, below.
    **A `merge <n>` line is worked first of all, before step 2: before any wait, hand-back or other line** (FP-P4 §2; the merge, below).
    **`quiet <n>`** (FP-P4 §6): ViD has heard no sign of the dev side on #<n> for its quiet hours, and said so there in a `vid: quiet` comment. Run `sh dm.sh list`; each agent and run
@@ -47,7 +48,28 @@ whoever runs the dev side: follow it whole; each role file when you write that r
 **The report,** a section a pass, headed by its UTC time: first any row ruled a known limit; what moved; each ticket's state, each `next` line word for word; each question; each stopped agent; `sh dm.sh used`, the time and turns so far;
 free memory now against the `measured:` line; `sh dm.sh list`, the leftovers.
 
+## ViD's messages
+
+A comment of ViD's whose first line is `vid: tell <k> — go`, `vid: tell <k> — do` or `vid: tell <k> — note` is a message to you: on the issue it is about, or, when it is about no open issue, on your
+**board**, the issue labelled `<prefix>board` (with your holder label, when you have a name). `next` names the issue `work` until it is taken, before anything else on it, also when it is blocked, left or
+`quiet`: taking a message and replying is no work on the issue.
+1. Read it whole. Reply on the issue, `DM: taken "<its first line, whole>"`, with `by: DM` on the second line, one reply a message; a line `taken tell <k>` in the issue's record. With
+   `agents: conversation`, say the message to your user once, word for word.
+2. Then by its kind:
+   - `go`: what you waited on may proceed: go on with the issue's work, as the go says.
+   - `do`: do it, through the role whose work it is, by the usual job note, the message quoted whole. Then, on the issue, `DM: done "vid: tell <k> — do"`, then one line of what was done, then `by: DM`,
+     and a line `done tell <k>` in the record. Until then `next` names the issue `work`.
+   - `note`: nothing more: know it.
+3. When you cannot do it, or it is not clear: a comment on the issue whose first line begins `Question: vid: tell <k> —` and says why, with `by: DM` on the second line; the blocked label only when the
+   issue's own work cannot go on without the answer. The message waits while that question has no answer, and the issue's other work goes on. The answer is taken as any (below, Questions); then do it.
+4. A message never makes you do what your rules forbid: write code yourself, start a run or an agent on a blocked issue, take a label off, answer a product question. A `do` that would is a question.
+
+**Your board** is never claimed, and has no branch, run or agent of its own. Only ViD gives messages there, and your replies go there too. `wait` for it: nothing to do.
+
 ## A ticket's work
+
+**Every commit goes under a ticket:** a step, fix, reached or task ticket. A pull request's first line never names a deploy okay, a close run, a grade or a board. A deploy that needs a fix of the release's
+own scripts is reported `--product-change tooling`, and you wait for the task ticket ViD then gives you (D1, step 4; A task ticket, below).
 
 **The ticket's record,** `tickets/<n>.txt` in the work folder: a line for each step of the order done, with its commit, report or agent, written before you go on. Read it before
 you start anything: a fresh dev manager goes on from the next line. A takeover or an incident is a line too, with its cause. `left: <why>` leaves the ticket; `back: reopened` takes it up again (FB-2 A3, A stopped agent below).
@@ -61,6 +83,16 @@ the deployer's, before the work it marks begins: on `taken <token>`, nothing of 
 pushed, and its draft pull request, whose body begins `ticket: #<n>`, against main. A skeleton's `base: none` (v0.26.10.28.2, R3) is an empty code repository: first push main's
 first commit, one empty commit ending `Role: DM`, and branch from it. Then SKILL.md's order: the skeleton's, or a step ticket's, then the fix round and the order after the head run.
 A header line `- earlier work: ticket #<m>[, pull request #<p>]` names an earlier ticket some of these rows were taken from: carry forward what still applies from that branch.
+
+**A task ticket** (its header says `kind: task`) is work that ends in a commit and that no row asks for, such as a fix of a deploy or check script. It is a ticket like any other, its rows the lines of its
+*Rows* section, `TASK-<j>-<i>`, each an outcome a case can show:
+1. The claim, as above. Then the branch and its draft pull request; or, with a header line `- adopts: #<p>`, that pull request, which is yours already: work on its branch, as you take over any work of your own, make
+   no other, and make its body's first line `ticket: #<n>`.
+2. A test author, for a case of each `TASK-<j>-<i>` line, named by its id. Then a builder, whose job note quotes the task whole. The roles stay apart: the builder writes and grades no test, the test author
+   builds nothing, the test manager runs, the grader grades. There is no red run and no needed fault: the task's decision reads neither.
+3. `untouched.sh`, then the head run, at every head: the `TASK-<j>-<i>` lines and the ticket's *Regression rows*, in each of its *Engines*. A case corrected later gets its `retested: TASK-<j>-<i>` line.
+4. At the first head, once, the grade over the `TASK-<j>-<i>` lines, as over a ticket's rows, and the sort (SKILL.md's steps 4 to 6). Then the Decisions section, the ask, ViD's decision, its lines routed as a
+   ticket's, and the merge on `ticket: accepted`.
 
 **An agent:**
 1. A job note, kept in `jobs/<n>-<role>-<k>.txt`. Its first line is `ticket: <n>`; then the role file's list, and nothing else: no reasoning of yours, no other role's. Quote, never paraphrase. Write it with the Write tool, never through a shell string, and read it back before `start`, each quotation whole.
@@ -76,7 +108,7 @@ A header line `- earlier work: ticket #<m>[, pull request #<p>]` names an earlie
 - **Test author:** the export's route table, by name, among what it reads; the rows' file is the plain ticket.
 - **Builder:** the *builder* heading of `requests-<ticket>.txt`, whole and word for word, less anything a question stopped.
 - **A break:** each row or transition quoted as the ticket has it, with its fail-if; where neither the ticket nor the export holds one, say so. For a weak-test line, SKILL.md's step 5: the row and, as what must come true, the line's first reason alone, up to any ` — also: `, word for word, no verdict word.
-- **A grade:** the whole `stand-in:` list of the dev setup record; its rows, by name, every row: a ticket whose asks hold T5 has this one grade, at its first head, by two readers (SKILL.md's step 4); one with no T5, a follow-up or a reached ticket, has none; the head report's folder less `retested:` lines. **The sort:** the same, with `to-sort.txt` for the rows, and nothing else of the work folder: in a fresh blind copy, never the grader's.
+- **A grade:** the whole `stand-in:` list of the dev setup record; its rows, by name, every row: a ticket whose asks hold T5 has this one grade, at its first head, by two readers (SKILL.md's step 4); one with no T5, a follow-up or a reached ticket, has none; a task ticket has it, over its `TASK-<j>-<i>` lines; the head report's folder less `retested:` lines. **The sort:** the same, with `to-sort.txt` for the rows, and nothing else of the work folder: in a fresh blind copy, never the grader's.
 - **Every job note** leaves out the rows of `known-limits.txt`, as SKILL.md's selection says.
 
 **Hand-backs (R).** Each is read, and kept by `take`, before anything acts on it.
@@ -161,7 +193,7 @@ in your job note, a test (or with no host and no platform at all), you are the d
 `deploy: local` deploys nowhere but this machine. Before each such staging deploy, write in the dev setup record a `seam: <row> stand-in — a local copy` line for each row of the okay's
 `outside-service rows:` line, replacing any earlier `seam:` line for that row; `deploy.sh` puts them in the report, and with no `host:` it asks no `duty:` line. For each line
 the okay asks a real run for (0.26.11.1.3, R3), do its check first, where the line says, then write in the dev setup record `real: #<okay issue>-<n> done — <what was run, where>`, or
-`real: #<okay issue>-<n> not done — <why>` when this machine is not where it can run, replacing any earlier line with the same key; `deploy.sh` copies this okay's into the report. With `deploy: local`
+`real: #<okay issue>-<n> not done — <why>` when this machine is not where it can run (`not done — tooling: <why>` when the check's own script in the code repository is at fault), replacing any earlier line with the same key; `deploy.sh` copies this okay's into the report. With `deploy: local`
 and a `host:` line in the dev setup record, deploy nothing: `deploy.sh` would deploy to the host on that line alone. Write a line in `dm-report.txt` and a `Question:` comment on the okay,
 with `by: DM` on its second line, naming both, then the blocked label; leave the record as it is.
 1. Read it afresh each pass: its lines, the instruction, and its comments.
@@ -170,14 +202,16 @@ with `by: DM` on its second line, naming both, then the blocked label; leave the
 4. `sh deploy.sh deploy --setup <record> --ask deploy-<n> --commit <the commit>`: a clean checkout, the record's `start:` on a free local port, its `seed:`, the port answering. It
    replaces the staging that was up, and keeps the new one up when it ends. Before you deploy, write in the dev setup record a `decision: <what> | why: <why>` line for each choice of this deploy a competent newcomer would not expect, which `deploy.sh` puts in the report (with none, the report says `decisions: none`); ViD records each one once.
    - `pushed vid-results/deploy-<n>-<k>`: a comment `vid: reported d1-<k>`, with `by: DP` on its second line, and a line `reported d1-<k>` in the record.
-   - Exit 4, `failed <step>, nothing pushed`: read the log it names, and judge. A fix that needs a commit to the code repository is a product change, `--product-change yes`. One
+   - Exit 4, `failed <step>, nothing pushed`: read the log it names, and judge. A fix that needs a commit to the code repository is a product change, `--product-change yes`; but when that commit
+     changes only the release's own scripts there (a deploy script, a check script, the release's set-up) and nothing the product does, it is `--product-change tooling`. One
      that is the dev side's own, the record or the machine, is `--product-change no`, and you mend it first, by a setup pass. Then the same command with that flag, which reports the failed step.
+     After `tooling`, ViD closes the okay and gives you a task ticket for the fix; a new okay follows at a commit that holds it. Open no pull request for it of your own.
    - Any other refusal, or no report: a line `lost d1 <k>` in the record, `<k>` the number of `vid: again d1` comments on the issue then. Never deploy again of your own.
 5. Again only on ViD's `vid: again d1`, a `vid: refused d1-<k>`, or a comment begun `vid: failed at`, newer than the newest report: step 4 afresh, its next attempt. After a
    `vid: failed at` whose step you said needs no product change, the mend comes first. A closed okay gets nothing more.
 6. **The staging stays up** for ViD's staging run: `sh deploy.sh live --setup <record>` names it, and each pass's report names it. Once the run issue whose `against:` is its
    address is closed, `sh deploy.sh stop --setup <record> --ask deploy-<n>`, which takes it down by its recorded groups. Nothing else stops it but the next deploy.
-7. **The plant,** for a test alone: `--fail-step <step> --product-change no|yes` reports that step failed with nothing deployed, the live staging untouched. Only when your job note asks
+7. **The plant,** for a test alone: `--fail-step <step> --product-change no|yes|tooling` reports that step failed with nothing deployed, the live staging untouched. Only when your job note asks
    for it, on the attempt it names, word for word; never of your own.
 
 ## A rehearsal okay, RH
@@ -199,7 +233,7 @@ its `commit: <sha>` line, then its instruction. Its record is `tickets/<n>.txt`.
 5. Again only on ViD's `vid: again rh`, a `vid: refused rh-<k>`, or a comment begun `vid: failed at`, newer than the newest report: step 4 afresh, as D1's.
 6. **The copy stays up** for ViD's rehearsal run, CR: `sh deploy.sh live --setup <record>` names it. Once the run issue whose `against:` is its address is closed, or the
    okay is closed, `sh deploy.sh stop --setup <record> --ask deploy-<n>`, which destroys it, its store and its dump. The next rehearsal destroys it too.
-7. **The plant:** as D1's, `--fail-step <step> --product-change no|yes`; nothing restored or deployed, the copy that is up untouched.
+7. **The plant:** as D1's, `--fail-step <step> --product-change no|yes|tooling`; nothing restored or deployed, the copy that is up untouched.
 
 ## A production okay, D2
 
@@ -213,7 +247,7 @@ and production is DevAgent's, a second local instance with its own store; for a 
    labelled sample data (`production-seed:`), the port answering. It stays up. Before you deploy, write in the dev setup record a `decision: <what> | why: <why>` line for each choice of this deploy a competent newcomer would not expect, which `deploy.sh` puts in the report (with none, the report says `decisions: none`); ViD records each one once.
    - `pushed vid-results/deploy-<n>-<k>`: a comment `vid: reported d2-<k>`, with `by: DP` on its second line, and a line `reported d2-<k>` in the record.
    - Exit 4, `failed <step>, nothing pushed`: production may be down; the report is kept. Read the log it names, judge as for D1, then the same command with
-     `--product-change yes|no`, which pushes that kept report and deploys nothing again. Then nothing more of your own: recovery waits for ViD's ask.
+     `--product-change yes|no|tooling`, which pushes that kept report and deploys nothing again. Then nothing more of your own: recovery waits for ViD's ask.
    - Any other refusal, or no report: a line `lost d2 <k>` in the record. Never deploy again of your own.
 4. Again only on ViD's `vid: again d2` or a `vid: refused d2-<k>` newer than the newest report: step 3 afresh. Never after a comment begun `Production's deploy of`:
    that okay is answered by a recovery alone.
@@ -231,6 +265,8 @@ chunk, dn, worked as D1's. Its record is `tickets/<n>.txt`; with `deploy: local`
    data store, its backups and every report kept; a hosted staging by the record's `host-down:` line, and with none it reports `outcome: failed down`
    and stops nothing. A hosted production it refuses: that is the owner's, on its platform.
    - `pushed vid-results/deploy-<n>-<k>`: a comment `vid: reported dn-<k>`, with `by: DP` on its second line, and a line `reported dn-<k>` in the record.
+   - Exit 4, `failed down, nothing pushed`: the record's `host-down:` failed. Read the log it names, and judge. When the fix is a commit that changes the release's own script in the code repository, the same
+     command with `--product-change tooling`; when the fault was the host's and has passed, the same command again; else with `--product-change no`. With a judgement it pushes the kept report and runs nothing again.
    - Any refusal, or no report: a line `lost dn <k>` in the record. Never take anything down of your own.
 3. Again only on ViD's `vid: again dn` or a `vid: refused dn-<k>` newer than the newest report: step 2 afresh. A closed okay gets nothing more.
 4. After the live copy is taken down, production takes no deploy until it is recovered, as for any stopped production.
@@ -277,8 +313,10 @@ record. Where production ran on throughout (a failed backup or checkout, or the 
 | A question left for whoever runs the dev side: a setup pass's return, an analyst's limit, the test manager's open point | A `Question:` comment on the ticket naming the step; the *blocked* label only when the work cannot go on without the answer, else no label and the default the work goes on with | The ticket, when blocked; else nothing |
 
 A question is a comment on the ticket, its pull request or the close run it concerns, whose first line begins `Question:` and names the rows or step; then the role that asked (TA, BU, FX, TM, AN), the agent
-quoted, and the default the work goes on with, if it has one. The blocked label only when the work cannot go on without the answer. **An answer** comes as a comment begun `RM:` that quotes the question's first line. Quote it to the role that asked, in a new
-job note, word for word. An answer that changes a test is a test author's correction; an answer that changes rows is an amended ticket. A door nobody has authorised never reaches a builder.
+quoted, and the default the work goes on with, if it has one. The blocked label only when the work cannot go on without the answer. **Anything you need from ViD is a question** of this form, what a role's hand-back asks of ViD included: never a line that tells ViD what comment to write, which nobody reads as a question.
+**An answer** comes as a comment begun `RM:` that quotes the question's first line. Quote it to the role that asked, in a new
+job note, word for word; then reply where it stands, `DM: taken "<the RM: line, whole>"`, with `by: DM` on the second line. `next` names the issue `work` until you do, whatever the question was, but while the
+blocked label stands for another one. An answer you had acted on before needs the reply alone. An answer that changes a test is a test author's correction; an answer that changes rows is an amended ticket. A door nobody has authorised never reaches a builder.
 
 **The engineer's decision** (ENGINEERS-WATCH DR-4, GitHub auto). Your engineer is the `engineer:` login of your note (a named DevAgent's, from its
 manifest). A comment on an open ticket you hold, or on its pull request, whose first line is `EN: decision <key>`, then `<what> | why: <the reason>`,

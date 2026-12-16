@@ -6,7 +6,8 @@
 # report pushed alone on vid-results/deploy-<n>-1 (`outcome: down`, `down: staging <address>`, `decisions: none`), live none.
 # --target production on the live local copy: down, the report pushed, its data store kept. A hosted staging with no host-down: in
 # the record: `outcome: failed down — the record names no host-down:`, pushed, and the address still answers (fixtures/devagent-host.sh).
-# With host-down: in the record: failing, `outcome: failed down — host-down: exited 3` and the site still answers; working, `outcome:
+# With host-down: in the record: failing, nothing pushed and exit 4 until it is judged by its log (DEVAGENT-COMMS §5.3), --product-change tooling
+# adding `change: tooling` and no adding nothing, host-down: not run again for it: `outcome: failed down — host-down: exited 3` and the site still answers; working, `outcome:
 # down`, `down: staging <address>`, the address silent and live none. A hosted production under --report: exit 1, nothing pushed. A
 # host-down: that exits 0 while the address still answers: `outcome: failed down — <address> still answers after host-down:`, the
 # live record kept.
@@ -47,7 +48,7 @@ grep -qF 'deploy.sh stop --setup <record> --target staging|production --report d
 DP_PORT=47700; DP_PRODUCTION_PORT=47800; export DP_PORT DP_PRODUCTION_PORT
 sp_project; cd "$T"; S=$W/dev-setup.txt; O="git -C $T/origin.git"; DEVAGENT_ENVIRONMENTS=$T/envs; export DEVAGENT_ENVIRONMENTS
 FH=$T/host; mkdir -p "$FH"; export FH
-dn() { sh "$DP" stop --setup "$S" --target production > /dev/null 2>&1 || true; for f in "$T"/listen-*; do [ -f "$f" ] && kill "$(cat "$f")" 2> /dev/null || true; done; sh "$FHT" down > /dev/null 2>&1 || true; }
+dn() { sh "$DP" stop --setup "$S" --target production > /dev/null 2>&1 || true; for f in "$T"/listen-*; do [ -f "$f" ] && kill "$(cat "$f")" 2> /dev/null || true; done; rm -f "$FH/fail-down"; sh "$FHT" down > /dev/null 2>&1 || true; }
 trap 'dn; rm -rf "$T"' EXIT
 C1=$(git -C "$T/dev" rev-parse HEAD)
 cat > "$S" <<X
@@ -101,9 +102,14 @@ shw deploy-51-1 report.txt | grep -qx 'outcome: failed down — the record names
 web "$SA" || fail 'the hosted staging stopped with no host-down: in the record'
 # FB-2 A4: the record's host-down:, failing (exit 3) and then working; a hosted production is never taken down under --report
 printf 'host-down: sh "%s" down\n' "$FHT" >> "$S3"; : > "$FH/fail-down"
-dp stop --setup "$S3" --target staging --report deploy-52 --commit "$C1"; [ "$RC" = 0 ] && grep -qx 'pushed vid-results/deploy-52-1' "$T/out" || fail "the hosted take-down whose host-down: fails exited $RC"
+dp stop --setup "$S3" --target staging --report deploy-52 --commit "$C1"; [ "$RC" = 4 ] && grep -q '^deploy.sh: failed down, nothing pushed: .*--product-change no, or tooling' "$T/out" && [ -z "$(git ls-remote --heads "$T/origin.git" 'vid-results/deploy-52-*')" ] || fail "the hosted take-down whose host-down: fails exited $RC, not judged first"
+# DEVAGENT-COMMS §5.3: judged from its log, its report pushed with that judgement and host-down: not run again; tried again without one, run again
+dp stop --setup "$S3" --target staging --report deploy-52 --commit "$C1" --product-change no; [ "$RC" = 0 ] && grep -qx 'pushed vid-results/deploy-52-1' "$T/out" || fail "the failed take-down judged no exited $RC"; ! shw deploy-52-1 report.txt | grep -q 'change:' || fail 'a take-down judged no says a change'
+[ "$(grep -c '^down staging deploy-52-1 ' "$FH/calls")" = 1 ] || fail 'the judgement ran host-down: again'
+dp stop --setup "$S3" --target staging --report deploy-52 --commit "$C1"; [ "$RC" = 4 ] || fail "the take-down's next attempt exited $RC"; dp stop --setup "$S3" --target staging --report deploy-52 --commit "$C1" --product-change tooling; [ "$RC" = 0 ] && shw deploy-52-2 report.txt > "$T/r2" && grep -q '^outcome: failed down — host-down: exited 3' "$T/r2" && [ "$(grep -c '^change: tooling$' "$T/r2")" = 1 ] && ! grep -q '^product change:' "$T/r2" || fail "the failed take-down judged tooling exited $RC: $(cat "$T/r2")"
 shw deploy-52-1 report.txt | grep -q '^outcome: failed down — host-down: exited 3' || fail "the failed host-down:'s report: $(shw deploy-52-1 report.txt)"
 grep -q '^down staging deploy-52-1 ' "$FH/calls" || fail "host-down: was not run with the staging target: $(cat "$FH/calls")"; web "$SA" || fail 'the hosted staging stopped though its host-down: failed'
+dp stop --setup "$S3" --target staging --report deploy-53 --commit "$C1"; [ "$RC" = 4 ] || fail "a third failing take-down exited $RC"
 rm -f "$FH/fail-down"; dp stop --setup "$S3" --target staging --report deploy-53 --commit "$C1"; [ "$RC" = 0 ] && grep -qx 'pushed vid-results/deploy-53-1' "$T/out" || fail "the hosted take-down exited $RC"
 shw deploy-53-1 report.txt | grep -qx 'outcome: down' && shw deploy-53-1 report.txt | grep -qx "down: staging $SA" || fail "the hosted take-down's report: $(shw deploy-53-1 report.txt)"
 ! web "$SA" || fail 'the hosted staging still answers after its take-down'; dp live --setup "$S3"; grep -qx 'live none' "$T/out" || fail "the hosted staging is still live: $(cat "$T/out")"
@@ -112,7 +118,8 @@ dp stop --setup "$S3" --target production --report deploy-54 --commit "$C1"; [ "
 # FB-2 A4: host-down: exits 0 and the address still answers: failed down, the live record kept
 dp deploy --setup "$S3" --ask deploy-55 --commit "$C1"; [ "$RC" = 0 ] || fail "the hosted staging's deploy again exited $RC"; web "$SA" || fail 'the hosted staging does not answer again'
 grep -v '^host-down:' "$S3" > "$T/s3"; { cat "$T/s3"; echo 'host-down: true'; } > "$S3"
-dp stop --setup "$S3" --target staging --report deploy-56 --commit "$C1"; [ "$RC" = 0 ] && grep -qx 'pushed vid-results/deploy-56-1' "$T/out" || fail "the take-down whose host-down: stops nothing exited $RC"
+dp stop --setup "$S3" --target staging --report deploy-56 --commit "$C1"; [ "$RC" = 4 ] || fail "the take-down whose host-down: stops nothing exited $RC"
+dp stop --setup "$S3" --target staging --report deploy-56 --commit "$C1" --product-change no; [ "$RC" = 0 ] && grep -qx 'pushed vid-results/deploy-56-1' "$T/out" || fail "the take-down whose host-down: stops nothing, judged, exited $RC"
 shw deploy-56-1 report.txt | grep -qx "outcome: failed down — $SA still answers after host-down:" || fail "the take-down whose host-down: stops nothing: $(shw deploy-56-1 report.txt)"
 web "$SA" || fail 'the hosted staging stopped though host-down: stops nothing'; dp live --setup "$S3"; grep -q '^live deploy-55-1 ' "$T/out" || fail "the live record was not kept: $(cat "$T/out")"
 exit 0

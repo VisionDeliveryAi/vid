@@ -49,7 +49,9 @@ by: DP'; is "work $PN"
 g issue edit "$PN" -R owner/code --add-label blocked; is "blocked $PN"
 cm "$PN" 'RM: Question: restore … — yes'; g issue edit "$PN" -R owner/code --remove-label blocked; is "work $PN"
 cm "$PN" 'vid: recovered 0000000000000000000000000000000000000006 — restored the backup
-by: DP'; is "wait $PN"
+by: DP'; is "work $PN"   # DEVAGENT-COMMS §6.1 item 3: the answer is work until it is taken
+cm "$PN" 'DM: taken "RM: Question: restore … — yes"
+by: DM'; is "wait $PN"
 cm "$PN" 'vid: refused d2-1 — no production: line'; is "work $PN"
 cm "$PN" 'vid: reported d2-2'; is "wait $PN"
 cm "$PN" 'vid: again d2'; is "work $PN"

@@ -1,13 +1,13 @@
 #!/bin/sh
 # Purpose: selftest case — helpers run in the foreground (0.26.11.1.2, R3, LA-17). A turn's end stops every
-# background agent the turn started, so each of the 14 skill files that start agents carries one sentence S, the same
+# background agent the turn started, so each of the 15 skill files that start agents carries one sentence S, the same
 # everywhere, beside each spawn paragraph. The list is closed: a skill that only mentions agents is not on it. Convicts
 # a listed file without S, a spawn paragraph without S in it or in the paragraph right after it, an opening of S that
 # does not run on into S word for word (an old or changed copy), and proves itself on a copy with S removed from one
 # file. vid-plan's three places are pinned by planner-scope.sh. A text check, gated on ViD's own skills beside checks/.
 # BL-B6 (B-21): S also says what to do where the host's Agent tool has no run_in_background option.
 # Env: CHECKS.
-# selftest-reads: the files skills/vid-plan/SKILL.md, skills/vid-develop/SKILL.md, skills/vid-fix/SKILL.md, skills/vid-test-manager/SKILL.md, skills/vid-test-inventory/SKILL.md, skills/vid-create-prd/SKILL.md, skills/vid-grade/SKILL.md, skills/vid-grade/GRADING.md, skills/vid-design/SKILL.md, skills/vid-verify/SKILL.md, skills/vid-deploy/SKILL.md, skills/vid-init/SKILL.md, skills/vid-add/SKILL.md, skills/vid-stage/SKILL.md — the skill texts and the document it reads by name
+# selftest-reads: the files skills/vid-plan/SKILL.md, skills/vid-develop/SKILL.md, skills/vid-fix/SKILL.md, skills/vid-test-manager/SKILL.md, skills/vid-test-inventory/SKILL.md, skills/vid-create-prd/SKILL.md, skills/vid-grade/SKILL.md, skills/vid-grade/GRADING.md, skills/vid-design/SKILL.md, skills/vid-verify/SKILL.md, skills/vid-deploy/SKILL.md, skills/vid-init/SKILL.md, skills/vid-add/SKILL.md, skills/vid-stage/SKILL.md, skills/vid-contract/SKILL.md — the skill texts and the document it reads by name
 set -eu
 R="$CHECKS/../skills"
 [ -d "$R" ] || { echo 'needs skills/'; exit 77; }
@@ -17,7 +17,7 @@ S='Run every helper in the foreground (`run_in_background: false` on the Agent c
 O='Run every helper in the foreground'
 FILES='vid-plan/SKILL.md vid-develop/SKILL.md vid-fix/SKILL.md vid-test-manager/SKILL.md vid-test-inventory/SKILL.md
 vid-create-prd/SKILL.md vid-grade/SKILL.md vid-grade/GRADING.md vid-design/SKILL.md vid-verify/SKILL.md
-vid-deploy/SKILL.md vid-init/SKILL.md vid-add/SKILL.md vid-stage/SKILL.md'
+vid-deploy/SKILL.md vid-init/SKILL.md vid-add/SKILL.md vid-stage/SKILL.md vid-contract/SKILL.md'
 # file|a phrase of the spawn paragraph (the paragraph holding it, blank-line bounded, whitespace squeezed)
 SPAWNS='vid-develop/SKILL.md|**Spawn by type (v0.9.7.1 3.1).**
 vid-develop/SKILL.md|with the background facility
@@ -44,7 +44,12 @@ vid-deploy/SKILL.md|**An agent spawned during a deploy
 vid-init/SKILL.md|After step 6 has written its budget lines
 vid-add/SKILL.md|once per add (v0.26.10.24 R1)
 vid-stage/SKILL.md|review step (0.26.10.29.3 R3)
-vid-stage/SKILL.md|reads the real file): spawn'
+vid-stage/SKILL.md|reads the real file): spawn
+vid-contract/SKILL.md|Spawn one agent with `passes/questions.md`
+vid-contract/SKILL.md|Spawn one agent with `passes/writer.md`
+vid-contract/SKILL.md|Spawn three agents with `passes/reviewer.md`
+vid-contract/SKILL.md|Spawn one agent with `passes/merge.md`
+vid-contract/SKILL.md|spawn `passes/merge.md` for the answers alone'
 check() {
   for f in $FILES; do
     [ -f "$1/$f" ] || { echo "$f is missing"; return 1; }

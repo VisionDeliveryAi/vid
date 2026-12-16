@@ -9,7 +9,8 @@
 #   gate      exit 0 only when planner.sh ratified exits 0, the newest publish-approved event's words are the newest
 #             ratification's, the settings name repo:, spec-repo: (another repository; FB-3 B2: not with layout: one in GitHub manual), labels-prefix: (empty counts)
 #             and, when set, an open-tickets: of 1 or more, and no exported or quoted file has an uncommitted change;
-#             else one line per thing missing, exit 1. GM-2 T1: in GitHub manual no publish-approved event is asked, and
+#             else one line per thing missing, exit 1. GM-2 T1: in GitHub manual no publish-approved event is asked, nor (SC-5) when
+#             the newest ratification is a re-ratification (reratify's base= and to=: it carries the owner's yes to its landing), and
 #             the uncommitted-change check covers PLAN.md and the issue form (issue-form:) alone
 #   write note <n>   (FP-P3 R3, GitHub auto) the note of open ticket n, note_ below: one comment, posted by github.sh tw-act note <n>
 #   write skeleton | step <S> | fix <key|row> | reached | amend <n>   the gate first; then the ticket into
@@ -34,6 +35,14 @@
 #             the hash, so a ticket published with the older words owes no amendment for them; the check asks for the mode's own
 #             Every ticket's Further reading (§1.1 §8) names the spec repository (GM-4 K13: with layout: one in GitHub manual, the
 #             folder of the code repository, and the open folder pull request, to merge first), then each file of its export by path
+#   write task <key> [--to <token|->]   a task ticket (the DevAgent communication design §4.2): the work .vid/tw/tasks/<key>.md (`<key>` t<j>)
+#             orders, work that needs a commit and that no row asks for. The file: `task: <line>`, `serves: #<n>|stage <N>|none`, then, when they
+#             hold, `tooling: yes` and `adopts: #<p>`; `why:` with its lines quoted (`> `); `done when:` with a `- ` line each. Written into
+#             .vid/tw/out/task-<key>.md: its done-when lines are its rows, TASK-<j>-<i>; its regression rows every row the handed record holds
+#             accepted, less the deploy-owed rows and the known limits. Its gate is the settings alone (`gate task`): neither the plan's
+#             ratification nor the publish-approved event is asked. It is no plan step: due owes it nothing, and opn, the open tickets every
+#             step-keyed reader here asks, leaves it out. `write amend <n>` writes an open one again from its file, refused when that did not change
+#   words <file>   the words of a message (checks/tell.sh): exit 1, one line per refusal, by check's own shapes; a quoted line (`> `) may name a path
 #   check <file>   exit 1, one line per refusal (`line <k>: <shape> — <word>`, or `item: …`): an item of the kind
 #             missing, empty or out of order; a part over 60,000 bytes; outside the quoted lines (`> ` in The step,
 #             Rows, Requirements, Decisions, Rules, Laws, Non-goals, Faulted rows, Rows a ruling reached, Grading
@@ -103,7 +112,7 @@
 # out at most once between two writes of the call, in one pass over the open tickets, and read from the call's folder by every site
 # that asks it in the call (next.sh triggers, github.sh, team-change.sh, close-step.sh, round.sh, replan.sh); with no call's folder,
 # worked out at each run. BL2-2's keep (its prd, due and owed parts) is cut: the effective PRD is the spec model's (lib.sh model)
-# Usage: sh checks/writer.sh gate | write skeleton|step <S>|fix <row>|reached|amend <n> [--cause "<line>"]|note <n> | topup <added> <tests> | check <file> | parts <f> <n> <dir> | due [--why] | pending | fresh <file> [<n>] | where <n> | cause <n> | handovers [<n>…] | name <step> <D-id,…> | inputs <step> [--hash] | ptr
+# Usage: sh checks/writer.sh gate [task] | write skeleton|step <S>|fix <row>|reached|task <key> [--to <token|->]|amend <n> [--cause "<line>"]|note <n> | topup <added> <tests> | check <file> | parts <f> <n> <dir> | due [--why] | pending | fresh <file> [<n>] | where <n> | cause <n> | handovers [<n>…] | name <step> <D-id,…> | inputs <step> [--hash] | ptr
 # serves: tickets (0.26.10.28.4, M9)
 set -eu
 LC_ALL=C; export LC_ALL
@@ -146,15 +155,16 @@ twhas() { grep -q "^$1:" "$SET" 2>/dev/null; }
 # branch reads the setup: the issue form issue-form: names is checked in either mode
 specpaths() { skey issue-form | grep . || true; if manual; then printf '%s\n' PLAN.md; return 0; fi   # GM-2 T1
   specfiles; }
-gate() {
-  : > "$T/why"
+gate() {   # gate task (the DevAgent communication design §4.3): the settings alone
+  : > "$T/why"; if [ "${1:-}" != task ]; then
   sh "$HERE/planner.sh" ratified > "$T/rat" 2>&1 || echo "the plan is not ratified: $(sed 's/^planner: not ratified — //' "$T/rat" | head -n 1)" >> "$T/why"
   RW=$(tail -n 1 .vid/plan/ratified 2>/dev/null | sed -n 's/^ratified .* words=//p')
   AW=$(grep '^publish-approved ' .vid/metrics-events 2>/dev/null | tail -n 1 | sed -n 's/^publish-approved words="\(.*\)" at=[^ ]*$/\1/p')
   # GM-2 T1: in GitHub manual no publish-approved event is asked: each publish carries the owner's own words (T4)
-  if manual; then :
+  # SC-5: a re-ratification (its base= and to=) carries the owner's yes to its landing itself; the event is asked of a sitting's alone
+  if manual || tail -n 1 .vid/plan/ratified 2>/dev/null | grep -qE '^ratified hash=[^ ]* plan=[^ ]* at=[^ ]* base=[^ ]* to=[^ ]* words='; then :
   elif [ -z "$AW" ]; then echo 'no publish-approved event: the owner has not given the go' >> "$T/why"
-  elif [ "$AW" != "$RW" ]; then echo "the newest publish-approved event's words (\"$AW\") are not the newest ratification's (\"$RW\")" >> "$T/why"; fi
+  elif [ "$AW" != "$RW" ]; then echo "the newest publish-approved event's words (\"$AW\") are not the newest ratification's (\"$RW\")" >> "$T/why"; fi; fi
   R=$(twkey repo); S=$(twkey spec-repo); L=$(twkey open-tickets)
   [ -n "$R" ] || echo "the settings name no repo: (the code repository; .vid/tw/settings)" >> "$T/why"
   if manual && [ "$(twkey layout)" = one ]; then :   # FB-3 B2, GM M15: the export is kept in the project
@@ -162,6 +172,7 @@ gate() {
   elif [ "$S" = "$R" ]; then echo "spec-repo: names the code repository $R; the spec repository is another" >> "$T/why"; fi
   twhas labels-prefix || echo "the settings have no labels-prefix: line (an empty one counts)" >> "$T/why"
   if twhas open-tickets; then case "$L" in ''|0*|*[!0-9]*) echo "open-tickets: '$L' is not a whole number of 1 or more" >> "$T/why" ;; esac; fi
+  [ "${1:-}" != task ] || { [ ! -s "$T/why" ]; return; }
   specpaths > "$T/sp"; git status --porcelain -- $(cat "$T/sp") 2>/dev/null | cut -c4- | sed 's/$/ has an uncommitted change/' >> "$T/why"
   [ ! -s "$T/why" ]; }
 
@@ -228,8 +239,11 @@ started() { grep "^step-start " .vid/metrics-events 2>/dev/null | grep -q " step
 # the log: tk <n> — ticket n's newest published or amended line; opn — the open tickets: the newest sync's, and each
 # published after it, less the withdrawn; rowsof <step> — every row any ticket of the step has held
 tk() { awk -v n="$1" '($1 == "published" || $1 == "amended") && $2 == n { l = $0 } END { print l }' "$T/lg"; }
-opn() { awk "$KV"' $1 == "sync" { split("", O); m = split(kv("open"), a, ","); for (i = 1; i <= m; i++) if (a[i] ~ /^[0-9]+$/) O[a[i]] = 1 }
-    $1 == "published" { O[$2] = 1 } $1 == "withdrawn" { W[$2] = 1 } END { for (t in O) if (!(t in W)) print t }' "$T/lg" | sort -n | { if [ -n "${VID_WRITER_CLOSED:-}" ]; then grep -vxF -f "$T/vwc"; else cat; fi; } || :; }
+# a task (kind=task, the DevAgent communication design §4.3) is none of them: no plan step; opnt, the open tasks alone; istask <n>
+istask() { grep -q "^published ${1:-x} kind=task " "$LOG" 2>/dev/null; }
+opnt() { opn 1; }
+opn() { awk -v TK="${1:-}" "$KV"' $1 == "sync" { split("", O); m = split(kv("open"), a, ","); for (i = 1; i <= m; i++) if (a[i] ~ /^[0-9]+$/) O[a[i]] = 1 }
+    $1 == "published" { O[$2] = 1; if ($3 == "kind=task") K[$2] = 1 } $1 == "withdrawn" { W[$2] = 1 } END { for (t in O) if (!(t in W) && (t in K) == (TK != "")) print t }' "$T/lg" | sort -n | { if [ -n "${VID_WRITER_CLOSED:-}" ]; then grep -vxF -f "$T/vwc"; else cat; fi; } || :; }
 # fld <line> <key>: the first <key>=<value> field's value of a space-separated line, a line of its own when there is one (call-cost
 # part 6: the shell's own split, no program started; as `tr ' ' '\n' | sed -n "s/^<key>=//p" | head -n 1` gave it)
 fld() { _fo=$-; _fi=$IFS; IFS=' '; set -f; _ff=''; for _fv in $1; do case $_fv in "$2="*) _ff=1; _fv=${_fv#"$2="}; break ;; esac; done
@@ -475,7 +489,7 @@ The independence rules, which ViD takes the team's word it keeps:
 1. TA and TM are never BU or FX. TA and TM may be one.
 2. BU and FX never write, change or weaken a test.
 3. TA never weakens a test below its row's promise. It may correct a test that asks more than the promise.
-4. Where there is a spec repository, the team reads its main alone: its other branches hold ViD's records, and are no part of the spec.
+4. Where there is a spec repository, the team reads its main alone: its other branches are no part of the spec.
 R
   return 0; fi; cat <<'R'
 DevAgent's roles; each report names the role that made it:
@@ -500,7 +514,7 @@ The independence rules, which ViD takes DevAgent's word it keeps:
 5. TA never weakens a test below its row's promise. It may correct a test that asks more than the promise; the row is then retested.
 6. DM, AN, MR and DP may be any of DevAgent's agents, but each report names its role.
 7. SR is a fresh agent, never the GR, BU, FX or TA of the ticket. It is given no earlier sorting, no fix history, no spend or time, no count either way, and no push to find problems, clear them, finish a ticket or keep it open.
-8. DevAgent reads the spec repository's main alone: its other branches hold ViD's records, and are no part of the spec.
+8. DevAgent reads the spec repository's main alone: its other branches are no part of the spec.
 R
 }
 # setup_ (FB-4 A5): the line of a step's own ticket (kind step or skeleton) whose step is the first to set up a module's data, by
@@ -622,8 +636,25 @@ where_() { L0=$(tk "$1"); [ -n "$L0" ] || ref "#$1 is no ticket TW published"; s
         if { [ "$(fld "$l" step)" = "$s" ] && { [ "$k" = step ] || [ "$k" = skeleton ]; }; } || fld "$l" rows | tr , '\n' | grep -qxF "$r"; then m=$x; break; fi; done
       if [ -n "$m" ]; then w="to step $s, ticket #$m"; elif [ "$s" = "$s0" ]; then w="stays in step $s: a new ticket of it carries it"; else w="to step $s, back to planned: a new ticket of it carries it"; fi; fi
     printf -- '- %s (%s): %s\n' "$r" "${pr:-no promise}" "$w"; done; }
+# slashw: the slash words of stdin, each less its marks, once
+slashw() { awk 'function bare(x,   c, q) { do { c = x; for (q in TQ) { if (index(x, q) == 1) x = substr(x, length(q) + 1); if (length(x) >= length(q) && substr(x, length(x) - length(q) + 1) == q) x = substr(x, 1, length(x) - length(q)) }
+      if (x != "" && substr(x, 1, 1) != "/" && substr(x, 1, 1) ~ /[[:punct:]]/) x = substr(x, 2); if (x != "" && substr(x, length(x)) != "/" && substr(x, length(x)) ~ /[[:punct:]]/) x = substr(x, 1, length(x) - 1) } while (x != c); return x }
+      BEGIN { split("“ ” ‘ ’ « »", q, " "); for (i in q) TQ[q[i]] = 1 }
+      { n = split($0, w, /[ \t]+/); for (i = 1; i <= n; i++) if (index(w[i], "/")) { x = bare(w[i]); if (index(x, "/")) print x } }' | sort -u; }
+# SHP: bare, a word less its leading and trailing marks; word, the word of a line that holds a mark; shapes, code, a test, a file path or a runner
+# command in a line, each a ref (its caller's): check's and wordsck's, the one rule
+SHP='
+    function bare(x,   c, q) { do { c = x; for (q in TQ) { if (index(x, q) == 1) x = substr(x, length(q) + 1); if (length(x) >= length(q) && substr(x, length(x) - length(q) + 1) == q) x = substr(x, 1, length(x) - length(q)) }
+      if (x != "" && substr(x, 1, 1) != "/" && substr(x, 1, 1) ~ /[[:punct:]]/) x = substr(x, 2); if (x != "" && substr(x, length(x)) != "/" && substr(x, length(x)) ~ /[[:punct:]]/) x = substr(x, 1, length(x) - 1) } while (x != c); return x }
+    function word(l, c,   n, w, i) { n = split(l, w, /[ \t]+/); for (i = 1; i <= n; i++) if (index(w[i], c)) return w[i]; return c }
+    function shapes(l, k,   i, c, u, n, w, x) { for (i = 1; i <= length(SET); i++) { c = substr(SET, i, 1); if (index(l, c)) ref("line " k ": code or a test — " word(l, c)) }
+      u = l; gsub(/https?:\/\/[^ \t]*/, "", u); n = split(u, w, /[ \t]+/)
+      for (i = 1; i <= n; i++) if (index(w[i], "/")) { x = bare(w[i]); if (!(x in OWN)) { ref("line " k ": a file path — " w[i]); break } }
+      for (i = 1; i <= n; i++) { x = w[i]; if (x !~ /@/ && x ~ /(^|[^A-Za-z0-9_-])[a-z0-9_-][a-z0-9_-]+\.[a-z][a-z]?[a-z]?[a-z]?([^A-Za-z0-9]|$)/) ref("line " k ": a file path — " x)
+        if (x ~ /^--?[A-Za-z]/) ref("line " k ": a runner command — " x) } }'
 # check <file>: one refusal per line into $T/ref (R8)
 check() {
+  if sed -n '/^## Header/,/^## The/p' "$1" | grep -qx -- '- kind: task'; then tcheck "$1"; return 0; fi   # the DevAgent communication design §4.2
   : > "$T/ref"; parts_ "$1" 0 "$T/pk" > /dev/null 2>> "$T/ref" || true; roles > "$T/roles"; X=$(sed -n 's/^- export: //p' "$1" | head -n 1)
   xpaths "${X:-none}" > "$T/xp" || { : > "$T/xp"; echo "item: the export ${X:-none} is not in .vid/spec.git, so no path of ## Further reading can be checked" >> "$T/ref"; }
   # a slash word the product's own spec holds is no file path: the slash words of the ratified lines the ticket quotes (the step's own
@@ -632,21 +663,10 @@ check() {
   { awk -v QS="|The step|Rows|Requirements|Decisions|Rules that bear on these rows|Laws|Non-goals|Faulted rows|Rows a ruling reached|Grading checklist and records|Golden sets|The stack and hosting|" '
       /^## / { sec = substr($0, 4); next } index(QS, "|" sec "|") && /^> / && !(sec == "The step" && /^> [ \t]*(step[ \t]|shared:)/) && !/[|][ \t]*origin: plan/' "$1"
     git show HEAD:PRD.md 2> /dev/null || :; git show HEAD:INVENTORY.md 2> /dev/null | grep -v '[|][[:space:]]*origin: plan' || :; } |
-    awk 'function bare(x,   c, q) { do { c = x; for (q in TQ) { if (index(x, q) == 1) x = substr(x, length(q) + 1); if (length(x) >= length(q) && substr(x, length(x) - length(q) + 1) == q) x = substr(x, 1, length(x) - length(q)) }
-      if (x != "" && substr(x, 1, 1) != "/" && substr(x, 1, 1) ~ /[[:punct:]]/) x = substr(x, 2); if (x != "" && substr(x, length(x)) != "/" && substr(x, length(x)) ~ /[[:punct:]]/) x = substr(x, 1, length(x) - 1) } while (x != c); return x }
-      BEGIN { split("“ ” ‘ ’ « »", q, " "); for (i in q) TQ[q[i]] = 1 }
-      { n = split($0, w, /[ \t]+/); for (i = 1; i <= n; i++) if (index(w[i], "/")) { x = bare(w[i]); if (index(x, "/")) print x } }' | sort -u > "$T/own"
+    slashw > "$T/own"
   # FB-3 A1.7, GM M8: the asks of a ticket in GitHub manual ask no grade
-  awk -v REF="$T/ref" -v MANT="$(! manual || echo 1)" -v RL="$T/roles" -v XF="$T/xp" -v X="$X" -v OWNF="$T/own" "$A1"'
+  awk -v REF="$T/ref" -v MANT="$(! manual || echo 1)" -v RL="$T/roles" -v XF="$T/xp" -v X="$X" -v OWNF="$T/own" "$A1$SHP"'
     function ref(s) { print s > REF }
-    function bare(x,   c, q) { do { c = x; for (q in TQ) { if (index(x, q) == 1) x = substr(x, length(q) + 1); if (length(x) >= length(q) && substr(x, length(x) - length(q) + 1) == q) x = substr(x, 1, length(x) - length(q)) }
-      if (x != "" && substr(x, 1, 1) != "/" && substr(x, 1, 1) ~ /[[:punct:]]/) x = substr(x, 2); if (x != "" && substr(x, length(x)) != "/" && substr(x, length(x)) ~ /[[:punct:]]/) x = substr(x, 1, length(x) - 1) } while (x != c); return x }
-    function word(l, c,   n, w, i) { n = split(l, w, /[ \t]+/); for (i = 1; i <= n; i++) if (index(w[i], c)) return w[i]; return c }
-    function shapes(l, k,   i, c, u, n, w, x) { for (i = 1; i <= length(SET); i++) { c = substr(SET, i, 1); if (index(l, c)) ref("line " k ": code or a test — " word(l, c)) }
-      u = l; gsub(/https?:\/\/[^ \t]*/, "", u); n = split(u, w, /[ \t]+/)
-      for (i = 1; i <= n; i++) if (index(w[i], "/")) { x = bare(w[i]); if (!(x in OWN)) { ref("line " k ": a file path — " w[i]); break } }
-      for (i = 1; i <= n; i++) { x = w[i]; if (x !~ /@/ && x ~ /(^|[^A-Za-z0-9_-])[a-z0-9_-][a-z0-9_-]+\.[a-z][a-z]?[a-z]?[a-z]?([^A-Za-z0-9]|$)/) ref("line " k ": a file path — " x)
-        if (x ~ /^--?[A-Za-z]/) ref("line " k ": a runner command — " x) } }
     BEGIN { SET = "`{}<>$\\="; QS = "|The step|Rows|Requirements|Decisions|Rules that bear on these rows|Laws|Non-goals|Faulted rows|Rows a ruling reached|Grading checklist and records|Golden sets|The stack and hosting|Known, ruled by the owner|Further reading|"
       while ((getline x < RL) > 0) rl = rl x "\n"; while ((getline x < XF) > 0) XP[x] = 1; while ((getline x < OWNF) > 0) OWN[x] = 1; split("“ ” ‘ ’ « »", q, " "); for (i in q) TQ[q[i]] = 1 }
     { l = $0 }
@@ -694,6 +714,104 @@ check() {
       if (K != "skeleton" && !prim) ref("item: the engines name no primary")
       gsub(/^\n+|\n+$/, "", rb); gsub(/^\n+|\n+$/, "", rl); if (rb != rl) ref("item: the roles and the independence rules are not ViD'"'"'s, word for word") }' "$1"
 }
+# --- task tickets (the DevAgent communication design §4) ---
+# tparse <key>: the task file read into $T: tl its task line, td its done-when lines, ty its quotes; TSV serves, TKT yes for tooling, TKA the
+# pull request it adopts, TJ the key's number, THS the file's hash. A line out of the form, a why not quoted or no done-when line is refused
+tparse() { case $1 in t[1-9]*) ;; *) die "a task's key is t<j>, j its number: ${1:-none}" ;; esac; TJ=${1#t}; case $TJ in *[!0-9]*) die "a task's key is t<j>, j its number: $1" ;; esac
+  TF=.vid/tw/tasks/$1.md; [ -f "$TF" ] || ref "no task file $TF"; THS=$(git hash-object "$TF" | cut -c1-12); : > "$T/ty"; : > "$T/td"; : > "$T/te"; : > "$T/tv"
+  tr -d '\r' < "$TF" | awk -v D="$T" "$TR"' function bad(w) { print "line " NR ": " w > (D "/te") }
+    /^[ \t]*$/ { next }
+    s == "" && match($0, /^(task|serves|tooling|adopts): */) { k = $0; sub(/:.*/, "", k); if (k in G) bad("a second " k ":"); G[k] = 1; print k "\t" tr(substr($0, RLENGTH + 1)) > (D "/tv"); next }
+    tr($0) == "why:" { s = "why"; next } tr($0) == "done when:" { s = "done"; next }
+    s == "why" { if ($0 ~ /^>( |$)/) print > (D "/ty"); else bad("a line of why: that is not quoted: it begins > "); next }
+    s == "done" { if (match($0, /^- +/) && tr(substr($0, RLENGTH + 1)) != "") print tr(substr($0, RLENGTH + 1)) > (D "/td"); else bad("a line of done when: that does not begin - "); next }
+    { bad("it is none of task:, serves:, tooling:, adopts:, why: and done when:") }'
+  tv() { sed -n "s/^$1	//p" "$T/tv" | head -n 1; }; tv task > "$T/tl"; TSV=$(tv serves); TKT=$(tv tooling); TKA=$(tv adopts); TKA=${TKA#\#}
+  [ -n "$(cat "$T/tl")" ] || echo 'it has no task: line' >> "$T/te"; [ -s "$T/td" ] || echo 'it has no done when: line: a task says how it will be seen done' >> "$T/te"
+  printf '%s\n' "$TSV" | grep -Eqx '#[1-9][0-9]*|stage [0-9]+|none' || echo "serves: is #<issue>, stage <N> or none: '$TSV'" >> "$T/te"; case $TKT in ''|yes) ;; *) echo "tooling: is yes, or is left out: '$TKT'" >> "$T/te" ;; esac
+  case $TKA in *[!0-9]*) echo "adopts: is #<pull request>: '$TKA'" >> "$T/te" ;; esac; [ ! -s "$T/te" ] || ref "the task file $TF: $(paste -sd ';' "$T/te")"; }
+# tstage: the stage of what the task serves: the stage named; an ask's, or of the step it asks about; a ticket's; else none
+tstage() { case $TSV in 'stage '*) echo "${TSV#stage }"; return 0 ;; none) echo none; return 0 ;; esac; _tn=${TSV#\#}
+  _tx=$(awk -v n="$_tn" "$KV"' $1 == "asked" && $2 == n { v = kv("stage"); if (v == "") v = kv("step") } END { print v }' "$T/lg"); _tx=${_tx#stage-}
+  case $_tx in '') _tx=$(sed -n 's/^- stage: \([0-9][0-9]*\).*/\1/p' "$OUT/issue-$_tn.md" 2>/dev/null | head -n 1) ;; *[!0-9]*) _tr=$(srows "$_tx" | head -n 1); _tx=$(awk -F'\t' -v r="$_tr" '$1 == r { print $5; exit }' "$T/rows") ;; esac; echo "${_tx:-none}"; }
+# thow: How it is decided, the fixed words of a task, by mode (§4.4, §4.5); the check asks for them word for word. TKA the pull request it adopts
+thow() { printf 'ViD decides this ticket as it decides every ticket, from reports alone. The lines under Rows above are its rows: each is shown by a case whose name matches its id.\n\n'
+  echo '- T1 (TA): write at least one case for each line, its name matching the line'"'"'s id. TA is never the builder.'
+  echo '- The builder'"'"'s job note quotes this ticket whole.'
+  # GM M8: in GitHub manual a ticket is decided at a commit of main from the team's own results, its grade ViD's own review
+  if manual; then echo '- T3 (TM): the cases pass in your own results at the commit of main you ask about: every line and every regression row, in results files of any name, made by anyone.'
+    printf '\nNo grade is asked of you: once every line passes, ViD makes its own review of the ticket, once, from what its merged pull requests changed. Each test it then asks for is a request line of its decision.\n'
+  else echo '- T3 (TM): at every head of the pull request, run those cases and every regression row, in each asked engine.'
+    echo '- T5 (GR, SR): at the first head alone, GR grades each line against what it says, and SR sorts what the grade leaves, once. No later head has a grade or a sort.'; fi
+  printf '\nNo run of failing tests before the code, and no planted fault, is asked. A case corrected later is named on that report'"'"'s retested: line, and its fault is then planted as any row'"'"'s is.\n\n'
+  # GM M8: ViD's own review has no sort
+  printf 'It is accepted when every regression row and every line reads passing, %s, and the pull request'"'"'s description has its Decisions section; else the decision is not yet, with a line for each thing that is not. Only a failed run stops a task: a grader'"'"'s view goes through the sort.\n\n' "$(if manual; then echo 'ViD'"'"'s review holds nothing'; else echo 'the sort holds nothing'; fi)"
+  if [ -n "$TKA" ]; then printf 'Pull request #%s holds this work already: take its branch over, and make the first line of its description ticket: #, then this issue'"'"'s number. Open no second one.\n' "$TKA"   # GM M8: in GitHub manual any number of merges, then one ask on the ticket
+  elif manual; then printf 'Work on any branch, from the base above, in as many pull requests into main as you need; the body of each begins ticket: #, then this issue'"'"'s number.\n'
+  else printf 'Work on any branch, from the base above; open one pull request into main whose body begins ticket: #, then this issue'"'"'s number.\n'; fi
+  # GM M8, as above
+  ! manual || printf 'Merge it, push the results at a commit of main, then ask here: a comment on this issue whose first line is vid: decide, then that commit'"'"'s full id.\n'
+  qdasks; printf '\n\nResults: every report in ViD'"'"'s results format, by name: ViD results format 1.\n'; }
+# tticket <file>: the task's ticket, of NUM, BASE, EXP, AMW and TTO (the DevAgent it goes to, - none), and its meta. $T/tell an amendment's lines
+tticket() { F=$1; PFX=$(twkey labels-prefix); TST=$(tstage); WHY=''
+  { awk "$A1"' { print profx($0) }' "$T/tl" | { IFS= read -r _tl; printf '# Task ticket t%s: %s\n\n## Header\n\n- number: %s\n- kind: task\n- step: none\n- stage: %s\n- plan: %s\n- base: %s\n- export: %s\n- rows: none\n- serves: %s\n' "$TJ" "$_tl" "$NUM" "$TST" "$PH" "$BASE" "$EXP" "$TSV"; }
+    [ -z "$TKT" ] || echo '- tooling: yes'; [ -z "$TKA" ] || echo "- adopts: #$TKA"; [ -z "$AMW" ] || printf -- '- amended: %s\n' "$AMW"
+    printf '\n## The task\n\n'; awk "$A1"' { print profx($0) }' "$T/tl"; printf '\n## Why\n\n'; if [ -s "$T/ty" ]; then awk "$A1"' { print profx(unptr($0)) }' "$T/ty"; else echo none; fi
+    printf '\n## Rows\n\n'; awk -v j="$TJ" '{ print "> TASK-" j "-" NR " | " $0; print "- TASK-" j "-" NR " marks: none" }' "$T/td"
+    engines; printf '\n## Regression rows\n\n'
+    awk -F'\t' -v ST="$T/st" 'BEGIN { while ((getline l < ST) > 0) { split(l, a, "\t"); if (a[1] == "rs") S[a[2]] = a[3] } }
+      $2 == "row" && (S[$1] == "accepted" || S[$1] == "accepted-by-ruling") && $6 !~ /^(limit|later|record)$/ && $7 !~ /(^| )(owed-[a-z]+|seam)( |$)/ { print "- " $1; n++ } END { if (!n) print "none" }' "$T/rows"
+    printf '\n## How it is decided\n\n'; thow; printf '\n## Further reading\n\n'; reading; } > "$T/wf" || exit 1
+  put "$F" < "$T/wf" || exit 1
+  { printf 'kind=task key=t%s serves=%s to=%s %s%shash=%s plan=%s base=%s export=%s\n' "$TJ" "$(printf %s "$TSV" | tr ' ' -)" "$TTO" "${TKT:+tooling=yes }" "${TKA:+adopts=$TKA }" "$THS" "$PH" "$BASE" "$EXP"; inputs
+    [ -z "$AMW" ] || { printf 'why %s\n' "$AMW"; sed 's/^/tell /' "$T/tell"; }; } > "$T/wm" || exit 1; put "${F%.md}.meta" < "$T/wm" || exit 1; }
+# tkey <key>: the newest ticket published from the task file <key>, or nothing
+tkey() { awk -v k="key=$1" '$1 == "published" && $3 == "kind=task" && $4 == k { n = $2 } END { print n }' "$T/lg"; }
+# tamend <n>: open task n written again from its file: each done-when line added, changed or taken out since its last writing in $T/tell, in the
+# words an amendment's comment has in each mode. A file that did not change is refused: nothing else a task holds owes an amendment
+tamend() { L=$(tk "$1"); opnt | grep -qx "$1" || ref "#$1 is not open: a merged or closed ticket is never changed; what it lacks goes out as a new task"
+  NUM=$1; BASE=$(fld "$L" base); TTO=$(fld "$L" to); _tk=$(fld "$L" key); tparse "$_tk"; [ "$THS" != "$(fld "$L" hash)" ] || ref "the task file $TF has not changed since #$1 was last written: change it first"
+  sed -n 's/^> \(TASK-[0-9-]*\) | /\1	/p' "$OUT/issue-$1.md" > "$T/t0" 2>/dev/null || :; awk -v j="$TJ" '{ print "TASK-" j "-" NR "\t" $0 }' "$T/td" > "$T/t1"
+  # GM-2 T5: each mode's words for an amendment, as every ticket's
+  if manual; then AMW=${AMC:-the owner\'s amendment}; _tw='restated'; _to='taken out'; else AMW=${AMC:-as its own words changed}; _tw=changed; _to=removed; fi
+  awk -F'\t' -v C="$_tw" -v X="$_to" 'FILENAME == ARGV[1] { O[$1] = $2; o[++n] = $1; next } { N[$1] = 1; if (!($1 in O)) print "- added: " $1 " (" $2 ")"; else if (O[$1] != $2) print "- " C ": " $1 " (" $2 ")" }
+    END { for (i = 1; i <= n; i++) if (!(o[i] in N)) print "- " X ": " o[i] " (" O[o[i]] ")" }' "$T/t0" "$T/t1" > "$T/tell"; }
+# tcheck <file>: check's one refusal a line of a task's ticket: its title, header, sections in order and TASK- rows; no code, test, file path or
+# runner command in its own words; a pointer into ViD's records, or a word of lib.sh's list, anywhere; its fixed words ViD's own
+tcheck() { : > "$T/ref"; parts_ "$1" 0 "$T/pk" > /dev/null 2>> "$T/ref" || true; PFX=$(twkey labels-prefix); TKA=$(sed -n 's/^- adopts: #//p' "$1" | head -n 1); thow > "$T/th"; X=$(sed -n 's/^- export: //p' "$1" | head -n 1)
+  xpaths "${X:-none}" > "$T/xp" || { : > "$T/xp"; echo "item: the export ${X:-none} is not in .vid/spec.git, so no path of ## Further reading can be checked" >> "$T/ref"; }
+  { git show HEAD:PRD.md 2> /dev/null || :; git show HEAD:INVENTORY.md 2> /dev/null | grep -v '[|][[:space:]]*origin: plan' || :; } | slashw > "$T/own"
+  awk -v REF="$T/ref" -v TH="$T/th" -v XF="$T/xp" -v X="$X" -v OWNF="$T/own" "$A1$SHP"'
+    function ref(s) { print s > REF }
+    BEGIN { SET = "`{}<>$\\="; while ((getline x < TH) > 0) th = th x "\n"; while ((getline x < XF) > 0) XP[x] = 1; while ((getline x < OWNF) > 0) OWN[x] = 1; split("“ ” ‘ ’ « »", q, " "); for (i in q) TQ[q[i]] = 1 }
+    { l = $0 } sec != "Header" && (x = ptr(l)) != "" { ref("line " NR ": a pointer into ViD" "\047" "s records — " x) } (x = prof(l)) != "" { ref("line " NR ": profanity — " x) }
+    NR == 1 { if (l !~ /^# Task ticket t[0-9]+: ./) ref("item: the title is not # Task ticket <key>: <its task>"); else { t = l; sub(/^# Task ticket [^:]*: /, "", t); shapes(t, 1) } next }
+    /^## / { sec = substr(l, 4); got = got (got == "" ? "" : "|") sec; next }
+    sec != "" && l ~ /[^ \t]/ { body[sec]++ }
+    sec == "Header" && match(l, /^- [a-z]+: /) { k = substr(l, 3, RLENGTH - 4); v = substr(l, RLENGTH + 1); gsub(/[ \t]+$/, "", v); hv[k] = v; next }
+    sec == "How it is decided" { hb = hb l "\n"; next }
+    sec == "Rows" && l ~ /^> / { if (match(l, /^> TASK-[0-9]+-[0-9]+ [|] /)) { nr++; shapes(substr(l, RLENGTH + 1), NR) } else ref("line " NR ": a row that is no TASK- line"); next }
+    sec == "Why" && (l ~ /^> / || l == ">") { next }
+    sec == "Further reading" && l ~ /^> / { if (!(substr(l, 3) in XP)) ref("line " NR ": a path outside the export " X " — " substr(l, 3)); next }
+    sec == "Further reading" && (index(l, "The spec repository, https://github.com/") == 1 || index(l, "The spec, in the folder https://github.com/") == 1) { srn = 1 }
+    sec == "Engines" && l ~ /^- primary: [^ ]/ { prim = 1 }
+    { shapes(l, NR) }
+    END { want = "Header|The task|Why|Rows|Engines|Regression rows|How it is decided|Further reading"; n = split(want, W, "|"); if (got != want) ref("item: the sections are not, in order, " want)
+      for (i = 1; i <= n; i++) if (!body[W[i]]) ref("item: the section ## " W[i] " is missing or empty")
+      m = split("number step stage plan base export rows serves", H, " "); for (i = 1; i <= m; i++) if (hv[H[i]] == "") ref("item: the header has no " H[i])
+      if (hv["step"] != "none" || hv["rows"] != "none") ref("item: a task has step: none and rows: none"); if (hv["serves"] !~ /^(#[0-9]+|stage [0-9]+|none)$/) ref("item: serves: is #<issue>, stage <N> or none")
+      if (("tooling" in hv) && hv["tooling"] != "yes") ref("item: tooling: is yes"); if (("adopts" in hv) && hv["adopts"] !~ /^#[0-9]+$/) ref("item: adopts: is #<pull request>")
+      if (!nr) ref("item: it has no done-when line"); if (!prim) ref("item: the engines name no primary"); if (!srn) ref("item: the further reading does not name the spec repository")
+      gsub(/^\n+|\n+$/, "", hb); gsub(/^\n+|\n+$/, "", th); if (hb != th) ref("item: How it is decided is not ViD" "\047" "s, word for word") }' "$1"; }
+# wordsck <file> (the DevAgent communication design §3.1): ViD's own words to the dev side outside a ticket, a message's: one refusal a line into
+# $T/ref, by check's own shapes, a slash word of PRD.md or INVENTORY.md at HEAD no path; a quoted line (`> `) may name a path, and no line
+# may point into ViD's records
+wordsck() { : > "$T/ref"; { git show HEAD:PRD.md 2> /dev/null || :; git show HEAD:INVENTORY.md 2> /dev/null | grep -v '[|][[:space:]]*origin: plan' || :; } | slashw > "$T/own"
+  awk -v REF="$T/ref" -v OWNF="$T/own" "$A1$SHP"'
+    function ref(s) { print s > REF }
+    BEGIN { SET = "`{}<>$\\="; while ((getline x < OWNF) > 0) OWN[x] = 1; split("“ ” ‘ ’ « »", q, " "); for (i in q) TQ[q[i]] = 1 }
+    (x = ptr($0)) != "" { ref("line " NR ": a pointer into ViD" "\047" "s records — " x) } (x = prof($0)) != "" { ref("line " NR ": profanity — " x) }
+    /[^ \t\r]/ { n++ } !/^> / && $0 != ">" { shapes($0, NR) } END { if (!n) ref("item: it has no words") }' "$1"; }
 # parts_ <file> <issue> <dir>: the parts' paths (ticket.sh's packer: sections whole where they fit, a larger one at
 # line boundaries), each at most 60,000 bytes with its first line naming it
 parts_() {
@@ -771,7 +889,7 @@ EOF
       [ -s "$T/ids" ] || ref "every row of the fix ask $FIXL is a known limit: it owes nothing"
       S=$(printf '%s' "$LK" | sed -n 's/.*close #[0-9]* of \([^ :,]*\).*/\1/p'); [ -n "$S" ] || S=$(stepof "$(head -n 1 "$T/ids")") ;;
     reached) K=reached; [ -n "$REACH" ] || ref 'no row a ruling reached waits'; printf '%s\n' $REACH > "$T/ids"; S=$(stepof "$(head -n 1 "$T/ids")") ;;
-    *) die 'usage — sh checks/writer.sh write skeleton | step <S> | fix <key|row> | reached | amend <n>' ;;
+    *) die 'usage — sh checks/writer.sh write skeleton | step <S> | fix <key|row> | reached | task <key> [--to <token|->] | amend <n>' ;;
   esac
   [ -n "$S" ] && started "$S" || ref "step ${S:-(none)} was never admitted (no step-start event): sh checks/plan.sh start ${S:-<step>}"; }
 # amendset <n>: open ticket n written again — its kind, step, base and number; a step's rows as the plan now holds them
@@ -780,7 +898,7 @@ EOF
 # those of its rows an unlisted ruling reached; AMW names each plan change after its last writing's plan that changed
 # its step's rows, else the export
 amendset() {
-  L=$(tk "$1"); [ -n "$L" ] || ref "#$1 is no ticket TW published"; opn | grep -qx "$1" || ref "#$1 is not open: a merged or closed ticket is never changed"
+  L=$(tk "$1"); [ -n "$L" ] || ref "#$1 is no ticket TW published"; opn | grep -qx "$1" || ref "#$1 is not open: a merged or closed ticket is never changed; what it lacks goes out as a task ticket (tw-hand task) or a fix"
   NUM=$1; RET=''; K=$(fld "$L" kind); S=$(fld "$L" step); BASE=$(fld "$L" base); FIXL=$(fld "$L" fix); [ "$FIXL" != - ] || FIXL=''; LD=''
   FU=''; [ "$K" != step ] || FU=$(fup "$S" "$1")
   [ "$BASE" != none ] || { _b=$(awk "$KV"' $1 == "sync" { v = kv("main") } END { print v }' "$T/lg"); case $_b in ''|*[!0-9a-f]*) ;; *) BASE=$_b ;; esac; }   # v0.26.10.28.2 (R3): main started since
@@ -1012,6 +1130,9 @@ fresh() {
   I=$(sed -n 's/^inputs //p' "${1%.md}.meta" | head -n 1)
   [ "$(fld "$I" at)" = "$AT" ] || echo "the spec moved: $1 was written at the commit $(fld "$I" at | grep . || echo '(not recorded)'); the spec is now read at $AT"
   [ "$(fld "$I" hand)" = "$(hsum)" ] || echo "the handed records moved: .vid/tw/handed changed since $1 was written"
+  if [ "$(fld "$M" kind)" = task ]; then tparse "$(fld "$M" key)"; [ "$(fld "$M" hash)" = "$THS" ] || echo "the task moved: $1 was written from another $TF"   # the DevAgent communication design §4.3: due owes a task nothing
+    if [ "$NB" != pending ]; then [ "$2" = "$NB" ] && [ -n "$(opnt | grep -x "$NB")" ] || echo "the ticket work moved: $1 was written as the amendment of open task #$NB, not posted as one"
+    elif [ -n "$2" ]; then echo "the ticket work moved: $1 was written as a new ticket, not the amendment of #$2"; elif [ -n "$(tkey "$(fld "$M" key)")" ]; then echo "the ticket work moved: $(fld "$M" key) is published already, #$(tkey "$(fld "$M" key)")"; fi; return 0; fi
   case $(fld "$M" kind) in skeleton) w='new skeleton' ;; step) w="new step $(fld "$M" step)" ;; fix) w="new fix $(fld "$M" fix)" ;; note) w="note $(fld "$M" ticket)" ;; *) w='new reached' ;; esac
   [ "$(fld "$M" kind)" != fix ] || for r in $(fld "$M" rows | tr , ' '); do ! lim "$r" || echo "the fix rows moved: $r is now a known limit, and $1 still holds it"; done
   # FP-P3 R3: a note (writer.sh write note <n>) is fresh while due owes `note <n>`; an amendment while it owes `amend <n>` or `note <n>`
@@ -1062,19 +1183,24 @@ inputs_() {
 
 CMD=${1:-}; [ $# -gt 0 ] && shift
 case "$CMD" in
-  gate) if gate; then echo "writer: gate open — the plan ratified, the owner's go, $R, $S, open-tickets: ${L:-no limit}"; else sed 's/^/writer: gate — /' "$T/why"; exit 1; fi ;;
-  write)
-    gate || { sed 's/^/ViD writer: refused — the gate: /' "$T/why" >&2; exit 1; }
+  gate) case ${1:-} in ''|task) ;; *) die 'usage — sh checks/writer.sh gate [task]' ;; esac
+    if gate "${1:-}"; then if [ "${1:-}" = task ]; then echo "writer: gate open for a task — $R, $S"; else echo "writer: gate open — the plan ratified, the owner's go, $R, $S, open-tickets: ${L:-no limit}"; fi; else sed 's/^/writer: gate — /' "$T/why"; exit 1; fi ;;
+  write) WT=''; case ${1:-} in task) WT=task ;; amend) ! istask "${2:-}" || WT=task ;; esac   # a task's gate is the settings alone
+    gate $WT || { sed 's/^/ViD writer: refused — the gate: /' "$T/why" >&2; exit 1; }
     load; EXP=$(awk '$1 == "export" { v = $2 } END { print v }' "$T/lg"); [ -n "$EXP" ] || ref 'no export yet — sh checks/github.sh spec-export first'
     if [ "${1:-}" = note ]; then ! manual || ref 'a note is GitHub auto'"'"'s alone: in GitHub manual an amendment is owed on rows alone'; note_ "${2:-}"; exit 0; fi   # FP-P3 R3; GM-2 T6, GM M5: in GitHub manual an amendment is owed on rows alone
-    if [ "${1:-}" = amend ]; then AMC=''; if [ "${3:-}" = --cause ]; then AMC=$(printf '%s' "${4:-}" | tr '\t\n' '  '); [ -n "$AMC" ] || die 'write amend <n> --cause takes a line'; fi   # GM-2 T5; GM-4 K1: in either mode
-      amendset "${2:-}"; F=$OUT/amend-$2.md; else newset "${1:-}" "${2:-}"; F=$OUT/$K-${2:-$S}.md; fi
+    if [ "${1:-}" = task ]; then K=task; AMC=''; AMW=''; NUM=pending; TTO=-; case "$#:${3:-}" in 2:) ;; 4:--to) TTO=${4:--} ;; *) die 'usage — sh checks/writer.sh write task <key> [--to <token|->]' ;; esac
+      tparse "$2"; [ -z "$(tkey "$2")" ] || ref "$2 is published already, #$(tkey "$2"): change its file and amend it (tw-hand amend $(tkey "$2")), or give other work its own key"
+      BASE=$(awk "$KV"' $1 == "sync" { v = kv("main") } END { print v }' "$T/lg"); F=$OUT/task-$2.md
+    elif [ "${1:-}" = amend ]; then AMC=''; if [ "${3:-}" = --cause ]; then AMC=$(printf '%s' "${4:-}" | tr '\t\n' '  '); [ -n "$AMC" ] || die 'write amend <n> --cause takes a line'; fi   # GM-2 T5; GM-4 K1: in either mode
+      if [ -n "$WT" ]; then K=task; tamend "$2"; else amendset "${2:-}"; fi; F=$OUT/amend-$2.md; else newset "${1:-}" "${2:-}"; F=$OUT/$K-${2:-$S}.md; fi
     [ "$K" = skeleton ] || [ -n "$(sv eng)" ] || noeng   # GM-4 F16
     # v0.26.10.28.2 (R3): a base is a commit; none, an empty code repository, the skeleton's alone: DevAgent starts main
     case $BASE in none) [ "$K" = skeleton ] || ref "no base: the code repository is empty, and only the skeleton starts main" ;; ''|*[!0-9a-f]*) ref "no base: the code repository's main is not known${BASE:+ ($BASE)} (sh checks/github.sh tw-sync first)" ;; esac
-    ticket "$F"; echo "$F"; check "$F"; if [ -s "$T/ref" ]; then sed 's/^/ViD writer: check refused — /' "$T/ref" >&2; exit 1; fi ;;
+    if [ -n "$WT" ]; then tticket "$F"; else ticket "$F"; fi; echo "$F"; check "$F"; if [ -s "$T/ref" ]; then sed 's/^/ViD writer: check refused — /' "$T/ref" >&2; exit 1; fi ;;
   check) [ -f "${1:-}" ] || die 'usage — sh checks/writer.sh check <file>'; check "$1"
     if [ -s "$T/ref" ]; then sed 's/^/writer: check refused — /' "$T/ref"; exit 1; fi; echo "writer: check passed — $1" ;;
+  words) [ -f "${1:-}" ] || die 'usage — sh checks/writer.sh words <file>'; wordsck "$1"; [ ! -s "$T/ref" ] || { cat "$T/ref"; exit 1; } ;;   # a message's words (checks/tell.sh)
   parts) [ -f "${1:-}" ] && [ -n "${2:-}" ] && [ -n "${3:-}" ] || die 'usage — sh checks/writer.sh parts <file> <issue> <dir>'; parts_ "$1" "$2" "$3" ;;
   due) case ${1:-} in ''|--why) ;; *) die 'usage — sh checks/writer.sh due [--why]' ;; esac
     due_() { load; due; [ "${1:-}" != --why ] || why_; }; dpart due "${1:-} at=$(git rev-parse -q --verify "${VID_WRITER_AT:-HEAD}^{commit}" 2>/dev/null)" '' due_ "$@" ;;   # GM-4 F7; call-cost part 6: a part of the call, subject the commit VID_WRITER_AT resolves to

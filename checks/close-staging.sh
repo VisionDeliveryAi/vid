@@ -13,7 +13,7 @@ sfree() { SWHY=''; i0=$(dnin staging) && { SWHY="its take-down, #$i0, is not rep
       ! grep -q '^lost d1 ' "$O/items" 2>/dev/null || continue   # lost: it holds no more
       awk -F'\t' -v n="$i" '$1 == "issue" && $2 == n && index($4, "vid: started") { f = 1 } END { exit !f }' "$RD" 2>/dev/null && { SWHY="the staging okay #$i is started and not reported yet"; return 1; }; fi; done; return 0; }
 # okdue <N>: the newest candidate's C3 passed, it has no okay yet, and staging is free
-okdue() { sed -n 's/^candidate \([0-9][0-9]*\) .*/\1/p' "$HAND" 2>/dev/null | awk -v n="$1" '$1 > n { f = 1 } END { exit f }' || return 1; c=$(snc "$1"); F=$SD/$1/$c; [ -n "$c" ] && [ -f "$F/named" ] && [ ! -f "$F/withdrawn" ] && [ -f "$F/passed" ] && [ ! -f "$F/d1/ask" ] && ! bheld "$1" "$F" > /dev/null && afirst "$1" && sfree; }   # 0.26.10.29.2 (R2): none at a withdrawn candidate
+okdue() { sed -n 's/^candidate \([0-9][0-9]*\) .*/\1/p' "$HAND" 2>/dev/null | awk -v n="$1" '$1 > n { f = 1 } END { exit f }' || return 1; c=$(snc "$1"); F=$SD/$1/$c; [ -n "$c" ] && [ -f "$F/named" ] && [ ! -f "$F/withdrawn" ] && [ -f "$F/passed" ] && [ ! -f "$F/d1/ask" ] && ! bheld "$1" "$F" > /dev/null && ! toolheld "$1" "$F" && afirst "$1" && sfree; }   # 0.26.10.29.2 (R2): none at a withdrawn candidate; toolheld: nor at one a tooling fix must replace
 # afirst <N> (v0.26.10.26.4 R4): once rows of stage N itself landed through the door since the previous candidate, or before the
 # first, the okay waits for this candidate's S1 report read, when one was asked, and each of its S1 findings ruled
 afirst() { [ -s "$D/landed" ] || return 0; upto "$1"; [ "$1" -lt 1 ] && : > "$SX/upa" || { upto "$(($1 - 1))"; cp "$SX/up$(($1 - 1))" "$SX/upa"; }; grep -vxF -f "$SX/upa" "$SX/up$1" > "$SX/own$1" || true; pa=''; [ "$c" -le 1 ] || pa=$(sed -n "s/^asked$TAB//p" "$SD/$1/$((c - 1))/ask" 2>/dev/null); b=$(sed -n "s/^asked$TAB//p" "$F/ask")
@@ -64,13 +64,13 @@ cmd_okay() { N=$1; okdue "$N" || die "no okay is due for stage $N"; X=$(cat "$F/
   E=$(sed -n 's/^engines \(.*\) | stand-in.*/\1/p' "$HAND" | tail -n 1); set -- $E; P1=${1:-}; KN=cs; DW='owed-staging|seam'; mkdir -p "$SX/ok"; cssel "$SX/ok"
   RW=$(paste -sd ' ' "$SX/ok/seam"); SW=$(seedw); reals; laterw "$N" "$X"
   { printf 'okay: staging\ncommit: %s\nseed: %s\noutside-service rows: %s\n\n' "$X" "$SW" "${RW:-none}"
-    printf 'Deploy this commit to staging, within the downtime tolerance the skeleton ticket'"'"'s hosting states. Report it as vid-results/deploy-<this issue>-<k>, by: DP, its commit the one above: report.txt with `outcome: passed` or `outcome: failed <step>`, and for a failed step `product change: yes` or `product change: no`; deploy.xml, one case per deploy step; and for a passed deploy staging.txt, with `staging: <address>`, one `signin: <role> <address>` line for each role you can sign in as, and one `differs: <what> — <on staging> — <on production>` line for each way staging differs from production beyond the head reports'"'"' stand-in: lines, or `differs: none`. Then comment `vid: reported d1-<k>` here; `vid: started` when you start. An owner-only step is your question here, labelled blocked.\n'
+    printf 'Deploy this commit to staging, within the downtime tolerance the skeleton ticket'"'"'s hosting states. Report it as vid-results/deploy-<this issue>-<k>, by: DP, its commit the one above: report.txt with `outcome: passed` or `outcome: failed <step>`, and for a failed step `product change: yes` or `product change: no`, or in their place `change: tooling` when the fix changes only the scripts that release the product; deploy.xml, one case per deploy step; and for a passed deploy staging.txt, with `staging: <address>`, one `signin: <role> <address>` line for each role you can sign in as, and one `differs: <what> — <on staging> — <on production>` line for each way staging differs from production beyond the head reports'"'"' stand-in: lines, or `differs: none`. Then comment `vid: reported d1-<k>` here; `vid: started` when you start. An owner-only step is your question here, labelled blocked.\n'
     # 0.26.11.1.1 (R1, R3, R4, R6): the further lines of a passed deploy, the seed's sentence, the hosting and the duties
     printf '\nIn staging.txt also: `seed: synthetic` or `seed: production`, as the seed above; for each outside-service row above, `seam: <row> real` when its outside service is the real one on this staging, or `seam: <row> stand-in — <why>`; and `stays: up` when staging stays up between deploys. When the product sends mail, also `mail: <address> — <how to read it>`, and when it acts on time, `clock: <address> — <how to move it>`: where the walker reads the mail and moves the clock on this staging, in your words. For a passed deploy also duties.txt: for each duty below, one line `<duty>: done — <what and where>`, `<duty>: not needed — <why>` or `<duty>: not done — <why>`.\n'
     [ "$SW" != production ] || printf '\nLoad a copy of production'"'"'s newest backup into staging in place of the made-up data, before the migration. It holds real customers'"'"' data: keep every outside service on staging limited, so nothing reaches a real person.\n'
     printf '\n'; hostq; printf '\n'; dutyq staging
     # 0.26.11.1.3 (R3): the real checks, each answered in staging.txt by a real: line keyed by this okay's issue
-    [ ! -s "$SX/real" ] || { printf '\nProve it real: each check below shows only where the product'"'"'s people run it, so no test here can show it. Run each there, on their kind of machine or the hosted site, with the real outside services and a real sign-in, and answer it in staging.txt, one line each: `real: #<this issue>-<n> done — <what was run, where>`, or `real: #<this issue>-<n> not done — <why>`. On a hosted staging, deploy first, run the checks on it, then report again as this okay'"'"'s next attempt.\n'; awk '{ printf "- %d. %s\n", NR, $0 }' "$SX/real"; }
+    [ ! -s "$SX/real" ] || { printf '\nProve it real: each check below shows only where the product'"'"'s people run it, so no test here can show it. Run each there, on their kind of machine or the hosted site, with the real outside services and a real sign-in, and answer it in staging.txt, one line each: `real: #<this issue>-<n> done — <what was run, where>`, or `real: #<this issue>-<n> not done — <why>`, its why begun `tooling:` when it was the check'"'"'s own script in the code repository that stopped it. On a hosted staging, deploy first, run the checks on it, then report again as this okay'"'"'s next attempt.\n'; awk '{ printf "- %d. %s\n", NR, $0 }' "$SX/real"; }
     manual || grep -q '^staged ' "$HAND" 2>/dev/null || grep -q '^setup-hold off ' "$HAND" 2>/dev/null || if [ "$((N + 1))" -le "$(finals)" ]; then printf '\nUntil this deploy passes, or the owner says continue, no ticket of stage %s is published.\n' "$((N + 1))"
       else printf '\nStage %s is the last stage: no later stage waits on this deploy.\n' "$N"; fi; } > "$DK/body"   # v0.26.10.26.7 (R2); v0.26.10.28.8 (R9): no stage named that does not exist; GM-4 K5 (D4): no hold in GitHub manual
   n=$(gh_ deploy-ask --stage "$N" --commit "$X" --title "Deploy to staging: stage $N, candidate $c" --body-file "$DK/body") || die 'the okay could not be posted'
@@ -86,6 +86,38 @@ ditem() { set -- "$1 #$((i * 1000 + $2))"; grep -qxF "$1" "$DK/items" 2>/dev/nul
 dcom() { printf '%s\nby: RM\n%s' "$1" "${2:+
 $2
 }" > .vid/round/again; gh_ comment "$i" --body-file .vid/round/again > /dev/null 2>&1 || die "the okay #$i could not be commented"; }
+# --- what ViD says on an okay (the DevAgent communication design §5), DK its folder, KN its kind, i its issue ---
+# rpd <k>: the round's read shows the comment that report k is there. okn <key> <go|do|note> <words> [<a line of the report's> [<words after>]]: once a key
+# (told), a message on the okay (tell.sh), or in GitHub manual a comment as every reading's there; the report's line goes quoted, and is left out when
+# a message may not carry it. One that could not be posted is tried again at the next decide; one GitHub may have taken (telling) once a read settles it
+rpd() { awk -F'\t' -v n="$i" -v w="vid: reported $KN-$1" '$1 == "issue" && $2 == n { m = split($4, c, "\001"); for (j = 1; j <= m; j++) if (c[j] ~ ("^" w "([^0-9]|$)")) f = 1 } END { exit !f }' "$RD" 2>/dev/null; }
+okw() { printf '%s\n' "$1"; [ -z "${2:-}" ] || printf '> %s\n' "$2"; [ -z "${3:-}" ] || printf '%s\n' "$3"; }
+okn() { ! grep -qxF "$1" "$DK/told" 2>/dev/null || return 0; okw "$3" "${4:-}" "${5:-}" > "$SX/nw"
+  if manual; then dcom "$(head -n 1 "$SX/nw")" "$(sed 1d "$SX/nw")"; echo "$1" >> "$DK/told"; return 0; fi
+  _tk=$(awk -F'\t' -v w="$1" '$2 == w { k = $1 } END { print k }' "$DK/telling" 2>/dev/null)
+  if [ -n "$_tk" ]; then ! cut -f1 .vid/tell/pending 2>/dev/null | grep -qx "$_tk" || return 0; ! grep -q "^told $_tk " .vid/tell/log 2>/dev/null || { echo "$1" >> "$DK/told"; return 0; }; fi
+  if ! sh "$HERE/tell.sh" post "$i" "$2" --file "$SX/nw" > "$SX/nt" 2>&1; then
+    if grep -q 'refused — its words' "$SX/nt" && [ -n "${4:-}" ]; then okn "$1" "$2" "$3" '' "${5:-}"; return 0; fi
+    _tk=$(awk -F'\t' -v n="$i" '$2 == n && $4 == "-" { k = $1 } END { print k }' .vid/tell/pending 2>/dev/null); [ -z "$_tk" ] || printf '%s\t%s\n' "$_tk" "$1" >> "$DK/telling"
+    echo "ViD close: what was read could not be said on #$i, the next round tries again: $(tail -n 1 "$SX/nt")" >&2; return 0; fi
+  echo "$1" >> "$DK/told"; }
+# rsay <k> <what was read> <the report's line, or empty> <what it waits on>: a reading that leaves the okay open, said on it: a note; a `do` while no comment says the
+# report is there, for DevAgent's loop goes on calling the okay work until one does
+rsay() { if manual || rpd "$1"; then okn "$KN-$1 ${3:-$2}" note "Read $KN-$1: $2." "$3" "$4; nothing to do until ViD's next word."
+  else okn "$KN-$1 ${3:-$2}" do "Read $KN-$1: $2." "$3" "$4; nothing to deploy until ViD's next word. No comment here says that report is there: add one, its first line the one below.
+> vid: reported $KN-$1"; fi; }
+OWNR="It waits on the owner's ruling"
+# dclose: the okay's issue closed, `shut` once it is; a close that failed is made again at the next whole owed (oclose)
+dclose() { ! gh_ close "$i" > /dev/null 2>&1 || : > "$DK/shut"; }
+# tooltask <what stopped> <what the fix shows> [tooling] (§5.3): one task a fault, to the DevAgent that holds the okay, serving the highest stage with a named candidate,
+# its why the report's own lines; kept in the okay's `task`, `<key> <#n|held>`. TKE the number or `held`, TKW its words on the okay. No task, no more is done: the read stops and the next makes it
+tooltask() { if [ ! -s "$DK/task" ]; then _ts=$(sed -n 's/^candidate \([0-9][0-9]*\) .*/\1/p' "$HAND" 2>/dev/null | sort -n | tail -n 1)
+    { echo "okay #$i, commit $(sed -n "s/^commit$TAB//p" "$DK/ask" | cut -c1-12), report $(head -n 1 "$DK/read" | cut -f3)"; sed -n "s/^quote$TAB//p" "$DK/read"; } > "$SX/tkw"; echo "$2" > "$SX/tkd"
+    gh_ tw-task --task "Fix the tooling that stopped $1" --serves "stage ${_ts:-$N}" --why "$SX/tkw" --done "$SX/tkd" --to "#$i" ${3:+--tooling} > "$SX/tko" 2> "$SX/tke" || die "the task for the tooling fault of #$i could not be issued: $(tail -n 1 "$SX/tke")"
+    tail -n 1 "$SX/tko" | sed -n 's/^task //p' > "$SX/tk1"; put "$DK/task" < "$SX/tk1" || exit 1; ev "tooling-task stage=$N issue=$i task=$(tr ' ' ':' < "$SX/tk1")"; sed -n 's/.*published ticket #\([0-9]*\).*/published \1/p' "$SX/tko"; gh_ state-save > /dev/null 2>&1 || true; fi
+  TKE=$(cut -d' ' -f2 "$DK/task"); case $TKE in '#'*) TKW="task $TKE is issued for it" ;; *) TKW='a task for it comes as an issue of its own' ;; esac; }
+# stepw <step>: ` at its step <step>`, when a task's own words may carry it
+stepw() { case $1 in *[!A-Za-z0-9\ -]*|*\ -*|-*) ;; *) printf ' at its step %s' "$1" ;; esac; }
 allow() { grep -qxF "allow $1" "$DK/again" && { grep -vxF "allow $1" "$DK/again" > .vid/round/ag || true; put "$DK/again" < .vid/round/ag || exit 1; }; }
 # d1_decide <N> <c>: the okay's newest report, on its form alone (R1, R3, R6)
 kdecide() { KN=$1; shift; N=$1; F=$SD/$1/$2; DK=$F/$KN; [ -f "$DK/ask" ] && [ ! -f "$DK/passed" ] || return 0; i=$(sed -n "s/^issue$TAB//p" "$DK/ask"); touch "$DK/items" "$DK/again"
@@ -94,32 +126,37 @@ kdecide() { KN=$1; shift; N=$1; F=$SD/$1/$2; DK=$F/$KN; [ -f "$DK/ask" ] && [ ! 
     for W in $(grep -l "^$(echo "$KN" | tr a-z A-Z) #$i failed:" "$D"/drafts/*/why 2>/dev/null); do [ -f "${W%/why}/declined" ] && ditem "declined $KN at $st" 0; done; return 0; fi
   sh "$HERE/results.sh" deploy --stage "$N" --kind "$KN" --candidate "${F##*/}" > /dev/null 2> .vid/round/ce || die "$KN could not be read: $(tail -n 1 .vid/round/ce)"; set -- $(head -n 1 "$DK/read" | tr '\t' ' ')
   case $2 in
-    no-backup) : > "$DK/passed"; : > "$DK/nobackup"; gh_ close "$i" > /dev/null 2>&1 || true; ev "stage-rh stage=$N issue=$i result=no-backup"; echo "rh $N no backup yet"; yesask; return 0 ;;   # v0.26.10.27.1 (R1): a first deploy
-    passed) : > "$DK/passed"; X=$(sed -n "s/^commit$TAB//p" "$DK/ask"); [ "$KN" = d1 ] || gh_ close "$i" > /dev/null 2>&1 || true; [ "$KN" = d1 ] || { ev "stage-rh stage=$N issue=$i result=passed attempt=$3"; echo "rh $N passed"; return 0; }
-      gh_ close "$i" > /dev/null 2>&1 || true; ev "stage-d1 stage=$N issue=$i result=passed attempt=$3"; echo "d1 $N passed"; nneed d1 "$DK/read"
+    no-backup) : > "$DK/passed"; : > "$DK/nobackup"; dclose; ev "stage-rh stage=$N issue=$i result=no-backup"; echo "rh $N no backup yet"; yesask; return 0 ;;   # v0.26.10.27.1 (R1): a first deploy
+    passed) : > "$DK/passed"; X=$(sed -n "s/^commit$TAB//p" "$DK/ask"); dclose; [ "$KN" = d1 ] || { ev "stage-rh stage=$N issue=$i result=passed attempt=$3"; echo "rh $N passed"; return 0; }
+      ev "stage-d1 stage=$N issue=$i result=passed attempt=$3"; echo "d1 $N passed"; nneed d1 "$DK/read"
       grep -q '^staged ' "$HAND" 2>/dev/null || { echo "staged $N | stand-in: D1 #$i at $(printf %.12s "$X")" >> "$HAND"; ev "stage-staged stage=$N issue=$i"; echo "staged $N"; }
       # R6: each new difference, by its <what>, against earlier D1s' differs: lines: one door line a D1
       ls "$SD"/*/*/d1*/read 2>/dev/null | grep -vxF "$DK/read" | while read -r f; do awk -F'\t' '$1 == "differs" { print $2 }' "$f"; done | sort -u > .vid/round/dk
       nw=$(awk -F'\t' 'FILENAME == ARGV[1] { K[$0] = 1; next } $1 == "differs" && !($2 in K) { printf "%s%s", (n++ ? "; " : ""), $2 " (production: " $4 ")" }' .vid/round/dk "$DK/read")
       [ -z "$nw" ] || { echo "$nw" > "$DK/door"; ev "stage-differs stage=$N issue=$i"; echo "door differs $N #$i: $nw"; } ;;
     failed) k=$3; st=$(head -n 1 "$DK/read" | cut -f4); pc=$(head -n 1 "$DK/read" | cut -f5)   # a step may hold spaces
-      if [ "$pc" = yes ]; then echo "failed $st" > "$DK/closed"; dcom "vid: failed at $st" "It needs a product change, by your report: this okay is closed, and the change comes as a row the owner rules."; gh_ close "$i" > /dev/null 2>&1 || true
+      if [ "$pc" = yes ]; then echo "failed $st" > "$DK/closed"; dcom "vid: failed at $st" "It needs a product change, by your report: this okay is closed, and the change comes as a row the owner rules."; dclose
         ev "stage-$KN stage=$N issue=$i result=failed step=$(printf %s "$st" | tr ' ' '-') change=yes"; echo "door $KN-failed $N #$i at $st"; return 0; fi   # fields: stage-d1 stage-rh
+      if [ "$pc" = tooling ]; then w='the staging deploy'; [ "$KN" = d1 ] || w='the rehearsal'   # the DevAgent communication design §5.3: the dev side's own tooling: a task, the okay closed, its candidate withdrawn
+        case $st in 'the real check #'*) tooltask "a real check of $w" "The real check runs to its end on $w of a commit that holds this fix." tooling ;; *) tooltask "$w$(stepw "$st")" "At a commit that holds this fix, $w gets past what stopped it." tooling ;; esac
+        dcom "vid: failed at $st" "It needs a tooling fix, by your report: $TKW; a new okay follows at a commit that holds it."; echo "tooling $st" > "$DK/closed"; dclose; echo "tooling $KN #$i $(stamp)" > "$SX/tkc"; put "$F/withdrawn" < "$SX/tkc" || exit 1
+        ev "stage-$KN stage=$N issue=$i result=failed step=$(printf %s "$st" | tr ' ' '-') change=tooling"; ev "stage-candidate-withdrawn stage=$N candidate=${F##*/} by=tooling"; echo "$KN-tooling $N $st $TKE"; return 0; fi   # fields: stage-d1 stage-rh
       if grep -qxF "failed $k $st" "$DK/again"; then LATE=1
-      elif awk -v s="$st" '$1 == "failed" { x = $0; sub(/^failed [0-9]+ /, "", x); if (x == s) f = 1 } END { exit !f }' "$DK/again" && ! allow failed; then ditem "failed $KN at $st" "$k"; return 0
+      elif awk -v s="$st" '$1 == "failed" { x = $0; sub(/^failed [0-9]+ /, "", x); if (x == s) f = 1 } END { exit !f }' "$DK/again" && ! allow failed; then ditem "failed $KN at $st" "$k"; rsay "$k" 'it failed at the same step again' "failed at $st" "$OWNR"; return 0
       else dcom "vid: failed at $st: deploy again and report as attempt $((k + 1))" "Failed at $st, which you say needs no product change."; echo "failed $k $st" >> "$DK/again"; ev "stage-$KN stage=$N issue=$i result=failed step=$(printf %s "$st" | tr ' ' '-') change=no"; echo "$KN-failed $N $st"; fi ;;   # fields: stage-d1 stage-rh
     refused) k=$3; if ! grep -qx "refused $k" "$DK/again"; then
-      if grep -q '^refused ' "$DK/again" && ! allow refused; then wr=$(cut -f4- "$DK/read" | head -n 1)
-        case $KN:$wr in d1:'the duty '*' is not done: '*) du=${wr#the duty }; du=${du%% *}; ditem "notdone $du $wr" "$k" ;;
-          d1:'the real check #'*' is not done: '*|d1:'staging.txt has no real: line for #'*) rn=${wr#*#}; rn=${rn#*-}; rn=${rn%%[!0-9]*}; ditem "notreal $rn $wr" "$k" ;;   # 0.26.11.1.3 (R3): a real check, keyed by its number
-          *) ditem "refused $KN twice: $wr" "$k" ;; esac; return 0; fi   # 0.26.11.1.1 (R3): a duty not done, keyed by its duty
+      wr=$(cut -f4- "$DK/read" | head -n 1); nd=''; case $KN:$wr in d1:'the duty '*' is not done: '*|d1:'the real check #'*' is not done: '*) nd=1 ;; esac   # §5.1: one not done is the owner's at once; a line missing is asked once more
+      if { [ -n "$nd" ] || grep -q '^refused ' "$DK/again"; } && ! allow refused; then w='the report is still not as the okay asks'
+        case $KN:$wr in d1:'the duty '*' is not done: '*) du=${wr#the duty }; du=${du%% *}; ditem "notdone $du $wr" "$k"; w='a duty is not done' ;;
+          d1:'the real check #'*' is not done: '*|d1:'staging.txt has no real: line for #'*) rn=${wr#*#}; rn=${rn#*-}; rn=${rn%%[!0-9]*}; ditem "notreal $rn $wr" "$k"; [ -z "$nd" ] || w='a real check is not done' ;;   # 0.26.11.1.3 (R3): a real check, keyed by its number
+          *) ditem "refused $KN twice: $wr" "$k" ;; esac; rsay "$k" "$w" "$wr" "$OWNR"; return 0; fi   # 0.26.11.1.1 (R3): a duty not done, keyed by its duty
       dcom "vid: refused $KN-$k" "$(cut -f4- "$DK/read" | head -n 1)"; echo "refused $k" >> "$DK/again"; echo "$KN-refused $N $k"; return 0; fi; LATE=1 ;;
     absent) LATE=1 ;;
   esac
   # lateness (R1): no report, or a refused one already posted back, quiet past close-wait-minutes: `vid: again d1` once, then the owner's
   [ "${LATE:-}" = 1 ] || return 0; LATE=''; W=$(skey close-wait-minutes); W=$((${W:-180} * 60)); u=$(awk -F'\t' -v n="$i" '$1 == "issue" && $2 == n { print $5 }' "$RD" 2>/dev/null); q=$(( $(date +%s) - $(epoch "${u:-$(stamp)}") ))
   if allow lost || { [ "$q" -ge "$W" ] && ! grep -qx "again $KN" "$DK/again"; }; then dcom "vid: again $KN"; echo "again $KN" >> "$DK/again"; echo "close-again staging-$N $KN"
-  elif [ "$q" -ge "$W" ]; then ditem "lost $KN" "$(grep -c "^again $KN\$" "$DK/again")"; fi; return 0; }
+  elif [ "$q" -ge "$W" ]; then n=$(grep -c "^again $KN\$" "$DK/again"); ditem "lost $KN" "$n"; okn "lost $n" note "No report that can be read has come since ViD asked again, and the owner is told. This okay still stands: deploy it, and report as it asks."; fi; return 0; }
 d1_decide() { kdecide d1 "$@"; }
 # cssel <folder> (0.26.11.1.1, R4): the rows the KN run of stage N asks at the candidate commit X, into <folder>/rows (`<row> <secs>`),
 # its deploy-owed ones into owed and its seam rows into seam; the staging okay reads seam for its outside-service rows

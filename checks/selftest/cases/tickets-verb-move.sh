@@ -21,7 +21,7 @@ grep -q 'github.sh" tw-hand' "$NM" || fail 'next-move.sh does not post through g
 cd "$T"
 RC=0; sh "$NM" post publish S02 'Yes' > "$T/out" 2>&1 || RC=$?; [ "$RC" = 2 ] || fail "next-move.sh post is still an entry (exit $RC, not a usage error)"
 RC=0; sh "$NM" call nosuch S01 'Yes' > "$T/out" 2>&1 || RC=$?
-[ "$RC" = 2 ] && grep -q 'publish, amend, withdraw and reopen (vid-tickets)' "$T/out" || fail "a move it does not know is not refused naming each move's skill (exit $RC)"
+[ "$RC" = 2 ] && grep -q 'publish, amend, withdraw, reopen and task (vid-tickets)' "$T/out" || fail "a move it does not know is not refused naming each move's skill (exit $RC)"
 # norm <file>: each toy's own commits, hashes and times set aside
 norm() { sed -E 's/[0-9a-f]{7,40}/H/g; s/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z/D/g' "$1"; }
 # the issue a toy posted: its title, labels and body, set aside as norm does

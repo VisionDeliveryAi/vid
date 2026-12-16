@@ -103,7 +103,11 @@ item under the id you present it by, or `empty <section> | <why>`. The
 script reads the rest from `--pause` and the scorecard. A refused line
 is rewritten and the call made again; the presentation itself is as
 above, whether or not a panel is there. After step (5)'s commit:
-`sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end pause-N`.
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end pause-N`. Then, at pause 3
+after its record commit, `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy
+push` (RECORDS-REPO R3): the project's private copy on GitHub, when init's
+owner asked for one; say the line it prints. Without one it says nothing;
+a failure stops nothing. This skill never asks for a copy itself.
 
 **Every pause, in the panel and in the chat alike (0.26.10.29.6, S1, S2,
 S4, S7, S10).** This holds for the interview, the three pauses and

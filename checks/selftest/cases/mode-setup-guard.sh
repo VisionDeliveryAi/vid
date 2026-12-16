@@ -5,7 +5,7 @@
 # refused bare and passes marked; github-mode team is refused, bare or marked, and records nothing (FB-1 C1: retired). `state-repo` takes owner/name and never the
 # code repository or the spec repository (nor may those become it); `slack-channels` takes names, comma-separated, or none.
 # Before a first ratification, in GitHub manual the setup flags name state-repo when it has no answer; under /vid mode's
-# mark github-mode is not flagged (the switch records it last); outside manual state-repo is not asked. Env: CHECKS.
+# mark github-mode is not flagged (the switch records it last); outside manual state-repo is asked too (RECORDS-REPO R1). Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -49,5 +49,5 @@ printf 'setup-answered key=github-mode value="manual" words="by hand" at=2026-11
 pl check; ok '^setup state-repo — '; no '^setup github-mode'
 cat "$T/s" > .vid/plan/setup
 mpl check; ok '^setup state-repo — '; no '^setup github-mode'
-pl check; ok '^setup github-mode — '; no '^setup state-repo'
+pl check; ok '^setup github-mode — '; ok '^setup state-repo — '
 exit 0

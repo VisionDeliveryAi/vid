@@ -1,5 +1,5 @@
-import type { List, ListCard, ListMarks, ListStep, ListTodo } from './types'
-import { STATES, ago, boxAlt, cardState, choicesOf, day, dayTime, holdLine, holdRow, keyPart, lineKey, links, many, openKey, since } from './list'
+import type { List, ListCard, ListMarks, ListMessage, ListStep, ListTodo } from './types'
+import { MSG_PAGE, STATES, ago, boxAlt, cardState, choicesOf, day, dayTime, holdLine, holdRow, keyPart, lineKey, links, many, messageParts, messageTimes, openKey, since, span } from './list'
 
 // FB-5 A1: the owner's list, drawn. The sections stand on par, all open, numbered; what is closed until pressed is My to do's lines
 // but one, a line's numbers and links, what a wait holds, everything ViD holds and the counts, and a step's test ids. Words take
@@ -13,14 +13,15 @@ const INK = { accepted: '#4f9c6c', building: '#3b82b0', stuck: '#b5761f', none: 
 const FONT = 'font-family="-apple-system,system-ui,sans-serif"'
 
 type Draw = any
-// register.tsx's own: the surface's elements, the two calls the list makes, the width
-export type Kit = { Box: Draw; Text: Draw; Button: Draw; Link: Draw; pic: (source: string, alt: string) => unknown; cols: number; px: number }
+// register.tsx's own: the surface's elements, the two calls the list makes, the width, the time of the read (ms)
+export type Kit = { Box: Draw; Text: Draw; Button: Draw; Link: Draw; pic: (source: string, alt: string) => unknown; cols: number; px: number; now: number }
 export type Presses = {
   open: (key: string) => Promise<void>
   pick: (t: ListTodo, ask: number, words: string) => Promise<void>
   off: (t: ListTodo) => Promise<void>
   explain: (t: ListTodo) => Promise<void>
   show: (key: string) => Promise<void>
+  page: (n: number) => Promise<void>
   go: (n: number) => Promise<void>
 }
 
@@ -97,8 +98,66 @@ export const fits = (x: unknown, most: Size): boolean => {
   return s.pieces <= most.pieces && s.chars <= most.chars && s.text <= most.text
 }
 
+// the list's small words and its small presses
+const wordsIn = (kit: Pick<Kit, 'Text' | 'Button'>) => {
+  const { Text, Button } = kit
+  const small = (words: string) => (
+    <Text size="footnote" color="subtle">
+      {words}
+    </Text>
+  )
+  const press = (key: string, words: string, fn: () => Promise<void>) => (
+    <Button key={key} plain onPress={fn}>
+      <Text size="footnote" weight="medium" color="suggestion">
+        {words}
+      </Text>
+    </Button>
+  )
+  return { small, press }
+}
+
+// The Messages section (the DevAgent communication design §3.8), one drawing for the owner's list and ViD's console: what is open, the
+// finished of the past day crossed out (one only sent, as GitHub manual's are, is not), and all of them behind one press, a page at a time; open, how many are. However many there are, a
+// bounded number is drawn (`most` of each kind): the app draws nothing past its own bound
+export function drawMessages(kit: Pick<Kit, 'Box' | 'Text' | 'Button' | 'Link' | 'now'>, sent: ListMessages, m: { all: boolean; page: number; most: number }, on: { all: () => Promise<void>; page: (n: number) => Promise<void> }): { open: number; body: unknown[] } {
+  const { Box, Text, Link, now } = kit
+  const { small, press } = wordsIn(kit)
+  const { open: going, past } = messageParts(sent.all, now)
+  const message = (key: string, x: ListMessage, under: string, struck: boolean) => (
+    <Box key={`${key}-${x.k}`} flexDirection="column">
+      <Text strikethrough={struck} {...(struck ? { color: 'subtle' } : {})}>{`${x.to}: ${x.say}`}</Text>
+      <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
+        {small(`${under} ·`)}
+        {x.url ? <Link href={x.url} label={`#${x.n}`} /> : small(`#${x.n}`)}
+      </Box>
+    </Box>
+  )
+  const total = sent.all.length, pages = Math.max(1, Math.ceil(total / MSG_PAGE)), page = Math.min(pages - 1, Math.max(0, m.page))
+  const body = [
+    ...going.slice(0, m.most).map(x => message('msg', x, `${span(x.sent, now)} · ${x.state}`, false)),
+    going.length > m.most ? small(`${many(going.length - m.most, 'more open one')}, under All messages.`) : null,
+    ...past.slice(0, m.most).map(x => message('msg', x, `${x.state} ${span(x.over, now)} ago`, x.state !== 'sent')),
+    past.length > m.most ? small(`${past.length - m.most} more of the past day, under All messages.`) : null,
+    going.length || past.length ? null : small('None open, and none finished in the past day.'),
+    press('messages', `${m.all ? '▾' : '▸'} All messages (${total})`, on.all),
+    m.all ? (
+      <Box key="messages-all" flexDirection="column" gap={1} paddingX={2} paddingY={1} backgroundColor={FILL}>
+        {sent.all.slice(page * MSG_PAGE, (page + 1) * MSG_PAGE).map(x => message('all', x, messageTimes(x), false))}
+        {pages > 1 ? (
+          <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
+            {page > 0 ? press('messages-newer', 'Newer', () => on.page(page - 1)) : null}
+            {small(`${page * MSG_PAGE + 1} to ${Math.min(total, (page + 1) * MSG_PAGE)} of ${total}, newest first`)}
+            {page < pages - 1 ? press('messages-older', 'Older', () => on.page(page + 1)) : null}
+          </Box>
+        ) : null}
+      </Box>
+    ) : null,
+  ]
+  return { open: going.length, body }
+}
+
 // Drawn whole; past the bound it gives up, in this order and saying so: the names under the pointer, the accepted steps' cards, every
-// card's rows, the steps. My to do, Waiting, Changed and The rest are whole at every size.
+// card's rows and all but a few of ViD's messages, the steps. My to do, Waiting, Changed and The rest are whole at every size.
 export function drawList(kit: Kit, l: List, m: ListMarks, on: Presses): unknown {
   let body: unknown = null
   for (let lean = 0; lean < 5; lean++) {
@@ -109,21 +168,10 @@ export function drawList(kit: Kit, l: List, m: ListMarks, on: Presses): unknown 
 }
 
 function drawAt(lean: number, kit: Kit, l: List, m: ListMarks, on: Presses): unknown {
-  const { Box, Text, Button, Link, pic, cols, px } = kit
+  const { Box, Text, Button, Link, pic, cols, px, now } = kit
   const wide = cols >= 60
-  const small = (words: string) => (
-    <Text size="footnote" color="subtle">
-      {words}
-    </Text>
-  )
+  const { small, press } = wordsIn(kit)
   const strong = (words: string) => <Text weight="semibold">{words}</Text>
-  const press = (key: string, words: string, fn: () => Promise<void>) => (
-    <Button key={key} plain onPress={fn}>
-      <Text size="footnote" weight="medium" color="suggestion">
-        {words}
-      </Text>
-    </Button>
-  )
   const bullet = (key: string, words: unknown) => (
     <Box key={key} flexDirection="row" gap={1}>
       <Text color="subtle">•</Text>
@@ -310,6 +358,10 @@ function drawAt(lean: number, kit: Kit, l: List, m: ListMarks, on: Presses): unk
 
   // 3. Changed
   const changed = l.changed.length ? l.changed.map((c, i) => bullet(`chg-${i}`, <Text>{c}</Text>)) : [small(l.state === 'none' ? 'Not sorted yet.' : 'Nothing that needs telling.')]
+
+  // ViD's messages to the dev side, only once one was sent; never an item of the owner's
+  const sent = l.messages
+  const said = sent ? drawMessages(kit, sent, { all: !!m.shown['messages'], page: m.page ?? 0, most: lean > 2 ? 5 : 20 }, { all: () => on.show('messages'), page: on.page }) : null
 
   // 4. The rest
   const r = l.rest
@@ -542,6 +594,7 @@ function drawAt(lean: number, kit: Kit, l: List, m: ListMarks, on: Presses): unk
     { title: 'My to do', count: left ? `${left}, only you can do, in order` : l.todo.length ? 'all sent' : '', body: todo, gap: 1 },
     { title: 'Waiting', count: l.waiting.length ? String(l.waiting.length) : '', body: waiting, gap: 0 },
     { title: 'Changed', count: l.changed.length ? `${l.changed.length}, nothing needed from you` : '', body: changed, gap: 0 },
+    ...(sent ? [{ title: 'Messages', count: sent.manual ? '' : said!.open ? `${said!.open} open` : 'none open', body: said!.body, gap: 1 }] : []),
     { title: 'The rest', count: restCount, body: rest, gap: 1 },
     ...(planned ? [{ title: 'The plan', count: `${many(rels.length, 'release')}, ${many(steps.length, 'step')}, ${many(l.teams.filter(t => t.kind === 'team').length, 'team')}`, body: plan, gap: 1 }] : []),
     ...(planned ? l.teams.map((t, i) => ({ title: t.kind === 'other' ? t.name : `Team ${t.name}`, count: t.words, body: lean > 3 ? [says('Its steps are too many to draw here. Ask in the chat for the ones you want.')] : team(t, i), gap: 2 })) : []),

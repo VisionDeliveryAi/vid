@@ -11,8 +11,8 @@ prec() { printf '%s\t%s\t%s\n' "$1" "$2" "$(stamp)" >> "$PR"; ev "production-com
 lastc() { sed -n 's/^stage-closed \([0-9]*\) | stand-in: RM at [0-9a-f]* candidate \([0-9]*\).*/\1 \2/p' "$HAND" 2>/dev/null | tail -n 1; }
 # rhcounts <folder>: its rehearsal was asked after production's commit was last recorded
 rhcounts() { [ -f "$1/rh/ask" ] || return 1; a=$(sed -n "s/^asked$TAB//p" "$1/rh/ask"); p=$(pat); [ -z "$p" ] || [ "$a" \> "$p" ]; }
-# rhdue: an okay rehearsal is owed at the newest closed candidate, not stage 0's, that has no rehearsal that counts
-rhdue() { set -- $(lastc); [ $# = 2 ] && [ "$1" != 0 ] || return 1; N=$1; c=$2; F=$SD/$N/$c; [ "$c" = "$(snc "$N")" ] || return 1; ! rhcounts "$F" || return 1; [ ! -f "$F/d2/ask" ]; }
+# rhdue: an okay rehearsal is owed at the newest closed candidate, not stage 0's, that has no rehearsal that counts, and lacks no tooling fix (toolheld; pdue asks it too, whatever the rehearsal)
+rhdue() { set -- $(lastc); [ $# = 2 ] && [ "$1" != 0 ] || return 1; N=$1; c=$2; F=$SD/$N/$c; [ "$c" = "$(snc "$N")" ] || return 1; ! rhcounts "$F" || return 1; [ ! -f "$F/d2/ask" ] && ! toolheld "$N" "$F"; }
 # prodnew <commit>: it descends from production's commit, or is it, or no production exists yet
 prodnew() { p=$(pnow); [ -z "$p" ] || [ "$p" = none ] || [ "$1" = "$p" ] || anc "$p" "$1"; }
 # pinhand: an earlier production okay still in hand (waiting on a report, or passed with its CP not green, or failed and not reconciled)
@@ -31,7 +31,7 @@ yesd() { awk -F'\t' -v k="$(yeskey)" -v a="$(sed -n "s/^asked$TAB//p" "$F/rh/ask
 pdue() { set -- $(lastc); [ $# = 2 ] && [ "$1" != 0 ] || return 1; N=$1; c=$2; F=$SD/$N/$c; [ "$c" = "$(snc "$N")" ] || return 1; [ ! -f "$F/d2/ask" ] || return 1
   X=$(cat "$F/commit"); prodnew "$X" || return 1; [ -f "$F/d1/passed" ] && [ -f "$F/cs/passed" ] && rhcounts "$F" || return 1
   if [ -f "$F/rh/nobackup" ]; then p=$(pnow); [ -z "$p" ] || [ "$p" = none ] || return 1; else [ -f "$F/rh/passed" ] && [ -f "$F/cr/passed" ] || return 1; fi
-  yesd || return 1; ! pinhand; }
+  yesd || return 1; ! toolheld "$N" "$F" && ! pinhand; }
 # yesask (R3): the owner's yes item, its words from the rehearsal's change.txt, at <c>/yes
 yesask() { R0=$F/rh/read; [ -f "$R0" ] || return 0; X=$(cat "$F/commit")
   w=$(awk -F'\t' -v c="$(printf %.12s "$X")" '$1 == "migrates" { m = $2 } $1 == "drops" { d = d "; drops " $2 " — confirm" } $1 == "rewrites" { r = r "; rewrites " $2 " — confirm" } $1 == "services" { s = s (s == "" ? "" : ", ") $2 }
@@ -62,23 +62,32 @@ nrec() { awk -F'\t' -v n="$1" '$1 == "issue" && $2 == n { k = split($4, x, "\001
 started_() { awk -F'\t' -v n="$1" '$1 == "issue" && $2 == n && index($4, "vid: started") { f = 1 } END { exit !f }' "$RD" 2>/dev/null; }
 # askrec: RM asks for recovery once on the okay
 askrec() { [ -f "$DK/recovery-asked" ] && return 0; rm -f "$DK/recovery-lost"; dcom "Production failed at $1. Recover as you judge; before any restore, ask here first, with the recovery point and the writes at risk; comment \`vid: recovered <the commit production runs now, or none if no production exists yet> — <what you did>\` here." ""; : > "$DK/recovery-asked"; ev "production-recovery-asked stage=$N issue=$i"; echo "recovery-asked $N #$i"; }
+# d2say (the DevAgent communication design §5.1): what was read of a production okay that stays open, said on it once: its deploy passed, production's own run
+# not read yet; or a recovery to its own commit, a `do` too while DevAgent's loop has no report of it to wait after
+d2say() { KN=d2; [ -f "$DK/passed" ] && [ ! -f "$DK/recovery-asked" ] && [ ! -f "$F/cp/passed" ] || return 0
+  if [ -f "$DK/atcand" ]; then _ak="atcand $(cat "$DK/rseen" 2>/dev/null)"; _aw="Read: production runs this okay's commit, $(cut -d' ' -f2 "$DK/closed"), by your recovery; production's own run follows on it. Do not deploy this okay again."
+    _ar=$(sed -n 's/^refused //p' "$DK/again" 2>/dev/null | sort -n | tail -n 1); if [ -n "$_ar" ]; then _ar=$((_ar + 1)); _ap=$_ar; else _ar=$(head -n 1 "$DK/read" 2>/dev/null | cut -f3 | sed -n '/^[0-9][0-9]*$/p'); _ap='[0-9]+'; fi
+    if manual || rpd "$_ap"; then okn "$_ak" note "$_aw"; else okn "$_ak" do "$_aw" '' "Nothing to deploy until ViD's next word. No comment here says this okay has a report: add one, its first line the one below.
+> vid: reported d2-${_ar:-1}"; fi
+  else rsay "$(head -n 1 "$DK/read" | cut -f3)" passed '' "This okay stays open until production's own run is read"; fi; }
 # d2_decide <N> <c> (R4, R6): the report; a recovery or the owner's known settles it, final; a lost one the owner's at once
 d2_decide() { N=$1; F=$SD/$1/$2; c=$2; DK=$F/d2; [ -f "$DK/ask" ] || return 0
   i=$(sed -n "s/^issue$TAB//p" "$DK/ask"); X=$(sed -n "s/^commit$TAB//p" "$DK/ask"); touch "$DK/items" "$DK/again"
   # settled for good (a recovery elsewhere, or the owner's known): its item; `again` re-arms an okay for c
   if psettled "$F"; then case $(cat "$DK/closed") in known*) ditem "production of $(printf %.12s "$X") reconciled at $(cut -d' ' -f2 "$DK/closed" | cut -c1-12): again re-arms its okay" 0 ;; esac
     allow again || return 0; j=1; while [ -d "$F/d2-$j" ]; do j=$((j + 1)); done; mv "$DK" "$F/d2-$j"; [ ! -d "$F/cp" ] || mv "$F/cp" "$F/cp-$j"; ev "stage-okay-again stage=$N candidate=$c kind=d2"; echo "d2-again $N"; return 0; fi
+  d2say
   # R6: the start comment's time, as first read, for the 25-hour wait
   if [ ! -f "$DK/started" ] && started_ "$i"; then : > "$DK/started"; fi
   # R6: a `vid: recovered` comment newer than the last one read: production's commit; closed as withdrawn; at the okay's own
   # candidate it counts as its D2, and a CP is owed again; elsewhere it is settled for good
-  n=$(nrec "$i"); s0=$(cat "$DK/rseen" 2>/dev/null || echo 0); if [ "$n" -gt "$s0" ]; then echo "$n" > "$SX/rsn" || exit 1; put "$DK/rseen" < "$SX/rsn" || exit 1; rc=$(recovered "$i")
-    [ "$rc" = none ] || git --git-dir=.vid/code rev-parse -q --verify "$rc^{commit}" > /dev/null 2>&1 || { echo "recovered-unread $N #$i: no commit named"; return 0; }   # a commit of the code, or none
+  n=$(nrec "$i"); s0=$(cat "$DK/rseen" 2>/dev/null || echo 0); if [ "$n" -gt "$s0" ]; then rc=$(recovered "$i"); echo "$n" > "$SX/rsn" || exit 1
+    [ "$rc" = none ] || git --git-dir=.vid/code rev-parse -q --verify "$rc^{commit}" > /dev/null 2>&1 || { echo "recovered-unread $N #$i: no commit named"; KN=d2; okn "unread $n" do "The newest recovery comment here names no commit ViD knows, so what production runs is not read. Comment again, its first line in this form." 'vid: recovered <the commit production runs now, or none> — <what you did>'; ! grep -qxF "unread $n" "$DK/told" || put "$DK/rseen" < "$SX/rsn" || exit 1; return 0; }   # a commit of the code, or none; read once it is said
+    put "$DK/rseen" < "$SX/rsn" || exit 1
     [ "$rc" = none ] && prec none "recovered #$i" || prec "$(git --git-dir=.vid/code rev-parse "$rc" 2>/dev/null || echo "$rc")" "recovered #$i"
     echo "recovered $rc" > "$SX/cl" || exit 1; put "$DK/closed" < "$SX/cl" || exit 1; rm -f "$DK/recovery-asked"; psettle "$i"; ev "production-recovered stage=$N issue=$i commit=$rc"; echo "recovered $N #$i at $rc"
     # at the okay's own commit: open until its CP is green, so a later recovery here is read; elsewhere: closed as withdrawn
-    case $X in "$rc"*) [ "$rc" != none ] && [ -n "$(paddr)" ] && { : > "$DK/passed"; : > "$DK/atcand"; cpwd "$F" "a new production run follows the recovery"; [ ! -d "$F/cp" ] || mv "$F/cp" "$F/cp-r$n"
-      printf 'Read: production runs this okay'"'"'s commit, %s, by your recovery; CP follows on it. Do not deploy this okay again.\nby: RM\n' "$rc" > .vid/round/wc; gh_ comment "$i" --body-file .vid/round/wc > /dev/null 2>&1 || true; return 0; } ;; esac
+    case $X in "$rc"*) [ "$rc" != none ] && [ -n "$(paddr)" ] && { : > "$DK/passed"; : > "$DK/atcand"; cpwd "$F" "a new production run follows the recovery"; [ ! -d "$F/cp" ] || mv "$F/cp" "$F/cp-r$n"; d2say; return 0; } ;; esac
     printf 'vid: withdrawn. Do not deploy this okay again: production is recovered at %s.\nby: RM\n' "$rc" > .vid/round/wc; gh_ comment "$i" --body-file .vid/round/wc > /dev/null 2>&1 || true; gh_ close "$i" > /dev/null 2>&1 || true
     rm -f "$DK/atcand"; cpwd "$F" "production is recovered at $rc"; ditem "production of $(printf %.12s "$X") reconciled at $rc: again re-arms its okay" 0; return 0; fi
   # R6: a recovery asked and not commented after the run wait (25 hours) is the owner's, as a lost deploy is; its deploy reported
@@ -87,11 +96,14 @@ d2_decide() { N=$1; F=$SD/$1/$2; c=$2; DK=$F/d2; [ -f "$DK/ask" ] || return 0
   [ ! -f "$DK/passed" ] && [ ! -f "$DK/failed" ] || return 0   # after a failed report, only a recovery or the owner settles it
   sh "$HERE/results.sh" deploy --stage "$N" --kind d2 --candidate "$c" > /dev/null 2> .vid/round/ce || die "D2 could not be read: $(tail -n 1 .vid/round/ce)"; set -- $(head -n 1 "$DK/read" | tr '\t' ' ')
   case $2 in
-    passed) : > "$DK/passed"; prec "$X" "D2 #$i"; psettle "$i"; ev "stage-d2 stage=$N issue=$i result=passed"; echo "d2 $N passed"
+    passed) : > "$DK/passed"; prec "$X" "D2 #$i"; psettle "$i"; ev "stage-d2 stage=$N issue=$i result=passed"; echo "d2 $N passed"; d2say
       lg=$(sed -n "s/^logs$TAB//p" "$DK/read"); [ -z "$lg" ] || echo "logs $N: $lg"
       # 0.26.11.1.1 (R3): never refused for its duties; each missing or not done one the owner's (queue.sh), not needed said once
       awk -F'\t' -v n="$N" '$1 == "duty" && ($3 == "missing" || $3 == "not done") { print "production-duty " n " " $2 ": " ($3 == "missing" ? "not answered" : $4) }' "$DK/read"; nneed d2 "$DK/read" ;;
-    failed) st=$(head -n 1 "$DK/read" | cut -f4); pc=$(head -n 1 "$DK/read" | cut -f5); echo "$st" > "$DK/failed"; askrec "$st"; ! grep -q "^$i$TAB" "$D/production-lost" 2>/dev/null || printf '%s\t%s\t%s\treported\n' "$i" "$N" "$c" >> "$D/production-lost"
+    failed) st=$(head -n 1 "$DK/read" | cut -f4); pc=$(head -n 1 "$DK/read" | cut -f5); askrec "$st"
+      # the DevAgent communication design §5.3: the recovery first, the task beside it; the okay and its candidate stay
+      [ "$pc" != tooling ] || { tooltask "the production deploy$(stepw "$st")" 'At a commit that holds this fix, the production deploy gets past what stopped it.' tooling; echo "d2-tooling $N $st $TKE"; }
+      echo "$st" > "$DK/failed"; ! grep -q "^$i$TAB" "$D/production-lost" 2>/dev/null || printf '%s\t%s\t%s\treported\n' "$i" "$N" "$c" >> "$D/production-lost"
       [ "$pc" != yes ] || [ -f "$DK/door" ] || { : > "$DK/door"; echo "door d2-failed $N #$i at $st"; } ;;
     refused) k=$3; grep -qx "refused $k" "$DK/again" || { dcom "vid: refused d2-$k" "$(cut -f4- "$DK/read" | head -n 1)"; echo "refused $k" >> "$DK/again"; echo "d2-refused $N $k"; } ;;
     absent) if [ -f "$DK/started" ]; then h=25; e=$(stat -f %m "$DK/started" 2>/dev/null || stat -c %Y "$DK/started"); else h=24; e=$(epoch "$(sed -n "s/^asked$TAB//p" "$DK/ask")"); fi
@@ -166,7 +178,8 @@ cmd_dnread() { TG=$1; DK=$(ls -d "$SD"/*/*/dn-"$TG" 2>/dev/null | while read -r 
   sh "$HERE/results.sh" deploy --stage "$N" --kind dn --target "$TG" --candidate "$c" > /dev/null 2> .vid/round/ce || die "the take-down could not be read: $(tail -n 1 .vid/round/ce)"; set -- $(head -n 1 "$DK/read" | tr '\t' ' ')
   case $2 in
     down) dnclose; : > "$DK/down"; : > "$DK/done"; ev "deploy-down target=$TG at=$X stage=$N issue=$i result=down words=\"$(dnwq)\""; echo "down $TG $N" ;;
-    failed) dnclose; w=$(head -n 1 "$DK/read" | cut -f4-); echo "$w" > "$DK/failed"; : > "$DK/done"; ev "deploy-down target=$TG at=$X stage=$N issue=$i result=failed words=\"$(dnwq)\""; echo "down-failed $TG: $w" ;;
+    failed) tl=''; ! grep -qx "change${TAB}tooling" "$DK/read" || { tl=1; w='the test site'; [ "$TG" = staging ] || w='the live copy'; tooltask "the take-down of $w" "At a commit that holds this fix, the take-down of $w finishes."; }   # the DevAgent communication design §5.3: no candidate is touched
+      dnclose; w=$(head -n 1 "$DK/read" | cut -f4-); echo "$w" > "$DK/failed"; : > "$DK/done"; ev "deploy-down target=$TG at=$X stage=$N issue=$i result=failed words=\"$(dnwq)\""; echo "down-failed $TG: $w"; [ -z "$tl" ] || echo "dn-tooling $N down $TKE" ;;
     refused) if ! grep -qx "refused $3" "$DK/again"; then dcom "vid: refused dn-$3" "$(cut -f4- "$DK/read" | head -n 1)"; echo "refused $3" >> "$DK/again"; echo "dn-refused $TG $3"
       else dnq && dnagain; fi ;;   # FB-2 A4: posted back and quiet past the wait after it, asked again once, then lost
     *) dnq && dnagain ;;

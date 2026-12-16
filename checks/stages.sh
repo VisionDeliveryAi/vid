@@ -38,7 +38,8 @@
 # stage). A row: line overrides each of these.
 #   (no argument) | check   the court (pre-commit): silent while the index
 #                  holds no STAGES.md. Reads the staged STAGES.md, PRD.md and
-#                  INVENTORY.md (the working tree outside a repository).
+#                  INVENTORY.md (the working tree outside a repository). Where this script's own program
+#                  fails to run, every subcommand says the court could not run and exits 2 (SC-12).
 #                  Refuses (exit 1, one `STAGES  <why>` line each): a line
 #                  that does not parse; stage numbers not 1..k (0..k with STAGE-0) once each; an
 #                  effective pilot feature in no stage or in two, an unknown
@@ -102,7 +103,13 @@ _vidwsl=${0%/*}/lib/wsl.sh; [ ! -f "$_vidwsl" ] || . "$_vidwsl"   # 0.26.10.29.3
 IFS='
 '
 CMD=${1:-check}; [ $# -gt 0 ] && shift
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+# SC-12: a shell error in this file, or a variable never set, ends it with status 0 once an EXIT trap is set (macOS's sh), so every
+# pass ends through fin, and an end with status 0 that did not is refused: norun, the court could not run, exit 2 (check's on
+# stdout in a refusal's form, which planner.sh reads as a flag). check and its worker, table, set FIN before a refusal of their own
+# too, so an end of theirs with any other status (a variable unset inside a substitution: 1) is said the same way
+FIN=''; fin() { FIN=1; exit 0; }
+norun() { _nr='the stage court could not run: its own script failed (the error above)'; if [ "$CMD" = check ]; then echo "STAGES  $_nr"; else echo "ViD stages: $_nr" >&2; fi; exit 2; }
+T=$(mktemp -d); trap '_x=$?; rm -rf "$T"; [ -n "$FIN" ] || case "$_x:$CMD" in 0:*|*:check|*:table) norun ;; esac' EXIT
 HERE=$(cd "$(dirname "$0")" && pwd)
 # call-cost part 5: lib.sh's model, the stage table kept, when lib.sh is beside this file (HAVEM)
 HAVEM=''; if [ -f "$HERE/lib.sh" ]; then . "$HERE/lib.sh"; HAVEM=1; fi
@@ -287,7 +294,7 @@ resolve() {
           m2 = split(AD[g], a2, " "); for (k = 1; k <= m2; k++) if (a2[k] != "") stk[++top] = a2[k] } }
       for (f in LT) err("needs: " f " (STAGE-" FST[f] ") needs, directly or through others, a later stage:" LT[f])
       for (f in CY) err("needs: " f " is on a cycle of needs: edges")
-    }' "$T/inv" > "$T/table"
+    }' "$T/inv" > "$T/table" || norun   # SC-12
 }
 # has0 <file>: its vid-stages block holds a STAGE-0 line (v0.26.10.8 R2)
 has0() { block vid-stages "$1" | grep -qE '^[[:space:]]*STAGE-0+[[:space:]]*\|'; }
@@ -313,17 +320,17 @@ membership() { block vid-stages "$1" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//;
 # passed it (their content and staged copies are its key); a refusal is its words and exit code. wload: then what load work
 # and resolve leave, HASST, $T/STAGES.md, $T/stages and $T/table, the table the model's; beside no lib.sh, load work and resolve
 MT=''; if [ -n "$HAVEM" ]; then case $CMD in scope|stage-of|counts) MT=1 ;; check) [ "${1:-}" != --work ] || MT=1 ;; esac; fi
-if [ -n "$MT" ]; then _mtr=0; model stages > "$T/mtab" || _mtr=$?; [ "$_mtr" = 0 ] || exit "$_mtr"
-elif [ -f "$HERE/eol.sh" ]; then sh "$HERE/eol.sh" file STAGES.md PRD.md INVENTORY.md || exit 1; fi
+if [ -n "$MT" ]; then _mtr=0; model stages > "$T/mtab" || _mtr=$?; [ "$_mtr" = 0 ] || { [ "$_mtr" != 1 ] || FIN=1; exit "$_mtr"; }
+elif [ -f "$HERE/eol.sh" ]; then sh "$HERE/eol.sh" file STAGES.md PRD.md INVENTORY.md || { FIN=1; exit 1; }; fi
 wload() { if [ -n "$MT" ]; then HASST=no; src work STAGES.md "$T/STAGES.md" && HASST=yes; block vid-stages "$T/STAGES.md" > "$T/stages"; cp "$T/mtab" "$T/table"
   else load work; resolve; fi; }
 
 case "$CMD" in
   check)   # FB-3 C2: --work reads the files on disk, for the planner's reading of a commit's
-    _cw=index; case ${1:-} in '') ;; --work) _cw=work ;; *) echo 'ViD stages: usage — check [--work]' >&2; exit 2 ;; esac
-    if [ "$_cw" = work ]; then wload; [ "$HASST" = yes ] || exit 0
+    _cw=index; case ${1:-} in '') ;; --work) _cw=work ;; *) echo 'ViD stages: usage — check [--work]' >&2; FIN=1; exit 2 ;; esac
+    if [ "$_cw" = work ]; then wload; [ "$HASST" = yes ] || fin
     else load "$_cw"
-      [ "$HASST" = yes ] || exit 0
+      [ "$HASST" = yes ] || fin
       resolve; fi
     # EC-4.1 (ECOSYSTEM): an outside: line, `outside: STAGE-n needs <id> v<n> published — <cite>` or `outside: STAGE-n needs gate
     # <system>/<id> met — <cite>`, by its form and on a stage the block holds — ecosystem.sh's parser, one refusal a bad line
@@ -342,17 +349,17 @@ case "$CMD" in
     if grep -q '^err ' "$T/table"; then
       echo 'ViD stages: rejected — STAGES.md does not hold (v0.26.10.5 R4):' >&2
       sed -n 's/^err /STAGES  /p' "$T/table"
-      exit 1
+      FIN=1; exit 1
     fi
     echo "stages: $(( $(sed -n 's/^nstages //p' "$T/table") - $(sed -n 's/^lowstage //p' "$T/table") + 1 )) stages, $(grep -c '^item .* [0-9][0-9]* FEAT' "$T/table" || true) items staged, $(grep -c '^obl ' "$T/table" || true) obligations"
-    exit 0 ;;
+    fin ;;
   msg)
     MF=${1:?message file}
     HH=no; src head STAGES.md "$T/h" && HH=yes
     HI=no; src index STAGES.md "$T/i" && HI=yes
-    [ "$HH$HI" = nono ] && exit 0
-    if [ "$HH" = "$HI" ] && [ "$(membership "$T/h")" = "$(membership "$T/i")" ]; then exit 0; fi
-    if grep -v '^#' "$MF" | grep -qE '(^|[^A-Za-z0-9-])A-[0-9]+([^0-9]|$)'; then exit 0; fi
+    [ "$HH$HI" = nono ] && fin
+    if [ "$HH" = "$HI" ] && [ "$(membership "$T/h")" = "$(membership "$T/i")" ]; then fin; fi
+    if grep -v '^#' "$MF" | grep -qE '(^|[^A-Za-z0-9-])A-[0-9]+([^0-9]|$)'; then fin; fi
     case "$HH$HI" in
       yesno) W='deletes STAGES.md' ;; noyes) W='creates STAGES.md' ;; *) W='changes stage membership (a STAGE-, split:, row:, screen: or rules: line)' ;;
     esac
@@ -368,20 +375,20 @@ case "$CMD" in
       for _e in $(printf '%s\n' "$EACH" | tr ' ' '\n' | grep -v '^$'); do
         awk -v n="$_e" '$1 == "obl" && $3 != "later" && $3 + 0 <= n { print $2 " " n }' "$T/table"
         if [ "$REQS" = yes ]; then awk -v n="$_e" '$1 == "item" && $3 != "later" && $3 != "-" && $3 + 0 <= n && ($2 ~ /^(REQ|INV)-/) { print $2 " " n }' "$T/table"; fi; done
-      exit 0; fi
+      fin; fi
     [ -n "$UPTO" ] || UPTO=$(current)
     case "$UPTO" in ''|*[!0-9]*) echo "ViD stages: --upto takes a stage number, not '$UPTO'" >&2; exit 2 ;; esac
     wload
     awk -v n="$UPTO" '$1 == "obl" && $3 != "later" && $3 + 0 <= n { print $2 }' "$T/table"
     if [ "$REQS" = yes ]; then awk -v n="$UPTO" '$1 == "item" && $3 != "later" && $3 != "-" && $3 + 0 <= n && ($2 ~ /^(REQ|INV)-/) { print $2 }' "$T/table"; fi
-    exit 0 ;;
-  table) load work; resolve; cat "$T/table"; exit 0 ;;   # call-cost part 5: the stage table, lib.sh's model's part
+    fin ;;
+  table) load work; resolve; cat "$T/table"; fin ;;   # call-cost part 5: the stage table, lib.sh's model's part
   stage-of)
     ID=${1:?an id}; wload
     S=$(awk -v id="$ID" '($1 == "obl" || $1 == "item") && $2 == id { print $3; exit }' "$T/table")
     case "$S" in '') echo "ViD stages: $ID is no PRD item or inventory row" >&2; exit 2 ;; -) echo "ViD stages: $ID has no stage (no feature)" >&2; exit 2 ;; esac
-    echo "$S"; exit 0 ;;
-  current) current; exit 0 ;;
+    echo "$S"; fin ;;
+  current) current; fin ;;
   counts)
     wload
     # a cut the court refuses has no figures: refused as `debt` is, the first refusal said
@@ -390,7 +397,7 @@ case "$CMD" in
     awk -v sf="$T/stages" 'BEGIN { while ((getline l < sf) > 0) { if (l ~ /^[ \t]*STAGE-[0-9]+[ \t]*\|/) { n = split(l, f, "|"); id = f[1]; gsub(/^[ \t]+|[ \t]+$/, "", id); sub(/^STAGE-/, "", id); nm = f[2]; gsub(/^[ \t]+|[ \t]+$/, "", nm); NM[id + 0] = nm } if (l ~ /^[ \t]*row:/) rl++ } }
       $1 == "nstages" { K = $2 + 0 } $1 == "item" && $2 ~ /^REQ-/ && $3 ~ /^[0-9]+$/ { R[$3 + 0]++ } $1 == "obl" && $3 ~ /^[0-9]+$/ { O[$3 + 0]++; if ($4 == "ROW" && $6 == "journey") J[$3 + 0]++ }
       END { if (K == 0) K = 1; for (k = ((0 in NM) ? 0 : 1); k <= K; k++) printf "stage %d requirements=%d rows=%d journeys=%d | %s\n", k, R[k], O[k], J[k], (k in NM ? NM[k] : "-"); printf "row-lines=%d\n", rl + 0 }' "$T/table"
-    exit 0 ;;
+    fin ;;
   deploy|candidate|debt|hold|staging-auth) ;;   # below
   *) echo 'ViD stages: usage — sh checks/stages.sh [check] | msg <file> | scope [--upto N | --each "<N>…"] [--reqs] | table | stage-of <id> | current | counts | deploy [--target staging|production] [--by develop] [--platform none|present] [--tree <dir>] | candidate --target staging|production [--by develop] | debt --target production | hold --after N --words "<the owner'"'"'s words>" | hold --off [--setup] | staging-auth on|off --words "<the owner'"'"'s words>"' >&2; exit 2 ;;
 esac
@@ -539,7 +546,7 @@ if [ "$CMD" = debt ]; then
   fi
   owed "$UP" > "$T/owed"
   if grep -q '^err ' "$T/table"; then echo "debt: refused — the stage cut cannot be read: $(sed -n 's/^err //p' "$T/table" | head -n 1)"; exit 1; fi
-  cat "$T/owed"; exit 0
+  cat "$T/owed"; fin
 fi
 
 # hold_kinds N: the kinds of hold asked in stage N's current cycle (its asked records since its last `off`), one per
@@ -558,7 +565,7 @@ if [ "$CMD" = staging-auth ]; then
   sh "$HERE/event.sh" "staging-auth state=$1 words=\"$AW\"" >/dev/null
   if [ "$1" = on ]; then echo 'staging-auth: recorded on — develop sets staging up and puts each closed stage on it on its own; going live still waits for the owner'
   else echo 'staging-auth: recorded off — staging is deployed only when the owner says so'; fi
-  exit 0
+  fin
 fi
 
 if [ "$CMD" = hold ]; then
@@ -573,7 +580,7 @@ if [ "$CMD" = hold ]; then
       HW=$(printf '%s' "$4" | tr '"\n' "' ")
       sh "$HERE/event.sh" "stage-hold n=$HA state=asked words=\"$HW\"" >/dev/null
       echo "hold: recorded stage-hold n=$HA state=asked — develop stops at stage $HA's close; corrections to it then reach staging on their own"
-      exit 0 ;;
+      fin ;;
     --off)
       HN=$(held_n); [ -n "$HN" ] || { echo 'hold: refused — no stage is held'; exit 1; }
       if [ "${2:-}" = --setup ]; then   # v0.26.10.8 (R3): develop's release of the setup hold, staging set up
@@ -581,10 +588,10 @@ if [ "$CMD" = hold ]; then
         printf '%s\n' "$HK" | grep -qx setup || { echo "hold: refused — stage $HN's hold is not the staging setup's: only the owner's \"continue\" ends it"; exit 1; }
         if printf '%s\n' "$HK" | grep -qx owner; then
           if [ -f .vid/RUN-STATE.md ]; then sed "s/^run:.*/run: stopped owner asked to hold after stage $HN/" .vid/RUN-STATE.md > "$T/rs" && cat "$T/rs" > .vid/RUN-STATE.md; fi
-          echo "held: staging is set up; stage $HN stays held, as the owner asked — say \"continue\" to start stage $((HN + 1))"; exit 0
+          echo "held: staging is set up; stage $HN stays held, as the owner asked — say \"continue\" to start stage $((HN + 1))"; fin
         fi
         sh "$HERE/event.sh" "stage-hold n=$HN state=off" >/dev/null
-        echo "released: staging is set up — stage-hold n=$HN state=off; develop starts stage $((HN + 1))"; exit 0
+        echo "released: staging is set up — stage-hold n=$HN state=off; develop starts stage $((HN + 1))"; fin
       fi
       sh "$HERE/event.sh" "stage-hold n=$HN state=off" >/dev/null
       NT=$(newest_tag "$HN"); G2=$(gate2_pass); GC=''; [ -n "$G2" ] && GC=$(git rev-parse -q --verify "$G2^{commit}" 2>/dev/null || true)
@@ -592,7 +599,7 @@ if [ "$CMD" = hold ]; then
         NL=$(git rev-list --count "$NC..$GC")
         echo "continue: staging runs $(git rev-parse --short=12 "$GC"), $NL commits past stage $HN's candidate $NT that no production deploy covers — the next staging deploy goes back to $NT, and production with it, until stage $((HN + 1)) closes"
       else echo 'continue: nothing staging runs is lost'; fi
-      exit 0 ;;
+      fin ;;
     *) echo 'ViD stages: usage — hold --after N --words "<the owner'"'"'s words>" | hold --off [--setup]' >&2; exit 2 ;;
   esac
 fi
@@ -625,7 +632,7 @@ fi
 
 if [ "$CMD" = candidate ]; then
   case "$CK" in
-    head|tag) echo "candidate $CSHA $CK $CTAG $CN"; exit 0 ;;
+    head|tag) echo "candidate $CSHA $CK $CTAG $CN"; fin ;;
     none) echo 'none no stage closed yet'; exit 1 ;;
     *) echo "refused ${CWHY#*refused — }"; exit 1 ;;
   esac
@@ -658,4 +665,4 @@ elif [ "$G3" = yes ]; then echo 'first-deploy: no (a gate-3 start was recorded a
 elif [ "$PLAT" = present ]; then echo 'first-deploy: no (the platform shows a production deployment) — reconcile it into the deploy log first, then gate 1 applies'
 elif [ "$PLAT" = none ]; then echo 'first-deploy: yes — no production row, no gate-3 start, and the platform shows no production deployment: gate 1 may be skipped (deploy-gate.sh 1 skipped --reason first-deploy)'
 else echo 'first-deploy: unknown — ask the platform through its authenticated CLI whether a production deployment exists, then run again with --platform none|present'; fi
-exit 0
+fin

@@ -9,7 +9,7 @@
 # sign off while one is open (its claim an open ticket's 101st comment too), a helper runs or 1000 open issues or more stand, more than its
 # list reads, then posts `vid: retired <token>` once and ends, a loop too; a job-note start claims as before with no registry issue, and
 # ends with its words once one exists, a loop too; a registry issue behind 201 newer open issues is found, and a retiring name's own ticket
-# behind them listed; a declaration that is the registry issue's 101st comment is read; devagent-form 2 refuses the start; a non-ASCII name
+# behind them listed; a declaration that is the registry issue's 101st comment is read; devagent-form 3, above its own, refuses the start; a non-ASCII name
 # gives dm.sh lib.sh's token under LC_ALL=C and a UTF-8 locale alike (77 with none); a name holding a backslash finds its manifest. Skips where devagent/ is absent. Env: CHECKS.
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
@@ -140,10 +140,10 @@ mkdir -p "$T/wb"; (cd "$T/wb" && sh "$DM" here owner/code "$BN") > "$T/out" 2>&1
 case $(head -n 1 "$T/out") in stop*|end*|wait*) fail "dm.sh's next for the name holding a backslash does not find its manifest: $(cat "$T/out")" ;; esac
 [ "$(kv b name)" = "$BN" ] && [ "$(kv b token)" = ops-night ] && [ "$(kv b engineer)" = oz ] || fail "the kept note of the name holding a backslash is not its manifest's"
 nx b; [ "$(cnt 2 'vid: devagent ops-night | engineer: oz')" = 1 ] || fail "the declaration of the name holding a backslash is posted $(cnt 2 'vid: devagent ops-night | engineer: oz') times"
-# devagent-form 2: the start refused, naming the form
-sed 's/^devagent-form: 1$/devagent-form: 2/' "$T/reg5" > "$T/reg6"; g issue edit 2 -R owner/code --body-file "$T/reg6"
-RC=0; (cd "$T/wg" && sh "$DM" check owner/code toy-g) > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] && grep -q '^missing: .*devagent-form 2' "$T/out" || fail "check did not refuse devagent-form 2 ($RC)"
-nx g; grep -q '^stop .*devagent-form 2' "$T/out" || fail "next did not stop at devagent-form 2: $(cat "$T/out")"
+# devagent-form 3: the start refused, naming the form
+sed 's/^devagent-form: 1$/devagent-form: 3/' "$T/reg5" > "$T/reg6"; g issue edit 2 -R owner/code --body-file "$T/reg6"
+RC=0; (cd "$T/wg" && sh "$DM" check owner/code toy-g) > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] && grep -q '^missing: .*devagent-form 3' "$T/out" || fail "check did not refuse devagent-form 3 ($RC)"
+nx g; grep -q '^stop .*devagent-form 3' "$T/out" || fail "next did not stop at devagent-form 3: $(cat "$T/out")"
 # PD §0, the master's ruling: a non-ASCII name's token, dm.sh's and lib.sh's alike, the same under LC_ALL=C and a UTF-8 locale
 U=$(locale -a 2>/dev/null | grep -ixE '(en_US|C)\.utf-?8' | head -n 1 || true)
 [ -n "$U" ] || { echo 'devagent-named-start: no UTF-8 locale (en_US.UTF-8 or C.UTF-8) on this machine to start a name under'; exit 77; }

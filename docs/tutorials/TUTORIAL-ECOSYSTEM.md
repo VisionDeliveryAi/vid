@@ -201,6 +201,8 @@ example EX-2 | open-jobs
 ```
 ````
 
+**In GitHub auto and GitHub manual the contract has its own command.** The membership block lands first, without it; then you open a new conversation in the project's folder and type `/vid:vid-contract I-01 v1`. ViD asks its questions, writes the contract, has fresh readers read it until the number of serious problems they find is zero or stops falling, puts what is left to you, and lands it on your yes. PostDesk works in local auto, so here ViD writes it with the join.
+
 Read it as a promise. **Whatever an example writes and does not call free is promised:** the fields, each title and place as given, and that a job posted before the since time is left out. **Whatever the `free:` line names may be any value:** a consumer must not rely on PostDesk's ids looking like `J-1`, or on the jobs coming in that order. **A value the examples repeat stays one value:** EX-2's job is EX-1's J-2, whatever its id is in a run. The lines that start with a space are yours to write in any notation; ViD's court checks only the unindented lines (each operation named once and with an example, each example naming an operation, each example id once).
 
 **PostDesk gains one row,** added with the block:

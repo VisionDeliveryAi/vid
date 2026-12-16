@@ -31,12 +31,13 @@
 #                      null with boardWhy; findings, .vid/decide/queue.md as it stands with queue.html's full path; replans, the
 #                      plan-change events after the plan's first, newest first; stages, each stage's summary.md of its newest
 #                      candidate (the one close.sh uses), newest stage first; completion, .vid/decide/completion.md with its outcome
-#                      (.vid/decide/completion.outcome, unknown with none). Made whole at every call (the board's steps from the
+#                      (.vid/decide/completion.outcome, unknown with none); messages, the owner's list's own (tell.sh json), no
+#                      such field while none was sent. Made whole at every call (the board's steps from the
 #                      keyed plan cache, .vid/face/plan.cache), and written only when it differs from the file in place but for
 #                      `written` (so the time of its last change) and the board's asOf. A write that fails keeps the old file and puts one line,
 #                      `<time> <why>`, in .vid/console.failed (beside .vid/face, so a face folder that cannot be written still says
 #                      it), removed at the next good write; exit 1 with `console failed — <why>`. Run at github.sh state-save's
-#                      start and round.sh wait's, in GitHub auto; it reads nothing from GitHub. BL2-1 D3.5: its devagents, each
+#                      start and round.sh wait's, and by tell.sh once it wrote a line, in GitHub auto; it reads nothing from GitHub. BL2-1 D3.5: its devagents, each
 #                      DevAgent lib.sh devagents lists, in its order, with its view as ViD last read it from GitHub
 #                      (.vid/face/devagents/<token>.json, `-` for a DevAgent with no token), posted (the view's notes.saved) and read
 #                      (when ViD last read GitHub for the views); with no view, file null and why: the failed read's line
@@ -494,6 +495,8 @@ vcards() { for _f in "$D"/last-*; do [ -f "$_f" ] || continue; _k=${_f##*/last-}
       body = ""; f = ENVIRON["VC_BF"]; while ((getline l < f) > 0) body = body (body == "" ? "" : "\036") l; close(f)
       if (body != "") { bdparse(body); for (i = 1; i <= NBQ; i++) card("", "own " BQ[i], "O", BQA[i], BQR[i] == "waiting" ? "waiting on the owner" : "the owner (the board, in ViD’s words)", BQR[i], "", "") } }' < /dev/null 2> "$T/vce" | sort -t "$TAB" -k1,1r -k2,2n | cut -f3- > "$T/cards"; }
 
+# msgs: the messages of the DevAgent communication design §3.8, one line of checks/tell.sh into $T/msg, empty while none was sent
+msgs() { : > "$T/msg"; [ ! -s .vid/tell/log ] || sh "$HERE/tell.sh" json > "$T/msg" 2>/dev/null || : > "$T/msg"; }
 cfail() { printf '%s %s\n' "$(now)" "$1" | put "$CFL" 2> /dev/null || :; echo "ViD next-page: console failed — $1" >&2; exit 1; }
 console_() { _gm=$(ghmode); [ "$_gm" = auto ] || ref "ViD's console is GitHub auto's alone (lib.sh ghmode: $_gm): nothing written"
   # the board: this script's own body, or null with its one line
@@ -508,10 +511,10 @@ console_() { _gm=$(ghmode); [ "$_gm" = auto ] || ref "ViD's console is GitHub au
   # BL2-1 D3.5: the DevAgents registered with the project, in the registry's order (lib.sh devagents), each with its view as ViD last read
   # it from GitHub (watch.sh views, in .vid/face/devagents/, by its token), never a file of a DevAgent's or an engineer's folder
   { devagents 2>/dev/null || :; } | cut -f1,2 > "$T/dn"
-  _ra=$(cut -f2 "$DVF/readat" 2>/dev/null || :); _wy=$(sed -n 1p "$DVF/why" 2>/dev/null || :)
+  msgs; _ra=$(cut -f2 "$DVF/readat" 2>/dev/null || :); _wy=$(sed -n 1p "$DVF/why" 2>/dev/null || :)
   _o=''; [ ! -f "$D/completion.md" ] || _o=$(sed -n '1s/[[:space:]]*$//p' "$D/completion.outcome" 2>/dev/null || :); [ -n "$_o" ] || _o=unknown
   VC_BF="$T/bb" VC_BW="$BW" VC_TI="${title:-$(basename "$(pwd -P)")}" VC_NOW="$(now)" VC_PC="$T/pc" VC_ST="$T/st" VC_QM="$D/queue.md" VC_QH="$PWD/$D/queue.html" \
-    VC_CM="$D/completion.md" VC_CP="$PWD/$D/completion.md" VC_CO="$_o" VC_CA="$T/cards" VC_DN="$T/dn" \
+    VC_CM="$D/completion.md" VC_CP="$PWD/$D/completion.md" VC_CO="$_o" VC_CA="$T/cards" VC_DN="$T/dn" VC_MS="$T/msg" \
     VC_DV="$DVF" VC_RA="$_ra" VC_WY="$_wy" awk "$(cat "$HERE/lib/board.awk")"'
     # a record whole, as a JSON string: every byte as it stands, its newlines and the line ending it kept
     function jsm(s,   i, c, o) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); gsub(/\n/, "\\n", s); gsub(/\r/, "\\r", s); gsub(/\t/, "\\t", s)
@@ -543,6 +546,7 @@ console_() { _gm=$(ghmode); [ "$_gm" = auto ] || ref "ViD's console is GitHub au
       o = o "],\"stages\":["; k = 0; while ((getline l < ST) > 0) { split(l, x, "\t"); nm = ""; for (j = 1; j <= NBST; j++) if (BSN[j] == x[1]) nm = BSNM[j]
         o = o (k++ ? "," : "") "{\"n\":" (x[1] + 0) ",\"name\":" js(nm) ",\"candidate\":" (x[2] + 0) ",\"md\":" jfile(x[3]) ",\"path\":" js(x[3]) "}" } close(ST)
       o = o "],\"completion\":" (has(CM) ? "{\"md\":" jfile(CM) ",\"outcome\":" js(CO) ",\"path\":" js(CP) "}" : "null")
+      if ((getline l < ENVIRON["VC_MS"]) > 0) { sub(/,$/, "", l); o = o "," l }
       # BL2-1 D3.5: the view file of each DevAgent whole, its lines joined (a view is one JSON object, format 1, as watch.sh writes it),
       # posted its notes.saved; with none, null and why: the line of the failed read, else nothing of it posted once a read stands, else no read
       RA = ENVIRON["VC_RA"]; WY = ENVIRON["VC_WY"]; o = o ",\"devagents\":["; k = 0
@@ -585,12 +589,14 @@ case "${1:-}" in
   write) [ $# -le 2 ] || die 'usage — sh checks/next-page.sh write|text [<lines file>]'; [ $# -lt 2 ] || [ -f "$2" ] || ref "no lines file at $2"
     # call-cost part 6: the list kept in the call (its key the lines file's content, the code and the VID_ variables; its entry the files it wrote)
     lhash() { cksum "$LJ" .vid/face/team-plan.md .vid/pages/team-plan.html 2>/dev/null || :; }; _lk=''
-    if dpon && dcode; then _lk=$DPD/list/$({ echo "list $VIDD_CODE"; if [ -f "$LN" ]; then git hash-object --no-filters "$LN"; else echo none; fi; dvars; } | git hash-object --stdin)
+    if dpon && dcode; then _lk=$DPD/list/$({ echo "list $VIDD_CODE"; if [ -f "$LN" ]; then git hash-object --no-filters "$LN"; else echo none; fi; dvars; [ ! -s .vid/tell/log ] || cat .vid/tell/log .vid/tell/who "$QD/questions" "$QD/answers" 2>/dev/null; } | git hash-object --stdin)
       if [ -f "$_lk" ] && [ "$(cat "$_lk")" = "$(lhash)" ]; then echo 'reused list -' >> "${DPD%/parts}/plog"; echo "list $LJ"; exit 0; fi; fi
     make "$LN"; mkdir -p .vid/face || ref 'cannot write .vid/face'
     # FP-P1 F-45: the team's copy and its page, made before anything is written; none in GitHub auto, or from a plan not read
     [ ! -f "$T/tp" ] || sh "$HERE/page.sh" "$T/tp" --out "$T/tp.html" > /dev/null || ref 'the page of the team'"'"'s copy could not be made (page.sh)'
-    cat "$T/head" "$T/board" | put "$LJ" || ref "$LJ could not be written"
+    # the Messages section: its line after the first, only once a message was sent
+    msgs
+    if [ -s "$T/msg" ]; then { sed -n 1p "$T/head"; cat "$T/msg"; sed 1d "$T/head"; cat "$T/board"; }; else cat "$T/head" "$T/board"; fi | put "$LJ" || ref "$LJ could not be written"
     if [ -f "$T/tp" ]; then { put .vid/face/team-plan.md < "$T/tp" && mkdir -p .vid/pages && put .vid/pages/team-plan.html < "$T/tp.html"; } || ref 'the team'"'"'s copy could not be written'; fi
     echo "list $LJ"; [ -z "$NOP" ] || exit 1
     [ -z "$_lk" ] || { mkdir -p "${_lk%/*}" && lhash > "$_lk" && echo 'worked list -' >> "${DPD%/parts}/plog"; } 2>/dev/null || : ;;

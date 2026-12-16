@@ -11,6 +11,11 @@ Every decision is made by the existing decision rules, unchanged, in both modes.
 rows) that a landing reset after the ticket was published is not asked of that ticket, in both modes: its evidence is owed where the
 landing put it.
 
+A task ticket (the vid-tickets skill) is decided the same way, by the same entries: its rows are its done-when lines,
+`TASK-<j>-<i>`, each shown by a case that bears its id. No red run and no fault is asked of it, and none of its lines enters
+the record of the plan's rows. In GitHub manual no step close closes it: once accepted, its issue is closed,
+`ticket-closed #<n>`; `ticket-open #<n>`: GitHub refused, and the next call tries again.
+
 ## The owner's command
 
 `/vid:vid-accept-step <ticket> [<commit>]`: `sh checks/round.sh accept <ticket> [<commit>]` (GM-4 E13), one argument each. It

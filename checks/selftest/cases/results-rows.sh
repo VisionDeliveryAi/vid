@@ -6,12 +6,12 @@
 # ticket, of an earlier one, and deploy-owed; a reached ticket's rows; an attempt with faults over one without; a stand-in line at an older
 # head, kept, and a refused report's or a superseded attempt's not; declare, read by the writer and by admission's budget. Nothing it prints of its own is a decision word.
 # v0.26.10.25.3: an engine not asked, its failure, its split and its engine line, and every declared engine asked once a row has split (R11);
-# the setup: count over the newest attempts (R12); a fault folder on a row the ticket does not list, read (R13). Env: CHECKS.
+# the setup: count over the newest attempts (R12); a fault folder on a row the ticket does not list, read (R13; SP-F73: the inventory's). Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/results-reports.sh"
 fail() { echo "results-rows: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
-R=$CHECKS/results.sh; rr_project; TAB=$(printf '\t')
+R=$CHECKS/results.sh; rr_project; TAB=$(printf '\t'); printf '```vid-inventory\nROW-008 | behavior | a | b | n/a | The list shows. | REQ-001 | x\nROW-777 | behavior | a | b | n/a | It stays. | REQ-001 | x\n```\n' > INVENTORY.md
 rd() { sh "$R" read --ticket "$1" --pr "$2" --head "$3" > "$T/out" 2>&1 || fail "read exited 1"; }
 # has <row> <red> <t3> <fault> <what it once graded, unread> [<words in the reason>]
 has() { awk -F'\t' -v r="$1" -v a="$2" -v b="$3" -v c="$4" -v d="$5" -v w="${6:-}" '$1 == r && $3 == a && $4 == b && $5 == c && (w == "" || index($6, w)) { f = 1 } END { exit !f }' "$T/out" || fail "no line: $*"; }

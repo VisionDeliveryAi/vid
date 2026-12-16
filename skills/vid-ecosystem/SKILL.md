@@ -155,6 +155,13 @@ example takes a new id, and once its version is published an example is never ch
 promise is a new version. The provider's block travels to the hub at propose, and from the hub to each consumer as a verbatim copy
 at join and at the door that lands or moves a pin; the hub's interface form reads it whole.
 
+## The contract's writing — GitHub auto and GitHub manual alone
+
+While `.vid/RUN-STATE.md` says `mode: tickets`, a provided version's block is written by the `vid-contract` skill. Invoke it for each version a join's
+`provides:` lines name that has no block, once the join is done and its call has ended, and for a version the read's `eco-provides <id> v<n> no
+vid-contract block in ARCHITECTURE.md` names. In `/vid run`'s own conversation do not invoke it: tell the owner, in one line, to type `/vid:vid-contract <id> v<n>` in a new
+conversation opened in this folder, and go on. It lands the block through the door and proposes it to the hub. A project that works locally does not read this part: its blocks are written as the parts above say.
+
 ## impact — what a proposed change breaks
 
 `/vid:vid-ecosystem impact #<n>`: `ecosystem.sh impact #<n>` lists the hub's pull request, fetches it into `.vid/hub.git` (develop

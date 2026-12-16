@@ -100,7 +100,7 @@ The three commands in the Install section above.
 An install is checked the way ViD checks anything: the judges prove they
 convict, and one real init completes. Three steps, in order:
 
-1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.10.1**.
+1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.11.0**.
 2. **Court self-test.** Ask Claude: *"Run ViD's court self-test suite —
    `checks/selftest/run.sh` under the installed plugin root — and report
    the verdict line."* Expected: every case that ran convicts, `selftest:
@@ -263,8 +263,10 @@ plugin is `vid`, and each verb is one of its skills.
   "continue" while staging is being set up, under your standing staging
   authorization.
 - **vid-plan** (`/vid:vid-plan`): ticket mode, for a dev team with its own pipeline. ViD's
-  repository keeps the spec, the plan and ViD's records; the code
-  repository on GitHub gets only issues, milestones, labels and comments.
+  repository keeps the spec and the plan; ViD's own records (your words,
+  the plan, notes on people) go to a private repository of their own, which
+  you name; the code repository on GitHub gets only issues, milestones,
+  labels and comments.
   It writes the plan — every stage planned, the code skeleton first — and
   shows you one plan page to ratify; `/vid:vid-run` publishes the tickets from
   it. Each ticket carries its own instructions and the rows it must pass;
@@ -301,8 +303,10 @@ anywhere else it puts your answers in the message box for you to send.
 The other stops (the technical hints, the design, the test list, the
 releases) are answered in the chat for now. In ticket mode it is the one
 place where you see what is open, in numbered sections: My to do, one
-question open at a time, Waiting, Changed, The rest, and, in GitHub manual,
-The plan and one section for each team. An answer you press there goes into
+question open at a time, Waiting, Changed, Messages once ViD has sent the
+dev side one, The rest, and, in GitHub manual, The plan and one section for
+each team. In a run of GitHub auto the panel shows ViD's console instead, with
+the messages in a tab of their own. An answer you press there goes into
 the chat as your own words. The steps of a long call show above the sections
 as they happen. In GitHub manual the panel opens by itself once a conversation;
 in GitHub auto only when a sitting waits on you, or with `/vid-panel`. `/vid:vid-sort`

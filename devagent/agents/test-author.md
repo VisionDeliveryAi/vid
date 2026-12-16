@@ -11,6 +11,8 @@ the ticket's Further reading is the index. Then
 transition for a journey, each case's name carrying its row's id (ViD results format 1, "Matching a case to a row").
 - The test argument sits beside each test; its `promise:` keeps every clause of the row. A protection row (the ticket marks it so; no other
   row is one, however it is worded, and it carries no such line) has `vid-forbidden-effect: <row id>` in its failure message, on evidence of the forbidden effect alone.
+- **On a task ticket** (its header says `kind: task`), the rows are its `TASK-<j>-<i>` lines: at least one case for each, its name carrying that id, showing the outcome the line states. What it checks is often the
+  release's own scripts, not the product: the case runs them as the release does, and never reads them as text. The builder of the task writes none of them.
 - A rule row's test reports the places it covered, one output line `covers: <row id> <number>`, for the test manager.
 - Every fixture file opens with a one-line `Provenance:` header; one the record says must not change is never changed.
 - A case that needs something the environment lacks, the product above all before it exists, errors with a message

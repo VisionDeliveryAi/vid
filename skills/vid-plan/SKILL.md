@@ -62,8 +62,13 @@ spec). `sh checks/planner.sh` judges it all (its header names each subcommand).
      its own stamp form or one standing publish pull request, which ViD's own publish breaks, with its branch `vid-spec/<12 hex>`,
      a stamp holding the export's commit alone and a new pull request each export: that team publishes by its own process instead
      with `spec-publish: hand`, in GitHub manual, `sh checks/planner.sh setup spec-publish hand --words "<their words>"`); an empty
-     `labels-prefix:` when none is there. "Not yet" is offered for the repositories alone: their keys stay out, and a later `/vid:vid-plan` asks again.
+     `labels-prefix:` when none is there. "Not yet" is offered for these repositories alone: their keys stay out, and a later `/vid:vid-plan` asks again.
      A repository named here that does not exist yet is made by ViD, private and empty, at the next connect (FB-2 A1): naming it is the owner's yes to make it, and the read-only access check saying it is not reached is expected until then.
+   - **Where ViD's own records go** (RECORDS-REPO R1), with the repositories, in both GitHub modes, one project one repository: `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy asked`
+     first; offer the name after its `yes`, else `<the code repository's owner>/<project>-vid-state`. "Where should ViD keep its own records (your words, the plan, notes on people)? In a
+     private repository that only you can open, with whoever you add (in an organisation, its owners too). I suggest <name>; naming it is
+     your yes for me to make it, private." Record it with `setup state-repo <owner/name>`. There is no "not yet" for it: the plan cannot be approved without it.
+     When it is refused and names `state-move`, the project saved records before: the vid-connect skill's "Moving the records" moves them, on the owner's yes to what it says, and records the answer.
    - **The teams.** One line each, `team: <name> | <area in words> | strict|core | <people>`: a name of lower-case
      letters and digits, starting with a letter; *strict* when the team does only its area, *core* when the area is
      its main one but it may help elsewhere. The default is offered, `devagent | the whole product | core | 1`, and
@@ -368,6 +373,8 @@ owner says yes to a page whose flags say none:
    the go the ticket writer reads before it publishes.
 3. Commit the change to INVENTORY.md's `origin: plan` rows alone, its
    message citing the ratification and the owner's words; then PLAN.md alone.
+4. `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy push`: the early copy on GitHub, when the owner asked for one at init (RECORDS-REPO
+   R3). Say the line it prints; it says nothing without a copy, and a failure stops nothing.
 
 For a team of people (FB-1 C1: `github-mode` left unanswered, so `check` flags it and `ratify` refuses), steps 1 and 2 are
 the switch's: make step 3's commits, then on the owner's yes run `/vid mode manual --applied <the plan's commit> --words

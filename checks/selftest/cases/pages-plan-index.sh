@@ -57,8 +57,10 @@ P=$K/vid-plan/SKILL.md
 # lines, its own words the same
 # The spec-publish question's clause on a team with its own branch rule, stamp form or standing publish pull request, added on
 # purpose, so the sentence moved down three lines, its own words the same
-[ "$(sed -n '1,352p' "$P" | cksum)" = '1899025042 35120' ] && [ "$(sed -n '358,$p' "$P" | cksum)" = '1354024254 1774' ] || fail "vid-plan changed outside its sentence on the page"
-sed -n '351,355p' "$P" | tr '\n' ' ' > "$T/s"
+# RECORDS-REPO R1 and R3: the question on where ViD's own records go, and the early copy's push after the ratification, added on
+# purpose, so the sentence moved down five lines, its own words the same
+[ "$(sed -n '1,357p' "$P" | cksum)" = '998597783 35992' ] && [ "$(sed -n '363,$p' "$P" | cksum)" = '4052071914 2004' ] || fail "vid-plan changed outside its sentence on the page"
+sed -n '356,360p' "$P" | tr '\n' ' ' > "$T/s"
 grep -qF 'sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh" plan' "$T/s" && grep -qF 'do what its lines say' "$T/s" || fail "vid-plan's sentence does not send the page through pages.sh plan"
 grep -qiE 'publish it|private artifact' "$T/s" && fail 'vid-plan still tells the session to publish by itself'
 V=$K/vid-view/SKILL.md

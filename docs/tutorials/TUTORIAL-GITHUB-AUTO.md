@@ -14,7 +14,7 @@ This is ViD's *GitHub auto* mode: ViD builds your product through GitHub. Every 
 
 1. An approved spec of three requirements.
 2. A plan in steps, approved by you.
-3. Two private repositories on GitHub: one for the spec, one for the code.
+3. Three private repositories on GitHub: one for the spec, one for the code, one for ViD's own records.
 4. ViD's DevAgent started, followed and stopped by your own hand.
 5. Read a ticket and a decision on GitHub.
 6. Answered numbered questions and ruled on findings.
@@ -40,7 +40,7 @@ Where no recorded run shows a step, the stop says so in a line that begins *Not 
 ### What you need
 
 - **Claude Code,** signed in, with ViD installed (the two lines below this list, typed inside Claude Code). By default the dev side's agents run in a Claude Code conversation of its own; only the command line, the other choice, also needs the `claude` command on your path and signed in. Stop 7 checks it.
-- **git,** and the **GitHub command line,** `gh`, signed in (`gh auth login`; with HTTPS also `gh auth setup-git`) to an account where you may create two private repositories.
+- **git,** and the **GitHub command line,** `gh`, signed in (`gh auth login`; with HTTPS also `gh auth setup-git`) to an account where you may create three private repositories.
 - **Docker,** installed and running. The dev side will not start without it, and normally runs the tests in it.
 - **A browser installed on the machine.** ViD's walker drives it at stop 13 and installs nothing itself. In the small recorded run it drove Google Chrome.
 - **On a PC:** WSL2, the Linux layer for Windows, with Docker Desktop's WSL2 integration switched on for it. Do everything inside it. Native Windows is not supported.
@@ -133,7 +133,7 @@ In the local auto run this part took 59 minutes, ten typed messages, and gave 3 
 
 ---
 
-## Part 2. Two repositories, a plan, a run
+## Part 2. Three repositories, a plan, a run
 
 ### Stop 3. Start the run
 
@@ -145,7 +145,7 @@ In the local auto run this part took 59 minutes, ten typed messages, and gave 3 
 
 This is the one command of this part. No plan is approved yet, so the run plans first: stop 4 is that plan, and stop 5 the run going on after your approval. Nothing reaches GitHub before your approval.
 
-You make no repository. ViD makes both itself, private and empty, at stop 5: the code repository and the spec repository, under the names you give at stop 4. You do not clone the code repository and you do not push to it. The dev side makes its first commit.
+You make no repository. ViD makes all three itself, private and empty, at stop 5: the code repository, the spec repository and the one for its own records, under the names you give at stop 4. You do not clone the code repository and you do not push to it. The dev side makes its first commit.
 
 In the larger recorded run the code repository started empty in this way, and the dev side's first commit on it held. In the small recorded run the first commit was made by hand. *Not seen in a recorded run:* ViD making the code repository, and the plan as the run's first step; in both recorded runs the repository was made by hand, and the plan was a command of its own before the run.
 
@@ -153,21 +153,22 @@ In the larger recorded run the code repository started empty in this way, and th
 
 *Session,* the same: the run is planning.
 
-**The setup questions.** Before it plans, ViD asks five things, once. Answer in one message, with your account's name:
+**The setup questions.** Before it plans, ViD asks six things, once. Answer in one message, with your account's name:
 
 ```
-The code repository is <your account>/jobdigest-search, and the spec repository is separate: <your account>/jobdigest-search-spec. ViD's own DevAgent works the tickets: this is GitHub auto. One team, your default: devagent, the whole product, one person. One DevAgent, your default: jobdigest-search-a, every lane and the stage work, with me as its engineer. Steps by journey, your default.
+The code repository is <your account>/jobdigest-search, and the spec repository is separate: <your account>/jobdigest-search-spec. ViD's own records go in <your account>/jobdigest-search-vid-state. ViD's own DevAgent works the tickets: this is GitHub auto. One team, your default: devagent, the whole product, one person. One DevAgent, your default: jobdigest-search-a, every lane and the stage work, with me as its engineer. Steps by journey, your default.
 ```
 
 | It asks | What your answer means |
 |---|---|
 | Where the code lives and the specs go | Two repositories. Neither exists yet; naming them is your yes for ViD to make them, private and empty, at stop 5 |
+| Where ViD's own records go | One more private repository, for your words, the plan and notes on people. Only you can open it, with whoever you add. *Not seen in a recorded run:* there the records were on a branch of the spec repository |
 | The teams | One team named `devagent` |
 | Who works the tickets | ViD's own DevAgent, which is GitHub auto, or an outside team's, which is GitHub manual. Your answer is what makes ViD print the dev side's start at stop 5 |
 | The DevAgents | One, named `jobdigest-search-a`. ViD shows the token it makes from the name, which the DevAgent's label and marks on GitHub carry. It holds every lane and the stage work, and you are its engineer. Your answer is what makes ViD print its start line by name at stop 5 |
 | The step size | Steps by journey, the default. The other choice is finer steps |
 
-ViD then checks, read only, what it can reach on GitHub, and tells you what is not ready. It may say that the two repositories cannot be reached. That is expected at this stop.
+ViD then checks, read only, what it can reach on GitHub, and tells you what is not ready. It may say that the repositories cannot be reached. That is expected at this stop.
 
 **The page.** ViD writes the plan and shows it as one page, or gives you the path of a file to open in your browser. It tells you in plain words what the plan holds: the stages, the steps, the rows in each, and anything it has flagged.
 
@@ -194,7 +195,7 @@ Yes, I approve this plan as it stands on the page. Publish from it.
 
 **This session stays open until the end.** It publishes tickets, reads what the dev side sends, decides, and brings you whatever only you can answer. At its start it does four things you will notice:
 
-1. **It makes the two repositories,** private and empty, and publishes the spec in the spec repository.
+1. **It makes the three repositories,** private and empty, and publishes the spec in the spec repository.
 2. **It may ask a numbered question,** `Q1`: may ViD set this project's compaction point, so that the long session summarises itself before it grows large. If you said yes to this at the housekeeping sitting of Part 1, it is not asked again. If it is asked, either answer is fine:
 
 ```
@@ -263,7 +264,7 @@ Its body begins `vid: registry`, and has one `devagent:` line for each DevAgent.
 ```
 vid: registry
 labels-prefix:
-devagent-form: 1
+devagent-form: 2
 devagent: jobdigest-search-a | token: jobdigest-search-a | engineer: <your account> | stage | time-limit: 86400 | agent-time-limit: 10800 | agent-turn-limit: 500
 ```
 
@@ -655,7 +656,7 @@ and it shows what the stop said: with the default, it lets an agent at work hand
 
 With the default, closing the DevAgent conversation stops the dev side until you open it again in the work folder. With the command line, closing it ends only your view of it.
 
-**To stop ViD's side.** *Session:* say `pause` to keep reading and deciding while nothing new is published, or end the Claude Code session. A closed session does no harm: ViD's records are saved on a branch of the spec repository.
+**To stop ViD's side.** *Session:* say `pause` to keep reading and deciding while nothing new is published, or end the Claude Code session. A closed session does no harm: ViD's records are saved in their own private repository.
 
 **To resume.** The dev side: as at stop 7, the line in the DevAgent conversation, or the background line, in the work folder. ViD's side, *session,* in the project folder:
 
@@ -670,9 +671,10 @@ Each side picks up from its records. Neither restarts by itself.
 - **The live copy,** still running on the host, at the address ViD told you. `/vid:vid-deploy down production "<your words>"` has the dev side take it down, its data kept; `/vid:vid-deploy down staging "<your words>"` does the same for the test site while it is still up. ViD tells you once each is down.
 - **Docker images** the dev side built for the tests.
 - **On the code repository:** the closed issues, the merged pull requests, and many branches named `vid-results/…`, one for each report. They are the record. Leave them.
-- **On the spec repository:** the spec on `main`, and ViD's own records on other branches.
+- **On the spec repository:** the spec on `main`.
+- **On the records' repository:** ViD's own records, on branches of its own.
 
-To tidy for good: delete the two repositories on GitHub, and the project folder and the work folder. Deleting a repository is permanent; check the name twice.
+To tidy for good: delete the three repositories on GitHub, and the project folder and the work folder. Deleting a repository is permanent; check the name twice.
 
 ---
 

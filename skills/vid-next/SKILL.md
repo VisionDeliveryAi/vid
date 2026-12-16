@@ -58,12 +58,16 @@ The call's order, nothing more: every tier, warning, count, check and every move
    - `amend …`: the `vid-tickets` skill's move, named as that skill gives it;
    - `withdraw …`: the `vid-tickets` skill's move, named as that skill gives it;
    - `reopen …`: the `vid-tickets` skill's move, named as that skill gives it;
+   - `task …`: the `vid-tickets` skill's move, named as that skill gives it: work the team must commit that no test asks for, its file's words
+     shown to the owner first; it needs no line of the listing;
    - `team-change …`: the `vid-answer` skill's move, named as that skill gives it;
    - `answer …`: the `vid-answer` skill's move, named as that skill gives it (a draft of the door is answered there too);
    - `done …`: the `vid-answer` skill's move, named as that skill gives it;
    - `decline …`: the `vid-answer` skill's move, named as that skill gives it;
    - `engines …`: the `vid-accept-step` skill's move, named as that skill gives it;
    - `own-work …`: the `vid-accept-step` skill's move, named as that skill gives it;
+   - `tell …`: the `vid-tell` skill's move, named as that skill gives it: one message to the team on an issue of theirs, its words
+     shown to the owner first; it needs no line of the listing;
    - `walk-stage …`: the `vid-stage-close` skill's move, named as that skill gives it;
    - `read-walk …`: the `vid-stage-close` skill's move, named as that skill gives it;
    - the read's watch lines (ENGINEERS-WATCH): `watch-hold <n> <N>` and `watch-unregistered <k>`, told at once in one line as vid-run's
@@ -110,4 +114,5 @@ word, as every page is.
 
 Nothing goes to the code repository, the spec repository or Slack but what a move named in the call posts, the plan by
 team, which vid-connect's end writes to the code repository's branch `vid-plan`, and the vid-slack skill's send, which posts
-to Slack only on the owner's own `approve S-<n>` and then `send S-<n>`.
+to Slack only on the owner's own `approve S-<n>` and then `send S-<n>`. A message to the team is such a move, `tell`: never a comment
+of your own writing.

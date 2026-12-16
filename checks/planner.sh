@@ -93,9 +93,10 @@
 #             not show this plan. GM-3 U4: in GitHub manual a size flag is no flag here either, as in ratified (GM M4). FB-4 A1: a
 #             first ratification, with no ticket published and not /vid mode's, is refused too with no .vid/plan/placement/result (a
 #             step left out, never a finding: findings refuse nothing)
-#   reratify --words "<the owner's yes>" --base <b> --to <t> --held <file,…>   (v0.26.10.25.5, R3) a counted change landed
+#   reratify --words "<the owner's yes>" --base <b> --to <t> --held <file,…> [--had <file>]   (v0.26.10.25.5, R3) a counted change landed
 #             during a run, ratified by the owner's yes with no new sitting: a ratification in those words (checks/land.sh records
-#             the publish-approved event in the same words, as vid-plan does after ratify); refused while a check flag is open, when the spec files at the base are not the newest ratified ones,
+#             the publish-approved event in the same words, as vid-plan does after ratify); refused while a check flag is open (SC-10b: --had, the flags the recorded plan had before the
+#             change, given by land.sh: only one it adds, by lib.sh's flagsadded), when the spec files at the base are not the newest ratified ones,
 #             when a spec file the draft did not hold changed between them, or when the plan block is not the newest recorded
 #   ratified  exit 0 only while the spec files' hash is the ratified one, the block is the newest recorded plan and
 #             the check is clean: a recorded plan change keeps the ratification. GM-2 T6, T7: in GitHub manual a size flag is no
@@ -111,7 +112,9 @@
 #             the tickets; FB-1 C1: team is retired and refused, a team of people taking GitHub manual; GM-1 S1: manual, the owner's team by hand, which, like a change away from
 #             manual, only /vid mode's own call sets, VID_CALLER=mode), state-repo (GM-1 S1: owner/name, ViD's own private
 #             repository, never repo: or spec-repo: (FB-3 B2: with layout: one the old spec repository may be it, asked before
-#             the switch to manual too; and outside GitHub auto spec-repo "not yet" is refused while pushed exports are not moved into the project)) or slack-channels (names, comma-separated, or none); GM-2 (§5): issue-form (a path in
+#             the switch to manual too; RECORDS-REPO R1: asked in GitHub auto too; outside GitHub manual refused while none is set and the
+#             plan is approved, where the move of the records (state-move), which marks its call VID_CALLER=state-move, names it and moves the records, and refused
+#             once the records are saved in the one set; and outside GitHub auto spec-repo "not yet" is refused while pushed exports are not moved into the project)) or slack-channels (names, comma-separated, or none); GM-2 (§5): issue-form (a path in
 #             ViD's repository, from its top, no .., never one of the spec export's own files), issue-parent (an issue number, or
 #             none) or plan-page (artifact, its link once made, or none), or team-rules (FB-5 B1.7: where the team's own rules for its reports are, a path or a link, or none; never asked), or title-rule (FP-P1 F-38: the team's title rule, an extended regular
 #             expression every ticket title ViD posts in GitHub manual matches; refused when grep -E cannot read it, or while no issue-form: is set; or
@@ -646,8 +649,8 @@ plcore() {
   # v0.26.10.26.7 (R11, W-13): before the first ratify, each setup key no setup-answered line covers (a written default is no
   # answer); a plan ratified before this release, with no such lines in .vid/plan/setup, is never flagged for them
   # GM-1 S1, GM M15 (ViD's own state repository): in GitHub manual state-repo too; GM M2 (the mode recorded last): under /vid mode's mark github-mode is not asked, as the switch records it last
-  if [ ! -s .vid/plan/ratified ]; then KS='layout team split repo spec-repo github-mode'
-    if manual; then KS='layout team split repo spec-repo state-repo'; [ "${VID_CALLER:-}" = mode ] || KS="$KS github-mode"; fi   # GM M15, GM M2
+  # RECORDS-REPO R1: state-repo in GitHub auto too, so no new plan is approved without it; a plan approved before is never asked here
+  if [ ! -s .vid/plan/ratified ]; then KS='layout team split repo spec-repo state-repo'; [ "${VID_CALLER:-}" = mode ] || KS="$KS github-mode"   # GM M15, GM M2
     for k in $KS; do grep -q "^setup-answered key=$k " .vid/plan/setup 2>/dev/null && continue
       [ "$k" != spec-repo ] || ! noxr || continue   # FB-3 B2
       echo "setup $k — no answer of the owner's is recorded: ask it, then sh checks/planner.sh setup $k <the answer> --words \"<their words>\"" >> "$T/fl0"; done; fi
@@ -859,7 +862,9 @@ setuppage() { L=$(sk layout); R=$(sk repo); S=$(sk spec-repo); X=$(sk split); A=
   else printf -- '- **Where the code lives and the specs go:** separate repositories, the code and ViD'"'"'s private spec repository%s.\n- **The code repository:** %s\n- **The spec repository:** %s\n' "$([ -n "$L" ] || echo ' (the default)')" "${R:-not set yet}" "${S:-not set yet}"; fi
   case $(sk github-mode) in auto) G='ViD'"'"'s own DevAgent, which you start (github-mode: auto)' ;; manual) G='a team of people, by hand, through /vid next (github-mode: manual)' ;; *) G='not asked yet' ;; esac   # v0.26.10.28.8 (R3); GM-1 S1; FB-1 C1: no team
   printf -- '- **Who works the tickets:** %s\n' "$G"
-  if manual || [ -n "$(sk state-repo)" ]; then printf -- '- **ViD'"'"'s own state repository:** %s\n- **Slack channels read:** %s\n' "$(sk state-repo | grep . || echo 'not set yet')" "$(sk slack-channels | grep . || echo 'not set yet')"; fi   # GM-1 S1 (§5)   # GM M15
+  # RECORDS-REPO R1: the records' place in both modes; GM-1 S1 (§5), GM M15: the Slack channels in GitHub manual or when set
+  printf -- '- **ViD'"'"'s own records repository:** %s\n' "$(sk state-repo | grep . || echo 'not set yet')"
+  if manual || [ -n "$(sk slack-channels)" ]; then printf -- '- **Slack channels read:** %s\n' "$(sk slack-channels | grep . || echo 'not set yet')"; fi   # GM M15
   printf -- '- **The step size:** %s\n- **The open-ticket limit:** %s\n- **Access:** %s\n\n| Team | Area | Strict or core | People | Lanes |\n|---|---|---|---|---|\n' "$X" "${O:-not set}" "${A:-not checked yet}"
   awk -F'\t' 'FNR == NR { L[$2] = L[$2] (L[$2] == "" ? "" : ", ") $1; next } { printf "| %s | %s | %s | %s | %s |\n", $1, $2, $3, $4, L[$1] }' "$T/lanes" "$T/teams"
   grep -q '^team:' "$T/set" || printf '\nNo team is recorded: the default, one team of one person, its lane devagent.\n'; }
@@ -1249,7 +1254,12 @@ case "$CMD" in
     case "$K:$V" in
       state-repo:*) printf %s "$V" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || die "setup state-repo: $V is not owner/name"
         lo() { printf %s "$1" | tr 'A-Z' 'a-z'; }   # GitHub's names ignore case
-        for k in repo spec-repo; do [ "$k" != spec-repo ] || [ "$(skey layout)" != one ] || continue; [ "$(lo "$(skey "$k")")" != "$(lo "$V")" ] || die "setup state-repo: $V is the $k:; ViD's own state repository is neither the code repository nor the spec repository"; done ;;
+        for k in repo spec-repo; do [ "$k" != spec-repo ] || [ "$(skey layout)" != one ] || continue; [ "$(lo "$(skey "$k")")" != "$(lo "$V")" ] || die "setup state-repo: $V is the $k:; ViD's own state repository is neither the code repository nor the spec repository"; done
+        # RECORDS-REPO R1: outside GitHub manual (GM M15) the setting is never changed past the records (FB-3 B2's answer, the old spec repository itself, moves nothing while none is set)
+        if ! manual && [ "${VID_CALLER:-}" != state-move ]; then _cs=$(recrepo)
+          if [ -z "$_cs" ] && [ "$(lo "$V")" != "$(lo "$(skey spec-repo)")" ] && { [ -f .vid/state-at ] || grep -q '^ratified ' .vid/plan/ratified 2>/dev/null; }; then   # saved from here, or approved: where neither stands, state-setup reads the old place (§2)
+            echo "ViD planner: refused — setup state-repo: this project's records may be in $(skey spec-repo) already: naming their new place is one act, state-move $V --words \"<their words>\" (the vid-connect skill, Moving the records), which makes it, moves the records there and records the answer" >&2; exit 1; fi
+          if [ -n "$_cs" ] && [ -f .vid/state-at ] && [ "$(lo "$_cs")" != "$(lo "$V")" ]; then echo "ViD planner: refused — setup state-repo: ViD's records are already in their own repository, $_cs" >&2; exit 1; fi; fi ;;
       repo:*|spec-repo:*) [ "$V" = 'not yet' ] || [ "$(skey state-repo | tr 'A-Z' 'a-z')" != "$(printf %s "$V" | tr 'A-Z' 'a-z')" ] || die "setup $K: $V is the state-repo:, ViD's own state repository" ;;
       # GM-4 K13 (J4): with one repository, the folder of the code repository the spec is published into, a plain path from its
       # top; and the stamp, a file inside that folder named from it (STAMP is <spec-path>/STAMP), or none
@@ -1312,12 +1322,12 @@ case "$CMD" in
         echo "planner: pull request #$_sp and its ticket #${_si:-?} were posted before these rules: the team's check may fail on them until the next export's publish; mend them by hand if the team needs them now"; fi; fi
     echo "planner: setup $K answered, in the owner's words" ;;
   reratify)   # v0.26.10.25.5 (R3): the owner's yes to a counted change landed during a run, with no new sitting
-    OW=''; B=''; TO=''; HELD=''; while [ $# -ge 2 ]; do case $1 in --words) OW=$2 ;; --base) B=$2 ;; --to) TO=$2 ;; --held) HELD=$2 ;; *) die "unknown $1" ;; esac; shift 2; done
+    OW=''; B=''; TO=''; HELD=''; HADF=/dev/null; while [ $# -ge 2 ]; do case $1 in --words) OW=$2 ;; --base) B=$2 ;; --to) TO=$2 ;; --held) HELD=$2 ;; --had) HADF=$2; [ -f "$HADF" ] || die "--had $HADF: no such file" ;; *) die "unknown $1" ;; esac; shift 2; done
     [ -n "$OW" ] && [ -n "$B" ] && [ -n "$TO" ] || die 'usage — sh checks/planner.sh reratify --words "<the owner'"'"'s yes>" --base <the draft'"'"'s base> --to <the landing'"'"'s last commit> --held <file,…>'
     git cat-file -e "$B^{commit}" 2>/dev/null && git cat-file -e "$TO^{commit}" 2>/dev/null || die "--base $B or --to $TO names no commit"
     hashat() { for f in PRD.md INVENTORY.md STAGES.md GRADING-CHECKLIST.md ARCHITECTURE.md PLAN.md; do printf '== %s\n' "$f"; git show "$1:$f" 2>/dev/null || true; done | git hash-object --stdin | cut -c1-12; }
     plmodel; HB=$(hashat "$B"); H=$(hash)
-    { sed 's/^/a check flag is open: /' "$T/flags"
+    { flagsadded "$HADF" "$T/flags" | sed 's/^/a check flag is open: /'
       L=$(tail -n 1 .vid/plan/ratified 2>/dev/null || true); case "$L" in "ratified hash=$HB "*) ;; *) echo "the spec files at the base $(printf %.12s "$B") (hash $HB) are not the newest ratified ones: a change no one ratified lies before the draft" ;; esac
       git merge-base --is-ancestor "$B" "$TO" 2>/dev/null || echo "the base $(printf %.12s "$B") is not an ancestor of $(printf %.12s "$TO")"
       [ "$(git rev-parse HEAD)" = "$(git rev-parse "$TO")" ] || echo "$(printf %.12s "$TO") is not HEAD"

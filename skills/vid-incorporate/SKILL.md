@@ -218,6 +218,9 @@ owner in one line and the work stays in the folder. Run every helper in the fore
 `sh checks/incorporate.sh work drop`: the draft keeps the work from there. The hand-back is the
 door's: "the incorporation is draft <n>, asked as Q<k>", and that the owner's yes lands it.
 
+When the amendment adds a `provides:` line, its version's `vid-contract` block is not written here: the draft goes without it, and the hand-back, in GitHub auto and GitHub manual, says that once the
+yes has landed it the owner types `/vid:vid-contract <id> v<n>` in a new conversation opened in this folder, which writes it.
+
 ### GitHub manual
 
 GM-3 U2: a draft as GitHub auto's above, through the door, with GitHub manual's one difference as the vid-fix skill's

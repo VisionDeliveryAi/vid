@@ -31,6 +31,8 @@ On a step ticket (v0.26.10.24.2 R3, R4, R6), each after the one before:
 5. **The head run,** below. A ticket or regression row that fails sends the builder back once, the same way, and the next head
    gets a new report. What still fails is reported as it stands, for the fixer.
 
+On a task ticket (its header says `kind: task`), whose rows are its `TASK-<j>-<i>` lines: the test author's commit, a case for each line, named by its id; no red run; the builder; the check; the head run, at every head. After the first head's run, the grade and the sort, steps 4 to 7 below, over those lines: it has no needed fault, so steps 1 to 3 run for a weak-test line's break alone.
+
 A close run (v0.26.10.25.3 R8), an issue labelled `<prefix>run`: `vid: started`, by `dm.sh mark`, before its first chunk starts; each chunk by `run.sh`, phase 1's first, then phase 2's; `vid: reported <chunk>-<k>` for each
 report; a chunk again only on ViD's `vid: again <chunk>` (`../agents/dev-manager.md`).
 
@@ -96,7 +98,7 @@ holds `log`, the tests' output, and `start.log`, the output of `start:` and of t
 - **The selection (TM § "Scoped runs, the floor, the engines, the fixtures"):** yours, in the runner's own syntax, built from the ticket's row ids. Where the record has `select-form:`, give the names alone: `run.sh` puts them in that form, in a fault line too. ViD names ids only.
   A head run selects the ticket's rows, its regression rows and any retested row, less the deploy-owed ones and the rows of
   `known-limits.txt` in the work folder: a row ViD's comment reads `known limit` leaves every later selection and needed fault, this ticket's and
-  later tickets'. Rows' kinds and marks are read from the ticket.
+  later tickets'. Rows' kinds and marks are read from the ticket. A task ticket's rows are its `TASK-<j>-<i>` lines, selected by those ids beside its regression rows; its `retested:` line names them too.
 - **Before the product exists:** `--no-product`, the skeleton's case only (the setup's step 7). A `setup:` error in every
   case that reaches for the product is what that run should show.
 - **The report's own lines:** `--line`, once each. `stand-in:` for each line of the record no earlier head report of this project carries, on a

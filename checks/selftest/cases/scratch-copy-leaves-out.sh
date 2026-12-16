@@ -2,7 +2,7 @@
 # Purpose: selftest case — the scratch copies of .vid/ leave out what no dry run reads (FP-P2 F-052). One list in checks/lib.sh, vid_scratch <dest>
 # [<one more name pattern>]: a made-up .vid/ holding each left-out name (code, spec.git, results, shares, landing, replaced, a *.lock and a
 # *.lock.steal) and two records; the copy takes the two records and none of the rest, and the extra pattern leaves its names out too. land.sh's dry run and
-# replan.sh's two scratch copies call it and keep no list of their own. Env: CHECKS.
+# replan.sh's scratch copies, all made by its scratch_, call it and keep no list of their own. Env: CHECKS.
 # selftest-reads: the files checks/land.sh, checks/replan.sh — the scripts it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -13,7 +13,8 @@ for f in land.sh replan.sh; do
   ! grep -n 'code|spec\.git|results' "$CHECKS/$f" > "$T/own" || fail "$f keeps its own list of what a scratch copy of .vid/ leaves out, so the share bundles are copied: $(cut -c1-160 "$T/own" | head -n 1)"
 done
 [ "$(grep -c 'vid_scratch ' "$CHECKS/land.sh")" -ge 1 ] || fail 'land.sh does not use the shared list'
-[ "$(grep -c 'vid_scratch ' "$CHECKS/replan.sh")" -ge 2 ] || fail 'replan.sh does not use the shared list in both its scratch copies'
+# SP-F72: replan.sh makes every scratch copy in one place, scratch_, which calls it: the apply's dry run, the new steps' warnings, the plan change's try
+[ "$(grep -c 'vid_scratch "\$SC"' "$CHECKS/replan.sh")" -ge 1 ] && [ "$(grep -v '^#' "$CHECKS/replan.sh" | grep -c 'scratch_ ["'"'"']')" -ge 3 ] && [ "$(grep -c 'git clone ' "$CHECKS/replan.sh")" = 1 ] || fail 'replan.sh does not use the shared list in all its scratch copies'
 HERE=$CHECKS; . "$CHECKS/lib.sh"
 command -v vid_scratch > /dev/null 2>&1 || fail 'lib.sh has no vid_scratch'
 P=$T/p; mkdir -p "$P/.vid/code/x" "$P/.vid/spec.git/objects" "$P/.vid/results/r" "$P/.vid/shares/s1" "$P/.vid/landing" "$P/.vid/replaced/2026-12-01T00-00-00Z" \

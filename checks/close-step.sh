@@ -92,7 +92,7 @@ cmd_owed() { reclose; for x in $(steps); do [ -f "$C/$x/tickets" ] && closed "$x
     ! pdue || echo "okay production $N"; fi
   for O in $(ls -d "$SD"/*/*/d2 2>/dev/null); do G=${O%/d2}; [ -f "$O/passed" ] && [ ! -f "$G/cp/ask" ] && [ ! -f "$G/cp/done" ] && ! psettled "$G" && { G=${G#"$SD"/}; echo "cp ${G%/*}"; }; done | sort -u; return 0; }   # v0.26.10.26.4 (R1): `walk <N>`, for the run manager to brief and start   # R1: no C1 once the stage's candidate is due or named
 cmd_out() { for s in $(ls "$C" 2>/dev/null); do k=$(nk "$s"); [ -n "$k" ] && [ ! -f "$C/$s/$k/withdrawn" ] && ! closed "$s" && echo "out $s"; done
-  for x in $(ls "$SD" 2>/dev/null); do c=$(snc "$x"); F=$SD/$x/$c; [ -n "$c" ] && [ -f "$F/named" ] && [ ! -f "$F/withdrawn" ] || continue; { [ ! -f "$F/passed" ] || { [ -f "$F/s1ask" ] && [ ! -f "$F/s1done" ] && [ ! -f "$F/s1withdrawn" ]; } || dout "$F" || { [ -f "$F/cs/ask" ] && [ ! -f "$F/cs/passed" ] && [ ! -f "$F/cs/withdrawn" ]; } || wout "$F" || [ -f "$F/cs/stand-in-again" ] || pout "$F" || for o in $(ls "$SD/$x" | grep -E '^[0-9]+$'); do [ "$o" != "$c" ] && pprod "$SD/$x/$o" && break; done; } && echo "out stage-$x"; done; return 0; }   # 0.26.10.29.2 (R2): a withdrawn candidate is out no more
+  for x in $(ls "$SD" 2>/dev/null); do c=$(snc "$x"); F=$SD/$x/$c; [ -n "$c" ] && [ -f "$F/named" ] && { [ ! -f "$F/withdrawn" ] || twd "$F"; } || continue; { [ ! -f "$F/passed" ] || { [ -f "$F/s1ask" ] && [ ! -f "$F/s1done" ] && [ ! -f "$F/s1withdrawn" ]; } || dout "$F" || { [ -f "$F/cs/ask" ] && [ ! -f "$F/cs/passed" ] && [ ! -f "$F/cs/withdrawn" ]; } || wout "$F" || [ -f "$F/cs/stand-in-again" ] || pout "$F" || for o in $(ls "$SD/$x" | grep -E '^[0-9]+$'); do [ "$o" != "$c" ] && pprod "$SD/$x/$o" && break; done; } && echo "out stage-$x"; done; return 0; }   # 0.26.10.29.2 (R2): a withdrawn candidate is out no more
 # pout <folder> (v0.26.10.27.1): its rehearsal, CR, production okay or CP out
 pout() { [ -f "$1/rh/ask" ] && [ ! -f "$1/rh/closed" ] && [ ! -f "$1/rh/passed" ] && return 0; pprod "$1" && return 0
   [ -f "$1/cr/ask" ] && [ ! -f "$1/cr/passed" ] && [ ! -f "$1/cr/withdrawn" ] && return 0; [ -f "$1/rh/closed" ] && grep -q '^failed ' "$1/rh/closed"; }
@@ -123,7 +123,11 @@ reclose() { for W in $(ls "$C"/${1:-*}/*/withdrawn 2>/dev/null); do s=$(basename
       printf 'vid: withdrawn. The landing %s re-cut the stages and changed stage %s; its candidate %s is withdrawn, and a new one is named once one is due. A later report for this one is not read.\n' "$L0" "$N" "$c" > .vid/round/wc
       printf '%s\n' "$h" | tr '\001' '\n' | grep -qF "vid: withdrawn. The landing $L0 " || gh_ comment "$i" --body-file .vid/round/wc > /dev/null 2>&1 || continue
       gh_ close "$i" > /dev/null 2>&1 && echo "issue $i" >> "$W"; done < .vid/round/wi; done
-  for x in $(ls "$SD" 2>/dev/null); do c=$(snc "$x"); [ -z "$c" ] || [ ! -f "$SD/$x/$c/named" ] || replaced "$x" "$c"; done; return 0; }   # FB-7 A1, D3
+  for x in $(ls "$SD" 2>/dev/null); do c=$(snc "$x"); [ -z "$c" ] || [ ! -f "$SD/$x/$c/named" ] || replaced "$x" "$c"; done; oclose; return 0; }   # FB-7 A1, D3
+# oclose (the DevAgent communication design §5.1): a staging or rehearsal okay read to its end whose issue the read still shows open, its close having failed, closed again, once
+# it is (`shut`): left open, it would stand with nothing said and nothing to come
+oclose() { for _oi in $(awk -F'\t' -v L=",${PX}deploy," '$1 == "issue" && index("," $3 ",", L) { print $2 }' "$RD" 2>/dev/null); do _of=$(grep -lx "issue$TAB$_oi" "$SD"/*/*/d1*/ask "$SD"/*/*/rh*/ask 2>/dev/null | head -n 1); _of=${_of%/ask}
+    [ -n "$_of" ] && [ ! -f "$_of/shut" ] && { [ -f "$_of/passed" ] || grep -qE '^(failed|tooling) ' "$_of/closed" 2>/dev/null; } || continue; ! gh_ close "$_oi" > /dev/null 2>&1 || : > "$_of/shut"; done; }
 # owned [<step>]: each row the newest ask of a step, but that one, found red whose fix line's ticket has not merged; in a subshell, so
 # its loop leaves the caller's variables
 # call-cost part 8 (K16, §8.2 "owned over all acted rows in one pass"): every close's newest ask found at once (find), and every acted row of

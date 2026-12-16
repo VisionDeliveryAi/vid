@@ -30,7 +30,7 @@ rd next; ok '^published '; RN=$(sed -n 's/^registry \([0-9][0-9]*\) at=.*/\1/p' 
 ! grep -q "^published $RN " .vid/tw/log || fail 'the registry issue is logged published'
 grep -qx registry "$T/gh/issues/$RN/labels" || fail "the registry issue carries no registry label: $(cat "$T/gh/issues/$RN/labels" 2>/dev/null)"
 [ "$(cat "$T/gh/issues/$RN/title")" = 'ViD: the DevAgent registry' ] || fail "its title is $(cat "$T/gh/issues/$RN/title")"
-printf 'vid: registry\nlabels-prefix:\ndevagent-form: 1\ndevagent: Sys-A | token: sys-a | engineer: eng-a | stage | time-limit: 86400 | agent-time-limit: 10800 | agent-turn-limit: 500\n' > "$T/want"
+printf 'vid: registry\nlabels-prefix:\ndevagent-form: 2\ndevagent: Sys-A | token: sys-a | engineer: eng-a | stage | time-limit: 86400 | agent-time-limit: 10800 | agent-turn-limit: 500\n' > "$T/want"
 body > "$T/got"; cmp -s "$T/want" "$T/got" || { diff "$T/want" "$T/got" >&2 || :; fail 'the registry body is not as the spec writes it'; }
 N=$(sed -n 's/^published \([0-9]*\)$/\1/p' "$T/out" | head -n 1); [ "$N" != "$RN" ] || fail 'the skeleton has the registry issue number'
 # the round with it open: no stray stop, not an open ticket; no change, no edit

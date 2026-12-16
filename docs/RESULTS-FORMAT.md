@@ -137,9 +137,13 @@ head, red or not.
 
 The head report adds `faults/<row id>/cases-<engine>.xml`, in the primary engine: the faulted run of that row's test
 and of its control's, with `control.txt` naming the control. A fault TM could not plant has
-`faults/<row id>/inconclusive.txt` instead, with one line saying why. A fault folder is read wherever it is: one for a row the
-ticket does not list is read as a regression row, its fault beside it, so a break its test misses makes it fail; a folder whose
-name is no row id is said as `fault folder for no row`.
+`faults/<row id>/inconclusive.txt` instead, with one line saying why. `faults/<row id>-<words>/` is another break of the same row, in
+the same form, as many as wanted, in any report that holds breaks. Every break of a row counts: one its test misses makes the row fail,
+whichever folder holds it, and one that is inconclusive takes nothing from a proven one. The row is the longest id, of the ticket's or of
+the test inventory's, that is the folder's name or that its name begins with before a dash. A fault folder is read wherever it is: one for
+a row of the inventory the ticket does not list is read as a regression row, its fault beside it, so a break its test misses makes it
+fail. A folder that names no such row (`faults/harness/`, say) adds no row, is asked for no cases file, holds no decision, and is only
+said, as `fault folder for no row`.
 
 A fault is proven when, under the fault, the faulted row's test fails on its assertion, the control's test passes, and
 both passed at this head's T3. A control may name the faulted row or its journey: then the row's cases fail on their assertion, none errors, and at least one other case of the row passes under the fault, or the fault is inconclusive, `no case of its own passed under the fault`. The skeleton's fault has no control. A protection row's failure carries the line
@@ -169,7 +173,8 @@ it, every case of it in that file passed, and no file has a failed or errored ca
 regression row is read the same way. A rule row's `covers:` line of 0 fails it; with no line nothing is missing.
 
 **Read when the team gives it, never asked:** a red run, `red-<ticket or a sub-issue of it>-<k>`; a deliberate break, the report's
-`faults/<row id>/` folder, read as a fault is (a test that still passes under it fails its row as a weak test).
+`faults/<row id>/` folder, or `faults/<row id>-<words>/` for another break of that row, each read as a fault is, by
+itself, in each report that holds it (a test that still passes under one of them fails its row as a weak test).
 
 **The review, the stage's grade and any other grade** are ViD's own: no `grade-` or `sort-` report is asked of the team or read. A
 `request <row> — …` line of a decision asks one added test, and holds that decision alone.
@@ -228,7 +233,8 @@ once every earlier deploy that passed has had its staging run read. A newer okay
 The folder `deploy-<okay issue>-<k>/` holds:
 
 - `report.txt`: `by: DP`, `commit:` the okay's, `outcome: passed` or `outcome: failed <step>`, and for a failed step
-  `product change: yes` or `product change: no`;
+  `product change: yes` or `product change: no`, or, in its place, `change: tooling` when its fix is a commit that changes only the
+  release's own scripts in the code repository (a deploy script, a check script, the release's set-up) and nothing the product does;
 - `deploy.xml`, one case per deploy step;
 - for a passed deploy, `staging.txt`: `staging: <address>`; one `signin: <role> <address>` line for each role DP can sign in
   as; and one `differs: <what> — <on staging> — <on production>` line for each way staging differs from production beyond
@@ -244,14 +250,15 @@ The folder `deploy-<okay issue>-<k>/` holds:
 Then `vid: reported d1-<k>` on the issue. A report is not read when its role is not DP, its commit is not the okay's or is not
 in the code repository, a passed deploy has no `staging.txt`, no `staging:` line, no `differs:` line, no `seed:` line or one other than
 the okay's, or no `seam:` line for a row the okay names, has no `duties.txt`, or leaves a duty the okay names without a line or
-`not done`, or a failed one has no `product change:` line; ViD's comment says why, naming the duty and your words, and DP sends
+`not done`, or a failed one has neither a `product change:` line nor `change: tooling`; ViD's comment says why, naming the duty and your words, and DP sends
 it again as attempt k+1. A second such report on the same okay waits on ViD; for a duty not done, the product's sponsor may rule
 it a known limit of the project, and from then on that duty's `not done` is read. A `not needed` duty is read, its words passed
 on. An outside-service row is paid only when the passed deploy marks it `real`; any other the staging run passes waits on ViD,
 which may ask the deploy and the staging run again at the same commit once the real service is on. A failed step that needs no product change is DP's to fix: ViD's comment `vid: failed at <step>:
 deploy again and report as attempt <k+1>` asks it again at the same commit, and a second failure at the same step waits
 on ViD. A fix that needs a commit to the code repository is a product change: ViD closes the okay, and the change
-comes back as a row in a ticket. With no report for a long while ViD comments `vid: again d1` once.
+comes back as a row in a ticket. With `change: tooling` ViD closes the okay too, and gives the fix as a task ticket; a new okay
+follows at a commit that holds it. With no report for a long while ViD comments `vid: again d1` once.
 
 ## The staging run (CS)
 
@@ -272,7 +279,7 @@ After a stage's close, ViD gives the rehearsal okay, an issue labelled `deploy`,
 `commit:`. DP restores the newest production backup somewhere that is not production, sealed: no connection from it to anything
 outside it, reachable only from where TM runs; migrates it, boots it, and reports `deploy-<okay issue>-<k>/`. Before the migration DP notes every row of each table the product
 only ever adds to; after it, it checks each of those rows is still there, word for word:
-- `report.txt`: `by: DP`, `commit:`, `outcome: passed`, `outcome: failed <step>` (with `product change: yes` or `no`), or
+- `report.txt`: `by: DP`, `commit:`, `outcome: passed`, `outcome: failed <step>` (with `product change: yes` or `no`, or `change: tooling`), or
   `outcome: no backup yet` (a first deploy, before any production exists); for a passed one, `sealed: yes`, `copy: <address>`,
   one `signin: <role> <address>` line a role, and one `kept: <table> — <n> rows` line a table, or the one line
   `kept: none — <why>`; a lost or changed row is `outcome: failed kept`;
@@ -386,7 +393,7 @@ that could not run in one engine, `analyst due — <engine>, <n> cases could not
 ## Deploy reports (D1, RH, D2)
 
 - `report.txt`: `by: DP`, the commit, and the outcome (passed, or failed with the failing step and whether it needs a
-  product change); the okay's issue says which target the report is for;
+  product change, or a change of the release's own scripts alone, `change: tooling`); the okay's issue says which target the report is for;
 - `deploy.xml`: one case per deploy step, named by the step (for RH: restore, migrate, boot);
 - for RH, also `change.txt`: whether data migrates, each piece of data the migration drops or rewrites, and which
   outside services change; and in its `report.txt` the `kept:` lines, a table each, and in its `deploy.xml` the kept step;
@@ -399,7 +406,8 @@ that could not run in one engine, `analyst due — <engine>, <n> cases could not
   role the sign-in rows name; its `seed:` line, a `seam:` line for each outside-service row its okay names, and `stays: up`
   when staging stays up; and for each real check its okay lists (stage 0's okay always lists the skeleton's journey, run end
   to end where the product's people run it), `real: #<the okay's issue>-<n> done — <what was run, where>` or
-  `real: #<the okay's issue>-<n> not done — <why>`, the key never another okay's. A check with no line, or not done, sends the
+  `real: #<the okay's issue>-<n> not done — <why>`, its why begun `tooling:` when the check's own script in the code repository is
+  what fails, the key never another okay's. A check with no line, or not done, sends the
   report back; sent back twice, it waits on ViD's ruling: fixed, a row or a known limit. Each sign-in is test-only: it signs in as that role on staging, with no password, and
   never works on production.
 
@@ -479,6 +487,17 @@ zero `covers:` makes its rule row fail unless its test could not run, and a rete
   `Question: architecture —`, with the default the work builds on. The work goes on with that default; the merge waits: ViD's decision
   reads `not yet`, `architecture question open — <n>:<k>: its ruling waits`, until it is answered, posted as `RM: <the question's
   first line>` and the words. Applying it, the dev manager replies `DM: taken "<the RM: line's first line>"`.
+
+## ViD's messages to the dev side *(DEVAGENT-COMMS)*
+
+- **A message,** a comment of ViD's on the issue it is about, or, about no open issue, on the DevAgent's board, the issue labelled
+  `<prefix>board`: its first line `vid: tell <k> — go` (what you wait on may proceed), `vid: tell <k> — do` (do this; it needs no
+  commit) or `vid: tell <k> — note` (know this), then the words, then `by: RM`.
+- **The dev manager's replies,** on the same issue: `DM: taken "<the message's first line whole>"`, with `by: DM` on its second line,
+  for each message; and for a `do`, once it is done, `DM: done "vid: tell <k> — do"`, then one line of what was done, then `by: DM`.
+  What it cannot do it asks: a comment whose first line begins `Question: vid: tell <k> —` and says why; the message waits for the answer.
+- **An answer** of ViD's to any question, `RM: <the question's first line>` and the words, is taken the same way, with
+  `DM: taken "<the RM: line whole>"`.
 
 ## The engineers' watch *(ENGINEERS-WATCH)*
 

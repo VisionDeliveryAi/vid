@@ -22,7 +22,9 @@ and the commit's message ends with `Issue: #<the publish ticket>` (FP-P1 F-42; w
 When that last step fails the publish stands as made and one line says the commit does not name its ticket; nothing is owed. In GitHub manual with the team's own rules on record (`.vid/tw/post-rules`, BL2-3), the pull request, its ticket and its
 commit take the record's forms `pr`, `spec-ticket` and `commit` around these texts, and all three are checked against the team's title
 and section rules before anything is sent: a breach posts nothing, its line naming the rule, its source and the form to change, which
-you say to the owner. The call that makes a ticket left owed checks the ticket and its commit, and says so in one line when the pull
+you say to the owner. A team that asks for them gets, from the record, the pull request's first line naming its ticket (a `first-line`
+rule, added once the ticket is made, as the trailers are) and its decisions (`{vid-decisions}` in the form `pr`: each decision the folder's newest
+publish of another export did not hold, or `Decisions: none`); a record that asks for neither changes nothing (SP-F70). The call that makes a ticket left owed checks the ticket and its commit, and says so in one line when the pull
 request, posted earlier, no longer meets the rules. Their labels, the ticket's parent and its line in the parent's list are the record's; the call that makes the
 publish ticket, this one or a later one that makes a ticket left owed, appends each trailer rule's line to the pull request's body and
 puts the commit's trailer lines in place of `Issue: #`. Trailers are checked before posting: each filled line must be its rule's
@@ -65,7 +67,11 @@ nothing; optional in GitHub auto.
    so, and nothing is published.
 2. **The export.** `sh checks/github.sh spec-export`: the commit the team has (GM-4 F8), made only when something exported
    changed: in GitHub manual kept in the project (FB-3 B2), in GitHub auto pushed to the spec repository.
-3. **The publish.** `sh checks/github.sh spec-publish ["#<pr>"] --words "<the owner's words>"`, when they gave words and, with
+3. **The team's rules, before it** (SP-F70), in GitHub manual when ViD publishes: `sh checks/next.sh read`, then
+   `sh checks/next.sh triggers --short`. A `warning rules` line with `changed` is said to the owner before anything is posted, with the
+   files it names: the description may break the team's rules as they are now. Ask whether to take stock first (`/vid:vid-mode manual`,
+   then this command again) or publish as it is, and do what they say. No such line: say nothing, go on.
+4. **The publish.** `sh checks/github.sh spec-publish ["#<pr>"] --words "<the owner's words>"`, when they gave words and, with
    `spec-publish: hand`, the number (quoted: unquoted, the shell reads `#` as a comment). Refused there because the folder does not hold the export: show the owner the laid-out folder
    and `changes.tsv`; they, or you when they ask for it, take the files through the team's process, and this command is called
    again with that pull request's number, or with none once it is merged. Say what it printed:

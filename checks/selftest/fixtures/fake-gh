@@ -629,6 +629,9 @@ case "$CMD" in
             q=${path#repos/$REPO/contents/}; r=$(printf '%s' "$q" | sed -n 's/.*[?]ref=\([0-9a-f]*\)$/\1/p'); q=$(printf '%s' "$q" | sed 's/[?]ref=[0-9a-f]*$//; s/%20/ /g; s/%23/#/g; s/%3F/?/g; s/%25/%/g')
             git -C "$REMOTE" cat-file -e "$r:$q" 2>/dev/null || die "Not Found (HTTP 404)" 1; if [ "$jq" = .content ]; then git -C "$REMOTE" show "$r:$q" | base64 | fold -w 60; else git -C "$REMOTE" show "$r:$q"; echo; fi ;;
         esac ;;
+      "repos/$REPO/collaborators?per_page=100")   # RECORDS-REPO R1: who can open it, a GET alone: $FAKEGH's collaborators (a login a line), else the one account; $FAKEGH/collaborators-fail fails it in its words
+        [ -z "$FLD" ] && [ -z "$IN" ] && { [ -z "$XSET" ] || [ "$X" = GET ]; } || die 'the collaborators are read with GET alone' 64; [ "$jq" = '.[].login' ] || die "unknown --jq for the collaborators: $jq" 64
+        [ ! -f "$TOP/collaborators-fail" ] || die "$(cat "$TOP/collaborators-fail")" 1; if [ -f "$TOP/collaborators" ]; then page < "$TOP/collaborators"; else printf '%s\n' "$ME"; fi ;;
       "repos/$REPO/git/trees/"*)   # FB-3 B1: a tree's names and ids, a GET alone
         [ -z "$FLD" ] && [ -z "$IN" ] && { [ -z "$XSET" ] || [ "$X" = GET ]; } || die 'a tree is read with GET alone' 64
         t=${path#"repos/$REPO/git/trees/"}; case "$t" in

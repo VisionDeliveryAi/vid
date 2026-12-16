@@ -73,13 +73,13 @@ sdue() { N=$1; W=$SX/why$N; : > "$W"; plr
     printf '%s\n' "$t" | while read -r x y; do trows "$x"; done | sort -u | awk -v HD="$HAND" 'BEGIN { '"$HLOAD"' } { s = H[$0] } s ~ /^(accepted|accepted-by-ruling|known-limit|owed|paid)$/ { next }
       { print "row " $0 " " (s == "failing" ? "failing" : s == "held" ? "held" : "not decided") }' >> "$W"; done   # AC-4: the handed states read once, not a process start a row
   lopen "$1" | awk -v W="$W" 'BEGIN { while ((getline l < W) > 0) if (split(l, a, " ") > 2 && a[1] == "row") S[a[2]] = 1 } !($0 in S) { print "row " $0 " landed, not decided" }' >> "$W"   # FB-7 A1: an earlier stage's row too
-  [ ! -s "$W" ] || return 1
+  tooltasks "$1" | sed -n 's/^open /tooling task open: /p' >> "$W"; [ ! -s "$W" ] || return 1   # none named while a tooling fix it must hold is out
   sed -n 's/^candidate \([0-9][0-9]*\) .*/\1/p' "$HAND" 2>/dev/null | awk -v n="$N" '$1 > n { f = 1 } END { exit f }' || return 1   # a later stage's C3 covers N
   for e in $(sstages); do [ "$e" -lt "$N" ] || continue; [ -n "$(stp "$e")" ] || continue; set -- $(sclosed "$e"); [ -n "${2:-}" ] && { [ -z "$(snc "$e")" ] || [ "$2" = "$(snc "$e")" ]; } || { echo "stage $e not closed at its newest candidate" >> "$W"; return 1; }; done   # v0.26.10.26.5 (R5a): stages close in order
   c=$(snc "$N"); [ -n "$c" ] || return 0; K=$SD/$N/$c; [ -f "$K/named" ] || return 0   # a post that failed: asked again
   [ ! -f "$K/withdrawn" ] || return 0   # 0.26.10.29.2 (R2): a candidate a re-cut withdrew, its C3 out or not: a new one is due
   # FB-7 A1: a held build, its full run passed or not, is replaced as a passed one is, at a merge of its stages' rows it does not hold
-  if [ -f "$K/passed" ] || bheld "$N" "$K" > /dev/null; then X=$(sed -n "s/^commit$TAB//p" "$K/ask" | head -n 1); upto "$N"
+  if [ -f "$K/passed" ] || bheld "$N" "$K" > /dev/null; then ! toolnew "$N" "$K" || return 0; X=$(sed -n "s/^commit$TAB//p" "$K/ask" | head -n 1); upto "$N"
     while IFS=$TAB read -r p t H M; do [ "$M" != - ] && [ -n "$M" ] || continue; ! anc "$M" "$X" || continue; trows "$t" | grep -qxF -f "$SX/up$N" && return 0; done < "$D/merges"
     return 1; fi
   [ -f "$K/done" ] && againK "$K"; }
@@ -169,7 +169,7 @@ stage_green() { a=$(akey asked); c3=$(printf %.12s "$(akey commit)"); psteps
   : > "$K/passed"; : > "$K/done"; gh_ close "$n" > /dev/null 2>&1 || true; ev "stage-c3 stage=$STG ask=$k result=passed"; echo "stage-c3 $STG passed"; }
 # decide --stage <N>: C3 as a step close; S1, its form and its grades; the findings (R4)
 cmd_decide_stage() { N=$1; s=stage-$N; CN=$(snc "$N"); [ -n "$CN" ] || die "no candidate for stage $N"; K=$SD/$N/$CN; [ -f "$K/named" ] || return 0
-  [ ! -f "$K/withdrawn" ] || return 0   # 0.26.10.29.2 (R2): a candidate a re-cut withdrew: a later report for it is not read
+  [ ! -f "$K/withdrawn" ] || twd "$K" || return 0   # 0.26.10.29.2 (R2): a candidate a re-cut withdrew: a later report for it is not read
   if [ ! -f "$K/passed" ]; then s=stage-$N; KD=$SD/$N; k=$CN; STG=$N; HL=C3; LB="C3 #$(sed -n "s/^issue$TAB//p" "$K/ask") of stage $N"; RA="--stage $N"; CSM=''; decide_k; fi; c=$CN; K=$SD/$N/$CN
   if [ -f "$K/s1ask" ] && [ ! -f "$K/s1done" ] && [ ! -f "$K/s1withdrawn" ]; then i=$(sed -n "s/^issue$TAB//p" "$K/s1ask"); touch "$K/items" "$K/again"
     prog now "reading the grade of stage $N"   # FB-3 D2

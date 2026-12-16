@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: selftest case — PL stays in its lane, P8 (v0.26.10.12.2.1 R7, R9; v0.26.10.12.2.2:
 # planner.sh reads the plan-change events, so "writes no event" is an event.sh call or a >> into metrics-events).
-# skills/vid-plan/SKILL.md names no `github.sh` but `sh checks/github.sh access`, no `ticket.sh`, `gh`, `.vid/code` or test path,
+# skills/vid-plan/SKILL.md names no `github.sh` but `sh checks/github.sh access` and the early copy's `copy asked` and `copy push` (RECORDS-REPO R3), no `ticket.sh`, `gh`, `.vid/code` or test path,
 # and checks/planner.sh calls none of them and writes no event; copies with each planted are convicted. Also the
 # review pass's checker (skills/vid-plan/selftest/pass-check.sh) acquits each calibration fixture's expected output
 # (the rows ViD appended) and convicts silence, an extra finding and an empty output. The skill parts are skipped where
@@ -25,7 +25,7 @@ wr "$CHECKS/planner.sh" && fail 'planner.sh writes an event'
 SK="$CHECKS/../skills/vid-plan"
 [ -d "$SK" ] || { echo 'needs skills/vid-plan/'; exit 77; }
 grep -q 'sh checks/github\.sh access' "$SK/SKILL.md" || fail 'vid-plan does not run the access check'   # v0.26.10.12.3.1 (R6): its one GitHub read
-sed 's|sh checks/github\.sh access||g' "$SK/SKILL.md" > "$T/sk"; out "$T/sk" > "$T/o"; [ ! -s "$T/o" ] || { cat "$T/o" >&2; fail 'vid-plan names a GitHub call, a code read or a test path'; }
+sed 's|sh checks/github\.sh access||g; s|sh "${CLAUDE_PLUGIN_ROOT}/checks/github\.sh" copy asked||g; s|sh "${CLAUDE_PLUGIN_ROOT}/checks/github\.sh" copy push||g' "$SK/SKILL.md" > "$T/sk"; out "$T/sk" > "$T/o"; [ ! -s "$T/o" ] || { cat "$T/o" >&2; fail 'vid-plan names a GitHub call, a code read or a test path'; }
 for p in 'then gh issue create' 'sh checks/github.sh publish' 'sh checks/ticket.sh body' 'git -C .vid/code fetch' 'a test under tests/acceptance'; do
   { cat "$T/sk"; echo "$p"; } > "$T/s.md"; [ -n "$(out "$T/s.md")" ] || fail "a planted \"$p\" is not convicted"
 done

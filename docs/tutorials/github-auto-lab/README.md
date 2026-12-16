@@ -29,7 +29,7 @@ At the plan's setup you name the DevAgents: for this lab, one, `jobdigest-search
 ```
 vid: registry
 labels-prefix:
-devagent-form: 1
+devagent-form: 2
 devagent: jobdigest-search-a | token: jobdigest-search-a | engineer: your-account | stage | time-limit: 86400 | agent-time-limit: 10800 | agent-turn-limit: 500
 ```
 

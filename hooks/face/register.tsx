@@ -627,7 +627,7 @@ export const register: Register = on => {
     if (consoleHere(v, dk)) {
       const dc = e.props.bodyColumns ?? 44
       const Select = $.ui.resolve(e).Select as unknown
-      const kit = { Box, Text, Button, Input, Select, pic, cols: dc, px: Math.max(240, Math.min(848, (dc - 4) * 8)) }
+      const kit = { Box, Text, Button, Input, Select, Link, now: v.now, pic, cols: dc, px: Math.max(240, Math.min(848, (dc - 4) * 8)) }
       return dk.file ? drawConsole(kit, dk.file, dk, deskPresses($)) : drawProblem(kit, dk.problem)
     }
     const all = await read($, marks)
@@ -640,7 +640,7 @@ export const register: Register = on => {
     if (vidHere(v, vd) && mode !== 'sitting') {
       const Select = $.ui.resolve(e).Select as unknown
       const vc = e.props.bodyColumns ?? 44
-      const kit = { Box, Text, Button, Input, Select, pic, cols: vc, px: Math.max(240, Math.min(848, (vc - 4) * 8)) }
+      const kit = { Box, Text, Button, Input, Select, Link, now: v.now, pic, cols: vc, px: Math.max(240, Math.min(848, (vc - 4) * 8)) }
       return vd.file ? drawConsole(kit, vd.file, vd, deskPresses($, true)) : drawProblem(kit, vd.problem, 'ViD · ViD console')
     }
     const cols = e.props.bodyColumns ?? 44
@@ -819,12 +819,13 @@ export const register: Register = on => {
           ) : null}
           {v.listProblem ? <Text color="warning">{v.listProblem}</Text> : null}
           {v.list
-            ? drawOwners({ Box, Text, Button, Link, pic, cols, px }, v.list, lm, {
+            ? drawOwners({ Box, Text, Button, Link, pic, cols, px, now: v.now }, v.list, lm, {
                 open: k => mark($, x => ({ ...x, open: k, shut: k === '' })),
                 pick: (t, i, words) => pickIt($, v.list!, t, i, words),
                 off: t => sayIt($, v.list!, t, 'sent', ['Put it off']),
                 explain: t => sayIt($, v.list!, t, 'asked', ['Explain it']),
                 show: k => mark($, x => ({ ...x, shown: { ...x.shown, [k]: !x.shown[k] } })),
+                page: n => mark($, x => ({ ...x, page: n })),
                 go: n => goTo($, PANE, n),
               })
             : v.listProblem || !st.backlog

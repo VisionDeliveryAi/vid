@@ -46,7 +46,9 @@
 #                   duties; the rehearsal okay asks the kept: lines; a seam row is paid only when the passed D1 marks it real, else a
 #                   stand-in item, whose again asks D1 and CS afresh at the candidate; the owner's yes names the records kept
 #   (0.26.11.1.3, R3)    the staging okay lists the stage's open real checks (stage 0's skeleton line always, and each `finding: real` line
-#                   of its tickets), recorded `real <n> <line>` in its ask; a D1 refused twice for one is the owner's `notreal` item
+#                   of its tickets), recorded `real <n> <line>` in its ask; a D1 report with one not done, or twice with one missing, is the owner's `notreal` item
+#   (the DevAgent communication design §5) every reading that leaves an okay open is said on it, once; one the dev side's own tooling stopped makes one task: `<d1|rh|d2>-tooling <N>
+#                   <step> #<m>` or `held`, `dn-tooling <N> down …`; a staging or rehearsal okay closed, its candidate withdrawn, none named nor okayed till the task merges (tooltasks)
 #   held <N>        (FB-7 A1) `held <row>` when stage N's newest candidate is held (close-candidate.sh's bheld), else `free`; walk.sh asks it
 # Settings: close-chunk-minutes: (20), close-wait-minutes: (180). Records: .vid/decide/close/<step>/<k>/ (ask, again, items, read, chunks, failed,
 # acted, lined, fixes, result, numbers, done), k the ask's number, the newest read.
@@ -67,8 +69,8 @@ gh_() { sh "$HERE/github.sh" "$@"; }
 . "$HERE/close-production.sh"   # FB-2 C3: production, RH, CR, D2 and CP
 # why (R5): each stage with no candidate named and none due, what keeps it, counted by kind
 cmd_why() { for x in $(sstages); do c=$(snc "$x"); [ -z "$c" ] || [ ! -f "$SD/$x/$c/named" ] || continue; ! sdue "$x" || continue; [ -s "$SX/why$x" ] || continue
-    awk -v n="$x" '/ not merged$/ { a++ } / owed a ticket$/ { b++ } / failing$/ { c++ } / held$/ { d++ } / not decided$/ { e++ } / out$/ { f++ }
-      END { printf "%s: no candidate yet", n; if (a) printf " · steps not merged %d", a; if (b) printf " · steps owed a ticket %d", b; if (c) printf " · rows failing %d", c; if (d) printf " · rows held %d", d; if (e) printf " · rows not yet decided %d", e; if (f) printf " · closes out %d", f; print "" }' "$SX/why$x"; done; }
+    awk -v n="$x" '/ not merged$/ { a++ } / owed a ticket$/ { b++ } / failing$/ { c++ } / held$/ { d++ } / not decided$/ { e++ } / out$/ { f++ } /^tooling task open/ { g++ }
+      END { printf "%s: no candidate yet", n; if (a) printf " · steps not merged %d", a; if (b) printf " · steps owed a ticket %d", b; if (c) printf " · rows failing %d", c; if (d) printf " · rows held %d", d; if (e) printf " · rows not yet decided %d", e; if (f) printf " · closes out %d", f; if (g) printf " · tooling tasks open %d", g; print "" }' "$SX/why$x"; done; }
 # tclose <step> [<commit>] (GM-4 K3, GM M8: a step is decided on its ticket, so its tickets stay open until its close): in GitHub
 # manual, once the step is closed, each open published ticket of it closed on GitHub with one comment, `vid: closed — the step's
 # close passed at <commit12>`. Its record, <step>/tickets: `commit <c12>`, `commented <n>` once a ticket's comment posted, then
@@ -131,7 +133,8 @@ cmd_stage() { num "$1" stage; N=$1
 # `refused production: <why>`, exit 1
 okwhy() { c=$(snc "$1"); F=$SD/$1/$c
   if sed -n 's/^candidate \([0-9][0-9]*\) .*/\1/p' "$HAND" 2>/dev/null | awk -v n="$1" '$1 > n { f = 1 } END { exit !f }'; then echo "a later stage's candidate is named: its okay takes staging"
-  elif [ -z "$c" ] || [ ! -f "$F/named" ]; then echo "stage $1 has no candidate named"; elif [ -f "$F/withdrawn" ]; then echo "its candidate $c was withdrawn by a re-cut"
+  elif [ -z "$c" ] || [ ! -f "$F/named" ]; then echo "stage $1 has no candidate named"; elif [ -f "$F/withdrawn" ]; then echo "its candidate $c was withdrawn $(wdby "$F")"
+  elif toolheld "$1" "$F"; then echo "its candidate $c lacks a tooling fix: a new candidate follows once that fix is merged"
   elif _hr=$(bheld "$1" "$F"); then echo "row $_hr landed, not decided"   # FB-7 A1
   elif [ ! -f "$F/passed" ]; then echo "its candidate $c's full run, C3, has not passed"; elif [ -f "$F/d1/ask" ]; then echo "its candidate $c's staging okay, #$(sed -n "s/^issue$TAB//p" "$F/d1/ask"), is asked already"
   elif ! afirst "$1"; then echo "rows of stage $1 landed since its previous candidate: the okay waits for candidate $c's grade read and each of its findings ruled"
@@ -147,6 +150,7 @@ cmd_deploy() { case ${1:-} in
     set -- "$1" $(lastc); [ $# = 3 ] && [ "$2" != 0 ] || { echo 'refused production: no stage is closed: its candidate goes to production once closed and rehearsed'; exit 1; }
     W0=$1; N=$2; c=$3; F=$SD/$N/$c; [ "$c" = "$(snc "$N")" ] || { echo "refused production: stage $N has a newer candidate than the closed one, $c"; exit 1; }
     [ ! -f "$F/d2/ask" ] || { echo "refused production: stage $N's production okay, #$(sed -n "s/^issue$TAB//p" "$F/d2/ask"), is posted already"; exit 1; }
+    ! toolheld "$N" "$F" || { echo "refused production: stage $N's candidate $c lacks a tooling fix: a new candidate follows once that fix is merged"; exit 1; }
     [ -f "$F/rh/ask" ] && [ -s "$F/yes" ] || { echo "refused production: no production yes is asked: stage $N's rehearsal has not passed"; exit 1; }
     ! yesd || { echo "refused production: stage $N's production yes is given already: the next round posts the production okay"; exit 1; }
     k=$(cut -f1 "$F/yes"); sh "$HERE/queue.sh" sync > /dev/null 2>&1 || true; sh "$HERE/queue.sh" answer "$k" yes "$W0" > "$SX/py" 2>&1 || { echo "refused production: $(grep -v '^[[:space:]]*$' "$SX/py" | tail -n 1 | sed 's/^ViD queue: //')"; exit 1; }

@@ -107,9 +107,15 @@ export type ListCard = {
   notes: string[]
 }
 export type ListTeam = { name: string; kind: string; area: string; words: string; releases: { n: number; name: string; words: string; tracks: { name: string; cards: ListCard[] }[] }[] }
+// The DevAgent communication design §3.8: ViD's messages to the dev side, newest first, as checks/tell.sh json writes them; say its first
+// sentence, state in words, the times "" for none, over when it was finished (in GitHub manual, when it was sent: nothing is open there).
+// null where none was sent, and in a list written before them
+export type ListMessage = { k: number; n: number; kind: string; to: string; say: string; state: string; open: boolean; sent: string; taken: string; done: string; asked: string; over: string; url: string }
+export type ListMessages = { manual: boolean; all: ListMessage[] }
 export type List = {
   format: number
   written: string
+  messages: ListMessages | null
   title: string
   state: string
   sortedAt: string
@@ -125,7 +131,8 @@ export type List = {
 }
 // FB-5 A1: what the owner pressed on the list. A line is known by the sort's time and its ids: sent holds the answers given, asked
 // the lines put as a question, both kept in the store for every conversation; picks, refused, open, shut and shown are the
-// panel's alone (open "" the first line not sent; shut, all closed by the owner; shown, what is folded out).
+// panel's alone (open "" the first line not sent; shut, all closed by the owner; shown, what is folded out; page, the part of All
+// messages on show, from 0, none kept before it).
 export type Said = { at: string; how: string; words: string }
 export type ListMarks = {
   sent: Record<string, Said>
@@ -135,6 +142,7 @@ export type ListMarks = {
   open: string
   shut: boolean
   shown: Record<string, boolean>
+  page?: number
 }
 
 // What the panel read last: its files, or why it cannot show them; and the minute it read them in.
@@ -283,6 +291,9 @@ export type Desk = {
   // ViD's console: each record page's start in its Findings and summaries tab, the first part drawn, by the page's key; none kept (a
   // store saved before it): 0, the page's first part
   parts?: Record<string, number>
+  // ViD's console: All messages open in its Messages tab, and the part of it on show, from 0; none kept: shut, the first
+  msgAll?: boolean
+  msgPage?: number
 }
 
 // BL-B5: ViD's console in GitHub auto, the file checks/next-page.sh console writes (.vid/face/console.json): the DevAgent console's file,
@@ -297,6 +308,8 @@ export type VidParts = {
   replans: { at: string; what: string; why: string }[]
   stages: { n: number; name: string; candidate: number; md: string; path: string }[]
   completion: { md: string; outcome: string; path: string } | null
+  // ViD's messages to the dev side (the DevAgent communication design §3.8), as the owner's list holds them; null while none was sent
+  messages: ListMessages | null
   // the DevAgents registered with the project, in the registry's order: each one's view as ViD last read it from GitHub (the DevAgent
   // console's own file, format 1), null with why when there is none; BL2-1 D3.5: posted, when DevAgent last saved its notes on GitHub (the
   // view's notes.saved), and read, when ViD last read GitHub for the views, each empty when none

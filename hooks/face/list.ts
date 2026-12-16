@@ -1,7 +1,7 @@
 // FB-5 A1: the owner's list in the panel, its pure part: it reads .vid/face/list.json and words what is drawn and what a press
 // says. No engine call here: register.tsx reads and sends, listdraw.tsx draws.
 
-import type { List, ListAsk, ListCard, ListHold, ListMarks, ListStep, ListTodo, Said } from './types'
+import type { List, ListAsk, ListCard, ListHold, ListMarks, ListMessage, ListMessages, ListStep, ListTodo, Said } from './types'
 import type { Parsed } from './model'
 
 export const LIST_FORMAT = 1
@@ -39,6 +39,13 @@ const card = (c: Record<string, unknown>): ListCard => ({
   notes: strs(c.notes),
 })
 
+// The messages of ViD's, or null: no such key, or none sent; the list's and ViD's console's alike
+export const messages = (v: unknown): ListMessages | null => {
+  const o = obj(v)
+  const all = rows(o.all, x => ({ k: num(x.k), n: num(x.n), kind: str(x.kind), to: str(x.to), say: str(x.say), state: str(x.state), open: x.open === true, sent: str(x.sent), taken: str(x.taken), done: str(x.done), asked: str(x.asked), over: str(x.over), url: str(x.url) }))
+  return all.length ? { manual: o.manual === true, all } : null
+}
+
 export function parseList(text: string): Parsed<List> {
   let raw: unknown
   try {
@@ -56,6 +63,7 @@ export function parseList(text: string): Parsed<List> {
     value: {
       format: o.format,
       written: str(o.written),
+      messages: messages(o.messages),
       title: str(o.title),
       state: str(o.state),
       sortedAt: str(o.sortedAt),
@@ -180,6 +188,21 @@ export function holdRow(h: ListHold): { words: string; stuck: string } {
   const who = h.who || 'No name on it'
   return { words: h.pieces ? `${who}; ${h.done} of ${h.pieces} pieces done` : `${who}; no pieces yet`, stuck: '' }
 }
+
+// The Messages section (the DevAgent communication design §3.8): the open ones, oldest first, and those finished in the past day, newest
+// first. MSG_PAGE, All messages' part on show
+export const MSG_PAGE = 25
+const ms = (t: string): number => Date.parse(t) || 0
+export function messageParts(all: ListMessage[], now: number): { open: ListMessage[]; past: ListMessage[] } {
+  return { open: all.filter(x => x.open).sort((a, b) => a.k - b.k), past: all.filter(x => !x.open && now - ms(x.over) < 86400000).sort((a, b) => ms(b.over) - ms(a.over) || b.k - a.k) }
+}
+// how long since, as checks/tell.sh says it
+export function span(t: string, now: number): string {
+  const s = Math.max(0, Math.floor((now - ms(t)) / 1000))
+  return s < 5400 ? `${Math.floor(s / 60)} min` : s < 172800 ? `${Math.round(s / 3600)} hours` : `${Math.round(s / 86400)} days`
+}
+export const messageTimes = (x: ListMessage): string =>
+  [x.state, `sent ${dayTime(x.sent)}`, x.taken ? `taken ${dayTime(x.taken)}` : '', x.asked ? `asked ${dayTime(x.asked)}` : '', x.done ? `done ${dayTime(x.done)}` : ''].filter(Boolean).join(' · ')
 
 export const since = (t: string): string => (!t ? '' : /^since\b/i.test(t) ? t : `since ${t}`)
 // the web addresses in a line's numbers and links

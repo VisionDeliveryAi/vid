@@ -141,6 +141,22 @@ not shortcut, summarise, or re-ask: everything the skill's chain asks is
 the product interview, and everything it settles is settled. When its
 pause-3 hand-back arrives, continue here.
 
+**A private copy on GitHub, from the first approval (RECORDS-REPO R3).**
+Right after the first commit that approves the PRD, pause 1's or the
+adoption's below, never inside a pause: `sh
+"${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy asked`. At `unasked` alone, ask
+once, in the chat: "Keep a private copy of this project on GitHub from now
+on? It holds the project's files, and its code too once there is some. I
+would bring it up to date each time you approve the PRD, the test list or
+the plan. Say a name, for example <owner>/<project>-vid-state, or no.
+Without it, the project is on this machine alone." A name: `copy set
+<owner/name> --words "<their words>"`, which makes it, private, and
+pushes; say its lines. When it refuses (not signed in, a public
+repository, one that holds things of others), nothing is kept: say why and take another
+name or a no. A no: `copy no`, never asked again. Left open, ask at the
+next pause. After that, `copy push` follows each approval, as written
+where it is made; its one line is said, and a failure stops nothing.
+
 **Technical foundation** — design direction, architecture, stack — is
 init's channel and never the skill's (that verb asks product questions
 only). It is asked in step 1b, after the PRD is ratified.
@@ -162,7 +178,8 @@ findings, and ratification shas — adopt it instead of delegating:
   (their shas name the standalone repository's commits; they are carried,
   not resolved here — the receiving repo's first commit of the file
   re-anchors the law); a file already committed here (the standalone run
-  happened in place) needs no new commit;
+  happened in place) needs no new commit; then the question of the private copy,
+  above;
 - skip delegation entirely, and **never re-interview what the document
   settles**: its ledger, thesis, contract, and items are ratified.
   Product questions init hits later go to the owner freely as always and
@@ -538,7 +555,8 @@ The spec commit installs `checks/`, so the hook's exemption (it skips the standa
 rule while HEAD carries no `checks/`) applies to it exactly as it applied to
 the initial commit, and to no later commit; the presence-gated courts,
 prd.sh included, run on it. No red gate and no proved-red stamp here: no
-test is written yet.
+test is written yet. After it, `sh
+"${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy push` (§1).
 
 ## 7b. The stage cut (v0.26.10.5 R1, R2)
 
@@ -578,6 +596,9 @@ hand-back's genus proposals per lens, its proposed Fail-if amendments):
 - the design, when there is one, named, with no count.
 
 Say which count a number is whenever two could be meant.
+
+Before the next step, `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy
+push` (§1), so the copy holds the stages too.
 
 Then the next step, by what the owner wants to happen (0.26.10.29.6, S8),
 in these words:

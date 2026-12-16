@@ -7,6 +7,7 @@
 # call that listed them), each done. Every count is held to its line of fixtures/call-cost-budgets (cc_court): over its budget, a
 # constant that differs between the sizes, a growth past its slope, or an operation that failed fails the case, naming the
 # operation, the unit, the count and the budget. The counts of both sizes are printed. Env: CHECKS.
+# selftest-limit: 3600 s — 1187 s alone, stopped at the default limit in the suite (the runner's rule, ×3)
 # selftest-reads: the files checks/selftest/fixtures/call-cost-budgets — the budgets the counts are held to
 set -eu
 TOP=$(mktemp -d); trap 'rm -rf "$TOP"' EXIT

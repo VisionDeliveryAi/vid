@@ -3,7 +3,7 @@ import { FAMILIES, FAMILY, FLAG_WORDS, KINDS, PRESETS, SIZES, TESTS, andList, as
 import type { MdBlock } from './consolemodel'
 import type { Blk, Font, Pb, Run, Tok } from './consolesvg'
 import { barSeg, boxed, chain, chipx, col, donel, dot, down, dsec, empty, fade, filterChip, fixed, flow, flRow, font, framed, grid, h4, kv, label, line, mono, nchip, ovl, pbtn, pbtnFont, pill2, pre, preFont, row, rule, sans, sc, stepx, strip, svg, tab, tabFont, table, tagd, tagp, text, tile, wbar, wordsOf } from './consolesvg'
-import { WHOLE, fits } from './listdraw'
+import { WHOLE, drawMessages, fits } from './listdraw'
 
 // EW-6: the DevAgent console, ported from its approved design: every block the panel's own elements cannot draw as the design does
 // is a picture made from the design's markup and CSS (consolesvg.ts), with the desk look's tokens in both themes; what the engineer
@@ -16,7 +16,7 @@ import { WHOLE, fits } from './listdraw'
 const EDGE = '#9aa8a159'
 
 type Draw = any
-export type DeskKit = { Box: Draw; Text: Draw; Button: Draw; Input: Draw; Select: Draw; pic: (source: string, alt: string) => unknown; cols: number; px: number }
+export type DeskKit = { Box: Draw; Text: Draw; Button: Draw; Input: Draw; Select: Draw; Link: Draw; pic: (source: string, alt: string) => unknown; cols: number; px: number; now: number }
 export type DeskPresses = {
   // a move: the panel's own store, nothing sent
   set: (fn: (d: Desk) => Desk) => Promise<void>
@@ -244,6 +244,11 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
     // BL2-1 D3.6: a view is ViD's read of GitHub: the line above it says when DevAgent last posted it there, and when ViD read it
     if (!pick.file) return [chips, P(small(`No view of DevAgent ${pick.name} yet${pick.why ? `: ${pick.why}` : ''}.`, 'muted'), 'da-none')]
     return [chips, P(small(postedLine(pick, c.written), 'muted'), 'da-posted'), P(rule(W), 'da-rule'), ...devagentView(pick.file, true)]
+  }
+  // ViD's console, its Messages tab (the DevAgent communication design §3.8): the list's own drawing of the section
+  function messagesView(): unknown[] {
+    const at = { all: !!d.msgAll, page: d.msgPage ?? 0, most: lean > 2 ? 5 : 20 }
+    return drawMessages(kit, vid!.messages!, at, { all: moveFn(x => ({ ...x, msgAll: !x.msgAll, msgPage: 0 })), page: k => on.set(x => ({ ...x, msgPage: k, hint: '' })) }).body
   }
   // New for you, the tile on the accent tint that opens Today
   function newTile(): unknown {
@@ -775,6 +780,7 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
   else if (card) body = decisionPage(card)
   else if (tabNow === 'devagent') body = devagentView(c)
   else if (tabNow === 'devagents' && vid && vid.devagents.length) body = devagentsView()
+  else if (tabNow === 'messages' && vid && vid.messages) body = messagesView()
   else if (tabNow === 'today') body = todayView()
   else if (tabNow === 'decisions') body = decisionsView()
   else if (tabNow === 'records' && vid) body = recordsView()

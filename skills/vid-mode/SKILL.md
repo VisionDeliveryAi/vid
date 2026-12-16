@@ -31,7 +31,9 @@ to GitHub auto, or takes stock again in it (GM M2). From any other mode, `auto` 
      published tickets were written from before going on; their answer is `--applied`. It is a warning: ViD never takes that commit itself.
    - 3: each `ask <key>` line is a setup question. Ask each as /vid plan's setup asks it, record the answer with
      `sh checks/planner.sh setup <key> <answer> --words "<their words>"`, and run the switch again. The answer to
-     `state-repo` is also the owner's yes to make that repository, private.
+     `state-repo` is also the owner's yes to make that repository, private. When `planner.sh` refuses it and names `state-move`, the
+     records are in the spec repository (RECORDS-REPO R2): the vid-connect skill's "Moving the records" moves them, on the owner's yes to what it
+     says, and records the answer; then run the switch again.
    - 4: the refresh of `checks/` waits, as in vid-connect: ask once; on a yes run again with `--refresh-yes`, on a no run
      `sh "${CLAUDE_PLUGIN_ROOT}/checks/connect.sh" refresh-no "<their words>"` and end.
    - 1: say each refusal in plain words. When the page is written, show it to the owner
@@ -80,23 +82,28 @@ the team's files and never runs one of them.
    (`@branch-rules`). Read the copy whole. When a workflow runs a script of the repository, run the read again naming each such script
    (`rules-read <path>…`), and read those too.
 2. For each rule the files state or enforce, write one line of the record's grammar (tab-separated; its posts `issue`, `ticket`,
-   `spec-ticket`, `ask`, `pr`, `commit`, `branch`, `comment`): `rule <post> <title|section|trailer|label|parent|parent-list|name>
+   `spec-ticket`, `ask`, `pr`, `commit`, `branch`, `comment`): `rule <post> <title|section|trailer|first-line|label|parent|parent-list|name>
    <value> <source>`, the source a path read, `labels`, `branch-rules` or `owner`; a `trailer` rule has a sixth field, the team's
    line copied character for character from its source (or from the owner's words, given with the install), and its value is that
    line with one part of it made `{issue}`, every other character kept, or the line itself when it holds no number. The part is the
    team's placeholder for the number alone, however the team writes it; every character the team wrote around it stays outside the
    slot (the team's `Issue: #N` is recorded `Issue: #{issue}` with `Issue: #N` after it, and `Refs: #ISSUE_NUMBER` is recorded
    `Refs: #{issue}`). The install checks only that every other character is the team's, in place, so the slot is yours to mark;
+   a `first-line` rule (SP-F70, `pr` alone) is written the same way, for a team whose pull requests begin with a line naming their
+   ticket (the team's `ticket: #N` is recorded `ticket: #{issue}` with `ticket: #N` after it): the publish puts it first;
    `form <post> <file>` for the spec publish's ticket,
    the asks, the pull request and the commit (never `ticket`: its form is `issue-form:`), a file of ViD's repository, committed,
-   drafted from the team's own template with ViD's text in `{vid-body}` and its title in `{vid-title}`; `unfollowed <post> <the rule
+   drafted from the team's own template with ViD's text in `{vid-body}` and its title in `{vid-title}`, and, where the team asks for
+   a Decisions section in a pull request, `{vid-decisions}` under that heading, in the team's order, with the rule `pr` `section`
+   `Decisions` (SP-F70: the publish writes `Decisions: none`, or a line `- <choice> | why: <why>` for each decision new in the export); `unfollowed <post> <the rule
    in words> <source>` for a rule ViD does not follow (a comment's, a branch name ViD's names break). Begin the draft with a
    `source <path> <blob id>` line for each file printed `rules-src`, so the next read knows what was read; with no rule found, the draft
    holds those lines alone. Keep it under `.vid/plan/`.
 3. Ask the owner only what the files do not say (for example which issue the spec's tickets go under, when a rule names none), never
    what the copy states. Then show them the list in plain words, a line a rule: followed, met by a form, or not followed and why; and
    each `rules-left` file, which ViD did not read. Before their yes, show each trailer rule as
-   `sh "${CLAUDE_PLUGIN_ROOT}/checks/post-rules.sh" trailer <post> 1015 --record <the draft>` prints it, for `pr` and for `commit`:
+   `sh "${CLAUDE_PLUGIN_ROOT}/checks/post-rules.sh" trailer <post> 1015 --record <the draft>` prints it, for `pr` and for `commit`,
+   and a first-line rule as `first-line pr 1015 --record <the draft>` in place of `trailer <post> 1015 …` does:
    the team's line beside the line ViD will post for issue 1015, so a slot that took in a character of the team's shows there. A rule
    it refuses is drafted again as step 2 says.
 4. On their yes: `sh "${CLAUDE_PLUGIN_ROOT}/checks/planner.sh" setup post-rules <the draft> --words "<their words>"`. Say each refusal it

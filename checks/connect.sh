@@ -10,7 +10,10 @@
 #                   project not in ticket mode, or planned by the old ticket mode, or recorded in the retired GitHub team (FB-1 C1) but
 #                   in /vid mode's own call, refused, and in GitHub manual (GM M15) a project
 #                   whose .vid/tw/settings names no state-repo: refused, naming it, so the lock and the saved records never go to the
-#                   spec repository; with --run in GitHub manual refused, naming /vid next (GM-1 S1); the repositories (FB-2 A1): each
+#                   spec repository (RECORDS-REPO R1: nor, in GitHub auto, a project nothing of which was ever saved; one saved or approved before, with
+#                   none, goes on, and after access `connect records-place:` says who can open the spec repository its records are in;
+#                   R2: right after the mode, a move of the records that stopped goes on, `connect records-move:`, github.sh state-move
+#                   --start: its exit 4, one place whole, is said and the start goes on, any other ends it); with --run in GitHub manual refused, naming /vid next (GM-1 S1); the repositories (FB-2 A1): each
 #                   of repo:, spec-repo: (both layouts, GM-4 J5; not with layout: one in GitHub manual, FB-3 B2) and state-repo: the settings name, with no `<key> <name> ` line in
 #                   .vid/tw/log for the name they hold now, made private and empty or checked (github.sh code-setup, spec-setup
 #                   --make-only, GM-2 T10, and state-setup), one `connect <key>:` line each; access checks the spec repository is
@@ -131,9 +134,18 @@ case ${1:-} in
     if [ "$(ghmode)" = team ] && [ "${VID_CALLER:-}" != mode ]; then echo 'connect mode: this project is recorded in GitHub team, which is retired: /vid mode manual moves it to GitHub manual; no lock is held'; exit 1; fi
     if manual; then
       [ -z "$RUN" ] || { echo 'connect mode: this project is in GitHub manual: call /vid next; no lock is held'; exit 1; }
-      [ -n "$(skey state-repo)" ] || { echo "connect mode: GitHub manual keeps ViD's lock and records in its own state repository (GM M15), and .vid/tw/settings names no state-repo: — answer it (sh checks/planner.sh setup state-repo <owner/name> --words \"<their words>\"); nothing restored, taken or saved"; exit 1; }
     fi
     landing_recover   # FP-P2 OW-5: after the mode, before the restore: a landing stopped from outside rolled back first (lib.sh)
+    # RECORDS-REPO R2: a move of the records that stopped goes on first, asking nobody; one that cannot yet, with one place whole and open
+    # (exit 4), is said and the start goes on; between its two places (exit 1) nothing runs until it ends
+    if mvup > /dev/null; then rc=0; sh "$HERE/github.sh" state-move --start > "$W/o" 2>&1 || rc=$?; [ "$rc" = 0 ] || sed 's/^/    /' "$W/o" >&2; say records-move
+      case $rc in 0|4) ;; *) echo 'connect records-move: the move of the records did not end; no lock is held'; exit 1 ;; esac; fi
+    # GM M15; RECORDS-REPO R1: and, in every ticket mode, a new project: one saved or approved with none is from before
+    if [ -z "$(recrepo)" ]; then
+      ! manual || { echo "connect mode: GitHub manual keeps ViD's lock and records in its own state repository (GM M15), and .vid/tw/settings names no state-repo: — answer it (sh checks/planner.sh setup state-repo <owner/name> --words \"<their words>\"); nothing restored, taken or saved"; exit 1; }
+      # new only when nothing of it was ever saved: not from this folder, nor, read here, at the old place
+      [ -f .vid/state-at ] || grep -q '^ratified ' .vid/plan/ratified 2>/dev/null || { _ol=$(sh "$HERE/github.sh" records-old 2> "$W/o") || { sed 's/^/    /' "$W/o" >&2; echo 'connect mode: whether this project saved records before could not be read; nothing restored, taken or saved'; exit 1; }; [ "$_ol" = saved ]; } || { echo "connect mode: ViD keeps its lock and records in a private repository of their own, and .vid/tw/settings names no state-repo: — answer it (sh checks/planner.sh setup state-repo <owner/name> --words \"<their words>\"); nothing restored, taken or saved"; exit 1; }
+    fi
     # a project whose ignore files leave .vid/ unignored (made before eol.sh wrote the line) gets .vid/ in the repository's own
     # info/exclude, local and never committed, so ViD's local records stay out of a commit made by hand; .gitignore is not touched;
     # an exclude file holding the line already gets no second (a negation in .gitignore outranks it, and stays the team's)
@@ -141,7 +153,7 @@ case ${1:-} in
       grep -qx '\.vid/' "$_ex" 2> /dev/null || { mkdir -p "$(dirname "$_ex")" && { [ ! -s "$_ex" ] || [ -z "$(tail -c 1 "$_ex")" ] || echo >> "$_ex"; } && printf '.vid/\n' >> "$_ex"; } || :; fi
     # GM-2 T10, GM-4 F2; FB-2 A1: each repository the settings name and the log has no line for under the name they hold now (a renamed
     # one made too), made private and empty or checked: the code repository, the spec repository (both layouts, GM-4 J5; none with one repository in GitHub manual, FB-3 B2), the state repository
-    for k in repo spec-repo state-repo; do n=$(skey "$k"); [ -n "$n" ] || continue
+    for k in repo spec-repo state-repo; do if [ "$k" = state-repo ]; then n=$(recrepo); else n=$(skey "$k"); fi; [ -n "$n" ] || continue   # RECORDS-REPO R1: none, outside GitHub manual, when it is the spec repository
       [ "$k" != spec-repo ] || [ "$(skey layout)" != one ] || ! manual || continue   # FB-3 B2: kept in the project
       ! awk -v k="$k" -v n="$n" '$1 == k && $2 == n { f = 1 } END { exit !f }' .vid/tw/log 2>/dev/null || continue
       case $k in repo) a=code-setup ;; spec-repo) a='spec-setup --make-only' ;; *) a=state-setup ;; esac
@@ -171,6 +183,8 @@ case ${1:-} in
     prog now 'checking GitHub access'
     gh_ access > "$W/a" 2>&1; sed 's/^/connect /' "$W/a"
     if ! grep -qx 'access: ok' "$W/a"; then pstop "GitHub ready: the chat says what is missing"; trap 'rm -rf "$W"' EXIT; lfree_ "$W/o" || { echo "connect lock: could not be freed: $(tail -n 1 "$W/o")"; [ -z "$LFC" ] || rm -rf "$LFC"; exit 1; }; [ -z "$LFC" ] || rm -rf "$LFC"; echo 'connect: GitHub is not ready; the lock freed, the call ends'; exit 1; fi
+    # RECORDS-REPO R1: a project from before, its records still in the spec repository: who can read them, and how to move them
+    if [ -z "$(recrepo)" ] && ! mvup > /dev/null; then sh "$HERE/github.sh" records-place > "$W/o" 2>&1 && say records-place || :; fi
     if [ -z "$RUN" ]; then
       # GM-4 F2 (I4): the call's stage, once, unless a stage holds the gate on; one a call that died left open is ended first
       stend || stop_ 'connect stage: the stage an earlier call left open could not be ended (checks/event.sh); the call ends'

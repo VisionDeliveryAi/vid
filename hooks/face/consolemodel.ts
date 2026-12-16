@@ -1,4 +1,5 @@
 import type { ConsBoard, ConsCard, ConsEntry, ConsFields, ConsForm, ConsStage, ConsTicket, Console, Desk, VidPage, VidParts, Yes } from './types'
+import { messages } from './list'
 
 // EW-6: the DevAgent console's model. It reads the file checks/watch.sh writes (.vid-watch/console.json, format 1), every
 // field set so nothing undefined is drawn; it keeps the ranking the file gives (the cards come in rank order) and computes
@@ -123,12 +124,14 @@ export const blankDesk = (): Desk => ({
   ticks: [], bulk: '', hours: 0, hoursOpen: false, hoursWrong: false, note: {}, decision: {}, who: {}, edits: {}, addOpen: false, said: {}, hint: '', parts: {},
 })
 
+const messagesTab = (open: number): string => (open ? `Messages (${open} open)` : 'Messages')
 // The tabs the console draws, in the design's order: no DevAgent tab in GitHub manual, Project only with the project right.
 export function tabsOf(c: Console): [string, string][] {
   const out: [string, string][] = []
   // BL-B5: ViD's console: Decisions and Project, with no DevAgent and no Today (one DevAgent's own), and its records' tab
-  // the owner's order: Project, Decisions, Findings and summaries, then DevAgents, one tab holding every registered DevAgent
-  if (c.vid) return [...(c.projectRight ? [['project', 'Project'] as [string, string]] : []), ['decisions', 'Decisions'], ['records', 'Findings and summaries'], ...(c.vid.devagents.length ? [['devagents', 'DevAgents'] as [string, string]] : [])]
+  // the owner's order: Project, Decisions, Findings and summaries, then DevAgents, one tab holding every registered DevAgent; then ViD's
+  // messages to the dev side, only once one was sent, how many are open in the tab's name
+  if (c.vid) return [...(c.projectRight ? [['project', 'Project'] as [string, string]] : []), ['decisions', 'Decisions'], ['records', 'Findings and summaries'], ...(c.vid.devagents.length ? [['devagents', 'DevAgents'] as [string, string]] : []), ...(c.vid.messages ? [['messages', messagesTab(c.vid.messages.all.filter(x => x.open).length)] as [string, string]] : [])]
   if (c.mode !== 'manual') out.push(['devagent', c.name ? `DevAgent ${c.name}` : 'DevAgent'])
   out.push(['today', 'Today'], ['decisions', 'Decisions'])
   if (c.projectRight) out.push(['project', 'Project'])
@@ -294,6 +297,7 @@ function vidOf(x: any): VidParts | null {
     title: str(x.title), boardWhy: str(x.boardWhy), findings: pageOf_(x.findings),
     replans: arr(x.replans).map(r => ({ at: str(r?.at), what: str(r?.what), why: str(r?.why) })),
     stages: arr(x.stages).map(g => ({ n: num(g?.n), name: str(g?.name), candidate: num(g?.candidate), md: str(g?.md), path: str(g?.path) })),
+    messages: messages(x.messages),
     completion: co ? { md: str(co.md), outcome: str(co.outcome) || 'unknown', path: str(co.path) } : null,
     // each registered DevAgent's view from GitHub, read by the same reader as a DevAgent's file; one of kind vid, or unreadable, is none;
     // BL2-1 D3.5: when DevAgent last posted it and when ViD read it

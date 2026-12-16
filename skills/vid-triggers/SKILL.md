@@ -18,5 +18,8 @@ change: say it to the owner in one line; it stops nothing.
 leaves it held; anywhere else the vid-connect skill's start first and its end after, however the call ends (GM-4 S0). The vid-read skill's read
 comes first, so the lines judge what GitHub holds now.
 
+An `eco-provides <id> v<n>` line whose why is `no vid-contract block in ARCHITECTURE.md` is said with its command, `/vid:vid-contract <id> v<n>`, which the owner types in a new conversation opened in this folder: it
+writes the contract, has it reviewed and lands it.
+
 **In /vid run** (GM-4 K9), after a step that printed something new: its lines, said once each; a trigger among them is a line that
 may call for a re-plan, which the vid-replan skill's GitHub auto paragraph makes.

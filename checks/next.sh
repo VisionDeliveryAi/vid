@@ -256,10 +256,11 @@ steps_() { plan_block | awk -F'|' "$RNG$TRIM"' /^[ \t]*step[ \t]/ { id = tr($1);
     for (i = 2; i <= NF; i++) { x = tr($i); if (x ~ /^lane:/) ln = tr(substr(x, 6)); else if (x ~ /^rows:/) rw = substr(x, 6) }
     gsub(/[ \t,]+/, " ", rw); m = split(rw, t, " "); r = ""; for (j = 1; j <= m; j++) if (t[j] != "") r = r " " rng(t[j])
     print id "\t" (ln == "" ? "-" : ln) "\t" substr(r, 2) }' > "$T/steps"; }
-# pubs_: $T/pub, `<n><TAB><step><TAB><rows, space-separated>`, each ticket the log publishes and does not withdraw, its newest line
+# pubs_: $T/pub, `<n><TAB><step><TAB><rows, space-separated>`, each ticket the log publishes and does not withdraw, its newest line; a task ticket,
+# no step's (the DevAgent communication design §4.3), left out
 pubs_() { { cat "$LOG" 2> /dev/null || true; } | awk 'function kv(k,   i) { for (i = 3; i <= NF; i++) if (index($i, k "=") == 1) return substr($i, length(k) + 2); return "" }
     $1 == "withdrawn" { W[$2] = 1 } ($1 == "published" || $1 == "amended") && $2 ~ /^[0-9]+$/ { if (!($2 in S)) O[++n] = $2; S[$2] = kv("step"); r = kv("rows"); gsub(/,/, " ", r); R[$2] = (r == "-" ? "" : r) }
-    END { for (i = 1; i <= n; i++) if (!(O[i] in W)) print O[i] "\t" (S[O[i]] == "" ? "-" : S[O[i]]) "\t" R[O[i]] }' > "$T/pub"; }
+    END { for (i = 1; i <= n; i++) if (!(O[i] in W)) print O[i] "\t" (S[O[i]] == "" ? "-" : S[O[i]]) "\t" R[O[i]] }' | notask > "$T/pub"; }
 # ids_: $T/ids, every inventory id of the working tree and, when one is recorded, of the applied commit, and every row id
 # ((ROW|RULE|HOS|DIF|SEAM)-<n>, no transition) the log's rows= fields and the recorded writings (.vid/tw/out/issue-*.md) name
 # anywhere in their text, so a row no inventory holds any longer is still read in a body, and a requirement or an answer the
@@ -287,7 +288,7 @@ changes0_() {
   { cat .vid/next/team-answers 2> /dev/null || true; } > "$T/ta"; : > "$T/aids"; AC=$(applied)
   if [ -n "$AC" ] && invat "$AC" > "$T/cia" 2> /dev/null; then keys "$T/cia" | cut -f1 > "$T/aids"; echo "$AC" > "$T/aok"; else rm -f "$T/aok"; fi
   invat > "$T/ciw"; keys "$T/ciw" | cut -f1 > "$T/wids"
-  for n in $(awk -F'\t' '$1 == "ticket" { print $2 }' "$RD"); do
+  for n in $(awk -F'\t' '$1 == "ticket" { print $2 }' "$RD" | notask); do
     ( chg1 "$n" )
   done; }
 # chg1 <n>: ticket n's lines of changes_
@@ -452,7 +453,7 @@ triggers_() {
     awk -F'\t' -v OFS='\t' '$1 == "unread" { print "U", $2, $3, substr($0, length($1 $2 $3) + 4) } $1 == "issue" { print "ISS", $2, $3, $4 } $1 == "open" { print "OPR", $2, $10 }
       $1 == "sub" || $1 == "assigned" { print }' "$RD" >> "$T/f"
     [ -z "$MN" ] || pubwords "$RD" | awk '{ print "PBW\t" $0 }' >> "$T/f"   # FB-5 C2
-    awk -F'\t' '$1 == "ticket" { print $2 "\t" $3 "\t" $4 "\t" $5 }' "$RD" | while IFS="$TAB" read -r n s a c; do printf 'TK\t%s\t%s\t%s\t%s\t%s\n' "$n" "$s" "$a" "$c" "$(epoch "$c")"; done >> "$T/f"
+    awk -F'\t' '$1 == "ticket" { print $2 "\t" $3 "\t" $4 "\t" $5 }' "$RD" | notask | while IFS="$TAB" read -r n s a c; do printf 'TK\t%s\t%s\t%s\t%s\t%s\n' "$n" "$s" "$a" "$c" "$(epoch "$c")"; done >> "$T/f"
     changes_ | awk -F'\t' -v OFS='\t' '$1 == "unread" { print "U", $2, $3, $4; next } { print "CHG", $1, $2, $3, $4, $5 }' >> "$T/f"
     invat > "$T/dw"; DIW=1; cut -f1 "$T/pub" | while read -r n; do [ -f ".vid/tw/out/issue-$n.md" ] || continue; ( differ_ "$n" ) 2> /dev/null || true; done | sed 's/^differ/DIF/' >> "$T/f"; DIW=''
     # GM-2 T10: the amendments and withdrawals writer.sh due owes, listed as it gives them; a due that fails is an unread line
@@ -490,9 +491,7 @@ triggers_() {
   # BL2-3 §7: in GitHub manual, the team's rules for ViD's posts: not on record (no .vid/tw/post-rules), or changed since, as the read
   # found it (.vid/round/rules: the sources changed on main, the checks failed on ViD's own open publish), one warning line
   if [ -n "$MN" ]; then if [ ! -f .vid/tw/post-rules ]; then printf 'RUL\tnone\t-\n' >> "$T/f"
-    elif [ -s .vid/round/rules ]; then awk -F'\t' '$1 == "rules-differ" { for (i = 2; i <= NF; i++) o = o (o == "" ? "" : ", ") $i }
-      $1 == "rules-check-failed" { c = ""; for (i = 3; i <= NF; i++) c = c (c == "" ? "" : ", ") $i; o = o (o == "" ? "" : "; ") "checks failed on " $2 ": " c }
-      END { if (o != "") print "RUL\tchanged\t" o }' .vid/round/rules >> "$T/f"; fi; fi
+    else ruleschg | sed 's/^/RUL	changed	/' >> "$T/f"; fi; fi   # SP-F70: lib.sh's one reading
   # EC-3.7 (ECOSYSTEM): the hub read's standing lines (round.sh's .vid/round/eco), `ECO <tier> <what> <subject> <evidence>`; in GitHub
   # manual its hub-changed, hub-proposal and hub-baseline too, `HUB <what> <its fields…>`, context lines of every call while the read
   # holds them (judged at this call; outside the tiers and the re-plan), which GitHub auto's step prints itself

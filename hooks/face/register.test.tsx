@@ -1,7 +1,7 @@
 import { expect, mock, test as kit } from 'claude-code/testing'
 
 import { goTo } from './go'
-import { blankDesk, blankVidDesk } from './consolemodel'
+import { blankDesk, blankVidDesk, parseConsole } from './consolemodel'
 import { parseList } from './list'
 import { CONSOLE_DATA, DESIGN_DECISION, DESIGN_FORM, consoleAtSize, DRAFT, DRAFT_STANDING, ENDED, INTERVIEW, INTERVIEW_F1, INTERVIEW_STANDING, PAUSE1_47, PAUSE1_STANDING, PAUSE2, PAUSE2_STANDING, DESIGN_STANDING, WORKING_STANDING, LIST_DATA } from './samples'
 
@@ -3699,4 +3699,222 @@ test('BL-B5 the DevAgent console draws byte for byte as main: GitHub manual, a d
   await ui2.unmount()
   await drawnAs($, 'finding', got)
   expect(JSON.stringify(got)).toBe(JSON.stringify(AS_MAIN_MANUAL))
+})
+
+// --- ViD's messages to the dev side (the DevAgent communication design §3.8) -----------------------------------------------
+
+// n messages newest first, as checks/tell.sh json writes them: every third open, the others finished, k minutes apart from now back
+const MESSAGES = (n: number, manual = false) => ({
+  manual,
+  all: Array.from({ length: n }, (_, i) => {
+    const k = n - i, open = !manual && k % 3 === 0
+    return { k, n: 40 + k, kind: 'do', to: manual ? 'the team' : 'Ada', say: `Message ${k} asks for its report.`, state: manual ? 'sent' : open ? 'not read yet' : 'done', open, sent: utc(i * 10 + 5), taken: open || manual ? '' : utc(i * 10 + 3), done: open || manual ? '' : utc(i * 10 + 2), asked: '', over: open ? '' : utc(i * 10 + (manual ? 5 : 2)), url: `https://github.com/owner/code/issues/${40 + k}#issuecomment-${k}` }
+  }),
+})
+const said = (all: string[]) => all.filter(t => /^\S.*: Message \d+ asks/.test(t)).map(t => Number(/Message (\d+)/.exec(t)![1]))
+
+test('§3.8 the messages stand between Changed and The rest: open ones oldest first, the finished of the past day crossed out, each with its link', async ($, on) => {
+  await start($, on, listed(l => { l.messages = MESSAGES(7) }))
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  const { all, at, has } = await drawn(ui)
+  expect(all.lastIndexOf('Changed')).toBeLessThan(all.lastIndexOf('Messages'))
+  expect(all.lastIndexOf('Messages')).toBeLessThan(all.lastIndexOf('The rest'))
+  expect(all).toContain('2 open')
+  expect(said(all)).toEqual([3, 6, 7, 5, 4, 2, 1])
+  expect(has('45 min · not read yet ·')).toBe(true)
+  expect(has('done 2 min ago ·')).toBe(true)
+  const struck = (await ui.findAll({ type: 'Text' })).filter((t: any) => t.props.strikethrough === true).map((t: any) => t.text)
+  expect(said(struck)).toEqual([7, 5, 4, 2, 1])
+  const hrefs = (await ui.findAll({ type: 'Link' })).map((l: any) => l.props.href)
+  for (let k = 1; k <= 7; k++) expect(hrefs).toContain(`https://github.com/owner/code/issues/${40 + k}#issuecomment-${k}`)
+  expect(at('▸ All messages (7)')).toBeGreaterThan(at('Ada: Message 1 asks for its report.'))
+  // no item of the owner's
+  expect(all).toContain('3, only you can do, in order')
+  await ui.unmount()
+})
+
+test('§3.8 All messages opens in the panel, newest first, 25 a page, each with its state and times', async ($, on) => {
+  await start($, on, listed(l => { l.messages = MESSAGES(60); l.messages.all.forEach((x: any) => { if (!x.open) x.over = '2026-01-02T10:00:00Z'; x.open = false }) }))
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  expect(said((await drawn(ui)).all)).toEqual([])
+  const range = (a: number, b: number) => Array.from({ length: a - b + 1 }, (_, i) => a - i)
+  await ui.press({ key: 'messages' })
+  let d = await drawn(ui)
+  expect(said(d.all)).toEqual(range(60, 36))
+  expect(d.has('1 to 25 of 60, newest first')).toBe(true)
+  expect(d.all.some(t => /^done · sent \d+ \w+, \d\d:\d\d UTC · taken .* UTC · done .* UTC ·$/.test(t))).toBe(true)
+  expect(await ui.find({ type: 'Button', key: 'messages-newer' })).toBeUndefined()
+  await ui.press({ key: 'messages-older' })
+  expect(said((await drawn(ui)).all)).toEqual(range(35, 11))
+  await ui.press({ key: 'messages-older' })
+  d = await drawn(ui)
+  expect(said(d.all)).toEqual(range(10, 1))
+  expect(await ui.find({ type: 'Button', key: 'messages-older' })).toBeUndefined()
+  await ui.press({ key: 'messages-newer' })
+  expect(said((await drawn(ui)).all)).toEqual(range(35, 11))
+  await ui.press({ key: 'messages' })
+  expect(said((await drawn(ui)).all)).toEqual([])
+  await ui.unmount()
+})
+
+test('§3.8 GitHub manual: what was sent in the past day, nothing open, nothing crossed out', async ($, on) => {
+  await start($, on, listed(l => { l.messages = MESSAGES(3, true) }))
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  const { all, has } = await drawn(ui)
+  expect(said(all)).toEqual([3, 2, 1])
+  expect([has('not read yet'), all.some(t => /^\d+ open$|^none open$/.test(t))]).toEqual([false, false])
+  expect((await ui.findAll({ type: 'Text' })).some((t: any) => t.props.strikethrough === true)).toBe(false)
+  expect(has('All messages (3)')).toBe(true)
+  await ui.unmount()
+})
+
+test('§3.8 a list with no messages is drawn as it was: no section, the same tree', async ($, on) => {
+  const log = await start($, on, listed())
+  const draw = async () => JSON.stringify(await ($ as any).ui.render(PANE('desktop', 120) as any))
+  const before = await draw()
+  expect(before.includes('Messages')).toBe(false)
+  for (const none of [undefined, null, { manual: false, all: [] }]) {
+    log.files[`${ROOT}/.vid/face/list.json`] = LIST(l => { l.messages = none })
+    await reread($)
+    expect(await draw()).toBe(before)
+  }
+  expect(parseList(LIST()).value?.messages).toBeNull()
+})
+
+test('§3.8 several hundred messages stay within what the app draws, All messages open or shut, beside a plan of any size', async ($, on) => {
+  const log = await start($, on, listed(l => { l.messages = MESSAGES(3) }))
+  const most: Record<number, number> = {}
+  for (const per of [0, 40, 130]) {
+    for (const n of [40, 400, 900]) {
+      log.files[`${ROOT}/.vid/face/list.json`] = LIST(l => {
+        if (per) ofPlan(l, 3, per)
+        l.messages = MESSAGES(n)
+        l.messages.all.forEach((x: any) => { x.say = `${x.say.slice(0, -1)} ${'in many plain words '.repeat(8)}`.slice(0, 160) })
+      })
+      await reread($)
+      for (const cols of [120, 56]) {
+        const x = await ($ as any).ui.render(PANE('desktop', cols) as any)
+        const m = measure(x)
+        console.log(`§3.8: ${n} messages, ${3 * per} steps, ${cols} columns: ${m.pieces} pieces, ${m.chars} characters, ${m.text} of text`)
+        expect([n, per, cols, inBounds(x)]).toEqual([n, per, cols, true])
+        expect(JSON.stringify(x).includes('too long for the app')).toBe(false)
+        most[per * 1000 + cols] = Math.max(most[per * 1000 + cols] ?? 0, n > 40 && !per ? m.pieces : 0)
+        if (!per && n > 40) expect(m.pieces).toBe(most[per * 1000 + cols])
+      }
+      const ui = await $.ui.mount(PANE('desktop', 120))
+      const { has } = await drawn(ui)
+      expect(has(`All messages (${n})`)).toBe(true)
+      if (n === 40 && per === 0) await ui.press({ key: 'messages' })
+      await ui.unmount()
+    }
+  }
+})
+
+// the same section in ViD's console, a tab of its own (GitHub auto, where the panel is the console once its file is there)
+const tabsHere = async (ui: any) => (await keysOf(ui, 'Button')).filter(k => k.startsWith('tab-'))
+
+test('§3.8 ViD’s console: a Messages tab, the open ones in its name, drawn as the list draws the section', async ($, on) => {
+  const log = await start($, on, vidWorld(f => { f.messages = MESSAGES(7); f.devagents = VDEVS }))
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  expect(await tabsHere(ui)).toEqual(['tab-project', 'tab-decisions', 'tab-records', 'tab-devagents', 'tab-messages'])
+  expect((await seen($)).all.includes('Messages (2 open)')).toBe(true)
+  expect(said((await drawn(ui)).all)).toEqual([])
+  await ui.press({ key: 'tab-messages' })
+  const { all, at, has } = await drawn(ui)
+  expect(said(all)).toEqual([3, 6, 7, 5, 4, 2, 1])
+  expect([has('45 min · not read yet ·'), has('done 2 min ago ·')]).toEqual([true, true])
+  const struck = (await ui.findAll({ type: 'Text' })).filter((t: any) => t.props.strikethrough === true).map((t: any) => t.text)
+  expect(said(struck)).toEqual([7, 5, 4, 2, 1])
+  const hrefs = (await ui.findAll({ type: 'Link' })).map((l: any) => l.props.href)
+  for (let k = 1; k <= 7; k++) expect(hrefs).toContain(`https://github.com/owner/code/issues/${40 + k}#issuecomment-${k}`)
+  expect(at('▸ All messages (7)')).toBeGreaterThan(at('Ada: Message 1 asks for its report.'))
+  await ui.unmount()
+  // a message taken since: the file written again is drawn again, in the tab on show
+  log.files[`${ROOT}/.vid/face/console.json`] = VID_FILE(f => { f.messages = MESSAGES(7); f.messages.all.forEach((x: any) => { if (x.open) Object.assign(x, { open: false, state: 'done', over: utc(1) }) }) })
+  await reread($)
+  const s = await seen($)
+  expect([s.all.includes('Messages'), s.all.includes('Messages (2 open)')]).toEqual([true, false])
+  expect([log.submits, log.fills, log.writes]).toEqual([[], [], []])
+})
+
+test('§3.8 ViD’s console: All messages opens in the tab, newest first, 25 a page', async ($, on) => {
+  await start($, on, vidWorld(f => { f.messages = MESSAGES(60); f.messages.all.forEach((x: any) => { if (!x.open) x.over = '2026-01-02T10:00:00Z'; x.open = false }) }))
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  const range = (a: number, b: number) => Array.from({ length: a - b + 1 }, (_, i) => a - i)
+  await ui.press({ key: 'tab-messages' })
+  expect((await drawn(ui)).has('None open, and none finished in the past day.')).toBe(true)
+  await ui.press({ key: 'messages' })
+  const d = await drawn(ui)
+  expect([said(d.all), d.has('1 to 25 of 60, newest first')]).toEqual([range(60, 36), true])
+  await ui.press({ key: 'messages-older' })
+  await ui.press({ key: 'messages-older' })
+  expect(said((await drawn(ui)).all)).toEqual(range(10, 1))
+  await ui.press({ key: 'messages-newer' })
+  expect(said((await drawn(ui)).all)).toEqual(range(35, 11))
+  await ui.press({ key: 'messages' })
+  expect(said((await drawn(ui)).all)).toEqual([])
+  await ui.unmount()
+})
+
+test('§3.8 a console with no messages is drawn as it was, and a DevAgent’s own console never shows them', async ($, on) => {
+  const log = await start($, on, vidWorld(f => { f.devagents = VDEVS }))
+  const draw = async () => JSON.stringify(await ($ as any).ui.render(PANE('desktop', 120) as any))
+  const before = await draw()
+  expect(before.includes('Messages')).toBe(false)
+  for (const none of [null, { manual: false, all: [] }]) {
+    log.files[`${ROOT}/.vid/face/console.json`] = VID_FILE(f => { f.devagents = VDEVS; f.messages = none })
+    await reread($)
+    expect(await draw()).toBe(before)
+  }
+  expect(parseConsole(VID_FILE()).value?.vid?.messages).toBeNull()
+  expect(parseConsole(AS_DEVAGENT(f => { f.messages = MESSAGES(3) })).value?.vid).toBeNull()
+})
+
+test('§3.8 a DevAgent’s own console with messages in its file has no such tab', async ($, on) => {
+  await start($, on, watching((c: any) => { c.messages = MESSAGES(3) }))
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  expect(await tabsHere(ui)).toEqual(['tab-devagent', 'tab-today', 'tab-decisions', 'tab-project'])
+  await ui.unmount()
+})
+
+test('§3.8 ViD’s console at real-data size with several hundred messages: every tab stays within what the app draws', async ($, on) => {
+  const log = await start($, on, vidWorld())
+  const sized = (n: number) => edited(VID_AT_SIZE(), (f: any) => {
+    f.devagents = [{ ...VDEVS[1], file: consoleAtSize() }, ...Array.from({ length: 9 }, (_, i) => ({ ...VDEVS[0], name: `n${i}` }))]
+    f.messages = MESSAGES(n)
+    f.messages.all.forEach((x: any) => { x.say = `${x.say.slice(0, -1)} ${'in many plain words '.repeat(8)}`.slice(0, 160) })
+  })
+  const most: Record<number, number> = {}
+  for (const n of [40, 400, 900]) {
+    log.files[`${ROOT}/.vid/face/console.json`] = sized(n)
+    await reread($)
+    for (const name of ['project', 'decisions', 'records', 'devagents', 'messages']) {
+      await vpress($, `tab-${name}`)
+      // All messages open from here on
+      if (name === 'messages' && n === 40) await vpress($, 'messages')
+      for (const cols of [120, 56]) {
+        const x = await ($ as any).ui.render(PANE('desktop', cols) as any)
+        const m = measure(x)
+        console.log(`§3.8 console: ${n} messages, ${name}, ${cols} columns: ${m.pieces} pieces, ${m.chars} characters, ${m.text} of text`)
+        expect([n, name, cols, inBounds(x)]).toEqual([n, name, cols, true])
+        expect(JSON.stringify(x).includes('too long for the app')).toBe(false)
+        if (name === 'messages') {
+          expect(JSON.stringify(x).includes(`▾ All messages (${n})`)).toBe(true)
+          if (n === 400) most[cols] = m.pieces
+          if (n === 900) expect(m.pieces).toBe(most[cols])
+        }
+      }
+    }
+  }
+})
+
+test('§3.8 after a switch from GitHub manual, what was posted there is sent: not open, not crossed out, beside GitHub auto’s own', async ($, on) => {
+  const mixed = () => ({ manual: false, all: [...MESSAGES(3).all, ...MESSAGES(1, true).all.map((x: any) => ({ ...x, k: 0, say: 'Message 0 asks for its report.' }))] })
+  await start($, on, vidWorld(f => { f.messages = mixed() }))
+  const ui = await $.ui.mount(PANE('desktop', 120))
+  await ui.press({ key: 'tab-messages' })
+  const struck = (await ui.findAll({ type: 'Text' })).filter((t: any) => t.props.strikethrough === true).map((t: any) => t.text)
+  expect([said((await drawn(ui)).all).includes(0), said(struck).sort()]).toEqual([true, [1, 2]])
+  expect((await seen($)).all.includes('Messages (1 open)')).toBe(true)
+  await ui.unmount()
 })

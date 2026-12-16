@@ -262,7 +262,8 @@
 #   longer holds (retired, the apply having moved the applied commit) may leave a started step and the protected: line.
 #   GM-2 T7: `change` in GitHub manual skips rules A and B for rows added
 #   to a started step, and a row of a started step it leaves in no step is taken when .vid/tw/to-place holds it with the owner's
-#   words (its fourth field), in place of the evidence check; any other such row is refused.
+#   words (its fourth field), in place of the evidence check; any other such row is refused. SP-F72: but a `later` one (planner.sh rows at
+#   the applied commit: its requirements later-phase), which leaves freely as in GitHub auto; the owner's words for it are replan.sh's rule 2.
 # v0.26.10.12.2.2 (R1) — ticket mode's plan block, only widened: under `mode: tickets` the
 #   inventory's ids are every id of every ```vid-inventory line (the first field, or the second on a rule, difference,
 #   exception, suppression, hostility or seam line), a rows: or protected: token may be any of them or a range of one
@@ -714,8 +715,9 @@ tlimit() {
   _l=$(sed -n 's/^open-tickets:[[:space:]]*\([0-9][0-9]*\)[[:space:]]*$/\1/p' "$H/.vid/tw/settings" 2>/dev/null | head -n 1); [ -n "$_l" ] || return 0
   _n=$( { cat "$H/.vid/tw/log" 2>/dev/null || true; } | awk -v sf="$TMPD/started" "$AWKAT"' BEGIN { while ((getline l < sf) > 0) U[l] = 1 }
     $1 == "sync" { split("", O); n = split(kv("open"), a, ","); for (i = 1; i <= n; i++) if (a[i] ~ /^[0-9]+$/) O[a[i]] = 1 }
+    $1 == "published" && $3 == "kind=task" { K[$2] = 1; next }   # a task holds no lane of the limit (the DevAgent communication design §4.3)
     $1 == "published" { O[$2] = 1; P[kv("step")] = 1 } $1 == "withdrawn" { delete O[$2] }
-    END { for (t in O) { c++; o = o " #" t } for (s in U) if (!(s in P)) { c++; o = o " " s } print c + 0 ":" o }')
+    END { for (t in O) if (!(t in K)) { c++; o = o " #" t } for (s in U) if (!(s in P)) { c++; o = o " " s } print c + 0 ":" o }')
   [ "${_n%%:*}" -lt "$_l" ] && return 0
   echo "ViD plan: refused — the open-ticket limit: ${_n%%:*} tickets open or owed (${_n#*: }) of open-tickets: $_l; $1 waits until one closes (sh checks/github.sh tw-sync)." >&2; refused_ev open-tickets "$1"; return 1
 }
@@ -939,13 +941,7 @@ tplanner() {
   if [ "$_rc" != 1 ]; then echo "ViD plan: note — planner.sh check could not read the plan ($(tail -n 1 "$TMPD/pk.err")); the change is not held to the plan rules." >&2; return 0; fi
   _pb=$H/.vid/plans/$PREV.plan; [ "$PREV" != none ] && [ -f "$_pb" ] || { _pb=$TMPD/none.plan; : > "$_pb"; }   # no recorded plan: an empty block's flags
   ( cd "$H" && sh "$_pl" check --block "$_pb" --ceiling "$_cl" ) > "$TMPD/pk0" 2> /dev/null || :
-  # a flag is its whole line, counted: added when the candidate has a line more often than the recorded plan. Two forms read
-  # looser, so a change that only moves a row or shrinks a step is not refused for it: a size flag is its step's whatever its
-  # count, added only when the step holds more rows than it did; a needs flag's `in step <S>` names no step
-  awk 'function key(l,  i) { if (l ~ /^size /) { i = index(l, " — "); return i ? substr(l, 1, i - 1) : l } if (l ~ /^needs /) gsub(/in step [^ ,]+/, "in step -", l); return l }
-    function rows(l,  x) { if (l !~ /^size /) return -1; x = substr(l, index(l, " — ") + 1); sub(/^[^0-9]*/, "", x); return x + 0 }
-    FILENAME == ARGV[1] { k = key($0); B[k]++; if (rows($0) > N[k] + 0) N[k] = rows($0); next }
-    { k = key($0); C[k]++; if (C[k] > B[k] + 0 || ((k in N) && rows($0) > N[k] + 0)) print }' "$TMPD/pk0" "$TMPD/pk" > "$TMPD/pkn"
+  ( . "$LIBF" && flagsadded "$TMPD/pk0" "$TMPD/pk" ) > "$TMPD/pkn"   # SC-10b: lib.sh's one comparison
   [ -s "$TMPD/pkn" ] || return 0
   echo "ViD plan: refused — planner.sh check: this change adds $(grep -c . "$TMPD/pkn") flag(s) the recorded plan ($PREV) did not have: $(awk '{ printf "%s%s", (NR > 1 ? " · " : ""), $0 }' "$TMPD/pkn"). Change the plan to clear them; the plan keeps its recorded hash." >&2
   sed 's/^/    /' "$TMPD/pkn" >&2; return 1
@@ -965,7 +961,10 @@ change_body() {
   fi
   if [ -s "$TMPD/orph" ] && pman "$H"; then
     BADO=$(awk -F'\t' 'FILENAME == ARGV[1] { if ($4 ~ /[^ \t]/) P[$1] = 1; next } !($1 in P) { printf "%s%s", (n++ ? " " : ""), $1 }' "$H/.vid/tw/to-place" "$TMPD/orph" 2>/dev/null || cut -f1 "$TMPD/orph" | paste -sd ' ' -)
-    if [ -n "$BADO" ]; then echo "ViD plan: refused — this change leaves rows of started steps in no step: $BADO. In GitHub manual each such row stands on .vid/tw/to-place with the owner's words." >&2; exit 1; fi
+    if [ -n "$BADO" ]; then   # SP-F72
+      ( cd "$H" && sh "${LIBF%/lib.sh}/planner.sh" rows ) > "$TMPD/lrow" 2> "$TMPD/lrow.err" || { echo "ViD plan: refused — the plan's rows cannot be read (checks/planner.sh rows): $(head -n 1 "$TMPD/lrow.err")" >&2; exit 1; }
+      BADO=$(awk -F'\t' -v B="$BADO" '$6 == "later" { L[$1] = 1 } END { n = split(B, b, " "); for (i = 1; i <= n; i++) if (!(b[i] in L)) printf "%s%s", (k++ ? " " : ""), b[i] }' "$TMPD/lrow"); fi
+    if [ -n "$BADO" ]; then echo "ViD plan: refused — this change leaves rows of started steps in no step: $BADO. In GitHub manual each such row stands on .vid/tw/to-place with the owner's words, or its requirements are in a later phase." >&2; exit 1; fi
   elif [ -s "$TMPD/orph" ]; then
     cp "$TMPD/orph" "$TMPD/map.o"
     awk -F'\t' '{ print $1 "\t-\t" }' "$TMPD/orph" > "$TMPD/map"
@@ -1057,7 +1056,7 @@ warnings_() { (
   # the published tickets: each the log publishes and does not withdraw, its newest line's step (next.sh's pubs_)
   { cat "$LOGF" 2> /dev/null || true; } | awk 'function kv(k,   i) { for (i = 3; i <= NF; i++) if (index($i, k "=") == 1) return substr($i, length(k) + 2); return "" }
     $1 == "withdrawn" { W[$2] = 1 } ($1 == "published" || $1 == "amended") && $2 ~ /^[0-9]+$/ { if (!($2 in S)) O[++n] = $2; S[$2] = kv("step") }
-    END { for (i = 1; i <= n; i++) if (!(O[i] in W)) print O[i] "\t" (S[O[i]] == "" ? "-" : S[O[i]]) }' > "$WD/pub"
+    END { for (i = 1; i <= n; i++) if (!(O[i] in W)) print O[i] "\t" (S[O[i]] == "" ? "-" : S[O[i]]) }' | notask > "$WD/pub"
   {
     awk -F'\t' -v OFS='\t' '!/^#/ { print "R", $1, $2, $5, $6 }' "$WD/rows"
     { awk -F'\t' '{ print $1 "\t" $2 }' .vid/decide/state 2> /dev/null || true; sed -n 's/^row \([^ ]*\) \([^ |]*\).*/\1	\2/p' .vid/tw/handed 2> /dev/null || true; } | sed 's/^/S	/'
@@ -1068,7 +1067,7 @@ warnings_() { (
         END { if (k ~ /^(step|skeleton)[ \t]*$/ && v ~ /^[0-9]+$/) print "HS\t" n "\t" v }' "$F"; done; fi
     printf 'LIM\t%s\nNOW\t%s\n' "$(sed -n 's/^open-tickets:[[:space:]]*\([0-9][0-9]*\)[[:space:]]*$/\1/p' .vid/tw/settings 2> /dev/null | head -n 1)" "$(date -u +%s)"
     if [ -f "$RDF" ]; then awk -F'\t' -v OFS='\t' '$1 == "unread" { print "U", $2, $3 } $1 == "issue" { print "ISS", $2, $3, $4 } $1 == "sub" { print "SUB", $2 }' "$RDF"
-      awk -F'\t' '$1 == "ticket" { print $2 "\t" $3 "\t" $4 "\t" $5 }' "$RDF" | while IFS="$TB" read -r n s a c; do printf 'TK\t%s\t%s\t%s\t%s\n' "$n" "$s" "$a" "$(epoch "$c")"; done; fi
+      awk -F'\t' '$1 == "ticket" { print $2 "\t" $3 "\t" $4 "\t" $5 }' "$RDF" | notask | while IFS="$TB" read -r n s a c; do printf 'TK\t%s\t%s\t%s\t%s\n' "$n" "$s" "$a" "$(epoch "$c")"; done; fi
     for _ws; do printf 'WANT\t%s\n' "$_ws"; done
     # EC-4.3 (ECOSYSTEM): in GitHub manual, each step's unmet outside: lines (ecosystem.sh status), asked only when STAGES.md holds one
     if manual && grep -qE '^[[:space:]]*outside:' STAGES.md 2> /dev/null; then for _ws; do sh "$HERE/ecosystem.sh" status "$_ws" > "$WD/eco" || exit 1

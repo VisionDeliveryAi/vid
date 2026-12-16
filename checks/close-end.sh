@@ -49,7 +49,7 @@ qtouch() { awk -v Y="$1" -v GF="$3" -v SDN="$SD/${N:-}" -v SD="$SD" -v IV="$(sf 
     for (j = 1; j <= nm; j++) { if (!touch(MT[j])) continue; if (MM[j] == Xg || isanc(MM[j], Xg)) continue; print "3 " q " graded before a merge that touched it"; break } }
   '"$GFN" "$2"; }
 # cconds <N>: each unmet condition of the close at the newest candidate, `<n> <why>` a line in $SX/cc<N>; exit 0 when none
-cconds() { N=$1; c=$(snc "$N"); F=$SD/$N/$c; U=$SX/cc$N; : > "$U"; [ -n "$c" ] && [ -f "$F/named" ] || { echo "0 no candidate" > "$U"; return 1; }; [ ! -f "$F/withdrawn" ] || { echo "0 its candidate $c withdrawn by a re-cut" > "$U"; return 1; }; X=$(cat "$F/commit"); plr
+cconds() { N=$1; c=$(snc "$N"); F=$SD/$N/$c; U=$SX/cc$N; : > "$U"; [ -n "$c" ] && [ -f "$F/named" ] || { echo "0 no candidate" > "$U"; return 1; }; [ ! -f "$F/withdrawn" ] || { echo "0 its candidate $c withdrawn $(wdby "$F")" > "$U"; return 1; }; X=$(cat "$F/commit"); plr
   # call-cost part 8 (K16): the rows' states and marks in one awk (HLOAD), not two processes a row
   srows "$N" > "$SX/sr$N"; awk -v HD="$HAND" -v PL="$SX/plr" 'BEGIN { '"$HLOAD"'; while ((getline l < PL) > 0) { split(l, f, "\t"); MK[f[1]] = MK[f[1]] "\n" f[7] } }
     function mk(r, re,   n, a, j) { n = split(MK[r], a, "\n"); for (j = 2; j <= n; j++) if (a[j] ~ re) return 1; return 0 }

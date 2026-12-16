@@ -157,3 +157,16 @@ cmd_dec() { case $1 in stage-*) cmd_decide_stage "${1#stage-}" ;; down-staging|d
 cmd_round() { cmd_owed > "$1" || exit 1; cat "$1"; { cmd_out; cmd_dnout; } > "$SX/rout" || exit 1; _dn=''
   for _x in $(cut -d' ' -f2 "$SX/rout"); do ( cmd_dec "$_x" ) || exit 1; _dn=1; cfresh; done
   if [ -n "$_dn" ]; then { cmd_owed; cmd_out; cmd_dnout; } > "$2" || exit 1; else cat "$1" "$SX/rout" > "$2"; fi; }
+# The DevAgent communication design §4.6, §5.3: tooltasks <N>: each tooling task whose stage (the one it serves, or its ticket's header names) is N or an earlier one (a later stage's candidate, once named, is
+# what production takes next), or born of an okay of stage N's or an earlier one's (an okay's `task`, one ruled `again` too), not withdrawn: `open <#n, or its key while not posted>`, or `merged <n> <its merge>`. toolnew <N> <folder>: one of them merged at a commit the candidate there
+# does not hold. toolheld <N> <folder>: no okay goes at that candidate, for such a merge, or one still open. twd <folder>: withdrawn by a tooling fault, not a re-cut: its grade and
+# its production okay are still read. wdby <folder>: by which, in words
+tooltasks() { ls .vid/tw/tasks/t*.md > "$SX/tf" 2>/dev/null || return 0; ls -d "$SD"/*/*/*/task > "$SX/tb" 2>/dev/null || :; awk -v N="$1" -v TB="$SX/tb" -v LG="$LOG" -v MG="$D/merges" -v MT="$D/merged-tickets" '
+    function fl(   n, f, l) { if (k == "" || !t) return; n = P[k]; if (s == "") { f = n == "" ? "task-" k : "issue-" n; f = ".vid/tw/out/" f ".md"; while ((getline l < f) > 0) if (l ~ /^- stage: *[0-9]+ *$/) { sub(/^- stage: */, "", l); s = l; break } close(f) } if (!(k in B) && (s == "" || s + 0 > N + 0)) return; if (n == "") print "open " k; else if (n in W) return; else if (n in M) print "merged " n " " M[n]; else print "open #" n }
+    BEGIN { while ((getline f < TB) > 0) { n = split(f, x, "/"); if (x[n - 3] + 0 <= N + 0 && (getline l < f) > 0) { split(l, y, " "); B[y[1]] = 1 } close(f) } while ((getline l < LG) > 0) { split(l, x, " "); if (x[1] == "published" && x[3] == "kind=task") P[substr(x[4], 5)] = x[2]; if (x[1] == "withdrawn") W[x[2]] = 1 }
+      while ((getline l < MT) > 0) { split(l, x, "\t"); M[x[1]] = "-" } while ((getline l < MG) > 0) { split(l, x, "\t"); if (x[4] != "" && x[4] != "-") M[x[2]] = x[4]; else if (!(x[2] in M)) M[x[2]] = "-" } }
+    FNR == 1 { fl(); k = FILENAME; sub(/^.*\//, "", k); sub(/\.md$/, "", k); s = ""; t = 0; h = 1 } /^why:/ { h = 0 } h && /^serves: *stage [0-9]/ { s = $NF + 0 } h && /^tooling: *yes/ { t = 1 } END { fl() }' $(cat "$SX/tf"); }
+toolnew() { tooltasks "$1" | sed -n 's/^merged [0-9]* \([0-9a-f][0-9a-f]*\)$/\1/p' > "$SX/tm"; [ -s "$SX/tm" ] || return 1; _tx=$(cat "$2/commit" 2>/dev/null); while read -r _tm; do [ "$_tm" = "$_tx" ] || anc "$_tm" "$_tx" || return 0; done < "$SX/tm"; return 1; }
+toolheld() { tooltasks "$1" | grep -q '^open ' || toolnew "$1" "$2"; }
+twd() { grep -q '^tooling ' "$1/withdrawn" 2>/dev/null; }
+wdby() { if twd "$1"; then echo 'for a tooling fix'; else echo 'by a re-cut'; fi; }

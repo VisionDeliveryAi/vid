@@ -140,6 +140,7 @@ Every ViD command is a slash command of this form. Type `/vid` to see the list. 
 | It asks | You answer |
 |---|---|
 | Where the code lives and the specs go | Two separate repositories: the code in `<your account>/jobdigest`, the spec in `<your account>/jobdigest-spec`. Neither exists yet: naming them is your yes for ViD to make them, private, at the switch of stop 4 |
+| Where ViD's own records go | `<your account>/jobdigest-state`. Your answer is also your yes for ViD to make it, private. It holds ViD's lock and saved records, and is neither of your two repositories |
 | The teams | One team of one person, for the whole product |
 | Who works the tickets | Your own developers. ViD leaves this one open: the switch of stop 4 answers it |
 | The step size | Steps by journey, the default |
@@ -159,7 +160,7 @@ Your draft may be cut differently: the planner is a model, and it plans afresh. 
 **Ask for one change.** The lab has code for two small steps after the skeleton, so ask for those two as steps of their own. This is also what a lead really does with a plan: you say what you want built first, in words, and ViD re-plans. Type this, with your account's name:
 
 ```
-The setup: the code repository is <your account>/jobdigest and the spec repository is <your account>/jobdigest-spec, both separate and private. One team of one person, steps by journey: your defaults are right. My own developers work the tickets: leave that question open, as I will switch this project to GitHub manual.
+The setup: the code repository is <your account>/jobdigest and the spec repository is <your account>/jobdigest-spec, both separate and private. ViD's own records go in <your account>/jobdigest-state, private. One team of one person, steps by journey: your defaults are right. My own developers work the tickets: leave that question open, as I will switch this project to GitHub manual.
 
 One change to the plan before I approve it. Right after the skeleton, put ROW-006 (the header and footer on every page) in a step of its own, and right after that ROW-019 (the support address in every digest's footer) in a step of its own, each building on the skeleton alone. Every other row stays where you put it.
 
@@ -189,7 +190,7 @@ ViD answers with the new plan. In the checked run:
 
 | It asks | You answer |
 |---|---|
-| ViD's own state repository | `<your account>/jobdigest-state`. Your answer is also your yes for ViD to make it, private. It holds ViD's lock and saved records, and is neither of your two repositories |
+| ViD's own state repository | As in stop 3, if it was not answered there |
 | Any other setup question | As in stop 3 |
 
 Then it shows the plan page again. **Approve.** Your words are recorded as the approval, so say what you mean:
@@ -211,7 +212,7 @@ git add -A && git commit -m "Initial commit"
 git push -u origin main
 ```
 
-*Lead's seat.* From here on, every turn of ViD's is a call you make, `/vid:vid-next`. It says that its own work is off, sorts what is open into your list, and ends with one line: how many things are yours, and the first of them. **The list** has numbered sections: My to do, Waiting, Changed, The rest, The plan, and one for each team, here your one. In the Claude desktop app it is the panel beside the chat, and an answer you press there goes into the chat as your own words. A terminal shows no panel; there you read the same sections as text:
+*Lead's seat.* From here on, every turn of ViD's is a call you make, `/vid:vid-next`. It says that its own work is off, sorts what is open into your list, and ends with one line: how many things are yours, and the first of them. **The list** has numbered sections: My to do, Waiting, Changed, The rest, The plan, and one for each team, here your one. Once you have had ViD send your team a message, a section Messages stands before The rest. In the Claude desktop app it is the panel beside the chat, and an answer you press there goes into the chat as your own words. A terminal shows no panel; there you read the same sections as text:
 
 ```
 /vid:vid-answer backlog

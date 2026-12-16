@@ -9,7 +9,7 @@
 # DevAgent only as the holder labels, <prefix>dev-<token>, on the issues.
 vid: registry
 labels-prefix: vid:
-devagent-form: 1
+devagent-form: 2
 bare-marks: shop-a before #12
 devagent: shop-a | token: shop-a | engineer: your-login | stage | time-limit: 86400 | agent-time-limit: 10800 | agent-turn-limit: 500
 devagent: Shop B | token: shop-b | engineer: another-login | time-limit: 86400 | agent-time-limit: 10800 | agent-turn-limit: 500 | deploy: local

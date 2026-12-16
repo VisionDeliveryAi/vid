@@ -23,6 +23,21 @@ vid_scratch() { mkdir -p "$1/.vid" || return 1; for _se in .vid/* .vid/.[!.]*; d
 # top of the named entries alone (connect.sh start, round.sh, queue.sh answer, github.sh tw-hand, next-move.sh call, land.sh <n> and
 # draft), never on this file's loading, so never part way through a command, inside a git hook or under the watcher
 landing_recover() { [ -d .vid/landing ] || return 0; sh "$HERE/land.sh" recover || exit 1; }
+# flagsadded <before> <after> (SC-10b): the lines of planner.sh check in <after> that <before> did not have, the one comparison plan.sh
+# change, land.sh's dry run and planner.sh reratify refuse on: a flag is its whole line, counted, added when <after> has a line more
+# often than <before>. Two forms read looser, so a change that only moves a row or shrinks a step is not refused for it: a size flag is
+# its step's whatever its count, added only when the step holds more rows than it did; a needs flag's `in step <S>` names no step
+flagsadded() {
+  awk 'function key(l,  i) { if (l ~ /^size /) { i = index(l, " — "); return i ? substr(l, 1, i - 1) : l } if (l ~ /^needs /) gsub(/in step [^ ,]+/, "in step -", l); return l }
+    function rows(l,  x) { if (l !~ /^size /) return -1; x = substr(l, index(l, " — ") + 1); sub(/^[^0-9]*/, "", x); return x + 0 }
+    FILENAME == ARGV[1] { k = key($0); B[k]++; if (rows($0) > N[k] + 0) N[k] = rows($0); next }
+    { k = key($0); C[k]++; if (C[k] > B[k] + 0 || ((k in N) && rows($0) > N[k] + 0)) print }' "$1" "$2"; }
+# ruleschg (BL2-3 §7, SP-F70): with the team's rules on record (.vid/tw/post-rules), what the call's read found of them since
+# (.vid/round/rules): the sources changed on main and the checks failed on ViD's own open publish, one line; nothing when none did.
+# Read by next.sh's warning and by what replan.sh says an apply lacks
+ruleschg() { [ -f .vid/tw/post-rules ] && [ -s .vid/round/rules ] || return 0; awk -F'\t' '$1 == "rules-differ" { for (i = 2; i <= NF; i++) o = o (o == "" ? "" : ", ") $i }
+    $1 == "rules-check-failed" { c = ""; for (i = 3; i <= NF; i++) c = c (c == "" ? "" : ", ") $i; o = o (o == "" ? "" : "; ") "checks failed on " $2 ": " c }
+    END { if (o != "") print o }' .vid/round/rules; }
 # EXPORTP (BL-B1 R5.1): the paths github.sh spec-export copies into the export (R2's), the one list: spec-export reads it, and the re-plan's
 # fingerprint (replan.sh content) reads the same, never a second copy
 EXPORTP='PRD.md DECISIONS.md BASELINE.md ARCHITECTURE.md design/ GRADING-CHECKLIST.md INVENTORY.md STAGES.md'
@@ -38,10 +53,20 @@ ghmode() { _gm=$(sed -n 's/^setup-answered key=github-mode value="\([a-z]*\)".*/
 # FB-3 A1.6: ownask <n>, an ask number of ViD's own, ten digits beginning with 0 (a stage's grade 0900<N><c>, an owner's grade ask 091<k>, in
 # GitHub manual): no issue on GitHub has it, by text or by value
 ownask() { case ${1:-} in 0[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) return 0 ;; esac; return 1; }
+# RECORDS-REPO: recrepo, ViD's own records repository, the settings' state-repo:; nothing while none is set, and outside GitHub manual none is
+# set while it names the spec repository. mvup: the move of the records under way (the newest `state-move` line of .vid/tw/log with no
+# `state-cleared` after it), `<to> <from>`, else exit 1. mvd <a lock's session>: where the records moved to, when it says so, else exit 1
+recrepo() { _sr=$(skey state-repo); manual || [ "$(printf %s "$_sr" | tr 'A-Z' 'a-z')" != "$(skey spec-repo | tr 'A-Z' 'a-z')" ] || _sr=''; printf '%s\n' "$_sr"; }
+mvup() { awk '$1 == "state-move" { v = $2 " " $3; sub(/^to=/, "", v); sub(/ from=/, " ", v) } $1 == "state-cleared" { v = "" } END { if (v == "") exit 1; print v }' .vid/tw/log 2>/dev/null; }
+mvd() { case $1 in the-records-moved-to-?*) printf '%s\n' "${1#the-records-moved-to-}" ;; *) return 1 ;; esac; }
 manual() { case ${VID_CALLER:-} in mode) return 0 ;; mode-auto) return 1 ;; esac; [ "$(ghmode)" = manual ]; }
 # onrec (FB-3 C3): the tickets on ViD's record, one number a line: each .vid/tw/log publishes and does not withdraw, whatever its
 # labels on GitHub. A ticket is one of these or an issue labelled <prefix>ticket, in every reader, both modes
 onrec() { awk '$1 == "published" && $2 ~ /^[0-9]+$/ { P[$2] = 1 } $1 == "withdrawn" { delete P[$2] } END { for (n in P) print n }' .vid/tw/log 2>/dev/null | sort -n; }
+# notask (the DevAgent communication design §4.3): the lines whose first field is no task ticket's number (its published line's kind=task). A
+# task is no plan step, so every count of steps' tickets reads through it; taskns, the tasks' numbers
+notask() { awk 'BEGIN { while ((getline l < ".vid/tw/log") > 0) { split(l, x, " "); if (x[1] == "published" && x[3] == "kind=task") K[x[2]] = 1 } } !($1 in K)'; }
+taskns() { awk '$1 == "published" && $3 == "kind=task" { print $2 }' .vid/tw/log 2> /dev/null | sort -un; }
 # applied (GM-4 F8): the commit the team has, one line, the one reader of it: in GitHub manual the first line of .vid/tw/applied
 # (GM M3: every change reaches the team only through the apply), nothing when none is recorded; in every other mode HEAD, where every
 # commit of ViD's is exported as it is made, so no record is kept there. A reader that must know there is no recorded version in
@@ -155,6 +180,18 @@ ASKF='function askd(h,   c, n, i, y, k) { n = split(h, c, "\001"); AK = ""; AKD 
 # letter; or two capitals, a colon, a space and `question`, in any case. A line beginning `RM: ` (ViD's answer) is never one. Prepended to
 # an awk program; watch.sh reads this line from the lib.sh beside it, so it stays one line with no single quote
 QUESF='function isq(x,   y) { if (x ~ /^RM: /) return 0; y = x; sub(/^[ \t#*_>]+/, "", y); if (y ~ /^RM: /) return 0; if (tolower(y) ~ /^questions?([^a-z]|$)/) return 1; return (y ~ /^[A-Z][A-Z]: / && tolower(substr(y, 5)) ~ /^question/) ? 1 : 0 }'
+# HOLDF: the awk function hold(<an issue's comments' first lines, \001-joined>, <its labels>, <the labels' prefix>, <the registry's tokens, an array's keys>),
+# prepended to an awk program: the DevAgent that holds the issue, a token of the registry, "" none: its earliest mark after the newest `vid: released`,
+# else its holder label, which a label pass may not have moved yet. github.sh's tkholder, tell.sh's post and read
+HOLDF='function hold(c, l, px, NM,   a, i, m, t) { m = split(c, a, "\001"); t = ""
+    for (i = 1; i <= m; i++) { if (a[i] ~ /^vid: released([ \r\\]|$)/) t = ""; else if (t == "" && a[i] ~ /^vid: (claimed|started) [^ ]/) { t = a[i]; sub(/^vid: (claimed|started) +/, "", t); sub(/[ \r\\].*$/, "", t) } }
+    if (t in NM) return t; m = split(l, a, ","); for (i = 1; i <= m; i++) if (index(a[i], px "dev-") == 1 && (substr(a[i], length(px) + 5) in NM)) return substr(a[i], length(px) + 5); return "" }'
+# QTKF: the awk function qtk(<the read>, <.vid/decide/queue/questions>, <its answers>), prepended to an awk program: a ticket and its pull requests are
+# one place where a question stands. qof(<n>) is the ticket of a pull request the read holds, open or merged, else n; OQ[qof(<n>)] is set while any
+# question there is unanswered. The one judgement of whether the blocked label may go (queue.sh unblk, tell.sh read)
+QTKF='function qof(n) { return (n in TKT) ? TKT[n] : n }
+  function qtk(r, q, a,   l, x, D) { while ((getline l < r) > 0) if (l ~ /^(open|merged)\t/) { split(l, x, "\t"); if (x[3] ~ /^[0-9]+$/) TKT[x[2]] = x[3] } close(r)
+    while ((getline l < a) > 0) { split(l, x, "\t"); D[x[2]] = 1 } close(a); while ((getline l < q) > 0) { split(l, x, "\t"); if (x[4] != "answered" && !(("question:" x[1]) in D)) OQ[qof(x[2])] = 1 } close(q) }'
 # askall_ <read> (GM-4 E1, FB-5 B1.4, GitHub manual): the newest ask of each place a ticket is asked at, `<n> TAB <its commit, as it is asked> TAB <- or
 # the pull request> TAB <1 answered, or 0> TAB <- or its head>`: the issue of a published ticket not withdrawn, and each pull request whose
 # ticket line is such a ticket, an open one, or a merged one this read is the first to show (in neither unit-merges nor merged-prs) or that

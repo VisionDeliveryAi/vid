@@ -39,6 +39,9 @@
 #       commit=<c12>` event, and no row state, ruling, count or handed line; round.sh accept writes the merge lines
 #   queue                                                   .vid/decide/queue.html: the headline, each held row with its record
 #       and the four answers, the findings ranked
+#   amended <n> <ids>   github.sh's, as it logs an amendment of task n: each done-when line it added, changed or took out (comma-joined) starts anew, as a
+#     landing starts a row (land.sh records): its counts, limit, halt, state and line of the newest decision dropped, a `reset` line in rulings,
+#     so the round decides the head again and the owner's list drops it
 #   rule <row> accept|limit|amend|more <n> [--by <who>]   records the owner's answer for a held row; limit takes any row a decision has read
 #   stop-brief <ticket or pull request>   the analyst's brief for the ticket's newest stop (conv_, a step's convergence), its path printed: `brief <path>`
 # .vid/decide/: counts (<row> <head12 or report id>, once each), limits (<row> <n>), rulings (date, row, word, words, who; tab),
@@ -84,11 +87,12 @@ if [ -n "$RO" ]; then T=$(mktemp -d); else mkdir -p "$D/rows"; T=$(mktemp -d "$P
 TAB=$(printf '\t')
 [ -n "$RO" ] || touch "$D/counts" "$D/limits" "$D/rulings" "$D/log" "$D/state" "$D/record" "$D/halted" "$D/analyst" "$D/accepted-at"
 # hset <row> <word> [fault-proven] [<label>]: the row's one line in the handed record, its mark kept; held keeps its row, whatever a transition's answer
-hset() { mkdir -p .vid/tw; touch .vid/tw/handed; m=${3:-}; l=${4:-decision}; [ -n "$m" ] || m=$(sed -n "s/^row $1 [^ ]* \(fault-proven\).*/\1/p" .vid/tw/handed | tail -n 1)
+# a task's TASK- line is no row of the plan: neither the handed record nor the record of rows holds one (the DevAgent communication design §4.3)
+hset() { case $1 in TASK-*) return 0 ;; esac; mkdir -p .vid/tw; touch .vid/tw/handed; m=${3:-}; l=${4:-decision}; [ -n "$m" ] || m=$(sed -n "s/^row $1 [^ ]* \(fault-proven\).*/\1/p" .vid/tw/handed | tail -n 1)
   { grep -v "^row $1 " .vid/tw/handed || true; printf 'row %s %s%s | stand-in: %s\n' "$1" "$2" "${m:+ $m}" "$l"; } > "$T/h" || exit 1; put .vid/tw/handed < "$T/h" || exit 1; }
 word() { sed -n "s/^row $1 \([^ |]*\).*/\1/p" .vid/tw/handed 2>/dev/null | tail -n 1; }
 hdrop() { { grep -v "^row $1 " .vid/tw/handed || true; } > "$T/h" || exit 1; put .vid/tw/handed < "$T/h" || exit 1; }
-onrec() { grep -qxF "$1" "$D/record"; }
+onrec() { case $1 in TASK-*) return 0 ;; esac; grep -qxF "$1" "$D/record"; }
 # the items of the seventh column, row TAB item: from the inventory, or where none is from the ticket
 # GM-4 E12: in GitHub manual the inventory at the applied commit (lib.sh applied), so no decision carries a pending change
 invat_() { if manual; then _a=$(applied); [ -n "$_a" ] && git show "$_a:INVENTORY.md" 2>/dev/null; else cat INVENTORY.md; fi; }
@@ -121,7 +125,7 @@ DE='function why(a, b) { return (a == "") ? b : (b == "") ? a : a "; " b }
   /^engine [^ ]+: [0-9]+ could not run$/ { eg[++neg] = $0; next }
   $1 == "split" && NF == 4 { print $2 "\t" $3 " " $4 > SPF; nsp++; ns2 = split($3 " " $4, w, " "); for (j = 1; j <= ns2; j++) if (!(w[j] in se)) { se[w[j]] = 1; SE = SE (SE == "" ? "" : " ") w[j] } next }
   /^setup errors [^ ]+: [0-9]+ cases over [0-9]+ runs$/ { split($0, w, " "); if (w[4] + 0 > an) { an = w[4] + 0; ae = w[3]; sub(/:$/, "", ae); ak = w[7] } next }
-  NF == 6 { b0 = $1; sub(/-T[0-9]+$/, "", b0); if (($1 in stl) || (b0 in stl)) next; i = ++n; r[i] = $1; ki[i] = $2; rd[i] = $3; t[i] = $4; f[i] = $5; re[i] = $6; nc[i] = ($4 == "missing" && (MAN != "" || nocase($6, $3))); next }
+  NF == 6 { b0 = $1; sub(/-T[0-9]+$/, "", b0); if (($1 in stl) || (b0 in stl)) next; i = ++n; r[i] = $1; ki[i] = $2; rd[i] = $3; t[i] = $4; f[i] = $5; re[i] = $6; nc[i] = ($4 == "missing" && (MAN != "" || nocase($6, $3) || index($6, "since its amendment"))); next }
   END { if (hid == "") { hid = KP "-" H } if (MAN != "" && nhd > 1) hid = "results-at-" H
     for (i = 1; i <= n; i++) { R = r[i]; B = R; sub(/-T[0-9]+$/, "", B); if ((t[i] == "failed" || nc[i]) && ki[i] == "regression") { nl = split(re[i], w, /; /); ok = 1; hl = 0; for (j = 1; j <= nl; j++) if (w[j] ~ /^T[0-9]+: no case( in [^ ]+)?$/ && rul[R "-" substr(w[j], 1, index(w[j], ":") - 1)] == "limit") hl = 1; else if (w[j] !~ /^no case( in [^ ]+)?$/) ok = 0; if (ok && hl) { t[i] = "passed"; nc[i] = 0 } }
       rc = (pf[R] == "failing" || (pf[R] == "evidence missing" && !NQ[R]) || (R in sent) || (B in sent) || t[i] == "failed" || t[i] == "setup"); if (pv[R] ~ /^proven/ ? (!(R in rt) && !(B in rt) && f[i] !~ /^(proven|not-proven)/ && (!rc || (f[i] ~ /^(n\/a|waits|inconclusive)/ && !(MAN == "" && nc[i])))) : (pv[R] ~ /^inconclusive/ && !rc && f[i] ~ /^(n\/a|missing|waits)/)) f[i] = pv[R]; else if (pv[R] ~ /^proven/ && f[i] ~ /^missing/ && !(R in rt) && !(B in rt)) kp[i] = pv[R]; if (f[i] ~ /^proven/) anyp = 1 }
@@ -319,6 +323,12 @@ cmd_merged() { P=''; KP=''; NT=''; case ${1:-} in --pr) P=${2:-}; KP=pr-$P ;; --
     echo "accepted ticket $NT: its rows are on the record"; return 0; fi
   sh "$HERE/results.sh" declare --pr "$P" --head "$HD" > /dev/null; echo "merged pull request $P: its rows are on the record"; }
 st() { awk -F'\t' -v r="$1" -v c="$2" '$1 == r { print $c }' "$D/state"; }
+cmd_amended() { [ -n "${1:-}" ] && [ -n "${2:-}" ] || die 'usage — sh checks/decide.sh amended <n> <ids>'; printf '%s\n' "$2" | tr , '\n' > "$T/x"; W=$(now)
+  while read -r R; do RF=$(st "$R" 4); case $RF in step-*) ;; *) RF=pr-$RF ;; esac; RF=$D/$RF-$(st "$R" 5).rows
+    [ ! -f "$RF" ] || { awk -F'\t' -v r="$R" '$1 != r' "$RF" > "$T/f" && put "$RF" < "$T/f"; } || exit 1
+    printf '%s\t%s\treset\tamended in #%s\tTW\n' "$W" "$R" "$1" >> "$D/rulings"; done < "$T/x"
+  for f in 'counts 1' 'limits 1' 'halted 2' 'state 1'; do awk -v X="$T/x" -v k="${f#* }" 'BEGIN { while ((getline l < X) > 0) R[l] = 1 } !($k in R)' "$D/${f% *}" > "$T/f" && put "$D/${f% *}" < "$T/f" || exit 1; done
+  echo "amended #$1: $2 started anew"; }
 cmd_rule() { R=${1:-}; V=${2:-}; [ -n "$R" ] && [ -n "$V" ] || die 'usage — sh checks/decide.sh rule <row> accept|limit|amend|more <n> [--by <who>]'; shift 2; BY=owner; A=''
   while [ $# -gt 0 ]; do case $1 in --by) BY=${2:-owner}; shift 2 ;; *) A="$A${A:+ }$1"; shift ;; esac; done; S=$(st "$R" 2); U=$(st "$R" 3); B=${R%-T[0-9]*}
   RF=$D/pr-$(st "$R" 4)-$(st "$R" 5).rows; case $(st "$R" 4) in step-*) RF=$D/$(st "$R" 4)-$(st "$R" 5).rows ;; esac   # GM-4 E2: a ticket's decision
@@ -392,7 +402,7 @@ cmd_stopbrief() { N=${1:-}; case $N in ''|*[!0-9]*) die 'usage — sh checks/dec
   echo "brief $O/brief.md"; }
 CMD=${1:-}; [ $# -gt 0 ] && shift
 case $CMD in
-  decide) cmd_decide "$@" ;; merged) cmd_merged "$@" ;; rule) cmd_rule "$@" ;; outside) cmd_outside "$@" ;; queue) cmd_queue "$@" ;;
+  decide) cmd_decide "$@" ;; merged) cmd_merged "$@" ;; rule) cmd_rule "$@" ;; amended) cmd_amended "$@" ;; outside) cmd_outside "$@" ;; queue) cmd_queue "$@" ;;
   stop-brief) cmd_stopbrief "$@" ;;
   units) units ;;   # DR-8.3: read only
   umap) case ${1:-} in ''|--withdrawn) [ ! -f "$D/unit-merges" ] || umap "${1:-}" ;; *) die 'usage — sh checks/decide.sh umap [--withdrawn]' ;; esac ;;   # GM-4 E9

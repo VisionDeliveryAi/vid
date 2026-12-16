@@ -54,6 +54,9 @@ grep -q "^WATCHREAD=''" "$GS" && grep -q '\[ "\${WATCHREAD:-}" = yes \] && \[ "\
 # CALL-COST §5.4 (part 8): the change probe's GET of the newest updated issue or pull request, under PROBEREAD, which the file sets empty first
 OK="$OK"'|api "repos/\$REPO/issues\?\$PROBEQ"'
 grep -q "^PROBEREAD=''" "$GS" && grep -q '\[ "\${PROBEREAD:-}" = yes \] && \[ "\$_p" = "repos/\$REPO/issues?\$PROBEQ" \]' "$GS" && grep -q "^PROBEQ='state=all&sort=updated&direction=desc&per_page=1'$" "$GS" || fail 'the change probe is not read under PROBEREAD alone, by its one path'
+# RECORDS-REPO R1: records-place's GET of the spec repository's collaborators, under COLREAD, which the file sets empty first
+OK="$OK"'|api "repos/\$SPEC/collaborators\?per_page=100"'
+grep -q "COLREAD=''; OTHR=''" "$GS" && grep -q '\[ "\${COLREAD:-}" = yes \] && \[ -n "\${SPEC:-}" \] && \[ -z "\$_fl" \] && \[ -z "\$_in" \] && { \[ -z "\$_m" \] || \[ "\$_m" = GET \]; } || gref' "$GS" || fail "the spec repository's collaborators are not read under COLREAD alone, by a GET"
 grep -q "^PRREAD=''" "$GS" && grep -q '\[ "\${PRREAD:-}" = yes \] && \[ -z "\$_fl" \]' "$GS" || fail "a pull request's files are not limited to pr-files' read"
 grep -q "^STAMPREAD=''; SPF=''; SMN=''" "$GS" || fail 'STAMPREAD is not set empty before any call'
 # PD §2.4: registry-sync's read of the registry issue's comments, whole (--paginate), a GET with no field, under REGREAD, which the file sets empty first

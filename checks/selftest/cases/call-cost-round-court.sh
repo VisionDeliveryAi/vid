@@ -29,6 +29,9 @@ EOF
 chmod +x "$TOP/clock/date" "$TOP/clock/od"; [ -x /bin/date ] && [ -x /usr/bin/od ] || fail 'no /bin/date or /usr/bin/od to fix the clock and the random bytes with'
 GIT_COMMITTER_DATE='2026-12-10T09:00:00Z'; GIT_AUTHOR_DATE='2026-12-10T09:00:00Z'; GIT_CONFIG_GLOBAL=/dev/null
 export GIT_COMMITTER_DATE GIT_AUTHOR_DATE GIT_CONFIG_GLOBAL
+# git packs with several threads, whose split of the work can change a bundle's bytes (about 1 in 120 of the toy's): one thread, so the saved
+# project (github.sh state-save's home.bundle) and the commit that holds it are the same for the same records
+GIT_CONFIG_COUNT=1; GIT_CONFIG_KEY_0=pack.threads; GIT_CONFIG_VALUE_0=1; export GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
 W=$TOP/w
 # the toys, each made once and copied for each side
 ( T=$W/t; HOME=$W/home; mkdir -p "$T" "$HOME"; export T HOME; PATH="$TOP/clock:$PATH"; export PATH

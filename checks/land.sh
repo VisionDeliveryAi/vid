@@ -25,8 +25,11 @@
 #   count <n>                     the draft's count, and the Q line's words; a draft with a map adds `map: <c> changes, <l> left,
 #       <o> open` before its words line, and the words name the same counts
 #   <n> --words "<the owner's yes>"   lands draft n. Refused, nothing landed: exit 3 while plan.sh's gate is off, a pause or
-#       any stop (it waits for continue); exit 4 when HEAD is not the draft's base (stale: SP redrafts); exit 1 when the dry
-#       run on a scratch copy refuses (a court, plan.sh change, rule A or B, planner.sh check). Then: the records (R4, R5),
+#       any stop (it waits for continue); exit 4 when a spec file its checks were judged on, or one it holds,
+#       changed between the draft's base and HEAD (stale, SC-11: the files and the commit named, SP redrafts; HEAD moved by anything else,
+#       a refresh of checks/, lands it on HEAD); exit 1 when the dry
+#       run on a scratch copy refuses (a court, plan.sh change, rule A or B, planner.sh check: SC-10b, only on a flag the draft
+#       adds over the recorded plan's, as plan.sh change; the ones it had are said, `flagged before: …`). Then: the records (R4, R5),
 #       the commits as develop makes them (IR I5: ARCHITECTURE.md and BASELINE.md first, so a decision labelled with a module the
 #       draft adds finds it in the staged module table; then the PRD with GRADING-CHECKLIST.md (and DESIGN-AMENDMENT-BRIEF.md, BL-B3 R8); one law commit of INVENTORY.md and
 #       STAGES.md (BL-B3 R8: and DESIGN-BRIEF.md and the draft's <n>/design/ files, written into place right before it, the commit made
@@ -55,7 +58,7 @@
 # withdraws is recorded as today, its issue neither commented on nor closed, and a line of .vid/next/withdrawn
 # (`<issue><TAB><landing, 12><TAB><time><TAB><why>`) for next.sh triggers to list (`withdrawn #<n> <why>`) while the read shows
 # the issue open; the landing prints `withdrawn #<n>: <why>` for each. The records and the commits are GitHub auto's.
-#   step [--stages <commit>] [--block <file>] [--if-new] --why "<line>" --trigger <t> [--evidence <e>] --expect "<line>"
+#   step [--stages <commit>] [--block <file>] [--if-new] --why "<line>" --trigger <t> [--evidence <e>] --expect "<line>" [--plan-only]
 #       (--reratify <base> <to> <held> | --review <file>) --words "<the owner's words>"   GM-4 F9: the one landing step, the stage
 #       move, the plan change and the ratification (landstep, below), as GitHub auto's landing makes them; GitHub manual's apply
 #       calls it (replan.sh apply), GM M3 holding it there until the apply. Prints `stage <k>`, `plan <hash>`, `answer <k> keep`
@@ -114,6 +117,7 @@ dlist() { [ -d "$1/design" ] || return 0; ( cd "$1" && find design -type f ) | L
 # ddel <draft dir>: the design files a full round's draft deletes, one a line
 ddel() { grep '^design/' "$1/deleted" 2>/dev/null || :; }
 HASHF='PRD.md INVENTORY.md STAGES.md GRADING-CHECKLIST.md ARCHITECTURE.md PLAN.md'
+JUDGED="$HASHF DECISIONS.md design"   # SC-11: what a draft's checks were judged on
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 # GM-3 U2: MAN, GitHub manual. GM-4 F2 (I4): the landing opens no stage of its own; the call's is vid-connect's (connect.sh start),
 # so with the gate off a landing is refused as GitHub auto's is, and a draft by plan.sh's refusal in its dry run
@@ -142,9 +146,9 @@ cutd() { for s in a b; do rm -rf "$T/c$s"; mkdir -p "$T/c$s"; for f in PRD.md IN
       k=0; while [ "$k" -le "$m" ]; do lread "$T/q$s" stages scope --upto "$k" --reqs || exit 1; sed "s/\$/ $k/" "$T/q$s"; k=$((k + 1)); done ) > "$T/m0$s" || return 1   # R6: a read that fails is no empty cut
     awk '!s[$1]++' "$T/m0$s" > "$T/m$s"; done
   awk 'FILENAME == ARGV[1] { A[$1] = $2; next } { B[$1] = $2 } END { for (i in A) if (!(i in B) || A[i] != B[i]) { print A[i]; if (i in B) print B[i] } for (i in B) if (!(i in A)) print B[i] }' "$T/ma" "$T/mb" | sort -nu; }
-# deployed <N>: any candidate of stage N, not withdrawn, has its D1 passed, or a production line covers stage N; closed <N>: its stage-closed line.
+# deployed <N>: any candidate of stage N, not withdrawn by a re-cut, has its D1 passed, or a production line covers stage N; closed <N>: its stage-closed line.
 # The `staged <N>` line is no test: only the run's first passed D1 writes one
-deployed() { for c in $(ls "$SD/$1" 2>/dev/null | grep -E '^[0-9]+$'); do [ -f "$SD/$1/$c/d1/passed" ] && [ ! -f "$SD/$1/$c/withdrawn" ] && return 0; done
+deployed() { for c in $(ls "$SD/$1" 2>/dev/null | grep -E '^[0-9]+$'); do [ -f "$SD/$1/$c/d1/passed" ] && { [ ! -f "$SD/$1/$c/withdrawn" ] || grep -q '^tooling ' "$SD/$1/$c/withdrawn"; } && return 0; done
   sed -n 's/^production \([0-9][0-9]*\) .*/\1/p' "$HAND" 2>/dev/null | awk -v n="$1" '$1 >= n { f = 1 } END { exit !f }'; }
 # BL2-1 §11: closed once (any stage-closed line), not close-end.sh's newest candidate: a re-cut never changes what a close recorded
 sclosed_() { grep -q "^stage-closed $1 " "$HAND" 2>/dev/null; }
@@ -222,7 +226,7 @@ cmd_draft() { WHY=''; PL=''; FOR=''; RPL=''; RV=''; MP=''; while [ $# -ge 2 ]; d
   dback HEAD "$T/dall" || echo "ViD land: design/ could not be put back as HEAD holds it: put it back by hand (git checkout HEAD -- design/, the draft's new files removed)" >&2   # BL-B3 R8
   [ -s "$T/dall" ] && CH="$CH design/"
   [ -z "$RPL" ] || { echo "$n" > "$DR/$RPL/replaced"; ev "draft-replaced n=$RPL by=$n"; echo "replaced $RPL"; }
-  ev "draft n=$n files=$(echo $CH | tr ' ' ,)"; echo "draft $n"; cat "$X/count"
+  ev "draft n=$n files=$(echo $CH | tr ' ' ,)"; echo "draft $n"; cat "$X/count"; hadsay
   # each designed screen or state the change moves under, one design-follows line each (read-only; the owner is offered a round);
   # the draft's own design given, so a screen it draws or changes itself is not told of
   FP=PRD.md; FI=INVENTORY.md; [ ! -f "$X/files/PRD.md" ] || FP=$X/files/PRD.md; [ ! -f "$X/files/INVENTORY.md" ] || FI=$X/files/INVENTORY.md
@@ -355,7 +359,8 @@ pcwhy() { awk '/refused/ { f = 1 } f { sub(/^[ \t]+/, ""); printf "%s%s", (n++ ?
 # --in the file, each finding it adds answered keep in the words, planner.sh page, planner.sh ratify; prints `answer <k> keep` for
 # each and `ratified`. 1 on a refusal, LSWHY naming it (review's planner output on stderr, indented)
 rratify() { LSWHY=''; LS_w=$1; shift
-  if [ "$1" = reratify ]; then sh "$HERE/planner.sh" reratify --words "$LS_w" --base "$2" --to "$3" --held "$4" > "$T/rr" 2>&1 || { LSWHY="reratify refused ($(tail -n 1 "$T/rr"))"; return 1; }; return 0; fi
+  if [ "$1" = reratify ]; then set -- --base "$2" --to "$3" --held "$4"; [ ! -s "$T/pk0" ] || set -- "$@" --had "$T/pk0"   # SC-10b: the flags the plan had before the draft
+    sh "$HERE/planner.sh" reratify --words "$LS_w" "$@" > "$T/rr" 2>&1 || { LSWHY="reratify refused ($(tail -n 1 "$T/rr"))"; return 1; }; return 0; fi
   n0=$(grep -sc '^finding ' .vid/plan/review || :); n0=${n0:-0}
   sh "$HERE/planner.sh" review --in "$2" > "$T/rv" 2>&1 || { sed 's/^/    /' "$T/rv" >&2; LSWHY='the review was refused'; return 1; }
   n1=$(grep -sc '^finding ' .vid/plan/review || :); k=$n0; while [ "$k" -lt "${n1:-0}" ]; do k=$((k + 1))
@@ -369,10 +374,10 @@ rratify() { LSWHY=''; LS_w=$1; shift
 #   apply's steps 4 and 5, through `land.sh step`) once the owner's words apply it, since in GitHub manual nothing reaches the team
 #   before the apply (GM M3). In order: with --stages, a re-cut's stage move (stmove; OST the stage: it held); the plan change
 #   (pchange), with --if-new only when the block differs from the newest recorded plan (plan.sh canon), printing `plan <hash>`; the
-#   ratification (rratify). 1 on a refusal, LSWHY naming the part; 2 on a usage error
-landstep() { LSWHY=''; LS_st=''; LS_bk=''; LS_nw=''; LS_why=''; LS_tg=''; LS_ev=''; LS_ex=''; LS_wd=''; LS_ra=''; LS_rb=''; LS_rt=''; LS_rh=''; LS_rv=''
+#   ratification (rratify), which --plan-only leaves out (SP-F72: the re-plan analysis's try on a scratch copy). 1 on a refusal, LSWHY naming the part; 2 on a usage error
+landstep() { LSWHY=''; LS_st=''; LS_bk=''; LS_nw=''; LS_why=''; LS_tg=''; LS_ev=''; LS_ex=''; LS_wd=''; LS_ra=''; LS_rb=''; LS_rt=''; LS_rh=''; LS_rv=''; LS_po=''
   while [ $# -gt 0 ]; do case $1 in
-    --stages) [ $# -ge 2 ] || return 2; LS_st=$2; shift 2 ;; --block) [ $# -ge 2 ] || return 2; LS_bk=$2; shift 2 ;; --if-new) LS_nw=1; shift ;;
+    --stages) [ $# -ge 2 ] || return 2; LS_st=$2; shift 2 ;; --block) [ $# -ge 2 ] || return 2; LS_bk=$2; shift 2 ;; --if-new) LS_nw=1; shift ;; --plan-only) LS_po=1; shift ;;
     --why) [ $# -ge 2 ] || return 2; LS_why=$2; shift 2 ;; --trigger) [ $# -ge 2 ] || return 2; LS_tg=$2; shift 2 ;; --evidence) [ $# -ge 2 ] || return 2; LS_ev=$2; shift 2 ;;
     --expect) [ $# -ge 2 ] || return 2; LS_ex=$2; shift 2 ;; --words) [ $# -ge 2 ] || return 2; LS_wd=$2; shift 2 ;;
     --reratify) [ $# -ge 4 ] && [ -z "$LS_ra" ] || return 2; LS_ra=reratify; LS_rb=$2; LS_rt=$3; LS_rh=$4; shift 4 ;;
@@ -384,8 +389,11 @@ landstep() { LSWHY=''; LS_st=''; LS_bk=''; LS_nw=''; LS_why=''; LS_tg=''; LS_ev=
   if [ -z "$LS_nw" ] || [ -z "$LS_bk" ] || [ -z "$LS_r" ] || [ ! -f ".vid/plans/$LS_r.plan" ] || [ "$(sh "$HERE/plan.sh" canon < "$LS_bk")" != "$(sh "$HERE/plan.sh" canon < ".vid/plans/$LS_r.plan")" ]; then
     pchange "$LS_bk" "$LS_why" "$LS_tg" "$LS_ev" "$LS_ex" || { sed 's/^/    /' "$T/pc" >&2; LSWHY="the plan change was refused ($(pcwhy))"; return 1; }
     echo "plan $(grep '^plan-change ' .vid/metrics-events | tail -n 1 | sed -n 's/.* hash=\([0-9a-f]*\) .*/\1/p')"; fi
+  [ -z "$LS_po" ] || return 0
   if [ "$LS_ra" = reratify ]; then rratify "$LS_wd" reratify "$LS_rb" "$LS_rt" "$LS_rh"; else rratify "$LS_wd" review "$LS_rv"; fi; }
 
+# hadsay (SC-10b): said after a draft made and a landing done, when the plan was flagged before the draft
+hadsay() { [ ! -s "$T/pk0" ] || echo "flagged before: planner.sh check flagged the plan $(grep -c . "$T/pk0") time(s) before this draft, which refuses nothing here: $(head -n 3 "$T/pk0" | awk '{ printf "%s%s", (NR > 1 ? " · " : ""), $0 }')"; }
 # dryrun <draft dir> <base> <words>: the landing's checks on a scratch copy, nothing landed; sets LD, XA and HD
 dryrun() { X=$1; B=$2; WORDS=$3
   # 0.26.10.29.2 (R2): a re-cut never changes a stage closed or deployed, at draft time and again at the landing
@@ -404,6 +412,11 @@ dryrun() { X=$1; B=$2; WORDS=$3
   for h in checks/hooks/*; do [ -f "$h" ] && [ -f "$SC/$h" ] || continue; if [ -x "$h" ]; then chmod +x "$SC/$h"; else chmod -x "$SC/$h"; fi; done
   vid_scratch "$SC" || ref "no scratch copy of .vid/: nothing landed"   # FP-P2 F-052: lib.sh's one list (no live lock, no share bundle into the dry run)
   XA=$(cd "$X" && pwd)
+  # SC-10b: the flags the recorded plan has before the draft, by the same courts on the same copy: only a flag the draft adds refuses
+  # it (below, and planner.sh reratify's --had); GitHub manual's dry run checks no plan
+  : > "$T/pk0"; _pr=$(grep '^plan-change ' .vid/metrics-events 2>/dev/null | tail -n 1 | sed -n 's/^plan-change what=[^ ]* hash=\([0-9a-f]*\) .*/\1/p')
+  [ -n "$MAN" ] || [ ! -f ".vid/plans/$_pr.plan" ] || ( cd "$SC" && sh "$HERE/planner.sh" check --block ".vid/plans/$_pr.plan" ) > "$T/pk0" 2> /dev/null || [ "$?" = 1 ] || : > "$T/pk0"
+  ! grep -q '^planner: clean' "$T/pk0" || : > "$T/pk0"
   records "$SC" "$(printf %.12s "$B")" "$XA" > /dev/null || ref "the dry run's records failed: nothing landed"
   ( cd "$SC" && commits "$XA" ) > "$T/shas" || ref "the dry run's commits were refused (above): nothing landed"
   LD=$(tail -n 1 "$T/shas"); [ -n "$LD" ] || ref 'the draft holds no file to commit'
@@ -420,7 +433,9 @@ dryrun() { X=$1; B=$2; WORDS=$3
   if recut "$X"; then ( cd "$SC" && hollow "$T/cut" ${MAN:+"$LD"} ) > "$T/hol" || ref "the re-cut's rows could not be read: nothing landed"; e=$(head -n 1 "$T/hol"); [ -z "$e" ] || ref "the re-cut leaves stage $e with no row (each row by its stage, a PLAN.md moved: line counted): a stage holds at least one row, or the cut drops it; nothing landed"; fi
   HD=$(for f in $HASHF; do { [ -f "$X/files/$f" ] || gone "$X" "$f"; } && printf '%s,' "$f"; done)   # 0.26.10.29.2 (R2): a deleted file is held too
   [ -z "$MAN" ] || return 0
-  ( cd "$SC" && sh "$HERE/planner.sh" check ) > "$T/pk" 2>&1 || ref "the dry run's planner.sh check flags the plan: $(head -n 1 "$T/pk"); nothing landed"
+  _pr=0; ( cd "$SC" && sh "$HERE/planner.sh" check ) > "$T/pk" 2> "$T/pke" || _pr=$?
+  case $_pr in 0) : > "$T/pk" ;; 1) ;; *) ref "the dry run's planner.sh check could not read the plan: $(tail -n 1 "$T/pke"); nothing landed" ;; esac
+  flagsadded "$T/pk0" "$T/pk" > "$T/pkn"; [ ! -s "$T/pkn" ] || ref "the dry run's planner.sh check flags the plan: $(head -n 1 "$T/pkn"); nothing landed"
   ( cd "$SC" && rratify "$WORDS" reratify "$B" "$LD" "${HD%,}" ) > /dev/null 2>&1 || ref "the dry run's reratify refuses: $(sed -n 's/^ViD planner: reratify refused — //p' "$T/rr" | head -n 1); nothing landed"
 }
 
@@ -449,7 +464,14 @@ cmd_land() { n=${1:-}; shift; WORDS=''; [ "${1:-}" = --words ] && WORDS=${2:-}; 
   G=$(sh "$HERE/plan.sh" gate 2>/dev/null); run=$(sed -n 's/^run:[[:space:]]*//p' .vid/RUN-STATE.md | head -n 1)
   case "$G" in on*) ;; *) ref "the run's gate is off (${G#off }): draft $n waits for continue, and nothing lands" 3 ;; esac
   case "$run" in active*|waiting*|'stopped owner asked to hold after stage '*) ;; *) ref "run: $run — draft $n waits for continue, and nothing lands" 3 ;; esac   # v0.26.10.26.5 (R3): a hold is no stop for its stage's corrections
-  B=$(cat "$X/base"); [ "$(git rev-parse HEAD)" = "$B" ] || ref "HEAD moved since draft $n was drafted on $(printf %.12s "$B"): it is stale, and SP redrafts it" 4
+  # SC-11: a draft is stale only when a spec file its checks were judged on (JUDGED), or a file it holds or deletes, differs between its
+  # base and HEAD, the newest commit that changed one named. Else B, which the dry run, the mark and the roll-back use, is HEAD itself,
+  # so a commit made since (a refresh of checks/) is under the landing and never rolled back
+  B=$(cat "$X/base"); HN=$(git rev-parse HEAD); if [ "$HN" != "$B" ]; then DB=$(printf %.12s "$B"); WS=', and SP redrafts it'
+    git cat-file -e "$B^{commit}" 2> /dev/null || ref "HEAD moved since draft $n was drafted on $DB, a commit this repository no longer holds: it is stale$WS" 4
+    { git diff --name-only --no-renames "$B" "$HN" -- $JUDGED; for f in $SPEC; do { [ -f "$X/files/$f" ] || gone "$X" "$f"; } && git diff --name-only --no-renames "$B" "$HN" -- "$f"; done; } | sort -u > "$T/mv"
+    if [ -s "$T/mv" ]; then MC=$(tr '\n' '\0' < "$T/mv" | xargs -0 git log -1 --format='%H %s' "$B..$HN" -- 2> /dev/null | head -n 1); MF="$(head -n 3 "$T/mv" | paste -sd , - | sed 's/,/, /g')$([ "$(grep -c . "$T/mv")" -le 3 ] || echo ', …')"
+      ref "HEAD moved since draft $n was drafted on $DB: $MF changed in $(printf %.12s "${MC:-$HN}")${MC:+ (${MC#* })}: it is stale$WS" 4; fi; B=$HN; fi
   for f in $SPEC; do [ -z "$(git status --porcelain -- "$f" 2>/dev/null)" ] || ref "$f has an uncommitted change: draft it, or put it back"; done
   dclean || ref "design/ has an uncommitted change ($(dfiles | cut -f2- | head -n 1)): draft it, or put it back"   # BL-B3 R8
   DT=$(date -u '+%Y-%m-%dT%H:%M:%S+0000'); export DT
@@ -507,7 +529,7 @@ cmd_land() { n=${1:-}; shift; WORDS=''; [ "${1:-}" = --words ] && WORDS=${2:-}; 
   # 0.26.10.29.2 (R2): and each ask a re-cut withdrew at a stage's candidate
   while read -r N c w i; do [ -n "$i" ] || continue; printf 'vid: withdrawn. The landing %s re-cut the stages and changed stage %s; its candidate %s is withdrawn, and a new one is named once one is due. A later report for this one is not read.\n' "$L" "$N" "$c" > "$T/wc"
     sh "$HERE/github.sh" comment "$i" --body-file "$T/wc" > /dev/null 2>&1 && sh "$HERE/github.sh" close "$i" > /dev/null 2>&1 && echo "issue $i" >> "$SD/$N/$c/withdrawn" || echo "ask-open stage-$N $i"; done < "$T/ws"   # FB-1 C3: recorded, so a failed one is close.sh reclose's
-  cat "$T/rec" "$T/stm" 2>/dev/null; echo "landed $n at $L: $(sed -n 1p "$X/count")"; }
+  cat "$T/rec" "$T/stm" 2>/dev/null; hadsay; echo "landed $n at $L: $(sed -n 1p "$X/count")"; }
 
 # FP-P2 OW-5: recover, a landing stopped from outside rolled back (the header says how); rfail <step>, the mark kept, exit 1
 cmd_recover() { M=.vid/landing; [ -d "$M" ] || return 0
@@ -541,7 +563,7 @@ case $CMD in
   recover) cmd_recover ;;
   count) X=$DR/${1:-}; [ -f "$X/base" ] || die "no draft ${1:-}"; count "$X"; cat "$X/count" ;;
   [0-9]*) landing_recover; cmd_land "$CMD" "$@" ;;
-  step) RC=0; landstep "$@" || RC=$?; [ "$RC" != 2 ] || die 'usage — sh checks/land.sh step [--stages <commit>] [--block <file>] [--if-new] --why "<line>" --trigger <t> [--evidence <e>] --expect "<line>" (--reratify <base> <to> <held> | --review <file>) --words "<words>"'
+  step) RC=0; landstep "$@" || RC=$?; [ "$RC" != 2 ] || die 'usage — sh checks/land.sh step [--stages <commit>] [--block <file>] [--if-new] --why "<line>" --trigger <t> [--evidence <e>] --expect "<line>" [--plan-only] (--reratify <base> <to> <held> | --review <file>) --words "<words>"'
     [ "$RC" = 0 ] || { echo "ViD land: $LSWHY" >&2; exit 1; } ;;   # GM-4 F9
   *) echo 'usage: sh checks/land.sh draft --review <file> [--why "<…>"] [--plan <file>] [--for <keys>] [--replaces <n>] [--map <file>] | count <n> | <n> --words "<the owner'"'"'s yes>" | step … | recover' >&2; exit 2 ;;
 esac

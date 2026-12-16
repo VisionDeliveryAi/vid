@@ -61,6 +61,11 @@
 #   answer <#<n>:<k>|Q<n>> [<its answer>…] "<words>"   (T8; vid-answer, GM-4 K6) queue.sh answer, the one entry of every answer: a
 #        team question by its place (`there` when the owner answered it on GitHub), any `Q<n>` line with the answer it takes; queue.sh
 #        refuses one it does not hold open
+#   tell #<n> go|do|note <words file> "<words>"   (vid-tell; the DevAgent communication design §3, §8) tell.sh post <n> <kind> --file
+#        <words file> --words "<words>": one message to the team on an open issue of theirs; a move the owner may name at any time, so no
+#        line of the listing is asked for it
+#   task <key> "<words>"   (vid-tickets; the DevAgent communication design §4.3, §8) github.sh tw-hand task <key> --words "<words>": the task
+#        ticket of the file .vid/tw/tasks/<key>.md; a move the owner may name at any time, as tell is
 #   decline <what> [<subject>] "<words>"   (T9; vid-answer, GM-4 F4) queue.sh answer … decline "<words>" for each `Q<n>` line of a
 #        trigger of that what (and subject) the last call raised and no answer closed
 #   done "<kind> <subject>" "<words>"   (T12; vid-answer, GM-4 F4) queue.sh answer … done "<words>" for the `Q<n>` line of that move,
@@ -149,6 +154,8 @@ i=0; while [ $i -lt "$NM" ]; do i=$((i + 1)); F=$W/m/$i; na=$(grep -c '' "$F"); 
                { echo "ViD next-move: usage — publish <step> \"<words>\" [--title \"<title>\"]: the step by its id, never by a number" >&2; exit 2; } ;;
     engines|done) [ "$na" = 3 ] || { echo "ViD next-move: usage — $k \"<…>\" \"<words>\"" >&2; exit 2; } ;;
     own-work) [ "$na" = 3 ] && case $s in on|off) true ;; *) false ;; esac || { echo 'ViD next-move: usage — own-work on|off "<words>"' >&2; exit 2; } ;;
+    tell) [ "$na" = 5 ] && printf '%s' "$s" | grep -Eq '^#?[0-9]+$' && case $(arg 3) in go|do|note) true ;; *) false ;; esac || { echo 'ViD next-move: usage — tell #<n> go|do|note <the words'"'"' file> "<words>"' >&2; exit 2; } ;;
+    task) [ "$na" = 3 ] && printf '%s' "$s" | grep -Eq '^t[1-9][0-9]*$' && [ -n "$(arg 3 | tr -d ' \n')" ] || { echo 'ViD next-move: usage — task <key> "<words>"' >&2; exit 2; } ;;
     walk-stage|read-walk|write-summary) [ "$na" = 3 ] && printf '%s' "$s" | grep -Eq '^[0-9]+$' || { echo "ViD next-move: usage — $k <N> \"<words>\": the stage by its number" >&2; exit 2; } ;;   # GM-4 K4
     answer) [ "$na" -ge 3 ] && printf '%s' "$s" | grep -Eq '^(#?[0-9]+:[0-9]+|Q[0-9]+)$' || { echo 'ViD next-move: usage — answer <#<n>:<k>|Q<n>> [<its answer>…] "<words>"' >&2; exit 2; } ;;
     decline) [ "$na" = 3 ] || [ "$na" = 4 ] || { echo 'ViD next-move: usage — decline <what> [<subject>] "<words>"' >&2; exit 2; } ;;
@@ -163,7 +170,7 @@ i=0; while [ $i -lt "$NM" ]; do i=$((i + 1)); F=$W/m/$i; na=$(grep -c '' "$F"); 
       # named once a call, so a second never acts on words given before the first one's findings were shown
       NIR=$((NIR + 1)); [ "$NIR" = 1 ] || { echo 'ViD next-move: usage — implement-replan is named once a call: a second would act on words given before the first one was shown' >&2; exit 2; } ;;
     # GM-4 K11 (step 6): each move named with the skill whose entry it runs
-    *) echo "ViD next-move: usage — $k is no move: publish, amend, withdraw and reopen (vid-tickets); answer, done, decline and team-change (vid-answer); planning-analysis and implement-replan (vid-replan); engines and own-work (vid-accept-step); walk-stage, read-walk and write-summary (vid-stage-close), each by its kind and subject" >&2; exit 2 ;;
+    *) echo "ViD next-move: usage — $k is no move: publish, amend, withdraw, reopen and task (vid-tickets); answer, done, decline and team-change (vid-answer); planning-analysis and implement-replan (vid-replan); engines and own-work (vid-accept-step); tell (vid-tell); walk-stage, read-walk and write-summary (vid-stage-close), each by its kind and subject" >&2; exit 2 ;;
   esac; done
 
 manual || ref 'the moves are GitHub manual'"'"'s (/vid next): this project is not in it'
@@ -283,6 +290,12 @@ mv_publish() { S=$MS; WD=$(arg 3); if [ "$na" -ge 5 ]; then set -- --title "$(ar
   radd "$N"
   if [ "$HRC" = 0 ]; then echo "done publish $S: #$N posted, in the owner's words"; else echo "done publish $S: #$N posted and recorded; then refused: $PE"; fi
   }
+# vid-tell: one message to the team through tell.sh post, its `told` line the move's
+mv_tell() { K3=$(arg 3); F4=$(arg 4); WD=$(arg 5); step 'the message' sh "$HERE/tell.sh" post "${MS#\#}" "$K3" --file "$F4" --words "$WD" || return 0; echo "done tell $MS: $(tail -n 1 "$W/so")"; }
+# a task ticket published through the ticket path, its number the move's
+mv_task() { hand task "$MS" --words "$(arg 3)"; N=$(awk -v k="key=$MS" '$1 == "published" && $3 == "kind=task" && $4 == k { n = $2 } END { if (n != "") print n }' .vid/tw/log 2> /dev/null)
+  logged published "$N" || { no 'the ticket path' "$(lastl)"; return 0; }
+  if [ "$HRC" = 0 ]; then echo "done task $MS: #$N"; else echo "done task $MS: #$N published and recorded; then refused: $(lastl)"; fi; }
 # GM-4 F16: the engines through results.sh declare, the one writer of the handed record's engines line, with the owner's words
 mv_engines() { E=$(arg 2); WD=$(arg 3)
   step 'the engines' sh "$HERE/results.sh" declare --engines "$E" --words "$WD" || return 0; echo "done engines $E: on record, the owner its stand-in"; }
@@ -337,7 +350,7 @@ i=0; RAN=''; AMV=''; while [ $i -lt "$NM" ]; do i=$((i + 1)); F=$W/m/$i; na=$(gr
   [ -z "$RAN" ] || lines "$W/L" || { PST='a look at the chat: what changed could not be worked out again, so the moves after it were not done'; echo "not done $MK $MS: the call's lines could not be made again; the moves after it are not done"; exit 1; }
   case $MK in
     planning-analysis|implement-replan) MS=- ;;
-    answer) case $MS in Q*) ;; *) MS="#${MS#\#}" ;; esac ;; amend|withdraw|reopen) MS="#${MS#\#}" ;; team-change) MS="#${MS#\#} $(arg 3)" ;;
+    answer) case $MS in Q*) ;; *) MS="#${MS#\#}" ;; esac ;; amend|withdraw|reopen|tell) MS="#${MS#\#}" ;; team-change) MS="#${MS#\#} $(arg 3)" ;;
   esac
   case $MK in
     publish|amend|withdraw|reopen|team-change|planning-analysis|implement-replan|walk-stage|read-walk|write-summary) rc=0; SAME=''
@@ -363,7 +376,7 @@ i=0; RAN=''; AMV=''; while [ $i -lt "$NM" ]; do i=$((i + 1)); F=$W/m/$i; na=$(gr
   : > "$W/so"; RAN=1; NL0=$(grep -c '' .vid/tw/log 2> /dev/null || echo 0)
   # CALL-COST §8.1 (K19, part 7): a ticket move's ticket path borrows the lock renewed above and leaves the records to the save below
   if tmove; then VID_MOVE_LOCK=1; export VID_MOVE_LOCK; else unset VID_MOVE_LOCK; fi
-  case $MK in publish) mv_publish ;; engines) mv_engines ;; own-work) mv_ownwork ;; answer) mv_answer ;; decline) mv_decline ;; done) mv_done ;; amend) mv_amends ;; withdraw) mv_tick withdrawn withdrawn ;; reopen) mv_tick reopened reopened ;; team-change) mv_team ;;
+  case $MK in publish) mv_publish ;; engines) mv_engines ;; own-work) mv_ownwork ;; tell) mv_tell ;; task) mv_task ;; answer) mv_answer ;; decline) mv_decline ;; done) mv_done ;; amend) mv_amends ;; withdraw) mv_tick withdrawn withdrawn ;; reopen) mv_tick reopened reopened ;; team-change) mv_team ;;
     implement-replan) mv_apply ;; walk-stage|read-walk|write-summary) mv_stage ;; esac
   unset VID_MOVE_LOCK; rback "$NL0"
   sh "$HERE/github.sh" state-save > "$W/sv" 2>&1 || { PST='a look at the chat: the records were not saved, so the moves after it were not done'; sed 's/^/    /' "$W/sv"; echo "not saved: the records after $MK $MS could not be saved ($(tail -n 1 "$W/sv")); the moves after it are not done"; exit 1; }

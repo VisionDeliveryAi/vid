@@ -143,6 +143,7 @@ else grep -q '^mode:[[:space:]]*tickets[[:space:]]*$' .vid/RUN-STATE.md || ref "
 : > "$W/ask"; for k in layout team split repo spec-repo slack-channels state-repo issue-form issue-parent plan-page; do   # GM-2 (§5): the form's keys; GM-4 J5: spec-repo in both layouts
   # FB-3 B2: but with one repository it is GitHub auto's alone, asked again at the switch to auto when dropped or become the state repository
   if [ "$k" = spec-repo ] && [ "$(skey layout)" = one ]; then [ "$TG" = auto ] || continue; [ -n "$SWA" ] && { [ -z "$(skey spec-repo)" ] || [ "$(skey spec-repo)" = "$(skey state-repo)" ]; } && { echo "ask $k" >> "$W/ask"; continue; }; fi
+  [ "$k" != state-repo ] || ! mvup > /dev/null || continue   # RECORDS-REPO R2: a move of the records under way has its answer, and the start ends it
   grep -q "^setup-answered key=$k " .vid/plan/setup 2>/dev/null || echo "ask $k" >> "$W/ask"; done
 if [ -s "$W/ask" ]; then cat "$W/ask"; echo "ViD mode: the setup keys above have no answer of the owner's: ask each, record it (sh checks/planner.sh setup <key> <answer> --words \"<their words>\"), then run this again" >&2; trap - EXIT; rm -rf "$W"; prog 'done'; prog stop 'your answers to the setup'; exit 3; fi
 PN=1; prog parts 'Connecting and checking the project' 'Finding the published tickets' 'Reading each ticket' 'Comparing their tests with the spec' 'Writing the plan down' 'Checking the plan' 'Recording your approval' 'Saving the records'
