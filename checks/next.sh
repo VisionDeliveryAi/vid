@@ -178,7 +178,7 @@ set -eu
 LC_ALL=C; export LC_ALL
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib.sh"
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$T"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "next.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 TAB=$(printf '\t')
 die() { echo "ViD next: $*" >&2; exit 2; }
 ref() { echo "ViD next: refused — $*" >&2; exit 1; }
@@ -194,7 +194,8 @@ KEY="$TRIM"' function key(l,   a, k) { split(l, a, "|"); k = tr(a[1]); return (k
 PTR=$(sh "$HERE/writer.sh" ptr 2> /dev/null)
 [ -n "$PTR" ] || die "writer.sh's ptr and unptr could not be read (writer.sh ptr)"
 # invat [<commit>]: the inventory's lines, every ```vid-inventory block, at the commit, else the working tree's
-invat() { if [ -n "${1:-}" ]; then git show "$1:INVENTORY.md" 2> /dev/null || return 1; else cat INVENTORY.md 2> /dev/null || true; fi | awk '/^```vid-inventory/ { b = 1; next } b && /^```/ { b = 0; next } b && !/^[ \t]*(#|$|grammar:)/'; }
+invat() { if [ -n "${1:-}" ]; then git show "$1:INVENTORY.md" 2> /dev/null || return 1; else cat INVENTORY.md 2> /dev/null || true; fi | invcut; }
+invcut() { awk '/^```vid-inventory/ { b = 1; next } b && /^```/ { b = 0; next } b && !/^[ \t]*(#|$|grammar:)/'; }
 # keys <file>: `<id><TAB><first field><TAB><record 1|0>`, each id once, its first line
 keys() { awk "$KEY"' { k = key($0); if (k == "" || (k in s)) next; s[k] = 1; split($0, a, "|"); print k "\t" tr(a[1]) "\t" isrec($0) }' "$1"; }
 needapplied() { A=$(applied); [ -n "$A" ] || ref 'no applied version: .vid/tw/applied names no commit (/vid mode manual records it)'; git rev-parse -q --verify "$A^{commit}" > /dev/null 2>&1 || ref ".vid/tw/applied names $A, no commit of this repository"; }
@@ -225,16 +226,18 @@ pending0_() {
 
 # SQ: a line with its spaces collapsed and trimmed, a blank line left out (IR I6's spec lines)
 SQ='{ gsub(/[ \t\r]+/, " "); sub(/^ /, ""); sub(/ $/, "") } $0 != ""'
-# section <file> <name>: the lines of a `## <name>` section
-section() { awk -v s="## $2" '$0 == s { on = 1; next } on && /^## / { exit } on' "$1"; }
-# differ_ <n> [<commit>]: `differ <n> <id>` lines on stdout
+# differ_ <n> [<commit>]: `differ <n> <id>` lines on stdout. P9-3: an inventory or a writing that could not be read refuses, never answers
 differ_() {
   F=.vid/tw/out/issue-$1.md; [ -f "$F" ] || ref "#$1 has no recorded writing ($F)"
-  # the working tree's inventory read once for the lines' pass over the tickets (DIW: triggers_ makes $T/dw), else here
-  _di=$T/di; if [ -n "${2:-}" ]; then git rev-parse -q --verify "$2^{commit}" > /dev/null 2>&1 || ref "$2 names no commit"; invat "$2" > "$T/di" || ref "INVENTORY.md cannot be read at $2"; elif [ -n "${DIW:-}" ]; then _di=$T/dw; else invat > "$T/di"; fi
-  section "$F" Rows | sed -n 's/^> \{0,1\}//p' > "$T/dq"
-  awk -v n="$1" -v INV="$_di" "$KEY$PROF$PTR"'
+  if [ -n "${2:-}" ]; then git rev-parse -q --verify "$2^{commit}" > /dev/null 2>&1 || ref "$2 names no commit"; git show "$2:INVENTORY.md" > "$T/dv" 2> /dev/null || ref "INVENTORY.md cannot be read at $2"
+  else cat INVENTORY.md > "$T/dv" 2> /dev/null || ref 'INVENTORY.md cannot be read'; fi
+  invcut < "$T/dv" > "$T/di"; printf '%s\n' "$1" | differs_ "$T/di"; }
+# differs_ <inventory lines> (R12-SPEED part A): the same for every ticket number on stdin, the inventory read once, in one pass over their
+# recorded writings; a ticket with none gives nothing. P9-3: an inventory, or a writing that is there, that cannot be read is named on
+# standard error and the pass ends 1 (every other ticket's lines still printed), and an awk that fails ends it too
+differs_() { while IFS= read -r _dn; do [ ! -f ".vid/tw/out/issue-$_dn.md" ] || printf '%s\n' "$_dn"; done | awk -v INV="$1" "$KEY$PROF$PTR"'
     function norm(s) { gsub(/[ \t]+/, " ", s); return tr(s) }
+    function bad(f) { print "ViD next: refused — " f " cannot be read" > "/dev/stderr"; rc = 1 }
     # cut: the line split on |, each field trimmed, less what rowsec leaves out; the fields in C[1..], their count returned
     function cut(l, C, inv,   f, m, i, x, y, k, c) { m = split(l, f, "|"); k = tr(f[1]); c = 0
       for (i = 1; i <= m; i++) { x = tr(f[i]); y = x; sub(/[ \t].*/, "", y)
@@ -244,12 +247,17 @@ differ_() {
     # same <quoted field> <inventory field>: equal as it stands, or as the writer writes it (unptr), its words blanked or not (profx);
     # FIX-BATCH-T2 (OW-3): the writer blanks a quoted line after its pointers, so that order too
     function same(q, v) { return q == v || q == norm(unptr(v)) || q == norm(unptr(profx(v))) || q == norm(profx(unptr(v))) }
-    BEGIN { while ((getline l < INV) > 0) { k = key(l); if (k != "" && !(k in L)) L[k] = l } }
-    { k = key($0); if (k == "" || (k in seen)) next; seen[k] = 1
-      if (!(k in L)) { print "differ\t" n "\t" k; next }
-      split("", Q); split("", V); a = cut($0, Q, 0); b = cut(L[k], V, 1); d = (a != b)
+    BEGIN { while ((r = (getline l < INV)) > 0) { k = key(l); if (k != "" && !(k in L)) L[k] = l } if (r < 0) { bad("the inventory"); exit } }
+    # line: one quoted line of the Rows section of the writing of ticket n
+    function line(n, q,   k, a, b, d, i) { k = key(q); if (k == "" || (k in seen)) return; seen[k] = 1
+      if (!(k in L)) { print "differ\t" n "\t" k; return }
+      split("", Q); split("", V); a = cut(q, Q, 0); b = cut(L[k], V, 1); d = (a != b)
       for (i = 1; !d && i <= a; i++) if (!same(Q[i], V[i])) d = 1
-      if (d) print "differ\t" n "\t" k }' "$T/dq"; }
+      if (d) print "differ\t" n "\t" k }
+    { n = $0; F = ".vid/tw/out/issue-" n ".md"; on = 0; split("", seen)
+      while ((r = (getline l < F)) > 0) { if (l == "## Rows") { on = 1; continue } if (!on) continue; if (l ~ /^## /) break; if (sub(/^> ?/, "", l)) line(n, l) }
+      if (r < 0) bad(F); close(F) }
+    END { exit rc + 0 }'; }
 
 # steps_: $T/steps, `<step><TAB><lane><TAB><rows, space-separated>`, the plan block's step lines in order, ranges written out
 steps_() { plan_block | awk -F'|' "$RNG$TRIM"' /^[ \t]*step[ \t]/ { id = tr($1); sub(/^step[ \t]+/, "", id); ln = "-"; rw = ""
@@ -270,8 +278,6 @@ ids_() { invat > "$T/iw"; keys "$T/iw" | cut -f1 > "$T/ids"; A=$(applied); if [ 
     awk '{ m = split($0, w, /[^A-Za-z0-9_-]+/); for (i = 1; i <= m; i++) if (w[i] ~ /^(ROW|RULE|HOS|DIF|SEAM)-[0-9]+$/) print w[i] }' >> "$T/ids"
   for f in .vid/tw/body/issue-*; do [ ! -f "$f" ] || grep -v '^[[:space:]]*$' "$f" >> "$T/ids" || true; done   # GM-2 T5: every id a kept body holds
   sort -u "$T/ids" -o "$T/ids"; }
-# named <file>: the inventory ids ($T/ids) the text names, each a whole word (no letter, digit, _ or - beside it), one a line
-named() { awk -v IDS="$T/ids" 'BEGIN { while ((getline l < IDS) > 0) I[l] = 1 } { m = split($0, w, /[^A-Za-z0-9_-]+/); for (i = 1; i <= m; i++) if ((w[i] in I) && !(w[i] in s)) { s[w[i]] = 1; print w[i] } }' "$1"; }
 # part1 <n> <file>: part 1 of the writing, into $T/p1
 part1() { if grep -q "^Ticket #$1, part 1 of [0-9]*, writing " "$2"; then
     awk -v n="$1" 'index($0, "Ticket #" n ", part 1 of ") == 1 { on = 1; next } on && index($0, "Ticket #" n ", part ") == 1 { exit } on' "$2" > "$T/p1"
@@ -288,40 +294,54 @@ changes0_() {
   { cat .vid/next/team-answers 2> /dev/null || true; } > "$T/ta"; : > "$T/aids"; AC=$(applied)
   if [ -n "$AC" ] && invat "$AC" > "$T/cia" 2> /dev/null; then keys "$T/cia" | cut -f1 > "$T/aids"; echo "$AC" > "$T/aok"; else rm -f "$T/aok"; fi
   invat > "$T/ciw"; keys "$T/ciw" | cut -f1 > "$T/wids"
-  for n in $(awk -F'\t' '$1 == "ticket" { print $2 }' "$RD" | notask); do
-    ( chg1 "$n" )
-  done; }
-# chg1 <n>: ticket n's lines of changes_
-chg1() { n=$1
-  grep -qx "$n" "$T/ubody" && return 0
-  F=.vid/tw/out/issue-$n.md; [ -f "$F" ] || { printf 'unread\twriting\t%s\tno recorded writing (%s)\n' "$n" "$F"; return 0; }
-  awk -F'\t' -v n="$n" '$1 == "body" && $2 == n { print substr($0, length($1 $2) + 3) }' "$RD" > "$T/b"
-  named "$T/b" | sort > "$T/bn"; named "$F" | sort > "$T/wn"
-  comm -23 "$T/bn" "$T/wn" | sed 's/^/added	/' > "$T/ch"
-  # dropped (GM-2 T5): against every id the kept body ever held, when there is one; else as phase 1 reads it
-  if [ -f ".vid/tw/body/issue-$n" ]; then grep -v '^[[:space:]]*$' ".vid/tw/body/issue-$n" | sort -u > "$T/was"
-  elif head -n 1 "$T/b" | grep -q "^Ticket #$n, part 1 of [0-9][0-9]*, writing [0-9a-f]*\.\$"; then
-    part1 "$n" "$F" || { printf 'unread\twriting\t%s\tpart 1 of the recorded writing could not be made\n' "$n"; return 0; }
-    named "$T/p1" | sort > "$T/was"
-  else awk -F'\t' -v n="$n" '$1 == n { m = split($3, a, " "); for (i = 1; i <= m; i++) print a[i] }' "$T/pub" | sort -u > "$T/was"; fi
-  comm -23 "$T/was" "$T/bn" | sed 's/^/dropped	/' >> "$T/ch"
+  awk -F'\t' '$1 == "ticket" { print $2 }' "$RD" | notask > "$T/ctk"
+  # R12-SPEED part A: the tickets whose first writing must be read for what they held (no kept body, the body a first part): $T/p1.<n>, or
+  # $T/p1no.<n> when it could not be made
+  for n in $(awk -v RD="$RD" -v UB="$T/ubody" 'BEGIN { while ((getline l < UB) > 0) U[l] = 1; while ((getline l < RD) > 0) { split(l, a, "\t"); if (a[1] == "body" && !(a[2] in H)) H[a[2]] = substr(l, length(a[1] a[2]) + 3) } }
+      !($1 in U) && H[$1] ~ ("^Ticket #" $1 ", part 1 of [0-9][0-9]*, writing [0-9a-f]*\\.$") { print $1 }' "$T/ctk"); do
+    [ ! -f ".vid/tw/body/issue-$n" ] && [ -f ".vid/tw/out/issue-$n.md" ] || continue
+    if part1 "$n" ".vid/tw/out/issue-$n.md"; then mv "$T/p1" "$T/p1.$n"; else : > "$T/p1no.$n"; fi; done
+  for f in .vid/tw/body/issue-* "$T"/p1.* "$T"/p1no.* .vid/tw/out/issue-*.md; do [ ! -f "$f" ] || printf '%s\n' "$f"; done > "$T/have"
+  # one pass over every ticket read: `<place> TAB 0 TAB <its unread line>`, or an id added (1) or dropped (2), `<place> TAB <1|2> TAB <n> TAB <id>`.
+  # ids: the inventory ids ($T/ids) a line names, each a whole word (no letter, digit, _ or - beside it). Dropped (GM-2 T5): against every id the kept body ever held, when
+  # there is one; else as phase 1 reads it, the first writing's, or the ticket's rows
+  awk -v RD="$RD" -v UB="$T/ubody" -v IDS="$T/ids" -v PUB="$T/pub" -v HV="$T/have" -v TD="$T" '
+    function ids(l, S,   m, w, i) { m = split(l, w, /[^A-Za-z0-9_-]+/); for (i = 1; i <= m; i++) if (w[i] in I) S[w[i]] = 1 }
+    BEGIN { while ((getline l < UB) > 0) U[l] = 1; while ((getline l < IDS) > 0) I[l] = 1; while ((getline l < HV) > 0) HAS[l] = 1
+      while ((getline l < RD) > 0) { split(l, a, "\t"); if (a[1] == "body") B[a[2], ++NB[a[2]]] = substr(l, length(a[1] a[2]) + 3) }
+      while ((getline l < PUB) > 0) { split(l, a, "\t"); PR[a[1]] = a[3] } }
+    { n = $1; if (n in U) next; F = ".vid/tw/out/issue-" n ".md"; k++
+      if (!(F in HAS)) { print k "\t0\tunread\twriting\t" n "\tno recorded writing (" F ")"; next }
+      split("", S); split("", WR); split("", WAS); for (i = 1; i <= NB[n]; i++) ids(B[n, i], S)
+      while ((getline l < F) > 0) ids(l, WR); close(F)
+      G = ".vid/tw/body/issue-" n; P = TD "/p1." n
+      if (G in HAS) { while ((getline l < G) > 0) if (l !~ /^[ \t\r\f\v]*$/) WAS[l] = 1; close(G) }
+      else if ((TD "/p1no." n) in HAS) { print k "\t0\tunread\twriting\t" n "\tpart 1 of the recorded writing could not be made"; next }
+      else if (P in HAS) { while ((getline l < P) > 0) ids(l, WAS); close(P) }
+      else { m = split(PR[n], a, " "); for (i = 1; i <= m; i++) WAS[a[i]] = 1 }
+      for (x in S) if (!(x in WR)) print k "\t1\t" n "\t" x
+      for (x in WAS) if (!(x in S)) print k "\t2\t" n "\t" x }' "$T/ctk" > "$T/ch0" || { echo 'ViD next: refused — the read'"'"'s tickets could not be compared with their writings' >&2; return 1; }
+  sort -t "$TAB" -k1,1n -k2,2n -k4 "$T/ch0" > "$T/ch"
   # the evidence (GM-2 T7, §5): for an added id the hash of the body lines that name it; BL-B1 R8 (B1-DROP): for a dropped one what
   # the drop is about, 12 hex of `dropped<TAB><n><TAB><id>`, never the body's other words, so a rewording or a sub-issue never
-  # brings an answered drop back
-  rm -rf "$T/ev"; mkdir -p "$T/ev"
-  awk -F'\t' -v B="$T/b" -v D="$T/ev" -v n="$n" 'BEGIN { while ((getline l < B) > 0) L[++nl] = l } { k++; f = sprintf("%s/%06d", D, k); printf "" > f
-      if ($1 == "added") for (i = 1; i <= nl; i++) { m = split(L[i], w, /[^A-Za-z0-9_-]+/); for (j = 1; j <= m; j++) if (w[j] == $2) { print L[i] > f; break } }
-      if ($1 == "dropped") printf "dropped\t%s\t%s", n, $2 > f
-      close(f) }' "$T/ch"
-  HB=$(git hash-object "$T/b"); for _ef in "$T"/ev/*; do [ ! -f "$_ef" ] || printf '%s\n' "$_ef"; done | git hash-object --stdin-paths > "$T/evh"
+  # brings an answered drop back; after each, the ticket's whole body (HB), for an answer recorded before R8: one git hash-object for all
+  rm -rf "$T/ev"; mkdir -p "$T/ev"; : > "$T/evh"
+  awk -F'\t' -v RD="$RD" -v D="$T/ev" 'BEGIN { while ((getline l < RD) > 0) { split(l, a, "\t"); if (a[1] == "body") B[a[2], ++NB[a[2]]] = substr(l, length(a[1] a[2]) + 3) } }
+    $2 == 0 { next } { n = $3; f = sprintf("%s/%06d", D, ++k); printf "" > f
+      if ($2 == 1) for (i = 1; i <= NB[n]; i++) { m = split(B[n, i], w, /[^A-Za-z0-9_-]+/); for (j = 1; j <= m; j++) if (w[j] == $4) { print B[n, i] > f; break } }
+      else printf "dropped\t%s\t%s", n, $4 > f
+      close(f); print f; f = D "/b" n; if (!(n in X)) { X[n] = 1; printf "" > f; for (i = 1; i <= NB[n]; i++) print B[n, i] > f; close(f) } print f }' "$T/ch" > "$T/evl"
+  [ ! -s "$T/evl" ] || git hash-object --stdin-paths < "$T/evl" > "$T/evh"
   # printed unless an answer covers it with the same evidence, or a move of ViD's took the id out of this ticket (a `moved` line);
   # an added id found only in the working tree's inventory is pending-only. BL-B1 R8.2: an answer to a drop recorded before R8, the
   # whole body's hash (HB) its evidence, still covers it while that hash matches
-  awk -F'\t' -v n="$n" -v OFS='\t' -v HB="$HB" -v EH="$T/evh" -v AOK="$([ -f "$T/aok" ] && echo 1)" '
-    FILENAME == ARGV[1] { S[$1] = $2; next } FILENAME == ARGV[2] { if ($1 == n) { if ($2 == "moved") MV[$3] = 1; else AN[$2, $3, $4] = 1 } next }
-    FILENAME == ARGV[3] { AI[$1] = 1; next } FILENAME == ARGV[4] { WI[$1] = 1; next }
-    { getline h < EH; e = ($1 == "added") ? h : substr(h, 1, 12); if (($1, $2, e) in AN || ($1 == "dropped" && ($1, $2, HB) in AN) || ($2 in MV)) next
-      st = ($1 == "added" && AOK && ($2 in WI) && !($2 in AI)) ? "pending-only" : (($2 in S) ? S[$2] : "-"); print $1, n, $2, st, e }' "$T/stepof" "$T/ta" "$T/aids" "$T/wids" "$T/ch"
+  awk -F'\t' -v OFS='\t' -v SO="$T/stepof" -v TA="$T/ta" -v AD="$T/aids" -v WD="$T/wids" -v EH="$T/evh" -v AOK="$([ -f "$T/aok" ] && echo 1)" '
+    BEGIN { while ((getline l < SO) > 0) { split(l, a, "\t"); S[a[1]] = a[2] } while ((getline l < TA) > 0) { split(l, a, "\t"); if (a[2] == "moved") MV[a[1], a[3]] = 1; else AN[a[1], a[2], a[3], a[4]] = 1 }
+      while ((getline l < AD) > 0) AI[l] = 1; while ((getline l < WD) > 0) WI[l] = 1 }
+    $2 == 0 { print $3, $4, $5, $6; next }
+    { n = $3; x = $4; w = ($2 == 1) ? "added" : "dropped"; getline h < EH; getline HB < EH; e = ($2 == 1) ? h : substr(h, 1, 12)
+      if (((n, w, x, e) in AN) || ($2 == 2 && ((n, w, x, HB) in AN)) || ((n, x) in MV)) next
+      st = ($2 == 1 && AOK && (x in WI) && !(x in AI)) ? "pending-only" : ((x in S) ? S[x] : "-"); print w, n, x, st, e }' "$T/ch"
 }
 
 # items_: the open owner items of kind close-twice and close-shrink, `<close-twice|close-shrink><TAB><key>` a line: GM-4 F10, the
@@ -373,11 +393,14 @@ closed_() { [ -f "$RD" ] && [ -f "$LOG" ] || return 0
 # accepted, once three have one
 slow_() { [ -f "$RD" ] && [ -f "$LOG" ] && [ -s .vid/decide/accepted-at ] || return 0; _now=$(date -u +%s)
   awk '$1 == "published" && / kind=step / { s = ""; a = ""; for (i = 3; i <= NF; i++) { if ($i ~ /^step=/) s = substr($i, 6); if ($i ~ /^at=/) a = substr($i, 4) } if (!($2 in P)) { P[$2] = 1; print $2 "\t" s "\t" a } } $1 == "withdrawn" { print "w\t" $2 }' "$LOG" > "$T/sl0"
-  : > "$T/sl1"; while IFS="$TAB" read -r n s a; do [ "$n" != w ] || continue; grep -qx "w$TAB$n" "$T/sl0" && continue; [ -n "$a" ] || continue
-    f=$(awk -v n="$n" '$2 == n { for (i = 4; i <= NF; i++) if ($i ~ /^at=/) { print substr($i, 4); exit } }' .vid/decide/accepted-at)
-    if [ -n "$f" ]; then printf 'a\t%s\n' "$(( $(epoch "$f") - $(epoch "$a") ))" >> "$T/sl1"
-    elif ! gclosed "$n" && awk -F'\t' -v n="$n" '$1 == "issue" && $2 == n { f = 1 } END { exit !f }' "$RD" && ! awk -F'\t' -v n="$n" '$2 == n { f = 1 } END { exit !f }' .vid/decide/merges 2> /dev/null; then
-      printf 'o\t%s\t%s\t%s\n' "$n" "$s" "$(( _now - $(epoch "$a") ))" >> "$T/sl1"; fi; done < "$T/sl0"
+  # R12-SPEED part A, one pass: `a TAB <n> TAB <published> TAB <first acceptance>` or `o TAB <n> TAB <step> TAB <published>`, then the times' epochs in two more
+  awk -F'\t' -v AC=.vid/decide/accepted-at -v MG=.vid/decide/merges -v RF="$RD" '
+    BEGIN { while ((getline l < AC) > 0) { m = split(l, w, " "); if (w[2] in A) continue; for (i = 4; i <= m; i++) if (w[i] ~ /^at=/) { A[w[2]] = substr(w[i], 4); break } }
+      while ((getline l < MG) > 0) { split(l, w, "\t"); M[w[2]] = 1 } while ((getline l < RF) > 0) { split(l, w, "\t"); if (w[1] == "issue") I[w[2]] = 1; else if (w[1] == "ticket" && w[3] == "CLOSED") C[w[2]] = 1 } }
+    FNR == 1 { p++ } p == 1 { if ($1 == "w") X[$2] = 1; next } $1 == "w" || ($1 in X) || $2 == "" || $3 == "" { next }
+    ($1 in A) && A[$1] != "" { print "a\t" $1 "\t" $3 "\t" A[$1]; next } !($1 in C) && ($1 in I) && !($1 in M) { print "o\t" $1 "\t" $2 "\t" $3 }' "$T/sl0" "$T/sl0" > "$T/sl2"
+  awk -F'\t' '$1 == "a" { print $1 "\t" $2 "\t" $3 } $1 == "o"' "$T/sl2" | epochs > "$T/sl3"; awk -F'\t' '$1 == "a"' "$T/sl2" | epochs > "$T/sl4"
+  awk -F'\t' -v now="$_now" -v E="$T/sl4" 'BEGIN { while ((getline l < E) > 0) { m = split(l, w, "\t"); Z[w[2]] = w[m] } } $1 == "a" { print "a\t" (Z[$2] - $NF) } $1 == "o" { print "o\t" $2 "\t" $3 "\t" (now - $NF) }' "$T/sl3" > "$T/sl1"
   awk -F'\t' '$1 == "a" { d[++k] = $2 } $1 == "o" { o[++m] = $0 } END { if (k < 3) exit; for (i = 2; i <= k; i++) { x = d[i]; j = i - 1; while (j > 0 && d[j] + 0 > x + 0) { d[j + 1] = d[j]; j-- } d[j + 1] = x }
       md = (k % 2) ? d[(k + 1) / 2] : (d[k / 2] + d[k / 2 + 1]) / 2
       for (i = 1; i <= m; i++) { split(o[i], y, "\t"); if (y[4] + 0 > 2 * md) print "SS\t" y[3] "\t#" y[2] " out " int(y[4] / 86400) " days; the median from publish to first acceptance " int(md / 86400) " days" } }' "$T/sl1"; }
@@ -397,9 +420,7 @@ triggers_() {
   { awk 'NF >= 2 { print "TP\t" $1 "\t" $2 }' .vid/tw/to-place 2> /dev/null || true; } >> "$T/f"
   steps_; pubs_; sed 's/^/ST	/' "$T/steps" >> "$T/f"; sed 's/^/PUB	/' "$T/pub" >> "$T/f"
   # GM-3 S2: in GitHub manual a published ticket of kind step or skeleton is of the stage its recorded writing's header names
-  MN=''; if manual; then MN=1; cut -f1 "$T/pub" | while read -r n; do F=.vid/tw/out/issue-$n.md; [ -f "$F" ] || continue
-    awk -v n="$n" '/^## / { h = ($0 ~ /^## Header[ \t]*$/); next } h && index($0, "- kind: ") == 1 { k = substr($0, 9) } h && index($0, "- stage: ") == 1 { v = substr($0, 10); sub(/,.*/, "", v); gsub(/[ \t]/, "", v) }
-      END { if (k ~ /^(step|skeleton)[ \t]*$/ && v ~ /^[0-9]+$/) print "HS\t" n "\t" v }' "$F"; done >> "$T/f"; fi
+  MN=''; if manual; then MN=1; hstages "$T/pub" >> "$T/f"; fi
   teams_ | sed 's/^/TEAM	/' >> "$T/f"; items_ | sed 's/^/ITEM	/' >> "$T/f"
   # GM-4 F10: each step's stage as the planner reads it (planner.sh steps), never written again here
   mustread "$T/psteps" planner steps; awk -F'\t' '{ print "PST\t" $1 "\t" $3 }' "$T/psteps" >> "$T/f"
@@ -453,9 +474,10 @@ triggers_() {
     awk -F'\t' -v OFS='\t' '$1 == "unread" { print "U", $2, $3, substr($0, length($1 $2 $3) + 4) } $1 == "issue" { print "ISS", $2, $3, $4 } $1 == "open" { print "OPR", $2, $10 }
       $1 == "sub" || $1 == "assigned" { print }' "$RD" >> "$T/f"
     [ -z "$MN" ] || pubwords "$RD" | awk '{ print "PBW\t" $0 }' >> "$T/f"   # FB-5 C2
-    awk -F'\t' '$1 == "ticket" { print $2 "\t" $3 "\t" $4 "\t" $5 }' "$RD" | notask | while IFS="$TAB" read -r n s a c; do printf 'TK\t%s\t%s\t%s\t%s\t%s\n' "$n" "$s" "$a" "$c" "$(epoch "$c")"; done >> "$T/f"
+    awk -F'\t' '$1 == "ticket" { print $2 "\t" $3 "\t" $4 "\t" $5 }' "$RD" | notask | epochs | sed 's/^/TK	/' >> "$T/f"
     changes_ | awk -F'\t' -v OFS='\t' '$1 == "unread" { print "U", $2, $3, $4; next } { print "CHG", $1, $2, $3, $4, $5 }' >> "$T/f"
-    invat > "$T/dw"; DIW=1; cut -f1 "$T/pub" | while read -r n; do [ -f ".vid/tw/out/issue-$n.md" ] || continue; ( differ_ "$n" ) 2> /dev/null || true; done | sed 's/^differ/DIF/' >> "$T/f"; DIW=''
+    # a writing that cannot be read gives none, as before (P9-3: differ <n>, which an amendment asks, refuses it)
+    invat > "$T/dw"; { cut -f1 "$T/pub" | differs_ "$T/dw" 2> /dev/null || true; } | sed 's/^differ/DIF/' >> "$T/f"
     # GM-2 T10: the amendments and withdrawals writer.sh due owes, listed as it gives them; a due that fails is an unread line
     # writer.sh's load makes .vid/tw/out, the log and the handed record when one is missing, so due runs only when all three are
     # there: triggers writes nothing
@@ -755,3 +777,4 @@ case "${1:-}" in
   evkeys) [ $# -eq 2 ] || die 'usage — sh checks/next.sh evkeys <lines file>'; evkeys_ "$2" ;;
   *) die 'usage — sh checks/next.sh read | pending | differ <n> [<commit>] | changes | triggers [--short] | short <lines file> | evkeys <lines file>' ;;
 esac
+exit

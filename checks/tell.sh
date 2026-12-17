@@ -112,7 +112,8 @@ again_() { [ -s "$TD/unblock" ] || return 0; for _n in $(cat "$TD/unblock"); do
 ages() { awk -v N="$(date +%s)" '{ y = substr($0, 1, 4) + 0; m = substr($0, 6, 2) + 0; d = substr($0, 9, 2) + 0; if (m <= 2) { y--; m += 12 } e = 365 * y + int(y / 4) - int(y / 100) + int(y / 400) + int((153 * (m - 3) + 2) / 5) + d - 1 - 719468
     print $0 "\t" N - (e * 86400 + substr($0, 12, 2) * 3600 + substr($0, 15, 2) * 60 + substr($0, 18, 2)) }' "$1"; }
 stages() { st > "$W/st"; awk -F'\t' '{ for (i = 4; i <= 16; i++) if ($i ~ /^20[0-9][0-9]-/) print $i }' "$W/st" | sort -u > "$W/tm"; ages "$W/tm" > "$W/ag"; }   # $W/st, and $W/ag the age of each of its times
-heldt() { awk '$1 == "held" { if (!($2 in H)) O[++n] = $2; H[$2] = 1 } $1 == "released" { H[$2] = 0 } END { for (i = 1; i <= n; i++) if (H[O[i]]) print O[i] }' "$LG" 2> /dev/null; }
+heldt() { awk 'BEGIN { while ((getline l < ".vid/tw/log") > 0) { split(l, x, " "); if (x[1] == "published" && x[3] == "kind=task") S[substr(x[4], 5)] = 1; if (x[1] == "task-dropped") S[x[2]] = 1 } }
+  $2 in S { next } $1 == "held" { if (!($2 in H)) O[++n] = $2; H[$2] = 1 } $1 == "released" { H[$2] = 0 } END { for (i = 1; i <= n; i++) if (H[O[i]]) print O[i] }' "$LG" 2> /dev/null; }
 form_() { manual || named || grep -q '^taken ' "$LG" 2> /dev/null || return 1; }
 
 # BAREW: §3.6's words to an issue labelled blocked with no question; one GitHub may have taken (post_'s 3) counts as said until a read shows it did not

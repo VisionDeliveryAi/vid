@@ -962,7 +962,7 @@ if [ "$PAUSE" = yes ] && [ -n "$AEFF" ]; then
     print id "\t" }')
   # 0.26.10.29.3 (R6): each text to its own file, one cksum over them all (the sum of a file is the sum of its bytes,
   # as `printf '%s\n' <text> | cksum` gave it), joined back to the ids in order.
-  SUMD=$(mktemp -d); trap 'rm -rf "$SUMD"' EXIT
+  SUMD=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$SUMD"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "prd.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
   n=0; SUMF=''
   for l in $ATXT; do n=$((n + 1)); printf '%s\n' "${l#*"$TAB"}" > "$SUMD/$n"; printf '%s\n' "${l%%"$TAB"*}" >> "$SUMD/ids"; SUMF=$SUMF$NL$n; done
   [ "$n" -eq 0 ] || SUMS=$NL$(cd "$SUMD" && cksum $SUMF | awk -v t="$TAB" 'NR == FNR { id[FNR] = $0; next } { print id[FNR] t $1 }' ids -)

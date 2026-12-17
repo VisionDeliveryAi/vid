@@ -7,7 +7,8 @@
 # issue's comments alone; --every holds a read; a lock held by a live process reads nothing, one of a dead process is taken over; a
 # failed read keeps the views, says `views unread — <why>` and keeps it in `why` until the next good read, one whose second view fails
 # to build every view file and the last read as they were; a DevAgent work folder
-# beside it changes nothing. Needs jq (skips without it). Env: CHECKS.
+# beside it changes nothing. LIVE-PANELS §5: a view branch alone changing, two reads and nothing more; --only makes that DevAgent's view and no
+# other, the same one; --kept leaves the 24 hours' whole read alone. Needs jq (skips without it). Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 command -v jq > /dev/null 2>&1 || { echo 'watch-views: needs jq'; exit 77; }
@@ -49,7 +50,7 @@ while IFS= read -r p; do case "$p" in
   *) fail "views asked git for a file outside the reports and the notes' records: $p" ;; esac; done < "$T/paths"
 # each view is refresh's for that DevAgent read by its engineer, cards aside
 cmpv() { ( cd "$2" && FAKE_GH_LOGIN=$3 sh "$WS" refresh ) > "$T/out" 2>&1 < /dev/null || fail "refresh as $3 failed"
-  D='del(.written, .cards, .counts.newForYou)'; jq -S "$D" "$2/.vid-watch/console.json" > "$T/a"; jq -S "$D" "$V/$1.json" > "$T/b"
+  D='del(.written, .cards, .cardsDir, .cardsMore, .counts.newForYou)'; jq -S "$D" "$2/.vid-watch/console.json" > "$T/a"; jq -S "$D" "$V/$1.json" > "$T/b"
   cmp -s "$T/a" "$T/b" || { diff "$T/a" "$T/b" | head -n 20 >&2; fail "the view $1.json is not $3's refresh, cards aside"; }
   [ "$(jq '.cards | length' "$V/$1.json")" = 0 ] || fail "the view $1.json carries cards"; }
 cmpv s "$T/w" ana-eng; wp_note ben-eng t "$T/wb"; cmpv t "$T/wb" ben-eng
@@ -58,6 +59,18 @@ cmpv s "$T/w" ana-eng; wp_note ben-eng t "$T/wb"; cmpv t "$T/wb" ben-eng
 mark; vw; since; [ "$RC" = 0 ] && grep -qx 'views unchanged' "$T/out" || fail "views with nothing changed did not say unchanged: $(cat "$T/out")"
 [ "$(wc -l < "$T/ghnew" | tr -d ' ')" = 1 ] && grep -q 'sort=updated' "$T/ghnew" || fail "views with nothing changed made gh calls beyond the key: $(cat "$T/ghnew")"
 [ "$(wc -l < "$T/gitnew" | tr -d ' ')" = 1 ] && grep -q 'ls-remote' "$T/gitnew" || fail "views with nothing changed made git calls beyond the key: $(cat "$T/gitnew")"
+# a DevAgent's posted view alone came, then changed: the key's two reads alone
+for k in 1 2; do VC=$("$WP_GIT" -C "$T/code.git" -c user.name=dev -c user.email=dev@selftest.invalid commit-tree "$("$WP_GIT" -C "$T/code.git" rev-parse 'refs/heads/main^{tree}')" -m "dev view $k"); "$WP_GIT" -C "$T/code.git" update-ref refs/heads/vid-dev/view-s "$VC"
+  mark; vw; since; [ "$RC" = 0 ] && grep -qx 'views unchanged' "$T/out" && [ "$(wc -l < "$T/ghnew" | tr -d ' ')$(wc -l < "$T/gitnew" | tr -d ' ')" = 11 ] || fail "a view branch alone, time $k, made more than the key's two reads: $(cat "$T/out" "$T/ghnew" "$T/gitnew")"; done
+# --only: that DevAgent's view alone, as the read of both made it; --kept: no whole read at 24 hours; a name no one has: none
+V2=$T/only; mkdir -p "$V2"; cp "$V/watch-note.txt" "$V2/"; vo() { RC=0; ( cd "$V2" && sh "$WS" views "$@" ) > "$T/out" 2>&1 < /dev/null || RC=$?; }
+vo --only s; [ "$RC" = 0 ] && grep -q '^views 1 as of ' "$T/out" && [ -f "$V2/s.json" ] && [ ! -f "$V2/t.json" ] || fail "--only s ($RC): $(cat "$T/out"; ls "$V2")"
+for f in "$V/s.json" "$V2/s.json"; do jq -S 'del(.written)' "$f" > "$T/$(basename "$(dirname "$f")").one"; done; cmp -s "$T/devagents.one" "$T/only.one" || fail "--only's view is not the view of both: $(diff "$T/devagents.one" "$T/only.one" | head -n 5)"
+echo $(($(date +%s) - 86401)) > "$V2/.vid-watch/read/cfull"; mark; vo --only s --kept; since; [ "$RC" = 0 ] && grep -qx 'views unchanged' "$T/out" && [ "$(wc -l < "$T/ghnew" | tr -d ' ')" = 1 ] || fail "--kept made the 24 hours' whole read: $(cat "$T/out")"
+echo 2026-11-19T10:00:00Z > "$T/gh/issues/10/updated"; mark; vo --kept --only s; since; [ "$RC" = 0 ] && [ "$(grep -c '/comments' "$T/ghnew")" = 1 ] || fail "--kept read more comments than the changed one's: $(grep '/comments' "$T/ghnew")"
+mark; vo --only s; since; [ "$(grep -c '/comments' "$T/ghnew")" -gt 5 ] || fail "after --kept the whole read is owed no more"; vw
+vo --only t; [ "$RC" = 0 ] && grep -q '^views 1 as of ' "$T/out" && [ "$(jq -r .name "$V2/t.json")" = t ] || fail "--only t after --only s, nothing changed, made no view of t: $(cat "$T/out")"
+vo --only 'S x'; [ "$RC" != 0 ] && grep -q 'usage: views' "$T/out" || fail 'a token of no right form was taken'
 # nothing changed, the last whole read of the comments 24 hours old: every comment read again
 echo $(($(date +%s) - 86401)) > "$V/.vid-watch/read/cfull"; grep -o 'repos/owner/code/issues/[0-9]*/comments' "$T/gh/log" | sort -u > "$T/call"
 mark; vw; since; [ "$RC" = 0 ] && grep -q '^views 2 as of ' "$T/out" || fail "views with the whole read 24 hours old did not read: $(cat "$T/out")"

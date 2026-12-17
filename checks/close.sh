@@ -69,8 +69,8 @@ gh_() { sh "$HERE/github.sh" "$@"; }
 . "$HERE/close-production.sh"   # FB-2 C3: production, RH, CR, D2 and CP
 # why (R5): each stage with no candidate named and none due, what keeps it, counted by kind
 cmd_why() { for x in $(sstages); do c=$(snc "$x"); [ -z "$c" ] || [ ! -f "$SD/$x/$c/named" ] || continue; ! sdue "$x" || continue; [ -s "$SX/why$x" ] || continue
-    awk -v n="$x" '/ not merged$/ { a++ } / owed a ticket$/ { b++ } / failing$/ { c++ } / held$/ { d++ } / not decided$/ { e++ } / out$/ { f++ } /^tooling task open/ { g++ }
-      END { printf "%s: no candidate yet", n; if (a) printf " · steps not merged %d", a; if (b) printf " · steps owed a ticket %d", b; if (c) printf " · rows failing %d", c; if (d) printf " · rows held %d", d; if (e) printf " · rows not yet decided %d", e; if (f) printf " · closes out %d", f; if (g) printf " · tooling tasks open %d", g; print "" }' "$SX/why$x"; done; }
+    awk -v n="$x" '/ not merged$/ { a++ } / owed a ticket$/ { b++ } / failing$/ { c++ } / held$/ { d++ } / not decided$/ { e++ } / out$/ { f++ } /^tooling task open/ { g++ } /: what the ticket writer owes could not be read/ { u = $0 }
+      END { printf "%s: no candidate yet", n; if (a) printf " · steps not merged %d", a; if (b) printf " · steps owed a ticket %d", b; if (c) printf " · rows failing %d", c; if (d) printf " · rows held %d", d; if (e) printf " · rows not yet decided %d", e; if (f) printf " · closes out %d", f; if (g) printf " · tooling tasks open %d", g; if (u != "") printf " · %s", u; print "" }' "$SX/why$x"; done; }
 # tclose <step> [<commit>] (GM-4 K3, GM M8: a step is decided on its ticket, so its tickets stay open until its close): in GitHub
 # manual, once the step is closed, each open published ticket of it closed on GitHub with one comment, `vid: closed — the step's
 # close passed at <commit12>`. Its record, <step>/tickets: `commit <c12>`, `commented <n>` once a ticket's comment posted, then
@@ -98,13 +98,10 @@ cmd_step() { reclose "$1"; s=$1; D0=''
     else cmd_ask "$1"; return 0; fi; fi   # $1: sdue sets s
   [ -z "$D0" ] || { echo "out $1 #$(akey issue)"; return 0; }
   echo "refused $1: ${WHY:-no close is owed}"; exit 1; }
-# GM-4 K4 (/vid:vid-stage-close): the stage's end, in both modes. stage <N>, whichever is next by this file's conditions: the full run
-# and the grade asked when due (sdue; ask --stage's lines); the walk started when due (walk.sh due; walk's lines), or read once its
-# walker ended (walk.sh ended; walk.sh read's line); every close condition met (cconds), the summary's facts written while the
-# candidate has no summary.md (summary's line, then `summary <N>`: its words are the skill's, from the facts), else the stage closed
-# (close-stage's lines). Otherwise `refused stage <N>: <what is missing>`, nothing posted or written, exit 1. Each action alone:
-# walk <N> (walk.sh brief, then walk.sh start, the walker a session of its own that no call waits for: `walk-brief <N> <folder>`,
-# `walk-started <N> <pid>`), read-walk <N>, summary <N>
+# GM-4 K4 (/vid:vid-stage-close): stage <N>, whichever is next as the top of this file says, by sdue (ask --stage's lines), walk.sh due
+# (walk's lines), walk.sh ended (walk.sh read's line) and cconds (summary's line, then `summary <N>`, its words the skill's, from the
+# facts; else close-stage's lines). A refusal writes nothing too. Each action alone: walk <N> (walk.sh brief, then walk.sh start, the
+# walker a session of its own that no call waits for: `walk-brief <N> <folder>`, `walk-started <N> <pid>`), read-walk <N>, summary <N>
 sref() { echo "refused stage $1: $2"; exit 1; }
 num() { case ${1:-} in ''|*[!0-9]*) die "usage — $2 <N>: the stage by its number" ;; esac; }
 sccw() { sed 's/^[0-9]* //' "$SX/cc$1" | paste -sd ';' - | sed 's/;/; /g'; }   # cconds's reasons, their numbers left out
@@ -137,6 +134,7 @@ okwhy() { c=$(snc "$1"); F=$SD/$1/$c
   elif toolheld "$1" "$F"; then echo "its candidate $c lacks a tooling fix: a new candidate follows once that fix is merged"
   elif _hr=$(bheld "$1" "$F"); then echo "row $_hr landed, not decided"   # FB-7 A1
   elif [ ! -f "$F/passed" ]; then echo "its candidate $c's full run, C3, has not passed"; elif [ -f "$F/d1/ask" ]; then echo "its candidate $c's staging okay, #$(sed -n "s/^issue$TAB//p" "$F/d1/ask"), is asked already"
+  elif _us=$(unsigned 'gate 2'); then printf '%s\n' "$_us" | paste -sd ';' - | sed 's/;/; /g'   # P8-4
   elif ! afirst "$1"; then echo "rows of stage $1 landed since its previous candidate: the okay waits for candidate $c's grade read and each of its findings ruled"
   elif ! sfree && [ -n "$SWHY" ]; then echo "staging is taken: $SWHY"   # FB-2 A4: what holds it
   else echo "staging is taken: another candidate's okay, staging run or walk is not done"; fi; }
@@ -151,6 +149,7 @@ cmd_deploy() { case ${1:-} in
     W0=$1; N=$2; c=$3; F=$SD/$N/$c; [ "$c" = "$(snc "$N")" ] || { echo "refused production: stage $N has a newer candidate than the closed one, $c"; exit 1; }
     [ ! -f "$F/d2/ask" ] || { echo "refused production: stage $N's production okay, #$(sed -n "s/^issue$TAB//p" "$F/d2/ask"), is posted already"; exit 1; }
     ! toolheld "$N" "$F" || { echo "refused production: stage $N's candidate $c lacks a tooling fix: a new candidate follows once that fix is merged"; exit 1; }
+    ! _us=$(unsigned 'gate 1' 'gate 3') || { echo "refused production: $(printf '%s\n' "$_us" | paste -sd ';' - | sed 's/;/; /g')"; exit 1; }   # P8-4
     [ -f "$F/rh/ask" ] && [ -s "$F/yes" ] || { echo "refused production: no production yes is asked: stage $N's rehearsal has not passed"; exit 1; }
     ! yesd || { echo "refused production: stage $N's production yes is given already: the next round posts the production okay"; exit 1; }
     k=$(cut -f1 "$F/yes"); sh "$HERE/queue.sh" sync > /dev/null 2>&1 || true; sh "$HERE/queue.sh" answer "$k" yes "$W0" > "$SX/py" 2>&1 || { echo "refused production: $(grep -v '^[[:space:]]*$' "$SX/py" | tail -n 1 | sed 's/^ViD queue: //')"; exit 1; }

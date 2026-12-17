@@ -1,6 +1,6 @@
 # Purpose: selftest fixture — ENGINEERS-WATCH EW-1 to EW-3 and EW-6's file: a made-up recorded project on the stand-in GitHub for
 # checks/watch.sh's cases (watch-cards, watch-trace, watch-act, watch-console). Sourced (Env: CHECKS, T). Made-up data alone.
-# wp_build: the fake gh (fixtures/fake-gh) first on PATH serving owner/code from $T/code.git, and a git that logs each call to
+# wp_build: the fake gh (fixtures/fake-gh) first on PATH serving owner/code from $T/code.git, and a git that logs each call, and each file asked through cat-file --batch, to
 #   $T/gitlog; the code repository's main (the export at spec, a file of code), the skeleton S0.1 (ticket #3, merged #4, a head
 #   report with a stand-in), S1.0 (#6, merged #7), S1.1 (#10, open #11 of DevAgent s: two heads, a section of two lines and a dropped
 #   commit line, a head decision with a known limit, a grade, a sort report), S1.2 (#12, open #13 of DevAgent t: three heads, each
@@ -41,7 +41,13 @@ wp_ticket() { _n=$1 _s=$2 _h=$3 _st=$4 _sg=$5 _m=$6 _b=$7 _r=$8 _mt=$9; shift 9
   wp_issue "$_n" "$_s" "vid:ticket,vid:dev-$_h" dev-bot "Step $_st" "$T/tb"; }
 wp_build() { WPB=1
   mkdir -p "$T/bin" "$T/gh"; cp "$CHECKS/selftest/fixtures/fake-gh" "$T/bin/gh"; chmod +x "$T/bin/gh"
-  printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\nexec "%s" "$@"\n' "$T/gitlog" "$WP_GIT" > "$T/bin/git"; chmod +x "$T/bin/git"
+  cat > "$T/bin/git" <<E
+#!/bin/sh
+printf '%s\\n' "\$*" >> "$T/gitlog"
+case "\$*" in *'cat-file --batch') while IFS= read -r l; do echo "batch show \$l" >> "$T/gitlog"; echo "\$l"; done | "$WP_GIT" "\$@"; exit ;; esac
+exec "$WP_GIT" "\$@"
+E
+  chmod +x "$T/bin/git"
   PATH="$T/bin:$PATH"; FAKEGH=$T/gh; export PATH FAKEGH; echo owner/code > "$T/gh/repo"; echo "$T/code.git" > "$T/gh/remote"
   "$WP_GIT" init -q --bare "$T/code.git"; "$WP_GIT" -C "$T/code.git" symbolic-ref HEAD refs/heads/main; "$WP_GIT" init -q "$T/dev"
   "$WP_GIT" -C "$T/dev" remote add origin "$T/code.git"; "$WP_GIT" -C "$T/dev" checkout -q -b main; mkdir -p "$T/dev/spec" "$T/dev/src"

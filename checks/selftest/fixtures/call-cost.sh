@@ -207,6 +207,15 @@ cc_call() {
   CC_LINE=$(awk -v l="$_cl" '{ for (i = 2; i <= NF; i++) { split($i, a, "="); if (a[1] == "rc") { if (a[2] != 0) s["rc"] = a[2]; else if (!("rc" in s)) s["rc"] = 0 } else s[a[1]] += a[2]; if (!(a[1] in o)) { o[a[1]] = ++k; n[k] = a[1] } } }
     END { printf "%s", l; for (i = 1; i <= k; i++) printf " %s=%s", n[i], (n[i] == "s" ? sprintf("%.2f", s[n[i]]) : s[n[i]]); print "" }' "$T/cc-sum")
   echo "$CC_LINE"; [ -z "${CC_TABLE:-}" ] || echo "$CC_LINE" >> "$CC_TABLE"; }
+# cc_own <label>: ViD's own work in GitHub manual (step 2 of the skill), with nothing owed: round.sh step, counted, in a call after the call's
+# read, own work on in the owner's words; a call whose step is not counted goes before it, for what own work finds the first time. Stage 0,
+# whose steps the generator closed, is owed its ask until a later stage's candidate covers it: one is put on record first. A step that prints
+# more than its progress and `idle` owed something, and fails. The last operation of a project, whose records it changes; its lines: $T/cc.out
+cc_own() { _ol=$1; tw_hand 'candidate 1'; sh "$CHECKS/next-move.sh" call own-work on 'Yes, do your own work' > "$T/cc-o" 2>&1 && [ "$(sh "$CHECKS/next.sh" own-work)" = on ] || { cc_fail 'own work could not be turned on'; return 1; }
+  for _ow in first counted; do { sh "$CHECKS/connect.sh" start && sh "$CHECKS/round.sh" read; } > "$T/cc-o" 2>&1 || { cc_fail "own work's $_ow call could not be read"; return 1; }
+    if [ $_ow = first ]; then sh "$CHECKS/round.sh" step > "$T/cc-o" 2>&1 || { cc_fail "own work's first step failed"; return 1; }; else cc_run "$_ol" sh "$CHECKS/round.sh" step
+      ! grep -vE '^(progress: .*|idle)$' "$T/cc.out" >&2 || { cc_fail 'own work owed something (the lines above)'; return 1; }; fi
+    sh "$CHECKS/connect.sh" end > "$T/cc-o" 2>&1 || { cc_fail "own work's $_ow call could not be ended"; return 1; }; done }
 # cc_tn <step>: the ticket number of a published step
 cc_tn() { awk -v s="$1" '$2 == s { print $1 }' "$T/cc-reg"; }
 # cc_amend <from> <to>: a recorded plan change moving the first ROW row of step <from> into step <to> (both published, open, of one
@@ -247,17 +256,23 @@ cc_ga() {
   cut -d' ' -f2 "$T/st" | tr , '\n' > "$T/lr"
   awk -v m="$_nl" 'NR == FNR { R[NR] = $1; n = NR; next } END { for (i = 0; i < m; i++) printf "%s %012x 2026-11-%02dT10:00:00Z\n", R[1 + i % n], i, 10 + i % 18 }' "$T/lr" /dev/null > .vid/decide/landed
   awk 'NR % 7 == 0' "$T/lr" | while read -r r; do echo "row $r failing | stand-in: the self-test"; done >> .vid/tw/handed
+  # the decisions of every merge on record, as decisions.sh record leaves them: the fake GitHub has none of these pull requests, and a step
+  # would ask for each one's description again, every time; and GitHub auto the recorded mode, so each save makes and posts ViD's console
+  awk -F'\t' '{ print "decisions-recorded pr=" $1 " n=none at=2026-11-09T10:00:00Z" }' .vid/decide/merges >> .vid/metrics-events
+  printf 'setup-answered key=github-mode value="auto" words="DevAgent works them" at=2026-11-03T10:00:00Z\n' >> .vid/plan/setup
   ( cd "$T/dev" && git push -q origin main ) || { cc_fail 'the merges were not pushed'; return 1; }; sh "$GS" tw-sync > /dev/null 2>&1; fetch
   for _i in "$FAKEGH"/issues/*; do [ -f "$_i/updated" ] || echo 2026-12-01T00:00:00Z > "$_i/updated"; done
   sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=29'; sh "$GS" lock-take t > "$T/cc-o" 2>&1 || { cc_fail 'no lock'; return 1; }; }
-# cc_round <label>: GitHub auto's round operations, each counted: close.sh owed and why,
-# round.sh step, one idle wait tick (round.sh wait with a wait of 0 seconds: exactly one read, whatever the clock), round.sh next and round.sh next again
+# cc_round <label>: GitHub auto's round operations, each counted: close.sh owed and why, round.sh step, one idle wait tick (round.sh wait with
+# a wait of 0 seconds: exactly one read, whatever the clock), round.sh next, round.sh next again right after it, and ViD's console alone
+# (next-page.sh console), as each save of the round makes it. The wait's line is one tick and the wait's own start and end: the console made
+# once as it starts and the lock renewed once as it ends (a script start and the one write), however many ticks a wait of nine minutes has
 # (the stage's ask, close.sh ask --stage, needs a project whose stage is due: part 8 adds it)
 cc_round() { _cl=$1
   cc_run "$_cl:close-owed" sh "$CHECKS/close.sh" owed; cc_run "$_cl:close-why" sh "$CHECKS/close.sh" why
   cc_run "$_cl:step" sh "$CHECKS/round.sh" step
   VID_WAIT_TICK=1 VID_WAIT_MAX=0 cc_run "$_cl:wait-tick" sh "$CHECKS/round.sh" wait
-  cc_run "$_cl:next" sh "$CHECKS/round.sh" next; cc_run "$_cl:next-again" sh "$CHECKS/round.sh" next; }
+  cc_run "$_cl:next" sh "$CHECKS/round.sh" next; cc_run "$_cl:next-again" sh "$CHECKS/round.sh" next; cc_run "$_cl:console" sh "$CHECKS/next-page.sh" console; }
 
 # ---- the budget court (§10.3) ----
 # The budgets file: `<operation> <unit> <at size 1> <slope>` a line (# comments): the count at size 1 at most <at size 1>, and the

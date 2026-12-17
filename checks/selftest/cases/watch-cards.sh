@@ -108,7 +108,7 @@ ws trace 'pr#32.1'; grep -q '^ticket: #30 S1\.4.* — ticket #30' "$T/out" || fa
 # in GitHub manual ViD decides a ticket, its decision a comment on the ticket: its acceptance and its known limit are cards, and its rows' results
 wp_comment 30 vid-bot 2026-11-19T12:00:00Z "vid: decision $M32
 ticket: not yet
-ROW-6 known limit"
+ROW-6 known limit"; echo 2026-11-19T12:00:00Z > "$T/gh/issues/30/updated"   # GitHub's own, at a comment
 ws refresh; ws card 'ac#30'; [ "$RC" = 0 ] || fail "GitHub manual: ViD's decision on ticket #30 made no card"
 ws card 'ac#30 ROW-6'; [ "$RC" = 0 ] || fail "GitHub manual: the known limit in ViD's decision on #30 made no card"
 ws card 'pr#32.1'; grep -q '^held by: ROW-6 known limit' "$T/out" || fail "GitHub manual: a row of #30 is not held by ViD's decision on the ticket: $(grep '^held by:' "$T/out")"

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Purpose: selftest fixture — the share's toy (0.26.10.28.7, R6), made-up names alone: sh_toy <dir> makes a project home there
-# with github.sh and lib.sh in its checks/, and beside them a stand-in share.sh whose scan exits 1, naming the file and the
+# with github.sh, lib.sh and net.sh in its checks/, and beside them a stand-in share.sh whose scan exits 1, naming the file and the
 # kind, when a file of the folder holds the word PLANTED-VALUE, and 0 otherwise (the real one is half A's); a bundle folder
 # .vid/shares/2026-11-local-toy/ in FORMAT.md's layout; git config naming a person, and that person in the environment's
 # GIT_AUTHOR_* and GIT_COMMITTER_*; the share's fake gh first on PATH, its state $SHAREGH: the login quill-tester, the
@@ -8,7 +8,7 @@
 # sh_repo <owner/name> <private> [org]: a repository already there. sh_calls: the calls logged since the mark sh_mark took.
 sh_toy() {
   mkdir -p "$1/home/checks" "$1/bin" "$1/gh/users" "$1/gh/orgs/quill-labs" "$1/gh/repos"
-  cp "$CHECKS/github.sh" "$CHECKS/lib.sh" "$1/home/checks/"
+  cp "$CHECKS/github.sh" "$CHECKS/lib.sh" "$CHECKS/net.sh" "$1/home/checks/"
   printf '#!/bin/sh\n# stand-in scanner\n[ "$1" = scan ] && [ -d "$2" ] || exit 2\nf=$(grep -rl PLANTED-VALUE "$2" | head -n 1)\n[ -z "$f" ] || { echo "scan: ${f#$2/}: kind planted" >&2; exit 1; }\nexit 0\n' > "$1/home/checks/share.sh"
   cp "$CHECKS/selftest/fixtures/share-gh" "$1/bin/gh"; chmod +x "$1/bin/gh"
   SHAREGH=$1/gh; export SHAREGH; PATH="$1/bin:$PATH"; export PATH

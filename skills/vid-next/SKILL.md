@@ -22,9 +22,9 @@ The call's order, nothing more: every tier, warning, count, check and every move
    `sh "${CLAUDE_PLUGIN_ROOT}/checks/round.sh" read`, made now, before own work, whether own work is on or off: the entries below read
    it, each with a scoped read of its own tickets and of what it posted, and none makes a whole read of its own. Then the owner's
    switch: `sh "${CLAUDE_PLUGIN_ROOT}/checks/next.sh" own-work`.
-   - Unless it prints `on`: say in one line that ViD's own work is off, with the move that turns it on, `own-work on "<your words>"`, and run nothing more here. Each `context ask` line step 5 shows is then said with its command, and each `context unit-ask` line with its words (a piece's ask: its step's ticket and that ticket's command, or that it names none, and where the team's rules are), as the vid-accept-step skill says them. A `context closed` line is said so with own work on too.
+   - Unless it prints `on`: say in one line that ViD's own work is off, with the move that turns it on, `own-work on "<your words>"`, and run nothing more here but the owner's own answers (ADR-1b): `sh "${CLAUDE_PLUGIN_ROOT}/checks/architecture.sh" owed --answered`, each `decisions architecture` line it prints done as the vid-accept-step skill says. Each `context ask` line step 5 shows is then said with its command, and each `context unit-ask` line with its words (a piece's ask: its step's ticket and that ticket's command, or that it names none, and where the team's rules are), as the vid-accept-step skill says them. A `context closed` line is said so with own work on too.
    - With it on, these in order, one line each. A skill is invoked only for a line of its kind the entries printed, and those lines are said as it says them:
-     - `sh "${CLAUDE_PLUGIN_ROOT}/checks/round.sh" step`; when it printed a line of a ticket's decision, a `decide` line among them: Invoke the `vid-accept-step` skill (the Skill tool), then `sh "${CLAUDE_PLUGIN_ROOT}/checks/round.sh" accept <n> <commit>` for each `decide` line it printed;
+     - `sh "${CLAUDE_PLUGIN_ROOT}/checks/round.sh" step`; when it printed a line of a ticket's decision, a `decide` line among them, or a `decisions architecture` line: Invoke the `vid-accept-step` skill (the Skill tool), then `sh "${CLAUDE_PLUGIN_ROOT}/checks/round.sh" accept <n> <commit>` for each `decide` line it printed;
      - Invoke the `vid-step-close` skill (the Skill tool) only for the close's lines those printed;
      - Invoke the `vid-stage-close` skill (the Skill tool) only for the stage's lines those printed, the end among them;
      - Invoke the `vid-deploy` skill (the Skill tool) only for the okays' and the deploys' lines those printed;
@@ -56,7 +56,8 @@ The call's order, nothing more: every tier, warning, count, check and every move
    last. Each move is named by its kind and its subject, never by a number:
    - `publish …`: the `vid-tickets` skill's move, named as that skill gives it;
    - `amend …`: the `vid-tickets` skill's move, named as that skill gives it;
-   - `withdraw …`: the `vid-tickets` skill's move, named as that skill gives it;
+   - `withdraw …`: the `vid-tickets` skill's move, named as that skill gives it: `#<n>`, a ticket, or `t<k>`, a task not sent, which needs no line of
+     the listing;
    - `reopen …`: the `vid-tickets` skill's move, named as that skill gives it;
    - `task …`: the `vid-tickets` skill's move, named as that skill gives it: work the team must commit that no test asks for, its file's words
      shown to the owner first; it needs no line of the listing;

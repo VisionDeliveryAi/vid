@@ -98,9 +98,19 @@ sclear() { if mkdir "$SL/.steal" 2>/dev/null; then hlive || { [ ! -s "$SL/.lock/
   elif old "$SL/.steal"; then rm -rf "$SL/.steal"; fi; }
 slock() { mkdir -p "$SL" 2>/dev/null || return 2; while :; do if mkdir "$SL/.lock" 2>/dev/null; then { echo $$ > "$SL/.lock/pid" && stamp $$ > "$SL/.lock/at"; } 2>/dev/null && [ "$(cat "$SL/.lock/pid" 2>/dev/null)" = "$$" ] && return 0
     else hlive || { [ ! -s "$SL/.lock/at" ] && ! old "$SL/.lock"; } || sclear; fi; sleep 1; done; }
-# stake <max> <name> <kind> <folder> [<predecessor>]: 0 taken, its slot kept by a live holder of that name (a replacement) or one of fewer than max live; 1 none free; 2 no folder
+# 0.26.12.12.0 (PH-3): first asked, first served. One that finds no room leaves .wait/<its name> there: a slot file's three lines, the time it first asked
+# and its own max; each later ask writes it again, that time kept while the folder is its own. An earlier waiter counts while it lives (slive) and asked
+# within a minute (old); a dead one's file is removed. In their order, one whose own max is above the count could take the room now, so the count goes up by
+# one, and one whose max is not holds nobody back; then this one takes its environment if the count is still under its own max. A replacement never waits
+# here. WA: the waiters ahead of this one
+# stake <max> <name> <kind> <folder> [<predecessor>]: 0 taken, its slot kept by a live holder of that name (a replacement) or one of fewer than max live, the waiters before it counted; 1 none free; 2 no folder
 stake() { slock || return 2; _n=0; for _s in "$SL"/*; do [ -f "$_s" ] && [ "${_s##*/}" != "$2" ] || continue; if slive "$_s"; then _n=$((_n + 1)); else rm -f "$_s"; fi; done
-  _r=1; if { [ -f "$SL/$2" ] && slive "$SL/$2"; } || [ "$_n" -lt "$1" ]; then printf '%s\n%s\n%s\n' "$3" "$4" "${5:-}" > "$SL/$2" && _r=0; fi; rm -rf "$SL/.lock"; return $_r; }
+  _r=1; WA=0; _wt=''; if [ -f "$SL/$2" ] && slive "$SL/$2"; then _n=-1; else
+    [ "$(sed -n 2p "$SL/.wait/$2" 2>/dev/null)" != "$4" ] || _wt=$(sed -n 4p "$SL/.wait/$2"); case $_wt in ''|*[!0-9]*) _wt=$(date +%s) ;; esac
+    _wq=$(for _s in "$SL"/.wait/*; do [ -f "$_s" ] && [ "${_s##*/}" != "$2" ] || continue; slive "$_s" || { rm -f "$_s"; continue; }; old "$_s" || echo "$(sed -n 4p "$_s") ${_s##*/} $(sed -n 5p "$_s")"; done | LC_ALL=C sort -k1,1n -k2,2 |
+      LC_ALL=C awk -v n="$_n" -v t="$_wt" -v me="$2" 'NF == 3 && ($1 + 0 < t + 0 || ($1 + 0 == t + 0 && ($2 "") < (me ""))) { a++; if ($3 + 0 > n + 0) n++ } END { print n + 0, a + 0 }'); _n=${_wq% *}; WA=${_wq#* }; fi
+  if [ "$_n" -lt "$1" ]; then printf '%s\n%s\n%s\n' "$3" "$4" "${5:-}" > "$SL/$2" && { _r=0; rm -f "$SL/.wait/$2"; }
+  else { mkdir -p "$SL/.wait" && printf '%s\n%s\n%s\n%s\n%s\n' "$3" "$4" "${5:-}" "$_wt" "$1" > "$SL/.wait/$2"; } 2>/dev/null || :; fi; rm -rf "$SL/.lock"; return $_r; }
 # smax <record>: its max-environments:, 3 when it has none
 smax() { v=$(sed -n 's/^max-environments: *//p' "$1" | head -n 1 | tr -d ' \r'); case $v in '') echo 3 ;; *[!0-9]*|0*) return 1 ;; *) echo "$v" ;; esac; }
 case $CMD in
@@ -190,7 +200,7 @@ S1='BEGIN { n = split(Q, q, " "); for (i = 1; i <= n; i++) a[q[i]] = 1 }
   END { if (bad) exit 1; for (i = 1; i <= n; i++) if (!(q[i] in s)) no("no line for " q[i]) }'
 # FB-8 E3: a grade's or a sort's files are taken with no CR at a line's end, in copies; a file with none is taken as it is, and no file given is changed
 nocr() { [ -f "$1" ] && LC_ALL=C awk '/\r$/ { f = 1; exit } END { exit !f }' "$1" || { printf '%s\n' "$1"; return 0; }; mkdir -p "$IN/$2"; LC_ALL=C awk '{ sub(/\r$/, "") } 1' "$1" > "$IN/$2/$(basename "$1")"; printf '%s\n' "$IN/$2/$(basename "$1")"; }
-case $CMD in grade|sort) IN=$(mktemp -d) || die 'no temporary folder'; trap 'rm -rf "$IN"' EXIT; GF=$FILE; GL=${SUGG:-}; FILE=$(nocr "$FILE" f); SECOND=$(nocr "$SECOND" s); SUGG=$(nocr "${SUGG:-}" l) ;; esac
+case $CMD in grade|sort) IN=$(mktemp -d) || die 'no temporary folder'; trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$IN"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "run.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT; GF=$FILE; GL=${SUGG:-}; FILE=$(nocr "$FILE" f); SECOND=$(nocr "$SECOND" s); SUGG=$(nocr "${SUGG:-}" l) ;; esac
 if [ "$CMD" = grade ]; then [ -f "$FILE" ] || die "no grade file at '$FILE'"; [ "$(head -n 1 "$FILE")" = 'by: GR' ] || die "a grade's first line is by: GR"
   C=$(sed -n 's/^commit: *//p' "$FILE" | head -n 1); full "$C"
   case $ASK in grade-pr-*) case $ASK in grade-pr-*-"$(printf %s "$C" | cut -c1-12)") ;; *) die "$ASK is not the grade of $C" ;; esac ;;
@@ -321,7 +331,7 @@ admit() { [ -n "$AGAINST$SLOT" ] || { SLOT=run-$$-$(printf %s "$D" | cksum | cut
     while :; do _m=$(sed -n 's/^max-environments: *//p' "$SETUP" 2>/dev/null | head -n 1 | tr -d ' \r'); case $_m in ''|*[!0-9]*|0*) ;; *) MAXE=$_m ;; esac   # 0.26.10.29.1 (R4): the record's own line, read once a tick, so a cap raised while it waits counts at once; no whole number read keeps the cap it had
       _rc=0; stake "$MAXE" "$SLOT" run "$D" || _rc=$?; [ "$_rc" != 0 ] || break; [ "$_rc" = 1 ] || finish 1 "not run: the machine's environments could not be counted in $SL"
       [ ! -f "$W/stop-failed" ] || finish 1 "not run: $(cat "$W/stop-failed")"; [ -z "$HALT" ] || finish 3 'stopped: by stop, while it waited for a test environment'
-      [ "$_w" = "$MAXE" ] || { echo "waiting for a test environment: $MAXE are up on this machine (max-environments: $MAXE)" >> "$LOG"; _w=$MAXE; }; sleep 5; done; }
+      [ "$_w" = "$MAXE" ] || { echo "waiting for a test environment: $MAXE are up on this machine (max-environments: $MAXE), $WA ahead of this one" >> "$LOG"; _w=$MAXE; }; sleep 5; done; }
   m=$(key measured | awk '{ print $2 }'); f=''; if [ -n "$m" ] && [ -n "$(key free-memory)" ]; then while :; do o=''; for r in "$W"/runs/*/; do [ "${r%/}" != "$D" ] && [ -f "$r/admitted" ] && [ ! -f "$r/exit" ] && rgo "$r" && o=1; done
       [ ! -f "$W/stop-failed" ] || finish 1 "not run: $(cat "$W/stop-failed")"; [ -n "$o" ] && [ -z "$HALT" ] || break; [ "$(sh -c "$(key free-memory)" 2>/dev/null || echo 0)" -lt $((m + 2048)) ] || break; [ -n "$f" ] || { echo 'waiting for memory' >> "$LOG"; f=1; }; sleep 5; done; fi; : > "$D/admitted"; }
 # one_run <engine> <results>: a clean tree with $PATCH on it, environment up, selection, down, once more if no report; GONE says why none, EC its exit
@@ -400,3 +410,4 @@ mkdir -p "$R/$ID" || rnot
 for E in $ENGINES; do cp "$D/cases-$E.xml" "$R/$ID/" || rnot; done
 pushrep TM || finish 1 "not pushed: vid-results/$ID: $PW"
 finish 0 "pushed vid-results/$ID"
+exit

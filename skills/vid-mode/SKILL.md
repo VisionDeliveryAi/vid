@@ -69,7 +69,11 @@ to GitHub auto, or takes stock again in it (GM M2). From any other mode, `auto` 
 **Stories already accepted** (FB-3 E1). In GitHub manual the call prints `looks-accepted #<n> <step> <commit or -> <why>` for each ticket
 on record whose issue is closed and which ViD has not accepted. It ends nothing and records nothing. After the call has ended (exit 0),
 show the list once, in plain words: each ticket's number, its step and its decision comment (the commit, by whom, when), or that it was
-closed with none; and what is missing, ViD holds no test evidence for them. Ask once whether the owner accepts them. On their words,
+closed with none; whether ViD's own review of it is on record (`.vid/decide/review/grade-step-<n>-…`, read as the vid-accept-step skill's
+"Several tickets at once" reads it), with each line that review marks broken or unclear (`breached`, `unclear`), or that there is none; and
+what is missing, ViD holds no test evidence for them. Such as: "#14, the saved search: closed on 3 Nov, accepted by its comment; ViD has not reviewed it."
+Then ask once: accept them as they are, or, where one is not reviewed, ViD reviews those first, by that skill's own review, and shows the list
+again. A finding is shown and never refuses the acceptance; ViD reviews none of them unasked, since a list can be long and each review takes time. On their words accepting them,
 under the vid-accept-step skill's own start and end (its step 1),
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/round.sh" accept --tickets "<n>[@<commit>] …" --outside "<their words>"`, the tickets they named, each
 line it prints said as that skill says it; a commit only where they gave one. No answer, or a no: write nothing; the next take-stock

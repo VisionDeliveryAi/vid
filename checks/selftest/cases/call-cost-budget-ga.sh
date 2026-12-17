@@ -2,9 +2,9 @@
 # Purpose: selftest case — the call-cost budget court, GitHub auto (CALL-COST-DESIGN §3.4, §8.2, §10.3; part 1). The writer's toy
 # grown as round-large-quick grows it (fixtures/call-cost.sh cc_ga), at two sizes: 10 steps of 20 rows, 5 merged and 230 landed
 # lines; and twice that. On each the work of the round's operations is counted (G W X N D H, §3.2): close.sh owed and why,
-# round.sh step, one idle wait tick, round.sh next and next again. Every count is held to its line of
-# fixtures/call-cost-budgets (cc_court), as call-cost-budget-gm holds GitHub manual's. The counts of both sizes are printed.
-# Env: CHECKS.
+# round.sh step, one idle wait tick, round.sh next and next again, and ViD's console, which each save makes. Every count is held to
+# its line of fixtures/call-cost-budgets (cc_court), as call-cost-budget-gm holds GitHub manual's. The counts of both sizes are
+# printed. Env: CHECKS.
 # selftest-reads: the files checks/selftest/fixtures/call-cost-budgets — the budgets the counts are held to
 set -eu
 TOP=$(mktemp -d); trap 'rm -rf "$TOP"' EXIT

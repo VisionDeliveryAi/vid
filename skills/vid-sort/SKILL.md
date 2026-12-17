@@ -54,6 +54,10 @@ else the vid-connect skill's start first and its end after, however the call end
   the section that says why it is open.
 - **The rest**: `vid`, what ViD does, with ids or `-`; `later`, the owner's, not now (`then`: what brings it up); `team`, what goes to the team by itself;
   `suggested`, one line a kind, and only when ViD recommends it; `left-out`, weighed and left out, with why.
+- **A team decision that changes the architecture** (ViD's question, its answers `yes|no|leave`): a `todo` with three choices, "Yes, the
+  architecture says so from now on", "No, the team puts it back" and "Leave it out of the architecture"; what the document says today and
+  would say, and the tests that run again, in `what` or `about`; its `details` hold the decisions' ids and, past its first words, the form
+  the answer goes to (`form <n>`). It stops no work: only the project's completion waits for it.
 - **A pull request of the owner's** (`publish:<n>` in its item): a request for changes is ViD's work first, the change drafted, then the owner's yes;
   "waits for an approval" is `waiting`, with who.
 - **A review asked of the owner** (`review:<p>` in its item): the owner's, in **My to do** (`todo`).

@@ -68,7 +68,7 @@ sdue() { N=$1; W=$SX/why$N; : > "$W"; plr
   for s in $(stp "$N"); do t=$(tix "$s")
     if [ -z "$t" ]; then awk -F'\t' -v s="$s" '$1 == s { print $2 }' "$SX/ps" | while read -r r; do awk -F'\t' -v r="$r" '$1 == r && $6 ~ /^(limit|later|record)$/ { f = 1 } END { exit !f }' "$SX/plr" || case $(hstate "$r") in known-limit|accepted|accepted-by-ruling) ;; *) false ;; esac || { echo "step $s not merged"; break; }; done >> "$W"; continue; fi   # an owed row, a seam's too, is sent in a ticket; FB-3 A4: a row accepted outside ViD is in
     printf '%s\n' "$t" | while read -r x y; do [ -n "$(mrg "$x")" ] || { echo "step $s not merged"; break; }; done >> "$W"
-    ! wdue "$s" || echo "step $s owed a ticket" >> "$W"
+    ! wdue "$s" || { if [ -n "${WUN:-}" ]; then echo "step $s: $WUN"; else echo "step $s owed a ticket"; fi; } >> "$W"
     k=$(nk "$s"); [ -z "$k" ] || [ -f "$C/$s/$k/withdrawn" ] || closed "$s" || [ -f "$C/$s/$k/done" ] || echo "close $s out" >> "$W"
     printf '%s\n' "$t" | while read -r x y; do trows "$x"; done | sort -u | awk -v HD="$HAND" 'BEGIN { '"$HLOAD"' } { s = H[$0] } s ~ /^(accepted|accepted-by-ruling|known-limit|owed|paid)$/ { next }
       { print "row " $0 " " (s == "failing" ? "failing" : s == "held" ? "held" : "not decided") }' >> "$W"; done   # AC-4: the handed states read once, not a process start a row

@@ -116,6 +116,8 @@ export type List = {
   format: number
   written: string
   messages: ListMessages | null
+  // PACE-TAB: the history of accepted tests, in GitHub manual alone; null in a list without it, or with one this panel does not read
+  pace: Pace | null
   title: string
   state: string
   sortedAt: string
@@ -129,6 +131,12 @@ export type List = {
   plan: { releases: ListRelease[]; hold: { open: number; others: number; built: number; rows: ListHold[] } }
   teams: ListTeam[]
 }
+// PACE-TAB: the history of accepted tests as pace.ts reads it, a day a whole number, the days since 1 January 1970, UTC. A day something moved:
+// accepted by its end, in the plan at its end, accepted that day; of the whole also recorded as accepted outside ViD, added, taken out, opened
+// again. old: the plan cannot be read now, and these figures are from before that
+export type PaceDay = { d: number; done: number; plan: number; got: number; out: number; add: number; gone: number; back: number }
+export type PaceRelease = { n: number; days: PaceDay[] }
+export type Pace = { from: number; noDay: number; toPlace: number; old: boolean; days: PaceDay[]; releases: PaceRelease[] }
 // FB-5 A1: what the owner pressed on the list. A line is known by the sort's time and its ids: sent holds the answers given, asked
 // the lines put as a question, both kept in the store for every conversation; picks, refused, open, shut and shown are the
 // panel's alone (open "" the first line not sent; shut, all closed by the owner; shown, what is folded out; page, the part of All
@@ -143,6 +151,8 @@ export type ListMarks = {
   shut: boolean
   shown: Record<string, boolean>
   page?: number
+  // PACE-TAB: what is on show where the list holds `pace`: 'progress', or none kept: the list
+  view?: string
 }
 
 // What the panel read last: its files, or why it cannot show them; and the minute it read them in.
@@ -204,10 +214,15 @@ export type ConsCard = {
   decisions: { key: string; text: string; by: string; reply: string }[]
   probes: { link: string; attempt: number; observed: string; on: string }[]
   commit: string
+  // LIVE-PANELS §7: the card's own file in the console's cards folder, which holds its trace and questions; "" in a file of the earlier
+  // form, which holds both itself. trailWhy: what is said while that file is not read, set by the panel alone
+  k: string
+  trailWhy?: string
 }
 export type ConsEntry = { day: string; time: string; text: string }
 export type ConsStep = { id: string; name: string; ticket: number | null; state: string; after: string; group: string; devagent: string; waits: string }
-export type ConsStage = { n: number; name: string; state: string; steps: number; rung: number; facts: string[]; waves: { wave: number; steps: ConsStep[] }[] }
+// n: null for a stage whose name is no number (LIVE-PANELS §8)
+export type ConsStage = { n: number | null; name: string; state: string; steps: number; rung: number; facts: string[]; waves: { wave: number; steps: ConsStep[] }[] }
 export type ConsBoard = {
   title: string
   run: string
@@ -253,7 +268,53 @@ export type Console = {
   form: ConsForm | null
   // BL-B5: ViD's own records beside the console's, in ViD's console alone; null in a DevAgent's
   vid: VidParts | null
+  // LIVE-PANELS §7: the folder beside the file that holds each card's own file, "" in a file of the earlier form; how many cards the file
+  // left out as too many
+  cardsDir: string
+  cardsMore: number
+  // LIVE-PANELS §6: a DevAgent's posted view alone, with no file of the reader's own yet: its DevAgent tab is the only one
+  viewOnly?: boolean
 }
+// LIVE-PANELS §6: where the panel reads GitHub for this folder, from its own files: ViD's console (vid: a ViD project in GitHub auto; named:
+// a folder that is no project, the records named with /vid-panel) or a DevAgent console (dev: the watch note's). records: the repository
+// the settings name for ViD's records, "" for none; code: the code repository; login and name: the watch note's
+export type LiveSrc = { kind: 'vid' | 'named' | 'dev'; records: string; code: string; login: string; name: string }
+// one DevAgent's posted view: the commit its branch was at when it was read, and the view, or that it could not be read here
+export type LiveView = { sha: string; file: Console | null; bad: boolean }
+// what this conversation last read on GitHub; every time in ms, 0 for never
+export type Live = {
+  // the source it was read for, and the repository read now: the records' own, or the one its lock says they moved to
+  of: string
+  from: string
+  // the way gh was last started, by its place in github.ts's list
+  bin: number
+  // a round under way since; the last one begun; the last one that read all it asked; none before
+  busy: number
+  tried: number
+  good: number
+  next: number
+  // why the last round did not read all it asked, "" for nothing wrong; until when GitHub asks to wait; few calls left this hour
+  fault: '' | 'slow' | 'connection' | 'github' | 'wait' | 'signin' | 'closed' | 'unposted' | 'form'
+  wait: number
+  few: boolean
+  // the lock read last, the repository itself asked last after a "not found", and whether it opened
+  lockAt: number
+  repoAt: number
+  repoOk: boolean
+  // ViD's posted console
+  consoleTag: string
+  console: Console | null
+  // the code repository the list is of, the list (each view's branch by its DevAgent's token, at which commit; null while it is not
+  // known), and each view read
+  code: string
+  listTag: string
+  list: Record<string, string> | null
+  views: Record<string, LiveView>
+}
+// LIVE-PANELS §8: how far the reading is, which nothing draws, kept apart from what is drawn, so that keeping it draws nothing again
+export type Round = Pick<Live, 'of' | 'from' | 'bin' | 'busy' | 'tried' | 'next' | 'lockAt' | 'repoAt' | 'repoOk' | 'consoleTag' | 'code' | 'listTag' | 'list'>
+// LIVE-PANELS §7: the last refresh of the watch folder this panel started, and how it ended ("" for none yet); nothing draws it
+export type Made = { at: number; state: '' | 'running' | 'done' | 'failed' | 'cannot' }
 // EW-6: what the console keeps of its own, never written to a file: the tab, the decision open and its finding page, the filters,
 // the search, the page, the ticks, the hours and every text typed, by card id; the lines it sent, by card id
 export type Yes = '' | 'yes' | 'no'
@@ -294,15 +355,29 @@ export type Desk = {
   // ViD's console: All messages open in its Messages tab, and the part of it on show, from 0; none kept: shut, the first
   msgAll?: boolean
   msgPage?: number
+  // LIVE-PANELS §6: where this folder's console is read on GitHub, none kept or null for nowhere
+  src?: LiveSrc | null
+  // LIVE-PANELS §6: when the post of this folder's console first failed, while it stands, "" for none
+  unposted?: string
+  // LIVE-PANELS §7: the opened card's own file as read, by its folder and name; ok false when it could not be
+  trail?: { key: string; ok: boolean; trace: string[]; questions: { q: string; a: string }[] } | null
+  // LIVE-PANELS §7: that the last refresh of this folder did not go through, or cannot here; none kept or "": it did, or none was made
+  made?: '' | 'failed' | 'cannot'
 }
+
+// how the panel's state holds the two above: each console's file as the words it was read in, "" for none (kept.ts)
+export type KeptDesk = Omit<Desk, 'file'> & { file: string }
+export type KeptLive = Omit<Live, 'console' | 'views'> & { console: string; views: Record<string, Omit<LiveView, 'file'> & { file: string }> }
 
 // BL-B5: ViD's console in GitHub auto, the file checks/next-page.sh console writes (.vid/face/console.json): the DevAgent console's file,
 // kind vid, its cards from ViD's decision records, and beside it ViD's records: the title, why the board is null, the findings page, the
 // re-plans newest first, each stage's summary from its newest candidate newest first, and the completion report with its outcome (met,
 // unmet <n> or unknown), each record's text as it stands
+// LIVE-PANELS §4: each path is written from the project's folder; repo, the code repository's name, empty where none is named
 export type VidPage = { md: string; path: string }
 export type VidParts = {
   title: string
+  repo: string
   boardWhy: string
   findings: VidPage | null
   replans: { at: string; what: string; why: string }[]
@@ -310,6 +385,8 @@ export type VidParts = {
   completion: { md: string; outcome: string; path: string } | null
   // ViD's messages to the dev side (the DevAgent communication design §3.8), as the owner's list holds them; null while none was sent
   messages: ListMessages | null
+  // PACE-TAB: the history of accepted tests (checks/lib/pace.awk), null in a file without it, or with one this panel does not read
+  pace: Pace | null
   // the DevAgents registered with the project, in the registry's order: each one's view as ViD last read it from GitHub (the DevAgent
   // console's own file, format 1), null with why when there is none; BL2-1 D3.5: posted, when DevAgent last saved its notes on GitHub (the
   // view's notes.saved), and read, when ViD last read GitHub for the views, each empty when none
@@ -322,8 +399,13 @@ declare module 'claude-code' {
       view: Shaped<View>
       marks: Shaped<Record<string, Marks>>
       list: Shaped<ListMarks>
-      desk: Shaped<Desk>
-      vdesk: Shaped<Desk>
+      desk: Shaped<KeptDesk>
+      vdesk: Shaped<KeptDesk>
+      live: Shaped<KeptLive>
+      round: Shaped<Round>
+      made: Shaped<Made>
+      titled: Shaped<string>
+      pace: Shaped<number>
     }
   }
 }

@@ -64,7 +64,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib.sh"   # 0.26.10.28.4 (9.3 R3): the shared helpers, lib.sh beside this file
 die() { echo "ViD results: $*" >&2; exit 2; }
 G() { git --git-dir=.vid/code -c log.showSignature=false "$@"; }   # no signature's lines before a log's, whatever the owner's git shows
-mkdir -p .vid/results; T=$(mktemp -d "$PWD/.vid/results/tmp.XXXXXX"); trap 'rm -rf "$T"' EXIT
+mkdir -p .vid/results; T=$(mktemp -d "$PWD/.vid/results/tmp.XXXXXX"); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$T"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "results.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 TAB=$(printf '\t'); MAN=''; ! manual || MAN=1   # FB-3 A1: GitHub manual, its own form and reading
 # the XML reader: split on <, as a stream of tags, so that text is never read as a tag. Only failure, error and skipped directly
 # inside a testcase count; system-out and any other child are passed over whole, CDATA and comments are honoured. One line a case,
@@ -391,11 +391,13 @@ EV=$HT'
     if (rl[id]) { if (!(id in cov)) { if (a == "passed") a = "missing"; w = why("no covers: line", w) } else if (cov[id] + 0 == 0) { if (a != "setup") a = "failed"; w = why("covers 0", w) } else w = why("covers " cov[id], w) }
     T3 = a; TW = w }
   # SP-F73: the breaks of a row are the folders of it (fr, nfr), those of its journey too for a transition; one its test misses stands over one it
-  # caught, and that over one left inconclusive. Each is read by itself (fault1: the row, the row the folder is of, the folder), named when its name is no id
-  function fault(id,   b, j, k, v, w, q, n, m) { v = ""; w = ""; q = 0; n = 0
+  # caught, and that over one left inconclusive. Each is read by itself (fault1: the row, the row the folder is of, the folder), named when its name is no id.
+  # P9-11: of more than one break, the reason ends by each one its test misses, by name, its own folder too: decide.sh repeats it
+  function fault(id,   b, j, k, v, w, q, n, m, nb, d, ms) { v = ""; w = ""; q = 0; n = 0; nb = 0; ms = ""
     for (j = 1; j <= 2; j++) { b = (j == 1) ? id : bm[id]; if (j == 2 && b == id) break
-      for (k = 1; k <= nfr[b] + 0; k++) { fault1(id, b, fr[b, k]); if (FQ) q = 1; m = (FV == "not-proven") ? 3 : (FV == "proven") ? 2 : (FV == "inconclusive") ? 1 : 0
-        if (m > n) { n = m; v = FV; w = (fname(fr[b, k]) == b) ? FW : why("faults/" fname(fr[b, k]), FW) } } }
+      for (k = 1; k <= nfr[b] + 0; k++) { fault1(id, b, fr[b, k]); nb++; d = fname(fr[b, k]); if (FV == "not-proven" && !index(ms ", ", ", " d ", ")) ms = (d == b) ? ", " d ms : ms ", " d; if (FQ) q = 1; m = (FV == "not-proven") ? 3 : (FV == "proven") ? 2 : (FV == "inconclusive") ? 1 : 0
+        if (m > n) { n = m; v = FV; w = (d == b) ? FW : why("faults/" d, FW) } } }
+    if (nb > 1 && ms != "") { ms = substr(ms, 3); w = why(w, (index(ms, ", ") ? "the breaks it misses: " : "the break it misses: ") ms) }
     FV = v; FW = w; FQ = (v == "" && q) }
   function fname(d) { return POOL ? substr(d, index(d, ":") + 1) : d }   # in GitHub manual a folder is `<report>:<name>`, a break of its own in each report
   function fault1(id, b, d,   set, c, w, nf, cw, ok, k) { FV = ""; FW = ""; FQ = 0; set = "f:" d; used[d] = 1
@@ -603,23 +605,29 @@ CL=$HT'
     for (j = 1; j <= nf[a]; j++) { f = fl[a, j]; n = 0; b = 0; p = 0; for (i = 1; i <= nc[f, a]; i++) if (hit(cn[f, a, i], u)) { n++; if (cs[f, a, i] == "failed" || (cs[f, a, i] == "errored" && cf[f, a, i] !~ /^setup:/)) { if (FN == "") FN = cr[f, a, i]; return "failed" } if (cs[f, a, i] == "errored") b++; else if (cs[f, a, i] != "passed") { p++; w = cr[f, a, i] } }
       if (!n) continue; if (b) s++; else if (p) sk++; else g++ }
     if (g) return "passed"; if (s) return "setup"; if (sk) { if (FN == "") FN = w; return "failed" } return "none" }
-  function fullm(r, e, a,   s, k, t) { FN = ""; s = unitm(r, a); if (s == "none") { if (FN == "") FN = r " with no case"; return (P2 && !nh[r, e]) ? "none" : P2 ? "not run" : "failed" }
-    for (k = 1; k <= nt[r]; k++) { t = unitm(r "-T" k, a); if (t == "none") { if (FN == "") FN = r "-T" k " with no case"; s = "failed" } else if (t == "failed" || (t == "setup" && s == "passed")) s = t }
-    if (s == "failed") return s; for (k = 1; k <= nh[r, e]; k++) if (!((a, hn[r, e, k]) in havem)) return "not run"; return (s == "setup") ? "could not run" : "passed" }
-  function full(r, e, a,   s, k, gone) { if (MAN != "") return fullm(r, e, a); FN = ""; s = unit(r, e, a); gone = 0; for (k = 1; k <= nt[r]; k++) if (unit(r "-T" k, e, a) == "none") { gone = 1; if (FN == "") FN = r "-T" k " with no case" }
-    if (s == "none") { if (FN == "") FN = r " with no case"; return (P2 && !nh[r, e]) ? "none" : P2 ? "not run" : "failed" } if (s == "failed" || gone) return "failed"
+  # PH-2: lack <row> <engine> <attempt>: the row, or a transition of it, has no case in the attempt: not run, GN saying which; failed, in those words,
+  # when an earlier report of the chunk at the commit lacked the same one too, or in phase 2
+  function un(u, e, a) { return ((MAN != "") ? unitm(u, a) : unit(u, e, a)) == "none" }
+  function lack(r, e, a,   k, b, u) { GN = ""; for (k = 0; k <= nt[r]; k++) { u = k ? r "-T" k : r; if (!un(u, e, a)) continue; if (GN == "") GN = u " with no case"; if (P2) { FN = GN; return "failed" }
+      for (b = a - 1; b >= 1; b--) if ((b in AT) && un(u, e, b)) { FN = u " with no case"; return "failed" } } return "not run" }
+  function fullm(r, e, a,   s, k, t, gone) { FN = ""; s = unitm(r, a); if (s == "none") return (P2 && !nh[r, e]) ? "none" : P2 ? "not run" : lack(r, e, a)
+    for (k = 1; k <= nt[r]; k++) { t = unitm(r "-T" k, a); if (t == "none") gone = 1; else if (t == "failed" || (t == "setup" && s == "passed")) s = t }
+    if (s == "failed") return s; if (gone) return lack(r, e, a); for (k = 1; k <= nh[r, e]; k++) if (!((a, hn[r, e, k]) in havem)) return "not run"; return (s == "setup") ? "could not run" : "passed" }
+  function full(r, e, a,   s, k, gone) { if (MAN != "") return fullm(r, e, a); FN = ""; s = unit(r, e, a); gone = 0; for (k = 1; k <= nt[r]; k++) if (unit(r "-T" k, e, a) == "none") gone = 1
+    if (s == "none") return (P2 && !nh[r, e]) ? "none" : P2 ? "not run" : lack(r, e, a); if (s == "failed") return s; if (gone) return lack(r, e, a)
     for (k = 1; k <= nh[r, e]; k++) if (!((e, a, hn[r, e, k]) in have)) return "not run"
     return (s == "setup") ? "could not run" : "passed" }
   BEGIN { FS = "\t"; ne = split(CE, en, " "); P2 = (C !~ /^p1c/) }
   $1 == "c" { i = ++nc[$2, $3]; cn[$2, $3, i] = norm($4); cr[$2, $3, i] = $4; cs[$2, $3, i] = $5; cf[$2, $3, i] = $6; have[$2, $3, norm($4)] = 1; if (MAN != "") { havem[$3, norm($4)] = 1; if (!(($2, $3) in sf)) { sf[$2, $3] = 1; fl[$3, ++nf[$3]] = $2 } } next }
   $1 == "u" { ro[++nr] = $2; nt[$2] = $3 + 0; next }
+  $1 == "a" { AT[$2] = 1; next }
   $1 == "q" { RL[$2] = 1; next } $1 == "v" { CV[$2] = $3; next }
   $1 == "h" && hit(norm($4), $3) && !((e2 = $2 SUBSEP $3 SUBSEP norm($4)) in hs) { hs[e2] = 1; i = ++nh[$3, $2]; hn[$3, $2, i] = norm($4); next }
-  END { for (i = 1; i <= nr; i++) { r = ro[i]; for (j = 1; j <= ne; j++) { e = en[j]; v = full(r, e, K)
-        if (r in RL) { if (!(r in CV)) { if (MAN == "") v = "not run" } else if (CV[r] + 0 == 0) { v = "failed"; FN = "covers 0" } }   # v0.26.10.26.2 (R4): CS reads a rule row by its covers: line, in every engine
+  END { for (i = 1; i <= nr; i++) { r = ro[i]; for (j = 1; j <= ne; j++) { e = en[j]; GN = ""; v = full(r, e, K)
+        if (r in RL) { if (!(r in CV)) { if (MAN == "") { v = "not run"; GN = "" } } else if (CV[r] + 0 == 0) { v = "failed"; FN = "covers 0" } }   # v0.26.10.26.2 (R4): CS reads a rule row by its covers: line, in every engine
         if (v == "none") { X[++nx] = "x\t" e "\t" r; continue }
         if (v == "could not run") for (a = K - 1; a >= 1; a--) if ((nc[e, a] || nf[a]) && full(r, e, a) == "passed") { v = "passed"; break }   # CK-T-109
-        L[++nl] = "row\t" C "\t" e "\t" r "\t" v (v == "failed" ? "\t" FN : ""); if (v == "failed") red = 1; else if (v != "passed") inc = 1 } }
+        L[++nl] = "row\t" C "\t" e "\t" r "\t" v (v == "failed" ? "\t" FN : (v == "not run" && GN != "") ? "\t" GN : ""); if (v == "failed") red = 1; else if (v != "passed") inc = 1 } }
     print "chunk\t" C "\t" (red ? "red" : inc ? "incomplete" : "green") "\t" K; for (i = 1; i <= nl; i++) print L[i]; for (i = 1; i <= nx; i++) print X[i] }'
 # acc <row> <engines>: h lines, the cases of the row's newest accepted head report whose head is an ancestor of the close's commit (CK-R-160)
 acc() { awk -F'\t' -v r="$1" '($4 == r || index($4, r "-T") == 1) && $5 ~ /^(accepted|accepted by ruling|passing)$/ { print NR "\t" $2 "\t" $3 }' .vid/decide/log 2>/dev/null | sort -rn | while IFS=$TAB read -r _n p h; do
@@ -654,7 +662,7 @@ cmd_close() { S=''; ST=''; CS=''; CCA=''; while [ $# -ge 2 ]; do case $1 in --st
       if [ -n "$k" ] && [ -z "$WHY" ] && form "req-$I-$CH-$k" "$C"; then printf 'chunk\tp1cx\tgreen\t%s\n' "$k" >> "$T/co"; if [ -n "$MAN" ]; then cut -f4 "$T/cx/req-$I-$CH-$k/names" | while IFS= read -r f; do unmatched "refs/heads/vid-results/req-$I-$CH-$k:req-$I-$CH-$k/$f"; done >> "$T/co"; else for e in $CE; do unmatched "refs/heads/vid-results/req-$I-$CH-$k:req-$I-$CH-$k/cases-$e.xml"; done >> "$T/co"; fi
       else [ -z "$k" ] || printf 'refused\t%s\t%s\n' "req-$I-$CH-$k" "$WHY" >> "$T/co"; printf 'chunk\tp1cx\tabsent\t%s\n' "${k:--}" >> "$T/co"; fi; continue; fi
     if [ -n "$k" ] && form "req-$I-$CH-$k" "$C"; then : > "$T/cc"; j=$k
-      while [ "$j" -ge 1 ]; do i=req-$I-$CH-$j; if [ "$j" = "$k" ] || form "$i" "$C"; then if [ -n "$MAN" ]; then while IFS=$TAB read -r x w0 n0 f <&5; do awk -F'\t' -v e="$f" -v a="$j" -v w="$w0" '$1 == "c" && (w == 1 || $3 == "failed" || $3 == "errored") { print "c\t" e "\t" a "\t" $2 "\t" $3 "\t" $4 }' "$T/cx/$i/$x"; done 5< "$T/cx/$i/names" >> "$T/cc"; else for e in $CE; do cases "refs/heads/vid-results/$i:$i/cases-$e.xml" | awk -F'\t' -v e="$e" -v a="$j" '$1 == "c" { print "c\t" e "\t" a "\t" $2 "\t" $3 "\t" $4 }'; done >> "$T/cc"; fi; fi; j=$((j - 1)); done
+      while [ "$j" -ge 1 ]; do i=req-$I-$CH-$j; if [ "$j" = "$k" ] || form "$i" "$C"; then printf 'a\t%s\n' "$j" >> "$T/cc"; if [ -n "$MAN" ]; then while IFS=$TAB read -r x w0 n0 f <&5; do awk -F'\t' -v e="$f" -v a="$j" -v w="$w0" '$1 == "c" && (w == 1 || $3 == "failed" || $3 == "errored") { print "c\t" e "\t" a "\t" $2 "\t" $3 "\t" $4 }' "$T/cx/$i/$x"; done 5< "$T/cx/$i/names" >> "$T/cc"; else for e in $CE; do cases "refs/heads/vid-results/$i:$i/cases-$e.xml" | awk -F'\t' -v e="$e" -v a="$j" '$1 == "c" { print "c\t" e "\t" a "\t" $2 "\t" $3 "\t" $4 }'; done >> "$T/cc"; fi; fi; j=$((j - 1)); done
       for r in $RW; do printf 'u\t%s\t%s\n' "$r" "$(tcount "$r")"; acc "$r" "$CE"
         [ -n "$CS" ] && mark "$r" | grep -qE '(^|[ ;])rule($|[ ;])' && { printf 'q\t%s\n' "$r"; R=refs/heads/vid-results/req-$I-$CH-$k; sl "req-$I-$CH-$k" covers | awk -v r="$r" '$1 == r { print "v\t" $1 "\t" $2 }'; }; done >> "$T/cc"; awk -v C="$CH" -v CE="$CE" -v K="$k" -v MAN="$MAN" "$CL" "$T/cc" >> "$T/co"
     else [ -z "$k" ] || printf 'refused\t%s\t%s\n' "req-$I-$CH-$k" "$WHY" >> "$T/co"; printf 'chunk\t%s\tabsent\t%s\n' "$CH" "${k:--}" >> "$T/co"
@@ -836,3 +844,4 @@ case $CMD in
   check) cmd_check "$@" ;; read) cmd_read "$@" ;; page) cmd_page "$@" ;; declare) cmd_declare "$@" ;; close) cmd_close "$@" ;; skipped) cmd_skipped "$@" ;; missing) cmd_missing "$@" ;; lacks) cmd_lacks "$@" ;; at) cmd_at "$@" ;; team) cmd_team "$@" ;;
   *) die 'usage — sh checks/results.sh check|read|page|declare|close|skipped|at|team …' ;;
 esac
+exit

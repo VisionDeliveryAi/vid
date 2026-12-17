@@ -22,6 +22,8 @@ mkdir -p "$T/t/docs"; printf '%s\n' "$SET" > "$T/set"; while IFS= read -r p; do 
 # every path DevAgent names, relative to its file for ../, to the release tree otherwise
 find "$T/t/devagent" -type f | while IFS= read -r f; do dir=$(dirname "$f"); grep -oE '(\.\./)*(agents|skills|devagent|docs|hooks|templates|dev-manager|test-manager|checks/selftest)/[A-Za-z0-9_./-]+\.(md|sh)' "$f" 2>/dev/null | sort -u | while IFS= read -r p; do case $p in ../*|dev-manager/*|test-manager/*) t=$dir/$p; [ -e "$t" ] || t=$T/t/devagent/$p ;; *) t=$T/t/$p ;; esac; [ -e "$t" ] || echo "${f#"$T"/t/} names $p, not in the release tree" >> "$T/bad"; done; done
 [ ! -f "$T/bad" ] || { cat "$T/bad" >&2; fail 'a path outside the release set'; }
+# every case is in checks/selftest/shipped: the pre-commit hook takes one that is not for the project's own, and runs it at each law commit of every project
+B=$(ls "$R/checks/selftest/cases" | grep '\.sh$' | grep -vxF -f "$R/checks/selftest/shipped" || true); [ -z "$B" ] || fail "in checks/selftest/cases and not in checks/selftest/shipped: $(echo $B)"
 # by each path, not each line. docs/PUBLISH-SET ships, listing itself (devagent-name reads it, 0.26.10.28.8); docs/specs and docs/notes.md are a project's own; view-page-diff skips when its docs/ folders are absent
 B=$(grep -rhoE 'docs/[A-Za-z0-9_.-]+' "$R/devagent" "$R/checks" --exclude=release-set.sh --exclude=view-page-diff.sh | grep -vxE 'docs/(RESULTS-FORMAT\.md|PUBLISH-SET|specs\.?|notes\.md)' || true); [ -z "$B" ] || fail "points into docs/: $B"
 B=$(grep -rnE '/Users/|(^|[ "=(`])/home/|/private/tmp|scratchpad' "$R/devagent" "$R/checks" --exclude=release-set.sh || true); [ -z "$B" ] || fail "a machine path: $B"

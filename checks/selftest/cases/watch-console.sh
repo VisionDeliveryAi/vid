@@ -4,7 +4,7 @@
 # each with its fields, flags, decisions, probes and commit; its DevAgent part holds only this DevAgent's tickets, each with its eleven
 # rungs in DevAgent's order and a rung with no record not done; the board parsed; with the board unreadable, board is null and refresh
 # says so in one line; `form <id> <fields file>` puts the form's draft and its check marks in the file; mode manual is carried.
-# Needs jq to read the file (skips without it). Env: CHECKS.
+# Each card's trace and questions are in its own file (LIVE-PANELS §7). Needs jq to read the file (skips without it). Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 command -v jq > /dev/null 2>&1 || { echo 'watch-console: needs jq'; exit 77; }
@@ -28,7 +28,7 @@ for k in held open merged mergedOf agents runs testMinutes questions answered lo
 # the cards are list --all's, in order
 ws list --all; sed -n 's/^[0-9]*\. \([^|]*[^| ]\) |.*/\1/p' "$T/out" > "$T/ids"; q '.cards[].id' > "$T/cids"
 cmp -s "$T/ids" "$T/cids" || fail 'the cards of console.json are not list --all'"'"'s, in order'
-for k in id family what who why when binds held undo moved overlaps struggle checked flags module size isNew mine thisDevAgent allLanes checkedState decide questions trace reach decisions probes commit; do
+for k in id family what who why when binds held undo moved overlaps struggle checked flags module size isNew mine thisDevAgent allLanes checkedState decide k reach decisions probes commit; do
   [ "$(jq --arg k "$k" '[.cards[] | has($k)] | all' "$J")" = true ] || fail "a card has no $k"; done
 [ "$(jq -r '.cards[] | select(.id == "ac#11.1") | [.flags[].n] | map(tostring) | join(",")' "$J")" = 4 ] || fail 'ac#11.1 does not carry flag 4 alone'
 [ "$(jq -r '.cards[] | select(.id == "pr#11.1") | .decide.ok' "$J")" = true ] || fail 'Decide is not on for a card of her own open ticket'
@@ -36,9 +36,11 @@ for k in id family what who why when binds held undo moved overlaps struggle che
 [ "$(jq -r '.cards[] | select(.id == "ac#4") | .decide.ok' "$J")" = false ] || fail 'Decide is on for a merged ticket'
 [ "$(jq -r '.cards[] | select(.id == "si ROW-1@#4") | .checkedState' "$J")" = doubt ] || fail "ben-eng's doubt is not the card's checked state"
 [ "$(jq -r '.cards[] | select(.id == "si ROW-1@#4") | .reach.onStandIn' "$J")" = 1 ] || fail 'the reach of si ROW-1@#4 is not in the file'
-[ "$(jq -r '.cards[] | select(.id == "D-004") | .trace | length' "$J")" -ge 5 ] || fail 'the trace of D-004 is not in the file'
+# LIVE-PANELS §7: a card's trace and questions are in a file of their own, <cardsDir>/<k>.json beside console.json
+tr_() { cat "$T/w/.vid-watch/$(q .cardsDir)/$(jq -r --arg i "$1" '.cards[] | select(.id == $i) | .k' "$J").json"; }
+[ "$(tr_ D-004 | jq '.trace | length')" -ge 5 ] || fail 'the trace of D-004 is not in its file'
 [ "$(jq -r '.cards[] | select(.id == "pr#11.1") | .commit' "$J")" = "$WP_C2" ] || fail "pr#11.1's commit is not its head's line's commit"
-[ "$(jq -r '.cards[] | select(.id == "D-002") | .questions | length' "$J")" = 3 ] || fail 'a P card does not carry its family'"'"'s three questions'
+[ "$(tr_ D-002 | jq '.questions | length')" = 3 ] || fail 'a P card does not carry its family'"'"'s three questions'
 # the DevAgent tab: only this DevAgent's tickets, eleven rungs each, in order
 [ "$(q '[.tickets[].ticket] | sort | map(tostring) | join(",")')" = 3,6,10 ] || fail "the DevAgent tab holds tickets $(q '[.tickets[].ticket] | map(tostring) | join(",")')"
 [ "$(q '[.tickets[] | .rungs | length] | unique | map(tostring) | join(",")')" = 11 ] || fail 'a ticket has not eleven rungs'

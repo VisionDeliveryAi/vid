@@ -112,7 +112,7 @@ neither a letter nor a digit directly before or after it.
 
 **A row's result, when several cases match it.** The row passes when every matching case passed. It fails when any
 case failed, errored or was skipped. When none matches, in an engine the ticket asks, and no case of it failed in another, it has not failed: it is
-missing, `evidence missing — no case of it in the results at this commit`, and nothing is counted against it (a close's chunk, below, reads it as red). Where every case that did not pass, in every engine and transition, errored with a message beginning
+missing, `evidence missing — no case of it in the results at this commit`, and nothing is counted against it (a close's chunk, below, asks for it once more). Where every case that did not pass, in every engine and transition, errored with a message beginning
 `setup:`, the row has not failed: its test could not run, and it reads `evidence missing — its test could not run`, never a product failure, and waits for its fault as a failing row does.
 
 **Every engine is read.** A head report's every `cases-<engine>.xml` is read, not only the engines the ticket asks. In an engine
@@ -201,13 +201,14 @@ ViD reads each chunk's newest report. In each engine of its chunk a row reads:
 | Reading | When |
 |---|---|
 | passed | every matching case passed |
-| failed | a case failed, errored but for `setup:`, or was skipped; or, in phase 1, no case matches the row, or one of a journey's transitions |
+| failed | a case failed, errored but for `setup:`, or was skipped; or, in phase 1, no case matches the row, or one of a journey's transitions, and an earlier report of the chunk at the same commit had none either |
 | could not run | every case that did not pass errored with `setup:`; it reads passed when an earlier attempt of the chunk, at the same commit, passed |
-| not run | a case that the row's newest accepted head report named, in that engine, is not in the close; that head report is the newest whose head is an ancestor of the close's commit |
+| not run | a case that the row's newest accepted head report named, in that engine, is not in the close; that head report is the newest whose head is an ancestor of the close's commit. Or, in phase 1, no case matches the row, or one of a journey's transitions, for the first time |
 
 In phase 2 a row with no case at all stops nothing: it is counted in the tab-separated line `engine <e> <n> could not run`. A chunk reads green when
 every row passed, red when one failed, incomplete when one could not run or was not run, and absent with no report, or with its
-newest not read. A row failing in one engine and passing in another reads a `split` line.
+newest not read. A failed row makes it red beside rows that only have no case. A chunk short of cases alone is asked again once, `vid: again <chunk>`, its `why:` line naming
+the rows: a report holds every row of its chunk. A row failing in one engine and passing in another reads a `split` line.
 
 ## The stage's full run (C3)
 

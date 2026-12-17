@@ -14,7 +14,7 @@ mkdir -p .vid/decide/queue; printf 'Q1\tk1\tto do\tyou\tQuestion: <script>x</scr
 printf '%s\n' 'sorted 2026-11-19T09:00:00Z' 'state sorted' 'line todo 1.1 Q1' 'title A <b>"bold"</b> \ title' 'do Say' 'what It' 'ask Which?' 'choice Yes' 'then Next' 'name ana Ana "<i>" B.' > "$T/sorted"
 pp_write "$T/trig"
 [ "$PP_RC" = 0 ] && [ -s "$LJ" ] || fail "next-page.sh write made no list ($PP_RC)"
-[ "$(find .vid/face -type f | sort | paste -sd ' ' -)" = "$LJ .vid/face/plan.cache .vid/face/team-plan.md" ] || fail "more than the list, the planner's own and the team's copy is in .vid/face: $(find .vid/face -type f | paste -sd ' ' -)"
+[ "$(find .vid/face -type f | sort | paste -sd ' ' -)" = "$LJ .vid/face/pace.cache .vid/face/plan.cache .vid/face/team-plan.md" ] || fail "more than the list, the planner's own and the team's copy is in .vid/face: $(find .vid/face -type f | paste -sd ' ' -)"
 pj_is "d['rest']['holds'][0]['words']" 'Question: <script>x</script> "a" \ b' "the item's words"
 pj_is "d['todo'][0]['title']" 'A <b>"bold"</b> \ title' "the line's title"
 pj_is "c('S02')['who']" 'Ana "<i>" B.' "the name of who has S02"

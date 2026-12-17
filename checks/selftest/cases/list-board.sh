@@ -5,7 +5,8 @@
 # note, and accepted once both are; a withdrawn ticket is on none; a ticket not read at this call is as the read before had it, else taken, and says so;
 # a `vid: claimed` comment is taken; who has a step with no piece open is who had its pieces; a step of no ticket is accepted when each of its
 # tests is accepted or paid, never held or owed; a step in no stage is in no release; with one lane a step naming none is in it; and a
-# plan of no step is counted as 0 steps. Env: CHECKS.
+# plan of no step is counted as 0 steps. PACE-TAB: `pace`, the history of the plan's accepted tests, in its place, kept while nothing it reads
+# changed, old while the plan cannot be read, and in GitHub manual alone. Env: CHECKS.
 set -eu
 command -v python3 >/dev/null 2>&1 || { echo 'needs python3 to read the JSON'; exit 77; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; HOME=$T/home; export HOME
@@ -51,6 +52,15 @@ pj_is "[where('S06'), [[r['n'], r['name'], len(r['steps'])] for r in d['plan']['
 # one lane: a step naming none is in it
 cp .vid/tw/settings "$T/set"; { grep -v '^team:' "$T/set"; echo 'team: alpha | the pages | core | 1'; } > .vid/tw/settings; pt_rs 's/^\(step S0.* lane:\) [a-z]*-[0-9]/\1 -/'; grep -q '^step S04 .* lane: -' .vid/RUN-STATE.md || fail 'the lanes were not taken out'; w_
 pj_is "[[t['name'] for t in d['teams']], sorted(x['id'] for x in cs), where('S04')]" '[["alpha"], ["S01", "S02", "S03", "S04", "S05"], [["alpha", 1, "alpha"]]]' 'one lane'
+# PACE-TAB: `pace`, the history of the plan's accepted tests, a line of its own before the plan's (fixtures/pace.sh, pf_field); no word of it in the
+# text or the team's copy; none with no ticket published, nor in GitHub auto's list
+. "$CHECKS/selftest/fixtures/pace.sh"; pf_w() { pp_write "$T/trig"; PF_RC=$PP_RC; }; pf_off() { mv "$T/ck/planner.sh" "$T/planner"; echo 'exit 1' > "$T/ck/planner.sh"; }; pf_on() { mv "$T/planner" "$T/ck/planner.sh"; }
+cp -R .vid "$T/vid"; pf_field manual "$LJ" "$T/ck" ROW-001; [ "$(grep -n '^"pace":' "$LJ" | cut -d: -f1)" = $(($(grep -n '^"plan":' "$LJ" | cut -d: -f1) - 1)) ] || fail 'pace is not the line before the plan'"'"'s'
+pj_is "d['pace']['days'][-1][1]" "$(pf_done)" "the history's end and the rows accepted"
+w_; sh "$T/ck/next-page.sh" text "$T/trig" > "$T/tx" 2>&1 || fail 'text failed'; ! grep -qwi 'pace\|noDay' "$T/tx" .vid/face/team-plan.md || fail 'the text or the team'"'"'s copy has a word of the history'
+cp .vid/tw/log "$T/log2"; grep -v '^published ' "$T/log2" > .vid/tw/log; w_; ! grep -q '"pace"' "$LJ" || fail 'a history with no ticket published'; cp "$T/log2" .vid/tw/log; w_; grep -q '^"pace"' "$LJ" || fail 'no history with the tickets back'
+echo 'setup-answered key=github-mode value="auto" words="the toy" at=2026-12-10T09:00:00Z' >> .vid/plan/setup; w_; ! grep -q '"pace"' "$LJ" || fail 'the owner'"'"'s list of GitHub auto holds the history'
+mv .vid "$T/vid.pace"; mv "$T/vid" .vid
 # a plan of no step
 pt_rs '/^step /d; /^needs /d'; sh "$T/ck/next-page.sh" text "$T/trig" > "$T/pw" 2>&1 || fail 'text failed'; grep -qxF '5. The plan: 0 releases, 0 steps, 1 team' "$T/pw" || fail 'a plan of no step is not counted as 0 steps'
 echo 'list-board: ok'

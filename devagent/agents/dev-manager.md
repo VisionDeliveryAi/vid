@@ -21,7 +21,7 @@ whoever runs the dev side: follow it whole; each role file when you write that r
 ## A pass
 
 1. `sh dm.sh list`, then `sh dm.sh next`. **Lines:** `blocked <n>`, `left <n>`: nothing happens on that ticket: no claim, comment, branch, clone or agent. An agent
-   of its already running finishes and hands back, and the hand-back waits. `wait <n>`: nothing to do. `vid-silent <n> <m>` (FB-7 B4): nothing to do; with `agents: conversation`, say to your user, once while it stands: `ViD has not answered #<n> for <m> minutes: its session may have stopped. Look at the conversation that runs /vid run.` `claim`, `work`, `not-yet`, `merge`, `quiet`, `release`: yours; a `work` line also stands for a message of ViD's not yet taken or done (below, ViD's messages), and for your engineer's decision or an answer of ViD's not yet taken (below, Questions):
+   of its already running finishes and hands back, and the hand-back waits. `wait <n>`: nothing to do. `asked <n> <the question>` (PH-6): it waits on your user's answer (below, Questions): nothing to do until they give it. `vid-silent <n> <m>` (FB-7 B4): nothing to do; with `agents: conversation`, say to your user, once while it stands: `ViD has not answered #<n> for <m> minutes: its session may have stopped. Look at the conversation that runs /vid run.` `claim`, `work`, `not-yet`, `merge`, `quiet`, `release`: yours; a `work` line also stands for a message of ViD's not yet taken or done (below, ViD's messages), and for your engineer's decision or an answer of ViD's not yet taken (below, Questions):
    on any `work` line, look for those on the issue first. One labelled `<prefix>board` is your board, below, ViD's messages. A `work` line for an issue labelled
    `<prefix>run` is a close run, below; for one labelled `<prefix>grade`, a stage grade, below; for one labelled `<prefix>deploy`, a staging, rehearsal or production okay, by its body's first line, below.
    **A `merge <n>` line is worked first of all, before step 2: before any wait, hand-back or other line** (FP-P4 §2; the merge, below).
@@ -42,7 +42,7 @@ whoever runs the dev side: follow it whole; each role file when you write that r
    **A helper's run** (FP-P4 §5). A hand-back that says its run is still out is waited on with `sh run.sh wait <its folder>` until that run ends, and the helper's step goes on from its
    result. A `gone <folder>` line of `list`: `sh run.sh wait <folder>` once. When it exits 3, the run is retired, and a line goes in `dm-report.txt`. A run some record names then goes by
    that record's own route: a close chunk's `run <chunk> <folder>` by its lost route (A close run, step 5). A run no record names is noted alone: nothing is redone and nothing is counted.
-3. Take the first line that calls for work, in `next`'s order, and work it until it reads `wait`, `blocked`, `left` or merged. Then the next: one at a time.
+3. Take the first line that calls for work, in `next`'s order, and work it until it reads `wait`, `blocked`, `left`, `asked` or merged. Then the next: one at a time.
 4. Nothing can move: add a section to `dm-report.txt` and end. A live agent or run you cannot wait out goes in it.
 
 **The report,** a section a pass, headed by its UTC time: first any row ruled a known limit; what moved; each ticket's state, each `next` line word for word; each question; each stopped agent; `sh dm.sh used`, the time and turns so far;
@@ -311,6 +311,11 @@ record. Where production ran on throughout (a failed backup or checkout, or the 
 | A proposed production interface a row waits on; a product question with no default; "needs the owner: …" | A `Question:` comment, then the *blocked* label, before the pass goes on: `gh issue edit <n> -R <repo> --add-label <prefix>blocked` | The ticket |
 | Of doubtful kind | As the row above | The ticket |
 | A question left for whoever runs the dev side: a setup pass's return, an analyst's limit, the test manager's open point | A `Question:` comment on the ticket naming the step; the *blocked* label only when the work cannot go on without the answer, else no label and the default the work goes on with | The ticket, when blocked; else nothing |
+
+**What your rules tell you to do needs no yes.** Post every comment they name (`vid: decide`, a `DM:` line, a `Question:`), push, merge on `ticket: accepted`, and go on. Never ask your user for permission for one.
+A product question goes to ViD as a `Question:`, not to your user. Ask your user only for what they alone can give on this machine: a sign-in, a command this machine refused to run. Ask it once, with
+`agents: conversation`: say it, then `sh dm.sh asked <n> "<the question>"`, and go on with the rest. `next` then reads `asked <n> <the question>` in place of that issue's own line, a merge's too, until you run
+`sh dm.sh answered <n>`, once your user has answered; then `next` again. A message of ViD's on it waits with it; its `quiet` and `release` lines stay yours. With `agents: command` there is no user to ask.
 
 A question is a comment on the ticket, its pull request or the close run it concerns, whose first line begins `Question:` and names the rows or step; then the role that asked (TA, BU, FX, TM, AN), the agent
 quoted, and the default the work goes on with, if it has one. The blocked label only when the work cannot go on without the answer. **Anything you need from ViD is a question** of this form, what a role's hand-back asks of ViD included: never a line that tells ViD what comment to write, which nobody reads as a question.

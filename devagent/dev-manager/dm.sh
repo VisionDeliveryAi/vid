@@ -20,6 +20,10 @@
 #                           to a question of the issue that no `DM: taken` quotes; and its board, an issue labelled <prefix>board: `work` by these, else `wait`
 #   dm.sh next --wait       (FB-8 E4) the conversation's quiet wait: next read again each DM_TICK seconds (60), for at most DM_NEXT (540, under the 10 minutes a
 #                           conversation's call may take); its lines, at the first that calls for work or a vid-silent line not said yet, else at its time
+#   dm.sh asked <n> "<question>"   (PH-6) agents: conversation: issue <n> waits on something only this DevAgent's user can give on this machine, said to them
+#                           once. Until `dm.sh answered <n>`, its claim, work, not-yet or merge line is `asked <n> <question>`, which calls for nothing, so
+#                           next --wait waits for the others' lines; its quiet and release lines stand, and a quiet behind such a line shows in its place.
+#                           Kept in the work folder's dm-asked, `<n> <question>` a line, tab between, one an issue, the newest; never saved to the notes
 #   dm.sh start <role> <job note> <clone>   a fresh claude -p on the role's file and a kept copy of the note, nothing else; prints the agent's id. 0.26.11.1.1 (R2): the role deployer, DP, a builder's tools.
 #                           0.26.11.1.3 (R5): with agents: conversation in dm-note.txt it starts nothing: the folder and its note, `mode`, then the id, the prompt, the
 #                           model, the limits and the hand-back path, for the conversation to run as a fresh helper in its foreground
@@ -31,6 +35,8 @@
 #   dm.sh stopped <why>     (FB-7 B5) agents: conversation: the conversation's stop, said where ViD reads it as a loop's stop is, and the notes saved
 #   dm.sh live              (BL2-1 D1) agents: conversation: live.txt and runs.txt worked out, and the notes saved when they changed; run.sh runs it at a
 #                           run's start and end. Nothing with agents: command, where the loop's tick does it, nor while live.txt says stopped
+#   dm.sh view              (LIVE-PANELS §5) its own, started beside a pass, never by a person: a named DevAgent's view made from GitHub (the plugin's one reader of views,
+#                           in the work folder's view/) and posted on the code repository's vid-dev/view-<token>, one commit with no parent, view.json alone
 #   dm.sh wait <id>         at most 200 seconds: `running` (75), `quiet` (4), `ended: no hand-back` (3), or the final message (0)
 #   dm.sh take <id>         prints the hand-back and marks it taken
 #   dm.sh stop <id>         stops that agent, by its recorded pid
@@ -66,7 +72,7 @@
 # FB-7 B4: `next` ends with `vid-silent <n> <minutes>` for each ticket whose `vid: decide` at its pull request's head has had no decision for over 30 minutes. The loop
 # writes it to dm-report.txt once while it stands (dm-loop.silent: the tickets said), and follow shows it beside the stops; nothing is stopped or posted.
 # FP-P4 §9: an `unlabelled <k>` line the same, once while it stands (dm-loop.unlabelled), and follow shows it as `unlabelled: …`.
-# Shorter times, for the self-test: DM_TICK 60, DM_IDLE 600, DM_IDLE_TICK 300, DM_QUIET 1200, DM_WAIT 200, DM_FIRST 30, DM_DOWN 120, DM_SAVE 60, DM_POST 30, and net.sh's DM_NET 120, DM_NET_MOVE 600, DM_NET_LONG 3600. DM_AGENT_CLAUDE: a stand-in for claude, for every role but the dev manager.
+# Shorter times, for the self-test: DM_TICK 60, DM_IDLE 600, DM_IDLE_TICK 300, DM_QUIET 1200, DM_WAIT 200, DM_FIRST 30, DM_DOWN 120, DM_SAVE 60, DM_POST 30, DM_VIEW 60 (`off`: no view), DM_VIEW_TIME 120, DM_VIEW_WHOLE 1800, DM_VIEW_WAIT 30, DM_VIEW_LAST 60, and net.sh's DM_NET 120, DM_NET_MOVE 600, DM_NET_LONG 3600. DM_AGENT_CLAUDE: a stand-in for claude, for every role but the dev manager.
 # serves: dev side (0.26.10.28.4, M9)
 set -eu
 # FIX-BATCH-T2 (OW-1): a git call to GitHub that moves nothing ends (https: under 1 byte a second for 60 seconds; ssh: a handshake
@@ -85,7 +91,7 @@ NETN=dm.sh; . "$HERE/../net.sh"
 net_say() { if [ -f "${W:-}/dm-note.txt" ]; then echo "$(now) $1" >> "$W/dm-report.txt"; fi; net_tell "$1"; }
 net_tell() { if [ -f "${W:-}/dm-note.txt" ]; then echo "dm.sh: $1" >> "$W/.net.$$"; else echo "dm.sh: $1" >&9; fi; }
 net_out() { [ -n "${W:-}" ] && [ -f "$W/.net.$$" ] || return 0; cat "$W/.net.$$" >&2; rm -f "$W/.net.$$"; }
-trap 'net_out || true' EXIT
+trap '_x=$? _c=${BASH_COMMAND-exit}; net_out || true; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "dm.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 MODEL0=claude-opus-5-5   # the dev side's one model name, for a job note with no model: (R4)
 # NPRIV: the dev setup record's lines the notes never hold, the host's command lines the deployer writes again before each deploy; read
 # by the claim and by the save alike
@@ -116,7 +122,10 @@ key() { sed -n "s/^$1: *//p" "$N" 2>/dev/null | head -n 1; }
 mdl() { m=$(key model | sed 's/[[:space:]]*$//'); echo "${m:-$MODEL0}"; }   # the job note's model:, else the default (R4)
 now() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
 # alive <agent folder>: its pid lives and is the process that start recorded, never another that took the number
-alive() { p=$(cat "$1/pid" 2>/dev/null) || return 1; sh "$ROOT/devagent/test-manager/run.sh" is "$p" "$1/lstart"; }   # run.sh's stamp, the same on macOS, Linux, WSL and Git Bash (v0.26.10.25.2.1)
+# rsays is|fresh <args…> (P9-3): run.sh's answer, 0 or 1 (gone); any other end is run.sh unable to say, read as alive, RU set, and said once
+rsays() { RU=''; _ry=0; sh "$ROOT/devagent/test-manager/run.sh" "$@" || _ry=$?; [ "$_ry" -gt 1 ] || return "$_ry"; RU=1
+  [ -n "${RSD:-}" ] || { RSD=1; echo "dm.sh: run.sh $1 could not run (exit $_ry), so whether a process is gone is not known: each is taken as alive" >&2; }; }
+alive() { p=$(cat "$1/pid" 2>/dev/null) || return 1; rsays is "$p" "$1/lstart"; }   # run.sh's stamp, the same on macOS, Linux, WSL and Git Bash (v0.26.10.25.2.1)
 agents() { ls -d "$W"/agents/*/ 2>/dev/null | sed 's|/$||; s|.*/||' || true; }   # the ids (low-1, R6): a caller builds "$W/agents/$i", so a space in the work folder's path stays whole
 # runs <agent folder>: alive, by its pid; a conversation's agent (0.26.11.1.3, R5), until its done/
 runs() { if [ -f "$1/mode" ]; then [ ! -d "$1/done" ]; else alive "$1"; fi; }
@@ -139,8 +148,8 @@ ended() { [ ! -d "$1/done" ] || return 0; [ -f "$1/pid" ] || return 1; alive "$1
   case $r in *'"is_error":true'*) : > "$1/handback" ;; esac; grep -q '[^[:space:]]' "$1/handback" || : > "$1/handback"
   [ -n "$ms" ] && s=$((${ms%.*} / 1000)) || s=$(($(date +%s) - $(cat "$1/start")))
   printf '%s\t%s\t%s\t%s\t%s%s\n' "$(cat "$1/role")" "$(cat "$1/ticket")" "$(modelof "$1")" "$s" "$u" "$([ ! -f "$1/time-limit" ] || printf '\ttime-limit')" >> "$W/agents.txt"; }
-stop_() { a=$1; [ ! -f "$a/mode" ] || { [ -d "$a/done" ] || { : > "$a/handback"; cdone "$a" $(($(date +%s) - $(cat "$a/start"))) || true; }; return 0; }; alive "$a" || { ended "$a" || true; return 0; }; p=$(cat "$a/pid"); kill -s TERM "$p" 2>/dev/null || true; n=0
-  while alive "$a" && [ "$n" -lt 5 ]; do sleep 1; n=$((n + 1)); done; alive "$a" && kill -s KILL "$p" 2>/dev/null || true; sleep 1; ended "$a" || true; }
+stop_() { a=$1; [ ! -f "$a/mode" ] || { [ -d "$a/done" ] || { : > "$a/handback"; cdone "$a" $(($(date +%s) - $(cat "$a/start"))) || true; }; return 0; }; alive "$a" || { ended "$a" || true; return 0; }; [ -z "$RU" ] || return 0; p=$(cat "$a/pid"); kill -s TERM "$p" 2>/dev/null || true; n=0
+  while alive "$a" && [ "$n" -lt 5 ]; do sleep 1; n=$((n + 1)); done; alive "$a" && [ -z "$RU" ] && kill -s KILL "$p" 2>/dev/null || true; sleep 1; ended "$a" || true; }
 # model <agent folder>: a first message showing another model than the note's stops that agent
 model() { m=$(modelof "$1"); [ -z "$m" ] || [ "$m" = "$(amdl "$1")" ] && return 0; echo "$m" > "$1/refused"; stop_ "$1"; return 1; }
 # overtime <agent folder> (R3): alive past the note's agent-time-limit:, it is stopped by its recorded pid, and its line in agents.txt marked time-limit
@@ -180,8 +189,8 @@ cmd_list() { if lalive; then echo "loop: alive, pid $LP, for $(mins "$W/dm-loop.
 "; fi; done; printf '%s' "$G" | while IFS= read -r g; do echo "gone $g"; done; [ -n "$o" ] || echo none; }
 # rsame <run folder> (FP-P4 §5): its pid lives, and is the process its start stamp names when it has one, as run.sh's own `same` reads it;
 # or its beat is fresh (run.sh fresh): a run in another pid space, which kill -0 cannot see, is alive while it beats. Nothing is signalled on a beat
-rsame() { _rp=$(cat "$1/pid" 2>/dev/null) && kill -0 "$_rp" 2>/dev/null && { [ ! -f "$1/lstart" ] || sh "$ROOT/devagent/test-manager/run.sh" is "$_rp" "$1/lstart"; } && return 0
-  sh "$ROOT/devagent/test-manager/run.sh" fresh "$1"; }
+rsame() { _rp=$(cat "$1/pid" 2>/dev/null) && kill -0 "$_rp" 2>/dev/null && { [ ! -f "$1/lstart" ] || rsays is "$_rp" "$1/lstart"; } && return 0
+  rsays fresh "$1"; }
 # next: one line a ticket, from gh, the record, the agents. The newest of `vid: decide <head>` and `vid: decision <head>` for the pull request's head says what is due; anything for another head is no answer
 DMPQ='.[] | [.number, .headRefName, .isDraft, .headRefOid, ([.labels[].name] | join(",")), (.body | split("\n") | .[0]), ([.comments[].body | split("\n") | .[0]] | join("\u0001")), (([.comments[] | select(.body | startswith("vid: decision "))] | last | .body) // ""), .updatedAt, (.author.login // "-"), ([.comments[] | (.createdAt // "")] | join("\u0001"))] | @tsv'
 DMMQ='.[] | [.number, .headRefOid, (.mergeCommit.oid // "-"), (.body | split("\n") | .[0])] | @tsv'
@@ -308,7 +317,17 @@ enw() { n_w=$(gh api "repos/$R/issues/$1/comments" --paginate --jq "$DMWQ") || r
 ent() { printf '%s\n' "$1" | awk -F'\t' '$1 == "N"' | while IFS="$(printf '\t')" read -r _ w l by; do
     gh api "repos/$R/issues/$w/comments" --paginate --jq "$DMCQ" 2>/dev/null | tr -d '\r' | grep -qxF "DM: not taken \"$l\"" && continue
     printf 'DM: not taken "%s"\n%s is not this DevAgent'"'"'s engineer\n' "$l" "$by" > "$W/.ent.$$"; gh issue comment "$w" -R "$R" --body-file "$W/.ent.$$" > /dev/null 2>&1 || echo "$(now) the DM: not taken answer could not be posted on #$w" >> "$W/dm-report.txt"; rm -f "$W/.ent.$$"; done; }
-cmd_next() { TK=$(key token); if [ -n "$TK" ]; then reg || return 0; [ -f "$W/dm-claimed" ] || { c_e=0; claim || c_e=$?; case $c_e in 1) echo "end $CW"; return 0 ;; 2) die 'the notes on GitHub could not be read to claim the name' ;; esac; }; fi; RT=$(key retiring); MI=0; WN=''; BW=''; R=$(key repo); P=$(key labels-prefix); [ -n "$R" ] || die "no repo: in $N"; o=''; VS=''; say() { o=1; echo "$1 $n"; }; F=$W/.next.$$; gh pr list -R "$R" --state open --limit 200 --json number,headRefName,isDraft,headRefOid,labels,body,comments,updatedAt,author --jq "$DMPQ" > "$F.o" && gh pr list -R "$R" --state merged --limit 20 --search 'sort:updated-desc' --json number,headRefOid,mergeCommit,body --jq "$DMMQ" > "$F.m" && gh issue list -R "$R" --state open --limit 1000 --search "$(wsr)" --json number,labels,comments,updatedAt,body --jq "$DMIQ" > "$F.i" || { rm -f "$F".?; die 'the repository could not be read'; }
+# askq <n> (PH-6): the question issue <n> waits on this DevAgent's user for, else nothing; in a conversation alone, where there is a user to ask
+askq() { [ -s "$W/dm-asked" ] && conv "$N" || return 0; awk -F'\t' -v n="$1" '$1 == n { print $2; exit }' "$W/dm-asked"; }
+# cmd_asked <asked|answered> <n> [<question>] (PH-6): the issue's line in dm-asked written, in place of an older one, or taken out
+cmd_asked() { conv "$N" || die "$1 is for a job note with agents: conversation: with agents: command a pass has no user to ask"; n=${2:-}; case $n in ''|*[!0-9]*) n='' ;; esac
+  a_q=$(printf '%s' "${3:-}" | tr '\t\r\n' '   ' | sed 's/^ *//; s/ *$//'); a_f=$W/dm-asked
+  if [ "$1" = asked ]; then [ -n "$n" ] && [ -n "$a_q" ] || die 'usage: dm.sh asked <issue number> "<what you asked your user>"'
+  else [ -n "$n" ] || die 'usage: dm.sh answered <issue number>'; [ -n "$(askq "$n")" ] || die "nothing was asked on #$n"; fi
+  { [ ! -f "$a_f" ] || awk -F'\t' -v n="$n" '$1 != n' "$a_f"; [ "$1" = answered ] || printf '%s\t%s\n' "$n" "$a_q"; } > "$a_f.$$" && mv -f "$a_f.$$" "$a_f" || die "$a_f could not be written"
+  if [ "$1" = asked ]; then echo "#$n waits on the user's answer"; else echo "#$n is answered: its line is back in next"; fi; }
+cmd_next() { TK=$(key token); if [ -n "$TK" ]; then reg || return 0; [ -f "$W/dm-claimed" ] || { c_e=0; claim || c_e=$?; case $c_e in 1) echo "end $CW"; return 0 ;; 2) die 'the notes on GitHub could not be read to claim the name' ;; esac; }; fi; RT=$(key retiring); MI=0; WN=''; BW=''; R=$(key repo); P=$(key labels-prefix); [ -n "$R" ] || die "no repo: in $N"; o=''; VS=''; say() { o=1; s_q=''; case $1 in claim|work|not-yet|merge) s_q=$(askq "$n") ;; esac
+      if [ -z "$s_q" ]; then echo "$1 $n"; elif [ -n "$QT" ] && [ -z "$BD" ]; then echo "quiet $n"; else printf 'asked %s %s\n' "$n" "$s_q"; fi; }; F=$W/.next.$$; gh pr list -R "$R" --state open --limit 200 --json number,headRefName,isDraft,headRefOid,labels,body,comments,updatedAt,author --jq "$DMPQ" > "$F.o" && gh pr list -R "$R" --state merged --limit 20 --search 'sort:updated-desc' --json number,headRefOid,mergeCommit,body --jq "$DMMQ" > "$F.m" && gh issue list -R "$R" --state open --limit 1000 --search "$(wsr)" --json number,labels,comments,updatedAt,body --jq "$DMIQ" > "$F.i" || { rm -f "$F".?; die 'the repository could not be read'; }
   # PD §3: a job note's start where ViD keeps a registry ends; past a full list, the open issues are read whole for it
   if [ -z "$TK" ]; then x=$(awk -F'\t' '{ sub(/\r$/, "", $7) } $7 == "vid: registry" { print $1; exit }' "$F.i"); if [ -z "$x" ] && [ "$(wc -l < "$F.i")" -ge 1000 ]; then x=$(gh api "repos/$R/issues?state=open&per_page=100" --paginate --jq "$DMRQ") || { rm -f "$F".?; die 'the repository could not be read'; }; fi
     [ -z "$x" ] || { rm -f "$F".?; echo "end this project has a DevAgent registry: start with $R <name>"; return 0; }; fi
@@ -388,13 +407,13 @@ waits() { [ -f "$W/.board" ] || : > "$W/.board"; printf '%s\n' "$1" | grep '^wai
 newsilent() { f=$W/dm-loop.silent; v=$(printf '%s\n' "$1" | sed -n 's/^vid-silent \([0-9]*\) .*/\1/p'); [ -n "$v" ] || { rm -f "$f"; return 1; }; r1=1; for n in $v; do grep -qx "$n" "$f" 2>/dev/null || r1=0; done; printf '%s\n' "$v" > "$f"; return "$r1"; }
 # next_wait (FB-8 E4): a read that fails is tried again at the next tick, as the loop tries it; the last one failing is the wait's failure
 next_wait() { [ -n "$(key repo)" ] || die "no repo: in $N"; e=$(($(date +%s) + ${DM_NEXT:-540})); while :; do r=0; X=$(cmd_next) || r=1; [ "$r" = 1 ] || { q=0; newsilent "$X" || q=1; [ "$q" = 1 ] && [ -z "$(calls "$X")" ] && ! printf '%s\n' "$X" | grep -qE '^(stop|end) '; } || break
-    t=$((e - $(date +%s))); [ "$t" -gt 0 ] || break; [ "$t" -lt "${DM_TICK:-60}" ] || t=${DM_TICK:-60}; sleep "$t"; done; [ "$r" = 0 ] || return 1; printf '%s\n' "$X"; }
+    vkick; t=$((e - $(date +%s))); [ "$t" -gt 0 ] || break; [ "$t" -lt "${DM_TICK:-60}" ] || t=${DM_TICK:-60}; sleep "$t"; done; [ "$r" = 0 ] || return 1; printf '%s\n' "$X"; }
 # sig <line>: the line and the tickets' records. A line can come back with a new head or decision after a pass that moved it; a pass that moved nothing leaves this as it was
 sig() { { printf '%s\n' "$1"; cat "$W"/tickets/*.txt 2>/dev/null || true; } | cksum; }
-halt() { trap '' TERM INT; LS=stopped; LW=$1; echo "$(now) the loop stopped: $1" >> "$W/dm-report.txt"; date +%s >> "$W/dm-loop.start"; for i in $(agents); do a=$W/agents/$i; [ ! -f "$a/pid" ] || stop_ "$a"; done; for r in "$W"/runs/*/; do [ -f "$r/pid" ] && [ ! -f "$r/exit" ] || continue; sh "$ROOT/devagent/test-manager/run.sh" stop "${r%/}" 2>/dev/null || true; done; said "$1"; notes_save; rm -f "$W/dm-claimed"; exit 0; }
+halt() { trap '' TERM INT; LS=stopped; LW=$1; echo "$(now) the loop stopped: $1" >> "$W/dm-report.txt"; date +%s >> "$W/dm-loop.start"; for i in $(agents); do a=$W/agents/$i; [ ! -f "$a/pid" ] || stop_ "$a"; done; for r in "$W"/runs/*/; do [ -f "$r/pid" ] && [ ! -f "$r/exit" ] || continue; sh "$ROOT/devagent/test-manager/run.sh" stop "${r%/}" 2>/dev/null || true; done; said "$1"; notes_save; vlast; rm -f "$W/dm-claimed"; exit 0; }
 # haltq <why> (PD §3): the end the registry gives (the name dropped, a job note's start where a registry is, a retirement said): the line in
 # dm-report.txt and the notes saved, but no stopped report and no `vid: stopped`, which ViD would read as the stop of a DevAgent it routes to
-haltq() { trap '' TERM INT; LS=stopped; LW=$1; echo "$(now) the loop stopped: $1" >> "$W/dm-report.txt"; date +%s >> "$W/dm-loop.start"; for i in $(agents); do a=$W/agents/$i; [ ! -f "$a/pid" ] || stop_ "$a"; done; notes_save; rm -f "$W/dm-claimed"; exit 0; }
+haltq() { trap '' TERM INT; LS=stopped; LW=$1; echo "$(now) the loop stopped: $1" >> "$W/dm-report.txt"; date +%s >> "$W/dm-loop.start"; for i in $(agents); do a=$W/agents/$i; [ ! -f "$a/pid" ] || stop_ "$a"; done; notes_save; vdrop; rm -f "$W/dm-claimed"; exit 0; }
 # hasmain <url> (PD §2.4): the code repository has main. Before it has, no branch is pushed to it (GitHub keeps the first as its default branch), and
 # that is said once in dm-report.txt (1); a read that fails or is stopped is 2, a no for this save alone, which a save tells as a failed one
 hasmain() { [ ! -f "$W/clones/dm/.git/dm-main" ] || return 0; x=$(git ls-remote "$1" refs/heads/main 2>/dev/null) || return 2
@@ -440,17 +459,17 @@ nlist() { ( cd "$1" 2>/dev/null || exit 0; for f in dm-note.txt dm-registry.txt 
 # are one process's at a time; a lock whose holder is gone, or is this process, is taken over; one held past 120 s skips this save
 # Phase 8 part 8: a save is bounded. nbud sets its budget, DM_SAVE (60 s), for the lock's wait and its own GitHub calls (net.sh's NET_U), and
 # the posts' (npost, DM_POST, 30 s) for ntell's and nsaved's, each tried once; `nbud end` ends both with the save
-notes_save() { nbud; nlock || { nbud end; return 0; }; livew; n_rc=0; nsave || n_rc=$?; rm -rf "$W/.notes.lock"; nbud end; return "$n_rc"; }
+notes_save() { nbud; nlock || { nbud end; return 0; }; livew; n_rc=0; nsave || n_rc=$?; rm -rf "$W/.notes.lock"; nbud end; vkick; return "$n_rc"; }
 nbud() { NET_US=''; NPU=''; if [ -z "${1:-}" ]; then NET_U=$(($(date +%s) + ${DM_SAVE:-60})); NET_UB="the notes save's ${DM_SAVE:-60} s"; else NET_U=''; NET_UB=''; fi; }
 npost() { p_u=$NET_U; p_b=$NET_UB; p_s=$NET_US; [ -n "${NPU:-}" ] || NPU=$(($(date +%s) + ${DM_POST:-30})); NET_U=$NPU; NET_UB="the posts' ${DM_POST:-30} s"; NET_US=''; NET_R1=1; }
 npend() { NET_U=$p_u; NET_UB=$p_b; NET_US=$p_s; NET_R1=''; }
 nlock() { l_k=0; while ! mkdir "$W/.notes.lock" 2>/dev/null; do l_h=$(cat "$W/.notes.lock/pid" 2>/dev/null || true)
-    if [ -n "$l_h" ] && { [ "$l_h" = $$ ] || ! sh "$ROOT/devagent/test-manager/run.sh" is "$l_h" "$W/.notes.lock/at"; }; then rm -rf "$W/.notes.lock"; continue; fi
+    if [ -n "$l_h" ] && { [ "$l_h" = $$ ] || ! rsays is "$l_h" "$W/.notes.lock/at"; }; then rm -rf "$W/.notes.lock"; continue; fi
     l_k=$((l_k + 1)); if [ "$l_k" -ge 120 ] || { [ -n "$NET_U" ] && [ "$(date +%s)" -ge "$NET_U" ]; }; then net_say "the notes save was skipped: another save in this folder held the lock (pid ${l_h:-?}); the next save makes it"; return 1; fi; sleep 1; done
   sh "$ROOT/devagent/test-manager/run.sh" stamp $$ > "$W/.notes.lock/at" 2>/dev/null || true; echo $$ > "$W/.notes.lock/pid"; }
 # lsync [stop] (BL2-1 D1): under the lock, live.txt and runs.txt worked out, and saved when either differs from the notes as GitHub last held them
 # (a save that failed is tried again); with stop, nothing when live.txt says stopped once the lock is taken (dm.sh live: a stop stands)
-lsync() { nbud; nlock || { nbud end; return 0; }; if [ -z "${1:-}" ] || [ "$(sed -n 1p "$W/live.txt" 2>/dev/null | cut -f2)" != stopped ]; then livew; ! lchg || nsave || true; fi; rm -rf "$W/.notes.lock"; nbud end; }
+lsync() { nbud; nlock || { nbud end; return 0; }; if [ -z "${1:-}" ] || [ "$(sed -n 1p "$W/live.txt" 2>/dev/null | cut -f2)" != stopped ]; then livew; ! lchg || nsave || true; fi; rm -rf "$W/.notes.lock"; nbud end; vkick; }
 lchg() { [ -d "$W/.notes.git" ] || return 0; for l_f in live.txt runs.txt; do [ -f "$W/$l_f" ] || continue; l_a=$(git --git-dir="$W/.notes.git" rev-parse -q --verify "refs/heads/notes:$l_f" 2>/dev/null) || return 0
     [ "$l_a" = "$(git --git-dir="$W/.notes.git" hash-object -- "$W/$l_f" 2>/dev/null)" ] || return 0; done; return 1; }
 # livew (BL2-1 D1): live.txt rewritten whole, tab-separated: `state <working|waiting|stopped> <since> <why or -> <the folder's id>`; then, but under a stop, `agent <role>
@@ -514,6 +533,24 @@ sclaim() { [ -n "$TK" ] || return 0; rm -f "$W/dm-claimed"; c_e=0; claim || c_e=
 outc() { o_w=${2:-$W}; [ -d "$o_w" ] && conv "$o_w/dm-note.txt" || return 0; printf '%s\n' "$1" > "$o_w/dm-outcome.txt.$$" && mv -f "$o_w/dm-outcome.txt.$$" "$o_w/dm-outcome.txt" || true; }
 # cwords: a refused claim's reason in dm-report.txt, once while it stands
 cwords() { tail -n 1 "$W/dm-report.txt" 2>/dev/null | grep -qF "not saved: $CW" || echo "$(now) not saved: $CW" >> "$W/dm-report.txt"; }
+# ntree (PH-5): in nsave, the notes' tree from nlist's files, its id in n_t, the files over 1 MB in n_lo; or 1, its words in n_w. One wc for every size, one
+# hash-object for every ordinary file, by its path under the work folder, and one update-index, whose index is in n_d, a folder of the machine's temporary
+# folder, so a synced work folder sees the objects' writes alone. Two files are put in their own way: dm-report.txt past 1 MB, its newest lines; the dev
+# setup record, less the host's command lines the deployer writes again before each deploy. The folder's own files are unchanged
+ntree() { nlist "$W" > "$n_d/list"; ( cd "$W" && LC_ALL=C tr '\n' '\0' < "$n_d/list" | xargs -0 wc -c 2> /dev/null ) > "$n_d/sizes" || true
+  # each file's way: ord, big (left out), tail, less, one (a name git's list of paths would read less its last carriage return); `none`, no size read: gone since the list, or not to be read
+  LC_ALL=C awk -v sz="$n_d/sizes" 'BEGIN { while ((getline l < sz) > 0) { split(l, a, " "); sub(/^[ \t]*[0-9]+ /, "", l); s[l] = a[1] } }
+    { w = "ord"; if (!($0 in s)) w = "none"; else if ($0 == "dm-report.txt" && s[$0] > 1048575) w = "tail"; else if (s[$0] > 1048576) w = "big"; else if ($0 == "dev-setup.txt") w = "less"; else if ($0 ~ /\r$/) w = "one"
+      print w " " $0 }' "$n_d/list" > "$n_d/ways" || return 1
+  : > "$n_d/info"; { grep -v '^ord ' "$n_d/ways" || true; } > "$n_d/own"; sed -n 's/^ord //p' "$n_d/ways" > "$n_d/ord"
+  while read -r n_k n_f; do n_b=''; case $n_k in none) [ -f "$W/$n_f" ] || continue ;; big) n_lo="${n_lo:+$n_lo, }$n_f"; continue ;;
+      tail) n_b=$(tail -c 1048575 "$W/$n_f" | sed 1d | ng hash-object -w --stdin) || n_b='' ;; less) n_b=$({ grep -vE "$NPRIV" "$W/$n_f" || true; } | ng hash-object -w --stdin) || n_b='' ;; one) n_b=$(ng hash-object -w -- "$W/$n_f") || n_b='' ;; esac
+    [ -n "$n_b" ] || { n_w="$n_f could not be put in the notes"; return 1; }; printf '100644 %s\t%s\n' "$n_b" "$n_f" >> "$n_d/info"; done < "$n_d/own"
+  ( cd "$W" && git --git-dir=.notes.git --work-tree=. hash-object -w --stdin-paths < "$n_d/ord" ) > "$n_d/ids" 2> "$n_d/err" || { nwhy; return 1; }
+  paste "$n_d/ids" "$n_d/ord" | sed -n 's/^\([0-9a-f]\{40,\}\)/100644 \1/p' >> "$n_d/info"
+  n_t=$(GIT_INDEX_FILE=$n_d/index; export GIT_INDEX_FILE; { ng update-index --index-info < "$n_d/info" && ng write-tree; } 2> "$n_d/err") || { nwhy; return 1; }; }
+# nwhy: git's first line but a warning, each path it quotes cut to its last name, as the words are posted on a ticket
+nwhy() { n_w=$(grep -v '^warning: ' "$n_d/err" | head -n 1 | sed "s|'[^']*[/\\\\]\([^'/\\\\]*\)'|'\1'|g"); }
 nsave() { U=$(git -C "$W/clones/dm" remote get-url origin 2>/dev/null) || return 0; n_hm=0; hasmain "$U" || n_hm=$?; [ "$n_hm" != 2 ] || ntell 'the code repository could not be read'; [ "$n_hm" = 0 ] || return 0; NB=$(nbr); NG=$W/.notes.git; ng() { git --git-dir="$NG" --work-tree="$W" "$@"; }
   ngit || { ntell 'the local notes repository could not be made'; return 0; }
   # a named DevAgent's first save after main claims the name, by claim's rule; refused, it saves nothing
@@ -523,19 +560,76 @@ nsave() { U=$(git -C "$W/clones/dm" remote get-url origin 2>/dev/null) || return
   # a named copy another folder started over with the engineer's words saves nothing more: its claim is dropped, so its next step claims, and ends
   if [ -n "$n_h" ] && [ -n "$(key token)" ]; then n_l=$(ng show "$n_h:live.txt" 2>/dev/null | sed -n 1p | tr -d '\r'); n_i=$(printf '%s\n' "$n_l" | cut -f5)
     case $(printf '%s\n' "$n_l" | cut -f2) in working|waiting) if [ -n "$n_i" ] && [ "$n_i" != "$(fid)" ]; then rm -f "$W/dm-claimed"; CW="$(key name) runs in another work folder now: its notes name another folder's copy"; cwords; return 0; fi ;; esac; fi
-  rm -f "$NG/index"; n_lo=''; nlist "$W" > "$NG/save-list"
-  while IFS= read -r n_f; do [ -f "$W/$n_f" ] || continue; n_z=$(wc -c < "$W/$n_f" 2> /dev/null | tr -d ' '); n_b=''
-    if [ "$n_f" = dm-report.txt ] && [ "${n_z:-0}" -gt 1048575 ]; then n_b=$(tail -c 1048575 "$W/$n_f" | sed 1d | ng hash-object -w --stdin) || n_b=''
-    # the dev setup record less the host's command lines the deployer writes again before each deploy; the folder's own file unchanged
-    elif [ "$n_f" = dev-setup.txt ] && [ "${n_z:-0}" -le 1048576 ]; then n_b=$({ grep -vE "$NPRIV" "$W/$n_f" || true; } | ng hash-object -w --stdin) || n_b=''
-    elif [ "${n_z:-0}" -gt 1048576 ]; then n_lo="${n_lo:+$n_lo, }$n_f"; continue; else n_b=$(ng hash-object -w -- "$W/$n_f") || n_b=''; fi
-    [ -n "$n_b" ] && ng update-index --add --cacheinfo "100644,$n_b,$n_f" || { rm -f "$NG/save-list"; ntell "$n_f could not be put in the notes"; return 0; }; done < "$NG/save-list"
-  n_t=$(ng write-tree) || n_t=''; rm -f "$NG/save-list"; [ -n "$n_t" ] || { ntell 'the notes tree could not be written'; return 0; }; n_r=''
+  rm -f "$NG/index" "$NG/save-list"; n_lo=''; n_t=''; n_w=''; n_d=$(mktemp -d) || { ntell 'no temporary folder could be made for the notes'; return 0; }
+  ntree || n_t=''; rm -rf "$n_d"; [ -n "$n_t" ] || { ntell "${n_w:-the notes tree could not be written}"; return 0; }; n_r=''
   if { [ -n "$n_h" ] && [ "$(ng rev-parse "$n_h^{tree}" 2> /dev/null)" = "$n_t" ]; } || { [ -z "$n_h" ] && [ -z "$(ng ls-tree "$n_t")" ]; }; then n_c=$n_h
   else n_m='dev notes'; [ -z "$n_lo" ] || n_m="dev notes — left out: $n_lo"; n_c=$(ng -c user.name='DevAgent DM' -c user.email=dev@devagent.invalid commit-tree "$n_t" ${n_h:+-p "$n_h"} -m "$n_m" -m 'Role: DM') || { ntell 'the notes commit could not be made'; return 0; }
     ng push -q "$U" "$n_c:refs/heads/$NB" > /dev/null 2> "$NG/push.err" || { n_e=$(cat "$NG/push.err" 2> /dev/null || true); n_r=$(printf '%s\n' "$n_e" | sed -n 's/^remote: *//p' | grep . | tail -n 1); [ -n "$n_r" ] || n_r=$(printf '%s\n' "$n_e" | grep . | tail -n 1); n_r=${NETW:-${n_r:-the push was refused}}; }; rm -f "$NG/push.err"; fi
   [ -n "$n_r" ] || [ -z "$n_c" ] || ng update-ref refs/heads/notes "$n_c" 2> /dev/null || true
   if [ -n "$n_r" ]; then ntell "$n_r"; elif [ -n "$n_lo" ]; then ntell "left out: $n_lo"; else nsaved; fi; return 0; }
+# LIVE-PANELS §5: the DevAgent's view, posted for the panels. In the work folder's view/ (never saved to the notes): watch-note.txt (repo: alone) and
+# .vid-watch, the reader's; <token>.json, the view; `posted`, `<commit> <the view's checksum>` this folder posted last; `next`, no other before this
+# time; `fails`, how many in a row; `run`, the one under way (its pid and start stamp). Only a named DevAgent posts one, from the folder whose claim
+# stands (dm-claimed), and never after its stop or its end.
+# vkick: one started beside the pass, its own process group and no descriptor kept, once in DM_VIEW (60 s); the reader reads nothing more while
+# GitHub did not move. The folder `run` is made here, so two steps of a conversation never start two
+vkick() { [ "$LS" != stopped ] && vmay || return 0; ! conv "$N" || [ "$(cat "$W/dm-outcome.txt" 2>/dev/null)" != end ] || return 0
+  v_d=$W/view; v_t=$(date +%s); mkdir -p "$v_d" 2>/dev/null || return 0; [ "$v_t" -ge "$(cat "$v_d/next" 2>/dev/null || echo 0)" ] || return 0
+  vtake || return 0; echo $((v_t + ${DM_VIEW:-60})) > "$v_d/next"
+  ( set -m; DM_WORK=$W nohup sh "$HERE/dm.sh" view > /dev/null 2>&1 < /dev/null 9>&- & ) || true; }
+vmay() { [ "${DM_VIEW:-}" != off ] && [ -n "$(key token)" ] && [ -f "$W/dm-claimed" ] && [ -f "$ROOT/checks/watch.sh" ]; }
+# vruns: the one under way lives, by rsays' rule; one that gave no pid yet does for a minute
+vruns() { v_p=$(cat "$W/view/run/pid" 2>/dev/null || true); if [ -n "$v_p" ]; then rsays is "$v_p" "$W/view/run/at"; else [ -d "$W/view/run" ] && [ -z "$(find "$W/view/run" -maxdepth 0 -mmin +1 2>/dev/null)" ]; fi; }
+# vtake: `run` made, or a gone one's taken over, by one at a time (run.take), so that none takes it from the one just before; vfree: its own alone
+vtake() { ! mkdir "$W/view/run" 2>/dev/null || return 0; ! vruns || return 1
+  mkdir "$W/view/run.take" 2>/dev/null || { [ -z "$(find "$W/view/run.take" -maxdepth 0 -mmin +1 2>/dev/null)" ] || rmdir "$W/view/run.take" 2>/dev/null || true; return 1; }
+  v_k=1; if ! vruns; then rm -rf "${W:?}/view/run"; ! mkdir "$W/view/run" 2>/dev/null || v_k=0; fi; rmdir "$W/view/run.take" 2>/dev/null || true; return "$v_k"; }
+vfree() { [ "$(cat "$W/view/run/pid" 2>/dev/null)" != $$ ] || rm -rf "${W:?}/view/run"; }
+vmine() { sh "$ROOT/devagent/test-manager/run.sh" stamp $$ > "$W/view/run/at" 2>/dev/null || true; echo $$ > "$W/view/run/pid"; }
+cmd_view() { [ -d "$W/view/run" ] || die 'view is started by dm.sh itself, beside a pass'; vmine; ( vpost ) || true; vfree; }
+# vpost [last]: the read, then the post, only where it differs from what stands but for its times. All of it within DM_VIEW_TIME (120 s), or DM_VIEW_WHOLE
+# (1800 s) when the reader reads all there is, at the first and once in 24 hours: a comments' and a commits' call for every ticket and pull request. With
+# last, a stop's: within DM_VIEW_LAST (60 s), and never that whole read
+vpost() { v_d=$W/view; v_tk=$(key token); v_r=refs/heads/vid-dev/view-$v_tk; v_l=${DM_VIEW_TIME:-120}; [ -z "${1:-}" ] || v_l=${DM_VIEW_LAST:-60}; v_o=''; v_c=$(cat "$v_d/.vid-watch/read/cfull" 2>/dev/null || echo 0); case $v_c in ''|*[!0-9]*) v_c=0 ;; esac
+  if [ -n "${1:-}" ]; then v_o=--kept; elif [ $(($(date +%s) - v_c)) -ge 86340 ]; then v_l=${DM_VIEW_WHOLE:-1800}; fi
+  net_say() { :; }; NET_U=$(($(date +%s) + v_l)); NET_UB="its $v_l s"; NET_US=''; NET_R1=1
+  U=$(git -C "$W/clones/dm" remote get-url origin 2>/dev/null) || return 0; v_m=0; hasmain "$U" || v_m=$?; [ "$v_m" != 1 ] || return 0; [ "$v_m" = 0 ] || { vfail 'the code repository could not be read'; return 0; }
+  printf 'repo: %s\n' "$(key repo)" > "$v_d/watch-note.txt" || return 0
+  NET_L=$v_l; v_m=0; v_w=$(cd "$v_d" && unset VID_CALL_DIR && net_call 'the read' short sh "$ROOT/checks/watch.sh" views --only "$v_tk" $v_o 2>/dev/null) || v_m=$?; NET_L=''
+  case $v_m:$v_w in 0:*'another views read holds the lock'*) return 0 ;; 0:*) ;; 124:*) vfail "GitHub was not read within $v_l s"; return 0 ;; *) vfail "$(printf '%s\n' "${v_w:-watch.sh ended early}" | tail -n 1 | sed 's/^views unread — //')"; return 0 ;; esac
+  v_f=$v_d/$v_tk.json; [ -s "$v_f" ] || return 0   # the registry names no such DevAgent
+  v_h=$(awk -v r="$v_r" '$2 == r { print $1; exit }' "$v_d/.vid-watch/views-refs"); v_s=$(LC_ALL=C sed -e 's/"written":"[^"]*"//' -e 's/"asOf":"[^"]*"//' "$v_f" | cksum)
+  if [ -z "$v_h" ] || [ "$(cat "$v_d/posted" 2>/dev/null)" != "$v_h $v_s" ]; then v_g=$v_d/post.git; rm -rf "${W:?}/view/post.git"
+    v_n=$(git init -q --bare "$v_g" && v_b=$(git --git-dir="$v_g" hash-object -w --no-filters -- "$v_f") && v_b=$(printf '100644 blob %s\tview.json\n' "$v_b" | git --git-dir="$v_g" mktree) \
+      && git --git-dir="$v_g" -c user.name='DevAgent DM' -c user.email=dev@devagent.invalid commit-tree "$v_b" -m 'dev view' -m 'Role: DM') 2>/dev/null || { rm -rf "${W:?}/view/post.git"; vfail 'its commit could not be made'; return 0; }
+    vmay || return 0; v_m=0; v_w=$(git --git-dir="$v_g" push -q "--force-with-lease=$v_r:$v_h" "$U" "$v_n:$v_r" 2>&1) || v_m=$?; rm -rf "${W:?}/view/post.git"
+    [ "$v_m" = 0 ] || { vfail "$(vwhy "$v_w" "$v_m")"; return 0; }; printf '%s %s\n' "$v_n" "$v_s" > "$v_d/posted"; fi
+  rm -f "$v_d/fails"; }
+# vwhy <a push's words> <its exit>: the first line GitHub says, else git's line of the refusal, else its last
+vwhy() { [ "$2" != 124 ] || { echo 'the push gave no answer'; return 0; }; v_e=$(printf '%s\n' "$1" | sed -n 's/^remote: *//p' | grep . | head -n 1); [ -n "$v_e" ] || v_e=$(printf '%s\n' "$1" | grep -E '^fatal: | ! \[' | head -n 1); [ -n "$v_e" ] || v_e=$(printf '%s\n' "$1" | grep . | tail -n 1)
+  printf '%s\n' "${v_e:-the push was refused}" | sed -e 's/^ *//' -e 's/ *$//'; }
+# vfail <why>: said once while it stands, for the report is in the notes and each change there calls for the next read; tried again after 1, 2, 4 minutes
+# and so on, at most 30
+vfail() { v_n=$(cat "$W/view/fails" 2>/dev/null || echo 0); case $v_n in ''|*[!0-9]*) v_n=0 ;; esac; v_n=$((v_n + 1)); echo "$v_n" > "$W/view/fails"; v_b=${DM_VIEW:-60}; v_i=1
+  while [ "$v_i" -lt "$v_n" ] && [ "$v_i" -lt 6 ]; do v_b=$((v_b * 2)); v_i=$((v_i + 1)); done; [ "$v_b" -le $((${DM_VIEW:-60} * 30)) ] || v_b=$((${DM_VIEW:-60} * 30)); echo $(($(date +%s) + v_b)) > "$W/view/next"
+  [ "$v_n" != 1 ] || echo "$(now) DevAgent's view could not be posted: $1; it is tried again, at most 30 minutes apart" >> "$W/dm-report.txt"; }
+# vkept: a whole read is kept. vwait, at a stop or an end: the one under way waited for, at most DM_VIEW_WAIT (30 s), and not at all while its first read
+# has not ended, for nothing is being posted yet; then stopped by its recorded pid with what it started (one just begun gives its pid first). One that
+# rsays could not answer for is never signalled, and its `run` stays
+vkept() { [ -f "$W/view/.vid-watch/read/cfull" ]; }
+vwait() { v_i=0; while [ -d "$W/view/run" ] && vruns; do v_x=${DM_VIEW_WAIT:-30}; vkept || v_x=0; [ -n "$v_p" ] || v_x=$((v_x + 5))
+    if [ "$v_i" -ge "$v_x" ]; then [ -z "${RU:-}" ] || [ -z "$v_p" ] || return 0; [ -z "$v_p" ] || net_kill "$v_p"; break; fi; sleep 1; v_i=$((v_i + 1)); done; rm -rf "${W:?}/view/run"; }
+# vlast: at a stop, its notes saved: one made and posted, so the view does not say working for ever; with no whole read kept none can be made in time,
+# and one line says so
+vlast() { vmay && [ -d "$W/view" ] || return 0; vwait; vkept || { echo "$(now) DevAgent's view does not say this stop: its first read of GitHub had not ended" >> "$W/dm-report.txt"; return 0; }
+  vtake || return 0; vmine; ( vpost last ) || true; vfree; }
+# vdrop: at an end the registry gives (the name dropped, or signed off) no view can be made: this folder's own goes, with a lease on the commit it
+# posted last, so another folder's, posted since, stays; three tries, then a line
+vdrop() { vmay && [ -d "$W/view" ] || return 0; vwait; [ -s "$W/view/posted" ] || return 0; v_h=$(cut -d' ' -f1 "$W/view/posted"); v_r=refs/heads/vid-dev/view-$(key token); U=$(git -C "$W/clones/dm" remote get-url origin 2>/dev/null) || return 0
+  if ( net_say() { :; }; NET_U=$(($(date +%s) + ${DM_VIEW_LAST:-60})); NET_US=''; NET_R1=1; v_i=0
+    while v_o=$(git ls-remote "$U" "$v_r" 2>/dev/null) || v_o=unread; [ -n "$v_o" ] && { [ "$v_o" = unread ] || [ "${v_o%%"$TAB"*}" = "$v_h" ]; }; do [ "$v_i" -lt 3 ] || exit 1; [ "$v_i" = 0 ] || sleep 2
+      v_i=$((v_i + 1)); ! git -C "$W/clones/dm" push -q "--force-with-lease=$v_r:$v_h" "$U" ":$v_r" 2>/dev/null || exit 0; done ); then rm -f "$W/view/posted"
+  else echo "$(now) DevAgent's view could not be taken away: the branch ${v_r#refs/heads/} stays on GitHub" >> "$W/dm-report.txt"; fi; }
 ntok() { n_o=$(key token); echo "${n_o:--}"; }
 # ntell <reason>: dm-report.txt's line; then `vid: notes not saved <token> — <reason>` on the pass's ticket (dm-notes.ticket, the newest claim or
 # work line's) while it is open, once while the failure stands: dm-notes.failed holds the tickets told. With no open ticket, nothing is posted
@@ -635,10 +729,10 @@ cmd_done() { A=$(folder "${1:-}"); [ -f "$A/mode" ] || die "${1:-} runs through 
 # csave, stopped <why> (FB-7 B5): a conversation's notes saved, and its stop said; with agents: command the loop does both
 csave() { ! conv "$N" || notes_save || true; net_out; }
 cmd_stopped() { conv "$N" || die 'stopped is for a job note with agents: conversation: a loop says its own stop'; [ -n "${1:-}" ] || die 'usage: dm.sh stopped "<why>"'
-  [ -n "$(key repo)" ] || die "no repo: in $N"; echo "$(now) the conversation stopped: $1" >> "$W/dm-report.txt"; n0=$(rlines); said "$1"; LS=stopped; LW=$1; s_x=$(sed "1,${n0}d" "$W/dm-report.txt" | grep -vF ' the code repository has no main yet:' | grep -v ' gave no answer in [0-9]* s; trying once more$' || true); notes_save; rm -f "$W/dm-claimed"   # PD §2.4: no report before main is no failure
+  [ -n "$(key repo)" ] || die "no repo: in $N"; echo "$(now) the conversation stopped: $1" >> "$W/dm-report.txt"; n0=$(rlines); said "$1"; LS=stopped; LW=$1; s_x=$(sed "1,${n0}d" "$W/dm-report.txt" | grep -vF ' the code repository has no main yet:' | grep -v -e ' gave no answer in [0-9]* s; trying once more$' -e " DevAgent's view " || true); notes_save; vlast; rm -f "$W/dm-claimed"   # PD §2.4: no report before main is no failure
   [ -z "$s_x" ] || { printf '%s\n' "$s_x"; return 1; }; echo "the stop is said: $1"; }   # said's lines in dm-report.txt are what failed (s_x: the save's main read sets x)
 # lalive: the loop dm-loop.pid records lives, the process its start stamp names
-lalive() { [ -f "$W/dm-loop.pid" ] || return 1; LP=$(sed -n 1p "$W/dm-loop.pid"); q=$(mktemp) || return 1; sed 1d "$W/dm-loop.pid" > "$q"; r=0; sh "$ROOT/devagent/test-manager/run.sh" is "$LP" "$q" || r=1; rm -f "$q"; return "$r"; }   # the stamp in a temporary file outside the work folder, so list writes nothing there (R5)
+lalive() { [ -f "$W/dm-loop.pid" ] || return 1; LP=$(sed -n 1p "$W/dm-loop.pid"); q=$(mktemp) || return 1; sed 1d "$W/dm-loop.pid" > "$q"; r=0; rsays is "$LP" "$q" || r=1; rm -f "$q"; return "$r"; }   # the stamp in a temporary file outside the work folder, so list writes nothing there (R5)
 # up <job note> (R2): check, then `dm.sh loop` detached, exactly as a loop started by hand: nothing of the note or the environment is changed
 # PD §3: up <owner/repo> <name>, a named start's, in the work folder: its kept note is the loop's note, agents: command unless the folder's says conversation
 cmd_up() { if named "$@"; then cmd_check "$@" || die 'not started: the lines above name what is missing'; W=$(cd "$W" && pwd -P); N=$W/dm-note.txt
@@ -649,7 +743,7 @@ cmd_up() { if named "$@"; then cmd_check "$@" || die 'not started: the lines abo
   # one up at a time: .up.lock, held from the liveness check to the recorded pid; a standing one is never
   # removed by another up, which refuses and names it (one a killed up left is removed by hand)
   mkdir "$W/.up.lock" 2>/dev/null || die "another dm.sh up is starting a loop in $W now, or one was stopped midway: remove $W/.up.lock if no dm.sh up runs"
-  trap 'rmdir "$W/.up.lock" 2>/dev/null; net_out || true' EXIT
+  trap '_x=$? _c=${BASH_COMMAND-exit}; rmdir "$W/.up.lock" 2>/dev/null; net_out || true; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "dm.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
   ! lalive || die "a loop runs already in $W, pid $LP: dm.sh down first"
   sclaim   # one name, one live copy, claimed before the loop starts
   rm -f "$W/dm-stop" "$W/dm-loop.pid"   # the stop file an earlier down left would halt the new loop at its first tick
@@ -707,10 +801,11 @@ cmd_follow() { m=${1:-}; if [ -z "$m" ]; then k=$(fpasses 0 cut | tail -n 1); if
   # (and only when no stop line was written since the mark: an error the loop recovered from is no reason for its stop)
   if [ -z "$LA" ] && [ -z "$MORE" ]; then echo 'loop: not running'; l=$(tail -n 1 "$W/dm-loop.log" 2>/dev/null | cut -c1-300); [ -n "$(fhalts 0 "$n" "$S0" stops)" ] || case $l in 'dm.sh: '*) echo "  last words of its log: $l" ;; esac; fi; echo "mark: $K:$NL:$S0"; }
 case $CMD in
-  loop) cmd_loop ;; check) cmd_check "$@" ;; up) [ $# -ne 3 ] || [ -e "$1" ] || { OV=$3; set -- "$1" "$2"; }; cmd_up "$@" ;; down) cmd_down ;; next) if [ "${1:-}" = --wait ]; then X=$(next_wait) || exit 1; else X=$(cmd_next) || exit 1; fi; printf '%s\n' "$X"; ! conv "$N" || pt "$X"; if printf '%s\n' "$X" | grep -q '^end '; then outc end; else outc next; fi; csave ;; mark) r=0; cmd_mark "$@" || r=$?; csave; exit "$r" ;; start) cmd_start "$@"; csave ;; wait) cmd_wait "$@" ;; list) cmd_list ;; here) [ $# -ne 3 ] || [ -e "$1" ] || { OV=$3; set -- "$1" "$2"; }; cmd_here "$@" ;; 'done') cmd_done "$@"; csave ;; stopped) cmd_stopped "$@" ;;
+  loop) cmd_loop ;; check) cmd_check "$@" ;; up) [ $# -ne 3 ] || [ -e "$1" ] || { OV=$3; set -- "$1" "$2"; }; cmd_up "$@" ;; down) cmd_down ;; next) if [ "${1:-}" = --wait ]; then X=$(next_wait) || exit 1; else X=$(cmd_next) || exit 1; fi; printf '%s\n' "$X"; ! conv "$N" || pt "$X"; if printf '%s\n' "$X" | grep -q '^end '; then outc end; csave; ! conv "$N" || vdrop; else outc next; csave; fi ;; asked|answered) cmd_asked "$CMD" "$@" ;; mark) r=0; cmd_mark "$@" || r=$?; csave; exit "$r" ;; start) cmd_start "$@"; csave ;; wait) cmd_wait "$@" ;; list) cmd_list ;; here) [ $# -ne 3 ] || [ -e "$1" ] || { OV=$3; set -- "$1" "$2"; }; cmd_here "$@" ;; 'done') cmd_done "$@"; csave ;; stopped) cmd_stopped "$@" ;;
   take) A=$(folder "${1:-}"); ended "$A" || die "${1:-} is still alive"; cat "$A/handback"; : > "$A/taken"; csave ;;
-  stop) A=$(folder "${1:-}"); stop_ "$A"; : > "$A/taken"; echo "$(now) stopped ${A##*/}: what it started for a look may still stand" >> "$W/dm-report.txt" ;;
-  used) cmd_used ;; follow) cmd_follow "$@" ;;
+  stop) A=$(folder "${1:-}"); stop_ "$A"; [ -z "${RU:-}" ] || die "${A##*/} is not stopped: run.sh could not say that its process is still its own, so nothing was signalled"; : > "$A/taken"; echo "$(now) stopped ${A##*/}: what it started for a look may still stand" >> "$W/dm-report.txt" ;;
+  used) cmd_used ;; follow) cmd_follow "$@" ;; view) cmd_view ;;
   live) conv "$N" || exit 0; [ "$(sed -n 1p "$W/live.txt" 2>/dev/null | cut -f2)" != stopped ] || exit 0; lsync stop ;;   # BL2-1 D1: a stop stands until the conversation's next step, looked at again under the lock
-  *) die 'usage: dm.sh loop|check|up|down|here|next|mark|start|wait|done|stopped|take|stop|list|used|follow|live …, see its head' ;;
+  *) die 'usage: dm.sh loop|check|up|down|here|next|mark|asked|answered|start|wait|done|stopped|take|stop|list|used|follow|live …, see its head' ;;
 esac
+exit

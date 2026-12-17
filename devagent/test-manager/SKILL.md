@@ -114,7 +114,7 @@ holds `log`, the tests' output, and `start.log`, the output of `start:` and of t
   that first commit it takes no red report: its next head report carries `retested:` for each row the test author names.
 - **The builder's own runs** (`--here`, R2) are one run on an environment like any other; they are reported to nobody.
 - **One run per environment.** With every environment busy, wait for one (TM § "Every test run tests a frozen copy"); never refuse, never run a second
-  on top of it. In containers a run takes its environment only when memory leaves its measured size plus 2 GB, else it
+  on top of it. Those waiting on the machine are served in the order they first asked; the run's log says how many are ahead. In containers a run takes its environment only when memory leaves its measured size plus 2 GB, else it
   waits; the first is never held back (TM § "The test environments").
 
 **Waiting (TM § "Requests and waits").** A run longer than one call is started with `start` and waited on with `wait`, in calls of at most

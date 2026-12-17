@@ -91,7 +91,8 @@
 # 0.26.10.29.4 (phase 3 R2): `cites <id> …` prints, verbatim, every line of the working INVENTORY.md that depends on one
 # of the ids (a ROW's derived-from, protects:, origin:, an exception's or suppression's RULE-NNN), following the chain
 # until nothing new is added; read-only, exit 0, no repository needed (init's reading after each PRD amendment).
-# Usage: sh checks/inventory.sh [--strict|--report|protected] | sh checks/inventory.sh impact [--base <commit>] [--prd <file>] [--inventory <file>] [--detail] | sh checks/inventory.sh cites <id> …
+# docs/specs/R12-SMALL-SPEC.md (P8-4): `signoffs [<file>]` prints each row a named person signs, its gate and whether it is signed; read-only.
+# Usage: sh checks/inventory.sh [--strict|--report|protected] | sh checks/inventory.sh impact [--base <commit>] [--prd <file>] [--inventory <file>] [--detail] | sh checks/inventory.sh cites <id> … | sh checks/inventory.sh signoffs [<file>]
 # serves: both (0.26.10.28.4, M9)
 set -eu
 _vidwsl=${0%/*}/lib/wsl.sh; [ ! -f "$_vidwsl" ] || . "$_vidwsl"   # 0.26.10.29.3 (R6): on native Windows, with the owner's yes, this court re-runs under WSL
@@ -153,7 +154,7 @@ if [ "${1:-}" = looks ]; then
   lkusage() { echo 'ViD inventory looks: usage — sh checks/inventory.sh looks [--base <commit>] [--design <folder> [--deleted <file>]]' >&2; exit 2; }
   while [ $# -gt 0 ]; do case "$1" in --base) [ $# -ge 2 ] || lkusage; LKB=$2; shift 2 ;; --design) [ $# -ge 2 ] || lkusage; LKD=$2; shift 2 ;; --deleted) [ $# -ge 2 ] || lkusage; LKX=$2; shift 2 ;; *) lkusage ;; esac; done
   git rev-parse -q --verify "$LKB^{commit}" > /dev/null 2>&1 || { echo "ViD inventory looks: --base $LKB names no commit" >&2; exit 2; }
-  LKT=$(mktemp -d); trap 'rm -rf "$LKT"' EXIT
+  LKT=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$LKT"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "inventory.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
   imlooks "$LKT" "$LKB" "$LKD" "$LKX"; cat "$LKT/dz"; exit 0
 fi
 
@@ -190,7 +191,7 @@ if [ "${1:-}" = impact ]; then
   git rev-parse -q --verify "$IMB^{commit}" > /dev/null 2>&1 || { echo "ViD inventory impact: --base $IMB names no commit" >&2; exit 2; }
   # 0.26.10.29.3 (R9, F53): the after files, through eol.sh's test first
   if [ -f "$(dirname "$0")/eol.sh" ]; then sh "$(dirname "$0")/eol.sh" file "$IMI" "$IMP" || exit 1; fi
-  IMT=$(mktemp -d); trap 'rm -rf "$IMT"' EXIT
+  IMT=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$IMT"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "inventory.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
   git show "$IMB:INVENTORY.md" > "$IMT/inv.old" 2> /dev/null || : > "$IMT/inv.old"
   git show "$IMB:PRD.md" > "$IMT/prd.old" 2> /dev/null || : > "$IMT/prd.old"
   if [ -f "$IMI" ]; then cp "$IMI" "$IMT/inv.new"; else : > "$IMT/inv.new"; fi
@@ -200,7 +201,8 @@ if [ "${1:-}" = impact ]; then
   # states from .vid/decide/state and the handed record. A difference with no paying-step: is a record: counted, owes nothing
   if [ "$IMK" = yes ]; then
     IMR=checks/prd.sh; [ -f "$IMR" ] || IMR=$(dirname "$0")/prd.sh
-    { sh "$IMR" --failifs "$IMT/prd.old" 2> /dev/null || true; } > "$IMT/f.old"; { sh "$IMR" --failifs "$IMT/prd.new" 2> /dev/null || true; } > "$IMT/f.new"
+    # P9-3: the new PRD's Fail-ifs that cannot be read fail the count; with the old one's alone unread, every Fail-if counts as changed
+    { sh "$IMR" --failifs "$IMT/prd.old" 2> /dev/null || true; } > "$IMT/f.old"; sh "$IMR" --failifs "$IMT/prd.new" > "$IMT/f.new" 2> "$IMT/fe" || { echo "ViD inventory impact: the PRD's Fail-ifs could not be read: $(tail -n 1 "$IMT/fe")" >&2; exit 1; }
     awk -F'\t' 'FILENAME == ARGV[1] { o[$1] = $2; next } { n[$1] = 1; if (!($1 in o) || o[$1] != $2) print $1 } END { for (k in o) if (!(k in n)) print k }' "$IMT/f.old" "$IMT/f.new" > "$IMT/reqs"
     # an item that is no REQ (an INV, whose fail-if is its statement) reaches by its whole effective line
     for w in old new; do { sh "$IMR" --effective "$IMT/prd.$w" 2> /dev/null || true; } | awk -F'|' '{ k = $1; gsub(/[ \t]/, "", k); sub(/AMENDED$/, "", k) } k ~ /^[A-Z]+-[0-9]+$/ && k !~ /^REQ-/ { l = $0; sub(/^[^|]*\|/, "", l); print k "\t" l }' > "$IMT/e.$w"; done
@@ -277,6 +279,52 @@ if [ "${1:-}" = impact ]; then
   exit 0
 fi
 
+# v0.9.2 3.2: the closed deferral vocabulary. owed_class prints the class
+# word of a legal `owed: <class> — <detail>` field, or `unclassed`.
+owed_class() { # $1=the test field
+  # FB-7 D1: in the shell's own words, no process a row (a project with no code yet owes nearly every row)
+  r=${1#[Oo][Ww][Ee][Dd]:}; r=${r#"${r%%[![:space:]]*}"}; c=${r%% *}; rest=${r#"$c"}; rest=${rest#"${rest%%[![:space:]]*}"}; det=''
+  case "$rest" in '— '*|'– '*|'- '*) det=${rest#* }; det=${det#"${det%%[![:space:]]*}"}; det=${det%"${det##*[![:space:]]}"} ;; esac
+  [ -n "$det" ] || { echo unclassed; return 0; }
+  case "$c" in
+    guard-first|census-armed|probe-capture|golden-set|fixture-source|prerequisite|reverted) echo "$c" ;;
+    owner-decision) case "$det" in OQ-[0-9]*) echo "$c" ;; *) echo unclassed ;; esac ;;
+    spec-only) case "$det" in 'first stage'|ticket) echo "$c" ;; *) echo unclassed ;; esac ;;   # v0.26.10.9 (R3)
+    sign-off) signoff "$det" ;;
+    *) echo unclassed ;;
+  esac
+}
+# signoff <detail>: `sign-off` for <who> · <record> · <gate>, `signed-off` with ` · signed <YYYY-MM-DD>` after it, else
+# `unclassed`; the parts split at " · ", each non-empty
+signoff() {
+  _r=$1; _k=0
+  while [ -n "$_r" ]; do
+    case "$_r" in *' · '*) _f=${_r%%' · '*}; _r=${_r#*' · '} ;; *) _f=$_r; _r='' ;; esac
+    _k=$((_k + 1))
+    case "$_k:$_f" in
+      [12]:*[![:space:]]*) ;;
+      '3:stage '[0-9]*) case "${_f#stage }" in *[!0-9]*) echo unclassed; return 0 ;; esac ;;
+      '3:/vid deploy gate '[123]) ;;
+      '4:signed '[0-9][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]) ;;
+      *) echo unclassed; return 0 ;;
+    esac
+  done
+  case $_k in 3) echo sign-off ;; 4) echo signed-off ;; *) echo unclassed ;; esac
+}
+
+# signoffs [<file>] (docs/specs/R12-SMALL-SPEC.md, P8-4): each ROW row of <file> (INVENTORY.md when none is named) whose evidence a named person
+# signs, by owed_class and signoff above: `<row> TAB <who> TAB <record> TAB <gate> TAB <signed|unsigned>` a line, in the block's order;
+# read-only, exit 0, nothing when no row is one. One out of its form is not listed: the commit court refuses it. It needs no repository
+if [ "${1:-}" = signoffs ]; then
+  SOF=${2:-INVENTORY.md}; [ -f "$SOF" ] || exit 0
+  if [ -f "$(dirname "$0")/eol.sh" ]; then sh "$(dirname "$0")/eol.sh" file "$SOF" || exit 1; fi
+  SOL=$(sed -n '/^```vid-inventory/,/^```$/p' "$SOF" | awk -F'|' '/^[ \t]*ROW-/ { k = $1; f = $8; gsub(/^[ \t]+|[ \t]+$/, "", k); gsub(/^[ \t]+|[ \t]+$/, "", f); gsub(/\t/, " ", f); if (tolower(f) ~ /^owed:[ ]*sign-off/) print k "\t" f }')
+  for _so in $SOL; do _sf=${_so#*"$(printf '\t')"}; c=$(owed_class "$_sf"); case $c in sign-off) _st=unsigned ;; signed-off) _st=signed ;; *) continue ;; esac
+    owed_class "$_sf" > /dev/null; _rs=${det#*' · '}; _gt=${_rs#*' · '}   # det: the field's parts, after its class
+    printf '%s\t%s\t%s\t%s\t%s\n' "${_so%%"$(printf '\t')"*}" "${det%%' · '*}" "${_rs%%' · '*}" "${_gt%%' · '*}" "$_st"; done
+  exit 0
+fi
+
 # 0.26.10.29.4 (phase 3 R2): cites — the inventory lines that depend on the ids named, read-only, exit 0, no repository
 # needed: init has no committed INVENTORY.md for impact to compare with. A line depends on an id by cites()'s reading in
 # impact (a ROW's derived-from, protects:, origin:) or, for an exception or suppression, by the RULE-NNN its census-class
@@ -333,7 +381,7 @@ case "$MODE:$GL" in default:'grammar: 0.9.2'|default:'grammar: 0.9.3') ;; defaul
 # sets VID_COURT_EVENT=off.
 if [ "$G93" = yes ] && [ "$MODE" = report ] && [ "${VID_COURT_EVENT:-on}" != off ]; then
   CT0=$(date +%s)
-  trap 'mkdir -p .vid; printf "court name=inventory seconds=%s at=%s\n" "$(( $(date +%s) - CT0 ))" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> .vid/metrics-events' EXIT
+  trap '_x=$? _c=${BASH_COMMAND-exit}; mkdir -p .vid; printf "court name=inventory seconds=%s at=%s\n" "$(( $(date +%s) - CT0 ))" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> .vid/metrics-events; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "inventory.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 fi
 SEAMS=$(printf '%s\n' "$BLOCK" | grep -E '^[[:space:]]*seam[[:space:]]*\|' || true)
 ROWS=$(printf '%s\n' "$BLOCK" | grep -E '^[[:space:]]*ROW-' || true)
@@ -420,7 +468,7 @@ t0invs() {
 }
 # --- v0.9.7.2 (3.3, R4), narrowed by v0.9.7.3 (3.11, R11): the protected rows and their unpaid hostility obligations ---
 if [ "$MODE" = protected ]; then
-  PT=$(mktemp -d); trap 'rm -rf "$PT"' EXIT
+  PT=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$PT"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "inventory.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
   for r in $ROWS; do printf '%s\t%s\n' "$(field "$r" 1)" "$(field "$r" 7)"; done > "$PT/rows"
   { t0reqs; t0invs; } > "$PT/t0req"
   : > "$PT/hos"; : > "$PT/hreq"; for h in $HOSTS; do
@@ -476,40 +524,8 @@ cited_exists() { # $1=path — index, then HEAD, never the worktree; a file, nev
     [ -f "$1" ]
   fi
 }
-# v0.9.2 3.2: the closed deferral vocabulary. owed_class prints the class
-# word of a legal `owed: <class> — <detail>` field, or `unclassed`.
 LGF=0; LCA=0; LPC=0; LGS=0; LFS=0; LPR=0; LSO=0; LOD=0; LRV=0; OTHER=0; LSG=0
 PN=0; PK=0; PD=0; PJ=0   # the par, over ROW rows: materialised · legitimate · deploy-owed · other
-owed_class() { # $1=the test field
-  # FB-7 D1: in the shell's own words, no process a row (a project with no code yet owes nearly every row)
-  r=${1#[Oo][Ww][Ee][Dd]:}; r=${r#"${r%%[![:space:]]*}"}; c=${r%% *}; rest=${r#"$c"}; rest=${rest#"${rest%%[![:space:]]*}"}; det=''
-  case "$rest" in '— '*|'– '*|'- '*) det=${rest#* }; det=${det#"${det%%[![:space:]]*}"}; det=${det%"${det##*[![:space:]]}"} ;; esac
-  [ -n "$det" ] || { echo unclassed; return 0; }
-  case "$c" in
-    guard-first|census-armed|probe-capture|golden-set|fixture-source|prerequisite|reverted) echo "$c" ;;
-    owner-decision) case "$det" in OQ-[0-9]*) echo "$c" ;; *) echo unclassed ;; esac ;;
-    spec-only) case "$det" in 'first stage'|ticket) echo "$c" ;; *) echo unclassed ;; esac ;;   # v0.26.10.9 (R3)
-    sign-off) signoff "$det" ;;
-    *) echo unclassed ;;
-  esac
-}
-# signoff <detail>: `sign-off` for <who> · <record> · <gate>, `signed-off` with ` · signed <YYYY-MM-DD>` after it, else
-# `unclassed`; the parts split at " · ", each non-empty
-signoff() {
-  _r=$1; _k=0
-  while [ -n "$_r" ]; do
-    case "$_r" in *' · '*) _f=${_r%%' · '*}; _r=${_r#*' · '} ;; *) _f=$_r; _r='' ;; esac
-    _k=$((_k + 1))
-    case "$_k:$_f" in
-      [12]:*[![:space:]]*) ;;
-      '3:stage '[0-9]*) case "${_f#stage }" in *[!0-9]*) echo unclassed; return 0 ;; esac ;;
-      '3:/vid deploy gate '[123]) ;;
-      '4:signed '[0-9][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]) ;;
-      *) echo unclassed; return 0 ;;
-    esac
-  done
-  case $_k in 3) echo sign-off ;; 4) echo signed-off ;; *) echo unclassed ;; esac
-}
 count_class() { case "$1" in guard-first) LGF=$((LGF + 1)) ;; census-armed) LCA=$((LCA + 1)) ;; probe-capture) LPC=$((LPC + 1)) ;; golden-set) LGS=$((LGS + 1)) ;; fixture-source) LFS=$((LFS + 1)) ;; prerequisite) LPR=$((LPR + 1)) ;; spec-only) LSO=$((LSO + 1)) ;; owner-decision) LOD=$((LOD + 1)) ;; reverted) LRV=$((LRV + 1)) ;; esac; }
 owed_row() { # $1=id $2=subject $3=test field $4=row|other — the OWED line, classed under 0.9.2
   if [ "$GRAMMAR" = 0.9.2 ]; then

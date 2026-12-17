@@ -87,19 +87,22 @@
 #             steps= requirements= | <name>`, then `later rows=<n>` and `total …`
 #   answer <n> keep|fixed --words "<the owner's words>"   `answer <n> keep|fixed hash=<h> at=<t> words=<…>` in .vid/plan/review
 #             (low-1, R5: fixed, for a finding the owner had fixed once the rounds closed)
-#   ratify --words "<the owner's words>"   `ratified hash=<h> plan=<plan hash> at=<t> words=<verbatim>` in
+#   ratify --words "<the owner's words>" [--had <file>]   `ratified hash=<h> plan=<plan hash> at=<t> words=<verbatim>` in
 #             .vid/plan/ratified; refused, each reason named, while a check flag is open, no review has the current
 #             hash, a finding of it has no answer, the block is not the newest recorded plan, or the newest page did
 #             not show this plan. GM-3 U4: in GitHub manual a size flag is no flag here either, as in ratified (GM M4). FB-4 A1: a
 #             first ratification, with no ticket published and not /vid mode's, is refused too with no .vid/plan/placement/result (a
-#             step left out, never a finding: findings refuse nothing)
+#             step left out, never a finding: findings refuse nothing). P9-4: --had, the flags the plan had before a re-plan (replan.sh's
+#             apply gives them, through land.sh step): only one added refuses. ratify and reratify keep the flags that stood and
+#             refused nothing in .vid/plan/ratified-flags, whole (no file when none)
 #   reratify --words "<the owner's yes>" --base <b> --to <t> --held <file,…> [--had <file>]   (v0.26.10.25.5, R3) a counted change landed
 #             during a run, ratified by the owner's yes with no new sitting: a ratification in those words (checks/land.sh records
 #             the publish-approved event in the same words, as vid-plan does after ratify); refused while a check flag is open (SC-10b: --had, the flags the recorded plan had before the
 #             change, given by land.sh: only one it adds, by lib.sh's flagsadded), when the spec files at the base are not the newest ratified ones,
 #             when a spec file the draft did not hold changed between them, or when the plan block is not the newest recorded
 #   ratified  exit 0 only while the spec files' hash is the ratified one, the block is the newest recorded plan and
-#             the check is clean: a recorded plan change keeps the ratification. GM-2 T6, T7: in GitHub manual a size flag is no
+#             the check is clean but for the flags the ratification let through (.vid/plan/ratified-flags, P9-4; then a second line, `flagged
+#             before: …`): a recorded plan change keeps the ratification. GM-2 T6, T7: in GitHub manual a size flag is no
 #             flag here (the move shows it as a warning), so it never shuts the writer's gate
 #   hash      the spec files' hash: PRD.md, INVENTORY.md, STAGES.md, GRADING-CHECKLIST.md, ARCHITECTURE.md, PLAN.md
 #   reviewed  yes when a review of the rows ViD added is this plan's (its key the current rvhash, or, with no key=, its hash the
@@ -113,8 +116,9 @@
 #             manual, only /vid mode's own call sets, VID_CALLER=mode), state-repo (GM-1 S1: owner/name, ViD's own private
 #             repository, never repo: or spec-repo: (FB-3 B2: with layout: one the old spec repository may be it, asked before
 #             the switch to manual too; RECORDS-REPO R1: asked in GitHub auto too; outside GitHub manual refused while none is set and the
-#             plan is approved, where the move of the records (state-move), which marks its call VID_CALLER=state-move, names it and moves the records, and refused
-#             once the records are saved in the one set; and outside GitHub auto spec-repo "not yet" is refused while pushed exports are not moved into the project)) or slack-channels (names, comma-separated, or none); GM-2 (§5): issue-form (a path in
+#             plan is approved, where the move of the records (state-move), which marks its call VID_CALLER=state-move, names it and moves the records, and refused, in both modes (P9-6),
+#             once the records are saved in the one set; P9-10: outside GitHub manual spec-repo is not changed while no state-repo is set and the records are
+#             saved, or the plan approved, for they are there; and outside GitHub auto spec-repo "not yet" is refused while pushed exports are not moved into the project)) or slack-channels (names, comma-separated, or none); GM-2 (§5): issue-form (a path in
 #             ViD's repository, from its top, no .., never one of the spec export's own files), issue-parent (an issue number, or
 #             none) or plan-page (artifact, its link once made, or none), or team-rules (FB-5 B1.7: where the team's own rules for its reports are, a path or a link, or none; never asked), or title-rule (FP-P1 F-38: the team's title rule, an extended regular
 #             expression every ticket title ViD posts in GitHub manual matches; refused when grep -E cannot read it, or while no issue-form: is set; or
@@ -156,7 +160,7 @@
 #   prd-form  (0.26.10.28.1, stage 9 R6, CK-R-006) refuses a PRD.md in the legacy block form (no ```vid-prd block) in one line,
 #             exit 1, naming /vid create-prd's import door; silent, exit 0, on an enriched PRD or none
 # Usage: sh checks/planner.sh check | prereq | prd-form | rows [--short|--added|--newest] | teams | steps | setsup | placements … | review --in <file> | page | counts |
-#        answer <n> keep --words "<…>" | ratify --words "<…>" | reratify … | ratified | hash | reviewed
+#        answer <n> keep --words "<…>" | ratify --words "<…>" [--had <file>] | reratify … | ratified | hash | reviewed
 # Call-cost part 6 (§4.3): one part of the call (lib.sh dpart), beneath a read entry (next.sh, replan.sh ready, plan.sh warnings):
 #   planner   rows (but --added), steps and teams, the model's tables, whatever their arguments: subject the arguments
 # Call-cost part 5 (§4.2): the model's parts kept by the content they read (lib.sh model, mkept): the effective PRD (model prd), the
@@ -166,7 +170,7 @@
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib.sh"   # 0.26.10.28.4 (9.3 R3): the shared helpers, lib.sh beside this file
-T=$(mktemp -d); T0=$T; trap 'rm -rf "$T0"' EXIT   # T0: the pass works in a folder of its own beneath it (plmodel)
+T=$(mktemp -d); T0=$T; CMD=${1:-check}; trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$T0"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "planner.sh: could not run: its own script failed (the error above)" >&2; [ "$CMD" != check ] || echo "planner.sh: could not run: its own script failed (the error above)"; exit 2 ;; esac' EXIT   # T0: the pass works in a folder of its own beneath it (plmodel)
 MAN=''; ORIG=''; SNAPC=''; AT=''; PMD=''   # GM-1 S3: set in GitHub manual, read at the applied commit; ORIG the project's top once snap moved in
 die() { echo "ViD planner: $*" >&2; exit 2; }
 # DVF (PD §2.1): dform(<a devagent: line, its key left out>), "" for a line in form, else why; it sets DN, the name, DLS, the lanes as
@@ -227,6 +231,9 @@ hash() { for f in PRD.md INVENTORY.md STAGES.md GRADING-CHECKLIST.md ARCHITECTUR
 rvhash() { { for f in PRD.md PLAN.md; do printf '== %s\n' "$f"; if [ -f "$f" ]; then cat "$f"; fi; done; printf '== rows\n'
     if [ -f INVENTORY.md ]; then block vid-inventory INVENTORY.md | grep -E '[|][[:space:]]*origin: plan( |$)' || true; fi; } | git hash-object --stdin | cut -c1-12; }
 RV=.vid/plan/review
+# letthrough (P9-4): the check's flags a ratification was given although they stood, kept in .vid/plan/ratified-flags, which `ratified` reads
+# as no change since; none, no file
+letthrough() { [ ! -s "$T/flags" ] || put .vid/plan/ratified-flags < "$T/flags" || die 'ratified, but the flags it let through could not be kept in .vid/plan/ratified-flags: the gate stays shut on them'; }
 # words --words "<…>": OW, the owner's words — one line, not empty
 words() { [ "${1:-}" = --words ] && [ -n "${2:-}" ] || die "usage — … --words \"<the owner's words>\""
   case "$2" in *'
@@ -713,9 +720,10 @@ pstart() {
     awk 'function kv(k,   i) { for (i = 3; i <= NF; i++) if (index($i, k "=") == 1) return substr($i, length(k) + 2); return "" }
       $1 == "withdrawn" { W[$2] = 1 } $1 == "published" && $2 ~ /^[0-9]+$/ && !($2 in K) { O[++n] = $2; K[$2] = kv("kind"); S[$2] = kv("step") }
       END { for (i = 1; i <= n; i++) if (!(O[i] in W) && K[O[i]] ~ /^(step|skeleton)$/ && S[O[i]] != "") print O[i] " " S[O[i]] }' .vid/tw/log |
-    while read -r n s; do [ -f ".vid/tw/out/issue-$n.md" ] || continue
-      k=$(awk '/^## / { h = ($0 ~ /^## Header[ \t]*$/); next } h && index($0, "- stage: ") == 1 { v = substr($0, 10); sub(/,.*/, "", v); gsub(/[ \t]/, "", v); print v; exit }' ".vid/tw/out/issue-$n.md")
-      case $k in ''|*[!0-9]*) ;; *) echo "$s $k" ;; esac; done > "$T/pubst"; fi
+    while IFS= read -r _pl; do [ ! -f ".vid/tw/out/issue-${_pl%% *}.md" ] || printf '%s\n' "$_pl"; done |   # P9-3: one that is there and cannot be read ends it
+    awk '{ F = ".vid/tw/out/issue-" $1 ".md"; h = 0; v = ""; while ((r = (getline l < F)) > 0) { if (l ~ /^## /) { h = (l ~ /^## Header[ \t]*$/); continue }
+        if (h && index(l, "- stage: ") == 1) { v = substr(l, 10); sub(/,.*/, "", v); gsub(/[ \t]/, "", v); break } } close(F)
+        if (r < 0) { print "ViD planner: refused — " F " cannot be read" > "/dev/stderr"; exit 2 } if (v ~ /^[0-9]+$/) print $2 " " v }' > "$T/pubst"; fi
   # FP-P3 R8: the started steps, as the ticket writer reads them (writer.sh's started): a step-start event names it; in GitHub
   # manual a published or amended ticket of the step too
   { awk '$1 == "step-start" { for (i = 2; i <= NF; i++) if (index($i, "step=") == 1) print substr($i, 6) }' .vid/metrics-events 2>/dev/null || :
@@ -1218,11 +1226,13 @@ case "$CMD" in
     printf 'answer %s %s hash=%s at=%s words=%s\n' "$n" "$A" "$H" "$(now)" "$OW" >> "$RV"
     if [ "$A" = keep ]; then echo "planner: finding $n kept as written, in the owner's words"; else echo "planner: finding $n answered fixed, in the owner's words"; fi ;;
   ratify)
+    # P9-4: --had <file>, the flags the plan had before the change (a re-plan's apply gives them): those refuse nothing here
+    HADF=/dev/null; if [ "${3:-}" = --had ]; then HADF=${4:-}; [ -f "$HADF" ] || die "--had $HADF: no such file"; fi
     words "$@"; plmodel; H=$(hash); openat "$H" "$(rvhash)"   # low-1 (R5): once the rounds close, no review at this hash is needed
     # GM-3 U4 (GM M4): in GitHub manual a size flag is a warning in ratify too, as ratified reads it: the page shows it, and a
     # top-up over rule A's ceiling never refuses the ratification
     if [ -n "$MAN" ]; then grep -v '^size ' "$T/flags" > "$T/flags.g" || :; cat "$T/flags.g" > "$T/flags"; fi
-    { sed 's/^/a check flag is open: /' "$T/flags"; if [ "$RVD" = no ]; then echo "no review has this plan's hash ($H)"; fi
+    { flagsadded "$HADF" "$T/flags" | sed 's/^/a check flag is open: /'; if [ "$RVD" = no ]; then echo "no review has this plan's hash ($H)"; fi
       sed 's/^\([0-9]*\) | \([^|]*[^| ]\) *|.*/finding \1 on \2 has no answer/' "$T/open"; planok
       PG=$(tail -n 1 .vid/plan/paged 2>/dev/null | sed -n 's/.* plan=\([0-9a-f]*\) .*/\1/p'); [ "$PG" = "$(phash)" ] || echo "the newest page did not show this plan ($(phash)): sh checks/planner.sh page, for the owner to see"
       # FB-4 A1: a first ratification with no ticket published, and no result of the placements' two readers: a step left out (a switch's
@@ -1232,8 +1242,10 @@ case "$CMD" in
       ttrules | grep -v '^$' > "$T/ttr" || :
       ttcheck "$T/ttr" "$T/steps" >&2; cat "$T/ttw"; } > "$T/why"
     if [ -s "$T/why" ]; then sed 's/^/ViD planner: ratify refused — /' "$T/why" >&2; exit 1; fi
-    mkdir -p .vid/plan; printf 'ratified hash=%s plan=%s at=%s words=%s\n' "$H" "$(phash)" "$(now)" "$OW" >> .vid/plan/ratified
+    mkdir -p .vid/plan; rm -f .vid/plan/ratified-flags
+    printf 'ratified hash=%s plan=%s at=%s words=%s\n' "$H" "$(phash)" "$(now)" "$OW" >> .vid/plan/ratified
     printf 'ratified after-review=%s\n' "$(cat "$RV" 2>/dev/null | grep -c '^review ' || :)" >> "$RV"   # low-1 (R5): the sitting's boundary
+    letthrough
     echo "planner: ratified, hash $H, in the owner's words" ;;
   setup)   # v0.26.10.26.7 (R11, W-13): one setup answer, as the owner gave it: its key in .vid/tw/settings and setup-answered
     K=${1:-}; V=${2:-}; [ $# -ge 2 ] && shift 2; OW=''; [ "${1:-}" = --words ] && OW=${2:-}
@@ -1256,11 +1268,16 @@ case "$CMD" in
         lo() { printf %s "$1" | tr 'A-Z' 'a-z'; }   # GitHub's names ignore case
         for k in repo spec-repo; do [ "$k" != spec-repo ] || [ "$(skey layout)" != one ] || continue; [ "$(lo "$(skey "$k")")" != "$(lo "$V")" ] || die "setup state-repo: $V is the $k:; ViD's own state repository is neither the code repository nor the spec repository"; done
         # RECORDS-REPO R1: outside GitHub manual (GM M15) the setting is never changed past the records (FB-3 B2's answer, the old spec repository itself, moves nothing while none is set)
-        if ! manual && [ "${VID_CALLER:-}" != state-move ]; then _cs=$(recrepo)
-          if [ -z "$_cs" ] && [ "$(lo "$V")" != "$(lo "$(skey spec-repo)")" ] && { [ -f .vid/state-at ] || grep -q '^ratified ' .vid/plan/ratified 2>/dev/null; }; then   # saved from here, or approved: where neither stands, state-setup reads the old place (§2)
+        # P9-6: past records already saved in their own repository, in GitHub manual neither
+        if [ "${VID_CALLER:-}" != state-move ]; then _cs=$(recrepo)
+          if ! manual && [ -z "$_cs" ] && [ "$(lo "$V")" != "$(lo "$(skey spec-repo)")" ] && { [ -f .vid/state-at ] || grep -q '^ratified ' .vid/plan/ratified 2>/dev/null; }; then   # saved from here, or approved: where neither stands, state-setup reads the old place (§2); GM M15: in GitHub manual they are in state-repo alone
             echo "ViD planner: refused — setup state-repo: this project's records may be in $(skey spec-repo) already: naming their new place is one act, state-move $V --words \"<their words>\" (the vid-connect skill, Moving the records), which makes it, moves the records there and records the answer" >&2; exit 1; fi
           if [ -n "$_cs" ] && [ -f .vid/state-at ] && [ "$(lo "$_cs")" != "$(lo "$V")" ]; then echo "ViD planner: refused — setup state-repo: ViD's records are already in their own repository, $_cs" >&2; exit 1; fi; fi ;;
-      repo:*|spec-repo:*) [ "$V" = 'not yet' ] || [ "$(skey state-repo | tr 'A-Z' 'a-z')" != "$(printf %s "$V" | tr 'A-Z' 'a-z')" ] || die "setup $K: $V is the state-repo:, ViD's own state repository" ;;
+      repo:*|spec-repo:*) [ "$V" = 'not yet' ] || [ "$(skey state-repo | tr 'A-Z' 'a-z')" != "$(printf %s "$V" | tr 'A-Z' 'a-z')" ] || die "setup $K: $V is the state-repo:, ViD's own state repository"
+        # P9-10: outside GitHub manual, with no repository of their own, ViD's records are saved in the spec repository: its name is not changed past them (GM M15: in GitHub manual they are in state-repo alone)
+        _ss=$(skey spec-repo); if [ "$K" = spec-repo ] && [ -n "$_ss" ] && ! manual && [ -z "$(skey state-repo)" ] && [ "$(printf %s "$V" | tr 'A-Z' 'a-z')" != "$(printf %s "$_ss" | tr 'A-Z' 'a-z')" ] &&
+          { [ -f .vid/state-at ] || grep -q '^ratified ' .vid/plan/ratified 2>/dev/null; }; then
+          echo "ViD planner: refused — setup spec-repo: ViD's private records are in $_ss and would be left there: move them to a repository of their own first (state-move, the vid-connect skill), then name the new one" >&2; exit 1; fi ;;
       # GM-4 K13 (J4): with one repository, the folder of the code repository the spec is published into, a plain path from its
       # top; and the stamp, a file inside that folder named from it (STAMP is <spec-path>/STAMP), or none
       spec-path:*|spec-stamp:*) [ "$K:$V" = spec-stamp:none ] || { printf %s "$V" | grep -Eq '^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$' || die "setup $K: $V is not a plain path (letters, digits, . _ - and /, no leading or trailing /)"
@@ -1335,8 +1352,10 @@ case "$CMD" in
       for f in $(git diff --name-only "$B" "$TO" -- PRD.md INVENTORY.md STAGES.md GRADING-CHECKLIST.md ARCHITECTURE.md PLAN.md); do case ",$HELD," in *",$f,"*) ;; *) echo "$f changed between the base and the landing, and the draft did not hold it" ;; esac; done
       planok; } > "$T/why"
     if [ -s "$T/why" ]; then sed 's/^/ViD planner: reratify refused — /' "$T/why" >&2; exit 1; fi
-    mkdir -p .vid/plan; printf 'ratified hash=%s plan=%s at=%s base=%s to=%s words=%s\n' "$H" "$(phash)" "$(now)" "$(printf %.12s "$B")" "$(printf %.12s "$TO")" "$OW" >> .vid/plan/ratified
+    mkdir -p .vid/plan; rm -f .vid/plan/ratified-flags
+    printf 'ratified hash=%s plan=%s at=%s base=%s to=%s words=%s\n' "$H" "$(phash)" "$(now)" "$(printf %.12s "$B")" "$(printf %.12s "$TO")" "$OW" >> .vid/plan/ratified
     printf 'ratified after-review=%s\n' "$(cat "$RV" 2>/dev/null | grep -c '^review ' || :)" >> "$RV"   # low-1 (R5): the sitting's boundary
+    letthrough
     echo "planner: reratified, hash $H, from $(printf %.12s "$B") to $(printf %.12s "$TO"), in the owner's words" ;;
   ratified)
     H=$(hash); L=$(tail -n 1 .vid/plan/ratified 2>/dev/null || true)
@@ -1345,7 +1364,11 @@ case "$CMD" in
     # GM-2 T6, T7, GM M4 (no ticket held back for rule A's ceiling): in GitHub manual a size flag (rule A's ceiling) is a warning the move shows, never a
     # flag that shuts the gate behind it
     plmodel; if [ -n "$MAN" ]; then grep -v '^size ' "$T/flags" > "$T/flags.g" || :; cat "$T/flags.g" > "$T/flags"; fi
-    [ ! -s "$T/flags" ] || { echo "planner: not ratified — planner.sh check flags the plan ($(head -n 1 "$T/flags"))" >&2; exit 1; }
-    echo "planner: ratified, hash $H, plan $(phash)" ;;
+    # P9-4: the flags the newest ratification let through shut nothing; one added since does, and is the one named
+    RF=.vid/plan/ratified-flags; [ -f "$RF" ] || RF=/dev/null; flagsadded "$RF" "$T/flags" > "$T/fla"
+    [ ! -s "$T/fla" ] || { echo "planner: not ratified — planner.sh check flags the plan ($(head -n 1 "$T/fla"))" >&2; exit 1; }
+    echo "planner: ratified, hash $H, plan $(phash)"
+    [ ! -s "$T/flags" ] || echo "flagged before: $(grep -c . "$T/flags") flag(s) the ratification let through: $(head -n 3 "$T/flags" | awk '{ printf "%s%s", (NR > 1 ? " · " : ""), $0 }')" ;;
   *) die "unknown subcommand $CMD — check, prereq, rows, review, page, counts, answer, ratify, reratify, ratified, hash, reviewed, setup" ;;
 esac
+exit

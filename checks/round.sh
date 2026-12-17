@@ -73,7 +73,9 @@
 #          head, as step does, at the owner's word (`decided <p> <head12> …`)
 #   accept <ticket> <commit> --outside "<words>" | accept --rows "<ids>" --outside "<words>"   FB-3 A4, both modes: what the owner accepted outside
 #          ViD, recorded by their words (decide.sh outside): a ticket, at a commit of main's first-parent line, its merge line as an
-#          acceptance's; or rows of no published ticket, with no commit. Nothing posted. `left <row>: <why>`, `recorded <k> rows …`,
+#          acceptance's; or rows of no published ticket, with no commit. Nothing posted, but in GitHub auto the ticket's issue is closed
+#          with one comment once the records are saved (PH-8, oaclose_), at the next step when GitHub refuses it. PH-9: refused while the
+#          commit does not hold the work of a pull request naming the ticket (outopen_), or those could not be read. `left <row>: <why>`, `recorded <k> rows …`,
 #          `accepted #<n> <c12>, outside ViD, by the owner's words`, `refused [#<n>] <why>`
 #   accept --tickets "<n>[@<commit>] …" --outside "<words>"   FB-3 E1: several tickets so, one lock, read and save; each at the commit named, else
 #          its accepting decision comment's (github.sh ticket-decided), when main's first-parent line holds it, else at main's newest, its
@@ -84,7 +86,7 @@
 #          the ticket too), nothing on record at it; once that head is merged on main's own line, in step or in the same act, the acceptance is
 #          on record at its merge (decide.sh merged --ticket, the merges line with the head and the merge), `accepted #<n> <m12>, the merge of
 #          pull request #<p>`, nothing posted. `undecided #<n> <c12> — <why>`, the owner alone at each call: not one commit, an older head, another head
-#          merged, a merge off main's line, another of its pull requests open. At a decision's end `lacks #<n> <c12> — …` (B1.8)
+#          merged, a merge off main's line, another of its pull requests open, a task's line changed since its acceptance (P9-7). At a decision's end `lacks #<n> <c12> — …` (B1.8)
 # GM-4 E5, in GitHub manual: step, asks and accept run; wait and next (its publishing on its own) refuse at the start (GM-1 S1), in one
 # line naming /vid next, exit 2, writing nothing. step there, by GM M8 (only a ticket is decided, at a commit of main): the asks are
 # the tickets' (a `vid: decide <7 to 40 characters of a commit>` comment on a published ticket's issue or, FB-5 B1.4, at the head of a pull
@@ -396,21 +398,45 @@ adopt_() { _m=$(awk -F'\t' -v n="$1" -v p="$2" -v h="$3" '$1 == n && $2 == p && 
   else printf 'Pull request #%s is this task'"'"'s: make its first line "ticket: #%s" and ask again.\n' "$2" "$_m" > "$L/adw"; sh "$HERE/tell.sh" post "$_m" do --file "$L/adw" > "$L/o" 2> "$L/e" || fail adopt "$(tail -n 1 "$L/e")"; cat "$L/o"; DID=1; adkeep_ "$@" "$_m"; fi
   gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"; }
 adkeep_() { { awk -F'\t' -v n="$1" -v p="$2" '$1 != n || $2 != p' .vid/tw/adopts 2> /dev/null; printf '%s\t%s\t%s\t%s\n' "$@"; } > "$L/adk"; put .vid/tw/adopts < "$L/adk" || exit 1; }
+# sent_ <key>: that task was sent once, or dropped by the owner in GitHub manual (task-dropped): the round sends it no more, after a switch back too
+sent_() { grep -qE "^(published [0-9]+ kind=task key=$1|task-dropped $1) " "$LOG" 2> /dev/null; }
 # tasks1_ (§6.4): each task held for its DevAgent's form that tell.sh read released goes out, then the `do` of the pull request it adopts
 tasks1_() { ! manual && [ -s .vid/tell/log ] || return 0
-  for _k in $(awk '$1 == "held" { H[$2] = 0 } $1 == "released" && ($2 in H) { H[$2] = 1 } END { for (k in H) if (H[k]) print k }' .vid/tell/log | sort); do { [ -f ".vid/tw/tasks/$_k.md" ] && ! grep -q "^published [0-9]* kind=task key=$_k " "$LOG" && ! refused "task $_k"; } || continue
+  for _k in $(awk '$1 == "held" { H[$2] = 0 } $1 == "released" && ($2 in H) { H[$2] = 1 } END { for (k in H) if (H[k]) print k }' .vid/tell/log | sort); do { [ -f ".vid/tw/tasks/$_k.md" ] && ! sent_ "$_k" && ! refused "task $_k"; } || continue
     _c=0; gh_ tw-task "$_k" > "$L/o" 2> "$L/e" || _c=$?; case $_c in 0) sed -n 's/^task [^ ]* #\([0-9][0-9]*\)$/published \1/p' "$L/o"; DID=1; gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")" ;; 4) refuse "task $_k" "$(tail -n 1 "$L/e")" ;; *) fail post "$(tail -n 1 "$L/e")" ;; esac; done
   ! grep -q "${TAB}held\$" .vid/tw/adopts 2> /dev/null || { grep "${TAB}held\$" .vid/tw/adopts > "$L/adh"; while IFS=$TAB read -r t p H m <&4; do ! awk -F'\t' -v n="$t" -v p="$p" -v h="$H" '$1 == "open" && $2 == p && $3 == n && $4 == h { f = 1 } END { exit !f }' "$L/read" || ! grep -q "^published .* adopts=$p " "$LOG" || adopt_ "$t" "$p" "$H"; done 4< "$L/adh"; }; }
 ruled_() { put "$D/ruled" < "$L/ru" || exit 1; }
 # the step close (v0.26.10.25.3, R8, R10): owed once a step's tickets have all merged, asked by next, decided at every step
 cl() { sh "$HERE/close.sh" "$@" 2> "$L/e" || fail close "$(tail -n 1 "$L/e")"; }
 plan_stage() { sh "$HERE/close.sh" nextplan 2>/dev/null || true; }   # v0.26.10.26.5 (R4)
+# P9-7: chg_ <n>, CH the done-when lines of task n changed since its acceptance and not accepted since (decide.sh changed), joined by commas, or none;
+# chw_ <them>, for words. mgl_, the merge's own line in merges, once, also when a round stopped before the merge was written down.
+# chowed_: the changed lines of each merged task, .vid/decide/changed-owed (`<pr> TAB <ticket> TAB <ids>`, written by merged_ in GitHub auto), are one
+# new task, its key the line's fourth field once its file is written. In GitHub auto it goes out; held for its DevAgent, or refused, the line stays and the
+# next step tries again, a refusal said once for each reason (.vid/round/changed-said). In GitHub manual, after a switch, it is written alone and waits for
+# the owner's word (queue.sh okitems). The line goes once the task was sent, in either mode, or dropped (sent_): no second one is made of it.
+# chkey_: the key of the task whose why is this line's
+chg_() { CH=''; grep -q "^published $1 kind=task " "$LOG" 2> /dev/null || return 0; CH=$(dec changed "$1" 2> "$L/e"); }
+chw_() { printf '%s\n' "$1" | sed 's/,/, /g'; }
+mgl_() { grep -q "^$p$TAB$t$TAB" "$D/merges" 2> /dev/null || printf '%s\t%s\t%s\t%s\n' "$p" "$t" "$H" "$M" >> "$D/merges"; }
+chkey_() { grep -lxF -- "> $(cat "$L/chy")" .vid/tw/tasks/t*.md 2> /dev/null | sed -n 's/^.*\/\(t[0-9]*\)\.md$/\1/p' | head -n 1; }
+chowed_() { [ -s "$D/changed-owed" ] || return 0; cp "$D/changed-owed" "$L/chl"; while IFS=$TAB read -r p t _i _f4 <&4; do pnow_ "a task for what changed in #$t"; _m=''
+    echo "Pull request #$p was merged for #$t, and these lines of #$t, changed before the merge, were not shown done: $(chw_ "$_i")." > "$L/chy"; _k=${_f4:-$(chkey_)}
+    if [ -z "$_k" ] || ! sent_ "$_k"; then _c=0; set -- "$_k"
+      if [ -z "$_k" ]; then _f=.vid/tw/out/issue-$t.md; awk -v I="$_i" 'BEGIN { n = split(I, a, ","); for (i = 1; i <= n; i++) K[a[i]] = 1 } /^> TASK-/ && ($2 in K) { sub(/^> [^ ]* [|] /, ""); print }' "$_f" > "$L/chd"
+        set -- --task "$(head -n 1 "$L/chd" | sed 's/\.$//') — the lines changed after its acceptance" --serves "#$t" --why "$L/chy" --done "$L/chd"; ! grep -qx -- '- tooling: yes' "$_f" || set -- "$@" --tooling; fi
+      gh_ tw-task "$@" > "$L/o" 2> "$L/e" || _c=$?; _k=${_k:-$(chkey_)}
+      [ "$_k" = "$_f4" ] || { awk -F'\t' -v OFS='\t' -v p="$p" -v k="$_k" '$1 == p { $4 = k } { print }' "$D/changed-owed" > "$L/chn" && put "$D/changed-owed" < "$L/chn" || exit 1; }
+      case $_c in 0) ;; 4) _w=$(tail -n 1 "$L/e"); grep -qxF -- "$p $_w" "$L/changed-said" 2> /dev/null || { echo "$p $_w" >> "$L/changed-said"; echo "refused a task for $(chw_ "$_i"), changed in #$t after its acceptance: $_w; it stays owed"; DID=1; }; continue ;; *) fail changed "$(tail -n 1 "$L/e")" ;; esac
+      _m=$(sed -n 's/^task [^ ]* #\([0-9][0-9]*\)$/\1/p' "$L/o" | tail -n 1); [ -n "$_m" ] || continue; ! grep -q 'published ticket #' "$L/o" || echo "published $_m"; DID=1; fi
+    awk -F'\t' -v p="$p" '$1 != p' "$D/changed-owed" > "$L/chn" && put "$D/changed-owed" < "$L/chn" || exit 1; [ -z "$_m" ] || gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"; done 4< "$L/chl"; }
 merged_() { awk -F'\t' '$1 == "merged"' "$L/read" | sort -t"$TAB" -k2,2n > "$L/m"; while IFS=$TAB read -r x p t H M _r <&3; do grep -qx "$p" "$D/merged-prs" && continue
     cut -f1 "$D/unit-merges" | grep -qx "$p" && continue   # GM-4 E4: a unit's merge GitHub manual recorded is recorded
-    if dec merged --pr "$p" > "$L/o" 2>&1; then [ "$t" = - ] || { gh_ close "$t" > /dev/null 2> "$L/e" || fail close "$(tail -n 1 "$L/e")"; }; printf '%s\t%s\t%s\t%s\n' "$p" "$t" "$H" "$M" >> "$D/merges"; echo "merged $p"
+    if dec merged --pr "$p" > "$L/o" 2>&1; then [ "$t" = - ] || { gh_ close "$t" > /dev/null 2> "$L/e" || fail close "$(tail -n 1 "$L/e")"; }; mgl_; chg_ "$t" || fail merged "$(tail -n 1 "$L/e")"
+      [ -z "$CH" ] || grep -q "^$p$TAB" "$D/changed-owed" 2> /dev/null || printf '%s\t%s\t%s\n' "$p" "$t" "$CH" >> "$D/changed-owed"; echo "merged $p"   # P9-7
     elif grep -q 'no decision for pull request' "$L/o"; then ev "round-merged pr=$p decision=none"; ev "decisions-recorded pr=$p n=missing"; echo "merged $p, no decision"
       # the DevAgent communication design §5.3: a task's merge counts with no decision too, as close-step.sh's mrg counts a ticket's: no step's close closes it, so its issue is closed here
-      ! grep -q "^published $t kind=task " "$LOG" || { gh_ close "$t" > /dev/null 2> "$L/e" || fail close "$(tail -n 1 "$L/e")"; printf '%s\t%s\t%s\t%s\n' "$p" "$t" "$H" "$M" >> "$D/merges"; }
+      ! grep -q "^published $t kind=task " "$LOG" || { gh_ close "$t" > /dev/null 2> "$L/e" || fail close "$(tail -n 1 "$L/e")"; mgl_; }
     else fail merged "$(tail -n 1 "$L/o")"; fi; echo "$p" >> "$D/merged-prs"; DID=1; done 3< "$L/m"; }
 # GM-4 E4 (GitHub manual): umerged_, each merge not recorded into unit-merges, `<p> <its ticket line's number or -> <head> <merge>`:
 # no row decided, no issue closed, no close owed
@@ -448,6 +474,8 @@ prec_() { [ -s "$D/pr-asks" ] || return 0; cp "$D/pr-asks" "$L/pk"; while IFS=$T
     [ "$v_l" = "$v_c" ] || { und_ "$v_n" "$v_c" "accepted at that head, and decided since at $(printf %.12s "$v_l"): not on record"; continue; }
     git --git-dir=.vid/code rev-list --first-parent refs/heads/main 2>/dev/null | grep -qxF -e "$v_M" || { und_ "$v_n" "$v_c" "accepted at that head; the merge of pull request #$v_p, $(printf %.12s "$v_M"), is not on main's own line: not on record"; continue; }
     v_q=''; [ "${2:-}" = own ] || v_q=$(other_ "$v_n" "$v_p"); [ -z "$v_q" ] || { und_ "$v_n" "$v_c" "accepted at that head and merged; pull request #$v_q of it is open too: on record once it is merged or closed, or by /vid:vid-accept-step $v_n"; continue; }
+    # P9-7: a task's line changed after its acceptance: not on record, the ticket open
+    chg_ "$v_n" || { PE=$(tail -n 1 "$L/e"); return 1; }; [ -z "$CH" ] || { und_ "$v_n" "$v_c" "accepted at that head and merged; $(chw_ "$CH") changed since: results sent after the change, and a new ask, decide it"; continue; }
     dec merged --ticket "$v_n" > "$L/o" 2>&1 || { PE=$(tail -n 1 "$L/o"); return 1; }; printf 'step-%s-%s\t%s\t%s\t%s\n' "$v_n" "$v_h" "$v_n" "$v_c" "$v_M" >> "$D/merges"; echo "step-$v_n-$v_h" >> "$D/merged-prs"
     echo "accepted #$v_n $(printf %.12s "$v_M"), the merge of pull request #$v_p"; DID=1; done 8< "$L/pk"; prune_; }
 # tkclose_ (the DevAgent communication design §4.6, GitHub manual): an accepted task is no step's, so no step close closes its issue: closed here,
@@ -466,12 +494,18 @@ mdec_() { ta_; while IFS=$TAB read -r m_n m_c _m <&9; do owed_ "$m_n" "$m_c"; do
     awk -F'\t' -v n="$f" -v RF="$D/step-$f-$h.rows" -v EF=".vid/results/step-$f-$h.txt" 'BEGIN { hit = 0 } { if ($1 == "row") { R[$2] = 1; b = $2; sub(/-T[0-9]+$/, "", b); R[b] = 1 } else if ($2 == n) hit = 1 }
       END { if (!hit) { while ((getline l < RF) > 0) { split(l, y, "\t"); b = y[1]; sub(/-T[0-9]+$/, "", b); if ((y[1] in R) || (b in R)) hit = 1 } while (!hit && (getline l < EF) > 0) { gsub(/[^A-Za-z0-9-]+/, " ", l); m = split(l, y, " "); for (i = 1; i <= m; i++) if (y[i] in R) hit = 1 } } exit !hit }' "$L/touch" && owed_ "$f" "$c"; done; }
 # GitHub manual: mall_, `decide #<n> <c12>` for each published ticket, not withdrawn, with no acceptance on record (merges, accepted-at)
-# and no decide or undecided line this step ($L/md, mdec_'s), that decide.sh's one test finds accepted already; c12, main's newest commit
+# and no decide or undecided line this step ($L/md, mdec_'s), that decide.sh's one test finds accepted already; c12, main's newest commit. R12-SPEED
+# part C: the writings read in one awk, decide.sh started for the two kinds alone it can say yes to; its no is 1 with nothing said, all else a failure
+# P2-3: a ticket neither reached nor a follow-up (its writing's first `- kind: ` and `- follows: ` lines) is owed ViD's own
+# review, so never accepted already. The rule stands in decide.sh (outside --already) and in round.sh (mall_): changed in both, or in neither
 mall_() { _mc=$(git --git-dir=.vid/code rev-parse -q --verify refs/heads/main 2>/dev/null | cut -c1-12); [ -n "$_mc" ] || return 0
-  for _mn in $(awk '$1 == "published" { p[$2] = 1 } $1 == "withdrawn" { delete p[$2] } END { for (n in p) print n }' "$LOG" 2>/dev/null | sort -n); do
+  for _mn in $(awk '$1 == "published" { p[$2] = 1 } $1 == "withdrawn" { delete p[$2] } END { for (n in p) { F = ".vid/tw/out/issue-" n ".md"; k = w = ""; gk = gw = 0
+      while ((getline l < F) > 0) { if (!gk && index(l, "- kind: ") == 1) { k = substr(l, 9); gk = 1 } if (!gw && index(l, "- follows: ") == 1) { w = substr(l, 12); gw = 1 } }
+      close(F); if (k == "reached" || w != "") print n } }' "$LOG" 2>/dev/null | sort -n); do
     [ -z "$(accepted "$_mn")" ] || continue; ! awk -v n="$_mn" '$2 == n { f = 1 } END { exit !f }' "$D/accepted-at" 2>/dev/null || continue
     ! grep -qE "^(decide|undecided) #$_mn " "$L/md" || continue   # once a step: an ask's own line, decided or held, stands for it
-    dec outside --ticket "$_mn" --already --test > /dev/null 2>&1 && echo "decide #$_mn $_mc"; done; return 0; }
+    _mr=0; dec outside --ticket "$_mn" --already --test > /dev/null 2> "$L/e" || _mr=$?
+    case $_mr in 0) echo "decide #$_mn $_mc" ;; *) [ "$_mr" = 1 ] && [ ! -s "$L/e" ] || fail outside "$(tail -n 1 "$L/e")" ;; esac; done; return 0; }
 # GM-4 E1 (GitHub manual): uask_ (FIX-BATCH-T2 F-34: through lib.sh's uasks_, the one reading), a piece's pull request (FB-5 B1.5: its line names no published ticket) asking `vid: decide` at its head, never answered: listed once a head
 uask_() { touch "$D/unit-asks"; uasks_ "$L/read" | while IFS=$TAB read -r p t h _a; do grep -qxF "$p $h" "$D/unit-asks" && continue
     echo "$p $h" >> "$D/unit-asks"; echo "context unit-ask #$p $t $h"; done; }
@@ -641,7 +675,8 @@ state_() { H=$(held_ | sort -u | paste -sd ' ' -); NW="accepted=$A open=$(open_ 
 # v0.26.10.28.6 (R6): a wait records its start and its limit in .vid/round/wait, and removes it at its end, so the watcher counts it as activity;
 # one a signal ends may leave it, and the watcher reads it as nothing past the limit and its margin
 # BL-B5: at the wait's start, before its first read, ViD's console's file (next-page.sh console, GitHub auto alone: wait refuses in GitHub
-# manual), so a round whose next saved nothing still reaches it; a write that failed is said once, `console failed — <why>`
+# manual), so a round whose next saved nothing still reaches it; a write that failed is said once, `console failed — <why>`, and so is a post of it that did
+# (github.sh cpost), each from its own file
 # BL2-1 D3.4: the DevAgents' views (next-page.sh devagents, which reads GitHub through watch.sh views) are read apart from the wait, in
 # GitHub auto with a DevAgent registered (DVON): at the wait's start and at each tick, when none runs, one is started detached, in a
 # process group of its own (setsid, else perl's setsid, else the shell's job control), its output to nothing, its pid, start stamp
@@ -664,7 +699,7 @@ dvgo_() { [ -n "$DVON" ] || return 0; mkdir -p "$DVF" 2>/dev/null || return 0
   else set -m; sh "$HERE/next-page.sh" devagents < /dev/null > /dev/null 2>&1 & set +m; fi
   _p=$!; printf '%s\t%s\t%s\n' "$_p" "$(pstamp "$_p")" "$(date +%s)" > "$DVF/run" 2>/dev/null || :; }
 cmd_wait() { if [ "$(ghmode)" = auto ] && [ -f "$HERE/next-page.sh" ]; then { devagents 2>/dev/null || :; } | cut -f1 | grep -qv '^-$' && DVON=1; dvfin_ nowrite
-    sh "$HERE/next-page.sh" console > /dev/null 2>&1 || :; [ ! -s .vid/console.failed ] || echo "console failed — $(sed -n '1s/^[^ ]* //p' .vid/console.failed)"; dvgo_; fi
+    sh "$HERE/next-page.sh" console > /dev/null 2>&1 || :; for _f in .vid/console.failed .vid/console-post.failed; do [ ! -s "$_f" ] || echo "console failed — $(sed -n '1s/^[^ ]* //p' "$_f")"; done; dvgo_; fi
   TS=''; [ -n "${VID_WAIT_TICK:-}" ] || TS=$(sed -n 's/^wait-tick: *\([1-9][0-9]*\) *$/\1/p' .vid/tw/settings | tail -n 1); T=${VID_WAIT_TICK:-${TS:-60}}; t0=$(date +%s); M=$((${VID_WAIT_MAX:-540} - t0 + W0)); printf 'start=%s\nmax=%s\n' "$t0" "$M" > "$L/wait" || exit 1; trap 'rm -f "$L/wait"; lock_free "$L/lock"' EXIT; while :; do tick_; sig_ > "$L/now"; if ! cmp -s "$L/now" "$L/seen"; then r=new; break; fi; [ $(($(date +%s) - t0 + T)) -le "$M" ] || { r=timeout; _w=$((M - $(date +%s) + t0)); [ -n "$TS" ] && [ "$_w" -gt 0 ] || break; T=$_w; TS=''; }; sleep "$T"; dvfin_; dvgo_; done; dvfin_; wrenew_; echo "$r"; }
 # CALL-COST §5.4 (part 8): tick_, the wait's tick — github.sh probe first (the newest updated issue or pull request, main and the reports;
 # with a hub its main, the tick's one hub GET, into .vid/round/hub-tick as htick_'s); all it prints but the hub the same as .vid/round/probe
@@ -702,8 +737,8 @@ cmd_step() { manual || vround start || :; TK0=$(tkn_); prog on "ViD's own work";
   # on results fetched first, and posted only when the decision changed)
   # GM-4 E5: in GitHub manual the merges are E4's, a ticket closed early is told (E6), and nothing is decided: each ticket owed a
   # decision is a `decide` line for round.sh accept (E13)
-  if manual; then prasks_; umerged_; prec_ || fail merged "$PE"; tkclose_; qscan_; touch_; mdec_ > "$L/md"; cat "$L/md"; mall_; uask_; ruled_; else
-  pnow_ 'the merges'; merged_; outside_; reopen_; qscan_; touch_; awk -F'\t' -v OFS='\t' -v D="$D" -v TF="$L/touch" -v W=" $(wdn | tr '\n' ' ') " 'BEGIN { while ((getline l < TF) > 0) { split(l, x, "\t"); if (x[1] == "row") { R[x[2]] = 1; b = x[2]; sub(/-T[0-9]+$/, "", b); R[b] = 1 } else if (x[1] == "on") O[x[2]] = 1; else K[x[2]] = 1 } }
+  if manual; then prasks_; umerged_; prec_ || fail merged "$PE"; tkclose_; chowed_; qscan_; touch_; mdec_ > "$L/md"; cat "$L/md"; mall_; uask_; ruled_; else
+  pnow_ 'the merges'; merged_; chowed_; oaclose_; outside_; reopen_; qscan_; touch_; awk -F'\t' -v OFS='\t' -v D="$D" -v TF="$L/touch" -v W=" $(wdn | tr '\n' ' ') " 'BEGIN { while ((getline l < TF) > 0) { split(l, x, "\t"); if (x[1] == "row") { R[x[2]] = 1; b = x[2]; sub(/-T[0-9]+$/, "", b); R[b] = 1 } else if (x[1] == "on") O[x[2]] = 1; else K[x[2]] = 1 } }
     function hit(p, t, h,   f, l, y, r, b, n, i) { if ((p in O) || (t in O) || (t in K)) return 1; f = D "/pr-" p "-" h ".rows"; while ((getline l < f) > 0) { split(l, y, "\t"); r = y[1]; b = r; sub(/-T[0-9]+$/, "", b); if ((r in R) || (b in R)) { close(f); return 1 } } close(f)
       # the head evidence too: a row a landing reset out of the rows file can still stand in its grade lines
       f = ".vid/results/pr-" p "-" h ".txt"; while ((getline l < f) > 0) { gsub(/[^A-Za-z0-9-]+/, " ", l); n = split(l, y, " "); for (i = 1; i <= n; i++) if (y[i] in R) { close(f); return 1 } } close(f); return 0 }
@@ -832,10 +867,42 @@ turn_() { holders_; KR=''; KS=''
     if [ -n "$got" ]; then t="$t" awk -F'\t' -v OFS='\t' 'BEGIN { t = ENVIRON["t"] } $1 == t { $2 = $2 + 1 } { print }' "$L/cnt" > "$L/cn2" && mv "$L/cn2" "$L/cnt"; else echo "$t" >> "$L/ex"; fi; done; }
 # FB-3 A4: outs --ticket <n> --at <commit> | --rows "<ids>": the record (decide.sh outside), a ticket's merge lines as an acceptance writes
 # them; OD, something was recorded. outf: then the queue and the records saved, once, and (FB-3 E2) the engines asked when none is named
+# PH-9: outopen_ <n> <commit>: 0 when the commit holds the work of every pull request naming the ticket or a sub-issue of it (other_'s match): each
+# open one's head, each merged one's merge commit, from the read and, in GitHub manual, unit-merges; none naming it is so only from a read whose
+# pull requests, and sub-issues under it, were read. Else 1, and why in OPW. A commit .vid/code lacks is not held
+outopen_() { OPW=''; awk -F'\t' -v OFS='\t' -v n="$1" -v MA="$(man_)" -v U="$D/unit-merges" 'BEGIN { S[n] = 1 } NR == FNR { if ($1 == "sub" && $2 == n) S[$4] = 1; next }
+      $1 == "unread" && ($2 == "round" || ($2 == "sub" && ($3 in S))) { print "unread", "-", "-" } $1 == "open" && ($3 in S) { print "open", $2, $4 } $1 == "merged" && ($3 in S) { print "merged", $2, $5; G[$2] = 1 }
+      END { if (MA) while ((getline l < U) > 0) { split(l, x, "\t"); if ((x[2] in S) && !(x[1] in G)) print "merged", x[1], x[4] } }' "$L/read" "$L/read" > "$L/opw" || OPW=unread
+  [ -z "$OPW" ] && ! grep -q '^unread' "$L/opw" || { OPW='its pull requests could not be read from GitHub now: accept again at the next step'; return 1; }
+  while IFS=$TAB read -r _ok _op _ox <&6; do ! git --git-dir=.vid/code merge-base --is-ancestor "$_ox" "$2" 2>/dev/null || continue
+    if [ "$_ok" = open ]; then OPW="its pull request #$_op is open and $(printf %.12s "$2") does not hold its work: merge it, then accept at its merge; or close it, if the work came another way"
+    else OPW="$(printf %.12s "$2") does not hold its pull request #$_op, merged at $(printf %.12s "$_ox"): accept at that commit or a later one"; fi; return 1; done 6< "$L/opw"; return 0; }
+# PH-8: .vid/decide/outside, `<n> accepted`, one ticket accepted outside ViD a line, written by outs, or once from an earlier ViD's accepted-outside event.
+# oaclose_, in GitHub auto, at outf's end and in each step, acts on each still `accepted`: its issue not open in the read, or its comment there
+# already (the mark that outlives a lost folder: an open one was reopened, and stays open): `<n> closed`, nothing done; its recorded commit
+# without its work (outopen_): `<n> left`, said once; else the issue closed, then the comment, then `<n> closed`. A close GitHub refuses is
+# said on stderr, goes last and is tried at the next step, with no comment. At most OAM closes a call, and none after one refused: a close and
+# its comment are about 3 s together, and a project updated may hold many; the others wait for the next steps. OAC: a line changed. Nothing
+# on a read that failed
+OAM=5
+OASAY='vid: accepted — the owner accepted this ticket outside ViD, at '
+oaset_() { { awk -v n="$1" '$1 != n' "$D/outside" 2>/dev/null; echo "$1 $2"; } > "$L/oa" && put "$D/outside" < "$L/oa" || exit 1; }
+OAC=''; oaclose_() { OAC=''; ! manual || return 0
+  awk -v F="$D/outside" 'BEGIN { while ((getline l < F) > 0) { split(l, x, " "); H[x[1]] = 1 } } $1 == "accepted-outside" && $2 ~ /^ticket=[0-9]+$/ { n = substr($2, 8); if (!(n in H)) { H[n] = 1; print n } }' .vid/metrics-events > "$L/oe" 2>/dev/null || :
+  for _on in $(cat "$L/oe"); do oaset_ "$_on" accepted; OAC=1; done
+  grep -q ' accepted$' "$D/outside" 2>/dev/null && [ -f "$L/read" ] && ! grep -q '^unread	round	' "$L/read" || return 0; _oq=0
+  for _on in $(awk '$2 == "accepted" { print $1 }' "$D/outside"); do _oc=$(accepted "$_on"); [ -n "$_oc" ] || continue
+    if awk -F'\t' -v n="$_on" -v k="$OASAY" '$1 == "issue" && $2 == n { f = !index("\001" $4, "\001" k) } END { exit !f }' "$L/read"; then
+      if ! outopen_ "$_on" "$_oc"; then echo "#$_on stays open: $OPW"; oaset_ "$_on" left; OAC=1; DID=1; continue; fi
+      [ "$_oq" -lt "$OAM" ] || continue; _oq=$((_oq + 1))
+      gh_ close "$_on" > /dev/null 2> "$L/e" || { _oq=$OAM; oaset_ "$_on" accepted; echo "ViD round: #$_on, accepted outside ViD, could not be closed on GitHub, and is tried again at the next step: $(tail -n 1 "$L/e")" >&2; continue; }
+      printf '%s%s. Nothing more is asked of it.\n' "$OASAY" "$(printf %.12s "$_oc")" > "$L/oc"; gh_ comment "$_on" --body-file "$L/oc" > /dev/null 2>&1 || :; fi
+    oaset_ "$_on" closed; OAC=1; done; }
 OD=''; NT=''; outs() { r=0; dec outside "$@" --words "$OW" > "$L/o" 2> "$L/e" || r=$?; case $r in 0) ;; 1) grep -q '^ViD decide: refused — ' "$L/e" || fail outside "$(tail -n 1 "$L/e")"; echo "refused ${n:+#$n }$(sed -n 's/^ViD decide: refused — //p' "$L/e" | head -n 1)"; return 0 ;; *) fail outside "$(tail -n 1 "$L/e")" ;; esac
-  cat "$L/o"; OD=1; if [ -n "$n" ]; then printf 'step-%s-%s\t%s\t%s\t%s\n' "$n" "$h" "$n" "$C" "$C" >> "$D/merges"; echo "step-$n-$h" >> "$D/merged-prs"; echo "accepted #$n $h, outside ViD, by the owner's words${NT:+, $NT}"; fi; }
+  cat "$L/o"; OD=1; if [ -n "$n" ]; then printf 'step-%s-%s\t%s\t%s\t%s\n' "$n" "$h" "$n" "$C" "$C" >> "$D/merges"; echo "step-$n-$h" >> "$D/merged-prs"; oaset_ "$n" accepted; echo "accepted #$n $h, outside ViD, by the owner's words${NT:+, $NT}"; fi; }
 outf() { [ -n "$OD" ] || return 0
-  dec queue > /dev/null 2>&1; sh "$HERE/queue.sh" sync > /dev/null 2> "$L/e" || fail queue "$(tail -n 1 "$L/e")"; gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"; DID=1; ! engnone || echo "$ENGASK"; }
+  dec queue > /dev/null 2>&1; sh "$HERE/queue.sh" sync > /dev/null 2> "$L/e" || fail queue "$(tail -n 1 "$L/e")"; gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"; DID=1; ! engnone || echo "$ENGASK"
+  [ -n "$RS" ] || oaclose_; [ -z "$OAC" ] || gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"; }
 # GM-4 E13: accept <ticket> [<commit>], the one entry of every decision in GitHub manual; in GitHub auto a pull request's head
 NOONE='not one commit of the code repository begins so: nothing is decided; a fuller commit is asked'
 # mpost <ticket> <text> [<pull request>]: on the ticket, or on that pull request
@@ -856,6 +923,7 @@ cmd_accept() { OS=''; OW=''; RS=''; RW=''; TS=''; TL=''; n=''; c=''; k=0; while 
       NT=''; C=''; [ -z "$c" ] || C=$(git --git-dir=.vid/code rev-parse -q --verify "$c^{commit}" 2>/dev/null || echo "$c")
       if [ -z "$C" ] || ! grep -qxF -e "$C" "$L/fp"; then NT="at main's newest commit ($([ -n "$C" ] && echo "$(printf %.12s "$C") is not on main" || echo 'no commit was named'))"; C=$(head -n 1 "$L/fp"); fi
       [ -n "$C" ] || { echo "refused #$n main holds no commit"; continue; }
+      outopen_ "$n" "$C" || { echo "refused #$n $OPW"; continue; }
       h=$(printf %.12s "$C"); if [ -n "$NT" ]; then outs --ticket "$n" --at "$C" --note "$NT"; else outs --ticket "$n" --at "$C"; fi; done 4< "$L/td"
     outf; return 0; fi
   case $n in ''|*[!0-9]*) acuse ;; esac; [ -z "$OS" ] || [ -n "$c" ] || acuse
@@ -866,6 +934,7 @@ cmd_accept() { OS=''; OW=''; RS=''; RW=''; TS=''; TL=''; n=''; c=''; k=0; while 
   if [ -n "$OS" ]; then outfp
     M=$(accepted "$n"); [ -z "$M" ] || { echo "refused #$n accepted already, at $(printf %.12s "$M")"; return 0; }
     C=$(git --git-dir=.vid/code rev-parse -q --verify "$c^{commit}" 2>/dev/null || echo "$c"); h=$(printf %.12s "$C"); grep -qxF -e "$C" "$L/fp" || { echo "refused #$n $h is not on main"; return 0; }
+    outopen_ "$n" "$C" || { echo "refused #$n $OPW"; return 0; }
     outs --ticket "$n" --at "$C"; outf; return 0; fi
   if ! manual; then   # GitHub auto: the open pull request naming the ticket, at its head, as step decides it
     awk -F'\t' -v n="$n" '$1 == "open" && $3 == n { print $2 "\t" $4 "\t" (($7 + 0 > $8 + 0) ? "ask" : "re"); exit }' "$L/read" > "$L/ap"; [ -s "$L/ap" ] || { echo "refused #$n no open pull request names it"; return 0; }

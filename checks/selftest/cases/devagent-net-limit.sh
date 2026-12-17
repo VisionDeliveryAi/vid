@@ -8,7 +8,7 @@
 # gh read fails next, saying so; a stalled comment is tried once; run.sh run's results-branch read, stalled, ends saying it; a local git
 # call is not limited; an answered call returns at once under a long limit; check says gh and git missing off PATH; a failed main read
 # is said; a named start's claim with its push stalled stops after one pair of tries and refuses; run.sh start does not wait on the
-# notes save. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
+# notes save; a call that ignores TERM, under a newline IFS, is killed. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
 # selftest-reads: the files devagent/dev-manager/dm.sh, devagent/test-manager/run.sh, devagent/deployer/deploy.sh, devagent/net.sh — the scripts it runs or reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
@@ -111,6 +111,15 @@ B=$(grep -n 'command g\(it\|h\) ' "$RT/devagent/dev-manager/dm.sh" "$RT/devagent
 : > "$T/glog"; echo always > "$T/stall.git-hash-object"; s0=$(date +%s)
 ( NETN=t; . "$RT/devagent/net.sh"; DM_NET=1; SB_SLEEP=3; export SB_SLEEP; git hash-object --stdin < /dev/null > /dev/null ) 2> "$T/err" || true; rm -f "$T/stall.git-hash-object"
 [ $(($(date +%s) - s0)) -ge 3 ] && [ "$(cnt 'git hash-object')" = 1 ] && ! grep -q 'gave no answer' "$T/err" || fail '(h) a local git call was limited'
+# (k) 0.26.12.12.0 (PH-1): a call that ignores TERM is killed whatever IFS the loading script set (a newline alone, as ViD's github.sh sets it); NET_L, when set, is every call's limit
+cat > "$T/deaf" <<EOF
+#!/bin/sh
+echo \$\$ >> "$T/stalls"; trap '' TERM; n=0; while [ "\$n" -lt 40 ]; do sleep 1; n=\$((n + 1)); done
+EOF
+s0=$(date +%s); RC=0; ( IFS='
+'; NETN=t; . "$RT/devagent/net.sh"; DM_NET=60; NET_L=2; NET_R1=1; net_call 'the deaf call' short sh "$T/deaf" ) > "$T/out" 2> "$T/err" || RC=$?
+[ "$RC" = 124 ] && [ $(($(date +%s) - s0)) -le 15 ] || fail "(k) a call that ignores TERM under a newline IFS: exit $RC after $(($(date +%s) - s0)) s"; ok 'the deaf call gave no answer in 2 s: given up'
+! kill -0 "$(tail -n 1 "$T/stalls")" 2>/dev/null || fail '(k) the call that ignores TERM was left running'
 # (i) a long limit, calls that answer: no wait added
 agent 5; echo again >> "$W/known-limits.txt"; tm 80 env DM_NET=60 DM_NET_MOVE=60 sh "$DM" take "$AID"; [ "$RC" = 0 ] && [ "$EL" -lt 40 ] || fail "(i) take ($RC) in $EL s under a 60 s limit"
 tm 80 env DM_NET=60 DM_NET_MOVE=60 sh "$DM" next; [ "$RC" = 0 ] && [ "$EL" -lt 40 ] || fail "(i) next ($RC) in $EL s under a 60 s limit"

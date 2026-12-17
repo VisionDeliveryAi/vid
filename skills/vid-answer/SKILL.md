@@ -21,7 +21,7 @@ and in every mode (GM-4 K6); no other path records one.
    changed is shown again, nothing posted.
 3. **The answer.** `sh checks/queue.sh answer <Q<n>|<n>:<k>> <answer> "<their words>"`, one argument each, quoted. Say what it
    printed in plain words: what was recorded, what was posted, or what was refused and why. A refusal records nothing.
-   **An answer that lands a draft** (the `yes` of a draft's `Q<n>` line, which runs `sh checks/land.sh <n>`, alone or among a
+   **An answer that lands a draft** (the `yes` of a draft's `Q<n>` line, which runs `sh checks/land.sh <n>`, or of a question on the architecture, which lands its own draft, alone or among a
    call's moves) can take longer than one command may run (a landing took about eleven minutes in a run on Windows, and the
    tool allows ten): start it with `run_in_background: true`, under no `timeout` of your own, and wait until its task ends
    (its notice) before anything else touches the spec files or ViD's records: under /vid run no round step, `round.sh` or
@@ -78,6 +78,12 @@ owner's words, and is acted on at once:
 - an architecture question (ENGINEERS-WATCH DR-8, `Question: architecture —`): the owner's alone (never `--by RM` or `--by stand-in`);
   the team lead's ruling, when there is one, shows as ViD's recommendation; in GitHub auto `there` only once its comment is gone. The
   answer prints a `door:` line: the draft changes ARCHITECTURE.md and DECISIONS.md both;
+- a decision of the team's that changes the architecture (ADR-1b, `own:<id>`, its answers `yes|no|leave "<words>"`): the owner's, or their
+  delegate's, never `--by RM` or `--by stand-in`. `yes`: the document says so from now on, landed in the same call; `no`: the team puts the
+  product back; `leave`: built, and left out of the document. The answer is to the words the owner was last told, so give their form,
+  `--form <n>`, as the list gives it; one to older words is refused and recorded nowhere: show the question as it stands, and ask again. Words
+  that correct its text are no answer: they are its next form (the vid-fix skill). A yes that waits (another draft, a fresh proposal, a
+  pause) keeps and lands after; one whose words no longer fit, and a no's two steps, are the vid-accept-step skill's lines;
 - a trigger a call raised (GM-4 F4): `decline "<words>"`, and for a critical one `done "<words>"`; a move it raised: `done "<words>"`.
 
 **An answer under the owner's delegation** (v0.26.10.28.8). When the owner has told you, in their own words, to answer in their place (every question, or one kind), each answer you give that way is `sh checks/queue.sh answer Q<n> --by delegate …`, never the bare form: the bare form records the owner's own answer, given in their own words. An answer the spec gives stays `--by RM`. Under delegation the owner's alone stays refused: the production yes, a question on a production okay, what production runs, and "close without the walk". The status's delegated answers list each one, so the owner can read them back: every answer not given by the owner, by RM, a delegate or a stand-in, held-row rulings included, read from the same records as the stage summary's facts and the completion report's section 8 (0.26.10.29.5, DP-1 R4).

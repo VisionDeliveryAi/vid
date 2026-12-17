@@ -27,7 +27,7 @@ D=.vid/next/slack-send; LOG=$D/log; NL=.vid/next/slack-names; TB=$(printf '\t');
 '
 usage() { sed -n '/^# Usage: /,/^# serves:/p' "$0" | sed '$d; s/^# Usage: /usage: /; s/^#  //' >&2; exit 2; }
 refuse() { echo "slack: $*" >&2; exit 1; }
-X=$(mktemp -d); trap 'rm -rf "$X"' EXIT
+X=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$X"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "slack.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 one() { printf '%s' "$1" | tr '\t\r\n' '   '; }   # free text (words, a why, a name) kept on one line of a record
 # tok <value> <ERE>: a single-token value checked whole, never line by line: no tab, carriage return or newline in it, and the
 # pattern matched by all of it
@@ -173,3 +173,4 @@ case $C in
       while IFS= read -r n; do [ -f "$D/S-$n" ] || continue; echo "S-$n $(state "S-$n") since $(since "S-$n"): $(desc "S-$n")"; done ;;
   *) usage ;;
 esac
+exit

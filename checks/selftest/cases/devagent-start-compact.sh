@@ -38,7 +38,8 @@ tree() { git -C "$T/code.git" ls-tree -r --name-only refs/heads/vid-dev/notes; }
 sed 's/^agents: .*/agents: command/' "$NT" > "$T/nc"; lp() { echo x > "$W/dm-stop"; DM_TICK=1 sh "$DM" loop "$T/nc" > "$T/out" 2>&1 || fail 'the loop'; rm -f "$W/dm-stop"; }
 mkdir -p "$W/tickets"; echo one > "$W/tickets/1.txt"; lp; tree | grep -qx tickets/1.txt || fail 'the notes were not saved'; ! tree | grep -q '^\.claude/' || fail 'the notes hold .claude/'
 N() { git --git-dir="$W/.notes.git" --work-tree="$W" -c user.name=t -c user.email=t@t "$@"; }
-N add -f .claude/settings.json && N commit -qm 'a tracked settings file' && N push -q "$T/code.git" HEAD:refs/heads/vid-dev/notes || fail 'the settings file could not be tracked'; tree | grep -qx .claude/settings.json || fail 'the scene: not on the branch'
+# a save leaves no index in .notes.git (PH-5), so the scene's is made from the notes
+N read-tree HEAD && N add -f .claude/settings.json && N commit -qm 'a tracked settings file' && N push -q "$T/code.git" HEAD:refs/heads/vid-dev/notes || fail 'the settings file could not be tracked'; tree | grep -qx .claude/settings.json || fail 'the scene: not on the branch'
 git clone -q -b vid-dev/notes "$T/code.git" "$T/old" 2>/dev/null; lp; ! tree | grep -q '^\.claude/' || fail 'the notes hold a .claude/ tracked before'; [ -f "$W/.claude/settings.json" ] || fail "the save took the folder's own settings"
 # a settings file staged by a save cut off, and changed again since: it is dropped all the same
 N reset -q --hard; rm -rf "$W/.claude"; mkdir "$W/.claude"; echo '{ "a": 1 }' > "$W/.claude/settings.json"; N add -f .claude/settings.json && N commit -qm 'tracked' && N push -q "$T/code.git" HEAD:refs/heads/vid-dev/notes || fail 'the scene: tracked'

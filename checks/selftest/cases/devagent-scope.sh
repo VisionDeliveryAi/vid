@@ -2,7 +2,8 @@
 # Purpose: selftest case — what DevAgent and the results format may name (v0.26.10.24.1 R1, R2, R7).
 # docs/RESULTS-FORMAT.md is titled ViD results format 1, holds the forms of a claim, a pull request's ticket line, the
 # decision ask and a started run, and holds no version number but its own name, no .sh name, no .vid/ path, no "refus",
-# no "owner" and no section sign; DevAgent's files name no ViD checks script and no .vid/ path; the test author's agent file
+# no "owner" and no section sign; DevAgent's files name no ViD checks script and no .vid/ path, but for one (0.26.12.12.0, LIVE-PANELS
+# §5): dm.sh alone runs its plugin's watch.sh, as `views --only` its own token; planted lines show the rest refused; the test author's agent file
 # names no product-code path to write; the test manager's rules give a comment in a format's form its role on the second line, and the
 # test author is told the setup: word and where the format is; on this line of versions agents/ and skills/ are the base's.
 # v0.26.10.24.2 R1, R7: the builder's file holds its Role: and Decisions: lines and its own runs; the test author's its correction line.
@@ -13,6 +14,7 @@
 set -eu
 R=$CHECKS/..
 [ -d "$R/devagent" ] || { echo 'needs devagent/'; exit 77; }
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "devagent-scope: $*" >&2; exit 1; }
 F=$R/docs/RESULTS-FORMAT.md
 [ -f "$F" ] || fail 'no docs/RESULTS-FORMAT.md'
@@ -20,11 +22,19 @@ F=$R/docs/RESULTS-FORMAT.md
 for s in 'vid: claimed' 'ticket: #<n>' 'vid: decide <the head' 'vid: started'; do grep -qF "$s" "$F" || fail "the format lacks: $s"; done
 H=$(sed 's/ViD results format 1//g' "$F" | grep -nE '[0-9]+\.[0-9]+' || true); [ -z "$H" ] || fail "a version number: $H"
 H=$(grep -nE '\.sh\b|\.vid/|[Rr]efus|[Oo]wner|§' "$F" || true); [ -z "$H" ] || fail "an internal word: $H"
-H=$(grep -rnE 'checks/|\.vid/' "$R/devagent" --exclude=README.md || true); [ -z "$H" ] || fail "DevAgent names ViD's checks or records: $H"
+# named <devagent folder>: each line of it that names ViD's checks or records, or a script of ViD's by name; run.sh and net.sh are DevAgent's own names too, net.sh
+# one file in two places (byte for byte). In dm.sh alone the three texts of its view's read are no such name: the script is there, its one call, its one message
+named() { rm -rf "$T/d"; cp -R "$1" "$T/d"; sed -e 's#\[ -f "\$ROOT/checks/watch\.sh" \]#-#g' -e 's#sh "\$ROOT/checks/watch\.sh" views --only "\$v_tk" \$v_o#-#g' \
+    -e 's#{v_w:-watch\.sh ended early}#-#g' "$1/dev-manager/dm.sh" > "$T/d/dev-manager/dm.sh"
+  for c in "$CHECKS"/*.sh; do n=${c##*/}; case $n in run.sh) continue ;; net.sh) ! cmp -s "$c" "$T/d/net.sh" || continue ;; esac; echo "$n"; done > "$T/names"
+  (cd "$T/d"; grep -rnE 'checks/|\.vid/' . --exclude=README.md || true; grep -rnF -f "$T/names" . --exclude=README.md || true); }
+H=$(named "$R/devagent"); [ -z "$H" ] || fail "DevAgent names ViD's checks or records: $H"
+# planted, each in a copy: another script, the allowed one with another verb or another token, the allowed call in another file, a record
+pl() { rm -rf "$T/p"; cp -R "$R/devagent" "$T/p"; printf '%s\n' "$2" >> "$T/p/$1"; [ -n "$(named "$T/p")" ] || fail "a planted line in $1 is not found: $2"; }
+pl dev-manager/dm.sh 'sh "$ROOT/checks/queue.sh" sync'; pl dev-manager/dm.sh 'sh "$C/queue.sh" sync'; pl dev-manager/dm.sh 'sh "$ROOT/checks/watch.sh" refresh'; pl dev-manager/dm.sh 'sh "$C/watch.sh" views'
+pl dev-manager/dm.sh 'sh "$ROOT/checks/watch.sh" views --only "$other"'; pl test-manager/run.sh 'sh "$ROOT/checks/watch.sh" views --only "$v_tk" $v_o'; pl dev-manager/dm.sh 'cat .vid/RUN-STATE.md'; pl dev-manager/dm.sh '. "$ROOT/checks/net.sh"'
 # 0.26.10.28.8 (R12): the dev side's verb is DevAgent's too, though it lives under skills/; missing, it fails
 V=$R/skills/vid-devagent/SKILL.md; [ ! -d "$R/skills" ] || { [ -f "$V" ] || fail 'no skills/vid-devagent/SKILL.md'; H=$(grep -nE 'checks/|\.vid/' "$V" || true); [ -z "$H" ] || fail "the dev side's verb names ViD's checks or records: $H"; }
-for c in "$CHECKS"/*.sh; do n=${c##*/}; [ "$n" != run.sh ] || continue
-  H=$(grep -rnF "$n" "$R/devagent" --exclude=README.md || true); [ -z "$H" ] || fail "DevAgent names $n: $H"; done
 H=$(grep -nE '(^|[ `(])(app|src|lib|product|server)/' "$R/devagent/agents/test-author.md" || true); [ -z "$H" ] || fail "a product-code path: $H"
 grep -qF 'on the second, `by: <label>`' "$R/devagent/test-manager/SKILL.md" || fail 'a comment in a form of the format has no way to name its role'
 grep -q 'beginning `setup:`' "$R/devagent/agents/test-author.md" && grep -qF docs/RESULTS-FORMAT.md "$R/devagent/agents/test-author.md" || fail 'the test author is not told the setup: word'

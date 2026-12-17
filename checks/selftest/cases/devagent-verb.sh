@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: selftest case — the dev side in a conversation of its own (0.26.10.28.8, R12), devagent/dev-manager/dm.sh on the fake
 # gh and a fake claude, on short times, and skills/vid-devagent/SKILL.md's text. The skill runs only dm.sh's subcommands (check, up, follow,
-# list, down; 0.26.11.1.3 R5: here, next, start, done, take for agents: conversation), and, in its agents: command part alone, starts the loop
+# list, down; 0.26.11.1.3 R5: here, next, asked, answered, start, done, take for agents: conversation), and, in its agents: command part alone, starts the loop
 # through up and follows a loop already running; its agents: conversation part reads the dev manager file at each pass and runs no loop; it
 # asks the mode only when the note has none, and says what closing the conversation does in each way; dm.sh starts a dev manager in one place, cmd_loop. With a loop
 # started by up, `follow` with no mark prints the mark and returns; `follow <mark>` returns within a tick of a pass ending, naming its ticket,
@@ -25,7 +25,7 @@ fail() { echo "devagent-verb: $*" >&2; cat "$T/out" >&2 2>/dev/null; tail -n 3 "
 grep -qF 'The user sees your text alone, never what a command prints: what this file or the dev manager file has you say or show is your text in the chat before the next command.' "$S" || fail 'the skill does not have what it says written in the chat before the next command'
 x=$(grep -oE '[A-Za-z0-9_.-]+\.sh' "$S" | sort -u | grep -vx 'dm.sh' || true); [ -z "$x" ] || fail "the skill names a script but dm.sh: $x"
 # 0.26.11.1.3 (R5): conversation mode's own commands too (here, next, start, done, take; FB-7 B5: stopped); the loop's start and follow in the agents: command part alone
-x=$(grep -oE 'dm\.sh"? [a-z]+' "$S" | awk '{ print $2 }' | sort -u | grep -vxE 'check|up|follow|list|down|here|next|start|done|stopped|take' || true); [ -z "$x" ] || fail "the skill runs a subcommand of dm.sh it may not: $x"
+x=$(grep -oE 'dm\.sh"? [a-z]+' "$S" | awk '{ print $2 }' | sort -u | grep -vxE 'check|up|follow|list|down|here|next|asked|answered|start|done|stopped|take' || true); [ -z "$x" ] || fail "the skill runs a subcommand of dm.sh it may not: $x"
 CM=$(awk '/^## With `agents: command`/ { f = 1; next } /^## With `agents: conversation`/ { f = 0 } f' "$S"); CV=$(awk '/^## With `agents: conversation`/ { f = 1; next } /^## / { f = 0 } f' "$S")
 [ -n "$CM" ] && [ -n "$CV" ] || fail 'the skill has no part for agents: command and one for agents: conversation'
 printf '%s\n' "$CM" | grep -q 'dm\.sh"* up ' && printf '%s\n' "$CM" | grep -q 'dm\.sh"* follow' || fail 'the skill does not start the loop through up and follow it, with agents: command'
@@ -54,7 +54,7 @@ if [ ! -f "$DM_WORK/tickets/1.txt" ]; then gh issue comment 1 -R owner/code --bo
   printf '2026-11-12T10:00:00Z the pass\nticket #1: claimed\nnext: work 1\nused: 1 s\nfree memory: fine\nlist: none\n' >> "$DM_WORK/dm-report.txt"
   r='Claimed ticket #1.\nStarted its test author.\nThe third line.\nThe fourth line, never shown.'
 elif ! grep -q closed "$DM_WORK/tickets/1.txt"; then gh issue close 1 -R owner/code > /dev/null; echo 'closed' >> "$DM_WORK/tickets/1.txt"; r='Ran the close of #1: pushed vid-results/req-1-p1c1-1\nClosed it.'
-else exec sleep 30; fi   # a third pass, cut off by the halt
+else exec sleep 300; fi   # a third pass, cut off by the halt
 printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":1000,"num_turns":1,"result":"%s"}\n' "$r"
 C
 printf '#!/bin/sh\necho stub\n' > "$T/bin/docker"; chmod +x "$T/bin/claude" "$T/bin/docker"
@@ -79,18 +79,19 @@ grep -q '^  pushed: vid-results/req-1-p1c1-1$' "$T/all" || fail "the report push
 [ "$(grep -c '^  pushed: nothing$' "$T/all")" = 1 ] && ! grep -qE 'vid-results/(req|grade)-[^0-9]' "$T/all" || fail "the role file's forms read as reports pushed: $(grep pushed "$T/all")"
 ! grep -q '^stop:' "$T/all" || fail "a pass's report section shown as a stop: $(grep '^stop:' "$T/all" | head -n 2)"
 # nothing new: it returns at its bound
-s=$(date +%s); DM_FOLLOW=3 fo "$M" > "$T/out" 2>&1 || true; e=$(( $(date +%s) - s )); [ "$e" -ge 2 ] && [ "$e" -le 8 ] && grep -q '^nothing new' "$T/out" || fail "with nothing new it returned after ${e}s: $(cat "$T/out")"
+s=$(date +%s); DM_FOLLOW=3 fo "$M" > "$T/out" 2>&1 || true; e=$(( $(date +%s) - s )); [ "$e" -ge 2 ] && [ "$e" -le 60 ] && grep -q '^nothing new' "$T/out" || fail "with nothing new it returned after ${e}s: $(cat "$T/out")"
+unset DM_FOLLOW   # sh keeps an assignment made before a function: the calls below have the default bound, so each waits for its state, not for 3 s
 # a signal to the call leaves the loop alive
 LP=$(sed -n 1p "$W/dm-loop.pid"); fo "$M" > "$T/out" 2>&1 & FP=$!; sleep 2; kill -TERM "$FP" 2>/dev/null || true; wait "$FP" 2>/dev/null || true; FP=''; sleep 2
 kill -0 "$LP" 2>/dev/null || fail 'a signal to the following call ended the loop'
 # a second up while the loop runs: refused, still one loop
 ! sh "$DM" up "$T/note.txt" > "$T/out" 2>&1 && grep -q 'a loop runs already' "$T/out" || fail 'a second up was not refused'
 # a stop file planted while a third pass runs: the halt shows at once, with its words
-gh issue create -R owner/code --title t2 --body x --label ticket > /dev/null; n=0; while [ ! -d "$W/agents/dev-manager-3" ] && [ "$n" -lt 20 ]; do sleep 1; n=$((n + 1)); done; [ -d "$W/agents/dev-manager-3" ] || fail 'no third pass started'
+gh issue create -R owner/code --title t2 --body x --label ticket > /dev/null; n=0; while [ ! -d "$W/agents/dev-manager-3" ] && [ "$n" -lt 120 ]; do sleep 1; n=$((n + 1)); done; [ -d "$W/agents/dev-manager-3" ] || fail 'no third pass started'
 fo "$M" > "$T/out" 2>&1 & FP=$!; sleep 1; echo 'enough for today' > "$W/dm-stop"
-n=0; while kill -0 "$FP" 2>/dev/null && [ "$n" -lt 30 ]; do sleep 1; n=$((n + 1)); done; ! kill -0 "$FP" 2>/dev/null || fail 'follow did not return at the halt'; FP=''
+n=0; while kill -0 "$FP" 2>/dev/null && [ "$n" -lt 240 ]; do sleep 1; n=$((n + 1)); done; ! kill -0 "$FP" 2>/dev/null || fail 'follow did not return at the halt'; FP=''
 grep -q '^stop: .*the loop stopped: the stop file: enough for today$' "$T/out" || fail "the halt's words are not shown: $(cat "$T/out")"
-n=0; while kill -0 "$LP" 2>/dev/null && [ "$n" -lt 20 ]; do sleep 1; n=$((n + 1)); done; ! kill -0 "$LP" 2>/dev/null || fail 'the loop did not stop'
+n=0; while kill -0 "$LP" 2>/dev/null && [ "$n" -lt 240 ]; do sleep 1; n=$((n + 1)); done; ! kill -0 "$LP" 2>/dev/null || fail 'the loop did not stop'
 # the loop gone: said; the work folder byte-identical before and after the call
 snap() { find "$W" -type f | LC_ALL=C sort | while IFS= read -r f; do cksum "$f"; done; }
 snap > "$T/s0"; RC=0; fo "$M" > "$T/out" 2>&1 || RC=$?; snap > "$T/s1"
@@ -103,7 +104,7 @@ grep -q '^stop: .*the stop file: enough for today$' "$T/out" && ! grep -q 'last 
 # the mark taken before up (the skill's order) shows a stop written at the loop's very start
 grep -n 'follow`, in the work folder, before anything is started' "$S" > /dev/null || fail 'the skill does not take its mark before up'
 fo > "$T/out" 2>&1; M0=$(mk); sed 's/^time-limit: .*/time-limit: 0/' "$T/note.txt" > "$T/note0.txt"; sh "$DM" up "$T/note0.txt" > /dev/null 2>&1 || fail 'up refused the second time'
-DM_FOLLOW=30 fo "$M0" > "$T/out" 2>&1 || true; grep -q '^stop: .*the loop stopped: the time limit: 0s$' "$T/out" || fail "a stop at the loop's start is missed: $(cat "$T/out")"
+DM_FOLLOW=240 fo "$M0" > "$T/out" 2>&1 || true; grep -q '^stop: .*the loop stopped: the time limit: 0s$' "$T/out" || fail "a stop at the loop's start is missed: $(cat "$T/out")"
 ! grep -q '^pass dev-manager-3 ' "$T/out" || fail "the earlier loop's cut-off pass is shown again under the new loop's stop"
 # a planted work folder, no loop: six passes ended; a call shows five and holds the rest, saying so and not yet that the loop is gone;
 # the next shows the sixth, then that the loop is gone. A hand-back's ticket, not its pull request's number

@@ -5,8 +5,9 @@
 # The team rewords #N2's description, and then adds a sub-issue under it: `replan.sh ready` still lists `apply analysis` (fresh).
 # #N2's description then names a test it did not (ROW-017): stale, `ticket #N2's tests changed` named, and "this may change the
 # proposal". Back as it was, fresh again; #N3 closed: stale, `#N3 closed` named. Back open, fresh; then a commit that touches no file
-# the proposal reads: stale, `HEAD moved` alone named, and the line says analysing again gives the same proposal and the yes stands;
-# the apply's exit-4 refusal says the same. Env: CHECKS.
+# the proposal reads: still fresh (P9-5), `replan.sh fresh` and the page say so; a spec file committed: stale, the files read at HEAD named,
+# `fresh` saying `stale`, and the apply refused, exit 4; that file as it was: fresh, and the apply goes on at once, the applied commit HEAD, the
+# proposal's target and its HEAD part HEAD's. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -46,8 +47,17 @@ echo CLOSED > "$FAKEGH/issues/$N3/state"
 stale "#$N3 closed" "#$N3 closed.*this may change the proposal"
 echo OPEN > "$FAKEGH/issues/$N3/state"; fresh "#$N3 open again"
 printf 'a note of the owner\n' > NOTES.txt; g add NOTES.txt; g commit -qm 'a note outside the spec'
-stale 'HEAD moved alone' 'HEAD moved but nothing the proposal reads did: analysing again gives the same proposal, and your yes stands'
-! grep -q "^apply${TB}analyse${TB}.*\(#$N2\|#$N3\|this may change\)" "$T/rd" || fail 'HEAD moved alone names another part, or says the proposal may change'
+fresh 'a commit of a file the proposal does not read'
+fr() { RC=0; sh "$CHECKS/replan.sh" fresh > "$T/out" 2>&1 || RC=$?; }
+fr; [ "$RC" = 0 ] && grep -qx fresh "$T/out" || fail "replan.sh fresh, HEAD moved by another file, exited $RC"
+sh "$CHECKS/replan.sh" page > "$T/out" 2>&1 || fail 'the page was refused, HEAD moved by another file'
+cp DECISIONS.md "$T/dec"; printf '\nA line of the spec.\n' >> DECISIONS.md; g commit -qam 'a spec file'
+stale 'a spec file committed' 'HEAD moved.*the files the proposal reads at HEAD changed; this may change the proposal\|the files the proposal reads at HEAD changed.*this may change the proposal'
+fr; [ "$RC" = 1 ] && grep -qx stale "$T/out" || fail "replan.sh fresh, a spec file changed, exited $RC"
+A0=$(cat .vid/tw/applied); RC=0; sh "$CHECKS/replan.sh" apply --words 'Yes, apply it' > "$T/out" 2>&1 || RC=$?
+[ "$RC" = 4 ] && grep -q 'the files the proposal reads at HEAD changed' "$T/out" && [ "$(cat .vid/tw/applied)" = "$A0" ] || fail "the apply over a changed spec file exited $RC, or does not name it"
+cat "$T/dec" > DECISIONS.md; g commit -qam 'the spec file as it was'; H=$(git rev-parse HEAD); fresh 'the spec file as it was'
 RC=0; sh "$CHECKS/replan.sh" apply --words 'Yes, apply it' > "$T/out" 2>&1 || RC=$?
-[ "$RC" = 4 ] && grep -q 'HEAD moved but nothing the proposal reads did: analysing again gives the same proposal, and your yes stands' "$T/out" || fail "the apply exited $RC, or its refusal does not say HEAD alone moved"
+[ "$RC" = 0 ] && [ "$(cat .vid/tw/applied)" = "$H" ] || fail "the yes, HEAD moved by files the proposal does not read, was not applied at once (exit $RC)"
+D=.vid/next/applied-proposal; [ "$(cat $D/target)" = "$H" ] && [ "$(sed -n "s/^HEAD$TB//p" $D/hash-parts)" = "$(printf '%s\n' "$H" | git hash-object --stdin | cut -c1-12)" ] || { cat $D/target $D/hash-parts > "$T/out"; fail "the applied proposal's target or HEAD part is not HEAD's"; }
 exit 0

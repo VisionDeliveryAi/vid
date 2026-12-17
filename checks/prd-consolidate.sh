@@ -82,7 +82,7 @@ OUTGRAMMAR=0.9.1
   print $0 }')
 
 # --- the seed: section → SEED.md, or an existing pointer verified ----------
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$T"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "prd-consolidate.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 SEEDPTR=$(awk '/^## /{exit} /^Seed:[ \t]+[^ \t]+[ \t]+\(sha256 [0-9a-f]+\)/{print; exit}' "$PRD")
 if has_sect Seed; then
   sect Seed | sed '1d' > "$T/SEED.md"

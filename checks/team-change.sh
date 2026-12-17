@@ -31,7 +31,7 @@ set -eu
 LC_ALL=C; export LC_ALL
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib.sh"
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$T"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "team-change.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 die() { echo "ViD team-change: $*" >&2; exit 2; }
 ref() { echo "ViD team-change: refused — $*" >&2; exit 1; }
 [ $# -eq 4 ] || die 'usage — sh checks/team-change.sh <n> <id> yes|no "<the owner'"'"'s words>"'
@@ -95,13 +95,16 @@ awk -v id="$ID" -v kd="$KD" -v ts="$TS" -v GONE="$T/gone" -v SRC="$T/src" "$RNG"
 touch "$T/gone" "$T/src"
 # the planner's check on the changed block, before anything is recorded
 RC=0; sh "$HERE/planner.sh" check --block "$T/nblk" > "$T/pk" 2>&1 || RC=$?
-[ "$RC" -le 1 ] || { sed 's/^/    /' "$T/pk" >&2; ref 'planner.sh check could not read the changed plan — nothing recorded'; }
+{ [ "$RC" = 0 ] || { [ "$RC" = 1 ] && [ -s "$T/pk" ]; }; } || { sed 's/^/    /' "$T/pk" >&2; ref 'planner.sh check could not read the changed plan — nothing recorded'; }
 : > "$T/tp"; : > "$T/bad"; : > "$T/warn"
 if [ "$RC" = 1 ]; then while IFS= read -r f; do case $f in
     "place $ID — in no step"*) printf '%s\tno-step\n' "$ID" >> "$T/tp" ;;
     "place $ID — in step "*) printf '%s\tother-stage\n' "$ID" >> "$T/tp" ;;
     'size '*) echo "$f" >> "$T/warn" ;;
     *) echo "$f" >> "$T/bad" ;; esac; done < "$T/pk"; fi
+# P9-4: refused only on a flag the change adds: the plan before it checked the same way; unread, every flag refuses
+if [ -s "$T/bad" ]; then RC=0; sh "$HERE/planner.sh" check --block "$T/blk" > "$T/pk0" 2> /dev/null || RC=$?; [ "$RC" = 1 ] || : > "$T/pk0"
+  flagsadded "$T/pk0" "$T/bad" > "$T/bada"; cat "$T/bada" > "$T/bad"; fi
 [ ! -s "$T/bad" ] || { sed 's/^/    /' "$T/bad" >&2; ref "planner.sh check flags the changed plan ($(head -n 1 "$T/bad")) — nothing recorded"; }
 [ ! -s "$T/warn" ] || sed 's/^/ViD team-change: warning, not a refusal in GitHub manual — /' "$T/warn"
 # recorded: the block and the to-place list, then the plan change; refused, both restored

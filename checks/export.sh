@@ -68,7 +68,7 @@ mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd -P)
 B="$OUT/$RUNID-$(date -u '+%Y%m%dT%H%M%SZ')"
 [ ! -e "$B" ] || { echo "ViD export: refused — $B already exists." >&2; exit 1; }
 mkdir -p "$B"
-W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+W=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$W"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "export.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 : > "$W/roots"; : > "$W/missing"
 root() { printf '%s\t%s\t%s\n' "$1" "$2" "$(utc)" >> "$W/roots"; }        # <bundle dir> <source dir>: provenance for the manifest
 missing() { printf 'missing\t%s\t-\t-\t%s\t%s\n' "$1" "$2" "$(utc)" >> "$W/missing"; }
@@ -203,3 +203,4 @@ cat "$W/missing" >> "$B/manifest.tsv.tmp"
 mv "$B/manifest.tsv.tmp" "$B/manifest.tsv"
 echo "ViD export: $B — $(grep -c '^file	\|^part	' "$B/manifest.tsv") files, $(grep -c '^split	' "$B/manifest.tsv") split, $(grep -c '^missing	' "$B/manifest.tsv") missing; refs: $(tg for-each-ref | grep -c .) ($(tg for-each-ref refs/vid-export/ | grep -c .) receipt trees)"
 [ "$TMODE" = no ] || echo "ViD export: ticket mode — ViD's side alone; .vid/code left out, and DevAgent's transcripts are out of its reach"
+exit

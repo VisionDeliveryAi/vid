@@ -4,9 +4,10 @@
 # counted (G W X N D H, §3.2): the refresh's check; a /vid next call with nothing new (after one call before it), each of its parts
 # and its sum; the call naming one amendment, after a recorded plan change moving a row between two open tickets of one stage
 # (and a call that listed it); the call naming two team-change moves, after the team took two tests off a ticket on GitHub (and a
-# call that listed them), each done. Every count is held to its line of fixtures/call-cost-budgets (cc_court): over its budget, a
-# constant that differs between the sizes, a growth past its slope, or an operation that failed fails the case, naming the
-# operation, the unit, the count and the budget. The counts of both sizes are printed. Env: CHECKS.
+# call that listed them), each done; and last one step of ViD's own work, switched on, with nothing owed (cc_own). Every count is held
+# to its line of fixtures/call-cost-budgets (cc_court): over its budget, a constant that differs between the sizes, a growth past its
+# slope, or an operation that failed fails the case, naming the operation, the unit, the count and the budget. The counts of both sizes
+# are printed. Env: CHECKS.
 # selftest-limit: 3600 s — 1187 s alone, stopped at the default limit in the suite (the runner's rule, ×3)
 # selftest-reads: the files checks/selftest/fixtures/call-cost-budgets — the budgets the counts are held to
 set -eu
@@ -26,7 +27,8 @@ size() ( T=$TOP/k$1; HOME=$T/home; mkdir -p "$T" "$HOME"; GIT_CONFIG_GLOBAL=/dev
   m=$(cc_tn "$b"); cc_drop2 "$m"; set -- $CC_DROP; [ $# = 2 ] || { echo "no two tests to drop from #$m" >&2; exit 1; }
   CC_TABLE=/dev/null cc_call listing > /dev/null
   cc_call gm-twomove team-change "#$m" "$1" yes "Yes, move them" -- team-change "#$m" "$2" yes "Yes, move them" > /dev/null
-  [ "$(grep -c "^done team-change #$m" "$T/cc-call/show.out")" = 2 ] || { echo "the two-test move on #$m was not done twice: $(grep -v '^[[:space:]]*$' "$T/cc-call/show.out" | tail -n 2)" >&2; exit 1; } )
+  [ "$(grep -c "^done team-change #$m" "$T/cc-call/show.out")" = 2 ] || { echo "the two-test move on #$m was not done twice: $(grep -v '^[[:space:]]*$' "$T/cc-call/show.out" | tail -n 2)" >&2; exit 1; }
+  cc_own gm-own > /dev/null || exit 1 )
 size 1 || fail 'size 1 could not be generated or run'
 size 2 || fail 'size 2 could not be generated or run'
 echo '--- counts at size 1'; cat "$TOP/c1"; echo '--- counts at size 2'; cat "$TOP/c2"

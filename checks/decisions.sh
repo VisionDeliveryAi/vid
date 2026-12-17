@@ -88,8 +88,11 @@
 #                     event, and it is tried again at each later call, listed once, `context no-ticket #<p>`. A unit with no
 #                     Decisions section records nothing and no `n=missing` event: it is read again at each later call, so a
 #                     section added after the merge is recorded. In GitHub manual no export (GM-2 T1: only inside a move the
-#                     owner names). It also waits while an analysis's proposal is fresh (.vid/next/proposal, its target HEAD), as
+#                     owner names). It also waits while an analysis's proposal is fresh (.vid/next/proposal, lib.sh's pwait), as
 #                     it waits on a draft, so its commit never stales the proposal (GM-3 U4): `decisions wait proposal`.
+#                     ADR-1b: each commit's ids are owed one reading against the architecture, the event `architecture-due ids=<D-a>,<D-b>`
+#                     beside its own; and on every way out, the waits among them, the lines of architecture.sh owed, what is left to do.
+#                     A deploy line whose recorded one was replaced since is held all the same: the `replaced-by:` mark is no word of it.
 #   add <step> [--replaces <D-m>] "<what>" "<why>" <ids>…
 #                     FP-P3 R7.4: ViD's technical decision settling a readiness finding (plan.sh ready), run by the run manager at
 #                     the top of ViD's repository: appends `- **D-<n>** <what> (<ids>) | why: <why> | enforced: readiness <step> |
@@ -103,14 +106,19 @@
 #                     HEAD does not; a mark or a commit refused leaves DECISIONS.md as HEAD has it. While a draft of land.sh or a
 #                     fresh proposal waits, as record waits: `decisions wait draft=<n>` (`proposal`), nothing written, exit 3.
 #                     Prints `decision D-<n>`; `decisions export failed: <why>` after it when the export failed.
+#   add own:<id> --replaces <D-a>[,<D-b>] "<what>" "<why>"
+#                     ADR-1b: the owner's no to a question on the architecture (architecture.sh keep, its caller): one line, `- **D-<n>**
+#                     <what the document says> | why: <the owner's words> | enforced: own:<id> | <the first replaced line's label>`, no
+#                     `origin`, no inventory id and no plan step, and every line named marked replaced by it. Its own half-written line and marks
+#                     are put back first; add's waits, refusals, commit and export hold. Once HEAD holds it: `decision D-<n> replaces … already`.
 # Reads the working tree; writes only DECISIONS.md, the record (apply), the brief
-# (propose), the reservations (next) and the event. Usage: sh checks/decisions.sh propose [--all] | apply [<file>] [--no-commit] | next [--try <try>] | section <file> | record | add <step> [--replaces <D-m>] "<what>" "<why>" <ids>…
+# (propose), the reservations (next) and the event. Usage: sh checks/decisions.sh propose [--all] | apply [<file>] [--no-commit] | next [--try <try>] | section <file> | record | add <step> [--replaces <D-m>] "<what>" "<why>" <ids>… | add own:<id> --replaces <D-a>[,<D-b>] "<what>" "<why>"
 # serves: both (0.26.10.28.4, M9)
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd); . "$HERE/lib.sh"   # 0.26.10.28.4 (9.3 R4): the lock, lib.sh beside this file
 IFS='
 '
-usage() { echo "ViD decisions: usage — sh checks/decisions.sh propose [--all] | apply [<file>] [--no-commit] | next [--try <try>] | section <file> | record | add <step> [--replaces <D-m>] \"<what>\" \"<why>\" <ids>…" >&2; exit 2; }
+usage() { echo "ViD decisions: usage — sh checks/decisions.sh propose [--all] | apply [<file>] [--no-commit] | next [--try <try>] | section <file> | record | add <step> [--replaces <D-m>] \"<what>\" \"<why>\" <ids>… | add own:<id> --replaces <D-a>[,<D-b>] \"<what>\" \"<why>\"" >&2; exit 2; }
 refuse() { echo "ViD decisions: refused — $*" >&2; exit 1; }
 [ $# -ge 1 ] || usage
 CMD=$1; shift
@@ -124,7 +132,7 @@ if [ "$CMD" = next ]; then
   mkdir -p "$NH/.vid"
   # 0.26.10.28.4 (9.3 R4): lib.sh's lock, which names its holder, so a dead holder's lock is taken over and needs no person
   NL="$NH/.vid/decision-ids.lock"; lock_take "$NL" 30 || refuse "the home's lock $NL is held by a live process for 30 s — another reservation is under way"
-  trap 'lock_free "$NL"' EXIT
+  trap '_x=$? _c=${BASH_COMMAND-exit}; lock_free "$NL"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "decisions.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
   dnum() { awk '{ s = $0; while (match(s, /D-[0-9]+/)) { x = (RSTART > 1) ? substr(s, RSTART - 1, 1) : ""; if (x !~ /[A-Za-z0-9_-]/) { v = substr(s, RSTART + 2, RLENGTH - 2) + 0; if (v > m) m = v } s = substr(s, RSTART + RLENGTH) } } END { print m + 0 }'; }
   M1=$(git show HEAD:DECISIONS.md 2>/dev/null | dnum)
   M2=$(git -C "$NH" show HEAD:DECISIONS.md 2>/dev/null | dnum)
@@ -149,7 +157,7 @@ sect() { awk 'function isnone(x) { return x == "none" || index(x, "none — ") =
     END { if (!D) { if (f && k) fin(); else print "missing" } }' "$1"; }
 if [ "$CMD" = section ]; then [ $# -eq 1 ] && [ -f "$1" ] || usage; sect "$1"; exit 0; fi
 [ -f DECISIONS.md ] || refuse 'no DECISIONS.md here'
-TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT
+TMPD=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$TMPD"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "decisions.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 # 0.26.10.29.3 (R7): the label join is the commit hook's own (labels.sh, beside this file): `badlab` holds the D-ids of the
 # labelled lines the hook would refuse, from the working tree's INVENTORY.md and ARCHITECTURE.md
 . "$HERE/labels.sh"
@@ -200,6 +208,38 @@ lawheld() { git rev-parse -q --verify HEAD:checks > /dev/null 2>&1 || return 0; 
 # endings, which git calls no change where they are pinned, so an .md is compared as it is
 specheld() { { git status --porcelain -- $(specfiles) | cut -c4-; for _f in $(specfiles); do case $_f in *.md) [ ! -f "$_f" ] || [ "$(git hash-object --no-filters -- "$_f")" = "$(git rev-parse -q --verify "HEAD:$_f")" ] || echo "$_f" ;; esac; done; } 2>/dev/null | sort -u | paste -sd ' ' -; }
 
+# addwait: add's waits, as record waits: a draft of land.sh not settled, or a fresh analysis's proposal; exit 3, nothing written. addclean: the
+# commit holds DECISIONS.md alone and only this change
+addwait() { for _d in $(ls .vid/decide/drafts 2>/dev/null | grep -E '^[0-9]+$' | sort -n); do _x=.vid/decide/drafts/$_d
+    [ -f "$_x/base" ] && [ ! -f "$_x/landed" ] && [ ! -f "$_x/declined" ] && [ ! -f "$_x/replaced" ] || continue; echo "decisions wait draft=$_d"; exit 3; done
+  if pwait; then echo 'decisions wait proposal'; exit 3; fi; }
+addclean() { _o=$(git diff --cached --name-only 2>/dev/null | grep -vxF DECISIONS.md || true)
+  [ -z "$_o" ] || refuse "other changes are staged ($(printf '%s' "$_o" | paste -sd ' ' -)); the decision is its own commit"
+  git diff --quiet HEAD -- DECISIONS.md 2>/dev/null || refuse 'DECISIONS.md holds changes HEAD does not'
+  _o=$(lawheld); [ -z "$_o" ] || refuse "$_o hold changes HEAD does not; the commit's hook would refuse the decision"; }
+# addown <id> --replaces <D-a>[,<D-b>] "<what>" "<why>" (ADR-1b): add own:<id>, as the header says it
+addown() { case ${1:-} in ''|*[!0-9]*) usage ;; esac; [ $# -eq 5 ] && [ "$2" = --replaces ] || usage; OI=$1; OR=$3; AW=$4; AY=$5
+  printf '%s\n' "$OR" | tr ',' '\n' > "$TMPD/or"; ! grep -qvxE 'D-[0-9]+' "$TMPD/or" || usage
+  [ -n "$AW" ] && [ -n "$AY" ] || refuse 'a decision needs its words and its why'
+  [ -f .vid/RUN-STATE.md ] || refuse "add runs at the top of ViD's repository (no .vid/RUN-STATE.md)"
+  if ID=$(sh "$HERE/architecture.sh" kept "own:$OI" "$OR"); then echo "decision $ID replaces $OR already"; return 0; fi
+  for _i in $(cat "$TMPD/or"); do grep -qE "^- \*\*$_i\*\*( |\$)" DECISIONS.md || refuse "DECISIONS.md holds no line $_i to replace"; done
+  addwait
+  # its own line and marks, half written by a call that was stopped, put back first: nothing else is
+  if ! git diff --quiet HEAD -- DECISIONS.md 2>/dev/null && git diff -U0 HEAD -- DECISIONS.md | awk -v O=" | enforced: own:$OI |" -v I="$(paste -sd ' ' "$TMPD/or")" '/^(---|[+][+][+]) / || !/^[-+]/ { next }
+      { l = $0; d = ""; if (match(l, /D-[0-9]+/)) d = substr(l, RSTART, RLENGTH); if (index(l, O) || l == "+" || l == "-" || (index(" " I " ", " " d " ") && (l ~ /^-/ || index(l, "replaced-by:")))) next; b = 1 } END { exit b + 0 }'; then git reset -q HEAD -- DECISIONS.md; git checkout -q HEAD -- DECISIONS.md; fi
+  addclean; _w=$(printf '%s' "$AW" | tr '|\n' '/ '); _y=$(printf '%s' "$AY" | tr '|\n' '/ ')
+  _lab=$(grep -E "^- \*\*$(head -n 1 "$TMPD/or")\*\*( |\$)" DECISIONS.md | head -n 1 | tr '|' '\n' | sed -n 's/^ *\(applies-to: .*\)$/\1/p; s/^ *\(scope: project\) *$/\1/p' | head -n 1 | sed 's/ *$//'); [ -n "$_lab" ] || _lab='scope: project'
+  ID=$(sh "$HERE/decisions.sh" next) || refuse 'no decision number could be reserved'
+  [ -z "$(tail -c 1 DECISIONS.md)" ] || echo >> DECISIONS.md
+  printf -- '- **%s** %s | why: %s | enforced: own:%s | %s\n' "$ID" "$_w" "$_y" "$OI" "$_lab" >> DECISIONS.md
+  for _i in $(cat "$TMPD/or"); do sh "$HERE/incorporate.sh" mark "$_i" "$ID" > "$TMPD/mk" 2>&1 || { git checkout -q HEAD -- DECISIONS.md; refuse "the mark on $_i was refused: $(tail -n 1 "$TMPD/mk")"; }; done
+  git add DECISIONS.md; _l=$(paste -sd , "$TMPD/or" | sed 's/,/, /g')
+  if ! printf 'decisions: the owner'"'"'s no, %s keeps what the architecture says\n\nREQs: none\nDecisions: %s — %s (enforced: own:%s); %s replaced by %s\nSeams: none\n' "$ID" "$ID" "$_w" "$OI" "$_l" "$ID" | git commit -q -F - -- DECISIONS.md > "$TMPD/co" 2>&1; then
+    git checkout -q HEAD -- DECISIONS.md; refuse "the commit was refused: $(grep -m 1 '^ViD ' "$TMPD/co" || head -n 1 "$TMPD/co")"; fi
+  echo "decision $ID"
+  if ! manual; then sh "$HERE/github.sh" spec-export > "$TMPD/x" 2>&1 || echo "decisions export failed: $(tail -n 1 "$TMPD/x")"; fi; }
+
 case "$CMD" in
   propose)
     ALL=no; [ "${1:-}" = --all ] && ALL=yes
@@ -238,12 +278,14 @@ case "$CMD" in
   record)   # 0.26.10.29.5 (DP-1 R2): the dev side's decisions into DECISIONS.md, from merged pull requests and read deploy reports (header)
     [ $# -eq 0 ] || usage
     [ -f .vid/RUN-STATE.md ] && [ -f .vid/tw/settings ] || refuse "record runs at the top of ViD's repository, in ticket mode"
+    # ADR-1b: on every way out, what the team's decisions still owe the architecture, one step a line (architecture.sh owed)
+    arch() { [ ! -f "$HERE/architecture.sh" ] || ! grep -q '^architecture-due ' .vid/metrics-events 2>/dev/null || sh "$HERE/architecture.sh" owed || echo 'decisions architecture not read: checks/architecture.sh owed failed'; }
     # while a draft waits on the owner nothing is read or written: a commit would make the draft stale (land.sh), and the draft
     # holds whole files, DECISIONS.md among them, so its landing would drop the lines; the next round after it is settled records them
     for _d in $(ls .vid/decide/drafts 2>/dev/null | grep -E '^[0-9]+$' | sort -n); do _x=.vid/decide/drafts/$_d
-      [ -f "$_x/base" ] && [ ! -f "$_x/landed" ] && [ ! -f "$_x/declined" ] && [ ! -f "$_x/replaced" ] || continue; echo "decisions wait draft=$_d"; exit 0; done
-    # GM-4 E4 (GM-3 U4): nor while an analysis's proposal is fresh, its target this HEAD: a commit here would stale it
-    if [ -f .vid/next/proposal/target ] && [ "$(head -n 1 .vid/next/proposal/target)" = "$(git rev-parse -q --verify HEAD 2>/dev/null)" ]; then echo 'decisions wait proposal'; exit 0; fi
+      [ -f "$_x/base" ] && [ ! -f "$_x/landed" ] && [ ! -f "$_x/declined" ] && [ ! -f "$_x/replaced" ] || continue; echo "decisions wait draft=$_d"; arch; exit 0; done
+    # GM-4 E4 (GM-3 U4): nor while an analysis's proposal is fresh: a commit here would stale it
+    if pwait; then echo 'decisions wait proposal'; arch; exit 0; fi
     # the label hook's join set at HEAD, as labels.sh reads it for the hook (the commit stages DECISIONS.md alone, so the index is HEAD's)
     git show HEAD:INVENTORY.md > "$TMPD/hi" 2>/dev/null || : > "$TMPD/hi"; git show HEAD:ARCHITECTURE.md > "$TMPD/ha" 2>/dev/null || : > "$TMPD/ha"
     label_items "$TMPD/hi" "$TMPD/ha" > "$TMPD/hj"
@@ -271,6 +313,7 @@ case "$CMD" in
       while IFS= read -r _l; do _i=$(sh "$HERE/decisions.sh" next) || { git checkout -q HEAD -- DECISIONS.md; echo "decisions unread $1: no number could be reserved"; return 0; }
         printf -- '- **%s** %s\n' "$_i" "$_l" >> DECISIONS.md; echo "$_i" >> "$TMPD/ids"; done < "$2"
       _k=$(grep -c . "$TMPD/ids"); _ids=$(paste -sd , "$TMPD/ids" | sed 's/,/, /g'); git add DECISIONS.md
+      ev "architecture-due ids=$(paste -sd , "$TMPD/ids")"   # ADR-1b: before the commit, so a call stopped after it still owes them; an id no commit holds is owed none
       if printf 'decisions: the dev side'"'"'s, from %s\n\nREQs: none\nDecisions: %s — the dev side'"'"'s decisions on %s, recorded in its words (origin: dev-side)\nSeams: none\n' "$3" "$_ids" "$3" | git commit -q -F - -- DECISIONS.md > "$TMPD/co" 2>&1; then
         ev "decisions-recorded $1 n=$_k"; echo "decisions recorded $1 n=$_k $(paste -sd , "$TMPD/ids")"; CM=1
       else git checkout -q HEAD -- DECISIONS.md; _o=$(specheld); if [ -n "$_o" ]; then echo "decisions unread $1: $_o hold changes HEAD does not"; return 0; fi
@@ -304,15 +347,16 @@ case "$CMD" in
       if [ ! -s "$TMPD/sec" ]; then grep -qE '^decisions: *none[[:space:]]*$' "$TMPD/rp" && ev "decisions-recorded deploy=$_id n=none"; continue; fi
       git show HEAD:DECISIONS.md > "$TMPD/hd" 2>/dev/null || : > "$TMPD/hd"   # held by HEAD's lines alone: an edit not committed holds nothing
       lines "deploy $_id" 'scope: project' < "$TMPD/sec" | awk 'FILENAME == ARGV[1] { if ($0 !~ /^- \*\*D-[0-9]+\*\* / || index($0, " | enforced: deploy ") == 0 || $0 !~ /\| origin: dev-side$/) next
-          w = $0; sub(/^- \*\*D-[0-9]+\*\* /, "", w); sub(/ \| enforced: deploy .*$/, "", w); H[w] = 1; next }
+          w = $0; sub(/^- \*\*D-[0-9]+\*\* /, "", w); sub(/ \| enforced: deploy .*$/, "", w); sub(/ \| replaced-by: [^|]* \| why:/, " | why:", w); H[w] = 1; next }
         { w = $0; sub(/ \| enforced: deploy .*$/, "", w); if (!(w in H)) { H[w] = 1; print } }' "$TMPD/hd" - > "$TMPD/ln"
       if [ -s "$TMPD/ln" ]; then one "deploy=$_id" "$TMPD/ln" "deploy report $_id"; else ev "decisions-recorded deploy=$_id n=0"; fi; done
     # the export at once, so a grade asked after this round reads these lines
     if [ -n "$CM" ] && ! manual; then sh "$HERE/github.sh" spec-export > "$TMPD/x" 2>&1 || { echo "decisions export failed: $(tail -n 1 "$TMPD/x")"; }; fi
-    exit 0 ;;
+    arch; exit 0 ;;
   add)   # FP-P3 R7.4: ViD's technical decision on a readiness finding, one commit of DECISIONS.md alone (header)
     [ $# -ge 4 ] || usage
     AS=$1; shift; REP=''
+    case $AS in own:*) addown "${AS#own:}" "$@"; exit 0 ;; esac   # ADR-1b: the owner's no to a question on the architecture (header)
     if [ "$1" = --replaces ]; then [ $# -ge 5 ] || usage; REP=$2; shift 2
       case "$REP" in D-[0-9]*) case "$REP" in *[!0-9D-]*|D-*-*) usage ;; esac ;; *) usage ;; esac; fi
     AW=$1; AY=$2; shift 2; [ $# -ge 1 ] || usage
@@ -336,15 +380,7 @@ case "$CMD" in
     _lab=$(awk 'FILENAME == ARGV[1] { J[$0] = 1; next } ($0 in J) && !s[$0]++' "$TMPD/hj" "$TMPD/aids" | paste -sd , - | sed 's/,/, /g')
     [ -n "$_lab" ] || _lab=$(awk 'FILENAME == ARGV[1] { J[$0] = 1; next } ($0 in J) && !s[$0]++' "$TMPD/hj" "$TMPD/smods" | paste -sd , - | sed 's/,/, /g')
     [ -n "$_lab" ] || refuse "no label: none of $(paste -sd ' ' "$TMPD/aids") nor step $AS's modules is an item the commit hook joins on"
-    # waits, as record waits: a draft of land.sh not settled, or a fresh analysis's proposal; exit 3, nothing written
-    for _d in $(ls .vid/decide/drafts 2>/dev/null | grep -E '^[0-9]+$' | sort -n); do _x=.vid/decide/drafts/$_d
-      [ -f "$_x/base" ] && [ ! -f "$_x/landed" ] && [ ! -f "$_x/declined" ] && [ ! -f "$_x/replaced" ] || continue; echo "decisions wait draft=$_d"; exit 3; done
-    if [ -f .vid/next/proposal/target ] && [ "$(head -n 1 .vid/next/proposal/target)" = "$(git rev-parse -q --verify HEAD 2>/dev/null)" ]; then echo 'decisions wait proposal'; exit 3; fi
-    # the commit holds DECISIONS.md alone and only this change
-    _o=$(git diff --cached --name-only 2>/dev/null | grep -vxF DECISIONS.md || true)
-    [ -z "$_o" ] || refuse "other changes are staged ($(printf '%s' "$_o" | paste -sd ' ' -)); the decision is its own commit"
-    git diff --quiet HEAD -- DECISIONS.md 2>/dev/null || refuse 'DECISIONS.md holds changes HEAD does not'
-    _o=$(lawheld); [ -z "$_o" ] || refuse "$_o hold changes HEAD does not; the commit's hook would refuse the decision"
+    addwait; addclean
     _w=$(printf '%s' "$AW" | tr '|\n' '/ '); _y=$(printf '%s' "$AY" | tr '|\n' '/ '); _ids=$(paste -sd , "$TMPD/aids" | sed 's/,/, /g')
     ID=$(sh "$HERE/decisions.sh" next) || refuse 'no decision number could be reserved'
     [ -z "$(tail -c 1 DECISIONS.md)" ] || echo >> DECISIONS.md

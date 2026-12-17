@@ -90,7 +90,7 @@ RECEIPT=''; CASES=''; RECEIPT_LINE=''
 # seconds=<s>` (the inventory run inside it records none of its own).
 if [ "$STRICT" -eq 1 ] && [ "$IGRAMMAR" = 0.9.3 ] && [ "${VID_COURT_EVENT:-on}" != off ]; then
   CT0=$(date +%s)
-  trap 'mkdir -p .vid; printf "court name=coverage seconds=%s at=%s\n" "$(( $(date +%s) - CT0 ))" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> .vid/metrics-events' EXIT
+  trap '_x=$? _c=${BASH_COMMAND-exit}; mkdir -p .vid; printf "court name=coverage seconds=%s at=%s\n" "$(( $(date +%s) - CT0 ))" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> .vid/metrics-events; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "coverage.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 fi
 if [ "$STRICT" -eq 1 ] && [ "$IGRAMMAR" = 0.9.2 ]; then
   HEADSHA=$(git rev-parse --short=12 HEAD 2>/dev/null || echo nohead)

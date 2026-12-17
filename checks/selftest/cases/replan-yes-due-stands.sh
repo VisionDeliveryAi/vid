@@ -1,13 +1,13 @@
 #!/bin/sh
-# Purpose: selftest case — the owner's yes stands when HEAD alone moved after the listing (BL-B1 R5.3, R3.2: the yes met by the due
+# Purpose: selftest case — the owner's yes stands when the issue form alone changed after the listing (BL-B1 R5.3, R3.2: the yes met by the due
 # line). On the form fixture's toy (fixtures/form.sh) in GitHub manual, S02 posted as #N2, then ROW-012 reworded and committed (a reset,
 # nothing that adds a test). implement-replan named makes the apply's own proposal and shows it; the call's lines then list it as
-# applying that proposal, and .vid/next/listed-content keeps its content. A commit outside the spec lands, so the own proposal is
+# applying that proposal, and .vid/next/listed-content keeps its content. A commit of the issue form lands (P9-5: one of a file the proposal does not read stales nothing), so the own proposal is
 # stale and the next listing shows implement-replan as due (BL-B1: a listing-only call shows the due context, and
 # .vid/next/listed-content is kept as it was). `/vid next implement-replan "<words>" --review <file>` with no analysis between: the move makes the proposal again, its content the listed one, so the yes is taken with one line, "the proposal
 # was made again; what it does is the same, so your yes stands", and applied in the same move: the applied commit is HEAD and #N2
 # amended once. BL-B1: the words the owner is told say so. With no content kept, the due move and the
-# `proposal due:` line say the yes applies nothing; with the content kept (the listing after the commit outside the spec), each says
+# `proposal due:` line say the yes applies nothing; with the content kept (the listing after the issue form commit), each says
 # the yes applies the proposal if, made again, it does the same as what was listed, and otherwise shows it and applies nothing.
 # Env: CHECKS.
 # selftest-limit: 1800 s
@@ -42,16 +42,16 @@ call implement-replan 'Yes, make it'
 grep -q "^move${TB}implement-replan${TB}-${TB}[0-9a-f]*${TB}applies the pending changes with its own proposal " .vid/next/lines && [ -s .vid/next/listed-content ] ||
   { cp .vid/next/lines "$T/out"; fail "the lines do not list the own proposal's apply, or keep no listed content"; }
 cp .vid/next/listed-content "$T/lc0"
-# a commit outside the spec: the own proposal stale, implement-replan due; the yes, with no analysis between, stands
-printf 'a note of the owner\n' > NOTES.txt; g add NOTES.txt; g commit -qm 'a note outside the spec'
+# a commit of the issue form alone, in no listed content: the own proposal stale, implement-replan due; the yes, with no analysis between, stands
+printf '\nA last line of the toy form.\n' >> forms/issue.md; g commit -qam 'the issue form'
 # the listing after it: the content kept, the yes said to apply the proposal if, made again, it does the same, else to apply nothing
-call; [ "$RC" = 0 ] || fail "the listing after the commit outside the spec exited $RC"
-grep -q "^context${TB}proposal${TB}due${TB}" .vid/next/lines || { cp .vid/next/lines "$T/out"; fail 'the listing after the commit outside the spec shows no due context'; }
+call; [ "$RC" = 0 ] || fail "the listing after the issue form commit exited $RC"
+grep -q "^context${TB}proposal${TB}due${TB}" .vid/next/lines || { cp .vid/next/lines "$T/out"; fail 'the listing after the issue form commit shows no due context'; }
 cmp -s "$T/lc0" .vid/next/listed-content || { diff "$T/lc0" .vid/next/listed-content > "$T/out" 2>&1 || :; fail 'the due listing did not keep the listed content as it was'; }
-grep "^move${TB}implement-replan${TB}" .vid/next/lines > "$T/mv" || fail 'the listing after the commit outside the spec shows no implement-replan'
+grep "^move${TB}implement-replan${TB}" .vid/next/lines > "$T/mv" || fail 'the listing after the issue form commit shows no implement-replan'
 grep -qF "$IF, else shows its page and applies nothing; named again, it applies what was shown" "$T/mv" ||
   { cp "$T/mv" "$T/out"; fail 'with the content kept, the due move does not say the yes applies the proposal if it does the same as listed'; }
-grep '^proposal due: ' "$T/out" > "$T/pd" || fail 'the listing after the commit outside the spec asks no proposal due'
+grep '^proposal due: ' "$T/out" > "$T/pd" || fail 'the listing after the issue form commit asks no proposal due'
 grep -qF "makes it again and $IF, else shows it and applies nothing; named again, it applies what was shown" "$T/pd" ||
   { cp "$T/pd" "$T/out"; fail 'with the content kept, the proposal due line does not say the yes applies the proposal if it does the same as listed'; }
 call implement-replan 'Yes, apply the reset' --review "$T/none"

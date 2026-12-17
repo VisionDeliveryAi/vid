@@ -64,7 +64,8 @@ sed -n '356,360p' "$P" | tr '\n' ' ' > "$T/s"
 grep -qF 'sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh" plan' "$T/s" && grep -qF 'do what its lines say' "$T/s" || fail "vid-plan's sentence does not send the page through pages.sh plan"
 grep -qiE 'publish it|private artifact' "$T/s" && fail 'vid-plan still tells the session to publish by itself'
 V=$K/vid-view/SKILL.md
-[ "$(awk '/^## One document as a page$/ { on = 1; next } on && /^## / { on = 0 } !on' "$V" | cksum)" = '575796771 2884' ] || fail "vid-view changed outside its new section"
+# PACE-TAB §7: the line on the panel's Progress tab, under `What to tell the owner`, added on purpose
+[ "$(awk '/^## One document as a page$/ { on = 1; next } on && /^## / { on = 0 } !on' "$V" | cksum)" = '746049326 2996' ] || fail "vid-view changed outside its new section"
 awk '/^## One document as a page$/ { on = 1; next } on && /^## / { exit } on' "$V" | tr '\n' ' ' > "$T/v"
 [ -s "$T/v" ] || fail 'vid-view has no section "One document as a page"'
 grep -qF 'sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh"' "$T/v" && grep -qF 'do what its printed lines say' "$T/v" || fail 'the section does not run pages.sh and do what it says'

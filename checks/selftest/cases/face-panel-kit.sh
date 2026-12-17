@@ -1,6 +1,6 @@
 #!/bin/sh
 # Purpose: selftest case — ViD's face, the panel (0.26.10.29, R8 to R27 as the test kit can see them): runs the panel's
-# own tests, hooks/face/register.test.tsx, with Claude Code's test kit (claude plugin test), drawing as the desktop
+# own tests, every *.test.tsx of hooks/face/, with Claude Code's test kit (claude plugin test), drawing as the desktop
 # app does. Gated on the plugin's hooks/face/ beside checks/ (a project keeps no copy) and on a claude on PATH.
 # Convicts unless the kit reports every test passed and none failed. Env: CHECKS.
 set -eu

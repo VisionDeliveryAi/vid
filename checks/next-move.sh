@@ -48,6 +48,8 @@
 #        one such call, in the owner's order, each with its own words (`tw-hand amend <n> --words "<w>" <m> --words "<v>"`), one
 #        preparation; each checked against the listing first, and a move refused there, or a ticket the call does not amend, refuses alone
 #   withdraw #<n> "<words>"   (T6; vid-tickets) github.sh tw-hand withdraw <n> --words "<words>"
+#   withdraw t<k> "<words>"   (P9-12; vid-tickets) github.sh tw-hand withdraw t<k> --words "<words>": a task written and not sent, dropped; nothing is
+#        posted, and the move task t<k> can still send it. The owner may name it at any time, as they may name task
 #   reopen #<n> "<words>"   (GM-4 K1, E6; vid-tickets) github.sh tw-hand reopen <n> --words "<words>", once the call's lines list it
 #   engines "<primary> <other>…" "<words>"   (T4; vid-accept-step's, GM-4 F16) results.sh declare --engines "<them>" --words
 #        "<words>", the one writer of .vid/tw/handed's engines line: `engines <them> | stand-in: owner at <now>, words "<words>"`
@@ -159,7 +161,7 @@ i=0; while [ $i -lt "$NM" ]; do i=$((i + 1)); F=$W/m/$i; na=$(grep -c '' "$F"); 
     walk-stage|read-walk|write-summary) [ "$na" = 3 ] && printf '%s' "$s" | grep -Eq '^[0-9]+$' || { echo "ViD next-move: usage — $k <N> \"<words>\": the stage by its number" >&2; exit 2; } ;;   # GM-4 K4
     answer) [ "$na" -ge 3 ] && printf '%s' "$s" | grep -Eq '^(#?[0-9]+:[0-9]+|Q[0-9]+)$' || { echo 'ViD next-move: usage — answer <#<n>:<k>|Q<n>> [<its answer>…] "<words>"' >&2; exit 2; } ;;
     decline) [ "$na" = 3 ] || [ "$na" = 4 ] || { echo 'ViD next-move: usage — decline <what> [<subject>] "<words>"' >&2; exit 2; } ;;
-    amend|withdraw|reopen) [ "$na" = 3 ] && printf '%s' "$s" | grep -Eq '^#?[0-9]+$' || { echo "ViD next-move: usage — $k #<n> \"<words>\"" >&2; exit 2; } ;;
+    amend|withdraw|reopen) [ "$na" = 3 ] && { printf '%s' "$s" | grep -Eq '^#?[0-9]+$' || { [ "$k" = withdraw ] && printf '%s' "$s" | grep -Eq '^t[1-9][0-9]*$' && [ -n "$(arg 3 | tr -d ' \n')" ]; }; } || { echo "ViD next-move: usage — $k #<n> \"<words>\"$([ "$k" != withdraw ] || echo ', or withdraw t<k> "<words>" for a task not sent')" >&2; exit 2; } ;;
     # CALL-COST §7 (part 7): the kind, added or dropped, between the id and the answer, named for a change the last call did not raise
     team-change) printf '%s' "$s" | grep -Eq '^#?[0-9]+$' && { { [ "$na" = 5 ] && case $(arg 4) in yes|no) true ;; *) false ;; esac; } ||
         { [ "$na" = 6 ] && case $(arg 4) in added|dropped) true ;; *) false ;; esac && case $(arg 5) in yes|no) true ;; *) false ;; esac; }; } ||
@@ -296,6 +298,9 @@ mv_tell() { K3=$(arg 3); F4=$(arg 4); WD=$(arg 5); step 'the message' sh "$HERE/
 mv_task() { hand task "$MS" --words "$(arg 3)"; N=$(awk -v k="key=$MS" '$1 == "published" && $3 == "kind=task" && $4 == k { n = $2 } END { if (n != "") print n }' .vid/tw/log 2> /dev/null)
   logged published "$N" || { no 'the ticket path' "$(lastl)"; return 0; }
   if [ "$HRC" = 0 ]; then echo "done task $MS: #$N"; else echo "done task $MS: #$N published and recorded; then refused: $(lastl)"; fi; }
+# P9-12: withdraw t<k>, a task not sent (its MK here is drop: no line of the call lists it, so none is checked)
+mv_drop() { MK=withdraw; hand withdraw "$MS" --words "$(arg 3)"; logged task-dropped "$MS" || { no 'the ticket path' "$(lastl)"; return 0; }
+  if [ "$HRC" = 0 ]; then echo "done withdraw $MS: dropped, never sent, in the owner's words"; else echo "done withdraw $MS: dropped and recorded; then refused: $(lastl)"; fi; }
 # GM-4 F16: the engines through results.sh declare, the one writer of the handed record's engines line, with the owner's words
 mv_engines() { E=$(arg 2); WD=$(arg 3)
   step 'the engines' sh "$HERE/results.sh" declare --engines "$E" --words "$WD" || return 0; echo "done engines $E: on record, the owner its stand-in"; }
@@ -344,13 +349,13 @@ mv_done() { WD=$(arg 3); DK=${MS%% *}; DS=${MS#* }; [ "$DS" != "$MS" ] || DS=''
   [ -s "$W/dk" ] || { no 'the to-do' "\"$MS\" is no to-do on your list: the last call raised no such move or critical trigger, or it is answered already"; return 0; }
   while IFS= read -r _k; do step 'the to-do' sh "$HERE/queue.sh" answer "$_k" done "$WD" < /dev/null || return 0; done < "$W/dk"; echo "done done $MS: off the to-do list, in the owner's words"; }
 
-tmove() { case $MK in publish|amend|withdraw|reopen|team-change) return 0 ;; esac; return 1; }   # a ticket move (K19)
+tmove() { case $MK in publish|amend|withdraw|drop|reopen|team-change) return 0 ;; esac; return 1; }   # a ticket move (K19)
 i=0; RAN=''; AMV=''; while [ $i -lt "$NM" ]; do i=$((i + 1)); F=$W/m/$i; na=$(grep -c '' "$F"); MK=$(arg 1); MS=$(arg 2); TK=''; FIRST=''
   case " $AMV " in *" $i "*) continue ;; esac   # BL-B1 R6: an amend move already done in the call's one amendment
   [ -z "$RAN" ] || lines "$W/L" || { PST='a look at the chat: what changed could not be worked out again, so the moves after it were not done'; echo "not done $MK $MS: the call's lines could not be made again; the moves after it are not done"; exit 1; }
   case $MK in
     planning-analysis|implement-replan) MS=- ;;
-    answer) case $MS in Q*) ;; *) MS="#${MS#\#}" ;; esac ;; amend|withdraw|reopen|tell) MS="#${MS#\#}" ;; team-change) MS="#${MS#\#} $(arg 3)" ;;
+    answer) case $MS in Q*) ;; *) MS="#${MS#\#}" ;; esac ;; withdraw) case $MS in t*) MK=drop ;; *) MS="#${MS#\#}" ;; esac ;; amend|reopen|tell) MS="#${MS#\#}" ;; team-change) MS="#${MS#\#} $(arg 3)" ;;
   esac
   case $MK in
     publish|amend|withdraw|reopen|team-change|planning-analysis|implement-replan|walk-stage|read-walk|write-summary) rc=0; SAME=''
@@ -376,7 +381,7 @@ i=0; RAN=''; AMV=''; while [ $i -lt "$NM" ]; do i=$((i + 1)); F=$W/m/$i; na=$(gr
   : > "$W/so"; RAN=1; NL0=$(grep -c '' .vid/tw/log 2> /dev/null || echo 0)
   # CALL-COST §8.1 (K19, part 7): a ticket move's ticket path borrows the lock renewed above and leaves the records to the save below
   if tmove; then VID_MOVE_LOCK=1; export VID_MOVE_LOCK; else unset VID_MOVE_LOCK; fi
-  case $MK in publish) mv_publish ;; engines) mv_engines ;; own-work) mv_ownwork ;; tell) mv_tell ;; task) mv_task ;; answer) mv_answer ;; decline) mv_decline ;; done) mv_done ;; amend) mv_amends ;; withdraw) mv_tick withdrawn withdrawn ;; reopen) mv_tick reopened reopened ;; team-change) mv_team ;;
+  case $MK in publish) mv_publish ;; engines) mv_engines ;; own-work) mv_ownwork ;; tell) mv_tell ;; task) mv_task ;; answer) mv_answer ;; decline) mv_decline ;; done) mv_done ;; amend) mv_amends ;; withdraw) mv_tick withdrawn withdrawn ;; drop) mv_drop ;; reopen) mv_tick reopened reopened ;; team-change) mv_team ;;
     implement-replan) mv_apply ;; walk-stage|read-walk|write-summary) mv_stage ;; esac
   unset VID_MOVE_LOCK; rback "$NL0"
   sh "$HERE/github.sh" state-save > "$W/sv" 2>&1 || { PST='a look at the chat: the records were not saved, so the moves after it were not done'; sed 's/^/    /' "$W/sv"; echo "not saved: the records after $MK $MS could not be saved ($(tail -n 1 "$W/sv")); the moves after it are not done"; exit 1; }

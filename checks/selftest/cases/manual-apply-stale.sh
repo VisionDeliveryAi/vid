@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: selftest case — a stale or breaking proposal refuses the apply, nothing recorded (GM-3 U4; its case manual-apply-stale).
 # On the form fixture's toy (fixtures/form.sh), S02 posted as #N; ROW-021 added and committed (a landing, by hand); the call's
-# read made; the analysis writes a proposal topping #N up with ROW-021. Then a commit after the analysis: `replan.sh apply --words`
+# read made; the analysis writes a proposal topping #N up with ROW-021. Then a commit of a spec file after the analysis (P9-5: another file's stales nothing): `replan.sh apply --words`
 # is refused (exit 4), naming the analysis to run again, and ViD's records (.vid/, the proposal and its page apart), the commit and
 # the working tree, and the fake GitHub (its every file) are byte for byte as before. Analysed again at the new HEAD, the proposal's
 # block is then edited to take ROW-013 out of S02 (a published row): the apply is refused at the check (exit 1), naming rule-2 and
@@ -28,7 +28,7 @@ cand; pt_placed "$C/placement"; sh "$CHECKS/replan.sh" analyse --candidate "$C" 
 snap() { { find .vid -type f ! -path '.vid/next/proposal/*' ! -path .vid/pages/REPLAN-PAGE.html | sort | while IFS= read -r f; do cksum "$f"; done
   git rev-parse HEAD; git status --porcelain; find "$FAKEGH" -type f | sort | while IFS= read -r f; do cksum "$f"; done; } > "$1"; }
 # a commit after the analysis
-printf 'a note of the owner\n' > NOTES.txt; g add NOTES.txt; g commit -qm 'a note'
+printf '\nA line of the owner.\n' >> DECISIONS.md; g commit -qam 'a note in the decisions'
 snap "$T/s0"
 RC=0; sh "$CHECKS/replan.sh" apply --words 'Yes, apply it' > "$T/out" 2>&1 || RC=$?
 [ "$RC" = 4 ] && grep -qi 'analyse again' "$T/out" || fail "the apply after a later commit exited $RC, or did not name the analysis to run again"

@@ -12,6 +12,7 @@
 #   write [<lines file>]   the list, written whole by a rename; the lines .vid/next/lines by default, none kept is no lines; prints
 #                      `list .vid/face/list.json`. No lock, no sync. A sort that cannot be read is refused, the list as it was; a
 #                      plan that cannot be read keeps the plan and the teams last written, says so under the counts, exit 1.
+#                      GitHub manual (PACE-TAB): `pace` on a line of its own before the plan's (pace_ below), only once a ticket is published.
 #                      GitHub manual (FP-P1 F-45): beside the list, the team's copy .vid/face/team-plan.md by a rename and its
 #                      page .vid/pages/team-plan.html (page.sh); a plan that cannot be read leaves both as they were.
 #                      Call-cost part 6 (K20): a part of the call (lib.sh dpon): within a call, made and written at most once between
@@ -26,12 +27,14 @@
 # ViD's own words in it never address the owner; values are written as they stand.
 #   board                  (EW-4.7, ENGINEERS-WATCH) the watch board's body, printed, for github.sh board-sync; read only, in both modes
 #   console                (BL-B5) ViD's console, GitHub auto alone (lib.sh ghmode is exactly auto; else refused in one line, nothing
-#                      written): .vid/face/console.json, format 1, kind vid, written whole by a rename, from the records alone: title;
+#                      written): .vid/face/console.json, format 1, kind vid, written whole by a rename, from the records alone: title; repo,
+#                      the code repository's name (LIVE-PANELS §4; the records' paths are written from the project's folder);
 #                      board, this script's own board body parsed by the watch board's one parse (lib/board.awk, as watch.sh's), or
-#                      null with boardWhy; findings, .vid/decide/queue.md as it stands with queue.html's full path; replans, the
+#                      null with boardWhy; findings, .vid/decide/queue.md as it stands with queue.html's path; replans, the
 #                      plan-change events after the plan's first, newest first; stages, each stage's summary.md of its newest
 #                      candidate (the one close.sh uses), newest stage first; completion, .vid/decide/completion.md with its outcome
-#                      (.vid/decide/completion.outcome, unknown with none); messages, the owner's list's own (tell.sh json), no
+#                      (.vid/decide/completion.outcome, unknown with none); pace (PACE-TAB, pace_ below),
+#                      only once a ticket is published; messages, the owner's list's own (tell.sh json), no
 #                      such field while none was sent. Made whole at every call (the board's steps from the
 #                      keyed plan cache, .vid/face/plan.cache), and written only when it differs from the file in place but for
 #                      `written` (so the time of its last change) and the board's asOf. A write that fails keeps the old file and puts one line,
@@ -66,11 +69,11 @@ set -eu
 LC_ALL=C; export LC_ALL
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib.sh"
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$T"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "next-page.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 TAB=$(printf '\t')
 die() { echo "ViD next-page: $*" >&2; exit 2; }
 ref() { echo "ViD next-page: refused — $*" >&2; exit 1; }
-RD=.vid/round/read; PRV=.vid/round/read.prev; LOG=.vid/tw/log; QD=.vid/decide/queue; D=.vid/decide; LJ=.vid/face/list.json; PCA=.vid/face/plan.cache; VERB=${1:-}
+RD=.vid/round/read; PRV=.vid/round/read.prev; LOG=.vid/tw/log; QD=.vid/decide/queue; D=.vid/decide; LJ=.vid/face/list.json; PCA=.vid/face/plan.cache; PAC=.vid/face/pace.cache; VERB=${1:-}
 
 # plan_: the planner's teams and steps in $T/pteams and $T/psteps, kept in .vid/face/plan.cache (`key <key>`, `T TAB <team line>`, `S TAB
 # <step line>`, `end`) and read again only when the key changed: the cksum of what the two verbs read in GitHub manual, the plan
@@ -91,6 +94,24 @@ plan_() { pkey; if pheld; then sed -n 's/^T	//p' "$PCA" > "$T/pteams"; sed -n 's
 # and from the planner when it does not, keeping nothing (as before)
 bsteps() { if [ "$VERB" = console ]; then plan_ || return 1; cp "$T/psteps" "$T/bs"; return 0; fi
   pkey; if pheld; then sed -n 's/^S	//p' "$PCA" > "$T/bs"; return 0; fi; lread "$T/bs" planner steps; }
+
+# pace_ <steps|none>: PACE-TAB: $T/pace, the one line `"pace":{…},` of the panel's Progress tab (lib/pace.awk: the plan's tests accepted by the end
+# of each day), empty when there is none: no ticket published, or the program failed, which stops nothing. <steps>, the plan's as planner.sh
+# steps gives them. Kept in .vid/face/pace.cache (`key <key>`, the line, `end`) and worked out again only when the key changed: the checksum
+# of the program and all it reads, the log's published lines and the four kinds of event picked out, so no other line of the two runs it, and
+# the plans kept by their names, each its content's hash, and sizes. With `none`, the plan not read, the line kept last, "old":1 in it
+pace_() { : > "$T/pace"; grep -hE '^(published|plan-change|stage-paid|accepted-outside|close-failing) ' "$LOG" .vid/metrics-events > "$T/pi" 2>/dev/null || :
+  IFS= read -r _pl < "$T/pi" || return 0; case $_pl in 'published '*) ;; *) return 0 ;; esac   # the log's lines come first
+  _pk=''; _pl=''; _pe=''; [ ! -f "$PAC" ] || { IFS= read -r _pk && IFS= read -r _pl && IFS= read -r _pe; } < "$PAC" || :
+  case "$_pe $_pl" in 'end "pace":{'*'}') ;; *) _pk=''; _pl='' ;; esac
+  if [ "$1" = none ]; then [ -z "$_pl" ] || _pl="\"pace\":{\"old\":1,${_pl#*\{}"
+  else _pn="key $({ echo "$RNG"; cat "$HERE/lib/pace.awk" "$T/pi" "$1"; wc -c .vid/plans/*.plan
+      cksum .vid/tw/handed .vid/tw/to-place "$D/log" "$D/rulings" "$D/merges" "$D/accepted-at" "$D/pr-asks"; } 2>/dev/null | cksum)"
+    if [ "$_pk" != "$_pn" ]; then
+      _pl=$(PACE_LOG="$T/pi" PACE_EV="$T/pi" PACE_ST="$1" awk "$RNG
+$(cat "$HERE/lib/pace.awk")" < /dev/null 2>/dev/null) || _pl=''
+      case $_pl in '"pace":{'*'}') { mkdir -p .vid/face && printf '%s\n%s\nend\n' "$_pn" "$_pl" | put "$PAC"; } 2>/dev/null || : ;; *) _pl='' ;; esac; fi; fi
+  [ -z "$_pl" ] || printf '%s,\n' "$_pl" > "$T/pace"; }
 
 # inputs <lines file>: every source as tagged lines into $T/f, read by the one awk program below; NOP when the plan could not be read
 inputs() { NOP=''
@@ -410,7 +431,7 @@ board() { bsteps || ref 'the plan could not be read'; PXB=$(skey labels-prefix);
     function rd(f, a,   l, k) { k = 0; while ((getline l < f) > 0) a[++k] = l; close(f); return k }
     function ex(f) { if ((getline _x < f) >= 0) { close(f); return 1 } return 0 }
     function cut1(s) { gsub(/[|\t\r\n]/, " ", s); return s }
-    BEGIN { ns = rd(TB "/bs", S); for (i = 1; i <= ns; i++) { split(S[i], x, "\t"); id[i] = x[1]; nm[x[1]] = x[2]; sg[x[1]] = x[3]; bo[x[1]] = x[5]; mo[x[1]] = x[7]; if (!(x[3] in SN)) { SN[x[3]] = 1; SO[++nst] = x[3] } }
+    BEGIN { ns = rd(TB "/bs", S); for (i = 1; i <= ns; i++) { split(S[i], x, "\t"); id[i] = x[1]; nm[x[1]] = x[2]; n2 = split(x[4], y, " "); for (j = 1; j <= n2; j++) IP[y[j]] = 1; sg[x[1]] = x[3]; bo[x[1]] = x[5]; mo[x[1]] = x[7]; if (!(x[3] in SN)) { SN[x[3]] = 1; SO[++nst] = x[3] } }
       nh = rd(TB "/hd", H); for (i = 1; i <= nh; i++) { split(H[i], x, " "); if (x[1] == "closed") CL[x[2]] = 1; else if (x[1] == "stage-closed") { l = H[i]; if (sub(/^stage-closed [0-9]+ [|] stand-in: RM at [0-9a-f]* candidate /, "", l) && match(l, /^[0-9]+/)) LC[x[2]] = substr(l, 1, RLENGTH) } else if (x[1] == "candidate") CA[x[2]] = 1; else if (x[1] == "row") RW[x[2]] = x[3] }
       # BL2-1 D4: rung 5 from the grade read at the newest candidate (its s1done), never the stage-level s1 an older candidate left; at
       # rung 4 a candidate with no s1ask owes no stage grade (close-staging.sh afirst) and is at rung 5 too
@@ -427,12 +448,14 @@ board() { bsteps || ref 'the plan could not be read'; PXB=$(skey labels-prefix);
       ng = rd(TB "/stg", GS); for (i = 1; i <= ng; i++) { l = GS[i]; if (l !~ /^[ \t|]*STAGE-[0-9]+/) continue; n2 = split(l, y, "|"); k = ""; w = ""; for (j = 1; j <= n2; j++) { v = y[j]; gsub(/^[ \t]+|[ \t]+$/, "", v); if (v == "") continue; if (k == "") { k = v; sub(/^STAGE-0*/, "", k); if (k == "") k = 0 } else if (w == "") w = v } if (k != "") SNM[k] = w } }
     END { first = ""; last = ""; for (i = 1; i <= nst; i++) { s = SO[i]; if (s !~ /^[0-9]+$/) continue; if (first == "" || s + 0 < first + 0) first = s; if (last == "" || s + 0 > last + 0) last = s }
       sc = 0; for (i = 1; i <= nst; i++) if (SO[i] in SC) sc++; cs = 0; for (i = 1; i <= ns; i++) if (id[i] in CL) cs++
-      tk = 0; to = 0; for (t in PB) if (!(t in WD)) { tk++; if (!(t in MG)) to++ } mk = 0; for (t in MG) mk++; ra = 0; for (r in RW) if (RW[r] ~ /^(accepted|accepted-by-ruling|paid|known-limit)$/) ra++
+      tk = 0; to = 0; for (t in PB) if (!(t in WD)) { tk++; if (!(t in MG)) to++; if (t in TS) UP[TS[t]] = 1 } mk = 0; for (t in MG) mk++; ra = 0; for (r in RW) if ((r in IP) && RW[r] ~ /^(accepted|accepted-by-ruling|paid|known-limit)$/) ra++
       wt = 0; while ((getline l < (TB "/qk")) > 0) wt++; close(TB "/qk")
       printf "counts: stage %s of %s-%s | stages closed %d of %d | steps closed %d of %d | tickets %d (%d open) | merged %d | rows accepted %d | waiting %d | devagents %s\n", (CS == "" ? "-" : CS), first, last, sc, nst, cs, ns, tk, to, mk, ra, wt, (DV == "" ? "-" : DV)
       k = 0; for (i = 1; i <= ns && k < 5; i++) { s = id[i]; t = TK[s]; if (t == "" || (t in WD) || (t in MG) || (s in CL)) continue; k++; print "now: " s " " cut1(nm[s]) ", ticket #" t ((t in AS) ? ", its head asked" : (t in PR) ? ", pull request #" PR[t] " open" : ", being built") }
       k = 0; for (i = 1; i <= ns && k < 5; i++) { s = id[i]; if ((s in TK) || (s in STA) || (s in CL)) continue; k++; print "next: " s " " cut1(nm[s]) }
-      for (i = 1; i <= nst; i++) { s = SO[i]; st = (s in SC) ? "closed" : (s in CA) || (s in RO) ? "closing" : (s == CS) ? "building" : "later"; n0 = 0; c0 = 0; for (j = 1; j <= ns; j++) if (sg[id[j]] == s) { n0++; if (id[j] in CL) c0++ }
+      # LIVE-PANELS §8: building is the stage RUN-STATE names, and any other with a step closed or a step with a ticket not withdrawn (ub)
+      for (i = 1; i <= nst; i++) { s = SO[i]; n0 = 0; c0 = 0; ub = 0; for (j = 1; j <= ns; j++) if (sg[id[j]] == s) { n0++; if (id[j] in CL) c0++; if ((id[j] in CL) || (id[j] in UP)) ub = 1 }
+        st = (s in SC) ? "closed" : (s in CA) || (s in RO) ? "closing" : (s == CS || ub) ? "building" : "later"
         rg = 0; if (s in SC) rg = 6; else { c = ""; for (j = 1; j <= 99; j++) if (ex(SD "/" s "/" j "/named")) c = j; if (c != "") { rg = 1; F = SD "/" s "/" c; if (ex(F "/passed")) rg = 2; if (ex(F "/d1/passed")) rg = 3; if (ex(F "/cs/passed")) rg = 4; if (ex(F "/s1done") || (rg == 4 && !ex(F "/s1ask"))) rg = 5 } }
         print "stage: " s " | " cut1(SNM[s] == "" ? "Stage " s : SNM[s]) " | " st " | " rg " | steps " c0 " of " n0 " closed" }
       for (i = 1; i <= ns; i++) { s = id[i]; w = 1; n2 = split(bo[s], b, /[ ,]+/); for (j = 1; j <= n2; j++) if ((b[j] in WV) && sg[b[j]] == sg[s] && WV[b[j]] + 1 > w) w = WV[b[j]] + 1; WV[s] = w; t = TK[s]
@@ -498,24 +521,28 @@ vcards() { for _f in "$D"/last-*; do [ -f "$_f" ] || continue; _k=${_f##*/last-}
 # msgs: the messages of the DevAgent communication design §3.8, one line of checks/tell.sh into $T/msg, empty while none was sent
 msgs() { : > "$T/msg"; [ ! -s .vid/tell/log ] || sh "$HERE/tell.sh" json > "$T/msg" 2>/dev/null || : > "$T/msg"; }
 cfail() { printf '%s %s\n' "$(now)" "$1" | put "$CFL" 2> /dev/null || :; echo "ViD next-page: console failed — $1" >&2; exit 1; }
+# crepo: the code repository's name, ARCHITECTURE.md's vid-code block's repo:, else the settings'; empty where neither names one
+crepo() { _r=$({ [ -f ARCHITECTURE.md ] && sed -n '/^```vid-code[[:space:]]*$/,/^```[[:space:]]*$/p' ARCHITECTURE.md | sed -n 's/^repo:[[:space:]]*//p' | head -n 1 | sed 's/[[:space:]]*$//'; } || :)
+  [ -n "$_r" ] || _r=$(skey repo); printf '%s\n' "$_r"; }
 console_() { _gm=$(ghmode); [ "$_gm" = auto ] || ref "ViD's console is GitHub auto's alone (lib.sh ghmode: $_gm): nothing written"
   # the board: this script's own body, or null with its one line
   BW=''; if ( board ) > "$T/bb" 2> "$T/be"; then :; else BW=$(grep -v '^[[:space:]]*$' "$T/be" | tail -n 1 | sed 's/^ViD next-page: //'); BW=${BW:-the board could not be made}; : > "$T/bb"; fi
+  if [ -f "$T/bs" ]; then pace_ "$T/bs"; else pace_ none; fi || :   # the steps the board read
   vcards || cfail "the decisions could not be read: $(head -n 1 "$T/vce" 2>/dev/null)"
   title=$({ git show HEAD:PRD.md 2>/dev/null || cat PRD.md 2>/dev/null || true; } | sed -n '1s/^# //p' | sed 's/[[:space:]]*—[[:space:]]*PRD[[:space:]]*$//')
   # the re-plans after the plan's first, newest first; each stage's newest candidate with a summary, newest stage first
   { grep '^plan-change ' .vid/metrics-events 2>/dev/null || :; } | sed 1d > "$T/pc"
   for _d in .vid/decide/stage/*; do _n=${_d##*/}; case $_n in ''|*[!0-9]*) continue ;; esac; _c=''
     for _x in $(ls "$_d" 2>/dev/null | grep -E '^[0-9]+$' | sort -n); do [ -f "$_d/$_x/ask" ] && _c=$_x; done
-    [ -n "$_c" ] && [ -f "$_d/$_c/summary.md" ] && printf '%s\t%s\t%s\n' "$_n" "$_c" "$PWD/$_d/$_c/summary.md"; done | sort -t"$TAB" -k1,1nr > "$T/st"
+    [ -n "$_c" ] && [ -f "$_d/$_c/summary.md" ] && printf '%s\t%s\t%s\n' "$_n" "$_c" "$_d/$_c/summary.md"; done | sort -t"$TAB" -k1,1nr > "$T/st"
   # BL2-1 D3.5: the DevAgents registered with the project, in the registry's order (lib.sh devagents), each with its view as ViD last read
   # it from GitHub (watch.sh views, in .vid/face/devagents/, by its token), never a file of a DevAgent's or an engineer's folder
   { devagents 2>/dev/null || :; } | cut -f1,2 > "$T/dn"
   msgs; _ra=$(cut -f2 "$DVF/readat" 2>/dev/null || :); _wy=$(sed -n 1p "$DVF/why" 2>/dev/null || :)
   _o=''; [ ! -f "$D/completion.md" ] || _o=$(sed -n '1s/[[:space:]]*$//p' "$D/completion.outcome" 2>/dev/null || :); [ -n "$_o" ] || _o=unknown
-  VC_BF="$T/bb" VC_BW="$BW" VC_TI="${title:-$(basename "$(pwd -P)")}" VC_NOW="$(now)" VC_PC="$T/pc" VC_ST="$T/st" VC_QM="$D/queue.md" VC_QH="$PWD/$D/queue.html" \
-    VC_CM="$D/completion.md" VC_CP="$PWD/$D/completion.md" VC_CO="$_o" VC_CA="$T/cards" VC_DN="$T/dn" VC_MS="$T/msg" \
-    VC_DV="$DVF" VC_RA="$_ra" VC_WY="$_wy" awk "$(cat "$HERE/lib/board.awk")"'
+  VC_BF="$T/bb" VC_BW="$BW" VC_TI="${title:-$(basename "$(pwd -P)")}" VC_NOW="$(now)" VC_PC="$T/pc" VC_ST="$T/st" VC_QM="$D/queue.md" VC_QH="$D/queue.html" \
+    VC_CM="$D/completion.md" VC_CP="$D/completion.md" VC_CO="$_o" VC_CA="$T/cards" VC_DN="$T/dn" VC_MS="$T/msg" VC_PL="$T/pace" \
+    VC_DV="$DVF" VC_RA="$_ra" VC_WY="$_wy" VC_RP="$(crepo)" awk "$(cat "$HERE/lib/board.awk")"'
     # a record whole, as a JSON string: every byte as it stands, its newlines and the line ending it kept
     function jsm(s,   i, c, o) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); gsub(/\n/, "\\n", s); gsub(/\r/, "\\r", s); gsub(/\t/, "\\t", s)
       if (s ~ /[\001-\037]/) { o = ""; for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); o = o (c ~ /[\001-\037]/ ? sprintf("\\u%04x", index(CTL, c)) : c) } s = o } return "\"" s "\"" }
@@ -531,7 +558,7 @@ console_() { _gm=$(ghmode); [ "$_gm" = auto ] || ref "ViD's console is GitHub au
       BF = ENVIRON["VC_BF"]; BW = ENVIRON["VC_BW"]; TI = ENVIRON["VC_TI"]; NOW = ENVIRON["VC_NOW"]; PC = ENVIRON["VC_PC"]; ST = ENVIRON["VC_ST"]
       QM = ENVIRON["VC_QM"]; QH = ENVIRON["VC_QH"]; CM = ENVIRON["VC_CM"]; CP = ENVIRON["VC_CP"]; CO = ENVIRON["VC_CO"]; CA = ENVIRON["VC_CA"]
       body = ""; while ((getline l < BF) > 0) body = body (body == "" ? "" : "\036") l; close(BF)
-      o = "{\"format\":1,\"kind\":\"vid\",\"written\":" js(NOW) ",\"title\":" js(TI)
+      o = "{\"format\":1,\"kind\":\"vid\",\"written\":" js(NOW) ",\"title\":" js(TI) ",\"repo\":" js(ENVIRON["VC_RP"])
       # the DevAgent console'"'"'s own fields, as ViD fills them: the project'"'"'s, no DevAgent'"'"'s; its cards from ViD'"'"'s decision records
       o = o ",\"mode\":\"auto\",\"name\":\"\",\"login\":\"\",\"lanes\":[],\"keeps\":\"\",\"project\":" js(TI) ",\"stage\":\"\",\"about\":\"\",\"projectRight\":true"
       o = o ",\"notes\":{\"saved\":\"\",\"behind\":false,\"why\":\"\"},\"counts\":{\"held\":0,\"open\":0,\"merged\":0,\"mergedOf\":0,\"agents\":0,\"runs\":0,\"testMinutes\":0,\"questions\":0,\"answered\":0,\"lost\":0,\"newForYou\":0}"
@@ -546,6 +573,7 @@ console_() { _gm=$(ghmode); [ "$_gm" = auto ] || ref "ViD's console is GitHub au
       o = o "],\"stages\":["; k = 0; while ((getline l < ST) > 0) { split(l, x, "\t"); nm = ""; for (j = 1; j <= NBST; j++) if (BSN[j] == x[1]) nm = BSNM[j]
         o = o (k++ ? "," : "") "{\"n\":" (x[1] + 0) ",\"name\":" js(nm) ",\"candidate\":" (x[2] + 0) ",\"md\":" jfile(x[3]) ",\"path\":" js(x[3]) "}" } close(ST)
       o = o "],\"completion\":" (has(CM) ? "{\"md\":" jfile(CM) ",\"outcome\":" js(CO) ",\"path\":" js(CP) "}" : "null")
+      if ((getline l < ENVIRON["VC_PL"]) > 0) { sub(/,$/, "", l); o = o "," l }   # PACE-TAB
       if ((getline l < ENVIRON["VC_MS"]) > 0) { sub(/,$/, "", l); o = o "," l }
       # BL2-1 D3.5: the view file of each DevAgent whole, its lines joined (a view is one JSON object, format 1, as watch.sh writes it),
       # posted its notes.saved; with none, null and why: the line of the failed read, else nothing of it posted once a read stands, else no read
@@ -570,8 +598,7 @@ devagents_() { _gm=$(ghmode); [ "$_gm" = auto ] || ref "the DevAgents' views are
   { devagents 2>/dev/null || :; } | cut -f1 | grep -qv '^-$' || ref 'no DevAgent is registered: nothing read'
   mkdir -p "$DVF" || ref "cannot write $DVF"; EV=300; trap 'exit 143' TERM HUP INT   # stopped at its limit: its temporary folder still removed
   dvend() { printf '%s\t%s\t%s\n' "$(now)" "$1" "$2" | put "$DVF/ended" || :; echo "$2"; exit "$1"; }
-  _r=$({ [ -f ARCHITECTURE.md ] && sed -n '/^```vid-code[[:space:]]*$/,/^```[[:space:]]*$/p' ARCHITECTURE.md | sed -n 's/^repo:[[:space:]]*//p' | head -n 1 | sed 's/[[:space:]]*$//'; } || :)
-  [ -n "$_r" ] || _r=$(skey repo); [ -n "$_r" ] || dvend 1 'views unread — the setup names no code repository'
+  _r=$(crepo); [ -n "$_r" ] || dvend 1 'views unread — the setup names no code repository'
   printf 'repo: %s\n' "$_r" > "$T/wn"; cmp -s "$T/wn" "$DVF/watch-note.txt" || put "$DVF/watch-note.txt" < "$T/wn" || dvend 1 "views unread — $DVF/watch-note.txt could not be written"
   # call-cost part 8 (§8.2): watch.sh's GitHub calls counted in this call's folder (lib.sh vcf), when there is one
   _vc=$(vcf) || _vc=''; _s=$(date +%s); _st=$(now); _rc=0; ( cd "$DVF" && VID_CALL_DIR=$_vc exec sh "$HERE/watch.sh" views --every "$EV" ) < /dev/null > "$T/vo" 2>&1 || _rc=$?
@@ -595,8 +622,8 @@ case "${1:-}" in
     # FP-P1 F-45: the team's copy and its page, made before anything is written; none in GitHub auto, or from a plan not read
     [ ! -f "$T/tp" ] || sh "$HERE/page.sh" "$T/tp" --out "$T/tp.html" > /dev/null || ref 'the page of the team'"'"'s copy could not be made (page.sh)'
     # the Messages section: its line after the first, only once a message was sent
-    msgs
-    if [ -s "$T/msg" ]; then { sed -n 1p "$T/head"; cat "$T/msg"; sed 1d "$T/head"; cat "$T/board"; }; else cat "$T/head" "$T/board"; fi | put "$LJ" || ref "$LJ could not be written"
+    msgs; : > "$T/pace"; if [ -n "$NOP" ]; then pace_ none; elif [ -f "$T/tp" ]; then pace_ "$T/psteps"; fi || :   # PACE-TAB: GitHub manual's (NOP, and the team's copy, are its alone), before the plan's line
+    if [ -s "$T/msg" ]; then { sed -n 1p "$T/head"; cat "$T/msg"; sed 1d "$T/head"; cat "$T/pace" "$T/board"; }; else cat "$T/head" "$T/pace" "$T/board"; fi | put "$LJ" || ref "$LJ could not be written"
     if [ -f "$T/tp" ]; then { put .vid/face/team-plan.md < "$T/tp" && mkdir -p .vid/pages && put .vid/pages/team-plan.html < "$T/tp.html"; } || ref 'the team'"'"'s copy could not be written'; fi
     echo "list $LJ"; [ -z "$NOP" ] || exit 1
     [ -z "$_lk" ] || { mkdir -p "${_lk%/*}" && lhash > "$_lk" && echo 'worked list -' >> "${DPD%/parts}/plog"; } 2>/dev/null || : ;;
@@ -605,3 +632,4 @@ case "${1:-}" in
     make "$LN"; [ -z "$NOP" ] || exit 1; cat "$T/text" ;;
   *) die 'usage — sh checks/next-page.sh write|text [<lines file>] | board | devagents | console' ;;
 esac
+exit

@@ -48,11 +48,30 @@ More forms, in both modes:
 - Several tickets at once (FB-3 E1), as /vid mode's list of those that look accepted gives them: `sh checks/round.sh accept --tickets
   "<n>[@<commit>] …" --outside "<words>"`, a commit only where the owner named one; with none, the ticket's accepting decision comment's;
   one not on main, or none, is main's newest commit, where the product stands now, and the record says so. A closed issue is no refusal.
+  **What ViD reviewed, said first** (GitHub manual). The entry itself says no word of a review, so before the owner is asked the list says it
+  for each ticket, read as this prints it, the tickets' numbers in place of `<the numbers>` (the records are
+  `.vid/decide/review/grade-step-<n>-…`, whatever the commit, and the sort's beside them):
+  ```sh
+  # what ViD reviewed
+  for n in <the numbers>; do d=$(find .vid/decide/review -type d -name "grade-step-$n-*" 2> /dev/null | head -n 1); c=${d##*/grade-step-$n-}; c=${c%-1}; s=.vid/decide/review/sort-step-$n-$c-1/sorted.txt
+    if [ -f "$d/grade.txt" ]; then echo "$n reviewed at $c"; awk -v n="$n" '$2 == "breached" || $2 == "unclear" { print n " " $0 }' "$d/grade.txt"; [ ! -f "$s" ] || sed "/^by: /d; /^commit: /d; s/^/$n sorted /" "$s"
+    elif grep -qE '^- (kind: reached|follows: )' ".vid/tw/out/issue-$n.md" 2> /dev/null; then echo "$n no review of its own"; else echo "$n not reviewed"; fi; done
+  ```
+  `reviewed`: say so, with each line after it that reads breached or unclear and the sort's words on it. `not reviewed`: "ViD has not reviewed
+  it". `no review of its own`: a reached ticket, or one that follows another, which ViD never reviews. Then one question: accept them as they
+  are, or ViD reviews those first that it has not reviewed. *As they are*: the entry above, on their words. *Reviewed first*: under the lock
+  (the first step below), fetch the reports, `sh checks/github.sh results-fetch`, and read GitHub, `sh checks/round.sh read` (a review finds a
+  ticket's pull requests there, and a take-stock makes no such read). Then, for each ticket not reviewed, the one-ticket form's own review:
+  "The review"'s steps 1 to 3, no `accept` between, at the commit the list gives it, or at main's newest (`git --git-dir=.vid/code rev-parse refs/heads/main`)
+  when it gives none or one not on main; a sort still pending is finished so too. Then the call's end, show the list again with what each review found, or
+  that no merged pull request names the ticket, and ask once whether they accept. A finding is shown and never refuses the acceptance, and a
+  review that could not be made does not either. ViD reviews none of them unasked. GitHub auto has no such list, and runs no review here.
 - `/vid:vid-accept-step engines "<primary> <other>…" "<words>"` (FB-3 E2): `sh checks/results.sh declare --engines "<primary> <other>…"
   --words "<words>"`, the engines the team runs, the primary first: the one writer of the handed record's engines line, in both modes.
 
 The last four take the owner's own words as they gave them, word for word, and are never run on a word of anyone else's, or on what a
-comment or a record says. They post nothing, and follow steps 1 and 2 below.
+comment or a record says. They post nothing, but in GitHub auto, where each ticket accepted outside ViD has its issue closed with one comment,
+at most five a call and the others at the next steps (PH-8). They follow steps 1 and 2 below.
 
 1. **The lock.** Inside /vid run's own conversation (this session holds the run's lock), and inside /vid next's step 2 (the
    call's start holds it), run the entry alone: the lock stays held. Anywhere else, the vid-connect skill's start first,
@@ -73,6 +92,7 @@ a commit of main is answered, FB-6 A2.2), a ticket not published, a ticket close
 | `decisions wait draft=<n>` | Nothing: a draft waits on the owner, so the round records no decision until it is landed, declined or replaced, then records them |
 | `decisions unread pr=<p>: <why>`, `decisions export failed: <why>` | Nothing the first time: the round tries again next round. Said again round after round, it is your own defect (not while a draft is being written: files that `hold changes HEAD does not` are waited for, and recorded once they are landed or put back), `sh checks/queue.sh defect <its ticket's step, or the deploy's stage> "<the line>"` |
 | `decisions refused pr=<p> <why>`, `decisions refused deploy=<id> <why>` | The hooks refused the dev side's lines, and nothing was written: `sh checks/queue.sh defect <its ticket's step, or the deploy's stage> "<the line>"`, and one plain line to the owner. It is not tried again; the status names it |
+| `decisions architecture read <ids> · open own:<id> (<ids>)`, `decisions architecture yes own:<id>: …`, `decisions architecture no own:<id>: …` (ADR-1b) | What the dev side's decisions still owe the architecture, one step a line: "A decision that changes the architecture", below. It stops nothing else |
 | `held <row>` | Its `Q<n>` line is in RUN-STATE with its recommendation: read it, change it with `sh checks/queue.sh recommend Q<n> <letter> "<why>"` only when the record says otherwise, then tell the owner in one plain message what the row promises, what it needs and the recommendation, and go on. Every other ticket goes on. A row of an outside service said reachable (`place: dev`, FB-4 A2) whose test could not run, the credentials not there where the work is done: say the way on too, the seam amended back to `credentials: not-yet` with no `place: dev` (the vid-fix skill's door); its ticket is then amended, its step accepted, and the staging run owes the row |
 | `split <row>` | Say it once: every engine is now asked |
 | `weak <rows> <#n or pull request> <head 12> — <the row's text>` | Right after its `decided` line, a weak test's lesson: `sh checks/queue.sh lesson <rows, comma-joined> "<the cause>"`, the cause in plain words from the line and the grade's `breached test` line for the row; the next ticket of those rows carries it |
@@ -83,6 +103,46 @@ a commit of main is answered, FB-6 A2.2), a ticket not published, a ticket close
 | `engines not named — /vid:vid-accept-step engines "<primary> <other>…" "<words>"` (FB-3 E2) | No engines are on record, so no close can be asked of the team: ask the owner which engines the team runs, the primary first, and on their words run that command |
 | `left <row>: <why>` (FB-3 A4) | Say it with the line above: that row was left as it is |
 | `refused <why>`, `refused #<n> <why>`, at a record of an acceptance outside ViD | Nothing was written: say why in one line. A row of a published ticket is recorded with its ticket, whole |
+
+## A decision that changes the architecture (ADR-1b)
+
+ARCHITECTURE.md is the owner's law, and a team may build past it without asking first. So each decision recorded from a merge or a deploy
+is read once, in both modes, at the line that names it; `checks/architecture.sh` holds where each one stands.
+
+**`read <ids>`.** Judge each id by one test, on the decision's words, its ticket and the document, never the team's code:
+
+> With this decision built, is any sentence, table row or block of ARCHITECTURE.md, or BASELINE.md's stack, now false, or missing a
+> part it lists all of?
+
+| The owner's | Not the owner's: read, with the why |
+|---|---|
+| A module added, removed, split or merged | A library, a pattern or a helper inside one module |
+| A table, or data, moved to another owner; a new kind of store | A column, an index, a cache the document does not mention |
+| A module now depends on one the table says it does not | Sizes, limits, words, formats, error texts |
+| A seam or an outside interface changed, added or dropped | How a seam's agreed behaviour is coded |
+| The stack or the hosting changed | A version within what the stack states |
+
+1. **The team's own mark decides nothing:** `scope: project` often marks a convention, and its absence proves nothing.
+2. **Already said is read, not asked,** as when the team's own architecture question was answered and landed. While that question is open,
+   leave the line unread. Read against the document as the open questions would leave it: the line names them.
+3. **In doubt, not asked.** If you cannot name the sentence that is now false, it is read, with that why; the stage's summary shows it.
+
+- **Not the owner's:** `sh checks/architecture.sh read <id>[,<id>] "<why the document stays true>"`, said nowhere. A later decision that makes the
+  document right again withdraws the open question it answers: `read` with all the question's ids and its own, never one of them alone.
+- **The owner's:** the vid-fix skill's ticket-mode branch, "A correction of the architecture", makes it one question on their list,
+  which stops no work. Decisions that change the same lines are one question; different changes are different questions, said in one message.
+
+**`yes own:<id>: land it`,** after the `read` line when both are there, since a later decision may have overtaken the words:
+`sh checks/architecture.sh land own:<id>`, run as an answer that lands a draft is (the vid-answer skill). **`yes
+own:<id>: draft it again, <why>`:** the words the owner saw no longer fit, and nothing landed: draft it on the spec as it stands, the same
+question in a new form (`--at own:<id>`), and say why it is asked again.
+
+**`no own:<id>: …`,** the product is wrong until it is put back; two steps, each safe to run again:
+
+1. `the decision that replaces <ids>`: `sh checks/architecture.sh keep own:<id> "<what the document says>"`, one decision of the owner's.
+2. `the task that puts it back`: `sh checks/architecture.sh undo own:<id> "<the task, one line>" "<why, in the owner's words>" "<done when: what the
+   product does again, a line each>"`. ViD issues it in GitHub auto. In GitHub manual it waits on the owner's list, and goes out by their
+   move `task <key> "<their words>"`.
 
 ## The review (FB-3 A1.4)
 

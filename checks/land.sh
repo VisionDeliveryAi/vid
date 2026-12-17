@@ -59,7 +59,7 @@
 # (`<issue><TAB><landing, 12><TAB><time><TAB><why>`) for next.sh triggers to list (`withdrawn #<n> <why>`) while the read shows
 # the issue open; the landing prints `withdrawn #<n>: <why>` for each. The records and the commits are GitHub auto's.
 #   step [--stages <commit>] [--block <file>] [--if-new] --why "<line>" --trigger <t> [--evidence <e>] --expect "<line>" [--plan-only]
-#       (--reratify <base> <to> <held> | --review <file>) --words "<the owner's words>"   GM-4 F9: the one landing step, the stage
+#       (--reratify <base> <to> <held> | --review <file> [--had <file>]) --words "<the owner's words>"   GM-4 F9: the one landing step, the stage
 #       move, the plan change and the ratification (landstep, below), as GitHub auto's landing makes them; GitHub manual's apply
 #       calls it (replan.sh apply), GM M3 holding it there until the apply. Prints `stage <k>`, `plan <hash>`, `answer <k> keep`
 #       and `ratified`, each as recorded; exit 1 naming the part refused, 2 on a usage error
@@ -354,7 +354,7 @@ pchange() { : > "$T/pc"; if [ -n "$1" ]; then rs_edit awk -v P="$1" "$PCX" || { 
   sh "$HERE/plan.sh" change rows "$@" > "$T/pc" 2>&1; }
 # pcwhy: the plan change's refusal, from $T/pc
 pcwhy() { awk '/refused/ { f = 1 } f { sub(/^[ \t]+/, ""); printf "%s%s", (n++ ? "; " : ""), $0 }' "$T/pc" | grep . || tail -n 1 "$T/pc"; }
-# rratify <words> reratify <base> <to> <held> | <words> review <file>: the landing step's ratification (GM-4 F9). reratify: a
+# rratify <words> reratify <base> <to> <held> | <words> review <file> [<flags before>]: the landing step's ratification (GM-4 F9). reratify: a
 # counted change landed, with no sitting (planner.sh reratify, its output in $T/rr). review: a re-plan's sitting, planner.sh review
 # --in the file, each finding it adds answered keep in the words, planner.sh page, planner.sh ratify; prints `answer <k> keep` for
 # each and `ratified`. 1 on a refusal, LSWHY naming it (review's planner output on stderr, indented)
@@ -366,22 +366,24 @@ rratify() { LSWHY=''; LS_w=$1; shift
   n1=$(grep -sc '^finding ' .vid/plan/review || :); k=$n0; while [ "$k" -lt "${n1:-0}" ]; do k=$((k + 1))
     sh "$HERE/planner.sh" answer "$k" keep --words "$LS_w" > "$T/an" 2>&1 || { sed 's/^/    /' "$T/an" >&2; LSWHY="finding $k could not be answered"; return 1; }; echo "answer $k keep"; done
   sh "$HERE/planner.sh" page > "$T/pg" 2>&1 || { sed 's/^/    /' "$T/pg" >&2; LSWHY="the planner's page could not be written"; return 1; }
-  sh "$HERE/planner.sh" ratify --words "$LS_w" > "$T/ra" 2>&1 || { sed 's/^/    /' "$T/ra" >&2; LSWHY='the ratification was refused (the lines above)'; return 1; }
+  if [ -n "${3:-}" ]; then set -- --had "$3"; else set --; fi   # P9-4: the flags the plan had before the re-plan
+  sh "$HERE/planner.sh" ratify --words "$LS_w" "$@" > "$T/ra" 2>&1 || { sed 's/^/    /' "$T/ra" >&2; LSWHY='the ratification was refused (the lines above)'; return 1; }
   echo 'ratified'; }
 # landstep [--stages <commit>] [--block <file>] [--if-new] --why "<line>" --trigger <t> [--evidence <e>] --expect "<line>"
-#   (--reratify <base> <to> <held> | --review <file>) --words "<the owner's words>": the one landing step (GM-4 F9), its plan change,
+#   (--reratify <base> <to> <held> | --review <file> [--had <file>, the flags the plan had before it, which refuse nothing]) --words "<the owner's words>": the one landing step (GM-4 F9), its plan change,
 #   stage move and ratification, which both modes call: GitHub auto's landing (cmd_land) at once, GitHub manual's apply (replan.sh
 #   apply's steps 4 and 5, through `land.sh step`) once the owner's words apply it, since in GitHub manual nothing reaches the team
 #   before the apply (GM M3). In order: with --stages, a re-cut's stage move (stmove; OST the stage: it held); the plan change
 #   (pchange), with --if-new only when the block differs from the newest recorded plan (plan.sh canon), printing `plan <hash>`; the
 #   ratification (rratify), which --plan-only leaves out (SP-F72: the re-plan analysis's try on a scratch copy). 1 on a refusal, LSWHY naming the part; 2 on a usage error
-landstep() { LSWHY=''; LS_st=''; LS_bk=''; LS_nw=''; LS_why=''; LS_tg=''; LS_ev=''; LS_ex=''; LS_wd=''; LS_ra=''; LS_rb=''; LS_rt=''; LS_rh=''; LS_rv=''; LS_po=''
+landstep() { LSWHY=''; LS_st=''; LS_bk=''; LS_nw=''; LS_why=''; LS_tg=''; LS_ev=''; LS_ex=''; LS_wd=''; LS_ra=''; LS_rb=''; LS_rt=''; LS_rh=''; LS_rv=''; LS_po=''; LS_hd=''
   while [ $# -gt 0 ]; do case $1 in
     --stages) [ $# -ge 2 ] || return 2; LS_st=$2; shift 2 ;; --block) [ $# -ge 2 ] || return 2; LS_bk=$2; shift 2 ;; --if-new) LS_nw=1; shift ;; --plan-only) LS_po=1; shift ;;
     --why) [ $# -ge 2 ] || return 2; LS_why=$2; shift 2 ;; --trigger) [ $# -ge 2 ] || return 2; LS_tg=$2; shift 2 ;; --evidence) [ $# -ge 2 ] || return 2; LS_ev=$2; shift 2 ;;
     --expect) [ $# -ge 2 ] || return 2; LS_ex=$2; shift 2 ;; --words) [ $# -ge 2 ] || return 2; LS_wd=$2; shift 2 ;;
     --reratify) [ $# -ge 4 ] && [ -z "$LS_ra" ] || return 2; LS_ra=reratify; LS_rb=$2; LS_rt=$3; LS_rh=$4; shift 4 ;;
-    --review) [ $# -ge 2 ] && [ -z "$LS_ra" ] || return 2; LS_ra=review; LS_rv=$2; shift 2 ;; *) return 2 ;; esac; done
+    --review) [ $# -ge 2 ] && [ -z "$LS_ra" ] || return 2; LS_ra=review; LS_rv=$2; shift 2 ;;
+    --had) [ $# -ge 2 ] && [ -f "$2" ] || return 2; LS_hd=$2; shift 2 ;; *) return 2 ;; esac; done
   [ -n "$LS_why" ] && [ -n "$LS_tg" ] && [ -n "$LS_ex" ] && [ -n "$LS_wd" ] && [ -n "$LS_ra" ] || return 2
   [ -z "$LS_bk" ] || [ -f "$LS_bk" ] || { LSWHY="no plan block at $LS_bk"; return 1; }
   if [ -n "$LS_st" ]; then OST=$(sed -n 's/^stage:[[:space:]]*\([0-9][0-9]*\).*/\1/p' .vid/RUN-STATE.md | head -n 1); stmove "$LS_st" || { LSWHY="RUN-STATE's stage: could not be moved"; return 1; }; fi
@@ -390,7 +392,7 @@ landstep() { LSWHY=''; LS_st=''; LS_bk=''; LS_nw=''; LS_why=''; LS_tg=''; LS_ev=
     pchange "$LS_bk" "$LS_why" "$LS_tg" "$LS_ev" "$LS_ex" || { sed 's/^/    /' "$T/pc" >&2; LSWHY="the plan change was refused ($(pcwhy))"; return 1; }
     echo "plan $(grep '^plan-change ' .vid/metrics-events | tail -n 1 | sed -n 's/.* hash=\([0-9a-f]*\) .*/\1/p')"; fi
   [ -z "$LS_po" ] || return 0
-  if [ "$LS_ra" = reratify ]; then rratify "$LS_wd" reratify "$LS_rb" "$LS_rt" "$LS_rh"; else rratify "$LS_wd" review "$LS_rv"; fi; }
+  if [ "$LS_ra" = reratify ]; then rratify "$LS_wd" reratify "$LS_rb" "$LS_rt" "$LS_rh"; else rratify "$LS_wd" review "$LS_rv" "$LS_hd"; fi; }
 
 # hadsay (SC-10b): said after a draft made and a landing done, when the plan was flagged before the draft
 hadsay() { [ ! -s "$T/pk0" ] || echo "flagged before: planner.sh check flagged the plan $(grep -c . "$T/pk0") time(s) before this draft, which refuses nothing here: $(head -n 3 "$T/pk0" | awk '{ printf "%s%s", (NR > 1 ? " · " : ""), $0 }')"; }
@@ -434,8 +436,9 @@ dryrun() { X=$1; B=$2; WORDS=$3
   HD=$(for f in $HASHF; do { [ -f "$X/files/$f" ] || gone "$X" "$f"; } && printf '%s,' "$f"; done)   # 0.26.10.29.2 (R2): a deleted file is held too
   [ -z "$MAN" ] || return 0
   _pr=0; ( cd "$SC" && sh "$HERE/planner.sh" check ) > "$T/pk" 2> "$T/pke" || _pr=$?
-  case $_pr in 0) : > "$T/pk" ;; 1) ;; *) ref "the dry run's planner.sh check could not read the plan: $(tail -n 1 "$T/pke"); nothing landed" ;; esac
-  flagsadded "$T/pk0" "$T/pk" > "$T/pkn"; [ ! -s "$T/pkn" ] || ref "the dry run's planner.sh check flags the plan: $(head -n 1 "$T/pkn"); nothing landed"
+  case $_pr in 0) : > "$T/pk" ;; *) [ "$_pr" = 1 ] && [ -s "$T/pk" ] || ref "the dry run's planner.sh check could not read the plan: $(tail -n 1 "$T/pke"); nothing landed" ;; esac
+  # P7-3: every flag the draft adds, ten at most then the count; a contract's or a package's missing row said with what the draft lacks
+  flagsadded "$T/pk0" "$T/pk" > "$T/pkn"; [ ! -s "$T/pkn" ] || ref "the dry run's planner.sh check flags the plan: $(awk 'NR <= 10 { printf "%s%s", (NR > 1 ? " · " : ""), $0 } END { if (NR > 10) printf " and %d more", NR - 10 }' "$T/pkn"); nothing landed$(! grep -qE '^(provides|pin) ' "$T/pkn" || echo '; the draft carries that row and its step in the plan block (the vid-plan skill)')"
   ( cd "$SC" && rratify "$WORDS" reratify "$B" "$LD" "${HD%,}" ) > /dev/null 2>&1 || ref "the dry run's reratify refuses: $(sed -n 's/^ViD planner: reratify refused — //p' "$T/rr" | head -n 1); nothing landed"
 }
 
@@ -563,7 +566,7 @@ case $CMD in
   recover) cmd_recover ;;
   count) X=$DR/${1:-}; [ -f "$X/base" ] || die "no draft ${1:-}"; count "$X"; cat "$X/count" ;;
   [0-9]*) landing_recover; cmd_land "$CMD" "$@" ;;
-  step) RC=0; landstep "$@" || RC=$?; [ "$RC" != 2 ] || die 'usage — sh checks/land.sh step [--stages <commit>] [--block <file>] [--if-new] --why "<line>" --trigger <t> [--evidence <e>] --expect "<line>" [--plan-only] (--reratify <base> <to> <held> | --review <file>) --words "<words>"'
+  step) RC=0; landstep "$@" || RC=$?; [ "$RC" != 2 ] || die 'usage — sh checks/land.sh step [--stages <commit>] [--block <file>] [--if-new] --why "<line>" --trigger <t> [--evidence <e>] --expect "<line>" [--plan-only] (--reratify <base> <to> <held> | --review <file> [--had <file>]) --words "<words>"'
     [ "$RC" = 0 ] || { echo "ViD land: $LSWHY" >&2; exit 1; } ;;   # GM-4 F9
   *) echo 'usage: sh checks/land.sh draft --review <file> [--why "<…>"] [--plan <file>] [--for <keys>] [--replaces <n>] [--map <file>] | count <n> | <n> --words "<the owner'"'"'s yes>" | step … | recover' >&2; exit 2 ;;
 esac

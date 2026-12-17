@@ -64,7 +64,7 @@ PREFIXES=$(sed -n '/^```vid-placement/,/^```$/p' CLAUDE.md | sed '1d;$d' | sed '
 fi
 
 MTMP=$(mktemp); printf '%s\n' "$MARKERS" > "$MTMP"
-trap 'rm -f "$MTMP"' EXIT
+trap '_x=$? _c=${BASH_COMMAND-exit}; rm -f "$MTMP"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "design-cite.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 
 # Part A — every rule block in an app stylesheet is under a marker citation.
 FAIL=0

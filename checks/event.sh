@@ -18,13 +18,25 @@
 # ` at=`, which stays the last token.
 # Refuses an empty event and one spanning lines (the second line would carry
 # no time). Usage: sh checks/event.sh '<type> <field>=<value> …'
+# PH-10: when the current folder cannot be read (a synced folder, for a moment), it is tried again, up to five times, a second apart; then
+# the folder above this script's own checks/ is the project's, if it holds .vid/RUN-STATE.md; else the event is refused in words, exit 1.
+# Nothing is ever written at the machine's root. VID_EVENT_WAIT, the seconds between two tries, is the self-test's.
 # serves: both (0.26.10.28.4, M9)
 set -eu
 L=${1:-}
 [ $# -eq 1 ] && [ -n "$L" ] || { echo "ViD event: usage — sh checks/event.sh '<type> <field>=<value> …' (one quoted argument)" >&2; exit 2; }
 case "$L" in *'
 '*) echo 'ViD event: refused — an event is one line; this one spans several.' >&2; exit 2 ;; esac
-TOP=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
+_sd=$(dirname "$0")
+# top: the repository's top level, else this folder; nothing when neither can be read (one shell's pwd then says so with success)
+top() { _t=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P 2>/dev/null) && [ -d "$_t" ] && printf '%s\n' "$_t"; }
+lost() { echo "event.sh: not recorded: the project's folder could not be read" >&2; exit 1; }
+TOP=$(top) || TOP=''; _n=0
+while [ -z "$TOP" ] && [ "$_n" -lt 5 ]; do _n=$((_n + 1)); sleep "${VID_EVENT_WAIT:-1}"; TOP=$(top) || TOP=''; done
+if [ -z "$TOP" ]; then
+  TOP=$(cd "$_sd/.." 2>/dev/null && pwd -P) && [ -f "$TOP/.vid/RUN-STATE.md" ] && cd "$TOP" || lost
+  _sd=$TOP/checks
+fi
 H=$TOP
 if [ ! -f "$TOP/.vid/RUN-STATE.md" ] && [ -f "$TOP/.vid/home" ]; then
   _h=$(sed -n 1p "$TOP/.vid/home")
@@ -32,18 +44,19 @@ if [ ! -f "$TOP/.vid/RUN-STATE.md" ] && [ -f "$TOP/.vid/home" ]; then
 fi
 # v0.9.7.0.1 (3.1, R4): the plan.sh beside this script resolves the home
 # (home-of); missing, older, or any exit but 0 keeps the lookup above
-_pl="$(dirname "$0")/plan.sh"
+_pl="$_sd/plan.sh"
 if [ -f "$_pl" ]; then
   _prc=0; _ph=$(sh "$_pl" home-of 2>/dev/null) || _prc=$?
   if [ "$_prc" -eq 0 ] && [ -n "$_ph" ] && [ -d "$_ph" ]; then H=$_ph
   elif [ "$_prc" -eq 3 ]; then echo "ViD event: note — $_ph; written here, at $H." >&2; fi
 fi
+[ "$H" != / ] || lost
 mkdir -p "$H/.vid"
 RUN=''
 case "$L" in
   'stage '*)
     if printf '%s\n' "$L" | tr ' ' '\n' | grep -qx 'state=start'; then
-      _r="$(dirname "$0")/run.sh"
+      _r="$_sd/run.sh"
       if [ -f "$_r" ]; then RUN=$(cd "$H" && sh "$_r" id 2>/dev/null || true); fi
     fi ;;
 esac

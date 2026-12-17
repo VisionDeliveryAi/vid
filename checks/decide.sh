@@ -42,6 +42,8 @@
 #   amended <n> <ids>   github.sh's, as it logs an amendment of task n: each done-when line it added, changed or took out (comma-joined) starts anew, as a
 #     landing starts a row (land.sh records): its counts, limit, halt, state and line of the newest decision dropped, a `reset` line in rulings,
 #     so the round decides the head again and the owner's list drops it
+#   changed <n>   (P9-7) reads only: the done-when lines of task n an amendment of it changed (its `reset` lines in rulings), still in the posted ticket
+#     and not accepted since, by the line's own state, nor by the owner outside ViD: `<id>,<id>…`, or nothing. Never by the newest rows file, which holds a failed line too
 #   rule <row> accept|limit|amend|more <n> [--by <who>]   records the owner's answer for a held row; limit takes any row a decision has read
 #   stop-brief <ticket or pull request>   the analyst's brief for the ticket's newest stop (conv_, a step's convergence), its path printed: `brief <path>`
 # .vid/decide/: counts (<row> <head12 or report id>, once each), limits (<row> <n>), rulings (date, row, word, words, who; tab),
@@ -83,7 +85,7 @@ die() { echo "ViD decide: $*" >&2; exit 2; }
 ref() { echo "ViD decide: refused — $*" >&2; exit 1; }
 # outside … --test writes nothing, here either: the flag itself, never a flag's value
 D=.vid/decide; RO=''; if [ "${1:-}" = outside ]; then _v=''; for _a; do if [ -n "$_v" ]; then _v=''; continue; fi; case $_a in --ticket|--at|--note|--rows|--words) _v=1 ;; --test) RO=1 ;; esac; done; fi
-if [ -n "$RO" ]; then T=$(mktemp -d); else mkdir -p "$D/rows"; T=$(mktemp -d "$PWD/$D/tmp.XXXXXX"); fi; trap 'rm -rf "$T"' EXIT
+if [ -n "$RO" ]; then T=$(mktemp -d); else mkdir -p "$D/rows"; T=$(mktemp -d "$PWD/$D/tmp.XXXXXX"); fi; trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$T"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "decide.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 TAB=$(printf '\t')
 [ -n "$RO" ] || touch "$D/counts" "$D/limits" "$D/rulings" "$D/log" "$D/state" "$D/record" "$D/halted" "$D/analyst" "$D/accepted-at"
 # hset <row> <word> [fault-proven] [<label>]: the row's one line in the handed record, its mark kept; held keeps its row, whatever a transition's answer
@@ -103,6 +105,8 @@ DE='function why(a, b) { return (a == "") ? b : (b == "") ? a : a "; " b }
     for (k in own) { split(k, x, SUBSEP); if (x[1] != b) continue; it = x[2]; for (i = 1; i <= ni; i++) if (irow[i] != b && item[i] == it && !((b, irow[i]) in done)) { done[b, irow[i]] = 1; o[++n] = irow[i] } }
     for (i = 2; i <= n; i++) { x[1] = o[i]; k = i - 1; while (k > 0 && o[k] > x[1]) { o[k + 1] = o[k]; k-- } o[k + 1] = x[1] }
     for (i = 1; i <= n; i++) s = s o[i] ", "; split("", done); return " — siblings: " s (n ? "and " : "") "any other test with the same data pattern" }
+  # P9-11: missed, of a row with more than one break, the ones its test misses, as its reason in the evidence ends (results.sh fault)
+  function missed(x,   t) { t = ""; while (match(x, /; the breaks? it misses: /)) { t = substr(x, RSTART); x = substr(x, RSTART + RLENGTH) } return t }
   function heldby(r, b,   k) { if (b != r && rul[b] != "limit" && cnt[b] + 0 >= ((b in lim) ? lim[b] : 2)) return 1; for (k in cnt) if (index(k, r "-T") == 1 && rul[k] != "limit" && cnt[k] + 0 >= ((k in lim) ? lim[k] : 2)) return 1; return 0 }
   function earlier(r,   f, l, a, v, g) { f = RD "/" r ".txt"; v = ""; g = ""; while ((getline l < f) > 0) { split(l, a, "\t"); if (a[3] == "answered") { if (g != "") v = " — earlier: " g ", answered by " a[2]; g = "" } else if (a[3] == "failing") { g = a[4]; sub(/ — (siblings|earlier):.*$/, "", g); sub(/^held — /, "", g); sub(/^failing, /, "", g) } } close(f); return v }
   # FB-7 C6: nocase, whether a missing row is so for want of a case: a part of its reason, but `T2: no case` of a row whose tests-first run held none
@@ -132,7 +136,7 @@ DE='function why(a, b) { return (a == "") ? b : (b == "") ? a : a "; " b }
     for (i = 1; i <= n; i++) { R = r[i]; B = R; sub(/-T[0-9]+$/, "", B); fe = (f[i] ~ / extra$/); fv = f[i]; sub(/ extra$/, "", fv); ih = 0
       prod = 0; weak = 0; fr = ""; mr = ""; K = ""
       if (t[i] == "failed") { prod = 1; fr = why(fr, "its test failed, " ((R in FN) ? FN[R] : hid)) }
-      if (fv == "not-proven") { weak = 1; fr = why(fr, "its fault not proven, " hid) }
+      if (fv == "not-proven") { weak = 1; fr = why(fr, "its fault not proven, " hid missed(re[i])) }
       if (rd[i] == "missing") { tk = (match(re[i], /T2 [^ ,:]+/) ? substr(re[i], RSTART + 3, RLENGTH - 3) : t2); mr = why(mr, "T2 refused, " tk); K = K " " tk }
       if (t[i] == "setup") { mr = why(mr, "its test could not run, " hid); K = K " " hid }
       # FB-3 A1.2, FB-7 C6: a row with no case in the results at the commit is not tested yet: no count is spent on it (GitHub manual, each row its results lack; GitHub auto, not one with no covers: line beside it)
@@ -253,7 +257,7 @@ cmd_decide() { N=''; P=''; HD=''; POST=''; AT=''; DRY=''; while [ $# -gt 0 ]; do
   PA=''; [ -z "$AT" ] || ! manual || PA=$(awk -F'\t' -v n="$N" -v c="$HD" '$2 == n && $3 == c { p = $1 } END { if (p != "") print p }' "$D/pr-asks" 2>/dev/null || true)
   # call-cost part 8 (§8.2): the ask's reads (the descriptions, the blocked label) in one github.sh process, ask-reads (ar_), each then
   # taken in today's order with today's refusal (arget_)
-  DMS=''; : > "$T/dms"; if [ -z "$AT" ]; then ar_ body "$P" blocked "$N" "$P"; arget_ "body-$P" > "$T/body" || die 'the description could not be read'; [ "$(sh "$HERE/decisions.sh" section "$T/body" | head -n 1)" != missing ] || DMS=1
+  DMS=''; : > "$T/dms"; if [ -z "$AT" ]; then ar_ body "$P" blocked "$N" "$P"; arget_ "body-$P" > "$T/body" || die 'the description could not be read'; sh "$HERE/decisions.sh" section "$T/body" > "$T/ds" || die "the description's Decisions section could not be read"; [ "$(head -n 1 "$T/ds")" != missing ] || DMS=1
     BL=$(arget_ blocked) || die 'the labels could not be read'
   else   # GM-4 E2: each unit merged under the ticket at or before the commit, its description read again now; the label on the ticket alone
     { [ -z "$PA" ] || printf '%s\t%s\t-\t%s\n' "$PA" "$N" "$HD"; [ ! -s "$D/unit-merges" ] || umap | awk -F'\t' -v p="$PA" '$1 != p'; } | while IFS=$TAB read -r up ut uh um; do [ "$ut" = "$N" ] && [ "$um" != - ] || continue
@@ -263,7 +267,8 @@ cmd_decide() { N=''; P=''; HD=''; POST=''; AT=''; DRY=''; while [ $# -gt 0 ]; do
     ar_ $(sed 's/^/body /' "$T/ups") ${ABL:+blocked "$N" "$PA"}
     # a description that cannot be read is said and ends the units' reads, the decision going on, as when they were read in the pipe's own shell
     while read -r up; do arget_ "body-$up" > "$T/ub" || { ( die "the description of pull request $up could not be read" ); break; }
-      [ "$(sh "$HERE/decisions.sh" section "$T/ub" | head -n 1)" != missing ] || echo "no Decisions section — #$up" >> "$T/dms"; done < "$T/ups"
+      sh "$HERE/decisions.sh" section "$T/ub" > "$T/ds" || { ( die "the Decisions section of pull request $up's description could not be read" ); break; }
+      [ "$(head -n 1 "$T/ds")" != missing ] || echo "no Decisions section — #$up" >> "$T/dms"; done < "$T/ups"
     [ -f .vid/round/read ] || die "no read of this call (.vid/round/read): the ticket's labels come from it"
     BL=$(awk -F'\t' -v n="$N" -v px="$(skey labels-prefix)" "$BLKL"'$1 == "issue" && $2 == n && blkl($3, px) != "" { print "blocked"; exit }' .vid/round/read)
     [ -z "$ABL" ] || BL=$(arget_ blocked) || die 'the labels could not be read'; fi
@@ -329,6 +334,10 @@ cmd_amended() { [ -n "${1:-}" ] && [ -n "${2:-}" ] || die 'usage — sh checks/d
     printf '%s\t%s\treset\tamended in #%s\tTW\n' "$W" "$R" "$1" >> "$D/rulings"; done < "$T/x"
   for f in 'counts 1' 'limits 1' 'halted 2' 'state 1'; do awk -v X="$T/x" -v k="${f#* }" 'BEGIN { while ((getline l < X) > 0) R[l] = 1 } !($k in R)' "$D/${f% *}" > "$T/f" && put "$D/${f% *}" < "$T/f" || exit 1; done
   echo "amended #$1: $2 started anew"; }
+cmd_changed() { case ${1:-} in ''|*[!0-9]*) die 'usage — sh checks/decide.sh changed <n>' ;; esac; [ -f ".vid/tw/out/issue-$1.md" ] || return 0
+  awk -v n="$1" -v SF="$D/state" -v UF="$D/rulings" -v EF=.vid/metrics-events 'BEGIN { while ((getline l < EF) > 0) if (index(l, "accepted-outside ticket=" n " ") == 1) { k = split(l, x, " "); O = substr(x[k], 4) }
+      while ((getline l < SF) > 0) { split(l, x, "\t"); S[x[1]] = x[2] } while ((getline l < UF) > 0) { split(l, x, "\t"); if (x[3] == "reset" && x[4] == "amended in #" n && x[1] > O) C[x[2]] = 1 } }
+    /^> TASK-/ && ($2 in C) && S[$2] !~ /^(accepted|accepted by ruling|passing|owed|known limit)$/ { r = r (r == "" ? "" : ",") $2 } END { if (r != "") print r }' ".vid/tw/out/issue-$1.md"; }
 cmd_rule() { R=${1:-}; V=${2:-}; [ -n "$R" ] && [ -n "$V" ] || die 'usage — sh checks/decide.sh rule <row> accept|limit|amend|more <n> [--by <who>]'; shift 2; BY=owner; A=''
   while [ $# -gt 0 ]; do case $1 in --by) BY=${2:-owner}; shift 2 ;; *) A="$A${A:+ }$1"; shift ;; esac; done; S=$(st "$R" 2); U=$(st "$R" 3); B=${R%-T[0-9]*}
   RF=$D/pr-$(st "$R" 4)-$(st "$R" 5).rows; case $(st "$R" 4) in step-*) RF=$D/$(st "$R" 4)-$(st "$R" 5).rows ;; esac   # GM-4 E2: a ticket's decision
@@ -373,6 +382,8 @@ cmd_outside() { N=''; AT=''; WD=''; IDS=''; RW=''; NT=''; AL=''; TS=''; HW=''; u
   # owed no review of ViD's own (a follow-up, a reached ticket) with no unit merged under it: any other goes through the decision
   if [ -n "$AL" ]; then awk -F'\t' '$2 == "accepted already" || $2 == "owed already" { a = 1; next } $2 != "a known limit" && $2 != "retired" && $2 != "a record, not a test" { b = 1 } END { exit !(a && !b) }' "$T/od" || {
       [ -z "$TS" ] || exit 1; ref "ticket $N is not accepted already: $(awk -F'\t' '$2 == "ok" || $2 == "owed" { printf "%s%s %s", (n++ ? ", " : ""), $1, ($2 == "ok") ? "not accepted" : "owed" }' "$T/od")"; }
+    # P2-3: a ticket neither reached nor a follow-up (its writing's first `- kind: ` and `- follows: ` lines) is owed ViD's own
+    # review, so never accepted already. The rule stands in decide.sh (outside --already) and in round.sh (mall_): changed in both, or in neither
     _af=.vid/tw/out/issue-$N.md; _ak=$(sed -n 's/^- kind: //p' "$_af" 2>/dev/null | head -n 1); _aw=$(sed -n 's/^- follows: //p' "$_af" 2>/dev/null | head -n 1)
     if [ "$_ak" != reached ] && [ -z "$_aw" ]; then [ -z "$TS" ] || exit 1; ref "ticket $N is not accepted already: it is owed ViD's own review, so it is decided as every ticket is"; fi
     _au=''; [ ! -s "$D/unit-merges" ] || _au=$(umap | awk -F'\t' -v n="$N" '$2 == n && $4 != "-" && $4 != "" { printf "%s#%s", (k++ ? ", " : ""), $1 }')
@@ -404,7 +415,9 @@ CMD=${1:-}; [ $# -gt 0 ] && shift
 case $CMD in
   decide) cmd_decide "$@" ;; merged) cmd_merged "$@" ;; rule) cmd_rule "$@" ;; amended) cmd_amended "$@" ;; outside) cmd_outside "$@" ;; queue) cmd_queue "$@" ;;
   stop-brief) cmd_stopbrief "$@" ;;
+  changed) cmd_changed "$@" ;;   # P9-7: read only
   units) units ;;   # DR-8.3: read only
   umap) case ${1:-} in ''|--withdrawn) [ ! -f "$D/unit-merges" ] || umap "${1:-}" ;; *) die 'usage — sh checks/decide.sh umap [--withdrawn]' ;; esac ;;   # GM-4 E9
-  *) die 'usage — sh checks/decide.sh decide|merged|outside|queue|rule|stop-brief|umap …' ;;
+  *) die 'usage — sh checks/decide.sh decide|merged|outside|queue|rule|stop-brief|changed|umap …' ;;
 esac
+exit

@@ -177,7 +177,7 @@ function emit(file, line,    s, t) {
 }'
 
 TMP=$(mktemp)
-trap 'rm -f "$TMP"' EXIT
+trap '_x=$? _c=${BASH_COMMAND-exit}; rm -f "$TMP"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "imports.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 
 if [ "$SCOPE" = tree ]; then
   (cd "$ROOT" && grep -rnE '^[[:space:]]*(import|export[[:space:]]+.*from|from[[:space:]])|require\(' \

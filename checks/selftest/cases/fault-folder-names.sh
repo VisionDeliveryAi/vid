@@ -6,7 +6,8 @@
 # nothing from a proven one. `faults/harness/`, and an id no ticket or inventory holds, add no row and hold no decision, not even when the folder
 # has no results file (GitHub auto, where one of a row still refuses the report); each is said as a folder for no row, and in GitHub manual on
 # the owner's `lacks` line alone. A row of the inventory the ticket does not list is still read as a regression row, by either form of
-# its folder's name; a retired row's is still read by neither. A folder's name is read whole, a space in it included. Env: CHECKS.
+# its folder's name; a retired row's is still read by neither. A folder's name is read whole, a space in it included. P9-11: of a row with more than
+# one break, the decision names each one its test misses, its own folder too, never a path; with one break, as before. Env: CHECKS.
 set -eu
 unset VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -33,9 +34,12 @@ scenes() {
   ! grep -q '^fault folder for no row: ROW-0\(12\|04\)' "$EV" || { cp "$EV" "$T/out"; fail "$MODE: another break of a row is said as one for no row"; }
   # the second one missed, then the first: the row fails either way, its folder named in the evidence
   fresh 2; put_ "$C" $all; br ROW-012 ROW-012=fail:no_page; br ROW-012-cache ROW-012=pass; need; ac_send "$I"; say; row ROW-012 not-proven 'faults/ROW-012-cache'; li '^ROW-012 .*failing, a weak test'; norow ROW-012-cache
-  fresh 3; put_ "$C" $all; br ROW-001 ROW-001=pass; br ROW-001-a-b-2 ROW-001=fail:gone; need; ac_send "$I"; say; row ROW-001 not-proven; li '^ROW-001 .*failing, a weak test'
+  li '^ROW-012 .*a weak test — its fault not proven, [^ ;]*; the break it misses: ROW-012-cache — siblings'; row ROW-012 not-proven '; the break it misses: ROW-012-cache'
+  fresh 3; put_ "$C" $all; br ROW-001 ROW-001=pass; br ROW-001-a-b-2 ROW-001=fail:gone; br ROW-012 ROW-012=pass; br ROW-012-cache ROW-012=pass; need; ac_send "$I"; say; row ROW-001 not-proven; li '^ROW-001 .*failing, a weak test'
+  li '^ROW-001 .*; the break it misses: ROW-001 — siblings'; li '^ROW-012 .*; the breaks it misses: ROW-012, ROW-012-cache — siblings'
   # one of a journey's own kind beside its transition's; one that could not be planted beside a proven one
   fresh 4; put_ "$C" $all; br ROW-004-T1 ROW-004-T1=fail:shut; br ROW-004-all ROW-004-T1=pass ROW-004-T2=pass ROW-004-T3=pass; need; ac_send "$I"; say; row ROW-004-T1 not-proven; row ROW-004-T2 not-proven; norow ROW-004-all
+  li '^ROW-004-T1 .*; the break it misses: ROW-004-all — siblings'; li '^ROW-004-T2 .*its fault not proven, [^ ;]* — siblings'
   fresh 5; put_ "$C" $all; br ROW-012 ROW-012=fail:no_page; rr_put "$I" faults/ROW-012-disk/inconclusive.txt 'the disk could not be filled'; need; ac_send "$I"; say; row ROW-012 proven; yes 'a break that could not be planted holds a row with a proven one'
   # a row of the inventory the ticket does not list: a regression row still, by either name
   fresh 6; put_ "$C" $all ROW-007=pass ROW-008=pass; br ROW-007 ROW-007=pass; br ROW-008-words ROW-008=pass; need; ac_send "$I"; say; row ROW-007 not-proven; row ROW-008 not-proven; norow ROW-008-words; li '^ROW-007 .*failing, a weak test'; li '^ROW-008 .*failing, a weak test'
@@ -53,7 +57,7 @@ MARK='s/^- ROW-001 marks: .*/- ROW-001 marks: retired; its last text/'; fresh 8;
 fresh 9; printf 'amended %s kind=step step=S09 rows=ROW-001,ROW-012,ROW-004 parts=2 at=2026-11-19T12:00:00Z added=- words="yes" restated=ROW-012\n' "$AC_N" >> .vid/tw/log
 put_ "$C" $all; br ROW-012 ROW-012=pass; br ROW-012-cache ROW-012=pass; br ROW-001-cache ROW-001=fail:gone; AC_WHEN='2026-11-19 10:00:00 +0000'; ac_send "$I"; I=run-9-later; put_ "$C" ROW-012=pass; AC_WHEN='2026-11-19 13:00:00 +0000'; ac_send "$I"; AC_WHEN=''; say; row ROW-012 n/a; row ROW-001 proven faults/ROW-001-cache; norow ROW-012-cache; yes 'a break sent before its row was restated is read for it'
 # two reports at the commit, each with a folder of the one name: two breaks, each read by itself, and the missed one fails the row
-fresh 10; put_ "$C" $all; br ROW-012-cache ROW-012=pass; rr_put "$I" faults/harness/note.txt x; ac_send "$I"; I=run-10-b; put_ "$C" $all; br ROW-012-cache ROW-012=fail:stale_page; rr_put "$I" faults/harness/note.txt x; ac_send "$I"; say; row ROW-012 not-proven 'faults/ROW-012-cache'; li '^ROW-012 .*failing, a weak test'
+fresh 10; put_ "$C" $all; br ROW-012-cache ROW-012=pass; rr_put "$I" faults/harness/note.txt x; ac_send "$I"; I=run-10-b; put_ "$C" $all; br ROW-012-cache ROW-012=fail:stale_page; rr_put "$I" faults/harness/note.txt x; ac_send "$I"; say; row ROW-012 not-proven 'faults/ROW-012-cache'; li '^ROW-012 .*failing, a weak test.*; the break it misses: ROW-012-cache — siblings'
 none harness; [ "$(grep -c '^fault folder for no row: ' "$EV")" = 1 ] || { cp "$EV" "$T/out"; fail 'a folder for no row, in two reports, is not said once'; }
 # an id that holds a dash of its own: the longest one
 NL=$(gh_issue 'ids within ids'); { printf '# A ticket\n\n## Header\n\n- number: %s\n- kind: step\n\n## Rows\n\n' "$NL"; for r in ROW-001 ROW-001-2; do printf '> %s | behavior | a | b | n/a | It shows. | REQ-001 | origin: REQ-001\n- %s marks: none\n' "$r" "$r"; done; printf '\n## Engines\n\n- primary: alpha\n'; } > ".vid/tw/out/issue-$NL.md"

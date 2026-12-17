@@ -19,8 +19,15 @@ export const SANS = '"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-ser
 export const MONO = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace'
 export const HEAD = '"Fraunces",Georgia,"Times New Roman",serif'
 const vars = (t: Record<Tok, string>) => TOKS.map(k => `--${k}:${t[k]}`).join(';')
-// f<id> fills, s<id> strokes; zs, zm, zh the three families
-export const STYLE = `<style>svg{${vars(LIGHT)}}@media (prefers-color-scheme: dark){svg{${vars(DARK)}}}${TOKS.map(k => `.f${ID[k]}{fill:var(--${k})}.s${ID[k]}{stroke:var(--${k})}`).join('')}.zs{font-family:${SANS}}.zm{font-family:${MONO}}.zh{font-family:${HEAD}}</style>`
+// f<id> fills, s<id> strokes; zs, zm, zh the three families. LIVE-PANELS §8: a picture holds the fills and strokes it uses and no other: a tab
+// draws a hundred pictures, and what each could leave out is what brings a long list past the app's bound
+const INKS: Record<string, string> = Object.fromEntries(TOKS.flatMap(k => [[`f${ID[k]}`, `{fill:var(--${k})}`], [`s${ID[k]}`, `{stroke:var(--${k})}`]]))
+const THEMES = `svg{${vars(LIGHT)}}@media (prefers-color-scheme: dark){svg{${vars(DARK)}}}`
+const FAMILIES = `.zs{font-family:${SANS}}.zm{font-family:${MONO}}.zh{font-family:${HEAD}}`
+const styleOf = (drawing: string): string => {
+  const used = new Set(Array.from(drawing.matchAll(/ class="([^"]*)"/g)).flatMap(m => m[1]!.split(' ')))
+  return `<style>${THEMES}${Object.entries(INKS).map(([k, v]) => (used.has(k) ? `.${k}${v}` : '')).join('')}${FAMILIES}</style>`
+}
 
 // A run of words in one look: family, size in px, weight, colour, upper case, letter spacing (em), opacity
 export type Font = { f: 's' | 'm' | 'h'; px: number; w: number; c: Tok; up?: boolean; ls?: number; o?: number }
@@ -203,7 +210,8 @@ export const fade = (b: Blk, o: number): Blk => ({ w: b.w, h: b.h, d: (x, y) => 
 export const MAX_SOURCE = 128000
 export function svg(b: Blk, pad = 1): string {
   const w = Math.max(1, Math.ceil(b.w + 2 * pad)), h = Math.max(1, Math.ceil(b.h + 2 * pad))
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${STYLE}${b.d(pad, pad)}</svg>`
+  const drawing = b.d(pad, pad)
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${styleOf(drawing)}${drawing}</svg>`
 }
 
 // The words a picture says, for its alt: every text in it, in order, a line each

@@ -7,7 +7,8 @@
 # record saying which; a withdrawn ticket refused alone; with no words each is. One read, one save of the records, nothing posted. The
 # label ends `; evidence: none, accepted outside ViD`, and nothing a run writes is written: no results, no decision log, no review, no fault proof. After it none
 # of the four stands: the count is 0, nothing is told, each close is owed, the skeleton's in stage 0's run, and once that passed rule B
-# (GitHub auto's; GitHub manual holds no step) admits the step built on it. A ticket already recorded is refused. Env: CHECKS.
+# (GitHub auto's; GitHub manual holds no step) admits the step built on it. A ticket already recorded is refused. PH-9: one whose open pull request the
+# commit does not hold is refused alone, the other recorded. Env: CHECKS.
 set -eu
 unset VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -61,4 +62,10 @@ ac_round accept --tickets "$K" --outside "$W"; grep -qx "refused #$K accepted al
 # stage 0's run passed, the line it writes for its step
 printf 'closed S01 | stand-in: C3 #9 at 1\n' >> .vid/tw/handed
 case $(admit) in "admit	S03	ok	"*) ;; *) fail 'S03, which builds on S01, is not admitted' ;; esac
+# PH-9: one whose open pull request the commit does not hold is refused alone, the other recorded
+tk2() { _n=$(gh_issue "Step $1"); { mn_ticket "$_n" "$1" step "$2"; } > ".vid/tw/out/issue-$_n.md"; printf 'published %s kind=step step=%s rows=%s at=2026-11-18T09:00:00Z\n' "$_n" "$1" "$2" >> .vid/tw/log; }
+tk2 S03 ROW-007; A=$_n; tk2 S03 ROW-010; B=$_n; ( cd "$T/dev" && git checkout -q -b theirs main && echo theirs > theirs.txt && git add theirs.txt && g commit -q -m theirs && git push -q origin theirs 2>/dev/null && git checkout -q main )
+P=$(gh pr create -R owner/code --head theirs --base main --title theirs --body "ticket: #$A" | sed 's#.*/##'); ac_round accept --tickets "$A@$(c12 "$AC_C") $B@$(c12 "$AC_C")" --outside "$W"
+grep -qxF "refused #$A its pull request #$P is open and $(c12 "$AC_C") does not hold its work: merge it, then accept at its merge; or close it, if the work came another way" "$T/out" && ! grep -q "^step-$A-" $D/merged-prs || fail 'the one whose work is not at the commit is not refused'
+grep -qx "accepted #$B $(c12 "$AC_C"), outside ViD, by the owner's words" "$T/out" || fail 'the one beside it is not recorded'
 echo 'accept-outside-many: ok'

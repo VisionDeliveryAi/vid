@@ -48,6 +48,13 @@ qtouch() { awk -v Y="$1" -v GF="$3" -v SDN="$SD/${N:-}" -v SD="$SD" -v IV="$(sf 
       else { n = split(y[7], z, /[ ,]+/); for (i = 1; i <= n; i++) if (z[i] == q) { QS[a] = 1; break } } }
     for (j = 1; j <= nm; j++) { if (!touch(MT[j])) continue; if (MM[j] == Xg || isanc(MM[j], Xg)) continue; print "3 " q " graded before a merge that touched it"; break } }
   '"$GFN" "$2"; }
+# unsigned <gate>… (docs/specs/R12-SMALL-SPEC.md, P8-4): each row a named person has not signed yet, of the spec as the team has it (sf), at one of the gates,
+# `<row> waits for <who> to sign <record>` a line; exit 0 when there is one. A gate: `stage <N>`, the close of that stage or an earlier one, `stage`, any
+# stage's, or `gate <1|2|3>`, /vid deploy's. The rows are read once a process, by inventory.sh signoffs; a reading that fails stops the close, never `none`
+unsigned() { if [ ! -f "$SX/so" ]; then : > "$SX/so.t"; _uf=$(sf INVENTORY.md); if [ -f "$_uf" ] && { grep -qi 'owed:[[:space:]]*sign-off' "$_uf"; [ $? != 1 ]; }; then
+      sh "$HERE/inventory.sh" signoffs "$_uf" > "$SX/so.t" 2> "$SX/so.e" || { echo "ViD close: refused — the sign-offs cannot be read (checks/inventory.sh signoffs): $(grep -v '^[[:space:]]*$' "$SX/so.e" | head -n 1)" >&2; kill -s USR1 $$ 2>/dev/null; exit 1; }; fi; mv "$SX/so.t" "$SX/so"; fi
+  [ -s "$SX/so" ] || return 1; printf '%s\n' "$@" | awk -v S="$SX/so" '{ G[++n] = $0 } END { while ((getline l < S) > 0) { split(l, x, "\t"); if (x[5] != "unsigned") continue
+      for (i = 1; i <= n; i++) if (x[4] == "/vid deploy " G[i] || (x[4] ~ /^stage / && (G[i] == "stage" || (G[i] ~ /^stage / && substr(x[4], 7) + 0 <= substr(G[i], 7) + 0)))) { print x[1] " waits for " x[2] " to sign " x[3]; f = 1; break } } exit !f }'; }
 # cconds <N>: each unmet condition of the close at the newest candidate, `<n> <why>` a line in $SX/cc<N>; exit 0 when none
 cconds() { N=$1; c=$(snc "$N"); F=$SD/$N/$c; U=$SX/cc$N; : > "$U"; [ -n "$c" ] && [ -f "$F/named" ] || { echo "0 no candidate" > "$U"; return 1; }; [ ! -f "$F/withdrawn" ] || { echo "0 its candidate $c withdrawn $(wdby "$F")" > "$U"; return 1; }; X=$(cat "$F/commit"); plr
   # call-cost part 8 (K16): the rows' states and marks in one awk (HLOAD), not two processes a row
@@ -61,13 +68,16 @@ cconds() { N=$1; c=$(snc "$N"); F=$SD/$N/$c; U=$SX/cc$N; : > "$U"; [ -n "$c" ] &
   sreqs "$N" > "$SX/rq.$N"; awk '!/^-*$/ && !/^-/' "$SD/$N"/*/commit 2>/dev/null | cgraph "$SX/cg$N"; qtouch c "$SX/rq.$N" "$SD/$N/s1" "$SX/cg$N" >> "$U"
   [ -f "$F/w1/done" ] || [ -f "$F/w1/none" ] || [ -f "$F/w1/limit" ] || echo "4 W1 not done" >> "$U"   # 0.26.10.28.6 (R1): no walk owed, or the owner's known limit
   stix "$N" "$X" "$SX/cg$N" > "$SX/tk$N"; sh "$HERE/queue.sh" blockers --stage "$N" --tickets "$SX/tk$N" --rows "$SX/sr$N" --steps "$(stp "$N" | tr '\n' ' ')" 2>/dev/null | sed 's/^5 /5 a finding without the owner'"'"'s ruling: /; s/^6 /6 an item for the owner: /' >> "$U"
+  unsigned "stage $N" | sed 's/^/6 /' >> "$U"   # P8-4
   [ ! -s "$U" ]; }
 # v0.26.10.27.4 (R2): endconds, the project's completion from the records alone, each unmet condition `<n> <why>` a line (every
 # unmet row once); exit 0 when none. It writes nothing but its own scratch. 1: the final stage's newest candidate closed, none due;
 # 2: every row accepted (or by ruling), paid, a known limit, owed to the rehearsal or production, or a later item's; 3: every live
-# requirement's newest S1 grade at a candidate holding every merge touching its rows, and no grade ask out; 4: no ticket open;
-# 5: no question open (the PRD's VID-QUESTION lines too; production's items and the offer are none); 6: every finding ruled, a row
-# or fix ruling once its draft landed or was declined
+# requirement's newest S1 grade at a candidate holding every merge touching its rows, and no grade ask out; 4: no ticket open,
+# and no line of a merged task changed after its acceptance with no task sent for it, nor one dropped by the owner (P9-7);
+# 5: no question open (the PRD's VID-QUESTION lines too; production's items and the offer are none), and nothing a team decision
+# owes the architecture (ADR-1b); 6: every finding ruled, a row or fix ruling once its draft landed or was declined, and no sign-off of a
+# stage's close or of the staging deploy unsigned (P8-4)
 endconds() { U=$SX/end; : > "$U"; F=$(finals); [ "$F" -ge 1 ] || F=1; c=$(snc "$F"); set -- $(sclosed "$F")
   if [ -z "$c" ] || [ "${2:-}" != "$c" ]; then echo "1 stage $F's newest candidate${c:+, $c,} is not closed" >> "$U"; fi; ! sdue "$F" || echo "1 a candidate is due for stage $F" >> "$U"
   # call-cost part 8 (K16): every row's state in one awk (HLOAD), its fields as `read` split them, not a process start a row
@@ -79,9 +89,15 @@ endconds() { U=$SX/end; : > "$U"; F=$(finals); [ "$F" -ge 1 ] || F=1; c=$(snc "$
   sh "$HERE/grade.sh" out 2>/dev/null | sed 's/^/3 a grade ask out: /' >> "$U"
   for f in $(ls "$SD"/*/*/s1ask 2>/dev/null); do x=${f%/s1ask}; [ -f "$x/s1done" ] || [ -f "$x/s1withdrawn" ] || echo "3 a stage grade out: ${x#$SD/}, #$(sed -n "s/^issue$TAB//p" "$f")"; done >> "$U"
   awk -F'\t' -v GC="$(gclosedl)" -v R=" $(onrec | tr '\n' ' ') " -v T=",${PX}ticket," '$1 == "issue" && !index(GC, " " $2 " ") && (index(R, " " $2 " ") || index("," $3 ",", T)) { print "4 ticket #" $2 " open" }' "$RD" 2>/dev/null >> "$U"; awk -F'\t' '$1 == "open" { print "4 pull request " $2 " open" }' "$RD" 2>/dev/null >> "$U"
+  awk -F'\t' -v LG="$LOG" 'BEGIN { while ((getline l < LG) > 0) { split(l, x, " "); if (x[1] == "published" && x[3] == "kind=task") S[substr(x[4], 5)] = 1; if (x[1] == "task-dropped") S[x[2]] = 1 } }
+    NF >= 3 && !($4 in S) { i = $3; gsub(/,/, ", ", i); print "4 " i ", changed in #" $2 " after its acceptance, has no task yet" }' "$D/changed-owed" 2>/dev/null >> "$U"   # P9-7
   sh "$HERE/queue.sh" keys 2>/dev/null > "$SX/qk" || : > "$SX/qk"
   # EW-4.6 (ENGINEERS-WATCH): a watch item holds nothing; one ruled whose door draft has not landed is counted below, as any ruled draft is
-  awk -F'\t' '$1 !~ /^(production|production-lost|finding|findings|stage|grade|watch):/ { print "5 " $2 " open: " substr($3, 1, 80) } $1 ~ /^(finding|findings|stage|grade):/ { print "6 " $2 " not ruled: " substr($3, 1, 80) }' "$SX/qk" >> "$U"
+  awk -F'\t' '$1 !~ /^(production|production-lost|finding|findings|stage|grade|watch|signoff):/ { print "5 " $2 " open: " substr($3, 1, 80) } $1 ~ /^(finding|findings|stage|grade):/ { print "6 " $2 " not ruled: " substr($3, 1, 80) }' "$SX/qk" >> "$U"
+  unsigned stage 'gate 2' | sed 's/^/6 /' >> "$U"   # P8-4
+  # ADR-1b: what the team's decisions still owe the architecture, a yes not in yet and a no's task not sent among them; the open question is among the keys above
+  if grep -q '^architecture-due ' .vid/metrics-events 2>/dev/null; then
+    sh "$HERE/architecture.sh" owed --end > "$SX/ar" 2>/dev/null || echo "5 what the team's decisions owe the architecture could not be read" >> "$U"; sed -n 's/^decisions architecture /5 the architecture: /p' "$SX/ar" >> "$U"; fi
   awk -v I="$D/queue/ids" 'BEGIN { while ((getline l < I) > 0) { split(l, y, "\t"); O[y[2]] = 1 } } /^## Open product questions/ { on = 1; next } on && /^## / { exit } on && /^- Q[0-9]+ / && !($2 in O) { print "5 " $2 " open in RUN-STATE: " substr($0, 1, 80) }' .vid/RUN-STATE.md >> "$U"   # the session's own questions
   grep -n '^VID-QUESTION: ' "$(sf PRD.md)" 2>/dev/null | sed 's/^\([0-9]*\):.*VID-QUESTION:*[[:space:]]*/5 PRD.md:\1 VID-QUESTION /' | cut -c1-120 >> "$U"
   awk -F'\t' '$3 == "row" || $3 == "fix" { print $2 }' "$D/queue/answers" 2>/dev/null | sort -u | while read -r k; do grep -qxF "$k" "$D/queue/doors" 2>/dev/null || continue; ok=''
@@ -108,7 +124,8 @@ limres() { [ -f "$2" ] || { echo 'not run'; return; }; awk -F'\t' -v r="$1" -v b
 limits() { upto "$1"; plr; for _l0 in $(awk -F'\t' '$2 == "known limit" { print $1 }' "$D/state" 2>/dev/null | sort -u); do _lb=${_l0%-T[0-9]*}; grep -qxF "$_lb" "$SX/up$1" || continue; if limited "$_lb"; then echo "$_lb"; else echo "$_l0"; fi; done | awk '!s[$0]++' | while read -r _l1; do _lb=${_l1%-T[0-9]*}
     _lq=$(awk -F'\t' -v r="$_lb" 'index($1, r "-T") == 1 && $2 == "known limit" { print $1; exit }' "$D/state"); printf 'limit\t%s\t%s\t%s\t%s\tfull run: %s · staging run: %s\n' "$_l1" "$(rname "$_lb")" "$(awk -F'\t' -v r="$_lb" '$1 == r { print $8; exit }' "$SX/plr")" "$(limw "$_l1" "${_lq:-$_l1}")" "$(limres "$_l1" "$2/read")" "$(limres "$_l1" "$2/cs/read")"; done; }
 # summary --stage <N> (R2): the facts the summary must name, <c>/facts.txt: `working`, `went-back`, `decided <id> <words>` (0.26.10.29.5,
-# DP-1 R4: every answer not given by the owner, `<words> (by <who>)`; each DECISIONS.md line; each model_proposed PRD answer), `walk`, `limit` (FB-7 A3)
+# DP-1 R4: every answer not given by the owner, `<words> (by <who>)`; each DECISIONS.md line, a team decision's with how it stands with the
+# architecture after a tab, ADR-1b; each model_proposed PRD answer), `walk`, `limit` (FB-7 A3)
 cmd_summary() { N=${2:?}; c=$(snc "$N"); F=$SD/$N/$c; [ -n "$c" ] || die "no candidate for stage $N"; P=$(awk '$1 == "stage-closed" { for (i = 2; i <= NF; i++) if ($i ~ /^at=/) t = substr($i, 4) } $1 == "stage" && / name=run / && / state=start / && r == "" { for (i = 2; i <= NF; i++) if ($i ~ /^at=/) r = substr($i, 4) } END { print (t != "" ? t : r) }' .vid/metrics-events 2>/dev/null); PX=$(grep -c '^stage-closed ' .vid/metrics-events 2>/dev/null || true); [ "${PX:-0}" -gt 0 ] && PX=1 || PX=''   # since the newest close of any stage, else the run's start
   { sreqs "$N" | while read -r q; do [ "$(awk -F'\t' -v q="$q" '$1 == q { print $2 }' "$SD/$N/s1" 2>/dev/null)" = pass ] && printf 'working\t%s\t%s\n' "$q" "$(title "$q")"; done
     # went back: the regressions of the stage's closes and its candidates' C3 and CS, and its rows' resets at a landing
@@ -131,7 +148,10 @@ cmd_summary() { N=${2:?}; c=$(snc "$N"); F=$SD/$N/$c; [ -n "$c" ] || die "no can
   } | awk -F'\t' '!s[($1 == "decided") ? $0 : $1 FS $2 FS $4]++' > "$SX/facts"   # 0.26.10.29.5 (DP-1 R4): a decided fact by its whole line, so two rulings on one row are two facts and only one written alike is dropped
   # a went-back fact once only: not one an earlier close of this stage already named
   for o in $(sed -n "s/^stage-closed $N | stand-in: RM at [0-9a-f]* candidate \([0-9]*\).*/\1/p" "$HAND" 2>/dev/null); do [ "$o" = "$c" ] || cat "$SD/$N/$o/facts.txt" 2>/dev/null; done | awk -F'\t' '$1 == "went-back" { print $2 "\t" $4 }' | sort -u > "$SX/old"   # an earlier close's facts alone
-  awk -F'\t' 'FILENAME == ARGV[1] { O[$1 FS $2] = 1; next } !($1 == "went-back" && (($2 FS $4) in O))' "$SX/old" "$SX/facts" > "$SX/ft" || exit 1; put "$F/facts.txt" < "$SX/ft" || exit 1; echo "facts $N $(grep -c . "$F/facts.txt") at $F/facts.txt"; }
+  awk -F'\t' 'FILENAME == ARGV[1] { O[$1 FS $2] = 1; next } !($1 == "went-back" && (($2 FS $4) in O))' "$SX/old" "$SX/facts" > "$SX/ft0" || exit 1
+  # ADR-1b: each decision of the team's says how it stands with the architecture (architecture.sh stands), its fourth field, once, its newest line; none where it was never read
+  : > "$SX/as"; ! grep -q '^architecture-due ' .vid/metrics-events 2>/dev/null || sh "$HERE/architecture.sh" stands > "$SX/as" 2>/dev/null || : > "$SX/as"
+  awk -F'\t' 'FILENAME == ARGV[1] { S[$1] = $2; next } $1 == "decided" && ($2 in S) && $3 ~ /[|] origin: dev-side/ { if (!o[$2]++) print $0 "\t" S[$2]; next } { print }' "$SX/as" "$SX/ft0" > "$SX/ft" || exit 1; put "$F/facts.txt" < "$SX/ft" || exit 1; echo "facts $N $(grep -c . "$F/facts.txt") at $F/facts.txt"; }
 # the summary's three checks (CK-R-139 to 141): its words name every went-back requirement and every decision's id
 sumcheck() { S=$F/summary.md; [ -s "$S" ] || { echo "no summary at $S"; return 1; }
   awk -F'\t' '$1 == "walk" { print $2 }' "$F/facts.txt" | while IFS= read -r w; do grep -qF -- "$w" "$S" || { echo "the summary does not say the walk's outcome: $w"; exit 1; }; done || return 1   # 0.26.10.28.6 (R1)

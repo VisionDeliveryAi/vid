@@ -397,7 +397,7 @@ write_sitting() {
     say "$S is for stop $STOP, which the map has passed: no sitting is written and the one on disk stays; ask in the chat"
     exit 0
   fi
-  W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+  W=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$W"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "face.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
   if [ "$IN" = - ]; then cat > "$W/lines"; else [ -f "$IN" ] || die "no lines file '$IN'"; cp "$IN" "$W/lines"; fi
   : > "$W/pause"; : > "$W/score"
   # usability (P8): PRD.md and its pause material only where a section is filled by a script
@@ -799,3 +799,4 @@ case $1 in
   standing) [ $# -eq 1 ] || usage; standing; cat "$F/standing.json" ;;
   *) usage ;;
 esac
+exit

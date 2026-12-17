@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: selftest case — reading a step close (v0.26.10.25.3 R9). On made-up chunk reports req-<issue>-<chunk>-<k> at the asked commit:
-# no report, absent; passed, failed, could not run; a journey's transition with no case, failed; a row with no case, failed in phase 1 and in
-# phase 2 an engine line that stops nothing; could not run after an earlier attempt passed at the same commit, passed, and not after one at
+# no report, absent; passed, failed, could not run; in phase 1 a row, or a journey's transition, with no case: not run, saying which,
+# and failed once a second report of the chunk at that commit lacks it too (PH-2); a row with no case in phase 2, an engine line that stops nothing; could not run after an earlier attempt passed at the same commit, passed, and not after one at
 # another; a case the row's newest accepted head report named that the close lacks, not run, that head the newest that is an ancestor of the
 # close's commit; a refused report, absent with its refused line; a row failing in one engine and passing in another, a split line; chunk
 # green, red, incomplete, absent; each failed row with its first failing case (v0.26.10.25.4 R1); the newest ask of the step's numbered asks
@@ -20,10 +20,13 @@ no() { l=$(printf '%s\t' "$@"); l=${l%"$TAB"}; ! grep -qF "$l" "$T/out" || fail 
 cr() { c=$1; k=$2; e=$3; m=$4; shift 4; i=req-$I-$c-$k; rm -rf "$T/r/$i"; rr_put "$i" results.txt "$(printf 'by: TM\ncommit: %s' "$m")"; rr_put "$i" "cases-$e.xml" "$(rr_cases "$@")"; rr_send "$i"; }
 # nothing sent: every chunk absent, its rows not run
 rd; ln chunk p1c1 absent -; ln chunk p2c2 absent -; ln row p1c1 alpha ROW-002 'not run'; ln row p2c2 beta RULE-001 'not run'; grep -q '^refused' "$T/out" && fail 'a refused line with no report'
-# phase 1: passed; a journey by its transitions; a row with no case failed; setup: alone could not run
+# phase 1: passed; a journey by its transitions; a row with no case, not run, then failed; setup: alone could not run
 cr p1c1 1 alpha "$C" ROW-001-a=pass ROW-002-T1=pass ROW-002-T2=pass; cr p1c2 1 alpha "$C" HOS-001=err:setup:\ no\ door RULE-001=pass; cr p1c3 1 alpha "$C" ROW-008=pass; rd
-ln chunk p1c1 green 1; ln row p1c1 alpha ROW-001 passed; ln row p1c1 alpha ROW-002 passed; ln chunk p1c2 incomplete 1; ln row p1c2 alpha HOS-001 'could not run'; ln row p1c2 alpha RULE-001 passed; ln chunk p1c3 red 1; ln row p1c3 alpha ROW-009 failed 'ROW-009 with no case'
-cr p1c1 2 alpha "$C" ROW-001-a=pass ROW-002-T1=pass; rd; ln chunk p1c1 red 2; ln row p1c1 alpha ROW-002 failed 'ROW-002-T2 with no case'
+ln chunk p1c1 green 1; ln row p1c1 alpha ROW-001 passed; ln row p1c1 alpha ROW-002 passed; ln chunk p1c2 incomplete 1; ln row p1c2 alpha HOS-001 'could not run'; ln row p1c2 alpha RULE-001 passed; ln chunk p1c3 incomplete 1; ln row p1c3 alpha ROW-009 'not run' 'ROW-009 with no case'
+cr p1c3 1 alpha "$RR_H" ROW-008=pass; cr p1c3 2 alpha "$C" ROW-008=pass; rd; ln row p1c3 alpha ROW-009 'not run' 'ROW-009 with no case'   # the report before it is at another commit
+cr p1c3 1 alpha "$C" ROW-008=pass; rd; ln chunk p1c3 red 2; ln row p1c3 alpha ROW-009 failed 'ROW-009 with no case'
+cr p1c1 2 alpha "$C" ROW-001-a=pass ROW-002-T1=pass; rd; ln chunk p1c1 incomplete 2; ln row p1c1 alpha ROW-002 'not run' 'ROW-002-T2 with no case'
+cr p1c1 3 alpha "$C" ROW-001-a=pass ROW-002-T1=pass; rd; ln chunk p1c1 red 3; ln row p1c1 alpha ROW-002 failed 'ROW-002-T2 with no case'
 # could not run, after an earlier attempt at another commit, stays; after one that passed at the same commit, passed
 cr p1c2 1 alpha "$RR_H" HOS-001=pass RULE-001=pass; cr p1c2 2 alpha "$C" HOS-001=err:setup:\ no\ door RULE-001=pass; rd; ln row p1c2 alpha HOS-001 'could not run'
 cr p1c2 1 alpha "$C" HOS-001=pass RULE-001=pass; rd; ln chunk p1c2 green 2; ln row p1c2 alpha HOS-001 passed

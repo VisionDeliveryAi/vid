@@ -3,7 +3,7 @@
 # console, .vid-watch/console.json) and checks/next-page.sh console (ViD's console, .vid/face/console.json). Each prepends this file to
 # its own program text; neither defines these functions again. bdparse(<body, its lines joined by \036>) sets the board's globals, line
 # for line (watcher, team-lead, run, as-of, counts, now, next, item, stage, step — its DevAgent and its wait at its end —, question, done), which watch.sh's own cards read too;
-# bdjson(<title>) gives the board's object, its title the caller's. Helpers here too, the same in both programs: tr, hasw, addw, js
+# bdjson(<title>) gives the board's object, its title the caller's; a stage whose name is no number has "n":null. Helpers here too, the same in both programs: tr, hasw, addw, js
 # (a value on one line), jb, jarr, mon, dayof, timeof.
 # serves: both
 function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
@@ -43,7 +43,7 @@ function bdjson(title,   i, j, k, n, a, g, s, y, o, w, ws, ow, wf, R) {
   o = ""; for (i = 1; i <= NBN; i++) o = o (i > 1 ? "\001" : "") BNOW[i]; R = R ",\"now\":" jarr(o, "\001"); o = ""; for (i = 1; i <= NBX; i++) o = o (i > 1 ? "\001" : "") BNX[i]; R = R ",\"next\":" jarr(o, "\001")
   o = ""; for (i = 1; i <= NBQ; i++) if (BQR[i] == "waiting") o = o (o == "" ? "" : "\001") BQ[i] " " BQA[i]; for (i = 1; i <= NBI; i++) { split(BIT[i], g, / [|] /); o = o (o == "" ? "" : "\001") tr(g[3]) } R = R ",\"waitingWords\":" jarr(o, "\001")
   R = R ",\"stages\":["; for (i = 1; i <= NBST; i++) { s = BSN[i]; k = 0; for (j = 1; j <= NBS; j++) if (BSTG[BSI[j]] == s) k++
-    w = BSS[i]; R = R (i > 1 ? "," : "") "{\"n\":" (s + 0) ",\"name\":" js(BSNM[i]) ",\"state\":" js(w) ",\"steps\":" k ",\"rung\":" (BSR[i] + 0) ",\"facts\":" jarr(BSF[i], "; ") ",\"waves\":["
+    w = BSS[i]; R = R (i > 1 ? "," : "") "{\"n\":" (s ~ /^[0-9]+$/ ? s + 0 : "null") ",\"name\":" js(BSNM[i]) ",\"state\":" js(w) ",\"steps\":" k ",\"rung\":" (BSR[i] + 0) ",\"facts\":" jarr(BSF[i], "; ") ",\"waves\":["
     ws = ""; for (j = 1; j <= NBS; j++) if (BSTG[BSI[j]] == s && !hasw(ws, BSW[BSI[j]])) ws = addw(ws, BSW[BSI[j]]); n = split(ws, a, " ")
     for (k = 1; k <= n; k++) { R = R (k > 1 ? "," : "") "{\"wave\":" (a[k] + 0) ",\"steps\":["; ow = 0
       for (j = 1; j <= NBS; j++) { y = BSI[j]; if (BSTG[y] != s || BSW[y] != a[k]) continue

@@ -2,9 +2,9 @@
 # Purpose: ViD's design round in ticket mode, kept out of the working tree until its draft. A round lasts hours, and the
 # commit check refuses every commit while design/, DESIGN-BRIEF.md or a law file such as INVENTORY.md is changed and not
 # staged, so what a round writes in the spec waits in a work copy, and other drafts land meanwhile.
-#   conversation  the design conversation's sign: `session <id>` ($CLAUDE_CODE_SESSION_ID) appended to
-#                 .vid/design/conversation, once; refused without an id. ViD's re-entry and re-read hooks leave a listed
-#                 session alone.
+#   conversation  the sign of a conversation of its own beside the run's, the design's or a contract's: `session <id>`
+#                 ($CLAUDE_CODE_SESSION_ID) appended to .vid/design/conversation, once; refused without an id. ViD's
+#                 re-entry and re-read hooks leave a listed session alone. Never run in the run's own conversation.
 #   start         opens the work copy at HEAD. One already open is kept as it stands (said in a line), unless the draft it
 #                 made has landed, when a new one is opened.
 #   draft --why "<line>" --review <file> [--plan <file>] [--delta <name>]
@@ -45,9 +45,9 @@ ref() { echo "ViD design-work: refused — $*" >&2; exit 1; }
 cmd=${1:-}; [ $# -eq 0 ] || shift
 case $cmd in
 conversation)
-  id=${CLAUDE_CODE_SESSION_ID:-}; [ -n "$id" ] || ref 'no session id (CLAUDE_CODE_SESSION_ID): the design conversation cannot be told apart; nothing written'
+  id=${CLAUDE_CODE_SESSION_ID:-}; [ -n "$id" ] || ref 'no session id (CLAUDE_CODE_SESSION_ID): this conversation cannot be told apart; nothing written'
   mkdir -p .vid/design; grep -qxF "session $id" .vid/design/conversation 2> /dev/null || echo "session $id" >> .vid/design/conversation
-  echo "design conversation: session $id"; exit 0 ;;
+  echo "a conversation of its own: session $id"; exit 0 ;;
 start)
   if [ -f "$WK/base" ]; then n=$(cat "$WK/drafted" 2> /dev/null || :)
     if [ -z "$n" ] || [ ! -f ".vid/decide/drafts/$n/landed" ]; then echo "work copy open since $(cut -c1-12 "$WK/base"): $WK"; exit 0; fi
@@ -72,7 +72,7 @@ if [ -n "$MV" ]; then echo "ViD design-work: stopped — design/ or DESIGN-BRIEF
 DT=$( { git diff --name-only HEAD -- design DESIGN-BRIEF.md DESIGN-AMENDMENT-BRIEF.md; git ls-files --others --exclude-standard -- design/ DESIGN-BRIEF.md DESIGN-AMENDMENT-BRIEF.md; } | head -n 3 | paste -sd ',' -)
 [ -z "$DT" ] || ref "design/ or a design brief differs from HEAD in the tree ($DT): put it back first; nothing written"
 if [ -n "$(git ls-tree --name-only "$B" -- design)" ] && [ ! -d "$WK/design" ]; then ref "the work copy holds no design/, and $(printf %.12s "$B") does: nothing written"; fi
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$T"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "design-work.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 EF='INVENTORY.md STAGES.md GRADING-CHECKLIST.md DECISIONS.md ARCHITECTURE.md'
 # the files besides design/ and the briefs it may write, kept as they stand, for the put-back
 for f in PRD.md $EF; do if [ -f "$f" ]; then cp "$f" "$T/k-$f"; fi; done

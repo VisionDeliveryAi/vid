@@ -97,7 +97,7 @@ N=$(printf '%s\n' "$LC" | grep -c -E '^(commit|uncommitted) ' || true)
 # an edited one whose edit is older than the last refresh is in no line of local-changes.sh's: listed here
 [ -z "$ED" ] || { printf '%s\n' "$ED" | sed 's|^|edited checks/selftest/cases/|'; N=$((N + $(printf '%s\n' "$ED" | grep -c .))); }
 if [ "$N" -gt 0 ] && [ "$YES" != yes ]; then echo "refresh: waits for the owner's yes — $N local change(s) under checks/ listed above are overwritten"; exit 3; fi
-BK=$(mktemp -d); trap 'rm -rf "$BK"' EXIT; [ ! -d checks ] || cp -Rp checks "$BK/checks"   # the tree as it was, for a refused commit
+BK=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$BK"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "refresh.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT; [ ! -d checks ] || cp -Rp checks "$BK/checks"   # the tree as it was, for a refused commit
 mkdir -p checks
 # §6.1: the plugin's files less ViD's own cases, copied by name; then ViD's own cases the working tree holds, removed, the retired ones with them
 printf '%s\n' "$FL" | VR=$BK/rm awk "$SH $PL"'
@@ -113,3 +113,4 @@ if ! VID_ROLE=fix git commit -q -m "Refresh checks/ to VID $V" -m "REQs: none
 Decisions: none — checks/ copied from the plugin (checks/refresh.sh)
 Seams: none" -- checks; then git reset -q -- checks; rm -rf checks; [ ! -d "$BK/checks" ] || cp -Rp "$BK/checks" checks; echo "refresh: the commit was refused (above): checks/ is put back as it was, and nothing is committed"; exit 4; fi
 echo "refresh: refreshed $V $(git rev-parse --short HEAD)"
+exit

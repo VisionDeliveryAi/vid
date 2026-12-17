@@ -4,7 +4,10 @@
 # own lines; with a line that calls for work it returns at once, and within a tick of one that comes; at a vid-silent line too, once while it stands; a read that fails is tried again, and
 # the last one failing is its failure; with no repo: in the note it is refused at once. next without it reads once and prints its lines as before.
 # Its time is 540 seconds and its tick 60, and vid-devagent's conversation waits by it alone. Skips where devagent/ or skills/ is absent. Env: CHECKS.
-# selftest-reads: the files devagent/dev-manager/dm.sh, skills/vid-devagent/SKILL.md — the skill text and the script it reads by name
+# PH-7, PH-6: a ticket that waits on this DevAgent's user, `dm.sh asked <n> "<question>"`, is `asked <n> <question>` and calls for nothing, whatever its
+# line was, a merge too, so the wait waits its time and another ticket's line still ends it; its `quiet` line and `release` stand; the mark outlives `here`;
+# `answered <n>` brings its line back. Both subcommands refuse a wrong call, and a job note whose agents run by the claude command. Both texts hold the rule.
+# selftest-reads: the files devagent/dev-manager/dm.sh, devagent/agents/dev-manager.md, skills/vid-devagent/SKILL.md — the two texts and the script it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] && [ -d "$CHECKS/../skills" ] || { echo 'needs devagent/ and skills/'; exit 77; }
 DM=$(cd "$CHECKS/.." && pwd -P)/devagent/dev-manager/dm.sh; SK=$CHECKS/../skills/vid-devagent/SKILL.md
@@ -65,6 +68,36 @@ nw 2 60; wait "$K" || true; K=''
 nw 60 540; [ "$RC" = 0 ] && grep -q '^claim ' "$T/out" && [ "$SEC" -le 30 ] && [ "$RD" = 1 ] || fail "with work already there ($RC, $SEC s, $RD reads)"
 # no repo: refused at once
 cp "$W/dm-note.txt" "$T/n"; grep -v '^repo:' "$T/n" > "$W/dm-note.txt"; nw 2 60; [ "$RC" = 1 ] && [ "$SEC" -le 30 ] && grep -q 'no repo:' "$T/err" || fail "with no repo: in the note ($RC, $SEC s)"; cp "$T/n" "$W/dm-note.txt"
+# PH-6: a ticket that waits on the user. Two tickets of its own in a project with nothing else open: one needs the user, one is blocked on ViD
+for i in $(gh issue list -R owner/code --state open --limit 100 --json number --jq '.[].number'); do g issue close "$i" -R owner/code; done; rm -f "$W"/tickets/*
+tk; U=$n; UP=$p; UH=$H; tk; V=$n; g issue edit "$V" -R owner/code --add-label blocked; printf 'Question: which list first\nby: DM\n' > "$T/b"; g issue comment "$V" -R owner/code --body-file "$T/b"
+dm() { RC=0; sh "$DM" "$@" > "$T/out" 2> "$T/err" || RC=$?; }
+nw 1 60; [ "$RC" = 0 ] && grep -qx "work $U" "$T/out" && grep -qx "blocked $V" "$T/out" && [ "$SEC" -le 30 ] || fail "two tickets, one that needs the user ($RC, $SEC s)"
+Q='sign in to the package host for C:\code here, then say so'; dm asked "$U" "$Q"; [ "$RC" = 0 ] || fail "asked ($RC): $(cat "$T/err")"
+nw 1 5; [ "$RC" = 0 ] && [ "$(cat "$T/out")" = "asked $U $Q
+blocked $V" ] && [ "$SEC" -ge 5 ] || fail "with the one ticket that calls asked, the wait did not wait ($RC, $SEC s of 5)"
+( sleep 3; printf 'RM: Question: which list first\nthe short one\n' > "$T/b.v"; gh issue comment "$V" -R owner/code --body-file "$T/b.v" > /dev/null; gh issue edit "$V" -R owner/code --remove-label blocked > /dev/null ) & K=$!; nw 1 60; wait "$K" || true; K=''
+[ "$RC" = 0 ] && grep -qx "work $V" "$T/out" && grep -qxF "asked $U $Q" "$T/out" && [ "$SEC" -le 30 ] || fail "ViD's answer on the other ticket did not end the wait ($RC, $SEC s)"
+g issue edit "$V" -R owner/code --add-label blocked
+# the mark outlives a conversation opened again
+dm here "$T/n"; [ "$RC" = 0 ] || fail "here ($RC): $(cat "$T/err")"; nw 1 3; grep -qxF "asked $U $Q" "$T/out" && ! grep -qx "work $U" "$T/out" || fail 'the mark did not outlive here'
+# a question asked again on the same ticket stands in place of the first, on one line
+dm asked "$U" "$(printf 'the merge was refused\there:\nrun it yourself')"; [ "$RC" = 0 ] || fail "asked again ($RC)"; nw 1 3; [ "$(grep -c "^asked $U " "$T/out")" = 1 ] && grep -qx "asked $U the merge was refused here: run it yourself" "$T/out" || fail 'a second question on one ticket'
+# accepted meanwhile: its merge is set aside too; its quiet line returns at once; a message of ViD's waits with it, and hides no quiet line
+ask "$UP" "vid: decide $UH" 5; ask "$UP" "vid: decision $UH
+ticket: accepted" 4; nw 1 3; [ "$SEC" -ge 3 ] && grep -q "^asked $U " "$T/out" && ! grep -q '^merge ' "$T/out" || fail "a merge of an asked ticket was not set aside ($SEC s)"
+echo 'vid: quiet' > "$T/b"; g issue comment "$U" -R owner/code --body-file "$T/b"; nw 1 60; [ "$RC" = 0 ] && grep -qx "quiet $U" "$T/out" && [ "$SEC" -le 30 ] || fail "an asked ticket's quiet line did not return at once ($RC, $SEC s)"
+printf 'vid: tell 1 — do\nsay the version\nby: RM\n' > "$T/b"; g issue comment "$U" -R owner/code --body-file "$T/b"; nw 1 60; grep -qx "quiet $U" "$T/out" && [ "$SEC" -le 30 ] || fail "a message of ViD's hid an asked ticket's quiet line ($SEC s)"
+printf 'DM: awake — the user\nby: DM\n' > "$T/b"; g issue comment "$U" -R owner/code --body-file "$T/b"; nw 1 3; grep -q "^asked $U " "$T/out" && [ "$SEC" -ge 3 ] || fail "after its quiet line was answered, the asked ticket called again ($SEC s)"
+printf 'DM: taken "vid: tell 1 — do"\nby: DM\n' > "$T/b"; g issue comment "$U" -R owner/code --body-file "$T/b"; printf 'DM: done "vid: tell 1 — do"\nsaid\nby: DM\n' > "$T/b"; g issue comment "$U" -R owner/code --body-file "$T/b"
+dm answered "$U"; [ "$RC" = 0 ] || fail "answered ($RC): $(cat "$T/err")"; nw 1 60; grep -qx "merge $U" "$T/out" && ! grep -q '^asked ' "$T/out" && [ "$SEC" -le 30 ] || fail "after answered, the merge is not back ($SEC s)"
+# wrong calls, and the claude command's way, which has no user to ask: refused, nothing kept
+for a in "answered|$U" 'asked|x|why' "asked|$U" "asked|$U| " 'answered|x'; do ( IFS='|'; set -f; set -- $a; sh "$DM" "$@" > "$T/out" 2> "$T/err" ) && fail "dm.sh $a was not refused"; [ ! -s "$W/dm-asked" ] || fail "dm.sh $a kept something"; done
+sed 's/^agents: .*/agents: command/' "$T/n" > "$W/dm-note.txt"; dm asked "$U" "$Q"; [ "$RC" = 1 ] && grep -q 'agents: conversation' "$T/err" && [ ! -s "$W/dm-asked" ] || fail "asked with agents: command ($RC): $(cat "$T/err")"; cp "$T/n" "$W/dm-note.txt"
+# PH-7: the rule, in both texts
+DMD=$CHECKS/../devagent/agents/dev-manager.md; J=$(awk '/^## Questions/ { on = 1; next } /^## / { on = 0 } on' "$DMD" | tr '\n' ' ')
+for w in '**What your rules tell you to do needs no yes.**' 'Never ask your user for permission for one.' 'A product question goes to ViD as a `Question:`, not to your user.' 'dm.sh asked' 'dm.sh answered'; do printf '%s' "$J" | grep -qF -- "$w" || fail "dev-manager.md's Questions lack: $w"; done
+for w in 'What its rules tell it to do needs no yes' 'dm.sh" asked <n>' 'dm.sh" answered <n>' '**`asked <n> <question>`:**'; do grep -qF -- "$w" "$SK" || fail "vid-devagent lacks: $w"; done
 # its own times, and the skill's wait
 grep -qF '${DM_NEXT:-540}' "$DM" && grep -qF 'dm.sh next --wait' "$DM" || fail "dm.sh's wait is not 540 s, or its head does not say next --wait"
 grep -F 'devagent/dev-manager/dm.sh" next --wait' "$SK" | grep -qF '`vid-silent` line not said yet' && grep -qF 'devagent/dev-manager/dm.sh" next --wait' "$SK" && ! grep -qi 'wait 5 minutes' "$SK" || fail "vid-devagent's conversation does not wait by next --wait alone"

@@ -1,7 +1,7 @@
 # Purpose: selftest fixture — the toy for recording the dev side's decisions (0.26.10.29.5, DP-1 R2): ViD's repository in ticket
 # mode, entered at $T/v, for `decisions.sh record`. Sourced by the dp-r2-* cases once $T is made (Env: CHECKS, T). The stub courts
 # and the real hooks (fixtures/stub-courts.sh, and commit-msg), core.hooksPath set; beside them decisions.sh, labels.sh, lib.sh,
-# event.sh, github.sh and results.sh. INVENTORY.md: ROW-001, ROW-002, the rule RULE-001; ARCHITECTURE.md's module table app/login,
+# event.sh, github.sh, net.sh and results.sh. INVENTORY.md: ROW-001, ROW-002, the rule RULE-001; ARCHITECTURE.md's module table app/login,
 # app/notes; DECISIONS.md holding D-001; RUN-STATE in ticket mode, its plan step S01 (modules: `app.login`, app/notes/, app/gone) and
 # S02; the writer's log publishing ticket 3 (S01); ticket 3's file (rows: ROW-001 RULE-001 SEAM-001 HOS-001 ROW-009, the last no
 # longer in INVENTORY.md). The fake gh (fixtures/tickets.sh), its code repository $T/code.git, the spec repository made and exported
@@ -11,7 +11,7 @@
 . "$CHECKS/selftest/fixtures/tickets.sh"
 mkdir -p "$T/v"; cd "$T/v"
 . "$CHECKS/selftest/fixtures/stub-courts.sh"
-cp "$CHECKS/decisions.sh" "$CHECKS/lib.sh" "$CHECKS/event.sh" "$CHECKS/github.sh" "$CHECKS/results.sh" "$CHECKS/page.sh" checks/
+cp "$CHECKS/decisions.sh" "$CHECKS/lib.sh" "$CHECKS/event.sh" "$CHECKS/github.sh" "$CHECKS/net.sh" "$CHECKS/results.sh" "$CHECKS/page.sh" checks/
 cp "$CHECKS/hooks/commit-msg" checks/hooks/
 printf '# Inventory\n\n```vid-inventory\ngrammar: 0.9.3\nROW-001 | behavior | login | anon | LOGIN/form | x | REQ-001 | owed: prerequisite — later\nROW-002 | behavior | notes | anon | n/a | x | REQ-002 | owed: prerequisite — later\nrule | RULE-001 | sessions expire | grep x | 1 | owed: census-armed — later | origin: REQ-001\n```\n' > INVENTORY.md
 printf '# Architecture\n\n| Module | Responsibility | Owned tables/data | Public surface | Dependents |\n|---|---|---|---|---|\n| app/login | signing in | sessions | `app.login` | none |\n| app/notes | notes | notes | `app.notes` | none |\n' > ARCHITECTURE.md

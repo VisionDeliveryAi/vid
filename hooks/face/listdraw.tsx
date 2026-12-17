@@ -1,5 +1,6 @@
 import type { List, ListCard, ListMarks, ListMessage, ListStep, ListTodo } from './types'
 import { MSG_PAGE, STATES, ago, boxAlt, cardState, choicesOf, day, dayTime, holdLine, holdRow, keyPart, lineKey, links, many, messageParts, messageTimes, openKey, since, span } from './list'
+import { drawPace } from './pacedraw'
 
 // FB-5 A1: the owner's list, drawn. The sections stand on par, all open, numbered; what is closed until pressed is My to do's lines
 // but one, a line's numbers and links, what a wait holds, everything ViD holds and the counts, and a step's test ids. Words take
@@ -13,8 +14,9 @@ const INK = { accepted: '#4f9c6c', building: '#3b82b0', stuck: '#b5761f', none: 
 const FONT = 'font-family="-apple-system,system-ui,sans-serif"'
 
 type Draw = any
-// register.tsx's own: the surface's elements, the two calls the list makes, the width, the time of the read (ms)
-export type Kit = { Box: Draw; Text: Draw; Button: Draw; Link: Draw; pic: (source: string, alt: string) => unknown; cols: number; px: number; now: number }
+// register.tsx's own: the surface's elements, the two calls the list makes, the width, the time of the read (ms); PACE-TAB: kept, the days the
+// finish date is taken over, as the panel's store holds them for the project, 0 for off
+export type Kit = { kept?: number; Box: Draw; Text: Draw; Button: Draw; Link: Draw; pic: (source: string, alt: string) => unknown; cols: number; px: number; now: number }
 export type Presses = {
   open: (key: string) => Promise<void>
   pick: (t: ListTodo, ask: number, words: string) => Promise<void>
@@ -23,6 +25,9 @@ export type Presses = {
   show: (key: string) => Promise<void>
   page: (n: number) => Promise<void>
   go: (n: number) => Promise<void>
+  // PACE-TAB: the list or the progress on show; the finish date's days kept, null for off
+  view: (what: string) => Promise<void>
+  take: (days: number | null) => Promise<void>
 }
 
 // A step's box: filled by its pieces done, its letter where it holds others up.
@@ -119,9 +124,11 @@ const wordsIn = (kit: Pick<Kit, 'Text' | 'Button'>) => {
 // The Messages section (the DevAgent communication design §3.8), one drawing for the owner's list and ViD's console: what is open, the
 // finished of the past day crossed out (one only sent, as GitHub manual's are, is not), and all of them behind one press, a page at a time; open, how many are. However many there are, a
 // bounded number is drawn (`most` of each kind): the app draws nothing past its own bound
-export function drawMessages(kit: Pick<Kit, 'Box' | 'Text' | 'Button' | 'Link' | 'now'>, sent: ListMessages, m: { all: boolean; page: number; most: number }, on: { all: () => Promise<void>; page: (n: number) => Promise<void> }): { open: number; body: unknown[] } {
+export function drawMessages(kit: Pick<Kit, 'Box' | 'Text' | 'Button' | 'Link' | 'now'>, sent: ListMessages, m: { all: boolean; page: number; most: number }, on: { all: () => Promise<void>; page: (n: number) => Promise<void> }, names = false): { open: number; body: unknown[] } {
   const { Box, Text, Link, now } = kit
   const { small, press } = wordsIn(kit)
+  // LIVE-PANELS §8: in ViD's console (`names`) the lines that come and go have a name too, on a box of their own, for a Text holds none
+  const line = (key: string, words: string) => (names ? <Box key={key} flexDirection="column">{small(words)}</Box> : small(words))
   const { open: going, past } = messageParts(sent.all, now)
   const message = (key: string, x: ListMessage, under: string, struck: boolean) => (
     <Box key={`${key}-${x.k}`} flexDirection="column">
@@ -135,18 +142,18 @@ export function drawMessages(kit: Pick<Kit, 'Box' | 'Text' | 'Button' | 'Link' |
   const total = sent.all.length, pages = Math.max(1, Math.ceil(total / MSG_PAGE)), page = Math.min(pages - 1, Math.max(0, m.page))
   const body = [
     ...going.slice(0, m.most).map(x => message('msg', x, `${span(x.sent, now)} · ${x.state}`, false)),
-    going.length > m.most ? small(`${many(going.length - m.most, 'more open one')}, under All messages.`) : null,
+    going.length > m.most ? line('messages-more-open', `${many(going.length - m.most, 'more open one')}, under All messages.`) : null,
     ...past.slice(0, m.most).map(x => message('msg', x, `${x.state} ${span(x.over, now)} ago`, x.state !== 'sent')),
-    past.length > m.most ? small(`${past.length - m.most} more of the past day, under All messages.`) : null,
-    going.length || past.length ? null : small('None open, and none finished in the past day.'),
+    past.length > m.most ? line('messages-more-past', `${past.length - m.most} more of the past day, under All messages.`) : null,
+    going.length || past.length ? null : line('messages-none', 'None open, and none finished in the past day.'),
     press('messages', `${m.all ? '▾' : '▸'} All messages (${total})`, on.all),
     m.all ? (
       <Box key="messages-all" flexDirection="column" gap={1} paddingX={2} paddingY={1} backgroundColor={FILL}>
         {sent.all.slice(page * MSG_PAGE, (page + 1) * MSG_PAGE).map(x => message('all', x, messageTimes(x), false))}
         {pages > 1 ? (
-          <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
+          <Box {...(names ? { key: 'messages-pages' } : {})} flexDirection="row" flexWrap="wrap" columnGap={2}>
             {page > 0 ? press('messages-newer', 'Newer', () => on.page(page - 1)) : null}
-            {small(`${page * MSG_PAGE + 1} to ${Math.min(total, (page + 1) * MSG_PAGE)} of ${total}, newest first`)}
+            {line('messages-range', `${page * MSG_PAGE + 1} to ${Math.min(total, (page + 1) * MSG_PAGE)} of ${total}, newest first`)}
             {page < pages - 1 ? press('messages-older', 'Older', () => on.page(page + 1)) : null}
           </Box>
         ) : null}
@@ -158,7 +165,32 @@ export function drawMessages(kit: Pick<Kit, 'Box' | 'Text' | 'Button' | 'Link' |
 
 // Drawn whole; past the bound it gives up, in this order and saying so: the names under the pointer, the accepted steps' cards, every
 // card's rows and all but a few of ViD's messages, the steps. My to do, Waiting, Changed and The rest are whole at every size.
+// PACE-TAB: where the list holds the history of accepted tests, two presses stand above it, My list, the panel as it is without them, and
+// Progress
 export function drawList(kit: Kit, l: List, m: ListMarks, on: Presses): unknown {
+  if (!l.pace) return drawOwn(kit, l, m, on)
+  const { Box, Text, Button, pic, px, now } = kit
+  const other = onProgress(l, m)
+  const view = (key: string, words: string, what: string, shown: boolean) => (
+    <Button key={key} plain onPress={() => on.view(what)}>
+      <Text weight={shown ? 'semibold' : 'medium'} {...(shown ? {} : { color: 'suggestion' })}>
+        {words}
+      </Text>
+    </Button>
+  )
+  return (
+    <Box flexDirection="column" gap={3}>
+      <Box key="views" flexDirection="row" flexWrap="wrap" columnGap={2}>
+        {view('view-list', 'My list', '', !other)}
+        {view('view-progress', 'Progress', 'progress', other)}
+      </Box>
+      {other ? drawPace({ Box, Text, Button, pic, px, now }, l.pace, { mode: 'manual', kept: kit.kept, names: Object.fromEntries(l.plan.releases.map(r => [r.n, r.name])) }, on) : drawOwn(kit, l, m, on)}
+    </Box>
+  )
+}
+export const onProgress = (l: List | null, m: ListMarks): boolean => !!l?.pace && m.view === 'progress'
+
+function drawOwn(kit: Kit, l: List, m: ListMarks, on: Presses): unknown {
   let body: unknown = null
   for (let lean = 0; lean < 5; lean++) {
     body = drawAt(lean, kit, l, m, on)

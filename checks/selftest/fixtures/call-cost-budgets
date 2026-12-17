@@ -3,10 +3,28 @@
 # <slope>`: the count at size 1 at most <at size 1>; the count at size 2 less the count at size 1 at most <slope>, and 0 says
 # constant (the two sizes' counts equal). The units, §3.2: G GitHub calls, W writes, X ViD script starts, N process starts,
 # D derivations of the spec model, H whole GitHub reads. The operations: gm- GitHub manual (a /vid next call's parts and sum, the
-# refresh's check, the call naming an amendment, the call naming two team-change moves); ga: GitHub auto's round.
+# refresh's check, the call naming an amendment, the call naming two team-change moves, a step of ViD's own work); ga: GitHub auto's round.
 # Part 1's budgets are the base's counts (811e3d99), each count and growth rounded up to the next ten, N given 5 in 100 more (cc_budgets):
 # the court passes on the base, and each later part lowers its lines to its own counts; part 10 locked them at the merged
 # parts' counts, rounded the same way. A budget is raised only by a commit that changes this file and says why.
+# 0.26.12.12.0 (PH-1): N of the three connect-start lines, 330 to 340, and of gm-twomove:connect-end, 530 to 540: the base's counts stood at
+# those budgets exactly, and a call with a time limit keeps its output in a file until it ends, one cat a call that answers something.
+# 0.26.12.12.0 (PACE-TAB part B): N of gm-amend:connect-end, 530 to 540, and of gm-twomove:connect-end, 540 to 550: a write of the panel's list
+# starts 5 programs more to see that the history of accepted tests stands, and 10 when a record it reads changed, whatever the project's size.
+# 0.26.12.12.0 (R12-SPEED part A): N of the three :lines, of gm-amend:show and gm-twomove:show and of the three sums lowered to the counts of
+# one pass over the tickets, 1184 and 1192 at the two sizes for gm-call:lines, 1765 and 2376 before.
+# 0.26.12.12.0 (R12-SPEED part D): the GitHub auto project of cc_ga is now as a real one is. Its merges' decisions are on record, so a step no
+# longer asks each time for descriptions the fake GitHub does not have: ga:step G, 31 and 41 at the two sizes, and X, 31 and 36, are 14 and 29
+# at both. And its mode is recorded, so ViD's console is made at each save and at the wait's start, which no count saw before: that alone
+# raised ga:step D (the plan by team worked out at the first console, once), ga:wait-tick N, ga:next X and N (four saves in it), and
+# ga:console holds it alone: 5 scripts and 387 starts each time. The release before made it too, with 371. Of this release are the post of the
+# console after a save (LIVE-PANELS), one G and one W when it changed, and those 16 starts: 5 the Progress tab's, 4 queue.sh
+# keys', 7 the console's own.
+# ga:step N, with the console in it, is 2529 and 2754: 3630 and 4655 before part B, which reads readiness once for all the steps.
+# gm-own is new: own work's step with nothing owed, 23 scripts at both sizes; asking decide.sh about every open ticket made it 29 and 35.
+# Three counts over the design's targets stay as they are: the wait's third script start and its write renew the lock once as a wait
+# ends, not once a tick; the quiet call's three writes are the lock taken, one save and the lock freed; and round.sh next asks GitHub 12
+# times right after it published and 9 in an ordinary round, where 8 was meant: main's head, looked at again before anything is posted.
 ga:close-owed G 0 0
 ga:close-owed W 0 0
 ga:close-owed X 10 0
@@ -19,22 +37,22 @@ ga:close-why X 10 0
 ga:close-why N 540 160
 ga:close-why D 0 0
 ga:close-why H 0 0
-ga:step G 40 10
+ga:step G 20 0
 ga:step W 10 0
-ga:step X 40 10
-ga:step N 3300 1290
-ga:step D 0 0
+ga:step X 30 0
+ga:step N 2660 360
+ga:step D 10 0
 ga:step H 10 0
 ga:wait-tick G 10 0
 ga:wait-tick W 10 0
 ga:wait-tick X 10 0
-ga:wait-tick N 120 10
+ga:wait-tick N 490 30
 ga:wait-tick D 0 0
 ga:wait-tick H 0 0
 ga:next G 30 0
 ga:next W 20 0
-ga:next X 100 20
-ga:next N 4170 980
+ga:next X 120 20
+ga:next N 6250 1080
 ga:next D 0 0
 ga:next H 10 0
 ga:next-again G 20 0
@@ -43,6 +61,12 @@ ga:next-again X 20 0
 ga:next-again N 1430 380
 ga:next-again D 0 0
 ga:next-again H 10 0
+ga:console G 0 0
+ga:console W 0 0
+ga:console X 10 0
+ga:console N 410 20
+ga:console D 0 0
+ga:console H 0 0
 gm-refresh G 0 0
 gm-refresh W 0 0
 gm-refresh X 10 0
@@ -58,7 +82,7 @@ gm-call:mode H 0 0
 gm-call:connect-start G 10 0
 gm-call:connect-start W 10 0
 gm-call:connect-start X 20 0
-gm-call:connect-start N 330 20
+gm-call:connect-start N 340 20
 gm-call:connect-start D 0 0
 gm-call:connect-start H 0 0
 gm-call:own-work G 0 0
@@ -76,7 +100,7 @@ gm-call:read H 10 0
 gm-call:lines G 0 0
 gm-call:lines W 0 0
 gm-call:lines X 40 0
-gm-call:lines N 1850 650
+gm-call:lines N 1250 70
 gm-call:lines D 0 0
 gm-call:lines H 0 0
 gm-call:show G 0 0
@@ -106,7 +130,7 @@ gm-call:connect-end H 0 0
 gm-call G 20 0
 gm-call W 10 0
 gm-call X 80 0
-gm-call N 3160 760
+gm-call N 2590 140
 gm-call D 0 0
 gm-call H 10 0
 gm-amend:mode G 0 0
@@ -118,7 +142,7 @@ gm-amend:mode H 0 0
 gm-amend:connect-start G 10 0
 gm-amend:connect-start W 10 0
 gm-amend:connect-start X 20 0
-gm-amend:connect-start N 330 20
+gm-amend:connect-start N 340 20
 gm-amend:connect-start D 0 0
 gm-amend:connect-start H 0 0
 gm-amend:own-work G 0 0
@@ -136,13 +160,13 @@ gm-amend:read H 10 0
 gm-amend:lines G 0 0
 gm-amend:lines W 0 0
 gm-amend:lines X 40 0
-gm-amend:lines N 1850 650
+gm-amend:lines N 1480 80
 gm-amend:lines D 0 0
 gm-amend:lines H 0 0
 gm-amend:show G 40 0
 gm-amend:show W 10 0
 gm-amend:show X 90 0
-gm-amend:show N 5570 940
+gm-amend:show N 5110 280
 gm-amend:show D 10 0
 gm-amend:show H 0 0
 gm-amend:sort-open G 0 0
@@ -160,13 +184,13 @@ gm-amend:sort-line H 0 0
 gm-amend:connect-end G 10 0
 gm-amend:connect-end W 10 0
 gm-amend:connect-end X 20 0
-gm-amend:connect-end N 530 50
+gm-amend:connect-end N 540 50
 gm-amend:connect-end D 10 0
 gm-amend:connect-end H 0 0
 gm-amend G 60 0
 gm-amend W 20 0
 gm-amend X 170 0
-gm-amend N 8640 1730
+gm-amend N 7830 420
 gm-amend D 10 0
 gm-amend H 10 0
 gm-twomove:mode G 0 0
@@ -178,7 +202,7 @@ gm-twomove:mode H 0 0
 gm-twomove:connect-start G 10 0
 gm-twomove:connect-start W 10 0
 gm-twomove:connect-start X 20 0
-gm-twomove:connect-start N 330 20
+gm-twomove:connect-start N 340 20
 gm-twomove:connect-start D 0 0
 gm-twomove:connect-start H 0 0
 gm-twomove:own-work G 0 0
@@ -196,13 +220,13 @@ gm-twomove:read H 10 0
 gm-twomove:lines G 0 0
 gm-twomove:lines W 0 0
 gm-twomove:lines X 40 0
-gm-twomove:lines N 1850 650
+gm-twomove:lines N 1370 70
 gm-twomove:lines D 0 0
 gm-twomove:lines H 0 0
 gm-twomove:show G 70 10
 gm-twomove:show W 20 10
 gm-twomove:show X 190 10
-gm-twomove:show N 13350 2880
+gm-twomove:show N 11340 540
 gm-twomove:show D 20 0
 gm-twomove:show H 0 0
 gm-twomove:sort-open G 0 0
@@ -220,12 +244,18 @@ gm-twomove:sort-line H 0 0
 gm-twomove:connect-end G 10 0
 gm-twomove:connect-end W 10 0
 gm-twomove:connect-end X 20 0
-gm-twomove:connect-end N 530 50
+gm-twomove:connect-end N 550 50
 gm-twomove:connect-end D 10 0
 gm-twomove:connect-end H 0 0
 gm-twomove G 90 10
 gm-twomove W 30 10
 gm-twomove X 260 10
-gm-twomove N 16420 3670
+gm-twomove N 13960 670
 gm-twomove D 30 0
 gm-twomove H 10 0
+gm-own G 10 0
+gm-own W 10 0
+gm-own X 30 0
+gm-own N 1420 160
+gm-own D 0 0
+gm-own H 0 0

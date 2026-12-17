@@ -11,8 +11,8 @@ prec() { printf '%s\t%s\t%s\n' "$1" "$2" "$(stamp)" >> "$PR"; ev "production-com
 lastc() { sed -n 's/^stage-closed \([0-9]*\) | stand-in: RM at [0-9a-f]* candidate \([0-9]*\).*/\1 \2/p' "$HAND" 2>/dev/null | tail -n 1; }
 # rhcounts <folder>: its rehearsal was asked after production's commit was last recorded
 rhcounts() { [ -f "$1/rh/ask" ] || return 1; a=$(sed -n "s/^asked$TAB//p" "$1/rh/ask"); p=$(pat); [ -z "$p" ] || [ "$a" \> "$p" ]; }
-# rhdue: an okay rehearsal is owed at the newest closed candidate, not stage 0's, that has no rehearsal that counts, and lacks no tooling fix (toolheld; pdue asks it too, whatever the rehearsal)
-rhdue() { set -- $(lastc); [ $# = 2 ] && [ "$1" != 0 ] || return 1; N=$1; c=$2; F=$SD/$N/$c; [ "$c" = "$(snc "$N")" ] || return 1; ! rhcounts "$F" || return 1; [ ! -f "$F/d2/ask" ] && ! toolheld "$N" "$F"; }
+# rhdue: an okay rehearsal is owed at the newest closed candidate, not stage 0's, that has no rehearsal that counts, and lacks no tooling fix (toolheld; pdue asks it too, whatever the rehearsal); nor while a sign-off of gate 1, or for pdue of gate 1 or 3, is unsigned (P8-4)
+rhdue() { set -- $(lastc); [ $# = 2 ] && [ "$1" != 0 ] || return 1; N=$1; c=$2; F=$SD/$N/$c; [ "$c" = "$(snc "$N")" ] || return 1; ! rhcounts "$F" || return 1; [ ! -f "$F/d2/ask" ] && ! toolheld "$N" "$F" && ! unsigned 'gate 1' > /dev/null; }
 # prodnew <commit>: it descends from production's commit, or is it, or no production exists yet
 prodnew() { p=$(pnow); [ -z "$p" ] || [ "$p" = none ] || [ "$1" = "$p" ] || anc "$p" "$1"; }
 # pinhand: an earlier production okay still in hand (waiting on a report, or passed with its CP not green, or failed and not reconciled)
@@ -31,7 +31,7 @@ yesd() { awk -F'\t' -v k="$(yeskey)" -v a="$(sed -n "s/^asked$TAB//p" "$F/rh/ask
 pdue() { set -- $(lastc); [ $# = 2 ] && [ "$1" != 0 ] || return 1; N=$1; c=$2; F=$SD/$N/$c; [ "$c" = "$(snc "$N")" ] || return 1; [ ! -f "$F/d2/ask" ] || return 1
   X=$(cat "$F/commit"); prodnew "$X" || return 1; [ -f "$F/d1/passed" ] && [ -f "$F/cs/passed" ] && rhcounts "$F" || return 1
   if [ -f "$F/rh/nobackup" ]; then p=$(pnow); [ -z "$p" ] || [ "$p" = none ] || return 1; else [ -f "$F/rh/passed" ] && [ -f "$F/cr/passed" ] || return 1; fi
-  yesd || return 1; ! toolheld "$N" "$F" && ! pinhand; }
+  yesd || return 1; ! toolheld "$N" "$F" && ! unsigned 'gate 1' 'gate 3' > /dev/null && ! pinhand; }
 # yesask (R3): the owner's yes item, its words from the rehearsal's change.txt, at <c>/yes
 yesask() { R0=$F/rh/read; [ -f "$R0" ] || return 0; X=$(cat "$F/commit")
   w=$(awk -F'\t' -v c="$(printf %.12s "$X")" '$1 == "migrates" { m = $2 } $1 == "drops" { d = d "; drops " $2 " — confirm" } $1 == "rewrites" { r = r "; rewrites " $2 " — confirm" } $1 == "services" { s = s (s == "" ? "" : ", ") $2 }

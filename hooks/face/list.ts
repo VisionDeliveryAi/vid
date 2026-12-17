@@ -3,6 +3,7 @@
 
 import type { List, ListAsk, ListCard, ListHold, ListMarks, ListMessage, ListMessages, ListStep, ListTodo, Said } from './types'
 import type { Parsed } from './model'
+import { paceOf } from './pace'
 
 export const LIST_FORMAT = 1
 
@@ -64,6 +65,7 @@ export function parseList(text: string): Parsed<List> {
       format: o.format,
       written: str(o.written),
       messages: messages(o.messages),
+      pace: paceOf(o.pace),
       title: str(o.title),
       state: str(o.state),
       sortedAt: str(o.sortedAt),
@@ -200,6 +202,13 @@ export function messageParts(all: ListMessage[], now: number): { open: ListMessa
 export function span(t: string, now: number): string {
   const s = Math.max(0, Math.floor((now - ms(t)) / 1000))
   return s < 5400 ? `${Math.floor(s / 60)} min` : s < 172800 ? `${Math.round(s / 3600)} hours` : `${Math.round(s / 86400)} days`
+}
+// how many of the open ones, and of the past day's, are drawn at most before All messages
+export const MSG_MOST = 20
+// what of those the time alone changes, as drawn: which are still of the past day, and each one's age
+export const messageAges = (all: ListMessage[], now: number): string[] => {
+  const p = messageParts(all, now)
+  return [String(p.past.length), ...p.open.slice(0, MSG_MOST).map(x => span(x.sent, now)), ...p.past.slice(0, MSG_MOST).map(x => `${x.k} ${span(x.over, now)}`)]
 }
 export const messageTimes = (x: ListMessage): string =>
   [x.state, `sent ${dayTime(x.sent)}`, x.taken ? `taken ${dayTime(x.taken)}` : '', x.asked ? `asked ${dayTime(x.asked)}` : '', x.done ? `done ${dayTime(x.done)}` : ''].filter(Boolean).join(' · ')

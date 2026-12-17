@@ -8,7 +8,9 @@
 # branch gone, the old lock dated ahead, the next save at the new place alone. Then, apart: the folder lost after the old lock is dated
 # ahead, an empty one goes on from the new place; the new repository deleted there, and after the setting: made and copied again;
 # another name refused while a move is under way, in a folder that has not seen its line yet too; a push refused before the old lock is dated
-# ahead, the start says so and goes on at the old place, and between that and the proof the start ends. The old place not as the move left
+# ahead, the start says so and goes on at the old place, and between that and the proof the start ends. ViD's console posted at the old
+# place (LIVE-PANELS §4) is gone at each end, the new place holding one; its removal refused, the move is not ended and the next start
+# goes on. The old place not as the move left
 # it (its lock unread or removed, its head no ancestor of the new place's) is state-move-states'. Env: CHECKS.
 set -eu
 unset VID_CALLER CLAUDE_CODE_SESSION_ID 2>/dev/null || true
@@ -18,6 +20,7 @@ fail() { echo "state-move-stops: ${W:-} ${K:-}: $*" >&2; cat "$T/out" >&2 2>/dev
 OLD=owner/code-spec; NEW=owner/shop-state
 rr_project "$T/p"; printf 'lane note\n' > .vid/tw/handed; C start; [ "$RC" = 0 ] && C end; [ "$RC" = 0 ] || fail 'the toy could not save'   # the refresh of checks/ committed, so no start of the case changes the project
  printf 'a second note\n' > .vid/tell/ben.md; rr_saved || fail 'the toy could not save again'
+CB=vid-state/console; [ -n "$(rr_head $OLD $CB)" ] || fail 'the saves before the move posted no console'
 H0=$(rr_head $OLD); rr_files $OLD "$T/before"; cd "$T"; cp -Rp p p0; cp -Rp gh gh0; rr_stopper
 reset() { cd "$T"; rm -rf p gh e; cp -Rp p0 p; cp -Rp gh0 gh; cd p; rr_stop "$@"; }
 has_() { _h=$(rr_head "$1"); [ -n "$_h" ] && git --git-dir="$(rr_at "$1")" merge-base --is-ancestor "$H0" "$_h" 2>/dev/null; }
@@ -25,7 +28,7 @@ whole() { rr_files "$1" "$T/after"; D=$(rr_same "$T/before" "$T/after"); [ -z "$
 early() { if has_ $OLD; then whole $OLD 'at the stop'; else has_ $NEW || fail 'at the stop no place holds the whole line of records'; whole $NEW 'at the stop'
     git --git-dir="$(rr_at $NEW)" show "$(rr_head $NEW):tw/settings" | grep -qx "state-repo: $NEW" || fail 'the old branch was removed before the new place named itself'; fi; }
 done_() { [ "$RC" = 0 ] && { [ -n "${2:-}" ] || grep -qx 'connect: ready' "$T/out"; } || fail "$1: the start exited $RC"; ! grep -q '^ask \|records-place' "$T/out" || fail "$1: the owner is asked again"
-  [ -z "$(rr_head $OLD)" ] || fail "$1: the old records branch is still there"; has_ $NEW || fail "$1: the new place has not the whole line of records"; whole $NEW "$1"
+  [ -z "$(rr_head $OLD)" ] || fail "$1: the old records branch is still there"; [ -z "$(rr_head $OLD $CB)" ] && [ -n "$(rr_head $NEW $CB)" ] || fail "$1: the console is still at the old place, or not at the new"; has_ $NEW || fail "$1: the new place has not the whole line of records"; whole $NEW "$1"
   [ "$(rr_lock $OLD)" = "the-records-moved-to-$NEW" ] || fail "$1: the old lock does not say where they went"; [ "$(cat .vid/state-at)" = "$(rr_head $NEW)" ] || fail "$1: the folder is not at the new place's head"
   printf 'later\n' > .vid/tell/later.md; if [ -n "${2:-}" ]; then G lock-take rr-next; G state-save; G lock-free; else C end; fi; [ "$RC" = 0 ] && git --git-dir="$(rr_at $NEW)" cat-file -e "$(rr_head $NEW):tell/later.md" 2>/dev/null && [ -z "$(rr_head $OLD)" ] || fail "$1: the next save did not go to the new place alone"
   git --git-dir="$(rr_at $NEW)" show "$(rr_head $NEW):tw/log" | grep -q "^state-cleared from=$OLD " || fail "$1: the move is not recorded as ended"; }
@@ -59,4 +62,9 @@ C start; [ "$RC" = 0 ] && grep -q '^connect records-move: ' "$T/out" && ! grep -
 allow $NEW; C start; done_ 'the copy allowed again'
 at "after$A"; deny $NEW; C start; [ "$RC" = 1 ] && grep -q '^connect records-move: ' "$T/out" || fail "with the new place's save refused the start exited $RC, not 1"; has_ $OLD || fail 'the old records were removed unproved'; whole $OLD 'the save refused'
 allow $NEW; C start; done_ 'the save allowed again'
+# the old console's removal refused: the records whole at the new place, the move not ended; the start goes on and says so, each time, until it can
+at "after$A"; _d=$(rr_at $OLD)/hooks/update; cp "$_d" "$T/hook"; printf '#!/bin/sh\n[ "$1" != refs/heads/%s ] || { echo "not this branch" >&2; exit 1; }\n' $CB > "$_d"
+for k in 1 2; do C start; [ "$RC" = 0 ] && grep -q '^connect records-move: ' "$T/out" && grep -q "ViD's old console at $OLD could not be removed" "$T/out" || fail "the old console's removal refused: start $k exited $RC"
+  has_ $NEW && whole $NEW 'the console refused' && [ -n "$(rr_head $OLD $CB)" ] && ! grep -q '^state-cleared ' .vid/tw/log || fail 'the old console'"'"'s removal refused, and the move is ended or the new place not whole'; C end; done
+allow $OLD; C start; done_ 'the removal allowed again'
 echo 'state-move-stops: ok'

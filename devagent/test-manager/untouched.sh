@@ -10,7 +10,7 @@ set -eu
 die() { echo "untouched.sh: $*" >&2; exit 2; }
 [ $# -eq 2 ] || die 'usage: untouched.sh <clone> <head>'
 C=$1; H=$(git -C "$C" rev-parse -q --verify "$2^{commit}" 2> /dev/null) || die "no commit $2 in $C"
-L=$(mktemp); trap 'rm -f "$L"' EXIT
+L=$(mktemp); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -f "$L"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "untouched.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 # newest first, so each path keeps the newest such commit that touched it
 git -C "$C" -c core.quotePath=false log --topo-order --no-renames --name-only --format=%x01%H --grep='^Role: T[AM]$' "$H" |
   awk 'substr($0, 1, 1) == "\001" { c = substr($0, 2); next } NF && !s[$0]++ { print c "\t" $0 }' > "$L"
@@ -22,3 +22,4 @@ while IFS=$TAB read -r c f; do
 done < "$L"
 n=$(($(wc -l < "$L"))); echo "untouched: $((n - bad)) of $n files as the test author and test manager left them"
 [ "$bad" -eq 0 ]
+exit

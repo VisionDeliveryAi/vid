@@ -42,7 +42,7 @@ TD=$(date -u +%Y-%m-%d); [ -n "$DATE" ] || DATE=$TD
 HERE=$(cd "$(dirname "$0")" && pwd); COURT="$HERE/prd.sh"
 [ -f "$COURT" ] || { echo "ViD prd-apply: $COURT missing — the court gates every write." >&2; exit 1; }
 # the copy sits beside PRD.md, so that the court finds the files the PRD points at (its Seed: file)
-W="$(cd "$(dirname "$PRD")" && pwd)/.prd-apply.$$"; trap 'rm -f "$W" "$W.n" "$W.c" "$W.s"' EXIT
+W="$(cd "$(dirname "$PRD")" && pwd)/.prd-apply.$$"; trap '_x=$? _c=${BASH_COMMAND-exit}; rm -f "$W" "$W.n" "$W.c" "$W.s"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "prd-apply.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 cp "$PRD" "$W"
 PA_OP=''; PA_A=''; PA_B=''; PA_C=''; PA_D=$DATE; PA_E=''; export PA_OP PA_A PA_B PA_C PA_D PA_E
 # The engine: one operation (PA_OP, its texts in PA_A to PA_D, read from the environment so no backslash is taken as an

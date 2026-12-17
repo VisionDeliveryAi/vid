@@ -96,7 +96,7 @@ hook_times() {
 }
 kill_tree() { for _c in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$_c"; done; kill "$1" 2>/dev/null; }
 on_kill() { set +e; RESULT=killed; for _p in $JOBS; do kill_tree "$_p"; done; exit 143; }
-trap 'rc=$?; hook_times "$rc"; exit $rc' EXIT
+trap '_x=$? _c=${BASH_COMMAND-exit}; rc=$_x; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "pre-commit: could not run: its own script failed (the error above)" >&2; rc=2 ;; esac; hook_times "$rc"; exit $rc' EXIT
 trap on_kill INT TERM
 # FB-4 C2. refuse <name>: one more reason, named once; the hook goes on to its next check
 refuse() { case ",$BY," in *",$1,"*) ;; *) BY="${BY:+$BY,}$1" ;; esac; }

@@ -17,7 +17,7 @@ one() { tr '\n' ' ' < "$1" | tr -s ' '; }
 # the door's text, in vid-fix's ticket-mode branch
 awk '/^\*\*Ticket mode \(v0\.26\.10\.25\.5, R1\)/ { on = 1 } on && /^\*\*Stage events/ { exit } on' "$F" | tr '\n' ' ' | tr -s ' ' > "$T/door"
 [ -s "$T/door" ] || fail 'vid-fix has no ticket-mode branch'
-for p in 'sh checks/queue.sh ask draft <n>' 'vid-answer' '--replaces <n>' 'GM M3' 'devagent-start.sh" mode' 'no plan block' 'landed <n> at <commit>'; do
+for p in 'sh checks/queue.sh ask draft <n>' 'vid-answer' '--replaces <n>' 'GM M3' 'devagent-start.sh" mode' 'no plan block' 'landed <n> at <commit>' 'a `provides` or `pin` flag among them means'; do
   grep -qF -- "$p" "$T/door" || fail "the door in vid-fix's ticket-mode branch lacks: $p"; done
 # each verb that drafts names the door, and holds no copy of it
 for k in vid-add vid-stage vid-incorporate; do G=$S/$k/SKILL.md; [ -f "$G" ] || fail "there is no $k skill"

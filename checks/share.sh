@@ -35,11 +35,14 @@
 #          Exit 0 when the bundle is written and its scan is clean; 1 when the scan found something left (the bundle
 #          stays, for the user to look at, and the summary says so); 2 on a usage error.
 #
+#          Its last line says the scan's result and the number of files left out of the parts it carries, by reason.
+#
 # scan     reads every file of <folder> back, whatever its name (gzipped, split and orphan parts included), and every
 #          path, for every kind redaction covers; the personal values it needs are in <folder>.known, beside it, written
 #          by build (never inside the bundle). Prints one line a finding, `<file>\t<kind>\t<count>`, never the value.
 #          Exit 0 when nothing is left, 1 when anything is, a gzip does not unzip, <folder> is not a bundle or has no
-#          .known beside it (the personal kinds cannot be checked), 2 on a usage error.
+#          .known beside it (the personal kinds cannot be checked), 2 on a usage error. Clean, it says the same number of
+#          files left out, from the bundle's MANIFEST.json (nothing of it for a bundle that has no such number).
 #
 # pack     scans <folder> first and refuses on anything left; then writes <folder>.tar.gz beside it, one archive file
 #          holding the folder under its own name, and prints its path. Exit 0 on success, 1 on a refusal.
@@ -57,6 +60,8 @@
 #   redacted       <kind> <count>                      one line a kind found, the kinds as MANIFEST.json names them
 #   left-out       <path or part> <why>                one line each: a clone, an object store, an earlier export, a
 #                                                      binary, a link, a part left out at the user's request
+#   left-out-files <count> <by reason>                 PH-4: how many files stayed behind of the parts the share carries,
+#                                                      `9 not text, 3 by their names`; a folder left out whole is no file
 #   missing        <session id> <why>                  a transcript named but not readable (conversations/MISSING.md)
 #   split          <path> <parts>                      a file over the size limit, cut into <path>.part-000 …
 #   scan           clean | found <count>
@@ -72,6 +77,10 @@
 # name (.env, .env.*, *.env, .envrc, *.pem, *.key, *.p12, *.pfx, id_rsa, id_dsa, id_ecdsa, id_ed25519, .netrc, .pgpass,
 # credentials, credentials.*) is never copied. A project name redaction changes becomes `project`, and a run name it changes is
 # refused. pack's archive holds no user or group name.
+#
+# PH-4: a file named <stem>@<commit>.<ext> (.spec or .test before the ending allowed), which reads as a mail address, is copied as
+# <stem>-at-<commit>.<ext> when a repository the share reads holds the commit and the ending is a source one no mail domain ends in;
+# see atnames for what still keeps it out. A text file whose line ends the awk reads without their carriage return is text.
 set -eu
 TAB=$(printf '\t')
 usage() {
@@ -143,6 +152,7 @@ walk() {
     BEGIN { while ((getline l < F) > 0) P[++n] = l }
     { for (i = 1; i <= n; i++) if ($0 == P[i] || index($0, P[i] "/") == 1) next; print }' > "$W/found"
   while IFS= read -r x; do
+    [ ! -f "$_r/$x" ] || echo "$_p/$x" >> "$W/lo.f"   # PH-4: one file, not a folder: counted among the files left out
     if [ -s "$W/pruned.dev" ] && grep -qxF -- "$x" "$W/pruned.dev"; then
       case "${x##*/}" in shares) lo "$_p/$x" 'the share'"'"'s own output' ;; *) lo "$_p/$x" "the deployer's data store or a dump of it: the product's data, never shared" ;; esac; continue; fi
     case "$_c:$_gm:$x" in log:yes:*-store|log:yes:cache|log:yes:*/cache|log:yes:.cache|log:yes:*/.cache|log:yes:*-cache) lo "$_p/$x" "the dev side's package store or a cache, not a record"; continue ;; esac   # FB-8 E6
@@ -272,7 +282,7 @@ gzr() {
 #   secret-assignment  a secret name — one that is or ends in token, secret, password, passwd, passphrase, credential(s), auth,
 #                    cookie, _key or -key (each in any case), apikey, <word>Key, or _pass, -pass, <word>Pass, _pwd, -pwd, <word>Pwd
 #                    — then = or :, then 1+ value characters, or a quoted value of any length to its closing quote (one escaped
-#                    deeper is its own), spaces included, never past a place a long line may be cut (below); and <name>value</name>. Left: a marker, a whole variable reference
+#                    deeper is its own), spaces included, its rest past an escape or a cut by tail_ (below); and <name>value</name>. Left: a marker, a whole variable reference
 #                    ($NAME, ${…, $(…), a whole <placeholder>, all *, none, null, true, false, unset. After a quoted name an
 #                    unquoted value (a JSON number) is written as a marker in the name's quote
 #   secret-flag      - or -- and a secret name at a boundary, spaces, then the value (quoted to its close, else the run; an
@@ -314,9 +324,9 @@ gzr() {
 # (on a JSON line, only a quote that closes a JSON string). A quoted value, and a header's value on a line that is not JSON, never
 # reads past a \n or \r escape, and on a JSON line no value crosses the end of its JSON string, so the value read is the same on the
 # whole line and in its pieces; a value marked once is read again as the marker alone and never matched, and a bundle the build
-# made passes its own scan. Two named limits, both as before DS-2: on a plain text line over 8192 characters, a quoted value holding a
-# quote and a comma may be cut there; and <name>value</name> holding a \n escape may be cut inside. Such a value may then stay partly
-# visible; the scan finds it only where it reads the line in other pieces than the build did.
+# made passes its own scan. What those rules leave of a quoted secret past an escape or a cut, and a <name>value</name> cut inside, is
+# then hidden by tail_ (P8-11), on the whole line, up to the value's closing quote or tag within 8192 characters; a value with no close
+# in that reach stays hidden only to the escape or the cut, and one over real lines only on its first, the redactor reading line by line.
 REDLIB='function rp(c, n,   s) { s = ""; while (n-- > 0) s = s c; return s }
 # bnd: the one boundary, the rule stated in the header, tested on the whole text t before a match (a colour code has no fixed length)
 function bnd(t,   c, n, H) { n = length(t); if (n == 0) return 1; c = substr(t, n, 1); if (c !~ /[A-Za-z0-9_]/) return 1; H = "^[0-9A-Fa-f]+$"
@@ -374,7 +384,8 @@ function asg(s, k, nre, vc, mn, qk,   out, pre, m, nl, r, sl, sp, post, v, p, q1
       vx = (vc == VW && q1 ~ /["\047][ \t]*$/) ? V6 : vc
       if (substr(s, 1, 2) == "${" && (p2 = index(s, "}"))) { v = substr(s, 1, p2); if (match(substr(s, p2 + 1), "^" vx "+")) v = v substr(s, p2 + 1, RLENGTH) }
       else if (match(s, "^" vx "+")) v = substr(s, 1, RLENGTH) }
-    if (length(v) < (p ? 1 : mn) || skipv(v) || (!p && v ~ /^=/)) { out = out pre m; continue }   # a comparison (==) is no assignment
+    # a comparison (==) is no assignment; a marker and the single quote that closes around it (a quoted header’s) is a marker, its quote kept (P8-11)
+    if (length(v) < (p ? 1 : mn) || skipv(v) || (!p && (v ~ /^=/ || v ~ /^\[REDACTED:[a-z-]*\]\047+$/))) { out = out pre m; continue }
     # adversarial 2: name: Type = value (a typed declaration) takes the value after the =; a YAML block scalar (| or >) inside a
     # JSON string takes its next line
     if (!p && vc == VW && match(substr(s, length(v) + 1), /^[ \t]*=[ \t]*\\*["\047`]/) && substr(s, length(v) + 1) !~ /^[ \t]*==/) {
@@ -724,7 +735,10 @@ function ctx(s, x, k, pre, nx,   out, p, L, b, t) { L = length(x); out = ""
     if (t ~ pre && substr(s, p + L, 1) !~ nx) out = out b mark(k); else out = out b x
     s = substr(s, p + L) }
   return out s }
-function line(s,   i, ls, jl) { jl = ISJ || (s ~ JLR); JLN = jl
+# line: the rules (lin1), then the rest of each quoted secret (tail_); a line tail_ changed is read by the rules again, since what now
+# stands beside a marker may be read another way, so the bundle the build makes passes its own scan
+function line(s,   t, i) { for (i = 0; i < 5; i++) { s = lin1(s); t = tail_(s); if (t == s) return s; s = t } return s }
+function lin1(s,   i, ls, jl) { jl = ISJ || (s ~ JLR); JLN = jl
   for (i = 1; i <= nl; i++) if (index(s, LIT[i])) s = lit(s, LIT[i], "literal")
   if (index(s, "gh")) s = tok(s, "github-token", GH, 1)
   if (index(s, "github_pat_")) s = tok(s, "github-token", GHP, 1)
@@ -748,6 +762,73 @@ function line(s,   i, ls, jl) { jl = ISJ || (s ~ JLR); JLN = jl
   s = chk(s, 2, jl)
   if (jl && index(s, "[REDACTED:")) s = jfx(s)
   return s }
+# tail_ (P8-11): the rest of a quoted secret, read on the whole line after every rule above, so it only ever takes text out and nothing
+# hidden becomes visible. A rule stops at a \n or \r escape (cq) and a long line is cut (cut8); here the line is read in windows, and at
+# each opener the value runs to its close (tcl), at most 8192 characters on and never past the end of a JSON string: after a marker
+# standing at the start of a quoted value (tlq), the rest goes into that marker; a secret or personal <name>…</name> not hidden yet is
+# hidden whole (tle); and so is a quoted value after a secret name, by the names and forms of the rules above, that no rule could
+# take because it starts with an escape or a long line was cut inside it (tlv). With no close in reach nothing more is taken. Read
+# again until nothing changes, as a text taken out may bring a close in reach, so the scan, which runs it too, finds nothing new
+function tail_(s,   o, i) { for (i = 0; i < 9 && (o = tl1(s)) != s; i++) s = o; return s }
+# tl1: one reading, linear: the text passes through TW, a small window filled (tfl) from TB, 64 KB of the line TS; only a value whose
+# end the small window does not show (TX, while TP says there is more) is read again with 8300 characters. o and out are what is done, lc its end
+function tfl(n) { while (length(TW) < n) { if (TBP > TBL) { if (TAT > TSL) { TP = 0; return } TB = substr(TS, TAT, 65536); TAT += 65536; TBL = length(TB); TBP = 1 }
+    TW = TW substr(TB, TBP, 2048); TBP += 2048 } }
+function tl1(s,   out, o, lc, n, p, t, m, e, x, q, k, i) { if (s !~ TLC) return s
+  out = ""; o = ""; lc = ""; TW = ""; TB = ""; TBL = 0; TBP = 1; TAT = 1; TS = s; TSL = length(s); TP = 1; tfl(2048)
+  while (1) { n = match(TW, TLC); p = RLENGTH; k = length(TW)
+    if (TP && (!n || k - n - p < 600)) { e = n ? n - 1 : k - 512
+      if (e > 0) { o = o substr(TW, 1, e); TW = substr(TW, e + 1); k -= e }
+      tfl(k + 2048) }
+    else if (!n) return out o TW
+    else { m = substr(TW, n, p); o = o substr(TW, 1, n - 1); TW = substr(TW, n + p)
+      t = length(o) < 300 ? lc o : o; if (length(t) > 300) t = substr(t, length(t) - 299)
+      o = o m; x = substr(m, 1, 1); k = ""; q = ""; if (x == "[") { k = substr(m, 11, p - 11); q = tlq(t, k) }
+      for (i = 0; i < 2; i++) { TX = 0; e = (x == "[") ? (q == "" ? 0 : tcl(TW, q)) : ((x == "<") ? tle(TW, substr(m, 2, p - 2)) : tlv(TW, t m)); if (!TX) break; tfl(8300); TP = 0 }
+      if (i) TP = (TBP <= TBL || TAT <= TSL)
+      if (e > 1) { TW = substr(TW, e); if (x != "[") o = o mark(TK); else if (SCAN) mark(k) } }
+    if (length(o) > 2048) { out = out o; lc = substr(o, length(o) - 299); o = "" } } }
+# tcl: where the value opened by qd closes in r, 0 when not in reach: closeq’s rule (tce), on a JSON line not past its JSON string
+function tcl(r, qd,   t, e, c) { t = substr(r, 1, 8192 + length(qd)); e = (JLN && qd != "\"") ? tce(t, "\"") : 0; if (e) t = substr(t, 1, e - 1)
+  c = tce(t, qd); if (TP && !e && (!c || TCF)) TX = 1; return c }
+# tce: closeq read once over t, split on the quote, so many quotes left open on a long line stay cheap; with a bare " it is endq.
+# TCF says the close found is only closeq’s fallback, an escaped single quote
+function tce(t, qd,   n, q, P, m, i, c, p, f) { n = length(qd) - 1; q = substr(qd, n + 1); m = split(t, P, q); p = 0; f = 0; TCF = 0
+  for (i = 1; i < m; i++) { p += length(P[i]) + 1; match(P[i], /\\*$/); c = RLENGTH
+    if (q == "\047") { if (c == n) return p - n; if (c > n) f = p - n } else if (c % (2 * (n + 1)) == n) return p - n }
+  TCF = 1; return f }
+# tlq: the quote that opens the value a marker of kind k starts, t the text before the marker: right before it, or before what a rule
+# keeps there: a scheme word (Bearer), a header’s name, a user name or a pass: prefix; "" for none
+function tlq(t, k,   a) { if (!index(TLK, " " k " ")) return ""
+  if (match(t, /\\*["\047]$/)) return substr(t, RSTART)
+  if (match(t, /\\*["\047][A-Za-z][A-Za-z0-9_-]*[ \t]+$/)) { a = tolower(substr(t, RSTART)); if (k != "auth-header" && a !~ /["\047](bearer|basic|digest|token)[ \t]/) return "" }
+  else if (k == "secret-flag" && match(t, /\\*["\047][^"\047 \t]+([ \t][^"\047 \t-][^"\047 \t]*)*[:,%]$/)) a = substr(t, RSTART)   # no flag between: that quote closed an earlier argument
+  else if (match(t, TLH) || match(t, /\\*["\047]pass:$/)) { a = substr(t, RSTART); if (JLN && a ~ /^"/) return "" }   # a JSON string that starts so: its next lines are its own
+  else return ""
+  match(a, /^\\*["\047]/); return substr(a, 1, RLENGTH) }
+# tle: the end of the value of <nm>…</nm>, for a secret or a personal name (TK the kind); 0 to leave it: another element inside, a JSON
+# string’s end inside, no person’s name in a name field, nothing but spaces
+function tle(r, nm,   t, e, v, g, n) { if (!(nm in TLE)) TLE[nm] = (nm ~ SANW || nm ~ SANUW || nm ~ ("^" PSN "$")) ? 1 : (nm ~ ("^" PFN "$") ? 2 : (nm ~ ("^" NFN "$") ? 3 : 0))
+  if (!(g = TLE[nm])) return 0; TK = (g == 1) ? "secret-assignment" : "personal-field"
+  t = substr(r, 1, 8200); if (!match(t, /<\\*\//)) { TX = TP; return 0 }
+  e = RSTART; n = e + RLENGTH; if (TP && n + length(nm) > length(r)) { TX = 1; return 0 }
+  v = substr(t, 1, e - 1); if (tolower(substr(r, n, length(nm) + 1)) != tolower(nm ">")) return 0
+  if (v ~ TLS || (skipv(v) && v !~ /^<!/) || (JLN && endq(v)) || (g == 3 && !pname(v))) return 0
+  return e }
+# tlv: the end of a quoted value after a secret name, x the text to its opening quote, in the forms of asg, kv, flg, cal, nvp and ahd; 0 to
+# leave it, as those rules do: a JSON string’s own closing quote, a quote that opened before the name, a JSON key, skipv
+function tlv(r, x,   qd, h, a, e, v) { if (match(r, /^\[REDACTED:[a-z-]+\]/) && index(TLK, " " substr(r, 11, RLENGTH - 11) " ")) return 0
+  match(x, /\\*["\047]$/); qd = substr(x, RSTART); h = substr(x, 1, RSTART - 1); TK = "secret-assignment"
+  if (JLN && qd == "\"" && h !~ /"[ \t]*(\][ \t]*:?=|[:,])[ \t]*$/) return 0
+  if (match(h, TLA) || (match(h, TLP) && bnd(substr(h, 1, RSTART - 1)))) { a = substr(h, RSTART); v = substr(h, 1, RSTART - 1); if (a !~ /["\047\\]/ && length(v) >= length(qd) && substr(v, length(v) - length(qd) + 1) == qd) return 0; a = "" }
+  else if (h ~ TLF || h ~ TLT || x ~ TL2 || x ~ TLN) a = ""
+  else if (x ~ TL1) a = ","
+  else if (match(x, TLR) && bnd(substr(x, 1, RSTART - 1)) && r !~ /^[A-Za-z][A-Za-z0-9_-]*[ \t]+\[REDACTED:/) { a = ""; TK = "auth-header" }
+  else return 0
+  if ((e = tcl(r, qd)) < 2 || TX) return 0
+  if (TP && e + 16 > length(r)) { TX = 1; return 0 }
+  v = substr(r, 1, e - 1); if (v ~ TLS || skipv(v) || (a == "," && substr(r, e, 16) ~ /^\\*["\047][ \t]*:/)) return 0
+  return e }
 # cut8: where to cut a long line s, after 4096 characters: after a \n or \r escape, else after the end of a JSON string at depth 0
 # (a quote with no backslash before it) and its comma (no value of a rule crosses either); 0 when there is no such place
 # DS-2: on a JSON line (jl, p0 whether s starts inside a JSON string) the quote and comma is a cut only where that quote closes a
@@ -896,6 +977,15 @@ BEGIN { MODE = ENVIRON["SHARE_MODE"]; SCAN = (MODE == "scan")
   CRR = "[0-9]+([ -][0-9]+)*"; CRP = "[2-6][0-9][0-9][0-9][ -]?[0-9][0-9][0-9][0-9][0-9]?[0-9]?[ -]?[0-9][0-9][0-9][0-9]"   # 4, 4 to 6, 4 digits (4-4-4-4, 4-6-5, plain)
   IBR = "[A-Z][A-Z][0-9][0-9][A-Z0-9]*( [A-Z0-9]+)*"
   TKR = rp("[A-Za-z0-9_-]", 20) "[A-Za-z0-9_-]*"; TKX = "^(toolu_|srvtoolu_|msg_|req_|cse_|file_|session_)"; JLR = "^[ \t]*([{][ \t]*(\"|[}]|$)|\\[[ \t]*([[{\"]|\\]|$))"; TKB = rp("[A-Za-z0-9+/]", 200) "[A-Za-z0-9+/]*=*"
+  # tail_ (P8-11): the kinds whose marker may stand at the start of a quoted value, a secret’s each (a private key has its own end); a value
+  # of spaces and escapes alone; the forms, each to its end at the quote; TLC, the openers looked for, TLW the endings of every secret name
+  TLK = " secret-assignment secret-flag token-header auth-header aws-secret-key bearer jwt literal known-secret token-like github-token anthropic-key openai-key stripe-key aws-key slack-token google-key npm-token "
+  TLS = "^(\\\\+[nrt]|[ \t])*$"; x = Q "[ \t]*(:=|=>|[|][|]=|[?]=|[:=])[ \t]*$"; TLA = "(" SAN "|" SANU ")" x; TLP = PSN x; TLF = "(" SAN "|" IDB ")[ \t]+$"
+  TLD = ":[ \t]*\\[REDACTED:secret-assignment\\][ \t]*=[ \t]*"; TLT = "(" SAN "|" SANU "|" PSN ")" TLD "$"   # a typed declaration, its type hidden by asg
+  TL1 = CAL1 "$"; TL2 = CAL2 "$"; TLN = NVR "$"; TLR = AHR "$"
+  TLH = "\\\\*[\"\047](([Pp][Rr][Oo][Xx][Yy]-)?[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]|([Ss][Ee][Tt]-)?[Cc][Oo][Oo][Kk][Ii][Ee])[ \t]*:[ \t]*([A-Za-z][A-Za-z0-9_-]*[ \t]+)?$"
+  TLW = ci("token") "|" ci("secret") "[Ss]?|" ci("passw") "([Oo][Rr])?[Dd]|" ci("passphrase") "|[Pp][Aa][Ss][Ss]|[Pp][Ww][Dd]|" ci("credential") "[Ss]?|" ci("auth") "|" ci("cookie") "|[Kk][Ee][Yy]|[Pp][Aa][Tt]|[Pp][Ww]|[Ss][Ii][Gg]|" ci("signature") "|" ci("authorization") "|" ci("identified") "[ \t]+[Bb][Yy]"
+  TLC = "\\[REDACTED:[a-z-]+\\]|<[A-Za-z_][A-Za-z0-9_-]*>|((" TLW ")(_[A-Z0-9]+)*(" Q "[ \t]*(:=|=>|[|][|]=|[?]=|[:=])[ \t]*|[ \t]+|\\\\*[\"\047][ \t]*(\\][ \t]*:?=|,)[ \t]*|[ \t]*[(][ \t]*)|[Vv][Aa][Ll][Uu][Ee]" Q "[ \t]*[:=][ \t]*|" TLD ")\\\\*[\"\047]"
   for (i = 1; i < 256; i++) ORD[sprintf("%c", i)] = i
   HPRE = "(@|[Hh][Oo][Ss][Tt]([Nn][Aa][Mm][Ee])?" Q "[ \t]*[:=\t][ \t]*" Q ")$"
   UPRE = "[/\\\\]+([Uu]sers|home)[/\\\\]+$"; EPRE = "-([Uu]sers|home)-$"
@@ -978,24 +1068,67 @@ snapshot() {
 sizes() { [ -s "$1" ] || return 0; LC_ALL=C xa wc -l -c < "$1" | awk -v L="$1" '{ sub(/^[ \t]*/, ""); l = $1; sub(/^[0-9]+[ \t]+/, ""); n = $1; sub(/^[0-9]+[ \t]/, "")
     if ($0 != "total" && (getline f < L) > 0) print f "\t" n "\t" l }'; }
 
+# secname <file name>: the name of a file that exists to hold secrets (SHARE-SCRUB §4.5.1)
+secname() { case "$1" in .env|.env.*|.env-*|*.env|.envrc|*.pem|*.key|*.p12|*.pfx|id_rsa|id_dsa|id_ecdsa|id_ed25519|.netrc|.pgpass|credentials|credentials.*) return 0 ;; esac; return 1; }
+# atnames (PH-4): the paths today's rule leaves out only because their file name, <stem>@<commit>.<ext>, reads as a mail address.
+# $W/at gets `<row>\t<new path>\t<ok|taken>\t<stem>` for each that may go, as <stem>-at-<commit>.<ext>. All of it must hold:
+#   the redaction found one thing in the path, a mail address, and nothing else; the name ends in exactly @<commit>.<ext>,
+#   @<commit>.spec.<ext> or @<commit>.test.<ext>, the endings source ones that end no mail domain; <commit>, 7 to 40 lowercase hex
+#   digits, begins the id of a commit a repository the share reads holds; the new path goes through the redaction unchanged; and the
+#   stem holds none of the known values, which the redaction reads as bare words alone, not beside a _ or inside a word: no user's,
+#   author's, person's, organisation's or host's name, address's own part or word of a person's name, read with every other sign
+#   taken out, anywhere in it (one under 4 characters, as a word), nor every word of one, in any order. Words are cut at a capital, a
+#   digit and any other sign. In doubt a file stays out.
+#   A second file of one new name is `taken`, and left out
+atnames() {
+  : > "$W/at"; paste "$W/relred" "$W/list" | LC_ALL=C awk -F'\t' '$1 != $2 { r = $1; if (gsub(/\[REDACTED:/, "&", r) != 1 || !index($1, "[REDACTED:email]")) next
+      b = $2; sub(/.*\//, "", b); if (!match(b, /@[0-9a-f]+([.](spec|test))?[.](ts|tsx|js|jsx|mjs|cjs|kt|go|rb|php|json|xml|css|sql)$/) || RSTART == 1) next
+      h = substr(b, RSTART + 1); sub(/[.].*/, "", h); if (length(h) < 7 || length(h) > 40) next
+      t = substr(b, 1, RSTART - 1); print NR "\t" h "\t" substr($2, 1, length($2) - length(b)) t "-at-" substr(b, RSTART + 1) "\t" t }' > "$W/at.0"
+  [ -s "$W/at.0" ] || return 0
+  cut -f2 "$W/at.0" | LC_ALL=C sort -u | sed 's/$/^{commit}/' > "$W/at.h"
+  while IFS= read -r d; do GIT_NO_LAZY_FETCH=1 git -C "$d" cat-file --batch-check < "$W/at.h" 2>/dev/null || true; done < "$W/repos" | awk '$2 == "commit" { print $1 }' > "$W/at.c"
+  awk -F'\t' 'FILENAME == ARGV[1] { c[$1] = 1; next } { for (x in c) if (index(x, $2) == 1) { print; next } }' "$W/at.c" "$W/at.0" > "$W/at.1"
+  cut -f3 "$W/at.1" | SHARE_MODE=plain SHARE_KNOWN=$W/known LC_ALL=C awk "$RED" > "$W/at.r"
+  paste "$W/at.r" "$W/at.1" | LC_ALL=C awk -F'\t' '
+    # wd: the words of s, each between two spaces, in lower case
+    function wd(s,   o, c, i, k, p) { o = " "; p = ""; for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); k = (c ~ /[0-9]/) ? "d" : (c ~ /[A-Z]/) ? "u" : (c ~ /[a-z\200-\377]/) ? "l" : ""
+        if (k != p && !(p == "u" && k == "l") && substr(o, length(o)) != " ") o = o " "; if (k != "") o = o tolower(c); p = k } return (o ~ / $/) ? o : o " " }
+    function sq(s) { s = tolower(s); gsub(/[^a-z0-9\200-\377]+/, "", s); return s }
+    function all(a, b,   n, w, i) { n = split(a, w, " "); for (i = 1; i <= n; i++) if (!index(b, " " w[i] " ")) return 0; return n > 0 }
+    FILENAME == ARGV[1] { v = $2; if ($1 !~ /^(name|author|email|person|org|host)$/) next; if ($1 == "email") sub(/@.*/, "", v); if (v == "") next
+      KW[++nk] = wd(v); KW[++nk] = wd(tolower(v)); n = ($1 == "person" || $1 == "author") ? split(tolower(v), w, /[^a-z0-9\200-\377]+/) : 0; w[++n] = sq(v)
+      for (i = 1; i <= n; i++) if (length(w[i]) > 3) IN[w[i]] = 1; else if (w[i] != "") SH[w[i]] = 1; next }
+    FILENAME == ARGV[2] { S[$1] = 1; next }
+    $1 == $4 { t = sq($5); for (x in IN) if (index(t, x)) next; a = wd($5); b = " " tolower($5) " "; gsub(/[^a-z0-9\200-\377]+/, " ", b)
+      for (x in SH) if (x == t || index(a, " " x " ") || index(b, " " x " ")) next; for (i = 1; i <= nk; i++) if (all(KW[i], a) || all(KW[i], b)) next
+      k = (($4 in S) || (($4 ".gz") in S)) ? "taken" : "ok"; S[$4] = 1; print $2 "\t" $4 "\t" k "\t" $5 }' "$W/known" "$W/list" - > "$W/at"
+}
+# crtext <file> <bytes> <bytes read>: a file the first test did not take is text all the same when it holds no NUL and what the awk
+# read is exactly the file less its carriage returns (an awk that drops the one before each line end)
+crtext() { [ "$(LC_ALL=C tr -d '\r' < "$1" | wc -c | tr -d ' ')" = "$3" ] && [ "$(LC_ALL=C tr -d '\000' < "$1" | wc -c | tr -d ' ')" = "$2" ]; }
+
 # put: every listed file written to the bundle at $NB, gzipped by its rule; a file that is not text is left out
 put() { awkf
 : > "$W/gz"; : > "$W/written"; : > "$W/in"; : > "$W/rmap"; : > "$W/rmap.r"; : > "$W/cnt"; : > "$W/empty"; mkdir -p "$W/gzi" "$W/gzo"
   # a path that holds a value redaction covers (a literal, a user name) is left out, listed by its redacted path
   cut -f1 "$W/list" | SHARE_MODE=plain SHARE_KNOWN=$W/known LC_ALL=C awk "$RED" > "$W/relred"
-  # a source listed twice (a logs folder inside the records) is read once a row: the second row's copy is its own
-  awk -F'\t' 'NR == FNR { r[FNR] = $0; next } { print r[FNR] "\t" $0 "\t" (($4 in s) ? "dup" : ""); s[$4] = 1 }' "$W/relred" "$W/list.c" > "$W/list.r"
+  atnames
+  # a source listed twice (a logs folder inside the records) is read once a row: the second row's copy is its own. Last, the stem of
+  # a name atnames gave a new one, the row's path then the new one, or `taken`
+  awk -F'\t' -v OFS='\t' 'FILENAME == ARGV[1] { k[$1] = $3; p[$1] = $2; m[$1] = $4; next } FILENAME == ARGV[2] { r[FNR] = $0; next }
+    { d = ($4 in s) ? "dup" : "-"; s[$4] = 1; if (k[FNR] == "ok") r[FNR] = $1 = p[FNR]; if (k[FNR] == "taken") d = "taken"; print r[FNR], $0, d, m[FNR] }' "$W/at" "$W/relred" "$W/list.c" > "$W/list.r"
   # the inputs: each source's copy, a gzipped one unzipped first (one program each)
   k=0; : > "$W/rows"
   # what put leaves out is listed in the list's order, as each row is reached: `<row>\t<path>\t<why>`, sorted at the end
   plo() { printf '%s\t%s\t%s\n' "$k" "$1" "$2" >> "$W/lo.p"; }; : > "$W/lo.p"
-  while IFS="$TAB" read -r rr rel f cls c dup; do
+  while IFS="$TAB" read -r rr rel f cls c dup stem; do
     k=$((k + 1))
+    if [ "$dup" = taken ]; then plo "$rr" 'another file here has the name it would be given, so it is not copied'; continue; fi
     if [ "$rr" != "$rel" ]; then plo "$rr" 'its path holds a value redaction covers, so it is not copied'; continue; fi
     if [ ! -f "$c" ]; then plo "$rel" 'it could not be copied (it went, or could not be read, during the build)'; continue; fi
     # SHARE-SCRUB §4.5.1: a file that exists to hold secrets is never copied, wherever it sits
-    case "${rel##*/}" in .env|.env.*|.env-*|*.env|.envrc|*.pem|*.key|*.p12|*.pfx|id_rsa|id_dsa|id_ecdsa|id_ed25519|.netrc|.pgpass|credentials|credentials.*)
-      plo "$rel" 'a file that holds secrets by its name, never copied'; continue ;; esac
+    if secname "${rel##*/}" || { [ -n "$stem" ] && secname "$stem"; }; then plo "$rel" 'a file that holds secrets by its name, never copied'; continue; fi
     if [ "$dup" = dup ]; then cp "$c" "$W/gzi/$k.d"; c=$W/gzi/$k.d; fi
     isgz=no
     case "$rel" in *.gz) gzip -dc < "$c" > "$W/gzi/$k" 2>/dev/null || { plo "$rel" 'not a readable gzip, so it cannot be read for secrets'; continue; }; c=$W/gzi/$k; isgz=yes ;; esac
@@ -1003,15 +1136,18 @@ put() { awkf
   done < "$W/list.r"
   # the binary test: one wc gives each file's size and newlines, one awk its lines and their bytes (each line's length and its newline).
   # A file is text when the awk read exactly its bytes: as many lines as newlines and that many bytes, or one line more (no final
-  # newline) and one byte more; and no line holds a NUL where the awk keeps NULs. An awk that cuts a line at a NUL counts short
+  # newline) and one byte more; and no line holds a NUL where the awk keeps NULs. An awk that cuts a line at a NUL counts short.
+  # PH-4: as many lines but fewer bytes (`cr:<bytes read>`) is looked at again, alone, by crtext
   sizes "$W/in" > "$W/insz"
   [ ! -s "$W/in" ] || LC_ALL=C xa awk 'BEGIN { Z = "\0"; zk = (length(Z) == 1) } FNR == 1 { if (f != "") print f "\t" b "\t" z "\t" r; f = FILENAME; b = 0; z = 0 }
     { b += length($0) + 1; r = FNR; if (zk && index($0, Z)) z = 1 } END { if (f != "") print f "\t" b "\t" z "\t" r }' < "$W/in" > "$W/inby"
   awk -F'\t' 'FILENAME == ARGV[1] { sz[$1] = $2; nl[$1] = $3; next } FILENAME == ARGV[2] { by[$1] = $2; zz[$1] = $3; nr[$1] = $4; next }
     { c = $3; n = (c in sz) ? sz[c] : -1; b = (c in by) ? by[c] : 0; r = (c in nr) ? nr[c] : 0
       t = (n >= 0 && !zz[c] && ((r == nl[c] && b == n) || (r == nl[c] + 1 && b == n + 1)))
-      print $0 "\t" (t ? "text" : "binary") "\t" n }' "$W/insz" "$W/inby" "$W/rows" > "$W/rows.t"
+      m = (r == nl[c]) ? b : (r == nl[c] + 1) ? b - 1 : n
+      print $0 "\t" (t ? "text" : (n > 0 && !zz[c] && m < n) ? "cr:" m : "binary") "\t" n }' "$W/insz" "$W/inby" "$W/rows" > "$W/rows.t"
   while IFS="$TAB" read -r k rel c cls isgz kind n; do
+    case "$kind" in cr:*) ! crtext "$c" "$n" "${kind#cr:}" || kind=text ;; esac
     if [ "$kind" != text ]; then plo "$rel" "binary: not text, so it cannot be read for secrets ($n bytes)"; continue; fi
     out=$NB/$rel
     if [ "$isgz" = yes ] || gzr "$cls" "$rel" "$n"; then case "$out" in *.gz) ;; *) out=$out.gz ;; esac; w=$W/gzo/$k; else w=$out; fi
@@ -1058,9 +1194,8 @@ dotenvs() {
   done | awk '!s[$0]++ { print "secret-file\t" $0 }'
 }
 
-# people (SHARE-SCRUB §4.1): `person\t<name>` and `email\t<address>` for every author, committer and Co-authored-by of the home's
-# history and of each repository the walk left out; never a [bot], an address at .invalid, noreply@anthropic.com or noreply@github.com
-people() {
+# repos: each repository the share reads, its folder one a line
+repos() {
   # the home, each left-out folder, and each repository inside one (a clone in logs/clones/<name>), as deep as 4
   { printf '%s\n' "$H"; cat "$W/pruned.all" 2>/dev/null
     # DevAgent's side: the work folder's repositories (its clones), whether logs/ is written or left out, as deep as 8: the depth of a
@@ -1070,8 +1205,17 @@ people() {
       find "$d" -maxdepth 4 \( -name node_modules -prune \) -o -name .git -print 2>/dev/null | sed 's|/\.git$||'; done < "$W/pruned.all"
   } | awk '!s[$0]++' | while IFS= read -r d; do
     [ -e "$d/.git" ] || [ -f "$d/HEAD" ] || continue
+    printf '%s\n' "$d"
+  done
+}
+
+# people (SHARE-SCRUB §4.1): `person\t<name>` and `email\t<address>` for every author, committer and Co-authored-by of the home's
+# history and of each repository the walk left out; never a [bot], an address at .invalid, noreply@anthropic.com or noreply@github.com
+people() {
+  repos > "$W/repos"
+  while IFS= read -r d; do
     git -C "$d" log --all --format='%an%x09%ae%n%cn%x09%ce%n%(trailers:key=Co-authored-by,valueonly)' 2>/dev/null || true
-  done | awk -F'\t' 'NF < 2 { if (!match($0, /<[^>]*>/)) next; e = substr($0, RSTART + 1, RLENGTH - 2); n = substr($0, 1, RSTART - 1) }
+  done < "$W/repos" | awk -F'\t' 'NF < 2 { if (!match($0, /<[^>]*>/)) next; e = substr($0, RSTART + 1, RLENGTH - 2); n = substr($0, 1, RSTART - 1) }
     NF >= 2 { n = $1; e = $2 } { sub(/^[ \t]+/, "", n); sub(/[ \t]+$/, "", n); le = tolower(e) }
     n == "" || n ~ /\[bot\]$/ || le ~ /[.]invalid$/ || le == "noreply@anthropic.com" || le == "noreply@github.com" { next }
     !s[n]++ { print "person\t" n } e != "" && !t[e]++ { print "email\t" e }'
@@ -1134,6 +1278,15 @@ scanfolder() { awkf
     LC_ALL=C sort -t "$TAB" -k1,1n -k2,2n -s | cut -f3-
 }
 
+# locount (PH-4): the files left out of the parts the share carries, by reason, in $W/lo.n: `<reason>\t<n>` lines, `total` first
+locount() { awk -F'\t' -v F="$W/lo.f" 'BEGIN { while ((getline l < F) > 0) n["never shared"]++ }
+    $2 ~ /^(binary: not text|not a readable gzip)/ { n["not text"]++ } $2 ~ /^(its path holds|a file that holds secrets|another file here has)/ { n["by their names"]++ }
+    $2 ~ /^a link or a special file/ { n["links or special files"]++ } $2 ~ /^it could not be copied/ { n["not readable"]++ }
+    END { c = split("not text,by their names,links or special files,never shared,not readable", K, ","); for (i = 1; i <= c; i++) t += n[K[i]]; print "total\t" t + 0; for (i = 1; i <= c; i++) if (n[K[i]]) print K[i] "\t" n[K[i]] }' "$W/leftout" > "$W/lo.n"; }
+# lowords: $W/lo.n in words: `9 not text, 3 by their names`, nothing with no file; losay: the same in a sentence's end
+lowords() { awk -F'\t' '$1 != "total" { printf "%s%s %s", (c++ ? ", " : ""), $2, $1 }' "$W/lo.n"; }
+losay() { _t=$(sed -n 's/^total	//p' "$W/lo.n"); case "$_t" in '') ;; 0) printf '; no file left out' ;; 1) printf '; 1 file left out (%s), listed in MANIFEST.md' "$(lowords)" ;; *) printf '; %s files left out (%s), listed in MANIFEST.md' "$_t" "$(lowords)" ;; esac; }
+
 # cut_big: a file over the limit cut into <file>.part-000 …, each under it
 cut_big() {
   : > "$W/split"
@@ -1147,7 +1300,7 @@ cut_big() {
 # SHARE-SCRUB §5: what is caught for certain, by rule, and not at all, in the summary, the manifest, the review page and the skill
 LC1='every whole-token copy of the secret-named values of the environment and of the dotenv files read (6 characters or more), the URL passwords in them, your own names, user name, emails, ids and host, every Windows short folder name in a user folder'"'"'s place, the committers of two words or more in the repositories, and the words of your file; every private key; every email address; binary files and secrets files left out'
 LC2='secret-named flags, assignments, quoted values, headers and XML elements, URL credentials and Bearer tokens, a password given by the p flag beside a user flag, or to sshpass, the mysql and mariadb clients, redis-cli and docker, podman and helm registry login; the known token shapes and mixed-case tokens with digits; phone numbers, IP addresses, card numbers and IBANs; named personal fields (names, birth dates, addresses, postcodes, ids)'
-LC3='a secret with no secret-named context or known shape (login admin <v>) or after -p elsewhere; a value caught in one place and bare in another; other people'"'"'s names in free text, CSV or SQL rows, one-word names; addresses, birth dates and ids in free text; a Windows short folder name in Claude'"'"'s folder names; GitHub logins; a secret value written over several lines inside quotes is hidden only up to its first line break; read the review page, and look before you send'
+LC3='a secret with no secret-named context or known shape (login admin <v>) or after -p elsewhere; a value caught in one place and bare in another; other people'"'"'s names in free text, CSV or SQL rows, one-word names; addresses, birth dates and ids in free text; a Windows short folder name in Claude'"'"'s folder names; GitHub logins; a secret value in quotes written over several real lines is hidden only on its first; with its line breaks written as escapes (a backslash and an n), to its closing quote within 8,192 characters; read the review page, and look before you send'
 
 # js: a JSON string of $0's text
 JS='function js(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); gsub(/\t/, "\\t", s); gsub(/\r/, "\\r", s); return "\"" s "\"" }'
@@ -1162,6 +1315,7 @@ manifest() {
     printf ' "gzipped": ['; _rows "$W/gz" 3; printf '],\n'
     printf ' "split": ['; _rows "$W/split" 2; printf '],\n'
     printf ' "left_out": ['; _rows "$W/leftout" 2; printf '],\n'
+    printf ' "left_out_files": {'; awk -F'\t' '{ printf "%s\"%s\": %d", (NR > 1 ? ", " : ""), $1, $2 }' "$W/lo.n"; printf '},\n'
     printf ' "missing": ['; cut -f1,2 "$W/missing" > "$W/missing.2"; _rows "$W/missing.2" 2; printf '],\n'
     printf ' "redactions": ['; _rows "$W/redactions" 3; printf '],\n'
     awk -F'\t' '{ n[$2] += $3 } END { for (k in n) print k "\t" n[k] }' "$W/redactions" | LC_ALL=C sort > "$W/kinds"
@@ -1347,7 +1501,8 @@ manifest_md() {
     echo "- Files: $nf ($nb bytes)."
     awk -F'\t' '{ n++; r += $2; g += $3 } END { printf "- Gzipped: %d (%d KB raw, %d KB gzipped).\n", n, r / 1024, g / 1024 }' "$W/gz"
     echo "- Split: $(grep -c . "$W/split" || true), every file under $SPLIT bytes."
-    echo "- Left out: $(grep -c . "$W/leftout" || true). Missing: $(grep -c . "$W/missing" || true)."; echo
+    echo "- Left out: $(grep -c . "$W/leftout" || true). Missing: $(grep -c . "$W/missing" || true)."
+    echo "- Files left out of the parts here: $(sed -n 's/^total	//p' "$W/lo.n")$([ "$(grep -c . "$W/lo.n")" -lt 2 ] || printf ' (%s)' "$(lowords)")."; echo
     echo '## Redactions'; echo; echo 'Each match was replaced by `[REDACTED:<kind>]`. Counts by kind:'; echo
     if [ -s "$W/kinds" ]; then awk -F'\t' '{ printf "- %s: %s\n", $1, $2 }' "$W/kinds"; else echo '- none'; fi; echo
     if [ -s "$W/scan" ]; then echo "The scan after redaction found something left, so nothing may be sent:"; awk -F'\t' '{ printf "- %s: %s (%s)\n", $1, $2, $3 }' "$W/scan"
@@ -1427,6 +1582,7 @@ summary() {
     n=$(find "$B" -type f ! -path "$B/records/*" ! -path "$B/logs/*" ! -path "$B/conversations/*" | grep -c . || true); printf 'part\tdocs\t%s\n' "$n"
     awk -F'\t' '{ printf "redacted\t%s\t%s\n", $1, $2 }' "$W/kinds"
     awk -F'\t' '{ printf "left-out\t%s\t%s\n", $1, $2 }' "$W/leftout"
+    printf 'left-out-files\t%s\t%s\n' "$(sed -n 's/^total	//p' "$W/lo.n")" "$(lowords)"
     awk -F'\t' '{ printf "missing\t%s\t%s\n", $1, $2 }' "$W/missing"
     awk -F'\t' '{ printf "split\t%s\t%s\n", $1, $2 }' "$W/split"
     if [ -s "$W/scan" ]; then printf 'scan\tfound\t%s\n' "$(awk -F'\t' '{ n += $3 } END { print n + 0 }' "$W/scan")"; else printf 'scan\tclean\n'; fi
@@ -1482,9 +1638,9 @@ build() {
   case "$RUN" in *[!A-Za-z0-9._-]*|.*|'') die "refused — the run name '$RUN' may hold only letters, digits, '.', '_' and '-'." ;; esac
   B=$OUTROOT/$RUN
   mkdir -p "$OUTROOT"
-  W=$(mktemp -d); NB=$OUTROOT/.share-$$.building; trap 'rm -rf "$W" "$NB"' EXIT   # SHARE-SCRUB: no run name on disk before namecheck
+  W=$(mktemp -d); NB=$OUTROOT/.share-$$.building; trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$W" "$NB"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "share.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT   # SHARE-SCRUB: no run name on disk before namecheck
   rm -rf "$NB"; mkdir -p "$NB" "$W/gen"
-  : > "$W/list"; : > "$W/leftout"; : > "$W/missing"; : > "$W/sources"; : > "$W/split"; : > "$W/gz"; : > "$W/redactions"; : > "$W/named.u"; : > "$W/took"; : > "$W/tokens"; : > "$W/pruned.all"
+  : > "$W/list"; : > "$W/leftout"; : > "$W/missing"; : > "$W/sources"; : > "$W/lo.f"; : > "$W/split"; : > "$W/gz"; : > "$W/redactions"; : > "$W/named.u"; : > "$W/took"; : > "$W/tokens"; : > "$W/pruned.all"
   # records/: the home's .vid/ and the root's extras; on DevAgent's side none, its own records are its work folder, logs/
   if [ "$SIDE" = devagent ]; then lo records/ "DevAgent's side: ViD's records are ViD's; DevAgent's own are its work folder, in logs/"
   else
@@ -1512,6 +1668,7 @@ build() {
   [ "$NOCONV" = yes ] || { missing_md; index_md; }
   findings_md; run_md
   put
+  locount
   cut_big
   # the scan: the bundle read back, then the manifest, which holds the first scan's result, read back too
   scanfolder "$NB" "$W/known" > "$W/scan"
@@ -1533,7 +1690,7 @@ build() {
     awk -F'\t' '{ printf "ViD share: left in %s: %s (%s)\n", $1, $2, $3 }' "$W/scan" >&2
     echo "ViD share: $B — the scan found something left; nothing may be sent. See $OUTROOT/$RUN.summary" >&2; exit 1
   fi
-  echo "ViD share: $B — see $OUTROOT/$RUN.summary"
+  echo "ViD share: $B — scan clean$(losay)"
 }
 
 # scan <folder>: every kind, every file, nothing left
@@ -1542,17 +1699,19 @@ scan() {
   [ -d "$1" ] && [ -f "$1/MANIFEST.json" ] || { echo "ViD share: refused — $1 is not a share bundle." >&2; exit 1; }
   _d=$(cd "$1" && pwd -P); _k=$_d.known
   [ -f "$_k" ] || { echo "ViD share: scan — refused: no $(basename "$_d").known beside the bundle, so the personal kinds (user names, emails, ids, the host) cannot be checked; build the share again where it was made." >&2; exit 1; }
-  W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+  W=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$W"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "share.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
   scanfolder "$_d" "$_k" > "$W/scan"
   if [ -s "$W/scan" ]; then cat "$W/scan"; echo "ViD share: scan — something is left in $_d; nothing may be sent." >&2; exit 1; fi
-  echo "ViD share: scan — clean: $_d"
+  # PH-4: the files left out, as the bundle's manifest says them; nothing for a bundle made before it did
+  sed -n 's/^ "left_out_files": {\(.*\)},$/\1/p' "$_d/MANIFEST.json" | awk '{ n = split($0, a, ", "); for (i = 1; i <= n; i++) if (match(a[i], /^"[a-z ]+": [0-9]+$/)) { split(a[i], x, "\""); v = a[i]; sub(/.*: /, "", v); print x[2] "\t" v } }' > "$W/lo.n"
+  echo "ViD share: scan — clean: $_d$(losay)"
 }
 
 # pack <folder>: one archive file beside the folder, after a clean scan
 pack() {
   [ $# -eq 1 ] || usage
   [ -d "$1" ] && [ -f "$1/MANIFEST.json" ] || die "refused — $1 is not a share bundle."
-  ( scan "$1" ) > /dev/null || die "refused — the scan found something left in $1; nothing is packed."
+  ( scan "$1"; exit ) > /dev/null || die "refused — the scan found something left in $1; nothing is packed."
   _d=$(cd "$1" && pwd -P); _a=$_d.tar.gz
   # SHARE-SCRUB §4.5.2: no user or group name in the archive's headers (GNU tar and bsdtar both take --numeric-owner)
   ( cd "$(dirname "$_d")" && tar --numeric-owner -cf - "$(basename "$_d")" ) | gzip -9n > "$_a.tmp"
@@ -1563,3 +1722,4 @@ pack() {
 [ $# -ge 1 ] || usage
 cmd=$1; shift
 case "$cmd" in build) build "$@" ;; scan) scan "$@" ;; pack) pack "$@" ;; *) usage ;; esac
+exit

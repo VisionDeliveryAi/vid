@@ -118,7 +118,7 @@ set -eu
 LC_ALL=C; export LC_ALL
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib.sh"   # 0.26.10.28.4 (9.3 R3): the shared helpers, lib.sh beside this file
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$T"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "writer.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 die() { echo "ViD writer: $*" >&2; exit 2; }
 ref() { echo "ViD writer: refused — $*" >&2; exit 1; }
 LOG=.vid/tw/log; HAND=.vid/tw/handed; OUT=.vid/tw/out; SET=.vid/tw/settings; LIM=60000
@@ -839,7 +839,10 @@ lnew() { ! manual || return 0; srows "$1" > "$T/lr"; [ -s "$T/lr" ] || return 0 
     $1 == "landed" { for (i = 2; i <= NF; i++) if ($i ~ /^ids=/) { m = split(substr($i, 5), a, ","); for (j = 1; j <= m; j++) if (a[j] in W) { L[a[j]] = 1; delete G[a[j]] } } }
     $1 == "published" { for (i = 3; i <= NF; i++) if ($i ~ /^rows=/) { m = split(substr($i, 6), a, ","); for (j = 1; j <= m; j++) if (a[j] in L) G[a[j]] = 1 } }
     END { for (r in L) if (!(r in G)) print r }' "$(lgof "$1")" | while read -r r; do lim "$r" || echo "$r"; done | sort; }
-openrows() { for n in $(opn); do stl "$n" > "$T/sl.$n"; fld "$(tk "$n")" rows | tr , '\n' | grep -vxF -f "$T/sl.$n" || true; done | grep -v '^-*$' | sort -u; }
+# GM M5, GM-3 U4: in GitHub manual stl reads nothing, so the open tickets' rows are one pass over the log (R12-SPEED part A)
+openrows() { if manual; then opn | awk "$KV"' FILENAME == ARGV[1] { if (!($1 in O)) { O[$1] = 1; K[++n] = $1 } next } ($1 == "published" || $1 == "amended") && ($2 in O) { L[$2] = $0 }
+      END { for (i = 1; i <= n; i++) { $0 = L[K[i]]; m = split(kv("rows"), a, ","); for (j = 1; j <= m; j++) if (a[j] !~ /^-*$/) print a[j] } }' - "$T/lg" | sort -u; return 0; fi
+  for n in $(opn); do stl "$n" > "$T/sl.$n"; fld "$(tk "$n")" rows | tr , '\n' | grep -vxF -f "$T/sl.$n" || true; done | grep -v '^-*$' | sort -u; }
 # 0.26.10.29.2 (R4): listed reads the closed-outside log, so a fix line or a ruling a ticket closed outside carried is owed a new ticket,
 # whatever its kind and stage; its rows accepted on that ticket's unmerged pull request go out too (known limits left out, lim)
 listed() { awk "$KV"' $1 == "published" || $1 == "amended" { print kv(k) }' k="$1" "$T/lgc" | tr , '\n' | grep -v '^-*$' | sort -u; }
@@ -941,7 +944,7 @@ amendset() {
 # named as taken out at the owner's word, and where it went: a step (its open ticket), the to-place list, or out of the plan
 mtells() { : > "$T/tell"; fld "$2" rows | tr , '\n' | grep -v '^-*$' > "$T/p0" || true
   awk -v n="$1" '$1 == "sent" && $3 == "ticket=" n { h = $4; sub(/^hash=/, "", h); H[$2] = h } END { for (r in H) print r " " H[r] }' "$T/lg" > "$T/sh"
-  if [ ! -s "$T/sh" ]; then sh "$HERE/next.sh" differ "$1" "$AT" > "$T/dif" 2>/dev/null || :
+  if [ ! -s "$T/sh" ]; then sh "$HERE/next.sh" differ "$1" "$AT" > "$T/dif" 2> "$T/dife" || ref "the rows #$1 quotes could not be read against the spec (next.sh differ): $(tail -n 1 "$T/dife")"   # P9-3
     while IFS= read -r r; do awk -F'\t' -v r="$r" '$3 == r { f = 1 } END { exit !f }' "$T/dif" || echo "$r $(rhash "$r")"; done < "$T/p0" > "$T/sh"; fi
   pm() { awk -F'\t' -v r="$1" '$1 == r { print $8; exit }' "$T/rows"; }
   went() { _s=$(stepof "$1"); if [ -n "$_s" ]; then _m=''; for _x in $(opn); do [ "$_x" != "$2" ] && [ "$(fld "$(tk "$_x")" step)" = "$_s" ] && _m=$_x; done
@@ -1005,13 +1008,74 @@ mowed0() { _oc=$(ownc "$(fld "$2" at)"); [ -n "$_oc" ] && [ "$_oc" != "$AT" ] &&
 # why_: due --why's GM M5 lines (GM-4 F7), after due's own: each open ticket's mowed lines, `why <n> <kind> <row>`, then
 # `followup <step> <rows,>` for each started step whose newest step ticket is closed and that mfollow owes rows
 why_() { manual || return 0
-  for n in $(opn); do mowed "$n" "$(tk "$n")" > "$T/wy"; sed "s/^/why $n /" "$T/wy"; done
-  awk -F'\t' '{ print $1 }' "$T/steps" | while IFS= read -r _s; do started "$_s" && [ -n "$(fup "$_s")" ] || continue
+  mwall || :; for n in $(opn); do [ ! -f "$T/mwall" ] || [ -s "$T/mw.$n" ] || continue; mowed "$n" "$(tk "$n")" > "$T/wy"; [ ! -s "$T/wy" ] || sed "s/^/why $n /" "$T/wy"; done
+  mfall || :   # the steps mfall finds nothing for left out; when it could not be made, every started step asked of mfollow
+  mstarted > "$T/wst"; awk -F'\t' -v M="$T/mfa" 'BEGIN { while ((r = (getline l < M)) > 0) { split(l, a, "\t"); K[a[1]] = 1 } } $4 != "" && (r < 0 || ($1 in K)) { print $1 }' "$T/wst" | while IFS= read -r _s; do
     _f=$(mfollow "$_s" | paste -sd , -); [ -z "$_f" ] || printf 'followup %s %s\n' "$_s" "$_f"; done; }
+# ---- R12-SPEED part A: GitHub manual's passes, each over every open ticket or every step at once, its rows the same as the function it
+# stands before gives. A pass that could not be made whole returns 1, and that function works each one out as before, in its own words ----
+# OWNAT, ownc's rule in awk: ocl() loads .vid/tw/applied.log, oc(<at>) is the applied commit in force at that time, APL (what applied
+# prints) with no line there: never AT, which VID_WRITER_AT names
+OWNAT='function ocl(   l, a) { while ((getline l < ".vid/tw/applied.log") > 0) if (split(l, a, "\t") >= 2) { OC[++noc] = a[1]; OD[noc] = a[2]; if (OF == "") OF = a[1] } }
+  function oc(t,   i, c) { c = ""; for (i = 1; i <= noc; i++) if (OD[i] <= t) c = OC[i]; return c != "" ? c : (OF != "" ? OF : APL) }'
+# mimps <file>: mimp of each commit the file names, each once, less AT and one this repository does not hold (mowed0's two tests); 1
+# when one could not be read
+mimps() { sort -u "$1" | while IFS= read -r _c; do [ -n "$_c" ] && [ "$_c" != "$AT" ] && [ ! -f "$T/mi.$_c" ] || continue
+    git cat-file -e "$_c^{commit}" 2> /dev/null || continue; ( mimp "$_c" ) 2> /dev/null || exit 1; done; }
+# mwall: $T/mw.<n>, what mowed keeps, for every open ticket
+mwall() { [ ! -f "$T/mwall" ] || return 0; opn > "$T/wop"
+  awk -v APL="$(applied)" "$KV$OWNAT"' BEGIN { ocl() } FILENAME == ARGV[1] { O[$1] = 1; next } ($1 == "published" || $1 == "amended") && ($2 in O) { L[$2] = $0 }
+    END { for (n in L) { $0 = L[n]; print n "\t" oc(kv("at")) "\t" kv("rows") } }' "$T/wop" "$T/lg" > "$T/wol" || return 1
+  cut -f2 "$T/wol" > "$T/woc"; mimps "$T/woc" || return 1
+  awk -F'\t' -v AT="$AT" -v TD="$T" -v RW="$T/rows" 'BEGIN { while ((getline l < RW) > 0) { split(l, a, "\t"); RID[a[1]] = 1 } }
+    { f = TD "/mw." $1; printf "" > f; if ($2 == AT || $2 == "") { close(f); next }
+      if (!($2 in N)) { g = TD "/mi." $2; N[$2] = -1; while ((r = (getline l < g)) >= 0) { if (N[$2] < 0) N[$2] = 0; if (!r) break; M[$2, ++N[$2]] = l } close(g) }
+      if (N[$2] < 0) { close(f); next }   # no such commit here: mowed0 owes nothing for it
+      split("", W); m = split($3, a, ","); for (i = 1; i <= m; i++) if (a[i] !~ /^-*$/) W[a[i]] = 1
+      for (i = 1; i <= N[$2]; i++) { split(M[$2, i], b, "\t"); if (b[2] in W) print b[1] " " b[2] > f }
+      for (i = 1; i <= m; i++) if (a[i] !~ /^-*$/ && !(a[i] in RID)) print "retired " a[i] > f; close(f) }' "$T/wol" || return 1; : > "$T/mwall"; }
+# mquiet: the open tickets that owe nothing for certain, one a line; due1 stays the one judge of every other, so in doubt a ticket is
+# not named. Quiet (GM-2 T6, GM M5, BL-B1 R1 as due1 and amendset hold them): a step or skeleton ticket of a step the plan holds; at
+# least one test, each in the rows table (none retired) and still in that step; no retired= of an earlier writing; mwall gave it nothing;
+# and, for the newest open ticket of its step, no test of the step that no ticket of it held (the log read as lgof reads it), known limits
+# and accepted ones apart. A ground added to due1 or to amendset is added here, and to the plants of the case call-cost-passes-court
+mquiet() { mwall || return 0; while IFS= read -r _q; do [ ! -f "$T/mw.$_q" ] || [ -s "$T/mw.$_q" ] || printf '%s\n' "$_q"; done < "$T/wop" > "$T/wnil"
+  awk -v OP="$T/wop" -v NL="$T/wnil" -v LG="$T/lg" -v LC="$T/lgc" -v SP="$T/steps" -v RW="$T/rows" -v STF="$T/st" '
+    function f_(l, k,   w, m, i) { m = split(l, w, " "); for (i = 2; i <= m; i++) if (index(w[i], k "=") == 1) return substr(w[i], length(k) + 2); return "" }
+    BEGIN { while ((getline l < OP) > 0) { O[l] = 1; K[++n] = l } while ((getline l < NL) > 0) NIL[l] = 1
+      while ((getline l < RW) > 0) { split(l, a, "\t"); RID[a[1]] = 1; if (a[2] == "row" && a[6] ~ /^(limit|later|record)$/) LM[a[1]] = 1 }
+      while ((getline l < STF) > 0) { split(l, a, "\t"); if (a[1] == "rs") ST[a[2]] = a[3] }
+      while ((getline l < SP) > 0) { split(l, a, "\t"); SR[a[1]] = SR[a[1]] " " a[5]; m = split(a[5], r, " "); for (j = 1; j <= m; j++) IN[a[1], r[j]] = 1 }
+      while ((getline l < LG) > 0) { split(l, a, " "); if ((a[1] == "published" || a[1] == "amended") && (a[2] in O)) L[a[2]] = l }
+      while ((getline l < LC) > 0) { split(l, a, " "); if (a[1] == "published" || a[1] == "amended") { s = f_(l, "step"); m = split(f_(l, "rows"), r, ","); for (j = 1; j <= m; j++) HE[s, r[j]] = 1 } }
+      for (i = 1; i <= n; i++) { t = K[i]; if (f_(L[t], "kind") !~ /^(step|skeleton)$/) continue; s = f_(L[t], "step"); if (!(s in NW) || t + 0 > NW[s] + 0) NW[s] = t }
+      for (i = 1; i <= n; i++) { t = K[i]; l = L[t]; s = f_(l, "step"); if (!(t in NIL) || f_(l, "kind") !~ /^(step|skeleton)$/ || !(s in SR) || f_(l, "retired") !~ /^[-,]*$/) continue
+        ok = 0; m = split(f_(l, "rows"), r, ","); for (j = 1; j <= m; j++) { if (r[j] ~ /^-*$/) continue; ok = 1; if (!(r[j] in RID) || !((s, r[j]) in IN)) { ok = 0; break } }
+        if (ok && NW[s] == t) { m = split(SR[s], r, " "); for (j = 1; j <= m; j++) { x = r[j]; if (!((s, x) in HE) && !(x in LM) && ST[x] !~ /^(known-limit|accepted|accepted-by-ruling)$/) { ok = 0; break } } }
+        if (ok) print t } }'; }
+# mfall: $T/mfa, `<step> TAB <row>`, mfollow's rows for every step of the plan, in the plan's order
+mfall() { [ ! -f "$T/mfa" ] || return 0; opn > "$T/fo"
+  awk -v AT="$AT" -v APL="$(applied)" -v FO="$T/fo" -v SP="$T/steps" "$KV$OWNAT"' BEGIN { ocl(); while ((getline l < FO) > 0) O[l] = 1 }
+    $1 == "withdrawn" { W[$2] = 1 } $1 == "published" || $1 == "amended" { m = split(kv("rows"), a, ","); for (j = 1; j <= m; j++) { N[a[j]] = $2; A[a[j]] = kv("at") } }
+    END { while ((getline l < SP) > 0) { split(l, a, "\t"); m = split(a[5], r, " "); for (j = 1; j <= m; j++) { x = r[j]; if (!(x in N) || (N[x] in W) || (N[x] in O)) continue; c = oc(A[x]); if (c != "" && c != AT) print a[1] "\t" x "\t" c } } }' "$T/lg" > "$T/fa" || return 1
+  cut -f3 "$T/fa" | sort -u > "$T/fac"; while IFS= read -r _c; do ( mimp "$_c" ) 2> /dev/null || return 1; done < "$T/fac"
+  awk -F'\t' -v TD="$T" -v RW="$T/rows" -v STF="$T/st" 'BEGIN { while ((getline l < RW) > 0) { split(l, a, "\t"); if (a[2] == "row" && a[6] ~ /^(limit|later|record)$/) LM[a[1]] = 1 } while ((getline l < STF) > 0) { split(l, a, "\t"); if (a[1] == "rs") ST[a[2]] = a[3] } }
+    !($3 in S) { S[$3] = 1; g = TD "/mi." $3; while ((r = (getline l < g)) > 0) { split(l, a, "\t"); M[$3, a[2]] = 1 } if (r < 0) exit 1; close(g) }
+    (($3, $2) in M) && !($2 in LM) && ST[$2] != "known-limit" { print $1 "\t" $2 }' "$T/fa" > "$T/mfa.t" || return 1; mv "$T/mfa.t" "$T/mfa"; }
+# mstarted: each step of the plan that started (started's rule), in the plan's order, with its kind, whether a step or skeleton ticket of it
+# was published (owed_'s test, the log read as lgof reads it) and its newest one not withdrawn (fup): `<step> TAB <kind> TAB <1|0> TAB <n>`
+mstarted() { { cat .vid/metrics-events 2> /dev/null || :; } | awk -v SP="$T/steps" -v LG="$T/lg" -v LC="$T/lgc" '
+    function f_(l, k,   w, m, i) { m = split(l, w, " "); for (i = 2; i <= m; i++) if (index(w[i], k "=") == 1) return substr(w[i], length(k) + 2); return "" }
+    /^step-start / { l = $0; while (match(l, / step=[^ ]+ /)) { S[substr(l, RSTART + 6, RLENGTH - 7)] = 1; l = substr(l, RSTART + RLENGTH - 1) } }
+    END { while ((getline l < LG) > 0) if (l ~ /^(published|amended) /) S[f_(l, "step")] = 1
+      while ((getline l < LC) > 0) { split(l, a, " "); if (a[1] == "published" && f_(l, "kind") ~ /^(step|skeleton)$/) { s = f_(l, "step"); H[s] = 1; P[a[2]] = s } else if (a[1] == "withdrawn") delete P[a[2]] }
+      for (n in P) if (!(P[n] in F) || n + 0 > F[P[n]] + 0) F[P[n]] = n
+      while ((getline l < SP) > 0) { split(l, a, "\t"); if (a[1] in S) print a[1] "\t" a[6] "\t" ((a[1] in H) ? 1 : 0) "\t" ((a[1] in F) ? F[a[1]] : "") } }'; }
 # mfollow <step>: GitHub manual's follow-up of a step (GM-3 U4): exactly the rows of the step whose newest writing is a ticket no longer
 # open (nor withdrawn) and that impact sorts reset or reached between that writing's own commit and AT, never the step's others;
 # known limits apart
-mfollow() { srows "$1" > "$T/mff"; opn > "$T/fo"
+mfollow() { if [ -f "$T/mfa" ]; then awk -F'\t' -v s="$1" '$1 == s { print $2 }' "$T/mfa"; return 0; fi   # made by owed_ or why_ (mfall)
+  srows "$1" > "$T/mff"; opn > "$T/fo"
   awk "$KV"' $1 == "withdrawn" { W[$2] = 1 } $1 == "published" || $1 == "amended" { m = split(kv("rows"), a, ","); for (j = 1; j <= m; j++) { N[a[j]] = $2; A[a[j]] = kv("at") } }
     END { for (r in N) if (!(N[r] in W)) print r "\t" N[r] "\t" A[r] }' "$T/lg" > "$T/fh"
   while IFS= read -r _r; do _l=$(awk -F'\t' -v r="$_r" '$1 == r { print $2 "\t" $3 }' "$T/fh"); [ -n "$_l" ] || continue
@@ -1067,6 +1131,9 @@ due1() { n=$1; L=$(tk "$n"); k=$(fld "$L" kind); s=$(fld "$L" step)
   case ${rc:-0} in 0|3|4) ;; *) : > "$T/keep-not" ;; esac; }
 # owed_: the steps owed a ticket, due's step loop
 owed_() {
+  # GM-3 U4: in GitHub manual per row, the skeleton's step too, beside an open ticket: every step in one pass (mstarted, mfall)
+  if manual && mfall; then mstarted | awk -F'\t' -v M="$T/mfa" 'BEGIN { while ((getline l < M) > 0) { split(l, a, "\t"); K[a[1]] = 1 } }
+      $3 == 0 { print ($2 == "skeleton") ? "new skeleton" : "new step " $1; next } ($1 in K) { print "new step " $1 }'; return 0; fi
   awk -F'\t' '{ print $1 "\t" $6 }' "$T/steps" | while IFS='	' read -r s kd; do started "$s" || continue
     if ! awk "$KV"' $1 == "published" && kv("step") == s && kv("kind") ~ /^(step|skeleton)$/ { f = 1 } END { exit !f }' s="$s" "$(lgof "$s")"; then
       if [ "$kd" = skeleton ]; then echo 'new skeleton'; else echo "new step $s"; fi
@@ -1078,7 +1145,10 @@ owed_() {
   done; }
 due() {
   EXP=$(awk '$1 == "export" { v = $2 } END { print v }' "$T/lg"); : > "$T/due"; : > "$T/ho"
-  for n in $(duen); do : > "$T/ho1"; ( due1 "$n" ); cat "$T/ho1" >> "$T/ho"; done > "$T/dt"   # 0.26.10.29.2 (R3): withdrawals, then the amendments of tickets losing rows, then the rest, so each loser's handover is logged before any ticket receiving its rows is written
+  # GM-2 T6, GM M5: in GitHub manual the open tickets that owe nothing for certain are left out first (mquiet); limited to the tickets named
+  # (DUEL) none is, so nothing is read for the others
+  : > "$T/quiet"; if manual && [ -z "${DUEL:-}" ]; then mquiet > "$T/quiet" || : > "$T/quiet"; fi
+  for n in $(duen | grep -vxF -f "$T/quiet" || :); do : > "$T/ho1"; ( due1 "$n" ); cat "$T/ho1" >> "$T/ho"; done > "$T/dt"   # 0.26.10.29.2 (R3): withdrawals, then the amendments of tickets losing rows, then the rest, so each loser's handover is logged before any ticket receiving its rows is written
   { grep -v '^[23] ' "$T/dt"; sed -n 's/^2 //p' "$T/dt"; sed -n 's/^3 //p' "$T/dt"; } || true
   # 0.26.10.29.2 (R3): $T/ho, the handovers these lines will make, `<n> TAB w|a TAB <rows>` (a withdrawal's every row, an
   # amendment's lost rows), for `handovers`: github.sh tw-handovers logs them before any ticket is written, so their order never matters
@@ -1224,3 +1294,4 @@ case "$CMD" in
   ptr) [ $# -eq 0 ] || die 'usage — sh checks/writer.sh ptr'; printf '%s\n' "$PTRF" ;;   # GM-4 F10: ptr and unptr, for next.sh's awk; reads and writes nothing
   *) die "unknown subcommand ${CMD:-(none)} — gate, write, check, parts, due, topup, pending, fresh, where, cause, handovers, name, inputs, ptr" ;;
 esac
+exit

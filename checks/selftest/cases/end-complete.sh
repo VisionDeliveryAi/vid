@@ -2,7 +2,7 @@
 # Purpose: selftest case — completion, computed (v0.26.10.27.4, stage 8.3, R2, R3), checks/end.sh and close.sh endconds on the writer's
 # toy (stages 0 to 2) and the fake gh. All six conditions met: complete, the report's nine parts each with its evidence, `run: complete`
 # and its event; --check writes nothing. Then each condition unmet alone: the final stage's newest candidate not closed; a row not yet
-# decided; a requirement with no grade; a grade ask out; a ticket open; a question open; a PRD VID-QUESTION; a finding unruled, and a
+# decided; a requirement with no grade; a grade ask out; a ticket open; a line of a merged task changed after its acceptance with no task yet (P9-7); a question open; a PRD VID-QUESTION; a finding unruled, and a
 # row ruling whose draft has not landed. Unmet, the report is written and RUN-STATE keeps its run: line. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
@@ -52,6 +52,7 @@ mkdir -p .vid/decide/grade/12; printf 'issue\t12\ncommit\t%s\nasked\t2026-11-10T
 rm .vid/decide/stage/2/1/s1done; un 'a stage grade out' '3 a stage grade out: 2/1, #10'; : > .vid/decide/stage/2/1/s1done
 # 4: a ticket open
 printf 'issue\t13\tticket\tb\t-\n' > .vid/round/read; un 'a ticket open' '4 ticket #13 open'; : > .vid/round/read
+printf '14\t13\tTASK-1-1,TASK-1-2\n' > .vid/decide/changed-owed; un 'changed lines owed' '4 TASK-1-1, TASK-1-2, changed in #13 after its acceptance, has no task yet$'; en --check; [ "$RC" = 1 ] && ok '^4 TASK-1-1, TASK-1-2, changed in #13 ' && no '^complete' || fail '--check: complete with changed lines owed'; rm .vid/decide/changed-owed
 # 5: a question open; a PRD VID-QUESTION
 mkdir -p .vid/decide/queue; printf '13:1\t13\tQuestion: may the list be public?\tasked\n' > .vid/decide/queue/questions; un 'a question' '5 '; : > .vid/decide/queue/questions
 cp .vid/RUN-STATE.md "$T/rs1"; awk '/^## Open product questions/ { print; print ""; print "- Q999 · asked 2026-11-10 · the session asks: may a digest be sent twice?"; next } { print }' "$T/rs1" > .vid/RUN-STATE.md; grep -q '^- Q999 ' .vid/RUN-STATE.md || printf '\n## Open product questions\n\n- Q999 · the session asks: may a digest be sent twice?\n' >> .vid/RUN-STATE.md

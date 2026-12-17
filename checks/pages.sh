@@ -71,7 +71,7 @@ TOP=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
 [ -d "$TOP/.vid" ] || { say "no .vid/ in $TOP: not a ViD project, so no page is made"; exit 0; }
 cd "$TOP"
 P=.vid/pages; IDX=$P/index; LINKS=.vid/pagelinks; LIMIT=${VID_PAGES_LIMIT:-15728640}
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$T"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "pages.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 : > "$T/lines"; : > "$T/made"
 NAME=$( { sed -n 's/^# //p' PRD.md 2>/dev/null || true; } | head -n 1 | sed -e 's/ — PRD$//' -e 's/ - PRD$//' | tr -d '\t')
 [ -n "$NAME" ] || NAME=$(basename "$TOP")

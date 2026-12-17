@@ -181,7 +181,7 @@ materialised_rows() { # ROW rows citing a test: `id<TAB>path<TAB>derived-from`
 #     read from the deployed report alone; otherwise `deployed: none declared`.
 case "$(printf '%s\n' "$IBLOCK" | grep -v '^[[:space:]]*$' | head -n 1 | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')" in 'grammar: 0.9.3') IG93=yes ;; *) IG93=no ;; esac
 TMP93=''
-tmp93() { [ -n "$TMP93" ] || { TMP93=$(mktemp -d); trap 'rm -rf "$TMP93"' EXIT; }; }
+tmp93() { [ -n "$TMP93" ] || { TMP93=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$TMP93"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "metrics.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT; }; }
 # scope93 <verb> <file> <args…> (0.26.11.1.2, R6): sh checks/stages.sh scope <args…> into <file>; a failed read is never an empty
 # scope: `metrics <verb>: refused — the stage scope cannot be read (checks/stages.sh scope <args…>): <its first error line>`, exit 1
 scope93() { _sv=$1; _so=$2; shift 2; sh checks/stages.sh scope "$@" > "$_so" 2> "$_so.err" && return 0
@@ -2026,7 +2026,7 @@ cp_status() { # → CPN (1|2|'') CPB CPP CPWHY
 cp_line() { # the one line the report, the status and the progress update print, or nothing
   CH2=$(gate_home) || return 0
   ( cd "$CH2" || exit 0; [ "$IG93" = yes ] || exit 0; cl_prepare '' 2>/dev/null || exit 0; cp_status
-    [ -n "$CPN" ] && echo "checkpoint due n=$CPN built=$CPB plan=$CPP" ) || true
+    [ -n "$CPN" ] && echo "checkpoint due n=$CPN built=$CPB plan=$CPP"; exit 0 ) || true   # P9-3: cl_prepare can set the guarded EXIT trap in this subshell, which must end by exit
 }
 if [ "${1:-}" = checkpoint ]; then
   shift; CPNA=''; TO=''

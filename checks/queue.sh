@@ -16,6 +16,13 @@
 #   ask draft <n>                              (v0.26.10.25.5) a counted change, drafted by checks/land.sh draft, asked once: yes lands it
 #                                              (checks/land.sh <n>), no declines it; a held row's amend (a task's line: a `task:` line) and a finding's fix or row print a
 #                                              `door:` line, for /vid fix's ticket-mode branch to draft
+#   ask decision "<question>" --for <D-a>[,<D-b>] --review <file> [--plan <block>] [--ends <ids>] [--at own:<id>]   (ADR-1b) a correction of
+#                                              the architecture drafted in the working tree, for decisions a merge or a deploy brought, made one question
+#                                              that stops no work (architecture.sh ask): its tests counted and named, the tree put back, then its line
+#                                              in .vid/decide/queue/own, `… nothing <question> decision:<form>:<ids>`; `asked Q<n> own <id>[ form <n>]`.
+#                                              --at: the same question in new words. answer Q<n> [--form <n>] yes|no|leave "<words>": to the words of a
+#                                              form, 1 with none named; one to older words recorded nowhere; the owner's or the delegate's, recorded
+#                                              with a seventh column, `form <n>`; a yes lands in the same call (architecture.sh land)
 #   ask own "<question>" [--gates "<rows or all remaining work>"]   (FB-1 B2) ViD's own product question, raised by the session (a
 #                                              /vid fix review, say) before any draft: recorded in .vid/decide/queue/own, synced, `asked
 #                                              Q<n> own <id>`; an item `own:<id>` until answered "<words>", which posts nothing and prints
@@ -65,6 +72,8 @@
 #   `stand-in`, the owner's limit "<words>" (paid against it) or again (D1 and CS afresh); a staging that stays up is up in addresses
 # 0.26.11.1.3 (R3): a D1 refused twice for a real check is `notreal`, answered again, or, the owner's alone, known or row "<words>"
 #   (.vid/decide/real-known); a `finding: real` line is no finding item and no stage-close blocker: its real: answer settles it
+# docs/specs/R12-SMALL-SPEC.md (P8-4): a row a named person signs is `signoff:<row>` once its gate is reached, answered signed "<their words>", the
+#   owner's alone, which prints the door's line; it stands until the row is signed or a draft made --for it is asked (sg_items)
 #   status                                     (GM-1 S1) opens with the mode's line, `mode: develop`, `mode: GitHub auto`, `… manual`
 #                                              or, an old answer (FB-1 C1), `mode: GitHub team (retired: /vid mode manual)`; then where things stand, one fixed block; v0.26.10.26.3 (R1): then the stage, now, left, tests,
 #                                              the test state, debt, landings, cost, hardening and estimate lines, from the records alone;
@@ -145,7 +154,13 @@ q_items() { awk -F'\t' -v A="$Q/answers" -v M="$(ownerq && echo 1)" -v WF=.vid/r
       for (i in RU) if (KD[i] == "evidence") { t = AB[i]; while (match(t, /q#[0-9]+:[0-9]+/)) { k = substr(t, RSTART + 2, RLENGTH - 2); if (!(k in LI) || i + 0 > LI[k] + 0) { LI[k] = i; LR[k] = RU[i] } t = substr(t, RSTART + RLENGTH) } } }
     ($4 == "asked" || (M && $4 == "seen")) && !("question:" $1 in D) { print "question:" $1 "\t#" substr($1, 1, index($1, ":") - 1) "\t" $3 (($1 in LR) ? " · ViD recommends: " LR[$1] " (the team lead\047s ruling)" : "") }' "$Q/questions"; }
 # FB-1 B2: ViD's own questions (ask own), `<id> TAB <asked> TAB <gates> TAB <question>` a line of $Q/own; each unanswered one an item
-o_items() { [ -f "$Q/own" ] || return 0; awk -F'\t' -v A="$Q/answers" 'BEGIN { while ((getline l < A) > 0) { split(l, x, "\t"); D[x[2]] = 1 } } NF >= 4 && !(("own:" $1) in D) { print "own:" $1 "\t" $3 "\tViD'"'"'s question: " $4 }' "$Q/own"; }
+# ADR-1b: one on the architecture (ask decision), its fifth field `decision:<form>:<ids>`, is open until its newest form is answered (the answers'
+# seventh column) or every decision it asks about is read (architecture.sh read, which withdraws it). odec <key>: its form, exit 1 for another
+odec() { case $1 in own:*) awk -F'\t' -v i="${1#own:}" '$1 == i && $5 ~ /^decision:[0-9]+:/ { split($5, d, ":"); print d[2]; f = 1; exit } END { exit !f }' "$Q/own" 2>/dev/null ;; *) return 1 ;; esac; }
+o_items() { [ -f "$Q/own" ] || return 0; awk -F'\t' -v A="$Q/answers" -v EV=.vid/metrics-events 'BEGIN { while ((getline l < A) > 0) { n = split(l, x, "\t"); D[x[2]] = 1; f = (n >= 7) ? x[7] : "form 1"; D[x[2] " " f] = 1 }
+      while ((getline l < EV) > 0) if (index(l, "architecture-read ids=") == 1) { split(l, x, " "); n = split(substr(x[2], 5), a, ","); for (i = 1; i <= n; i++) R[a[i]] = 1 } }
+    $5 ~ /^decision:[0-9]+:/ { split($5, d, ":"); n = split(d[3], a, ","); r = 0; for (i = 1; i <= n; i++) if (a[i] in R) r++; if (r < n && !(("own:" $1 " form " d[2]) in D)) print "own:" $1 "\t" $3 "\tViD'"'"'s question: " $4 " (" d[3] ")"; next }
+    NF >= 4 && !(("own:" $1) in D) { print "own:" $1 "\t" $3 "\tViD'"'"'s question: " $4 }' "$Q/own"; }
 # a ticket's findings: its newest evidence file's `finding:` lines; a line for the ticket, and one for each high one. 0.26.11.1.3 (R3): a
 # `finding: real` line is none of them: its staging okay's `real:` answer settles it, never the owner's finding ruling
 fnd() { case $1 in step-*) _fk=$1 ;; *) _fk=pr-$1 ;; esac; ls -t .vid/results/"$_fk"-*.txt 2>/dev/null | head -n 1 | xargs -I{} sed -n '/^finding: real — /d; s/^finding: //p' {} 2>/dev/null; }
@@ -173,13 +188,16 @@ wton() { grep -vxF -e '' "$1/waits" 2>/dev/null | while read -r _wr; do ! grep -
       [ -n "$_wm" ] && { [ "$_wm" = "$_wx" ] || git --git-dir=.vid/code merge-base --is-ancestor "$_wm" "$_wx" 2>/dev/null; } || { echo "$_wr #$_wt"; break; }; done | grep . || echo "$_wr -"; done; }
 c_items() { { for s in $(ls "$D/close" 2>/dev/null); do k=$(nk "$s"); [ -n "$k" ] && [ ! -f "$D/close/$s/$k/withdrawn" ] && ! grep -q "^closed $s " "$HAND" 2>/dev/null && echo "$s $k"; done
     for x in $(ls "$D/stage" 2>/dev/null); do k=$(snc "$x"); [ -n "$k" ] && [ ! -f "$D/stage/$x/$k/withdrawn" ] && echo "stage-$x $k" && echo "stage-$x $k/d1" && echo "stage-$x $k/cs" && echo "stage-$x $k/w1" && echo "stage-$x $k/rh" && echo "stage-$x $k/cr"; [ -z "$k" ] || ! grep -q '^tooling ' "$D/stage/$x/$k/withdrawn" 2>/dev/null || echo "stage-$x $k"; for o in $(ls "$D/stage/$x" 2>/dev/null | grep -E '^[0-9]+$'); do echo "stage-$x $o/d2"; echo "stage-$x $o/cp"; done; done; } | while read -r s k; do F=$(cdir "$s/$k"); f=$F/items; [ -f "$f" ] || continue
+    # PH-2: a stage's run that passed asks nothing of its chunks: what it asked before went unanswered, and stands in its file alone
+    PD=''; case $s/$k in stage-*/*/cs|stage-*/*/cr|stage-*/*/cp) [ ! -f "$F/passed" ] || PD=1 ;; stage-*/*/*) ;; stage-*/*) [ ! -f "$F/passed" ] || PD=1 ;; esac
     LW=''; FX=''; case $s/$k in stage-*/*/cs) nb=${F%/cs}/newbuild ;; stage-*/*/*) nb='' ;; stage-*/*) nb=$F/newbuild ;; *) nb='' ;; esac; [ -z "$nb" ] || { LW=" · $(lwords "$nb")"; FX=$(sed -n 's/^fix //p' "$nb" 2>/dev/null | paste -sd ';' -); }
     WT=''; [ ! -s "$F/waits" ] || WT=$(wton "$F" | paste -sd ';' -)
-    awk -v WT="$WT" -v LW="$LW" -v FX="$FX" -v s="$s" -v sk="$s/$k" -v NB="$(cat "$F/numbers" 2>/dev/null)" -v A="$Q/answers" -v SM="$F/same" -v IF="$f" 'function lets(w,   n, a, i, r, o, S, x, m, t, y) { m = split(FX, x, ";"); n = split(w, a, " "); o = ""; for (i = 1; i <= n; i++) { r = a[i]; sub(/^[^:]*:/, "", r); for (t = 1; t <= m; t++) if (index(x[t], r " ") == 1 && !((y = substr(x[t], length(r) + 2)) in S)) { S[y] = 1; o = o (o == "" ? "#" : ", #") y } } return o == "" ? "" : "; limit also lets in " o ", its fix" }
+    awk -v WT="$WT" -v LW="$LW" -v FX="$FX" -v PD="$PD" -v s="$s" -v sk="$s/$k" -v NB="$(cat "$F/numbers" 2>/dev/null)" -v A="$Q/answers" -v SM="$F/same" -v IF="$f" 'function lets(w,   n, a, i, r, o, S, x, m, t, y) { m = split(FX, x, ";"); n = split(w, a, " "); o = ""; for (i = 1; i <= n; i++) { r = a[i]; sub(/^[^:]*:/, "", r); for (t = 1; t <= m; t++) if (index(x[t], r " ") == 1 && !((y = substr(x[t], length(r) + 2)) in S)) { S[y] = 1; o = o (o == "" ? "#" : ", #") y } } return o == "" ? "" : "; limit also lets in " o ", its fix" }
     function fxs(w,   n, a, i, r, m, x, t, o, y, S, c) { m = split(WT, x, ";"); n = split(w, a, " "); o = ""; c = 0; for (i = 1; i <= n; i++) { r = a[i]; sub(/^[^:]*:/, "", r); y = ""; for (t = 1; t <= m; t++) if (index(x[t], r " ") == 1) y = substr(x[t], length(r) + 2); if (y == "") c++; else if (!(r in S)) { S[r] = 1; o = o "; " r " waits on " (y == "-" ? "another close\047s fix" : y) } }
       return (o == "") ? "a fix ticket is written for them" : (c ? "a fix ticket is written for the others" : "no fix ticket is written") o }
     function nz(e, p) { sub(/:[0-9]+$/, "", e); if (match(e, /^close:stage-[^\/]+\/[0-9]+/)) { p = substr(e, 1, RLENGTH); sub(/\/[0-9]+$/, "", p); e = p substr(e, RLENGTH + 1) } return e }
     BEGIN { while ((getline l < A) > 0) { split(l, x, "\t"); D[x[2]] = 1; if (s ~ /^stage-/ && x[2] ~ /^close:stage-.*:lost:/) AB[nz(x[2])] = " · answered before (" x[1] ", " x[5] "): " x[3] (x[4] == "" ? "" : " \"" x[4] "\"") } while ((getline l < SM) > 0) SA[l] = 1; while ((getline l < IF) > 0) if (l ~ /^shrink /) { split(l, y, " "); if (!(("close:" sk ":shrink:" y[2]) in D)) SH = 1 } close(IF) }
+    PD && ($1 == "red" || $1 == "twice" || $1 == "shrink" || ($1 == "lost" && $2 ~ /^p[12]c/)) { next }
     { k = "close:" sk ":" $1 ":" $2 (($NF ~ /^#[0-9]+$/) ? ":" substr($NF, 2) : ""); if (k in D) next; ab = ($1 == "lost" && (nz(k) in AB)) ? AB[nz(k)] : ""; if ($1 == "red" && SH) next; if ($NF ~ /^#[0-9]+$/) $NF = ""; w = substr($0, length($1 $2) + 3)
       if ($1 == "red") print k "\tstep " s "\tthe close of " s ", chunk " $2 ", failing: " w (NB == "" ? "" : " · " NB) " · " fxs(w) "; answer limit to rule them known limits" (LW == "" ? "" : LW lets(w))
       else if ($1 == "twice") print k "\tstep " s "\tthe close of " s ", " $2 " failed again after its fix: " w (NB == "" ? "" : " · " NB) " · answer again for another fix ticket, or limit" LW
@@ -332,7 +350,23 @@ wline() { won || return 0; cat "$WF" 2>/dev/null | awk -F'\t' -v DF=DECISIONS.md
     $1 == "wlog" { c++; v[$5]++; id = $4; f = (id ~ /^(pr|un)#/) ? "B" : (id ~ /^D-[0-9]+$/) ? ((id in DS) ? "B" : "P") : (id ~ /^q#/) ? "P" : (id ~ /^si /) ? "T" : (id ~ /^ac#/) ? "A" : (id ~ /^own /) ? "O" : ""; if (f != "") F[f]++ }
     $1 == "watch" { fc++; n = $2 } $1 == "wbody" && $2 == n && $3 ~ /^kind: / { K[substr($3, 7)]++ }
     END { printf "watch: checked %d (fine %d, doubt %d, raised %d) — P %d, B %d, T %d, A %d, O %d; findings %d — defect %d, gap %d, rule %d, decision %d, question %d, evidence %d\n", c, v["fine"], v["doubt"], v["raised"], F["P"], F["B"], F["T"], F["A"], F["O"], fc, K["defect"], K["gap"], K["rule"], K["decision"], K["question"], K["evidence"] }'; }
-items() { wtgt > "$Q/wa"; { held_items; q_items; o_items; f_items; c_items; s_items; p_items; u_items; d_items; g_items; h_items; x_items; r_items; sp_items; n_items; w_items; } |
+# sg_items (docs/specs/R12-SMALL-SPEC.md, P8-4): in both GitHub modes, each row of the spec as the team has it whose evidence a named person signs
+# (inventory.sh signoffs), not signed, once its gate is reached: a stage's once that stage's or a later one's candidate is named (the final stage's, for a
+# stage past it), the staging deploy's once a stage's full run passed, the rehearsal's and the production deploy's once a stage but stage 0 closed.
+# `signoff:<row>` stands whatever the answers hold, until the row is signed or an open draft was made --for it, so an answer whose draft was
+# declined or never made is asked again; in GitHub manual, one signed (or taken out) at HEAD and not at the applied commit says it waits for the apply
+sg_items() { sfile INVENTORY.md > "$QW/inv"; grep -qi 'owed:[[:space:]]*sign-off' "$QW/inv" || return 0; sg_rd inv || return 0; : > "$QW/inh.so"; _sh=''
+  if manual && _sh=$(git rev-parse -q --verify HEAD) && [ "$_sh" != "$(applied)" ]; then git show "$_sh:./INVENTORY.md" > "$QW/inh" 2>/dev/null && sg_rd inh || return 0; else _sh=''; fi
+  { ls "$D"/stage/*/*/passed 2>/dev/null | sed -n '1s/.*/passed/p'; sed -n 's/^\(candidate [0-9][0-9]*\) .*/\1/p; s/^\(stage-closed [1-9][0-9]*\) .*/\1/p' "$HAND" 2>/dev/null; for _sx in $(dwait); do sed -n 's/^signoff:/draft /p' "$D/drafts/$_sx/for" 2>/dev/null; done; } > "$QW/sgs"
+  awk -F'\t' -v SG="$QW/sgs" -v HS="$QW/inh.so" -v MH="$_sh" -v FS0="$(qfin)" 'BEGIN { mx = -1; while ((getline l < SG) > 0) { split(l, x, " "); if (x[1] == "passed") P = 1; else if (x[1] == "candidate") { if (x[2] + 0 > mx) mx = x[2] + 0 } else if (x[1] == "stage-closed") C = 1; else DR[x[2]] = 1 }
+      while ((getline l < HS) > 0) { split(l, x, "\t"); H[x[1]] = x[5] } }
+    $5 != "unsigned" || ($1 in DR) { next }
+    { if ($4 ~ /^stage /) { m = substr($4, 7) + 0; r = (mx >= m || mx >= FS0 + 0); g = "stage " m; w = "before release " m " closes" } else if ($4 ~ /2$/) { r = P; g = "the staging deploy"; w = "before the test site is deployed" }
+      else if ($4 ~ /1$/) { r = C; g = "the rehearsal"; w = "before the rehearsal of the live deploy" } else { r = C; g = "production"; w = "before the live product is deployed" } if (!r) next
+      if (MH != "" && H[$1] != "unsigned") print "signoff:" $1 "\t" g "\t" $1 " (" $3 ") is " (H[$1] == "signed" ? "signed" : "taken out") " and waits for the next apply"
+      else print "signoff:" $1 "\t" g "\t" $1 " waits for " $2 " to sign " $3 " " w " · answer signed \"<their words>\"" }' "$QW/inv.so"; }
+sg_rd() { sh "$HERE/inventory.sh" signoffs "$QW/$1" > "$QW/$1.so" 2> "$QW/sge" || { echo "ViD queue: the sign-offs cannot be read (checks/inventory.sh signoffs): $(grep -v '^[[:space:]]*$' "$QW/sge" | head -n 1)" >&2; return 1; }; }
+items() { wtgt > "$Q/wa"; { held_items; q_items; o_items; f_items; c_items; s_items; p_items; u_items; d_items; g_items; h_items; x_items; r_items; sp_items; n_items; w_items; sg_items; } |
     awk -F'\t' -v OFS='\t' -v WA="$Q/wa" 'BEGIN { while ((getline l < WA) > 0) { split(l, x, "\t"); if (x[2] !~ /^watch:/) E[x[2]] = E[x[2]] " #" x[1] } } ($1 in E) { $3 = $3 " · evidence: watch" E[$1] } { print }'; }   # EW-4.5
 num() { awk -F'\t' -v k="$1" '$1 == k { print $2; exit }' "$Q/ids"; }
 nextq() { n=$(sed -n 's/^questions:.*next Q\([0-9][0-9]*\).*/\1/p' "$RS" | head -n 1); m=$(awk -F'\t' '{ sub(/^Q/, "", $2); if ($2 + 0 > m) m = $2 + 0 } END { print m + 1 }' "$Q/ids"); a=$(awk '/^## Open product questions/ { on = 1; next } on && /^## / { exit } on && /^- Q[0-9]+ / { sub(/^- Q/, ""); sub(/ .*/, ""); if ($0 + 0 > m) m = $0 + 0 } END { print m + 1 }' "$RS"); for x in "$m" "$a"; do [ "${n:-0}" -ge "$x" ] || n=$x; done; echo "$n"; }
@@ -404,9 +438,15 @@ bl_put() { if [ -s "$1" ] && ! cmp -s "$1" "$BL"; then put "$BL" < "$1" || { loc
 # §4.7, in both modes: each open task ticket is such an item too, tell-task:<n>, closed at its merge with the note `merged`: then one line under
 # Changed until the next sort. taskitems: `tell TAB tell-task:<n> TAB <who> TAB <words>` an open task, `taskmerged TAB <n>` a merged one
 # okitems (§5.3): what a tooling fault leaves for the owner: a task written and not sent in GitHub manual, tell-post:<key>, till it is published,
-# its okay ruled `again` or not; a take-down whose task is merged, tell-again:<target>, till one is asked again
-okitems() { [ -d .vid/tw/tasks ] || return 0; for _f in "$D"/stage/*/*/d1*/task "$D"/stage/*/*/rh*/task "$D"/stage/*/*/d2*/task "$D"/stage/*/*/dn-*/task; do [ -s "$_f" ] || continue; _k=$(cut -d' ' -f1 "$_f"); _p=$(awk -v k="key=$_k" '$1 == "published" && $3 == "kind=task" && $4 == k { n = $2 } END { print n }' .vid/tw/log 2>/dev/null); _i=$(sed -n "s/^issue$TAB//p" "${_f%/task}/ask")
-    if [ -z "$_p" ]; then ! manual || printf 'tell\ttell-post:%s\tyou\tViD wrote task %s for the team, from the report on okay #%s; it goes out on your word: the move task %s "<your words>"%s\n' "$_k" "$_k" "$_i" "$_k" "$(! grep -q '^tooling: *yes' ".vid/tw/tasks/$_k.md" 2>/dev/null || echo '; no okay goes out till its fix is merged, or the task, once sent, withdrawn')"; continue; fi
+# or dropped (P9-12), its okay ruled `again` or not, and so the task of a merged task's changed lines (changed-owed, P9-7); a take-down whose task is merged, tell-again:<target>, till one is asked again
+# tdrop <key>: the owner dropped that task (github.sh tw-hand withdraw t<k>) and it was not sent since
+tdrop() { awk -v k="$1" '$1 == "task-dropped" && $2 == k { f = 1 } $1 == "published" && $3 == "kind=task" && $4 == "key=" k { f = 0 } END { exit !f }' .vid/tw/log 2>/dev/null; }
+okitems() { [ -d .vid/tw/tasks ] || return 0; ! manual || for _f in "$Q"/own-*/task; do [ -s "$_f" ] || continue; _k=$(cat "$_f"); awk -v k="key=$_k" '$1 == "published" && $3 == "kind=task" && $4 == k { f = 1 } END { exit !f }' .vid/tw/log 2>/dev/null && continue   # ADR-1b: a no's task
+    printf 'tell\ttell-post:%s\tyou\tViD wrote task %s for the team, to put back what you said no to; it goes out on your word: the move task %s "<your words>"\n' "$_k" "$_k" "$_k"; done
+  [ ! -s "$D/changed-owed" ] || ! manual || awk -F'\t' -v OFS='\t' 'BEGIN { while ((getline l < ".vid/tw/log") > 0) { split(l, x, " "); if (x[1] == "published" && x[3] == "kind=task") S[substr(x[4], 5)] = 1; if (x[1] == "task-dropped") S[x[2]] = 1 } }
+    $4 != "" && !($4 in S) { i = $3; gsub(/,/, ", ", i); print "tell", "tell-post:" $4, "you", "ViD wrote task " $4 " for the team: " i ", changed in #" $2 " after its acceptance and not shown done when it was merged; it goes out on your word: the move task " $4 " \"<your words>\", or withdraw " $4 " \"<your words>\" to drop it; the project does not end till it is sent or dropped" }' "$D/changed-owed"
+  for _f in "$D"/stage/*/*/d1*/task "$D"/stage/*/*/rh*/task "$D"/stage/*/*/d2*/task "$D"/stage/*/*/dn-*/task; do [ -s "$_f" ] || continue; _k=$(cut -d' ' -f1 "$_f"); _p=$(awk -v k="key=$_k" '$1 == "published" && $3 == "kind=task" && $4 == k { n = $2 } END { print n }' .vid/tw/log 2>/dev/null); _i=$(sed -n "s/^issue$TAB//p" "${_f%/task}/ask")
+    if [ -z "$_p" ]; then ! manual || tdrop "$_k" || printf 'tell\ttell-post:%s\tyou\tViD wrote task %s for the team, from the report on okay #%s; it goes out on your word: the move task %s "<your words>", or withdraw %s "<your words>" to drop it%s\n' "$_k" "$_k" "$_i" "$_k" "$_k" "$(! grep -q '^tooling: *yes' ".vid/tw/tasks/$_k.md" 2>/dev/null || echo '; no okay goes out till its fix is merged or it is dropped')"; continue; fi
     case ${_f%/task} in */dn-*-*) continue ;; */dn-staging) _g=staging; _w='the test site' ;; */dn-production) _g=production; _w='the live copy' ;; *) continue ;; esac
     { awk -F'\t' -v n="$_p" '$2 == n { f = 1 } END { exit !f }' "$D/merges" 2>/dev/null || cut -f1 "$D/merged-tickets" 2>/dev/null | grep -qx "$_p"; } || continue; _a=$(sed -n "s/^asked$TAB//p" "${_f%/task}/ask")
     for _o in "$D"/stage/*/*/dn-"$_g"/ask; do [ ! "$(sed -n "s/^asked$TAB//p" "$_o")" \> "$_a" ] || continue 2; done
@@ -437,7 +477,8 @@ bl_sync() { bl_on && bl_lock || return 0; cat "$BL" 2>/dev/null > "$Q/bo" || :; 
         if (x[1] == "taskmerged") TM["tell-task:" x[2]] = 1; if (x[1] == "tell") { TW[x[2]] = x[4]; TH[x[2]] = x[3]; TN[++nq] = x[2] } } }   # FB-5 C2
     { if ($1 ~ /^B[0-9]+$/ && substr($1, 2) + 0 > mb) mb = substr($1, 2) + 0
       if ($3 != "done" && $1 ~ /^Q/) { s = stab($2)
-        if (s in K) { if (K[s] != $2) { if ($6 == N[$2]) $6 = N[K[s]]; $2 = K[s]; if ($1 != I[$2]) print $1, I[$2] > BM; $1 = I[$2] } $5 = W[s]; U[s] = 1 }
+        if (s in K) { if ($2 ~ /^own:/ && $6 ~ /yes[|]no[|]leave "<words>"$/) $6 = N[K[s]]   # ADR-1b: the form it is answered to now
+          if (K[s] != $2) { if ($6 == N[$2]) $6 = N[K[s]]; $2 = K[s]; if ($1 != I[$2]) print $1, I[$2] > BM; $1 = I[$2] } $5 = W[s]; U[s] = 1 }
         else { $3 = "done"; $7 = why($2, $8); $9 = NOW } }
       if ($2 ~ /^assigned:/) { n = substr($2, 10)
         if (n in AS) { U["assigned:" n] = 1; $5 = AS[n] } else if (whole) { $2 = "assigned-over:" n; if ($3 != "done") { $3 = "done"; $7 = "no longer assigned to you"; $9 = NOW } } }
@@ -708,7 +749,7 @@ rdhas() { awk -F'\t' -v n="$1" '($1 == "open" || $1 == "merged" || $1 == "issue"
 qcur() { awk -F'\t' -v n="${1%%:*}" -v k="${1#*:}" "$QUESF"'($1 == "open" && $2 == n && h == "") { h = $10 } ($1 == "merged" && $2 == n && h == "") { h = $6 } (($1 == "issue" || $1 == "assigned") && $2 == n && h == "") { h = $4 }
     END { m = split(h, c, "\001"); if (k + 0 < 1 || k + 0 > m) exit 1; x = c[k + 0]; if (!isq(x)) exit 1; gsub(/\t/, " ", x); print x }' "$RD" 2>/dev/null; }
 qn() { awk -F'\t' -v q="$1" '$2 == q { print $1; exit }' "$Q/ids"; }
-rec() { printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(stamp)" "$1" "$2" "$3" "$4" "$5" >> "$Q/answers"; ev "queue-answered what=${1%%:*} by=$4"; }
+rec() { printf '%s\t%s\t%s\t%s\t%s\t%s%s\n' "$(stamp)" "$1" "$2" "$3" "$4" "$5" "${6:+$TAB$6}" >> "$Q/answers"; ev "queue-answered what=${1%%:*} by=$4"; }
 # unblk <n>: the blocked label off when no question of <n> is unanswered, a ticket and its pull requests judged as one (lib.sh QTKF): off <n>, and off the
 # others of them the read shows it on. 0 taken off, 1 a question stands, 2 it could not be taken off (the verb `unblock <n>`, checks/tell.sh's); unblock,
 # the same after an answer, never failing it
@@ -729,10 +770,23 @@ wcheck() { _k=$1; shift; case $_k in own:*) _n=0 ;; question:*) _n=0; [ "${1:-}"
     findings:*|finding:*|production-lost:*) _n=2 ;; watch:*) case ${1:-} in fix|row|known|no|incorporate|keep) _n=1 ;; later) _n=2 ;; *) _n=0 ;; esac ;; stage:*) _n=1; [ "${1:-}" != later ] || _n=2 ;; *) _n=1 ;; esac
   [ $# -gt "$_n" ] || die "the answer to $QT needs the owner's words"; shift "$_n"
   [ -n "$(printf '%s' "$*" | tr -d ' \t\n')" ] || die "the answer to $QT needs the owner's words"; }
+# adec <key> [--form <n>] yes|no|leave "<words>" (ADR-1b): the answer to a question on the architecture, the owner's or their delegate's, to the
+# words of one form (1 with none named): recorded with it, or refused and recorded nowhere, the question shown as it stands. A yes lands in the
+# same call (architecture.sh land), or keeps and lands once what it waits for is over; QT carries what came of it to the answer's last line
+adec() { k=$1; shift; _fn=$(odec "$k"); _fa=1; case $BY in RM|stand-in) die "$QT is a question on the architecture: the owner's alone (no --by $BY)" ;; esac
+  [ "${1:-}" != --form ] || { _fa=${2:-}; [ $# -ge 2 ] && shift 2 || shift; case $_fa in ''|*[!0-9]*) die 'usage — answer Q<n> [--form <n>] yes|no|leave "<words>"' ;; esac; }
+  _fq=$(o_items | awk -F'\t' -v k="$k" '$1 == k { print $3 }'); [ -n "$_fq" ] || die "$QT is answered already, or withdrawn"
+  [ "$_fa" = "$_fn" ] || { cmd_sync > /dev/null; die "$QT's words are not the ones form $_fa had: it stands at form $_fn, shown again, nothing recorded — $_fq · answer --form $_fn yes, no or leave \"<words>\""; }
+  v=${1:-}; [ $# -eq 0 ] || shift; case $v in yes|no|leave) ;; *) die "$QT takes yes, no or leave, with the owner's words; words that correct its text are its next form (ask decision … --at $k)" ;; esac
+  w=$(printf '%s' "$*" | tr '\t\n\r' '   '); [ -n "$(printf '%s' "$w" | tr -d ' ')" ] || die "the answer to $QT needs the owner's words"
+  case $v in yes) o=yes ;; no) o='no, the team puts it back' ;; *) o='left out of the architecture' ;; esac; rec "$k" "$v" "$w" "$BY" "$o" "form $_fn"
+  case $v in yes) sh "$HERE/architecture.sh" land "$k" > "$QW/land" 2>&1 || landing_recover; cat "$QW/land"; _l=$(grep -v '^[[:space:]]*$' "$QW/land" | tail -n 1); QT="$QT · ${_l:-its landing was stopped: sh checks/architecture.sh land $k goes on}" ;;
+    no) _l=$(sh "$HERE/architecture.sh" owed --answered | grep " $k: " || :); [ -z "$_l" ] || { printf '%s\n' "$_l"; QT="$QT · $_l"; } ;; esac; }
 cmd_answer() { [ $# -ge 2 ] || die 'usage — answer <Q<n>|<n>:<k>|<key>> [--by RM|delegate|stand-in] … "<words>"'; t=$1; QT=$1; shift; BY=owner; [ "$1" = --by ] && { BY=$2; shift 2; }
   case $BY in owner|RM|delegate|stand-in) ;; *) die "--by $BY: the owner (no --by), RM, delegate, or stand-in (the round's, for an absent answerer)" ;; esac
   # a Q line by its name, an item by its key (as the move runner names one), or a question by <n>:<k>
   qmig; case $t in Q[0-9]*) k=$(qn "$t"); [ -n "$k" ] || die "$t is no line of the queue" ;; *:*) if [ -n "$(num "$t")" ]; then k=$t; else k=question:$t; fi ;; *) die "no question $t" ;; esac
+  ! odec "$k" > /dev/null || { adec "$k" "$@"; echo "answered $QT"; return 0; }   # ADR-1b
   [ "$BY" != owner ] || wcheck "$k" "$@"   # GM-4 K6: the owner's answer carries the owner's words; a delegated one as given
   case $k in
     # FB-1 B2: ViD's own question, its answer recorded and nothing posted; the door drafts with it
@@ -742,6 +796,9 @@ cmd_answer() { [ $# -ge 2 ] || die 'usage — answer <Q<n>|<n>:<k>|<key>> [--by 
       # EW-4.6: a question raised for a watch finding (ask own --for watch:<n>): its answer an RM: comment on that issue
       wn=$(awk -F'\t' -v i="${k#own:}" '$1 == i && $5 ~ /^watch:[0-9]+$/ { print substr($5, 7); exit }' "$Q/own"); [ -z "$wn" ] || wpost "$wn" ruling "$(printf 'RM: answered —\n\n%s' "$*")" || : ;;
     specpr:*) die "$QT takes no answer: merge pull request #${k#specpr:} on GitHub; its line closes once the read shows it merged" ;;   # GM-4 K13 (J4)
+    signoff:*) [ "$BY" = owner ] || die "a sign-off is the owner's word alone, never $BY's"; [ "${1:-}" = signed ] || die 'a sign-off: signed "<their words>"'; shift   # P8-4: recorded, the row signed through the door
+      l=$(sg_items | awk -F'\t' -v k="$k" '$1 == k { print $3 }'); case $l in '') die "$QT waits for no signature now: it is signed, or a draft that signs it is asked" ;; *'waits for the next apply') die "$QT takes no answer: $l" ;; esac
+      rec "$k" signed "$*" "$BY" 'to the door: SP signs its row'; echo "door: /vid fix — a sign-off received: ${k#signoff:} (the owner: $*) · add \` · signed <YYYY-MM-DD>\` to the end of its owed: sign-off field, the day they give or today, and change nothing else · draft it with --for $k" ;;
     devagent-unknown:*) die "$QT takes no answer: add ${k#devagent-unknown:} through the setup (sh checks/planner.sh setup devagent); its line closes once it is registered" ;;   # PD §2.4
     held:*) r=${k#held:}; v=$1; shift; case $r:$v in TASK-*:e) die "$r is a line of a task, no test of the spec, so it has no follow-up: b <N>, c or d" ;; esac
       case $v in a) w=accept ;; b) w="more ${1:-1}"; [ $# -gt 0 ] && shift ;; c|e) w=limit ;; d) w=amend ;; *) die 'a held row: a, b <N>, c, d or e' ;; esac
@@ -1121,7 +1178,7 @@ stclose() { sc=$(sed -n "s/^stage-closed $1 | stand-in: RM at \([0-9a-f]*\) cand
 # v0.26.10.26.2 (R2): the setup hold holds while a candidate is named and no D1 has passed, until the owner's continue ends it
 hold_off() { HB=${BY:-owner}; echo "setup-hold off | stand-in: $HB $*" >> "$HAND"; rec control:hold off "$*" "$HB" done; ev "setup-hold state=off by=$HB"; echo "setup hold: off"; }   # v0.26.10.28.8 (F-004): who said continue
 holding() { grep -q '^candidate [0-9]' "$HAND" 2>/dev/null && ! grep -q '^staged ' "$HAND" && ! grep -q '^setup-hold off ' "$HAND"; }
-# v0.26.10.26.5 (R1 conditions 5 and 6): blockers --stage <N> --tickets <file> --rows <file> --steps "<steps>": `5 <key>` for each finding of the
+# v0.26.10.26.5 (R1 conditions 5 and 6; a sign-off is none of them: close-end.sh's `unsigned` holds the close for it): blockers --stage <N> --tickets <file> --rows <file> --steps "<steps>": `5 <key>` for each finding of the
 # stage, or of its tickets, without the owner's ruling (a row or fix ruled since this release counts once a draft made --for it landed or was
 # declined; one before it, once no draft waits); `6 <key>` for each open item naming the stage: a question on its tickets, a close's or the
 # walk's item of its steps or candidates, a draft of its rows waiting
@@ -1137,7 +1194,8 @@ cmd_blockers() { N=''; TF=/dev/null; RF=/dev/null; ST=''; while [ $# -ge 2 ]; do
       question:*) t=${k#question:}; t=${t%%:*}; { grep -qx "$t" "$TF" || awk -F'\t' -v t="$t" '($1 == "open" || $1 == "merged") && $2 == t { print $3 }' "$RD" 2>/dev/null | grep -qxF -f "$TF" || cat "$D/stage/$N"/[0-9]*/ask "$D/stage/$N"/[0-9]*/s1ask "$D/stage/$N"/[0-9]*/d1/ask "$D/stage/$N"/[0-9]*/cs/ask 2>/dev/null | awk -F'\t' -v t="$t" '$1 == "issue" && $2 == t { f = 1 } END { exit !f }'; } && echo "6 $k" ;;   # its tickets', or its candidates' asks
       close:stage-$N/*) echo "6 $k" ;;
       # FB-1 B2: ViD's own question, unless what it gates is rows alone, none of them the stage's (a transition by its journey)
-      own:*) printf '%s\n' "$g" | tr ', ' '\n\n' | grep . | sed 's/-T[0-9][0-9]*$//' > "$Q/og"; if grep -qvE '^[A-Z][A-Z0-9]*-[0-9]+(-T[0-9]+)?$' "$Q/og" || grep -qxF -f "$Q/og" "$RF"; then echo "6 $k"; fi ;;
+      own:*) ! odec "$k" > /dev/null || continue   # ADR-1b: one on the architecture stops no stage
+        printf '%s\n' "$g" | tr ', ' '\n\n' | grep . | sed 's/-T[0-9][0-9]*$//' > "$Q/og"; if grep -qvE '^[A-Z][A-Z0-9]*-[0-9]+(-T[0-9]+)?$' "$Q/og" || grep -qxF -f "$Q/og" "$RF"; then echo "6 $k"; fi ;;
       close:*) sc=${k#close:}; sc=${sc%%/*}; sc=${sc%%:*}; case " $ST " in *" $sc "*) echo "6 $k" ;; esac ;;
       draft:*) x=${k#draft:}; X=$D/drafts/$x; { awk '{ print $2 }' "$X/sets" 2>/dev/null | grep -qxF -f "$RF" || awk -v st=" $ST " "$RNG"' $1 == "step" && index(st, " " $2 " ") { n = split($0, w, /[ ,|]+/); for (i = 1; i <= n; i++) { q = split(rng(w[i]), e, " "); for (k = 1; k <= q; k++) print e[k] } }' "$X/plan" 2>/dev/null | grep -qxF -f "$(awk '$1 == "added" { print $2 }' "$X/sets" > "$Q/da"; echo "$Q/da")"; } && echo "6 $k" ;;   # its rows the stage's, or a row it adds placed in the stage's steps
     esac; done < "$Q/ib"; return 0; }
@@ -1183,9 +1241,10 @@ cmd_raise() { [ $# -eq 1 ] && [ -f "$1" ] || die 'usage — raise <the call'"'"'
   echo "raised $(grep -c . "$Q/raised" || true), $(awk -F'\t' -v g="$(cat "$Q/raises")" '$2 == g' "$Q/raised" | grep -c . || true) new"; }
 # GM-4 K6, I6: ans <key>, the answers a Q line takes, as answer takes them; a close's as its kind takes them (phase 8 part 8): a red chunk limit alone; a deploy D1, D2, the rehearsal,
 # the rest chunk or S1 lost again alone; a walk close without the walk only where its line offers it
-ans() { case $1 in held:*) echo 'a | b <N> | c | d | e "<words>"' ;; question:*) echo '"<words>" | there "<words>"' ;; findings:*|finding:*) echo '<finding> fix|row|known|no "<words>"' ;;
+ans() { if _ao=$(odec "$1"); then echo "$([ "$_ao" = 1 ] || echo "--form $_ao ")yes|no|leave \"<words>\""; return 0; fi; case $1 in held:*) echo 'a | b <N> | c | d | e "<words>"' ;; question:*) echo '"<words>" | there "<words>"' ;; findings:*|finding:*) echo '<finding> fix|row|known|no "<words>"' ;;
     production-lost:*) echo 'known <commit>|none "<words>"' ;; production:*) echo 'yes|no|grade "<words>"' ;; grade:*:lost) echo 'again|no "<words>"' ;; grade:*) echo 'row|fix|no|known "<words>"' ;;
     stage:*) echo 'row|fix|no|known "<words>" | later <M> "<words>"' ;; context:window|draft:*) echo 'yes|no "<words>"' ;; hold:*) echo 'continue "<words>"' ;; pduty:*) echo 'known "<words>"' ;;
+    signoff:*) if awk -F'\t' -v k="$1" '$1 == k && $3 ~ /waits for the next apply$/ { f = 1 } END { exit !f }' "$Q/items" 2>/dev/null; then echo 'none: the next apply takes it to the team'; else echo 'signed "<their words>"'; fi ;;   # P8-4
     close:*/cs:stand-in:*) echo 'limit|again "<words>"' ;; close:*/d1:notreal:*) echo 'again|known|row "<words>"' ;; close:*/d1:notdone:*) echo 'again|known "<words>"' ;;
     close:*/w1:refused:*) echo 'again "<words>"' ;;
     close:*/w1:*) if awk -F'\t' -v k="$1" '$1 == k && index($3, "; or, yours alone, close without the walk: the stage closes with the walk a known limit") { f = 1 } END { exit !f }' "$Q/items" 2>/dev/null; then echo 'again "<words>" | close without the walk'; else echo 'again "<words>"'; fi ;;
@@ -1229,6 +1288,13 @@ case $CMD in
       touch "$Q/own"; id=$(o_items | awk -F'\t' -v q="ViD's question: $qw" '$3 == q { sub(/^own:/, "", $1); print $1; exit }')   # the same question open: asked once
       if [ -z "$id" ]; then id=$(awk -F'\t' '$1 + 0 > m { m = $1 + 0 } END { print m + 1 }' "$Q/own"); printf '%s\t%s\t%s\t%s%s\n' "$id" "$(stamp)" "$gt" "$qw" "${wf_:+	$wf_}" >> "$Q/own"; fi   # its queue-asked event at the sync
       cmd_sync > /dev/null; echo "asked $(num "own:$id") own $id"; says; exit 0; fi
+    # ADR-1b: ask decision "<question>" --for <ids> --review <file> …: architecture.sh ask keeps the words; then the line, and the tree put back
+    if [ "${1:-}" = decision ]; then shift; sh "$HERE/architecture.sh" ask "$@" > "$QW/ad" 2> "$QW/ae" || { cat "$QW/ae" >&2; exit 1; }; _l=$(tail -n 1 "$QW/ad"); id=${_l%%"$TAB"*}; nf=$(printf '%s\n' "$_l" | cut -f2); qw=$(printf '%s\n' "$_l" | cut -f4)
+      touch "$Q/own"; printf '%s\t%s\tnothing\t%s\tdecision:%s:%s\n' "$id" "$(stamp)" "$qw" "$nf" "$(printf '%s\n' "$_l" | cut -f3)" > "$QW/oq"
+      awk -F'\t' -v i="$id" -v L="$QW/oq" 'BEGIN { getline l < L } $1 == i { print l; d = 1; next } { print } END { if (!d) print l }' "$Q/own" > "$QW/on" && put "$Q/own" < "$QW/on" || exit 1
+      sh "$HERE/architecture.sh" owed --answered > /dev/null 2>&1 || :   # the line is in: the tree put back, an older form's draft set aside
+      [ "$nf" = 1 ] || manual || printf '%s\tits words changed: %s\n' "$(num "own:$id")" "$qw" >> "$Q/say"   # told once
+      cmd_sync > /dev/null; echo "asked $(num "own:$id") own $id$([ "$nf" = 1 ] || echo " form $nf")"; says; exit 0; fi
     if [ "${1:-}" = draft ]; then X=$D/drafts/${2:-}; [ -f "$X/base" ] && [ -f "$X/words" ] || die "no draft ${2:-} with a count (sh checks/land.sh draft)"; : > "$X/asked"; ev "queue-draft n=$2"; cmd_sync > /dev/null; echo "asked $(num "draft:$2") draft $2"; says; exit 0; fi
     i=${1:-}; awk -F'\t' -v i="$i" '$1 == i { f = 1 } END { exit !f }' "$Q/questions" || die "no question $i"
     awk -F'\t' -v i="$i" -v OFS='\t' '$1 == i { $4 = "asked" } { print }' "$Q/questions" > "$Q/qq" || exit 1; put "$Q/questions" < "$Q/qq" || exit 1; cmd_sync > /dev/null; m=$(num "question:$i"); echo "asked $m"; says ;;

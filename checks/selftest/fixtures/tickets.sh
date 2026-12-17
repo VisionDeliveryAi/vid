@@ -22,10 +22,11 @@ tk_ticket_mode() {
   mkdir -p .vid; printf 'run: active\nsession: S1\nmode: tickets\nplan: required\nstage: 1\n' > .vid/RUN-STATE.md
   printf 'stage name=replan state=start session=S1 records=29 at=%s\n' "$(date -u -v-1H '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date -u -d '1 hour ago' '+%Y-%m-%dT%H:%M:%SZ')" >> .vid/metrics-events
 }
-# gh_fake: the fake gh (fixtures/fake-gh) first on PATH, its state in $T/gh, serving owner/code from $T/code.git.
+# gh_fake: the fake gh (fixtures/fake-gh) first on PATH, its state in $T/gh, serving owner/code from $T/code.git. A named DevAgent's
+#   view is off (LIVE-PANELS §5, dm-view's own matter): made beside the pass, it could outlive the case and with it the fake gh on PATH.
 gh_fake() {
   mkdir -p "$T/bin" "$T/gh"; cp "$CHECKS/selftest/fixtures/fake-gh" "$T/bin/gh"; chmod +x "$T/bin/gh"
-  PATH="$T/bin:$PATH"; FAKEGH=$T/gh; export PATH FAKEGH
+  PATH="$T/bin:$PATH"; FAKEGH=$T/gh; DM_VIEW=off; export PATH FAKEGH DM_VIEW
   echo owner/code > "$T/gh/repo"; echo "$T/code.git" > "$T/gh/remote"
   # GM-1 S10: the code repository's pushes in the write log, as the fake logs those of every repository it makes
   if [ -d "$T/code.git" ]; then printf '#!/bin/sh\nprintf "owner/code push %%s\\n" "$1" >> %s\n' "'$T/gh/writes'" > "$T/code.git/hooks/update"; chmod +x "$T/code.git/hooks/update"; fi
@@ -60,7 +61,7 @@ gh_wclear() { : > "$FAKEGH/writes"; }
 gh_vid() {
   . "$CHECKS/selftest/fixtures/stages.sh"
   mkdir -p "$1/checks"; cd "$1"; git init -q
-  cp "$CHECKS/github.sh" "$CHECKS/lib.sh" "$CHECKS/event.sh" "$CHECKS/prd.sh" "$CHECKS/stages.sh" "$CHECKS/plan.sh" "$CHECKS/brief.sh" "$CHECKS/planner.sh" checks/   # lib.sh beside github.sh (0.26.10.28.4); planner.sh beside plan.sh (0.26.11.1.2, R6)
+  cp "$CHECKS/github.sh" "$CHECKS/lib.sh" "$CHECKS/net.sh" "$CHECKS/event.sh" "$CHECKS/prd.sh" "$CHECKS/stages.sh" "$CHECKS/plan.sh" "$CHECKS/brief.sh" "$CHECKS/planner.sh" checks/   # lib.sh beside github.sh (0.26.10.28.4); planner.sh beside plan.sh (0.26.11.1.2, R6)
   st_files
   { cat STAGES.md; printf '\n## Stage 1 — the basics\n\n- **Usable:** sign in and keep notes.\n\n## Stage 2 — sharing\n\n- **Usable:** share a note.\n'; } > STAGES.x && mv STAGES.x STAGES.md
   printf '# Architecture\n\n| Module | Responsibility | Owned tables/data | Public surface | Dependents |\n|---|---|---|---|---|\n| app/login | signing in | sessions | `app.login` | none |\n| app/notes | notes | notes | `app.notes` | none |\n\n```vid-code\nrepo: owner/code\nlabels-prefix: vid:\n```\n' > ARCHITECTURE.md

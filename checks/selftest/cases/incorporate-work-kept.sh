@@ -7,8 +7,8 @@
 # `state-restore` into a fresh folder brings the kept work back whole and `work back` gives the tree back there. Refused, the
 # tree left as it was: `work back` while a spec file differs from both HEAD and its kept copy, one not kept differs from HEAD,
 # or one is a symlink.
-# A refused `work back` puts nothing back, even files listed before the one refused. A moved HEAD refuses `work keep` (writing
-# nothing) and `work back`. `work drop` removes it. Each keep is whole: a spec file HEAD lacks is kept and recreated, one the
+# A refused `work back` puts nothing back, even files listed before the one refused. A HEAD moved by a spec file's
+# commit refuses `work keep` (writing nothing) and `work back`. `work drop` removes it. Each keep is whole: a spec file HEAD lacks is kept and recreated, one the
 # tree removed is listed as removed and removed again, and a later keep carries no file it was not given. The skill says the calls.
 # Env: CHECKS.
 # selftest-reads: the files skills/vid-incorporate/SKILL.md — the skill text it reads by name
@@ -77,7 +77,7 @@ git show HEAD:PRD.md > notes.txt; rm PRD.md; ln -s notes.txt PRD.md; cp notes.tx
 if sh "$H" work back > "$T/out" 2>&1; then fail '`work back` passed a spec file that is a symlink'; fi
 cmp -s notes.txt "$T/nt" || fail 'a refused `work back` wrote through the symlink'; rm PRD.md notes.txt; git checkout -q -- PRD.md
 # a moved HEAD: keep refused, writing nothing; back refused
-g commit -q --allow-empty -m 'moved on'; cp -R "$W" "$T/k2"
+printf '\nA line committed since.\n' >> PRD.md; g commit -q -m 'moved on' -- PRD.md; cp -R "$W" "$T/k2"
 if sh "$H" work keep --record "$C1" --words 'take all of it' --reached review > "$T/out" 2>&1; then fail '`work keep` ran on another HEAD'; fi
 diff -r "$T/k2" "$W" > "$T/out" 2>&1 || fail 'a refused keep changed the kept work'
 if sh "$H" work back > "$T/out" 2>&1; then fail '`work back` ran on another HEAD'; fi
@@ -98,5 +98,6 @@ sh "$H" work drop > /dev/null; rm -f "$NF"; git checkout -q -- BASELINE.md
 # the skill: in the ticket modes, `work` first, `work keep` at each point and the save after it, `work drop` once drafted
 if [ -d "$CHECKS/../skills/vid-incorporate" ]; then SK=$CHECKS/../skills/vid-incorporate/SKILL.md
   for p in 'sh checks/incorporate.sh work`' 'work back' 'work drop' '--reached map' '--reached rows' '--reached review' 'sh checks/github.sh state-save'; do
-    grep -qF -- "$p" "$SK" || fail "the skill does not say $p"; done; fi
+    grep -qF -- "$p" "$SK" || fail "the skill does not say $p"; done
+  ! grep -qE 'HEAD is no longer the base|when HEAD has moved since' "$SK" || fail 'the skill still says a moved HEAD alone refuses the kept work'; fi
 exit 0

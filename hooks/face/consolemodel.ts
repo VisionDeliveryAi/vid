@@ -1,5 +1,6 @@
 import type { ConsBoard, ConsCard, ConsEntry, ConsFields, ConsForm, ConsStage, ConsTicket, Console, Desk, VidPage, VidParts, Yes } from './types'
 import { messages } from './list'
+import { paceOf } from './pace'
 
 // EW-6: the DevAgent console's model. It reads the file checks/watch.sh writes (.vid-watch/console.json, format 1), every
 // field set so nothing undefined is drawn; it keeps the ranking the file gives (the cards come in rank order) and computes
@@ -56,14 +57,15 @@ const cardOf = (x: any): ConsCard => {
     reach: { rows: num(r.rows), onStandIn: num(r.onStandIn), merged: num(r.merged), toCome: num(r.toCome), modules: num(r.modules) },
     decisions: arr(x?.decisions).map(e => ({ key: str(e?.key), text: str(e?.text), by: str(e?.by), reply: str(e?.reply) })),
     probes: arr(x?.probes).map(p => ({ link: str(p?.link), attempt: num(p?.attempt), observed: str(p?.observed), on: str(p?.on) })),
-    commit: str(x?.commit),
+    commit: str(x?.commit), k: str(x?.k),
   }
 }
 
 // a step's group, as the board gives it; a file without one: done (closed, merged), ongoing (building, asking), else not started
 const groupOf = (st: string) => (st === 'closed' || st === 'merged' ? 'done' : st === 'building' || st === 'asking' ? 'ongoing' : 'not started')
+// LIVE-PANELS §8: a stage whose name is no number has n null, never 0
 const stageOf = (x: any): ConsStage => ({
-  n: num(x?.n), name: str(x?.name), state: str(x?.state), steps: num(x?.steps), rung: num(x?.rung), facts: strs(x?.facts),
+  n: numOrNull(x?.n), name: str(x?.name), state: str(x?.state), steps: num(x?.steps), rung: num(x?.rung), facts: strs(x?.facts),
   waves: arr(x?.waves).map(w => ({ wave: num(w?.wave), steps: arr(w?.steps).map(s => ({ id: str(s?.id), name: str(s?.name), ticket: numOrNull(s?.ticket), state: str(s?.state), after: str(s?.after), group: ['done', 'ongoing', 'not started'].includes(str(s?.group)) ? str(s?.group) : groupOf(str(s?.state)), devagent: str(s?.devagent), waits: str(s?.waits) })) })),
 })
 
@@ -114,9 +116,28 @@ export function parseConsole(text: string): { value: Console | null; problem: st
       log: arr(x.log).map(entry), logMore: num(x.logMore),
       questions: arr(x.questions).map(q => ({ state: str(q?.state), ticket: num(q?.ticket), role: str(q?.role), text: str(q?.text) })), questionsMore: num(x.questionsMore),
       standIns: arr(x.standIns).map(s => ({ kind: str(s?.kind), text: str(s?.text) })),
-      hours: num(x.hours) > 0 ? num(x.hours) : 2, cards: arr(x.cards).map(cardOf), board: boardOf(x.board), form: formOf(x.form), vid: vidOf(x),
+      hours: num(x.hours) > 0 ? num(x.hours) : 2, cards: arr(x.cards).map(cardOf), board: boardOf(x.board), form: formOf(x.form), vid: vidOf(x), cardsDir: str(x.cardsDir), cardsMore: num(x.cardsMore),
     },
   }
+}
+
+// LIVE-PANELS §7: a card's trace and questions in a file of their own, `cards-<time>/<k>.json` beside the console's; "" for a card opened
+// from a file of the earlier form, which holds both, for none opened, and for a name that is no plain file's
+export function trailPath(d: Desk): string {
+  const k = d.open && d.file ? d.file.cards.find(x => x.id === d.open) : undefined
+  return k && /^cards-[A-Za-z0-9._:-]+$/.test(d.file!.cardsDir) && /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(k.k) ? `${d.file!.cardsDir}/${k.k}.json` : ''
+}
+export function parseTrail(text: string): { trace: string[]; questions: { q: string; a: string }[] } | null {
+  const x = JSON.parse(text)
+  return x && typeof x === 'object' && Array.isArray(x.trace) ? { trace: strs(x.trace), questions: arr(x.questions).map(q => ({ q: str(q?.q), a: str(q?.a) })) } : null
+}
+// the console with the opened card's trace and questions in it, or with why they are not
+export function withTrail(c: Console, d: Desk): Console {
+  const key = trailPath(d)
+  if (!key) return c
+  const t = d.trail?.key === key ? d.trail : null
+  const more = t?.ok ? { trace: t.trace, questions: t.questions } : { trailWhy: t ? 'its trail could not be read: type watch refresh' : 'its trail is being read' }
+  return { ...c, cards: c.cards.map(k => (k.id === d.open ? { ...k, ...more } : k)) }
 }
 
 export const blankDesk = (): Desk => ({
@@ -129,10 +150,13 @@ const messagesTab = (open: number): string => (open ? `Messages (${open} open)` 
 export function tabsOf(c: Console): [string, string][] {
   const out: [string, string][] = []
   // BL-B5: ViD's console: Decisions and Project, with no DevAgent and no Today (one DevAgent's own), and its records' tab
+  // PACE-TAB: the whole project's progress over time beside its Project tab, once the file holds its history
   // the owner's order: Project, Decisions, Findings and summaries, then DevAgents, one tab holding every registered DevAgent; then ViD's
   // messages to the dev side, only once one was sent, how many are open in the tab's name
-  if (c.vid) return [...(c.projectRight ? [['project', 'Project'] as [string, string]] : []), ['decisions', 'Decisions'], ['records', 'Findings and summaries'], ...(c.vid.devagents.length ? [['devagents', 'DevAgents'] as [string, string]] : []), ...(c.vid.messages ? [['messages', messagesTab(c.vid.messages.all.filter(x => x.open).length)] as [string, string]] : [])]
+  if (c.vid) return [...(c.projectRight ? [['project', 'Project'] as [string, string], ...(c.vid.pace ? [['progress', 'Progress'] as [string, string]] : [])] : []), ['decisions', 'Decisions'], ['records', 'Findings and summaries'], ...(c.vid.devagents.length ? [['devagents', 'DevAgents'] as [string, string]] : []), ...(c.vid.messages ? [['messages', messagesTab(c.vid.messages.all.filter(x => x.open).length)] as [string, string]] : [])]
   if (c.mode !== 'manual') out.push(['devagent', c.name ? `DevAgent ${c.name}` : 'DevAgent'])
+  // LIVE-PANELS §6: no file of the reader's own yet: the posted view gives the DevAgent tab alone, and no right to another
+  if (c.viewOnly) return out
   out.push(['today', 'Today'], ['decisions', 'Decisions'])
   if (c.projectRight) out.push(['project', 'Project'])
   return out
@@ -294,10 +318,11 @@ function vidOf(x: any): VidParts | null {
   if (x.kind !== 'vid') return null
   const co = x.completion && typeof x.completion === 'object' ? x.completion : null
   return {
-    title: str(x.title), boardWhy: str(x.boardWhy), findings: pageOf_(x.findings),
+    title: str(x.title), repo: str(x.repo), boardWhy: str(x.boardWhy), findings: pageOf_(x.findings),
     replans: arr(x.replans).map(r => ({ at: str(r?.at), what: str(r?.what), why: str(r?.why) })),
     stages: arr(x.stages).map(g => ({ n: num(g?.n), name: str(g?.name), candidate: num(g?.candidate), md: str(g?.md), path: str(g?.path) })),
     messages: messages(x.messages),
+    pace: paceOf(x.pace),
     completion: co ? { md: str(co.md), outcome: str(co.outcome) || 'unknown', path: str(co.path) } : null,
     // each registered DevAgent's view from GitHub, read by the same reader as a DevAgent's file; one of kind vid, or unreadable, is none;
     // BL2-1 D3.5: when DevAgent last posted it and when ViD read it
@@ -308,6 +333,16 @@ function vidOf(x: any): VidParts | null {
     }).filter(g => g.name),
   }
 }
+// LIVE-PANELS §4: a record's path as the panel says it. The file writes it from the project's folder: the local copy's is said whole, the
+// folder the panel reads it in before it; GitHub's copy has no folder here, so it is said to be where ViD runs. A path that is whole
+// already (a file written before this release) is said as it stands
+export function pathWords(path: string, folder?: string): string {
+  if (!path || /^(\/|[A-Za-z]:[\\/])/.test(path)) return path
+  return folder ? `${folder.replace(/\/+$/, '')}/${path}` : `${path} in the project's folder where ViD runs`
+}
+// LIVE-PANELS §8: the stages under way, building or closing, and how the panel names a stage: its number, or that it is not known
+export const underWay = (xs: ConsStage[]): ConsStage[] => xs.filter(s => s.state === 'building' || s.state === 'closing')
+export const stageNo = (s: ConsStage): string => (s.n === null ? 'not known' : String(s.n))
 // BL2-1 D3.6: the line above a DevAgent's view in ViD's DevAgents tab: when DevAgent last posted it on GitHub and when ViD read it, each
 // as the notes chip says a time (savedAt, against the console's own written)
 export function postedLine(g: { name: string; posted: string; read: string }, written: string): string {

@@ -100,7 +100,7 @@ The three commands in the Install section above.
 An install is checked the way ViD checks anything: the judges prove they
 convict, and one real init completes. Three steps, in order:
 
-1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.11.0**.
+1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.12.0**.
 2. **Court self-test.** Ask Claude: *"Run ViD's court self-test suite —
    `checks/selftest/run.sh` under the installed plugin root — and report
    the verdict line."* Expected: every case that ran convicts, `selftest:
@@ -309,9 +309,32 @@ each team. In a run of GitHub auto the panel shows ViD's console instead, with
 the messages in a tab of their own. An answer you press there goes into
 the chat as your own words. The steps of a long call show above the sections
 as they happen. In GitHub manual the panel opens by itself once a conversation;
-in GitHub auto only when a sitting waits on you, or with `/vid-panel`. `/vid:vid-sort`
-sorts the list again when you ask. The terminal, VS Code and the mobile app
-show no panel: there `/vid:vid-answer backlog` says the same sections as text.
+in GitHub auto it does once ViD's console is written, and always when a sitting
+waits on you or with `/vid-panel`. `/vid:vid-sort` sorts the list again when
+you ask.
+
+In GitHub auto the console shows the work as it is on GitHub. While the panel
+is open it reads, once a minute and with your own `gh` sign-in, the copy ViD
+posts beside its records and the view each DevAgent posts in the code
+repository. Its first line says when GitHub was read and when each part was
+posted or, when GitHub could not be read, why and what is shown instead.
+Times are UTC. It only reads: it posts nothing, writes no file in the project
+and never takes ViD's lock. On a computer that never held the project, type
+`/vid-panel <owner>/<records repository>` in an empty folder: anyone whose
+sign-in opens that repository sees the same console there. In GitHub manual
+the panel reads nothing on GitHub; your list is in the project.
+
+Once a ticket is published, Progress shows how many tests ViD has accepted
+since the first one, of how many in the plan, for each release too: a tab of
+ViD's console after Project in GitHub auto, and a press at the top beside My
+list in GitHub manual. It gives a finish date only once you press the period
+its pace is taken over, 3 days, 1 week or 2 weeks in GitHub auto and 1, 2 or
+4 weeks in GitHub manual, and says what moved the date since a week ago. The
+panel keeps your choice on that computer, for that project, until you turn
+it off.
+
+The terminal, VS Code and the mobile app show no panel: there
+`/vid:vid-answer backlog` says the same sections as text.
 
 ### The engineers' watch and the DevAgent console
 
@@ -321,8 +344,15 @@ its work, in GitHub auto or GitHub manual, from a watch folder of their own
 GitHub into cards, one for each decision of the project with its facts and
 flags, never a score, and opens the DevAgent console beside the chat: the
 DevAgent tab (in GitHub auto), Today, Decisions, and Project for an engineer
-with the project right (`project: yes`, or the team lead). `/vid:vid-watch-trace`
-decides about a card and `/vid:vid-watch-act` acts on it: a check on the
+with the project right (`project: yes`, or the team lead). While it is open it
+reads GitHub once a minute, with the engineer's own `gh` sign-in, for the view
+the DevAgent posted last. The decisions are made again every five minutes while
+Today or Decisions is open, or whichever tab is open where the DevAgent posts no
+view, and at least once an hour, by `checks/watch.sh refresh` in the watch
+folder; the tab says when they were made. A watch folder with its note alone is
+enough to open the console. What a posted view holds never gives a right: the
+Project tab, the lanes and the decisions come from the engineer's own read.
+`/vid:vid-watch-trace` decides about a card and `/vid:vid-watch-act` acts on it: a check on the
 engineer's log, a probe, a technical decision for their own DevAgent, or a
 finding. Findings come to your list as `watch:<n>` items. You add the engineers,
 and the team lead who rules on the architecture first, at the plan's setup. The

@@ -31,6 +31,11 @@ When `W` is gone or older than this conversation left it, a call has put newer s
    grep -q '^mode:[[:space:]]*tickets[[:space:]]*$' .vid/RUN-STATE.md 2>/dev/null
    ```
 
+   Held, list this conversation as one of its own: `sh "${CLAUDE_PLUGIN_ROOT}/checks/design-work.sh" conversation` (refused without a session
+   id: say so and stop). ViD's hooks then give it no page of the run and no re-read after a compaction, so it goes on from its work folder.
+   Never in `/vid run`'s own conversation, whatever this command is typed there for, the landing of step 6 too: nothing takes a session off that
+   list, and the run would lose its own page after every compaction.
+
 2. **The versions.** Each version this system provides, `owed` when ARCHITECTURE.md as committed holds no block for it, else `written`:
 
    ```sh

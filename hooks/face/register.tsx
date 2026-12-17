@@ -1,21 +1,25 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Console, Desk, FaceItem, FaceSection, List, ListMarks, ListTodo, Marks, Run, Said, Sitting, Standing, View } from './types'
+import type { Console, Desk, FaceItem, FaceSection, List, ListMarks, ListTodo, Live, LiveSrc, Made, Marks, Round, Run, Said, Sitting, Standing, View } from './types'
 import { aloneLine, answerable, asRecommended, atStart, besides, blankMarks, compose, counts, cut, filterList, footLine, isAlone, keyOf, live, marked, merged, mk, modeOf, needsAnswer, parseRun, parseSitting, parseStanding, presetMarks, restorable, running, sendable, shown, startOf, tally, versionNote, waitLines, stuckOn, active, githubMode } from './model'
-import { answersOf, blankList, dayTime, lineKey, parseList, receipts, sayLine } from './list'
+import { answersOf, blankList, dayTime, lineKey, messageAges, parseList, receipts, sayLine } from './list'
 import { goTo } from './go'
-import { WHOLE, drawList as drawOwners, fits } from './listdraw'
+import { WHOLE, drawList as drawOwners, fits, onProgress } from './listdraw'
 import { recordStop } from './recorder'
 import { drawConsole, drawProblem } from './console'
 import type { DeskPresses } from './console'
-import { blankDesk, blankVidDesk, parseConsole, titleOf, vidTitle } from './consolemodel'
+import { blankDesk, blankVidDesk, parseTrail, tabOf, titleOf, trailPath, vidTitle, withTrail } from './consolemodel'
+import { deskIn, deskOut, letGo, liveIn, liveOut, readConsole, sameFile } from './kept'
+import { blankLive, blankMade, blankRound, countsTo, devShown, dueRefresh, firstLine, keyIn, liveFor, madeWords, noViewWords, partsOf, readRound, repoName, roundOf, runRefresh, unpostedSince, vidShown, wholeOf } from './github'
 
 // ViD's face, step 1a (0.26.10.29): the panel in the Claude desktop app for
 // the map of the nine stops and the four PRD sittings. It reads the two
 // files checks/face.sh writes (.vid/face/), keeps marks not yet sent in the
 // store Claude Code gives it, and sends the person's words; it writes no
-// file and runs no program. Its look is the panel's design (ViD's own repository),
+// file. LIVE-PANELS: while it is open it reads GitHub each minute through gh,
+// and in an engineer's watch folder has that folder's own read made again;
+// github.ts starts both, and nothing else here starts a program. Its look is the panel's design (ViD's own repository),
 // drawn with the desktop panel's own elements only: the fast "Client" part
 // draws with a terminal's elements, so it is used for nothing. The panel
 // cannot learn the theme: words use the theme's named colours; tints, lines
@@ -43,12 +47,23 @@ const marks = atom({ plugin: 'vid', key: 'marks' } as const, {}, { shape: 'face-
 // FB-5 A1: what the owner pressed on the list
 const pressed = atom({ plugin: 'vid', key: 'list' } as const, blankList(), { shape: 'face-list-1' })
 // EW-6: the DevAgent console's own: the file as read and everything the engineer moves or types, never written to a file
-const desk = atom({ plugin: 'vid', key: 'desk' } as const, blankDesk(), { shape: 'face-desk-1' })
+const desk = atom({ plugin: 'vid', key: 'desk' } as const, deskOut(blankDesk()), { shape: 'face-desk-2' })
 const WATCH = '.vid-watch/console.json'
 // BL-B5: ViD's own console, in a ViD project in GitHub auto: the DevAgent console's drawing of the file next-page.sh console writes, with
 // a store of its own (the same shape as the DevAgent console's)
-const vdesk = atom({ plugin: 'vid', key: 'vdesk' } as const, blankVidDesk(), { shape: 'face-vdesk-2' })
+const vdesk = atom({ plugin: 'vid', key: 'vdesk' } as const, deskOut(blankVidDesk()), { shape: 'face-vdesk-3' })
 const VCONSOLE = '.vid/face/console.json'
+const POST_FAILED = '.vid/console-post.failed'
+// LIVE-PANELS §6: what this conversation read on GitHub, as it is drawn. §8: and what no drawing reads, so that writing it draws nothing
+// again: how far the reading is, the last refresh of the watch folder it started (§7), and the title ViD's console last opened with
+const gitHub = atom({ plugin: 'vid', key: 'live' } as const, liveOut(blankLive()), { shape: 'face-live-2' })
+const round = atom({ plugin: 'vid', key: 'round' } as const, blankRound(), { shape: 'face-round-1' })
+const titled = atom({ plugin: 'vid', key: 'titled' } as const, '', { shape: 'face-titled-1' })
+const made = atom({ plugin: 'vid', key: 'made' } as const, blankMade(), { shape: 'face-made-1' })
+// PACE-TAB §6: the days the finish date is taken over, 0 for off, as the panel's own store holds them for this project (paceKey)
+const pace = atom({ plugin: 'vid', key: 'pace' } as const, 0, { shape: 'face-pace-1' })
+// a round that never ended, the module loaded again under it, is given up after this
+const STALE = 300000
 
 async function exists($: EngineInterface, path: string): Promise<boolean> {
   try {
@@ -62,6 +77,7 @@ async function exists($: EngineInterface, path: string): Promise<boolean> {
 // read is said in one line, never drawn half. usability (P4): with no run file for its conversation the session
 // is taken as stopped.
 async function refresh($: EngineInterface): Promise<View> {
+  letGo()
   const root = await $.session.root()
   const dir = `${root}/${DIR}`
   const project = (await exists($, `${root}/.vid`)) || (await exists($, `${root}/PRD.md`))
@@ -139,13 +155,19 @@ async function refresh($: EngineInterface): Promise<View> {
   // usability (P11): the stop moved on since the panel last read the standing
   const moved = before.standing && standing && standing.current > before.standing.current ? { from: before.standing.current, to: standing.current, at: nowMs } : before.moved
   const next: View = { standing, sitting, run, active: on, list, listProblem, problem, project, here, version, opened: before.opened, ranOpen: before.ranOpen, minute: Math.floor(nowMs / 60000), now: nowMs, moved }
+  // LIVE-PANELS §8: while a console is drawn, before and after, nothing of these is drawn but the time: kept below, once the console's file is read
+  const inConsole = await consoleDrawn($, before, next)
   // FB-5 A1: a long list is not drawn again every few seconds: only when something it reads changed, or a movement ends
-  if (nowMs - moved.at < 4 * MOVING_MS || JSON.stringify({ ...before, now: 0 }) !== JSON.stringify({ ...next, now: 0 })) await update($, view, () => next)
+  if (!inConsole && (nowMs - moved.at < 4 * MOVING_MS || JSON.stringify({ ...before, now: 0 }) !== JSON.stringify({ ...next, now: 0 }))) await update($, view, () => next)
   if (list) await refreshPressed($, list)
   // EW-6: the console's file, in a folder that is no ViD project alone
   await readDesk($, root, project)
   // BL-B5: ViD's console's file, in a ViD project whose setup's newest github-mode answer is auto alone
   await readVid($, root, project)
+  // another sitting too: the marks of the one kept are dropped below, and without them it would ask again
+  const other = (before.sitting ? keyOf(before.sitting) : '') !== (sitting ? keyOf(sitting) : '')
+  if (list || (await read($, vdesk)).src) await readPace($, root)
+  if (inConsole && (before.here !== here || other || !(await consoleDrawn($, before, next)) || (await timeDraws($, before, nowMs)))) await update($, view, () => next)
   // marks made on one sitting never appear on another: a new sitting drops the rest
   if (sitting) {
     const key = keyOf(sitting)
@@ -165,18 +187,51 @@ async function readDesk($: EngineInterface, root: string, project: boolean): Pro
   let problem = ''
   if (!project && (await exists($, `${root}/${WATCH}`))) {
     try {
-      const p = parseConsole(String(await $.fs.read(`${root}/${WATCH}`)))
+      const p = readConsole(String(await $.fs.read(`${root}/${WATCH}`)))
       file = p.value
       problem = p.problem
     } catch {
       problem = 'The console’s file could not be read.'
     }
   }
-  const cur = await read($, desk)
-  if (JSON.stringify([cur.file, cur.problem]) !== JSON.stringify([file, problem])) await update($, desk, d => ({ ...d, file, problem }))
+  const src = project ? null : await noteSource($, root)
+  const cur = deskIn(await read($, desk))
+  if (!sameFile(cur.file, file) || cur.problem !== problem || otherSource(cur.src, src)) await update($, desk, d => deskOut({ ...deskIn(d), file, problem, src }))
+  await readTrail($, root)
 }
 
-const consoleHere = (v: View, d: Desk): boolean => !v.project && (d.file !== null || d.problem !== '')
+const otherSource = (a: LiveSrc | null | undefined, b: LiveSrc | null): boolean => JSON.stringify(a ?? null) !== JSON.stringify(b)
+
+// LIVE-PANELS §6: a watch folder's note, repo: and login: in it as checks/watch.sh asks: where its console is read on GitHub
+async function noteSource($: EngineInterface, root: string): Promise<LiveSrc | null> {
+  try {
+    if (!(await exists($, `${root}/watch-note.txt`))) return null
+    const note = String(await $.fs.read(`${root}/watch-note.txt`))
+    const code = repoName(keyIn(note, 'repo')), login = keyIn(note, 'login')
+    return code && login ? { kind: 'dev', records: '', code, login, name: keyIn(note, 'devagent') } : null
+  } catch {
+    return null
+  }
+}
+
+// LIVE-PANELS §7: the opened card's own file, read when the card is opened and again when the cards are made again
+async function readTrail($: EngineInterface, root: string): Promise<void> {
+  const d = deskIn(await read($, desk))
+  const key = trailPath(d)
+  if (!key || (d.trail?.key === key && d.trail.ok)) return
+  let got = null
+  try {
+    got = parseTrail(String(await $.fs.read(`${root}/.vid-watch/${key}`)))
+  } catch {
+    got = null
+  }
+  const trail = { key, ok: got !== null, trace: got?.trace ?? [], questions: got?.questions ?? [] }
+  if (JSON.stringify(d.trail) !== JSON.stringify(trail)) await update($, desk, cur => ({ ...cur, trail }))
+}
+
+const consoleHere = (v: View, d: Desk): boolean => !v.project && (d.file !== null || d.problem !== '' || !!d.src)
+// a watch folder with its note alone is titled for the DevAgent the note names
+const deskTitle = (d: Desk): string => (d.file ? titleOf(d.file) : d.src?.name ? `DevAgent ${d.src.name}` : titleOf(null))
 
 // BL-B5: ViD's console's file, read whole by the DevAgent console's reader, only in a ViD project whose setup's newest github-mode answer
 // is exactly auto (one rule with its writer, lib.sh ghmode); one it cannot draw, or not of kind vid, is said in one line
@@ -193,31 +248,117 @@ async function readVid($: EngineInterface, root: string, project: boolean): Prom
   }
   if (auto && (await exists($, `${root}/${VCONSOLE}`))) {
     try {
-      const p = parseConsole(String(await $.fs.read(`${root}/${VCONSOLE}`)))
+      const p = readConsole(String(await $.fs.read(`${root}/${VCONSOLE}`)))
       file = p.value && p.value.vid ? p.value : null
       problem = p.value && !p.value.vid ? 'ViD’s console file is not of kind vid.' : p.problem
     } catch {
       problem = 'ViD’s console file could not be read.'
     }
   }
-  const cur = await read($, vdesk)
-  if (JSON.stringify([cur.file, cur.problem]) !== JSON.stringify([file, problem])) await update($, vdesk, d => ({ ...d, file, problem }))
+  // LIVE-PANELS §6: the post that failed, by when it first did
+  let unposted = ''
+  try {
+    if (auto && (await exists($, `${root}/${POST_FAILED}`))) unposted = /^20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ(?= )/.exec(String(await $.fs.read(`${root}/${POST_FAILED}`)))?.[0] ?? ''
+  } catch {
+    unposted = ''
+  }
+  const src = project ? (auto ? await settingsSource($, root) : null) : await namedSource($, root)
+  const cur = deskIn(await read($, vdesk))
+  if (sameFile(cur.file, file) && cur.problem === problem && (cur.unposted ?? '') === unposted && !otherSource(cur.src, src)) return
+  // LIVE-PANELS §8: while GitHub's copy is drawn, this folder's own, made again at each save of a run here, is kept only where something
+  // of it is drawn
+  const git = liveIn(await read($, gitHub))
+  const drawn = (f: Desk['file'], p: string, s: LiveSrc | null, u: string): string => {
+    const g = liveFor(s, git), x = vidShown(g, f)
+    return JSON.stringify([s, x.file, x.github || [p, f?.written], unpostedSince(g, { ...cur, file: f, unposted: u })])
+  }
+  if (drawn(cur.file, cur.problem, cur.src ?? null, cur.unposted ?? '') !== drawn(file, problem, src, unposted)) await update($, vdesk, d => deskOut({ ...deskIn(d), file, problem, src, unposted }))
 }
-const vidHere = (v: View, d: Desk): boolean => v.project && (d.file !== null || d.problem !== '')
+// LIVE-PANELS §6: the records' repository and the code repository as the project's settings name them, the records' one rule with the
+// scripts (github.sh stloc): state-repo:, else the spec repository
+async function settingsSource($: EngineInterface, root: string): Promise<LiveSrc> {
+  let set = ''
+  try {
+    if (await exists($, `${root}/.vid/tw/settings`)) set = String(await $.fs.read(`${root}/.vid/tw/settings`))
+  } catch {
+    set = ''
+  }
+  return { kind: 'vid', records: repoName(keyIn(set, 'state-repo') || keyIn(set, 'spec-repo')), code: repoName(keyIn(set, 'repo')), login: '', name: '' }
+}
+// LIVE-PANELS §6: the records named with /vid-panel in a folder that is no project, kept by folder in the panel's own store
+async function namedRecords($: EngineInterface): Promise<Record<string, string>> {
+  try {
+    const kept = await $.store.get('records')
+    return kept && typeof kept === 'object' && !Array.isArray(kept) ? (kept as Record<string, string>) : {}
+  } catch {
+    return {}
+  }
+}
+async function namedSource($: EngineInterface, root: string): Promise<LiveSrc | null> {
+  const records = repoName(String((await namedRecords($))[root] ?? ''))
+  return records ? { kind: 'named', records, code: '', login: '', name: '' } : null
+}
+const vidHere = (v: View, d: Desk, g: Live): boolean => (v.project ? d.file !== null || d.problem !== '' || liveFor(d.src, g).console !== null : d.src?.kind === 'named')
+// ViD's console's title, from the copy drawn
+const vidTitled = (d: Desk, g: Live): string => vidTitle(vidShown(liveFor(d.src, g), d.file).file)
+const vidNamed = (d: Desk, g: Live): boolean => vidShown(liveFor(d.src, g), d.file).file !== null
 // a sitting waits on the owner: the owner's panel is drawn, the console again once nothing waits
 const sittingWaits = (v: View, m: Marks): boolean => !!v.sitting && !!v.standing && !v.problem && modeOf(v.standing, v.sitting, m, v.problem, v.project, v.run, v.list !== null) === 'sitting'
+// LIVE-PANELS §8: which console the panel draws, "" for neither: one rule for the drawing and for what is kept while one is drawn
+const consoleOf = (v: View, dk: Desk, vd: Desk, g: Live, all: Record<string, Marks>): '' | 'watch' | 'vid' => {
+  if (consoleHere(v, dk)) return 'watch'
+  if (!vidHere(v, vd, g)) return ''
+  const m = v.sitting ? marksOf(v.sitting, all[keyOf(v.sitting)]) : blankMarks()
+  return modeOf(v.standing, v.sitting, m, v.problem, v.project, v.run, v.list !== null) === 'sitting' ? '' : 'vid'
+}
+async function consoleDrawn($: EngineInterface, before: View, next: View): Promise<boolean> {
+  const dk = deskIn(await read($, desk)), vd = deskIn(await read($, vdesk)), g = liveIn(await read($, gitHub)), all = await read($, marks)
+  const was = consoleOf(before, dk, vd, g, all)
+  return was !== '' && was === consoleOf(next, dk, vd, g, all)
+}
+// the time a console is drawn at: the one last kept, or its last round's
+const drawnAt = (v: View, g: Live): number => Math.max(v.now, g.tried)
+// what a console draws of its source and the time: the copy, its first line, what a DevAgent with no view says, when the cards were made.
+// What the time alone changes in a tab is said in `ages`: the day, for what is said by the day, and the messages' ages on their tab
+const watchSays = (dk: Desk, src: LiveSrc, git: Live, now: number) => {
+  const g = liveFor(src, git), file = devShown(g, src, dk.file), local = dk.file?.written ?? ''
+  return {
+    file, line: firstLine(g, src, { now, local, github: !!file && file.written !== dk.file?.written, parts: partsOf(g, src, file) }),
+    noView: noViewWords(g, [{ name: dk.file?.name || src.name, read: local }], now, 'this folder'), made: dk.file ? madeWords(dk.made, dk.file, now) : '', ages: agesOf(file, dk, now),
+  }
+}
+const vidSays = (vd: Desk, git: Live, now: number) => {
+  const g = liveFor(vd.src, git), { file, github } = vidShown(g, vd.file)
+  const reads = (file?.vid?.devagents ?? []).map(x => ({ name: x.name, read: x.file ? x.read || x.file.written : '' }))
+  return { file, github, upTo: countsTo(g, github, file, now), line: vd.src ? firstLine(g, vd.src, { now, local: vd.file?.written ?? '', github, parts: partsOf(g, vd.src, file), unposted: unpostedSince(g, vd) }) : null, noView: noViewWords(g, reads, now, 'ViD'), ages: agesOf(file, vd, now) }
+}
+const agesOf = (c: Console | null, d: Desk, now: number): string[] => [String(Math.floor(now / 86400000)), ...(c?.vid?.messages && tabOf(c, d) === 'messages' ? messageAges(c.vid.messages.all, now) : [])]
+// whether the console, as its files and GitHub now stand, says anything otherwise at this time than at the one it is drawn at
+async function timeDraws($: EngineInterface, v: View, now: number): Promise<boolean> {
+  const at = drawnAt(v, liveIn(await read($, gitHub)))
+  if (Math.floor(at / 60000) === Math.floor(now / 60000)) return false
+  const dk = deskIn(await read($, desk)), vd = deskIn(await read($, vdesk)), git = liveIn(await read($, gitHub))
+  const says = (t: number): string => {
+    const { file: _, ...x } = consoleHere(v, dk) ? (dk.src ? watchSays(dk, dk.src, git, t) : { file: null }) : vidSays(vd, git, t)
+    return JSON.stringify(x)
+  }
+  return says(at) !== says(now)
+}
 
 // EW-6: a press that moves keeps it in the store; one that acts sends its one line as the person's, and, refused, puts it in the
 // message box; refused there too, the line is not kept as sent and the press says so.
 // BL-B5: ViD's console's presses keep to its own store, the same shape (the kit reads each store's name where it is updated)
 function deskPresses($: EngineInterface, vid = false): DeskPresses {
   const up = async (fn: (d: Desk) => Desk) => {
-    if (vid) await update($, vdesk, fn)
-    else await update($, desk, fn)
+    if (vid) await update($, vdesk, d => deskOut(fn(deskIn(d))))
+    else await update($, desk, d => deskOut(fn(deskIn(d))))
   }
   return {
+    take: days => keepPace($, days),
     set: async fn => {
       await up(fn)
+      // LIVE-PANELS §7: a card just opened has its trail read at once
+      if (!vid) await readTrail($, await $.session.root())
     },
     say: async (key, text, after) => {
       const t = new Date()
@@ -306,6 +447,33 @@ async function keepReceipt($: EngineInterface, list: List, kind: 'sent' | 'asked
   } catch {
     // the store refused: the panel still knows it for this session
   }
+}
+
+// PACE-TAB §6: the store is the plugin's, one for every project on the computer, so the key names the project: its folder, or the records'
+// repository where a folder that is no project shows one named with /vid-panel, for it may show another next. What any conversation
+// on the project pressed is taken at the next read; a store that cannot say leaves what is drawn
+async function paceKey($: EngineInterface, root: string): Promise<string> {
+  const src = (await read($, vdesk)).src
+  return `pace ${src?.kind === 'named' ? src.records : root}`
+}
+async function readPace($: EngineInterface, root: string): Promise<void> {
+  let days = 0
+  try {
+    const kept = await $.store.get(await paceKey($, root))
+    days = typeof kept === 'number' ? kept : 0
+  } catch {
+    return
+  }
+  if ((await read($, pace)) !== days) await update($, pace, () => days)
+}
+async function keepPace($: EngineInterface, days: number | null): Promise<void> {
+  try {
+    await $.store.set(await paceKey($, await $.session.root()), days)
+  } catch {
+    // the store refused: what is drawn stays what it holds
+    return
+  }
+  await update($, pace, () => days ?? 0)
 }
 
 // FB-5 A1: a press on a line, said in the chat as the owner's words, once: claimed first here and in the store, so neither a
@@ -422,22 +590,24 @@ async function manual($: EngineInterface): Promise<boolean> {
 // PD §11: in GitHub manual alone.
 async function openIfWaiting($: EngineInterface, v: View): Promise<void> {
   // EW-6: in a watch folder the console opens by itself once a conversation, titled for its DevAgent
-  const d = await read($, desk)
+  const d = deskIn(await read($, desk))
   if (consoleHere(v, d)) {
     const here = v.here || '-'
     if (d.opened !== here && (await onDesktop($))) {
       await update($, desk, cur => ({ ...cur, opened: here }))
-      await $.ui.open({ id: PANE, title: titleOf(d.file) })
+      await $.ui.open({ id: PANE, title: deskTitle(d) })
     }
     return
   }
   // BL-B5: in GitHub auto ViD's console opens by itself once a conversation, unless a sitting waits (the owner's panel opens for it)
-  const vd = await read($, vdesk)
-  if (vidHere(v, vd) && !sittingWaits(v, blankMarks())) {
+  const vd = deskIn(await read($, vdesk))
+  const g = liveIn(await read($, gitHub))
+  // LIVE-PANELS §6: a folder that is no project, with records named in it, opens its console at /vid-panel alone
+  if (v.project && vidHere(v, vd, g) && !sittingWaits(v, blankMarks())) {
     const here = v.here || '-'
     if (vd.opened !== here && (await onDesktop($))) {
       await update($, vdesk, cur => ({ ...cur, opened: here }))
-      await $.ui.open({ id: PANE, title: vidTitle(vd.file) })
+      await openVid($, vd, g)
     }
     return
   }
@@ -455,17 +625,29 @@ async function openIfWaiting($: EngineInterface, v: View): Promise<void> {
   await $.ui.open({ id: PANE, title: v.sitting.ready || TITLE })
 }
 
+// LIVE-PANELS §8: ViD's console opened under its title, which is kept: none while the project's name is not known yet
+async function openVid($: EngineInterface, vd: Desk, g: Live): Promise<void> {
+  const title = vidTitled(vd, g)
+  await $.ui.open({ id: PANE, title })
+  await update($, titled, () => (vidNamed(vd, g) ? title : ''))
+}
+
 // usability (P12): when no sitting waits on the person (none written, or this one sent), an open pane is titled ViD
 async function retitle($: EngineInterface, v: View): Promise<void> {
   try {
-    if (consoleHere(v, await read($, desk))) return
+    if (consoleHere(v, deskIn(await read($, desk)))) return
     const m = v.sitting ? marksOf(v.sitting, (await read($, marks))[keyOf(v.sitting)]) : blankMarks()
     if (modeOf(v.standing, v.sitting, m, v.problem, v.project, v.run, v.list !== null) === 'sitting') return
-    // BL-B5: ViD's console keeps its own title
-    const vd = await read($, vdesk)
-    const want = vidHere(v, vd) ? vidTitle(vd.file) : TITLE
+    // BL-B5: ViD's console keeps its own title. LIVE-PANELS §8: the one it opened with, also once its project's name is another, for a new
+    // title opens the pane again: the new one is taken when the console is next opened
+    const vd = deskIn(await read($, vdesk))
+    const g = liveIn(await read($, gitHub))
+    const ours = vidHere(v, vd, g)
+    const want = ours ? vidTitled(vd, g) : TITLE
     const pane = (await $.ui.panes()).find(x => x.id === PANE)
-    if (pane && pane.title !== want) await $.ui.open({ id: PANE, title: want })
+    if (!pane || pane.title === want || (ours && pane.title === (await read($, titled)))) return
+    if (ours) await openVid($, vd, g)
+    else await $.ui.open({ id: PANE, title: want })
   } catch {
     // the next read titles it
   }
@@ -490,6 +672,63 @@ async function settle($: EngineInterface): Promise<void> {
   } catch {
     // the next event reads again
   }
+}
+
+// LIVE-PANELS §6: while the pane is open on the desktop, GitHub is read each minute, one round at a time; nothing is read in GitHub manual's
+// own panel, in local develop, or with the pane closed
+async function readGitHub($: EngineInterface): Promise<void> {
+  try {
+    if (!(await onDesktop($)) || !(await $.ui.panes()).some(x => x.id === PANE && x.isPlaced !== false)) return
+    const d = deskIn(await read($, desk))
+    const vd = deskIn(await read($, vdesk))
+    if (!d.src && !vd.src) return
+    const v = await read($, view)
+    const watch = consoleHere(v, d)
+    const src = watch ? d.src : vd.src
+    if (!src) return
+    const now = await $.clock.now()
+    if (src.kind === 'dev' || src.records) {
+      const drawn = liveIn(await read($, gitHub))
+      const due = (r: Round): boolean => !(r.busy && now - r.busy < STALE) && now >= wholeOf(src, drawn, r).next
+      let mine = false
+      let was = drawn
+      if (due(await read($, round))) await update($, round, r => {
+        mine = due(r)
+        if (!mine) return r
+        was = wholeOf(src, drawn, r)
+        return { ...roundOf(was), busy: now }
+      })
+      // what is drawn is kept first: marks with nothing beside them would pass for a copy read
+      if (mine) await readRound($, src, was, watch ? d.file : vd.file, async (g, draws) => {
+        if (draws) await update($, gitHub, () => liveOut(g))
+        await update($, round, () => roundOf(g))
+      })
+    }
+    if (src.kind === 'dev') await makeCards($, src)
+  } catch {
+    // the next tick reads again
+  }
+}
+
+// LIVE-PANELS §7: the engineer's cards made again, when due, in the watch folder; never while one runs
+async function makeCards($: EngineInterface, src: LiveSrc): Promise<void> {
+  const d = deskIn(await read($, desk))
+  const g = liveFor(src, liveIn(await read($, gitHub)))
+  const shown = devShown(g, src, d.file)
+  const now = await $.clock.now()
+  const due = (m: Made): boolean => dueRefresh(m, g, src, d.file, shown ? tabOf(shown, d) : '', now)
+  let mine = false
+  if (due(await read($, made))) await update($, made, m => {
+    mine = due(m)
+    return mine ? { at: now, state: 'running' as const } : m
+  })
+  if (!mine) return
+  const state = await runRefresh($, await $.session.root())
+  await update($, made, m => ({ ...m, state }))
+  // a failure is drawn only where there are no cards at all
+  const said = state === 'cannot' || (state === 'failed' && !shown) ? state : ''
+  if (((await read($, desk)).made ?? '') !== said) await update($, desk, x => ({ ...x, made: said }))
+  await settle($)
 }
 
 // usability (P1): a sitting with no marks yet starts at its presets
@@ -569,13 +808,13 @@ const ICON = {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'vid-panel', description: "Open ViD's panel: the map of the nine stops and the sitting that waits on you" })
+    await $.command.register({ name: 'vid-panel', description: "Open ViD's panel: the map of the nine stops and the sitting that waits on you; in an empty folder, a project's panel from GitHub", argumentHint: '[<owner>/<records repository>]' })
     await restore($)
     const v = await refresh($)
     await openIfWaiting($, v)
     await retitle($, v)
     void $.clock.every(5000, async () => {
-      void settle($)
+      void settle($).then(() => readGitHub($))
     })
     return next(e)
   })
@@ -601,18 +840,34 @@ export const register: Register = on => {
     return ran
   })
 
-  on('command.run', { command: 'vid-panel' }, async $ => {
+  on('command.run', { command: 'vid-panel' }, async ($, e) => {
     if (!(await onDesktop($))) return { text: "ViD's panel is in the Claude desktop app only. Here, everything ViD asks is in the chat." }
-    const v = await refresh($)
-    const d = await read($, desk)
+    let v = await refresh($)
+    const d = deskIn(await read($, desk))
+    // LIVE-PANELS §6: a project's console named by its records' repository, read only, in a folder that is no project
+    const named = (e.args ?? '').trim()
+    if (named) {
+      if (v.project) return { text: "This folder is a ViD project: its own panel is drawn here. Type /vid-panel alone, or name the repository in a folder that is no project." }
+      if (consoleHere(v, d)) return { text: 'This is a watch folder: its DevAgent console is drawn here. Type /vid-panel alone, or name the repository in another folder.' }
+      if (!repoName(named)) return { text: "Type it as /vid-panel <owner>/<repository>, the repository that holds ViD's records." }
+      const root = await $.session.root()
+      try {
+        await $.store.set('records', { ...(await namedRecords($)), [root]: named })
+      } catch {
+        return { text: 'The panel could not keep the name. Type it again.' }
+      }
+      v = await refresh($)
+    }
     if (consoleHere(v, d)) {
-      await $.ui.open({ id: PANE, title: titleOf(d.file) })
+      await $.ui.open({ id: PANE, title: deskTitle(d) })
       return { text: "ViD's panel opened." }
     }
     const waiting = v.sitting && modeOf(v.standing, v.sitting, marksOf(v.sitting, (await read($, marks))[keyOf(v.sitting)]), v.problem, v.project, v.run, v.list !== null) === 'sitting'
     // BL-B5: in GitHub auto with the console's file, the console, not GitHub manual's list
-    const vd = await read($, vdesk)
-    await $.ui.open({ id: PANE, title: waiting && v.sitting?.ready ? v.sitting.ready : vidHere(v, vd) ? vidTitle(vd.file) : TITLE })
+    const vd = deskIn(await read($, vdesk))
+    const g = liveIn(await read($, gitHub))
+    if (!(waiting && v.sitting?.ready) && vidHere(v, vd, g)) await openVid($, vd, g)
+    else await $.ui.open({ id: PANE, title: waiting && v.sitting?.ready ? v.sitting.ready : TITLE })
     return { text: "ViD's panel opened." }
   })
 
@@ -623,25 +878,46 @@ export const register: Register = on => {
     const pic = (source: string, alt: string) => <Svg source={source} alt={alt} />
     const v = await read($, view)
     // EW-6: in a watch folder the console alone, nothing of the owner's panel
-    const dk = await read($, desk)
-    if (consoleHere(v, dk)) {
+    const dk = deskIn(await read($, desk))
+    const git = liveIn(await read($, gitHub))
+    // LIVE-PANELS §6: the panel's first line, one Text of one row, cut at the pane's width, above the console as it is drawn
+    const under = (line: { text: string; warm: boolean }, body: unknown) => (
+      <Box flexDirection="column">
+        <Text size="caption" wrap="truncate-end" color={line.warm ? 'warning' : 'subtle'}>
+          {line.text}
+        </Text>
+        {body}
+      </Box>
+    )
+    const all = await read($, marks)
+    const vd = deskIn(await read($, vdesk))
+    const which = consoleOf(v, dk, vd, git, all)
+    const now = drawnAt(v, git)
+    if (which === 'watch') {
       const dc = e.props.bodyColumns ?? 44
       const Select = $.ui.resolve(e).Select as unknown
-      const kit = { Box, Text, Button, Input, Select, Link, now: v.now, pic, cols: dc, px: Math.max(240, Math.min(848, (dc - 4) * 8)) }
-      return dk.file ? drawConsole(kit, dk.file, dk, deskPresses($)) : drawProblem(kit, dk.problem)
+      const kit0 = { Box, Text, Button, Input, Select, Link, now, pic, cols: dc, px: Math.max(240, Math.min(848, (dc - 4) * 8)) }
+      // a folder with no note of its own is read nowhere: its file alone, as it stands
+      if (!dk.src) return dk.file ? drawConsole(kit0, withTrail(dk.file, dk), dk, deskPresses($)) : drawProblem(kit0, dk.problem)
+      const { file: c, line, noView, made: madeAt } = watchSays(dk, dk.src, git, now)
+      const kit = { ...kit0, noView, made: madeAt }
+      if (c) return under(line, drawConsole(kit, withTrail(c, dk), dk, deskPresses($)))
+      const none = dk.made ? 'The decisions could not be made here yet. Type watch refresh in the chat.' : 'The decisions are being made from GitHub for the first time. It can take some minutes.'
+      return under(line, drawProblem(kit, dk.problem || none))
     }
-    const all = await read($, marks)
     const s = v.sitting
     const key = s ? keyOf(s) : ''
     const m: Marks = s ? marksOf(s, all[key]) : blankMarks()
     const mode = modeOf(v.standing, s, m, v.problem, v.project, v.run, v.list !== null)
     // BL-B5: ViD's console in GitHub auto, but while a sitting waits on the owner: the DevAgent console's drawing, its presses as there
-    const vd = await read($, vdesk)
-    if (vidHere(v, vd) && mode !== 'sitting') {
+    if (which === 'vid') {
       const Select = $.ui.resolve(e).Select as unknown
       const vc = e.props.bodyColumns ?? 44
-      const kit = { Box, Text, Button, Input, Select, Link, now: v.now, pic, cols: vc, px: Math.max(240, Math.min(848, (vc - 4) * 8)) }
-      return vd.file ? drawConsole(kit, vd.file, vd, deskPresses($, true)) : drawProblem(kit, vd.problem, 'ViD · ViD console')
+      const { file, github, line, noView, upTo } = vidSays(vd, git, now)
+      // a path in GitHub's copy is where ViD runs, not in this folder
+      const kit = { ...(github ? {} : { folder: await $.session.root() }), kept: await read($, pace), upTo, noView, Box, Text, Button, Input, Select, Link, now, pic, cols: vc, px: Math.max(240, Math.min(848, (vc - 4) * 8)) }
+      const body = file ? drawConsole(kit, file, vd, deskPresses($, true)) : drawProblem(kit, vd.problem || `The panel of ${vd.src?.records ?? ''}, from GitHub, is drawn here once it is read.`, 'ViD · ViD console')
+      return line ? under(line, body) : body
     }
     const cols = e.props.bodyColumns ?? 44
     const wide = cols >= 90
@@ -658,6 +934,7 @@ export const register: Register = on => {
 
     const st = v.standing
     const lm = await read($, pressed)
+    const days = await read($, pace)
     const pages = st && st.pages.length ? (
       <Box flexDirection="column">
         <Text size="caption" weight="semibold" color="subtle">
@@ -818,8 +1095,10 @@ export const register: Register = on => {
             </Box>
           ) : null}
           {v.listProblem ? <Text color="warning">{v.listProblem}</Text> : null}
+          {/* LIVE-PANELS §6: in GitHub auto with no console here nor read: why GitHub gives none */}
+          {liveFor(vd.src, git).fault && vd.src ? <Text size="caption" color="warning">{firstLine(liveFor(vd.src, git), vd.src, { now: v.now, local: '', github: false, parts: [] }).text}</Text> : null}
           {v.list
-            ? drawOwners({ Box, Text, Button, Link, pic, cols, px, now: v.now }, v.list, lm, {
+            ? drawOwners({ kept: days, Box, Text, Button, Link, pic, cols, px, now: v.now }, v.list, lm, {
                 open: k => mark($, x => ({ ...x, open: k, shut: k === '' })),
                 pick: (t, i, words) => pickIt($, v.list!, t, i, words),
                 off: t => sayIt($, v.list!, t, 'sent', ['Put it off']),
@@ -827,12 +1106,14 @@ export const register: Register = on => {
                 show: k => mark($, x => ({ ...x, shown: { ...x.shown, [k]: !x.shown[k] } })),
                 page: n => mark($, x => ({ ...x, page: n })),
                 go: n => goTo($, PANE, n),
+                view: what => mark($, x => ({ ...x, view: what })),
+                take: k => keepPace($, k),
               })
             : v.listProblem || !st.backlog
               ? null
               : [<Text weight="semibold">Your list is not written yet. ViD writes it at its next call.</Text>, subtle(counts(st.backlog))]}
           {pages}
-          {subtle('The list is kept in the project. Change it in the chat: what comes first, what waits, what to set aside.', 'caption')}
+          {onProgress(v.list, lm) ? null : subtle('The list is kept in the project. Change it in the chat: what comes first, what waits, what to set aside.', 'caption')}
         </Box>
       )
     } else if (mode === 'working') {

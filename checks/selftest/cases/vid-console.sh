@@ -18,7 +18,10 @@
 # DECISIONS.md's entries, an ask's decision made by decide.sh, each row's newest decision, an owner's ruling, a re-plan with its
 # decision record, newest first; and the
 # DevAgents the registry names, in its order, each with its view as ViD last read it from GitHub (BL2-1 D3.5), posted and read, and with
-# none, the why: not read yet, the failed read's line, or nothing of it posted; a view cut off is none.
+# none, the why: not read yet, the failed read's line, or nothing of it posted; a view cut off is none. LIVE-PANELS §4: the findings',
+# the summaries' and the completion's paths are written from the project's folder, the file names no folder of the machine it is made on,
+# and repo is the code repository's name (ARCHITECTURE.md's vid-code block, else the settings'). PACE-TAB: `pace`, the history of the
+# plan's accepted tests, in its place, kept while nothing it reads changed, and old while the plan cannot be read.
 # Needs jq (skips without it). Env: CHECKS.
 # selftest-reads: its fixture alone — copies checks/ into its scratch folder
 # selftest-reads: the files skills/vid-run/SKILL.md — the skill text it reads by name
@@ -95,7 +98,7 @@ cp "$T/stages.md" STAGES.md; sh "$NP" console > "$T/out" 2>&1 || fail 'the write
 printf 'ROW-003\theld\tevidence missing\n' >> .vid/decide/state; sh "$C/decide.sh" queue > "$T/out" 2>&1 || fail 'decide.sh queue failed'
 grep -q '^### ROW-003' .vid/decide/queue.md || fail 'the toy holds no held row'
 save 'a held row'; jq -j .findings.md "$J" > "$T/fm"; cmp -s "$T/fm" .vid/decide/queue.md || fail 'findings.md is not queue.md byte for byte'
-[ "$(q .findings.path)" = "$P/.vid/decide/queue.html" ] || fail "the findings' path is not queue.html's full path: $(q .findings.path)"
+[ "$(q .findings.path)" = .vid/decide/queue.html ] || fail "the findings' path is not queue.html's from the project's folder: $(q .findings.path)"
 # the held row is a card, ViD's (A), its why the row's; an owner's ruling on it another, the owner's (O)
 [ "$(q '[.cards[] | select(.id == "ROW-003")] | map(.family + " " + .what + " | " + .why) | join(";")')" = 'A ROW-003 held | evidence missing' ] || fail "the held row is not a card: $(q '[.cards[].id]')"
 printf '2026-12-01T11:00:00Z\tROW-003\taccepted-by-ruling\taccept it, its tests pass\towner\n' >> .vid/decide/rulings; save 'a ruling'
@@ -119,7 +122,7 @@ save 'two summaries'
 [ "$(q '.stages[0].candidate')" = 2 ] || fail "stage 1's summary is not its newest candidate's"
 jq -j '.stages[0].md' "$J" > "$T/sm"; cmp -s "$T/sm" .vid/decide/stage/1/2/summary.md || fail "stage 1's md is not its summary byte for byte"
 jq -j '.stages[1].md' "$J" > "$T/sm"; cmp -s "$T/sm" .vid/decide/stage/0/1/summary.md || fail "stage 0's md is not its summary byte for byte"
-[ "$(q '.stages[0].path')" = "$P/.vid/decide/stage/1/2/summary.md" ] || fail "stage 1's path is not its summary's full path"
+[ "$(q '.stages[0].path')" = .vid/decide/stage/1/2/summary.md ] || fail "stage 1's path is not its summary's from the project's folder: $(q '.stages[0].path')"
 
 # the board equals watch.sh's parse of the same body, but for the title and the as-of
 sh "$NP" board > "$T/body" 2> "$T/out" || fail 'next-page.sh board failed'
@@ -162,7 +165,9 @@ RC=0; sh "$C/end.sh" complete > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "t
 [ "$(cat .vid/decide/completion.outcome)" = met ] || fail "completion.outcome is not met: $(cat .vid/decide/completion.outcome 2>/dev/null)"
 save 'complete'; [ "$(q .completion.outcome)" = met ] || fail "the file's outcome is not met: $(q .completion)"
 jq -j .completion.md "$J" > "$T/cm"; cmp -s "$T/cm" .vid/decide/completion.md || fail 'completion.md is not the report byte for byte'
-[ "$(q .completion.path)" = "$P/.vid/decide/completion.md" ] || fail "the completion's path is not the report's full path"
+[ "$(q .completion.path)" = .vid/decide/completion.md ] || fail "the completion's path is not the report's from the project's folder: $(q .completion.path)"
+# LIVE-PANELS §4: with all three records in it, no word of the file names the folder ViD runs in (the run's machine is not for GitHub)
+! grep -qF "$P" "$J" && ! grep -qF "$T" "$J" || fail "the file names the run's own folder: $(grep -oF "$T" "$J" | head -n 1)"
 r=$(head -n 1 "$T/rows"); tw_hand "row $r failing"; RC=0; sh "$C/end.sh" complete > "$T/out" 2>&1 || RC=$?; [ "$RC" != 0 ] || fail 'a failing row left the run complete'
 grep -q '^run: complete$' .vid/RUN-STATE.md || fail 'run: complete did not stand from before'
 n=$(sed -n 's/^unmet \([0-9]*\)$/\1/p' "$T/out"); [ -n "$n" ] && [ "$(cat .vid/decide/completion.outcome)" = "unmet $n" ] || fail "completion.outcome is not end.sh's unmet line: $(cat .vid/decide/completion.outcome 2>/dev/null)"
@@ -187,6 +192,13 @@ sed '1s/.*/# Job\\tDigest\\n desk — PRD/' PRD.md > "$T/prd" && cat "$T/prd" > 
 git -c core.hooksPath=/dev/null -c user.name=selftest -c user.email=selftest@example.invalid commit -qm 'a title with backslashes' PRD.md || fail 'the title could not be committed'
 sh "$NP" console > "$T/out" 2>&1 || fail 'the write with a backslash title failed'
 [ "$(q .title)" = 'Job\tDigest\n desk' ] || fail "the title's backslash sequences did not stay as they stand: $(jq .title "$J")"
+
+# LIVE-PANELS §4: repo, the code repository's name: the settings' repo:, ARCHITECTURE.md's vid-code block before it, empty where neither
+# names one (the file written all the same)
+rp() { sh "$NP" console > "$T/out" 2>&1 || fail "the write with $1 failed"; [ "$(q .repo)" = "$2" ] || fail "repo with $1 is '$(q .repo)', not '$2'"; }
+rp "the settings' repo:" owner/code; cp ARCHITECTURE.md "$T/arch"; cp .vid/tw/settings "$T/sett"
+printf '\n```vid-code\nrepo: owner/other-code  \nlabels-prefix:\n```\n' >> ARCHITECTURE.md; rp "ARCHITECTURE.md's vid-code block" owner/other-code; cp "$T/arch" ARCHITECTURE.md
+grep -v '^repo:' "$T/sett" > .vid/tw/settings; rp 'no code repository named' ''; cp "$T/sett" .vid/tw/settings
 
 # an ask decided through decide.sh as the run decides one (the results reader's toy, fixtures/results-reports.sh: ticket #3, pull request
 # #4, at a head whose reports pass every row): its decision is a card, ViD's (A), its what the ask at its head with the decision's ticket
@@ -257,6 +269,17 @@ rm -f .vid/face/devagents/s.json
 # in GitHub manual nothing is read
 mode manual; : > "$T/vtrace"; RC=0; sh "$NP" devagents > "$T/out" 2>&1 || RC=$?; [ "$RC" != 0 ] && [ ! -s "$T/vtrace" ] && grep -q refused "$T/out" || fail "next-page.sh devagents read in GitHub manual ($RC)"
 mode auto; rm -rf .vid-watch
+
+# PACE-TAB: `pace`, the history of the plan's accepted tests, after completion and before the DevAgents (fixtures/pace.sh, pf_field); no ticket
+# published, no field and nothing kept; its last day the board's "Rows accepted" of the plan's tests
+. "$CHECKS/selftest/fixtures/pace.sh"; pf_w() { PF_RC=0; sh "$NP" console > "$T/out" 2>&1 || PF_RC=$?; }; pf_off() { mv INVENTORY.md "$T/inventory.md"; }; pf_on() { mv "$T/inventory.md" INVENTORY.md; }
+! grep -q '^published ' .vid/tw/log 2>/dev/null || fail 'the toy has a ticket published: nothing is proved'; pf_w; [ "$(q 'has("pace")')" = false ] && [ ! -e .vid/face/pace.cache ] || fail 'a history with no ticket published'
+echo 'published 2 kind=step step=S02 rows=- at=2026-12-02T09:00:00Z' >> .vid/tw/log; pf_field auto "$J" "$C" "$r"
+[ "$(q 'keys_unsorted | .[index("completion"):] | join(",")')" = completion,pace,devagents ] || fail "pace is not between completion and devagents: $(q 'keys_unsorted | join(",")')"
+# the board counts the plan's tests alone, as the history does: the toy's record has an accepted test that is in no step of the plan
+[ "$(awk '$1 == "row" { S[$2] = $3 } END { for (r in S) if (S[r] ~ /^(accepted|accepted-by-ruling|paid|known-limit)$/) n++; print n + 0 }' .vid/tw/handed)" -gt "$(pf_done)" ] || fail 'the record has no accepted test outside the plan: nothing is proved'
+[ "$(q '.pace.days[-1][1]')" = "$(q .board.counts.rowsAccepted)" ] || fail "the history ends on $(q '.pace.days[-1][1]'), the board's rows accepted are $(q .board.counts.rowsAccepted)"
+cp "$J" "$T/j3"; touch "$T/mark"; sleep 1; pf_w; cmp -s "$J" "$T/j3" && [ -z "$(find "$J" .vid/face/pace.cache -newer "$T/mark")" ] || fail 'a write with nothing changed wrote the file or the history again'
 
 # the text: vid-run's skill names the ViD console once, and the owner answers in the chat
 SK=$CHECKS/../skills/vid-run/SKILL.md

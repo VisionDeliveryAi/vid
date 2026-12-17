@@ -1,9 +1,11 @@
 import type { ConsCard, ConsEntry, ConsFields, Console, Desk, Yes } from './types'
-import { FAMILIES, FAMILY, FLAG_WORDS, KINDS, PRESETS, SIZES, TESTS, andList, askLine, asOf, byDay, carried, checkLine, decidable, decideLine, draftLine, fieldsFor, formLines, hoursOf, markOf, mdBlocks, modulesOf, nextProbe, notesChip, openable, pageOf, prOf, postedLine, probeLine, probeValue, probeWords, routeOf, spans, tabOf, tabsOf, ticketCards, today } from './consolemodel'
+import { FAMILIES, FAMILY, FLAG_WORDS, KINDS, PRESETS, SIZES, TESTS, andList, askLine, asOf, byDay, carried, checkLine, decidable, decideLine, draftLine, fieldsFor, formLines, hoursOf, markOf, mdBlocks, modulesOf, nextProbe, notesChip, openable, pageOf, pathWords, prOf, postedLine, probeLine, probeValue, probeWords, routeOf, spans, stageNo, tabOf, tabsOf, ticketCards, today, underWay } from './consolemodel'
 import type { MdBlock } from './consolemodel'
 import type { Blk, Font, Pb, Run, Tok } from './consolesvg'
 import { barSeg, boxed, chain, chipx, col, donel, dot, down, dsec, empty, fade, filterChip, fixed, flow, flRow, font, framed, grid, h4, kv, label, line, mono, nchip, ovl, pbtn, pbtnFont, pill2, pre, preFont, row, rule, sans, sc, stepx, strip, svg, tab, tabFont, table, tagd, tagp, text, tile, wbar, wordsOf } from './consolesvg'
+import { MSG_MOST } from './list'
 import { WHOLE, drawMessages, fits } from './listdraw'
+import { drawPace } from './pacedraw'
 
 // EW-6: the DevAgent console, ported from its approved design: every block the panel's own elements cannot draw as the design does
 // is a picture made from the design's markup and CSS (consolesvg.ts), with the desk look's tokens in both themes; what the engineer
@@ -16,12 +18,17 @@ import { WHOLE, drawMessages, fits } from './listdraw'
 const EDGE = '#9aa8a159'
 
 type Draw = any
-export type DeskKit = { Box: Draw; Text: Draw; Button: Draw; Input: Draw; Select: Draw; Link: Draw; pic: (source: string, alt: string) => unknown; cols: number; px: number; now: number }
+// folder: the folder the file's own paths are from, for the copy read in it; none for a copy read from GitHub (pathWords)
+// LIVE-PANELS §6, §7: noView, by a DevAgent's name, what its tab says while it has posted no view; made, when the cards were made
+// PACE-TAB: kept, the days the finish date is taken over, as the panel's store holds them for the project; 0 or none for off
+export type DeskKit = { kept?: number; upTo?: number; folder?: string; noView?: Record<string, string>; made?: string; Box: Draw; Text: Draw; Button: Draw; Input: Draw; Select: Draw; Link: Draw; pic: (source: string, alt: string) => unknown; cols: number; px: number; now: number }
 export type DeskPresses = {
   // a move: the panel's own store, nothing sent
   set: (fn: (d: Desk) => Desk) => Promise<void>
   // an act: one line to the conversation, as the person, then the store as after
   say: (key: string, text: string, after: (d: Desk) => Desk) => Promise<void>
+  // PACE-TAB: the finish date's days kept for the project, null for off; nothing sent
+  take: (days: number | null) => Promise<void>
 }
 
 const famWord = (f: string) => FAMILY[f] ?? f
@@ -37,9 +44,21 @@ const most = (n: number, lean: number) => (lean >= 9 ? 0 : Math.floor(n / 2 ** l
 // a record page's parts at a width, and each part's picture, kept across draws: a long page is laid out and drawn once, not
 // again at every lean and every press that pages it
 const PARTS_AT = new Map<string, Blk[]>()
+// its tables by what they hold, so a page changed sets again only the tables that changed
+const TABLE_AT = new Map<string, Blk>()
 const PIC_OF = new WeakMap<Blk, { source: string; alt: string }>()
+// a record's part has no id of its own: its words name it, in few characters
+const shortOf = (s: string): string => {
+  let h1 = 0x811c9dc5
+  for (let i = 0; i < s.length; i++) h1 = Math.imul(h1 ^ s.charCodeAt(i), 0x01000193)
+  return (h1 >>> 0).toString(36)
+}
+// the most rows of a record's table one picture holds, and the least before a row may begin the next
+const ROWS = 20
+const FEWEST = 10
 // the most characters one part's picture holds, words and drawing: a part with the panel's frame is well inside one draw
 const PART = 100000
+const SMALL = 300
 
 export function drawConsole(kit: DeskKit, c: Console, d: Desk, on: DeskPresses): unknown {
   for (let lean = 0; lean <= 9; lean++) {
@@ -56,7 +75,7 @@ export function drawProblem(kit: DeskKit, problem: string, title = 'ViD · DevAg
   const w = Math.max(200, px - 40)
   const b = framed(col([wbar(title, w + 36), framed(line(problem, sans(0.9, 'fg', 600), w, 1.5), { pad: [16, 18, 16, 18] })], 0), { rad: 10, stroke: 'line', fill: 'panel' })
   const source = svg(b, 1)
-  return <Box flexDirection="column">{pic(source, wordsOf(source).join('\n'))}</Box>
+  return <Box key="problem" flexDirection="column">{pic(source, wordsOf(source).join('\n'))}</Box>
 }
 
 function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number): unknown {
@@ -70,9 +89,9 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
   const tabNow = tabOf(c, d)
   const card = d.open ? c.cards.find(k => k.id === d.open) ?? null : null
 
-  // a picture, its alt the words it draws
-  let n = 0
-  const P = (b: Blk, key = `p${n++}`) => {
+  // a picture, its alt the words it draws. LIVE-PANELS §8: each piece has a name, its row's or card's own id in it and never its place, so
+  // that an entry more above it leaves it the piece it was, and the reader where they were
+  const P = (b: Blk, key: string) => {
     const source = svg(b, 0)
     return (
       <Box key={key} flexDirection="row" flexShrink={0}>
@@ -101,6 +120,16 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
         </Box>
       </Box>
     )
+  }
+  // a name for each of a list's entries whose own words name it: the same words again, the second, the third
+  const naming = () => {
+    const had = new Set<string>()
+    return (s: string): string => {
+      let name = s
+      for (let k = 2; had.has(name); k++) name = `${s}-${k}`
+      had.add(name)
+      return name
+    }
   }
   const moveFn = (fn: (x: Desk) => Desk) => () => on.set(x => ({ ...fn(x), hint: '' }))
   const pb = (key: string, s: string, k: Pb, press: () => Promise<void>) => unit(key, pbtn(s, k), press)
@@ -155,7 +184,7 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
   const bar = P(wbar((vid ? ['ViD · ViD console', c.project] : ['ViD · DevAgent console', c.name, c.login]).filter(Boolean).join(' · '), W + 38), 'bar')
   const tabs = (
     <Box key="tabs" flexDirection="column">
-      <Box flexDirection="row" flexWrap="wrap" gap={0}>
+      <Box key="tab-names" flexDirection="row" flexWrap="wrap" gap={0}>
         {tabsOf(c).map(([k, label1]) => {
           const isOn = k === tabNow
           return unit(`tab-${k}`, tab(label1, isOn), () => on.set(x => ({ ...x, tab: k, open: '', finding: false, addOpen: false, hint: '' })))
@@ -222,9 +251,10 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
       P(tile('Reported runs', String(c.counts.runs), `~${c.counts.testMinutes} test min`), 'tile-Reported runs'),
       P(tile('Questions', String(c.counts.questions), `${c.counts.answered} answered`), 'tile-Questions'),
       P(tile('Lost runs', String(c.counts.lost), ''), 'tile-Lost runs'),
-      inVid ? null : newTile(),
+      inVid || c.viewOnly ? null : newTile(),
     ]
     return [
+      !inVid && kit.noView?.[c.name] ? P(small(kit.noView[c.name], 'muted'), 'da-no-view') : null,
       P(head, 'dhead'),
       rowOf('counts', tiles1),
       P(eqBoxes([{ title: 'Happening now', lines: c.now.slice(0, most(8, lean)).map(l => bolded(l, tickNames)) }, { title: 'Expected next', lines: c.next.slice(0, most(8, lean)).map(l => bolded(l, tickNames)) }], [1, 1]), 'boxes'),
@@ -243,12 +273,17 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
     const chips = rowOf('da-chips', das.map(g => unit(`da-${g.name}`, pre(`DevAgent ${g.name}`, g === pick), moveFn(x => ({ ...x, da: g.name })))), 1)
     // BL2-1 D3.6: a view is ViD's read of GitHub: the line above it says when DevAgent last posted it there, and when ViD read it
     if (!pick.file) return [chips, P(small(`No view of DevAgent ${pick.name} yet${pick.why ? `: ${pick.why}` : ''}.`, 'muted'), 'da-none')]
-    return [chips, P(small(postedLine(pick, c.written), 'muted'), 'da-posted'), P(rule(W), 'da-rule'), ...devagentView(pick.file, true)]
+    return [chips, P(small(kit.noView?.[pick.name] ?? postedLine(pick, c.written), 'muted'), 'da-posted'), P(rule(W), 'da-rule'), ...devagentView(pick.file, true)]
   }
   // ViD's console, its Messages tab (the DevAgent communication design §3.8): the list's own drawing of the section
   function messagesView(): unknown[] {
-    const at = { all: !!d.msgAll, page: d.msgPage ?? 0, most: lean > 2 ? 5 : 20 }
-    return drawMessages(kit, vid!.messages!, at, { all: moveFn(x => ({ ...x, msgAll: !x.msgAll, msgPage: 0 })), page: k => on.set(x => ({ ...x, msgPage: k, hint: '' })) }).body
+    const at = { all: !!d.msgAll, page: d.msgPage ?? 0, most: lean > 2 ? 5 : MSG_MOST }
+    return drawMessages(kit, vid!.messages!, at, { all: moveFn(x => ({ ...x, msgAll: !x.msgAll, msgPage: 0 })), page: k => on.set(x => ({ ...x, msgPage: k, hint: '' })) }, true).body
+  }
+  // PACE-TAB: the progress over time and the finish date, drawn as in the owner's list; the releases' names are the board's stages'
+  function progressView(): unknown[] {
+    const names = Object.fromEntries((c.board?.stages ?? []).filter(s => s.n !== null).map(s => [s.n, s.name]))
+    return [drawPace({ Box, Text, Button, pic, px: W, now: kit.now }, vid!.pace!, { mode: c.mode === 'manual' ? 'manual' : 'auto', kept: kit.kept, names, upTo: kit.upTo }, on)]
   }
   // New for you, the tile on the accent tint that opens Today
   function newTile(): unknown {
@@ -276,6 +311,9 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
     return table(cells.map(([s]) => s), [], cells.map(([, w]) => w), cells.reduce((a, [, w]) => a + w, 0))
   }
 
+  // LIVE-PANELS §7: when the engineer's cards were made, on the two tabs drawn from them
+  const madeLine = () => (kit.made && !vid ? P(small(kit.made, 'muted', 0.8), 'made') : null)
+
   // 2. Today
   function todayView(): unknown[] {
     const hrs = hoursOf(c, d)
@@ -287,27 +325,28 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
     const trow = (k: ConsCard, nth: number, dimmed: boolean) => {
       const rank = fade(cellB(String(nth), 28), dimmed ? 0.62 : 1)
       const inner = wide ? (
-        <Box key={`trow-${k.id}`} flexDirection="row">
-          {P(rank)}
+        <Box key="cells" flexDirection="row">
+          {P(rank, `rank-${k.id}`)}
           {openRow(k, dimmed, decisionW(28 + REST.reduce((a, [, w]) => a + w, 0)))}
-          {P(restOf(k, restKeys, dimmed))}
+          {P(restOf(k, restKeys, dimmed), `rest-${k.id}`)}
         </Box>
       ) : (
-        <Box key={`trow-${k.id}`} flexDirection="column">
+        <Box key="cells" flexDirection="column">
           {openRow(k, dimmed, W)}
-          {P(fade(col([k.flags.length ? flRow(flagWords(k), W) : empty(), line(`${nth} · ${famWord(k.family)} · ${k.module} · ${k.size} · ${checkedWords(k)}`, sans(0.76, 'muted'), W)], 3, W), dimmed ? 0.62 : 1))}
+          {P(fade(col([k.flags.length ? flRow(flagWords(k), W) : empty(), line(`${nth} · ${famWord(k.family)} · ${k.module} · ${k.size} · ${checkedWords(k)}`, sans(0.76, 'muted'), W)], 3, W), dimmed ? 0.62 : 1), `rest-${k.id}`)}
         </Box>
       )
       return (
-        <Box key={dimmed ? `dim-${k.id}` : `fit-${k.id}`} flexDirection="column">
+        <Box key={`trow-${k.id}`} flexDirection="column">
           {inner}
-          {P(rule(W))}
+          {P(rule(W), `rule-${k.id}`)}
         </Box>
       )
     }
     const hoursChip = unit('hours', filterChip('I have', `${hrs} hours`), moveFn(x => ({ ...x, hoursOpen: !x.hoursOpen })))
     return [
       P(scope(), 'scope'),
+      madeLine(),
       rowOf('today-chips', [hoursChip, P(filterChip('lanes', c.lanes.join(', ')), 'lanes'), P(filterChip('new since I last checked', String(c.counts.newForYou)), 'new-since')]),
       d.hoursOpen ? (
         <Box key="hours-box" flexDirection="column">
@@ -315,7 +354,7 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
             const h1 = Number(String(v).trim().replace(',', '.'))
             return on.set(x => (Number.isFinite(h1) && h1 > 0 && h1 <= 1000 ? { ...x, hours: h1, hoursOpen: false, hoursWrong: false } : { ...x, hoursWrong: true }))
           }} />
-          {d.hoursWrong ? P(small('A number of hours, such as 3 or 1.5.', 'warn', 0.8)) : null}
+          {d.hoursWrong ? P(small('A number of hours, such as 3 or 1.5.', 'warn', 0.8), 'hours-wrong') : null}
         </Box>
       ) : null,
       wide ? P(headRow([['#', 28]], REST), 'today-head') : null,
@@ -323,7 +362,7 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
       fit.length < cut.fit.length ? P(more(cut.fit.length - fit.length), 'fit-more') : null,
       P(framed(line(`fits your ${hrs} hours ↑ · below, for when there is more time`, mono(0.7, 'accent'), W - 16, 1.4), { pad: [3, 8, 3, 8], bottom: ['accent', 2], w: W }), 'cut'),
       ...dim.map((k, i) => trow(k, cut.fit.length + i + 1, true)),
-      cut.fit.length + cut.dim.length ? null : P(small('Nothing in this DevAgent’s scope just now.', 'muted')),
+      cut.fit.length + cut.dim.length ? null : P(small('Nothing in this DevAgent’s scope just now.', 'muted'), 'today-none'),
       P(small('Today is Decisions with one filter already set: this DevAgent’s tickets, plus what reaches every lane, ranked by flag and cut at your hours. A press on a row opens the decision.', 'muted'), 'cap'),
     ]
   }
@@ -344,21 +383,21 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
     const drow = (k: ConsCard) => (
       <Box key={`drow-${k.id}`} flexDirection="column">
         {wide ? (
-          <Box flexDirection="row">
+          <Box key="cells" flexDirection="row">
             {tick(k)}
             {openRow(k, false, decisionW(30 + REST.reduce((a, [, w]) => a + w, 0)))}
-            {P(restOf(k, restKeys, false))}
+            {P(restOf(k, restKeys, false), `rest-${k.id}`)}
           </Box>
         ) : (
-          <Box flexDirection="row">
+          <Box key="cells" flexDirection="row">
             {tick(k)}
-            <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+            <Box key="cell" flexDirection="column" flexGrow={1} flexShrink={1}>
               {openRow(k, false, W - 40)}
-              {P(col([k.flags.length ? flRow(flagWords(k), W - 40) : empty(), line(`${famWord(k.family)} · ${k.module} · ${k.who} · ${k.size} · ${checkedWords(k)}`, sans(0.76, 'muted'), W - 40)], 3, W - 40))}
+              {P(col([k.flags.length ? flRow(flagWords(k), W - 40) : empty(), line(`${famWord(k.family)} · ${k.module} · ${k.who} · ${k.size} · ${checkedWords(k)}`, sans(0.76, 'muted'), W - 40)], 3, W - 40), `rest-${k.id}`)}
             </Box>
           </Box>
         )}
-        {P(rule(W))}
+        {P(rule(W), `rule-${k.id}`)}
       </Box>
     )
     // .bulk: the accent bar with its count and its three buttons, drawn in pieces that join, each button its own press
@@ -380,12 +419,13 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
     }
     const sel = (key: string, lab: string, value: string, options: [string, string][], set: (v: string) => (x: Desk) => Desk) => (
       <Box key={`fb-${key}`} flexDirection="column" gap={0}>
-        {P(line(lab, label(0.68, 'muted', 0.04), 200, 1.4))}
+        {P(line(lab, label(0.68, 'muted', 0.04), 200, 1.4), `label-${key}`)}
         <Select key={key} value={value} options={options.map(([v, l]) => ({ value: v, label: l }))} onSelect={(v: string) => on.set(x => ({ ...set(String(v))(x), page: 0, hint: '' }))} />
       </Box>
     )
     return [
       vid ? null : P(scope(), 'scope'),
+      madeLine(),
       rowOf('presets', PRESETS.filter(([key]) => !vid || key === 'all').map(([key, w]) => unit(`preset-${key}`, pre(w, d.preset === key), moveFn(x => ({ ...x, preset: key, page: 0 })))), 1),
       <Box key="fbar" flexDirection="row" flexWrap="wrap" gap={2} alignItems="flex-end">
         {sel('family', 'Family', d.family || 'any', [['any', 'any'], ...FAMILIES.map(f => [f, famWord(f)] as [string, string])], v => x => ({ ...x, family: v === 'any' ? '' : v }))}
@@ -393,19 +433,20 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
         {sel('module', 'Module', d.module || 'any', [['any', 'any'], ...modulesOf(c).map(m => [m, m] as [string, string])], v => x => ({ ...x, module: v === 'any' ? '' : v }))}
         {sel('size', 'Size', d.size || 'any', [['any', 'any'], ...SIZES.map(s => [s, s] as [string, string])], v => x => ({ ...x, size: v === 'any' ? '' : v }))}
         <Box key="fb-search" flexDirection="column" gap={0} flexGrow={1}>
-          {P(line('Search', label(0.68, 'muted', 0.04), 200, 1.4))}
+          {P(line('Search', label(0.68, 'muted', 0.04), 200, 1.4), 'label-search')}
           <Input key="search" rows={1} value={d.search} placeholder="words or an id, e.g. D-112" onInput={(v: string) => on.set(x => ({ ...x, search: String(v), page: 0 }))} onSubmit={(v: string) => on.set(x => ({ ...x, search: String(v), page: 0 }))} />
         </Box>
       </Box>,
       P(text([[`${pg.shown} of ${c.cards.length}`, sans(0.78, 'muted')], [' · sorted by strongest flag, then your modules, then newest', sans(0.78, 'muted')]], W, 1.5), 'count'),
       vid ? null : bulkBar(),
       d.hint ? P(hint, 'hint') : null,
-      d.said.bulk ? P(said('bulk')) : null,
+      d.said.bulk ? P(said('bulk'), 'said-bulk') : null,
       wide ? P(headRow([['', 30]], REST), 'dec-head') : null,
       ...rows.map(drow),
       rows.length < pg.rows.length ? P(more(pg.rows.length - rows.length), 'rows-more') : null,
       pg.shown ? null : P(small('No decision matches these filters. Clear one to see more.', 'muted'), 'empty'),
-      pg.pages > 1 ? rowOf('pages', [pg.page > 0 ? pbMove('page-prev', '‹ Previous 25', '', x => ({ ...x, page: pg.page - 1 })) : null, P(line(`page ${pg.page + 1} of ${pg.pages}`, sans(0.78, 'muted'), 200, 1.5)), pg.page < pg.pages - 1 ? pbMove('page-next', 'Next 25 ›', '', x => ({ ...x, page: pg.page + 1 })) : null]) : null,
+      c.cardsMore ? P(small(`${c.cardsMore} decision${c.cardsMore === 1 ? '' : 's'} more ${c.cardsMore === 1 ? 'is' : 'are'} not shown: the list is too long`, 'muted'), 'cards-more') : null,
+      pg.pages > 1 ? rowOf('pages', [pg.page > 0 ? pbMove('page-prev', '‹ Previous 25', '', x => ({ ...x, page: pg.page - 1 })) : null, P(line(`page ${pg.page + 1} of ${pg.pages}`, sans(0.78, 'muted'), 200, 1.5), 'page-of'), pg.page < pg.pages - 1 ? pbMove('page-next', 'Next 25 ›', '', x => ({ ...x, page: pg.page + 1 })) : null]) : null,
     ]
   }
 
@@ -420,18 +461,18 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
     const left = col([
       kv([['why', k.why], ['binds', k.binds], ['held by', k.held], ['undo', k.undo], ['moved', k.moved], ['struggle', k.struggle]], lw),
       empty(1, 12),
-      boxed(w => col([h4(`For a${/^[aeiou]/.test(famWord(k.family)) ? 'n' : ''} ${famWord(k.family)} decision, ask:`, w), k.questions.length ? table([], k.questions.slice(0, most(8, lean)).map(q => ({ cells: [[[q.q, sans(0.8)]], [[q.a || 'not found', sans(0.8, q.a === 'not found' || !q.a ? 'warn' : 'muted')]]] })), [1.2, 1], w) : line('none for this family', sans(0.8, 'muted'), w)], 0, w), lw),
+      boxed(w => col([h4(`For a${/^[aeiou]/.test(famWord(k.family)) ? 'n' : ''} ${famWord(k.family)} decision, ask:`, w), k.questions.length ? table([], k.questions.slice(0, most(8, lean)).map(q => ({ cells: [[[q.q, sans(0.8)]], [[q.a || 'not found', sans(0.8, q.a === 'not found' || !q.a ? 'warn' : 'muted')]]] })), [1.2, 1], w) : line(k.trailWhy ? 'not read' : 'none for this family', sans(0.8, 'muted'), w)], 0, w), lw),
     ], 0, lw)
     const right = col([
-      boxed(w => col([h4('Where it came from, and what builds on it', w), k.trace.length ? chain(trace, w) : line('missing', mono(0.74, 'warn'), w, 1.6), more(k.trace.length - trace.length, 'chat', 0.74)], 0, w), rw),
+      boxed(w => col([h4('Where it came from, and what builds on it', w), k.trailWhy ? text([[k.trailWhy, mono(0.74, 'warn')]], w, 1.6) : k.trace.length ? chain(trace, w) : line('missing', mono(0.74, 'warn'), w, 1.6), more(k.trace.length - trace.length, 'chat', 0.74)], 0, w), rw),
       empty(1, 12),
       flow([tile('Rows', String(k.reach.rows), `${k.reach.onStandIn} on a stand-in`), tile('Merged on it', String(k.reach.merged), ''), tile('Steps to come', String(k.reach.toCome), ''), tile('Modules depend', String(k.reach.modules), '')], rw, 8, 8),
     ], 0, rw)
     const decideOn = auto && k.decide.ok
-    const fieldLabel = (bold: string, rest: string) => P(text([[bold + ' ', sans(0.8, 'fg', 600)], [rest, sans(0.8)]], W, 1.5))
+    const fieldLabel = (bold: string, rest: string) => P(text([[bold + ' ', sans(0.8, 'fg', 600)], [rest, sans(0.8)]], W, 1.5), 'note-label')
     const sub = [cap1(famWord(k.family)), k.id, k.who ? `decided by ${k.who}` : '', k.when, k.checkedState === 'none' ? 'not checked' : k.checked].filter(Boolean).join(' · ')
     return [
-      rowOf('backrow', [pbMove('back', '‹ Back to the list', '', x => ({ ...x, open: '', finding: false, tab: x.from || x.tab })), P(line(sub, sans(1), W - 160, 1.5))]),
+      rowOf('backrow', [pbMove('back', '‹ Back to the list', '', x => ({ ...x, open: '', finding: false, tab: x.from || x.tab })), P(line(sub, sans(1), W - 160, 1.5), 'backsub')]),
       P(text([[k.what, font('h', 1.25, 'fg', 600)]], W, 1.3), 'dtitle'),
       k.flags.length ? P(flRow(flagWords(k), W), 'flrow') : null,
       P(two ? row([fixed(left, lw), fixed(right, rw)], gap) : col([left, right], 18, W), 'side'),
@@ -459,14 +500,15 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
   function posted(k: ConsCard): unknown[] {
     const shown = k.decisions.slice(0, most(5, lean))
     const pr = prOf(k)
+    const named = naming()
     return [
-      ...shown.map((x, i) =>
+      ...shown.map(x =>
         P(
           pairs(
             w => boxed(v => col([h4(pr ? `Posted on PR #${pr}` : 'Posted on the ticket', v), chain([`EN: decision ${x.key}`, x.text, `by: ${x.by}`], v)], 0, v), w),
             w => (x.reply === 'taken' ? boxed(v => col([h4(`DevAgent ${c.name} replied`, v), chain([`DM: taken "EN: decision ${x.key}"`], v), text([[`At the merge, ViD records it in DECISIONS.md; it shows in Decisions with “decided by ${x.by}”, open to anyone’s check.`, sans(1)]], v, 1.55)], 6, v), w) : empty()),
           ),
-          `posted-${i}`,
+          named(`posted-${x.key}`),
         ),
       ),
       k.decisions.length > shown.length ? P(more(k.decisions.length - shown.length), 'posted-more') : null,
@@ -492,11 +534,11 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
     }
     const markP = (field: keyof ConsFields, key: string) => (markOf(c, k.id, field) ? P(mark(field), key) : null)
     const stage = f.stage || c.board?.counts.stage || c.stage
-    const lbl = (s: string) => P(line(s, label(0.7, 'muted', 0.04), 200, 1.4))
+    const lbl = (s: string) => P(line(s, label(0.7, 'muted', 0.04), 200, 1.4), `label-${s}`)
     const fw = wide ? (W - 24) / 2 : W
     const textField = (field: 'saw' | 'promise' | 'breaksIf' | 'proposal', bold: string, help: string) => (
       <Box key={`fld-${field}`} flexDirection="column" gap={0} {...(wide ? { width: Math.floor(fw / 8) } : {})} flexGrow={1} flexShrink={1}>
-        {P(text([[bold + ' ', sans(0.8, 'fg', 600)], [help, sans(0.8)]], fw, 1.5))}
+        {P(text([[bold + ' ', sans(0.8, 'fg', 600)], [help, sans(0.8)]], fw, 1.5), `label-${field}`)}
         <Input key={`field-${field}`} rows={2} value={f[field]} placeholder="In your own words" onInput={(v: string) => on.set(edit({ [field]: String(v) }))} onSubmit={(v: string) => on.set(edit({ [field]: String(v) }))} />
         {markP(field, `mark-${field}`)}
       </Box>
@@ -511,12 +553,12 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
       P(text([['Who decides this? ', sans(0.86, 'fg', 600)], ['the decision rights: the first "yes" decides', sans(0.86, 'muted')]], W, 1.5), 'whoh'),
       ...TESTS.map((t, i) => (
         <Box key={`whor-${i}`} flexDirection="column">
-          <Box flexDirection="row" flexWrap="wrap" gap={1} alignItems="center">
-            {P(text([[t, sans(0.82)]], wide ? W - 130 : W, 1.5))}
+          <Box key="cells" flexDirection="row" flexWrap="wrap" gap={1} alignItems="center">
+            {P(text([[t, sans(0.82)]], wide ? W - 130 : W, 1.5), `test-${i}`)}
             {yesNo(i, 'yes')}
             {yesNo(i, 'no')}
           </Box>
-          {P(rule(W, 'line', 1, '3 3'))}
+          {P(rule(W, 'line', 1, '3 3'), `rule-${i}`)}
         </Box>
       )),
       P(text([[route.line, sans(0.82, 'fg', 600)]], W, 1.5), 'route'),
@@ -539,7 +581,7 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
       rowOf('about', [lbl('About'), ...about.map(a => unit(`about-${a}`, f.about.includes(a) ? chipx(a) : fade(chipx(a), 0.55), moveFn(edit({ about: f.about.includes(a) ? f.about.filter(y => y !== a) : [...f.about, a] })))), pbMove('about-add', '+ add', '', x => ({ ...x, addOpen: !x.addOpen })), markP('about', 'mark-about')]),
       d.addOpen ? <Input key="about-new" rows={1} value="" placeholder="an id, such as D-020, ROW-33 or ticket #41" submitLabel="Add" onSubmit={(v: string) => on.set(x => ({ ...edit({ about: String(v).trim() && !f.about.includes(String(v).trim()) ? [...f.about, String(v).trim()] : f.about })(x), addOpen: false }))} /> : null,
       rowOf('evidence-row', [lbl('Evidence'), evidenceChip(), k.probes.length ? pbMove('evidence-next', k.probes.some(p => probeValue(p) === f.evidence) ? 'choose another' : 'choose', '', edit({ evidence: nextProbe(k, f.evidence) })) : null, markP('evidence', 'mark-evidence')]),
-      rowOf('where-row', [lbl('Where'), P(chipx(f.where ? (/^[0-9a-f]{4,40}$/.test(f.where) ? `commit ${f.where}` : f.where) : 'not found', f.where ? 'fg' : 'warn'), 'where'), P(line('carried, never read by ViD', sans(0.8, 'muted'), 300, 1.5)), markP('where', 'mark-where')]),
+      rowOf('where-row', [lbl('Where'), P(chipx(f.where ? (/^[0-9a-f]{4,40}$/.test(f.where) ? `commit ${f.where}` : f.where) : 'not found', f.where ? 'fg' : 'warn'), 'where'), P(line('carried, never read by ViD', sans(0.8, 'muted'), 300, 1.5), 'where-note'), markP('where', 'mark-where')]),
       rowOf('same-row', [lbl('Same as'), P(chipx(f.sameAs || 'none'), 'same-as'), markP('sameAs', 'mark-sameAs')]),
       rowOf('fbtns', [
         pbAct('draft', 'Draft it for me', draftLine(k.id), x => { const e = { ...x.edits }; delete e[k.id]; return { ...x, edits: e } }),
@@ -552,7 +594,7 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
     ]
     // the about chips' words: the picture draws them; the Button says them too
     return [
-      rowOf('backrow', [pbMove('back-finding', '‹ Back to the decision', '', x => ({ ...x, finding: false, addOpen: false })), P(line(`New finding · from ${k.id}`, sans(1), W - 200, 1.5))]),
+      rowOf('backrow', [pbMove('back-finding', '‹ Back to the decision', '', x => ({ ...x, finding: false, addOpen: false })), P(line(`New finding · from ${k.id}`, sans(1), W - 200, 1.5), 'backsub')]),
       ...who,
       ...formBody,
     ]
@@ -563,8 +605,10 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
     const b = c.board
     if (!b) return [P(small('The board could not be read at the last refresh.', 'muted'), 'no-board')]
     const cn = b.counts
-    const begun = b.stages.filter(s => s.state !== 'later'), later = b.stages.filter(s => s.state === 'later')
-    const cur = b.stages.find(s => String(s.n) === cn.stage)
+    // LIVE-PANELS §8: each stage building or closing draws its steps and the accent, and "Stage now" names them all; with none under
+    // way, the one the counts name, as before. A stage whose number is not known is drawn with its steps, whatever its state
+    const begun = b.stages.filter(s => s.state !== 'later' || s.n === null), later = b.stages.filter(s => s.state === 'later' && s.n !== null)
+    const way = underWay(b.stages), cur = way.length ? way : b.stages.filter(s => String(s.n) === cn.stage)
     const stepNames = b.stages.flatMap(s => s.waves.flatMap(w => w.steps.map(x => `${x.id} ${x.name}`)))
     const qs = b.questions.slice(0, most(10, lean)), done = b.done.slice(0, most(15, lean))
     const SEG = ['Steps merged', 'Full run', 'Test site', 'Staging run', 'Walk', 'Closed']
@@ -573,18 +617,18 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
     const lw = wide ? W - right.w - 12 : W
     const left = col([line(b.title, font('h', 1.25, 'fg', 600), lw, 1.3), line('the whole project · all lanes and DevAgents', mono(0.74, 'accent'), lw, 1.5), b.run ? text([[b.run, sans(1)]], lw, 1.55) : empty()], 2, lw)
     const tiles1 = flow([
-      tile('Stage now', cn.stage, `of ${cn.stageOf}`), tile('Stages closed', String(cn.stagesClosed), `of ${cn.stages}`), tile('Steps closed', String(cn.stepsClosed), `of ${cn.steps}`),
+      tile('Stage now', way.length ? andList(way.map(stageNo)) : cn.stage, `of ${cn.stageOf}`), tile('Stages closed', String(cn.stagesClosed), `of ${cn.stages}`), tile('Steps closed', String(cn.stepsClosed), `of ${cn.steps}`),
       tile('Tickets published', String(cn.tickets), `${cn.ticketsOpen} open`), tile('Pull requests merged', String(cn.merged), ''), tile('Rows accepted', String(cn.rowsAccepted), ''),
       tile('Waiting on the owner', String(cn.waiting), cn.waitingFirst ? `${cn.waitingFirst} ›` : '', 'own'), tile('DevAgents', String(cn.devagents.length), cn.devagents.join(', '), 'mine'),
     ], W, 8, 8)
     const ship = grid(wide ? [1, 1, 1, 1, 1, 1] : [1, 1], 6, W, SHIP.map(([t, w], i) => (cw: number) => framed(col([line(t, sans(0.82, i === 5 ? 'warn' : 'fg', 700), cw - 20, 1.4), text([[w, sans(0.78, 'muted')]], cw - 20, 1.4)], 2), { pad: [8, 10, 8, 10], rad: 7, stroke: i === 5 ? 'warn' : 'line', fill: 'panel', w: cw })))
     const stageCard = (s: (typeof b.stages)[number]) => {
-      const isCur = cur === s
+      const isCur = cur.includes(s), steps = isCur || s.n === null
       const iw = W - 30
-      const waves = isCur ? s.waves.slice(0, most(s.waves.length, lean)) : []
+      const waves = steps ? s.waves.slice(0, most(s.waves.length, lean)) : []
       const segs = SEG.map((w, i) => ({ s: i === 0 && isCur && s.facts[0] ? w : w, state: (i < s.rung ? 'ok' : i === s.rung && s.state !== 'closed' ? 'now' : '') as 'ok' | 'now' | '' }))
       const inner = col([
-        row([col([line(`Stage ${s.n} · ${s.steps} steps`, font('m', 0.7, 'muted', 400, { up: true, ls: 0.05 }), iw - 120, 1.4), text([[s.name, font('h', 1.05, 'fg', 700)]], iw - 120, 1.35)], 1), tagp(s.state, s.state === 'closed')], 10, 'start', iw, 'between'),
+        row([col([line(`Stage ${stageNo(s)} · ${s.steps} steps`, font('m', 0.7, 'muted', 400, { up: true, ls: 0.05 }), iw - 120, 1.4), text([[s.name, font('h', 1.05, 'fg', 700)]], iw - 120, 1.35)], 1), tagp(s.state, s.state === 'closed')], 10, 'start', iw, 'between'),
         empty(1, 4),
         strip(segs, iw, 6, 0.72),
         s.facts.length ? text(s.facts.flatMap((x, i): Run[] => [[x, sans(0.76, 'muted')], [i < s.facts.length - 1 ? '   ' : '', sans(0.76)]]), iw, 1.5) : empty(),
@@ -602,7 +646,7 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
             return [row([fixed(down(line(label, font('m', 0.68, 'muted', 400, { up: true }), 84, 1.4), 6), 84), col(rows, 5, gw)], 8)]
           })
         })(),
-        isCur && s.waves.length > waves.length ? more(s.waves.length - waves.length) : empty(),
+        steps && s.waves.length > waves.length ? more(s.waves.slice(waves.length).reduce((k, w) => k + w.steps.length, 0)) : empty(),
       ], 6, iw)
       return framed(inner, { pad: [12, 14, 12, 14], rad: 9, stroke: isCur ? 'accent' : 'line', fill: 'panel', w: W, ...(isCur ? { ring: 'accent' as Tok } : {}) })
     }
@@ -612,13 +656,14 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
       w => col([dsec('What has been done', w), donel(byDay(done).map(g => ({ day: g.day, items: g.items.map(e => ({ t: e.time, s: e.text })) })), b.doneMore + b.done.length - done.length > 0 ? `${b.doneMore + b.done.length - done.length} more ›` : '', w)], 0, w),
       false, [1.3, 1], 1120,
     )
+    const named = naming()
     return [
       P(wide ? row([fixed(left, lw), right], 12) : col([left, right], 6, W), 'phead'),
       P(tiles1, 'pcounts'),
       P(eqBoxes([{ title: 'Happening now', lines: b.now.slice(0, most(8, lean)).map(l => bolded(l, stepNames)) }, { title: 'Expected next', lines: b.next.slice(0, most(8, lean)).map(l => bolded(l, stepNames)) }, { title: 'Waiting on the owner', lines: b.waitingWords.slice(0, most(8, lean)).map(l => [[l, sans(0.8)]]), warm: true }], [1, 1, 1]), 'pboxes'),
       P(col([dsec('How each stage ships', W), ship], 0, W), 'ship'),
       P(dsec('Stages and their steps', W), 'stages-h'),
-      ...begun.map(s => P(stageCard(s), `stage-${s.n}`)),
+      ...begun.map(s => P(stageCard(s), named(`stage-${s.n ?? `not-known-${s.name}`}`))),
       later.length ? P(laterB, 'later') : null,
       P(qd, 'pq'),
     ]
@@ -661,7 +706,8 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
       // words as one part, or, past what one part holds, as two, each cut again until it fits (a single character always drawn)
       const fit = (s1: string, make: (t: string) => Blk) => {
         const b = make(s1)
-        if (s1.length < 2 || drawable(b)) {
+        // few words are far inside one part whatever their looks: their picture is made when it is drawn
+        if (s1.length < SMALL || drawable(b)) {
           out.push(b)
           return
         }
@@ -677,7 +723,8 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
           const pad = Math.min(Math.floor(W / 2), 18 * b.level)
           for (const s of pieces(b.text)) fit(s, t => (pad ? row([empty(pad, 1), ovl([runsOf(t, sans(0.85))], W - pad)], 0) : ovl([runsOf(t, sans(0.85))], W)))
         } else if (b.kind === 'th' || b.kind === 'tr') {
-          // a table: its head and up to twenty of its rows a picture, every cell as its tables draw one
+          // a table: its head and up to twenty of its rows a picture, every cell as its tables draw one. Which row begins the next
+          // picture goes by the row's own words, so a row more changes the picture it comes in, and those after it stay
           const head = b.kind === 'th' ? b.cells : []
           let j = b.kind === 'th' ? i + 1 : i
           const rows: string[][] = []
@@ -696,8 +743,11 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
           }
           let headDone = false
           const tableOf = (rs: string[][]) => {
-            const t1 = table(headDone ? [] : head, rs.map(x => ({ cells: Array.from({ length: n1 }, (_, k) => cellOf(x[k] ?? '')) })), fr, W)
-            if (drawable(t1)) {
+            const k1 = JSON.stringify([W, n1, headDone ? [] : head, rs])
+            const t1 = TABLE_AT.get(k1) ?? table(headDone ? [] : head, rs.map(x => ({ cells: Array.from({ length: n1 }, (_, k) => cellOf(x[k] ?? '')) })), fr, W)
+            if (PIC_OF.has(t1) || drawable(t1)) {
+              if (TABLE_AT.size >= 200) TABLE_AT.clear()
+              TABLE_AT.set(k1, t1)
               out.push(t1)
               headDone = true
             } else if (rs.length > 1) {
@@ -722,7 +772,7 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
               cellsOf(x)
               continue
             }
-            if (run.length >= 20) flush()
+            if (run.length >= ROWS || (run.length >= FEWEST && parseInt(shortOf(x.join('|')), 36) % 4 === 0)) flush()
             run.push(x)
           }
           flush()
@@ -741,54 +791,66 @@ function drawAt(kit: DeskKit, c: Console, d: Desk, on: DeskPresses, lean: number
       }
       return got
     }
-    const partP = (b: Blk, key: string) => {
+    const picOf = (b: Blk): { source: string; alt: string } => {
       let p = PIC_OF.get(b)
       if (!p) {
         const source = svg(b, 0)
         p = { source, alt: wordsOf(source).join('\n') }
         PIC_OF.set(b, p)
       }
+      return p
+    }
+    const partP = (b: Blk, named: (s: string) => string) => {
+      const p = picOf(b)
       return (
-        <Box key={key} flexDirection="row" flexShrink={0}>
+        <Box key={named(shortOf(p.alt))} flexDirection="row" flexShrink={0}>
           {pic(p.source, p.alt)}
         </Box>
       )
     }
-    return pages.flatMap(pg => {
+    return pages.flatMap(pg0 => {
+      const same = naming(), named = (s: string) => same(`${pg0.key}-${s}`)
+      const pg = { ...pg0, path: pathWords(pg0.path, kit.folder) }
       const all = partsOf(pg.md)
       // each page is paged in the panel's own store: its start, the first part drawn (none kept, or past the page's end: its
       // first); from it as many parts as fit, never none while one is left; its "more parts" line a press to the part after the last
       // drawn, and, once moved on, a press back to its start; nothing sent
       const kept = d.parts?.[pg.key] ?? 0
       const at = kept > 0 && kept < all.length ? kept : 0
-      const shown = all.slice(at, at + Math.max(1, most(all.length, lean)))
+      const shown: Blk[] = []
+      // past what one draw holds no more is made: that draw is given up whatever follows
+      for (let k = at, room = WHOLE.chars; k < Math.min(all.length, at + Math.max(1, most(all.length, lean))) && room >= 0; k++) {
+        shown.push(all[k]!)
+        room -= picOf(all[k]!).source.length
+      }
       const left = all.length - at - shown.length
       const startAt = (k: number) => (x: Desk): Desk => ({ ...x, parts: { ...(x.parts ?? {}), [pg.key]: k } })
       const headB = col([row([dsec(pg.title, W - (pg.tag ? 120 : 0)), ...(pg.tag ? [down(tagp(pg.tag, pg.tag === 'met'), 12)] : [])], 10, 'start', W, 'between'), line(pg.path, mono(0.74, 'muted'), W, 1.5)], 0, W)
       return [
         P(headB, `${pg.key}-head`),
-        at > 0 ? rowOf(`${pg.key}-from`, [pbMove(`${pg.key}-start`, '‹ Back to the start', '', startAt(0)), P(line(`parts ${at + 1} to ${at + shown.length} of ${all.length}`, sans(0.78, 'muted'), 220, 1.5))]) : null,
-        ...shown.map((b, i) => partP(b, `${pg.key}-${at + i}`)),
+        at > 0 ? rowOf(`${pg.key}-from`, [pbMove(`${pg.key}-start`, '‹ Back to the start', '', startAt(0)), P(line(`parts ${at + 1} to ${at + shown.length} of ${all.length}`, sans(0.78, 'muted'), 220, 1.5), `${pg.key}-range`)]) : null,
+        ...shown.map(b => partP(b, named)),
         left > 0 ? unit(`${pg.key}-more`, small(`${left} more parts · the whole page: ${pg.path}`, 'accent', 0.8), moveFn(startAt(at + shown.length))) : null,
       ]
     })
   }
 
   let body: unknown[]
-  if (lean < 0) body = [P(small('This view is too long for the app to draw. Ask for it in the chat.', 'muted'))]
+  if (lean < 0) body = [P(small('This view is too long for the app to draw. Ask for it in the chat.', 'muted'), 'too-long')]
   else if (card && d.finding) body = findingPage(card)
   else if (card) body = decisionPage(card)
   else if (tabNow === 'devagent') body = devagentView(c)
   else if (tabNow === 'devagents' && vid && vid.devagents.length) body = devagentsView()
   else if (tabNow === 'messages' && vid && vid.messages) body = messagesView()
+  else if (tabNow === 'progress' && vid && vid.pace) body = progressView()
   else if (tabNow === 'today') body = todayView()
   else if (tabNow === 'decisions') body = decisionsView()
   else if (tabNow === 'records' && vid) body = recordsView()
   else body = projectView()
   return (
-    <Box flexDirection="column" borderStyle="round" borderColor={EDGE}>
+    <Box key="console" flexDirection="column" borderStyle="round" borderColor={EDGE}>
       {bar}
-      <Box flexDirection="column" gap={1} paddingX={2} paddingY={2}>
+      <Box key="body" flexDirection="column" gap={1} paddingX={2} paddingY={2}>
         {tabs}
         {body}
       </Box>

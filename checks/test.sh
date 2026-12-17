@@ -1079,7 +1079,7 @@ case "${1:-}" in
         case "$(cat "${_pq%/request}/state" 2>/dev/null)" in done|capped|failed-to-start|stopped|cancelled) ;; *) rq_die "one fault at a time: the proof request $(basename "$(dirname "$_pq")") is still open — wait for it (sh checks/test.sh wait $(basename "$(dirname "$_pq")"))." ;; esac
       done
     fi
-    RQT=$(mktemp -d); trap 'rm -rf "$RQT"' EXIT
+    RQT=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$RQT"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "test.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
     # the rows
     case "$TYPE" in
       prove-red)   # FIX-BATCH-T1 (B-2): a test author's rule and hostility rows too
@@ -1775,7 +1775,7 @@ on_signal() { INTERRUPTED=1; rm -f "$PENDING"
   elif [ -n "$TD" ] && [ -f "$TD/cancel" ] && [ -f "$TD/running-at" ]; then rq_capev 'cancelled=yes'; echo 'ViD test: cancelled — no later pass, no receipt.' >&2
   elif [ -n "$TD" ] && [ -n "$_sv" ]; then rq_capev "stopped=service:$(printf '%s\n' "$_sv" | sed -n 's/^stopped: service \([^ ]*\) .*/\1/p')"; echo "ViD test: $_sv — no later pass, no receipt." >&2; fi
   echo 'ViD test: interrupted — no report written (a receipt names a run that completed).' >&2; exit 130; }
-trap cleanup EXIT
+trap '_x=$? _c=${BASH_COMMAND-exit}; cleanup; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "test.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 trap on_signal INT TERM HUP
 
 # chunk_yield: yes (0) when a request at the home other than this batch's waits and the batch's chunks already hold

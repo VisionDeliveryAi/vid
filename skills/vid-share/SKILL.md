@@ -44,8 +44,8 @@ Ask, one at a time, never in one message, taking a plain default when the user d
 Then build, with those answers:
 `sh checks/share.sh build --run <run> [--logs <folder>] [--session <path or id>]... [--redact-file <file>] [--leave-out conversations|logs]...`.
 It writes the bundle under `.vid/shares/<run>/`, with its summary, `.vid/shares/<run>.summary`, beside it (and `.vid/shares/<run>.known`,
-the personal values the scan needs, and `.vid/shares/<run>.review`, the review page; neither ever leaves the machine). Read what you
-show the user from the summary. If the build refuses the run's name because it holds a value redaction covers (a person's name, the
+the personal values the scan needs, and `.vid/shares/<run>.review`, the review page; neither ever leaves the machine). Its last line
+says the scan's result and how many files were left out. Read what you show the user from the summary. If the build refuses the run's name because it holds a value redaction covers (a person's name, the
 user name), ask for another name and build again.
 On Windows the build can take a few minutes; tell the user so before it starts.
 
@@ -55,13 +55,18 @@ Before any question about sending, show from the summary, in plain words:
 
 - where the bundle is, its size, and its parts with their file counts;
 - the redaction counts by kind;
-- what was left out, and why, and what is missing;
+- **the scan's result, always with the number of files left out**, from the summary's `left-out-files` line, by reason: never say
+  "scan clean" without it (PH-4). The folders left out whole, such as clones and caches, are no files of that number: they have rows
+  of their own;
+- what was left out, and why, and what is missing. A file named `<name>@<commit>.ts`, which reads as a mail address, is in the share
+  as `<name>-at-<commit>.ts` when the commit is one of the project's;
 - that **the conversations carry your own CLAUDE.md, your memory files, and anything a tool printed** during the run, and that
   you may leave the conversations out;
 - that **a pattern catches only what it knows**: look at the bundle yourself before you send it;
 - **what is caught for certain, what by rule, and what is not caught**, in plain words from the summary's `caught-certain`,
   `caught-by-rule` and `not-caught` lines: say plainly that a secret or a person's data in a form the rules do not know is sent as it is,
-  and that a secret value written over several lines inside quotes is hidden only up to its first line break;
+  and that a secret value in quotes written over several real lines is hidden only on its first; with its line breaks written as
+  escapes (a backslash and an n), to its closing quote within 8,192 characters;
 - **the review page**, `.vid/shares/<run>.review`, and its two counts from the summary's `review` line: **what you typed** in the
   run's main sessions, as it would be sent, and the product's data files the conversations touched (fixtures, seeds, test data),
   where personal data typed into them reached the conversations. Ask the user to **read what they typed, at least**, before they

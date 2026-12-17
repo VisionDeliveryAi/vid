@@ -52,6 +52,8 @@ These came with the registry's `devagent-form: 2`: a named DevAgent whose plugin
 
 They are worked out at every tick of the loop and at every step of a conversation (`next`, `start`, `mark`, `done`, `take`, `stopped`), and in a conversation also at a test run's start and end; the notes are saved when either changed, and not while nothing does.
 
+**Its view, posted for the panels.** A DevAgent with a name also makes its view, what its console shows, from GitHub, and posts it on the code repository's branch `vid-dev/view-<token>`: one commit holding one file, `view.json`, replaced each time, so whoever opens a panel sees it without starting anything. It is made beside the pass, at most once a minute and only when GitHub moved; nothing waits for it but a stop, which posts one last view saying so (at most a minute and a half, and none when the first one was never made), and the end of a name, which takes the branch away. One that cannot be posted is said once in `dm-report.txt` and tried again by itself. The first one reads all of GitHub's tickets and can take many minutes on a large project; stopped, it goes on where it was at the next start.
+
 **How to start it.** In GitHub auto, `/vid:vid-run` prints this project's job note, filled in, and the lines below with the
 plugin's real folder. Make the work folder, and save the note where it says. Then start DevAgent in one of two ways.
 

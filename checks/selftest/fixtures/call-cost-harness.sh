@@ -40,7 +40,8 @@ gm_run() ( D=$1; T=$D/t; HOME=$D/home; mkdir -p "$HOME"; GIT_CONFIG_GLOBAL=/dev/
   m=$(cc_tn "$DS"); cc_drop2 "$m"; set -- $CC_DROP
   CC_TABLE=/dev/null cc_call listing > /dev/null
   cc_call gm-twomove team-change "#$m" "$1" yes "Yes, move them" -- team-change "#$m" "$2" yes "Yes, move them" > /dev/null
-  grep -h '^done\|^again\|^refused\|^not done\|^first' "$T/cc-call/show.out" | cut -c1-160 > "$D/twomove.said" )
+  grep -h '^done\|^again\|^refused\|^not done\|^first' "$T/cc-call/show.out" | cut -c1-160 > "$D/twomove.said"
+  cc_own gm-own > /dev/null; cut -c1-160 "$T/cc.out" > "$D/own.said" )
 # ga_run <copy> <count|time>: AC-4's project generated and the round's operations
 ga_run() ( D=$1; T=$D/t; HOME=$D/home; mkdir -p "$T" "$HOME"; GIT_CONFIG_GLOBAL=/dev/null; export T HOME GIT_CONFIG_GLOBAL; CHECKS=$FXC; export CHECKS; unset CLAUDE_CODE_SESSION_ID 2>/dev/null || :
   fail() { echo "harness: $*" >&2; exit 1; }; . "$FX/call-cost.sh"; cc_ga "$GA" || exit 1; cc_shims "$D/shims"; CHECKS=$CC_MCHK
@@ -54,7 +55,7 @@ if [ "$ONLY" != ga ]; then
   rm -rf "$WK/gm-count" "$WK/gm-time"; cp -R "$WK/gm0" "$WK/gm-count"; cp -R "$WK/gm0" "$WK/gm-time"
   for c in gm-count gm-time; do grep -rIl -F "$WK/gm0" "$WK/$c" 2>/dev/null | while IFS= read -r f; do sed "s#$WK/gm0#$WK/$c#g" "$f" > "$f.x" && cat "$f.x" > "$f" && rm "$f.x"; done; done
   gm_run "$WK/gm-count" count; gm_run "$WK/gm-time" time
-  join_ "$WK/gm-count/lines" "$WK/gm-time/lines" | tee -a "$TB"; echo "  amendment: $(cat "$WK/gm-count/amend.said" 2>/dev/null)" | tee -a "$TB"; echo "  two-test move: $(paste -sd ';' "$WK/gm-count/twomove.said" 2>/dev/null)" | tee -a "$TB"
+  join_ "$WK/gm-count/lines" "$WK/gm-time/lines" | tee -a "$TB"; echo "  amendment: $(cat "$WK/gm-count/amend.said" 2>/dev/null)" | tee -a "$TB"; echo "  two-test move: $(paste -sd ';' "$WK/gm-count/twomove.said" 2>/dev/null)" | tee -a "$TB"; echo "  own work, nothing owed: $(paste -sd ';' "$WK/gm-count/own.said" 2>/dev/null)" | tee -a "$TB"
 fi
 if [ "$ONLY" != gm ]; then
   rm -rf "$WK/ga-count" "$WK/ga-time"; ga_run "$WK/ga-count" count; ga_run "$WK/ga-time" time

@@ -6,7 +6,8 @@ description: The engineers' watch loop's third part, act, in GitHub auto and Git
 # /vid:vid-watch-act <card> <action>
 
 Act (ENGINEERS-WATCH EW-3, the decision rights DR-1 to DR-7), in the engineer's watch folder. Every write is
-`sh "${CLAUDE_PLUGIN_ROOT}/checks/watch.sh" post …`, which checks the form, posts, then refreshes; nothing else reaches GitHub.
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/watch.sh" post …`, which checks the form, posts, says so, then refreshes; nothing else reaches GitHub.
+A line after it that the cards were not made again is the refresh's alone: the post stands, so never post it twice.
 Every action shows on the card it is about at the next refresh: its checks, probes and findings, and later ViD's `RM:` replies.
 
 ## Who decides (DR-1 to DR-3)

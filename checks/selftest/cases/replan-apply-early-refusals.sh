@@ -9,7 +9,8 @@
 # line naming the re-plan rules broken (its steps 1 to 5 not tried) and the titles the issue form breaks, each title named above it;
 # with the proposal as made, it refuses once naming the dry run refused at the ratification and the titles. Ask 2: the proposal put back and listed (its content kept), the form's title
 # made `feat: {name} ({step})` and committed: `/vid next implement-replan "<words>" --review <file>` takes the yes ("what it does
-# is the same") and applies it, the follow-up of S03 published as listed. Convicts: a title break or a likely duplicate the
+# is the same") and applies it, the follow-up of S03 published as listed. P9-11: an analysis of the same plan prints, last, each
+# title the rule breaks, and is made all the same; with the rule gone, none. Convicts: a title break or a likely duplicate the
 # listing does not name; an apply refusal naming one reason; the form's change alone showing the move again. Env: CHECKS.
 # selftest-limit: 1800 s
 set -eu
@@ -36,6 +37,11 @@ grep -q "^apply${TB}own${TB}" "$T/out" || fail 'ready does not give the apply it
 [ "$(grep -c "^title${TB}S0[1-5]'s title \"S0[1-5]: .*\" does not match the rule ^feat:" "$T/out")" = 5 ] || fail 'ready does not name each of the five titles the rule breaks'
 grep -qx "dup${TB}S03${TB}#$K${TB}S03 follow-up: the footer again" "$T/out" || fail "ready does not flag #$K as a likely duplicate of S03's follow-up"
 ! grep -q "^dup${TB}.*#$N3${TB}\|^dup${TB}.*#$N2${TB}" "$T/out" || fail 'ready flags a ticket the log publishes'
+# P9-11: the analysis says each title too, refusing nothing
+cp -R .vid/next/proposal "$T/prop0"; mkdir "$T/c"; cp "$T/prop0/block" "$T/c/block"; : > "$T/c/changes"; printf 'none\n' > "$T/c/review"; pt_placed "$T/c/placement"
+sh "$CHECKS/replan.sh" analyse --candidate "$T/c" > "$T/out" 2>&1 || fail 'an analysis was refused over the titles'
+[ "$(sed -n '/^page /,$p' "$T/out" | grep -c "^title${TB}S0[1-5]'s title \"S0[1-5]: .*\" does not match the rule ^feat:")" = 5 ] || fail 'the analysis does not say, after its page, each title the rule breaks'
+rm -rf .vid/next/proposal; cp -R "$T/prop0" .vid/next/proposal
 # ask 3: a block with ROW-017 in two steps: one refusal names every reason, nothing applied
 cp -R .vid/next/proposal "$T/prop"; A0=$(cat .vid/tw/applied)
 sed 's/^\(step S04 .*rows: ROW-002\) /\1 ROW-017 /' "$T/prop/block" > .vid/next/proposal/block

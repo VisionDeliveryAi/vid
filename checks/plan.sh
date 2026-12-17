@@ -533,40 +533,49 @@ parse_block() {
     }' "$1"
 }
 # load_plan: the home's current block → $TMPD/block, $TMPD/parsed (or refusals on stderr, exit 1), PLANHASH
+# R12-SPEED part B: within one `ready due` (ADMEMO, as amemo's) a plan that loaded, and started's two files, are kept there whole and
+# copied for the next step's admission: only when every read behind them succeeded (started's _sm, emptied by one that failed), so a
+# failed read is one step's alone, as before, and a copy that fails is worked out again; elsewhere nothing is kept
 load_plan() {
-  tmpd
+  tmpd; _lm=${ADMEMO:+$ADMEMO/load}
+  if [ -n "$_lm" ] && [ -f "$_lm/ok" ] && cp "$_lm/block" "$_lm/inv" "$_lm/parsed" "$TMPD/" && PLANHASH=$(cat "$_lm/ok"); then return 0; fi
   block "$H/.vid/RUN-STATE.md" > "$TMPD/block"
   [ -s "$TMPD/block" ] || { echo "ViD plan: refused — RUN-STATE has no \`\`\`vid-plan block under \"## The plan\"." >&2; return 1; }
   invids > "$TMPD/inv" || : > "$TMPD/inv"
   if ! parse_block "$TMPD/block" "$TMPD/inv" > "$TMPD/parsed"; then
     echo 'ViD plan: refused — the plan block does not hold:' >&2; sed -n 's/^ERR\t/    /p' "$TMPD/parsed" >&2; return 1
   fi
-  PLANHASH=$(h256 < "$TMPD/block")
+  PLANHASH=$(h256 < "$TMPD/block") || return $?
+  [ -z "$_lm" ] || [ -z "$PLANHASH" ] || { mkdir -p "$_lm" && cp "$TMPD/block" "$TMPD/inv" "$TMPD/parsed" "$_lm/" && printf '%s\n' "$PLANHASH" > "$_lm/ok"; } || rm -rf "$_lm"
 }
 # started: the charged rows — every row that ever belonged to a started step — as `<row> <step> <plan>` in $TMPD/charged; started steps in $TMPD/started
 # v0.9.7.0.11 (3.8, R8): the charge is cumulative — a started step's rows in its start plan, then its rows in every plan an
 # accepted change recorded after its start (each a .vid/plans/<hash>.plan, named by its plan-change event), in time order
 pplan() { [ -f "$TMPD/p.$1" ] || { [ -f "$H/.vid/plans/$1.plan" ] && parse_block "$H/.vid/plans/$1.plan" '' > "$TMPD/p.$1" 2>/dev/null; } || : > "$TMPD/p.$1"; }
 started() {
-  tmpd; : > "$TMPD/charged"; : > "$TMPD/started"
-  [ -f "$H/.vid/metrics-events" ] && awk "$AWKAT"' $1 == "step-start" || $1 == "plan-change" { a = lastat(); if (a == "") a = "0000"; printf "%s\t%09d\t%s\n", a, NR, $0 }' "$H/.vid/metrics-events" | sort -t "$(printf '\t')" -k1,1 -k2,2n | cut -f3- > "$TMPD/sp"
+  tmpd; _sm=${ADMEMO:+$ADMEMO/started}
+  if [ -n "$_sm" ] && [ -f "$_sm/ok" ] && cp "$_sm/charged" "$_sm/started" "$TMPD/"; then return 0; fi
+  : > "$TMPD/charged"; : > "$TMPD/started"
+  if [ -f "$H/.vid/metrics-events" ]; then awk "$AWKAT"' $1 == "step-start" || $1 == "plan-change" { a = lastat(); if (a == "") a = "0000"; printf "%s\t%09d\t%s\n", a, NR, $0 }' "$H/.vid/metrics-events" > "$TMPD/sp0" || _sm=''
+    sort -t "$(printf '\t')" -k1,1 -k2,2n "$TMPD/sp0" > "$TMPD/sp1" || _sm=''; cut -f3- "$TMPD/sp1" > "$TMPD/sp" || _sm=''; fi
   for l in $(cat "$TMPD/sp" 2>/dev/null); do
     case "$l" in
       step-start*)
         st=$(evkv "$l" step); ph=$(evkv "$l" plan); [ -n "$st" ] || continue
         printf '%s\n' "$st" >> "$TMPD/started"
-        [ -n "$ph" ] || continue; pplan "$ph"
-        awk -F'\t' -v s="$st" -v h="$ph" '$1 == "row" && $3 == s { print $2 "\t" s "\t" h }' "$TMPD/p.$ph" >> "$TMPD/charged" ;;
+        [ -n "$ph" ] || continue; pplan "$ph"; [ -s "$TMPD/p.$ph" ] || [ ! -e "$H/.vid/plans/$ph.plan" ] || _sm=''
+        awk -F'\t' -v s="$st" -v h="$ph" '$1 == "row" && $3 == s { print $2 "\t" s "\t" h }' "$TMPD/p.$ph" >> "$TMPD/charged" || _sm='' ;;
       plan-change*)
-        ph=$(evkv "$l" hash); [ -n "$ph" ] && [ -s "$TMPD/started" ] || continue; pplan "$ph"
-        awk -F'\t' -v h="$ph" -v sf="$TMPD/started" 'BEGIN { while ((getline x < sf) > 0) S[x] = 1 } $1 == "row" && ($3 in S) { print $2 "\t" $3 "\t" h }' "$TMPD/p.$ph" >> "$TMPD/charged" ;;
+        ph=$(evkv "$l" hash); [ -n "$ph" ] && [ -s "$TMPD/started" ] || continue; pplan "$ph"; [ -s "$TMPD/p.$ph" ] || [ ! -e "$H/.vid/plans/$ph.plan" ] || _sm=''
+        awk -F'\t' -v h="$ph" -v sf="$TMPD/started" 'BEGIN { while ((getline x < sf) > 0) S[x] = 1 } $1 == "row" && ($3 in S) { print $2 "\t" $3 "\t" h }' "$TMPD/p.$ph" >> "$TMPD/charged" || _sm='' ;;
     esac
   done
-  awk -F'\t' '!seen[$1]++' "$TMPD/charged" > "$TMPD/charged.u"; mv "$TMPD/charged.u" "$TMPD/charged"
+  awk -F'\t' '!seen[$1]++' "$TMPD/charged" > "$TMPD/charged.u" || _sm=''; mv "$TMPD/charged.u" "$TMPD/charged" || _sm=''
   # FIX-BATCH-T1 (B-11): GM-3 U4 in every mode — a row the inventory no longer holds has no charge (no orphan of its started
   # step, not in the map, not counted by rule A); only when the read found the inventory's machine block
-  if invread; then invids | sort -u > "$TMPD/inv.c"; awk -F'\t' 'FILENAME == ARGV[1] { I[$1] = 1; next } ($1 in I)' "$TMPD/inv.c" "$TMPD/charged" > "$TMPD/charged.k"; mv "$TMPD/charged.k" "$TMPD/charged"; fi
-  sort -u "$TMPD/started" -o "$TMPD/started"
+  if invread; then invids | sort -u > "$TMPD/inv.c"; awk -F'\t' 'FILENAME == ARGV[1] { I[$1] = 1; next } ($1 in I)' "$TMPD/inv.c" "$TMPD/charged" > "$TMPD/charged.k" || _sm=''; [ -s "$TMPD/inv.c" ] || _sm=''; mv "$TMPD/charged.k" "$TMPD/charged" || _sm=''; else _sm=''; fi
+  sort -u "$TMPD/started" -o "$TMPD/started" || return $?
+  [ -z "$_sm" ] || { mkdir -p "$_sm" && cp "$TMPD/charged" "$TMPD/started" "$_sm/" && : > "$_sm/ok"; } || rm -rf "$_sm"
 }
 # mkmap <out> [all]: the currency map — block rows by their step; charged rows no longer in the block by the plan they were admitted under; with `all`, every other INVENTORY row;
 # v0.9.6.1 (3.4): each with an empty set of paths
@@ -683,6 +692,9 @@ tclosed() { TUN=''; { hand closed || true; } | grep -qx "$1" || return 1
 # trules <step> <new rows file>: rule B — each step it builds on closed at its current rows (tclosed), or its rows owed, paid,
 # held or known limits; rule A — the rows of started steps not accepted, ruled, owed, paid, held or limits, with the step's
 # new rows, each once, within budget() (60 × .vid/budget stacks=, or unverified-rows=: planner.sh's P12 reads the same)
+# R12-SPEED part B: rule B in ticket mode refuses a step with a test no started step ever held while a step it builds on is closed with a
+# test not settled (accepted, accepted by ruling, owed, paid, held, known limit), or not closed with a test not owed, paid, held or a
+# known limit. The rule stands in plan.sh twice, in trules and in rd_blk: changed in both, or in neither
 trules() {
   _s=$1; _nr=$2; GAP=''; trs
   for _b in $(awk -F'\t' -v s="$_s" '$1 == "step" && $2 == s { print $5 }' "$TMPD/parsed" | tr ' ' '\n' | grep -v '^-$' | grep -v '^$'); do
@@ -938,7 +950,8 @@ tplanner() {
   [ "$WHAT" != other ] || _cl=$(printf '%s\n' "$WHY" | sed -n 's/.*unverified-rows=\([0-9][0-9]*\).*/\1/p' | head -n 1)
   _rc=0; ( cd "$H" && sh "$_pl" check --ceiling "$_cl" ) > "$TMPD/pk" 2> "$TMPD/pk.err" || _rc=$?
   [ "$_rc" != 0 ] || return 0
-  if [ "$_rc" != 1 ]; then echo "ViD plan: note — planner.sh check could not read the plan ($(tail -n 1 "$TMPD/pk.err")); the change is not held to the plan rules." >&2; return 0; fi
+  # P9-3: a check that could not read the plan (an end that is no flag's, or a flag's with no line) refuses the change
+  if [ "$_rc" != 1 ] || [ ! -s "$TMPD/pk" ]; then echo "ViD plan: refused — planner.sh check could not read the plan ($(tail -n 1 "$TMPD/pk.err")); the plan keeps its recorded hash." >&2; return 1; fi
   _pb=$H/.vid/plans/$PREV.plan; [ "$PREV" != none ] && [ -f "$_pb" ] || { _pb=$TMPD/none.plan; : > "$_pb"; }   # no recorded plan: an empty block's flags
   ( cd "$H" && sh "$_pl" check --block "$_pb" --ceiling "$_cl" ) > "$TMPD/pk0" 2> /dev/null || :
   ( . "$LIBF" && flagsadded "$TMPD/pk0" "$TMPD/pk" ) > "$TMPD/pkn"   # SC-10b: lib.sh's one comparison
@@ -1049,7 +1062,7 @@ guard() {
 # and next.sh's predicates (moved here, not changed). Read at the top of ViD's repository, in a subshell holding lib.sh's helpers
 # (manual, epoch, lread); it writes nothing. A step the plan lacks, or a read that fails, refuses (exit 1), no line printed
 warnings_() { (
-  HERE=$(cd "$(dirname "$0")" && pwd); . "$LIBF"; cd "$(top)" || exit 1; dstart; tmpd; WD=$TMPD/warn; rm -rf "$WD"; mkdir -p "$WD"; TB=$(printf '\t')
+  HERE=$(cd "$(dirname "$0")" && pwd); . "$LIBF"; cd "$(top)" || exit 1; dstart; tmpd; WD=$TMPD/warn; rm -rf "$WD"; mkdir -p "$WD"
   lread "$WD/rows" planner rows --newest || exit 1; lread "$WD/steps" planner steps || exit 1
   for _ws; do awk -F'\t' -v s="$_ws" '$1 == s { f = 1 } END { exit !f }' "$WD/steps" || { echo "ViD plan: refused — no step $_ws in the plan (sh checks/planner.sh steps)" >&2; exit 1; }; done
   RDF=.vid/round/read; LOGF=.vid/tw/log
@@ -1062,12 +1075,10 @@ warnings_() { (
     { awk -F'\t' '{ print $1 "\t" $2 }' .vid/decide/state 2> /dev/null || true; sed -n 's/^row \([^ ]*\) \([^ |]*\).*/\1	\2/p' .vid/tw/handed 2> /dev/null || true; } | sed 's/^/S	/'
     awk -F'\t' '{ print "PST\t" $1 "\t" $3 }' "$WD/steps"; sed 's/^/PUB	/' "$WD/pub"
     # GM-3 S2: in GitHub manual a published ticket of kind step or skeleton is of the stage its recorded writing's header names
-    if manual; then cut -f1 "$WD/pub" | while read -r n; do F=.vid/tw/out/issue-$n.md; [ -f "$F" ] || continue
-      awk -v n="$n" '/^## / { h = ($0 ~ /^## Header[ \t]*$/); next } h && index($0, "- kind: ") == 1 { k = substr($0, 9) } h && index($0, "- stage: ") == 1 { v = substr($0, 10); sub(/,.*/, "", v); gsub(/[ \t]/, "", v) }
-        END { if (k ~ /^(step|skeleton)[ \t]*$/ && v ~ /^[0-9]+$/) print "HS\t" n "\t" v }' "$F"; done; fi
+    if manual; then hstages "$WD/pub"; fi
     printf 'LIM\t%s\nNOW\t%s\n' "$(sed -n 's/^open-tickets:[[:space:]]*\([0-9][0-9]*\)[[:space:]]*$/\1/p' .vid/tw/settings 2> /dev/null | head -n 1)" "$(date -u +%s)"
     if [ -f "$RDF" ]; then awk -F'\t' -v OFS='\t' '$1 == "unread" { print "U", $2, $3 } $1 == "issue" { print "ISS", $2, $3, $4 } $1 == "sub" { print "SUB", $2 }' "$RDF"
-      awk -F'\t' '$1 == "ticket" { print $2 "\t" $3 "\t" $4 "\t" $5 }' "$RDF" | notask | while IFS="$TB" read -r n s a c; do printf 'TK\t%s\t%s\t%s\t%s\n' "$n" "$s" "$a" "$(epoch "$c")"; done; fi
+      awk -F'\t' '$1 == "ticket" { print $2 "\t" $3 "\t" $4 "\t" $5 }' "$RDF" | notask | epochs | awk -F'\t' '{ print "TK\t" $1 "\t" $2 "\t" $3 "\t" $5 }'; fi
     for _ws; do printf 'WANT\t%s\n' "$_ws"; done
     # EC-4.3 (ECOSYSTEM): in GitHub manual, each step's unmet outside: lines (ecosystem.sh status), asked only when STAGES.md holds one
     if manual && grep -qE '^[[:space:]]*outside:' STAGES.md 2> /dev/null; then for _ws; do sh "$HERE/ecosystem.sh" status "$_ws" > "$WD/eco" || exit 1
@@ -1323,6 +1334,23 @@ rd_kst() { if rd_kok "$1" && [ -f "$RDK/$1" ]; then { IFS= read -r _ke; cat; } <
   if rd_kok "$1"; then case $_ke in 0|3) { echo "$_ke"; cat "$TMPD/rks"; } > "$RDK/.$1.$$" && mv -f "$RDK/.$1.$$" "$RDK/$1" 2> /dev/null || rm -f "$RDK/.$1.$$" ;; esac; rd_klog worked "$1"; fi
   return "$_ke"; }
 rd_kin() { ! rd_kok "$1" || : > "$RDK/$1.$2" 2> /dev/null || :; }
+# rd_blk: before ready due's walk, the steps of the plan that admission refuses for certain in GitHub auto, one a line, in one pass over
+# the same files; rd_can answers no for them and asks the whole admission for every other step. It may only be stricter than trules: a
+# step that started, an id the admission's greps could read as a pattern, and every step when a read failed (exit 1) are not named
+# R12-SPEED part B: rule B in ticket mode refuses a step with a test no started step ever held while a step it builds on is closed with a
+# test not settled (accepted, accepted by ruling, owed, paid, held, known limit), or not closed with a test not owed, paid, held or a
+# known limit. The rule stands in plan.sh twice, in trules and in rd_blk: changed in both, or in neither
+rd_blk() { ( tickets_mode && ! pman "$H" || exit 0
+  TMPD=$(mktemp -d) || exit 1; trap 'rm -rf "$TMPD"' EXIT; load_plan && started && [ -f "$ADMEMO/load/ok" ] && [ -f "$ADMEMO/started/ok" ] || exit 1
+  _hf=$H/.vid/tw/handed; [ -e "$_hf" ] || _hf=/dev/null   # its lines read as hand and trs read them, in the one awk, whose failure is known
+  awk -F'\t' "$TOK"' function id(x) { return x ~ /^[A-Za-z0-9][A-Za-z0-9_-]*$/ }
+    FILENAME == ARGV[1] { l = $0; if (l !~ /^(closed|row)[ \t]/) next; k = substr(l, 1, 1); sub(/^[a-z]+[ \t]+/, "", l); sub(/[ \t]*\|[ \t]*stand-in.*$/, "", l)
+      if (k == "c") C[l] = 1; else { split(l, w, /[ \t]+/); S[w[1]] = w[2] } next }
+    FILENAME == ARGV[2] { CH[$1] = 1; next } FILENAME == ARGV[3] { U[$0] = 1; next }
+    $1 == "step" { O[++n] = $2; B[$2] = $5 }
+    $1 == "row" { if (!($2 in CH)) NEW[$3] = 1; if (!ok(S[$2])) NS[$3] = 1; if (S[$2] !~ /^(owed|paid|held|known-limit)$/) NO[$3] = 1 }
+    END { for (i = 1; i <= n; i++) { s = O[i]; if ((s in U) || !(s in NEW) || !id(s)) continue; m = split(B[s], b, " ")
+      for (j = 1; j <= m; j++) if (id(b[j]) && ((b[j] in C) ? (b[j] in NS) : (b[j] in NO))) { print s; break } } }' "$_hf" "$TMPD/charged" "$TMPD/started" "$TMPD/parsed" ); }
 ready_() {
   H=$(home_of 2> /dev/null) || H=$(top); RDK=''; case ${2:-} in read|settle) ;; *) rd_kon ;; esac   # a read or a settle writes: kept nothing
   if [ -n "$RDK" ] && [ "$1" = --states ] && [ $# -gt 1 ]; then _ka=1; shift; for _s in "$@"; do rd_kok "$_s" && { [ -f "$RDK/$_s.out" ] || { [ -f "$RDK/$_s.in" ] && [ -f "$RDK/$_s" ]; }; } || { _ka=''; break; }; done
@@ -1340,8 +1368,8 @@ ready_() {
   # for round.sh next's every read
   if [ "$1" = --states ]; then shift; for _s in "$@"; do if grep -qxF -- "$_s" "$TMPD/rst" || ! rd_has "$_s"; then rd_kin "$_s" out; else rd_sl "$_s" || :; fi; done; return 0; fi
   if [ "$1" = due ]; then shift; _st=''; [ "${1:-}" != --states ] || { _st=1; shift; }; [ -n "$_st" ] || [ $# -eq 0 ] || usage; _n=0; : > "$TMPD/rdue"; : > "$TMPD/rdf"; : > "$TMPD/rwk"
-    ADMEMO=$TMPD/admemo; mkdir -p "$ADMEMO"
-    rd_can() { ( TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; DRY=yes; GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS; admit_step "$1" HEAD ) > /dev/null 2>&1; }
+    ADMEMO=$TMPD/admemo; mkdir -p "$ADMEMO"; rd_blk > "$TMPD/rblk" 2> /dev/null || : > "$TMPD/rblk"
+    rd_can() { ! grep -qxF -- "$1" "$TMPD/rblk" || return 1; ( TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; DRY=yes; GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS; admit_step "$1" HEAD ) > /dev/null 2>&1; }
     rd_walk() { if [ -n "$_st" ]; then rd_sl "$1"; else rd_kin "$1" in; rd_kst "$1" > /dev/null; fi; }
     for _s in $(awk -F'\t' '$1 == "step" { print $2 }' "$TMPD/rp"); do grep -qxF "$_s" "$TMPD/rst" && continue
       if [ "$_n" -lt 3 ]; then rd_walk "$_s" && continue; if rd_can "$_s"; then echo "ready-due $_s" >> "$TMPD/rdf"; else echo "ready-due $_s" >> "$TMPD/rdue"; _n=$((_n + 1)); fi

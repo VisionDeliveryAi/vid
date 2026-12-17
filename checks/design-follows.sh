@@ -30,7 +30,7 @@ while [ $# -gt 0 ]; do case $1 in --base) [ $# -ge 2 ] || usage; B=$2; shift 2 ;
   --inventory) [ $# -ge 2 ] || usage; I=$2; shift 2 ;; --design) [ $# -ge 2 ] || usage; D=$2; shift 2 ;;
   --deleted) [ $# -ge 2 ] || usage; DL=$2; shift 2 ;; *) usage ;; esac; done
 git rev-parse -q --verify "$B^{commit}" > /dev/null 2>&1 || { echo "ViD design-follows: --base $B names no commit" >&2; exit 2; }
-W=$(mktemp -d) || exit 1; trap 'rm -rf "$W"' EXIT
+W=$(mktemp -d) || exit 1; trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$W"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "design-follows.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 git show "$B:PRD.md" > "$W/prd.old" 2> /dev/null || : > "$W/prd.old"
 git show "$B:INVENTORY.md" > "$W/inv.old" 2> /dev/null || : > "$W/inv.old"
 if [ -f "$P" ]; then cp "$P" "$W/prd.new"; else : > "$W/prd.new"; fi

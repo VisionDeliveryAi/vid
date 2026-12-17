@@ -38,6 +38,8 @@ Relay what it prints, in plain words:
   it opens with a click;
 - "nothing new" when nothing changed since the last run.
 
+In the GitHub modes, progress and a finish date are the panel's Progress tab, and the date is turned on there.
+
 Point the owner at `index.html` (every snapshot, and the change log across
 them) and `now.html` (the latest). Nothing pops up.
 

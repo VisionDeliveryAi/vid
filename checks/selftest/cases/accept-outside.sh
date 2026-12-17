@@ -7,7 +7,8 @@
 # limit and one accepted already left, and said; each on the record; the merges, merged-prs and accepted-at lines; one event; nothing
 # posted. plan.sh warnings counts those rows no more; the ticket is not open; `close.sh owed` names its step; the team's unanswered ask
 # is answered `accepted at <c12>`, once. A restore brings the record back, and the next ask the same answer. A later failing run of a row
-# undoes it. A row held at its second failure, recorded: no count, no halt, no place on the queue page and no Q line of it stands. In GitHub auto, a ticket whose pull request merged with no decision is recorded at its merge commit. Env: CHECKS.
+# undoes it. A row held at its second failure, recorded: no count, no halt, no place on the queue page and no Q line of it stands. In GitHub auto, a ticket whose pull request merged with no decision is recorded at its merge commit,
+# and its issue closed with one comment (PH-8): no `closed-outside` at the next step, and no `claim` of such a ticket from DevAgent's next. Env: CHECKS.
 set -eu
 unset VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -65,10 +66,17 @@ ac_round accept "$NH" "$AC_C" --outside "$W"; grep -qx "accepted #$NH $c12, outs
 ! grep -qx '### ROW-014' $D/queue.md || fail 'the held row is on the queue page after the record'
 ! grep -q '^ROW-014 ' $D/counts || fail "the held row's counts stand after the record"
 ! awk -F'\t' '$2 == "ROW-014" { f = 1 } END { exit !f }' $D/halted || fail "the held row's halt stands after the record"
-# GitHub auto: merged with no decision, recorded at its merge commit
+# GitHub auto: merged with no decision, recorded at its merge commit; PH-8: then its issue closed with one comment, so DevAgent is offered it no more
 printf 'setup-answered key=github-mode value="auto" words="back to auto" at=2026-11-20T09:00:00Z\n' >> .vid/plan/setup
 N4=$(gh_issue 'Step S04'); issue "$N4" S04 step ROW-002; ac_unit auto4 "$(printf 'ticket: #%s\n\nDecisions: none' "$N4")"; m12=$(printf %s "$AC_M" | cut -c1-12)
-ac_round step; grep -q "^merged $AC_P, no decision" "$T/out" || fail 'the toy merge with no decision was not read so'; AC_N=$N4; c1=$(ac_comments)
-ac_round accept "$N4" "$AC_M" --outside "$W"; [ "$RC" = 0 ] && grep -qx "accepted #$N4 $m12, outside ViD, by the owner's words" "$T/out" || fail "in GitHub auto: exit $RC"
-grep -q '^row ROW-002 accepted-by-ruling ' .vid/tw/handed && grep -qx "step-$N4-$m12" $D/merged-prs && [ "$(ac_comments)" = "$c1" ] || fail 'in GitHub auto it is not recorded, or it posted'
+ac_round step; grep -q "^merged $AC_P, no decision" "$T/out" || fail 'the toy merge with no decision was not read so'; AC_N=$N4; c1=$(ac_comments); ac_round accept "$N4" "$AC_M" --outside "$W"; [ "$RC" = 0 ] && grep -qx "accepted #$N4 $m12, outside ViD, by the owner's words" "$T/out" || fail "in GitHub auto: exit $RC"
+grep -q '^row ROW-002 accepted-by-ruling ' .vid/tw/handed && grep -qx "step-$N4-$m12" $D/merged-prs || fail 'in GitHub auto it is not recorded'
+[ "$(cat "$FAKEGH/issues/$N4/state")" = CLOSED ] && [ "$(ac_comments)" = $((c1 + 1)) ] && ac_last | grep -qx "vid: accepted — the owner accepted this ticket outside ViD, at $m12. Nothing more is asked of it." || fail 'in GitHub auto its issue is not closed with the one comment'
+ac_round step; [ "$RC" = 0 ] && ! grep -q '^closed-outside' "$T/out" && [ "$(ac_comments)" = $((c1 + 1)) ] || fail 'at the next step it is told as closed outside ViD, or commented on again'
+# one whose work came with no pull request naming it: DevAgent would claim it, and after the acceptance does not (where devagent/ is)
+DM=$CHECKS/../devagent/dev-manager/dm.sh; [ -f "$DM" ] || exit 0
+mkdir -p "$T/w/tickets"; printf 'repo: owner/code\nlabels-prefix: vid:\nwork: %s\n' "$T/w" | tee "$T/w/note.txt" > "$T/w/dm-note.txt"
+claims() { ( cd "$T/w" && DM_WORK=$T/w sh "$DM" next ) > "$T/out" 2>&1 || fail "DevAgent's next failed"; grep -qx "claim $N5" "$T/out"; }
+N5=$(gh_issue 'Step S04 again'); issue "$N5" S04 step ROW-009; gh issue edit "$N5" -R owner/code --add-label vid:ticket > /dev/null; claims || fail 'the toy ticket is not claimable before its acceptance'
+ac_round accept "$N5" "$AC_M" --outside "$W"; grep -qx "accepted #$N5 $m12, outside ViD, by the owner's words" "$T/out" || fail 'the second in GitHub auto is not recorded'; ! claims || fail 'DevAgent is offered it still'
 exit 0

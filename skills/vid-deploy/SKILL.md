@@ -502,10 +502,7 @@ deploys nothing. DevAgent deploys, on ViD's okay on a ticket, and ViD reads its 
 and how each line is said, nothing more: when an okay is due, what it says, how a report is read and every refusal are
 `checks/close.sh`'s, and the owner's answers `checks/queue.sh`'s (each header says them).
 
-**The sign-offs, here too.** Before `close.sh deploy staging` or the production yes, read `sh checks/inventory.sh --report`: when
-an `OWED` line names a sign-off at that deploy's gates (staging gate 2, production gates 1 and 3) or at a stage it ships, tell the
-owner the unpaid sign-offs, a line each (who signs, which record), and stop: no okay is asked and no yes recorded until each is
-signed (the ` · signed <date>` part, through the door).
+**The sign-offs, here too.** The scripts wait for them: say the gate's unpaid sign-offs they name, a line each, and stop; each is an item of the owner's list, answered `signed`.
 
 ### The owner's commands
 

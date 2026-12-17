@@ -141,11 +141,13 @@ once() { OQ=$3; OX=$2/once.rc; export OQ OX; rm -f "$OX"; bounded "$1" "$2" 'sh 
 members() { for g in $(cat "$1/groups"); do ps -A -o pid= -o pgid= | awk -v g="$g" '$2 == g { print $1 }'; done | while read -r p; do
     sh "$RUN" stamp "$p" > "$1/m.$p" 2>/dev/null && [ -s "$1/m.$p" ] || rm -f "$1/m.$p"; done; }
 # down <folder>: the record's stop: (a local copy's alone), then each recorded group a recorded member of which is still itself, by its id; what will not go is named
-down() { [ -d "$1/checkout" ] || return 0; names "$1"; [ -f "$1/addr" ] || bounded "$SUL" "$1" "$(key stop)" || true; G=''
+down() { uk=''; [ -d "$1/checkout" ] || return 0; names "$1"; [ -f "$1/addr" ] || bounded "$SUL" "$1" "$(key stop)" || true; G=''
   for m in "$1"/m.*; do [ -f "$m" ] || continue; p=${m##*/m.}; sh "$RUN" is "$p" "$m" || continue; g=$(ps -o pgid= -p "$p" 2>/dev/null | tr -d ' '); case " $G " in *" $g "*) ;; *) G="$G $g" ;; esac; done
   for g in $G; do grep -qx "$g" "$1/groups" || continue; kill -s TERM -- "-$g" 2>/dev/null || true; done; [ -z "$G" ] || sleep 1
   for g in $G; do grep -qx "$g" "$1/groups" && kill -s KILL -- "-$g" 2>/dev/null || true; done
-  for m in "$1"/m.*; do [ -f "$m" ] || continue; p=${m##*/m.}; ! sh "$RUN" is "$p" "$m" || echo "deploy.sh: process $p of $(cat "$1/id") not gone" >&2; rm -f "$m"; done
+  # P9-3: gone only on run.sh's 1; where it could not say, the process is taken as alive, and the instance keeps its slot and its files
+  for m in "$1"/m.*; do [ -f "$m" ] || continue; p=${m##*/m.}; ir=0; sh "$RUN" is "$p" "$m" || ir=$?; [ "$ir" -le 1 ] || { uk=1; echo "deploy.sh: run.sh is could not run, so whether process $p of $(cat "$1/id") is gone is not known: taken as alive, its slot kept" >&2; continue; }
+    [ "$ir" = 1 ] || echo "deploy.sh: process $p of $(cat "$1/id") not gone" >&2; rm -f "$m"; done; [ -z "$uk" ] || return 0
   : > "$1/groups"; rm -rf "$1/checkout"; [ -f "$1/addr" ] || sh "$RUN" slot free "$SLN.$(cat "$1/target" 2>/dev/null || echo staging)" "$1" || true; }
 # slot: this instance's test environment of the machine's (v0.26.10.28.2, R1, run.sh slot): its target's in this work folder, so a replacement keeps the slot
 # its predecessor holds and production, up between deploys, holds it for good; while max-environments: are up and none is its own, it waits; down frees it.
@@ -156,9 +158,11 @@ slot() { echo $$ > "$D/dp.pid"; sh "$RUN" stamp $$ > "$D/dp.lstart"; f=''; while
     [ "$rc" = 1 ] || die "the machine's test environments could not be counted: run.sh slot take, exit $rc"
     [ -n "$f" ] || { echo "waiting for a test environment: max-environments: are up on this machine" >> "$D/log"; echo "deploy.sh: waiting for a test environment: max-environments: are up on this machine" >&2; f=1; }; sleep 5; done; }
 # destroy <rehearsal folder>: down, and its store and dump gone
-destroy() { down "$1"; rm -rf "$1/data" "$1/dump"; }
+destroy() { down "$1"; [ -n "$uk" ] || rm -rf "$1/data" "$1/dump"; }
+# gone_ <folder> (P9-3): after a down whose outcome is not known nothing goes on: its live record and its data stay, and the command is run again
+gone_() { [ -z "$uk" ] || die "${1##*/} is not taken down: run.sh could not say whether its processes are gone, so its record and its data stay; run this again"; }
 lock() { mkdir -p "$W"; L=$W/.deploy-lock; if ! mkdir "$L" 2>/dev/null; then p=$(cat "$L/pid" 2>/dev/null || true); [ -n "$p" ] && kill -0 "$p" 2>/dev/null && die "another deploy runs in $W, pid $p"; rm -rf "$L"; mkdir "$L" || die 'the lock could not be taken'; fi
-  echo $$ > "$L/pid"; trap 'rm -rf "$W/.deploy-lock"' EXIT; }
+  echo $$ > "$L/pid"; trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$W/.deploy-lock"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "deploy.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT; }
 state() { LIVE=$(cat "$SF/live" 2>/dev/null || true); PL=$(cat "$PF/live" 2>/dev/null || true); HL=$(cat "$HF/live" 2>/dev/null || true); }
 # pstate: production live, down (a failed deploy or recovery took it down), stopped (a local one's store kept, nothing running) or none; a hosted production
 # is none until production/hosted says a hosted deploy passed (0.26.11.1.1 R1)
@@ -175,10 +179,10 @@ if [ "$CMD" = production ]; then case $(pstate) in
     stopped) echo 'production stopped — its store kept, nothing running' ;; none) echo 'production none' ;; esac; exit 0; fi
 if [ "$CMD" = stop ] && [ -z "$REP" ]; then lock; state
   if [ "$TG" = production ]; then [ -z "$HO" ] || die "a hosted production is not taken down by deploy.sh: it is the host's; ask the owner on the okay"
-    [ -n "$PL" ] || die 'no live production'; down "$PF/$PL"; rm -f "$PF/live"; echo "stopped production $PL; its store kept"; exit 0; fi
+    [ -n "$PL" ] || die 'no live production'; down "$PF/$PL"; gone_ "$PF/$PL"; rm -f "$PF/live"; echo "stopped production $PL; its store kept"; exit 0; fi
   if [ -n "$LIVE" ] && [ "${LIVE%-*}" = "$ASK" ] && [ -f "$SF/$LIVE/addr" ]; then echo "the hosted staging $LIVE stays up between deploys, as develop's does: nothing taken down"; exit 0; fi
-  if [ -n "$LIVE" ] && [ "${LIVE%-*}" = "$ASK" ]; then down "$SF/$LIVE"; rm -f "$SF/live"; echo "stopped $LIVE"; exit 0; fi
-  if [ -n "$HL" ] && [ "${HL%-*}" = "$ASK" ]; then destroy "$HF/$HL"; rm -f "$HF/live"; echo "destroyed the rehearsal $HL"; exit 0; fi
+  if [ -n "$LIVE" ] && [ "${LIVE%-*}" = "$ASK" ]; then down "$SF/$LIVE"; gone_ "$SF/$LIVE"; rm -f "$SF/live"; echo "stopped $LIVE"; exit 0; fi
+  if [ -n "$HL" ] && [ "${HL%-*}" = "$ASK" ]; then destroy "$HF/$HL"; gone_ "$HF/$HL"; rm -f "$HF/live"; echo "destroyed the rehearsal $HL"; exit 0; fi
   die "no live staging of $ASK, nor rehearsal$([ -z "$LIVE" ] || echo ": the live staging is $LIVE")$([ -z "$HL" ] || echo "; the live rehearsal is $HL")"; fi
 case_() { printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4:-}" >> "$D/cases"; }   # <step> <seconds> <failure message, or nothing> [<its output, or skipped: why>]
 xml() { tail -n 20 "$D/log" 2>/dev/null | LC_ALL=C tr -d '\000-\010\013\014\016-\037' > "$D/tail" || true
@@ -261,7 +265,7 @@ if [ -n "$REP" ]; then case $COMMIT in *[!0-9a-f]*|'') die 'the commit must be a
   if [ -n "$PC" ]; then [ -f "$D/held" ] && [ "$TG" = staging ] || die "no failed host-down: of $ASK is kept here to judge: run the take-down without --product-change"
   else res "$TG"; rm -rf "$D"; fi; mkdir -p "$D/report/$ID"; : >> "$D/log"; : > "$D/groups"; WHY=''; A=''
   if [ -n "$PC" ]; then WHY=$(cat "$D/held"); A=$SA
-  elif [ "$TG" = production ]; then if [ -n "$PL" ]; then A=http://127.0.0.1:$(cat "$PF/$PL/port"); down "$PF/$PL"; rm -f "$PF/live"; ! up "${A##*:}" || WHY="$A still answers"; else WHY='no live copy runs here'; fi
+  elif [ "$TG" = production ]; then if [ -n "$PL" ]; then A=http://127.0.0.1:$(cat "$PF/$PL/port"); down "$PF/$PL"; gone_ "$PF/$PL"; rm -f "$PF/live"; ! up "${A##*:}" || WHY="$A still answers"; else WHY='no live copy runs here'; fi
   elif [ -n "$HO" ]; then A=$SA; if [ -z "$(key host-down)" ]; then WHY='the record names no host-down:'
     else RUN_ID=$ID; TARGET=staging; BASE_URL=$SA; PORT=''; DATA_DIR=''; STAGING=1; export RUN_ID TARGET BASE_URL PORT DATA_DIR STAGING; bounded "$SUL" "$D" "$(key host-down)" "$W"
       if [ "$RC" != 0 ]; then WHY="host-down: exited $RC (its log: $D/log)"
@@ -269,7 +273,7 @@ if [ -n "$REP" ]; then case $COMMIT in *[!0-9a-f]*|'') die 'the commit must be a
         if answers "$SA"; then WHY="$SA still answers after host-down:"; else [ -z "$LIVE" ] || { rm -rf "$SF/$LIVE/checkout"; rm -f "$SF/live"; }; fi; fi
       # DEVAGENT-COMMS §5.3: judged before it is reported, as a deploy's failed step is
       [ -z "$WHY" ] || { printf '%s\n' "$WHY" > "$D/held"; rm -rf "$D/report"; echo "deploy.sh: failed down, nothing pushed: $WHY; judge by its log, $D/log: the same command with --product-change no, or tooling when the fix is a commit that changes the release's own script, or without it to try again" >&2; exit 4; }; fi
-  elif [ -n "$LIVE" ]; then A=http://127.0.0.1:$(cat "$SF/$LIVE/port"); down "$SF/$LIVE"; rm -f "$SF/live"; ! up "${A##*:}" || WHY="$A still answers"
+  elif [ -n "$LIVE" ]; then A=http://127.0.0.1:$(cat "$SF/$LIVE/port"); down "$SF/$LIVE"; gone_ "$SF/$LIVE"; rm -f "$SF/live"; ! up "${A##*:}" || WHY="$A still answers"
   else WHY='no staging runs here'; fi
   { echo 'by: DP'; echo "commit: $COMMIT"; echo 'decisions: none'; if [ -z "$WHY" ]; then echo 'outcome: down'; else echo "outcome: failed down — $WHY"; [ "$PC" != tooling ] || pcl; fi; [ -z "$A" ] || echo "down: $TG $A"; } > "$D/report/$ID/report.txt"
   push || die "not pushed: vid-results/$ID"; echo "pushed vid-results/$ID"; exit 0; fi
@@ -283,7 +287,7 @@ if [ "$CMD" = rollback ] || [ "$CMD" = restore ]; then TG=production; lock; stat
     [ -n "$LW" ] || { echo "deploy.sh: a restore of $BK, the backup $ASK-$A took at $(date -u -r "$BK" '+%Y-%m-%dT%H:%M:%SZ'), the recovery point, would lose the writes made on production since then, the writes at risk: ask on the okay first, naming both; with the owner's yes, restore --lose-writes" >&2; exit 5; }; fi
   if [ "$PREV" = none ]; then [ "$CMD" = rollback ] || die 'nothing ran before it to restore to'
     [ -z "$HO" ] || die "$ASK-$A was the first hosted production deploy: no earlier commit to roll back to, and the host's production is not taken down by deploy.sh; nothing done: ask the owner on the okay what to do with it"
-    [ -z "$PL" ] || down "$PF/$PL"; rm -f "$PF/live" "$PF/down" "$PF/seeded"; rm -rf "$PF/data"
+    [ -z "$PL" ] || { down "$PF/$PL"; gone_ "$PF/$PL"; }; rm -f "$PF/live" "$PF/down" "$PF/seeded"; rm -rf "$PF/data"
     echo "recovered none — DevAgent's production taken down and its store removed: no production exists"; exit 0; fi
   res production; j=1; while [ -e "$PF/$ASK-r$j" ]; do j=$((j + 1)); done; ID=$ASK-r$j; D=$PF/$ID; COMMIT=$PREV; mkd "$D"
   { git clone -q "$REPO" "$D/checkout" && git -C "$D/checkout" -c advice.detachedHead=false checkout -q "$PREV"; } >> "$D/log" 2>&1 || { rm -rf "$D"; die "$PREV could not be checked out from $REPO; production untouched"; }
@@ -295,7 +299,7 @@ if [ "$CMD" = rollback ] || [ "$CMD" = restore ]; then TG=production; lock; stat
       [ "$RC" = 0 ] || { down "$D"; die "the $CMD's ready: $([ -n "$TO" ] && echo 'ran past its limit' || echo "exited $RC"): production is down; its log is $PF/production.log"; }
     else t=$(now); while ! answers "$BASE_URL" && [ $(($(now) - t)) -lt "$L" ]; do sleep 1; done
     answers "$BASE_URL" || { down "$D"; die "the $CMD's $BASE_URL gave no web answer within ${L}s: production is down"; }; fi
-  else slot "${PL:+$PF/$PL}"; [ -z "$PL" ] || { down "$PF/$PL"; rm -f "$PF/live"; echo "replaced $PL" >> "$D/log"; }; echo "$ID" > "$PF/down"; mkdir -p "$PF/data"; pport; names "$D"
+  else slot "${PL:+$PF/$PL}"; [ -z "$PL" ] || { down "$PF/$PL"; gone_ "$PF/$PL"; rm -f "$PF/live"; echo "replaced $PL" >> "$D/log"; }; echo "$ID" > "$PF/down"; mkdir -p "$PF/data"; pport; names "$D"
     [ "$CMD" != restore ] || { DUMP=$BK; export DUMP; rec restore "$(key restore)"; }; rec start "$(key start)"
     L=$(key ready-seconds | grep . || echo 120); n=0; while ! up "$PORT" && [ "$n" -lt "$L" ]; do sleep 1; n=$((n + 1)); done; up "$PORT" || { down "$D"; die "the $CMD's port $PORT did not answer within ${L}s: production is down"; }; fi
   echo "$PREV" > "$D/commit"; echo "$ID" > "$PF/live"; rm -f "$PF/down"
@@ -362,7 +366,7 @@ if [ "$TG" = production ]; then
   checkout_
   # a hosted first deploy marks nothing down: no production ran before it, so a failed one leaves none, and the next attempt runs as the first
   if [ -n "$HO" ]; then [ -z "$PL" ] || { rm -rf "$PF/$PL/checkout"; rm -f "$PF/live"; echo "replaced $PL" >> "$D/log"; }; [ -n "$FIRST" ] || echo "$ID" > "$PF/down"; names "$D"
-  else slot "${PL:+$PF/$PL}"; [ -z "$PL" ] || { down "$PF/$PL"; rm -f "$PF/live"; echo "replaced $PL" >> "$D/log"; }; mkdir -p "$PF/data"; echo "$ID" > "$PF/down"; pport; names "$D"; fi
+  else slot "${PL:+$PF/$PL}"; [ -z "$PL" ] || { down "$PF/$PL"; gone_ "$PF/$PL"; rm -f "$PF/live"; echo "replaced $PL" >> "$D/log"; }; mkdir -p "$PF/data"; echo "$ID" > "$PF/down"; pport; names "$D"; fi
   if [ -n "$(key migrate)" ]; then run_ migrate "$(key migrate)"; else case_ migrate 0 '' 'the record has no migrate:'; fi
   if [ -n "$HO" ]; then run_ deploy "$(key deploy)"
   else run_ start "$(key start)"; [ -z "$FIRST" ] || { run_ seed "$(key production-seed)"; : > "$PF/seeded"; }; fi
@@ -374,7 +378,7 @@ if [ "$TG" = rehearsal ]; then
   [ -z "$FS" ] || { case_ "$FS" 0 "a labelled plant (--fail-step $FS): nothing was restored or deployed, the live rehearsal untouched"; plant_ "$FS"; }
   if [ "$(pstate)" = none ]; then case_ restore 0 '' 'skipped: no backup yet: no production exists; nothing restored or deployed'
     { echo 'by: DP'; echo "commit: $COMMIT"; decs; echo 'outcome: no backup yet'; } > "$D/report/$ID/report.txt"; chg; xml; rm -rf "$D/checkout"; pushed; fi
-  slot "${HL:+$HF/$HL}"; [ -z "$HL" ] || { destroy "$HF/$HL"; rm -f "$HF/live"; echo "replaced $HL" >> "$D/log"; }
+  slot "${HL:+$HF/$HL}"; [ -z "$HL" ] || { destroy "$HF/$HL"; gone_ "$HF/$HL"; rm -f "$HF/live"; echo "replaced $HL" >> "$D/log"; }
   checkout_
   p=$(fport "${DP_REHEARSAL_PORT:-47500}") || die "no free local port from ${DP_REHEARSAL_PORT:-47500}"; echo "$p" > "$D/port"; mkdir -p "$D/data"
   # restore: production's store dumped now, by the live production's own checkout when it runs (a hosted production's by backup: against its address), then loaded
@@ -413,7 +417,7 @@ if [ -n "$HO" ]; then
   ready_ ready
 else
   # a real deploy: the live staging goes first, so staging holds one candidate
-  slot "${LIVE:+$SF/$LIVE}"; [ -z "$LIVE" ] || { down "$SF/$LIVE"; rm -f "$SF/live"; echo "replaced $LIVE" >> "$D/log"; }
+  slot "${LIVE:+$SF/$LIVE}"; [ -z "$LIVE" ] || { down "$SF/$LIVE"; gone_ "$SF/$LIVE"; rm -f "$SF/live"; echo "replaced $LIVE" >> "$D/log"; }
   checkout_
   p=$(fport "${DP_PORT:-47100}") || die "no free local port from ${DP_PORT:-47100}"; echo "$p" > "$D/port"; names "$D"
   run_ start "$(key start)"
@@ -428,3 +432,4 @@ fi
 report; duties
 if [ -n "$HO" ]; then push || die "not pushed: vid-results/$ID; the host's staging runs it"; else push || { down "$D"; die "not pushed: vid-results/$ID; the staging taken down"; }; fi
 echo "$ID" > "$SF/live"; echo "pushed vid-results/$ID"; exit 0
+exit

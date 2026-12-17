@@ -30,9 +30,10 @@ look first, before anything is put back, for a draft already made from it: one w
 and hand back that draft instead of a second one. Otherwise, on the owner's word, either
 `sh checks/incorporate.sh work back`, which puts the kept spec files in the working tree, and go on from the step after the
 one reached, with every cite it kept, the owner's words it kept and the files it lists (the map, the review, the plan block);
-or `sh checks/incorporate.sh work drop` and start over. A refused `work back` (HEAD is no longer the base, or the tree holds a
-change that is neither HEAD's nor the kept copy's) changes nothing: say it to the owner in one line, and drop the work or
-put the tree right on their word. Develop keeps none of this: its stage event and `.vid/incorporate/<n>/` keep its work.
+or `sh checks/incorporate.sh work drop` and start over. A `work back` is taken after commits of
+other files; it is refused when a spec file or a cited record changed since the base (it names each), or when the tree
+holds a change that is neither HEAD's nor the kept copy's. Refused, it changes nothing: say it to the owner in one line, and
+drop the work or put the tree right on their word. Develop keeps none of this: its stage event and `.vid/incorporate/<n>/` keep its work.
 
 ## 1. The input, the owner's words, the read
 
@@ -157,14 +158,16 @@ CHANGED, ORPHANED and UNCHANGED; and ratifies with its own questions, never one 
 - In develop, which has no planner, a pin added or moved that names a package brings its row here (EC-11): one row per
   consumed package, asserting that the release installed of `<package>` is at least `<lowest release>`, in the
   schema's form, `owed: spec-only — ticket`, `| origin: plan pin <package>` last; a package with a row gets none, a
-  moved lowest release amends that row's text, a removed pin retires it. In the ticket modes the planner adds it.
+  moved lowest release amends that row's text, a removed pin retires it. In GitHub auto this draft carries it, with its step in the
+  plan block, in vid-plan's form, also when its lowest release moves. In GitHub manual the next planning-analysis adds and places it.
 - In develop, a version a `provides:` line names whose `vid-contract` block is in ARCHITECTURE.md brings its provider
   row here, one per version: `ROW-<n> | behavior | <id> v<n> | (process) | n/a | Each example <EX-a>, <EX-b> … of contract
   <id> v<n> (ARCHITECTURE.md) is answered as stated, through the system's real surface. Fails if an example's answer, or
   the message it says is sent, differs from what the example states. | <the provides: line's REQ ids> | owed: spec-only —
   ticket | origin: plan provides <id> v<n>`, naming every example id of the block once. A new example amends its text; a
   version no longer provided retires it. `incorporate.sh check` takes it, and refuses one for a version no `provides:`
-  line names, one whose example ids are not the block's, or a second one. In the ticket modes the planner adds it.
+  line names, one whose example ids are not the block's, or a second one. In GitHub auto this draft carries it, with its step in the
+  plan block, in vid-plan's form, also when a block's examples change. In GitHub manual the next planning-analysis adds and places it.
 - Append mode's own PRD records (its findings, and an open question it routes to the owner) are its own appends, not a
   promise the record changes: each gets a `PRD.md` change line on the map, by its id where it has one.
 
@@ -210,7 +213,8 @@ shown, and once the review's file is written,
 `sh checks/incorporate.sh work keep --record <cite> [--record <cite>…] --words "<the owner's words>" --reached <rows|map|review> [--map <file>] [--review <file>] [--plan <file>]`
 (`--reached rows`, then `--reached map` with the map, then `--reached review` with the map, the review and the plan block),
 every cite each time. It keeps a copy of each spec file that differs from HEAD, in `.vid/decide/incorporate/`, and is
-refused, keeping nothing, when HEAD has moved since the first keep (say it to the owner in one line). After each keep,
+refused, keeping nothing, when a spec file or a cited record changed in a commit since the last keep (it names each; say it to
+the owner in one line). After each keep,
 `sh checks/github.sh state-save` (the call holds the lock), so a lost folder keeps it too; a refused save is said to the
 owner in one line and the work stays in the folder. Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes. Then
 `sh checks/land.sh draft --review <file> --why "/vid incorporate: <the owner's words>" --map <file> --plan <block>`, with `--for watch:<n>` added when the source is a watch finding's proposal (its door names it)

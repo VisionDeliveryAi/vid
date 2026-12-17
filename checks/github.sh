@@ -191,6 +191,7 @@
 # the records it replaces in .vid/replaced/<time> (the newest five kept) and says so, writes state-at, the commit it fetched, as soon as
 # the records are in, and refuses while .vid/landing/ marks a landing stopped before it ended (FP-P2 OW-5); FP-P2 OW-5: state-save
 # refuses while .vid/landing/ exists too, and tw-hand rolls a stopped landing back first (lib.sh landing_recover);
+# LIVE-PANELS §4: in GitHub auto state-save then posts ViD's console on vid-state/console there, in a push of its own (cpost);
 # the switch to GitHub manual asks state-repo:), and the saved records hold .vid/next/ too, and in GitHub manual of .vid/round/ the one read and the read before it alone (GM-4 F3, I2; GM-2 T12). ticket-writing <n> <file> and round-read read only; round-read --bodies's one new call (GM-4 F3), a GET of
 # repos/<repo>/issues/<n>/sub_issues, is on the allow-list with no method but GET and no field.
 # GM-4 K13: spec-publish [<export commit>], with layout: one, the export mirrored into spec-path: on the code repository: its calls,
@@ -245,7 +246,7 @@
 #   sh checks/github.sh spec-setup [--make-only] | spec-export | spec-publish [#<pr>] [--words "<w>"] [<export commit>]
 #   sh checks/github.sh code-setup | state-setup | ticket-writing <n> <file> | tickets [<folder>] | ticket-decided <n> | spec-fetch
 #   sh checks/github.sh tw-sync | tw-post [--amend <n>] [--words "<the owner's words>"] [--title "<a title>"] <ticket> | tw-outside <n>… | tw-close [--words "<w>"] [--cause "<line>"] <n> | tw-team-no <n> <id> <added|dropped> | tw-tell <n> | tw-handovers [<n>…] | tw-reopen [--words "<w>"] <n> | tw-publish <step> [--words "<w>"] [--title "<t>"] | tw-act <amend|withdraw|tell|note> <n> | tw-act new <write's arguments> [--words "<w>"] [--cause "<line>"] | tw-task --task "<line>" --serves "<#n|stage N|none>" --why <file> --done <file> [--to <token|->] [--tooling] [--adopts <p>] [--words "<w>"] | tw-task <key> | tw-record <n> <step> --words "<w>"
-#   sh checks/github.sh tw-hand write <writer.sh write's arguments>|close <n>|tell <n>|publish <step> [--words "<w>"] [--title "<t>"]|amend <n>|--withdraw <n> [<n>|--withdraw <n>…] [--words "<w>"] [--cause "<line>"]|withdraw <n> [--words "<w>"] [--cause "<line>"]|reopen <n> [--words "<w>"]|fix <key> [--words "<w>"]|reached [--words "<w>"]|task <key> [--to <token|->] [--title "<t>"] [--words "<w>"]|record <n> <step> --words "<w>"
+#   sh checks/github.sh tw-hand write <writer.sh write's arguments>|close <n>|tell <n>|publish <step> [--words "<w>"] [--title "<t>"]|amend <n>|--withdraw <n> [<n>|--withdraw <n>…] [--words "<w>"] [--cause "<line>"]|withdraw <n> [--words "<w>"] [--cause "<line>"]|withdraw t<k> --words "<w>"|reopen <n> [--words "<w>"]|fix <key> [--words "<w>"]|reached [--words "<w>"]|task <key> [--to <token|->] [--title "<t>"] [--words "<w>"]|record <n> <step> --words "<w>"
 #   sh checks/github.sh decide-blocked <issue> <pr> | decide-post <pr> <file> | pr-body <pr> | ask-reads <folder> [body <pr>]… [blocked <issue> <pr>] | results-fetch | own-refs | pr-files <pr> [<path>] | closing-prs <issue>… | round-read [--bodies]
 #   sh checks/github.sh record-read <a blob link at a commit, or a pull request link>
 #   sh checks/github.sh rules-read [<path>…]
@@ -316,6 +317,21 @@ gpost() { case "$1 ${2:-}" in
 if [ -z "${GIT_HTTP_LOW_SPEED_LIMIT:-}" ] && [ -z "$(git config --get-urlmatch http.lowSpeedLimit https://github.com 2>/dev/null || true)" ]; then GIT_HTTP_LOW_SPEED_LIMIT=1; export GIT_HTTP_LOW_SPEED_LIMIT; fi
 if [ -z "${GIT_HTTP_LOW_SPEED_TIME:-}" ] && [ -z "$(git config --get-urlmatch http.lowSpeedTime https://github.com 2>/dev/null || true)" ]; then GIT_HTTP_LOW_SPEED_TIME=60; export GIT_HTTP_LOW_SPEED_TIME; fi
 if [ -z "${GIT_SSH_COMMAND:-}${GIT_SSH:-}" ] && [ -z "$(git config --get core.sshCommand 2>/dev/null || true)" ]; then GIT_SSH_COMMAND='ssh -o ConnectTimeout=60 -o ServerAliveInterval=15 -o ServerAliveCountMax=4'; export GIT_SSH_COMMAND; fi
+# 0.26.12.12.0 (PH-1): every gh call, and git's ls-remote, fetch, push and clone, with a time limit (checks/net.sh): past it the call and what
+# it started are stopped, exit 124, one line on standard error, `ViD github: git fetch gave no answer in 60 s: given up`, and the caller
+# refuses as for any failed call. Loaded in ticket mode, and for state-restore, which runs before there is a RUN-STATE; never for share-*
+# nor in local develop, whose calls stay as they are. NETON, loaded. git's limits are net.sh's: ls-remote 120 s, fetch and push 600 s, each
+# with one more try. gh's are here: 300 s (a paged read of a large repository is one call), gh auth status and gh repo view 60 s, and never
+# a second try, as a comment or an issue may have landed. The lock's calls: 60 s each, one try, so a renewal ends before the lock is cold.
+# VID_NET_LOCK, VID_NET_GH, VID_NET_SIGN: the self-test's shorter limits
+# tkmode: RUN-STATE says mode: tickets; read by the shell itself, as every start of this script asks and no program is started for it
+tkmode() { [ -f .vid/RUN-STATE.md ] || return 1; ( set -f; _s=$(printf ' \t\r'); while IFS= read -r _l || [ -n "$_l" ]; do case $_l in mode:*tickets*) IFS=$_s; set -- ${_l#mode:}; [ "$#:${1:-}" != 1:tickets ] || exit 0 ;; esac; done; exit 1 ) < .vid/RUN-STATE.md; }
+NETON=''; case ${1:-} in share-*) ;; state-restore) NETON=1 ;; *) ! tkmode || NETON=1 ;; esac
+if [ -n "$NETON" ]; then NETN='ViD github'; . "$HERE/net.sh"; NET_D=$W
+  case ${1:-} in lock-take|lock-renew|lock-free) NET_L=${VID_NET_LOCK:-60}; NET_R1=1 ;; esac
+  gh() { ( case "${1:-} ${2:-}" in 'auth status'|'repo view') _gl=${VID_NET_SIGN:-60} ;; *) _gl=${VID_NET_GH:-300} ;; esac; NET_L=${NET_L:-$_gl}; NET_R1=1
+    case ${1:-} in api) _gl='gh api' ;; *) _gl="gh ${1:-} ${2:-}" ;; esac; net_call "$_gl" short command gh "$@" ); }
+fi
 # gn <command…> (OW-1): a read of GitHub (ls-remote, fetch), run once more after VID_NET_WAIT seconds (5) when git itself failed (exit
 # 128); any other exit is the command's answer, kept. Each try's output in its own file, so a cut-off first answer is never printed twice
 gn() { _gf=$(mktemp "$W/gn.XXXXXX") || return 1; _gr=0; gnct "$@"; "$@" > "$_gf" || _gr=$?; if [ "$_gr" = 128 ]; then sleep "${VID_NET_WAIT:-5}"; _gr=0; gnct "$@"; "$@" > "$_gf" || _gr=$?; fi; cat "$_gf"; rm -f "$_gf"; [ "$_gr" = 0 ] || : > "$W/netfail"; return "$_gr"; }
@@ -795,12 +811,12 @@ signnow() { [ -n "$AUTHK" ] && [ ! -f "$W/signchk" ] || return 0; : > "$W/signch
 # auth (low-1, R4): one of three refusals — gh not on PATH; gh's words say no account is signed in; else a neutral line, as gh prints its login advice for a network failure too
 # (FB-2 B1: in spec-publish the neutral line is the call unfinished, exit 5; the login's stays a refusal, $W/gfail removed first)
 # ghauth <file> (FIX-BATCH-T2 OW-2): gh auth status up to three times, VID_NET_WAIT seconds (10) apart, the last try's words in the file;
-# a logged-out answer ends it at once. auth(), access and share-login each keep their own words and exit
-ghauth() { _ga=1; while :; do ghc auth status > "$1" 2>&1 && return 0; grep -q 'not logged into any' "$1" && return 1; [ "$_ga" -lt 3 ] || return 1
+# a logged-out answer ends it at once, and so does a try stopped at its time limit (PH-1). auth(), access and share-login each keep their own words and exit
+ghauth() { _ga=1; while :; do ghc auth status > "$1" 2>&1 && return 0; [ $? != 124 ] || [ -z "$NETON" ] || return 1; grep -q 'not logged into any' "$1" && return 1; [ "$_ga" -lt 3 ] || return 1
   _ga=$((_ga + 1)); sleep "${VID_NET_WAIT:-10}"; done; }
 # Call-cost part 4 (C6): inside a call the sign-in the connect checked, its words kept in the call's folder (lib.sh vcf), is this
 # process's (AUTHK), with no call; outside one, or with none kept, gh auth status as before, its words kept in the folder when there is one
-auth() { command -v gh > /dev/null 2>&1 || gref "gh is not found on this machine's PATH: install it, or put it on PATH; signing in is not the problem"
+auth() { if [ -n "$NETON" ]; then net_has gh; else command -v gh > /dev/null 2>&1; fi || gref "gh is not found on this machine's PATH: install it, or put it on PATH; signing in is not the problem"
   if [ -n "$VCF" ] && [ -s "$VCF/auth" ]; then AUTHK=yes; AUTHF=$VCF/auth; return 0; fi
   [ -z "$NOAUTH" ] || { AUTHK=yes; return 0; }   # CALL-COST §5.4 (part 8): no gh auth status first; a call that fails has it checked (signchk)
   ghauth "$W/auth" && { [ -z "$VCF" ] || put "$VCF/auth" < "$W/auth" 2>/dev/null || :; } || { sed 's/^/    /' "$W/auth" >&2; ! grep -q 'not logged into any' "$W/auth" || { rm -f "$W/gfail"; gref 'gh auth status fails — log in with gh auth login (ViD never handles a token)'; }
@@ -903,7 +919,7 @@ mkrepo() { MKD=exists; if ghc repo view "$2" --json name --jq .name > /dev/null 
 # oth <owner/name> (RECORDS-REPO §2): a repository that exists, before ViD puts anything of its own there: each branch and tag is the
 # project's or ViD's, else a refusal naming up to three. main: at a commit of this project's history, or with no files in it; the records
 # branch: with the records this folder last saved or restored in its history, or, in a move (OTHR move), at a commit of them; the lock
-# branch beside such records. OTHR no: not read (the old spec repository of FB-3 B2; a move past its first steps). OTHR is set in this file alone
+# branch and ViD's posted console (cpost) beside such records. OTHR no: not read (the old spec repository of FB-3 B2; a move past its first steps). OTHR is set in this file alone
 oth() { [ "$OTHR" != no ] || return 0; _ou=$(ghc repo view "$1" --json url --jq .url) && [ -n "$_ou" ] || gref "no access to $1"
   gn git ls-remote --heads --tags --refs "$_ou" > "$W/or" 2> "$W/oe" || gref "the branches of $1 could not be read: $(ghwhy "$W/oe")"; [ -s "$W/or" ] || return 0
   _oq=$W/oq; rm -rf "$_oq"; git init -q --bare "$_oq"; _sa=$(cat .vid/state-at 2>/dev/null || true); _om=''; _os=''
@@ -913,7 +929,7 @@ oth() { [ "$OTHR" != no ] || return 0; _ou=$(ghc repo view "$1" --json url --jq 
   _oc=$(awk '$2 == "refs/heads/vid-state/records" { print $1 }' "$W/or"); if [ -n "$_oc" ] && [ -n "$_sa" ]; then
     if [ "$OTHR" = move ] && _ov=$(vrec) && git --git-dir="$_ov" merge-base --is-ancestor "$_oc" "$_sa" 2>/dev/null; then _os=1
     else rm -rf "$_oq"; git init -q --bare "$_oq"; gn git --git-dir="$_oq" fetch -q "$_ou" refs/heads/vid-state/records 2>/dev/null || gref "the branches of $1 could not be read"; ! git --git-dir="$_oq" merge-base --is-ancestor "$_sa" "$_oc" 2>/dev/null || _os=1; fi; fi
-  awk -v m="$_om" -v s="$_os" '{ r = $2 } r == "refs/heads/main" && m != "" { next } r ~ /^refs\/heads\/vid-state\/(records|lock)$/ && s != "" { next }
+  awk -v m="$_om" -v s="$_os" '{ r = $2 } r == "refs/heads/main" && m != "" { next } r ~ /^refs\/heads\/vid-state\/(records|lock|console)$/ && s != "" { next }
     { if (++n > 3) next; t = r ~ /^refs\/tags\// ? "tag" : "branch"; sub(/^refs\/(heads|tags)\//, "", r); o = o (n > 1 ? ", " : "") t " " r } END { if (n) print o (n > 3 ? " and " n - 3 " more" : "") }' "$W/or" > "$W/ox"
   [ ! -s "$W/ox" ] || gref "$1 holds things that are not ViD's ($(cat "$W/ox")): name another, or a new one"; }
 tw() {
@@ -1082,6 +1098,34 @@ sturl() { stloc; stpriv "$ST"; }
 # bundle never carries it. vrput <repository> <commit>: that commit, from that repository, kept there (a local push, no network)
 vrec() { _vgd=$(git rev-parse --absolute-git-dir 2>/dev/null) || return 1; [ -d "$_vgd/vid-records.git" ] || git init -q --bare "$_vgd/vid-records.git" > /dev/null 2>&1 || return 1; printf '%s\n' "$_vgd/vid-records.git"; }
 vrput() { git -C "$1" push -q -f "$VR" "$2:refs/heads/records" > /dev/null 2>&1 || :; }
+# cpost (LIVE-PANELS §4), GitHub auto alone (GMA): at the end of a save whose records were accepted or are as saved, ViD's console,
+# .vid/face/console.json, on vid-state/console beside them: one commit with no parent holding console.json alone, the records' author, with a
+# lease on the head the save read at its start (HL). Pushed only when that head is not the commit in .vid/console-at, or the file, read without
+# its written and its board's asOf (as next-page.sh console compares it), has another checksum than the one there: `<commit> <cksum's two
+# numbers>`. Over 3 MB the DevAgents' views are left out (cslim). One try, 60 seconds at most (VID_NET_CONSOLE, the self-test's shorter one). A
+# failure changes nothing of the save and prints nothing: one line in .vid/console-post.failed (the wait prints it, the panel says since when), `<UTC of the first
+# failure> <why>`, gone once a post goes through, and the next save tries again
+cpost() { [ -n "$GMA" ] && [ -s .vid/face/console.json ] || return 0; _cf=.vid/face/console.json; _cr=refs/heads/vid-state/console; _ch=''; _ca=''
+  case $HL in *"	$_cr"*) _ch=${HL%%"	$_cr"*}; _ch=${_ch##*'
+'} ;; esac
+  _ck=$(sed -e 's/^{"format":1,"kind":"vid","written":"[^"]*"//' -e 's/"asOf":"[^"]*"//' "$_cf" | cksum); [ ! -f .vid/console-at ] || IFS= read -r _ca < .vid/console-at || :
+  [ -z "$_ch" ] || [ "$_ca" != "$_ch $_ck" ] || { [ ! -e .vid/console-post.failed ] || rm -f .vid/console-post.failed; return 0; }
+  if [ "${_ck##* }" -gt 3145728 ]; then cslim < "$_cf" > "$W/cj" && _cf=$W/cj || { cfailed 'it could not be made smaller'; return 0; }; fi
+  _cb=$(git -C "$RP" hash-object -w --stdin < "$_cf") && _cb=$(printf '100644 blob %s\tconsole.json\n' "$_cb" | git -C "$RP" mktree) &&
+    _cb=$(GIT_AUTHOR_NAME=ViD GIT_AUTHOR_EMAIL=vid@export.invalid GIT_COMMITTER_NAME=ViD GIT_COMMITTER_EMAIL=vid@export.invalid git -C "$RP" commit-tree "$_cb" -m "ViD's console") || { cfailed 'it could not be committed'; return 0; }
+  gct 'git push'; _cx=0; ( net_say() { :; }; NET_L=${VID_NET_CONSOLE:-60}; NET_R1=1; git -C "$RP" push -q "--force-with-lease=$_cr:$_ch" "$SU" "$_cb:$_cr" ) 2> "$W/cpe" || _cx=$?
+  case $_cx in 0) printf '%s %s\n' "$_cb" "$_ck" | put .vid/console-at || :; [ ! -e .vid/console-post.failed ] || rm -f .vid/console-post.failed ;; 124) cfailed "GitHub gave no answer in ${VID_NET_CONSOLE:-60} s" ;; *) _cx=$(ghwhy "$W/cpe"); cfailed "${_cx:-git push failed}" ;; esac; }
+cfailed() { _cw=$(sed -n '1s/ .*//p' .vid/console-post.failed 2>/dev/null) || :; printf '%s the console could not be posted to %s: %s\n' "${_cw:-$(now)}" "$ST" "$1" | put .vid/console-post.failed || :; }
+# cslim: a console's file in, the same out with each DevAgent's view (devagents[].file) null and its why `its own view is on GitHub`. It reads
+# the text between quotation marks in turn, inside a string and outside one, so a large file takes one pass
+cslim() { LC_ALL=C awk 'BEGIN { RS = "\"" } { q = NR > 1 && !NQ ? "\"" : ""; NQ = 0; n = length($0) }
+    S { m = 0; for (i = n; i > 0 && substr($0, i, 1) == "\\"; i--) m = !m
+      LS = !C && !m ? $0 : ""; C = m; if (!SK && !SV) printf "%s%s", q, $0; if (!m) { S = 0; if (SV) { SV = 0; NQ = 1 } } next }
+    { S = 1; C = 0; k = substr($0, 1, 1) == ":" ? LS : ""; if (d == 1 && k == "devagents") V = 1
+      if (V && d == 3 && !SK && k == "file" && substr($0, 2, 1) == "{") { printf "%s:null", q; q = ""; SK = 1; WY = 1 }
+      if (V && d == 3 && !SK && k == "why" && WY) { printf "%s:\"its own view is on GitHub\"", q; SV = 1; WY = 0; next }
+      b = SK ? 0 : 1; for (i = 1; i <= n; i++) { c = substr($0, i, 1); if (c == "{" || c == "[") d++; else if (c == "}" || c == "]") { d--; if (SK && d == 3) { SK = 0; b = i + 1; q = "" } } }
+      if (d < 2) V = 0; if (!SK) printf "%s%s", q, substr($0, b) }'; }
 # stloc (GM-4 F2): ST, where the lock and the saved records live, one rule in every mode: state-repo:, else the spec repository, which is
 # for a project saved or approved before RECORDS-REPO R1 alone: the setup of a new one names it in both modes, and GitHub manual's switch asks it (GM M15)
 mvsay() { echo "the records moved to $1: run /vid:vid-run $1 in an empty folder. This folder is left as it is; anything in it that was never saved is here alone"; }
@@ -1703,13 +1747,13 @@ $1"; shift ;; esac; done
     # a team change's reached tickets go out in one pass (team-change.sh): one export, sync, scoped read and handovers, and one save
     # CALL-COST §8.1 (K19, part 7): under VID_MOVE_LOCK (a /vid next move's ticket path, next-move.sh, which renewed the call's lock
     # just before and saves the records just after) the lock is borrowed with no read or renewal, and the records are not saved here
-    # | fix <key> [--words "<w>"] | reached [--words "<w>"] | task <key> [--to <token|->] [--title "<t>"] [--words "<w>"] (tw-act new task), beside write, close and tell; a number may be written #<n>. In GitHub manual
+    # | withdraw t<k> --words "<w>" (P9-12, GitHub manual alone: a task not sent, dropped) | fix <key> [--words "<w>"] | reached [--words "<w>"] | task <key> [--to <token|->] [--title "<t>"] [--words "<w>"] (tw-act new task), beside write, close and tell; a number may be written #<n>. In GitHub manual
     # the words are required for each (GM M16; optional in GitHub auto, a reopening's too, K1), checked before the lock is taken: refused, nothing posted, without them. Exit 0 posted;
     # 1 refused; 3 held (the admission's hold, its lines printed). A fix or reached ticket prints its step's publish warnings (GM-2 T4).
     # record <n> <step> --words "<w>", GitHub manual alone: a ticket the owner posted by hand recorded as the step's
     # (tw-record), nothing posted; refused before the lock, nothing written, in GitHub auto, without the words, for an issue on record
     # already, a step the plan does not hold or a closed issue
-    tw; K=${1:-}; SJ=''; HW=''; HWS=''; HC=''; HT=''; TS0=$(date -u +%s); AL=''; AK=0; AOK=''; ANO=''; APART=''; AKW=0
+    tw; K=${1:-}; SJ=''; HW=''; HWS=''; HC=''; HT=''; TS0=$(date -u +%s); AL=''; AK=0; AOK=''; ANO=''; APART=''; AKW=0; TDR=''
     case "$K" in write) [ $# -ge 2 ] || usage ;; close|tell) case "${2:-}" in ''|*[!0-9]*) usage ;; esac ;;
       # BL-B1 R6 (F-54): amend <n> [<n>…], each ticket once, in the order given; --words and --cause go to each ticket named before
       # them that has none yet ($W/aw.<i>, $W/ac.<i>), so `amend 3 5 --words "<w>"` gives both the words and `amend 3 --words "<a>"
@@ -1729,11 +1773,12 @@ $1"; shift ;; esac; done
         [ "$(printf '%s\n' "$ABL" | grep -c .)" -lt "$AK" ] || gref "in GitHub manual a ticket goes out, changes or reopens only on the owner's words (tw-hand amend $(printf '%s\n' "$ABL" | sed -n 1p) --words \"<their words>\") — nothing posted"
         SJ=$(printf '%s\n' "$AL" | sed -n 1p); set -- amend "$SJ" ;;   # AL, one number a line: this file's IFS is the newline
       publish|withdraw|reopen|fix|reached|task)   # task <key> [--to <token|->] [--title "<t>"] (the DevAgent communication design §4.3)
-        HTO=''; if [ "$K" != reached ]; then SJ=${2:-}; SJ=${SJ#\#}; case "$K" in publish|fix|task) case "$SJ" in ''|-*|*[!A-Za-z0-9._-]*) usage ;; esac ;; *) case "$SJ" in ''|*[!0-9]*) usage ;; esac ;; esac; shift 2; else shift; fi
+        HTO=''; if [ "$K" != reached ]; then SJ=${2:-}; SJ=${SJ#\#}; case "$K" in publish|fix|task) case "$SJ" in ''|-*|*[!A-Za-z0-9._-]*) usage ;; esac ;; *) case "$K:$SJ" in withdraw:t[1-9]*) case ${SJ#t} in *[!0-9]*) usage ;; esac; TDR=1 ;; *:|*:*[!0-9]*) usage ;; esac ;; esac; shift 2; else shift; fi
         while [ $# -gt 0 ]; do [ $# -ge 2 ] || usage; case $1 in --words) HW=$(printf '%s' "$2" | tr '\n\r' '  '); HWS=1 ;; --cause) case $K in amend|withdraw) HC=$(printf '%s' "$2" | tr '\n\r' '  ') ;; *) usage ;; esac ;;
             --to) [ "$K" = task ] || usage; HTO=$2 ;; --title) case $K in publish|task) ;; *) usage ;; esac; HT=$(printf '%s' "$2" | tr '\n\r' '  ') ;; *) usage ;; esac; shift 2; done
         [ -n "$(printf '%s' "$HW" | tr -d '[:space:]')" ] || HWS=''
         if [ -z "$HWS" ] && manual; then gref "in GitHub manual a ticket goes out, changes or reopens only on the owner's words (tw-hand $K${SJ:+ $SJ} --words \"<their words>\") — nothing posted"; fi
+        [ -z "$TDR" ] || manual || gref "in GitHub auto ViD sends a task itself, so none waits to be dropped — nothing recorded"
         set -- "$K" "$SJ" ;;
       record) SJ=${2:-}; SJ=${SJ#\#}; RS=${3:-}; case "$SJ" in ''|*[!0-9]*) usage ;; esac; case "$RS" in ''|-*|*[!A-Za-z0-9._-]*) usage ;; esac; shift 3
         while [ $# -gt 0 ]; do [ $# -ge 2 ] && [ "$1" = --words ] || usage; HW=$(printf '%s' "$2" | tr '\n\r' '  '); HWS=1; shift 2; done
@@ -1782,6 +1827,13 @@ $1"; shift ;; esac; done
     # act touches (an amendment's, a withdrawal's or a reopening's, and any published one the call's read holds no line of), merged into
     # the call's read (round-read's rscope); a direct call reads whole
     RT=''; if [ "${VID_CALLER:-}" = next ]; then case $K in amend) RT=$(printf '%s\n' "$AL" | paste -sd ' ' -) ;; withdraw|reopen) RT=$SJ ;; esac; RT=${RT:--}; fi
+    # P9-12 (docs/specs/R12-SMALL-SPEC.md): withdraw t<k>, a task written and never sent, dropped at the owner's word: one line in the log, nothing posted
+    # and nothing read; its file stays, so its number is not used again and the move `task` can still send it
+    if [ -n "$TDR" ]; then _n=$(tknum "$SJ"); [ -z "$_n" ] || hfail "the task $SJ was sent, as #$_n: withdraw #$_n takes it back — nothing recorded"; [ -f ".vid/tw/tasks/$SJ.md" ] || hfail "there is no task $SJ — nothing recorded"
+      ! cat .vid/decide/queue/own-*/task 2>/dev/null | grep -qxF "$SJ" || hfail "the task $SJ puts back what the owner said no to, and the end waits for it: the move task $SJ sends it — nothing recorded"
+      ! grep -q "^task-dropped $SJ " .vid/tw/log 2>/dev/null || hfail "the task $SJ is dropped already — nothing recorded"; twlog "task-dropped $SJ words=\"$(printf '%s' "$HW" | tr '"' "'")\" at=$(now)"
+      [ -n "$ML" ] || sh "$0" state-save > "$W/hv" 2>&1 || { sed 's/^/    /' "$W/hv" >&2; hfail "the task $SJ is dropped, but the records could not be saved: run sh checks/github.sh state-save before anything else"; }
+      [ -z "$FR" ] || sh "$0" lock-free > "$W/lf" 2>&1 || gref "dropped and saved, but the lock this call took could not be freed: $(tail -n 1 "$W/lf")"; echo "ViD github: the task $SJ dropped, never sent, in the owner's words"; exit 0; fi
     { sh "$0" spec-export && sh "$0" tw-sync && ( if [ -n "$RT" ]; then VID_READ_TICKETS=$RT; export VID_READ_TICKETS; else unset VID_READ_TICKETS; fi; sh "$HERE/round.sh" read ); } > "$W/hx" 2>&1 || { sed 's/^/    /' "$W/hx" >&2; hfail 'the export, the sync or the read failed — nothing written'; }
     # FP-P1 F-36: the words of the post in progress, handed by replan.sh's apply (VID_PROG_NOW), written again once the inner read's
     # closing part has dropped them, and before the post, so they stand for the whole post
@@ -2491,12 +2543,12 @@ $1"; shift ;; esac; done
     twlog "asked $N close step=$S commit=$C at=$(now)"; ev "ticket issue=$N step=$S kind=close state=asked"; echo "$N"; exit 0 ;;
 
   state-save)   # v0.26.10.25.1 (R6): ViD's records and project on vid-state/records of the state repository, as files and a bundle; nothing to push when nothing changed
-    # BL-B5: in GitHub auto, ViD's console's file first (next-page.sh console); its failure stops nothing, kept in .vid/console.failed
-    [ "$(ghmode)" != auto ] || [ ! -f "$HERE/next-page.sh" ] || sh "$HERE/next-page.sh" console > /dev/null 2>&1 || :
+    # BL-B5: in GitHub auto, ViD's console's file first (next-page.sh console); its failure stops nothing, kept in .vid/console.failed. LIVE-PANELS §4: and, the records saved, the console posted (cpost)
+    GMA=''; [ "$(ghmode)" != auto ] || { GMA=1; [ ! -f "$HERE/next-page.sh" ] || sh "$HERE/next-page.sh" console > /dev/null 2>&1 || :; }
     # FP-P2 OW-5 (§4.5): a landing stopped before it ended is marked by .vid/landing/; its records and half-made commits never reach the
     # saved records, whoever saves. The save recovers nothing itself
     [ ! -d .vid/landing ] || gref 'a landing stopped before it ended (.vid/landing): run sh checks/land.sh recover first'
-    tw; sturl; RP=$W/sr; git init -q "$RP"; HL=$(gn git ls-remote "$SU" refs/heads/vid-state/records refs/heads/vid-state/lock 2>/dev/null) || gref "the saved records' head and the lock could not be read (git ls-remote): nothing saved"
+    tw; sturl; RP=$W/sr; git init -q "$RP"; HL=$(gn git ls-remote "$SU" refs/heads/vid-state/records refs/heads/vid-state/lock ${GMA:+refs/heads/vid-state/console} 2>/dev/null) || gref "the saved records' head and the lock could not be read (git ls-remote): nothing saved"
     T0=$(printf '%s\n' "$HL" | awk '$2 == "refs/heads/vid-state/records" { print $1 }'); LO=$(printf '%s\n' "$HL" | awk '$2 == "refs/heads/vid-state/lock" { print $1 }'); HD=$(git rev-parse HEAD) || gref 'no commit at HEAD'; rm -f "$RP/.git/hooks"/* 2>/dev/null
     # FP-P2 REC-1, for every caller: rule 1, the saved head is this folder's (.vid/state-at, the head it last restored or saved; absent,
     # none), or there is none yet; rule 2, the lock names this session (CLAUDE_CODE_SESSION_ID, else .vid/lock-session), or no one (absent,
@@ -2524,9 +2576,9 @@ $1"; shift ;; esac; done
       git --git-dir="$VR" cat-file -e "$T0^{commit}" 2>/dev/null || gref "$ST could not be fetched"; fi; printf '%s\n' "$HK" > "$RP/home.head"
     if [ -n "$T0" ] && [ "$(git -C "$RP" show "$T0:home.head" 2>/dev/null)" = "$HK" ]; then git -C "$RP" show "$T0:home.bundle" > "$RP/home.bundle"; else git bundle create -q "$RP/home.bundle" --all 2>/dev/null || gref 'the project could not be bundled'; fi
     # FIX-BATCH-T2 (B-13): the add with core.longpaths, and checked, so a refused add never drops records without a word
-    git -C "$RP" -c core.longpaths=true -c core.excludesFile=/dev/null add -A -f . || gref 'the records could not be staged (above): nothing saved'; TR=$(git -C "$RP" write-tree); if [ -n "$T0" ] && [ "$(git -C "$RP" rev-parse "$T0^{tree}")" = "$TR" ]; then git --git-dir="$VR" update-ref refs/heads/records "$T0" 2>/dev/null || :; echo "$T0" > "$W/sa" || exit 1; put .vid/state-at < "$W/sa" || exit 1; echo 'ViD github: the records are as saved'; exit 0; fi
+    git -C "$RP" -c core.longpaths=true -c core.excludesFile=/dev/null add -A -f . || gref 'the records could not be staged (above): nothing saved'; TR=$(git -C "$RP" write-tree); if [ -n "$T0" ] && [ "$(git -C "$RP" rev-parse "$T0^{tree}")" = "$TR" ]; then git --git-dir="$VR" update-ref refs/heads/records "$T0" 2>/dev/null || :; echo "$T0" > "$W/sa" || exit 1; put .vid/state-at < "$W/sa" || exit 1; echo 'ViD github: the records are as saved'; cpost; exit 0; fi
     set -- -m 'ViD records'; [ -z "$T0" ] || set -- -p "$T0" "$@"; C=$(GIT_AUTHOR_NAME=ViD GIT_AUTHOR_EMAIL=vid@export.invalid GIT_COMMITTER_NAME=ViD GIT_COMMITTER_EMAIL=vid@export.invalid git -C "$RP" commit-tree "$TR" "$@") || gref 'the records could not be committed'
-    gct 'git push'; git -C "$RP" push -q "$SU" "$C:refs/heads/vid-state/records" 2> "$W/e" || { : > "$W/netfail"; sed 's/^/    /' "$W/e" >&2; gref "the records could not be pushed to $ST"; }; vrput "$RP" "$C"; echo "$C" > "$W/sa" || exit 1; put .vid/state-at < "$W/sa" || exit 1; echo "ViD github: the records saved to $ST"; exit 0 ;;
+    gct 'git push'; git -C "$RP" push -q "$SU" "$C:refs/heads/vid-state/records" 2> "$W/e" || { : > "$W/netfail"; sed 's/^/    /' "$W/e" >&2; gref "the records could not be pushed to $ST"; }; vrput "$RP" "$C"; echo "$C" > "$W/sa" || exit 1; put .vid/state-at < "$W/sa" || exit 1; echo "ViD github: the records saved to $ST"; cpost; exit 0 ;;
 
   state-restore)   # v0.26.10.25.1 (R6): state-restore <repo> in an empty folder, or with no repository in a project whose records are behind the branch
     # FP-P2 REC-2, OW-5: refused while .vid/landing/ marks a landing stopped before it ended, so a recovery never puts its backups over
@@ -2593,7 +2645,7 @@ $1"; shift ;; esac; done
     # state-move <owner/name> --words "<the owner's yes>"; state-move alone goes on with one that stopped, --start as a call's start does, holding
     # no lock. The order: the old place held and current; the new repository; the line `state-move` and a save to the old place (MO); its copy at
     # the new, read back; the old lock dated ahead under the new place's name; the setting and `state-moved`; the lock, a save (MN) and its
-    # read back at the new; only then the old branch removed, over the head read, when MN holds it; `state-cleared`. A stop anywhere: where it was is
+    # read back at the new; only then the old place's console and its records branch removed, each over the head read, the records when MN holds it; `state-cleared`. A stop anywhere: where it was is
     # worked out from the lines, the setting and the two places, and what is not proved is done again. $W/mph, the step reached: a failure
     # before 6 or from 10 on, its line kept, leaves one place whole and open: exit 4; between, exit 1, as any refusal before the line
     MT=''; MW=''; MB=''; case ${1:-} in ''|--words) ;; --start) MB=1; shift ;; *) MT=$1; shift ;; esac
@@ -2610,7 +2662,7 @@ $1"; shift ;; esac; done
         [ "$(lc "$MT")" != "$(lc "$REPO")" ] && [ "$(lc "$MT")" != "$(lc "$SPEC")" ] || gref "$MT is the code or the spec repository: ViD's records go to a repository of their own"; MU="$MT $SPEC"
         [ -z "$MNS" ] || { sed '/^state-repo:/d' .vid/tw/settings > "$W/st" && put .vid/tw/settings < "$W/st"; } || gref 'the setting could not be put back'; fi
     elif [ -z "$MU" ]; then echo 'ViD github: no move of the records is under way'; exit 0; fi
-    MT=${MU%% *}; MF=${MU#* }; MLR=refs/heads/vid-state/lock; MRR=refs/heads/vid-state/records; RP=$W/mv; git init -q "$RP"; VR=$(vrec) || gref 'the saved records could not be kept locally (vid-records.git)'
+    MT=${MU%% *}; MF=${MU#* }; MLR=refs/heads/vid-state/lock; MRR=refs/heads/vid-state/records; MCR=refs/heads/vid-state/console; RP=$W/mv; git init -q "$RP"; VR=$(vrec) || gref 'the saved records could not be kept locally (vid-records.git)'
     MET=$(git hash-object -t tree /dev/null); MFL=0; mp() { [ "$1" -ge "$MFL" ] || set -- "$MFL"; echo "$1" > "$W/mph"; }   # MFL 10: the new place was proved by an earlier act, so no step here leaves it unproved
     # each mref is read with || exit 1: a place that cannot be read is never read as an empty one
     mref() { _ml=$(gn git ls-remote "$1" "$2" 2>/dev/null) || gref "${3:-a place of the records} could not be read (git ls-remote)"; printf '%s' "$_ml" | cut -f1; }   # mref <url> <ref> [<name>]: its commit, or nothing
@@ -2685,7 +2737,10 @@ $1"; shift ;; esac; done
       if ! mvup > /dev/null; then [ "$(lc "$(skey state-repo)")" = "$(lc "$MT")" ] || gref "the records at $MT do not name it as their place"; mp 12; return 0; fi   # ended from another folder: this one is brought up to date
       mset; mp 9; mdo state-save; MN=$(cat .vid/state-at); mback "$MN"   # 9, 10
       [ "$(lc "$(git --git-dir="$W/mb" show "$MN:tw/settings" | sed -n 's/^state-repo:[[:space:]]*//p' | head -n 1)")" = "$(lc "$MT")" ] && [ "$(git --git-dir="$W/mb" show "$MN:home.head" | head -n 1)" = "$(git rev-parse HEAD)" ] || gref "the records at $MT are not this project's with their new place"
-      mp 10; _mh=$(mref "$MOU" "$MRR" "$MF") || exit 1; if [ -n "$_mh" ]; then   # 11: only over the head read, and only one the new place holds
+      # 11: the old place's console first (LIVE-PANELS §4), so a move ends only with it gone; then the old records, only over the head read, and only one the new place holds
+      mp 10; _ml=$(gn git ls-remote "$MOU" "$MRR" "$MCR" 2>/dev/null) || gref "$MF could not be read (git ls-remote)"; _mh=$(printf '%s\n' "$_ml" | awk -v r="$MRR" '$2 == r { print $1 }'); _mq=$(printf '%s\n' "$_ml" | awk -v r="$MCR" '$2 == r { print $1 }')
+      if [ -n "$_mq" ]; then gct 'git push'; git -C "$RP" push -q "--force-with-lease=$MCR:$_mq" "$MOU" ":$MCR" 2> "$W/e" || gref "ViD's old console at $MF could not be removed: $(ghwhy "$W/e")"; fi
+      if [ -n "$_mh" ]; then
         mhave "$MN" "$SU" || gref "the records at $MT could not be read"
         if ! git --git-dir="$VR" merge-base --is-ancestor "$_mh" "$MN" 2>/dev/null; then rm -rf "$W/mo1"; git init -q --bare "$W/mo1"; gn git --git-dir="$W/mo1" fetch -q "$MOU" "$MRR" 2>/dev/null || gref "the records at $MF could not be read"
           [ "$(git --git-dir="$W/mo1" rev-parse 'FETCH_HEAD^{tree}')" = "$MET" ] || gref "$MF still holds records the new place does not have; they were not removed: look at the branch vid-state/records there and, once nothing in it is needed, remove that branch by hand; the next start then ends the move"; _mh=''; : > "$W/mdf"; fi; fi

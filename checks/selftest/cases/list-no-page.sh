@@ -21,7 +21,7 @@ sums > "$T/b4"; np write "$T/trig"; [ "$RC" = 0 ] || fail "write failed ($RC)"
 [ "$(cat "$T/pw")" = "list $LJ" ] || fail 'it prints more than the list'"'"'s path'
 sums > "$T/aft"; cmp -s "$T/b4" "$T/aft" || { diff "$T/b4" "$T/aft" >&2 || :; fail 'something but the list was written'; }
 [ "$(cat "$HOME/ViD Viewer/toy/plan.html")" = 'a page written before' ] || fail 'the page written before changed'
-[ "$(cd .vid/face && ls | sort | paste -sd ' ' -)" = 'list.json plan.cache team-plan.md' ] && [ -s .vid/pages/team-plan.html ] || fail "GitHub manual's write made not the list, the team's copy and its page: $(ls .vid/face .vid/pages 2>&1 | paste -sd ' ' -)"
+[ "$(cd .vid/face && ls | sort | paste -sd ' ' -)" = 'list.json pace.cache plan.cache team-plan.md' ] && [ -s .vid/pages/team-plan.html ] || fail "GitHub manual's write made not the list, the team's copy and its page: $(ls .vid/face .vid/pages 2>&1 | paste -sd ' ' -)"
 ! grep -rqE '(^|[^-])plan\.html' "$CHECKS/next-page.sh" "$CHECKS/next-move.sh" || fail 'a script still names plan.html'
 ! grep -qE 'ViD Viewer|<html' "$CHECKS/next-page.sh" || fail 'next-page.sh still makes a page'
 # a sort that cannot be read

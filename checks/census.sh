@@ -93,7 +93,7 @@ TMODE=no; grep -q '^mode:[[:space:]]*tickets' .vid/RUN-STATE.md 2>/dev/null && T
 if [ "${1:-}" = --measure ]; then
   MD=${2:-}; [ -n "$MD" ] && [ -d "$MD" ] && [ -f "$MD/labels" ] || { echo 'ViD census: usage — sh checks/census.sh --measure <fixture dir holding labels>' >&2; exit 2; }
   MX=$(find checks/extractors -type f \( -name 'vacuity.*.sh' -o -name 'strength.*.sh' \) 2>/dev/null | sort)
-  MW=$(mktemp -d); trap 'rm -rf "$MW"' EXIT; : > "$MW/orph"; MH=$(pwd -P)
+  MW=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$MW"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "census.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT; : > "$MW/orph"; MH=$(pwd -P)
   for x in $MX; do cl=${x##*/}; cl=${cl%%.*}
     (cd "$MD" && sh "$MH/$x" 2>/dev/null) | awk -v c="$cl" '$1 == "orphan" { print c "\t" $2 "\t" $3 }' >> "$MW/orph" || true
   done
@@ -117,7 +117,7 @@ EXTRACTORS=$(find checks/extractors -type f -name '*.sh' 2>/dev/null | sort || t
 RULES=$(printf '%s\n' "$BLOCK" | grep -E '^[[:space:]]*rule[[:space:]]*\|' || true)
 CEXT=$(printf '%s\n' "$EXTRACTORS" | grep -vx 'checks/extractors/memory.sh' | grep . || true)
 # v0.9.7.3 (R4): the parsed records live here for the whole invocation
-PD=$(mktemp -d); trap 'rm -rf "$PD"' EXIT
+PD=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$PD"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "census.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 printf '%s\n' "$BLOCK" > "$PD/block"
 # v0.9.7.0.11 (3.10, R10): no new exception or suppression whose subject holds whitespace
 SPNOTE=''; SPBAD=0
@@ -158,7 +158,7 @@ for _f in exc sup dif owed deploy rules; do [ -f "$PD/$_f" ] || : > "$PD/$_f"; d
 DIFS=$(cat "$PD/dif"); SUPS=$(cat "$PD/sup")
 
 FAILS=0; TPOP=0; TORPH=0; TEXC=0; TSUP=0; TPEND=0; TVAC=0; TREND=0; TSTR=0
-ERR=$(mktemp); XD=$(mktemp -d); trap 'rm -f "$ERR"; rm -rf "$XD" "$PD"' EXIT
+ERR=$(mktemp); XD=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -f "$ERR"; rm -rf "$XD" "$PD"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "census.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 # v0.9.3 (3.13, R17, R22): under `grammar: 0.9.3` a --report run appends
 # `court name=census seconds=<s>` to .vid/metrics-events — court runtime is
 # measured before it is budgeted. A reporter calling this court sets
@@ -168,7 +168,7 @@ ERR=$(mktemp); XD=$(mktemp -d); trap 'rm -f "$ERR"; rm -rf "$XD" "$PD"' EXIT
 case "$(printf '%s\n' "$BLOCK" | awk 'NF && !d { sub(/^[ \t]+/, ""); sub(/[ \t]+$/, ""); print; d = 1 }')" in
   'grammar: 0.9.3') if [ "$MODE" = report ] && [ "${VID_COURT_EVENT:-on}" != off ]; then
     CT0=$(date +%s)
-    trap 'rm -f "$ERR"; rm -rf "$XD" "$PD"; mkdir -p .vid; printf "court name=census seconds=%s at=%s\n" "$(( $(date +%s) - CT0 ))" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> .vid/metrics-events' EXIT
+    trap '_x=$? _c=${BASH_COMMAND-exit}; rm -f "$ERR"; rm -rf "$XD" "$PD"; mkdir -p .vid; printf "court name=census seconds=%s at=%s\n" "$(( $(date +%s) - CT0 ))" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> .vid/metrics-events; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "census.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
   fi ;;
 esac
 # run one census enumeration; any diagnostic on standard error is a failure

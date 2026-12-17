@@ -37,7 +37,7 @@ NAME=${F##*/}
 BRIEF=DESIGN-BRIEF.md
 if [ -d design/screens ]; then PACK=design/screens; else PACK=design; fi
 DB=$F/DESIGN-DELTA-BRIEF.md; DP=$F/pack
-W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+W=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$W"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "design-delta.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 REF=0
 refuse() { echo "refused: $*"; REF=$((REF + 1)); }
 stop() {

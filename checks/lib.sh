@@ -60,6 +60,11 @@ recrepo() { _sr=$(skey state-repo); manual || [ "$(printf %s "$_sr" | tr 'A-Z' '
 mvup() { awk '$1 == "state-move" { v = $2 " " $3; sub(/^to=/, "", v); sub(/ from=/, " ", v) } $1 == "state-cleared" { v = "" } END { if (v == "") exit 1; print v }' .vid/tw/log 2>/dev/null; }
 mvd() { case $1 in the-records-moved-to-?*) printf '%s\n' "${1#the-records-moved-to-}" ;; *) return 1 ;; esac; }
 manual() { case ${VID_CALLER:-} in mode) return 0 ;; mode-auto) return 1 ;; esac; [ "$(ghmode)" = manual ]; }
+# pwait (decisions.sh, architecture.sh): 0 while an analysis's proposal is fresh, so a commit of DECISIONS.md, which it reads, would stale it: its target this HEAD, or
+# (P9-5, GitHub manual) another commit with nothing it reads changed since, as replan.sh fresh says; one that could not be read waits
+pwait() { [ -f .vid/next/proposal/target ] || return 1
+  [ "$(head -n 1 .vid/next/proposal/target)" != "$(git rev-parse -q --verify HEAD 2>/dev/null)" ] || return 0
+  manual || return 1; [ "$(sh "$HERE/replan.sh" fresh 2>/dev/null || :)" != stale ]; }
 # onrec (FB-3 C3): the tickets on ViD's record, one number a line: each .vid/tw/log publishes and does not withdraw, whatever its
 # labels on GitHub. A ticket is one of these or an issue labelled <prefix>ticket, in every reader, both modes
 onrec() { awk '$1 == "published" && $2 ~ /^[0-9]+$/ { P[$2] = 1 } $1 == "withdrawn" { delete P[$2] } END { for (n in P) print n }' .vid/tw/log 2>/dev/null | sort -n; }
@@ -225,6 +230,21 @@ hitf() { printf '%s\n' 'function norm(s) { gsub(/[-_.]/, "-", s); return s }
   else printf '%s\n' '  function hit(n, id) { return hit1(n, norm(id)) }'; fi; }
 # epoch <UTC ISO time>: its seconds, BSD's date or GNU's, else 0
 epoch() { date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$1" +%s 2>/dev/null || date -u -d "$1" +%s 2>/dev/null || echo 0; }
+# epochs (R12-SPEED part A): stdin's tab-separated lines, each with the epoch of its last field after it, as epoch gives it, all in one
+# awk; a time of another form, or of no such day, goes to epoch itself
+epochs() { awk -F'\t' 'function dy(y, m, d,   a) { a = int((14 - m) / 12); y = y + 4800 - a; m = m + 12 * a - 3; return d + int((153 * m + 2) / 5) + 365 * y + int(y / 4) - int(y / 100) + int(y / 400) - 2472633 }
+    function dim(y, m) { return m == 2 ? ((y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)) ? 29 : 28) : ((m == 4 || m == 6 || m == 9 || m == 11) ? 30 : 31) }
+    { x = $NF; e = "?"; if (x ~ /^[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-5][0-9]Z$/) { y = substr(x, 1, 4) + 0; m = substr(x, 6, 2) + 0; d = substr(x, 9, 2) + 0; h = substr(x, 12, 2) + 0
+        if (y >= 1970 && m >= 1 && m <= 12 && d >= 1 && d <= dim(y, m) && h <= 23) e = sprintf("%.0f", dy(y, m, d) * 86400 + h * 3600 + substr(x, 15, 2) * 60 + substr(x, 18, 2)) }
+      print $0 "\t" e }' | while IFS= read -r _el; do case $_el in *"	?") _el=${_el%"	?"}; printf '%s\t%s\n' "$_el" "$(epoch "${_el##*	}")" ;; *) printf '%s\n' "$_el" ;; esac; done; }
+# hstages <file of ticket numbers> (R12-SPEED part A; GM-3 S2): `HS TAB <n> TAB <stage>` for each whose recorded writing's header names
+# kind step or skeleton and a stage, in the file's order, in one pass; next.sh's triggers and plan.sh's warnings read it. A writing that
+# is there and cannot be read is named, and it ends 2 (P9-3)
+hstages() { cut -f1 "$1" | while IFS= read -r _hn; do [ ! -f ".vid/tw/out/issue-$_hn.md" ] || printf '%s\n' "$_hn"; done | awk '{ n = $1; F = ".vid/tw/out/issue-" n ".md"; h = 0; k = ""; v = ""
+    while ((r = (getline l < F)) > 0) { if (l ~ /^## /) { h = (l ~ /^## Header[ \t]*$/); continue } if (!h) continue
+      if (index(l, "- kind: ") == 1) k = substr(l, 9); else if (index(l, "- stage: ") == 1) { v = substr(l, 10); sub(/,.*/, "", v); gsub(/[ \t]/, "", v) } } close(F)
+    if (r < 0) { print "ViD: refused — " F " cannot be read" > "/dev/stderr"; exit 2 }
+    if (k ~ /^(step|skeleton)[ \t]*$/ && v ~ /^[0-9]+$/) print "HS\t" n "\t" v }'; }
 # stamp, now: the UTC time, ISO
 stamp() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
 now() { stamp; }
@@ -361,7 +381,7 @@ steplane() { { cat .vid/tw/settings 2>/dev/null || :; printf '\001\n'; plan_bloc
 # files of .vid/round/ but GitHub's reads and what they keep there (DROUNDIN: every name of .vid/round/ a script other than round.sh
 # and the close scripts reads, `grep -on '\.vid/round/[A-Za-z0-9_.-]*' checks/*.sh | grep -v '^checks/round.sh'`; round.sh's own
 # and the closes' scratch, read back by the process that wrote it, is not), .vid/decide/tmp.* (a work folder, never saved), and
-# .vid/lock-at and .vid/state-at (the lock's and the saves' own, read by github.sh alone), each written while nothing a part reads
+# .vid/lock-at, .vid/state-at and .vid/console-at (the lock's and the saves' own, read by github.sh alone), each written while nothing a part reads
 # changed. Read with GIT_OPTIONAL_LOCKS=0 and through git status, never git diff, so working it out writes no index.
 # The time is in no state: a part kept in a call is the call's (a day's count in a line is the one the call first worked out).
 # dstart: a read entry (next.sh triggers, pending, changes and differ, replan.sh ready, plan.sh warnings) works the state out once,
@@ -393,7 +413,7 @@ dstate() { _db=$(mktemp -d) || return 1; _dsr=''; case ${VID_CALL_DIR:-} in */vi
   { tr '\000' '\n' < "$_db/s" | awk '{ y = substr($0, 2, 1) } y != " " && y != "D" { print substr($0, 4) }'
     GIT_OPTIONAL_LOCKS=0 git ls-files -o -z -- ':(exclude).vid' | tr '\000' '\n'
     if [ ! -d .vid ]; then :; elif [ -z "$_dsr" ]; then find "$@" -type f -print | LC_ALL=C grep -Ev '^\.vid/(face|pages)/|\.lock(\.steal)?(/|$)'
-    else find "$@" -type f -print | LC_ALL=C awk -v K=" $DROUNDIN " '/^\.vid\/(face|pages)\// || /\.lock(\.steal)?(\/|$)/ || /^\.vid\/(lock-at|state-at)$/ || /^\.vid\/decide\/tmp\./ { next }
+    else find "$@" -type f -print | LC_ALL=C awk -v K=" $DROUNDIN " '/^\.vid\/(face|pages)\// || /\.lock(\.steal)?(\/|$)/ || /^\.vid\/(lock-at|state-at|console-at)$/ || /^\.vid\/decide\/tmp\./ { next }
         /^\.vid\/round\// { n = substr($0, 12); sub(/\/.*/, "", n); if (!index(K, " " n " ")) next } { print }'; fi; } | LC_ALL=C sort -u > "$_db/w"
   : > "$_db/wf"; : > "$_db/wo"
   while IFS= read -r _dh; do _dx=${_dh%/}

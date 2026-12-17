@@ -25,6 +25,16 @@ Each part of the loop is one skill, called alike by the console's presses and by
    notes by a bare fetch) and writes the cards and the console's file, `.vid-watch/console.json`. Show its two lines, `as of <time>`
    and the counts, and any `board unread — <why>` line as it is.
 
+**Later reads** ask GitHub only for what changed since the last one, and for everything once in 24 hours. The open panel runs the same
+`refresh` by itself as the cards grow old, so it needs no press and no reminder from you; an engineer who wants it now types `watch refresh`.
+One read or rebuild runs at a time in a watch folder, and one that finds another under way waits for it, up to 3 minutes: give every
+`watch.sh` call that reads or posts a limit of 5 minutes, and never stop one that waits. On a large project the first read can take
+longer than that: stopped at the limit, it goes on where it was, so run `refresh` again until it prints `as of`.
+
+**A post is said as soon as it is made,** its line first, then the cards made again. Should that fail, one more line says
+`the cards were not made again (<why>); the next refresh makes them`: what was posted or marked stands, so never do it again; say so and
+run `refresh` later.
+
 ## The cards
 
 Each decision on GitHub is one card with fixed fields: what, who, why, when, binds, held by, undo, moved, overlaps, struggle and
@@ -84,7 +94,8 @@ DevAgent view: its head, the tiles' counts, Happening now and Expected next, eac
 agents and runs, the log, the questions posted, the stand-in notes. Today: the list scoped to this DevAgent and flags 1, 2 and 4, cut
 after the last card whose sizes fit the engineer's hours (2 by default; `read` half an hour, `probe` 2, `real` 4), and five more under
 the cut. Decisions: `list` with the filters the engineer names, 25 a page. A decision: `card <id>`, its family's questions,
-`trace` and `reach`. Project: the board's lines, when the login has `project: yes`. Each fact in one place, as the console keeps it.
+`trace` and `reach` (its trail and questions are in the console's files too, `.vid-watch/<cardsDir>/<k>.json` by the names `console.json`
+gives). Project: the board's lines, when the login has `project: yes`. Each fact in one place, as the console keeps it.
 
 ## Access and limits (EW-5)
 

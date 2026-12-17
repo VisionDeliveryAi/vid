@@ -53,12 +53,14 @@ rtix() { awk -v RF="$1" -v RR="${2:-/dev/null}" 'BEGIN { while ((getline l < RF)
     n = split(x, a, ","); for (j = 1; j <= n; j++) if (a[j] in W) T[$2] = 1 } $1 == "withdrawn" { delete T[$2] } END { for (t in T) print t }' "$LOG" 2>/dev/null; }
 rwait() { rrows "$1" | sort -u > .vid/round/rr; [ -s .vid/round/rr ] || return 1; k0=$(nk "$1"); : > .vid/round/rh; [ -z "$k0" ] || cat "$C/$1/$k0/reached" > .vid/round/rh 2>/dev/null || true
   [ -n "$(rtix .vid/round/rr .vid/round/rh | munm)" ]; }   # call-cost part 8 (K16): the tickets' merges in one awk
-rpend() { [ -n "${PEND+x}" ] || PEND=$(sh "$HERE/writer.sh" pending 2>/dev/null || true); [ -n "$PEND" ] || return 1
+# P9-3: wread <pending|due>: what the writer owes, $WR; unread (the writer ended otherwise than 0), WUN says so and the step counts as owed
+wread() { WR=$(sh "$HERE/writer.sh" "$1" 2> .vid/round/wre) || WUN="what the ticket writer owes could not be read (writer.sh $1: $(tail -n 1 .vid/round/wre))"; }
+rpend() { [ -n "${PEND+x}" ] || { wread pending; PEND=$WR; }; [ -z "${WUN:-}" ] || { WHY=$WUN; return 0; }; [ -n "$PEND" ] || return 1
   { rrows "$1"; k0=$(nk "$1"); [ -z "$k0" ] || cut -d' ' -f1 "$C/$1/$k0/rows" 2>/dev/null || true; } | sort -u > .vid/round/rp
   printf '%s\n' "$PEND" | awk -v s="$1" -v RF=.vid/round/rp 'BEGIN { while ((getline l < RF) > 0) W[l] = 1 } ($1 in W) || $2 == s { f = 1 } END { exit !f }'; }
 # v0.26.10.25.5 (R5): wdue <step>, the writer owes the step a new ticket (its others have all merged when a close is owed);
 # v0.26.10.26.7 (R9): or a reached row of its close is not yet in a published ticket
-wdue() { ! rpend "$1" || return 0; [ -n "${WDUE+x}" ] || WDUE=$(sh "$HERE/writer.sh" due 2>/dev/null || true); [ -n "$WDUE" ] || return 1
+wdue() { ! rpend "$1" || return 0; [ -n "${WDUE+x}" ] || { wread due; WDUE=$WR; }; [ -z "${WUN:-}" ] || { WHY=$WUN; return 0; }; [ -n "$WDUE" ] || return 1
   sk=$(plan_block | awk -F' [|] ' -v s="step $1" '$1 == s { for (i = 2; i <= NF; i++) if ($i == "kind: skeleton") print "y" }')
   cat "$C/$1"/*/fixes 2>/dev/null | cut -f1 > .vid/round/fk; printf '%s\n' "$WDUE" | awk -v s="$1" -v sk="$sk" -v FK=.vid/round/fk 'BEGIN { while ((getline l < FK) > 0) K[l] = 1 }
     ($1 == "new" && $2 == "step" && $3 == s) || ($1 == "new" && $2 == "skeleton" && sk != "") || ($1 == "new" && $2 == "fix" && ($3 in K)) { f = 1 } END { exit !f }'; }
