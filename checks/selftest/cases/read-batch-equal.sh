@@ -62,14 +62,15 @@ grep -qxF "publish${TB}121${TB}said${TB}cy${TB}2026-11-24T09:00:00Z${TB}A though
 # the batched read: no write, no view, no sub-issue GET; its count in queries
 [ ! -s "$FAKEGH/writes" ] || { cp "$FAKEGH/writes" "$T/out"; fail 'the batched read wrote to GitHub'; }
 ! grep -qE '^gh (issue|pr) view |/sub_issues' "$T/new.log" || { grep -E '^gh (issue|pr) view |/sub_issues' "$T/new.log" | head -n 5 > "$T/out"; fail 'the batched read still views or GETs one by one'; }
-GN=$(grep -c . "$T/new.log"); GO=$(grep -c . "$T/old.log"); QN=$(grep -c '^gh api graphql ' "$T/new.log")
+# READ-DELTA: the counts query apart
+GN=$(grep -vc 'k0\.totalCount' "$T/new.log"); GO=$(grep -vc 'k0\.totalCount' "$T/old.log"); QN=$(grep -c '^gh api graphql ' "$T/new.log")
 [ "$GN" -lt 20 ] && [ "$GO" -gt 100 ] || fail "the batched read made $GN calls and today's $GO (a few against hundreds)"
 # eight tickets more, and 40 nodes more at the depths there are: the batched read's calls as they were, today's more
 i=200; while [ "$i" -le 207 ]; do mk "$i" "Ticket $i"; pub "$i"; mk $((i + 100)) "Child of $i" "$i"; i=$((i + 1)); done
 i=400; while [ "$i" -le 431 ]; do mk "$i" "More of A $i" 3; i=$((i + 1)); done
-rd differs "$T/old2"; rd same "$T/new2"
+rd differs "$T/old2"; rm -rf .vid/round/kept; rd same "$T/new2"   # READ-DELTA: both whole, no read before kept
 mask "$T/old2" > "$T/o"; mask "$T/new2" > "$T/n"; cmp -s "$T/o" "$T/n" || { diff "$T/o" "$T/n" > "$T/out" || :; fail 'with more tickets, the batched read gives other lines'; }
-[ "$(grep -c . "$T/new2.log")" = "$GN" ] && [ "$(grep -c '^gh api graphql ' "$T/new2.log")" = "$QN" ] || fail "the batched read's calls grew with tickets and nodes: $GN before, $(grep -c . "$T/new2.log") after"
+[ "$(grep -vc 'k0\.totalCount' "$T/new2.log")" = "$GN" ] && [ "$(grep -c '^gh api graphql ' "$T/new2.log")" = "$QN" ] || fail "the batched read's calls grew with tickets and nodes: $GN before, $(grep -c . "$T/new2.log") after"
 [ "$(grep -c . "$T/old2.log")" -gt "$GO" ] || fail "today's read did not grow with the tickets (the fixture proves nothing)"
 # the allow-list: github.sh's own ghc, run alone, under the read's switch and outside it
 { sed -n '/^gref() {/p' "$CHECKS/github.sh"; sed -n '/^ghc() {/,/^}/p' "$CHECKS/github.sh"; } > "$T/ghc.sh"

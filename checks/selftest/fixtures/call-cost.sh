@@ -226,7 +226,7 @@ cc_amend() { _r=$(sh "$CHECKS/plan.sh" parse 2>/dev/null | awk -F'\t' -v s="$1" 
 # cc_drop2 <n>: the team takes the last two ROW tests off ticket n's body on GitHub; their ids in CC_DROP
 cc_drop2() { _b=$FAKEGH/issues/$1/body
   CC_DROP=$(awk '/^## Tests/ { t = 1; next } /^## / { t = 0 } t && /^ROW-/ { print }' "$_b" | head -n 1 | tr ',' '\n' | tr -d ' ' | grep '^ROW-' | tail -n 2 | tr '\n' ' ')
-  for _d in $CC_DROP; do sed "s/, $_d\$//; s/, $_d,/,/" "$_b" > "$_b.x" && mv "$_b.x" "$_b"; done; echo 2026-12-02T00:00:00Z > "$FAKEGH/issues/$1/updated"; }
+  for _d in $CC_DROP; do sed "s/, $_d\$//; s/, $_d,/,/" "$_b" > "$_b.x" && mv "$_b.x" "$_b"; done; date -u '+%Y-%m-%dT%H:%M:%SZ' > "$FAKEGH/issues/$1/updated"; }   # READ-DELTA: dated when changed, as GitHub dates it
 
 # ---- GitHub auto (§8.2): the round on the writer's toy grown, as round-large-quick grows it ----
 # cc_ga <k>: the toy of closes.sh (stage 1's four tickets merged) grown by 10k steps S100… of 20 rows each over stages 1 to 3 (a

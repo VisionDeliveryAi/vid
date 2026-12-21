@@ -350,8 +350,9 @@ PAGEREAD=''   # FP-P3 R4: the round read's page read of an item's comments, its 
 GQREAD=''   # CALL-COST §5.1 (part 2): round-read's batched graphql read (gq), its switch never from the environment
 # CALL-COST §5.4 (part 8): PROBEREAD, the change probe's GET of the newest updated issue or pull request (probe, and round-read --watch's
 # baseline); NOAUTH, a process that takes the sign-in as good and checks it only after one of its calls fails (auth, AUTHK): the
-# probe and the wait's renewal (lock-renew --wait). Neither from the environment
-PROBEREAD=''; NOAUTH=''
+# probe and the wait's renewal (lock-renew --wait); READ-DELTA: DELTAREAD, the read of what changed's GET of the items updated since a
+# time (dread). None from the environment
+PROBEREAD=''; DELTAREAD=''; NOAUTH=''
 PKIND=''; PARENTPOST=''   # BL2-3 §5, §6: the post a create is (ghc's check and labels) and the parent's link, never from the environment
 RULEREAD=''; RMN=''   # BL2-3 §4, §7: the team's rules read (rules-read, rulesq), its switch and main's commit never from the environment
 # EC-6.3 (ECOSYSTEM): the hub's switches, never from the environment: HUBLIST (hub-list), HUBFETCH (hub-fetch), HUBREAD (hub-comments),
@@ -445,6 +446,8 @@ gqb() { awk -v k="$1" -v o="${REPO%%/*}" -v r="${REPO#*/}" 'BEGIN { A = "assigne
   k == "p" { printf " p%s: pullRequest(number: %s) { number author { login } commits(first: 100) { nodes { commit { committedDate } } } reviews(first: 100) { %s } comments(first: 100) { %s } }", $1, $1, RV, CM }
   k == "r" { printf " r%s: pullRequest(number: %s) { number reviews(first: 100%s) { %s } }", $1, $1, af, RV }
   k == "m" { printf " m%s: pullRequest(number: %s) { number comments(first: 100%s) { %s } }", $1, $1, af, CM }
+  k == "i" { printf " i%s: issue(number: %s) { number state title body createdAt updatedAt labels(first: 100) { nodes { name } } %s comments(first: 100) { nodes { body } } parent { number } }", $1, $1, A }
+  k == "q" { printf " q%s: pullRequest(number: %s) { number state headRefName isDraft headRefOid body updatedAt author { login } mergeCommit { oid } labels(first: 100) { nodes { name } } comments(first: 100) { nodes { body } } }", $1, $1 }
   END { print " } }" }' "$2"; }
 # the --jq of each kind, tab-separated lines: T <n> <state> <assignees> <created> <labels> <updated> <state reason>; B <n> <a line of the
 # body>; S <parent> <n> <state> <title> <assignees> <its sub-issues' count>; C <n> <its comments' first lines, \001 between>; a pull
@@ -455,6 +458,11 @@ gqj() { case $1 in
     t) printf '%s' '.data.repository[] | select(. != null) | .number as $n | (["T", $n, .state, ([.assignees.nodes[].login] | join(",")), .createdAt, ([.labels.nodes[].name] | join(",")), .updatedAt, (.stateReason // "")] | @tsv), ((.body // "") | split("\n")[] | "B\t\($n)\t\(.)"), (.subIssues | "s" as $c | '"$GQP, $GQS)" ;;
     s) printf '%s' '.data.repository[] | select(. != null) | .number as $n | .subIssues | "s" as $c | '"$GQP, $GQS" ;;
     o) printf '%s' '.data.repository[] | select(. != null) | ["O", .number, .state] | @tsv' ;;   # call-cost part 8 (§5.5): tw-outside's states, O <n> <state>
+    # READ-DELTA: an issue read again, M <n> <state> <parent, 0 for none> <assignees> <1 when it has the watch label, else 0> <created>,
+    # then its open list's line (R, as RIQ
+    # makes it) and its assigned list's (Q, as AQB makes them); a pull request, N <n> <state> <head branch>, then, open, its line (O, RPQ)
+    i) printf '%s' '[.data.repository[] | select(. != null) | {number, state, title, body, createdAt, updatedAt, labels: .labels.nodes, assignees: .assignees.nodes, comments: .comments.nodes, parent: (.parent.number // 0)}] as $a | ($a[] | ["M", .number, .state, .parent, ([.assignees[].login] | join(",")), (if ([.labels[].name] | index('"$(jstr "${PFX}watch")"')) != null then 1 else 0 end), .createdAt] | @tsv), (($a | '"$RIQ"') | "R\t" + .), (($a | '"$AQB"') | "Q\t" + .)' ;;
+    q) printf '%s' '[.data.repository[] | select(. != null) | {number, state, headRefName, isDraft, headRefOid, body, updatedAt, author, mergeCommit, labels: .labels.nodes, comments: .comments.nodes}] as $a | ($a[] | ["N", .number, .state, .headRefName] | @tsv), (($a | map(select(.state == "OPEN")) | '"$RPQ"') | "O\t" + .)' ;;
     c) printf '%s' '.data.repository[] | select(. != null) | .number as $n | .comments | "c" as $c | '"$GQP"', (["C", $n, ([.nodes[].body | split("\n") | .[0]] | join("\u0001"))] | @tsv)' ;;
     *) printf '%s' 'def l1: ((.body // "") | split("\n") | .[0] // "" | rtrimstr("\r")); .data.repository[] | select(. != null) | .number as $n | (if has("author") then (["a", $n, (.author.login // "-")] | @tsv) else empty end), ((.commits.nodes // [])[] | ["c", $n, .commit.committedDate] | @tsv), (if .reviews then (.reviews | "r" as $c | '"$GQP"', (.nodes[] | ["r", $n, (.author.login // "-"), .state, (.submittedAt // ""), l1] | @tsv)) else empty end), (if .comments then (.comments | "m" as $c | '"$GQP"', (.nodes[] | ["m", $n, (.author.login // "-"), (.viewerDidAuthor // false), .createdAt, l1] | @tsv)) else empty end)' ;;
   esac; }
@@ -620,13 +628,17 @@ un() { printf 'unread\t%s\t%s\t%s\n' "$1" "$2" "$(tr '\n\t' '  ' < "$W/e" | cut 
 # plists [scoped]: the round read's lists (open and merged pull requests, open issues), their lines on stdout, a list that fails a refusal
 # (gref); scoped (§5.3), the two pull-request lists alone. ptail: main and the report branches (v0.26.10.28.2, .28.6)
 plists() { ghc pr list -R "$REPO" --state open --limit 200 --json number,headRefName,isDraft,headRefOid,labels,body,comments,updatedAt,author --jq "$RPQ" > "$W/o" || gref 'the open pull requests could not be read'
-  L=20; while :; do ghc pr list -R "$REPO" --state merged --limit "$L" --search 'sort:updated-desc' --json number,headRefOid,mergeCommit,body,comments --jq "$RMQ" > "$W/m" || gref 'the merged pull requests could not be read'
-    [ "$(grep -c . "$W/m")" -ge "$L" ] || break; ! { cat .vid/decide/merged-prs 2>/dev/null; cut -f1 .vid/decide/unit-merges 2>/dev/null; } | grep -qx "$(tail -n 1 "$W/m" | cut -f1)" || break; L=$((L * 10)); done   # GM-4 E5: unit-merges counts
+  pmerged
   : > "$W/i"; [ "${1:-}" = scoped ] || ghc issue list -R "$REPO" --state open --limit 1000 --search "$(wsr)" --json number,labels,comments,updatedAt --jq "$RIQ" > "$W/i" || gref 'the open issues could not be read'   # EW-0: the watch issues left out
   # FP-P3 R4: an item whose list holds 100 comments, the cap, has all of them read, every page; a page read that fails fails the read
   allc "$W/o" 7 8 && allc "$W/m" 5 0 && allc "$W/i" 3 0 || gref "the comments of #$AN could not be read"
-  awk -F'\t' -v OFS='\t' '{ t = $6; sub(/^ticket: #/, "", t); sub(/[^0-9].*$/, "", t); if (t == "") t = "-"; n = split($7, c, "\001"); d = 0; e = 0; for (i = 1; i <= n; i++) { if (c[i] == "vid: decide " $4) d = i; if (c[i] == "vid: decision " $4) e = i } print "open", $1, t, $4, $3, $5, d, e, $9, $7, ($10 == "" ? "-" : $10) }' "$W/o"
-  awk -F'\t' -v OFS='\t' '{ t = $4; sub(/^ticket: #/, "", t); sub(/[^0-9].*$/, "", t); print "merged", $1, (t == "" ? "-" : t), $2, $3, $5 }' "$W/m"; sed 's/^/issue	/' "$W/i"; }
+  pfo < "$W/o"; pfm < "$W/m"; sed 's/^/issue	/' "$W/i"; }
+# pmerged: the merged pull requests' list, newest updated first, into $W/m, as long as the records need (GM-4 E5: unit-merges counts);
+# pfo and pfm: the open and the merged lines of the read, from the lists' lines (each item's own fields alone)
+pmerged() { L=20; while :; do ghc pr list -R "$REPO" --state merged --limit "$L" --search 'sort:updated-desc' --json number,headRefOid,mergeCommit,body,comments --jq "$RMQ" > "$W/m" || gref 'the merged pull requests could not be read'
+    [ "$(grep -c . "$W/m")" -ge "$L" ] || break; ! { cat .vid/decide/merged-prs 2>/dev/null; cut -f1 .vid/decide/unit-merges 2>/dev/null; } | grep -qx "$(tail -n 1 "$W/m" | cut -f1)" || break; L=$((L * 10)); done; }
+pfo() { awk -F'\t' -v OFS='\t' '{ t = $6; sub(/^ticket: #/, "", t); sub(/[^0-9].*$/, "", t); if (t == "") t = "-"; n = split($7, c, "\001"); d = 0; e = 0; for (i = 1; i <= n; i++) { if (c[i] == "vid: decide " $4) d = i; if (c[i] == "vid: decision " $4) e = i } print "open", $1, t, $4, $3, $5, d, e, $9, $7, ($10 == "" ? "-" : $10) }'; }
+pfm() { awk -F'\t' -v OFS='\t' '{ t = $4; sub(/^ticket: #/, "", t); sub(/[^0-9].*$/, "", t); print "merged", $1, (t == "" ? "-" : t), $2, $3, $5 }'; }
 ptail() { # v0.26.10.28.2 (R4): main <the code repository's main, none or absent>; a failed read gives the last one read, so it changes nothing
   # its address kept in .vid/round/code-url, so a tick stays four gh calls; a failed read drops it, and the next read asks gh again
   mkdir -p .vid/round; CU=$(sed -n "s|^$REPO ||p" .vid/round/code-url 2>/dev/null | head -n 1); [ -n "$CU" ] || { CU=$(rurl "$REPO" 2>/dev/null) && [ -n "$CU" ] && echo "$REPO $CU" > .vid/round/code-url || CU=''; }   # keyed by repo
@@ -661,11 +673,7 @@ rscope() { cp .vid/round/read "$W/kr"
   printf '%s\n' "$VID_READ_TICKETS" | tr ' ,' '\n\n' | sed 's/^#//' | grep -E '^[0-9]+$' | sort -u > "$W/kn" || :
   awk 'FILENAME == ARGV[1] { N[$0] = 1; next } FILENAME == ARGV[2] { H[$0] = 1; next } ($0 in N) || !($0 in H)' "$W/kn" "$W/kh" "$W/pn" > "$W/tt"
   awk 'FILENAME == ARGV[1] { T[$0] = 1; next } !($0 in T)' "$W/tt" "$W/pn" > "$W/pk"; sort -un "$W/tt" "$W/kn" > "$W/ti"   # ti: and a named one no longer published (withdrawn), its issue line read again too
-  # the call's read in its parts: the round read's (p), the tickets' (t), the sub-issues' (s), the rest (a)
-  for r in p t s a; do : > "$W/k$r"; done
-  awk -F'\t' -v D="$W/k" '{ k = $1; if (r == "") r = "p"; if (r == "p" && !(k ~ /^(open|merged|issue|publish|main|result)$/ || (k == "unread" && $2 ~ /^(round|issue)$/))) r = "t"
-      if (r == "t" && (k == "sub" || (k == "unread" && $2 == "sub"))) r = "s"; if ((r == "t" || r == "s") && (k ~ /^(assigned|abody|review)$/ || (k == "unread" && $2 ~ /^(assigned|abody|review)$/))) r = "a"
-      print > (D r) }' "$W/kr"
+  dsplit "$W/kr"   # the call's read in its parts
   prog now "reading $(grep -c . "$W/tt") tickets"; RRF=''; ( plists scoped ) > "$W/p1" 2> "$W/e" || { un round - > "$W/p1"; RRF=1; }
   awk -F'\t' 'FILENAME == ARGV[1] { T[$0] = 1; next } $1 == "issue" && !($2 in T)' "$W/ti" "$W/kp" > "$W/kpi"
   _sf=old; [ "$RFM" != new ] || _sf=new; if [ "$_sf" = new ]; then tkn "$W/ti" "$W/kpi" "$W/tk" 1; else tko "$W/ti" "$W/kpi" "$W/tk" 1; fi; bfs "$W/tt" "$W/pk" "$W/sb" "$_sf"
@@ -678,13 +686,161 @@ rscope() { cp .vid/round/read "$W/kr"
   # the tickets' part, in the log's order: a ticket read again its fresh lines, every other its kept ones
   awk -F'\t' -v P="$W/pn" -v T="$W/tt" -v K="$W/kt" 'BEGIN { while ((getline l < T) > 0) t[l] = 1 } { n = ($1 == "unread" ? $3 : $2); F[n] = F[n] $0 "\n" }
     END { while ((getline l < K) > 0) { split(l, x, "\t"); n = (x[1] == "unread" ? x[3] : x[2]); G[n] = G[n] l "\n" } while ((getline n < P) > 0) printf "%s", (n in t ? F[n] : G[n]) }' "$W/tk"
-  # the sub-issues: the kept trees' lines and the fresh, breadth first from the tickets in the log's order, each node once
-  awk -F'\t' -v K="$W/pk" -v KS="$W/ks" 'BEGIN { while ((getline l < K) > 0) R[l] = 1
+  smerge "$W/pk" "$W/sb"   # the sub-issues
+  cat "$W/ka"; prog now "$(grep -c . "$W/tt") tickets read"; }
+# dsplit <read>: a read's lines in its parts, $W/k<part>: the round read's (p), the tickets' (t), the sub-issues' (s), the rest (a)
+dsplit() { for _r in p t s a; do : > "$W/k$_r"; done
+  awk -F'\t' -v D="$W/k" '{ k = $1; if (r == "") r = "p"; if (r == "p" && !(k ~ /^(open|merged|issue|publish|main|result)$/ || (k == "unread" && $2 ~ /^(round|issue)$/))) r = "t"
+      if (r == "t" && (k == "sub" || (k == "unread" && $2 == "sub"))) r = "s"; if ((r == "t" || r == "s") && (k ~ /^(assigned|abody|review)$/ || (k == "unread" && $2 ~ /^(assigned|abody|review)$/))) r = "a"
+      print > (D r) }' "$1"; }
+# smerge <tickets kept> <the sub-issue lines read>: the sub-issues' part, the kept trees' lines ($W/ks, those of the tickets kept) and the
+# fresh, breadth first from the tickets in the log's order ($W/pn), each node once, as one whole read gives them
+smerge() { awk -F'\t' -v K="$1" -v KS="$W/ks" 'BEGIN { while ((getline l < K) > 0) R[l] = 1
       while ((getline l < KS) > 0) { split(l, x, "\t"); if (x[1] == "sub" && (x[2] in R)) { KC[x[4]] = 1; print l } } close(KS)
       while ((getline l < KS) > 0) { split(l, x, "\t"); if (x[1] == "unread" && ((x[3] in R) || (x[3] in KC))) print l } }' > "$W/sk"
-  cat "$W/sb" "$W/sk" | awk -F'\t' -v A="$W/pn" '{ nd = $3; B[nd] = (nd in B) ? B[nd] "\n" $0 : $0; if ($1 == "sub") CH[$3] = CH[$3] (CH[$3] == "" ? "" : " ") $4 }
-    END { while ((getline l < A) > 0) Q[++q] = l; h = 1; while (h <= q) { p = Q[h++]; if (p in S) continue; S[p] = 1; if (p in B) print B[p]; m = split(CH[p], c, " "); for (i = 1; i <= m; i++) Q[++q] = c[i] } }'
-  cat "$W/ka"; prog now "$(grep -c . "$W/tt") tickets read"; }
+  cat "$2" "$W/sk" | awk -F'\t' -v A="$W/pn" '{ nd = $3; B[nd] = (nd in B) ? B[nd] "\n" $0 : $0; if ($1 == "sub") CH[$3] = CH[$3] (CH[$3] == "" ? "" : " ") $4 }
+    END { while ((getline l < A) > 0) Q[++q] = l; h = 1; while (h <= q) { p = Q[h++]; if (p in S) continue; S[p] = 1; if (p in B) print B[p]; m = split(CH[p], c, " "); for (i = 1; i <= m; i++) Q[++q] = c[i] } }'; }
+# READ-DELTA: the read of what changed since the read before. KD keeps that read: its lines as it printed them (`read`), `meta` (`key
+# <the read's form, kind, repository, login, prefix>`, `whole <epoch>` the start of the last whole read, `anchor <UTC>` GitHub's newest
+# update when the read before began, `counts <open issues> <open watch issues> <issues> <open pull requests> <newest issue>` then, `merged
+# <the records' merges' sum>`), `heads` (`<p> TAB <head branch>` an open pull request) and `tc` (the closed tickets whose comments it
+# read); written whole (putd) by each read that read in the batched form, never by a scoped one, and in .vid/round/ alone, never saved.
+# dread asks GitHub what changed since the anchor less DOVER (10 minutes, more than GitHub's clocks and its lists' lag apart), reads those
+# items alone and takes every other line from the read before, each as a whole read makes it, in the same order. It reads whole instead
+# when it cannot know: no read before, or one of another form, kind, repository, login or prefix, or one with a part unread; GitHub's
+# counts of open issues, issues or open pull requests not those the read before and the changes give (an item deleted or moved away); a
+# list at its limit; a list's order not known yet; any call failing; and, the safety net, once the last whole read is DWHOLE old: 6 hours,
+# so a change GitHub dates no update for is seen within half a working day, while an active round reads whole about once in 30 reads.
+# A pull request whose head moved (git ls-remote, the read's own) is read again whatever its update says. A ticket closed and accepted
+# (.vid/decide/merges, merged-tickets) that the read before holds closed is never read again, by either read: its lines, its sub-issues
+# among them, are the read before's
+KD=.vid/round/kept; DFORM=d1; DOVER=600; DWHOLE=${VID_READ_WHOLE_EVERY:-21600}; DKF=''
+jstr() { printf '"%s"' "$(printf '%s' "$1" | sed 's/[\\"]/\\&/g')"; }
+isoof() { date -u -r "$1" '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date -u -d "@$1" '+%Y-%m-%dT%H:%M:%SZ'; }
+dkey() { _dkk=p; [ -z "$BOD" ] || _dkk=b; printf '%s %s %s %s %s %s\n' "$DFORM" "$RFORM" "$_dkk" "$REPO" "$(lc "$ME")" "${PFX:--}"; }
+dmk() { { cat .vid/decide/merged-prs .vid/decide/unit-merges 2>/dev/null || :; } | cksum | tr ' \t' '--'; }
+# dk <out>: GitHub's counts and newest update, one query, before anything else is read: `<open issues> <open watch issues> <issues> <open
+# pull requests> <newest issue> <newest update>` (tab-separated); DKF the file once it holds them
+DKQ='.data.repository | [.k0.totalCount, .k1.totalCount, .k2.totalCount, .k3.totalCount, (.k4.nodes[0].number // 0), ([.k6.nodes[0].updatedAt, .k7.nodes[0].updatedAt] | map(select(. != null)) | max // "")] | @tsv'
+dk() { printf "query { repository(owner: \"%s\", name: \"%s\") { k0: issues(states: OPEN) { totalCount } k1: issues(states: OPEN, labels: [%s]) { totalCount } k2: issues { totalCount } k3: pullRequests(states: OPEN) { totalCount } k4: issues(last: 1) { nodes { number } } k6: issues(first: 1, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { updatedAt } } k7: pullRequests(first: 1, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { updatedAt } } } }\n" "${REPO%%/*}" "${REPO#*/}" "$(jstr "${PFX}watch")" > "$W/dk.q"
+  _dr=0; GQREAD=yes; ghc api graphql -F query=@"$W/dk.q" --jq "$DKQ" > "$1" 2> "$W/dk.e" || _dr=$?; GQREAD=''
+  [ "$_dr" = 0 ] && grep -qE '^[0-9]+	[0-9]+	[0-9]+	[0-9]+	[0-9]+	[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z' "$1" && DKF=$1; }
+# dok: the read before is there and of this form (meta's key), its parts in $W/k<part> (dsplit)
+dok() { [ -s "$KD/meta" ] && [ -f "$KD/read" ] && [ "$(sed -n 's/^key //p' "$KD/meta")" = "$(dkey)" ] && dsplit "$KD/read"; }
+# dack: in a whole read with the tickets, the tickets the read before holds closed and that are accepted since, but one the open issues
+# list again ($W/p1, reopened): $W/pk them, $W/pr the rest of $W/pn; none, false
+dack() { dok || return 1; awk -F'\t' -v P="$W/pn" -v KT="$W/kt" -v MG=.vid/decide/merges -v MT=.vid/decide/merged-tickets -v PK="$W/pk" -v RL="$W/p1" 'BEGIN {
+      while ((getline l < MG) > 0) { split(l, x, "\t"); if (x[4] != "") AC[x[2]] = 1 } while ((getline l < MT) > 0) { split(l, x, "\t"); AC[x[1]] = 1 }
+      while ((getline l < KT) > 0) { split(l, x, "\t"); if (x[1] == "ticket" && x[3] == "CLOSED") KC[x[2]] = 1 }
+      while ((getline l < RL) > 0) { split(l, x, "\t"); if (x[1] == "issue") delete KC[x[2]] }
+      printf "" > PK; while ((getline n < P) > 0) if ((n in AC) && (n in KC)) { print n > PK; k++ } else print n; exit !k }' > "$W/pr"; }
+# dacc: the tickets the read before holds closed (its tickets' part, $W/kt) and that are accepted, but one GitHub lists open again and
+# with no watch label ($W/ch), as a whole read's open issues show it (dack), one a line
+dacc() { awk -F'\t' -v KT="$W/kt" -v MG=.vid/decide/merges -v MT=.vid/decide/merged-tickets 'BEGIN { while ((getline l < MG) > 0) { split(l, x, "\t"); if (x[4] != "") AC[x[2]] = 1 }
+      while ((getline l < MT) > 0) { split(l, x, "\t"); AC[x[1]] = 1 } while ((getline l < KT) > 0) { split(l, x, "\t"); if (x[1] == "ticket" && x[3] == "CLOSED" && (x[2] in AC)) K[x[2]] = 1 } }
+    $3 == "open" && $4 != "true" { delete K[$1] } END { for (n in K) print n }' "$W/ch"; }
+# dtick <tickets read> <their lines> <the round read's lines>: the tickets' part in the log's order ($W/pn), a ticket read its lines read,
+# any other its lines in the read before ($W/kt), but for a closed one's issue line once ncl would not read it (accepted, or in the list)
+dtick() { awk -F'\t' -v P="$W/pn" -v T="$1" -v K="$W/kt" -v MG=.vid/decide/merges -v RL="$3" 'BEGIN { while ((getline l < T) > 0) t[l] = 1
+      while ((getline l < MG) > 0) { split(l, x, "\t"); if (x[4] != "") A[x[2]] = 1 } while ((getline l < RL) > 0) { split(l, x, "\t"); if (x[1] == "issue") A[x[2]] = 1 } }
+    { n = ($1 == "unread" ? $3 : $2); F[n] = F[n] $0 "\n" }
+    END { while ((getline l < K) > 0) { split(l, x, "\t"); n = (x[1] == "unread" ? x[3] : x[2]); if ((n in A) && (x[1] == "issue" || (x[1] == "unread" && x[2] == "closed"))) continue; G[n] = G[n] l "\n" }
+      while ((getline n < P) > 0) printf "%s", (n in t ? F[n] : G[n]) }' "$2"; }
+# dsave <the read's lines> <the start of the last whole read> <heads> <tc>: the read kept, with DKF's counts and update
+dsave() { [ -n "$DKF" ] || return 0; rm -rf "$W/kd"; mkdir "$W/kd" && cp "$1" "$W/kd/read" && cp "$3" "$W/kd/heads" && cp "$4" "$W/kd/tc" && awk -F'\t' -v A="$(cut -f6 "$DKF")" '$2 < A' "$5" > "$W/kd/seen" && { [ ! -f "$W/pn" ] || cp "$W/pn" "$W/kd/pn"; } &&
+  awk -F'\t' -v K="$(dkey)" -v WH="$2" -v MK="$(dmk)" '{ printf "key %s\nwhole %s\nanchor %s\ncounts %s %s %s %s %s\nmerged %s\n", K, WH, $6, $1, $2, $3, $4, $5, MK; exit }' "$DKF" > "$W/kd/meta" &&
+  mkdir -p .vid/round && putd "$KD" "$W/kd" || echo "ViD github: the read could not be kept for the next one, which reads whole" >&2; }
+# dsort <kind>: its lines on stdin, in the order of the lists' numbers (DIR: n, or rn newest first, as the read before shows it)
+dsort() { sort -t "$(printf '\t')" -k2,2$DIR -s; }
+# dread: the read of what changed, whole in $W/dout and kept; false, nothing printed, when the read must be whole (above)
+dchq() { printf '%s' '.[] | [.number, (if .pull_request then "p" else "i" end), .state, (([.labels[].name] | index('"$(jstr "${PFX}watch")"')) != null), .updated_at] | @tsv'; }
+dread() { [ "$RFM" = new ] && dok || return 1; _wa=$(sed -n 's/^whole //p' "$KD/meta"); case $_wa in ''|*[!0-9]*) return 1 ;; esac
+  [ $(($(date +%s) - _wa)) -lt "$DWHOLE" ] || return 1; _ae=$(epoch "$(sed -n 's/^anchor //p' "$KD/meta")"); [ "$_ae" -gt 0 ] || return 1
+  ! grep -qE '^unread	(round|issue|assigned|abody)	' "$KD/read" || return 1
+  dk "$W/dk1" || return 1; _se=$(isoof $((_ae - DOVER))) || return 1
+  _dr=0; DELTAREAD=yes; ghc api "repos/$REPO/issues?state=all&sort=updated&direction=desc&since=$_se&per_page=100" --paginate --jq "$(dchq)" > "$W/ch0" 2> "$W/e" || _dr=$?; DELTAREAD=''; [ "$_dr" = 0 ] || return 1
+  tr -d '\r' < "$W/ch0" | awk -F'\t' 'NF >= 5 && !s[$1]++' > "$W/ch"; [ "$(grep -c . "$W/ch")" -le 500 ] || return 1
+  # GitHub's counts against the read before's lists and the changes: an item gone (deleted, moved away) reads whole; so do the lists' limits
+  awk -F'\t' -v M="$KD/meta" -v K="$W/dk1" 'BEGIN { while ((getline l < M) > 0) if (l ~ /^counts /) { split(l, c, " "); AIP = c[4]; MIP = c[6] } getline l < K; split(l, k, "\t") }
+    FILENAME == ARGV[1] { if ($1 == "issue") I[$2] = 1; else if ($1 == "open") P[$2] = 1; next }
+    $2 == "i" { if ($3 == "open" && $4 != "true") I[$1] = 1; else delete I[$1]; if ($1 + 0 > MIP + 0) NI++; next } { if ($3 == "open") P[$1] = 1; else delete P[$1] }
+    END { for (x in I) ni++; for (x in P) np++; exit !(ni + 0 == k[1] - k[2] && np + 0 == k[4] && k[3] + 0 == AIP + NI && ni < 1000 && np < 200) }' "$W/kp" "$W/ch" || return 1
+  # each item the read before read at the update GitHub lists now (kept `seen`, only updates older than that read's anchor, so a change
+  # in the same second as one it saw is never taken for it) left out: no change since
+  awk -F'\t' 'FILENAME == ARGV[1] { U[$1] = $2; next } !(($1 in U) && U[$1] == $5)' "$KD/seen" "$W/ch" > "$W/chf" 2> /dev/null || cp "$W/ch" "$W/chf"
+  cut -f1,5 "$W/ch" > "$W/dseen"
+  # main and the reports, as a whole read takes them; with them each open pull request's head, one moved read again
+  rm -f "$W/lsr"; ( ptail ) > "$W/pt"; _lo=''; [ -s .vid/round/code-url ] && [ -s "$W/lsr" ] && _lo=1
+  awk -F'\t' -v H="$KD/heads" -v L="$W/lsr" -v OK="$_lo" 'BEGIN { while ((getline l < H) > 0) { split(l, x, "\t"); B[x[1]] = x[2] } if (OK) while ((getline l < L) > 0) { split(l, x, "\t"); R[x[2]] = x[1] } }
+    FILENAME == ARGV[1] { C[$1] = 1; next } $1 == "open" && !($2 in C) { r = "refs/pull/" $2 "/head"; h = ""; if (r in R) h = R[r]; else if (($2 in B) && (("refs/heads/" B[$2]) in R)) h = R["refs/heads/" B[$2]]; if (h != $4) print $2 }' "$W/chf" "$W/kp" > "$W/dsus"
+  # the issues read again: each changed one but, closed, one GitHub auto's lines hold only while open, and in GitHub manual a ticket the read
+  # before holds closed and accepted since (dacc)
+  awk -F'\t' '$2 == "i" { print $1 }' "$W/chf" > "$W/dcx"; dacc > "$W/dac"; awk -F'\t' -v B="$BOD" 'FILENAME == ARGV[1] { A[$1] = 1; next } $2 == "i" && ($3 == "open" || (B != "" && !($1 in A))) { print $1 }' "$W/dac" "$W/chf" > "$W/dci"; { awk -F'\t' '$2 == "p" { print $1 }' "$W/chf"; cat "$W/dsus"; } | sort -un > "$W/dcp"
+  : > "$W/di"; : > "$W/dq"; GQF=''; gq i "$W/dci" "$W/di"; [ -z "$GQF" ] && [ ! -s "$W/gqx" ] || return 1; gq q "$W/dcp" "$W/dq"; [ -z "$GQF" ] && [ ! -s "$W/gqx" ] || return 1
+  [ "$(grep -c '^M	' "$W/di")" = "$(grep -c . "$W/dci")" ] && [ "$(grep -c '^N	' "$W/dq")" = "$(grep -c . "$W/dcp")" ] || return 1
+  # the round read's lines: the open, the merged and the open issues', each list's kept lines but the changed items' and theirs read again
+  # the lists' order: GitHub's, by creation, here by number, the read before's in one direction and no issue new to the repository that
+  # was made before the read before (one moved in from another), else whole
+  DIR=$(awk -F'\t' '$1 == "open" || $1 == "issue" || $1 == "assigned" { if (!($1 in F)) F[$1] = $2; else if (D == "" && !($1 in S)) { S[$1] = 1; D = (F[$1] + 0 < $2 + 0 ? "n" : "rn") } } END { print D }' "$W/kp" "$W/ka")
+  awk -F'\t' -v D="$DIR" '$1 == "open" || $1 == "issue" || $1 == "assigned" { if (($1 in L) && ((D == "n" && $2 + 0 <= L[$1] + 0) || (D == "rn" && $2 + 0 >= L[$1] + 0))) bad = 1; L[$1] = $2 } END { exit bad }' "$W/kp" "$W/ka" || return 1
+  awk -F'\t' -v M="$KD/meta" -v A="$(isoof $((_ae - DOVER)))" 'BEGIN { while ((getline l < M) > 0) if (l ~ /^counts /) { split(l, c, " "); MI = c[6] } } $1 == "M" && $2 + 0 > MI + 0 && $7 < A { bad = 1 } END { exit bad }' "$W/di" || return 1
+  sed -n 's/^O	//p' "$W/dq" > "$W/fo"; allc "$W/fo" 7 8 2> /dev/null || return 1
+  { awk -F'\t' 'FILENAME == ARGV[1] { C[$1] = 1; next } $1 == "open" && !($2 in C)' "$W/dcp" "$W/kp"; pfo < "$W/fo"; } | dsort > "$W/dol"
+  _rm=''; [ "$(sed -n 's/^merged //p' "$KD/meta")" = "$(dmk)" ] || _rm=1
+  awk -F'\t' 'FILENAME == ARGV[1] { if ($1 == "N" && $3 == "MERGED") f = 1; C[$2] = 1; next } $1 == "merged" && ($2 in C) { f = 1 } END { exit !f }' "$W/dq" "$W/kp" && _rm=1
+  if [ -n "$_rm" ]; then ( pmerged ) > /dev/null 2>&1 && allc "$W/m" 5 0 2> /dev/null || return 1; pfm < "$W/m" > "$W/dml"; else grep '^merged	' "$W/kp" > "$W/dml" || :; fi
+  awk -F'\t' '$1 == "M" && $3 == "OPEN" && $6 == 0 { O[$2] = 1 } $1 == "R" && ($2 in O) { print substr($0, 3) }' "$W/di" > "$W/fi"; allc "$W/fi" 3 0 2> /dev/null || return 1
+  { awk -F'\t' 'FILENAME == ARGV[1] { C[$1] = 1; next } $1 == "issue" && !($2 in C)' "$W/dcx" "$W/kp"; sed 's/^/issue	/' "$W/fi"; } | dsort > "$W/dil"
+  [ -n "$DIR" ] || { [ "$(grep -c . "$W/dol")" -le 1 ] && [ "$(grep -c . "$W/dil")" -le 1 ]; } || return 1
+  cat "$W/dol" "$W/dml" "$W/dil" > "$W/p1"
+  # the publish lines: each pull request pubprs names, read again when it changed or the read before has none of it
+  awk -F'\t' -v OFS='\t' '$1 == "open" { print $2, "", "", "", "", "", "", "", "", $11 }' "$W/dol" > "$W/o"; pubprs > "$W/pp"
+  awk -F'\t' 'FILENAME == ARGV[1] { C[$1] = 1; next } FILENAME == ARGV[2] { if ($1 == "publish") { K[$2] = 1; if ($3 == "unread") C[$2] = 1 } next } ($1 in C) || !($1 in K)' "$W/dcp" "$W/kp" "$W/pp" > "$W/ppf"
+  : > "$W/pq"; : > "$W/gqf"; [ ! -s "$W/ppf" ] || gqall p "$W/ppf" "$W/pq"
+  awk -F'\t' 'FILENAME == ARGV[1] { F[$1] = 1; next } $1 == "publish" && !($2 in F)' "$W/ppf" "$W/kp" > "$W/dvk"; : > "$W/dv"
+  for n in $(cat "$W/pp"); do if grep -qx "$n" "$W/ppf"; then _pf=$(awk -F'\t' -v n="$n" '$2 == n { print $3; exit }' "$W/gqf")
+      if [ -n "$_pf" ]; then printf 'publish\t%s\tunread\t%s\n' "$n" "$_pf"; else awk -F'\t' -v OFS='\t' -v n="$n" '$2 == n && $1 != "P" { $2 = ""; sub(/\t\t/, "\t"); print }' "$W/pq" | pubrev "$n"; fi
+    else awk -F'\t' -v n="$n" '$2 == n' "$W/dvk"; fi; done >> "$W/dv"
+  awk -F'\t' -v OFS='\t' 'FILENAME == ARGV[1] { if ($1 == "N") B[$2] = $4; next } FILENAME == ARGV[2] { if (!($1 in B)) B[$1] = $2; next } $1 == "open" { print $2, B[$2] }' "$W/dq" "$KD/heads" "$W/dol" > "$W/dh"
+  if [ -z "$BOD" ]; then cat "$W/p1" "$W/dv" "$W/pt" > "$W/dout"; dsave "$W/dout" "$_wa" "$W/dh" "$KD/tc" "$W/dseen"; return 0; fi
+  # the tickets: each changed, new, unread, needing its comments or in a tree that changed, read again; a closed and accepted one never
+  awk '$1 == "published" { p[$2] = 1 } $1 == "withdrawn" { delete p[$2] } END { for (n in p) print n }' .vid/tw/log 2>/dev/null | sort -n > "$W/pn"
+  # the tickets: one withdrawn since, or one published since that the read before holds in a ticket's tree, changes the trees: whole
+  [ -f "$KD/pn" ] && awk -F'\t' -v P="$W/pn" -v KS="$W/ks" 'BEGIN { while ((getline n < P) > 0) N[n] = 1; while ((getline l < KS) > 0) { split(l, x, "\t"); if (x[1] == "sub") C[x[4]] = 1 } }
+    { K[$1] = 1; if (!($1 in N)) bad = 1 } END { for (n in N) if (!(n in K) && (n in C)) bad = 1; exit bad }' "$KD/pn" || return 1
+  awk -F'\t' -v P="$W/pn" -v KT="$W/kt" -v KS="$W/ks" -v DI="$W/di" -v MG=.vid/decide/merges -v DA="$W/dac" -v TC="$KD/tc" -v RL="$W/p1" -v PK="$W/pk" 'BEGIN {
+      while ((getline n < P) > 0) PN[n] = 1; close(P)
+      while ((getline l < MG) > 0) { split(l, x, "\t"); if (x[4] != "") MA[x[2]] = 1 } while ((getline l < DA) > 0) AC[l] = 1
+      while ((getline l < RL) > 0) { split(l, x, "\t"); if (x[1] == "issue") OI[x[2]] = 1 } while ((getline l < TC) > 0) TR[l] = 1
+      while ((getline l < KT) > 0) { split(l, x, "\t"); if (x[1] == "ticket") { KH[x[2]] = 1; ST[x[2]] = x[3] } else if (x[1] == "unread") U[x[3]] = 1 }
+      while ((getline l < KS) > 0) { split(l, x, "\t"); if (x[1] == "sub") RT[x[4]] = x[2]; else if (x[1] == "unread") US[x[3]] = 1 }
+      for (x in US) { r = (x in PN) ? x : RT[x]; if (r != "") U[r] = 1 }
+      while ((getline l < DI) > 0) { split(l, x, "\t"); if (x[1] != "M") continue; c = x[2]; p = x[4]; U[c] = 1; if (c in RT) U[RT[c]] = 1; if (p in RT) U[RT[p]] = 1; if (p in PN) U[p] = 1 }
+      printf "" > PK; while ((getline n < P) > 0) { if (n in AC) { print n > PK; continue }
+        if ((n in U) || !(n in KH) || (ST[n] == "CLOSED" && !(n in MA) && !(n in OI) && !(n in TR))) print n; else print n > PK } }' > "$W/tt"
+  prog now "reading $(grep -c . "$W/tt") tickets"
+  tkn "$W/tt" "$W/p1" "$W/tk"; bfs "$W/tt" "$W/pk" "$W/sb" new; dtick "$W/tt" "$W/tk" "$W/p1" > "$W/dtk"; smerge "$W/pk" "$W/sb" > "$W/dsb"
+  # the assigned issues: the kept but the changed, and each changed one open, the owner's and no watch issue, read again
+  awk -F'\t' -v me="$(lc "$ME")" '$1 == "M" && $3 == "OPEN" && $6 == 0 && index("," tolower($5) ",", "," me ",") > 0 { O[$2] = 1 }
+    $1 == "Q" { s = substr($0, 3); if (s ~ /^\002/) { split(s, x, "\t"); if (x[2] in O) print s > B } else { split(s, x, "\t"); if (x[1] in O) print s } }' B="$W/fab0" "$W/di" > "$W/fa1"; [ -f "$W/fab0" ] || : > "$W/fab0"
+  allc "$W/fa1" 3 0 2> /dev/null || return 1
+  { awk -F'\t' -v OFS='\t' 'FILENAME == ARGV[1] { C[$1] = 1; next } ($1 == "assigned" || $1 == "abody") && !($2 in C) { print $2, ++k, $0 }' "$W/dcx" "$W/ka"
+    awk -F'\t' -v OFS='\t' -v B="$W/fab0" 'BEGIN { while ((getline l < B) > 0) { split(l, x, "\t"); n = x[2]; L[n, ++c[n]] = substr(l, length(x[1] x[2]) + 3) } }
+      { n = $1; print n, 1000000 + (++k), "assigned", n, ($2 == "" ? "-" : $2), ($3 == "" ? "-" : $3), $4; m = c[n] + 0; while (m > 0 && L[n, m] == "") m--; for (i = 1; i <= m; i++) print n, 1000000 + (++k), "abody", n, L[n, i] }' "$W/fa1"; } |
+    sort -t "$(printf '\t')" -k1,1$DIR -k2,2n | cut -f3- > "$W/das"
+  [ "$(grep -c '^assigned	' "$W/das")" -lt "${VID_ASSIGNED_LIMIT:-1000}" ] && { [ -n "$DIR" ] || [ "$(grep -c '^assigned	' "$W/das")" -le 1 ]; } || return 1
+  rvread > "$W/drv"   # a review asked of a team the owner joined dates no pull request: read each time
+  cat "$W/p1" "$W/dv" "$W/pt" "$W/dtk" "$W/dsb" "$W/das" "$W/drv" > "$W/dout"; prog now "$(grep -c . "$W/pn") tickets read"
+  awk 'FILENAME == ARGV[1] { T[$0] = 1; next } FILENAME == ARGV[2] { if (!($0 in T)) K[$0] = 1; next } ($0 in K)' "$W/tt" "$KD/tc" "$W/pn" | cat - "$W/ncn" | sort -un > "$W/dtc"
+  dsave "$W/dout" "$_wa" "$W/dh" "$W/dtc" "$W/dseen"; return 0; }
+# FP-P1 F-44: rvread, the code repository's open pull requests asking the owner's review (a team's request among them), the owner's newest
+# state from latestReviews; a read that fails, or one at its limit, says `unread review`, so no item closes on it
+VQ='.[] | [.number, .title, (.author.login // "-"), ([.latestReviews[] | (.author.login // "-") + ":" + .state] | join(","))] | @tsv'
+rvread() { VL=${VID_REVIEW_LIMIT:-100}; VM=$(printf '%s' "$ME" | tr 'A-Z' 'a-z')
+  if ghc pr list -R "$REPO" --state open --search 'review-requested:@me' --limit "$VL" --json number,title,author,latestReviews --jq "$VQ" > "$W/rv" 2> "$W/e"; then
+    [ "$(grep -c . "$W/rv")" -lt "$VL" ] || printf 'unread\treview\t-\t%s or more open pull requests ask your review: the list may be cut\n' "$VL"
+    tr -d '\r' < "$W/rv" | awk -F'\t' -v OFS='\t' -v me="$VM" 'NF { s = "-"; n = split($4, r, ","); for (i = 1; i <= n; i++) { j = index(r[i], ":"); if (j && tolower(substr(r[i], 1, j - 1)) == me) s = substr(r[i], j + 1) } print "review", $1, ($3 == "" ? "-" : $3), s, $2 }'
+  else un review -; fi; }
 # ghc: the one way to call gh — the allow-list, checked at every call
 ghc() {
   [ -z "${W:-}" ] || { [ ! -f "$W/signout" ] || signref; [ ! -f "$W/authfail" ] || authref; }   # call-cost part 4: a sign-in lost mid-call (signchk) makes no more calls (this function, read alone by a case, finds W, VCF and AUTHK unset)
@@ -761,7 +917,9 @@ ghc() {
           [ "${FORMPOST:-}" = yes ] && [ "$_m" = POST ] && [ "$_fn" = 1 ] && case "$_fv" in issue_id=*[!0-9]*|issue_id=) false ;; issue_id=*) true ;; *) false ;; esac || gref "gh api on an issue's blocked-by links is allowed only as tw-post's link of a first post in the form: -X POST, one field, -F issue_id=<an issue id>" ;;
         "repos/$REPO/issues?"*)   # EW-4.1: the open watch issues read whole, a GET of this one path alone, in the watch read alone
           # CALL-COST §5.4 (part 8): or the change probe's GET of the newest updated issue or pull request, under PROBEREAD alone
-          { [ "${WATCHREAD:-}" = yes ] && [ "$_p" = "repos/$REPO/issues?labels=$(wenc)&state=open&per_page=100" ] || { [ "${PROBEREAD:-}" = yes ] && [ "$_p" = "repos/$REPO/issues?$PROBEQ" ]; }; } && [ -z "$_fl" ] && [ -z "$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on the issues list is allowed as the watch read's GET of the watch label's open issues alone, or the change probe's of the newest updated item, not '$_p'" ;;
+          # READ-DELTA: or the read's GET of every item updated since a time (dchq), under DELTAREAD alone
+          { [ "${WATCHREAD:-}" = yes ] && [ "$_p" = "repos/$REPO/issues?labels=$(wenc)&state=open&per_page=100" ] || { [ "${PROBEREAD:-}" = yes ] && [ "$_p" = "repos/$REPO/issues?$PROBEQ" ]; } ||
+            { [ "${DELTAREAD:-}" = yes ] && case $_p in "repos/$REPO/issues?state=all&sort=updated&direction=desc&since="[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z"&per_page=100") true ;; *) false ;; esac; }; } && [ -z "$_fl" ] && [ -z "$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on the issues list is allowed as the watch read's GET of the watch label's open issues alone, the change probe's of the newest updated item, or the read's of the items updated since a time, not '$_p'" ;;
         "repos/$REPO/issues/"[0-9]*/comments) case "${_p#repos/$REPO/issues/}" in *[!0-9]*/comments|*/*/comments) gref "not an issue's comments: '$_p'" ;; esac   # PD §2.4: registry-sync's read alone, a GET; EW-4.1: and the watch read's of a log
           { [ "${REGREAD:-}" = yes ] && [ -z "$_fl" ] && [ -z "$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; }; } || { [ "${WATCHREAD:-}" = yes ] && [ -z "$_fl" ] && [ -z "$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; }; } || { [ "${PAGEREAD:-}" = yes ] && [ -z "$_fl" ] && [ -z "$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; }; } || gref "gh api on an issue's comments is allowed as registry-sync's read, the watch read's (EW-4.1) and the round read's page read (FP-P3 R4) alone (a GET, no field)" ;;
         "repos/$REPO/issues/"[0-9]*) case "${_p#repos/$REPO/issues/}" in *[!0-9]*) gref "not an issue: '$_p'" ;; esac   # GM-2 T3: the issue's id, a read alone
@@ -2499,29 +2657,30 @@ $1"; shift ;; esac; done
     tw; ME=$(ghme); rfdec "${1:-}"; GQF1=''; GQF2=''; : > "$W/none"; : > "$W/rwhy"
     if [ "${1:-}" = --bodies ] && rscope_ok; then rscope; exit 0; fi
     BOD=''; RRF=''; [ "${1:-}" != --bodies ] || BOD=1
+    [ "${1:-}" != --watch ] || pitem > "$W/pbi" 2> /dev/null || rm -f "$W/pbi"   # CALL-COST §5.4 (part 8): the probe's GET first
+    # READ-DELTA: the read of what changed (dread), else whole, GitHub's counts and newest update read first (dk) to keep it for the next
+    if dread; then cat "$W/dout"; if [ -z "$BOD" ]; then [ "${1:-}" != --watch ] || { pbase; wread; }; else rulesq "$W/p1"; wread; fi; exit 0; fi
+    WST=$(date +%s); [ -n "$DKF" ] || [ "$RFM" != new ] || dk "$W/dk0" || :
     if [ -n "$BOD" ]; then ( plists ) > "$W/p1" 2> "$W/e" || { un round - > "$W/p1"; RRF=1; }
       awk '$1 == "published" { p[$2] = 1 } $1 == "withdrawn" { delete p[$2] } END { for (n in p) print n }' .vid/tw/log 2>/dev/null | sort -n > "$W/pn"
       prog now "reading $(grep -c . "$W/pn") tickets"   # FB-3 D2
-    else [ "${1:-}" != --watch ] || pitem > "$W/pbi" 2> /dev/null || rm -f "$W/pbi"; plists > "$W/p1"; fi   # CALL-COST §5.4 (part 8): the probe's GET first
+    else plists > "$W/p1"; fi
     # rpart <old|new> <tag>: the parts the form changes, each in $W/<tag>.<part>: v the publish lines, tk the tickets', sb the sub-issues',
-    # as the assigned issues'
+    # as the assigned issues'. READ-DELTA: rpartk, the new form's with the tickets the read before holds closed and accepted since (dack)
+    # not read again, their lines the read before's
     rpart() { GQF=''; if [ -n "$RRF" ]; then : > "$W/$2.v"; else pviews "$1" "$W/$2.v"; fi; [ -n "$BOD" ] || return 0
       if [ "$1" = new ]; then tkn "$W/pn" "$W/p1" "$W/$2.tk"; else tko "$W/pn" "$W/p1" "$W/$2.tk"; fi; bfs "$W/pn" "$W/none" "$W/$2.sb" "$1"; asg "$1" "$W/$2.as"; }
-    case $RFM in new|old) rpart "$RFM" o ;;
+    rpartk() { GQF=''; if [ -n "$RRF" ]; then : > "$W/o.v"; else pviews new "$W/o.v"; fi
+      tkn "$W/pr" "$W/p1" "$W/tk"; bfs "$W/pr" "$W/pk" "$W/sb" new; dtick "$W/pr" "$W/tk" "$W/p1" > "$W/o.tk"; smerge "$W/pk" "$W/sb" > "$W/o.sb"; asg new "$W/o.as"; }
+    case $RFM in new) if [ -n "$BOD" ] && dack; then rpartk; else rpart new o; fi ;; old) rpart old o ;;
       *) rpart new b1; GQF1=$GQF; rpart old o; rpart new b2; GQF2=$GQF; [ -z "$RRF" ] || { GQF1=1; printf 'the round read failed: %s\n' "$(cut -f4 "$W/p1" | head -n 1)" >> "$W/rwhy"; }
         for t in b1 o b2; do cat "$W/$t.v" "$W/$t.tk" "$W/$t.sb" "$W/$t.as" > "$W/$t.all" 2> /dev/null || :; done
         rfcmp "$W/b1.all" "$W/o.all" "$W/b2.all"; rfrec ;; esac
-    cat "$W/p1" "$W/o.v"; [ -n "$RRF" ] || ( ptail )
+    { cat "$W/p1" "$W/o.v"; [ -n "$RRF" ] || ( ptail ); [ -z "$BOD" ] || { cat "$W/o.tk" "$W/o.sb" "$W/o.as"; rvread; }; } > "$W/wout"; cat "$W/wout"
+    if [ "$RFM" = new ] && [ -z "$RRF" ]; then cut -f1,2 "$W/o" > "$W/wh"; if [ -n "$BOD" ]; then sort -un "$W/ncn" > "$W/wtc"; else : > "$W/wtc"; fi
+      awk -F'\t' -v OFS='\t' '$1 == "open" { print $2, $9 } $1 == "issue" && !t { print $2, $5 } $1 !~ /^(open|merged|issue)$/ { t = 1 }' "$W/wout" > "$W/wsn"; dsave "$W/wout" "$WST" "$W/wh" "$W/wtc" "$W/wsn"; fi
     if [ -z "$BOD" ]; then [ "${1:-}" != --watch ] || { pbase; wread; }; exit 0; fi
-    cat "$W/o.tk" "$W/o.sb" "$W/o.as"; prog now "$(grep -c . "$W/pn") tickets read"   # FB-3 D2
-    # FP-P1 F-44: the code repository's open pull requests asking the owner's review (a team's request among them), the owner's newest
-    # state from latestReviews; a read that fails, or one at its limit, says `unread review`, so no item closes on it
-    VQ='.[] | [.number, .title, (.author.login // "-"), ([.latestReviews[] | (.author.login // "-") + ":" + .state] | join(","))] | @tsv'
-    VL=${VID_REVIEW_LIMIT:-100}; VM=$(printf '%s' "$ME" | tr 'A-Z' 'a-z')
-    if ghc pr list -R "$REPO" --state open --search 'review-requested:@me' --limit "$VL" --json number,title,author,latestReviews --jq "$VQ" > "$W/rv" 2> "$W/e"; then
-      [ "$(grep -c . "$W/rv")" -lt "$VL" ] || printf 'unread\treview\t-\t%s or more open pull requests ask your review: the list may be cut\n' "$VL"
-      tr -d '\r' < "$W/rv" | awk -F'\t' -v OFS='\t' -v me="$VM" 'NF { s = "-"; n = split($4, r, ","); for (i = 1; i <= n; i++) { j = index(r[i], ":"); if (j && tolower(substr(r[i], 1, j - 1)) == me) s = substr(r[i], j + 1) } print "review", $1, ($3 == "" ? "-" : $3), s, $2 }'
-    else un review -; fi; rulesq "$W/p1"; wread; exit 0 ;;   # EW-4.1: GitHub manual's one read takes the watch read too; BL2-3 §7: and the rules' comparison
+    prog now "$(grep -c . "$W/pn") tickets read"; rulesq "$W/p1"; wread; exit 0 ;;   # FB-3 D2; EW-4.1: GitHub manual's one read takes the watch read too; BL2-3 §7: and the rules' comparison   # EW-4.1: GitHub manual's one read takes the watch read too; BL2-3 §7: and the rules' comparison
   deploy-ask)   # v0.26.10.26.2 (R1): deploy-ask --stage <N> --commit <c> --title <t> --body-file <f>: a staging okay, D1, an issue labelled <prefix>deploy (and, while routing, its holder's label: askhold), logged `asked <n> deploy`; prints its number
     planner; S=''; C=''; TT=''; F=''; while [ $# -ge 2 ]; do case $1 in --stage) S=$2 ;; --commit) C=$2 ;; --title) TT=$2 ;; --body-file) F=$2 ;; *) usage ;; esac; shift 2; done
     [ -n "$S" ] && [ -n "$C" ] && [ -n "$TT" ] && [ -f "$F" ] || usage; ghc label create "${PFX}deploy" -R "$REPO" --force --description 'ViD: a deploy okay' > /dev/null || gref "the label ${PFX}deploy could not be made"

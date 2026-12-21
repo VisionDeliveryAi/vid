@@ -75,7 +75,7 @@ grep -q "^publish${TB}30${TB}unread${TB}.*HTTP 502" "$T/L" || fail 'a failed vie
 grep -q "^publish${TB}39${TB}push" "$T/L" && grep -q "^main$TB" "$T/L" || fail 'a failed view stopped the rest of the read'; words 30 'its reviews could not be read'; words 39 'waits for an approval'
 # the batched form: every pull request read in one query, no view, and the query again without the failed one, its own line, no `unread` line, the rest read
 printf 'gql1 same 1 2026-12-01T09:00:00Z\n' > .vid/tw/read-form; rd 'batched, a failed view'
-[ "$(views)" = 0 ] && [ "$(grep -c '^gh api graphql ' "$FAKEGH/log")" = 2 ] || fail 'in the batched form the pull requests are not one query, and one again without the failed one'
+[ "$(views)" = 0 ] && [ "$(grep '^gh api graphql ' "$FAKEGH/log" | grep -vc 'k0\.totalCount')" = 2 ] || fail 'in the batched form the pull requests are not one query, and one again without the failed one'
 grep -q "^publish${TB}30${TB}unread${TB}" "$T/L" && ! grep -q "^unread$TB" "$T/L" && grep -q "^publish${TB}39${TB}push" "$T/L" || fail 'in the batched form a failed pull request is not its own line'
 printf 'gql1 differs 1 2026-12-01T09:00:00Z\n' > .vid/tw/read-form
 # GitHub auto: the logged one alone, since the dev side may share the account

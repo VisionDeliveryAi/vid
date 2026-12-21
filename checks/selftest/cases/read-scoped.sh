@@ -28,9 +28,10 @@ for r in ROW-002 ROW-009 ROW-011 ROW-018 HOS-003 DIF-001 RULE-004; do printf '%s
 am_change "$N4" 'S04 waits; S03 takes ROW-012' || { cp "$T/chg" "$T/out"; fail 'the plan change was refused'; }
 CLAUDE_CODE_SESSION_ID=read-scoped-case; export CLAUDE_CODE_SESSION_ID
 sh "$CHECKS/github.sh" lock-take > "$T/out" 2>&1 || fail 'the lock could not be taken'
-# mark: the fake's log so far; since <file>: the calls after the mark; whole <file>: a calls file holds a whole read's lists
+# mark: the fake's log so far; since <file>: the calls after the mark; whole <file>: a calls file holds a whole read's lists, or the
+# list of what changed of a read of what changed (READ-DELTA), which a scoped read never makes
 mark() { L0=$(grep -c . "$FAKEGH/log" || true); }; since() { sed -n "$((L0 + 1)),\$p" "$FAKEGH/log" > "$1"; }
-whole() { grep -c -e '--assignee @me' "$1" || true; }
+whole() { grep -c -e '--assignee @me' -e 'issues?state=all&sort=updated&direction=desc&since=' "$1" || true; }   # READ-DELTA: or the read of what changed
 call() { sh "$CHECKS/next.sh" read > "$T/out" 2>&1 || fail 'next.sh read failed'; mark; RC=0; sh "$CHECKS/next-move.sh" call "$@" > "$T/out" 2>&1 || RC=$?; since "$T/mlog"; }
 # same <what>: the call's read is what a whole read gives now, line for line, the times and gh's words set aside
 nt() { sed -E 's/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z/<t>/g' "$1" | awk -F'\t' -v OFS='\t' '$1 == "unread" { $4 = "-" } { print }'; }

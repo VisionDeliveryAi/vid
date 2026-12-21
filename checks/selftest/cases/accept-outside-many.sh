@@ -46,7 +46,7 @@ gh_wclear; : > "$FAKEGH/log"; ac_round accept --tickets "$K #$AC_N@$(c12 "$AC_OF
 grep -qx "accepted #$K $(c12 "$AC_RED"), outside ViD, by the owner's words" "$T/out" || fail 'the skeleton is not recorded at the commit of its decision comment'
 grep -qx "accepted #$AC_N $(c12 "$AC_C"), outside ViD, by the owner's words, at main's newest commit ($(c12 "$AC_OFF") is not on main)" "$T/out" || fail 'the step is not recorded at main newest, said so'
 grep -qx "refused #$N2 no published ticket that is not withdrawn" "$T/out" || fail 'the withdrawn ticket is not refused alone'
-[ "$(grep -c 'issue list .*--state open --limit 1000 .*updatedAt' "$FAKEGH/log")" = 1 ] || fail 'it did not make one read of GitHub'; [ "$(grep -c '^owner/vid-state push refs/heads/vid-state/records' "$FAKEGH/writes")" = 1 ] || fail 'the records were not saved once'
+[ "$(grep -c 'issue list .*--state open --limit 1000 .*updatedAt\|issues?state=all&sort=updated&direction=desc&since=' "$FAKEGH/log")" = 1 ] || fail 'it did not make one read of GitHub'; [ "$(grep -c '^owner/vid-state push refs/heads/vid-state/records' "$FAKEGH/writes")" = 1 ] || fail 'the records were not saved once'
 [ "$(posts)" = "$c0" ] && ! grep -q '^owner/code ' "$FAKEGH/writes" || fail 'something was posted'
 E='; evidence: none, accepted outside ViD'
 for r in ROW-003 ROW-004; do grep -q "^row $r accepted-by-ruling | stand-in: owner at [0-9TZ:-]*, words \"$W\"$E\$" .vid/tw/handed || { cat .vid/tw/handed >&2; fail "$r's label does not end with the evidence missing"; }; done

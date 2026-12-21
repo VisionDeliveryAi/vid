@@ -1140,6 +1140,12 @@ Added by 0.26.10.28.1 to 0.26.10.28.8, after the ticket flow's files above; each
   or changed, or the last step at which it owed nothing; `queue.sh status` prints its age while `devagent-quiet` stands.
 - **`.vid/round/code-results`** *(0.26.10.28.6)*, `checks/github.sh round-read`: `<id> TAB <commit>`, one line each `vid-results/*`
   branch, from the same read of the code repository as its main; round-read prints them as `result <id> <commit>`.
+- **`.vid/round/kept/`** *(READ-DELTA)*, `checks/github.sh round-read`, rewritten whole by each read that passes in the batched form,
+  never by a scoped one, never saved: the read before, for the next to read only what GitHub says changed since. `read` its lines as it
+  printed them; `meta` its `key <form> <read form> <p or b> <repository> <login> <prefix>`, `whole <epoch>` (the last whole read's start),
+  `anchor <UTC>` (GitHub's newest update then), `counts <open issues> <open watch issues> <issues> <open pull requests> <newest issue>`
+  and `merged <cksum>`; `heads` (`<n> TAB <head branch>` an open pull request); `tc` (the closed tickets whose comments it read). Lost or
+  of another key, the next read is whole; so is one 6 hours (VID_READ_WHOLE_EVERY seconds) after the last whole one.
 - **`.vid/round/reports-skipped`** *(FB-3 A2)*, `checks/github.sh results-fetch`, rewritten at each fetch that passes, never saved:
   `<id> TAB <commit> TAB <author> TAB <date> TAB <why>`, one line each `vid-results/*` branch left out, with no folder of its own name to
   read. ViD's flag for each is the alarm word `report-skipped` (a `flag` and later a `flag-cleared` event, `on=<id>`, and a line of

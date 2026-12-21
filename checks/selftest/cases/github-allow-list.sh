@@ -1,5 +1,5 @@
 #!/bin/sh
-# Purpose: selftest case — github.sh's allow-list and its login rule (v0.26.10.9 spec R19, R24; §5 github-allow-list; GM-4 K13: spec-stamp's read of the stamp file; PD §2.4: registry-sync's read of the registry issue's comments; EC-8.4: gh pr merge, accept's on the hub alone; FP-P1 F-45: team-plan's four requests, under TPLAN alone).
+# Purpose: selftest case — github.sh's allow-list and its login rule (v0.26.10.9 spec R19, R24; §5 github-allow-list; GM-4 K13: spec-stamp's read of the stamp file; PD §2.4: registry-sync's read of the registry issue's comments; READ-DELTA: the issues list since a time, under DELTAREAD; EC-8.4: gh pr merge, accept's on the hub alone; FP-P1 F-45: team-plan's four requests, under TPLAN alone).
 # Read: every gh call in checks/github.sh goes through ghc, each one's subcommand is on the list (0.26.10.28.1, the first
 # ticket mode's calls removed with it: gh auth status, repo view, label create, issue create|edit|view|list|comment|
 # close, pr view|list|comment, repo create (v0.26.10.12.3 R2), api for milestones and an issue comment's edit
@@ -54,6 +54,9 @@ grep -q "^WATCHREAD=''" "$GS" && grep -q '\[ "\${WATCHREAD:-}" = yes \] && \[ "\
 # CALL-COST §5.4 (part 8): the change probe's GET of the newest updated issue or pull request, under PROBEREAD, which the file sets empty first
 OK="$OK"'|api "repos/\$REPO/issues\?\$PROBEQ"'
 grep -q "^PROBEREAD=''" "$GS" && grep -q '\[ "\${PROBEREAD:-}" = yes \] && \[ "\$_p" = "repos/\$REPO/issues?\$PROBEQ" \]' "$GS" && grep -q "^PROBEQ='state=all&sort=updated&direction=desc&per_page=1'$" "$GS" || fail 'the change probe is not read under PROBEREAD alone, by its one path'
+# READ-DELTA: the read of what changed, the GET of the items updated since a time, under DELTAREAD alone, which the file sets empty first
+OK="$OK"'|api "repos/\$REPO/issues\?state=all&sort=updated&direction=desc&since=\$_se&per_page=100"'
+grep -q "^PROBEREAD=''; DELTAREAD=''" "$GS" && grep -q '\[ "\${DELTAREAD:-}" = yes \] && case \$_p in "repos/\$REPO/issues?state=all&sort=updated&direction=desc&since="' "$GS" && [ "$(grep -v '^[[:space:]]*#' "$GS" | grep -c 'DELTAREAD=yes;')" = 1 ] || fail 'the read of what changed is not read under DELTAREAD alone, by its one path'
 # RECORDS-REPO R1: records-place's GET of the spec repository's collaborators, under COLREAD, which the file sets empty first
 OK="$OK"'|api "repos/\$SPEC/collaborators\?per_page=100"'
 grep -q "COLREAD=''; OTHR=''" "$GS" && grep -q '\[ "\${COLREAD:-}" = yes \] && \[ -n "\${SPEC:-}" \] && \[ -z "\$_fl" \] && \[ -z "\$_in" \] && { \[ -z "\$_m" \] || \[ "\$_m" = GET \]; } || gref' "$GS" || fail "the spec repository's collaborators are not read under COLREAD alone, by a GET"

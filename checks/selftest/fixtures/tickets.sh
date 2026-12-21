@@ -34,6 +34,7 @@ gh_fake() {
 # GM-1 S10, the fake's GitHub as a team leaves it (after gh_fake):
 # gh_issue <title> [<body file>]: an issue of owner/code made through the fake, its number printed
 # gh_attr <n> <name> <value>: an issue's created (an ISO time), assignees (logins, one a line), state (OPEN or CLOSED) or title
+#   READ-DELTA: any but its date dates the issue now when it has a date (updated), as GitHub does
 # gh_sub <parent> <child>: child a sub-issue of parent
 # gh_writing <n> <ticket file> <body|comments> [<parts>]: the ticket posted as a writing in the writer's form, cut into <parts> (2) at
 #   its `## ` lines, each opening `Ticket #<n>, part <k> of <m>, writing <hash>.` and a blank line; part 1 as the issue's body, or
@@ -42,7 +43,7 @@ gh_fake() {
 # gh_replaced <n>: each part comment of issue n marked `vid: replaced.`, as an amendment marks the earlier writing's
 # gh_wclear: the write log emptied, so a case reads only what its own act wrote
 gh_issue() { if [ -n "${2:-}" ]; then gh issue create -R owner/code --title "$1" --body-file "$2"; else gh issue create -R owner/code --title "$1" --body ''; fi | sed 's#.*/##'; }
-gh_attr() { printf '%s\n' "$3" > "$FAKEGH/issues/$1/$2"; }
+gh_attr() { printf '%s\n' "$3" > "$FAKEGH/issues/$1/$2"; [ "$2" = updated ] || [ ! -f "$FAKEGH/issues/$1/updated" ] || date -u '+%Y-%m-%dT%H:%M:%SZ' > "$FAKEGH/issues/$1/updated"; }
 gh_sub() { printf '%s' "$1" > "$FAKEGH/issues/$2/parent"; }
 gh_writing() {
   _gn=$1; _gf=$2; _gm=${4:-2}; _gh=$(git hash-object "$_gf" | cut -c1-12); _gd=$FAKEGH/issues/$_gn; mkdir -p "$_gd/comments"

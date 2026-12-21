@@ -30,7 +30,7 @@ for n in 1 2 3 4 5 6; do mk $((n + 10)) "Child of $n" "$n"; done; for n in 20 21
 # rd: the read, its calls in $T/L.log; form: the record's first three words; batched / today: the read's way, from its calls
 rd() { : > "$FAKEGH/log"; RC=0; sh "$CHECKS/github.sh" round-read --bodies > "$T/L" 2> "$T/E" || RC=$?; cp "$FAKEGH/log" "$T/L.log"; [ "$RC" = 0 ] || { cp "$T/E" "$T/out"; fail "round-read --bodies exited $RC ($1)"; }; }
 form() { awk '{ print $1, $2, $3 }' .vid/tw/read-form 2>/dev/null; }
-views() { grep -cE '^gh issue view |/sub_issues' "$T/L.log" || true; }; queries() { grep -c '^gh api graphql ' "$T/L.log" || true; }
+views() { grep -cE '^gh issue view |/sub_issues' "$T/L.log" || true; }; queries() { grep '^gh api graphql ' "$T/L.log" | grep -vc 'k0\.totalCount' || true; }   # READ-DELTA: the counts query apart
 fresh() { rm -f .vid/tw/read-form .vid/tw/read-check .vid/tw/read-said "$FAKEGH/gql-skew" "$FAKEGH/gql-hook" "$FAKEGH/read-gql-fail" "$FAKEGH/read-gql-refuse" "$FAKEGH/gql-count" "$FAKEGH/pr-list-fail"; }
 nosaid() { ! grep -q '^read check' "$T/E" || { cp "$T/E" "$T/out"; fail "the check said something ($1)"; }; }
 # today's read alone, for the lines the check must print

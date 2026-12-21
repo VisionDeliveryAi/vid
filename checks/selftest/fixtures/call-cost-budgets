@@ -22,6 +22,9 @@
 # keys', 7 the console's own.
 # ga:step N, with the console in it, is 2529 and 2754: 3630 and 4655 before part B, which reads readiness once for all the steps.
 # gm-own is new: own work's step with nothing owed, 23 scripts at both sizes; asking decide.sh about every open ticket made it 29 and 35.
+# READ-DELTA: N of the three :read lines, 270 to 370 (348, 325 and 325 counted, rounded as part 1's): the read after the first reads only
+# what GitHub says changed since the read before and takes every other line from it, in the whole read's order; the joining starts more
+# programs (awk, sort, cut) to save the reading of every item (gm-amend:read and gm-twomove:read G 4 at both sizes).
 # Three counts over the design's targets stay as they are: the wait's third script start and its write renew the lock once as a wait
 # ends, not once a tick; the quiet call's three writes are the lock taken, one save and the lock freed; and round.sh next asks GitHub 12
 # times right after it published and 9 in an ordinary round, where 8 was meant: main's head, looked at again before anything is posted.
@@ -94,7 +97,7 @@ gm-call:own-work H 0 0
 gm-call:read G 10 0
 gm-call:read W 0 0
 gm-call:read X 10 0
-gm-call:read N 270 20
+gm-call:read N 370 20
 gm-call:read D 0 0
 gm-call:read H 10 0
 gm-call:lines G 0 0
@@ -154,7 +157,7 @@ gm-amend:own-work H 0 0
 gm-amend:read G 10 0
 gm-amend:read W 0 0
 gm-amend:read X 10 0
-gm-amend:read N 270 20
+gm-amend:read N 370 20
 gm-amend:read D 0 0
 gm-amend:read H 10 0
 gm-amend:lines G 0 0
@@ -214,7 +217,7 @@ gm-twomove:own-work H 0 0
 gm-twomove:read G 10 0
 gm-twomove:read W 0 0
 gm-twomove:read X 10 0
-gm-twomove:read N 270 20
+gm-twomove:read N 370 20
 gm-twomove:read D 0 0
 gm-twomove:read H 10 0
 gm-twomove:lines G 0 0

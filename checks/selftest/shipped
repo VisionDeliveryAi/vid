@@ -1711,3 +1711,6 @@ spec-repo-records.sh
 ratified-flags-before.sh
 replan-flags-before.sh
 call-cost-mall-court.sh
+read-delta-equal.sh
+read-delta-accepted.sh
+read-delta-cost.sh
