@@ -30,11 +30,15 @@ DM_WORK=$W; export DM_WORK; printf 'ticket: 3\nthe job\n' > "$W/job"
 sh "$DM" start grader "$W/job" "$T/c1" > "$T/out" 2>&1 || fail 'start on Codex'; A=$(sed -n 1p "$T/out"); grep -qx "model: $M" "$T/out" && grep -qx 'effort: medium' "$T/out" && grep -q "^You run on $M, " "$W/agents/$A/note" || fail 'start printed or noted another model'
 [ ! -e "$W/agents/$A/pid" ] || fail 'start began a process'; echo 'the verdicts' > "$W/agents/$A/handback"; sh "$DM" done "$A" 5 > "$T/out" 2>&1 || fail 'done'; [ "$(sh "$DM" take "$A")" = 'the verdicts' ] || fail 'take'
 [ "$(cut -f3 "$W/agents.txt")" = "$M" ] || fail 'agents.txt names another model'; [ ! -e "$T/claude-runs" ] || { cp "$T/claude-runs" "$T/out"; fail 'claude was run'; }
+grep -q 'The mode is never asked' "$RT/devagent/harness/codex.md" || fail 'codex.md lets a Codex session offer agents: command'
 # the Stop hook, while DevAgent works
 printf 'state\tworking\tx\n' > "$W/live.txt"; echo next > "$W/dm-outcome.txt"
 hk() { (cd "$W" && unset CLAUDE_PROJECT_DIR && echo '{}' | sh "$RT/hooks/devagent-stop.sh") > "$T/out" 2>&1; grep -q '"decision":"block"' "$T/out" || fail 'the Stop hook let the turn end'; }
 DM_HARNESS=codex; export DM_HARNESS; hk; grep -q 'polled until it exits' "$T/out" && ! grep -q 'Bash tool' "$T/out" || fail 'the hook speaks to Codex of Claude'; unset DM_HARNESS; hk; grep -q "Bash tool's timeout at 600000" "$T/out" || fail 'the hook changed for Claude'
 grep -qF '/^(claude|gpt)-[a-z0-9]' "$RT/checks/planner.sh" || fail "ViD's list of DevAgents takes no gpt- model"
+# the start lines ViD prints for a gpt- DevAgent name one place, a Codex conversation (seen in a live run: two lines still said Claude Code)
+(. "$CHECKS/selftest/fixtures/tw-toy.sh"; tw_toy "$T/p" && [ "$(pwd -P)" = "$T/p" ] && sh "$CHECKS/planner.sh" setup github-mode auto --words w && sh "$CHECKS/planner.sh" setup devagent "a | lanes: devagent | stage | engineer: eng-one | model: $M" --words w) > "$T/out" 2>&1 || fail 'the registry refused a gpt- model'
+(cd "$T/p" && sh "$CHECKS/devagent-start.sh") > "$T/out" 2>&1 || fail 'devagent-start.sh'; grep -qF "\$vid:vid-devagent owner/code 'a'" "$T/out" && grep -q '^Start it in a Codex conversation of its own' "$T/out" && ! grep -q 'a new Claude Code conversation\|in a Claude Code conversation' "$T/out" || fail 'the start lines of a gpt- DevAgent'
 v() { sed -n 's/^ *"version": "\([^"]*\)".*/\1/p' "$RT/$1/plugin.json"; }; [ -n "$(v .codex-plugin)" ] && [ "$(v .codex-plugin)" = "$(v .claude-plugin)" ] || fail "the Codex manifest is at $(v .codex-plugin), ViD at $(v .claude-plugin)"
 grep -qF '"skills": ["./skills/vid-devagent/"]' "$RT/.codex-plugin/plugin.json" && grep -qF 'hooks/devagent-stop.sh' "$RT/.codex-plugin/plugin.json" || fail 'the Codex manifest lacks the skill or the hook'
 for h in "$RT"/devagent/harness/*.sh; do for f in h_model h_open h_ready h_here h_start h_end h_turns modelof; do grep -q "^$f() {" "$h" || fail "${h##*/} has no $f"; done; done

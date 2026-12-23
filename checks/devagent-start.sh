@@ -48,20 +48,21 @@ if [ -n "$(devagents)" ]; then RP=${REPO:-'<owner/name>'}; TB=$(printf '\t')
   echo "DevAgent, ViD's own dev side, works this project's tickets (you answered GitHub auto) as the DevAgents of the registry, each by its name. You start each one; ViD starts nothing and does not wait for them."
   [ -n "$REPO" ] || { echo; echo "The code repository is not recorded yet: write it where <owner/name> stands, before you start."; }
   if ! grep -q '^routing ' .vid/tw/log 2>/dev/null; then SN=$(devagents | awk -F"$TB" '$4 == 1 { print $1; exit }')
+    SM=$(devagents | awk -F"$TB" -v m="$MODEL" '$4 == 1 { print ($6 == "-" ? m : $6); exit }'); case $SM in gpt-*) CV=Codex ;; *) CV='Claude Code' ;; esac
     cat <<EOF
 
 First $SN alone, the one that does stage work. The other DevAgents' lines come once it has declared itself on the registry issue: run this again then, so the old loop with no name never runs beside named ones.
 
 If DevAgent runs today, switch it to its name in the same folder, $(sq "$WK"):
 - with agents: command, stop it with sh $(sq "$DM") down $(sq "$NT"), then start it with a line below, in that folder;
-- with agents: conversation, close that conversation, then type the line below in a new Claude Code conversation opened in that folder.
+- with agents: conversation, close that conversation, then type the line below in a new $CV conversation opened in that folder.
 Keep that folder through the switch: its first save under its name carries its notes from there.
 
-Start it in a Claude Code conversation of its own, the default, opened in that folder (or, if no DevAgent ran before, in an empty folder of its own), by typing
+Start it in a $CV conversation of its own, the default, opened in that folder (or, if no DevAgent ran before, in an empty folder of its own), by typing
 
 EOF
-    starts "$SN" "$(devagents | awk -F"$TB" -v m="$MODEL" '$4 == 1 { print ($6 == "-" ? m : $6); exit }')"
-  else echo; echo "Each DevAgent's start, in the registry's order: the default, its first line typed in a new Claude Code conversation opened in its own work folder (an empty folder at its first start, its own old one at a restart); or, the other choice, the command line, for a run with no conversation to watch it, run its last line in that folder, which needs agents: command in that folder's dm-note.txt first. The one that does stage work keeps its folder: its deployment records are there."
+    starts "$SN" "$SM"
+  else echo; echo "Each DevAgent's start, in the registry's order: the default, its first line typed in a new Claude Code conversation (Codex where its lines say so) opened in its own work folder (an empty folder at its first start, its own old one at a restart); or, the other choice, the command line, for a run with no conversation to watch it, run its last line in that folder, which needs agents: command in that folder's dm-note.txt first. The one that does stage work keeps its folder: its deployment records are there."
     devagents | while IFS="$TB" read -r n tk ln st en md rest; do [ "$md" != - ] || md=$MODEL; echo; echo "$n ($([ "$st" = 1 ] && echo 'stage work, ')lanes: $ln):"; echo; starts "$n" "$md"; done; fi
   exit 0; fi
 TL=86400; AT=10800; AU=500   # the loop's seconds (a day), one agent's seconds (three hours, above the floor of 7200), one agent's turns

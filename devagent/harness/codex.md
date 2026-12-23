@@ -4,6 +4,7 @@ DevAgent's files are written for Claude Code. They hold on Codex as they are, re
 
 - **The plugin's folder.** `${CLAUDE_PLUGIN_ROOT}` is the folder that holds `devagent/`, two above this file. Your shell does not set it: write its absolute path, quoted.
 - **`/vid:vid-devagent`** is typed `$vid:vid-devagent` here. "The Claude Code conversation" is this one, and `claude` in a line that opens it is the line `dm.sh here` prints.
+- **The mode is never asked.** `agents: conversation` is the one way here. Where the note has no `agents:` line, write that one at its end, say so in a line, and go on; a named start's `dm.sh here` writes it itself.
 - **Full access.** DevAgent commits, reaches GitHub and runs Docker, so this conversation runs with full access, on a machine meant for it. `dm.sh check` says when it does not.
 - **A fresh helper (the Agent tool)** is a spawned agent: the prompt `dm.sh start` printed, whole and alone, none of this conversation's history, on the model and at the effort it printed, both given exactly. Wait until it ends; its last message is the hand-back. Two helpers "in one message" are two spawned before you wait. Close each one once its hand-back is written.
 - **A command in the foreground (the Bash tool's timeout at 600000)** is one you keep polling, with the longest wait you may give, until it exits. Never end your turn, nor start it again, while it runs.
