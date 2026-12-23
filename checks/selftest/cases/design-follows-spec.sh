@@ -46,7 +46,7 @@ grep -qx 'design-follows S05/default | rows ROW-025 | surface row ROW-025 added,
 snap > "$T/after"; cmp -s "$T/before" "$T/after" || fail 'design-follows.sh wrote in the project'
 # the door's dry run prints them
 dw_plan ROW-024 ROW-025; printf 'none\n' > "$T/rv"; RC=0
-sh "$CHECKS/land.sh" draft --review "$T/rv" --why "/vid fix: pause a search, in the owner's words" --plan "$T/plan" > "$T/out" 2>&1 || RC=$?
+sh "$CHECKS/land.sh" draft --review "$T/rv" --why "/vid fix: seen: no pause ; right: a search can be paused ; stays: the rest (the owner's words)" --plan "$T/plan" > "$T/out" 2>&1 || RC=$?
 [ "$RC" = 0 ] && grep -qx 'draft 1' "$T/out" || fail "the door's draft was refused ($RC)"
 grep '^design-follows ' "$T/out" > "$T/door" || :
 cmp -s "$T/door" "$T/got" || fail "the door's dry run did not print the design-follows lines"

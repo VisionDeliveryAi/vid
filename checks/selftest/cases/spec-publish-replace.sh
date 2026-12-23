@@ -66,4 +66,5 @@ why "$P4" 'a failed close of the older ticket'
 sp; [ "$RC" = 0 ] || fail "the call after the failed ticket close exited $RC"
 [ "$(st issues "$I4")" = CLOSED ] || fail "the next call left the older ticket #$I4 open"; [ "$(nc issues "$I4")" = 1 ] && [ "$(nc prs "$P4")" = 1 ] || fail 'the next call posted a second comment'
 repl "$P4" || fail "the replacement of #$P4 was not logged once its ticket closed"
+ct_posts manual   # each message left on GitHub has its form in the contract
 echo 'spec-publish-replace: ok'

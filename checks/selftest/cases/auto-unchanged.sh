@@ -1,7 +1,8 @@
 #!/bin/sh
 # Purpose: selftest case — GitHub auto's evidence, decisions and posts are as they were before GitHub manual's own reading (FB-3 A1): the
 # whole text of each, on GitHub manual's toy switched to auto and the fake gh (fixtures/accept.sh), compared with the text the release
-# before wrote, its commits by name. A pull request of a two-engine ticket: a red run, a head report with a split, a break caught and
+# before wrote, its commits by name, but for a refused report's reason (PT-2) and what a sort's `test it` line now does (the testing strategy's part F): its request and the cases of its
+# row in the evidence, the one decision it holds, and, asked again at that head with no test added, the line that says so. A pull request of a two-engine ticket: a red run, a head report with a split, a break caught and
 # one missed, a rule row with no covers: line, an open grade line and no sort; then a refused head report; then a head that holds a row,
 # its grade's line sorted, and that head accepted once the owner allows the row more. And a step close's ask. Env: CHECKS.
 # selftest-reads: the files checks/selftest/cases/auto-unchanged.sh — the case it reads by name
@@ -29,7 +30,8 @@ shot() { ac_round accept "$AC_N"; echo "== $1 (exit $RC)"; norm "$T/out"; echo '
   head_ three "ticket-$AC_N"; H3=$H; h3=$h; i=pr-$P-$h3-1; put $i results.txt "$(printf 'by: TM\ncommit: %s\ncovers: RULE-001 3' "$H3")"; for e in alpha beta; do put $i cases-$e.xml "$(rr_cases ROW-001=pass ROW-012=pass RULE-001=pass ROW-003=pass)"; done
   put $i faults/ROW-012/control.txt ROW-003; put $i faults/ROW-012/cases-alpha.xml "$(rr_cases ROW-012=fail:it_breaks ROW-003=pass)"; ac_send $i
   put "sort-pr-$P-$h3-1" sorted.txt "$(printf 'by: SR\ncommit: %s\nROW-012 test it — a second page — ROW-012 breached product' "$H3")"; ac_send "sort-pr-$P-$h3-1"; shot three
-  sh "$CHECKS/decide.sh" rule RULE-001 more 5; shot four
+  sh "$CHECKS/decide.sh" rule RULE-001 more 5
+  printf 'vid: decide %s\nby: MR\n' "$H3" > "$T/ask"; gh pr comment "$P" -R owner/code --body-file "$T/ask" > /dev/null; shot four
   gh pr merge "$P" -R owner/code --merge --match-head-commit "$H3" > /dev/null; M=$(git --git-dir="$T/code.git" rev-parse main); echo "$P" >> .vid/decide/merged-prs; printf '%s\t%s\t%s\t%s\n' "$P" "$AC_N" "$H3" "$M" >> .vid/decide/merges
   echo '== the close ask'; sh "$CHECKS/close.sh" ask S02 > "$T/o2" 2>&1 || true; sed 's/asked [0-9]*/asked I/' "$T/o2"; I=$(sed -n 's/^asked \([0-9]*\) .*/\1/p' "$T/o2"); sed "s/$M/<merge>/" "$FAKEGH/issues/${I:-0}/body" 2>/dev/null; } > "$T/got" 2> "$T/err"
 [ -z "${AU_SHOW:-}" ] || { cat "$T/got" "$T/err"; exit 0; }
@@ -98,6 +100,7 @@ ROW-012 evidence missing — report refused, pr-P-<two>-1; no fault folder, pr-P
 RULE-001 held — evidence missing — report refused, pr-P-<two>-1
 ROW-003 evidence missing — report refused, pr-P-<two>-1
 sort evidence missing — no sort report
+report left out — vid-results/pr-P-<two>-1: the first line of results.txt is not by: TM: by: A. Person; put that right and send the report again as its next attempt
 trend — 2 of 4 decisions: 0 of 4 rows accepted, 1 at <one>
 
 -- held and counts
@@ -124,9 +127,11 @@ ROW-001	behavior	red	passed	n/a
 ROW-012	behavior	no-red	passed	proven	no T2 lists it; it_breaks; control ROW-003 passed
 RULE-001	rule	red	passed	n/a	covers 3
 ROW-003	regression	n/a	passed	n/a	
+case	ROW-012	ROW-012
 finding: bug high — a stray page
 list: ROW-012
 open grade line: ROW-012
+request: ROW-012 — a second page — ROW-012 breached product
 -- the post
 vid: decision <head three>
 ticket: not yet
@@ -134,6 +139,8 @@ ROW-001 accepted
 ROW-012 accepted
 RULE-001 held — it passes at this head, and waits on an answer
 ROW-003 passing
+request ROW-012 — a second page — ROW-012 breached product
+requests open — each request above asks for one added test, this once: a later ask is not held by it
 trend — 3 of 4 decisions: 3 of 4 rows accepted, 0 at <two>
 
 -- held and counts
@@ -156,9 +163,11 @@ ROW-001	behavior	red	passed	n/a
 ROW-012	behavior	no-red	passed	proven	no T2 lists it; it_breaks; control ROW-003 passed
 RULE-001	rule	red	passed	n/a	covers 3
 ROW-003	regression	n/a	passed	n/a	
+case	ROW-012	ROW-012
 finding: bug high — a stray page
 list: ROW-012
 open grade line: ROW-012
+request: ROW-012 — a second page — ROW-012 breached product
 -- the post
 vid: decision <head three>
 ticket: accepted
@@ -166,6 +175,7 @@ ROW-001 accepted
 ROW-012 accepted
 RULE-001 accepted
 ROW-003 passing
+request not met — ROW-012: no test was added since <three> (a second page — ROW-012 breached product)
 trend — 3 of 8 decisions: 4 of 4 rows accepted, 0 at <two>
 
 -- held and counts

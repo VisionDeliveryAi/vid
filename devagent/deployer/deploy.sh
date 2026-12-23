@@ -2,7 +2,7 @@
 # Purpose: DevAgent's deployer, DP (v0.26.10.26.2 R8, v0.26.10.27.1 R8, 0.26.11.1.1 R1). Two modes. HOSTED, when the dev setup record has a host: line: staging and
 # production on the project's chosen host, through the record's host lines (setup.md), which the deployer role writes as it sets the host up; the rehearsal still
 # a sealed local copy. LOCAL, with no host: line, for a test alone: three local copies. Each report is pushed alone on vid-results/deploy-<issue>-<k>, the next free
-# k, in ViD results format 1 (docs/RESULTS-FORMAT.md, V2 §6.4). It reads the record and nothing of ViD's.
+# k, in the form of ViD's contract (contract/CONTRACT.md). It reads the record and nothing of ViD's.
 # HOSTED (0.26.11.1.1 R1): before any deploy, rollback or restore, the record's host-login: runs (exit 0 while the host's tool is logged in); its failure refuses,
 # exit 1, naming the log-in as the owner's step, nothing run or pushed. A hosted staging or production takes no local port and none of the machine's test
 # environments; its commands see BASE_URL its address (staging-address:, production-address:), PORT and DATA_DIR empty. deploy: deploys the instance's checkout to

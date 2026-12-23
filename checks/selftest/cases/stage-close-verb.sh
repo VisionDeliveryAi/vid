@@ -1,6 +1,6 @@
 #!/bin/sh
 # Purpose: selftest case — the stage's end through its one entry, `close.sh stage <N>` (GM-4 K4, /vid:vid-stage-close), in each GitHub
-# mode, on the writer's toy and the fake gh, stage 1 (S02, S03, S04). A row failing: refused, naming it, nothing posted. Due: the full
+# mode, on the writer's toy and the fake gh, stage 1 (S02, S03, S04). A row failing: refused, naming it, nothing posted; in GitHub manual so is a row of its steps no ticket held. Due: the full
 # run and the grade asked. Out: refused, naming what is missing. Its runs passed (planted): the walk started by walk.sh start, then,
 # its walker ended, read; the summary's facts written; with the summary written, the stage closed; then refused as closed. A published
 # step's stage is its ticket's header's in GitHub manual alone (D4, GM-3 S2). In GitHub manual (GM M16): round.sh step's `walk 1` is
@@ -55,17 +55,21 @@ G
   [ "$RC" = 1 ] && grep -q '^error state-save ' "$T/out" && grep -q 'nothing is saved over its records' "$T/out" || fail "$MO: the round's save after the close, refused, is no error state-save ($RC)"
   grep -q '^round-error step=state-save ' "$X/.vid/metrics-events" || fail "$MO: no round-error step=state-save event"
   ( cd "$X" && CLAUDE_CODE_SESSION_ID=x-sess sh "$GS" lock-free ) > /dev/null 2>&1 || :; git --git-dir="$SRP" update-ref -d refs/heads/vid-state/records 2>/dev/null || :; rm -rf "$X" "$Y"; }
+# others: the stage's other planned rows, in no ticket here, paid
+others() { sh "$CHECKS/plan.sh" parse 2>/dev/null | awk -F'\t' '$1 == "row" && $3 ~ /^S0[234]$/ { print $2 }' | while read -r r; do grep -q "^row $r " .vid/tw/handed || tw_hand "row $r paid"; done; }
 # the verb, in mode <mode>
 verb() { proj "$T/$1" "$1"; n0=$(nis); K=.vid/decide/stage/1/1; VID_WALKER=$T/walker VID_WALK_TMP=$T/wk WALK_ARGS=$T/args; export VID_WALKER VID_WALK_TMP WALK_ARGS
   tw_hand 'row ROW-006 failing'; cs stage 1; [ "$RC" = 1 ] || fail "$MO: a stage not due exited $RC"; ok '^refused stage 1: no candidate is due: .*row ROW-006 failing'
   [ "$(nis)" = "$n0" ] && [ ! -d "$K" ] || fail "$MO: a refused stage close posted or wrote an ask"
-  tw_hand 'row ROW-006 accepted'; cs stage 1; [ "$RC" = 0 ] || fail "$MO: the due stage exited $RC"; ok '^asked [0-9]* close stage-1$'; ok '^candidate 1 1$'
+  tw_hand 'row ROW-006 accepted'
+  if [ "$MO" = manual ]; then cs stage 1; [ "$RC" = 1 ] && [ "$(nis)" = "$n0" ] || fail "$MO: a stage with a row in no ticket exited $RC, or posted"; ok '^refused stage 1: .*row ROW-005 is in no ticket yet, not decided'; others; fi
+  cs stage 1; [ "$RC" = 0 ] || fail "$MO: the due stage exited $RC"; ok '^asked [0-9]* close stage-1$'; ok '^candidate 1 1$'
   if [ "$MO" = auto ]; then ok '^asked [0-9]* grade stage-1$'; else ok '^review stage-1 [0-9a-f]*$'; fi   # FB-3 A1.6: ViD's own grade in GitHub manual
   n1=$(nis); cs stage 1; [ "$RC" = 1 ] || fail "$MO: a stage with its runs out exited $RC"; ok '^refused stage 1: .*C3 not passed'; [ "$(nis)" = "$n1" ] || fail "$MO: a refused stage close posted"
   # its runs passed, its grade read, the seam row paid: the walk next
   mkdir -p "$K/d1" "$K/cs"; : > "$K/passed"; : > "$K/done"; : > "$K/d1/passed"; printf 'staging\thttp://127.0.0.1:5001\n' > "$K/d1/read"; : > "$K/cs/passed"; : > "$K/cs/ask"; tw_hand 'row SEAM-001 paid'
   for q in $(sed -n 's/^reqs\t//p' "$K/s1ask"); do printf '%s\tpass\t1\n' "$q"; done > .vid/decide/stage/1/s1; : > "$K/s1done"
-  sh "$CHECKS/plan.sh" parse 2>/dev/null | awk -F'\t' '$1 == "row" && $3 ~ /^S0[234]$/ { print $2 }' | while read -r r; do grep -q "^row $r " .vid/tw/handed || tw_hand "row $r paid"; done   # the stage's other planned rows
+  others
   sh "$GS" results-fetch > /dev/null 2>&1 || fail "$MO: results-fetch failed"   # ViD's copy of the code repository, so the candidate holds its merges
   cs stage 1; [ "$RC" = 0 ] || fail "$MO: the walk's start exited $RC"; ok '^walk-started 1 [0-9]*$'; grep -qx claude-opus-5-5 "$T/args" 2>/dev/null || { sleep 1; grep -qx claude-opus-5-5 "$T/args"; } || fail "$MO: the walker was not started by walk.sh start"
   i=0; until sh "$WS" pending 2>/dev/null | grep -qx 'walk-read 1'; do i=$((i + 1)); [ "$i" -lt 30 ] || fail "$MO: the walker never ended"; sleep 1; done

@@ -155,8 +155,9 @@ cmd_record() { [ $# -eq 2 ] || usage; idok "$1"; W=$RW/$ID; [ -f "$W/brief.md" ]
   if [ "$AW" = stage ]; then set -- --stage "$AN"; else set -- --ask "$ID"; fi; sh "$HERE/results.sh" grade "$@" > "$X/g" 2> "$X/e" || { unkeep "$RID"; die "$ID not recorded: $(tail -n 1 "$X/e")"; }
   [ "$(head -n 1 "$X/g" | cut -f2)" = read ] || { unkeep "$RID"; die "$ID not recorded: $(head -n 1 "$X/g" | cut -f4-)"; }
   echo "recorded $ID"; }
-# open_ [<file>]: to-sort.txt, the lines of the ticket's record (or of the file, not recorded yet) that read breached or unclear, but a row's whose newest ruling is a known limit
-open_() { mkdir -p "$RW/$ID"; awk -F'\t' 'FILENAME == ARGV[1] { U[$2] = $3; next } { split($0, w, " ") } $0 ~ /^[^ ]+ (breached|unclear)/ && U[w[1]] != "limit"' "$([ -f "$D/rulings" ] && echo "$D/rulings" || echo /dev/null)" "${1:-$RV/$RID/grade.txt}" > "$RW/$ID/to-sort.txt"; }
+# open_ [<file>]: to-sort.txt, the lines of the ticket's record (or of the file, not recorded yet) that read breached or unclear, but a row's whose newest ruling is a known limit,
+# and one that disputes its criterion (lib.sh dspw; the testing strategy, part O), which is a question and never the sort's
+open_() { mkdir -p "$RW/$ID"; awk -F'\t' "$CRITF"'FILENAME == ARGV[1] { U[$2] = $3; next } { split($0, w, " ") } $0 ~ /^[^ ]+ (breached|unclear)/ && U[w[1]] != "limit" && dspw($0) == ""' "$([ -f "$D/rulings" ] && echo "$D/rulings" || echo /dev/null)" "${1:-$RV/$RID/grade.txt}" > "$RW/$ID/to-sort.txt"; }
 sortbrief() { pass_; { printf '# ViD'"'"'s review of ticket #%s: the second reviewer'"'"'s brief\n\n' "$n"; head_ sorted.txt; sect 'Every form' 'The second reviewer'; printf '## The lines to sort\n\n'; cat "$RW/$ID/to-sort.txt"; printf '\n## The ticket\n\nIts whole writing: `%s/ticket.md`.\n' "$RW/$ID"; spec__; } > "$RW/$ID/sort-brief.md"; }
 cmd_sorted() { [ $# -eq 2 ] || usage; idok "$1"; [ "$KIND" = ticket ] && [ -f "$RV/$RID/grade.txt" ] || die "$ID: no ticket's review is recorded under it"; [ -f "$2" ] || die "no file $2"; S=sort-$ID-1; [ ! -d "$RV/$S" ] || die "$ID is sorted already: $S"
   tmp; open_; lines_ "$2" > "$X/l"; C=$(commit_) || exit 1
@@ -174,6 +175,6 @@ cmd_due() { for f in $(ls -d "$D"/stage/*/*/s1ask 2>/dev/null); do AF=$f; i=$(ak
   { ls -d "$RW"/step-*/brief.md 2>/dev/null | sed 's|/brief.md$||; s|.*/step-||; s|-| |'; for f in $(ls "$RV"/none-step-* 2>/dev/null); do echo "${f##*none-step-} $(cut -c1-12 "$f")"; done
     for f in $(ls "$D"/last-step-* 2>/dev/null); do t=${f##*last-step-}; c=$(head -n 1 "$f" | cut -c1-12); ! grep -q '^review missing' "$D/step-$t-$c.txt" 2>/dev/null || echo "$t $c"; done; } | awk '!s[$1]++' | while read -r t c; do ls -d "$RV/grade-step-$t-"* > /dev/null 2>&1 || ! live_ | grep -qx "$t" || echo "review #$t $c"; done
   for d in $(ls -d "$RV"/grade-step-*-1 2>/dev/null); do ID=${d##*/grade-}; ID=${ID%-1}; RID=grade-$ID-1; [ ! -d "$RV/sort-$ID-1" ] || continue
-    k=$(awk -F'\t' 'FILENAME == ARGV[1] { U[$2] = $3; next } { split($0, w, " ") } $0 ~ /^[^ ]+ (breached|unclear)/ && U[w[1]] != "limit" { k++ } END { print k + 0 }' "$([ -f "$D/rulings" ] && echo "$D/rulings" || echo /dev/null)" "$d/grade.txt"); [ "$k" = 0 ] || echo "to-sort $ID $k"; done; return 0; }
+    k=$(awk -F'\t' "$CRITF"'FILENAME == ARGV[1] { U[$2] = $3; next } { split($0, w, " ") } $0 ~ /^[^ ]+ (breached|unclear)/ && U[w[1]] != "limit" && dspw($0) == "" { k++ } END { print k + 0 }' "$([ -f "$D/rulings" ] && echo "$D/rulings" || echo /dev/null)" "$d/grade.txt"); [ "$k" = 0 ] || echo "to-sort $ID $k"; done; return 0; }
 CMD=${1:-}; [ $# -eq 0 ] || shift
 case $CMD in prepare) cmd_prepare "$@" ;; show) cmd_show "$@" ;; record) cmd_record "$@" ;; sorted) cmd_sorted "$@" ;; due) [ $# -eq 0 ] || usage; cmd_due ;; *) usage ;; esac

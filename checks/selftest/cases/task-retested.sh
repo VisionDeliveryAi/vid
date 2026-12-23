@@ -11,6 +11,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "task-retested: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 tr_task; tr_head "$RR_H" TASK-1-1=pass TASK-1-2=fail:no\ step ROW-009=pass; tr_grade "$RR_H" 'TASK-1-1 kept — seen' 'TASK-1-2 breached test — it checks another step'; tr_sort "$RR_H" 'TASK-1-2 test it — say which step stopped — TASK-1-2 breached test'
 dc "$RR_H"; is 'ticket:' 'not yet'; is TASK-1-2 'failing, a product failure'
+printf '%.12s\n' "$RR_H" > .vid/decide/requested-step-9   # as that decision's post leaves it: its request holds no later one
 TR_L='retested: TASK-1-2'; tr_head "$RR_H2" TASK-1-1=pass TASK-1-2=pass ROW-009=pass; h2=$(printf %s "$RR_H2" | cut -c1-12); dc "$RR_H2"
 grep -q '^retested: TASK-1-2$' ".vid/results/pr-4-$h2.txt" && ! grep -q '^report head .* refused' ".vid/results/pr-4-$h2.txt" || { cat ".vid/results/pr-4-$h2.txt" > "$T/out"; fail 'the reader does not carry the line'; }
 is 'ticket:' 'not yet'; is TASK-1-2 "evidence missing — no fault folder, pr-4-$h2-1"; is TASK-1-1 'passing$'

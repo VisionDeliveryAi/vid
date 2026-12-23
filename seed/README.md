@@ -9,12 +9,13 @@ per-run performance.
 
 **The shipped plugin's library starts empty** — the plugin ships no
 stack-specific and no domain-specific content anywhere; everything here is
-put here by promotion from real runs. The one exception ships outside
+put here by promotion from real runs, `mistakes.md` apart: the faults real
+projects met, told with no stack and no domain. One more exception ships outside
 this folder: the shared-store shapes in
 `skills/vid-test-inventory/passes/genus-lens.md`, the one shipped domain
 content, offered only for a seam marked `shared:` and dropped by the same
-two-run rule as everything here. The only shipped file with substance
-is `extractors/README.md`: the stack-agnostic extractor contract and class
+two-run rule as everything here. The only other shipped file with
+substance is `extractors/README.md`: the stack-agnostic extractor contract and class
 catalog, with the v0.6 worked example as documentation.
 
 - `rules.md` — proposed rows for the genus step (§7.1), by layer
@@ -22,6 +23,8 @@ catalog, with the v0.6 worked example as documentation.
   tier. Proposals only: the owner vetoes or confirms at recognition speed;
   a vetoed proposal leaves no residue.
 - `checklist.md` — grading-checklist lines for `GRADING-CHECKLIST.md`.
+- `mistakes.md` — faults that really happened, in plain words: the review of
+  the criteria reads them last, as a question. Nothing is proposed from it.
 - `extractors/` — the extractor contract and class catalog
   (stack-agnostic), plus promoted extractors under per-stack directories.
 

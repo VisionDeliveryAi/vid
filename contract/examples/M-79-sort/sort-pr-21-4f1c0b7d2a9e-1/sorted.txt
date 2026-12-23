@@ -1,0 +1,4 @@
+by: SR
+commit: 4f1c0b7d2a9e6835c1d07be4f2a86939d5e01c7b
+RULE-3 test it — a customer meets it — breached test — a name with an accent is not among its cases
+ROW-15 drop it — no fail-if names it — unclear — may the list be empty?

@@ -176,6 +176,12 @@ FEAT-01 | G1 | {{FEATURE_THE_OWNER_WOULD_NAME}}
      part, still one field: `fail-if: (1) <what a wrong product does>; (2)
      <another>`; the court refuses a fail-if that does not open `(1) `,
      numbers that skip and an empty part.
+     together: optional — why an item of more than 10 numbered failures is
+     one decision; without it the court prints a note, never a refusal.
+     table: optional — several conditions as a small table, on the item's
+     own line: `table: <condition>, <condition> -> <result>; … ;
+     <condition> -> ?`. A `?` is a cell nobody decided: the court refuses
+     it while no open question names the item.
      serves: mandatory on demand items — what the item is FOR.
      feature: mandatory on every demand item and invariant — exactly one
      FEAT-NN from the features block, never a list; a frame item may

@@ -90,7 +90,7 @@ D=$T/gh/issues/2; CW=$(head -n 1 "$D/body" | sed -n 's/^Ticket #2, part 1 of [0-
 cur=''; rp=''; for k in $(ls "$D/comments" | sort -n); do case "$(head -n 1 "$D/comments/$k")" in
     "Ticket #2, part "*", writing $CW.") cur="$cur $k" ;; 'Ticket #'*) fail "#2's part comment $k, of an earlier writing, does not say it is replaced" ;; 'vid: replaced.'*) rp="$rp $k" ;; esac; done
 [ -n "$cur" ] && [ "$(echo $rp | wc -w)" -ge 2 ] || fail "#2 shows no current part comment, or fewer than two replaced parts:$cur /$rp"
-for k in $rp; do grep -q "^vid: replaced. .*The current writing, $CW, is this issue.s body, then its part comments " "$D/comments/$k" || fail "#2's replaced comment $k does not name the current writing"
+for k in $rp; do head -n 1 "$D/comments/$k" | grep -q '^vid: replaced\. ' && grep -qx "writing $CW" "$D/comments/$k" && grep -q "^It is this issue.s body, then its part comments " "$D/comments/$k" || fail "#2's replaced comment $k does not name the current writing"
   for c in $cur; do grep -q "issues/2#issuecomment-$((2000 + c))" "$D/comments/$k" || fail "#2's replaced comment $k does not name the current part comment $c"; done; done
 { sed '1,2d' "$D/body"; for c in $cur; do sed '1,2d' "$D/comments/$c"; done; } | cmp -s - "$TW_F" || fail "#2's current parts do not join to the ticket"
 grep -q '^gh api -X PATCH repos/owner/code/issues/comments/2[0-9]* -F body=@' "$T/gh/log" || fail 'the edits were not made as issue comment edits'
@@ -107,4 +107,5 @@ tw_ratify 'Yes, REQ-001 reworded' || fail 'the reworded requirement was not rati
 tw_post reached || fail "the second ruling's ticket failed"; sec "$TW_F" 'Rows a ruling reached' > "$T/rr"
 grep -q '^- ROW-003, its requirement REQ-001 changed' "$T/rr" && grep -q 'per saved search each day' "$T/rr" || fail 'the second ruling on ROW-003 is not sent, its requirement quoted'
 due; ! grep -q 'new reached' "$T/due" || fail 'the second ruling is owed again'
+ct_posts auto   # each message left on GitHub has its form in the contract
 exit 0

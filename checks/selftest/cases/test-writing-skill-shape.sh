@@ -4,7 +4,8 @@
 # — the test argument's six parts with the parseable `cases: ROW-<id> target=<case id> control=<case id>` line, the
 # four anti-cheating rules, the techniques table of six rows as guidance (the writer picks and says why), the eight
 # mistakes of the catalogue, setup, and the carried-over boundary rule, screen instrument and journey shapes (v0.9.8.1 R18: the small test files rule, the
-# instrument a file per screen) (no
+# instrument a file per screen), and the testing strategy's three sections: every case has an end, right after the writer's heading, with
+# the forms of cases.txt and its three questions; before you hand back, seven lines; the six mistakes that fail a right product (no
 # reviewer's part: amendment 3 cut it); unless the test-author pass no longer holds the craft (no surface or journeys section,
 # no boundary rule) yet keeps what the role receives and returns and names the skill; unless the test-author agent
 # preloads it; and unless `brief.sh write --role test-author` quotes the boundary rule from the skill. Each check
@@ -24,7 +25,7 @@ shape() {
   awk 'NR == 1 && $0 == "---" { on = 1; next } on && $0 == "---" { exit } on' "$S" > "$T/fm"
   grep -qx 'name: vid-test-writing' "$T/fm" || v 'the skill does not name itself vid-test-writing'
   grep -qx 'user-invocable: false' "$T/fm" || v 'the skill is not internal (user-invocable: false)'
-  for h in '## The writer' '### The test argument' '### The anti-cheating rules' '### Techniques, as guidance' '### The mistakes catalogue' '### Setup' '### Carried over'; do
+  for h in '## The writer' '### Every case has an end' '### The test argument' '### The anti-cheating rules' '### Techniques, as guidance' '### The mistakes catalogue' '### Mistakes that fail a right product' '### Setup' '### Before you hand back' '### Carried over'; do
     grep -qxF "$h" "$S" || v "the skill lacks the heading '$h'"
   done
   for p in '- **promise:**' '- **wrong product:**' '- **given, when, then:**' '- **controls:**' '- **technique:**' '- **cases:**'; do
@@ -35,6 +36,16 @@ shape() {
   grep -qF 'You pick, and the argument says which and why.' "$S" || v 'the techniques are not guidance the writer picks and explains'
   [ "$(awk '/^### Techniques, as guidance/ { on = 1; next } on && /^### / { exit } on && /^\| [a-z]/ && !/^\| When/' "$S" | grep -c .)" -eq 6 ] || v 'the techniques table does not hold six rows'
   [ "$(awk '/^### The mistakes catalogue/ { on = 1; next } on && /^### / { exit } on && /^- /' "$S" | grep -c .)" -eq 8 ] || v 'the mistakes catalogue does not hold eight entries'
+  # the testing strategy's part A: the ends of the cases (later: an answer too, a part the owner gave up), the mistakes that fail a right product, the last look
+  sec() { awk -v h="### $1" '$0 == h { on = 1; next } on && /^##/ { exit } on' "$S"; }; all() { sec "$1" | tr '\n' ' ' | tr -s ' '; }
+  [ "$(grep -A 2 -xF '## The writer' "$S" | tail -n 1)" = '### Every case has an end' ] || v 'the ends of the cases do not stand right after the writer heading'
+  for p in '`<row> [<n>] | tried: <case id>`' '`| same: [<m>] — <why the product handles both the same way>`' '`| later: <step, row or answer>`' '`| question: <its first words>`' '`<row> (<n>) | fails: <case id>`' 'numbered `[+<n>]`' \
+    'Which other value, order or moment would the product handle by another way?' 'must I look while it runs, not only afterwards?' 'What would also make this test pass, though the rule is broken?'; do all 'Every case has an end' | grep -qF -- "$p" || v "the ends of the cases lack: $p"; done
+  [ "$(sec 'Mistakes that fail a right product' | grep -c '^- ')" -eq 6 ] || v 'the mistakes that fail a right product are not six'
+  for p in 'guessing what the spec leaves open' 'another limit or guard that ends the case before the one tested' 'a set-up the product is right to refuse' 'a wait shorter than the product is allowed' "counting the test's own traffic or files as the product's" 'expecting what a later decision changed'; do all 'Mistakes that fail a right product' | grep -qF -- "$p" || v "the mistakes that fail a right product lack: $p"; done
+  [ "$(sec 'Before you hand back' | grep -c '^- \*\*')" -eq 7 ] || v 'before you hand back does not hold seven lines'
+  for p in 'has seen the harm once:' 'has its source:' 'you have tried,' 'The set-up has been run,' 'The set-up may come from an accepted test,' '"Every" is every one:' 'Cases share one start of the product'; do all 'Before you hand back' | grep -qF -- "$p" || v "before you hand back lacks: $p"; done
+  grep -qxF '| says "every", "never", "for all" | each member or place, tried; generated inputs where the space is open, plus one named example |' "$S" || v 'the technique for "every" does not ask for each member or place'
   grep -qF '**The boundary rule (R6), verbatim:** *A promise is proved at the' "$S" || v 'the boundary rule is not carried over'
   grep -qF '#### The surface pass — one instrument, a file per screen' "$S" || v 'the screen instrument is not carried over'   # v0.9.8.1 (R18)
   grep -qxF '### Small test files (v0.9.8.1 R18)' "$S" || v 'the skill lacks the small test files rule'
@@ -59,7 +70,9 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 O=$(shape "$R") || fail "the shipped tree: $O"
 # planted faults, each convicted
 plant() { rm -rf "$T/p"; mkdir -p "$T/p/skills" "$T/p/agents"; cp -R "$R/skills/vid-test-writing" "$R/skills/vid-test-inventory" "$R/skills/vid-verify" "$T/p/skills/"; cp "$R/agents/test-author.md" "$T/p/agents/"; }
-for f in '/^why: <the wrong product it let pass>$/d' '/^### Small test files/d' 's/^#### The surface pass — one instrument, a file per screen/#### The surface pass — ONE instrument for every screen/' 's/^      cases: ROW-<id> target=<case id> control=<case id>$/      cases: ROW-<id>/' 's/^- \*\*Decoys:\*\*/- Decoys:/' '/^| protects isolation /d' '/^- the row.s own example values ignored/d' '/^#### The journeys pass/d' 's/You pick, and the argument says which and why./Use the table./'; do
+for f in '/^why: <the wrong product it let pass>$/d' '/^### Small test files/d' 's/^#### The surface pass — one instrument, a file per screen/#### The surface pass — ONE instrument for every screen/' 's/^      cases: ROW-<id> target=<case id> control=<case id>$/      cases: ROW-<id>/' 's/^- \*\*Decoys:\*\*/- Decoys:/' '/^| protects isolation /d' '/^- the row.s own example values ignored/d' '/^#### The journeys pass/d' 's/You pick, and the argument says which and why./Use the table./' \
+  '/^### Every case has an end$/d' '/^### Before you hand back$/d' '/^### Mistakes that fail a right product$/d' '/^- guessing what the spec leaves open/d' '/^- another limit or guard/d' '/^- a set-up the product is right/d' '/^- a wait shorter/d' "/^- counting the test's own/d" '/^- expecting what a later/d' \
+  '/^`| later: <step, row or answer>`/d' '/has seen the harm once/d' '/^| says "every"/d' '/^- right and wrong coincide/d' 's/though the rule is broken?//'; do
   plant; sed -i.bak "$f" "$T/p/skills/vid-test-writing/SKILL.md"
   shape "$T/p" > /dev/null && fail "a planted fault in the skill was not convicted: $f"
 done

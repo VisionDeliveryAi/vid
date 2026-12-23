@@ -330,11 +330,18 @@ Fill every template; no placeholder survives. Specifics that matter:
   The architecture step also writes `## What the tests need`, from the
   template's five openers (`Starting state:`, `Observed at:`, `Faults
   planted in:`, `Time and outside services:`, and one `Test-only door:`
-  line per door), for the modules and the external boundaries it has
+  line per door) and its three more: one `Service:` line for each outside
+  service, one `Old data:` line for each old system or file the product
+  takes over, one `Kept by:` line for each must-never-break item; for the
+  modules and the external boundaries it has
   just written, in the project's own words and by the rules of the
   template's comment above the section; a gap the design cannot yet
   close is said in words, and is read by the strength lens's design
-  question. The same step in every mode: develop and both GitHub modes
+  question. A `Service:` line's facts come from the provider's own public
+  description; no project name goes into a search; the seam row's
+  `quirks:` takes what the line found. Each line of these three kinds gets a note in NOTES.md
+  (vid-create-prd §6), so that it ends in a criterion, a case, a question
+  or a reason. The same step in every mode: develop and both GitHub modes
   run the same init.
 - **CLAUDE.md** — from `templates/CLAUDE.project.md`: 3-line project summary,
   placement prose ("new X goes in Y") plus a `vid-placement` block that
@@ -544,7 +551,7 @@ the hook's label rule sees a fully labelled file.
 **The spec commit** is the former initial commit without code: the
 technical foundation's artifacts, INVENTORY.md and GRADING-CHECKLIST.md,
 the design when there is one, PRD.md with step 6b's final review (its
-findings heading and its repair append), `checks/`, and `.gitattributes` when no
+findings heading and its repair append), NOTES.md, `checks/`, and `.gitattributes` when no
 earlier commit carries it (0.26.10.28.1, R4), under `VID_ROLE=fix` and the
 template message:
 

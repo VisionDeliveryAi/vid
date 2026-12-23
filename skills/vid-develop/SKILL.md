@@ -267,7 +267,20 @@ plain product words, the `modules:` it builds, the steps it `builds-on:`,
 its `rows:`, its `lane:` — and one `shared:` line
 naming what every step depends on (the harness, the fakes, the compose
 file, migrations). Say in the prose below it which steps run side by side
-and why they won't collide. Its `lane:` is `builder`: every step is built
+and why they won't collide.
+For each row ask where it can be shown: on the stand-ins, with a real
+account, on the test site, on another kind of computer? Its step is the
+first that can show all of it; a case only a deploy gate can show gets a
+deploy-owed row of its own, written by the `vid-criteria` skill as the
+plan is made or the question answered, which the test author's table then
+names (`later: <that row>`). An outside service whose credentials the
+developers can hold is `place: dev`, in the first step that relies on it,
+and is tried for real there; where it is not, the prose says why. Aim near
+10 rows a step, 15 at most; near 20, 30 at most, where most of them carry
+`cases:`. Once the plan is written, tell the owner what they must provide
+and when: each account, access or real data that a seam row with
+`credentials: not-yet` or a deploy-owed row needs, with the first step
+that needs it; nothing waits for the answer. Its `lane:` is `builder`: every step is built
 by a builder (v0.9.7.0.9 3.6). You build a step yourself only when no
 agent can be started, or when its whole change is smaller than its brief
 (resolving a merge, one configuration line); its lane then reads
@@ -306,7 +319,7 @@ your first act on a step you build yourself:
 - **Rule A — a ceiling on unverified work.** The rows of started steps
   that are not passing, with the new step's rows that are not, each
   counted once, stay within `.vid/budget unverified-rows` (60 per test
-  environment). A step bigger than that is split. Raising the number is a
+  environment, or 120 where most rows of the list carry `cases:`). A step bigger than that is split. Raising the number is a
   recorded `plan-change what=other` naming `unverified-rows=<n>`.
 
 A refusal names the gap — "S2 builds on S1, which is not passing: ROW-012
@@ -670,11 +683,25 @@ records `agent-returned`, the agent's `build-cost` and your own
 merge probe (clean, or the conflicting paths), the worktree's uncommitted
 files, any continuation package of the attempt, and the `law-needed:`
 lines. A refusal names the line; it does not route: what each row needs
-is yours to decide. On ok, act on any `analyst due` lines it prints
+is yours to decide. A line `law-needed: criterion — <proof>`, or the same
+from a test author, with a text quoted or a fact tried and shown, is the
+owner's, never yours and never a default: one `Q<n>` line and `question`
+event gating that row, by the two-channel rule, with the criterion's words
+now, the fewest new ones, one example and your recommendation. Loosened,
+the row takes those words and no others, on that answer, with no second
+question; it stands, the product is changed. When the proof is another
+criterion or a requirement, the answer says which gives way. With no proof
+it goes back to a builder, with why; the same line is not asked twice.
+On ok, act on any `analyst due` lines it prints
 (`vid-test-manager`). When the agent ended with requests nobody will read,
 cancel them: `sh checks/test.sh cancel --try <its try>`. A request of your
 own carries no attempt id (a full or close run): cancel it by its ticket,
 `sh checks/test.sh cancel --ticket <its ticket>` (v0.9.8.1 R28).
+
+**A test author's cases** are checked first: `CLAUDE_PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT}" sh checks/brief.sh return <its brief>`
+holds its `cases.txt`, at the path the brief names, to the brief's rows:
+each numbered failure and case has its end. Refused, the author goes back
+once with the lines it names.
 
 **A grader's, test-author's or analyst's return** has its cost recorded
 too: `sh checks/brief.sh cost <its brief> --agent <its id> --tokens <the
@@ -982,7 +1009,8 @@ accordingly.
   amended item carries `feature:`; under one headed `grammar: 0.9.5` or later every new or AMENDED demand item and invariant also carries `plain:` — one sentence of at most 30 words saying the rule in the owner's words, no ids, every number in it taken from its own statement or fail-if (v0.9.5 3.13)); spawn
   `${CLAUDE_PLUGIN_ROOT}/skills/vid-create-prd/passes/whole-set-review.md`
   in `mode: delta` on that append against the effective set (v0.9.1
-  3.2) before the append is committed, and write its record in the append
+  3.2) before the append is committed, the text of the inventory rows the
+  answer adds or rewrites drafted first and handed to it, and write its record in the append
   (0.26.10.29.3 R3: its findings, ruled, as rows of the section's own ```vid-prd-findings block (pass `review`), and the line `review: delta, round <r>, <n> findings` (`<r>` the round the review ended on, `<n>` the rows of the section's findings block, every round's; one round and no findings: `round 1, 0 findings`; vid-create-prd, "The findings record"); pre-commit refuses a new append section holding
   rows without it) — its findings are the next questions or `fix_from_record`
   amendments in the same sitting (v0.9.8.1 R29: every `needs_owner`
@@ -1013,7 +1041,10 @@ accordingly.
   held, reported "hold unreleased".
 - Hit a TECHNICAL unknown? Decide, log to DECISIONS.md with its label
   (`| applies-to: <ids and codes>`, or `| scope: project` only when it bears
-  on many areas — the hook refuses a line with neither), keep moving. A
+  on many areas — the hook refuses a line with neither), keep moving. Before
+  the answer you give a builder or a test author stands, ask: *what does this
+  leave out, and which text on the same subject says otherwise?* The answer
+  names the text it rests on, or says `new choice`. A
   decision that bears on one module, or a few, names their module ids
   beside its row, requirement or screen items, never instead of them. Never
   ask — unless the choice forces a product tradeoff, which makes it a product

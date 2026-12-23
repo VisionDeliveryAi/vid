@@ -3,10 +3,10 @@
 # pass, before any wait or hand-back; the ticket's agents and runs are stopped first, each a `stopped at acceptance` line, an ended one's
 # hand-back taken and not acted on; the accepted head is merged as it stands, main not merged in first; a new head only when GitHub refuses
 # (a conflict to one builder that builds nothing new, then the head report and the ask, a row failing there to one fixer); the `test it`
-# lines no test author took are told on the ticket, `TM: not taken at acceptance`, and in the record, never built. The old words, which
+# lines no test author took, or added no test for, are not built there: ViD makes a fix ticket of each, and no comment holds them. The old words, which
 # brought the branch up to date and sent those lines to a test author, are gone; an engineer's decision at an accepted head is still taken.
 # dm.sh's calls(), the line the loop and `next --wait` act on, takes a `merge` line before the others. The test manager's sort step sends its
-# `test it` lines to no test author at acceptance: they are told on the ticket and never built. Skips where devagent/ is absent. Env: CHECKS.
+# `test it` lines to no test author at acceptance: they come back as a fix ticket. Skips where devagent/ is absent. Env: CHECKS.
 # selftest-reads: the files devagent/agents/dev-manager.md, devagent/dev-manager/dm.sh, devagent/test-manager/SKILL.md — the script and the documents it reads by name
 set -eu
 R=$CHECKS/..; DMA=$R/devagent/agents/dev-manager.md; DM=$R/devagent/dev-manager/dm.sh
@@ -20,7 +20,7 @@ for w in '**Stop the ticket'"'"'s work, first.**' '`stopped at acceptance <id>`'
   '**Merge the accepted head now:**' 'gh pr merge <p> -R <repo> --merge --match-head-commit <the head> --body "Role: MR"' 'without merging main in first' \
   '**A new head only when GitHub refuses:**' 'the conflicting files alone: resolve them, build nothing new, ask nothing' 'the head report at the new head, and the ask' \
   "one fixer, whose job note says so, and nothing else" \
-  '**The `test it` lines no test author has taken,**' 'are not built after acceptance' '`TM: not taken at acceptance`' 'one line each, word for word' \
+  '**The `test it` lines no test author has taken,**' 'are not built after acceptance' 'nothing is said of them on the ticket' 'ViD makes a fix ticket of each' 'or took and added no test for' "ViD's first decision waited on them once" \
   'still taken and built'; do
   printf '%s' "$M" | grep -qF -- "$w" || fail "the merge lacks: $w"; done
 # the four steps in their order
@@ -36,6 +36,7 @@ x=$(sh -c "calls() { $C; }; calls \"\$1\"" sh "$(printf 'wait 1\nclaim 2\nwork 4
 TM=$R/devagent/test-manager/SKILL.md; [ -f "$TM" ] || fail 'no devagent/test-manager/SKILL.md'
 S=$(grep '^[0-9][0-9]*\. \*\*The sort,\*\*' "$TM" || true); [ -n "$S" ] || fail 'the test manager has no sort step'
 ! printf '%s' "$S" | grep -qF 'or the merge'"'"'s)' || fail "the sort step still sends its test it lines to the merge's test author"
-for w in 'At `ticket: accepted` they go to no test author' '`TM: not taken at acceptance`' 'are never built'; do
+! grep -qF 'not taken at acceptance' "$TM" "$DMA" || fail 'a confirmed problem still ends as a comment'
+for w in 'At `ticket: accepted` they go to no test author' 'come back as a fix ticket of ViD'"'"'s' 'those no test was added for'; do
   printf '%s' "$S" | grep -qF -- "$w" || fail "the sort step lacks: $w"; done
 echo 'devagent-merge-now: ok'

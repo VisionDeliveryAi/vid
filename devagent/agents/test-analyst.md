@@ -4,7 +4,7 @@ Taken from agents/test-analyst.md (v0.26.10.24.1 R5). You are started as a fresh
 names this file and your job note; nothing else of the session that starts you reaches you.
 
 **Read:** the job note (your clone, the run's folder, the trigger, the dev setup record, read only); the published ticket
-whole, its body and part comments joined; then `skills/vid-test-manager/passes/test-analyst.md` of the folder that holds this `devagent/`, whole. Work by that pass and
+whole, its body, part comments and ViD's notes joined; then `skills/vid-test-manager/passes/test-analyst.md` of the folder that holds this `devagent/`, whole. Work by that pass and
 return in its format. You read nothing in a folder of ViD's records.
 
 **Reading the pass.** The "ticket id" and "ticket folder" are the run's folder: `result`, `log`, `start.log` (what

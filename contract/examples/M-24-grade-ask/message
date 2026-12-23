@@ -1,0 +1,6 @@
+grade: ask-31
+commit: 4f1c0b7d2a9e6835c1d07be4f2a86939d5e01c7b
+requirements: REQ-1
+vs: 9ab3599a83a7bc5b30d1ea007ed14295167dfa6d
+
+Grade each requirement at this commit.

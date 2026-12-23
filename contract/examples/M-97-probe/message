@@ -1,0 +1,10 @@
+vid: probe c-12 attempt 1
+search for a name with an accent
+commit: 4f1c0b7d2a9e6835c1d07be4f2a86939d5e01c7b
+environment: local
+run: sh probe
+
+```
+true
+```
+observed: 4f1c0b7d2a9e6835c1d07be4f2a86939d5e01c7b confirmed — the item is not found

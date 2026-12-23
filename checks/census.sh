@@ -151,7 +151,7 @@ awk -F'|' -v pd="$PD" '
   /^[[:space:]]*difference[[:space:]]*\|/ { print fld(2) "\037" fld(3) "\037" fld(4) "\037" fld(5) "\037" fld(6) > (pd "/dif") }
   /^[[:space:]]*ROW-/ { f8 = (index($0, "|") ? $8 : $0); if (f8 ~ /owed/) print fld(3) > (pd "/owed")
     if ($0 ~ /\|[[:space:]]*owed: paid by \/vid deploy/) print fld(1) "\037" fld(3) > (pd "/deploy") }
-  /^[[:space:]]*rule[[:space:]]*\|/ { n = NF; while (n > 4 && $n ~ /^[[:space:]]*(origin|proved-red):/) n--
+  /^[[:space:]]*rule[[:space:]]*\|/ { n = NF; while (n > 4 && $n ~ /^[[:space:]]*(origin|proved-red|cases|added):/) n--
     c = ""; for (i = 4; i <= n - 2; i++) c = c (i > 4 ? "|" : "") $i
     print fld(2) "\037" tr(c) "\037" tr($n) "\037" fld(3) > (pd "/rules") }' "$PD/block"
 for _f in exc sup dif owed deploy rules; do [ -f "$PD/$_f" ] || : > "$PD/$_f"; done

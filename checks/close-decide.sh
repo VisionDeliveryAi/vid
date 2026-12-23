@@ -175,3 +175,14 @@ toolnew() { tooltasks "$1" | sed -n 's/^merged [0-9]* \([0-9a-f][0-9a-f]*\)$/\1/
 toolheld() { tooltasks "$1" | grep -q '^open ' || toolnew "$1" "$2"; }
 twd() { grep -q '^tooling ' "$1/withdrawn" 2>/dev/null; }
 wdby() { if twd "$1"; then echo 'for a tooling fix'; else echo 'by a re-cut'; fi; }
+# waitrows <N>: each row of stage N's steps that waits for the owner's answer and that no ticket ever held (writer.sh, $T/wait): it is in no ticket yet, and the stage waits for it, its question named.
+# In GitHub manual too each row of a step that had a ticket which no ticket ever held, waiting for nobody (one answered since, one a plan change added): the step's next writing owes it (writer.sh, mnew), and until it is in the stage waits; a deploy-owed one too, whose gate asks it by its ticket alone
+waitrows() { [ -s "$SX/plw" ] || manual || return 0; _wr=/dev/null; ! manual || _wr=$SX/plr; { stp "$1"; echo; cat "$SX/ps"; } | awk -F'\t' -v HD="$HAND" -v PW="$SX/plw" -v PR="$_wr" -v LG="$LOG" 'BEGIN { '"$HLOAD"'; while ((getline l < PW) > 0) { split(l, a, "\t"); W[a[1]] = a[2] }
+      while ((getline l < PR) > 0) { split(l, a, "\t"); if (a[2] == "row" && a[6] !~ /^(limit|later|record)$/ && !(a[1] in W)) N[a[1]] = 1 }
+      while ((getline l < LG) > 0) { n = split(l, w, " "); if (w[1] == "published" || w[1] == "amended") for (i = 3; i <= n; i++) { if (w[i] ~ /^step=/) T[substr(w[i], 6)] = 1; if (w[i] ~ /^rows=/) { m = split(substr(w[i], 6), a, ","); for (j = 1; j <= m; j++) { delete W[a[j]]; delete N[a[j]] } } } } }
+    !p && $0 == "" { p = 1; next } !p { S[$1] = 1; next } !($1 in S) || H[$2] ~ /^(accepted|accepted-by-ruling|known-limit|owed|paid)$/ { next }
+    ($2 in W) { print "row " $2 " waits for the owner'"'"'s answer, not decided" (W[$2] == "" ? "" : " (" W[$2] ")") } ($2 in N) && ($1 in T) { print "row " $2 " is in no ticket yet, not decided" }'; }
+# The testing strategy, part O: ufix <N>, `<row>, no test shows <words>` for each fix line of a request no test met (.vid/decide/unmet) whose
+# ticket the writer still owes, of a step of stage N: the stage's close waits for it from the start, the step's once its ticket is out
+ufix() { [ -s "$D/unmet" ] || return 0; [ -n "${WDUE+x}" ] || { wread due; WDUE=$WR; }; printf '%s\n' "${WDUE:-}" | sed -n 's/^new fix //p' > "$SX/uf"; stp "$1" > "$SX/us"
+  awk -F'\t' -v UF="$SX/uf" -v US="$SX/us" -v LG=.vid/tw/log 'BEGIN { while ((getline l < UF) > 0) K[l] = 1; while ((getline l < US) > 0) S[l] = 1; while ((getline l < LG) > 0) { n = split(l, x, " "); if (x[1] == "published") for (i = 3; i <= n; i++) if (x[i] ~ /^step=/) P[x[2]] = substr(x[i], 6) } } $6 == "fix" && ($1 in K) && (P[$5] in S) { print $2 ", no test shows " $8 }' "$D/unmet"; }

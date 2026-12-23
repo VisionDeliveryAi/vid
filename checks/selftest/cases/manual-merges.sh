@@ -51,7 +51,7 @@ printf 'engines alpha | stand-in: owner at 2026-11-19T09:00:00Z, words "alpha"\n
 sh "$CHECKS/close.sh" owed > "$T/out" 2>&1; grep -q '^close S02' "$T/out" || fail 'the accepted ticket made no close owed'
 sh "$CHECKS/decisions.sh" record > "$T/out" 2>&1 || fail 'decisions.sh record failed'; ! grep -q 'step-' "$T/out" && ! grep -q 'decisions-recorded pr=step-' .vid/metrics-events || fail "the acceptance's step- line was read as a pull request"
 # the accepted ticket, its issue still open until the step's close, reads as closed to the writer: out of the sync's open list, and a
-# change to one of its rows applied owes it no amendment, the follow-up instead
+# change to one of its rows applied owes it no amendment, the follow-up instead, beside the step's rows no ticket held, never its unchanged row
 [ "$(cat "$FAKEGH/issues/$AC_N/state")" = OPEN ] || fail "the accepted ticket's issue is not open"
 sh "$CHECKS/github.sh" tw-sync > "$T/out" 2>&1 || fail 'tw-sync failed'
 OL=$(awk '$1 == "sync" { for (i = 2; i <= NF; i++) if ($i ~ /^open=/) o = substr($i, 6) } END { print o }' .vid/tw/log)
@@ -62,5 +62,5 @@ git add INVENTORY.md; git commit -qm "ROW-012's promise reworded"; A1=$(git rev-
 printf '%s\t2026-11-17T09:00:00Z\tseed\n%s\t2026-11-20T09:00:00Z\tapply\n' "$A0" "$A1" >> .vid/tw/applied.log; echo "$A1" > .vid/tw/applied   # as an apply leaves them
 sh "$CHECKS/writer.sh" due --why > "$T/out" 2>&1 || fail 'writer.sh due failed'
 ! grep -qx "amend $AC_N" "$T/out" || fail "the accepted ticket #$AC_N is owed an amendment"
-grep -qx 'new step S02' "$T/out" && grep -q '^followup S02 ROW-012' "$T/out" || fail "the changed row of the accepted ticket is owed no follow-up"
+grep -qx 'new step S02' "$T/out" && grep -q '^followup S02 .*ROW-012' "$T/out" && ! grep -q '^followup .*ROW-001' "$T/out" || fail "the changed row of the accepted ticket is owed no follow-up"
 exit 0

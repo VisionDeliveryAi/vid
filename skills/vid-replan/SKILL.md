@@ -21,6 +21,10 @@ direct call has read nothing, so it would judge on the read of the call before; 
 
 **The rules every change is made by** (0.26.10.29.2, R5), for every change after the first plan as for the first, read where they stand and never copied: develop's planning paragraph, skills/vid-develop/SKILL.md § "Plan, decompose, and sequence the PRD", as skills/vid-plan/SKILL.md adapts it (the cost lines of `queue.sh cost` in place of `build-cost`); the side-by-side sentence of skills/vid-develop/SKILL.md § "The plan is a record", whenever a change admits steps to run at once; and the pull-forward rule, skills/vid-develop/SKILL.md § "The pull-forward rule", recorded with `--trigger discovered-dependency` and `sh checks/event.sh 'pull-forward step=<id> decision=<D-id>'`. Where that rule asks the owner, ask while the run goes on, as a draft through the door: an addition to the stage is a draft you make through the vid-fix skill's ticket-mode branch; a re-cut is the owner's own `/vid stage`, which you ask them for in one plain line. Never wait on the owner for a pull-forward while other work is admissible.
 
+**A row ViD adds in a re-plan** (a protection, pin, provider or standing row, in skills/vid-plan/SKILL.md § "The rows"'s forms) is written by the `vid-criteria` skill: invoke it (the Skill tool) before the first.
+
+**A part shown by a later step** (`.vid/plan/later`) is followed by the plan change, which says what it did in lines `ViD plan: shown later — …`: tell each to the owner with the change. Refused, it names the item: give the part another place (`sh checks/plan.sh later <row>:<parts> <step or deploy-owed row> "<why>"`), then change the plan again.
+
 ## GitHub auto
 
 The run manager re-plans itself, in /vid run (GM M10 holds for GitHub manual alone; here every change is a recorded plan change).

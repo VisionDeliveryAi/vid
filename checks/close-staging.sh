@@ -15,11 +15,12 @@ sfree() { SWHY=''; i0=$(dnin staging) && { SWHY="its take-down, #$i0, is not rep
 # okdue <N>: the newest candidate's C3 passed, it has no okay yet, no sign-off of the staging deploy is unsigned (P8-4), and staging is free
 okdue() { sed -n 's/^candidate \([0-9][0-9]*\) .*/\1/p' "$HAND" 2>/dev/null | awk -v n="$1" '$1 > n { f = 1 } END { exit f }' || return 1; c=$(snc "$1"); F=$SD/$1/$c; [ -n "$c" ] && [ -f "$F/named" ] && [ ! -f "$F/withdrawn" ] && [ -f "$F/passed" ] && [ ! -f "$F/d1/ask" ] && ! bheld "$1" "$F" > /dev/null && ! toolheld "$1" "$F" && ! unsigned 'gate 2' > /dev/null && afirst "$1" && sfree; }   # 0.26.10.29.2 (R2): none at a withdrawn candidate; toolheld: nor at one a tooling fix must replace
 # afirst <N> (v0.26.10.26.4 R4): once rows of stage N itself landed through the door since the previous candidate, or before the
-# first, the okay waits for this candidate's S1 report read, when one was asked, and each of its S1 findings ruled
+# first, the okay waits for this candidate's S1 report read, when one was asked, and each of its S1 findings ruled, but
+# a low one, which waits for the one review after the walk
 afirst() { [ -s "$D/landed" ] || return 0; upto "$1"; [ "$1" -lt 1 ] && : > "$SX/upa" || { upto "$(($1 - 1))"; cp "$SX/up$(($1 - 1))" "$SX/upa"; }; grep -vxF -f "$SX/upa" "$SX/up$1" > "$SX/own$1" || true; pa=''; [ "$c" -le 1 ] || pa=$(sed -n "s/^asked$TAB//p" "$SD/$1/$((c - 1))/ask" 2>/dev/null); b=$(sed -n "s/^asked$TAB//p" "$F/ask")
   awk -v a="$pa" -v b="$b" -v U="$SX/own$1" 'BEGIN { while ((getline l < U) > 0) W[l] = 1 } { id = $1; sub(/-T[0-9]+$/, "", id) } (id in W) && $3 >= a && $3 <= b { f = 1 } END { exit !f }' "$D/landed" || return 0
   [ -f "$F/s1ask" ] || return 0; [ -f "$F/s1done" ] || return 1; [ -f "$F/findings" ] || return 0; k=0
-  while IFS= read -r l; do k=$((k + 1)); case $l in 'grade '*|'finding: '*) awk -F'\t' -v q="stage:$1:$c:$k" '$2 == q { f = 1 } END { exit !f }' "$D/queue/answers" 2>/dev/null || return 1 ;; esac; done < "$F/findings"; return 0; }
+  while IFS= read -r l; do k=$((k + 1)); case $l in 'finding: bug low — '*|'finding: rule low — '*) ;; 'grade '*|'finding: '*) awk -F'\t' -v q="stage:$1:$c:$k" '$2 == q { f = 1 } END { exit !f }' "$D/queue/answers" 2>/dev/null || return 1 ;; esac; done < "$F/findings"; return 0; }
 # 0.26.11.1.1 (R3): the hosting, quoted as the skeleton ticket quotes it (ARCHITECTURE.md's vid-hosting block, a `> ` line each), and
 # the duties an okay names, `- <duty>: <what is asked>`, in plain words for an outside team; R6: the owner's newest seed word
 hostq() { printf 'The hosting:\n'; { if manual; then cat "$(sf ARCHITECTURE.md)" 2>/dev/null; else git show HEAD:ARCHITECTURE.md 2>/dev/null || cat ARCHITECTURE.md 2>/dev/null; fi || true; } | sed -n '/^```vid-hosting[[:space:]]*$/,/^```[[:space:]]*$/p' | grep -v '^```' | grep '[^[:space:]]' | sed 's/^/> /' > "$SX/hq" || true

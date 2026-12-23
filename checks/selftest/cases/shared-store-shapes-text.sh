@@ -6,7 +6,7 @@
 # before the genus lenses start and gates the shapes; the pass table's genus-lens row and genus-lens.md's `receives:` line name
 # the seam rows carrying `shared:` and the shapes; genus-lens.md holds the section after the floor's shape 28, S1 to S8 each
 # with its mark (S2, S3, S6 (P); S7 (E); S1, S4, S5, S8 none), S8 routed to a deploy-owed row, the gate on `shared:`, the
-# promises crossing a shared seam alone, and the two-run drop rule; seed/README.md names the shapes as its one exception.
+# promises crossing a shared seam alone, and the two-run drop rule; seed/README.md names the shapes as its exception outside the folder (mistakes.md, part J, the one inside).
 # Env: CHECKS.
 # selftest-reads: the files templates/INVENTORY.md, skills/vid-test-inventory/SKILL.md, skills/vid-test-inventory/passes/genus-lens.md, seed/README.md — the texts it reads by name
 set -eu
@@ -84,7 +84,7 @@ D=$(flat < "$R/seed/README.md")
 has "$D" 'shared-store shapes' 'seed/README.md does not name the shared-store shapes'
 has "$D" 'genus-lens.md' 'seed/README.md does not name where the shapes live'
 has "$D" 'offered only for a seam marked `shared:`' 'seed/README.md does not say the exception is offered only for a seam marked shared:'
-has "$D" 'The one exception' 'seed/README.md does not call the shapes its one exception'
+has "$D" 'One more exception ships outside this folder: the shared-store shapes' 'seed/README.md does not call the shapes its exception outside the folder'
 has "$D" 'two-run rule' 'seed/README.md does not put the shapes under the two-run drop rule'
 [ -z "$BAD" ] || { printf '%s\n' "$BAD" >&2; exit 1; }
 echo 'shared-store-shapes-text: ok'

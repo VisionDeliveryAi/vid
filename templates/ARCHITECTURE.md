@@ -67,7 +67,10 @@ Laws:
 <!-- What the tests need: written at init's architecture step, in the
      project's own words, for the modules and the external boundaries
      above. Each line opens with its fixed words: one line each for the
-     first four, one "Test-only door:" line per door. A test-only door is
+     first four, one "Test-only door:" line per door, one "Service:" line for
+     each outside service (a seam row's id), one "Old data:" line for each
+     old system or file the product takes over (none, no line), one "Kept
+     by:" line for each must-never-break item. A test-only door is
      a setting or an entry of the running product that tests use to
      control it and that production must not offer; a test's own code (a
      helper, a fixture builder, a fake, a measuring tool) is no door.
@@ -77,14 +80,17 @@ Laws:
      skeleton builds every door listed when it is built; a door added
      later is built by the step that holds its control row. Starting
      state is never a design door: it is made through the paths
-     production uses (the fixture law), the test clock and the fakes; a
-     state none of them reaches is said in words, as a gap. The time and
+     production uses (the fixture law), the test clock and the fakes; the
+     line also says how a test lets something happen in between and
+     brings a lasting state about; a state none of them reaches is said in words, as a gap. The time and
      outside services line says the product reads the time only through
      the one test clock and reaches each outside service only through its
      module, the one its provider seam row names; in tests the clock is
      set and moved, and a fake or a member system's stand-in takes each
      service's place and can answer as the service can fail, each through
-     a door listed below. No `|` line
+     a door listed below: the fake can give every answer its "Service:"
+     line names, and one it cannot give is said as a gap. What a "Service:"
+     line says comes from the provider's own public description. No `|` line
      in this section: the module table's readers (checks/imports.sh,
      checks/decisions.sh, checks/brief.sh) read `|` lines as module rows.
      NEVER a credential. A change is made in the same commit as the
@@ -97,6 +103,9 @@ Laws:
 - Faults planted in: {{THE_MODULES_ABOVE_THAT_CARRY_EVERY_PROMISE_AND_RULE_AND_WHAT_LIES_BEYOND_THEM_PROVED_WHERE_IT_RUNS}}
 - Time and outside services: {{THE_ONE_TEST_CLOCK_AND_EACH_OUTSIDE_SERVICES_MODULE_AND_ITS_FAKE_OR_STAND_IN_AND_HOW_IT_CAN_FAIL}}
 - Test-only door: {{ONE_LINE_PER_DOOR_ITS_NAME_WHAT_IT_CONTROLS_AND_HOW_THE_DEPLOYED_PRODUCT_IS_KEPT_FROM_OFFERING_IT}}
+- Service: <its seam row's id> — asked, or reports by itself: … ; answers: yes, no, late, odd, none: … ; may be missing in an answer: … ; who else can write it: … ; waits on: … ; from: <the provider's page>
+- Old data: <the file or system> — missing: … ; damaged: … ; doubled or numbered differently: … ; from: <what was looked at>
+- Kept by: <T0 id> — <what in the design keeps it> ; in between: <what if something else happens between two of its steps>
 
 ## Where it runs
 

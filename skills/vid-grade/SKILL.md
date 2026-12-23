@@ -11,7 +11,7 @@ review — stochastic, probe-based, hunting what the ledger's authors could not
 see. Keep the two words strictly distinct.
 
 Usage: `/vid grade [focus areas] [--vs <path-to-second-build>] [--visual]
-[--robustify <area>[, <area>…]]`
+[--robustify <area>[, <area>…]] [--mistakes]`
 e.g. `/vid grade alerts, ingestion lifecycle` · `/vid grade --vs ../build-b`
 · `/vid grade --robustify notifications` — in ticket mode (`.vid/RUN-STATE.md` says `mode: tickets`), read **In ticket mode**, the last section, first: it replaces the rest of this file.
 
@@ -156,6 +156,12 @@ Run the grading engine per `GRADING.md` in this skill's directory
   fresh context "where would you implement <small plausible feature>, and
   which constraints apply?" A wrong answer is a hole in
   CLAUDE.md/ARCHITECTURE.md; the finding is the doc gap, not the feature.
+- **`--mistakes`**: every grader's brief also carries
+  `${CLAUDE_PLUGIN_ROOT}/seed/mistakes.md` and the project's own lessons,
+  `.vid/test-lessons.md`, whole, read last, with: "could the same kind of
+  mistake be here, finished tests included, and does a test catch it?"
+  Without the option neither is given. Its findings are ruled like any
+  other, and only what is confirmed is repaired.
 
 ## --robustify — gray-box hardening (§7)
 
@@ -255,6 +261,8 @@ and nothing is asked.
    - `--robustify "<area>; <area>; <area>"`: 3 to 5 areas, each as the owner named it. When the owner asks for robustify without naming
      areas, suggest the Tier-0 requirements' areas and the rule rows' areas, saying for each why you suggest it, and post the ask only
      with the areas the owner then names;
+   - `--mistakes` when the owner asks it: the ask then carries the known mistakes and the project's own lessons, finished tests included,
+     and only what is confirmed is repaired (`CLAUDE_PLUGIN_ROOT` set, as in "In GitHub manual");
    - `--visual` has no ticket-mode ask: the screens are the walk's, W1 (v0.26.10.26.4).
 
    It prints `asked <n> grade ask-<n>`. Tell the owner in one line: the ask's issue, the commit it grades and what it asks. In GitHub

@@ -245,7 +245,7 @@ PS='/^## The plan/ { s = 1; next } s && /^## / { exit } s && /^```vid-plan[ \t]*
 prose() { [ -f .vid/RUN-STATE.md ] && awk "$PS"' { b = 0; a = 1; next } a' .vid/RUN-STATE.md; }
 phash() { plan_block | { if command -v shasum > /dev/null 2>&1; then shasum -a 256; else sha256sum; fi; } | cut -c1-12; }
 recorded() { grep '^plan-change ' .vid/metrics-events 2>/dev/null | tail -n 1 | sed -n 's/^plan-change what=[^ ]* hash=\([0-9a-f]*\) .*/\1/p'; }
-ceil() { [ -z "${CEILOV:-}" ] || { echo "$CEILOV"; return 0; }; b=''; s=''; if [ -f .vid/budget ]; then b=$(sed -n 's/^unverified-rows=\([0-9][0-9]*\).*/\1/p' .vid/budget | tail -n 1); s=$(sed -n 's/^stacks=\([0-9][0-9]*\).*/\1/p' .vid/budget | head -n 1); fi; c=$((60 * ${s:-1})); [ -n "$b" ] || b=60
+ceil() { [ -z "${CEILOV:-}" ] || { echo "$CEILOV"; return 0; }; b=''; s=''; if [ -f .vid/budget ]; then b=$(sed -n 's/^unverified-rows=\([0-9][0-9]*\).*/\1/p' .vid/budget | tail -n 1); s=$(sed -n 's/^stacks=\([0-9][0-9]*\).*/\1/p' .vid/budget | head -n 1); fi; d=$(cat INVENTORY.md 2>/dev/null | radef); c=$((d * ${s:-1})); [ -n "$b" ] || b=$d
   if [ "$b" -gt "$c" ] && ! grep '^plan-change ' .vid/metrics-events 2>/dev/null | grep ' what=other ' | grep -q "unverified-rows=$b\([^0-9]\|$\)"; then b=$c; fi; echo "$b"; }
 mods() { [ -f ARCHITECTURE.md ] && awk -F'|' 'function tr(x) { gsub(/^[ \t`]+|[ \t`]+$/, "", x); return x }
   /^[ \t]*\|/ { if (done) next; if (!col) { for (k = 2; k < NF; k++) if (tr($k) == "Module") col = k; next } if ($0 ~ /^[ \t|:-]+$/) next; v = tr($col); if (v != "") print v; next } col { done = 1 }' ARCHITECTURE.md; }
@@ -264,6 +264,17 @@ setsup() { [ -f ARCHITECTURE.md ] || return 0; if [ -n "${BLK:-}" ]; then cat "$
 # setsuppage (FB-4 A5): the same on the plan page
 setsuppage() { setsup > "$T/su"; [ -s "$T/su" ] || return 0; printf '\n### What each step is the first to set up\n\nFrom the owned data of ARCHITECTURE.md'"'"'s seam table and the steps'"'"' modules: the first step, in the block'"'"'s order, of\neach module that owns data. A module in shared: alone is the skeleton'"'"'s.\n\n'
   awk -F'\t' '{ printf "- %s: %s (%s)\n", ($1 == "-" ? "in no step" : "**" $1 "**"), $3, $2 }' "$T/su"; }
+# ownspage (the testing strategy, part L): what the owner must provide: an account, access or real data nobody holds yet, with the first step whose
+# rows need it. A seam row with `credentials: not-yet`, a `place: dev` one too, and a deploy-owed row (its gate), by its step in the block's order,
+# its stage when no step holds it. None, no section
+ownspage() { awk -F'\t' -v OFS='\t' 'function fv(c, k,   p, x) { c = " · " c; p = index(c, " · " k ": "); if (!p) return ""; x = substr(c, p + length(" · " k ": ")); p = index(x, " · "); return p ? substr(x, 1, p - 1) : x }
+      FILENAME == ARGV[1] { n = split($4, a, " "); for (i = 1; i <= n; i++) if (!(a[i] in F)) { F[a[i]] = $1; O[a[i]] = NR } next }
+      /^#/ || $2 != "row" || $6 ~ /^(limit|later|record)$/ { next }
+      { w = ""; c = fv($11, "credentials"); o = fv($11, "test"); if (c ~ /^not-yet/) w = "an account with, or access to, " fv($11, "service"); else if (o ~ /^owed: paid by \/vid deploy gate [123]/) { match(o, /gate [123]/); w = "what deploy " substr(o, RSTART, RLENGTH) " needs to show it" } if (w == "") next
+        print (($1 in F) ? O[$1] : 9999), $1, (($1 in F) ? F[$1] : "no step, stage " $5), w, $8 }' "$T/steps" "$T/rows" | sort -n > "$T/own"
+  [ -s "$T/own" ] || return 0
+  printf '\n### What the owner must provide\n\nEach account, access or real data a planned test needs and nobody holds yet, with the first step that needs it. A step waits\nfor none of it: what only a test site or the live product shows is shown at its deploy.\n\n| What | First step | For |\n|---|---|---|\n'
+  awk -F'\t' '{ print "| " $4 " | " $3 " | " $2 ": " $5 " |" }' "$T/own"; }
 # gaps (R10): what the skeleton ticket quotes and does not find, read as writer.sh's stack() reads it, one line each
 gaps() { awk '/^## Stack[ \t]*$/ { on = 1; next } on && /^## / { exit } on' BASELINE.md > "$T/sk" 2>/dev/null || :; sed -n '/^```vid-hosting[[:space:]]*$/,/^```[[:space:]]*$/p' ARCHITECTURE.md 2>/dev/null | grep -v '^```' > "$T/ho" || :
   grep -q '[^[:space:]]' "$T/sk" || echo "the stack: BASELINE.md's \`## Stack\` section is missing or empty; the skeleton ticket quotes it"
@@ -350,7 +361,8 @@ inventory() {
       if (c1 ~ /^(exception|suppression)$/ && $0 ~ /\|[ \t]*origin: plan/) flag("form", A[2], "an origin: plan row of no kind ViD adds (hostility, a deploy-paid ROW, rule)")
       if ((c1 ~ /^ROW-[0-9]+$/ && (c1 in K)) || (c1 ~ /^(hostility|rule|difference|seam)$/ && (A[2] in K)) || (c1 == "exception" && (A[2] in EXS))) { flag("form", (c1 ~ /^ROW-/ ? c1 : A[2]), "the id is used twice"); next }
       if (c1 == "exception") EXS[A[2]] = 1
-      if ($0 ~ /\|[ \t]*origin: plan/ && ((c1 ~ /^ROW-[0-9]+$/ && n != 9) || (c1 ~ /^(hostility|rule)$/ && n != 7))) flag("form", (c1 ~ /^ROW-/ ? c1 : A[2]), "an origin: plan row with " n " fields, not its form'"'"'s " (c1 ~ /^ROW-/ ? 9 : 7)) }
+      m = n; for (i = 4; i <= n; i++) if (A[i] ~ /^(together|cases|added):/) m--   # a field any such row may add is no part of its form
+      if ($0 ~ /\|[ \t]*origin: plan/ && ((c1 ~ /^ROW-[0-9]+$/ && m != 9) || (c1 ~ /^(hostility|rule)$/ && m != 7))) flag("form", (c1 ~ /^ROW-/ ? c1 : A[2]), "an origin: plan row with " m " fields, not its form'"'"'s " (c1 ~ /^ROW-/ ? 9 : 7)) }
     c1 ~ /^ROW-[0-9]+$/ {
       if (n < 8) { flag("unread", c1, "a ROW line with fewer than its eight fields"); next }
       kd = A[2]; if (kd !~ /^(surface|journey|shell|behavior|reachability)$/) { flag("unread", c1, "the kind \"" kd "\" is no kind of the schema"); next }
@@ -424,6 +436,9 @@ plcore() {
       if (w != "") { flag("setup", "\"team: " substr(l, 1, 40) "\"", w); next }
       tmk[nm] = 1; nt++; print nm "\t" a[2] "\t" a[3] "\t" a[4] > TM; for (k = 1; k <= a[4]; k++) { x = (a[4] == 1 ? nm : nm "-" k); lane[x] = nm; LO[++nl] = x }; next }
     function flag(k, id, why) { print k " " id " — " why > FL }
+    # part: has the row the failure (n) of its fail-if, or the case [n] of its cases:
+    function part(id, y,   x, n, q) { n = substr(y, 2) + 0; if (y ~ /^[(]/) { x = rf[id]; if (!match(tolower(x), /fails if[ \t]+[(]1[)] /)) return 0; x = substr(x, RSTART + RLENGTH); for (q = 2; q <= n; q++) { p0 = index(x, "; (" q ") "); if (!p0) return 0; x = substr(x, p0 + 5) } return 1 }
+      x = " · " rc[id]; q = index(x, " · cases: "); if (!q) return 0; x = substr(x, q + length(" · cases: ")); if (q = index(x, " · ")) x = substr(x, 1, q - 1); gsub(/;[ \t]*/, ";", x); return index(";" x, ";[" n "]") > 0 }
     function fields(line, from,   n, i, k) { split("", K); n = split(line, A, /\|/)
       for (i = 1; i <= n; i++) A[i] = trim(A[i])
       for (i = from; i <= n; i++) {
@@ -496,11 +511,16 @@ plcore() {
       for (it in kind) if (tier[it] == "T0" && phase[it] != "later" && !(it in prot)) flag("protection", it, "a must-never-happen item with no protection row")
       for (i = 1; i <= nr; i++) { id = order[i]; if (!(id in ad) || !M[id, "protection"] || !(ad[id] in prot)) continue; n = split(prot[ad[id]], a, " ")
         for (j = 1; j <= n; j++) if (a[j] != id) { flag("protection", id, ad[id] " already has a protection row, " a[j]); break } }
-      for (i = 1; i <= nr; i++) { id = order[i]; if (rkind[id] != "row" || rstage[id] == "later") continue; mv = rmoved[id]; lm = rlimit[id]
-        if (lm != "" && mv != "") flag("class", id, "both moved: and limit:; a row has one class")
+      for (i = 1; i <= nr; i++) { id = order[i]; if (rkind[id] != "row" || rstage[id] == "later") continue; mv = rmoved[id]; lm = rlimit[id]; lp = ""
+        # part K of the testing strategy: limit: A-NNN (2), or [3]: that failure or case alone is a known limit; the row keeps its class
+        if (match(lm, /^A-[0-9]+[ \t]*[[(]/)) { lp = substr(lm, RSTART + RLENGTH - 1); lm = substr(lm, 1, RLENGTH - 1); sub(/[ \t]+$/, "", lm); gsub(/[ \t]/, "", lp)
+          if (lp !~ /^([(][1-9][0-9]*[)]|\[[1-9][0-9]*\])+$/) { flag("form", id, "limit: names no failure as (2) or case as [3] after " lm); lp = "-" }
+          else { x = lp; while (match(x, /^[[(][0-9]+[])]/)) { y = substr(x, 1, RLENGTH); x = substr(x, RLENGTH + 1); if (!part(id, y)) flag("form", id, "limit: the row has no " y) } } }
+        if (lm != "" && lp == "" && mv != "") flag("class", id, "both moved: and limit:; a row has one class")
         if (rlimset[id] && lm == "") flag("form", id, "limit: names no answer")
         if (rmovset[id] && mv == "") flag("form", id, "moved: names no stage and answer")
         if (lm != "") { if (lm !~ /^A-[0-9]+$/) flag("form", id, "limit: is not one A-NNN"); else if (!(lm in answer)) flag("answer", id, lm " is no answer of PRD.md") }
+        if (lp != "") { lpt = lp " a known limit (" lm ")"; rc[id] = rc[id] (rc[id] == "" ? "" : " · ") "waived: " lp " " lm; lm = "" } else lpt = ""
         if (mv != "") { n = split(mv, a, " "); k = a[1]; sub(/^STAGE-/, "", k)
           if (n != 2 || a[1] !~ /^STAGE-[0-9]+$/ || a[2] !~ /^A-[0-9]+$/) { flag("form", id, "moved: is not STAGE-<n> A-NNN"); mv = "" }
           else { if (!(a[2] in answer)) flag("answer", id, a[2] " is no answer of PRD.md")
@@ -511,7 +531,8 @@ plcore() {
         if (lm != "") { cls[id] = "limit"; ctext[id] = "known limit (" lm ")" }
         else if (mv != "") { cls[id] = "moved"; ctext[id] = "moved to stage " rstage[id] " by the owner (" a[2] ")" }
         else if (o != "") { cls[id] = "owed"; ctext[id] = "deploy-owed: " o ", in stage " rstage[id] }
-        else { cls[id] = "planned"; ctext[id] = "planned to stage " rstage[id] } }
+        else { cls[id] = "planned"; ctext[id] = "planned to stage " rstage[id] }
+        if (lpt != "") ctext[id] = ctext[id] ", " lpt }
       # FB-4 A2: a seam is of the own stage of its step, worked out without the seams: the stage the header of its published ticket names, else the
       # one most of the other planned rows of the step are in, the earliest on a tie; in no step, or in a step of seams alone, 1; a moved: line stands
       for (i = 1; i <= ns; i++) { s = sorder[i]; n = split(srows[s], a, " "); split("", pn); bst = ""
@@ -625,13 +646,14 @@ plcore() {
         for (j = 1; j <= nh; j++) o = o (j > 1 ? "; " : "") HL[j] " (" HO[HL[j]] (on(sfk[s], HL[j]) ? "; only a dashed link" : "") ")"
         if (nh) print r " in " s " does not build on " o > NO }
       # v0.26.10.12.3.2: per step, needs lines that only repeat its builds-on (R7); rows held 10 or more places late (R8); FP-P3 R8: a
-      # step not started and not the skeleton over 15 rows, or of 1 to 4 (one of none is flagged already), a journey counted once
-      for (i = 1; i <= ns; i++) { s = sorder[i]; n = split(srows[s], a, " "); c = 0; cp = 0; h = 0; o = ""
-        for (j = 1; j <= n; j++) { r = a[j]; if (!(r in nd)) continue; c++; if (same(nd[r], sb[s])) cp++; w = 1; m = split(nd[r], mb, /[ ,]+/)
+      # step not started and not the skeleton over 15 rows, or of 1 to 4 (one of none is flagged already), a journey counted once; part L of the
+      # testing strategy: over 30 where more than half of its rows carry cases:
+      for (i = 1; i <= ns; i++) { s = sorder[i]; n = split(srows[s], a, " "); c = 0; cp = 0; h = 0; o = ""; wc = 0
+        for (j = 1; j <= n; j++) { r = a[j]; if (index(" · " rc[r], " · cases: ")) wc++; if (!(r in nd)) continue; c++; if (same(nd[r], sb[s])) cp++; w = 1; m = split(nd[r], mb, /[ ,]+/)
           for (p = 1; p <= m; p++) if ((mb[p] in sidx) && sidx[mb[p]] > w) w = sidx[mb[p]]; if (i - w >= 10) o = o (h++ ? ", " : "") r }
         x = sb[s]; gsub(/[ ,]+/, ", ", x); if (x != "" && c && cp == c) print s ": every needs line repeats its builds-on (" x "); read its rows one by one" > NO
         if (h) print s ": " h " rows sit 10 or more steps after the last step they need: " o > NO
-        if (!ssk[s] && !(s in STD) && cnt[s] > 15) print s ": " cnt[s] " rows, over 15; the aim is near 10" > NO
+        if (!ssk[s] && !(s in STD) && cnt[s] > (2 * wc > cnt[s] ? 30 : 15)) print s ": " cnt[s] " rows, over " (2 * wc > cnt[s] ? "30; the aim, with cases, is near 20" : "15; the aim is near 10") > NO
         if (!ssk[s] && !(s in STD) && cnt[s] && cnt[s] < 5) print s ": " cnt[s] " rows, under 5; fold it into a neighbour unless its needs forbid" > NO }
       # FB-4 A2: the seams that are staging only because no credentials were held, one note for all
       o = ""; for (i = 1; i <= nr; i++) { id = order[i]; if (M[id, "seam"] && cls[id] ~ /^(moved|owed)$/ && index(" · " rc[id] " · ", " · probe: unreachable-risk(credentials not-yet) · ")) o = o (o == "" ? "" : ", ") id }
@@ -1169,7 +1191,7 @@ case "$CMD" in
           $1 == "dropped-step" && !s["step " $2]++ { printf "- step %s, taken out of the plan: every row it held was taken out\n", $2 }' .vid/tw/dropped; fi
       printf '\n## Notes\n\nComputed beside the flags; a note never refuses the check or the ratification. For each, the plan is changed or\nthe prose says why it stands.\n\n'
       if [ -s "$T/notes" ]; then sed 's/^/- /' "$T/notes"; else echo '- none'; fi; setuppage
-      planpage; setsuppage
+      planpage; setsuppage; ownspage
       printf '\n## Where the tests go: what two readers found\n\n'; planned; placeshow .vid/plan/placement   # FB-4 A1
       printf '\n## The rows ViD added\n\nAppended to INVENTORY.md with `origin: plan`, each in the schema'"'"'s form for its kind; every other row\nis the ratified inventory'"'"'s, word for word.\n'
       table "$(ids '$11 ~ /(^| · )origin: plan( |$)/')"

@@ -59,8 +59,13 @@ P=$K/vid-plan/SKILL.md
 # purpose, so the sentence moved down three lines, its own words the same
 # RECORDS-REPO R1 and R3: the question on where ViD's own records go, and the early copy's push after the ratification, added on
 # purpose, so the sentence moved down five lines, its own words the same
-[ "$(sed -n '1,357p' "$P" | cksum)" = '998597783 35992' ] && [ "$(sed -n '363,$p' "$P" | cksum)" = '4052071914 2004' ] || fail "vid-plan changed outside its sentence on the page"
-sed -n '356,360p' "$P" | tr '\n' ' ' > "$T/s"
+# TESTING-STRATEGY-2 I: the rows PL adds written by the vid-criteria skill, added on purpose, so the sentence moved down one line, its
+# own words the same
+# TESTING-STRATEGY-2 K and L: the known limit of one failure or case, the size and the ceiling with cases, the paragraph on where each row can be
+# shown and on the early try, and the strength pass over what changed, added on purpose, so the sentence moved down fifteen lines; after it, what
+# the owner must provide is told too
+[ "$(sed -n '1,373p' "$P" | cksum)" = '4052708812 37718' ] && [ "$(sed -n '379,$p' "$P" | cksum)" = '4052071914 2004' ] || fail "vid-plan changed outside its sentence on the page"
+sed -n '372,376p' "$P" | tr '\n' ' ' > "$T/s"
 grep -qF 'sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh" plan' "$T/s" && grep -qF 'do what its lines say' "$T/s" || fail "vid-plan's sentence does not send the page through pages.sh plan"
 grep -qiE 'publish it|private artifact' "$T/s" && fail 'vid-plan still tells the session to publish by itself'
 V=$K/vid-view/SKILL.md

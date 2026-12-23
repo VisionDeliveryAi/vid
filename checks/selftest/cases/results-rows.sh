@@ -39,6 +39,10 @@ error in the log
 XML
 rr_send "pr-4-$H-2"; rd 3 4 "$RR_H"; grep -q "^report head pr-4-$H-2 read: alpha 7 passed, 1 failed, 0 errored, 0 skipped" "$T/out" || fail 'the odd shapes'
 has ROW-001 red passed n/a kept; has ROW-002-T1 red passed missing kept; has ROW-009 n/a passed missing n/a; has ROW-008 n/a passed missing n/a; has DIF-001 n/a owed n/a kept 'owed again'
+grep -qx 'retested: ROW-009 ROW-008 DIF-001' "$T/out" && grep -qx 'retested-why: ROW-009 unsaid, ROW-008 unsaid, DIF-001 unsaid' "$T/out" || fail 'a retested line with no why'
+# the testing strategy, part P: the why of each line kept beside its rows, and the rows read as before
+cp "$T/r/pr-4-$H-2/results.txt" "$T/rw"; awk '/^retested:/ { print "retested: ROW-009 | why: weak"; print "retested: ROW-008 DIF-001 | why: wrong"; next } { print }' "$T/rw" > "$T/r/pr-4-$H-2/results.txt"; rr_send "pr-4-$H-2"; rd 3 4 "$RR_H"
+has ROW-009 n/a passed missing n/a; has ROW-008 n/a passed missing n/a; has DIF-001 n/a owed n/a kept 'owed again'; grep -qx 'retested: ROW-009 ROW-008 DIF-001' "$T/out" && grep -qx 'retested-why: ROW-009 weak, ROW-008 wrong, DIF-001 wrong' "$T/out" || fail 'the why of a retested line is not kept'; cp "$T/rw" "$T/r/pr-4-$H-2/results.txt"
 # each t3 and a class name read past: an error, a skipped case, a failure, setup: behind a class name, no case
 cat > "$X" <<XML
 <testsuite name="one"><testcase name="ROW-001"><failure message="Failed: setup: the door is shut&#10;more">t</failure></testcase>

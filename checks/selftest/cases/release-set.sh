@@ -1,6 +1,6 @@
 #!/bin/sh
 # Purpose: selftest case — the release tree stands alone: the release set (docs/PUBLISH-SET, 0.26.10.28.1) copied out holds every path DevAgent names, the one file of docs/ it needs
-# among them, and nothing in devagent/ or checks/ points to docs/ past that, or to a machine or a scratch folder. 0.26.10.28.5 (R4): the whole set is scanned for internal text, by the
+# among them, the contract, and nothing in devagent/ or checks/ points to docs/ past that, or to a machine or a scratch folder. 0.26.10.28.5 (R4): the whole set is scanned for internal text, by the
 # exact lists below, with every exemption named by file and line; a name from the owner's own list (VID_RELEASE_NAMES) fails it; planted lines prove each list, and controls that it
 # leaves the plugin's own version notes and a fixture's date alone; the set holds no viewer/page/screenshots. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
 # selftest-reads: the whole tree — the release set
@@ -12,7 +12,7 @@ fail() { echo "release-set: $*" >&2; exit 1; }
 [ -f "$R/docs/PUBLISH-SET" ] || fail 'no docs/PUBLISH-SET'
 SET=$(grep -v '^#' "$R/docs/PUBLISH-SET" | grep -v '^[[:space:]]*$'); [ -n "$SET" ] || fail 'docs/PUBLISH-SET names no path'
 printf '%s\n' "$SET" | grep -qxF docs/PUBLISH-SET || fail 'docs/PUBLISH-SET does not list itself'
-printf '%s\n' "$SET" | grep -qxF devagent || fail 'docs/PUBLISH-SET leaves out devagent'
+for p in devagent contract; do printf '%s\n' "$SET" | grep -qxF $p || fail "docs/PUBLISH-SET leaves out $p"; done
 # one path a line, a space inside a name kept (the viewer's page)
 mkdir -p "$T/t/docs"; printf '%s\n' "$SET" > "$T/set"; while IFS= read -r p; do [ -e "$R/$p" ] || fail "the set names $p, which is not here"; mkdir -p "$(dirname "$T/t/$p")"; cp -R "$R/$p" "$T/t/$p"; done < "$T/set"
 # 0.26.10.28.5 (R4): the screenshots are the design pack's, which the page does not use; they leave the set
@@ -20,7 +20,7 @@ mkdir -p "$T/t/docs"; printf '%s\n' "$SET" > "$T/set"; while IFS= read -r p; do 
 [ -f "$T/t/viewer/page/ViD Viewer v4.dc.html" ] && [ -f "$T/t/viewer/view.sh" ] || fail "the set leaves out the viewer's page or view.sh"
 [ -f "$T/t/skills/vid-incorporate/SKILL.md" ] && [ -f "$T/t/checks/incorporate.sh" ] || fail 'the set leaves out /vid incorporate, its skill or its helper (IR I7)'
 # every path DevAgent names, relative to its file for ../, to the release tree otherwise
-find "$T/t/devagent" -type f | while IFS= read -r f; do dir=$(dirname "$f"); grep -oE '(\.\./)*(agents|skills|devagent|docs|hooks|templates|dev-manager|test-manager|checks/selftest)/[A-Za-z0-9_./-]+\.(md|sh)' "$f" 2>/dev/null | sort -u | while IFS= read -r p; do case $p in ../*|dev-manager/*|test-manager/*) t=$dir/$p; [ -e "$t" ] || t=$T/t/devagent/$p ;; *) t=$T/t/$p ;; esac; [ -e "$t" ] || echo "${f#"$T"/t/} names $p, not in the release tree" >> "$T/bad"; done; done
+find "$T/t/devagent" -type f | while IFS= read -r f; do dir=$(dirname "$f"); grep -oE '(\.\./)*(agents|skills|devagent|docs|contract|hooks|templates|dev-manager|test-manager|checks/selftest)/[A-Za-z0-9_./-]+\.(md|sh)' "$f" 2>/dev/null | sort -u | while IFS= read -r p; do case $p in ../*|dev-manager/*|test-manager/*) t=$dir/$p; [ -e "$t" ] || t=$T/t/devagent/$p ;; *) t=$T/t/$p ;; esac; [ -e "$t" ] || echo "${f#"$T"/t/} names $p, not in the release tree" >> "$T/bad"; done; done
 [ ! -f "$T/bad" ] || { cat "$T/bad" >&2; fail 'a path outside the release set'; }
 # every case is in checks/selftest/shipped: the pre-commit hook takes one that is not for the project's own, and runs it at each law commit of every project
 B=$(ls "$R/checks/selftest/cases" | grep '\.sh$' | grep -vxF -f "$R/checks/selftest/shipped" || true); [ -z "$B" ] || fail "in checks/selftest/cases and not in checks/selftest/shipped: $(echo $B)"

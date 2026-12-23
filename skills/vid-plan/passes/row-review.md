@@ -11,7 +11,7 @@ Independence is a mechanism here, not a property.
 
 <!-- v0.26.10.12.2.1 R7: vid-create-prd's whole-set-review on the rows ViD appends; the inventory's rows are the owner's. -->
 
-receives: PRD.md, PLAN.md and the output of `sh checks/planner.sh rows --added`, verbatim; nothing else.
+receives: PRD.md, PLAN.md and the output of `sh checks/planner.sh rows --added`, verbatim; ARCHITECTURE.md, BASELINE.md and DECISIONS.md, whole; `skills/vid-test-inventory/passes/counterexample-lens.md` and `seed/mistakes.md`; when fewer than ten of these rows are in steps, the plan block's line of each step that holds one; nothing else.
 must not receive: the planning session's reasoning; STAGES.md; any previous review or its findings; anything of the product's code or tests.
 
 A fresh pass over every row ViD appends to the ratified inventory — the
@@ -20,7 +20,7 @@ that item in PRD.md. A ROW's fail-if is its "Fails if" sentence; a hostility
 row's, that its attempt brings about what its item forbids; a rule's, a
 place where its statement does not hold. Its marks are read from its form:
 `protection` a hostility row, `rule` a rule, `owed-rehearsal`, `owed-staging`
-or `owed-production` a test field paid at deploy gate 1, 2 or 3. Ask five
+or `owed-production` a test field paid at deploy gate 1, 2 or 3. Ask six
 questions of each:
 
 1. **Can someone who can't read code tell when this fail-if is true?** It
@@ -48,9 +48,26 @@ questions of each:
    `owed-staging` mark; `owed-staging`, `owed-production`, `owed-rehearsal`:
    observable only there; `shell`, `reachability`: the product's frame and
    its ways in. A missing or wrong mark is a finding.
+6. **Is this one promise or several?** A row holding two failures of which
+   one can be repaired while the other stays broken is a finding, naming
+   the split. So is a `together:` whose reason does not hold. Rows the
+   change does not touch are not asked. A row ending `origin: plan pin` or
+   `origin: plan provides` is not asked either: its form is fixed, one row
+   for all of a contract's examples.
 
-**Finite.** Report only a row that fails one of the five, with the reason
-in one line. A row that passes all five gets no line. Wording you would
+**Then the strength questions, in the same sitting,** from the text you are
+handed, `skills/vid-test-inventory/passes/counterexample-lens.md`:
+its per-row questions of each of these rows, then its table pass's question
+of each feature they belong to (which wrong product would pass all of its
+rows?), and the known mistakes of `seed/mistakes.md` last. What those files
+settled is no finding. When you are handed the steps, say also of each row
+whether it can be shown in its step, with what that step and the ones it
+builds on bring: one that cannot is a finding. Ten or more rows in steps go
+to the placement review.
+
+**Finite.** Report only a row that fails one of the six or one of the
+strength questions, with the reason
+in one line. A row that passes all six, and those, gets no line. Wording you would
 prefer, style, and rows you would add are no findings. Never invent product
 intent: a row that says what its item says is no finding for what the PRD
 itself leaves open or gets wrong — that is the PRD's question, not the row's.

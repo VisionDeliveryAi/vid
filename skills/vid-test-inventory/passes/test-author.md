@@ -59,6 +59,9 @@ returns, one line per row briefed, never fewer:
   - <row id> → amend — <the changed clause this row tests, or why
     the pass can't show it doesn't>   (a row briefed as to confirm,
     v0.26.10.3 R3; the caller amends its obligation in a law commit)
+and `cases.txt`, at the path the brief names, when a row has numbered
+failures or cases or the author chose some: the skill's "Every case has an
+end". A `later:` names a row of INVENTORY.md
 ```
 
 **The brief is a file (v0.9.3 3.1).** The caller writes this pass's brief
@@ -99,7 +102,10 @@ removed or weakened, and a test that cannot be routed without that is
 returned `unwritable:`, never changed. The caller commits the return as
 the upgrade's support files, before its law commit.
 
-**What the caller does with the return.** It commits each file
+**What the caller does with the return.** It checks the cases first,
+`CLAUDE_PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT}" sh checks/brief.sh return <the
+brief>`, and sends the author back once with
+the lines that refuses. It commits each file
 UNCHANGED as a free ledger addition (the rhythm's step 1), observes it
 red with a scoped run, and stamps `proved-red`; its commit carries
 `Tests-by: test-author <date> <batch>` (checks/hooks/commit-msg refuses

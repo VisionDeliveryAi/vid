@@ -5,7 +5,10 @@
 # head, held, with its `i` halt and its line on the list; a later head that proves it releases it and drops its count, so it reads
 # accepted, its halt gone and its count none. Line check: a transition inconclusive at its first decision, held only because its
 # journey's own count is at its limit, gets no halt, and once that count is dropped reads evidence missing, not held. Review r1 (3): a journey whose first transition's inconclusive hold is released while its
-# second lacks evidence leaves `held` in the handed record, failing, and leaves it when both pass. Env: CHECKS.
+# second lacks evidence leaves `held` in the handed record, failing, and leaves it when both pass. A row accepted on its proof,
+# then a decision whose report was refused, twice at that head, then a head with no fault folder: accepted, its proof standing;
+# one failing before the refused report still owes its break (PT-10). A head report with no commit line is
+# refused with its reason, said once and not on the rows (PT-2). Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/tickets.sh"
@@ -49,7 +52,17 @@ hw() { sed -n 's/^row ROW-002 \([^ |]*\).*/\1/p' .vid/tw/handed 2>/dev/null | ta
 rm -rf .vid/decide; jrep 1 "$C7" inc prov; jrep 2 "$C7" inc prov; is ROW-002-T1 'held — evidence missing — fault inconclusive'; [ "$(hw)" = held ] || fail "the journey is not held on the handed record: $(hw)"
 jrep 1 "$C8" prov none; is ROW-002-T1 'accepted$'; is ROW-002-T2 'evidence missing'; [ "$(hw)" = failing ] || fail "a journey whose hold was released, one transition lacking evidence, reads $(hw), not failing"
 jrep 1 "$C9" prov prov; is ROW-002-T1 'accepted$'; is ROW-002-T2 'accepted$'; [ -z "$(hw)" ] || fail "a journey whose transitions all pass reads $(hw) on the handed record"
+# accepted, then a refused report, then a new head without that fault; and the same where the row failed first
+nx() { h=$(printf %s "$C6" | cut -c1-12); A=pr-6-$h-1; rr_put "$A" results.txt 'by: TM'; rr_put "$A" cases-alpha.xml "$(rr_cases $RR_ALL)"; rr_send "$A"; dc 6 "$C6"; is ROW-001 'evidence missing — report refused'; dc 6 "$C6"; is ROW-001 'evidence missing — report refused'
+  rm -rf "$T/r/pr-6-$(printf %s "$C7" | cut -c1-12)-1"; rep 6 "$C7" 1 none; dc 6 "$C7"; }
+rm -rf .vid/decide "$T"/r/pr-6-*; git --git-dir=.vid/code update-ref -d "refs/heads/vid-results/pr-6-$(printf %s "$C6" | cut -c1-12)-1"; rep 6 "$C5" 1 prov; dc 6 "$C5"; is ROW-001 'accepted$'; nx; is ROW-001 'accepted$'; [ "$(n ROW-001)" = 0 ] || fail 'the refused report still counts against an accepted row'
+rm -rf .vid/decide; h=$(printf %s "$C5" | cut -c1-12); rep 6 "$C5" 1 prov; dc 6 "$C5"; rr_put "pr-6-$h-2" results.txt "$(printf 'by: TM\ncommit: %s\ncovers: RULE-001 2' "$C5")"; rr_put "pr-6-$h-2" cases-alpha.xml "$(rr_cases ROW-001=fail:no ROW-002-T1=pass ROW-002-T2=pass HOS-001=pass RULE-001=pass ROW-009=pass)"; rr_send "pr-6-$h-2"
+dc 6 "$C5"; is ROW-001 'failing'; nx; is ROW-001 'evidence missing — no fault folder\|held — evidence missing — no fault folder'; rm -rf "$T"/r/pr-6-*
+# a refused report: its reason once, beside every row's `report refused`
+h=$(printf %s "$C10" | cut -c1-12); A=pr-8-$h-1; rr_put "$A" results.txt 'by: TM'; rr_put "$A" cases-alpha.xml "$(rr_cases $RR_ALL)"; rr_send "$A"; rm -rf .vid/decide; dc 8 "$C10"; is ROW-001 "evidence missing — report refused, $A"
+[ "$(grep -c 'names no commit' "$T/out")" = 1 ] && grep -qx "report left out — vid-results/$A: results.txt names no commit; put that right and send the report again as its next attempt" "$T/out" || fail 'a refused report is not said once with its reason'; rm -rf "$T/r/$A"
 # line check (§8): held only by its journey's count at its limit, an inconclusive transition gets no halt; that count dropped, it is not held
+for h in "$C7" "$C8" "$C9"; do for k in 1 2; do git --git-dir=.vid/code update-ref -d "refs/heads/vid-results/pr-8-$(printf %s "$h" | cut -c1-12)-$k" 2>/dev/null || :; done; done   # else their proofs, at heads now on no record, stand
 rm -rf .vid/decide; mkdir -p .vid/decide; printf 'ROW-002 x1\nROW-002 x2\n' > .vid/decide/counts; jrep 1 "$C10" inc prov; is ROW-002-T1 'held — evidence missing — fault inconclusive'
 ! grep -q '	ROW-002-T1	i' .vid/decide/halted || fail "a hold by its journey's count wrote the inconclusive halt: $(cat .vid/decide/halted)"
 grep -v '^ROW-002 ' .vid/decide/counts > "$T/c" || :; cp "$T/c" .vid/decide/counts; dc 8 "$C10"; h=$(printf %s "$C10" | cut -c1-12)

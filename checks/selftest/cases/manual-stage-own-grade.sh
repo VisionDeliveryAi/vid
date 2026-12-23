@@ -37,7 +37,8 @@ rm -rf "$T"/gh/issues/[2-9]* ; echo 1 > "$T/gh/next"
 tk 2 skeleton S01 ROW-003,ROW-004 0; tk 3 step S02 ROW-001 1; tk 4 step S03 ROW-006,SEAM-001,RULE-001 1; tk 5 step S04 ROW-002 1
 rv_pr squash p3 'ticket: #3' app/digest.txt 'zcodezz digest'; P3=$RV_P; rv_pr merge p5 'ticket: #5' app/limit.txt 'zcodezz limit'; P5=$RV_P; X=$RV_M; h=$(printf %.12s "$X")
 for x in 2 3 4 5; do acc $x "$X"; done; rv_pr merge p6 'ticket: #3' app/later.txt 'zcodezz later'
-for r in ROW-003 ROW-004 ROW-001 ROW-006 ROW-002 RULE-001 SEAM-001; do tw_hand "row $r accepted"; done; tw_hand 'closed S01'; fetch
+for r in ROW-003 ROW-004 ROW-001 ROW-006 ROW-002 RULE-001 SEAM-001; do tw_hand "row $r accepted"; done; tw_hand 'closed S01'
+sh "$CHECKS/plan.sh" parse 2>/dev/null | awk -F'\t' '$1 == "row" && $3 ~ /^S0[234]$/ { print $2 }' | while read -r r; do grep -q "^row $r " .vid/tw/handed || tw_hand "row $r paid"; done; fetch   # the stage's other planned rows, in no ticket here: each would keep the stage waiting
 # the ask: C3 posted, S1 ViD's own
 gh_wclear; : > "$T/b4"; cs ask --stage 1; [ "$RC" = 0 ] || fail "the ask failed ($RC)"; N=$(sed -n 's/^asked \([0-9]*\) close stage-1$/\1/p' "$T/out"); [ -n "$N" ] || fail 'C3 was not asked'
 no 'grade stage-1'; ok "^review stage-1 $h\$"; ok '^candidate 1 1$'; K=.vid/decide/stage/1/1; ! grep -rq grade "$T"/gh/issues/*/labels || fail 'a grade issue was posted'

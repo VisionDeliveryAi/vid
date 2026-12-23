@@ -167,6 +167,7 @@ EOF
   pt_record
 }
 pt_placed() { mkdir -p "$1"; printf 'placed round=1 listed=33 right=33 stands=0 partly=0 refuted=0 unjudged=0 at=2026-11-03T09:00:00Z\n' > "$1/result"; }   # FB-4 A1
+pt_answered() { sed '/^ROW-018 /s/ | owed: owner-decision — OQ-3 / | owed: spec-only — ticket /' INVENTORY.md > I.x && cat I.x > INVENTORY.md && rm I.x; }   # the toy's one row that waits for the owner, answered: else no ticket takes it (writer.sh, lim)
 pt_rs() { sed "$1" .vid/RUN-STATE.md > R.x && cat R.x > .vid/RUN-STATE.md && rm R.x; }   # a sed of RUN-STATE's block
 pt_record() { sh "$CHECKS/plan.sh" change create 'the first plan' --trigger initial --expect 'the skeleton ticket goes first' > /dev/null 2>&1; }
 pt_ed() { for f in INVENTORY.md PLAN.md .vid/RUN-STATE.md; do awk -v id="$1" -v l="${3-}" -v m="$2" '

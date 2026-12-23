@@ -40,7 +40,7 @@ change() { sed 's/^\(ROW-007 .*\)opens the unsubscribe page with no sign-in/\1op
 # the count's --detail read failing with no output refuses the draft (U1), nothing saved, the tree kept
 cp -R "$CHECKS" "$T/ck"
 printf '#!/bin/sh\nif [ "${1:-}" = impact ]; then case " $* " in *" --detail "*) case " $* " in *" --tickets "*) exit 7 ;; esac ;; esac; fi\nexec sh "%s/inventory.sh" "$@"\n' "$CHECKS" > "$T/ck/inventory.sh"
-change; RC=0; sh "$T/ck/land.sh" draft --review "$T/rv" --why '/vid fix: the unsubscribe page opens at once, in the owner words' > "$T/out" 2>&1 || RC=$?
+change; RC=0; sh "$T/ck/land.sh" draft --review "$T/rv" --why '/vid fix: seen: the old words ; right: the unsubscribe page opens at once, in the owner words ; stays: the rest' > "$T/out" 2>&1 || RC=$?
 [ "$RC" != 0 ] || fail 'a draft whose count could not be read (impact --tickets --detail exited 7) was made'
 [ ! -d .vid/decide/drafts/1 ] || fail 'a draft whose count failed was saved'
 [ "$(git rev-parse HEAD)" = "$H0" ] || fail 'a draft whose count failed moved HEAD'
@@ -49,7 +49,7 @@ grep -q 'page at once, with no sign-in' INVENTORY.md && grep -q 'resets or moves
 git checkout -q -- INVENTORY.md PRD.md
 # a draft holding a PLAN.md change is refused, naming the analysis, and the tree is kept
 change; printf 'standing extra | ROW-007\n' >> PLAN.md
-ld draft --review "$T/rv" --why '/vid fix: the unsubscribe page opens at once, in the owner words'
+ld draft --review "$T/rv" --why '/vid fix: seen: the old words ; right: the unsubscribe page opens at once, in the owner words ; stays: the rest'
 [ "$RC" != 0 ] || fail 'a draft holding a PLAN.md change was made in GitHub manual'
 grep -qF '/vid next planning-analysis' "$T/out" || fail 'the PLAN.md refusal does not name the analysis'
 [ ! -d .vid/decide/drafts/1 ] || fail 'a refused draft was made'
@@ -57,11 +57,11 @@ grep -qF '/vid next planning-analysis' "$T/out" || fail 'the PLAN.md refusal doe
 cp "$T/pm0" PLAN.md
 # --plan is refused too, naming the analysis
 sed -n '/^```vid-plan/,/^```$/p' .vid/RUN-STATE.md > "$T/blk"
-ld draft --review "$T/rv" --why '/vid fix: the unsubscribe page opens at once, in the owner words' --plan "$T/blk"
+ld draft --review "$T/rv" --why '/vid fix: seen: the old words ; right: the unsubscribe page opens at once, in the owner words ; stays: the rest' --plan "$T/blk"
 [ "$RC" != 0 ] && grep -qF '/vid next planning-analysis' "$T/out" || fail "a draft with --plan was not refused naming the analysis ($RC)"
 [ ! -d .vid/decide/drafts/1 ] || fail 'a draft with --plan was made'
 # the draft: its count, nothing committed, the tree put back
-ld draft --review "$T/rv" --why '/vid fix: the unsubscribe page opens at once, in the owner words'
+ld draft --review "$T/rv" --why '/vid fix: seen: the old words ; right: the unsubscribe page opens at once, in the owner words ; stays: the rest'
 [ "$RC" = 0 ] || fail "the draft was refused in GitHub manual ($RC)"
 grep -qx 'draft 1' "$T/out" || fail 'no draft 1'
 grep -q '^impact reset=1 added=0 reached=' "$T/out" && grep -qx 'reset ROW-007' "$T/out" || fail 'the draft does not count ROW-007 reset'

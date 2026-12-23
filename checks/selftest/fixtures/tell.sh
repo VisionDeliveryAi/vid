@@ -14,7 +14,9 @@ te_toy() { HOME=$T/home; export HOME; mkdir -p "$HOME"; tw_toy "$1"; TL=$CHECKS/
   sh "$CHECKS/github.sh" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=33'
   sh "$CHECKS/github.sh" lock-take t > "$T/out" 2>&1 || fail 'no lock'; tw_ready || fail 'the steps were not made ready'
   rd next; grep -q '^published 1$' "$T/out" || fail 'the skeleton ticket was not published'; rd step; }
-te_manual() { printf 'setup-answered key=github-mode value="manual" words="the toy, manual" at=2026-11-19T09:00:00Z\n' >> .vid/plan/setup; git rev-parse HEAD > .vid/tw/applied; }
+te_manual() { printf 'setup-answered key=github-mode value="manual" words="the toy, manual" at=2026-11-19T09:00:00Z\n' >> .vid/plan/setup; git rev-parse HEAD > .vid/tw/applied
+  # with stage 1's tickets out, its other planned rows, in no ticket here, settled: in GitHub manual each would keep the stage waiting
+  ! grep -q '^published .* step=S0[234] ' .vid/tw/log 2> /dev/null || sh "$CHECKS/plan.sh" parse 2>/dev/null | awk -F'\t' '$1 == "row" && $3 ~ /^S0[234]$/ { print $2 }' | while read -r r; do grep -q "^row $r " .vid/tw/handed || tw_hand "row $r paid"; done; }
 rd() { RC=0; sh "$CHECKS/round.sh" "$@" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "round.sh $1 exited $RC"; }
 tl() { RC=0; sh "$TL" "$@" > "$T/out" 2>&1 || RC=$?; }
 tl_ok() { tl "$@"; [ "$RC" = 0 ] || fail "tell.sh $* exited $RC"; }

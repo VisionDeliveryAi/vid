@@ -1,0 +1,6 @@
+vid: decision 4f1c0b7d2a9e6835c1d07be4f2a86939d5e01c7b
+ticket: not yet
+ROW-12 failing, a product failure — its test failed, pr-21-4f1c0b7d2a9e-1
+RULE-3 accepted
+request ROW-12 — a name with an accent is not searched
+requests open — each asks one added test, once

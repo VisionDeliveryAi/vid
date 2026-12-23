@@ -14,8 +14,8 @@ Independence is a mechanism here, not a property.
 
 mode: whole | delta | plan
 batch: rows <REQ domain> × <axis> | table
-receives: the derived table — in a rows batch, that batch's rows verbatim with the effective items they derive from; in the table pass, the whole table (rows, rules, hostility rows, checklist lines) — the effective PRD; BASELINE.md's test environment, ARCHITECTURE.md's seam rows (the stand-in question) and its `## What the tests need` (the design question); in the table pass, the open entries `sh checks/prd.sh --arms` lists (in mode delta, those for the delta's own rows); the two-question brief. Mode delta (append mode): the delta's rows and the rows sharing a subject with them, in place of the whole table; a later round: the rows the last round's repairs and every later write changed, in place of the whole table. Mode plan: a rows batch alone, each row, rule, hostility row and checklist line with its step from the plan block, or the plan's reason it has none.
-must not receive: the build or tuning context (which is also why it — and never the calling session — proposes golden queries); the calling session's reasoning; any previous verdict.
+receives: the derived table — in a rows batch, that batch's rows verbatim with the effective items they derive from; in the table pass, the whole table (rows, rules, hostility rows, checklist lines) — the effective PRD; ARCHITECTURE.md, BASELINE.md and DECISIONS.md, whole, in every mode: what they settled is no finding, and they hold BASELINE.md's test environment, ARCHITECTURE.md's seam rows (the stand-in question) and its `## What the tests need` (the design question); in the table pass, `seed/mistakes.md` and the open entries `sh checks/prd.sh --arms` lists (in mode delta, those for the delta's own rows); the two-question brief. Mode delta (append mode): the delta's rows and the rows sharing a subject with them, in place of the whole table; a later round: the rows the last round's repairs and every later write changed, in place of the whole table. Mode plan: a rows batch alone, each row, rule, hostility row and checklist line with its step from the plan block, or the plan's reason it has none.
+must not receive: the build or tuning context (which is also why it — and never the calling session — proposes golden queries); `templates/PATTERNS.md` and NOTES.md (so the pass can find what they miss); the calling session's reasoning; any previous verdict.
 
 The strength pass (0.26.10.29.4, phase 3 R1): one more fresh-context
 lens, run last, after the genus lenses, the governance rows and the
@@ -38,7 +38,13 @@ wrong product it lets pass:
    names where its cases come from: a list in the spec, a census, a
    fixture with its provenance, or a generator with its range. A row
    with a threshold, a limit or a deadline names the value at it and one
-   step either side, itself or with its control sibling.
+   step either side, itself or with its control sibling: a limit the
+   record sets. One nobody set that guards a harm, in a row with no open
+   `OQ-<n>` for it, nor an `A-` row of the same change that names it, is a
+   finding, and goes to the caller's table of
+   limits (the `vid-criteria` skill, "The limits nobody set"); the reader
+   makes none up. A number that only makes the test possible is none,
+   unless it could be disputed.
 2. **Which refusal.** A row that refuses says which refusal: refused as
    what, for which reason.
 3. **The effect observed.** A row says where its effect is observed,
@@ -66,7 +72,10 @@ wrong product it lets pass:
    module table (`Faults planted in:`); the time it waits on and the
    outside services it reaches moved and answered through the section's
    clock and fakes (`Time and outside services:`, each through a
-   `Test-only door:` line). A need no line meets is a finding, whatever
+   `Test-only door:` line). Two more, of the section's own lines: whether
+   each answer a `Service:` line names can be given by the fake, and
+   whether each T0 item has its `Kept by:`. With neither kind of line in
+   the section these two are not asked. A need no line meets is a finding, whatever
    the six found: its evidence opens `design:` (not a wrong product),
    names the need and what the section lacks, and says what the fault
    run would return without it, an inconclusive
@@ -92,17 +101,45 @@ wrong product it lets pass:
    nothing of it. A row whose four needs are met draws no finding, and a
    finding is never made up.
 
+Then, of each row, its cases and its numbered failures: *Which right
+product would this row refuse?* Read them three ways:
+
+- **Every number, limit, name and order has a source:** the record, or the outside service's own
+  description. One that only makes the test possible takes a value nobody could dispute ("never
+  answers", not "answers after 30 seconds"). One that guards a harm ("a withdrawn key stops
+  working within 5 minutes") stays, as a limit nobody set.
+- **The failure names the harm, not one way to prevent it.** Where two products both keep the
+  promise, the case names both ends ("refused, or accepted and then done"). A means is asked for
+  only where the record settled that means.
+- **"Every", "only", "never", "nothing", "unchanged" are held against the other items and rows.**
+  What one of them allows stands here as an exception ("nothing in the person's own tool changes,
+  its renewed log-in apart").
+
+A finding names that product and quotes the words that make it right, or
+says that the record does not settle the point. A means or a limit the
+record settled is no finding. The repair loosens words, in the one case
+that is too strict, and never drops the harm. Of a row or a case that
+carries `added:`, and of no other, ask one thing more: *can it be seen at
+a sensible cost, and does it prevent the harm it names?*
+
 Then ask: *what believable wrong product would still pass this?* Report
 only the rows where one exists, each with the wrong product and the
 smallest row or observation that would catch it. A row that passes all
-the closed questions and already fails every believable wrong product draws no finding.
+the closed questions, refuses no right product and already fails every
+believable wrong product draws no finding.
 
 **Over the whole table, in one pass** (batch `table`, run beside the
-batches), four questions and two more:
+batches), these questions:
 
-- **Rows that disagree.** Two rows require incompatible behaviour.
+- **Rows that disagree.** Two rows require incompatible behaviour. Read
+  their cases and numbered failures as well: two that no one product can
+  pass together.
 - **Rows that repeat.** Two rows hold the same obligation on the same
   subject. Name both, and say which is ratified, if either.
+- **One promise or several.** *Is this one promise or several? A row
+  holding two failures of which one can be repaired while the other
+  stays broken is a finding, naming the split. So is a `together:` whose
+  reason does not hold. Rows the change does not touch are not asked.*
 - **Rows the stand-in cannot test.** A row whose dependency is a seam
   the tests replace, so it can never fail. Count every seam of the seam
   rows as replaced in the test ledger until a `difference` row says how.
@@ -128,10 +165,17 @@ batches), four questions and two more:
   `fix_model_authority`: the actor and the derived-from are corrected.
   A ratified row is reported, never reworked; a re-cut places it by a
   `row:` line.
+- **Each feature, once.** *Which wrong product would pass all of its rows?
+  One that does nothing, one that does too much, one that breaks where two
+  rules meet.*
+- **The known mistakes, last.** Read `seed/mistakes.md`, and ask of each:
+  *could the same kind of mistake happen here, and would a row catch it?
+  Most may not apply.*
 
 **Mode `plan`, at the planner's sitting** (skills/vid-plan/SKILL.md,
-"How strong the tests are"): the whole table's rows, rules, hostility
-rows and checklist lines, in the per-row batches alone; the table pass
+"How strong the tests are"): the rows, rules, hostility rows and
+checklist lines changed since their last strength pass, or all of a
+table that never had one, in the per-row batches alone; the table pass
 does not run. Each comes with its step from the plan block (the step's
 name, its `builds-on:` and its `modules:`) where it has one, and
 otherwise with the plan's reason it has none (a record, a later phase,
@@ -143,7 +187,8 @@ question also asks what the step can show of the row.
 carries severity (`blocking` | `advisory`), a target (an inventory row
 as `INVENTORY.md:ROW-12`, a rule or checklist line by its id, an item;
 a disagreement or a repeat lists every row in it, comma-separated),
-evidence (the wrong product, or the rows and the words that conflict)
+evidence (the wrong product; the right product refused, with the words
+that make it right; or the rows and the words that conflict)
 and a triage class (`fix_from_record`, `fix_model_authority`,
 `needs_owner`, as that pass defines them). The caller writes them as
 pass `strength`. Same tier routing as the other lenses. The
@@ -160,8 +205,9 @@ to the caller as that mode's findings do (below), the question named
 "What the design gives it", refusing nothing.
 
 **In mode `plan`, your output** is one line a finding: the row, the
-question (one of the closed questions by its name, or the open one) and the wrong
-product it lets pass; with no finding, the line `none`. The caller
+question (one of the closed questions by its name, the right product it
+would refuse, or the open one) and the wrong product it lets pass or the
+right one it refuses; with no finding, the line `none`. The caller
 writes them in the plan's prose under the heading "How strong the tests
 are", then a count: they are written as no pass, take no tier routing
 and refuse nothing. The finiteness mandate holds here too.

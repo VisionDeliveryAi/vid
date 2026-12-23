@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: selftest case — what the tests need from the design, in words. templates/ARCHITECTURE.md holds `## What the tests
-# need` before `## Where it runs`, its five openers in order (Starting state:, Observed at:, Faults planted in:, Time and
-# outside services:, Test-only door:), and no line in it beginning `|`; the comment just above the heading says it is written
+# need` before `## Where it runs`, its eight openers in order (Starting state:, Observed at:, Faults planted in:, Time and
+# outside services:, Test-only door:, Service:, Old data:, Kept by:), and no line in it beginning `|`; the comment just above the heading says it is written
 # at init's architecture step, that no door is built but those listed, DevAgent's temporary set-up door apart, that starting
 # state is never a design door, that the product reads the time and reaches each outside service only through the clock
 # and its module, no `|` line, never a credential, and changed in the same commit as the design. vid-init's
@@ -22,8 +22,8 @@ H='## What the tests need'
 awk -v h="$H" '$0 == h { s = NR } $0 == "## Where it runs" { w = NR } END { exit !(s && w && s < w) }' "$TA" || fail "the template has no '$H' before '## Where it runs'"
 SEC=$(awk -v h="$H" '$0 == h { on = 1; next } on && /^## / { exit } on' "$TA")
 ! printf '%s\n' "$SEC" | grep -q '^[[:space:]]*|' || fail "a line of the section begins with |: $(printf '%s\n' "$SEC" | grep '^[[:space:]]*|' | head -n 1)"
-[ "$(printf '%s\n' "$SEC" | sed -n 's/^- \([A-Z][a-z -]*\): .*/\1/p' | paste -sd '|' -)" = 'Starting state|Observed at|Faults planted in|Time and outside services|Test-only door' ] \
-  || fail "the section's openers are not the five in order: $(printf '%s\n' "$SEC" | sed -n 's/^- \([^:]*\):.*/\1/p' | paste -sd '|' -)"
+[ "$(printf '%s\n' "$SEC" | sed -n 's/^- \([A-Z][a-z -]*\): .*/\1/p' | paste -sd '|' -)" = 'Starting state|Observed at|Faults planted in|Time and outside services|Test-only door|Service|Old data|Kept by' ] \
+  || fail "the section's openers are not the eight in order: $(printf '%s\n' "$SEC" | sed -n 's/^- \([^:]*\):.*/\1/p' | paste -sd '|' -)"
 # the comment just above the heading, its lines joined
 C=$(awk -v h="$H" '/^<!--/ { c = ""; on = 1 } on { c = c " " $0 } /-->/ { on = 0; last = c; e = NR } $0 == h { if (e && NR - e <= 2) print last; exit }' "$TA" | tr -s ' ')
 [ -n "$C" ] || fail "no comment just above '$H'"

@@ -1,0 +1,6 @@
+staging: https://staging.shop.example
+signin: buyer https://staging.shop.example/in/buyer
+differs: none
+seed: synthetic
+seam: SEAM-2 real
+stays: up

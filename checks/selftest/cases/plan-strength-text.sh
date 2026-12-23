@@ -4,7 +4,7 @@
 # threshold's values, by the row or its control sibling; which refusal; the effect observed; a control; time; the item as it
 # reads now, a row carrying one part of its item no finding), has a third mode, `plan` (the per-row batches alone, each row with
 # its step or the plan's reason it has none, and its own output sentence: no pass, no tier routing, nothing refused);
-# vid-test-inventory §3 names that mode; vid-plan runs it last, once the row and placement reviews have closed, again after a
+# vid-test-inventory §3 names that mode; vid-plan runs it last, over the rows changed since their last pass, once the row and placement reviews have closed, again after a
 # change on the rows it touches, its findings under "How strong the tests are", refusing nothing. The placement reader has no cap
 # ("The worst first.") and may give a split as a better place (`split:`), which step 5 of the placement-review skill keeps the
 # owner's, naming the owner's two ways, and vid-plan and vid-replan's two placement paragraphs set apart; vid-plan's later-stage
@@ -50,7 +50,7 @@ for t in 'How strong the tests are' 'written as no pass' 'no tier routing' 'refu
 for t in '`mode: plan`' 'each with its step or the plan'"'"'s reason it has none'; do has "$(para "$I" '**How it is spawned.**')" "$t" 'vid-test-inventory §3, "How it is spawned"'; done
 # vid-plan runs it last, after the two reviews close, and again on the rows a change touches
 W=$(para "$P" '**How strong the tests are**')
-for t in 'counterexample-lens.md' '`mode: plan`' 'every row, rule, hostility row and checklist line of the inventory' 'once the row review'"'"'s rounds and the placement review'"'"'s rounds have closed' \
+for t in 'counterexample-lens.md' '`mode: plan`' 'the rows and checklist lines changed since their last strength pass, or all of a list that never had one; nothing listed, no reader runs' 'once the row review'"'"'s rounds and the placement review'"'"'s rounds have closed' \
   'the rows added, moved or reworded since that run' 'the rows whose effective item changed' \
   'the rows of a step whose builds-on or modules changed' 'and only those' 'under the heading "How strong the tests are"' \
   'refuse nothing' 'runs no lens'; do has "$W" "$t" 'vid-plan, "How strong the tests are"'; done

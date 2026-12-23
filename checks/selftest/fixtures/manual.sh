@@ -12,7 +12,7 @@
 #   exit, $T/mo its output
 # mn_state: the state repository's address; mn_lock: its lock's commit, or nothing when the lock is free
 mn_project() {
-  pt_toy "$1"; awk '/^## The plan/ { s = 1; next } s && /^```vid-plan[ \t]*$/ { b = 1; next } b && /^```[ \t]*$/ { exit } b' .vid/RUN-STATE.md > "$T/plan.blk"
+  pt_toy "$1"; pt_answered; awk '/^## The plan/ { s = 1; next } s && /^```vid-plan[ \t]*$/ { b = 1; next } b && /^```[ \t]*$/ { exit } b' .vid/RUN-STATE.md > "$T/plan.blk"
   cp PLAN.md "$T/plan.md"; rm -rf .vid; printf '.vid/\n' > .gitignore
   git init -q; git config user.email vid@selftest; git config user.name vid; git add -A; git commit -qm 'the spec'; AP=$(git rev-parse HEAD)
   mkdir -p .vid/tw .vid/plan
@@ -49,7 +49,7 @@ mn_takeover() {
   MN_R23='ROW-023 | behavior | REQ-001 | anonymous | n/a | A digest lists its jobs newest first. Fails if a digest lists an older job above a newer one. | REQ-001 | owed: spec-only — first stage | origin: REQ-001'
   MN_R24='ROW-024 | behavior | REQ-006 | anonymous | n/a | The page of saved searches shows how many of the ten are kept. Fails if the count shown differs from the searches kept. | REQ-006 | owed: spec-only — first stage | origin: REQ-006'
   MN_R25='ROW-025 | behavior | REQ-001 | anonymous | n/a | A digest sent on a holiday holds that day'"'"'s jobs. Fails if a holiday'"'"'s jobs are missing from its digest. | REQ-001 | owed: spec-only — first stage | origin: REQ-001'
-  pt_toy "$T/copy"; pt_after ROW-020 "$MN_R22"; pt_after ROW-022 "$MN_R23"; pt_after ROW-023 "$MN_R25"
+  pt_toy "$T/copy"; pt_answered; pt_after ROW-020 "$MN_R22"; pt_after ROW-022 "$MN_R23"; pt_after ROW-023 "$MN_R25"
   pt_rs 's/^\(step S02 .*rows: ROW-001 \)/\1ROW-022 ROW-023 /; s/^needs ROW-001 /needs ROW-001 ROW-022 ROW-023 /'
   pt_rs 's/^\(step S04 .*rows: \)ROW-002 \(ROW-009 ROW-011 \)ROW-018 /\1\2/; s/^needs ROW-002 ROW-009 ROW-011 ROW-018 /needs ROW-009 ROW-011 /; s/lane: devagent/lane: Alpha-1/'
   pt_rs 's/^\(step S03 .*rows: ROW-006 ROW-007 \)ROW-010 /\1/; s/^needs ROW-006 ROW-007 ROW-010 /needs ROW-006 ROW-007 /; s/^\(step S04 .*rows: \)ROW-009 ROW-011 /\1ROW-009..ROW-011 /; s/^needs ROW-009 ROW-011 /needs ROW-009..ROW-011,/'
@@ -99,7 +99,7 @@ mn_replan_toy() {
   sed 's/at the stated size of 10,000 active jobs/at the stated size of 20,000 active jobs/' INVENTORY.md > "$T/mi" && cat "$T/mi" > INVENTORY.md
   MN_R21='ROW-021 | behavior | REQ-001 | anonymous | n/a | A saved search shows the day its last digest went out. Fails if a saved search shows no day. | REQ-001 | owed: spec-only — first stage | origin: REQ-001'
   _mi ROW-020 "$MN_R21"; grep -v '^ROW-019 ' INVENTORY.md > "$T/mi" && cat "$T/mi" > INVENTORY.md
-  _ml '/vid fix: the size, the digest day and the footer row, in the owner words' 'Yes, land the fix' || return 1
+  _ml '/vid fix: seen: the old words ; right: the size, the digest day and the footer row, in the owner words ; stays: the rest' 'Yes, land the fix' || return 1
   awk '{ print } /^row: ROW-004 -> STAGE-0$/ { print "split: REQ-006 -> STAGE-2" }' STAGES.md > "$T/mi" && cat "$T/mi" > STAGES.md
   { cat PRD.md; printf '\n### 2026-11-20 (the self-test)\n\n```vid-prd-answers\nA-301 | human | 2026-11-20 | Q: how should the product be delivered — in which stages? | A: the digest limit waits for stage 2 | settles: contract\n```\n'; } > "$T/mi" && cat "$T/mi" > PRD.md
   _ml '/vid stage: the digest limit moves to stage 2, in the owner words' 'Yes, move the limit to stage 2' || return 1

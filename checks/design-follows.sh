@@ -66,7 +66,7 @@ eff() { { sh "$PS" --effective "$1" 2> /dev/null || :; } | awk -F'|' '
   /^#+ / { out(); if (match($0, /REQ-[0-9]+/)) { cur = substr($0, RSTART, RLENGTH); blk = "" } next }
   cur != "" { blk = blk " " $0; next }
   { k = trim($1); if (k !~ /^[A-Z]+-[0-9]+$/) next; v = ""; lab = 0
-    for (i = 2; i <= NF; i++) { f = trim($i); if (f ~ /^fail-if:/) v = v " | " f; else if (!lab) { if (f ~ /^[a-z][a-z-]*:/) lab = 1; else v = v " | " f } }
+    for (i = 2; i <= NF; i++) { f = trim($i); if (f ~ /^(fail-if|table):/) v = v " | " f; else if (!lab) { if (f ~ /^[a-z][a-z-]*:/) lab = 1; else v = v " | " f } }
     gsub(/[ \t]+/, " ", v); print k "\t" v }
   END { out() }'; }
 eff "$W/prd.old" > "$W/f.old"; eff "$W/prd.new" > "$W/f.new"

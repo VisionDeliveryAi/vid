@@ -67,7 +67,7 @@
 #                                         table read through lib.sh's mustread: a failed read stops triggers, exit 1, never an empty list
 #   triggers, in this order:
 #     unread <part> <n or -> <why>
-#     count total <n>, then count <kind> <n> for each kind, in order: to-place added retired restated reset unpublished
+#     count total <n>, then count <kind> <n> for each kind, in order: to-place added retired restated reset unpublished, then waiting when there is one
 #     counted <kind> <id> <evidence>      each test once, under the first kind it matches
 #     trigger <critical|important|minor> <what> <subject> <evidence>, critical first, each shown at this call (GM-2 T9): a critical one
 #       every call, an important one unless the last call raised it at the same tier and evidence key (GM-4 F4: queue.sh raise), a minor one never; a
@@ -103,6 +103,9 @@
 #                                         or that no published ticket is named, and where the team's rules are or ViD's reports text
 #     context closed <#n> <words>         (FB-6 A1.3) in GitHub manual, own work on or off, each published ticket closed on GitHub and not
 #                                         accepted: that the team asks for its decision (the ask's line above), or the owner's commands
+#     context waiting-question <OQ-n> <rows,> — <its words>   in GitHub manual, an open question of PRD.md that planned rows wait on and no
+#                                         asked draft answers (queue.sh waiting): ViD drafts it at this call
+#     context dispute <n> <k> — <its line>    in GitHub manual, a disputed criterion ViD has not read (queue.sh waiting): ViD reads it at this call
 #     context assigned <#n> <labels> <title>
 #     context report <id> <words>         (FB-3 A2) in GitHub manual, a report branch left out, its words what to do
 #     context team-reports <why>          (FB-3 A3) in GitHub manual, the text telling the team what its reports hold is not the one handed
@@ -146,8 +149,8 @@
 #                                         read's) names sources changed on main or checks failed on ViD's own open publish: /vid mode manual
 # The count's kinds (first match wins; a test already in a published ticket at its current text is not counted): to-place, on
 # .vid/tw/to-place and in no published ticket; added, retired, pending; restated, a row a published ticket quotes whose text
-# there differs from the working tree's (differ); reset, pending, in no published ticket; unpublished, in no published ticket
-# (its step, or `in no step`). A test is a row of the working tree's rows table (planner.sh rows --newest) of kind row and
+# there differs from the working tree's (differ); reset, pending, in no published ticket; waiting, in none and waiting
+# for the owner's answer (`owed: owner-decision`); unpublished, in no published ticket (its step, or `in no step`). A test is a row of the working tree's rows table (planner.sh rows --newest) of kind row and
 # class planned, moved or owed, its handed state not known-limit; a retired row counts only when the applied commit's rows
 # table (planner.sh rows in a scratch copy of the spec there) gives it the same; a row accepted by ruling in no ticket (FB-3 A4), known limits, records and later-phase rows
 # are not counted. A stage is active while it has an open published ticket (the read's ticket lines). A ticket's stage, and a
@@ -158,7 +161,7 @@
 # (`- stage: <k>`), and the setup's team names and the plan's lanes are read lower-cased, as the planner reads them there.
 # The owner items close-twice and close-shrink are close.sh's `twice` and `shrink` lines in each step's newest ask
 # (.vid/decide/close/<step>/<k>/items) and each stage's newest candidate (.vid/decide/stage/<N>/<c>/items), unanswered in
-# .vid/decide/queue/answers: queue.sh closes, its c_items (GM-4 F10). Every unpublished step of the plan block is publishable: no
+# .vid/decide/queue/answers: queue.sh closes, its c_items (GM-4 F10). Every unpublished step of the plan block is publishable, but one whose every test waits for the owner: no
 # hold for its stage, builds-on, rule A, the graded gate or the open-ticket limit (S4); its warnings (limit, stage-ahead and
 # not-taken) are the one helper's, plan.sh warnings (GM-4 K9, J2), printed after its move as the helper gives them, never made here.
 # Call-cost part 6 (§4.3, §4.5): BL2-2's keep is cut, and `full` with it. The call's parts (lib.sh dpart), each worked out at most once
@@ -413,7 +416,8 @@ triggers_() {
   else printf 'U\tpending\t-\tno applied version: .vid/tw/applied names no commit\n' >> "$T/f"; fi
   # the newest rows table pending read, when it did, else read here; a failed read stops the call (mustread)
   if [ -s "$T/nrows" ]; then cp "$T/nrows" "$T/rows"; else mustread "$T/rows" planner rows --newest; fi
-  awk -F'\t' -v OFS='\t' '!/^#/ { print "R", $1, $2, $5, $6 }' "$T/rows" >> "$T/f"
+  awk -F'\t' -v OFS='\t' '!/^#/ { q = $11; if (q !~ /(^| · )test: owed:[ \t]*owner-decision/) q = ""; else { sub(/.*owner-decision/, "", q); q = match(q, /OQ-[0-9]+/) ? substr(q, RSTART, RLENGTH) : "-" } print "R", $1, $2, $5, $6, q }' "$T/rows" >> "$T/f"   # q: the question its answer waits on
+  if manual && { grep -q 'owed:[[:space:]]*owner-decision' INVENTORY.md || grep -qs 'Question: criterion — ' .vid/round/read .vid/decide/queue/questions; }; then sh "$HERE/queue.sh" waiting | sed 's/^waiting-question /WQS	&/; s/^dispute /WQS	&/' >> "$T/f"; fi
   if [ -s "$T/retk" ]; then [ -s "$T/arows" ] || arows_ || exit 1; awk -F'\t' -v OFS='\t' '!/^#/ { print "AR", $1, $2, $6 }' "$T/arows" >> "$T/f"; fi
   { awk -F'\t' '{ print $1 "\t" $2 }' .vid/decide/state 2> /dev/null || true; sed -n 's/^row \([^ ]*\) \([^ |]*\).*/\1	\2/p' "$HAND" 2> /dev/null || true; } | sed 's/^/S	/' >> "$T/f"
   sed 's/^pending/P/' "$T/pend" >> "$T/f"; sed 's/^/C	/' "$T/rec" >> "$T/f"; sed 's/^spec/SP/' "$T/spec" >> "$T/f"
@@ -483,6 +487,8 @@ triggers_() {
     # there: triggers writes nothing
     if [ -s "$T/pub" ] && { [ ! -d .vid/tw/out ] || [ ! -f "$LOG" ] || [ ! -f "$HAND" ]; }; then printf 'U\tdue\t-\twriter.sh due not run: it would make .vid/tw/out, .vid/tw/log or .vid/tw/handed, so no amendment or withdrawal is listed\n' >> "$T/f"
     elif [ -s "$T/pub" ]; then if ( sh "$HERE/writer.sh" due ) > "$T/due" 2> "$T/duee"; then awk '$1 == "amend" || $1 == "withdraw" || ($1 == "new" && $2 == "step") { print "DUE\t" $0 }' "$T/due" >> "$T/f"
+        # a row that waits for the owner at the applied commit is in no follow-up yet, whatever the working tree says
+        ! manual || ! grep -q '^new step ' "$T/due" || git show "$(applied):./INVENTORY.md" 2> /dev/null | awk -F'|' '/owed:[ \t]*owner-decision/ { for (i = 1; i < 3; i++) { gsub(/[ \t]/, "", $i); print "WA\t" $i } }' >> "$T/f"
       else printf 'U\tdue\t-\twriter.sh due failed: %s\n' "$(grep -v '^[[:space:]]*$' "$T/duee" | tail -n 1 | tr '\t' ' ')" >> "$T/f"; fi; fi
     # GM-3 U4, U6: the posts the newest apply left owed (AO), read from its records, no new one: .vid/tw/applied.log's newest apply
     # line, and the proposal it applied (.vid/next/applied-proposal, its target that line's commit). Owed: a ticket of its amend
@@ -533,7 +539,8 @@ triggers_() {
     function add(a, x) { return a == "" ? x : a "," x }
     function trig(t, w, s, e) { TG[t] = TG[t] "trigger\t" t "\t" w "\t" s "\t" e "\n"; if (t != "minor") CI++ }
     $1 == "U" { print "unread", $2, $3, $4; UN[$2, $3] = 1; UP[$2] = 1; next }
-    $1 == "R" { if (!($2 in RK)) RO[++nr] = $2; RK[$2] = $3; RG[$2] = $4; RC[$2] = $5; next }
+    $1 == "R" { if (!($2 in RK)) RO[++nr] = $2; RK[$2] = $3; RG[$2] = $4; RC[$2] = $5; if ($6 != "") WQ[$2] = $6; next }
+    $1 == "WA" { WAP[$2] = 1; next } $1 == "WQS" { WQO[++nwq] = $2; sub(/ /, "\t", WQO[nwq]); next }
     $1 == "S" { ST[$2] = $3; next }
     $1 == "P" { P[$3, $2] = 1; if (!($3 in PI)) NPI++; PI[$3] = 1; if (!($3 in PO)) { PO[$3] = ++np; PL[np] = $3 } next }
     $1 == "AR" { if (!($2 in ARK)) { ARK[$2] = $3; ARC[$2] = $4 } next }
@@ -576,7 +583,7 @@ triggers_() {
         h = ""; if (index("\001" IH[n] "\001", "\001vid: claimed")) h = add(h, "a vid: claimed comment"); if (TKA[n] != "" && TKA[n] != "-") h = add(h, "assignee " TKA[n]); if (n in HASSUB) h = add(h, "a sub-issue")
         TK_[n] = h; if (TKS[n] == "OPEN" && num(TST[n])) ACT[TST[n]] = 1 }
       # the count (N8)
-      split("to-place added retired restated reset unpublished", KN, " "); for (i = 1; i <= nu; i++) { r = U[i]; it = (r in IN); d = (r in DIF); k = ""; e = ""
+      split("to-place added retired restated reset unpublished waiting", KN, " "); for (i = 1; i <= nu; i++) { r = U[i]; it = (r in IN); d = (r in DIF); k = ""; e = ""
         if (!P[r, "retired"] && it && !d) continue
         # FB-3 A4: a row accepted by ruling in no published ticket is with no team to come, unless the spec changed it since
         if (!it && abr(r) && !P[r, "retired"] && !P[r, "added"] && !P[r, "reset"]) continue
@@ -585,9 +592,10 @@ triggers_() {
         else if (P[r, "retired"]) { k = "retired"; e = "pending retired" (it ? ", in #" IN[r] : "") }
         else if (it && d) { k = "restated"; e = "quoted differently in #" DIF[r] }
         else if (P[r, "reset"]) { k = "reset"; e = "pending reset" }
+        else if (!it && (r in WQ)) { k = "waiting"; e = ((r in STEP) ? "step " STEP[r] ", " : "") "waits for the owner" (WQ[r] == "-" ? "" : " on " WQ[r]) }   # goes into no ticket (writer.sh lim)
         else if (!it) { k = "unpublished"; e = (r in STEP) ? "step " STEP[r] : "in no step" }
         if (k == "") continue; CN[k]++; tot++; CL = CL "counted\t" k "\t" r "\t" e "\n" }
-      print "count", "total", tot + 0; for (i = 1; i <= 6; i++) print "count", KN[i], CN[KN[i]] + 0; printf "%s", CL
+      print "count", "total", tot + 0; for (i = 1; i <= 6; i++) print "count", KN[i], CN[KN[i]] + 0; if (CN["waiting"]) print "count", "waiting", CN["waiting"]; printf "%s", CL
       # the triggers (N15), each id once, its first tier
       for (i = 1; i <= np; i++) { r = PL[i]; it = (r in IN); tk = ""; cl = ""; op = ""; nt_ = ""
         if (it) { m = split(IN[r], a, ","); for (j = 1; j <= m; j++) { if (TK_[a[j]] != "") tk = add(tk, "#" a[j] " (" TK_[a[j]] ")"); else nt_ = add(nt_, "#" a[j]); if (TKS[a[j]] == "CLOSED") cl = add(cl, "#" a[j]); if (TKS[a[j]] == "OPEN") op = add(op, "#" a[j]) } }
@@ -624,6 +632,7 @@ triggers_() {
       for (i = 1; i <= nca; i++) { n = CAO[i]; print "context", "ask", "#" n, CAC[i], "/vid:vid-accept-step " n " " CAC[i] }
       for (i = 1; i <= ncu; i++) { split(CUO[i], a, "\t"); print "context", "unit-ask", "#" a[1], a[2], a[3], a[4] }   # FIX-BATCH-T2 (F-34)
       for (i = 1; i <= ncl; i++) print "context", "closed", CLO[i]   # FB-6 A1.3
+      for (i = 1; i <= nwq; i++) print "context", WQO[i]
       for (i = 1; i <= nrs; i++) print "context", "report", RSO[i]   # FB-3 A2
       if (TRP != "") print "context", "team-reports", TRP   # FB-3 A3
       if (FLD != "") print "context", "folder", FLD   # FB-4 B1
@@ -640,7 +649,8 @@ triggers_() {
       NW = MN ? "; needs your words" : ""
       # GM-2 T10: each move named by its kind and its subject, `@` its hash until hashmoves; each warning after its move
       for (i = 1; i <= nt; i++) STK[TS[TO[i]]] = add(STK[TS[TO[i]]], "#" TO[i])
-      for (i = 1; i <= ns; i++) { s = SO[i]; if (s in PS) continue; r = SR[s]; gsub(/ /, ",", r); print "move", "publish", s, "@", "publishes the ticket of " s ", its tests " (r == "" ? "-" : r) ((s in AO) ? "; owed by the apply " AO[s] ", whose post did not go out" : "") NW
+      for (i = 1; i <= ns; i++) { s = SO[i]; if (s in PS) continue; m = split(SR[s], a, " "); w = 0; o = 0; for (j = 1; j <= m; j++) { if ((a[j] in WQ) && !(a[j] in IN)) w = 1; else if (a[j] in TEST) o = 1 } if (w && !o) continue   # every test of it waits for the owner: no ticket to publish (writer.sh allwait)
+        r = SR[s]; gsub(/ /, ",", r); print "move", "publish", s, "@", "publishes the ticket of " s ", its tests " (r == "" ? "-" : r) ((s in AO) ? "; owed by the apply " AO[s] ", whose post did not go out" : "") NW
         printf "%s", PWL[s] }   # GM-4 K9 (J2): the lines plan.sh warnings gives
       # the amendments and withdrawals writer.sh due owes, as it gives them (GM-2 T5, T6)
       # an amendment names what it would do, so its hash changes with it: the ticket'"'"'s tests at its last
@@ -648,8 +658,10 @@ triggers_() {
       for (i = 1; i <= ndu; i++) { split(DU[i], a, " "); if (a[1] != "amend") continue; n = a[2]; o = TR[n]; gsub(/ /, ",", o); w = SR[TS[n]]; gsub(/ /, ",", w)
         print "move", "amend", "#" n, "@", "amends #" n ", its tests " (o == "" ? "-" : o) " at its last writing, step " TS[n] "'"'"'s tests now " (w == "" ? "-" : w) ", as writer.sh due owes it" ((("#" n) in AO) ? "; owed by the apply " AO["#" n] ", whose post did not go out" : "") NW }
       # GM-3 U4: a follow-up writer.sh due owes for a step whose tickets are closed, the reset or reached tests
-      # of a closed ticket (a follow-up the apply did not post), listed as the publish move of that step
-      for (i = 1; i <= ndu; i++) { split(DU[i], a, " "); if (a[1] == "new" && a[2] == "step" && (a[3] in PS)) print "move", "publish", a[3], "@", "publishes the follow-up of " a[3] ", the reset or reached tests of its closed ticket, as writer.sh due owes it" ((a[3] in AO) ? "; owed by the apply " AO[a[3]] ", whose post did not go out" : "") NW }
+      # of a closed ticket and those no ticket held (a follow-up the apply did not post), listed as the publish move of that step
+      for (i = 1; i <= ndu; i++) { split(DU[i], a, " "); if (a[1] != "new" || a[2] != "step" || !(a[3] in PS)) continue
+        h = ""; m = split(SR[a[3]], x_, " "); for (j = 1; j <= nt; j++) if (TS[TO[j]] == a[3] && TKS[TO[j]] == "OPEN") m = 0; for (j = 1; j <= m; j++) { r = x_[j]; if ((r in TEST) && !(r in IN) && !(r in WQ) && !(r in WAP) && !(r in PI) && ST[r] !~ /^(accepted|owed|paid)/) h = add(h, r) }   # those no ticket held (writer.sh mnew), named
+        print "move", "publish", a[3], "@", "publishes the follow-up of " a[3] ", the reset or reached tests of its closed ticket" (h == "" ? "" : " and its tests in no ticket yet, " h) ", as writer.sh due owes it" ((a[3] in AO) ? "; owed by the apply " AO[a[3]] ", whose post did not go out" : "") NW }
       for (i = 1; i <= ndu; i++) { split(DU[i], a, " "); if (a[1] == "withdraw") print "move", "withdraw", "#" a[2], "@", "withdraws #" a[2] ", as writer.sh due owes it (" DU[i] ")" NW }
       # the team'"'"'s changes (GM-2 T7): a pending-only one is the apply move'"'"'s; a yes to an added test of another step'"'"'s published ticket
       # takes it out of that ticket; the size flag (T6) when one test is more than a fifth of the ticket'"'"'s tests at its last writing; a

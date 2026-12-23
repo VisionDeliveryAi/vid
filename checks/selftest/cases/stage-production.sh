@@ -182,4 +182,8 @@ P10=$(nxi); gh issue create -R $R --title "d2 quiet" --body 'okay: production' -
 printf 'issue\t%s\ncommit\t%s\nasked\t2026-11-09T11:00:00Z\n' "$P10" "$X6" > $F9/d2/ask; dp "$P10" 1 "$(printf 'by: DP\ncommit: %s\noutcome: failed deploy\nproduction: http://127.0.0.1:5201' "$X6")" '' 'backup deploy'; fetch; cs decide --stage 1; ok "^recovery-asked 1 #$P10\$"
 touch -t 202601010000 $F9/d2/recovery-asked; cs decide --stage 1; ok "^production-lost 1 #$P10\$"; QQ=$(qn "#$P10, stage 1) failed"); [ -n "$QQ" ] && [ -n "$(qn "#$P10, stage 1) failed.*answer known")" ] || fail 'the item for a deploy that never started'
 sh "$QS" answer "$QQ" known "$X6" 'that commit runs there' > "$T/out" 2>&1 || fail "known refused for a deploy that never posted vid: started: $(cat "$T/out")"
+# each message left on GitHub has its form in the contract, but for those planted wrong here: six bare okays, and a recovery that names no commit
+{ for n in "$P4" "$P5" "$P6" "$P8" "$P9" "$P10"; do echo "M-27: body lacks the line ^commit: [0-9a-f]{40}\$, issue #$n's body"; done
+  n=$(grep -lx 'vid: recovered — rolled back by hand' "$T/gh/issues/$P3/comments/"*); echo "no form for: vid: recovered — rolled back by hand, issue #$P3's comment ${n##*/}"; } > "$T/planted"
+ct_posts auto "$T/planted"
 exit 0

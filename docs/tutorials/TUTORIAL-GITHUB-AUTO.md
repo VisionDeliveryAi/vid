@@ -295,7 +295,7 @@ There are two ways to start the dev side. ViD prints both: this one first, the d
 **The first way, the default: a conversation you can follow.** Open a new Claude Code conversation in the work folder. *Terminal:*
 
 ```bash
-cd <the work folder> && claude
+cd <the work folder> && claude --model claude-opus-5-6 --effort medium
 ```
 
 *The DevAgent conversation.* Type the line ViD printed, with your repository and the DevAgent's name:
@@ -320,7 +320,7 @@ Open the conversation in the work folder and nowhere else: with a start by name,
 | Type the command again, in the work folder | With the default, it picks up where it stopped. With the command line, it follows the loop that is running; if none runs, it starts one, which picks up where the last one stopped |
 | Answer a permission prompt late | With the default, the dev side waits for your answer. With the command line, only the view waits: the dev side runs on |
 
-The conversation's own turns run on whatever model your Claude Code uses; with the command line they only follow. The agents run on the registry's model, or the dev side's own default.
+With the default, the conversation is the dev side, so open it on the model and the effort ViD printed, as above. With the command line, the conversation's own turns run on whatever model your Claude Code uses, and only follow. The agents run on the registry's model, or the dev side's own default, at medium effort.
 
 **The second way, the other choice, the command line: in the background, with no conversation to watch it.** For a run you leave alone, write `agents: command` in the work folder's `dm-note.txt`, which this way needs: a file of that one line when there is none yet. Then, in the work folder, paste the background line ViD printed. *Terminal:*
 

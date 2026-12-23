@@ -24,7 +24,7 @@
 # (checks/brief.sh authority).
 # v0.26.10.3 (R1): one row, one cause. The row sets come from `sh checks/inventory.sh impact --detail` (HEAD~1 as the
 # before, HEAD's committed PRD.md and INVENTORY.md as the after), the calculation every owner question quotes. For each
-# row present at both commits: its own obligation changed → `amended row= sha= by=obligation` (the wipe, as before);
+# row present at both commits: its own obligation, its cases: with it, changed → `amended row= sha= by=obligation` (the wipe, as before);
 # else an item in its derived-from changed its effective fail-if → `law-changed row=<id> sha=<12 hex> item=<REQ-id,…>`
 # — no wipe: the row is to confirm (checks/metrics.sh to-confirm) until the next close's test-author pass keeps it
 # (brief.sh authority --kept) or amends its obligation. A row with both is amended only; a row new at HEAD gets

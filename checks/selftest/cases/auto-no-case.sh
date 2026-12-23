@@ -7,7 +7,7 @@
 # with no case in one is missing; a failure in the other, before or after, fails it by the failure's own words, and a setup: error
 # reads `its test could not run`. A journey's regression line by its transitions; a known limit of the one with no case passes it. As
 # before: a rule row with no covers: line, no head report, a skipped case, and a tests-first run with no case of it. Env: CHECKS.
-# selftest-reads: the files devagent/agents/dev-manager.md, docs/RESULTS-FORMAT.md — the documents it reads by name
+# selftest-reads: the files devagent/agents/dev-manager.md, contract/CONTRACT.md — the documents it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; HOME=$T/home; export HOME; mkdir -p "$HOME"
 . "$CHECKS/selftest/fixtures/tickets.sh"
@@ -64,7 +64,7 @@ rr_put red-7-1 results.txt "$(printf 'by: TM\ncommit: %s\nrows: ROW-001 HOS-001 
 Q=pr-9-$RR_H12-1; rr_put "$Q" results.txt "$(printf 'by: TM\ncommit: %s' "$RR_H")"; rr_put "$Q" cases-alpha.xml "$(rr_cases ROW-001=pass ROW-002-T1=pass HOS-001=pass RULE-001=pass)"; rr_send "$Q"; dc "$RR_H" 7 9
 has ROW-002 n/a missing n/a 'T2: no case'; is ROW-002 "$NC"; has RULE-001 no-red missing missing 'T2: no case; no covers: line'; grep -q "^RULE-001 evidence missing — no covers: line, $Q" "$T/out" || fail "a rule row's no covers: line reads as no case"
 printf '2026-11-09T10:00:00Z\tROW-002-T2\tlimit\t\towner\n' >> .vid/decide/rulings; dc "$RR_H" 7 9; is ROW-002 passing
-# the dev side's text, where devagent/ is beside checks/, and the results format's, where docs/ is
+# the dev side's text, where devagent/ is beside checks/, and the contract's
 [ ! -f "$CHECKS/../devagent/agents/dev-manager.md" ] || { grep -q '^\*\*The reached rows,\*\*.*a line saying `no case of it`, which owes no break' "$CHECKS/../devagent/agents/dev-manager.md" && grep -q '^- `evidence missing`:.*`no case of it`' "$CHECKS/../devagent/agents/dev-manager.md" || fail 'the dev manager is not told what a row with no case owes'; }
-[ ! -f "$CHECKS/../docs/RESULTS-FORMAT.md" ] || { ! grep -q 'or when none matches' "$CHECKS/../docs/RESULTS-FORMAT.md" || fail 'the results format calls a row with no case a failure'; }
+[ ! -d "$CHECKS/../devagent" ] || { [ -f "$CHECKS/../contract/CONTRACT.md" ] || fail 'no contract/CONTRACT.md'; ! grep -q 'or when none matches' "$CHECKS/../contract/CONTRACT.md" || fail 'the contract calls a row with no case a failure'; }
 exit 0

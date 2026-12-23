@@ -1,8 +1,8 @@
 #!/bin/sh
-# Purpose: selftest case — what DevAgent and the results format may name (v0.26.10.24.1 R1, R2, R7).
-# docs/RESULTS-FORMAT.md is titled ViD results format 1, holds the forms of a claim, a pull request's ticket line, the
-# decision ask and a started run, and holds no version number but its own name, no .sh name, no .vid/ path, no "refus",
-# no "owner" and no section sign; DevAgent's files name no ViD checks script and no .vid/ path, but for one (0.26.12.12.0, LIVE-PANELS
+# Purpose: selftest case — what DevAgent and the contract may name (v0.26.10.24.1 R1, R2, R7).
+# contract/CONTRACT.md is titled ViD contract and its number, holds the forms of a claim, a pull request's ticket line, the
+# decision ask and a started run, and its prose (its fenced blocks and the messages it quotes in code marks left out) holds no version number,
+# no .sh name, no .vid/ path, no "refus", no "owner" and no section sign; DevAgent's files name no ViD checks script and no .vid/ path, but for one (0.26.12.12.0, LIVE-PANELS
 # §5): dm.sh alone runs its plugin's watch.sh, as `views --only` its own token; planted lines show the rest refused; the test author's agent file
 # names no product-code path to write; the test manager's rules give a comment in a format's form its role on the second line, and the
 # test author is told the setup: word and where the format is; on this line of versions agents/ and skills/ are the base's.
@@ -10,18 +10,22 @@
 # v0.26.10.24.3 R1: the fixer's file names the builder's and its Role: line.
 # v0.26.10.24.4: the grader's file reads its pass, names its six checks, runs nothing; the builder's, the test author's and the writer's lines are there; the format says a passed case's children mean nothing.
 # Skips where devagent/ is absent (a project's layout). Env: CHECKS.
-# selftest-reads: the whole tree — every file of devagent/
+# selftest-reads: the whole tree — every file of devagent/, and contract/CONTRACT.md
 set -eu
 R=$CHECKS/..
 [ -d "$R/devagent" ] || { echo 'needs devagent/'; exit 77; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "devagent-scope: $*" >&2; exit 1; }
-F=$R/docs/RESULTS-FORMAT.md
-[ -f "$F" ] || fail 'no docs/RESULTS-FORMAT.md'
-[ "$(head -n 1 "$F")" = '# ViD results format 1' ] || fail 'the format is not titled by its name'
+F=$R/contract/CONTRACT.md
+[ -f "$F" ] || fail 'no contract/CONTRACT.md'
+head -n 1 "$F" | grep -qxE '# ViD contract [0-9]+' || fail 'the contract is not titled by its name and number'
 for s in 'vid: claimed' 'ticket: #<n>' 'vid: decide <the head' 'vid: started'; do grep -qF "$s" "$F" || fail "the format lacks: $s"; done
-H=$(sed 's/ViD results format 1//g' "$F" | grep -nE '[0-9]+\.[0-9]+' || true); [ -z "$H" ] || fail "a version number: $H"
-H=$(grep -nE '\.sh\b|\.vid/|[Rr]efus|[Oo]wner|§' "$F" || true); [ -z "$H" ] || fail "an internal word: $H"
+# prose <file>: its text, line for line, less its fenced blocks and each code-marked text that opens like a message
+prose() { awk '/^[ \t]*```/ { f = !f; t = t "\n"; next } { t = t (f ? "" : $0) "\n" }
+  END { n = split(t, a, /`/); for (i = 1; i <= n; i++) { if (i % 2 == 0 && a[i] ~ /^((vid|okay|close|grade|request|fact|ticket): |request |[A-Z][A-Z]: |Question: |Production|Ticket #|ViD |Read |Read: |No report that can be read |The newest recovery comment )/) gsub(/[^\n]/, "", a[i]); printf "%s", a[i] } }' "$1"; }
+inside() { prose "$1" | grep -nE '[0-9]+\.[0-9]+|\.sh\b|\.vid/|[Rr]efus|[Oo]wner|§' || true; }
+H=$(inside "$F"); [ -z "$H" ] || fail "a version number or an internal word: $H"
+for s in 'The owner says yes.' 'since 1.12.3' 'see `checks/lib.sh`' 'it is refused'; do { cat "$F"; printf '%s\n' "$s"; } > "$T/pf"; [ -n "$(inside "$T/pf")" ] || fail "planted in the contract and not found: $s"; done
 # named <devagent folder>: each line of it that names ViD's checks or records, or a script of ViD's by name; run.sh and net.sh are DevAgent's own names too, net.sh
 # one file in two places (byte for byte). In dm.sh alone the three texts of its view's read are no such name: the script is there, its one call, its one message
 named() { rm -rf "$T/d"; cp -R "$1" "$T/d"; sed -e 's#\[ -f "\$ROOT/checks/watch\.sh" \]#-#g' -e 's#sh "\$ROOT/checks/watch\.sh" views --only "\$v_tk" \$v_o#-#g' \
@@ -37,7 +41,7 @@ pl dev-manager/dm.sh 'sh "$ROOT/checks/watch.sh" views --only "$other"'; pl test
 V=$R/skills/vid-devagent/SKILL.md; [ ! -d "$R/skills" ] || { [ -f "$V" ] || fail 'no skills/vid-devagent/SKILL.md'; H=$(grep -nE 'checks/|\.vid/' "$V" || true); [ -z "$H" ] || fail "the dev side's verb names ViD's checks or records: $H"; }
 H=$(grep -nE '(^|[ `(])(app|src|lib|product|server)/' "$R/devagent/agents/test-author.md" || true); [ -z "$H" ] || fail "a product-code path: $H"
 grep -qF 'on the second, `by: <label>`' "$R/devagent/test-manager/SKILL.md" || fail 'a comment in a form of the format has no way to name its role'
-grep -q 'beginning `setup:`' "$R/devagent/agents/test-author.md" && grep -qF docs/RESULTS-FORMAT.md "$R/devagent/agents/test-author.md" || fail 'the test author is not told the setup: word'
+grep -q 'beginning `setup:`' "$R/devagent/agents/test-author.md" && grep -qF contract/CONTRACT.md "$R/devagent/agents/test-author.md" || fail 'the test author is not told the setup: word'
 for l in 'Role: BU' 'Decisions:' 'never rebase' '--here'; do grep -qF -- "$l" "$R/devagent/agents/builder.md" || fail "the builder's file lacks: $l"; done
 grep -q 'correction after the red run.*commit of its own' "$R/devagent/agents/test-author.md" || fail 'the test author has no correction line'
 for l in devagent/agents/builder.md 'Role: FX' 'Decisions:'; do grep -qF -- "$l" "$R/devagent/agents/fixer.md" || fail "the fixer's file lacks: $l"; done

@@ -12,7 +12,7 @@ fail() { echo "tell-go-unblock: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 te_toy "$T/toy"; A=$(mk 'a staging okay' deploy); words 'It may go on.'; bl() { gh issue edit "$A" -R "$R" --add-label blocked > /dev/null; }
 gh label create blocked -R "$R" --force > /dev/null; say "$A" 'Question: which site?'; bl; rd step; Q=$(awk -F'\t' -v n="$A" '$2 == n { print $1 }' .vid/decide/queue/questions); [ -n "$Q" ] || fail 'the question is not in the queue: nothing is proved'
 tl_ok post "$A" go --file "$T/w"; [ "$(labs "$A")" = 'blocked deploy' ] || fail "a go with a question unanswered took the label off: $(labs "$A")"
-sh "$CHECKS/queue.sh" answer "$Q" --by RM 'The test site.' > "$T/out" 2>&1 || fail 'the answer'; [ "$(labs "$A")" = deploy ] || fail 'an answer no longer takes the label off'
+sh "$CHECKS/queue.sh" answer "$Q" --by RM 'The test site, a new choice.' > "$T/out" 2>&1 || fail 'the answer'; [ "$(labs "$A")" = deploy ] || fail 'an answer no longer takes the label off'
 bl; tl_ok post "$A" note --file "$T/w"; tl_ok post "$A" do --file "$T/w"; [ "$(labs "$A")" = 'blocked deploy' ] || fail 'a note or a do took the label off'
 tl_ok post "$A" go --file "$T/w"; [ "$(labs "$A")" = deploy ] || fail "a go with every question answered left the label: $(labs "$A")"
 # GitHub refuses the edit once: the next read tries again, and no message is posted for it

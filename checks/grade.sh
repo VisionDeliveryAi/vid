@@ -2,11 +2,11 @@
 # Purpose: the owner's grade asks in ticket mode (v0.26.10.27.2, R1). `/vid grade` in ticket mode is an ask for one grade, S1's form
 # (v0.26.10.26.1 R3) with the owner's scope: GR, DevAgent's, grades; ViD reads the report's form alone, and every finding goes to the
 # owner (queue.sh, R2). It reads no code and runs nothing. Run at the top of ViD's repository.
-#   ask [--reqs "<REQ ids>"] [--focus "<words>"] [--vs <commit>] [--robustify "<area>; <area>; …"] [--commit <c>] (v0.26.10.27.4: a commit given, R4's)
+#   ask [--reqs "<REQ ids>"] [--focus "<words>"] [--vs <commit>] [--robustify "<area>; <area>; …"] [--mistakes] [--commit <c>] (v0.26.10.27.4: a commit given, R4's)
 #        posts one ask on an issue labelled grade: `grade: ask-<n>`, `commit:` the newest candidate's commit (main's newest merge with no
 #        candidate), the requirements asked (by default those of stages up to the newest candidate's stage, stage 1's with none, every
 #        live one with no STAGES.md; or those named; invariants left out), the rest listed as deferred; the focus areas first; a `vs:`
-#        commit; or 3 to 5 robustify areas, which ask no requirement lines. Prints `asked <n> grade ask-<n>`
+#        commit; or 3 to 5 robustify areas, which ask no requirement lines; with --mistakes (the testing strategy, part P) the known mistakes and the project's lessons after it. Prints `asked <n> grade ask-<n>`
 #   step  each ask out: its report read (results.sh grade --ask <n>); a refused one posted back once; late, `vid: again s1` once, then
 #        lost, a `grade:<n>:lost` item for the owner (queue.sh). Prints `grade-ask <n> read <k> …`, `vs <n> <REQ> <word> — <reason>` for a
 #        requirement that passed at the ask's commit, `grade-ask-refused <n> <k>`, `grade-again <n>`, `grade-lost <n>`
@@ -42,7 +42,15 @@ sf() { printf '%s/%s\n' "${SPD:-$PWD}" "$1"; }
 # live: the effective requirements; with `pilot`, those not `phase: later`
 live() { model prd "$(sf PRD.md)" 2>/dev/null | awk -F'|' -v P="${1:-}" '{ k = $1; gsub(/[ \t]/, "", k); l = 0; for (i = 3; i <= NF; i++) { x = $i; gsub(/^[ \t]+|[ \t]+$/, "", x); if (x ~ /^phase:[ \t]*later$/) l = 1 } } k ~ /^REQ-[0-9]/ && !(P == "pilot" && l) { print k }' | sort -u; }
 
-cmd_ask() { RQ=''; FO=''; VS=''; RB=''; AC=''; while [ $# -ge 2 ]; do case $1 in --reqs) RQ=$2 ;; --focus) FO=$2 ;; --vs) VS=$2 ;; --robustify) RB=$2 ;; --commit) AC=$2 ;; *) die "unknown $1" ;; esac; shift 2; done
+# mist (the testing strategy, part P): an ask's `--mistakes` section: the plugin's seed/mistakes.md, whole, then the project's own lessons, .vid/test-lessons.md
+# and the handed record's `lesson` lines, the newest MLMAX characters of them
+MLMAX=40000
+mist() { _pr=${CLAUDE_PLUGIN_ROOT:-}; [ -n "$_pr" ] && [ -f "$_pr/seed/mistakes.md" ] || _pr=$(cd "$HERE/.." && pwd); [ -f "$_pr/seed/mistakes.md" ] || die "the known mistakes are not found (set CLAUDE_PLUGIN_ROOT): no $_pr/seed/mistakes.md"
+  printf '\n## The known mistakes, and the lessons of this project\n\nRead last. Of each requirement graded, its finished tests included, ask: could the same kind of mistake be here, and does a test catch it? Most may not apply. Report what you have confirmed and nothing else, as a `finding:` line that says what shows it.\n\n'
+  cat "$_pr/seed/mistakes.md"; printf '\nThe lessons of this project:\n\n'
+  { cat .vid/test-lessons.md 2>/dev/null || :; sed -n 's/^lesson \([^ ]*\) | \(.*\)$/- \1: \2/p' "$HAND" 2>/dev/null | sed 's/ *| *stand-in:.*$//'; } | awk -v M="$MLMAX" '{ l[NR] = $0; if (NF) any = 1 } END { if (!any) { print "none yet"; exit } for (i = NR; i > 0 && n + length(l[i]) + 1 <= M; i--) n += length(l[i]) + 1; if (i > 0) print i " older lines left out"; for (i++; i <= NR; i++) print l[i] }'; }
+
+cmd_ask() { RQ=''; FO=''; VS=''; RB=''; AC=''; MI=''; [ "${1:-}" != --mistakes ] || { MI=yes; shift; }; while [ $# -ge 2 ]; do case $1 in --reqs) RQ=$2 ;; --focus) FO=$2 ;; --vs) VS=$2 ;; --robustify) RB=$2 ;; --commit) AC=$2 ;; *) die "unknown $1" ;; esac; shift 2; [ "${1:-}" != --mistakes ] || { MI=yes; shift; }; done
   [ $# -eq 0 ] || die "unknown $1"
   set -- $(cand); N=${1:-}; C=${2:-}; [ -z "$AC" ] || C=$AC; [ -n "$C" ] || C=$(mainc); [ -n "$C" ] || die 'no candidate and no merge on main: nothing to grade yet'   # v0.26.10.27.4: --commit, the offered grade's item's candidate
   T=$(mktemp -d "$PWD/$G/tmp.XXXXXX"); trap 'rm -rf "$T"' EXIT; spec_; live > "$T/live"
@@ -63,6 +71,7 @@ cmd_ask() { RQ=''; FO=''; VS=''; RB=''; AC=''; while [ $# -ge 2 ]; do case $1 in
       [ -z "$VS" ] || printf ', graded at the commit above and again at the vs: commit, on the same line: `REQ-<n> <word> — <reason> — vs: <word> — <reason>`'
       printf '. Then each finding, tagged bug or rule, with its severity, high, medium or low, after its tag: `finding: bug|rule <severity> — <line>`.'; fi
     manual || printf ' Report it as vid-results/grade-<this issue>-<k>, its grade.txt by: GR, its commit the one above, then comment `vid: reported s1-<k>` here. Comment `vid: started` when it starts; send it again only after a comment `vid: again s1`, or a refusal.'; echo; } > "$T/body"
+  [ -z "$MI" ] || ( mist ) >> "$T/body" || exit 1
   # FB-3 A1.6: in GitHub manual nothing is posted: ViD's own review makes it (review.sh), under the next number of its own (lib.sh ownask)
   if manual; then i=$(ls "$G" 2>/dev/null | grep -xE '091[0-9]{7}' | sort | tail -n 1); i=$(printf '091%07d' $(( $(printf %s "${i#091}" | sed 's/^0*//') + 1 )))
   else i=$(gh_ grade-ask --stage ask --commit "$C" --title "Grade ask: $(if [ -n "$RB1" ]; then echo "robustify $RB1"; elif [ -n "$RQ" ]; then echo "$AQ"; else echo "stages up to ${N:-1}"; fi)$([ -z "$VS" ] || echo ", vs $VS")" --body-file "$T/body") || die 'the grade ask could not be posted'; fi
@@ -95,4 +104,4 @@ cmd_answer() { n=${2:-}; X=$G/$n; [ -f "$X/ask" ] || die "no grade ask $n"; case
 CMD=${1:-}; [ $# -eq 0 ] || shift
 case $CMD in
   ask) cmd_ask "$@" ;; step) cmd_step ;; out) outs | while read -r n; do [ -f "$G/$n/lost" ] || echo "$n"; done ;; lost) outs | while read -r n; do [ ! -f "$G/$n/lost" ] || echo "$n"; done ;; again|withdraw) cmd_answer "$CMD" "$@" ;;
-  *) echo 'usage: sh checks/grade.sh ask [--reqs "<ids>"] [--focus "<words>"] [--vs <commit>] [--robustify "<a>; <b>; <c>"] | step | out | again <n> | withdraw <n>' >&2; exit 2 ;; esac
+  *) echo 'usage: sh checks/grade.sh ask [--reqs "<ids>"] [--focus "<words>"] [--vs <commit>] [--robustify "<a>; <b>; <c>"] [--mistakes] | step | out | again <n> | withdraw <n>' >&2; exit 2 ;; esac

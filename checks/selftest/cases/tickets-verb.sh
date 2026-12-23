@@ -89,6 +89,7 @@ K=$(ls "$T/gh/issues/$N2/comments" | sort -n | tail -n 1); [ "$(head -n 1 "$T/gh
 grep -q "^reopened $N2 at=[^ ]* open=left words=\"Take it up again\"\$" .vid/tw/log || fail "GitHub auto: the left ticket's reopen is not logged open=left: $(grep "^reopened $N2 " .vid/tw/log | tail -n 1)"
 RC=0; CLAUDE_CODE_SESSION_ID=owner-a sh "$GS" tw-hand reopen "$N2" --words 'Again' > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] || fail 'GitHub auto: an open ticket reopened after its leave was reopened again'
 sed -n '/^ghc() {/,/^}/p' "$GS" | grep -q "'issue reopen'" || fail 'gh issue reopen is not on the allow-list'
+ct_posts auto   # each message left on GitHub has its form in the contract
 
 # GitHub manual: the form fixture's toy, in a folder of its own (its own fake gh and code repository)
 T=$T0/man; mkdir -p "$T"; fm_toy "$T/toy" || fail 'the manual toy could not be made'
@@ -115,4 +116,5 @@ CLAUDE_CODE_SESSION_ID=owner-m sh "$GS" lock-free > "$T/out" 2>&1 || fail 'GitHu
 gh_wclear; RC=0; CLAUDE_CODE_SESSION_ID=owner-m sh "$GS" tw-hand withdraw "$M1" --words 'Let it go' > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "GitHub manual: the withdrawal of a closed ticket exited $RC"
 grep -q "^withdrawn $M1 decision=closed-outside at=[^ ]* words=\"Let it go\"\$" .vid/tw/log || fail 'GitHub manual: the closed ticket is not withdrawn closed-outside with the words'
 ! grep -E "owner/code (comment|issue)" "$FAKEGH/writes" > /dev/null 2>&1 || fail 'GitHub manual: the withdrawal of a closed ticket posted on it'
+ct_posts manual   # each message left on GitHub has its form in the contract
 exit 0

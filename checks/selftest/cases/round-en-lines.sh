@@ -2,7 +2,7 @@
 # Purpose: selftest case — ViD reads an engineer's `EN:` lines as the engineer's (ENGINEERS-WATCH DR-5). On the ticket writer's toy and
 # the fake gh, a published ticket and the dev side quiet past quiet-hours: an `EN: decision` comment on the ticket is no note and no sign,
 # so devagent-quiet still rises; the dev manager's `DM: taken`, `DM: not taken` and `DM: decision from` replies are no notes, and a
-# `DM: taken` reply stays the dev side's sign. Env: CHECKS.
+# `DM: taken` reply stays the dev side's sign; a `fact:` line is no note, and wakes a waiting run. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -29,4 +29,6 @@ rd step; [ "$RC" = 0 ] || fail "the step failed: $RC"
 grep -q 'flag-cleared word=devagent-quiet on=#1' .vid/metrics-events || fail "the dev manager's DM: taken is no sign of the dev side"
 # an ordinary note is still a note
 cm 'DM: the build waits on the mail stand-in'; rd step; grep -q '^note #1 [0-9]* DM: the build waits on the mail stand-in$' "$T/out" || fail 'an ordinary DM: note is no longer read'
+# a fact (the testing strategy, part O): no note, and in what a wait compares, so that it wakes for it
+cm 'fact: the feed answers at most 60 times a minute | touches: ROW-001'; rd step; ! grep -q '^note #1 [0-9]* fact:' "$T/out" && grep -q '^fact #1 [0-9]* fact: the feed answers' .vid/round/seen || fail 'a fact wakes no wait'
 exit 0

@@ -194,7 +194,7 @@ Three things to know about approving a spec:
 
 The example is JobDigest's step `S07`, "a support address in every digest's footer": one row, `ROW-019`. It is an ordinary step ticket. Your very first ticket will be the skeleton, which differs a little; read 4.10 before you start it.
 
-**The whole answer:** a ticket is accepted when two things are true at one commit of `main`: every row's test passes in your team's own results there, and ViD's own review of the ticket is in. (GitHub auto's dev side, which is ViD's own, sends more: a failing run first, breaks, a grade and a sort. The results format has its rules.)
+**The whole answer:** a ticket is accepted when two things are true at one commit of `main`: every row's test passes in your team's own results there, and ViD's own review of the ticket is in. (GitHub auto's dev side, which is ViD's own, sends more: a failing run first, breaks, a grade and a sort. The contract has its rules.)
 
 ![One ticket from publication to acceptance](img/ticket-loop.svg)
 
@@ -312,7 +312,7 @@ cd "$d" && git init -q && git add "$id" && git commit -qm "$id"
 git push <your code repository's address> HEAD:refs/heads/vid-results/$id
 ```
 
-A branch that does not hold such a folder is left out, alone: ViD says which and why, to you and in the decision, and reads the others. The full rules are in one document that ships with ViD, **ViD results format 1** (`docs/RESULTS-FORMAT.md`), in its section on GitHub manual. The switch of section 3 writes them for your team in one page, `TEAM-REPORTS.md`.
+A branch that does not hold such a folder is left out, alone: ViD says which and why, to you and in the decision, and reads the others. The full rules are in one document that ships with ViD, **ViD's contract** (`contract/CONTRACT.md`), in its section on GitHub manual. The switch of section 3 writes them for your team in one page, `TEAM-REPORTS.md`.
 
 **A team that already works to rules of its own keeps them.** Say so to ViD in the spec folder's session, with a path or a link to them: it records them, in your words, as the setup's `team-rules`, which it never asks for. From then on it writes and shows no such page, and the decision's two lines about form alone (`no Decisions section`, `report left out`) come to you instead of to the team. A row's own lines stay.
 
@@ -553,7 +553,7 @@ A session can be closed or lost without harm. ViD keeps its lock and its records
 - **Nothing moves between your calls.** A decision, a close or an answer comes at the lead's next `/vid:vid-next`, so the team's pace is the lead's too.
 - **Ask early.** A question with a stated default costs nothing. A product decision buried in code costs a fix ticket later.
 
-**What this overview did not cover:** rule rows and their counts in detail; the stage close and the test site beyond what 4.10 says, and production, which follow the same pattern (ViD asks on an issue, your team does and reports, ViD reads); and the two modes in which ViD's own agents build (local auto and GitHub auto), which have guides of their own. For anything a report must hold beyond what is here, the results format document is the reference.
+**What this overview did not cover:** rule rows and their counts in detail; the stage close and the test site beyond what 4.10 says, and production, which follow the same pattern (ViD asks on an issue, your team does and reports, ViD reads); and the two modes in which ViD's own agents build (local auto and GitHub auto), which have guides of their own. For anything a report must hold beyond what is here, the contract is the reference.
 
 ---
 

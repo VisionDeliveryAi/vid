@@ -1,0 +1,3 @@
+staging: https://staging.shop.example
+differs: none
+stays: up

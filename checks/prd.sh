@@ -94,6 +94,13 @@
 # in the amending row's own append, the answer's effective row human and not delegated, the append holding one AMENDED
 # row of the item. The owner accepted that arm narrower, so its label is wrong: pre-commit refuses it in the commit that
 # adds the row. Read-only; silent and 0 as --arms is.
+# Two labels more (testing strategy, G). `together: <why it is one decision>`: under the numbered grammar an effective
+# demand item, or an invariant by its statement, of more than 10 numbered failures without it is a NOTE, never a GAP
+# and no exit code changed: every item while no Ratifications line is `final`, after that the rows of an append HEAD's
+# PRD does not hold. `table: <condition>, <condition> -> <result>; …`: several conditions on the item's own line; a
+# cell that is `?` with no open question naming the item (its text names the id, or the item's confirms_via: names an
+# open OQ) is a gap (join 22). --failifs prints a table after the fail-if, ` | table: …`: a changed table is a changed
+# requirement.
 # Usage: sh checks/prd.sh [PRD.md] [--report] [--pause] [--before <file>] · sh checks/prd.sh --effective|--failifs|--arms|--arms-accepted [PRD.md]
 # serves: both (0.26.10.28.4, M9)
 set -eu
@@ -125,7 +132,9 @@ if [ "$MODE" = effective ] || [ "$MODE" = failifs ]; then
     else
       [ -z "$EFFR" ] || printf '%s\n' "$EFFR" | awk -F'|' '{
         id=$1; gsub(/^[ \t]+|[ \t]+$/,"",id); if (id !~ /^REQ-[0-9]+$/) next
-        for (i=2;i<=NF;i++) { f=$i; gsub(/^[ \t]+|[ \t]+$/,"",f); if (f ~ /^fail-if:/) { sub(/^fail-if:[ \t]*/,"",f); print id "\t" f; break } } }'
+        hf = 0; tb = ""
+        for (i=2;i<=NF;i++) { f=$i; gsub(/^[ \t]+|[ \t]+$/,"",f); if (!hf && f ~ /^fail-if:/) { sub(/^fail-if:[ \t]*/,"",f); fi = f; hf = 1 } else if (tb == "" && f ~ /^table:/) { sub(/^table:[ \t]*/,"",f); tb = " | table: " f } }
+        if (hf) print id "\t" fi tb }'
     fi
   else
     # legacy block form: `### REQ-NNN [AMENDED] …` headings; a block runs to the next heading
@@ -483,7 +492,7 @@ for r in $EFF; do
   if [ "$nf" -lt "$NPOS" ]; then gap "join 1 ($id): row under-parses ($nf fields; $NPOS positional fields required)."; continue; fi
   i=$((NPOS + 1)); while [ "$i" -le "$nf" ]; do
     field "$r" "$i"; f=$FV
-    case "$f" in fail-if:*|serves:*|authority:*|confirms_via:*|source:*|covers:*|derives:*|spans:*|cross-cutting:*|phase:*|arms:*|feature:*|plain:*) ;;
+    case "$f" in fail-if:*|serves:*|authority:*|confirms_via:*|source:*|covers:*|derives:*|spans:*|cross-cutting:*|phase:*|arms:*|feature:*|plain:*|together:*|table:*) ;;
       *) gap "join 1 ($id): unlabeled field '$f' — a stray | inside a field, or an unknown label." ;; esac
     i=$((i + 1))
   done
@@ -967,6 +976,18 @@ if [ "$PAUSE" = yes ] && [ -n "$AEFF" ]; then
   for l in $ATXT; do n=$((n + 1)); printf '%s\n' "${l#*"$TAB"}" > "$SUMD/$n"; printf '%s\n' "${l%%"$TAB"*}" >> "$SUMD/ids"; SUMF=$SUMF$NL$n; done
   [ "$n" -eq 0 ] || SUMS=$NL$(cd "$SUMD" && cksum $SUMF | awk -v t="$TAB" 'NR == FNR { id[FNR] = $0; next } { print id[FNR] t $1 }' ids -)
 fi
+# The size note's items (testing strategy, G): all of them while the PRD is being created; after the final ratification
+# the ids of the appends' rows that HEAD's PRD does not hold. Read only when the file holds an eleventh part at all.
+SIZEALL=yes; SIZEIDS=''
+if [ "$GNUM" = yes ] && grep -q '; (11) ' "$PRD" && awk '/^## / { on = ($0 ~ /^## Ratifications[ \t]*$/) } on && /^- / && split($0, p, " — ") >= 3 && p[2] ~ /^[ \t]*final[ \t]*$/ { f = 1 } END { exit !f }' "$PRD"; then
+  SIZEALL=no
+  SIZEIDS=$( { git -C "$(dirname "$PRD")" show "HEAD:./$(basename "$PRD")" 2>/dev/null || true; printf '\n\001\n'; cat "$PRD"; } | LC_ALL=C awk -F'|' '
+    $0 == "\001" { now = 1; inb = 0; app = 0; next }
+    inb { if ($0 == "```") { inb = 0; next } if (!now) { O[$0] = 1; next }
+      if (app && !($0 in O)) { id = $1; gsub(/^[ \t]+|[ \t]+$/, "", id); sub(/[ \t]+AMENDED$/, "", id); if (id ~ /^(REQ|INV)-/) print id } next }
+    $0 == "```vid-prd" { inb = 1; next }
+    /^## / { app = ($0 ~ /^## Appends[ \t]*$/) }')
+fi
 J094='function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
 function gap(m) { print "GAP  " m; ngap++ }
 function note(m) { print "NOTE  " m; nnote++ }
@@ -989,6 +1010,12 @@ function vals(s, out,    off, t, p, v, b, b2, n, seen) {
   }
   return n
 }
+# nparts (testing strategy, G): the numbered failures of s, `(1) ` then each `; (<n+1>) ` in turn, as arms_of reads them
+function nparts(s,   n, i, m) { if (substr(s, 1, 4) != "(1) ") return 0; n = 1; while ((i = index(s, m = "; (" (n + 1) ") ")) > 0) { s = substr(s, i + length(m)); n++ } return n }
+# undecided: a cell of the table t is `?`; asked: an open question names the item, or its confirms_via: names an open one
+function undecided(t,   n, k, c) { n = split(t, c, /,|;|->|→/); for (k = 1; k <= n; k++) if (trim(c[k]) == "?") return 1; return 0 }
+function asked(id, cv,   k, q) { for (k = 1; k <= NQL; k++) { q = QID[k]
+    if (match(" " QTX[k] " ", "[^A-Za-z0-9_-]" id "[^A-Za-z0-9_]") || match(" " cv " ", "[^A-Za-z0-9_-]" q "[^A-Za-z0-9_]")) return 1 } return 0 }
 function valset(s, set,    k, n, tmp) { n = vals(s, tmp); for (k = 1; k <= n; k++) set[tmp[k]] = 1 }
 # ntoks (3.5, near-duplicates): lowercase [a-z0-9]+ of length >= 3, minus the stopwords.
 function ntoks(s, id, pre,    t, n) {
@@ -1053,7 +1080,8 @@ sec == "FIND" {
   next }
 sec == "OPEN" {
   if (!match($0, /VID-QUESTION: \(OQ-[0-9]+\)/)) next
-  q = substr($0, RSTART + 15, RLENGTH - 16); if (q in OPEN) next
+  q = substr($0, RSTART + 15, RLENGTH - 16); if (RSTART == 1) { QID[++NQL] = q; QTX[NQL] = $0 }   # a carrier line, never an example in a comment (join 22)
+  if (q in OPEN) next
   rest = trim(substr($0, RSTART + RLENGTH)); d = ""
   if (match(rest, /^A-[0-9]+/)) { d = substr(rest, 1, RLENGTH); rest = trim(substr(rest, RLENGTH + 1)) }
   sub(/^(—|-+)[ \t]*/, "", rest)
@@ -1069,6 +1097,7 @@ sec == "SEED" { SEEDTXT = SEEDTXT " " $0; next }
 sec == "THESIS" { THTXT = THTXT " " $0; next }
 sec == "SOURCES" { SRCTXT = SRCTXT " " $0; next }
 sec == "SUMS" { split($0, SM2, "\t"); SUM[SM2[1]] = SM2[2]; next }
+sec == "SIZE" { SIZE[$0] = 1; next }
 END {
   # --- join 16, the rules of the block itself: unique ids, AMENDED with an ancestor,
   # the goal a ### MVP focus label or `-`; the effective rows latest per id.
@@ -1124,6 +1153,11 @@ END {
         for (k = 1; k <= npv; k++) if (!(PV[k] in SV)) gap("join 21 (" id "): plain: holds the number \047" PV[k] "\047, which neither its statement nor its fail-if holds — the sentence says its own rule and adds nothing.")
       }
     }
+    # --- the size note and join 22, the small table (testing strategy, G).
+    if (gnum == "yes" && (dem || ty == "invariant") && (sizeall == "yes" || (id in SIZE)) && IL[id, "together"] == "") {
+      np22 = nparts(dem ? IL[id, "fail-if"] : ISTMT[id])
+      if (np22 > 10) note(id " — " np22 " numbered failures, over 10: split it where the owner could decide the parts differently, or end it `| together: <why it is one decision>`") }
+    if (undecided(IL[id, "table"]) && !asked(id, cv)) gap("join 22 (" id "): table: holds a `?`, a cell nobody decided, and no open question names the item — ask it, VID-QUESTION: (OQ-n) <the question, naming " id ">, or fill the cell with what was decided.")
     # --- source entries, matched by prefix (3.4): `A-NNN…`, `seed…`,
     # `thesis…`, `SRC-…`, the door sittings `fix `/`grade `/`design `.
     src = IL[id, "source"]; ne = split(src, E, ",")
@@ -1312,7 +1346,8 @@ JOUT=$( {
   printf '\001THESIS\n'; [ -z "$THESIS" ] || printf '%s\n' "$THESIS"
   printf '\001SOURCES\n'; [ -z "$SOURCES" ] || printf '%s\n' "$SOURCES"
   printf '\001SUMS\n'; [ -z "$SUMS" ] || printf '%s\n' "$SUMS"
-} | LC_ALL=C awk -v g094="$G094" -v g095="$G095" -v g0981="$G0981" -v gnum="$GNUM" -v pause="$PAUSE" -v npos="$NPOS" -v sect="$SECT" -v grammar="$GRAMMAR" "$CITE17$J094") \
+  printf '\001SIZE\n'; [ -z "$SIZEIDS" ] || printf '%s\n' "$SIZEIDS"
+} | LC_ALL=C awk -v g094="$G094" -v g095="$G095" -v g0981="$G0981" -v gnum="$GNUM" -v sizeall="$SIZEALL" -v pause="$PAUSE" -v npos="$NPOS" -v sect="$SECT" -v grammar="$GRAMMAR" "$CITE17$J094") \
   || { echo 'ViD prd: the 0.9.4 pass (joins 16-20) did not run — failing closed.' >&2; exit 1; }
 JCOUNTS=$(printf '%s\n' "$JOUT" | sed -n '$p')
 JBODY=$(printf '%s\n' "$JOUT" | sed '$d')

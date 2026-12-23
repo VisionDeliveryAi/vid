@@ -12,7 +12,7 @@ HOME=$T/home; export HOME; mkdir -p "$HOME"
 . "$CHECKS/selftest/fixtures/tw-toy.sh"
 fail() { echo "devagent-start-lines: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 PL="$T/the plugin"; mkdir -p "$PL/devagent/dev-manager"; cp -R "$CHECKS" "$PL/checks"
-if [ -f "$CHECKS/../devagent/dev-manager/dm.sh" ]; then cp -R "$CHECKS/../devagent/." "$PL/devagent/"; else printf '#!/bin/sh\nMODEL0=claude-opus-5-5   # a stub: the dev side is not beside checks/\n' > "$PL/devagent/dev-manager/dm.sh"; fi
+if [ -f "$CHECKS/../devagent/dev-manager/dm.sh" ]; then cp -R "$CHECKS/../devagent/." "$PL/devagent/"; else printf '#!/bin/sh\nMODEL0=claude-opus-5-6   # a stub: the dev side is not beside checks/\nEFFORT0=medium\n' > "$PL/devagent/dev-manager/dm.sh"; fi
 DM="$PL/devagent/dev-manager/dm.sh"
 pr() { RC=0; sh "$PL/checks/devagent-start.sh" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "devagent-start.sh exited $RC"; }
 has() { grep -qF -- "$1" "$T/out" || fail "no line holding: $1"; }; hasnt() { ! grep -qF -- "$1" "$T/out" || fail "a line holding: $1"; }
@@ -22,15 +22,15 @@ WK=$(dirname "$(pwd -P)")/p-devagent; NT=$WK-note.txt
 pr; has "work: $WK"; has 'agent-turn-limit: 500'; has "/vid:vid-devagent '$NT'"; hasnt "/vid:vid-devagent owner/code"
 # a registry, the stage holder not declared: its lines alone, with the switch
 sh "$CHECKS/planner.sh" setup devagent 'Toy A | lanes: devagent | stage | engineer: eng-one
-toy b | lanes: - | engineer: eng-two' --words 'two DevAgents' > "$T/out" 2>&1 || fail 'the registry was refused'
+toy b | lanes: - | engineer: eng-two | model: claude-other-1' --words 'two DevAgents' > "$T/out" 2>&1 || fail 'the registry was refused'
 find . -path ./.git -prune -o -type f -print | LC_ALL=C sort | xargs cksum > "$T/s0"
-pr; has "/vid:vid-devagent owner/code 'Toy A'"; has "sh '$DM' up owner/code 'Toy A'"
+M0=$(sed -n 's/^MODEL0=\([^ ]*\).*/\1/p' "$DM"); pr; has "/vid:vid-devagent owner/code 'Toy A'"; has "sh '$DM' up owner/code 'Toy A'"; has "claude --model $M0 --effort medium"; hasnt claude-other-1
 has "sh '$DM' down '$NT'"; has "close that conversation"; has "$WK"
 hasnt "'toy b'"; hasnt 'agent-turn-limit: 500'; hasnt "/vid:vid-devagent '$NT'"
 [ "$(find . -path ./.git -prune -o -type f -print | LC_ALL=C sort | xargs cksum)" = "$(cat "$T/s0")" ] || fail 'devagent-start.sh wrote a file'
 # routing begun: every DevAgent's lines, in order, no switch
 printf 'routing stage=toy-a before=0 at=2026-11-28T09:00:00Z\n' >> .vid/tw/log
-pr; has "/vid:vid-devagent owner/code 'Toy A'"; has "/vid:vid-devagent owner/code 'toy b'"; has "sh '$DM' up owner/code 'toy b'"
+pr; has "/vid:vid-devagent owner/code 'Toy A'"; has "/vid:vid-devagent owner/code 'toy b'"; has "sh '$DM' up owner/code 'toy b'"; has "claude --model $M0 --effort medium"; has 'claude --model claude-other-1 --effort medium'
 [ "$(grep -n "/vid:vid-devagent owner/code 'Toy A'" "$T/out" | cut -d: -f1)" -lt "$(grep -n "/vid:vid-devagent owner/code 'toy b'" "$T/out" | cut -d: -f1)" ] || fail 'the lines are not in the registry order'
 hasnt "sh '$DM' down '$NT'"; hasnt 'agent-turn-limit: 500'
 echo 'devagent-start-lines: ok'

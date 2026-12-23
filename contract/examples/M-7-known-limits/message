@@ -1,0 +1,4 @@
+vid: amended. Its rows ROW-12, ROW-13 were ruled known limits, so nothing in it is left to build; it is not withdrawn, as a pull request names it: it merges as it is.
+
+- ROW-12: a known limit
+- ROW-13: a known limit

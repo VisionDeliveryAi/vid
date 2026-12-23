@@ -94,6 +94,8 @@ Three modes, chosen by what exists and who called:
   incorporation's decision lines, with the REQs each one serves
   (vid-incorporate: in develop and GitHub manual after those lines have
   landed, in GitHub auto in the working tree before its draft).
+  The `vid-criteria` skill is invoked first, as in §1: each row of the
+  delta is written by it.
   Derivation runs over the delta with every axis of §1; genus lenses run
   scoped to the delta (their rounds end by §2, "Loop until dry"); every
   new guard or never row is written with its control sibling (§4.4); then the strength pass last (§3, mode delta: the
@@ -174,6 +176,10 @@ the parts and a step of the same list remains, name the list again
 for the step you start.
 
 ## 1. Derive — three enumerable sets, then the joins
+
+**How each row is written** is the `vid-criteria` skill: invoke it (the
+Skill tool) before the first row of every mode, and follow its order of
+work for each item. What gets a row stays here.
 
 Derive INVENTORY.md from `${CLAUDE_PLUGIN_ROOT}/templates/INVENTORY.md`
 — three enumerable sets, no authoring: required states (the PRD's
@@ -292,36 +298,11 @@ and consume each type mechanically, so the derivation is guess-free:
   staging` derives its sibling as before. Each half is paid where it can
   be observed; neither record claims the other's.
 
-**Compound-promise decomposition — the ROW is the atomic unit.** A
-demand item that bundles independently breakable promises gets one row
-PER PROMISE, never one row's worth of demand for the bundle. The source
-is the COMPLETE live requirement block — the statement, its Fail-if, the
-design markers that apply to it, and every amendment — not the Fail-if
-alone: the measured case (a security item naming ten protections under
-one Fail-if and one test) kept its rate-limit promise in the statement,
-where a Fail-if-only split would have lost it. Each promise-row is
-`derived-from` the same REQ, its obligation the one thing that can
-independently be wrong; the Fail-if stays the observable failure
-statement of the item and is never the whole source denominator. No
-sub-ids, no new schema: rows are rows.
+**Compound-promise decomposition — the ROW is the atomic unit:** the
+`vid-criteria` skill's "How many rows".
 
-**The actor — a role only where the behaviour depends on who acts**
-(0.26.10.29.4, phase 4 R1). A row's actor is a role only when its
-obligation depends on who acts: a permission, a visibility, an
-ownership. Behaviour that is the same whoever triggers it — an engine
-rule, a calculation, a pipeline step — is tested as the simplest actor
-that can trigger it, usually the first actor in `## Actors and
-journeys`. Such a row's derived-from names the requirements its
-behaviour comes from, never the one that only introduces the roles: a
-row's stage is read from that column (`checks/stages.sh`, its header's
-reading of a ROW), so a row tied to the roles requirement follows it
-into whatever stage the roles land in, and the cut cannot spread it.
-The strength pass (§3) asks this of every row before the sitting, and
-while a row is unratified its repair is ViD's: the actor and the
-derived-from are corrected. A ratified row is not reworked for it: its
-derived-from is part of the key the row-set diff matches on (§5), so a
-changed derived-from would retire the row and make a new one with no
-test. A re-cut places such a row by a `row:` line, as for any row.
+**The actor — a role only where the behaviour depends on who acts:** the
+`vid-criteria` skill's "Who acts".
 
 **The enumeration-join principle.** Derivation saturates where it is a
 join of two enumerations and starves where it depends on recall. For
@@ -447,20 +428,24 @@ clean (vid-init §3).
 **How it is spawned.** The per-row question runs in batches by REQ domain
 and axis, one fresh reader each, as §6 batches its test-author passes, so
 each reader holds its batch whole; one table pass runs beside the batches
-with the four table questions, the weakened-arm question and the role
-question (§1, "The actor"). Each gets
-what the brief's `receives:` lists, as files: BASELINE.md's test
-environment, ARCHITECTURE.md's seam rows and its `## What the tests need`,
-and, for the table pass, the
+with the questions its brief lists for it. Each gets
+what the brief's `receives:` lists, as files: ARCHITECTURE.md, BASELINE.md
+and DECISIONS.md whole (BASELINE.md's test
+environment, ARCHITECTURE.md's seam rows and its `## What the tests need`
+among them), never `templates/PATTERNS.md` or NOTES.md,
+and, for the table pass, `${CLAUDE_PLUGIN_ROOT}/seed/mistakes.md` and the
 open entries `sh "${CLAUDE_PLUGIN_ROOT}/checks/prd.sh" --arms` lists (in
 append mode, those for the delta's own rows), run on its own,
 never piped. All of a round's readers start together (vid-create-prd,
 "While a pass runs"). The pass is `mode: whole` in init and re-derivation
 modes; in append mode it is `mode: delta`, and its round 1 reads the
 delta's rows and the rows sharing a subject with them.
-The planner runs it once more at each of its sittings in `mode: plan`
-(skills/vid-plan/SKILL.md, "How strong the tests are"): every row in the
-per-row batches alone, each with its step or the plan's reason it has
+Once every reader of a round has returned, and before anything is changed, run
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" lens --read`, with the ids of the rows read where the round did not read
+them all: the planner then does not read them again.
+The planner runs it at each of its sittings in `mode: plan`
+(skills/vid-plan/SKILL.md, "How strong the tests are"): the rows changed
+since, or all of a list never read, in the per-row batches alone, each with its step or the plan's reason it has
 none, no table pass, its findings in the plan's prose.
 Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
 
@@ -478,7 +463,9 @@ cite an amended item"). In
 **The repairs.** ViD repairs what it can by the rule of §5 (new rows
 continue the id sequence; a ratified row is never deleted or weakened):
 it strengthens a row, adds the missing row, rewrites unmeasurable words,
-and corrects a census. **A duplicate pair:** ViD drops the unratified row
+corrects a census, and loosens the fewest words of a row that would refuse
+a right product, the harm kept. Each finding becomes a row, a case, a
+question or `none: <why>`, with a note in NOTES.md where the project has one. **A duplicate pair:** ViD drops the unratified row
 of the pair and keeps the ratified one untouched; the dropped row's
 provenance goes in the finding's evidence, never on the kept row's line,
 since editing that line would reset the row. A pair of two ratified rows
@@ -671,82 +658,15 @@ shared-store shapes read it as text.
 
 ### 4.3 Hostility rows — the must-never-happen list
 
-**Hostility rows ratify here too (§4.1)** — one sibling row per ratified
-Tier-0 protection, each attempting the forbidden thing against the running
-app through its real public surface. The set is DERIVED from the Tier-0
-rules and items (T0 demand rows and T0 invariants) the owner has just
-ratified, never invented. A Tier-0 rule or invariant, which carries no
-fail-if, keeps its one sibling row. A Tier-0 **demand item** derives one
-row per fail-if arm (the arms as `checks/prd.sh` splits them, join 14's
-split) and, for each arm, one per way in that reaches the arm's subject
-(0.26.10.29.4 phase 3, R3). The ways in are a join, not recall: the
-union of the design's screens (the manifest), each journey's entry
-control (§1's journeys axis) and every external input boundary
-ARCHITECTURE.md declares (§1's machine-journeys axis). Each row names its
-way in inside its `attempt` sentence; the grammar is unchanged. A way in
-that none of these lists is the strength pass's to find (§3).
-`checks/inventory.sh` prints `NOTE  REQ-n — <a> arms, <p> probes` for a
-Tier-0 demand item that fewer hostility rows protect than its fail-if has
-arms: a NOTE, never owed. The rows take the behavior shapes in
-templates/INVENTORY.md — concurrent double-submit, replayed one-time link,
-cross-actor resource request, transition out of a forbidding state,
-rotated client-identity header against a bound, stale-state resubmit,
-**dependency failure during the protected operation, concurrency against
-the protected operation**. It
-is a fixed list, not a fuzzer and not a scanning tool; the way to add a
-probe is to ratify the protection it is the sibling of. Each row is born
-naming its `disable:` toggle — the reversible way that protection is
-turned off — because the toggle is what makes the probe provable. Present
-them with the rest of the table; the owner is ratifying a
-must-never-happen list, which is exactly the recognition-level judgment
-they are best placed to make.
-
-The two shapes new since v0.8.1d: the **seam × Tier-0 product** — every
-Tier-0 operation touching a declared seam derives a "seam fails
-mid-operation" probe, `protects:` the item, `disable:` the fail-closed
-handling itself (remove it and watch the forbidden effect occur; the
-measured case: an erasure that failed open when its store was down while
-its probe counted residue through the pointer it had just blanked, so it
-could not fail for the failure that would actually happen); and the
-**concurrency probe** — two simultaneous attempts against the protected
-operation, `disable:` the serialisation guard.
+The `vid-criteria` skill's "4.3 Hostility rows".
 
 ### 4.4 Positive-control siblings
 
-Every guard/never row derives its **control sibling**: the allowed case
-demonstrably works, with the effect observed — "consent on → exactly one
-send, recorded" beside "consent off → none". An ordinary ROW,
-`derived-from` the same REQ, obligation opening "control of ROW-NNN: …";
-no new field, no new class. It kills exactly one class — the
-implementation that keeps the promise by never doing anything — and
-claims nothing about one-path bypasses (a protected scheduled send beside
-an unguarded retry passes both arms): those belong to the path
-enumerations of §1, the everywhere routing of §2, and the hostility
-siblings above.
-
-Every step that writes rows names this step (0.26.10.29.3, R5): the genus
-rows (§2), the design delta (vid-design), the sitting's rows (§5), append
-mode and the fix verb's corrections (vid-fix). Guard and never rows carry
-no marker a court could read, so the writing step is the mechanism. The
-court reads the one case it can: a ROW a hostility row's `protects:` names
-by its ROW id, with no row whose obligation opens "control of" that ROW,
-prints `NOTE  ROW-n — no control sibling: the allowed case is never shown
-working (§4.4)` in `sh checks/inventory.sh`, counted on its own line and
-never owed (a REQ or rule target is not resolved to rows).
+The `vid-criteria` skill's "4.4 Positive-control siblings".
 
 ### 4.5 Property-form rows
 
-Interior depth lands as many-input datasets through the public surface —
-real salary strings through ingest, an independent town sample through
-the geocoder's public path — ratifiable and refactor-proof. Invariance
-relations are legal property-form shapes, stated as rows over the public
-surface: **reorder-invariance** (reordering inputs leaves the result
-unchanged), **rename-invariance** (renaming identities leaves aggregates
-unchanged), **repeat-idempotence** (repeating a request does not duplicate
-the effect), **unrelated-state-unchanged** (one preference transition
-leaves unrelated preferences unchanged). No oracle, no reference
-implementation: a relation is a row with a falsifiable predicate over the
-product's own outputs.
+The `vid-criteria` skill's "4.5 Property-form rows".
 
 ### 4.6 Golden sets
 
@@ -866,6 +786,14 @@ own words (the `Owner:` trailer). Once the answers are recorded: `sh
 Where the map has passed the test list's stop (append and re-derivation
 modes, after init), the script writes nothing and says so in one line:
 present the same items in the chat, one by one as above, with the page.
+
+**The notes, before you ask.** `sh "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh"
+notes`, from the project's root: every note of NOTES.md has its end, and
+each end is there (the `vid-criteria` skill); repair what it names first.
+**The limits nobody set** (the same skill) are one item of "Look here
+first": its `detail` lines the table, each limit beside its rows, the value
+ViD proposes and the harm it guards. One yes approves them all, and the
+rows that wait for it are not asked one by one.
 
 **Append and re-derivation modes present a row-set DIFF, never the whole
 block.** Match each derived row to the existing block by kind + subject
@@ -1173,7 +1101,7 @@ Each brief names what the sub-session receives — and what it must not:
 | Pass | File | Receives | Must not receive |
 |---|---|---|---|
 | Genus lens (§2) | `passes/genus-lens.md` | the effective PRD; the derived rows as ids and obligations; the universal floor; the seed proposals; the one-question brief; when a seam row carries `shared:` or the sitting proposes it (§4.2), the seam rows carrying `shared:` or proposed to carry it at this sitting (at init, before the rows are written, the seams the sitting proposes to mark), and the shared-store shapes; a later round additionally the accepted candidate list so far | the other lenses' output (blind to them); the rejected candidates; the verdicts; this session's reasoning; any previous verdict |
-| Counterexample lens, the strength pass (§3, §6's round) | `passes/counterexample-lens.md` | a row batch's rows verbatim with the items they derive from, or (the table pass) the whole derived table — in mode delta the delta's rows and the rows sharing a subject with them, a later round the rows that changed; the effective PRD; BASELINE.md's test environment; ARCHITECTURE.md's seam rows and its `## What the tests need`; the table pass, the open entries of `prd.sh --arms`; the two-question brief | the build or tuning context — which is also why it, and never this session, proposes golden queries; this session's reasoning; any previous verdict |
+| Counterexample lens, the strength pass (§3, §6's round) | `passes/counterexample-lens.md` | a row batch's rows verbatim with the items they derive from, or (the table pass) the whole derived table — in mode delta the delta's rows and the rows sharing a subject with them, a later round the rows that changed; the effective PRD; ARCHITECTURE.md, BASELINE.md and DECISIONS.md whole (BASELINE.md's test environment, ARCHITECTURE.md's seam rows and its `## What the tests need` among them); the table pass, `seed/mistakes.md` and the open entries of `prd.sh --arms`; the two-question brief | the build or tuning context — which is also why it, and never this session, proposes golden queries; `templates/PATTERNS.md`; NOTES.md; this session's reasoning; any previous verdict |
 | Delta coherence review (§5) | `skills/vid-create-prd/passes/whole-set-review.md` in `mode: delta` | the effective PRD; the sitting's append verbatim; the seed; the contract; the open entries `sh checks/prd.sh --arms` lists for the append's own rows (0.26.10.29.4, phase 3 R4) | this session's reasoning; any previous verdict |
 | Test author — behavior, journeys, shell/reachability batches (§6; v0.9.2 3.1, 3.5) | `passes/test-author.md` | the batch's rows verbatim (for journeys the `transitions:` list); the effective items they derive from; the harness client contract (its public surface, the actor kinds, the fixture law, the Provenance rule); every existing file under tests/; the route table; the boundary rule | any application source, template, stylesheet or migration; the build session's plan, slice decomposition or reasoning; another batch's output; a previous author's verdict |
 | Test author, surface batch (§6; v0.9.2 3.4) | `passes/test-author.md` | the surface rows with their `pins:`; the effective items they derive from; the harness client contract; every existing file under tests/; the route table; the canvases and the manifest; the shell rows' markers; the measure module's contract; the boundary rule | any application source, template, stylesheet or migration; the build session's plan or reasoning; another batch's output; a previous author's verdict |

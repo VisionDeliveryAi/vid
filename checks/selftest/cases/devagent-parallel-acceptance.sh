@@ -154,4 +154,5 @@ for e in "$N1:jd-s" "$N2:jd-a" "$N3:jd-b" "$N4:jd-b" "$N5:jd-s" "$NF:jd-s"; do n
 # --- three DevAgents fed in turn: each step's first holder, in the order published ---
 f=$(for x in S03 S02 S04 S05; do n=$(pubn "$x"); printf '%s:%s ' "$x" "$(awk -v n="$n" '$2 == n { print $3; exit }' .vid/decide/holders)"; done)
 [ "$f" = 'S03:jd-b S02:jd-a S04:jd-b S05:jd-s ' ] || fail "the steps were not fed in turn to the three: $f"
+ct_posts auto   # each message left on GitHub has its form in the contract
 exit 0

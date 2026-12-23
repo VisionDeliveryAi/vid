@@ -78,10 +78,85 @@
 #        sh checks/metrics.sh stage-close --stage N --ci <receipt> [--record]   (v0.26.10.9 R18: the ticket-mode close)
 #        sh checks/metrics.sh change-set --base <sha>   (v0.26.10.7 R4: the rows changed since the last full pass)
 #        sh checks/metrics.sh deploy-check [--target staging|production] [--by develop] [--record]   (v0.26.10.7 R3, R5, R8, R13; v0.26.10.8 R8: --by develop reads develop's own staging candidate)
+#        sh checks/metrics.sh stage-numbers <N>   (the testing strategy, part P; ticket mode: how stage N went, from the records alone; it refuses nothing)
 #        sh checks/metrics.sh proof --row <id> --brief <grader brief> --fault <patch> --target <case> --control <case> --clean <receipt|none> --red <receipt|none>   (v0.9.8)
 # A reporter: it reports the numbers, and the blocking lives in the courts
 # that own each number; some subcommands refuse, with exit 1 or 2.
 set -eu
+# stage-numbers <N> (the testing strategy, part P; ticket mode, both GitHub modes): how stage N went, ten numbers from the records alone, in two
+# groups: those to decide by, and those beside them, so that checking less does not look better. They refuse nothing. A number no record holds reads
+# `not recorded`, never 0, and one that some tickets' records lack says how many. Printed as `- <what it counts>: <value>` lines; close.sh summary
+# keeps each as a `number` fact. Read: the log (.vid/tw/log) and the steps' stages (close.sh step-stages) for the stage's tickets and their rows;
+# .vid/plan/ready; .vid/decide/accepted-at and the decision each names; .vid/decide/asks; the evidence (.vid/results/); the handed record; the runs' `result` files; the
+# queue's ids, answers, questions and own; the full run's times (results.sh slow --total)
+if [ "${1:-}" = stage-numbers ]; then
+  IFS=$(printf ' \t\n_'); IFS=${IFS%_}; SNH=$(cd "$(dirname "$0")" && pwd); case ${2:-} in ''|*[!0-9]*) echo 'usage: sh checks/metrics.sh stage-numbers <N>' >&2; exit 2 ;; esac
+  [ $# -eq 2 ] && [ -f .vid/RUN-STATE.md ] || { echo 'usage: sh checks/metrics.sh stage-numbers <N>, at the top of a ticket-mode project of ViD' >&2; exit 2; }
+  . "$SNH/lib.sh"; SNM=''; ! manual || SNM=1; SNST=$(sh "$SNH/close.sh" step-stages 2>/dev/null || :); SNR=$(sh "$SNH/results.sh" slow --stage "$2" --total 2>/dev/null || :)
+  { printf '%s\n' "$SNST" | awk -v N="$2" 'NF == 2 && $2 == N { print "step\t" $1 }'
+    for f in .vid/results/pr-*-*.txt .vid/results/step-*-*.txt; do [ ! -f "$f" ] || printf 'ev\t%s\n' "$f"; done
+    for s in $(printf '%s\n' "$SNST" | awk -v N="$2" 'NF == 2 && $2 == N { print $1 }'); do for f in .vid/decide/close/"$s"/*/result; do [ ! -f "$f" ] || printf 'run\t%s\n' "$f"; done; done
+    for f in .vid/decide/stage/"$2"/*/result .vid/decide/stage/"$2"/*/cs/result; do [ ! -f "$f" ] || printf 'run\t%s\n' "$f"; done
+    for f in .vid/decide/stage/"$2"/*/s1done .vid/decide/stage/"$2"/*/w1/done; do [ ! -f "$f" ] || echo read; done; } | awk -F'\t' -v N="$2" -v MAN="$SNM" -v RUN="$SNR" '
+    function kv(l, k,   a, i, n) { n = split(l, a, " "); for (i = 1; i <= n; i++) if (index(a[i], k "=") == 1) return substr(a[i], length(k) + 2); return "" }
+    function ep(s,   y, m, d) { if (s !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$/) return -1; y = substr(s, 1, 4) + 0; m = substr(s, 6, 2) + 0; d = substr(s, 9, 2) + 0; if (m <= 2) { y--; m += 12 }
+      return (365 * y + int(y / 4) - int(y / 100) + int(y / 400) + int((153 * (m - 3) + 2) / 5) + d - 719469) * 86400 + substr(s, 12, 2) * 3600 + substr(s, 15, 2) * 60 + substr(s, 18, 2) }
+    function bs(r) { sub(/-T[0-9]+$/, "", r); return r }
+    function out(w, v) { print "- " w ": " v }
+    function pl(n, w) { return n " " w (n == 1 ? "" : "s") }
+    function lack(n, w) { return n ? "; " n " " w " not recorded" : "" }
+    function size(a,   k, n) { n = 0; for (k in a) n++; return n }
+    $1 == "step" { ST[$2] = 1; next } $1 == "ev" { EV[++ne] = $2; next } $1 == "run" { RN[++nr] = $2; next } $1 == "read" { after = 1 }
+    END { NO = "not recorded"; D = ".vid/decide/"; Q = D "queue/"
+      # the stage'"'"'s tickets and rows; the first ticket of each step, the one its reading was for
+      while ((getline l < ".vid/tw/log") > 0) { split(l, w, " "); if (w[1] == "withdrawn") { delete T[w[2]]; continue } if ((w[1] != "published" && w[1] != "amended") || !(kv(l, "step") in ST)) continue
+        t = w[2]; if (w[1] == "published") { T[t] = kv(l, "step"); PA[t] = ep(kv(l, "at")); KD[t] = kv(l, "kind"); O[++no] = t } n = split(kv(l, "rows"), a, ","); for (i = 1; i <= n; i++) if (a[i] != "" && a[i] != "-") { R[a[i]] = 1; TR[t, a[i]] = 1 } }
+      for (i = 1; i <= no; i++) if ((O[i] in T) && (KD[O[i]] == "step" || KD[O[i]] == "skeleton") && !(T[O[i]] in FT)) FT[T[O[i]]] = O[i]
+      while ((getline l < (D "accepted-at")) > 0) { split(l, w, " "); if ((w[2] in T) && !(w[2] in AC)) { AC[w[2]] = ep(kv(l, "at")); AO[w[2]] = kv(l, "open"); AD[w[2]] = D (w[1] ~ /^step-/ ? "" : "pr-") w[1] "-" w[3] ".txt" } }
+      while ((getline l < ".vid/tw/handed") > 0) { split(l, w, " "); if (w[1] == "row" && (bs(w[2]) in R)) { if (w[3] ~ /^accepted/) AR[w[2]] = 1; else delete AR[w[2]] }
+        if (w[1] == "lesson" && index(l, "| refused a right product: ")) { n = split(w[2], a, ","); for (i = 1; i <= n; i++) if (bs(a[i]) in R) WR[bs(a[i])] = 1 }
+        if (match(l, /[|] unmet #[0-9]+ /)) { t = substr(l, RSTART + 9, RLENGTH - 10); if (t in T) UM[t]++ } }
+      while ((getline l < ".vid/plan/ready") > 0) { split(l, w, " "); s = w[2]; if (!(s in FT)) continue; if (w[1] == "read") { at = ep(kv(l, "at")); if (!(s in RD)) RD[s] = at; if (at <= PA[FT[s]]) RB[s] = 1 } if (w[1] == "finding" && at <= PA[FT[s]]) OP[s, w[3]] = 1
+        if (w[1] == "settled" && ((s, w[3]) in OP)) { split(l, a, " [|] "); if (ep(kv(a[1], "at")) <= PA[FT[s]]) delete OP[s, w[3]] } }
+      # to decide by
+      k = u = 0; for (s in FT) if (FT[s] in AC) { if (s in RD) H[++k] = AC[FT[s]] - RD[s]; else u++ }
+      for (i = 2; i <= k; i++) { x = H[i]; for (j = i - 1; j > 0 && H[j] > x; j--) H[j + 1] = H[j]; H[j + 1] = x }
+      print "to decide by:"; W = "hours from a ticket\047s first reading to its acceptance"
+      if (k) out(W, sprintf("middle %.1f, longest %.1f, of %s%s", ((k % 2) ? H[(k + 1) / 2] : (H[k / 2] + H[k / 2 + 1]) / 2) / 3600, H[k] / 3600, pl(k, "ticket"), lack(u, "more"))); else out(W, NO)
+      a1 = size(OP); m = u = 0; for (s in FT) if (s in RB) m++; else u++; b1 = 0; qf = 0
+      while ((y = (getline l < (Q "questions"))) >= 0) { qf = 1; if (!y) break; split(l, z, "\t"); if ((z[2] in T) && !(z[1] in SQ)) { SQ[z[1]] = 1; b1++ } }
+      W = "points still open after a ticket went out"; if (!m && !qf) out(W, NO); else if (!m) out(W, b1 " asked on a ticket; those of the readings not recorded"); else out(W, (a1 + b1) " (" a1 " of the readings, " b1 " asked on a ticket)" lack(u, u == 1 ? "reading" : "readings"))
+      for (i = 1; i <= ne; i++) { t = ""; while ((getline l < EV[i]) > 0) { if (t == "") { split(l, w, " "); t = w[2]; sub(/,$/, "", t); if (w[1] != "ticket" || !(t in T)) break; RE[t] = 1; continue }
+          if (split(l, z, "\t") == 6) { r = bs(z[1]); if (!(r in R)) continue; if (z[4] == "owed") OW[r] = 1; if (z[5] ~ /^(proven|not-proven|inconclusive)/) { TY[r] = 1; tried = 1 } if (z[5] ~ /^not-proven/) WK[r] = 1; continue }
+          if (l ~ /^open grade line: [^ ]+ breached test/) { split(l, w, " "); if (bs(w[4]) in R) WK[bs(w[4])] = 1; tried = 1 }
+          if (l ~ /^retested: /) { n = split(l, w, " "); for (j = 2; j <= n; j++) if (bs(w[j]) in R) FR[bs(w[j])] = 1 }
+          if (l ~ /^retested-why: /) { n = split(substr(l, 15), a, ", "); for (j = 1; j <= n; j++) { split(a[j], w, " "); r = bs(w[1]); if (!(r in R)) continue; FR[r] = 1; if (w[2] != "unsaid") FW[r] = 1; if (w[2] == "weak") { WK[r] = 1; tried = 1 } if (w[2] == "wrong") WR[r] = 1 } } }
+        close(EV[i]) }
+      for (r in FR) { rt = 1; if (!(r in FW)) US[r] = 1 }   # a why said at any head is the row\047s
+      out("weak tests", (tried || size(WK)) ? size(WK) : NO)
+      k = m = u = 0; for (t in AC) if (t in T) { n = 0; y = (t in AO) && AO[t] != ""; while ((getline l < AD[t]) > 0) if (l ~ /^request not met — /) n++; if (y && AO[t] + 0 > n) n = AO[t] + 0; if (UM[t] > n) n = UM[t]; if (y || n) { m++; k += n } else u++ }
+      out("confirmed problems open at acceptance", m ? k ", of " pl(m, "ticket") lack(u, "more") : NO)
+      # amendment 1: each ask a decision posted of a ticket of the stage (.vid/decide/asks), refused for missing proof alone when its word is proof
+      k = m = 0; while ((getline l < (D "asks")) > 0) { split(l, z, "\t"); if (!(z[1] in T)) continue; m++; if (z[5] == "proof") k++ }
+      out("asks refused for missing proof alone, of all asks", m ? k " of " m : NO)
+      # beside them
+      print "beside them:"; k = m = u = 0; for (r in AR) { r = bs(r); if (r in DN) continue; DN[r] = 1; if ((r in OW) || r ~ /^TASK-/) continue; e = 0; for (t in RE) if ((t, r) in TR) e = 1; if (!e) { u++; continue } m++; if (!(r in TY)) k++ }
+      out("tests never tried with a planted fault", m ? k " of " m " accepted" lack(u, "more") : NO)
+      n = size(US); x = size(WR); y = n ? "; " n " changed and retested with no why (unsaid)" : ""; out("tests that refused a right product", (x || rt || (size(RE) && !MAN)) ? ((!x && n) ? NO y : x y) : NO)
+      for (i = 1; i <= nr; i++) { after = 1; while ((getline l < RN[i]) > 0) { split(l, z, "\t"); if (z[2] == "red" && (bs(z[1]) in R)) RR[bs(z[1])] = 1 } close(RN[i]) }
+      while ((getline l < (Q "answers")) > 0) { split(l, z, "\t"); if (z[2] == "") continue; AV[z[2]] = z[3]; NA[z[2]]++; if (z[5] == "" || z[5] == "owner" || z[5] == "delegate") OA[z[2]]++; if (z[2] ~ /^finding:/) { split(z[2], w, ":"); NA["findings:" w[2]]++; if (z[5] == "" || z[5] == "owner" || z[5] == "delegate") OA["findings:" w[2]] = 1 } }
+      n = 0; for (x in AV) if (x ~ ("^stage:" N ":[0-9]+:w?[0-9]+$") && AV[x] ~ /^(row|fix|known|later)$/) n++
+      k = size(RR); out("faults found after acceptance", (after || n) ? (k + n) " (" pl(k, "test") " failed in a later run, " pl(n, "finding") " of the stage\047s grade and walk)" : NO)
+      split(RUN, w, " "); out("running time", w[1] != "" ? w[1] " seconds in the full run, " pl(w[2], "timed test") : NO)
+      while ((getline l < (Q "own")) > 0) { split(l, z, "\t"); n = split(z[3], a, /[ ,]+/); for (i = 1; i <= n; i++) if (bs(a[i]) in R) OG[z[1]] = 1 }
+      k = 0; idf = 0; while ((i = (getline l < (Q "ids"))) >= 0) { idf = 1; if (!i) break; split(l, z, "\t"); q = z[1]; n = split(q, w, ":"); y = ""
+        if (w[1] ~ /^(stage|production|production-lost|hold)$/) { if (w[2] == N) y = q } else if (bs(w[2]) in R) y = bs(w[2]); else if (w[1] ~ /^(finding|findings|question)$/) { if (w[2] in T) y = q } else if (w[1] == "own") { if (w[2] in OG) y = q }
+        else if (w[1] == "draft") { f = D "drafts/" w[2] "/sets"; while ((getline l < f) > 0) { split(l, a, "\t"); if ((a[1] == "reset" || a[1] == "added") && (bs(a[2]) in R)) y = q } close(f) }
+        if (y == "" || (NA[q] && !OA[q])) continue; n = (OA[q] > 1) ? OA[q] : 1; k += n; AK[y] += n }
+      n = 0; for (y in AK) if (AK[y] > 1) n++; out("questions to the owner", idf ? k ", " n " of them asked twice" : NO) }' || { echo "metrics.sh: stage $2's numbers could not be read" >&2; exit 1; }
+  exit 0
+fi
+
 IFS='
 '
 
@@ -558,7 +633,7 @@ sc_ci() {
     { c = tr($1) } c ~ /^ROW-/ && (c in S) { t = tr($8); if (t ~ /^tests\//) sub(/[ \t].*/, "", t); print "ROW\t" c "\t" t; next }
     (c == "hostility" || c == "rule") && (tr($2) in S) { id = tr($2); t = "-"
       if (c == "hostility") { for (i = 3; i <= NF; i++) { x = tr($i); if (x ~ /^(tests\/|owed:)/) t = x } }
-      else { n = NF; while (n > 3 && $n ~ /^[ \t]*(origin|proved-red|paid-at):/) n--; t = tr($n) }
+      else { n = NF; while (n > 3 && $n ~ /^[ \t]*(origin|proved-red|paid-at|cases|added):/) n--; t = tr($n) }
       print (c == "rule" ? "RULE" : "HOS") "\t" id "\t" t }' > "$TMP93/cirows"
   SCI_w=$(mktemp -d)
   while IFS='	' read -r SCI_k SCI_id SCI_t; do
@@ -666,7 +741,7 @@ if [ "${1:-}" = stage-close ]; then
   printf '%s\n' "$IBLOCK" | awk -F'|' -v of="$TMP93/obl" 'function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s } BEGIN { while ((getline l < of) > 0) S[l] = 1 }
     { c = tr($1); id = tr($2) } (c == "hostility" || c == "rule") && (id in S) { t = "-"
       if (c == "hostility") { for (i = 3; i <= NF; i++) { x = tr($i); if (x ~ /^(tests\/|owed:)/) t = x } }
-      else { n = NF; while (n > 3 && $n ~ /^[ \t]*(origin|proved-red|paid-at):/) n--; t = tr($n) }
+      else { n = NF; while (n > 3 && $n ~ /^[ \t]*(origin|proved-red|paid-at|cases|added):/) n--; t = tr($n) }
       print id "\t" t }' > "$TMP93/hr"
   while IFS='	' read -r _id _t; do
     case "$_t" in
@@ -839,7 +914,7 @@ invrows93() {
     { c1 = tr($1); ln = $0; gsub(/[ \t]+/, " ", ln); ln = tr(ln) }
     c1 ~ /^ROW-/ { t = tr($8); printf "%s\tROW\t%s\t%s\t%s\t%s\t%s\t%s\n", c1, ln, cit(t), t, tr($7), tr($2), tr($4); next }
     c1 == "rule" || c1 == "difference" || c1 == "exception" || c1 == "suppression" { id = tr($2); if (id !~ /^(RULE|DIF|EXC|SUP)-[0-9]+$/) next; t = "-"
-      if (c1 == "rule") { n = NF; while (n > 3 && $n ~ /^[ \t]*(origin|proved-red|paid-at):/) n--; t = tr($n) }
+      if (c1 == "rule") { n = NF; while (n > 3 && $n ~ /^[ \t]*(origin|proved-red|paid-at|cases|added):/) n--; t = tr($n) }
       printf "%s\t%s\t%s\t%s\t%s\t-\t-\t-\n", id, substr(id, 1, index(id, "-") - 1), ln, cit(t), t; next }
     c1 == "hostility" { id = tr($2); if (id !~ /^HOS-[0-9]+$/) next; t = "-"; pr = "-"
       for (i = 3; i <= NF; i++) { x = tr($i); if (x ~ /^(tests\/|owed:)/) t = x; else if (x ~ /^protects:/) { sub(/^protects:[ \t]*/, "", x); sub(/[ \t].*$/, "", x); pr = x } }
@@ -1000,7 +1075,7 @@ case "${1:-}" in receipt|row-state|closure|completion|fix-population|change-set|
           RULE-*)
             RROW=$(printf '%s\n' "$IBLOCK" | grep -E "^[[:space:]]*rule[[:space:]]*\|[[:space:]]*$id[[:space:]]*\|" | head -n 1 || true)
             if [ -z "$RROW" ]; then echo "$id: no such rule row"; continue; fi
-            RT=$(printf '%s\n' "$RROW" | awk -F'|' '{ n=NF; while (n > 3 && $n ~ /^[[:space:]]*(origin|proved-red|paid-at):/) n--; print $n }' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+            RT=$(printf '%s\n' "$RROW" | awk -F'|' '{ n=NF; while (n > 3 && $n ~ /^[[:space:]]*(origin|proved-red|paid-at|cases|added):/) n--; print $n }' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
             case "$RT" in
               owed*|OWED*) echo "$id: $RT" ;;
               tests/*)
@@ -1765,7 +1840,7 @@ if [ "${1:-}" = test-state ]; then
   shift; TSR=''
   while [ $# -gt 0 ]; do case "$1" in --rows) TSR=${2:-}; shift 2 ;; *) echo 'metrics test-state: usage — sh checks/metrics.sh test-state [--rows <ROW-id,…>]' >&2; exit 2 ;; esac; done
   tmp93
-  printf '%s\n' "$IBLOCK" | awk -F'|' 'function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s } tr($1) ~ /^ROW-/ { t = tr($8); sub(/[ \t].*/, "", t); print tr($1) "\t" tr($6) "\t" t }' > "$TMP93/tsrows"
+  printf '%s\n' "$IBLOCK" | awk -F'|' 'function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s } tr($1) ~ /^ROW-/ { t = tr($8); sub(/[ \t].*/, "", t); o = tr($6); for (i = 9; i <= NF; i++) { c = tr($i); if (index(c, "cases:") == 1) o = o " | " c } print tr($1) "\t" o "\t" t }' > "$TMP93/tsrows"   # a row's cases are words of its obligation
   if [ -n "$TSR" ]; then printf '%s\n' "$TSR" | tr ', ' '\n\n' | grep -v '^$' > "$TMP93/tswant"; awk -F'\t' 'NR == FNR { W[$1] = 1; next } ($1 in W)' "$TMP93/tswant" "$TMP93/tsrows" > "$TMP93/x" && mv "$TMP93/x" "$TMP93/tsrows"; fi
   # the latest attestation of each kind per row, with its order in the events
   { [ -f "$EV" ] && awk 'function kv(k,   i) { for (i = 2; i <= NF; i++) if (index($i, k "=") == 1) return substr($i, length(k) + 2); return "" }
@@ -1848,7 +1923,7 @@ if [ "${1:-}" = proof ]; then
   PFILE=$(printf '%s\n' "$IBLOCK" | awk -F'|' -v r="$PRR" '{ x = $1; gsub(/^[ \t]+|[ \t]+$/, "", x) } x == r && !f++ { t = $8; gsub(/^[ \t]+|[ \t]+$/, "", t); sub(/[ \t].*/, "", t); print t }')
   [ -n "$PFILE" ] || prefuse "no row $PRR in INVENTORY.md"
   pfrec() { # <result> <why>
-    _ob=$(git show "$PQ:INVENTORY.md" 2>/dev/null | sed -n '/^```vid-inventory/,/^```$/p' | awk -F'|' -v r="$PRR" '{ x = $1; gsub(/^[ \t]+|[ \t]+$/, "", x) } x == r { o = $6; gsub(/^[ \t]+|[ \t]+$/, "", o); print o; exit }' | cksum | cut -d' ' -f1)
+    _ob=$(git show "$PQ:INVENTORY.md" 2>/dev/null | sed -n '/^```vid-inventory/,/^```$/p' | awk -F'|' -v r="$PRR" '{ x = $1; gsub(/^[ \t]+|[ \t]+$/, "", x) } x == r { o = $6; gsub(/^[ \t]+|[ \t]+$/, "", o); for (i = 9; i <= NF; i++) { c = $i; gsub(/^[ \t]+|[ \t]+$/, "", c); if (index(c, "cases:") == 1) o = o " | " c } print o; exit }' | cksum | cut -d' ' -f1)
     _dg=$( [ -f checks/brief.sh ] && sh checks/brief.sh authority --row "$PRR" --at "$PQ" 2>/dev/null | sed -n 's/^digest //p'); _bl=$(git rev-parse -q --verify "$PQ:$PFILE" 2>/dev/null || echo none)
     printf 'test-proven row=%s result=%s why=%s fault=%s clean=%s red=%s target=%s control=%s commit=%.12s file=%s blob=%s helpers=- obligation=%s authority=%s brief=%s at=%s\n' "$PRR" "$1" "$2" "$PRF" "${PRCL##*/}" "${PRRD##*/}" "$PRT" "$PRC" "$PQF" "$PFILE" "$_bl" "$_ob" "${_dg:-unknown}" "$PRB" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >> "$EV"
     echo "ViD metrics: test-proven row=$PRR result=$1 why=$2"; exit 0; }

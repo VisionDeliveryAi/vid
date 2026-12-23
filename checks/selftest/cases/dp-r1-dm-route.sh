@@ -2,6 +2,7 @@
 # Purpose: selftest case — a decision whose "not yet" names the pull request's missing Decisions section calls for the dev
 # manager's work (0.26.10.29.5, DP-1 R1, with R8's line). On the fake gh: a claimed ticket whose decision for its head reads
 # ticket: not yet and the line decisions missing, alone or beside a held row, makes dm.sh next print not-yet for it, not wait.
+# With a `stopped —` line, which comes before every route, neither that line nor `sort evidence missing` does: it waits.
 # Skips where devagent/ is absent. Env: CHECKS.
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
@@ -21,4 +22,9 @@ for x in '' 'ROW-1 held — failing, a weak test'; do
   printf 'vid: decide %s\nby: MR\n' "$H" > "$T/b"; g pr comment $P -R owner/code --body-file "$T/b"
   { printf 'vid: decision %s\nticket: not yet\n' "$H"; [ -z "$x" ] || printf '%s\n' "$x"; printf '%s\n' "$L"; } > "$T/b"; g pr comment $P -R owner/code --body-file "$T/b"
   sh "$DM" next > "$T/out" 2>&1 || fail 'next failed'; grep -qx 'not-yet 1' "$T/out" || fail "decisions missing${x:+ beside a held row} calls for no work"; done
+# a stopped ticket waits, whatever else its decision says
+for x in "$L" 'sort evidence missing — no sort report' 'ROW-1 evidence missing — no fault folder, pr-2-1'; do
+  printf 'vid: decide %s\nby: MR\n' "$H" > "$T/b"; g pr comment $P -R owner/code --body-file "$T/b"
+  printf 'vid: decision %s\nticket: not yet\n%s\nstopped — 4 decisions without acceptance\n' "$H" "$x" > "$T/b"; g pr comment $P -R owner/code --body-file "$T/b"
+  sh "$DM" next > "$T/out" 2>&1 || fail 'next failed'; ! grep -q '^not-yet 1' "$T/out" && grep -q '^wait 1' "$T/out" || fail "a stopped ticket is not waited on: $x"; done
 echo 'dp-r1-dm-route: ok'

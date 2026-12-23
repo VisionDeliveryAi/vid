@@ -41,14 +41,14 @@ amend() { SK=${1:-yes}; { cat PRD.md; printf '\n### 2026-11-09 (the self-test)\n
     /^difference \| DIF-003 \|/ { print; print "difference | DIF-004 | the clock | a fixed clock | the real clock | the digest reads only the date"; next } { print }' SK="$SK" INVENTORY.md > "$T/i" && cp "$T/i" INVENTORY.md; }
 sed -n '/^```vid-plan/,/^```$/p' .vid/RUN-STATE.md | sed '1d;$d' | sed 's/^\(step S02 .*rows: [^|]*RULE-005\) /\1 ROW-021 /; s/^\(needs ROW-001 .*RULE-005\) /\1 ROW-021 /' > "$T/plan"
 grep -q 'RULE-005 ROW-021 |' "$T/plan" || fail "the plan block was not drafted: $(grep 'step S02' "$T/plan")"
-amend no; ld draft --why 'REQ-001 amended, and ROW-021 added to S02, in the owner words' --plan "$T/plan"; [ "$RC" = 0 ] || fail "the draft failed ($RC)"   # v0.26.10.26.7 (R4): S01's row apart, so it can land
+amend no; ld draft --why 'seen: one a day ; right: one before eight, ROW-021 added ; stays: the rest' --plan "$T/plan"; [ "$RC" = 0 ] || fail "the draft failed ($RC)"   # v0.26.10.26.7 (R4): S01's row apart, so it can land
 ok '^draft 1$'; ok '^impact reset=2 added=1 reached=6 records=1$'; ok '^reset ROW-005,HOS-001$'; ok '^added ROW-021$'; ok '^reached ROW-001,ROW-003,ROW-004,ROW-008,ROW-012,RULE-005$'; ok '^record DIF-004$'
 ok '^state ROW-005 held$'; ok '^state ROW-003 accepted$'; ok '^words This changes 2 rows, adds 1 in S02, and reaches 6 more: ROW-001, ROW-003, ROW-004, ROW-008, ROW-012, RULE-005. Land it?$'
 [ -z "$(git status --porcelain -- PRD.md INVENTORY.md)" ] || fail 'the draft left the working tree changed'; [ "$(git rev-parse HEAD)" = "$(cat .vid/decide/drafts/1/base)" ] || fail 'the draft committed'
 grep -q "^reset${TAB}ROW-005-T3${TAB}transition" .vid/decide/drafts/1/sets || fail "a journey's transitions do not follow it"
 # asked once; a pause waits for continue, the line staying open
 qs ask draft 1; QN=$(sed -n 's/^asked \(Q[0-9]*\) draft 1$/\1/p' "$T/out"); [ -n "$QN" ] || fail 'the draft was not asked'
-grep -q "^- $QN · asked .* · gates the spec · draft 1 by SP: REQ-001 amended.*Land it? · answer yes to land it, or no" .vid/RUN-STATE.md || fail "no Q line: $(grep "^- $QN" .vid/RUN-STATE.md)"
+grep -q "^- $QN · asked .* · gates the spec · draft 1 by SP: seen: one a day.*Land it? · answer yes to land it, or no" .vid/RUN-STATE.md || fail "no Q line: $(grep "^- $QN" .vid/RUN-STATE.md)"
 sh "$QS" control pause 'hold on' > /dev/null; qs answer "$QN" yes 'Yes, land it'; [ "$RC" = 3 ] || fail "a landing while paused was not refused ($RC)"
 grep -q "^- $QN · .*waits for continue" .vid/RUN-STATE.md || fail 'the Q line does not say it waits'; [ ! -f .vid/decide/landed ] || fail 'something landed while paused'
 sh "$QS" control continue 'go on' > /dev/null
@@ -69,21 +69,21 @@ ld 1 --words 'Yes, land it'; [ "$RC" = 4 ] || fail "a stale draft was not refuse
 mkdir -p "$T/hk"; printf '#!/bin/sh\necho "pre-commit $(pwd)" >> "%s/hooks.log"\n[ ! -f "%s/refuse" ] || { echo "a stub hook refuses" >&2; exit 1; }\n' "$T" "$T" > "$T/hk/pre-commit"; chmod +x "$T/hk/pre-commit"
 git config core.hooksPath "$T/hk"; H1=$(git rev-parse HEAD)
 amend; sed 's/^standing work | RULE-005$/standing work | RULE-005, ROW-021/' PLAN.md > "$T/pl" && cp "$T/pl" PLAN.md
-ld draft --why 'REQ-001 amended, and ROW-021 added to S02, in the owner words' --plan "$T/plan"; [ "$RC" = 1 ] || fail "rule B did not refuse the draft ($RC)"   # v0.26.10.26.7 (R4): at draft time
+ld draft --why 'seen: one a day ; right: one before eight, ROW-021 added ; stays: the rest' --plan "$T/plan"; [ "$RC" = 1 ] || fail "rule B did not refuse the draft ($RC)"   # v0.26.10.26.7 (R4): at draft time
 ok 'refused — the draft could not land, so it is not made, and the tree is kept to correct: .*plan change was refused'; ok 'rule B'; [ ! -d .vid/decide/drafts/3 ] || fail 'a draft rule B refuses was made'
 [ "$(git rev-parse HEAD)" = "$H1" ] && [ ! -s .vid/decide/landed ] && [ -n "$(git status --porcelain -- PRD.md INVENTORY.md PLAN.md)" ] || fail 'the refused draft did not keep the tree, or landed something'; git checkout -q -- PRD.md INVENTORY.md PLAN.md
 # S01's row apart: lands by the queue's yes, in three commits
 amend no; sed 's/^standing work | RULE-005$/standing work | RULE-005, ROW-021/' PLAN.md > "$T/pl" && cp "$T/pl" PLAN.md
-ld draft --why 'REQ-001 amended, and ROW-021 added to S02, in the owner words' --plan "$T/plan"; ok '^draft 3$'; ok '^impact reset=2 added=1 '
+ld draft --why 'seen: one a day ; right: one before eight, ROW-021 added ; stays: the rest' --plan "$T/plan"; ok '^draft 3$'; ok '^impact reset=2 added=1 '
 : > "$T/refuse"; : > "$T/hooks.log"; ld 3 --words 'Yes, land it'; [ "$RC" = 1 ] && grep -q 'a stub hook refuses' "$T/out" || fail "a hook's refusal did not refuse the dry run ($RC)"
 [ "$(git rev-parse HEAD)" = "$H1" ] && [ ! -s .vid/decide/landed ] && [ -z "$(git status --porcelain -- PRD.md INVENTORY.md PLAN.md)" ] || fail "a hook's refusal landed something"
 ! grep -qv "pre-commit .*/sc$" "$T/hooks.log" || fail "a real commit was tried: $(cat "$T/hooks.log")"; rm -f "$T/refuse"; : > "$T/hooks.log"
 qs ask draft 3; QN=$(sed -n 's/^asked \(Q[0-9]*\) draft 3$/\1/p' "$T/out"); qs answer "$QN" yes 'Yes, land it'; [ "$RC" = 0 ] || fail "draft 3 did not land ($RC)"
 ok '^landed 3 at '; L=$(sed -n 's/^landed 3 at \([0-9a-f]*\):.*/\1/p' "$T/out"); ! grep -q "^- $QN " .vid/RUN-STATE.md || fail 'the landed draft stays a Q line'
-[ "$(git log --format=%s "$H1..HEAD" | paste -sd '|' -)" = 'Land draft 3, the plan file: REQ-001 amended, and ROW-021 added to S02, in the owner words|Land draft 3, the law: REQ-001 amended, and ROW-021 added to S02, in the owner words|Land draft 3, the PRD: REQ-001 amended, and ROW-021 added to S02, in the owner words' ] || fail "the commits: $(git log --oneline "$H1..HEAD")"
+[ "$(git log --format=%s "$H1..HEAD" | paste -sd '|' -)" = 'Land draft 3, the plan file: seen: one a day ; right: one before eight, ROW-021 added ; stays: the rest|Land draft 3, the law: seen: one a day ; right: one before eight, ROW-021 added ; stays: the rest|Land draft 3, the PRD: seen: one a day ; right: one before eight, ROW-021 added ; stays: the rest' ] || fail "the commits: $(git log --oneline "$H1..HEAD")"
 [ "$(grep -c '/sc$' "$T/hooks.log")" = 3 ] && [ "$(grep -vc '/sc$' "$T/hooks.log")" = 3 ] || fail "the hooks did not run on the scratch copy's and the real commits: $(cat "$T/hooks.log")"
 # 0.26.10.29.5 (DP-1 R7): each of the landing's commits states what it admits: the draft's why and its count line, the owner's yes
-DL3="Decisions: admits REQ-001 amended, and ROW-021 added to S02, in the owner words ($(sed -n 1p .vid/decide/drafts/3/count)) — the owner's yes"
+DL3="Decisions: admits seen: one a day ; right: one before eight, ROW-021 added ; stays: the rest ($(sed -n 1p .vid/decide/drafts/3/count)) — the owner's yes"
 [ "$(git log --format=%B "$H1..HEAD" | grep -c '^Decisions:')" = 3 ] && [ "$(git log --format=%B "$H1..HEAD" | grep '^Decisions:' | sort -u)" = "$DL3" ] || fail "the landing's Decisions: lines: $(git log --format=%B "$H1..HEAD" | grep '^Decisions:')"
 ! git log --format=%B "$H1..HEAD" | grep -q '^Decisions: none' || fail "a landing's commit says Decisions: none"
 [ "$(git rev-parse --short=12 HEAD)" = "$L" ] || fail "the landing names $L, not HEAD"; grep -q 'plan-change what=rows .*why="the owner.s yes to draft 3' .vid/metrics-events || fail 'no plan change'
@@ -121,7 +121,7 @@ grep -q " reached=[^ ]*ROW-004" "${TW_F%.md}.meta" && grep -q " reached=[^ ]*ROW
 # (land-closed-kept.sh holds the other path)
 awk '/^ROW-003 \|/ { sub(/ shows the saved search/, " shows the saved search at once") } { print }' INVENTORY.md > "$T/i" && cp "$T/i" INVENTORY.md
 grep -v '^candidate 0 ' .vid/tw/handed > "$T/hc" && cp "$T/hc" .vid/tw/handed
-ld draft --why 'ROW-003 says at once'; ok '^impact reset=1 added=0 '; ld 4 --words 'Yes, S01 too'; [ "$RC" = 0 ] || fail "draft 4 did not land ($RC)"; ok '^reopened S01$'; ok '^withdrawn S01 1$'
+ld draft --why 'seen: late ; right: ROW-003 says at once ; stays: the rest'; ok '^impact reset=1 added=0 '; ld 4 --words 'Yes, S01 too'; [ "$RC" = 0 ] || fail "draft 4 did not land ($RC)"; ok '^reopened S01$'; ok '^withdrawn S01 1$'
 tw_hand 'candidate 0'
 L5=$(sed -n 's/^landed 4 at \([0-9a-f]*\):.*/\1/p' "$T/out"); ! grep -q '^row ROW-003 ' .vid/tw/handed || fail 'the handed row line stayed'
 ! grep -q '^closed S01 ' .vid/tw/handed || fail 'S01 stayed closed'; [ -f .vid/decide/close/S01/1/withdrawn ] || fail 'the ask was not withdrawn'
@@ -134,7 +134,7 @@ sh "$CHECKS/writer.sh" due > "$T/out" 2>&1; ! grep -q '^new step S0[12]$' "$T/ou
 sed 's/^open-tickets: 2$/open-tickets: 9/' .vid/tw/settings > "$T/st" && cp "$T/st" .vid/tw/settings; ! tw_start S03 && grep -q 'S03 builds on S01, which is not closed' "$T/start" || fail "admission did not judge S03 by rule B after S01 reopened: $(cat "$T/start")"
 # the same requirement reached again by a second landing: a second line, keyed by its landing
 { cat PRD.md; printf '\n### 2026-11-10 (the self-test)\n\n```vid-prd-answers\nA-201 | human | 2026-11-10 | Q: how early? | A: never before seven | settles: REQ-001\n```\n\n```vid-prd\n'; grep '^REQ-001 AMENDED |' PRD.md | sed 's/before eight/before seven/'; printf '```\n'; } > "$T/p" && cp "$T/p" PRD.md
-ld draft --why 'REQ-001 amended again'; ok '^reached ROW-001,ROW-003,ROW-004,ROW-005,ROW-008'; ld 5 --words 'Yes again'; [ "$RC" = 0 ] || fail "draft 5 did not land ($RC)"; L4=$(sed -n 's/^landed 5 at \([0-9a-f]*\):.*/\1/p' "$T/out")
+ld draft --why 'seen: one a day ; right: amended again ; stays: the rest'; ok '^reached ROW-001,ROW-003,ROW-004,ROW-005,ROW-008'; ld 5 --words 'Yes again'; [ "$RC" = 0 ] || fail "draft 5 did not land ($RC)"; L4=$(sed -n 's/^landed 5 at \([0-9a-f]*\):.*/\1/p' "$T/out")
 [ "$(grep -c '^reached ROW-001 REQ-001 ' .vid/tw/handed)" = 2 ] && grep -qx "reached ROW-001 REQ-001 $L4 | stand-in: SP" .vid/tw/handed || fail "the second reach: $(grep '^reached ROW-001' .vid/tw/handed)"
 git log -1 --format=%B | grep -q '^Answers: .*A-201' || fail "the landing does not cite the answer its PRD adds: $(git log -1 --format=%B)"
 # v0.26.10.26.7 (R4): a draft whose added row is in no step is refused at draft time, naming the check; the tree is kept
@@ -154,9 +154,9 @@ ld draft --why 'again' --replaces 6 > /dev/null; ld draft --why 'again' --replac
 # v0.26.10.26.7 (R5 b): no draft without its review's record; one naming no row of the draft, or out of form, refused; kept
 awk '/^ROW-005 \|/ { sub(/the job stored once and dated/, "the job stored once and dated, in the owner time zone") } { print }' INVENTORY.md > "$T/i" && cp "$T/i" INVENTORY.md
 RC=0; sh "$LS" draft --why 'no review' > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] && ok 'refused — no --review' || fail "a draft with no --review was made ($RC)"
-printf 'finding ROW-999 | not a row of the draft\n' > "$T/rv2"; RC=0; sh "$LS" draft --review "$T/rv2" --why 'x' > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] && ok 'names ROW-999, no row of the draft' || fail "a review naming another row was taken ($RC)"
-printf 'looks fine\n' > "$T/rv2"; RC=0; sh "$LS" draft --review "$T/rv2" --why 'x' > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] && ok 'out of form' || fail "a review out of form was taken ($RC)"
+printf 'finding ROW-999 | not a row of the draft\n' > "$T/rv2"; RC=0; sh "$LS" draft --review "$T/rv2" --why 'seen: the old words ; right: x ; stays: the rest' > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] && ok 'names ROW-999, no row of the draft' || fail "a review naming another row was taken ($RC)"
+printf 'looks fine\n' > "$T/rv2"; RC=0; sh "$LS" draft --review "$T/rv2" --why 'seen: the old words ; right: x ; stays: the rest' > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] && ok 'out of form' || fail "a review out of form was taken ($RC)"
 [ -n "$(git status --porcelain -- INVENTORY.md)" ] || fail 'a refused review put the tree back'
-printf 'finding ROW-005 | the time zone is the owner'"'"'s, not the server'"'"'s\n' > "$T/rv2"; RC=0; sh "$LS" draft --review "$T/rv2" --why 'ROW-005 in the owner time zone' > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "a draft with its review was refused ($RC)"
+printf 'finding ROW-005 | the time zone is the owner'"'"'s, not the server'"'"'s\n' > "$T/rv2"; RC=0; sh "$LS" draft --review "$T/rv2" --why 'seen: the old words ; right: ROW-005 in the owner time zone ; stays: the rest' > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "a draft with its review was refused ($RC)"
 n=$(sed -n 's/^draft \([0-9]*\)$/\1/p' "$T/out"); cmp -s "$T/rv2" ".vid/decide/drafts/$n/review" || fail 'the review is not kept with the draft'
 exit 0

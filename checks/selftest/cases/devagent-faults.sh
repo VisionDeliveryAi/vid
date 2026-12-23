@@ -4,8 +4,8 @@
 # there applies to the head; a stub record with repo: alone serves. A fault makes its row's case fail and its control's pass, in
 # faults/<row>/, with control.txt, in a new attempt holding T3's files unchanged; a patch that will not apply, a run with no report
 # twice and a run stopped by its watcher give inconclusive.txt, and the next fault still runs; a test that stays green under its
-# fault is reported green; a fault with no control has no control.txt; a later fault run keeps the folders that stand; nothing is left
-# running and the head is untouched; with no head report nothing runs. A grade.txt and a sorted.txt are pushed alone, labelled by role; one whose
+# fault is reported green; a fault with no control has no control.txt; the run's list names each patch by its whole path; a later fault run keeps the folders that stand; nothing is left
+# running and the head is untouched; with no head report nothing runs, nor with a control that has no passing case in the head report, each named. A grade.txt and a sorted.txt are pushed alone, labelled by role; one whose
 # first line is not by: GR, whose commit is not on origin, or that is not this ask's commit is not. Skips where devagent/ is absent. Env: CHECKS.
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
@@ -38,6 +38,7 @@ cp "$S" work/w.txt; echo 'silent-seconds: 3' >> work/w.txt; S=$T/work/w.txt
 { printf 'ROW-005\tp5.patch\tROW-001\tROW-00[15]\n'; printf 'ROW-003\tno.patch\tROW-001\tROW-001\n'; printf 'ROW-004\tp5.patch\tROW-001\tnoreport\n'
   printf 'ROW-002\tp5.patch\tROW-001\tquiet\n'; printf 'ROW-006\t%s/work/p5.patch\tROW-001\tROW-00[16]\n' "$T"; printf 'ROW-001\tp5.patch\tnone\tROW-001'; } > work/f1.txt
 run --ask "$A" --faults work/f1.txt; [ "$RC" = 0 ] || fail "the fault run exited $RC"; has "$A-2" || fail 'no new attempt'
+L=$(ls -t "$T"/work/runs/*/list | head -n 1); [ "$(grep -c . "$L")" = 6 ] && awk -F'\t' '$2 !~ /^\// { exit 1 }' "$L" || fail "the run's list does not keep each patch's path whole"   # so a later read knows whose patch ran
 for f in results.txt cases-alpha.xml cases-beta.xml; do [ "$(blob "$A-1" "$A-1/$f")" = "$(blob "$A-2" "$A-2/$f")" ] || fail "T3's $f changed"; done
 [ "$($O rev-list --count "vid-results/$A-2")" = 1 ] && $O log -1 --format=%B "vid-results/$A-2" | grep -qx 'Role: TM' || fail 'the report is not one commit labelled Role: TM'
 show() { $O show "vid-results/$1:$2"; }; X=$(show "$A-2" "$A-2/faults/ROW-005/cases-alpha.xml")
@@ -57,6 +58,9 @@ kill -0 "$(cat product.was)" 2>/dev/null && fail 'the product is still running'
 printf 'ROW-003\tp5.patch\tROW-001\tROW-00[14]\n' > work/f2.txt; run --ask "$A" --faults work/f2.txt; has "$A-3" || fail "the second fault run exited $RC"
 [ "$(blob "$A-2" "$A-2/faults/ROW-005/cases-alpha.xml")" = "$(blob "$A-3" "$A-3/faults/ROW-005/cases-alpha.xml")" ] || fail 'a fault that stands was not carried'
 tree "$A-3" | grep -q 'faults/ROW-003/inconclusive.txt' && fail "a fault's new run left its old folder"
+# a control with no passing case in the head report: nothing runs, every such line named
+printf 'ROW-005\tp5.patch\tROW-055\tROW-005\nROW-003\tp5.patch\tROW-001\tROW-001\nROW-006\tp5.patch\tROW-077\tROW-006\n' > work/f4.txt; run --ask "$A" --faults work/f4.txt
+[ "$RC" = 1 ] && ! has "$A-4" && grep -q 'ROW-055 of ROW-005, ROW-077 of ROW-006; name' out || fail "a control not in the head report was taken (exit $RC)"
 # R12 (v0.26.10.25.3): a fault run is no head run: the pull request's setup count holds T3 alone
 [ "$(awk '$1 == "pr-1" { print $2, $3 }' work/setup-errors 2>/dev/null)" = '0 1' ] || fail "a fault run counted as a head run: $(cat work/setup-errors 2>/dev/null)"
 # the head grade

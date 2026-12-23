@@ -21,7 +21,7 @@ tw_toy "$T/toy" > "$T/out" 2>&1 || fail 'the toy could not be made'
 sh "$CHECKS/planner.sh" check > "$T/out" 2>&1 || fail 'the toy is flagged before the new court'
 ! sh "$T/ck/planner.sh" check > "$T/out" 2>&1 && grep -q '^newcourt ROW-005 ' "$T/out" || fail 'the new court flags nothing'; NF=$(grep -c . "$T/out")
 B=$(git rev-parse HEAD); reword ROW-005 'the job stored once' 'the job stored once and dated'
-ld draft --review "$T/rv" --why 'ROW-005 says dated'; [ "$RC" = 0 ] && grep -qx 'draft 1' "$T/out" || fail "a draft adding no flag was refused ($RC)"
+ld draft --review "$T/rv" --why 'seen: no date ; right: ROW-005 says dated ; stays: the rest'; [ "$RC" = 0 ] && grep -qx 'draft 1' "$T/out" || fail "a draft adding no flag was refused ($RC)"
 grep -q "^flagged before: planner.sh check flagged the plan $NF time(s) before this draft, which refuses nothing here: newcourt " "$T/out" || fail 'the flags the plan had are not said at the draft'
 ld 1 --words 'Yes, land it'; [ "$RC" = 0 ] && grep -q '^landed 1 at ' "$T/out" || fail "a landing adding no flag was refused ($RC)"
 grep -q '^flagged before: ' "$T/out" || fail 'the flags the plan had are not said at the landing'
@@ -39,6 +39,6 @@ N1=$(gh_issue 'Skeleton'); mn_ticket "$N1" S01 skeleton ROW-003 ROW-004 > "$T/t1
 mn_switch --applied "$AP" --words 'yes, ratify'; [ "$MN_RC" = 0 ] || { cp "$T/mo" "$T/out"; fail "the switch exited $MN_RC"; }
 printf 'stage name=replan state=start session=call records=29 at=%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >> .vid/metrics-events
 reword ROW-007 'opens the unsubscribe page with no sign-in' 'opens the unsubscribe page at once, with no sign-in'
-ld draft --review "$T/rv" --why 'ROW-007 says at once'; [ "$RC" = 0 ] || fail "GitHub manual: the draft was refused ($RC)"
+ld draft --review "$T/rv" --why 'seen: late ; right: ROW-007 says at once ; stays: the rest'; [ "$RC" = 0 ] || fail "GitHub manual: the draft was refused ($RC)"
 ld 1 --words 'Yes, land it'; [ "$RC" = 0 ] && grep -q '^landed 1 at ' "$T/out" || fail "GitHub manual: the landing was refused ($RC)"
 T=$T0; exit 0

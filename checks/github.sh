@@ -120,7 +120,7 @@
 #                the export or its ticket work moved since it was written) or its export is not the spec repository's
 #                main at ViD's HEAD; else an issue labelled <prefix>ticket (a placeholder, then the body and comments of
 #                writer.sh parts), or issue n's body replaced, a comment naming the amendment, and each earlier writing's
-#                part comment edited to say it is replaced, naming the current writing and its part comments (fix 3);
+#                part comment edited to say it is replaced, naming the current writing (a line `writing <id>`) and its part comments (fix 3);
 #                `published|amended <n> <the meta's fields> parts= at=`, then `sent <row> ticket=<n> hash=<h>` per row.
 #                GM-4 F6: the issue form below is the setup's (issue-form: set), in either mode; without it part 1 is the body.
 #                GM-2 T3: in GitHub manual a first post takes the owner's words (--words, refused without them) and may take a title
@@ -813,9 +813,9 @@ dread() { [ "$RFM" = new ] && dok || return 1; _wa=$(sed -n 's/^whole //p' "$KD/
       while ((getline l < MG) > 0) { split(l, x, "\t"); if (x[4] != "") MA[x[2]] = 1 } while ((getline l < DA) > 0) AC[l] = 1
       while ((getline l < RL) > 0) { split(l, x, "\t"); if (x[1] == "issue") OI[x[2]] = 1 } while ((getline l < TC) > 0) TR[l] = 1
       while ((getline l < KT) > 0) { split(l, x, "\t"); if (x[1] == "ticket") { KH[x[2]] = 1; ST[x[2]] = x[3] } else if (x[1] == "unread") U[x[3]] = 1 }
-      while ((getline l < KS) > 0) { split(l, x, "\t"); if (x[1] == "sub") RT[x[4]] = x[2]; else if (x[1] == "unread") US[x[3]] = 1 }
-      for (x in US) { r = (x in PN) ? x : RT[x]; if (r != "") U[r] = 1 }
-      while ((getline l < DI) > 0) { split(l, x, "\t"); if (x[1] != "M") continue; c = x[2]; p = x[4]; U[c] = 1; if (c in RT) U[RT[c]] = 1; if (p in RT) U[RT[p]] = 1; if (p in PN) U[p] = 1 }
+      while ((getline l < KS) > 0) { split(l, x, "\t"); if (x[1] == "sub") SR[x[4]] = x[2]; else if (x[1] == "unread") US[x[3]] = 1 }
+      for (x in US) { r = (x in PN) ? x : SR[x]; if (r != "") U[r] = 1 }
+      while ((getline l < DI) > 0) { split(l, x, "\t"); if (x[1] != "M") continue; c = x[2]; p = x[4]; U[c] = 1; if (c in SR) U[SR[c]] = 1; if (p in SR) U[SR[p]] = 1; if (p in PN) U[p] = 1 }
       printf "" > PK; while ((getline n < P) > 0) { if (n in AC) { print n > PK; continue }
         if ((n in U) || !(n in KH) || (ST[n] == "CLOSED" && !(n in MA) && !(n in OI) && !(n in TR))) print n; else print n > PK } }' > "$W/tt"
   prog now "reading $(grep -c . "$W/tt") tickets"
@@ -1635,7 +1635,7 @@ case "$CMD" in
       elif [ "$BK" = tsd ]; then cp "$W/tofv" "$W/fv"; refill "$W/tofr" "$W/toform"; : > "$W/lefte"; grep '^{tests' "$W/left" > "$W/left1" || :; cat "$W/left1" > "$W/left"
         awk -F'\t' '$1 ~ /^[{]tests/ && $2 != "" { print $1 }' "$W/tofr" | grep -vxF -f "$W/left" | grep -q . || { BK=team; cp "$W/ob0" "$W/nb"; : > "$W/left"; }
       elif [ "$BK" = part1 ]; then if [ "$(head -n 1 "$W/ob")" = "$EH" ]; then   # the header exactly as ViD wrote it
-          NH="$(printf '%s' "$EH" | sed 's/ This part is replaced: .*$//') This part is replaced: the current writing, $H2, is in this issue's comments."
+          NH="$(printf '%s' "$EH" | sed 's/ This part is replaced: .*$//') This part is replaced: the current one is writing $H2 in this issue's comments."
           { printf '%s' "$NH"; head -n 1 "$W/ob0" | grep -q "$(printf '\r')\$" && printf '\r'; printf '\n'; sed 1d "$W/ob0"; } > "$W/nb"
         else echo 'its first line' > "$W/left"; fi; fi
       cmp -s "$W/ob0" "$W/nb" || ghc issue edit "$A" -R "$REPO" --body-file "$W/nb" > /dev/null || gref "the body of #$A could not be refilled; its new part comments are posted: amend it again"; fi
@@ -1657,7 +1657,10 @@ case "$CMD" in
       if [ -n "$RZ" ]; then RZ="Earlier results for $RZ do not count; the others stand."; else RZ='Earlier results stand: no row was added or changed.'; fi
       { printf 'vid: amended %s. %s\n' "$(sed -n 's/^why //p' "${F%.md}.meta")" "$RZ"; ! grep -q '^tell ' "${F%.md}.meta" || { echo; sed -n 's/^tell //p' "${F%.md}.meta"; }; } > "$W/am"; fi
     [ -z "$A" ] || { tell "$N" "$W/am" || gref "the amendment of #$N could not be named"
-      CU=$(paste -sd ' ' "$W/cu" | sed 's/ /, /g'); if [ -n "$FA" ]; then printf 'vid: replaced. This comment held a part of an earlier writing of this ticket. The current writing, %s, is in this issue'"'"'s part comments %s.\n' "$H2" "$CU" > "$W/rp"; else printf 'vid: replaced. This comment held a part of an earlier writing of this ticket. The current writing, %s, is this issue'"'"'s body%s.\n' "$(sed -n '1s/.*, writing \([0-9a-f]*\)\.$/\1/p' "$(sed -n 1p "$W/pl")")" "${CU:+, then its part comments $CU}" > "$W/rp"; fi
+      # SP-F74: the writing as `writing <id>`, alone on its line and the notice's first such words, as a team's tool searches for it. An earlier
+      # notice is known by its first words alone, which stay, whatever form it was posted in
+      CU=$(paste -sd ' ' "$W/cu" | sed 's/ /, /g'); if [ -n "$FA" ]; then RP="this issue's part comments $CU"; else RP="this issue's body${CU:+, then its part comments $CU}"; fi
+      printf 'vid: replaced. This comment held a part of an earlier writing of this ticket. The current one is:\nwriting %s\nIt is %s.\n' "$(sed -n '1s/.*, writing \([0-9a-f]*\)\.$/\1/p' "$(sed -n 1p "$W/pl")")" "$RP" > "$W/rp"
       for c in $(ghc issue view "$N" -R "$REPO" --json comments --jq '.comments[] | .url + "\t" + (.body | split("\n") | .[0])' | tr -d '\r' | awk -F'\t' -v CU="$W/cu" 'BEGIN { while ((getline l < CU) > 0) K[l] = 1 } !($1 in K) && ($2 ~ /^Ticket #[0-9]+, part [0-9]+ of [0-9]+, writing [0-9a-f]+\.$/ || index($2, "vid: replaced.") == 1) { sub(/.*issuecomment-/, "", $1); print $1 }'); do
         ghc api -X PATCH "repos/$REPO/issues/comments/$c" -F "body=@$W/rp" > /dev/null || gref "the earlier part comment $c of #$N could not be marked replaced"; done; }
     # 0.26.10.29.2 (R3): the rows an amendment takes out of a ticket whose pull request is open, handed over (`handover`, after its amended line)

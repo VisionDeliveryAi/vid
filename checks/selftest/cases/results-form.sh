@@ -16,7 +16,9 @@ good() { ck "$@"; [ "$RC" = 0 ] && grep -qx "ok $1" "$T/out" || fail "not ok: $*
 bad() { w=$1; shift; ck "$@"; [ "$RC" = 1 ] && grep -q "^refused .*$w" "$T/out" || fail "not refused ($w): $*"; }
 rr_good; A=pr-4-$RR_H12-1; G=sort-pr-4-$RR_H12-1
 good red-3-1 --ticket 3; good "$A" --ticket 3; good "$A" --ticket 3 --commit "$RR_H"; good "$G" --ticket 3 --commit "$RR_H"
-# a retested: line holds row ids alone; a reached: line is read by nothing
+# a retested: line holds row ids alone, and at its end one of the three words of why: (the testing strategy, part P); a reached: line is read by nothing
+for w in weak wrong changed; do cp "$T/r/$A/results.txt" "$T/rg"; rr_put "$A" results.txt "$(cat "$T/rg"; echo "retested: ROW-001 ROW-002-T1 | why: $w")"; rr_send "$A"; good "$A" --ticket 3; rr_put "$A" results.txt "$(cat "$T/rg")"; done
+rr_put "$A" results.txt "$(cat "$T/rg"; echo 'retested: ROW-001 | why: late')"; rr_send "$A"; bad 'more than row ids' "$A" --ticket 3; rr_put "$A" results.txt "$(cat "$T/rg")"; rr_send "$A"
 cp "$T/r/$A/results.txt" "$T/rg"; rr_put "$A" results.txt "$(cat "$T/rg"; echo 'retested: ROW-001 — now reads it whole')"; rr_send "$A"; bad 'more than row ids' "$A" --ticket 3; rr_put "$A" results.txt "$(cat "$T/rg"; echo 'retested: ROW-001 ROW-002-T1')"; rr_send "$A"; good "$A" --ticket 3; rr_put "$A" results.txt "$(cat "$T/rg")"; rr_send "$A"
 # a commit not the one asked for, or that the repository lacks
 bad 'not the one asked for' "$A" --ticket 3 --commit "$RR_H2"; bad 'not the one asked for' "$G" --ticket 3 --commit "$RR_H2"

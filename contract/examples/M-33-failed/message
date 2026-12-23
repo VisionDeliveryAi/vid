@@ -1,0 +1,2 @@
+Production failed at migrate. Recover as you judge; before any restore, ask here first, with the recovery point and the writes at risk; comment `vid: recovered <the commit production runs now, or none if no production exists yet> — <what you did>` here.
+by: RM

@@ -430,7 +430,8 @@ R=$(grep '^plan-change ' .vid/metrics-events 2>/dev/null | tail -n 1 | sed -n 's
 if [ -z "$R" ]; then sh "$HERE/plan.sh" change create 'the take-over of the published tickets' --trigger initial --expect "$EXP" > "$W/pc" 2>&1 || { sed 's/^/    /' "$W/pc" >&2; ref 'the plan change was refused'; }
 elif [ ! -f ".vid/plans/$R.plan" ] || [ "$(plan_block | sh "$HERE/plan.sh" canon)" != "$(sh "$HERE/plan.sh" canon < ".vid/plans/$R.plan")" ]; then
   if [ -n "$SWA" ]; then WY='the switch to GitHub auto'; elif [ -n "$RT" ]; then WY='the re-take'; else WY='the take-over of the published tickets'; fi
-  sh "$HERE/plan.sh" change other "$WY" --trigger scope-change --evidence "commit:$(git rev-parse HEAD)" --expect "$EXP" > "$W/pc" 2>&1 || { sed 's/^/    /' "$W/pc" >&2; ref 'the plan change was refused'; }; fi
+  sh "$HERE/plan.sh" change other "$WY" --trigger scope-change --evidence "commit:$(git rev-parse HEAD)" --expect "$EXP" > "$W/pc" 2>&1 || { sed 's/^/    /' "$W/pc" >&2; ref 'the plan change was refused'; }
+  grep '^ViD plan: shown later — ' "$W/pc" || :; fi   # the testing strategy, part K
 H=$(pl hash) || ref 'the spec could not be read at the applied commit'
 # with no row ViD added there is nothing to review, and the review that ratify needs says so
 if [ -z "$RV" ] && [ -z "$(pl rows --added)" ]; then printf 'none\n' > "$W/rv0"; RV=$W/rv0; fi

@@ -20,6 +20,7 @@ tl post board - note --file "$T/w" --words 'say it'; [ "$RC" = 1 ] && [ ! -s .vi
 # the move
 words 'Send the newest report.'; RC=0; sh "$CHECKS/next-move.sh" call tell "#$A" do "$T/w" 'ask for the report' > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] && grep -q "^done tell #$A: told 2 #$A " "$T/out" && [ "$(ncom "$A")" = 2 ] || fail 'the move tell'
 RC=0; sh "$CHECKS/next-move.sh" call tell "#$A" shout "$T/w" 'x' > "$T/out" 2>&1 || RC=$?; [ "$RC" = 2 ] && [ "$(ncom "$A")" = 2 ] || fail 'a kind that is none was taken'
+ct_posts manual   # the messages stand in the contract, in this mode
 # no reply read, nothing raised
 say "$A" 'DM: taken "vid: tell 2 — do"'; back 1 told 600; back 2 told 600; cp "$LG" "$T/lg"; rd read; tl_ok read; sh "$CHECKS/queue.sh" sync > "$T/out" 2>&1 || fail sync; cmp -s "$LG" "$T/lg" || { diff "$T/lg" "$LG" > "$T/out" || :; fail 'GitHub manual read a reply'; }
 ! awk -F'\t' '$2 ~ /^tell/ { f = 1 } END { exit !f }' .vid/decide/queue/backlog || fail 'a message of GitHub manual is on the list as unread'

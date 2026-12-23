@@ -67,7 +67,7 @@ cconds() { N=$1; c=$(snc "$N"); F=$SD/$N/$c; U=$SX/cc$N; : > "$U"; [ -n "$c" ] &
   # call-cost part 8 (K16): every requirement against every merge in one awk (qtouch), the ancestry of stage N's candidates by one git command
   sreqs "$N" > "$SX/rq.$N"; awk '!/^-*$/ && !/^-/' "$SD/$N"/*/commit 2>/dev/null | cgraph "$SX/cg$N"; qtouch c "$SX/rq.$N" "$SD/$N/s1" "$SX/cg$N" >> "$U"
   [ -f "$F/w1/done" ] || [ -f "$F/w1/none" ] || [ -f "$F/w1/limit" ] || echo "4 W1 not done" >> "$U"   # 0.26.10.28.6 (R1): no walk owed, or the owner's known limit
-  stix "$N" "$X" "$SX/cg$N" > "$SX/tk$N"; sh "$HERE/queue.sh" blockers --stage "$N" --tickets "$SX/tk$N" --rows "$SX/sr$N" --steps "$(stp "$N" | tr '\n' ' ')" 2>/dev/null | sed 's/^5 /5 a finding without the owner'"'"'s ruling: /; s/^6 /6 an item for the owner: /' >> "$U"
+  stix "$N" "$X" "$SX/cg$N" > "$SX/tk$N"; sh "$HERE/queue.sh" blockers --stage "$N" --tickets "$SX/tk$N" --rows "$SX/sr$N" --steps "$(stp "$N" | tr '\n' ' ')" 2>/dev/null | sed -e 's/^5 later:\([^:]*\):\(.*\)/5 \1 \2 is still to be shown, by a test of a step of this stage/' -e t -e 's/^5 /5 a finding without the owner'"'"'s ruling: /; s/^6 /6 an item for the owner: /' >> "$U"
   unsigned "stage $N" | sed 's/^/6 /' >> "$U"   # P8-4
   [ ! -s "$U" ]; }
 # v0.26.10.27.4 (R2): endconds, the project's completion from the records alone, each unmet condition `<n> <why>` a line (every
@@ -100,7 +100,7 @@ endconds() { U=$SX/end; : > "$U"; F=$(finals); [ "$F" -ge 1 ] || F=1; c=$(snc "$
     sh "$HERE/architecture.sh" owed --end > "$SX/ar" 2>/dev/null || echo "5 what the team's decisions owe the architecture could not be read" >> "$U"; sed -n 's/^decisions architecture /5 the architecture: /p' "$SX/ar" >> "$U"; fi
   awk -v I="$D/queue/ids" 'BEGIN { while ((getline l < I) > 0) { split(l, y, "\t"); O[y[2]] = 1 } } /^## Open product questions/ { on = 1; next } on && /^## / { exit } on && /^- Q[0-9]+ / && !($2 in O) { print "5 " $2 " open in RUN-STATE: " substr($0, 1, 80) }' .vid/RUN-STATE.md >> "$U"   # the session's own questions
   grep -n '^VID-QUESTION: ' "$(sf PRD.md)" 2>/dev/null | sed 's/^\([0-9]*\):.*VID-QUESTION:*[[:space:]]*/5 PRD.md:\1 VID-QUESTION /' | cut -c1-120 >> "$U"
-  awk -F'\t' '$3 == "row" || $3 == "fix" { print $2 }' "$D/queue/answers" 2>/dev/null | sort -u | while read -r k; do grep -qxF "$k" "$D/queue/doors" 2>/dev/null || continue; ok=''
+  awk -F'\t' '$3 == "row" || $3 == "fix" || ($3 == "limit" && $2 ~ /^unmet:/) { print $2 }' "$D/queue/answers" 2>/dev/null | sort -u | while read -r k; do grep -qxF "$k" "$D/queue/doors" 2>/dev/null || continue; ok=''
     for f in $(grep -lxF "$k" "$D"/drafts/*/for 2>/dev/null); do X0=${f%/for}; { [ -f "$X0/landed" ] || [ -f "$X0/declined" ]; } && ok=1; done; [ -n "$ok" ] || echo "6 $k ruled, its draft not landed or declined"; done >> "$U"
   [ ! -s "$U" ]; }
 # wwords <w1 folder> (0.26.10.28.6, R1): the walk's words, when W1 is none or a limit: none's line, or the limit's words with who answered and when;
@@ -126,6 +126,12 @@ limits() { upto "$1"; plr; for _l0 in $(awk -F'\t' '$2 == "known limit" { print 
 # summary --stage <N> (R2): the facts the summary must name, <c>/facts.txt: `working`, `went-back`, `decided <id> <words>` (0.26.10.29.5,
 # DP-1 R4: every answer not given by the owner, `<words> (by <who>)`; each DECISIONS.md line, a team decision's with how it stands with the
 # architecture after a tab, ADR-1b; each model_proposed PRD answer), `walk`, `limit` (FB-7 A3)
+# taken <N> (the testing strategy, part P): each finding of stage N's grade and walk, and of its tickets, whose newest ruling is work (row or fix), one
+# `taken TAB <key> TAB <what was found> TAB <the ruling's words>` fact: the summary names those that no pattern of their item would have shown
+taken() { stp "$1" | awk -F'\t' -v N="$1" 'FILENAME == "-" || FILENAME == "" { S[$1] = 1; next } FILENAME ~ /log$/ { split($0, w, " "); if (w[1] == "published") for (i = 3; i in w; i++) if (w[i] ~ /^step=/ && (substr(w[i], 6) in S)) T[w[2]] = 1; next }
+    { split($2, k, ":"); if ((k[1] == "stage" && k[2] == N && k[4] != "lows") || (k[1] == "finding" && (k[2] in T))) { if (!($2 in V)) o[++n] = $2; V[$2] = $3; W[$2] = $4 } } END { for (i = 1; i <= n; i++) if (V[o[i]] ~ /^(row|fix)$/) print o[i] "\t" W[o[i]] }' - .vid/tw/log "$D/queue/answers" 2>/dev/null |
+  while IFS=$TAB read -r k w; do r=${k#*:}; r=${r#*:}; case $k in finding:*) _t=${k#finding:}; _t=${_t%%:*}; _p=$(awk -F'\t' -v t="$_t" '$2 == t { p = $1 } END { print p }' "$D/queue/prs" 2>/dev/null); x=$(sed -n "${r}p" "$D/queue/f.$_p" 2>/dev/null || :) ;;
+    stage:*:case:*|stage:*:moved:*) x=$r ;; stage:*:w*) x=$(sed -n "${r#*:w}p" "$SD/$1/${r%%:*}/w1/findings" 2>/dev/null | cut -f2 | sed 's/^W1 //' || :) ;; *) x=$(sed -n "${r#*:}p" "$SD/$1/${r%%:*}/findings" 2>/dev/null || :) ;; esac; printf 'taken\t%s\t%s\t%s\n' "$k" "$(printf %s "${x:-its record is gone}" | tr '\t' ' ')" "$w"; done; }
 cmd_summary() { N=${2:?}; c=$(snc "$N"); F=$SD/$N/$c; [ -n "$c" ] || die "no candidate for stage $N"; P=$(awk '$1 == "stage-closed" { for (i = 2; i <= NF; i++) if ($i ~ /^at=/) t = substr($i, 4) } $1 == "stage" && / name=run / && / state=start / && r == "" { for (i = 2; i <= NF; i++) if ($i ~ /^at=/) r = substr($i, 4) } END { print (t != "" ? t : r) }' .vid/metrics-events 2>/dev/null); PX=$(grep -c '^stage-closed ' .vid/metrics-events 2>/dev/null || true); [ "${PX:-0}" -gt 0 ] && PX=1 || PX=''   # since the newest close of any stage, else the run's start
   { sreqs "$N" | while read -r q; do [ "$(awk -F'\t' -v q="$q" '$1 == q { print $2 }' "$SD/$N/s1" 2>/dev/null)" = pass ] && printf 'working\t%s\t%s\n' "$q" "$(title "$q")"; done
     # went back: the regressions of the stage's closes and its candidates' C3 and CS, and its rows' resets at a landing
@@ -143,6 +149,8 @@ cmd_summary() { N=${2:?}; c=$(snc "$N"); F=$SD/$N/$c; [ -n "$c" ] || die "no can
     # 0.26.10.28.6 (R1): the walk, when no screen walk was owed or the owner closed without it; the summary carries the words as they stand
     wwords "$F/w1" | while IFS= read -r l; do printf 'walk\t%s\n' "$l"; done
     limits "$N" "$F"   # FB-7 A3
+    # the testing strategy, part P: how the stage went, ten numbers from the records, and the findings taken as work; neither refuses a summary
+    sh "$HERE/metrics.sh" stage-numbers "$N" 2>/dev/null | sed -n "s/^- \([^:]*\): \(.*\)\$/number$TAB\1$TAB\2/p"; taken "$N"
     # EW-4.8 (ENGINEERS-WATCH): the watch's line, while a watcher: line stands: the checks by family and the findings by kind
     _wl=$(sh "$HERE/queue.sh" watchline 2>/dev/null || true); [ -z "$_wl" ] || printf 'watch\t%s\n' "$_wl"
   } | awk -F'\t' '!s[($1 == "decided") ? $0 : $1 FS $2 FS $4]++' > "$SX/facts"   # 0.26.10.29.5 (DP-1 R4): a decided fact by its whole line, so two rulings on one row are two facts and only one written alike is dropped
@@ -167,14 +175,26 @@ sumcheck() { S=$F/summary.md; [ -s "$S" ] || { echo "no summary at $S"; return 1
       x = 0; for (k = 1; k <= m; k++) for (d = 1; d + n - 1 <= length(J[k]); d++) if (q >= d && substr(J[k], d, n) == i && substr($0, q - d + 1, length(J[k])) == J[k]) x = 1
       if (!x) { f = 1; exit } } } END { exit !f }' "$SX/dids" "$S" || printf '%s\n' "$i"; done < "$SX/dids")
   [ -z "$_dm" ] || { echo "the summary misses the decision$([ "$(printf '%s\n' "$_dm" | grep -c .)" = 1 ] || echo s) $(printf '%s\n' "$_dm" | paste -sd ',' - | sed 's/,/, /g')"; return 1; }; return 0; }
+# slowtask (the testing strategy, N; GitHub auto), before stage N's close is recorded, once a stage, kept in its candidate's `slow`: where the ten slowest tests take half
+# of its full run or more, and 300 seconds at least (results.sh slow, its SLOW_FLOOR), one task ticket into stage N + 1, the tests and their seconds in its why; `none` otherwise, and nothing in
+# the last stage. A ticket the writer refuses is said and holds no close; one that could not be posted stops this call, and the next makes it
+slowtask() { if manual || [ "$N" -ge "$(finals)" ] || [ -s "$F/slow" ] || cat "$SD/$N"/*/slow 2> /dev/null | grep -q '^t'; then return 0; fi
+  sh "$HERE/results.sh" slow --stage "$N" --candidate "$c" > "$SX/slw" 2> "$SX/sle" || die "the full run's times could not be read: $(tail -n 1 "$SX/sle")"; [ -s "$SX/slw" ] || { echo none | put "$F/slow" || exit 1; return 0; }
+  _sp=$(sed -n '1s/^slow \([0-9]*\) of.*/\1/p' "$SX/slw"); { echo "The ten slowest tests take $_sp of every 100 seconds of stage $N's full run, $(sed -n '1s/^slow [0-9]* of \(.*\)/\1/p' "$SX/slw"). Each with its seconds, over every engine:"; sed 1d "$SX/slw" | awk -F'\t' '{ print $2 ": " $1 " s" }'; } > "$SX/slk"
+  echo "Each test named above runs in less time than it did, with its criterion's whole promise as it was, and it fails again under a break of that criterion." > "$SX/sld"; _sr=0
+  gh_ tw-task --task "Make the slowest tests faster, each criterion's promise unchanged" --serves "stage $((N + 1))" --why "$SX/slk" --done "$SX/sld" > "$SX/slo" 2> "$SX/sle" || _sr=$?
+  case $_sr in 0) _st=$(tail -n 1 "$SX/slo" | sed -n 's/^task //p') ;; 4) _st=refused; echo "slow-tests $N refused: $(tail -n 1 "$SX/sle")" ;; *) die "the task for the slowest tests could not be issued: $(tail -n 1 "$SX/sle")" ;; esac
+  echo "$_st" | put "$F/slow" || exit 1; ev "slow-tests stage=$N share=$_sp task=$(printf %s "$_st" | tr ' ' ':')"; [ "$_st" = refused ] || { sed -n 's/.*published ticket #\([0-9]*\).*/published \1/p' "$SX/slo"; echo "slow-tests $N $_sp ${_st#* }"; }; }
 cmd_close_stage() { N=${2:?}; cconds "$N" || die "stage $N cannot close: $(paste -sd ';' "$SX/cc$N")"; c=$(snc "$N"); F=$SD/$N/$c; X=$(cat "$F/commit"); X12=$(printf %.12s "$X")
   set -- $(sclosed "$N"); [ "${2:-}" != "$c" ] || { echo "stage $N closed already at $X12"; return 0; }
   cmd_summary x "$N" > /dev/null; why=$(sumcheck) || { [ ! -f "$F/summary.md" ] || mv "$F/summary.md" "$F/summary.refused.$(date +%s)"; echo "summary-refused $N $why"; ev "stage-summary-refused n=$N"; return 0; }
+  slowtask
   r=$(grep -c . "$SX/sr$N"); dbt=$(while read -r q; do [ "$(hstate "$q")" = owed ] && echo "$q"; done < "$SX/sr$N" | grep -c .)
   { printf '# Stage %s, closed at %s (candidate %s)\n\n## What it holds\n\n' "$N" "$X12" "$c"; for s in $(stp "$N"); do printf -- '- %s: %s rows\n' "$s" "$(awk -F'\t' -v s="$s" '$1 == s' "$SX/ps" | grep -c .)"; done
     printf '\n## C3\n\n%s\n\n## The deploy debt\n\n' "$(cat "$F/numbers" 2>/dev/null || echo 'its first candidate: no earlier close to count against')"
     while read -r q; do [ "$(hstate "$q")" = owed ] && printf -- '- %s: %s\n' "$q" "$(awk -F'\t' -v r="$q" '$1 == r { print $8 }' "$SX/plr")"; done < "$SX/sr$N"
     printf '\n## The findings and their rulings\n\n'; awk -F'\t' -v p="stage:$N:" -v TF="$SX/tk$N" 'BEGIN { while ((getline l < TF) > 0) T[l] = 1 } { split($2, k, ":") } index($2, p) == 1 || (k[1] == "finding" && (k[2] in T)) { print "- " $2 ": " $3 " — " $4 }' .vid/decide/queue/answers 2>/dev/null   # the stage's findings and its tickets' 
+    printf '\n## How it went\n\n'; awk -F'\t' '$1 == "number" { if (++n == 1) print "To decide by:\n"; if ($2 == "tests never tried with a planted fault") print "\nBeside them:\n"; print "- " $2 ": " $3 } END { if (!n) print "not recorded" }' "$F/facts.txt"   # part P
     printf '\n## Known limits\n\n'; awk -F'\t' '$1 == "limit" { print "- " $2 ": " $4 " — " $5 " — " $6; f = 1 } END { if (!f) print "none" }' "$F/facts.txt"   # FB-7 A3
     ! grep -q '^watch	' "$F/facts.txt" || { printf '\n## The watch\n\n'; sed -n 's/^watch	//p' "$F/facts.txt"; }   # EW-4.8
     printf '\n## The next stage\n\n'; s2=$(stp "$((N + 1))" | tr '\n' ' '); printf '%s\n' "${s2:-none planned yet, or the final stage}"; } > "$SX/rpt" || exit 1; put "$F/report.md" < "$SX/rpt" || exit 1

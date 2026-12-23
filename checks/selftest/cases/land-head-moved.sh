@@ -24,7 +24,7 @@ bad() { RC=0; env PATH="$T0/stub:$PATH" PJ="$(pwd -P)" "$@" sh "$LS" 1 --words '
 sum() { find .vid/decide .vid/plans .vid/plan .vid/tw/handed .vid/RUN-STATE.md -type f | LC_ALL=C sort | while IFS= read -r f; do printf '%s %s\n' "$f" "$(cksum < "$f")"; done; }
 refresh() { mkdir -p checks; printf '# a court the refresh brought, %s\n' "$1" > checks/new-court.sh; g add checks; g commit -qm "Refresh checks/ to VID $1"; }
 reword() { sed "/^$1 /s/$2/$3/" INVENTORY.md > "$T/i"; ! cmp -s "$T/i" INVENTORY.md || fail "$1 was not reworded"; cat "$T/i" > INVENTORY.md; }
-draft() { ld draft --review "$T0/rv" --why "$2"; [ "$RC" = 0 ] && grep -qx "draft $1" "$T/out" || fail "draft $1 was not made ($RC)"; }
+draft() { ld draft --review "$T0/rv" --why "seen: the old words ; right: $2 ; stays: the rest"; [ "$RC" = 0 ] && grep -qx "draft $1" "$T/out" || fail "draft $1 was not made ($RC)"; }
 # stands <row> <from> <to>: draft 1, a refresh, a failed landing, a failed put-back recovered, then the landing
 stands() {
   B=$(git rev-parse HEAD); reword "$1" "$2" "$3"; draft 1 "$1 reworded"; refresh 9.1; R1=$(git rev-parse HEAD); [ "$R1" != "$B" ] || fail 'HEAD did not move'

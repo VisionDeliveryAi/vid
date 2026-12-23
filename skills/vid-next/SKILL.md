@@ -39,6 +39,7 @@ The call's order, nothing more: every tier, warning, count, check and every move
 4. **Triggers, warnings, moves.** `sh "${CLAUDE_PLUGIN_ROOT}/checks/next.sh" triggers --short`, the vid-triggers skill's entry: its
    lines as it prints them, in plain words, keeping each number as printed; an `unread` line says what could not be read, and why.
    Invoke the `vid-triggers` skill (the Skill tool) only when it printed a `context folder` or a `context publish` line, and say those as it says (CALL-COST §9).
+   A `context waiting-question` or `context dispute` line is done at this call, before step 5, own work on or off: Invoke the `vid-answer` skill (the Skill tool) and do its `waiting-question` or `dispute` row; an `answered-question` line of the sync the same, by its own row.
    In a system of an ecosystem its lines hold the hub's too (ECOSYSTEM
    EC-3.7): `context hub-changed` and `context hub-proposal` are judged at this call, each by the command its line names
    (`ecosystem.sh judged`, `judged-pr`), shown at every call until judged, and `context hub-baseline` is said once; `hub-pending`,

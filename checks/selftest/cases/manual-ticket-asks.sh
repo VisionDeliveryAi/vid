@@ -31,5 +31,5 @@ tw_start S02 || fail 'S02 was refused'; pair step step S02; for t in T2 T4; do g
 tw_post step S02 || fail 'S02 was not posted'; tw_hand 'fix ROW-003 | the saved state lost its line in the close run | close run 4300'; pair fix fix ROW-003
 tw_hand 'reached ROW-004 REQ-001'; pair reached reached
 for x in skeleton:1 step:1 fix:0 reached:0; do [ "$(grep -c "^- $SU$" "$T/${x%:*}.auto" || true)" = "${x#*:}" ] || fail "the ${x%:*} ticket's setup line"; done
-[ "$(paste -sd ' ' "$T/sums")" = '534424316 3256441391 3932659863 4146470407' ] || { cp "$T/sums" "$T/out"; fail "GitHub auto's roles or asks changed"; }   # ENGINEERS-WATCH DR-7, DR-8.1: the Decisions paragraph widened; RECORDS-REPO §2: rule 8 no longer says the spec repository's other branches hold ViD's records, in all four
+[ "$(paste -sd ' ' "$T/sums")" = '3518857364 267950204 574979025 533143270' ] || { cp "$T/sums" "$T/out"; fail "GitHub auto's roles or asks changed"; }   # ENGINEERS-WATCH DR-7, DR-8.1: the Decisions paragraph widened; the testing strategy, N: each line names its text or says new choice; RECORDS-REPO §2: rule 8 no longer says the spec repository's other branches hold ViD's records, in all four
 echo 'manual-ticket-asks: ok'

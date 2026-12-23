@@ -17,6 +17,26 @@ or fails on an empty product, shows only that it runs.
 
 ## The writer
 
+### Every case has an end
+
+Your rows carry numbered failures and numbered cases. Each case gets one
+line in `cases.txt`:
+`<row> [<n>] | tried: <case id>` ·
+`| same: [<m>] — <why the product handles both the same way>` ·
+`| later: <step, row or answer>` (as the ticket's *Not shown here* says) ·
+`| question: <its first words>`.
+Each numbered failure gets one too: `<row> (<n>) | fails: <case id>`. Two
+failures may share a case only when its message says which of them
+happened.
+A row with no `cases:` gets the cases you choose, numbered on from [1]. A
+case you add to a row that has them is numbered `[+<n>]`. If it says more
+than the row, it is a question, not a case.
+
+For each case ask three things. Which other value, order or moment would
+the product handle by another way? Where could the harm be, and must I
+look while it runs, not only afterwards? What would also make this test
+pass, though the rule is broken?
+
 ### The test argument
 
 Before the code of each row's test, write its argument — short — as a
@@ -62,7 +82,7 @@ point, not a rule:
 | When the promise… | Consider |
 |---|---|
 | has a threshold, a limit or a deadline | values just either side; the clock's origin |
-| says "every", "never", "for all" | a property over generated inputs, plus one named example |
+| says "every", "never", "for all" | each member or place, tried; generated inputs where the space is open, plus one named example |
 | has no exact expected value (ranking, search) | a relation between runs ("adding a filter never adds results"), plus one example |
 | scores or matches | independent golden data, never used for tuning |
 | reaches an external service | a fake checked against the real contract; for a member system, its stand-in (below) |
@@ -125,6 +145,19 @@ why: <the wrong product it let pass>
 good: <the strong form, one line>
 ```
 
+### Mistakes that fail a right product
+
+Each refused a product that kept its promise:
+
+- guessing what the spec leaves open, where a question was due;
+- another limit or guard that ends the case before the one tested: set
+  every other one far away, and let the message say which one ended it;
+- a set-up the product is right to refuse;
+- a wait shorter than the product is allowed;
+- counting the test's own traffic or files as the product's: mark what is
+  the test's, or count before and after;
+- expecting what a later decision changed.
+
 ### Setup
 
 You own your step's setup, built through the shared harness contract:
@@ -164,6 +197,29 @@ Existing files are not split or moved. There is no size court.
 
 A row briefed as authority-changed or to confirm: *keep only when the changed clause is not one this row tests; when unsure, amend.*
 "The test still passes" never confirms a row.
+
+### Before you hand back
+
+- **A check for "nothing is left" or "nothing was sent" has seen the harm once:**
+  something is put there on purpose, and the check finds it.
+- **Every expected value, wording and order has its source:** the row, the
+  record or an answer. Without one it is a question. The failure names the
+  harm, and what another row or item allows is no failure.
+- **What you believe of a browser, a tool, a service or this machine, you have tried,**
+  in a few lines apart from the product, before a test rests on it. What
+  cannot be tried here is a question, or the test checks it first and
+  stops with `setup:`.
+- **The set-up has been run,** as far as the product goes. A test that
+  stops in its set-up has not failed as it should, unless what is missing
+  is what this ticket builds.
+- **The set-up may come from an accepted test,** never the expected
+  result, which comes from the row and is worked out apart from the
+  product.
+- **"Every" is every one:** each member of a list; where anything can be
+  typed in, generated inputs and one fixed example.
+- **Cases share one start of the product** where they can. A test that a
+  part of the product can answer says `part: <modules>` in its argument,
+  for quick runs while building.
 
 ### Carried over
 

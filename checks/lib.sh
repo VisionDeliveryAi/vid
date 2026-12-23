@@ -72,11 +72,24 @@ onrec() { awk '$1 == "published" && $2 ~ /^[0-9]+$/ { P[$2] = 1 } $1 == "withdra
 # task is no plan step, so every count of steps' tickets reads through it; taskns, the tasks' numbers
 notask() { awk 'BEGIN { while ((getline l < ".vid/tw/log") > 0) { split(l, x, " "); if (x[1] == "published" && x[3] == "kind=task") K[x[2]] = 1 } } !($1 in K)'; }
 taskns() { awk '$1 == "published" && $3 == "kind=task" { print $2 }' .vid/tw/log 2> /dev/null | sort -un; }
+# laterof [<ticket>] (the testing strategy, part K): the open items of .vid/plan/later each ticket is asked to show, `<ticket> TAB <row> TAB
+# <parts>`: a step's own ticket (kind step or skeleton) each item of its step; any other ticket, a fix or a reached one, an item its
+# newest writing holds under *Also shown here*, part for part. The one rule of results.sh, decide.sh and round.sh
+laterof() { [ -s .vid/plan/later ] && [ -f .vid/tw/log ] || return 0
+  awk -v one="${1:-}" 'FILENAME == ARGV[1] { if (split($0, f, "\t") >= 4 && f[4] == "open") { R[++k] = f[1]; P[k] = f[2]; S[k] = f[3] } next } !k { exit }
+    one != "" && $2 != one { next } $1 == "published" { O[++m] = $2; for (i = 3; i <= NF; i++) if (split($i, f, "=") == 2) V[$2, f[1]] = f[2] } $1 == "published" || $1 == "amended" { W[$2] = "issue" } $1 == "noted" { W[$2] = "noted" }
+    END { for (j = 1; j <= m; j++) { n = O[j]; own = (V[n, "kind"] ~ /^(step|skeleton)$/); if (!own) { split("", H); on = 0; F = ".vid/tw/out/" W[n] "-" n ".md"
+          while ((getline l < F) > 0) { if (l ~ /^(\*|## )/) on = (l == "*Also shown here*"); else if (on && l ~ /^- /) { split(l, f, " "); gsub(/[,:]/, "", f[3]); H[f[2] f[3]] = 1 } } close(F) }
+        for (i = 1; i <= k; i++) { ok = own ? (S[i] == V[n, "step"]) : 1; x = P[i]; while (!own && ok && match(x, /(\([0-9]+\)|\[[0-9]+\])/)) { if (!((R[i] substr(x, RSTART, RLENGTH)) in H)) ok = 0; x = substr(x, RSTART + RLENGTH) }
+          if (ok) print n "\t" R[i] "\t" P[i] } } }' .vid/plan/later .vid/tw/log; }
 # applied (GM-4 F8): the commit the team has, one line, the one reader of it: in GitHub manual the first line of .vid/tw/applied
 # (GM M3: every change reaches the team only through the apply), nothing when none is recorded; in every other mode HEAD, where every
 # commit of ViD's is exported as it is made, so no record is kept there. A reader that must know there is no recorded version in
 # GitHub manual checks manual and an empty applied
 applied() { if manual; then sed -n '1s/[[:space:]]*$//p' .vid/tw/applied 2>/dev/null; else git rev-parse -q --verify HEAD 2>/dev/null; fi; }
+# appliedat <at>: the commit applied in GitHub manual at that time, from .vid/tw/applied.log (`<commit>\t<at>\t<by>`): the newest set at or
+# before it, else the first; nothing with no log
+appliedat() { awk -F'\t' -v t="$1" 'NF >= 2 { if (f == "") f = $1; if ($2 <= t) c = $1 } END { print (c != "" ? c : f) }' .vid/tw/applied.log 2>/dev/null; }
 # FB-4 B1: which commit's spec the code repository's folder holds, in GitHub manual with layout: one, from the read github.sh spec-folder
 # keeps, .vid/round/folder (its first line `main TAB <main's commit> TAB <repo> TAB <path>`, then `<blob id> TAB <path from the folder>`),
 # names and ids alone. folderpath: the setup's spec-path:, docs/specs while missing. folderis [<commit>]: one line, `is <commit> …`,
@@ -197,6 +210,24 @@ HOLDF='function hold(c, l, px, NM,   a, i, m, t) { m = split(c, a, "\001"); t = 
 QTKF='function qof(n) { return (n in TKT) ? TKT[n] : n }
   function qtk(r, q, a,   l, x, D) { while ((getline l < r) > 0) if (l ~ /^(open|merged)\t/) { split(l, x, "\t"); if (x[3] ~ /^[0-9]+$/) TKT[x[2]] = x[3] } close(r)
     while ((getline l < a) > 0) { split(l, x, "\t"); D[x[2]] = 1 } close(a); while ((getline l < q) > 0) { split(l, x, "\t"); if (x[4] != "answered" && !(("question:" x[1]) in D)) OQ[qof(x[2])] = 1 } close(q) }'
+# CRITF (the testing strategy, part O): awk functions on a disputed criterion. crit(<a comment's first line>): it raises one; crow(<that line>): the row
+# it names. dspw(<a grade's line>): what it names as its proof when its reason begins `disputed:` (after `unclear`, or after `scope:`), its second
+# reader's words too, else ""
+CRITF='function crit(x) { return index(x, "Question: criterion — ") == 1 } function crow(x) { sub(/^Question: criterion — /, "", x); sub(/[ \t].*$/, "", x); return x }
+  function dspw(l) { if (!match(l, /(^[^ ]+ |— also: )(unclear — |(unclear|breached (product|test)) — scope: )disputed: [^ ]/)) return ""; l = substr(l, RSTART + RLENGTH - 1); sub(/ — also: .*$/, "", l); return l }'
+# disputes: each disputed criterion on record, `<n> TAB <row> TAB <state> TAB <n>:<k>`: read, for ViD to read first; asked, the owner's; loosen, its new
+# words not in the ticket yet (landed in GitHub auto, applied in GitHub manual); stands; sent, sent back. One whose new words are there has no line. A row
+# that gives way in the disputed one's place has a loosen line of its own. Every court that reads a dispute's state reads it here. dgone <n>:<k>: 0 its
+# draft's words are in the ticket, 1 not yet, 2 the owner declined it and no other is open
+dgone() { _dw=1; for _df in $(grep -lxF "question:$1" .vid/decide/drafts/*/for 2>/dev/null); do _df=${_df%/for}
+    if [ -f "$_df/landed" ]; then if manual; then git merge-base --is-ancestor "$(cat "$_df/landed")" "$(applied)" 2>/dev/null || return 1; fi; return 0; fi
+    if [ -f "$_df/declined" ]; then _dw=2; elif [ ! -f "$_df/replaced" ]; then return 1; fi; done; return $_dw; }
+disputes() { _dq=.vid/decide/queue; grep -q "Question: criterion — " "$_dq/questions" 2>/dev/null || return 0
+  awk -F'\t' -v OFS='\t' -v A="$_dq/answers" "$CRITF"'BEGIN { S["loosen"] = "loosen"; S["stands"] = "stands"; S["sent-back"] = "sent"; while ((getline l < A) > 0) { split(l, x, "\t"); V[x[2]] = x[3] } }
+    crit($3) { k = "question:" $1; s = (k in V) ? S[V[k]] : ($4 == "asked") ? "asked" : ($4 == "answered") ? "" : "read"; if (s != "") print $2, crow($3), s, $1 }' "$_dq/questions" | while IFS="$(printf '\t')" read -r _dn _dr _ds _dk; do _dc=1
+      case $_ds in loosen) dgone "$_dk" && continue || _dc=$?; [ "$_dc" != 2 ] || _ds=stands ;;
+        stands) _do=$(sed -n 's/^other-id: //p' "$_dq/dispute/${_dk%%:*}-${_dk#*:}" 2>/dev/null); [ -z "$_do" ] || { _dc=0; dgone "$_dk" || _dc=$?; [ "$_dc" != 1 ] || printf '%s\t%s\tloosen\t%s\n' "$_dn" "$_do" "$_dk"; } ;; esac
+      printf '%s\t%s\t%s\t%s\n' "$_dn" "$_dr" "$_ds" "$_dk"; done; }
 # askall_ <read> (GM-4 E1, FB-5 B1.4, GitHub manual): the newest ask of each place a ticket is asked at, `<n> TAB <its commit, as it is asked> TAB <- or
 # the pull request> TAB <1 answered, or 0> TAB <- or its head>`: the issue of a published ticket not withdrawn, and each pull request whose
 # ticket line is such a ticket, an open one, or a merged one this read is the first to show (in neither unit-merges nor merged-prs) or that
@@ -622,5 +653,16 @@ lstab() { _lf=$1; shift; if model stages > "$_lf" 2> "$_lf.err"; then rm -f "$_l
   _le=$(grep -v '^[[:space:]]*$' "$_lf.err" 2>/dev/null | head -n 1); _la=$(printf ' %s' "$@")
   echo "ViD $(basename "$0" .sh): refused — the stage scope cannot be read (checks/stages.sh scope$_la): ${_le:-it failed with no message}" >&2; rm -f "$_lf" "$_lf.err"; return 1; }
 mustab() { lstab "$@" || { kill -s USR1 $$ 2>/dev/null; exit 1; }; }
+# radef (the testing strategy, part L): rule A's default from an INVENTORY.md on stdin, the unproven rows open at once: 120 where more than half of the
+# inventory's ROW- lines carry `cases:`, so that each shows more at once; 60 for any other. .vid/budget's unverified-rows= overrides it
+radef() { awk '/^```vid-inventory/ { b = 1; next } /^```/ { b = 0 } b && /^[ \t]*ROW-[0-9]/ { n++; if ($0 ~ /[|][ \t]*cases:/) c++ } END { print (2 * c > n ? 120 : 60) }'; }
+# tkw <n> (the testing strategy, part K): ticket n's text for a reader of its rows: the ticket as published or last amended and, while a note is its
+# newest writing (GitHub auto), its regression rows as that note tells them: a row a line of *Also shown here* brought in, or left with. Every
+# other change of that list the team is told at the next amendment alone, so it waits for it
+tkw() { _tw=.vid/tw/out/issue-$1.md; _tn=.vid/tw/out/noted-$1.md
+  if [ ! -f "$_tn" ] || [ "$(awk -v n="$1" '($1 == "published" || $1 == "amended" || $1 == "noted") && $2 == n { k = $1 } END { print k }' .vid/tw/log 2>/dev/null)" != noted ]; then cat "$_tw"; return; fi
+  awk 'function add(   i) { for (i = 1; i <= n; i++) if ((O[i] in R) && !(O[i] in S)) { S[O[i]] = 1; print "- " O[i] } }
+    FNR == 1 { f++; s = p = "" } /^## / { if (f == 2 && s == "Regression rows") { add(); print "" } s = substr($0, 4); p = "" } s == "Read this first" && /^\*[A-Z].*\*$/ { p = $0 } { a = (p == "*Also shown here*" && /^- [A-Z]+-[0-9]+ /); g = (s == "Regression rows" && /^- [A-Z]+-[0-9]/) }
+    f == 1 { if (a) O[++n] = $2; if (g) R[$2] = 1; next } a { B[$2] = 1 } g { if (($2 in B) && !($2 in R)) next; S[$2] = 1 } { print } END { if (f == 2 && s == "Regression rows") add() }' "$_tn" "$_tw"; }
 # run as a script, never when loaded: `sh checks/lib.sh model <part> [<file or commit>]`
 case ${0##*/} in lib.sh) if [ "${1:-}" = model ]; then HERE=$(cd "$(dirname "$0")" && pwd); shift; model "$@"; exit $?; fi ;; esac

@@ -3,7 +3,8 @@
 # agents/grader.md and agents/second-reviewer.md, name dm.sh's default model; any other file, or a second line of dm.sh, fails. A job note's model: is what
 # start passes as --model and what the agent's first message must show: an agent on it starts and its line in agents.txt names it; one that shows the default
 # under it is stopped by its pid. 0.26.10.28.8 (R6): check refuses a model: no first message can show (a short name, no claude- prefix), naming
-# MODEL0's form; at the loop's first dev manager on another model, one halt whose words, in dm-report.txt and the stopped report, name both
+# MODEL0's form. The default is claude-opus-5-6, and EFFORT0 beside it medium: every role's start passes both, an effort in the environment never outranking it; in
+# the conversation's way start prints both, and here prints them with the line that opens the conversation on them. At the loop's first dev manager on another model, one halt whose words, in dm-report.txt and the stopped report, name both
 # models and the line to write, and no second agent. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
 # selftest-reads: the whole tree — every file of devagent/, for the default model's name
 set -eu
@@ -12,6 +13,7 @@ RT=$(cd "$CHECKS/.." && pwd -P); DM=$RT/devagent/dev-manager/dm.sh
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "devagent-model: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 M=$(sed -n 's/^MODEL0=\([^ ]*\).*/\1/p' "$DM"); [ -n "$M" ] || fail 'dm.sh has no default model line, MODEL0='
+[ "$M" = claude-opus-5-6 ] || fail "the default model is $M"; E=$(sed -n 's/^EFFORT0=\([^ ]*\).*/\1/p' "$DM"); [ "$E" = medium ] || fail "the default effort is '$E', not medium"
 # the name: dm.sh's default line, and the two frozen files, alone
 (cd "$RT" && grep -rlF -- "$M" devagent | sort) > "$T/names"
 printf 'devagent/agents/grader.md\ndevagent/agents/second-reviewer.md\ndevagent/dev-manager/dm.sh\n' > "$T/allowed"
@@ -22,7 +24,7 @@ W=$T/work; mkdir -p "$W/c1" "$T/bin"; DM_WORK=$W; export DM_WORK; O=claude-other
 printf 'repo: owner/code\nlabels-prefix: \nwork: %s\ntime-limit: 600\nagent-time-limit: 600\nagent-turn-limit: 40\nmodel: %s\n' "$W" "$O" > "$W/dm-note.txt"
 cat > "$T/bin/claude" <<'C'
 #!/bin/sh
-printf '%s\n' "$*" >> "$FC_LOG"; echo "$$" >> "$FC_LOG.pids"
+printf '%s\n' "$*" >> "$FC_LOG"; [ -z "${CLAUDE_CODE_EFFORT_LEVEL:-}" ] || echo "effort from the environment" >> "$FC_LOG"; echo "$$" >> "$FC_LOG.pids"
 printf '{"type":"system","subtype":"init","model":"%s"}\n' "$FC_MODEL"
 [ "${FC_MODE:-}" != hang ] || exec sleep 60
 printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":1000,"num_turns":1,"result":"done"}\n'
@@ -39,7 +41,11 @@ for v in opus opus-5-5 sonnet 'Claude-Opus'; do printf 'repo: owner/code\nlabels
   sh "$DM" check "$T/n1" > "$T/out" 2>&1 || true; grep -qF "missing: the job note's model:, the exact name a first message shows, as $M (not '$v')" "$T/out" || fail "check took model: $v"; done
 sed "s/^model: .*/model: $M/" "$T/n1" > "$T/n2"; sh "$DM" check "$T/n2" > "$T/out" 2>&1 || true; ! grep -q "the job note's model:" "$T/out" || fail "check refused model: $M"
 printf 'repo: owner/code\nlabels-prefix: \nwork: %s\ntime-limit: 600\nagent-time-limit: 600\nagent-turn-limit: 40\nmodel: %s \n' "$W" "$O" > "$W/dm-note.txt"; : > "$FC_LOG"
-A=$(FC_MODEL=$O sh "$DM" start builder "$W/job" "$W/c1" 2> "$T/out") || fail "an agent on the note's model, written with a trailing space, did not start"; grep -qF -- "--model $O --settings" "$FC_LOG" || fail 'start passed the model with its trailing space'; sh "$DM" wait "$A" > /dev/null 2>&1 || true; sh "$DM" take "$A" > /dev/null 2>&1 || true
+A=$(FC_MODEL=$O sh "$DM" start builder "$W/job" "$W/c1" 2> "$T/out") || fail "an agent on the note's model, written with a trailing space, did not start"; grep -qF -- "--model $O --effort medium --settings" "$FC_LOG" || fail 'start passed the model with its trailing space, or no medium effort'; sh "$DM" wait "$A" > /dev/null 2>&1 || true; sh "$DM" take "$A" > /dev/null 2>&1 || true
+# with no model: in the note, every role's start, on the default model and effort, whatever effort the environment names
+sed -i.bak '/^model:/d' "$W/dm-note.txt"; for r in dev-manager setup test-author test-analyst builder deployer fixer grader stage-grader second-reviewer; do : > "$FC_LOG"
+  A=$(CLAUDE_CODE_EFFORT_LEVEL=max PATH="$T/bin:$PATH" FC_MODEL=$M sh "$DM" start $r "$W/job" "$W/c1" 2> "$T/out") || fail "$r did not start on the default"; grep -qF -- "--model claude-opus-5-6 --effort medium " "$FC_LOG" || { cp "$FC_LOG" "$T/out"; fail "$r's start lacks the default model or the medium effort"; }
+  ! grep -q 'effort from the environment' "$FC_LOG" || fail "$r's start leaves the environment's effort, which outranks its own"; sh "$DM" wait "$A" > /dev/null 2>&1 || true; sh "$DM" take "$A" > /dev/null 2>&1 || true; done
 # the loop's first dev manager on a model the note does not name: one halt, its words naming both models and the line to write, no second agent
 { git init -q --bare "$T/code.git"; git -C "$T/code.git" symbolic-ref HEAD refs/heads/main; git init -q "$T/s"; git -C "$T/s" -c user.email=a@b -c user.name=a commit -q --allow-empty -m base; git -C "$T/s" push -q "$T/code.git" HEAD:refs/heads/main; }
 W2=$T/w2; mkdir -p "$W2/tickets"; gh issue create -R owner/code --title t1 --body x --label ticket > /dev/null

@@ -138,9 +138,17 @@ function arms(s,   d, c, i, L, ch, o) { d = 0; c = ""; o = ""; i = 1; L = length
       if (substr(s, i, 4) == " or ") { o = o "- " c "\n"; c = ""; i += 4; continue } }
     c = c ch; i++ }
   return o "- " c "\n" }
+# tbl: an item'\''s table: field (testing strategy, G) drawn, a column for each condition and the result last; a `?` in words
+function tbl(t,   n, a, i, p, m, w, c, k, R, L, o) { n = split(t, a, ";"); m = 1; w = 0
+  for (i = 1; i <= n; i++) { if (trim(a[i]) == "") continue; w++; p = index(a[i], "->"); R[w] = p ? trim(substr(a[i], p + 2)) : ""; L[w] = p ? substr(a[i], 1, p - 1) : a[i]
+    if (R[w] == "?") R[w] = "not decided yet"; k = split(L[w], c, ","); if (k > m) m = k }
+  o = "| When |"; for (i = 2; i <= m; i++) o = o " and |"; o = o " Then |\n|"; for (i = 1; i <= m + 1; i++) o = o "---|"
+  for (i = 1; i <= w; i++) { k = split(L[i], c, ","); o = o "\n|"; for (p = 1; p <= m; p++) o = o " " (p <= k ? trim(c[p]) : "") " |"; o = o " " R[i] " |" }
+  return o "\n\n" }
 function entry(id,   r, o) { r = IR[id]
   o = "{at: " low(id) "}\n**" said(id) "** {id: " id "}\n\n"
   if (mode == "spec") o = "{tags: stage=" SG[id] "; phase=" PH[id] "; tier=" fld(r, 3) "}\n" o
+  if (lab(r, "table") != "") o = o tbl(lab(r, "table"))
   if (id in FI) o = o "It fails if:\n\n" arms(FI[id]) "\n"
   if (fld(r, 3) == "T0") o = o "Must never break\n\n"
   if (lab(r, "authority") == "provisional" && mode != "spec") o = o "Rests on a ViD decision\n\n"
@@ -176,7 +184,7 @@ function docname(x,   d, r) { d = x; r = ""; if (x !~ /^design\// && index(x, ":
 FNR == 1 { file = (FILENAME == ARGV[1]) ? 1 : (FILENAME == ARGV[2]) ? 2 : (FILENAME == ARGV[3]) ? 3 : (FILENAME == ARGV[4]) ? 5 : 4 }
 file == 5 { t = index($0, "\t"); if (t) SM[substr($0, 1, t - 1)] = substr($0, t + 1); next }
 file == 1 { id = fid($0); if (id != "") { IR[id] = $0; IO[++NI] = id } next }
-file == 2 { t = index($0, "\t"); if (t) FI[substr($0, 1, t - 1)] = substr($0, t + 1); next }
+file == 2 { sub(/ \| table: .*$/, ""); t = index($0, "\t"); if (t) FI[substr($0, 1, t - 1)] = substr($0, t + 1); next }
 file == 3 { id = trim(fld($0, 1)); FC[id] = fld($0, 4); FT[id] = fld($0, 5); next }
 file == 4 {
   if (inb == "" && $0 ~ /^# / && NAMEL == "") NAMEL = $0
@@ -344,7 +352,7 @@ function fid(r,   x) { x = r; sub(/\|.*/, "", x); x = trim(x); sub(/[ \t]+AMENDE
 function fld(r, n,   a) { split(r, a, "|"); return trim(a[n]) }
 function lab(r, k,   n, a, i, f) { n = split(r, a, "|"); for (i = 2; i <= n; i++) { f = trim(a[i]); if (index(f, k ":") == 1) return trim(substr(f, length(k) + 2)) } return "" }
 function low(s) { return tolower(s) }
-function islab(f) { return f ~ /^(origin|proved-red|paid-at|golden|divergence|law-changed|module|match|protects|disable|chosen|credentials|probe|evidence|quirks|paying-step):/ }
+function islab(f) { return f ~ /^(origin|proved-red|paid-at|golden|divergence|law-changed|module|match|protects|disable|chosen|credentials|probe|evidence|quirks|paying-step|together|cases|added):/ }
 function kindw(k) { return k == "behavior" ? "a behaviour" : k == "surface" ? "a screen as drawn" : k == "journey" ? "a journey" : k == "shell" ? "the parts on every page" : k == "reachability" ? "a way to reach a screen" : k == "rule" ? "a rule checked across the product" : k == "hostility" ? "an attack tried" : k == "seam" ? "an outside service'\''s contract" : k }
 function why(t) { sub(/^owed:[ \t]*/, "", t); return t }
 function cls(t, id,   c) { t = why(t); if (t ~ /^paid by \/vid deploy gate/) return "deploy"; c = t; sub(/[ \t]+—.*/, "", c)

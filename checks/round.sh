@@ -210,7 +210,7 @@ sig_() { hsig_; unsd_; { [ -z "$(man_)" ] || tasks_ "$L/read" | awk -F'\t' '{ pr
   $1 == "issue" && (index("," $3 ",", RUN) || index("," $3 ",", GRD) || index("," $3 ",", DPL)) { print "reported", $2, cnt($4, "^vid: reported ") }
   function cntq(h,   c, i, n, k) { n = split(h, c, "\001"); for (i = 1; i <= n; i++) if (isq(c[i])) k++; return k + 0 }   # FP-P3 R6: lib.sh isq
   $1 == "issue" { q = cntq($4); if (q) print "qs", $2, q } $1 == "open" { q = cntq($10); if (q) print "qs", $2, q }
-  !MA && ($1 == "issue" || $1 == "open" || $1 == "merged") { nc = split($1 == "issue" ? $4 : $1 == "open" ? $10 : $6, nt, "\001"); for (i = 1; i <= nc; i++) if (nt[i] ~ /^[A-Z][A-Z]: / && nt[i] !~ /^(RM: |EN: |DM: taken |DM: not taken |DM: decision from |DM: left: |DM: done ")/ && !isq(nt[i])) print "note #" $2, i, nt[i] }   # DR-5: the EN: lines of an engineer and the replies to them are no notes; nor a message done, as one taken (checks/tell.sh)
+  !MA && ($1 == "issue" || $1 == "open" || $1 == "merged") { nc = split($1 == "issue" ? $4 : $1 == "open" ? $10 : $6, nt, "\001"); for (i = 1; i <= nc; i++) if (nt[i] ~ /^[A-Z][A-Z]: / && nt[i] !~ /^(RM: |EN: |DM: taken |DM: not taken |DM: decision from |DM: left: |DM: done ")/ && !isq(nt[i])) print "note #" $2, i, nt[i]; else if (nt[i] ~ /^fact:/) print "fact #" $2, i, nt[i] }   # DR-5: the EN: lines of an engineer and the replies to them are no notes; nor a message done, as one taken (checks/tell.sh)
   $1 == "main" { print "main", $2 }
   NR == 1 { while ((getline l < RSK) > 0) { split(l, x, "\t"); RS_[x[1]] = 1 } }
   $1 == "result" && ($2 ~ /^stopped-/ || ST || ($2 in RS_)) { print "result", $2, $3 }' RUN=",${PX}run," GRD=",${PX}grade," DPL=",${PX}deploy," RSK="$L/reports-skipped" ST="$(grep -q '^devagent-stopped ' "$D/flags" 2>/dev/null && echo 1)" "$L/read"; }   # v0.26.10.28.2 (R4): the code repository's main, so a wait notices it
@@ -497,9 +497,10 @@ mdec_() { ta_; while IFS=$TAB read -r m_n m_c _m <&9; do owed_ "$m_n" "$m_c"; do
 # and no decide or undecided line this step ($L/md, mdec_'s), that decide.sh's one test finds accepted already; c12, main's newest commit. R12-SPEED
 # part C: the writings read in one awk, decide.sh started for the two kinds alone it can say yes to; its no is 1 with nothing said, all else a failure
 # P2-3: a ticket neither reached nor a follow-up (its writing's first `- kind: ` and `- follows: ` lines) is owed ViD's own
-# review, so never accepted already. The rule stands in decide.sh (outside --already) and in round.sh (mall_): changed in both, or in neither
+# review, so never accepted already; nor is one still asked to show an item of .vid/plan/later (lib.sh's laterof; the testing strategy, part K: it is read
+# at the ticket's decision). The rule stands in decide.sh (outside --already) and in round.sh (mall_): changed in both, or in neither
 mall_() { _mc=$(git --git-dir=.vid/code rev-parse -q --verify refs/heads/main 2>/dev/null | cut -c1-12); [ -n "$_mc" ] || return 0
-  for _mn in $(awk '$1 == "published" { p[$2] = 1 } $1 == "withdrawn" { delete p[$2] } END { for (n in p) { F = ".vid/tw/out/issue-" n ".md"; k = w = ""; gk = gw = 0
+  for _mn in $(laterof > "$L/lo"; awk -v LO="$L/lo" 'BEGIN { while ((getline l < LO) > 0) { split(l, x, "\t"); LT[x[1]] = 1 } } $1 == "published" { p[$2] = 1 } $1 == "withdrawn" { delete p[$2] } END { for (n in p) { if (n in LT) continue; F = ".vid/tw/out/issue-" n ".md"; k = w = ""; gk = gw = 0
       while ((getline l < F) > 0) { if (!gk && index(l, "- kind: ") == 1) { k = substr(l, 9); gk = 1 } if (!gw && index(l, "- follows: ") == 1) { w = substr(l, 12); gw = 1 } }
       close(F); if (k == "reached" || w != "") print n } }' "$LOG" 2>/dev/null | sort -n); do
     [ -z "$(accepted "$_mn")" ] || continue; ! awk -v n="$_mn" '$2 == n { f = 1 } END { exit !f }' "$D/accepted-at" 2>/dev/null || continue
@@ -512,7 +513,7 @@ uask_() { touch "$D/unit-asks"; uasks_ "$L/read" | while IFS=$TAB read -r p t h 
 # 0.26.10.29.5 (DP-1 R2): a merge with no decision of ViD's states no decisions ViD reads (decisions-recorded n=missing, as a description
 # with no section); record_, the dev side's decisions of the merges recorded and of the deploy reports read, into DECISIONS.md (decisions.sh
 # record): its lines as they are, `decisions recorded`, `decisions refused pr=<p> …` (RM's own defect) or `decisions wait draft=<n>`
-record_() { sh "$HERE/decisions.sh" record > "$L/dr" 2> "$L/e" || fail decisions "$(cat "$L/dr" "$L/e" | tail -n 1)"; cat "$L/dr"; ! grep -qE '^decisions (recorded|refused) ' "$L/dr" || DID=1; }
+record_() { sh "$HERE/decisions.sh" record > "$L/dr" 2> "$L/e" || fail decisions "$(cat "$L/dr" "$L/e" | tail -n 1)"; cat "$L/dr"; ! grep -qE '^(decisions|fact) (recorded|refused) ' "$L/dr" || DID=1; }
 # v0.26.10.27.3 (8.1b R1): a published ticket not withdrawn, not open in the read and no merged pull request naming it (merges, merged-prs
 # with the read's merged lines, merged-tickets): its issue read once by tw-outside; CLOSED is withdrawn closed-outside, and its open pull
 # request, no longer decided, gets one comment

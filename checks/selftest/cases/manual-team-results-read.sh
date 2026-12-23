@@ -7,7 +7,7 @@
 # is said, and neither blocks. Two reports' files are one pool. A report with no results file is refused in words and left out of the
 # rest; alone at the commit it is the refusal's `report left out` line. A file that is not whole fails a row and never passes one.
 # A report made before a test's amendment is not read for that test, its covers: line and break with it. Of two reports' covers: lines the
-# lowest counts. A regression row with no case keeps what a known limit or a close's fix makes of it. No row is asked a red, a break or an engine. Env: CHECKS.
+# lowest counts. A break proven at a commit never decided stands at a later one, but not for a row restated since. A regression row with no case keeps what a known limit or a close's fix makes of it. No row is asked a red, a break or an engine. Env: CHECKS.
 set -eu
 unset VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -60,4 +60,10 @@ li '^RULE-001 failing, a product failure'; li '^ROW-006 evidence missing — no 
 NJ=$(gh_issue 'the journey'); tkt "$NJ" S04 ROW-004; NR=$(gh_issue 'a later step'); AC_N=$NR; tkt "$NR" S03 ROW-002; printf '\n## Regression rows\n\n- ROW-004\n- ROW-010\n' >> ".vid/tw/out/issue-$NR.md"
 printf '2026-11-19T09:00:00Z\tROW-004-T3\tlimit\t\towner\n' >> .vid/decide/rulings; mkdir -p .vid/decide/close/S05/1; printf 'issue\t9\ncommit\t%s\nasked\t2026-11-19T09:00:00Z\n' "$C6" > .vid/decide/close/S05/1/ask; printf 'ROW-010\tno list\n' > .vid/decide/close/S05/1/acted
 tk_dev 'C7'; C7=$(git -C "$T/dev" rev-parse HEAD); ac_report run-7 'A. Person' "$C7" 'r.xml=ROW-002=pass ROW-004-T1=pass ROW-004-T2=pass'; ac_grade "$C7" 'ROW-002 kept — seen'; dec "$C7"; li '^ROW-004 passing$'; li '^ROW-010 its state stands$'; li '^ticket: accepted$'
+# a break proven at a commit never decided stands at a later one, where nothing says otherwise: its row is marked so; one restated since is not
+NP=$(gh_issue 'a proof'); AC_N=$NP; tkt "$NP" S03 ROW-002 ROW-006 ROW-012; tk_dev 'C8'; C7=$(git -C "$T/dev" rev-parse HEAD); tk_dev 'C9'; C8=$(git -C "$T/dev" rev-parse HEAD); AC_WHEN='2026-11-20 10:00:00 +0000'
+rr_put prf-7 results.txt "$(printf 'by: A. Person\ncommit: %s' "$C7")"; rr_put prf-7 u.xml "$(rr_cases ROW-002=pass ROW-006=pass ROW-012=pass)"; for r in ROW-002 ROW-006; do rr_put prf-7 "faults/$r/control.txt" ROW-012; rr_put prf-7 "faults/$r/out.xml" "$(rr_cases "$r=fail:it_breaks" ROW-012=pass)"; done; ac_send prf-7
+printf 'amended %s kind=step step=S03 rows=ROW-002,ROW-006,ROW-012 parts=2 at=2026-11-20T12:00:00Z added=- words="yes" restated=ROW-006\n' "$NP" >> .vid/tw/log
+AC_WHEN='2026-11-20 13:00:00 +0000'; ac_report new-8 'A. Person' "$C8" 'n.xml=ROW-002=pass ROW-006=pass ROW-012=pass'; dec "$C8"; li '^ROW-002 accepted$'; li '^ROW-006 accepted$'
+pf() { awk -F'\t' -v r="$1" '$1 == r { print $5 }' ".vid/decide/step-$NP-$(printf %.12s "$C8").rows"; }; case $(pf ROW-002) in proven*) ;; *) fail "a proof at a commit never decided does not stand: $(pf ROW-002)" ;; esac; case $(pf ROW-006) in proven*) fail 'a proof older than its row'"'"'s amendment stands' ;; esac
 exit 0

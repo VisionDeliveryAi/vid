@@ -39,4 +39,5 @@ tk_file t2 none 'Name the host' 'A deploy names its host and its port.'; tk_do t
 ac_ask "$E2"; ac_round step; ac_round accept "$M"; ac_last > "$T/l"; grep -q "^decided #$M $e12 ticket: not yet" "$T/out" && grep -q '^TASK-2-1 evidence missing — no case in results sent since its amendment' "$T/l" || { cat "$T/l" >> "$T/out"; fail 'results from before the amendment count'; }
 sleep 1; ac_report unit-4 'A. Person' "$E2" "u.xml=TASK-2-1=pass $u2"; ac_ask "$E2"; ac_round step; ac_round accept "$M"; ! ac_last | grep -q '^TASK-2-1 evidence missing' && grep -q "^review #$M \|^accepted #$M " "$T/out" || fail 'results after the amendment do not count'
 tk_ok tw-hand withdraw "$M" --words 'no longer needed'; [ "$(cat "$G/issues/$M/state")" = CLOSED ] && grep -q "^withdrawn $M decision=none .*words=\"no longer needed\"" .vid/tw/log || fail 'the withdrawal'
+ct_posts manual   # each message left on GitHub has its form in the contract
 echo 'task-manual: ok'

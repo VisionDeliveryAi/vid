@@ -332,7 +332,12 @@ the row, as `brief.sh return` and the close read it: the deployed one
 for a row only a deployed run credits (a journey or a `(process)` row),
 else the inline one — check yours against both (v0.9.8.1 R33). The
 field holds one receipt file name; notes go in the report. Law you needed
-and did not land is a `not` line whose reason begins `law-needed:`.
+and did not land is a `not` line whose reason begins `law-needed:`. A
+criterion that refuses a right product is one, with a proof: `law-needed:
+criterion — <the text's id and the words of it that count, or what was
+tried and what came of it>`, the proof in full in your report. Build
+nothing for that row; go on with the others. "Too strict", "too hard" and
+"nobody asked for this" are no proof: change the product.
 Write no `agent:` line: the run manager adds your agent id. Detail
 beyond a line goes to `<role>-<n>.report.md` beside the return, written
 the same way; a reason may point at it ("see the report") only when it

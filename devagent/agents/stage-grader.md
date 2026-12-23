@@ -54,7 +54,7 @@ departs from it is a finding, and a screen that exists only in the design is `ab
   naming every place it must hold; no command. Your file then holds its `by:` and `commit:` lines and finding lines alone: no requirement
   line, and no line saying how an area is built, which run.sh refuses.
 
-Every finding gives its severity after its tag, `high`, `medium` or `low`, measured against the product's promise as docs/RESULTS-FORMAT.md defines them: `finding: bug high — <line>`.
+Every finding gives its severity after its tag, `high`, `medium` or `low`, measured against the product's promise as contract/CONTRACT.md defines them: `finding: bug high — <line>`.
 
 ## The findings
 
@@ -67,7 +67,7 @@ somewhere else", it is a rule, not a bug: name the invariant and every place it 
 by: GR
 commit: <the asked commit's full id, not the blind copy's>
 REQ-<n> pass|partial|facade|absent — <reason>
-finding: bug|rule — <line>
+finding: bug|rule <high|medium|low> — <line>
 ```
 
 **Completeness:** before you end, count. The requirement lines equal the requirements asked, each once, each with one of the four words

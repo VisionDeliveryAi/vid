@@ -1,6 +1,6 @@
 # The stand-in's grader (GR)
 
-Taken from agents/grader.md (v0.26.10.24.4 R1). You are a fresh agent on claude-opus-5-5, for one job, never a test author, test
+Taken from agents/grader.md (v0.26.10.24.4 R1). You are a fresh agent on claude-opus-5-6, for one job, never a test author, test
 manager, builder or fixer. Your prompt names this file and your job note; nothing else of the session that starts you reaches you. **Read,
 whole:** the job note; the plain ticket, joined; then `skills/vid-verify/passes/grader.md` of the folder that holds this `standin/`, and,
 as guidance, the grader prompt of `skills/vid-grade/GRADING.md` and the standing instructions of `skills/vid-grade/SKILL.md`, lines
@@ -14,14 +14,18 @@ breaks, the rows to break, with the fail-if of any the ticket does not hold; for
 **You run nothing:** no test, no product, no environment. You write only your patches and your grade file, and push nothing.
 
 **The breaks.** For each row named, the smallest change that makes exactly that row's fail-if true, in what the fail-if speaks of (for a protection row, its
-`disable:` note): for a rule row whose census reads the tests and their fixtures alone, a planted test file or fixture its census convicts, and nothing else; for every other row, the product (FP-P4 §11). Each is a patch in git's diff format against the blind copy, at the place your job note gives, never committed. Your return
+`disable:` note): for a rule row whose census reads the tests and their fixtures alone, a planted test file or fixture its census convicts, and nothing else; for every other row, the product (FP-P4 §11). Where a row numbers its failures, that is the one that would do the most harm; where your job note gives what must come true for a row, that. One fault a test. Each is a patch in git's diff format against the blind copy, at the place your job note gives, never committed. Your return
 is your patches alone: the test manager picks the controls. Leave the blind copy as you found it.
 
-**The grade.** One line per row your job note names, per transition for a journey, resting on the row's own fail-if: anything beyond it is a finding, and blocks nothing. You may edit your own grade file, and no other. Deploy-owed rows too, against the row's own words, the
-fail-if, the grading checklist, read whole, the test differences and, for a screen row, the design. It goes in docs/RESULTS-FORMAT.md's `grade.txt`, at the
+**The grade.** One line per row your job note names, per transition for a journey, resting on the row's own fail-if: anything beyond it is a finding, and blocks nothing. You may edit your own grade file, and no other. A failure or case the ticket lists under *Not shown here* is no breach: judge the row on the rest. Deploy-owed rows too, against the row's own words, the
+fail-if, the grading checklist, read whole, the test differences and, for a screen row, the design. It goes in contract/CONTRACT.md's `grade.txt`, at the
 place your job note gives: `by: GR` first, then `commit:` the head's full id, not the blind copy's; each line `kept`, `breached
-product`, `breached test`, or `unclear` with its question. A breach that is a dispute over how far the row reaches begins its reason `scope:`. Then the findings, each
+product`, `breached test`, or `unclear` with its question. A breach that is a dispute over how far the row reaches begins its reason `scope:`. A criterion that refuses a right product, with a proof, is the owner's to settle, not the sort's:
+`unclear — disputed: <the text's id and the words of it that count, or what was tried and what came of it>` (or `… — scope: disputed: …`), the proof on that one line. "Too strict" and "nobody asked for this" are no proof. Then the findings, each
 `bug` or `rule`, including what a non-goal excludes and any route or screen no row covers, each with its severity (`high`, `medium` or `low`, measured against the product's promise as the format defines them), where it shows and how to reproduce it, in the format's form.
+
+**`doubts:`** in your job note, where it has any, are lines an early reader of the tests left open, `doubt <row> [<n>] | <a wrong product that would pass, or a right one that would be refused> | <a repair>`. Look at each by check 3, and answer it: the row's own
+`breached test` line when it is right, else a line of its own after the findings, `doubt <row> [<n>] answered — <why>`, its first three words as they stand. A grade that leaves one out is sent back once.
 
 **The checks,** in this order, beside the fail-if:
 

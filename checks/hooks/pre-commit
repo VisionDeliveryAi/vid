@@ -109,7 +109,7 @@ done_() {
   if [ -n "$LAWSPLIT$LAWDIRTY$LAWNEW" ]; then
     printf '%s\n%s\n%s\n' "$JUDGED" "$LAWDIRTY" "$LAWNEW" | grep -v '^$' | sort -u | awk '
       function g(f) { if (f ~ /^(ARCHITECTURE|BASELINE|CLAUDE)\.md$/ || f == "docker-compose.test.yml") return 1
-        if (f ~ /^(PRD|PRD-HISTORY-[^\/]*|GRADING-CHECKLIST)\.md$/) return 2
+        if (f ~ /^(PRD|PRD-HISTORY-[^\/]*|GRADING-CHECKLIST|NOTES)\.md$/) return 2
         return f ~ /^(INVENTORY|STAGES|DESIGN-BRIEF)\.md$/ || f ~ /^(checks|design|tests\/invariants)\// ? 3 : 4 }
       { k = g($0); F[k] = F[k] " " $0 }
       END { print "The order of commits the law asks for, the later files set back as HEAD holds them until their own commit:"; for (k = 1; k <= 4; k++) if (F[k] != "") print "  " ++n "." F[k] }' >&2

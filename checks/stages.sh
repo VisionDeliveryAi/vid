@@ -240,7 +240,7 @@ resolve() {
     c1 == "rule" || c1 == "difference" || c1 == "exception" || c1 == "suppression" { id = tr($2); if (id !~ /^(RULE|DIF|EXC|SUP)-[0-9]+$/) next; RO[++nr] = id; RC[id] = toupper(substr(id, 1, index(id, "-") - 1))
       # 0.26.10.29.4 (phase 4 R2): the effective PRD items of the origin: field, read from the right past the labeled fields (the
       # census command of a rule may hold |); the tier of a rule is the field before its test
-      CI[id] = "-"; n = NF; while (n > 3 && $n ~ /^[ \t]*(origin|proved-red|paid-at|paying-step):/) { x = tr($n); if (x ~ /^origin:/) { sub(/^origin:[ \t]*/, "", x); m = split(x, a, /[ ,]+/); for (k = 1; k <= m; k++) if (a[k] in IT) OG[id] = OG[id] " " a[k] } n-- }
+      CI[id] = "-"; n = NF; while (n > 3 && $n ~ /^[ \t]*(origin|proved-red|paid-at|paying-step|cases|added):/) { x = tr($n); if (x ~ /^origin:/) { sub(/^origin:[ \t]*/, "", x); m = split(x, a, /[ ,]+/); for (k = 1; k <= m; k++) if (a[k] in IT) OG[id] = OG[id] " " a[k] } n-- }
       if (c1 == "rule") { t = tr($n); sub(/ .*/, "", t); if (t ~ /^tests\//) CI[id] = t; if (n > 5) { x = tr($(n - 1)); if (x ~ /^(0|T0|t0|tier-0|tier0|Tier-0)$/) T0R[id] = 1 } } next }
     c1 == "hostility" { id = tr($2); if (id !~ /^HOS-[0-9]+$/) next; RO[++nr] = id; RC[id] = "HOS"; PR[id] = ""; CI[id] = "-"
       for (i = 3; i <= NF; i++) { x = tr($i); if (x ~ /^protects:/) { sub(/^protects:[ \t]*/, "", x); sub(/[ \t].*$/, "", x); PR[id] = x } else if (x ~ /^tests\//) { sub(/ .*/, "", x); CI[id] = x } } next }

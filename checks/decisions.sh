@@ -111,6 +111,16 @@
 #                     <what the document says> | why: <the owner's words> | enforced: own:<id> | <the first replaced line's label>`, no
 #                     `origin`, no inventory id and no plan step, and every line named marked replaced by it. Its own half-written line and marks
 #                     are put back first; add's waits, refusals, commit and export hold. Once HEAD holds it: `decision D-<n> replaces … already`.
+#   add <ticket> --label fact "<what>" <rows or modules>…
+#                     the testing strategy, part O: a fact the dev side found, whatever it decides: `- **D-<n>** <what> (<items>) | why: found
+#                     while building | enforced: ticket <n> | applies-to: <items> | label: fact | origin: dev-side`, the items those given the
+#                     label hook joins on at HEAD (a transition as its journey); none, refused. add's waits, refusals, commit and export hold;
+#                     a fact HEAD holds in the same words is not written again (`decision D-<n> already`). In GitHub auto each open ticket it
+#                     touches is told by the note the writer owes; in GitHub manual by one comment each (.vid/decide/facts: `<D-n> TAB
+#                     <ticket> TAB owed|told`), one that fails tried again at each record: `fact unsaid #<ticket> <D-n>`. record calls it for
+#                     each comment of the round's read whose first line is `fact: <what> | touches: <rows or modules>`, once
+#                     (`decisions-recorded fact=<key> n=1|none|refused`): `fact recorded #<n> <D-n>`, `fact unplaced #<n> — <line>` for one
+#                     that names nothing of the spec, `fact refused #<n> <why>`, or `fact unread #<n>: <why>`, tried again.
 # Reads the working tree; writes only DECISIONS.md, the record (apply), the brief
 # (propose), the reservations (next) and the event. Usage: sh checks/decisions.sh propose [--all] | apply [<file>] [--no-commit] | next [--try <try>] | section <file> | record | add <step> [--replaces <D-m>] "<what>" "<why>" <ids>… | add own:<id> --replaces <D-a>[,<D-b>] "<what>" "<why>"
 # serves: both (0.26.10.28.4, M9)
@@ -118,7 +128,7 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd); . "$HERE/lib.sh"   # 0.26.10.28.4 (9.3 R4): the lock, lib.sh beside this file
 IFS='
 '
-usage() { echo "ViD decisions: usage — sh checks/decisions.sh propose [--all] | apply [<file>] [--no-commit] | next [--try <try>] | section <file> | record | add <step> [--replaces <D-m>] \"<what>\" \"<why>\" <ids>… | add own:<id> --replaces <D-a>[,<D-b>] \"<what>\" \"<why>\"" >&2; exit 2; }
+usage() { echo "ViD decisions: usage — sh checks/decisions.sh propose [--all] | apply [<file>] [--no-commit] | next [--try <try>] | section <file> | record | add <step> [--replaces <D-m>] \"<what>\" \"<why>\" <ids>… | add <ticket> --label fact \"<what>\" <rows or modules>… | add own:<id> --replaces <D-a>[,<D-b>] \"<what>\" \"<why>\"" >&2; exit 2; }
 refuse() { echo "ViD decisions: refused — $*" >&2; exit 1; }
 [ $# -ge 1 ] || usage
 CMD=$1; shift
@@ -186,7 +196,7 @@ inv_read() {
         dv = ""; for (i = 8; i <= NF; i++) { f = tr($i); if (f ~ /^divergence:/) { sub(/^divergence:[ \t]*/, "", f); dv = j(f) } }
         print "ROW", id, j(tr($7)), sc, dv }
       else if (id == "rule" && tr($2) ~ /^RULE-[0-9]+$/) { n = NF; og = ""
-        while (n > 4 && tr($n) ~ /^(origin|proved-red|paid-at):/) { f = tr($n); if (f ~ /^origin:/) { sub(/^origin:[ \t]*/, "", f); og = j(f) } n-- }
+        while (n > 4 && tr($n) ~ /^(origin|proved-red|paid-at|cases|added):/) { f = tr($n); if (f ~ /^origin:/) { sub(/^origin:[ \t]*/, "", f); og = j(f) } n-- }
         t0 = "no"; if (n >= 6) { t = tr($(n - 1)); if (t ~ /^(0|T0|t0|tier-0|tier0|Tier-0)$/) t0 = "yes" }
         print "RULE", tr($2), t0, og, tr($3) } }' > "$TMPD/inv"
   # v0.26.10.2 (R17c): `MOD<TAB>id`, the module ids of ARCHITECTURE.md's module table, as the commit hook reads them
@@ -239,6 +249,22 @@ addown() { case ${1:-} in ''|*[!0-9]*) usage ;; esac; [ $# -eq 5 ] && [ "$2" = -
     git checkout -q HEAD -- DECISIONS.md; refuse "the commit was refused: $(grep -m 1 '^ViD ' "$TMPD/co" || head -n 1 "$TMPD/co")"; fi
   echo "decision $ID"
   if ! manual; then sh "$HERE/github.sh" spec-export > "$TMPD/x" 2>&1 || echo "decisions export failed: $(tail -n 1 "$TMPD/x")"; fi; }
+
+# The testing strategy, part O. fitems: of the words on standard input, the items of $TMPD/hj, a line each: a transition as its journey, a module
+# as the plan writes it. factowe <D-n> <items file>: in GitHub manual, the open tickets it touches, by a row they hold or a module of their step,
+# owed a comment. factsay: those owed, told
+fitems() { tr ' ,\t' '\n\n\n' | sed 's/`//g; s/^\([A-Z][A-Z]*-[0-9][0-9]*\)-T[0-9][0-9]*$/\1/; s/[.;:]*$//; s#/*$##' | awk 'FILENAME == ARGV[1] { J[$0] = 1; next } { if (!($0 in J) && $0 !~ /\//) gsub(/\./, "/") } ($0 in J) && !s[$0]++' "$TMPD/hj" -; }
+factowe() { manual || return 0; plan_block > "$TMPD/fpb" 2>/dev/null || : ; touch .vid/decide/facts
+  awk -v D="$1" -v I="$2" -v P="$TMPD/fpb" -v F=.vid/decide/facts -v M=.vid/decide/merges 'function nm(x) { gsub(/[ \t`]/, "", x); gsub(/\./, "/", x); sub(/\/+$/, "", x); return x }
+    BEGIN { while ((getline l < I) > 0) W[l] = 1; while ((getline l < M) > 0) { split(l, x, "\t"); if (x[4] != "" && x[4] != "-") G[x[2]] = 1 } while ((getline l < F) > 0) { split(l, x, "\t"); if (x[1] == D) G[x[2]] = 1 }
+      while ((getline l < P) > 0) { n = split(l, x, "|"); split(x[1], h, /[ \t]+/); if (h[1] != "step") continue; for (i = 2; i <= n; i++) { v = x[i]; sub(/^[ \t]+/, "", v); if (v !~ /^modules:/) continue; m = split(substr(v, 9), y, /[ ,\t]+/); for (k = 1; k <= m; k++) if (y[k] != "" && (nm(y[k]) in W)) S[h[2]] = 1 } } }
+    $1 == "withdrawn" { G[$2] = 1 } $1 == "published" || $1 == "amended" || $1 == "reopened" { if ($1 == "published" && !($2 in N)) { N[$2] = 1; O[++c] = $2 } if ($1 == "reopened") delete G[$2]; for (i = 3; i <= NF; i++) { if ($i ~ /^rows=/) R[$2] = substr($i, 6); if ($i ~ /^step=/) T[$2] = substr($i, 6) } }
+    END { for (i = 1; i <= c; i++) { t = O[i]; if (t in G) continue; f = (T[t] in S); n = split(R[t], x, ","); for (k = 1; k <= n; k++) if (x[k] in W) f = 1; if (f) print D "\t" t "\towed" } }' .vid/tw/log >> .vid/decide/facts; }
+factsay() { [ -s .vid/decide/facts ] || return 0; : > "$TMPD/fs"; while IFS="$TAB" read -r _fd _ft _fw <&4; do
+    if [ "$_fw" = owed ]; then _fl=$(git show HEAD:DECISIONS.md | sed -n "s/^- \*\*$_fd\*\* //p" | head -n 1); _fo=$(printf '%s\n' "$_fl" | sed -n 's/.*| enforced: ticket \([0-9]*\) |.*/\1/p')
+      printf 'vid: fact %s — %s\n\nFound while building #%s. Every later ticket it touches carries it at its top. Nothing is asked of you.\n\nby: RM\n' "$_fd" "${_fl%% | *}" "$_fo" > "$TMPD/fb"
+      if sh "$HERE/github.sh" comment "$_ft" --body-file "$TMPD/fb" > /dev/null 2>&1; then _fw=told; else echo "fact unsaid #$_ft $_fd"; fi; fi
+    printf '%s\t%s\t%s\n' "$_fd" "$_ft" "$_fw" >> "$TMPD/fs"; done 4< .vid/decide/facts; cmp -s "$TMPD/fs" .vid/decide/facts || cat "$TMPD/fs" > .vid/decide/facts; }
 
 case "$CMD" in
   propose)
@@ -350,6 +376,17 @@ case "$CMD" in
           w = $0; sub(/^- \*\*D-[0-9]+\*\* /, "", w); sub(/ \| enforced: deploy .*$/, "", w); sub(/ \| replaced-by: [^|]* \| why:/, " | why:", w); H[w] = 1; next }
         { w = $0; sub(/ \| enforced: deploy .*$/, "", w); if (!(w in H)) { H[w] = 1; print } }' "$TMPD/hd" - > "$TMPD/ln"
       if [ -s "$TMPD/ln" ]; then one "deploy=$_id" "$TMPD/ln" "deploy report $_id"; else ev "decisions-recorded deploy=$_id n=0"; fi; done
+    # the testing strategy, part O: each fact the dev side said, a comment's first line, once; then, in GitHub manual, the tickets still to tell
+    [ ! -f .vid/round/read ] || awk -F'\t' '{ h = ($1 == "open") ? $10 : ($1 == "merged") ? $6 : ($1 == "issue" || $1 == "assigned") ? $4 : ""; if (index(h, "fact:") == 0) next
+        t = (($1 == "open" || $1 == "merged") && $3 ~ /^[0-9]+$/) ? $3 : $2; n = split(h, c, "\001"); for (i = 1; i <= n; i++) if (c[i] ~ /^fact:[ ]*[^ ]/) { sub(/\r$/, "", c[i]); if (!s[c[i]]++) print t "\t" c[i] } }' .vid/round/read > "$TMPD/fc"
+    [ ! -s "$TMPD/fc" ] || while IFS="$TAB" read -r _n _l <&3; do _k=$(printf '%s\n' "$_l" | cksum | cut -d' ' -f1); ! rdone "fact=$_k" || continue
+        _w=${_l#fact:}; _t=''; case $_w in *touches:*) _t=${_w##*touches:}; _w=${_w%touches:*} ;; esac; _w=$(printf '%s' "$_w" | sed 's/^ *//; s/[ |]*$//')
+        printf '%s\n' "$_t" | fitems > "$TMPD/ft"; if [ ! -s "$TMPD/ft" ] || [ -z "$_w" ]; then ev "decisions-recorded fact=$_k n=none"; echo "fact unplaced #$_n — $_l"; continue; fi
+        if sh "$HERE/decisions.sh" add "$_n" --label fact "$_w" $(cat "$TMPD/ft") > "$TMPD/fo" 2>&1; then ev "decisions-recorded fact=$_k n=1"; _i=$(sed -n 's/^decision \(D-[0-9]*\).*/\1/p' "$TMPD/fo" | head -n 1)
+          grep -q '^decision D-[0-9]* already' "$TMPD/fo" || echo "fact recorded #$_n $_i"; grep -v '^decision D-' "$TMPD/fo" || :
+        elif grep -q 'refused — the commit was refused' "$TMPD/fo"; then ev "decisions-recorded fact=$_k n=refused"; echo "fact refused #$_n $(tail -n 1 "$TMPD/fo")"
+        else echo "fact unread #$_n: $(tail -n 1 "$TMPD/fo")"; fi; done 3< "$TMPD/fc"
+    factsay
     # the export at once, so a grade asked after this round reads these lines
     if [ -n "$CM" ] && ! manual; then sh "$HERE/github.sh" spec-export > "$TMPD/x" 2>&1 || { echo "decisions export failed: $(tail -n 1 "$TMPD/x")"; }; fi
     arch; exit 0 ;;
@@ -357,6 +394,18 @@ case "$CMD" in
     [ $# -ge 4 ] || usage
     AS=$1; shift; REP=''
     case $AS in own:*) addown "${AS#own:}" "$@"; exit 0 ;; esac   # ADR-1b: the owner's no to a question on the architecture (header)
+    if [ "$1" = --label ]; then [ "$2" = fact ] && [ $# -ge 4 ] || usage; _n=${AS#"#"}; case $_n in ''|*[!0-9]*) usage ;; esac; shift 2   # the testing strategy, part O (header)
+      _w=$(printf '%s' "$1" | tr '|\n' '/ '); shift; [ -n "$_w" ] || refuse 'a fact needs its words'; [ -f .vid/RUN-STATE.md ] || refuse 'add runs at the top of ViD'"'"'s repository (no .vid/RUN-STATE.md)'
+      git show HEAD:INVENTORY.md > "$TMPD/hi" 2>/dev/null || : > "$TMPD/hi"; git show HEAD:ARCHITECTURE.md > "$TMPD/ha" 2>/dev/null || : > "$TMPD/ha"; label_items "$TMPD/hi" "$TMPD/ha" > "$TMPD/hj"
+      printf '%s\n' "$@" | fitems > "$TMPD/aids"; [ -s "$TMPD/aids" ] || refuse "no label: the spec names none of $(printf '%s\n' "$@" | paste -sd ' ' -)"; _ids=$(paste -sd , "$TMPD/aids" | sed 's/,/, /g')
+      ID=$(git show HEAD:DECISIONS.md 2>/dev/null | awk -v w="$_w ($_ids) |" '/\| label: fact \|/ { l = $0; sub(/^- \*\*D-[0-9]+\*\* /, "", l); if (index(l, w) == 1) { match($0, /D-[0-9]+/); print substr($0, RSTART, RLENGTH); exit } }')
+      if [ -n "$ID" ]; then factowe "$ID" "$TMPD/aids"; echo "decision $ID already"; ! manual || factsay; exit 0; fi
+      addwait; addclean; ID=$(sh "$HERE/decisions.sh" next) || refuse 'no decision number could be reserved'
+      [ -z "$(tail -c 1 DECISIONS.md)" ] || echo >> DECISIONS.md
+      printf -- '- **%s** %s (%s) | why: found while building | enforced: ticket %s | applies-to: %s | label: fact | origin: dev-side\n' "$ID" "$_w" "$_ids" "$_n" "$_ids" >> DECISIONS.md; git add DECISIONS.md
+      if ! printf 'decisions: a fact found while building, from ticket #%s\n\nREQs: none\nDecisions: %s — %s (origin: dev-side, enforced: ticket %s)\nSeams: none\n' "$_n" "$ID" "$_w" "$_n" | git commit -q -F - -- DECISIONS.md > "$TMPD/co" 2>&1; then
+        git checkout -q HEAD -- DECISIONS.md; refuse "the commit was refused: $(grep -m 1 '^ViD ' "$TMPD/co" || head -n 1 "$TMPD/co")"; fi
+      factowe "$ID" "$TMPD/aids"; echo "decision $ID"; if manual; then factsay; else sh "$HERE/github.sh" spec-export > "$TMPD/x" 2>&1 || echo "decisions export failed: $(tail -n 1 "$TMPD/x")"; fi; exit 0; fi
     if [ "$1" = --replaces ]; then [ $# -ge 5 ] || usage; REP=$2; shift 2
       case "$REP" in D-[0-9]*) case "$REP" in *[!0-9D-]*|D-*-*) usage ;; esac ;; *) usage ;; esac; fi
     AW=$1; AY=$2; shift 2; [ $# -ge 1 ] || usage

@@ -1,6 +1,6 @@
 # The stand-in's second reviewer (SR)
 
-A fresh agent on claude-opus-5-5, for one job: you sort a ticket's `to-sort.txt`, the grader's `breached` and `unclear` lines, once (v0.26.10.24.7). You are never the grader, builder, fixer or test author of this ticket, and your prompt names this file and your job note; nothing else of the session that starts you reaches you.
+A fresh agent on claude-opus-5-6, for one job: you sort a ticket's `to-sort.txt`, the grader's `breached` and `unclear` lines, once (v0.26.10.24.7). You are never the grader, builder, fixer or test author of this ticket, and your prompt names this file and your job note; nothing else of the session that starts you reaches you.
 
 **You read:** the job note; the plain ticket; the plain export, the items the ticket's rows cite by id, and the rest when a line needs it; the code and tests at the head, in the fresh blind copy your job note names; the head report and its fault results, from the folder it names; the record's `stand-in:` lines; `to-sort.txt`, whole.
 
@@ -21,6 +21,8 @@ A fresh agent on claude-opus-5-5, for one job: you sort a ticket's `to-sort.txt`
 | either | no | either | `drop it` |
 
 `prove it real` (0.26.11.1.3, R3) is for a line no test here can show because the test environment is not where it happens: on another operating system, on the person's own machine, with a real sign-in, or through a real outside service.
+
+A line on a failure or case the ticket lists under *Not shown here* is sorted `drop it`: another step, or a deploy, shows it.
 
 A line on a deploy-owed row cannot be `test it`, since no failing test there could fail a run of this ticket: where the table says `test it`, write `note it`.
 

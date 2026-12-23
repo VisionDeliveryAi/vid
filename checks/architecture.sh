@@ -50,7 +50,7 @@ T=$(mktemp -d)
 trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$T"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "architecture: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 [ -f .vid/RUN-STATE.md ] && [ -f .vid/tw/settings ] || ref "it runs at the top of ViD's repository, in ticket mode"
 TAB=$(printf '\t'); D=.vid/decide; QD=$D/queue; DR=$D/drafts; EV=.vid/metrics-events; LOG=.vid/tw/log
-SPEC='PRD.md GRADING-CHECKLIST.md INVENTORY.md STAGES.md ARCHITECTURE.md BASELINE.md DESIGN-BRIEF.md DESIGN-AMENDMENT-BRIEF.md'   # land.sh's, less DECISIONS.md and PLAN.md
+SPEC='PRD.md GRADING-CHECKLIST.md NOTES.md INVENTORY.md STAGES.md ARCHITECTURE.md BASELINE.md DESIGN-BRIEF.md DESIGN-AMENDMENT-BRIEF.md'   # land.sh's, less DECISIONS.md and PLAN.md
 
 one() { printf '%s' "$1" | tr '\t\n\r' '   ' | sed 's/^ *//; s/ *$//'; }
 # idl <list>: the decision ids of a comma or space list, one a line, each once; a word that is none, refused

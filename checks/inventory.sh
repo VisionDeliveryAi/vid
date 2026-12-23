@@ -78,6 +78,8 @@
 # 0.26.10.29.3 (R5): every mode but protected prints `NOTE  ROW-n — no control sibling: the allowed case is never shown
 # working (§4.4)` for each ROW a hostility row's protects: names by its ROW id when no row's obligation opens "control of
 # ROW-n", then `inventory notes: control-siblings=<n>` after the summary line when any is printed; never OWED, no exit changes.
+# The same modes print `NOTE  ROW-n — <n> numbered failures, over 6: …` for a ROW row of any kind but journey that numbers more than 6
+# failures and has no `together: <why>` (check 2f), counted as over-six=<n> on that line, last.
 # A class for evidence a named person signs off outside the tests: `owed: sign-off — <who> · <record> · <gate>`, the gate
 # `stage <N>` or `/vid deploy gate <1|2|3>`, on a ROW row alone (anything else is unclassed). Legitimate on the par. Unsigned it
 # is OWED, counted as `sign-off=S` after `deploy-owed=` on the summary line, outside the parenthetical, so --strict waits for
@@ -91,8 +93,10 @@
 # 0.26.10.29.4 (phase 3 R2): `cites <id> …` prints, verbatim, every line of the working INVENTORY.md that depends on one
 # of the ids (a ROW's derived-from, protects:, origin:, an exception's or suppression's RULE-NNN), following the chain
 # until nothing new is added; read-only, exit 0, no repository needed (init's reading after each PRD amendment).
+# `notes` says which note of NOTES.md has no end, or an end that is not there (its own comment, below); read-only, silent with no NOTES.md.
+# `lens` says which rows the strength pass has still to read in the plan, and keeps them once read (its own comment, below).
 # docs/specs/R12-SMALL-SPEC.md (P8-4): `signoffs [<file>]` prints each row a named person signs, its gate and whether it is signed; read-only.
-# Usage: sh checks/inventory.sh [--strict|--report|protected] | sh checks/inventory.sh impact [--base <commit>] [--prd <file>] [--inventory <file>] [--detail] | sh checks/inventory.sh cites <id> … | sh checks/inventory.sh signoffs [<file>]
+# Usage: sh checks/inventory.sh [--strict|--report|protected] | sh checks/inventory.sh impact [--base <commit>] [--prd <file>] [--inventory <file>] [--detail] | sh checks/inventory.sh lens [--read [<id> …]] | sh checks/inventory.sh cites <id> … | sh checks/inventory.sh signoffs [<file>] | sh checks/inventory.sh notes
 # serves: both (0.26.10.28.4, M9)
 set -eu
 _vidwsl=${0%/*}/lib/wsl.sh; [ ! -f "$_vidwsl" ] || . "$_vidwsl"   # 0.26.10.29.3 (R6): on native Windows, with the owner's yes, this court re-runs under WSL
@@ -147,6 +151,28 @@ imlooks() { mkdir -p "$1/db"; { git archive "$2" design 2> /dev/null | tar -xf -
       for (f in M) { a = !(f in H) || H[f] != NH[f]; n = split(U[f], x, "\t"); for (i = 2; i <= n; i++) if (x[i] in C) a = 1
         if (a) { n = split(M[f], x, "\t"); for (i = 2; i <= n; i++) print x[i] } } }' "$1/dpb" "$1/dpa" | sort -u > "$1/dz"; }
 
+# lens [--read [<id> …]] (the testing strategy, part L): the rows the strength pass has still to read in the plan, one id a line, in the list's
+# order, then `checklist: <line>` for a line of GRADING-CHECKLIST.md: each whose words, or an item of PRD.md it names, are not as .vid/reviews/strength-read
+# keeps them from its last reading; with no such record, every one. Its test field (a path, an `owed:`), `proved-red:` and `evidence:` are no words of it.
+# `--read`, once every reader has returned and before anything is changed, keeps them all as they stand now, or the ids named alone
+if [ "${1:-}" = lens ]; then
+  shift; LR=.vid/reviews/strength-read; LM=list; if [ "${1:-}" = --read ]; then LM=all; shift; [ $# -eq 0 ] || LM=$(printf ' %s' "$@")' '; elif [ $# -gt 0 ]; then echo 'ViD inventory lens: usage — sh checks/inventory.sh lens [--read [<id> …]]' >&2; exit 2; fi
+  [ -f INVENTORY.md ] || { echo 'ViD inventory lens: no INVENTORY.md here' >&2; exit 2; }
+  LE=$([ -f PRD.md ] && sh "$(dirname "$0")/prd.sh" --effective PRD.md 2> /dev/null) && [ -n "$LE" ] || { echo 'ViD inventory lens: refused — PRD.md could not be read (sh checks/prd.sh --effective)' >&2; exit 1; }
+  LN=$({ printf '%s\n' "$LE"; echo '```items-end'; cat INVENTORY.md; echo '```list-end'; cat GRADING-CHECKLIST.md 2> /dev/null || :; } | awk 'function tr(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
+    /^```items-end$/ { z = 1; next } /^```list-end$/ { z = 2; next }
+    z == 0 { k = $1; sub(/[|].*/, "", k); if (k ~ /^(REQ|INV)-[0-9]+$/) I[k] = $0; next }
+    z == 2 { if ($0 ~ /^- /) print "checklist: " substr($0, 3) "\t-"; next }
+    /^```vid-inventory/ { b = 1; next } /^```/ { b = 0 } !b || /^[ \t]*(#|$)/ || /^[ \t]*grammar:/ { next }
+    { n = split($0, a, "|"); id = tr(a[1]); if (id !~ /^[A-Z]+-[0-9]+$/) id = tr(a[2]); if (id !~ /^[A-Z]+-[0-9]+$/) next; o = ""
+      for (i = 1; i <= n; i++) { x = tr(a[i]); if (i >= (id ~ /^ROW-/ ? 8 : 6) && (x ~ /^(owed|proved-red|evidence):/ || x ~ /^[^ \t]*\/[^ \t]*$/)) continue; gsub(/[ \t]+/, " ", x); o = o x " | " }
+      r = $0; t = ""; while (match(r, /(REQ|INV)-[0-9]+/)) { k = substr(r, RSTART, RLENGTH); r = substr(r, RSTART + RLENGTH); if ((k in I) && !index(t, I[k])) t = t " | " I[k] }
+      gsub(/\t/, " ", t); print id "\t" o t }')
+  if [ "$LM" = list ]; then printf '%s\n' "$LN" | awk -F'\t' -v R="$LR" 'BEGIN { while ((getline l < R) > 0) D[l] = 1 } $0 != "" && !($0 in D) { print $1 }'; exit 0; fi
+  mkdir -p .vid/reviews; printf '%s\n' "$LN" | LM=$LM awk -F'\t' -v R="$LR" 'BEGIN { m = ENVIRON["LM"]; while ((getline l < R) > 0) { split(l, a, "\t"); O[a[1]] = l } }
+    $0 == "" { next } m == "all" || index(m, " " $1 " ") { print; next } ($1 in O) { print O[$1] }' > "$LR.tmp" && mv "$LR.tmp" "$LR"; echo "strength: $(grep -c . "$LR") kept as read"; exit 0
+fi
+
 # looks [--base <commit>] [--design <folder> [--deleted <file>]]: the markers whose look changed, by imlooks above (impact --tickets's reading), one
 # `<screen>/<state>` a line, read-only, exit 0 (checks/design-follows.sh reads it: what a design draft draws or changes itself)
 if [ "${1:-}" = looks ]; then
@@ -162,7 +188,7 @@ fi
 #   sh checks/inventory.sh impact [--base <commit>] [--prd <file>] [--inventory <file>] [--detail] [--tickets]
 # The before is PRD.md and INVENTORY.md at --base (default HEAD); the after the files given (default the working
 # tree's). Under an after inventory block whose first fence line is `grammar: 0.9.3`, for each ROW row present in both:
-# its own obligation column changed → RESET (post-commit's `amended … by=obligation`, the wipe); else an item in its
+# its own obligation column, or its `cases:` field, changed → RESET (post-commit's `amended … by=obligation`, the wipe); else an item in its
 # derived-from changed its effective fail-if (checks/prd.sh --failifs) → TO CONFIRM (post-commit's `law-changed`); a
 # row with both is reset only; a row new in the after gets neither. Prints
 #   impact reset=<n> reset-passing=<n> reset-kept=<n> confirm=<n> confirm-passing=<n> confirm-kept=<n>
@@ -255,9 +281,11 @@ if [ "${1:-}" = impact ]; then
       fi
       awk -F'|' -v of="$IMT/old" -v rf="$IMT/reqs" '
         function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
-        BEGIN { while ((getline l < of) > 0) { split(l, a, "|"); ob[trim(a[1])] = trim(a[6]) } while ((getline l < rf) > 0) chg[l] = 1 }
+        # ob6: the obligation column with the cases of the row, words of its promise too (a row with none reads as before)
+        function ob6(l,   a, m, i, o, x) { m = split(l, a, "|"); o = trim(a[6]); for (i = 8; i <= m; i++) { x = trim(a[i]); if (index(x, "cases:") == 1) o = o " | " x } return o }
+        BEGIN { while ((getline l < of) > 0) { split(l, a, "|"); ob[trim(a[1])] = ob6(l) } while ((getline l < rf) > 0) chg[l] = 1 }
         { id = trim($1); if (!(id in ob) || (id in done)) next; done[id] = 1
-          if (ob[id] != trim($6)) { print "reset\t" id; next }
+          if (ob[id] != ob6($0)) { print "reset\t" id; next }
           it = ""; n = split(trim($7), t, /[ ,]+/); for (k = 1; k <= n; k++) if ((t[k] in chg) && !((id, t[k]) in s)) { s[id, t[k]] = 1; it = it (it == "" ? "" : ",") t[k] }
           if (it != "") print "confirm\t" id "\t" it }' "$IMT/new" > "$IMT/sets" ;;
   esac
@@ -356,6 +384,70 @@ if [ "${1:-}" = cites ]; then
   exit 0
 fi
 
+# notes: every note of NOTES.md has its end (skills/vid-criteria). A note is a line `N-<n> | <REQ-/INV- id, or -> | <the idea> | end: <ends, or
+# owed>`, its ends separated by commas: `ROW-12 (2)` (a numbered failure), `ROW-12 [3]` (a case of its `cases:`), `HOS-4`, `RULE-7` or another id of
+# INVENTORY.md, `A-031` (an answer of PRD.md), `OQ-5` or `Q12` (a question of PRD.md or RUN-STATE, open or answered), words of GRADING-CHECKLIST.md, or `none: <why>`.
+# Read-only, from the working tree. With no NOTES.md nothing is asked: silent, exit 0. Printed:
+#   GAP  N-4 (REQ-2) — …   an end missing, or one with no words after `none:`; `owed` when a line of INVENTORY.md at HEAD comes from its item (ratified);
+#                          an end that is not there, named as dangling: a row retired, a failure or a case number gone, a question never asked
+#   OWED  N-5 (REQ-3) — …  `owed` when only the working tree's INVENTORY.md has a row from its item: to repair before the sitting
+#   NOTE  N-6 (REQ-4) — …  never a GAP: a question it ends on is answered (the owner answers at any moment): its end comes with the next change of its item
+#   NOTE  ROW-7 — …        never a GAP: a `cases:` list that skips a number; a fail-if cut off (its last word or, and, a comma, or a number)
+#   notes: <n> read, gaps=<g> owed=<o>
+# A note whose item has no row yet, or that has no item, is asked for no end, only that the ends it names are there. Exit 1 on a GAP, else 0
+if [ "${1:-}" = notes ]; then
+  [ -f NOTES.md ] || exit 0
+  if [ -f "$(dirname "$0")/eol.sh" ]; then sh "$(dirname "$0")/eol.sh" file NOTES.md INVENTORY.md PRD.md || exit 1; fi
+  { git show HEAD:./INVENTORY.md 2> /dev/null || true; } | awk '
+    function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    # id, its items: of one line of the rows block, as cites() above reads them, the items alone
+    function rid(l,   a, k) { split(l, a, "|"); k = tr(a[1]); return (k ~ /^(rule|difference|exception|suppression|hostility|seam)$/) ? tr(a[2]) : k }
+    function items(l,   a, n, i, x, o) { n = split(l, a, "|"); o = (tr(a[1]) ~ /^ROW-/) ? a[7] : ""
+      for (i = 3; i <= n; i++) { x = tr(a[i]); if (x ~ /^(protects|origin):/) o = o " " x } gsub(/[,:]/, " ", o); return o }
+    function mark(l, A,   a, n, i) { n = split(items(l), a, " "); for (i = 1; i <= n; i++) if (a[i] ~ /^(REQ|INV)-/) A[a[i]] = 1 }
+    function lab(l, nm,   a, n, i, x) { n = split(l, a, "|"); for (i = 3; i <= n; i++) { x = tr(a[i]); if (index(x, nm ":") == 1) return tr(substr(x, length(nm) + 2)) } return "" }
+    # fi: the fail-if of a row, what follows its "fails if"; a line of another kind, the whole line
+    function fi(l,   a, n, o) { n = split(l, a, "|"); if (tr(a[1]) !~ /^ROW-/) return " " l; o = tr(a[6]); return match(tolower(o), /fails if /) ? substr(o, RSTART + 8) : "" }
+    function gap(m) { print "GAP  " w " — " m; ng++ }
+    # there <end>: "" when it is there, else what is missing
+    function there(e,   id, r, x, k) { id = e; sub(/[ \t(\[].*/, "", id); r = substr(e, length(id) + 1)
+      if (id in L) { while (match(r, /^[ \t]*[(\[][0-9]+[)\]]/)) { x = tr(substr(r, 1, RLENGTH)); r = substr(r, RLENGTH + 1)
+            if (substr(x, 1, 1) == "(") { if (!index(fi(L[id]), " " x " ")) return id " has no failure " x }
+            else if (!index(" " lab(L[id], "cases"), " " x " ")) return id " has no case " x }
+          return tr(r) == "" ? "" : "\"" e "\" is no end: after " id " comes (<n>), a failure, or [<n>], a case" }
+      if (e ~ /^(ROW|HOS|RULE|DIF|EXC|SUP|SEAM)-[0-9A-Za-z]+([ \t(\[]|$)/) return id " is no row of INVENTORY.md (retired, or never written)"
+      if (e ~ /^A-[0-9]+$/) return (e in ANS) ? "" : e " is no answer of PRD.md"
+      if (e ~ /^O?Q-?[0-9]+$/ && !(e in OPEN) && ((e in DONE) || (e ~ /^Q[0-9]/ && substr(e, 2) + 0 > 0 && substr(e, 2) + 0 < NQ))) { print "NOTE  " w " — its question " e " is answered: give it its end with the next change that touches its item"; return "" }
+      if (e ~ /^OQ-[0-9]+$/) return (e in OPEN) ? "" : e " is no open question of PRD.md"
+      if (e ~ /^Q[0-9]+$/) return (e in OPEN) ? "" : e " is no open question of RUN-STATE"
+      return index(CK, e) ? "" : "\"" e "\" is no row, answer, open question or line of GRADING-CHECKLIST.md" }
+    BEGIN {
+      while ((getline l < "INVENTORY.md") > 0) { if (l ~ /^```vid-inventory/) { b = 1; continue } if (b && l ~ /^```/) b = 0
+        if (!b || l !~ /\|/) continue; k = rid(l); if (k == "") continue; if (!(k in L)) { L[k] = l; O[++no] = k } mark(l, TREE) }
+      while ((getline l < "PRD.md") > 0) { if (match(l, /^[ \t]*A-[0-9]+([ \t]+AMENDED)?[ \t]*\|/)) { x = tr(l); sub(/[ \t|].*/, "", x); ANS[x] = 1 }
+        else if (l ~ /^VID-QUESTION: \(OQ-[0-9]+\)/) { x = substr(l, 16); sub(/\).*/, "", x); OPEN[x] = 1 }
+        else if (l ~ /^RESOLVED: \(OQ-[0-9]+\)/) { x = substr(l, 12); sub(/\).*/, "", x); DONE[x] = 1 } }
+      # asked before: every number under the next one the run record names, and those of the queue
+      while ((getline l < ".vid/decide/queue/ids") > 0) { split(l, a, "\t"); DONE[a[2]] = 1 }
+      while ((getline l < ".vid/RUN-STATE.md") > 0) { if (match(l, /^- Q[0-9]+[ \t]/)) OPEN[tr(substr(l, 3, RLENGTH - 2))] = 1; else if (l ~ /^questions:.* next Q[0-9]+/) { x = l; sub(/.* next Q/, "", x); NQ = x + 0 } }
+      while ((getline l < "GRADING-CHECKLIST.md") > 0) CK = CK " " tr(l) }
+    /^```vid-inventory/ { hb = 1; next } hb && /^```/ { hb = 0 } hb && /\|/ { mark($0, HEAD) }
+    END {
+      while ((getline l < "NOTES.md") > 0) { if (l !~ /^[ \t]*N-[0-9]+[ \t]*\|/) continue; nn++
+        split(l, a, "|"); it = tr(a[2]); w = tr(a[1]) " (" it ")"; e = ""; has = 0
+        for (r = l; (i = index(r, "|")) > 0; ) { r = substr(r, i + 1); if (tr(r) ~ /^end:/) { e = tr(r); e = tr(substr(e, 5)); has = 1 } }
+        asked = (it in TREE) || (it in HEAD); if (!has || e == "") { if (asked) gap("it has no end: name the row, the case, the answer or the question that holds it, or none: <why>"); continue }
+        if (e ~ /^owed([ \t,.;]|$)/) { if (it in HEAD) gap("its end is owed, and INVENTORY.md is ratified for " it)
+          else if (it in TREE) { print "OWED  " w " — its end is owed: give it before the sitting"; od++ } continue }
+        while (e != "") { if (e ~ /^none([ \t:.]|$)/) { sub(/^none[ \t]*:?[ \t.]*/, "", e); if (e == "") gap("none: has no words: say why"); break }
+          i = index(e, ","); x = i ? tr(substr(e, 1, i - 1)) : e; e = i ? tr(substr(e, i + 1)) : ""; if (x != "" && (m = there(x)) != "") gap("dangling: " m) } }
+      for (k = 1; k <= no; k++) { l = L[O[k]]; c = " " lab(l, "cases"); n = 0; t = c; while (match(t, / \[[0-9]+\] /)) { q = substr(t, RSTART + 2, RLENGTH - 4) + 0; t = substr(t, RSTART + RLENGTH - 1)
+            if (q != n + 1) { print "NOTE  " O[k] " — its cases skip a number: [" (n + 1) "] is missing"; break } n = q }
+        split(l, a, "|"); if (tr(a[1]) !~ /^ROW-/ || tr(a[2]) == "journey") continue; x = fi(l); sub(/[ \t.;]+$/, "", x)
+        if (x != "" && (tolower(x) ~ /[ \t](or|and)$/ || x ~ /,$/ || x ~ /\([0-9]+\)$/)) print "NOTE  " O[k] " — its fail-if is cut off: it ends \"" substr(x, length(x) > 40 ? length(x) - 39 : 1) "\"" }
+      printf "notes: %d read, gaps=%d owed=%d\n", nn, ng, od; exit ng ? 1 : 0 }' && exit 0 || exit 1
+fi
+
 # Presence-gated: silent when inactive — courts speak only to reject or report.
 [ -f INVENTORY.md ] || exit 0
 # 0.26.10.29.3 (R9, F53): eol.sh's test on the spec files this court reads, first — a CR LF file is refused, never misread
@@ -417,9 +509,9 @@ labeled() { # $1=row $2=label — value of a labeled field, empty if absent
 }
 # the last field once trailing labeled fields are stripped — the test field
 # of a rule or hostility row, whose earlier fields may contain '|'.
-lastfield() { printf '%s\n' "$1" | awk -F'|' '{ n=NF; while (n > 3 && $n ~ /^[[:space:]]*(origin|proved-red|paid-at):/) n--; print $n }' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
+lastfield() { printf '%s\n' "$1" | awk -F'|' '{ n=NF; while (n > 3 && $n ~ /^[[:space:]]*(origin|proved-red|paid-at|cases|added):/) n--; print $n }' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
 # rule_tier <rule row>: its tier field (2c); is_t0 <tier>: the spellings read as Tier 0
-rule_tier() { printf '%s\n' "$1" | awk -F'|' '{ n=NF; while (n > 4 && $n ~ /^[[:space:]]*(origin|proved-red|paid-at):/) n--; if (n >= 6) print $(n-1) }' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
+rule_tier() { printf '%s\n' "$1" | awk -F'|' '{ n=NF; while (n > 4 && $n ~ /^[[:space:]]*(origin|proved-red|paid-at|cases|added):/) n--; if (n >= 6) print $(n-1) }' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
 is_t0() { case "$1" in 0|T0|t0|tier-0|tier0|Tier-0) return 0 ;; *) return 1 ;; esac; }
 # hos_targets: every id a hostility row's protects: names (2c)
 hos_targets() { for h in $HOSTS; do labeled "$h" protects; done | tr ' ,' '\n\n' | grep -v '^$' | sort -u || true; }
@@ -643,7 +735,7 @@ if [ "$MODE" = default ] || [ "$MODE" = strict ]; then
   CERR=$(mktemp)
   for r in $RULES; do
     printf '%s\n' "$HEADRULES" | grep -qxF "$r" && continue
-    cmd=$(printf '%s\n' "$r" | awk -F'|' '{ n = NF; while (n > 4 && $n ~ /^[[:space:]]*(origin|proved-red|paid-at):/) n--; c = ""; for (i = 4; i <= n - 2; i++) c = c (i > 4 ? "|" : "") $i; gsub(/^[ \t]+|[ \t]+$/, "", c); print c }')
+    cmd=$(printf '%s\n' "$r" | awk -F'|' '{ n = NF; while (n > 4 && $n ~ /^[[:space:]]*(origin|proved-red|paid-at|cases|added):/) n--; c = ""; for (i = 4; i <= n - 2; i++) c = c (i > 4 ? "|" : "") $i; gsub(/^[ \t]+|[ \t]+$/, "", c); print c }')
     case "$cmd" in ''|checks/extractors/*|sites:*) continue ;; esac
     case "$cmd" in *' :: '*) arms="${cmd%% :: *}
 ${cmd#* :: }" ;; *) arms=$cmd ;; esac
@@ -804,7 +896,7 @@ if [ -n "${T0REQS:-}" ] && [ -n "$HOSTS" ]; then
     NF { split("0.26.11.1.2", w, "."); for (i = 1; i <= 5; i++) { a = $i + 0; if (a > w[i] + 0) { print "yes"; exit } if (a < w[i] + 0) { print "no"; exit } }
       print "yes" }')
   ARMNOTES=$( { printf '%s\n' "$T0REQS" | awk '$0 != "" { print "T\t" $0 }'
-    { sh "$PRDSH" --failifs PRD.md 2> /dev/null || true; } | awk '{ print "F\t" $0 }'
+    { sh "$PRDSH" --failifs PRD.md 2> /dev/null || true; } | awk '{ sub(/ \| table: .*$/, ""); print "F\t" $0 }'   # an item's table is no arm
     for h in $HOSTS; do
       prot_reqs "$(labeled "$h" protects | tr ' ,' '\n\n' | grep -v '^$' || true)" | grep -v '^$' | sort -u | awk -v h="$(field "$h" 2)" '{ print "H\t" h "\t" $0 }'
     done; } | awk -F'\t' -v gnum="$PRDGNUM" '
@@ -843,6 +935,17 @@ for tg in $PROTECTED; do
   echo "NOTE  $tg — no control sibling: the allowed case is never shown working (§4.4)"
   NCTL=$((NCTL + 1))
 done
+
+# 2f. A row that holds too much: a ROW row of any kind but journey (its transitions are numbered already) whose obligation numbers more than 6
+# failures, `(1) ` after "fails if" in any case, then each `; (<n+1>) ` in turn (as narms reads them in 2d2), and that has no `together:` field with
+# words, is a NOTE: counted as over-six= on the notes line, never OWED and never a GAP, so --strict and every exit are unchanged.
+SIXNOTES=$(printf '%s\n' "$ROWS" | awk -F'|' '
+  function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+  tr($2) != "journey" { if (!match(tolower($6), /fails if[ \t]+\(1\) /)) next; s = substr($6, RSTART + RLENGTH)
+    for (n = 1; index(s, "; (" (n + 1) ") "); n++); if (n <= 6) next
+    for (k = 8; k <= NF; k++) { f = tr($k); if (sub(/^together:[ \t]*/, "", f) && f != "") next }
+    printf "NOTE  %s — %d numbered failures, over 6: split it, or end the row `| together: <why one repair mends them all>`\n", tr($1), n }')
+NSIX=0; [ -z "$SIXNOTES" ] || { printf '%s\n' "$SIXNOTES"; NSIX=$(printf '%s\n' "$SIXNOTES" | grep -c . || true); }
 
 # 3. Orphans — a surface row's static route that exists in code but is linked
 # from no other app-source file has no door (F1: correct rooms, no doors).
@@ -914,6 +1017,7 @@ echo "inventory: rows=$NROWS routes=$NROUTES route-gaps=$GAPS $OWEDSTR deploy-ow
 # 0.26.10.29.4 (phase 3 R3): the arm-probe NOTEs on the same line, after control-siblings=; a count of 0 is not printed
 NOTESTR=''; [ "$NCTL" -eq 0 ] || NOTESTR="control-siblings=$NCTL"
 [ "$NARM" -eq 0 ] || NOTESTR="${NOTESTR:+$NOTESTR }arm-probes=$NARM"
+[ "$NSIX" -eq 0 ] || NOTESTR="${NOTESTR:+$NOTESTR }over-six=$NSIX"   # 2f's, after arm-probes=
 [ -z "$NOTESTR" ] || echo "inventory notes: $NOTESTR"
 if [ "$GRAMMAR" = 0.9.2 ]; then
   # the par (R4): every ROW row is materialised, legitimately deferred, or deploy-owed — nothing else

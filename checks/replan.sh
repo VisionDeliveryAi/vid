@@ -658,11 +658,11 @@ rpw_() { _d=$1; pwprep_ "$_d" || return 1
   sh "$HERE/inventory.sh" impact --base "$A" --prd "$T/pw.prd" --inventory "$T/pw.inv" --detail --tickets > "$T/pw.imp" 2> "$T/e" || return 1
   { model prd "$T/pw.prd" 2>/dev/null | awk -F'|' '{ k = $1; gsub(/[ \t]/, "", k); sub(/AMENDED$/, "", k); t = $4; gsub(/^[ \t]+|[ \t]+$/, "", t); if (k != "" && t != "") print k "\t" t }'
     git show HEAD:DECISIONS.md 2>/dev/null | sed -n 's/^- \*\*\(D-[0-9]*\)\*\* *\([^|]*\).*/\1	\2/p' | sed 's/[[:space:]]*$//'; } > "$T/pw.tt"
-  # a follow-up's tests: reworded or to re-check as due sorts them, by impact from the own commit of the closed ticket that last held each
+  # a follow-up's tests: new, held by no ticket yet, else reworded or to re-check as due sorts them, by impact from the own commit of the closed ticket that last held each
   : > "$T/pw.fk"; if [ -s "$_d/followup" ]; then
     awk '$1 == "withdrawn" { W[$2] = 1 } $1 == "published" || $1 == "amended" { r = ""; t = ""; for (j = 3; j <= NF; j++) { if ($j ~ /^rows=/) r = substr($j, 6); if ($j ~ /^at=/ && t == "") t = substr($j, 4) }
         m = split(r, a, ","); for (j = 1; j <= m; j++) { N[a[j]] = $2; AT[a[j]] = t } } END { for (x in N) if (!(N[x] in W)) print x "\t" AT[x] }' .vid/tw/log 2>/dev/null > "$T/pw.fh"
-    for _r in $(cut -f2 "$_d/followup" | tr ',' ' '); do _c=$(ownc_ "$(awk -F'\t' -v r="$_r" '$1 == r { print $2 }' "$T/pw.fh")")
+    for _r in $(cut -f2 "$_d/followup" | tr ',' ' '); do grep -q "^$_r$TAB" "$T/pw.fh" || { printf '%s\tnew\t\n' "$_r" >> "$T/pw.fk"; continue; }; _c=$(ownc_ "$(awk -F'\t' -v r="$_r" '$1 == r { print $2 }' "$T/pw.fh")")
       [ -f "$T/pw.fi.$_c" ] || sh "$HERE/inventory.sh" impact --base "$_c" --prd "$T/pw.prd" --inventory "$T/pw.inv" --detail --tickets > "$T/pw.fi.$_c" 2>/dev/null || : > "$T/pw.fi.$_c"
       awk -F'\t' -v r="$_r" -v OFS='\t' '$2 == r && $3 != "transition" && ($1 == "reset" || $1 == "reached") && !f { print r, $1, $3; f = 1 } END { if (!f) print r, "reached", "" }' "$T/pw.fi.$_c" >> "$T/pw.fk"; done; fi
   # a retired test's words: at the applied commit, else at its ticket's own commit, else from the ticket's recorded writing
@@ -726,7 +726,7 @@ rpw_() { _d=$1; pwprep_ "$_d" || return 1
         k = (a[2] == "added") ? "new" : (a[2] == "reset") ? "reworded" : (a[2] == "reached") ? "recheck" : (a[2] == "retired") ? "retired" : ""
         if (k == "") continue; card(a[1]); if (a[3] != "" && a[3] != "-") add(k, a[3], a[1], (k == "new") ? "added to this ticket" : "", IMI[a[3]]) }
       while ((getline l < PB) > 0) { s = tr(l); if (s == "") continue; card("S:" s); m = split(CR[s], q, " "); for (j = 1; j <= m; j++) add("new", q[j], "S:" s, "in the new ticket of its step", "") }
-      while ((getline l < FK) > 0) { split(l, a, "\t"); FKK[a[1]] = (a[2] == "reset") ? "reworded" : "recheck"; FKI[a[1]] = a[3] }
+      while ((getline l < FK) > 0) { split(l, a, "\t"); FKK[a[1]] = (a[2] == "new") ? "new" : (a[2] == "reset") ? "reworded" : "recheck"; FKI[a[1]] = a[3] }
       while ((getline l < FU) > 0) { split(l, a, "\t"); s = tr(a[1]); if (s == "") continue; card("F:" s); m = split(a[2], q, /[ ,]+/); for (j = 1; j <= m; j++) if (q[j] != "") add((q[j] in FKK) ? FKK[q[j]] : "recheck", q[j], "F:" s, "", FKI[q[j]]) }
       for (i = 1; i <= ne; i++) { r = ER[i]; s = tstep(ET[i]); EF[i] = from(r, s, EI[i]); f = (ET[i] ~ /^F:/) ? "; it goes out again in a follow-up ticket of its step" : ""
         if (EK[i] == "reworded") EW[i] = "its words change" f; else if (EK[i] == "recheck") EW[i] = "its words are unchanged; " (EF[i] != "" ? EF[i] : "what it comes from") " changed" f
@@ -954,7 +954,7 @@ apply_() { WD=''; RVF=''; while [ $# -gt 0 ]; do case $1 in --words) [ $# -ge 2 
       printf '%s\n' "$SPH" > "$P/spec-publish"; }; fi   # GM-4 K13: kept with the proposal applied, so the next call shows the owed publish
   post() { if [ -n "$SPH" ]; then RCP=3; echo "owed $1 $2: held, the spec not in the code repository's folder yet ($SPH)"; return 0; fi
     _pk=$1; _ps=$2; shift 2; _pr=0; PGI=$((PGI + 1)); _pw="Ticket $PGI of $PGN: $_ps, $PGW"; prog now "$_pw"   # FP-P1 F-36
-    VID_PROG_NOW=$_pw sh "$HERE/github.sh" tw-hand "$_pk" "${_ps#\#}" --words "$WD" "$@" > "$T/po" 2>&1 || _pr=$?
+    VID_PROG_NOW=$_pw sh "$HERE/github.sh" tw-hand "$_pk" "${_ps#\#}" --words "$WD" "$@" < /dev/null > "$T/po" 2>&1 || _pr=$?   # no input: it runs inside the loops that read the lists below
     if [ "$_pr" = 0 ]; then echo "done $_pk $_ps"; else RCP=3; echo "owed $_pk $_ps: $(grep -v '^[[:space:]]*$' "$T/po" | tail -n 1)"; fi
     grep -v '^[[:space:]]*$' "$T/po" | sed 's/^/    /'; }
   # FP-P1 F-36: N, the posts it makes: each amendment, follow-up and new step owed

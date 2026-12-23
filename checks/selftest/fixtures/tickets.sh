@@ -31,6 +31,12 @@ gh_fake() {
   # GM-1 S10: the code repository's pushes in the write log, as the fake logs those of every repository it makes
   if [ -d "$T/code.git" ]; then printf '#!/bin/sh\nprintf "owner/code push %%s\\n" "$1" >> %s\n' "'$T/gh/writes'" > "$T/code.git/hooks/update"; chmod +x "$T/code.git/hooks/update"; fi
 }
+# ct_posts <auto|manual|both> [<file>]: every message the case left on the fake gh and on the code repository's vid-results/ branches held to
+#   contract/CONTRACT.md (contract/check.sh posts); its findings are the lines of <file>, in any order, or none. Its output in $T/posts, and a
+#   failure through the case's fail(). Nothing where neither contract/ nor devagent/ is beside checks/ (a project's layout)
+ct_posts() { [ -d "$CHECKS/../contract" ] || [ -d "$CHECKS/../devagent" ] || return 0
+  _pr=0; sh "$CHECKS/../contract/check.sh" posts "$1" "$T/gh" "$T/code.git" > "$T/posts" 2>&1 || _pr=$?; [ "$_pr" -le 1 ] && grep -q '^posted: M-' "$T/posts" || fail "the contract's check of what was posted did not run ($_pr): $(cat "$T/posts")"
+  grep -v '^posted: ' "$T/posts" | LC_ALL=C sort > "$T/posts.f" || :; LC_ALL=C sort "${2:-/dev/null}" | cmp -s - "$T/posts.f" || fail "what was posted, against contract/CONTRACT.md: $(cat "$T/posts.f")${2:+ (expected: $(cat "$2"))}"; }
 # GM-1 S10, the fake's GitHub as a team leaves it (after gh_fake):
 # gh_issue <title> [<body file>]: an issue of owner/code made through the fake, its number printed
 # gh_attr <n> <name> <value>: an issue's created (an ISO time), assignees (logins, one a line), state (OPEN or CLOSED) or title

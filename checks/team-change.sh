@@ -119,6 +119,7 @@ if [ "$KD" = added ]; then EX="$ID moves into step $TS, as the team added it to 
 sh "$HERE/plan.sh" change rows "$WQ" --trigger owner-answer --evidence "ticket:$N" --expect "$EX" > "$T/pc" 2>&1 || { sed 's/^/    /' "$T/pc" >&2; restore; ref 'the plan change was refused — nothing recorded'; }
 record
 echo "ViD team-change: yes — $KD $ID on #$N: the plan change recorded$([ ! -s "$T/tp" ] || echo ", $ID on the to-place list ($(cut -f2 "$T/tp"))"), the answer recorded"
+grep '^ViD plan: shown later — ' "$T/pc" || :   # the testing strategy, part K
 # the tickets the change reaches: ticket n and the open tickets of the step the test left; each as writer.sh due owes it
 { echo "$N"; for s in $(cat "$T/src"); do awk -v s="step=$s" '$1 == "withdrawn" { W[$2] = 1 } ($1 == "published" || $1 == "amended") { for (i = 3; i <= NF; i++) if ($i == s) P[$2] = 1 } END { for (t in P) if (!(t in W)) print t }' .vid/tw/log; done; } | sort -u > "$T/reach"
 owed() { echo "ViD team-change: the plan change and the answer are recorded; $1 — it stays owed, a move at the next call" >&2; exit 1; }

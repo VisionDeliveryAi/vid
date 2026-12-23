@@ -18,7 +18,7 @@ qsec() { awk '/^## Open product questions/ { on = 1; next } on && /^## / { exit 
 qof() { sh "$CHECKS/queue.sh" list > "$T/ql" 2> "$T/out" || fail 'queue.sh list failed'; awk -F'\t' -v p="$1" 'index($2, p) == 1 { print $1; exit }' "$T/ql"; }
 # the draft, asked through the queue and landed by the owner's answer
 printf -- '- **Digest footer.** Check every digest names its support address.\n' >> GRADING-CHECKLIST.md
-sh "$CHECKS/land.sh" draft --review "$T/mrv" --why '/vid fix: the digest footer line, in the owner words' > "$T/out" 2>&1 || fail 'the draft was refused'
+sh "$CHECKS/land.sh" draft --review "$T/mrv" --why '/vid fix: seen: the old words ; right: the digest footer line, in the owner words ; stays: the rest' > "$T/out" 2>&1 || fail 'the draft was refused'
 D=$(sed -n 's/^draft \([0-9][0-9]*\)$/\1/p' "$T/out"); [ -n "$D" ] || fail 'the draft named no number'
 sh "$CHECKS/queue.sh" ask draft "$D" > "$T/out" 2>&1 || fail 'the draft could not be asked through the queue'
 QD=$(sed -n "s/^asked \(Q[0-9][0-9]*\) draft $D\$/\1/p" "$T/out"); [ -n "$QD" ] || fail "the ask named no Q line: $(cat "$T/out")"

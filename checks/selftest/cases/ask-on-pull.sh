@@ -3,7 +3,7 @@
 # A: an ask with no report at the head is refused and posts nothing; with a row failing, `not yet` once on that pull request and nothing on
 #    the ticket; ViD's review at the head takes that pull request as the ticket's; its request goes on the ticket too, once; the description's Decisions section is read;
 #    accepted there, nothing is on record; other work merged, then the pull request by squash: the next call records the acceptance at its merge,
-#    the head and the merge's commit, posting nothing; the step's close asks the head's accepted cases.
+#    the head and the merge's commit, its request not met (open=1) a fix line of the handed record (part O), posting nothing; the step's close asks the head's accepted cases.
 # B: asked and merged by a merge commit before any call, closing the issue: owed, not told as closed early; with the label on the closed
 #    issue, not yet; asked again without it, accepted and recorded in the same act, once. An older merged one, and an ask on it, is left alone. A head of no report at its merge is refused.
 # An accepted ticket's ask is answered there. Env: CHECKS.
@@ -41,11 +41,12 @@ if [ -f "$CLAUDE_PLUGIN_ROOT/skills/vid-accept-step/passes/review.md" ]; then sh
 ac_grade "$H" 'ROW-001 breached test — nothing checks the empty list' 'ROW-012 kept — seen'; ac_sort "$H" 'ROW-001 test it — a test of the empty list — ROW-001 breached test — nothing checks the empty list'
 acc "$AC_N" "$H"; [ "$(ap_replies "$P")" = 2 ] && ap_lastp "$P" | grep -q '^request ROW-001 — a test of the empty list' || fail 'the request is not in the decision there'
 [ "$(ac_comments)" = $((c0 + 1)) ] && [ "$(ap_replies "$AC_N")" = 0 ] && [ "$(ac_last | grep -c .)" = 1 ] && ac_last | grep -q '^request ROW-001 — a test of the empty list' || fail 'the request is not once on the ticket, alone'
+ct_posts manual; [ ! -f "$T/posts" ] || grep -q '^posted: .*M-19 ' "$T/posts" || fail 'the request alone is not read as its line of the contract'
 ap_ask "$P" "$H"; acc "$AC_N" "$H"; grep -q "^decided #$AC_N $h ticket: accepted" "$T/out" && [ "$(ap_replies "$P")" = 3 ] && [ "$(ac_comments)" = $((c0 + 1)) ] || fail 'it was not accepted on that pull request'
 ! grep -q '^accepted ' "$T/out" && [ "$(merges)" = 0 ] && ! grep -q "^row ROW-001 accepted" .vid/tw/handed 2>/dev/null && ! grep -q " $AC_N " .vid/decide/accepted-at || fail 'an acceptance is on record before the merge'
 nstep 'a waits'; [ "$(merges)" = 0 ] || fail 'a call recorded it before the merge'
 tk_dev 'other work'; ap_squash "$P"; M=$AP_M; nstep 'a merged'; grep -q "^accepted #$AC_N $(printf %.12s "$M")" "$T/out" || fail 'the acceptance is not recorded at its merge'
-grep -qx "step-$AC_N-$h$TAB$AC_N$TAB$H$TAB$M" .vid/decide/merges && grep -q '^row ROW-001 accepted' .vid/tw/handed && grep -q "^step-$AC_N $AC_N $h at=" .vid/decide/accepted-at || { cat .vid/decide/merges .vid/tw/handed > "$T/out"; fail 'the record does not hold the head and the merge'; }
+grep -qx "step-$AC_N-$h$TAB$AC_N$TAB$H$TAB$M" .vid/decide/merges && grep -q '^row ROW-001 accepted' .vid/tw/handed && grep -q "^step-$AC_N $AC_N $h open=1 at=" .vid/decide/accepted-at && grep -q "^fix ROW-001 . no test shows .* . unmet #$AC_N of S02, " .vid/tw/handed || { cat .vid/decide/merges .vid/tw/handed .vid/decide/accepted-at > "$T/out"; fail 'the record does not hold the head and the merge'; }
 [ "$(ap_replies "$P")" = 3 ] && [ "$(ac_comments)" = $((c0 + 1)) ] || fail 'the record posted'; nstep 'a after'; [ "$(merges)" = 1 ] && ! grep -q '^accepted \|^decide \|^undecided ' "$T/out" || fail 'it was recorded twice, or still said'
 [ ! -s .vid/decide/pr-asks ] || { cp .vid/decide/pr-asks "$T/out"; fail 'an ask whose ticket is accepted still stands'; }
 # the close asks the accepted head's cases, though that head is no ancestor of the squash

@@ -120,7 +120,8 @@ row, word for word: its id, its requirements, stage, class and marks, its promis
 journey's transitions after it. PL never re-derives, re-words or drops a row; a line it cannot read is flagged
 `unread`, for the owner to fix in the inventory. It writes only these, each appended to INVENTORY.md's rows block
 (the ```vid-inventory block holding the ROW rows) in the schema's form for its kind, the next free number of its
-class, `| origin: plan <item id>` last (templates/PLAN.md's comment has each form):
+class, `| origin: plan <item id>` last (templates/PLAN.md's comment has each form). Before the first, invoke the
+`vid-criteria` skill (the Skill tool): how a row is written, inside these forms:
 
 - **Protection rows.** For each effective pilot T0 requirement or
   invariant no hostility row protects (`check` flags `protection <item>`),
@@ -172,7 +173,7 @@ class, `| origin: plan <item id>` last (templates/PLAN.md's comment has each for
   can't read code would observe if it broke, and where — never "does not
   work". PL changes only its own `origin: plan` rows, never another.
 - **Classes are read, never written.** A class line, `<id> | limit: A-NNN`
-  (a known limit) or `<id> | moved: STAGE-<k> A-NNN` (a later stage), only
+  (a known limit; `limit: A-NNN (2)`, or `[3]`, makes that failure or case alone one) or `<id> | moved: STAGE-<k> A-NNN` (a later stage), only
   by the owner's answer.
 
 ## The stages
@@ -224,8 +225,8 @@ real `builds-on:`; `builds-on:` only for a real need, on steps of its own or an 
 nothing building on nothing (`-`), and the prose giving each `builds-on:` its need and saying which steps run side by
 side and why they won't collide; every planned row (`planner.sh rows`, every kind) in exactly one step but a known
 limit, a later-phase row or a record, a step's rows of one stage, a journey listed by its id, ranges such as
-`RULE-001..RULE-003` allowed; no step over rule A's ceiling, 60 rows with a journey counted once (or what
-`.vid/budget` records), a bigger one split; and every stage planned at the first go, later stages a draft planned again
+`RULE-001..RULE-003` allowed; no step over rule A's ceiling, 60 rows with a journey counted once, 120 where most
+rows of the list carry `cases:` (or what `.vid/budget` records), a bigger one split; and every stage planned at the first go, later stages a draft planned again
 at each stage's close, as the prose says. When the seed or an owner answer asks for no skeleton, the skeleton step stays,
 and the prose below the block, which the plan page shows, says so in one line, with why: it sets up the stack and the
 test harness every later step needs.
@@ -251,7 +252,8 @@ outside services and test differences of its modules, or its work goes into the 
 With `split: fine`, split the drafted steps by passes/split.md: a fresh agent (the Agent tool, general-purpose, no
 model override) receives what it lists and returns the split block, which you check and own. Read the page's notes and,
 for each, change the plan or say in the prose why it stands.
-Aim near 10 rows a step, a journey counted once; 15 is the line not to cross, and the page notes a step over it.
+Aim near 10 rows a step, a journey counted once; 15 is the line not to cross, and the page notes a step over it. Where
+most of a step's rows carry `cases:`, aim near 20; 30 is the line.
 Under 5 rows a step costs a ticket's fixed cost whatever it holds: fold it into a neighbour its needs allow. Rule A's
 ceiling (rows built and not yet settled at once) stays as it is. A protected row, a protection (hostility) row and a
 row of a must-never-happen (T0) item sit in the earliest step their needs allow, never held back to group a topic; the
@@ -276,6 +278,18 @@ later stage's, and a row whose step does not build on a step it needs ("only a d
 row needs stays your judgement. Whoever records a plan change writes the needs lines with the steps.
 Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a
 wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes. In a headless run the turn's end ends the run, and an unfinished helper's work is lost.
+
+**Where each row can be shown**, after its needs line: on the stand-ins, with a real account, on the test site, on another
+kind of computer? A row stands in the first step that has both its code and its place. When its numbered failures or
+cases differ, it stays whole in the first step that can show most of it, and each part that step cannot show goes on
+record: `sh checks/plan.sh later <row>:<parts> <step> "<why>"`, the parts as `(2)` or `[3]`, the step one that builds on
+the row's own. A part only a deploy gate can show gets a deploy-owed row of its own, written by the `vid-criteria` skill:
+here as any row PL adds, after the ratification as a draft made `--for later:<row>:<parts>`, which lands without a
+question (`sh checks/queue.sh answer draft:<n> --by RM yes`); once it is committed, record the part with that row in the
+step's place.
+**The real try comes early.** An outside service whose credentials the developers can hold is `place: dev`, in the first
+step that relies on it, and is tried for real at that ticket's head; where it is not, the prose says why. No deploy is
+added in the middle of a stage: what only the test site shows stays at the stage's end.
 
 **Rows provable only at a later stage** (v0.26.10.12.3.1, R9), after the needs pass and before the page; skipped with
 no STAGES.md (one stage), the heading then saying so. The stage cut places a row at its requirement's stage and never
@@ -341,10 +355,12 @@ readers have not read the placements. A finding refuses nothing: one you do not 
 
 **How strong the tests are**, last: once the row review's rounds and the placement review's rounds have closed and
 `planner.sh check` is clean, before the page, run the strength pass, skills/vid-test-inventory/passes/counterexample-lens.md,
-in `mode: plan`, one round, spawned the way vid-test-inventory §3, "How it is spawned", says: every row, rule, hostility row
-and checklist line of the inventory, in its per-row batches, each with its step from the plan block (its name, `builds-on:`
+in `mode: plan`, one round, spawned the way vid-test-inventory §3, "How it is spawned", says, over what
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" lens` lists: the rows and checklist lines changed since their last strength pass,
+or all of a list that never had one; nothing listed, no reader runs. They go in its per-row batches, each with its step from the plan block (its name, `builds-on:`
 and `modules:`) or the plan's reason it has none (a record, a later phase, a known limit; a checklist line, none). Save its
-return as every pass's is (`.vid/reviews/strength-<date>-<n>-r1-agent.md`, vid-create-prd's "Whole reports"). A change after
+return as every pass's is (`.vid/reviews/strength-<date>-<n>-r1-agent.md`, vid-create-prd's "Whole reports"), then run
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" lens --read`, before anything is changed. A change after
 that run and before `planner.sh ratify` runs it again on the rows it touches, and only those: the rows added, moved or
 reworded since that run, the rows whose effective item changed (an amendment or an answer), and the rows of a step whose
 builds-on or modules changed. Its findings refuse nothing: write each in the plan's prose under the heading "How strong the
@@ -359,7 +375,7 @@ again here; a ratification made by `/vid mode` runs no lens.
 `.vid/pages/PLAN-PAGE.html`. Then run `sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh" plan` and do what its lines say: it
 puts the page in the index and gives the words on publishing, so the owner's answer on that holds here too. Tell the
 owner in plain words what the plan holds — the steps, their waves, the largest and smallest, the setup and its lanes —
-and what the flags and the notes say: counts only, never a score. Run it after every change, so the owner sees each.
+what they must provide, with the first step that needs it, and what the flags and the notes say: counts only, never a score. Run it after every change, so the owner sees each.
 
 ## The owner's words
 

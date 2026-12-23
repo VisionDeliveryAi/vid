@@ -13,7 +13,7 @@
 #                            closed and the new line typed in a new one there); once routing began, every DevAgent's, in the registry's order
 #   devagent-start.sh mode   auto, manual, team (FB-1 C1: an old, retired answer) or none: the owner's recorded answer (a `github-mode:` line written by hand is no answer)
 # It writes nothing, makes no folder and starts nothing. repo: and labels-prefix: are read where ViD reads them (ARCHITECTURE.md's vid-code
-# block, then .vid/tw/settings). model: is devagent/dev-manager/dm.sh's MODEL0, read from that file. The work folder and the note go beside
+# block, then .vid/tw/settings). model: is devagent/dev-manager/dm.sh's MODEL0, and the effort its EFFORT0, read from that file. The work folder and the note go beside
 # the project, in the folder that holds it, or in $HOME when that folder lies in ViD's records. Paths are single-quoted, so a space holds.
 # serves: tickets
 set -eu
@@ -30,6 +30,7 @@ codekey() { [ -f ARCHITECTURE.md ] && sed -n '/^```vid-code[[:space:]]*$/,/^```[
 DM=$ROOT/devagent/dev-manager/dm.sh
 [ -f "$DM" ] || die "no $DM: run this script from the plugin's own checks/"
 MODEL=$(sed -n 's/^MODEL0=\([^ ]*\).*/\1/p' "$DM" | head -n 1); [ -n "$MODEL" ] || die "$DM names no MODEL0"
+EFFORT=$(sed -n 's/^EFFORT0=\([^ ]*\).*/\1/p' "$DM" | head -n 1); [ -n "$EFFORT" ] || die "$DM names no EFFORT0"
 REPO=$(codekey repo || true); PFX=$(codekey labels-prefix || true); [ -n "$REPO" ] || { REPO=$(skey repo); PFX=$(skey labels-prefix); }
 P=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P); P=$(cd "$P" && pwd -P); NAME=$(basename "$P")
 # the work folder itself is checked, as dm.sh checks it (one already there may hold .vid), not only the folder it goes in; a project
@@ -41,7 +42,7 @@ WK=$B/$NAME-devagent; NT=$B/$NAME-devagent-note.txt
 SJ=$WK/.claude/settings.json   # FB-8 E4: the conversation's compaction point, made with the folder, never over a settings file there
 # PD §2.6: a registry, the start lines by name; the old, nameless loop is switched before any other DevAgent starts
 if [ -n "$(devagents)" ]; then RP=${REPO:-'<owner/name>'}; TB=$(printf '\t')
-  starts() { echo "/vid:vid-devagent $RP $(sq "$1")"; echo; echo "Or, the other choice, the command line, for a run with no conversation to watch it: it needs agents: command in that folder's dm-note.txt (made with that line alone when there is none), written there first; then run this one line in that folder:"; echo; echo "sh $(sq "$DM") up $RP $(sq "$1")"; }
+  starts() { echo "/vid:vid-devagent $RP $(sq "$1")"; echo; echo "Open that conversation, in that folder, with: claude --model $2 --effort $EFFORT"; echo; echo "Or, the other choice, the command line, for a run with no conversation to watch it: it needs agents: command in that folder's dm-note.txt (made with that line alone when there is none), written there first; then run this one line in that folder:"; echo; echo "sh $(sq "$DM") up $RP $(sq "$1")"; }
   echo "DevAgent, ViD's own dev side, works this project's tickets (you answered GitHub auto) as the DevAgents of the registry, each by its name. You start each one; ViD starts nothing and does not wait for them."
   [ -n "$REPO" ] || { echo; echo "The code repository is not recorded yet: write it where <owner/name> stands, before you start."; }
   if ! grep -q '^routing ' .vid/tw/log 2>/dev/null; then SN=$(devagents | awk -F"$TB" '$4 == 1 { print $1; exit }')
@@ -57,9 +58,9 @@ Keep that folder through the switch: its first save under its name carries its n
 Start it in a Claude Code conversation of its own, the default, opened in that folder (or, if no DevAgent ran before, in an empty folder of its own), by typing
 
 EOF
-    starts "$SN"
-  else echo; echo "Each DevAgent's start, in the registry's order: the default, its first line typed in a new Claude Code conversation opened in its own work folder (an empty folder at its first start, its own old one at a restart); or, the other choice, the command line, for a run with no conversation to watch it, run its second line in that folder, which needs agents: command in that folder's dm-note.txt first. The one that does stage work keeps its folder: its deployment records are there."
-    devagents | while IFS="$TB" read -r n tk ln st rest; do echo; echo "$n ($([ "$st" = 1 ] && echo 'stage work, ')lanes: $ln):"; echo; starts "$n"; done; fi
+    starts "$SN" "$(devagents | awk -F"$TB" -v m="$MODEL" '$4 == 1 { print ($6 == "-" ? m : $6); exit }')"
+  else echo; echo "Each DevAgent's start, in the registry's order: the default, its first line typed in a new Claude Code conversation opened in its own work folder (an empty folder at its first start, its own old one at a restart); or, the other choice, the command line, for a run with no conversation to watch it, run its last line in that folder, which needs agents: command in that folder's dm-note.txt first. The one that does stage work keeps its folder: its deployment records are there."
+    devagents | while IFS="$TB" read -r n tk ln st en md rest; do [ "$md" != - ] || md=$MODEL; echo; echo "$n ($([ "$st" = 1 ] && echo 'stage work, ')lanes: $ln):"; echo; starts "$n" "$md"; done; fi
   exit 0; fi
 TL=86400; AT=10800; AU=500   # the loop's seconds (a day), one agent's seconds (three hours, above the floor of 7200), one agent's turns
 cat <<EOF
@@ -67,7 +68,7 @@ DevAgent, ViD's own dev side, works this project's tickets (you answered GitHub 
 
 1. Make DevAgent's work folder:
 
-mkdir -p $(sq "$WK/.claude") && { [ -e $(sq "$SJ") ] || printf '{\n  "autoCompactWindow": 300000\n}\n' > $(sq "$SJ"); }
+mkdir -p $(sq "$WK/.claude") && { [ -e $(sq "$SJ") ] || printf '{\n  "model": "$MODEL",\n  "effortLevel": "$EFFORT",\n  "autoCompactWindow": 300000\n}\n' > $(sq "$SJ"); }
 
 2. Save this job note, exactly as it is, to $NT (a folder that already exists, outside this project and the work folder):
 
@@ -84,14 +85,14 @@ model: $MODEL
 EOF
 if [ -n "$REPO" ]; then echo "- repo: and labels-prefix: are this project's, as ViD reads them."; else echo "- repo: is empty: the code repository is not recorded yet. Write it after repo:, as owner/name, before you start."; fi
 cat <<EOF
-- work: is the dev side's work folder, outside this project and outside ViD's records. Step 1 makes it, with the point at which a conversation in it is made smaller, unless its settings are there already.
+- work: is the dev side's work folder, outside this project and outside ViD's records. Step 1 makes it, with DevAgent's model and effort and the point at which a conversation in it is made smaller, unless its settings are there already.
 - time-limit: $TL is a default you may change: the loop's seconds, one day. At it the loop stops and says so; up again picks up where it stopped.
 - agent-time-limit: $AT is a default you may change: one agent's seconds, three hours. Keep it generous: an agent stopped twice at its limit leaves its ticket until the owner reopens it, so a low limit costs a ticket's wait, not a restart.
 - agent-turn-limit: $AU is a default you may change: one agent's turns, in the same spirit.
-- model: must be written in exactly this form, the full name an agent's first message shows. Every agent runs on it.
+- model: must be written in exactly this form, the full name an agent's first message shows. Every agent runs on it, at $EFFORT effort.
 - agents: is left out: /vid:vid-devagent asks once whether DevAgent's agents run in that conversation, where you see each agent's work (agents: conversation, the default, no sign-in needed, the conversation kept open), or through the command line (agents: command, the claude command signed in, its loop running apart from the conversation), and writes your answer in the note. Without that line, dm.sh reads the note as agents: command.
 
-3. Start it in a Claude Code conversation of its own, the default: open a new Claude Code conversation in the work folder (cd $(sq "$WK") && claude) and type
+3. Start it in a Claude Code conversation of its own, the default: open a new Claude Code conversation in the work folder (cd $(sq "$WK") && claude --model $MODEL --effort $EFFORT) and type
 
 /vid:vid-devagent $(sq "$NT")
 

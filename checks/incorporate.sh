@@ -19,7 +19,7 @@
 #       it was: an id it lacks, the same id twice, an old line with no ` | why:` field.
 #   check <map> --record <cite> [--record <cite>…] [--base <commit>] [--text]
 #       IR I1, I4: the amendment (the spec files, CLAUDE.md PRD.md BASELINE.md ARCHITECTURE.md DECISIONS.md INVENTORY.md
-#       GRADING-CHECKLIST.md STAGES.md PLAN.md, as <commit>, default HEAD, holds them and as the working tree does)
+#       GRADING-CHECKLIST.md NOTES.md STAGES.md PLAN.md, as <commit>, default HEAD, holds them and as the working tree does)
 #       against its map, one entry a line, `#` lines and blank ones skipped: `<file> | <where> | today: <text> | change:
 #       <text> | record: <text>`, `left: <file> | <where> | <why>` or `open: <question>`. Each added, changed or removed
 #       decision line is a change line of DECISIONS.md by its D-id; each other changed spec file has a change line naming
@@ -145,7 +145,7 @@ cmd_cite() {
   echo "$p@$(git rev-parse HEAD | cut -c1-12)"
 }
 
-SPECF='CLAUDE.md PRD.md BASELINE.md ARCHITECTURE.md DECISIONS.md INVENTORY.md GRADING-CHECKLIST.md STAGES.md PLAN.md'
+SPECF='CLAUDE.md PRD.md BASELINE.md ARCHITECTURE.md DECISIONS.md INVENTORY.md GRADING-CHECKLIST.md NOTES.md STAGES.md PLAN.md'
 cmd_check() {
   [ $# -ge 1 ] || usage
   MAP=$1; shift; CITES=''; BASE=HEAD; TEXT=no

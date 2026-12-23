@@ -284,6 +284,7 @@
 # Usage: sh checks/brief.sh <brief-file> [--at <sha>]
 #        sh checks/brief.sh authority --row <ROW-id> [--at <commit>] | --changed [--rows <ROW-id,…>] [--since <commit> | --base <file>] | --kept <ROW-id,…>   (v0.9.8)
 #        sh checks/brief.sh return <hand-back file> [--agent <id|codex:<try>>]
+#        sh checks/brief.sh return <a test author's brief>   its cases.txt against the brief's rows: each numbered failure and case has its end
 #        sh checks/brief.sh write --role grader --slice <N> --catch-up <step>   (v0.9.7.2)
 #        sh checks/brief.sh write --role builder|grader|fixer|test-author --slice <N> (--rows <ROW-id,…> | --claim <file>) [--step <id>] [--selection '<selection>' [--deployed-selection '<selection>']] [--receipt <name>] [--decisions <D-id,…>] [--notes <file>] [--upgrade] [--continue <package> [--law <sha>]] [--ticket]
 #        sh checks/brief.sh save <brief> [--worktree <path>] | restore <brief> | cost <brief> --agent <id> | context | plugins | protected
@@ -472,7 +473,7 @@ isprot() { protected | awk -v p="$1" '{ if ((substr($0, length($0)) == "/" && in
 # --- v0.9.8 (3.3, R5, R6): the authority bundle — a row's effective PRD arms (its derived-from items, amendments
 # applied), the owner answers their source: cites, the decisions 0.9.7.3's join gives a non-builder role (whole ids,
 # applies-to labels; no RULE join, no scope: project — builders only, as today) and the design states its marker
-# cites. Normative content, compared canonically: an item's statement and fail-if, an answer's A: text, a decision's
+# cites. Normative content, compared canonically: an item's statement, fail-if and table:, an answer's A: text, a decision's
 # rule (the line up to ' | why:', its label fields stripped), whitespace collapsed — a relabel or a metadata edit
 # (plain:, covers:, feature:, source:, …) changes none of it. ---
 # acanon <PRD file> <DECISIONS file>: `<id>\t<canonical text>`, latest per id (AMENDED stripped); a legacy block-form
@@ -483,8 +484,8 @@ acanon() {
     FNR == 1 { blk = ""; lg = "" }
     FILENAME == ARGV[1] && /^```/ { if (blk == "") { blk = substr($0, 4); sub(/[ \t].*/, "", blk); if (blk == "") blk = "-" } else blk = ""; next }
     FILENAME == ARGV[1] && blk == "vid-prd" && !/^[ \t]*#/ { n = split($0, f, "|"); id = tr(f[1]); sub(/[ \t]+AMENDED$/, "", id); if (id !~ /^[A-Z]+-[0-9A-Za-z_.-]+$/) next
-      fi = ""; for (k = 2; k <= n; k++) { x = tr(f[k]); if (index(x, "fail-if:") == 1) fi = x }
-      C[id] = c(tr(f[4]) " || " fi); next }
+      fi = ""; tb = ""; for (k = 2; k <= n; k++) { x = tr(f[k]); if (index(x, "fail-if:") == 1) fi = x; else if (index(x, "table:") == 1) tb = " || " x }
+      C[id] = c(tr(f[4]) " || " fi tb); next }
     FILENAME == ARGV[1] && blk == "vid-prd-answers" && !/^[ \t]*#/ { n = split($0, f, "|"); id = tr(f[1]); sub(/[ \t]+AMENDED$/, "", id); if (id !~ /^A-[0-9]+$/) next
       a = ""; for (k = 2; k <= n; k++) { x = tr(f[k]); if (index(x, "A:") == 1) a = x }
       C[id] = c(a); next }
@@ -1288,7 +1289,7 @@ if [ "${1:-}" = write ]; then
     printf '## 8 further reading (optional)\n\n'
     for f in CLAUDE.md PRD.md BASELINE.md ARCHITECTURE.md DECISIONS.md INVENTORY.md GRADING-CHECKLIST.md; do git cat-file -e "HEAD:$f" 2>/dev/null && printf '%s\n' "$f"; done
     if [ "$WROLE" = test-author ]; then
-      printf '\nthe pass: %s\nthe skill: %s\n\nthe harness:\n' "$TPASS" "$TSKILL"
+      printf '\nthe pass: %s\nthe skill: %s\nits cases.txt: %s\n\nthe harness:\n' "$TPASS" "$TSKILL" "${OUT%.md}.cases.txt"
       git ls-tree --name-only HEAD tests/invariants/ 2>/dev/null | grep '^tests/invariants/harness\.' || echo none
       printf '\nthe files of the rows briefed (v0.9.8.1 R19; a new file is named by the runner'"'"'s convention):\n'; [ -s "$W/s8t" ] && cat "$W/s8t" || echo none
       printf '\nthe measure module:\n'; [ -s "$W/s8m" ] && cat "$W/s8m" || echo none
@@ -1546,6 +1547,17 @@ if [ "${1:-}" = return ]; then
   RF=${2:-}; RAG=''
   [ "${3:-}" = --agent ] && RAG=${4:-}
   [ -n "$RF" ] && [ -f "$RF" ] || { echo "ViD return: usage — sh checks/brief.sh return <hand-back file> [--agent <id|codex:<try>>] (no such file: '${RF:-}')" >&2; exit 2; }
+  # the testing strategy's part A: a test author's brief, which has no return file. Its cases.txt, at the path the brief names, against the
+  # brief's rows (sections 1 and 11) by the plugin's devagent/test-manager/cases.sh; a later: may name a row of INVENTORY.md. Writes nothing
+  if [ "$(sed -n '1,14s/^role:[[:space:]]*\([a-z-]*\).*/\1/p' "$RF" | head -n 1)" = test-author ]; then
+    PR=${CLAUDE_PLUGIN_ROOT:-}; [ -n "$PR" ] && [ -f "$PR/devagent/test-manager/cases.sh" ] || PR=$(cd "$(dirname "$0")/.." && pwd)
+    [ -f "$PR/devagent/test-manager/cases.sh" ] || { echo "ViD return: the check of a test author's cases is not found (set CLAUDE_PLUGIN_ROOT): no $PR/devagent/test-manager/cases.sh" >&2; exit 2; }
+    W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+    { printf '## Rows\n\n'; awk '/^## [0-9]/ { on = ($2 == 1 || $2 == 11); next } on && NF { print "> " $0 }' "$RF"; } > "$W/rows"; _rc=0
+    set -- "$W/rows" "${RF%.md}.cases.txt"; [ ! -f INVENTORY.md ] || set -- "$@" INVENTORY.md
+    sh "$PR/devagent/test-manager/cases.sh" "$@" > "$W/ends" 2>&1 || _rc=$?
+    case $_rc in 0) echo "ViD return: ok — $RF ($(cat "$W/ends"))"; exit 0 ;; 1) echo "ViD return: refused — $RF: the author goes back once, with these lines:" >&2; sed 's/^/    /' "$W/ends" >&2; exit 1 ;; *) cat "$W/ends" >&2; exit 2 ;; esac
+  fi
   case "$RF" in *.tmp) echo "ViD return: $RF is a temporary file — the agent renames it into place when it is whole" >&2; exit 2 ;; esac
   W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
   # v0.9.7.1 (3.4a, R4): the agent writes its return without `agent:`; the run manager's --agent writes it in

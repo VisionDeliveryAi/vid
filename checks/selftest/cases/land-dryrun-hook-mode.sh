@@ -27,7 +27,7 @@ git config core.filemode false; chmod +x checks/hooks/pre-commit; git config cor
 printf 'none\n' > "$T/rv"
 app() { cp PRD.md "$T/prd0"; { cat "$T/prd0"; printf '\n### 2026-11-19 (the self-test)\n\n```vid-prd\n'; grep '^REQ-001 |' "$T/prd0" | sed 's/^REQ-001 |/REQ-001 AMENDED |/; s/arrive in one day/arrive in one day, or one is sent before eight/'; printf '```\n%s' "$1"; } > PRD.md
   ! cmp -s PRD.md "$T/prd0" || fail 'no append'; }
-dr() { RC=0; sh "$CHECKS/land.sh" draft --review "$T/rv" --why 'REQ-001 amended' > "$T/out" 2>&1 || RC=$?; }
+dr() { RC=0; sh "$CHECKS/land.sh" draft --review "$T/rv" --why 'seen: the old words ; right: REQ-001 amended ; stays: the rest' > "$T/out" 2>&1 || RC=$?; }
 # no review: line: refused by the hook in the dry run, no draft made
 app ''; dr; [ "$RC" != 0 ] || fail 'a draft whose append has no review: line was made: the dry run skipped the hook'
 grep -q "the dry run's commits were refused" "$T/out" || fail "the refusal is not the dry run's commit's"

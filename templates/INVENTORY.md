@@ -27,6 +27,12 @@
   person at a browser)
 - `marker` — the design pack marker this row binds to (`P03/expired`), or `n/a`
 - `obligation` — one falsifiable sentence a fresh-context grader can check
+  With two failures or more, in a row of any kind but `journey`, it ends
+  `Fails if (1) <a failure>; (2) <a failure>`; with one it stays a
+  sentence. A row that exists is never renumbered for this; a change that
+  adds a failure to one numbers all of that row's failures. Over 6 with no
+  `| together:` (below), checks/inventory.sh prints a `NOTE`, counted as
+  `over-six=<n>` on its `inventory notes:` line; never owed.
 - `derived-from` — `REQ-NNN` and/or a design marker; never "authored"
 - a **journey** row's obligation carries the narrative followed by
   `transitions:` — one numbered item per transition, `<actor> at <state>
@@ -136,6 +142,15 @@ Every row may carry optional trailing labeled fields, in any order:
 - `| origin: REQ-NNN | domain | finding-NNN | derivation <date>` — provenance:
   which requirement, genus-row proposal, grade finding, or re-derivation
   sitting produced the row. `| origin: incorporation <date> D-NNN` — the decision line an incorporation (/vid:vid-incorporate) added; a rule row names its REQs after it.
+- `| together: <why one repair mends them all>` — on a `ROW-` row that
+  numbers more than 6 failures and stands or falls as one; with no words
+  it counts as none.
+- `| cases: [1] <another input or moment for the same failure>; [2] <…>` —
+  on a `ROW-` row of any kind but `journey`, a `hostility` and a `rule`
+  row: the row's cases, numbered from [1] with none skipped. They are part
+  of its words: a case added or changed resets the row.
+- `| added: <the harm it prevents>` — on the same rows: the row, or a case
+  of it, goes beyond the owner's words, and this is why it is there.
 - `| paid-at: gate-N <date> <deploy log row>` — on a deploy-owed row, the
   rung that paid it (v0.9.1 3.6); written by /vid deploy, never by a
   sandbox run.

@@ -1,0 +1,6 @@
+ticket: #12
+
+Search by name.
+
+Decisions:
+- the index is kept in the database | why: one thing less to run

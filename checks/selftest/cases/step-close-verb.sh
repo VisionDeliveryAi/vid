@@ -38,6 +38,7 @@ cs step S01; [ "$RC" = 0 ] || fail "the out close with no report exited $RC"; ! 
 rq "$N" 1; cs step S01; [ "$RC" = 0 ] || fail "the read exited $RC"; ok '^closed S01$'; [ "$(cat "$T/gh/issues/$N/state")" = CLOSED ] || fail 'the ask stayed open'
 [ "$(ncom 1)" = 0 ] || fail 'GitHub auto commented on the ticket at the close'
 cs step S01; [ "$RC" = 1 ] || fail "a closed step exited $RC"; ok '^refused S01: closed already'
+ct_posts auto   # each message left on GitHub has its form in the contract
 
 # --- GitHub manual, a toy of its own (the toy's code repository is made once a folder)
 T=$T0/man-t; mkdir -p "$T/r"; proj "$T/man"; printf 'setup-answered key=github-mode value="manual" words="manual, the self-test" at=2026-11-09T09:00:00Z\n' >> .vid/plan/setup
@@ -66,4 +67,5 @@ rq "$N2" 1; cs step S01; [ "$RC" = 0 ] || fail "manual: the read exited $RC"; ok
 [ "$(ncom 1)" = 1 ] || fail "manual: the ticket has $(ncom 1) comments, not one"
 head -n 1 "$T/gh/issues/1/comments/$(ls "$T/gh/issues/1/comments")" | grep -qx "vid: closed — the step's close passed at $M12" || fail "manual: the ticket's comment: $(cat "$T/gh/issues/1/comments"/*)"
 cs owed; cs step S01; [ "$RC" = 1 ] || fail "manual: a closed step exited $RC"; [ "$(ncom 1)" = 1 ] || fail 'manual: the ticket was told twice'
+ct_posts manual   # each message left on GitHub has its form in the contract
 echo 'step-close-verb: ok'

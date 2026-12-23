@@ -8,8 +8,8 @@
 #                      GM-4 K4 (decided for the owner): in GitHub manual the report alone, met or unmet: no `run: complete` and no event
 #   complete --check   the same computation, writing nothing (the watcher's, R5): exit 0 when complete, 1 with the first unmet line
 # The report, in develop's order, each line naming its evidence by id or "unverified": the rows headline (rows by state, never tests);
-# completion; what shipped by requirement, with its newest grade and that grade's candidate; the deploy-owed rows ("N rows at deploy")
-# and the later items ("M later"); the rule rows' newest covers: counts; the metrics roll-up (each ticket's cost line, the flags,
+# completion; what shipped by requirement, with its newest grade and that grade's candidate; what is proved, and where (the testing
+# strategy, part P: places, below), with the deploy-owed rows ("N rows at deploy"), the later items ("M later") and the findings that escaped; the rule rows' newest covers: counts; the metrics roll-up (each ticket's cost line, the flags,
 # regressions); the findings for the owner's ruling; the decisions ViD made on the owner's behalf (0.26.10.29.5, DP-1 R4: every answer
 # not given by the owner, the queue's and the held-row rulings, with who gave it, and the DECISIONS.md lines with origin: proposal); every open question. It is no
 # production okay. Run at the top of ViD's repository.
@@ -26,11 +26,39 @@ D=.vid/decide; HAND=.vid/tw/handed; RS=.vid/RUN-STATE.md; TAB=$(printf '\t'); mk
 T=$(mktemp -d "$PWD/.vid/round/end.XXXXXX"); trap 'rm -rf "$T"' EXIT
 # GM-4 E12 (GM M3): in GitHub manual PRD.md and STAGES.md read at the applied commit (lib.sh applied), copied into $T/spec (a file the
 # commit lacks, absent), so the report carries no pending change; else the working tree. sf <file>, the path to read
-if manual; then SPD=$T/spec; mkdir -p "$SPD"; _sa=$(applied); for _f in PRD.md STAGES.md; do { [ -n "$_sa" ] && git show "$_sa:./$_f" > "$SPD/$_f" 2>/dev/null; } || rm -f "$SPD/$_f"; done; else SPD=$PWD; fi
+if manual; then SPD=$T/spec; mkdir -p "$SPD"; _sa=$(applied); for _f in PRD.md STAGES.md INVENTORY.md; do { [ -n "$_sa" ] && git show "$_sa:./$_f" > "$SPD/$_f" 2>/dev/null; } || rm -f "$SPD/$_f"; done; else SPD=$PWD; fi
 sf() { printf '%s/%s\n' "$SPD" "$1"; }
 [ "$CHK" = yes ] || sh "$HERE/queue.sh" sync > /dev/null 2>&1 || true   # RUN-STATE's open questions as the records stand
 RC=0; sh "$HERE/close.sh" endconds > "$T/u" 2> /dev/null || RC=$?
 if [ "$CHK" = yes ]; then if [ "$RC" = 0 ]; then echo complete; exit 0; fi; head -n 1 "$T/u"; exit 1; fi
+# places (the testing strategy, part P): a line for each live requirement and invariant a row names: its tests in the test environment (the newest of the
+# full runs, the steps' closes and the tickets' decisions), on the test site (cs/), in the rehearsal (cr/) and in production (cp/), each with its run
+# and commit, from each run's `result` alone; `nothing recorded` where no run holds one of its rows, never a pass; then what it still owes: its
+# deploy-owed rows not paid, and its sign-offs not given. What the owner accepted by ruling passed nowhere; a result older than the row's newest landing is none
+places() { : > "$T/pr"
+  for f in "$D"/close/*/*/result "$D"/stage/*/*/result "$D"/stage/*/*/cs/result "$D"/stage/*/*/cr/result "$D"/stage/*/*/cp/result; do [ -f "$f" ] && [ -f "${f%/result}/ask" ] || continue
+    case $f in */cs/result) w=2 ;; */cr/result) w=3 ;; */cp/result) w=4 ;; *) w=1 ;; esac
+    awk -F'\t' -v w="$w" 'FILENAME == ARGV[1] { if ($1 == "issue") i = $2; if ($1 == "commit") c = substr($2, 1, 12); if ($1 == "asked") t = $2; next } { print w "\t" $1 "\t" $2 "\t#" i " at " c "\t" t }' "${f%/result}/ask" "$f" >> "$T/pr"; done
+  [ ! -f "$D/state" ] || awk -F'\t' '$3 ~ /^(accepted$|passing|failing)/ { p = $4; if (sub(/^step-/, "", p)) p = "ticket #" p; else p = "pull request #" p; print "1\t" $1 "\t" ($3 ~ /^failing/ ? "red" : "green") "\t" p " at " $5 "\t" $6 }' "$D/state" >> "$T/pr"
+  sh "$HERE/inventory.sh" signoffs "$(sf INVENTORY.md)" 2>/dev/null | awk -F'\t' '$5 == "unsigned" { print $1 "\t" $2 "\t" $4 }' > "$T/so"
+  model prd "$(sf PRD.md)" 2>/dev/null | awk -F'|' '{ k = $1; gsub(/[ \t]/, "", k); if (k !~ /^(REQ|INV)-[0-9]/) next; t = $4; gsub(/^[ \t]+|[ \t]+$/, "", t); sub(/[.] .*/, ".", t); for (i = 3; i <= NF; i++) if ($i ~ /^[ \t]*phase:[ \t]*later[ \t]*$/) next; if (!s[k]++) print k "\t" t }' > "$T/rq"
+  awk -F'\t' -v PR="$T/pr" -v SO="$T/so" -v RSF="$T/rs" -v LD="$D/landed" 'function bs(r) { sub(/-T[0-9]+$/, "", r); return r }
+    BEGIN { while ((getline l < LD) > 0) { split(l, x, " "); if (x[3] > LT[x[1]]) LT[x[1]] = x[3] }   # a test its criterion changed under proves nothing until it runs again
+      while ((getline l < PR) > 0) { split(l, x, "\t"); if (x[5] <= LT[x[2]] || x[5] <= LT[bs(x[2])]) continue; k = x[1] SUBSEP x[2]; if (!(k in A) || x[5] >= A[k]) { A[k] = x[5]; V[k] = x[3]; U[k] = x[4] } }   # each test by its newest result at the place
+      while ((getline l < SO) > 0) { split(l, x, "\t"); S[x[1]] = x[1] "\047s sign-off by " x[2] ", at " x[3] } while ((getline l < RSF) > 0) { split(l, x, "\t"); W[x[1]] = x[2]; G[x[1]] = x[3] " " x[4] } P[1] = "test environment"; P[2] = "test site"; P[3] = "rehearsal"; P[4] = "production" }
+    # at(w, b): the row b at the place w, U its runs: green, red or part; a journey by its own newest result, or each transition newer than it, all of them needed
+    function at(w, b,   k, c, j, g, d, v) { c = w SUBSEP b; v = (c in V) ? V[c] : ""; N[c] = (c in V) ? U[c] : ""; g = d = 0
+      for (j = 1; j <= NT[b]; j++) { k = w SUBSEP TT[b, j]; if (!(k in V) || (c in V && A[k] < A[c])) continue; g++; if (V[k] == "red") d = 1; if (!index(N[c] ", ", U[k] ", ")) N[c] = N[c] (N[c] == "" ? "" : ", ") U[k] }
+      return !g ? v : d ? "red" : (g == NT[b] || v == "green") ? "green" : "part" }
+    FILENAME == ARGV[1] { if ($2 == "tr") { b = bs($1); TT[b, ++NT[b]] = $1; next } n = split($4, i, /[ ,]+/); if ($1 in S) for (j = 1; j <= n; j++) if (i[j] != "") E[i[j]] = E[i[j]] (E[i[j]] == "" ? "" : ", ") S[$1]
+      if ($2 != "row" || ($1 in S) || G[$1] ~ /later|record/) next; for (j = 1; j <= n; j++) if (i[j] != "") R[i[j]] = R[i[j]] " " $1
+      o = ""; if ($7 ~ /(^| )(owed-staging|owed-rehearsal|owed-production|seam)( |$)/) { D[$1] = 1; if (W[$1] !~ /^(paid|known-limit)/) o = $1 (($7 ~ /owed-production/) ? " in production" : ($7 ~ /owed-rehearsal/) ? " in the rehearsal" : " on the test site") } O[$1] = o; next }
+    { n = split(R[$1], r, " "); if (!n && !($1 in E) && $1 ~ /^INV-/) next; o = ""; L = ""; for (w = 1; w <= 4; w++) { g = t = 0; u = ""; for (j = 1; j <= n; j++) { k = w SUBSEP r[j]; v = at(w, r[j]); if (v == "") { if (w == 1 && !(r[j] in D)) t++; continue } t++; if (v == "green") g++; m = split(N[k], a, ", "); for (q = 1; q <= m; q++) if (!index(u ", ", a[q] ", ")) u = u (u == "" ? "" : ", ") a[q] }
+        L = L (w == 1 ? "" : " · ") P[w] ": " (u == "" ? "nothing recorded" : g " of " t " passed (" u ")") }
+      for (j = 1; j <= n; j++) if (O[r[j]] != "") o = o (o == "" ? "" : ", ") O[r[j]]; if ($1 in E) o = o (o == "" ? "" : ", ") E[$1]; print "- " $1 " (" $2 "): " L (o == "" ? "" : " · owed: " o) }' "$T/plr" "$T/rq"; }
+# escd: what was found after production was live, by `escaped: <step>` at the end of a landed correction's why (the vid-fix skill)
+escd() { for f in "$D"/drafts/*/why; do [ ! -f "${f%/why}/landed" ] || head -n 1 "$f" | grep '; *escaped:' || :; done | awk '{ w = $0; sub(/.*; *escaped:[ \t]*/, "", w); sub(/[ \t]*[;([].*/, "", w); sub(/[ \t.]*$/, "", w); if (w == "") w = "no step named"; if (!(w in c)) o[++n] = w; c[w]++; t++ }
+    END { if (!t) { print "Found after production: nothing recorded."; exit } printf "Found after production: %d, by the step that should have caught it:", t; for (i = 1; i <= n; i++) printf "%s %s %d", (i == 1 ? "" : ","), o[i], c[o[i]]; print "." }'; }
 # the report's parts
 mustread "$T/plr0" planner rows; grep -v '^#' "$T/plr0" > "$T/plr"   # R6: an unreadable plan stops the report
 hst() { sed -n "s/^row $1 \([^ |]*\).*/\1/p" "$HAND" 2>/dev/null | tail -n 1; }
@@ -48,8 +76,9 @@ F=$(awk -F'|' '{ k = $1; gsub(/[ \t]/, "", k); if (k ~ /^STAGE-/) { sub(/^STAGE-
   # 8.1b's line, `production <N> | stand-in: D2 #<i> at <commit12>`: stages up to N in production; the final stage once N reaches it
   PL=$(awk -v f="$F" '$1 == "production" && $2 ~ /^[0-9]+$/ && $2 + 0 >= f + 0 { l = $0 } END { print l }' "$HAND" 2>/dev/null)
   if [ -n "$PL" ]; then printf '\nStage %s is in production (%s, the handed record). Stage 0 is never released.\n' "$F" "$(printf %s "$PL" | sed 's/^production [0-9]* | stand-in: //; s/[[:space:]]*$//')"; fi
+  printf '\n## 4. What is proved, and where\n\n'; places | grep . || echo '- no requirement on record'; printf '\n'; escd
   awk -F'\t' '$5 ~ /(^| )(owed-staging|owed-rehearsal|owed-production|seam)( |$)/ && $2 !~ /^(paid|known-limit|later|record)/ { n++; o = ($5 ~ /owed-production/) ? "production" : ($5 ~ /owed-rehearsal/) ? "the rehearsal" : "staging"; L = L "- " $1 ": owed to " o " (its plan marks; " (($2 == "owed") ? "the handed record: owed" : "the handed record: " $2) ")\n" }
-    END { printf "\n## 4. The deploy-owed rows and the later items\n\n%d rows at deploy\n\n%s", n, L }' "$T/rs"
+    END { printf "\n%d rows at deploy\n\n%s", n, L }' "$T/rs"
   # 0.26.10.28.6 (R1 (b)): each walk the owner closed without, a known limit, in its words with who answered and when
   for f in $(ls "$D"/stage/*/*/w1/limit 2>/dev/null); do y=${f#"$D"/stage/}; printf -- '- stage %s, candidate %s: %s (%s)\n' "${y%%/*}" "$(printf %s "$y" | cut -d/ -f2)" "$(sed -n 1p "$f")" "$(sed -n 2p "$f")"; done > "$T/wl"
   [ ! -s "$T/wl" ] || { printf '\nThe walks not done, known limits:\n\n'; cat "$T/wl"; }

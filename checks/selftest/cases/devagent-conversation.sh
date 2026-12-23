@@ -52,6 +52,7 @@ cp "$NT" "$T/n3"; echo 'spend-limit: 5' >> "$T/n3"; RC=0; sh "$DM" here "$T/n3" 
 RC=0; sh "$DM" here "$T/nc" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] && [ ! -e "$W/dm-note.txt" ] || fail 'here set up a note of agents: command'
 RC=0; (cd "$T" && sh "$DM" here "$NT") > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "here ($RC)"
 cmp -s "$NT" "$W/dm-note.txt" || fail 'here left no copy of the note, dm-note.txt, in the work folder'
+M0=$(sed -n 's/^MODEL0=\([^ ]*\).*/\1/p' "$DM"); grep -qF "run on $M0, effort medium; " "$T/out" && grep -qF "&& claude --model $M0 --effort medium" "$T/out" || fail 'here printed no model and effort for the conversation'
 L=$(grep '^DM_WORK=' "$T/out" | head -n 1); [ -n "$L" ] || fail 'here printed no DM_WORK line'
 [ "$(sh -c "$L; printf %s \"\$DM_WORK\"")" = "$W" ] || fail "here's DM_WORK line does not give the work folder: $L"
 RC=0; (cd "$T" && DM_WORK=$W sh "$DM" next) > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] && [ "$(cat "$T/out")" = none ] || fail "next after here ($RC)"
@@ -65,6 +66,7 @@ ID=$(sed -n 1p "$T/out"); A=$W/agents/$ID; [ -d "$A" ] || fail "start's first li
 [ ! -e "$A/pid" ] && [ ! -s "$T/claude-runs" ] || fail 'start in conversation mode started a process'
 grep -q "^prompt: .*$RT/devagent/agents/test-author.md.*$A/note" "$T/out" || fail "start printed no prompt naming the role file and the job note: $(cat "$T/out")"
 grep -qx "model: $(sed -n 's/^MODEL0=\([^ ]*\).*/\1/p' "$DM")" "$T/out" || fail 'start printed no model'
+grep -qx 'effort: medium' "$T/out" || fail 'start printed no effort'
 grep -qx "hand-back: $A/handback" "$T/out" || fail 'start printed no hand-back path'
 grep -qF "dm.sh done $ID <seconds>" "$T/out" || fail 'start did not say to run done'
 # before done: wait says running alone, list names it alive, take refuses

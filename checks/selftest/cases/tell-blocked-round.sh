@@ -15,7 +15,7 @@ fail() { echo "tell-blocked-round: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1
 te_toy "$T/toy"; A=$(mk 'a staging okay' deploy); B=$(mk 'another okay' deploy); O=$(mk "a person's own" -); gh label create blocked -R "$R" --force > /dev/null; bl() { gh issue edit "$1" -R "$R" --add-label blocked > /dev/null; }
 # every question answered: the label off, at a round; one unanswered: it stays
 say "$A" 'Question: which site?'; rd step; Q=$(awk -F'\t' -v n="$A" '$2 == n { print $1 }' .vid/decide/queue/questions); bl "$A"; rd step; [ "$(labs "$A")" = 'blocked deploy' ] || fail 'the label went with a question unanswered'
-sh "$CHECKS/queue.sh" answer "$Q" --by RM 'The test site.' > "$T/out" 2>&1 || fail 'the answer'; bl "$A"; c0=$(ncom "$A"); rd step; [ "$(labs "$A")" = deploy ] && [ "$(ncom "$A")" = "$c0" ] || fail "with every question answered the label is $(labs "$A")"
+sh "$CHECKS/queue.sh" answer "$Q" --by RM 'The test site, a new choice.' > "$T/out" 2>&1 || fail 'the answer'; bl "$A"; c0=$(ncom "$A"); rd step; [ "$(labs "$A")" = deploy ] && [ "$(ncom "$A")" = "$c0" ] || fail "with every question answered the label is $(labs "$A")"
 # no question at all: one do, the label left
 bl "$B"; bl "$O"; rd step; W='This issue is labelled blocked with no question: post what you wait on as a Question: here.'
 last "$B" > "$T/out"; head -n 1 "$T/out" | grep -Eqx 'vid: tell [0-9]+ — do' && grep -qxF "$W" "$T/out" && [ "$(labs "$B")" = 'blocked deploy' ] || fail 'no do in the design'"'"'s words, or the label went'
@@ -34,14 +34,14 @@ P=$(gh pr create -R "$R" --head t1 --base main --title t --body "$(printf 'ticke
 # the two judged together: an old question on the ticket answered, the one on its pull request not: the label stays, at a round, at a go and at an answer on
 # the ticket; that one answered, it goes, at the answer; put on again with both answered, at a round
 qq() { awk -F'\t' -v n="$1" '$2 == n { k = $1 } END { print k }' .vid/decide/queue/questions; }
-say 1 'Question: which words here?'; rd step; sh "$CHECKS/queue.sh" answer "$(qq 1)" --by RM 'These.' > "$T/out" 2>&1 || fail 'the answer on the ticket'; case $(labs 1) in *blocked*) ;; *) fail 'an answer on the ticket took the label off while its pull request'"'"'s question stands' ;; esac
+say 1 'Question: which words here?'; rd step; sh "$CHECKS/queue.sh" answer "$(qq 1)" --by RM 'These, a new choice.' > "$T/out" 2>&1 || fail 'the answer on the ticket'; case $(labs 1) in *blocked*) ;; *) fail 'an answer on the ticket took the label off while its pull request'"'"'s question stands' ;; esac
 rd step; case $(labs 1) in *blocked*) ;; *) fail 'a round took the label off while its pull request'"'"'s question stands' ;; esac
 words 'It may go on.'; tl_ok post 1 go --file "$T/w"; case $(labs 1) in *blocked*) ;; *) fail 'a go took the label off while its pull request'"'"'s question stands' ;; esac
-sh "$CHECKS/queue.sh" answer "$(qq "$P")" --by RM 'Those.' > "$T/out" 2>&1 || fail 'the answer on the pull request'; case $(labs 1) in *blocked*) fail 'the pull request'"'"'s question answered, the ticket stays blocked' ;; esac
+sh "$CHECKS/queue.sh" answer "$(qq "$P")" --by RM 'Those, a new choice.' > "$T/out" 2>&1 || fail 'the answer on the pull request'; case $(labs 1) in *blocked*) fail 'the pull request'"'"'s question answered, the ticket stays blocked' ;; esac
 bl 1; n1=$(ncom 1); rd step; case $(labs 1) in *blocked*) fail 'every question of both answered, a round leaves the label' ;; esac; [ "$(ncom 1)" = "$n1" ] || fail 'a message on a ticket whose questions are answered'
 # the only question on the pull request, the ticket with none: answered, a round takes the label off
 K=$(mk 'a ticket of its own' ticket); git -C "$D" checkout -q -b t2; git -C "$D" -c user.name=a -c user.email=a@b commit -q --allow-empty -m t; git -C "$D" push -q origin t2 2>/dev/null
-P2=$(gh pr create -R "$R" --head t2 --base main --title t --body "$(printf 'ticket: #%s\n\nDecisions: none' "$K")" | sed 's/.*\///'); gh pr comment "$P2" -R "$R" --body-file "$T/c" > /dev/null; rd step; sh "$CHECKS/queue.sh" answer "$(qq "$P2")" --by RM 'Those.' > "$T/out" 2>&1 || fail 'the answer on the second pull request'
+P2=$(gh pr create -R "$R" --head t2 --base main --title t --body "$(printf 'ticket: #%s\n\nDecisions: none' "$K")" | sed 's/.*\///'); gh pr comment "$P2" -R "$R" --body-file "$T/c" > /dev/null; rd step; sh "$CHECKS/queue.sh" answer "$(qq "$P2")" --by RM 'Those, a new choice.' > "$T/out" 2>&1 || fail 'the answer on the second pull request'
 bl "$K"; rd step; [ "$(labs "$K")" = ticket ] && [ "$(ncom "$K")" = 0 ] || { labs "$K" > "$T/out"; fail 'the only question, on the pull request, is answered: the ticket stays blocked, or is asked what it waits on'; }
 E=$(mk 'a third okay' deploy); bl "$E"; rd read; printf 'unread\tround\t-\ta part failed\n' >> .vid/round/read; tl_ok read; [ "$(ncom "$E")" = 0 ] || fail 'a read in part posted a message'
 # GitHub manual: none of it

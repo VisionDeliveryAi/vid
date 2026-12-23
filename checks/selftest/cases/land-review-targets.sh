@@ -19,7 +19,7 @@ chg() { [ -z "$(git status --porcelain -- INVENTORY.md)" ] || return 0
   awk '/^ROW-005 \|/ { sub(/the job stored once/, "the job stored once and dated") } { print }' INVENTORY.md > "$T/i" && cp "$T/i" INVENTORY.md
   [ -n "$(git status --porcelain -- INVENTORY.md)" ] || fail 'ROW-005 was not changed'; }
 # dr <review text> <want rc>: a draft with that review; on 0 the review must be kept with it, byte for byte
-dr() { chg; printf '%s' "$1" > "$T/rv"; RC=0; sh "$LS" draft --review "$T/rv" --why 'ROW-005 dated' > "$T/out" 2>&1 || RC=$?
+dr() { chg; printf '%s' "$1" > "$T/rv"; RC=0; sh "$LS" draft --review "$T/rv" --why 'seen: the old words ; right: ROW-005 dated ; stays: the rest' > "$T/out" 2>&1 || RC=$?
   [ "$RC" = "$2" ] || fail "the review '$1' gave $RC, not $2"
   if [ "$RC" = 0 ]; then n=$(sed -n 's/^draft \([0-9][0-9]*\)$/\1/p' "$T/out"); [ -n "$n" ] || fail 'no draft number'
     cmp -s "$T/rv" ".vid/decide/drafts/$n/review" || fail "the review '$1' is not kept with draft $n byte for byte"; fi; }
@@ -32,7 +32,7 @@ dr 'finding ROW-005,MECH-01, DIM-feed-trust | the dated job	is not in the mechan
 ' 0
 # refused, no draft made, today's words: a row defined nowhere, an answer defined nowhere, and a list whose one id is
 # no review at all: the refusal names the form, ids comma-separated
-chg; RC=0; sh "$LS" draft --why 'ROW-005 dated' > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] || fail "a draft with no --review gave $RC"
+chg; RC=0; sh "$LS" draft --why 'seen: the old words ; right: ROW-005 dated ; stays: the rest' > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] || fail "a draft with no --review gave $RC"
 grep -qF 'finding <id>[, <id>…] | <why>' "$T/out" || fail 'the refusal of no --review does not name the form'
 n0=$(ls .vid/decide/drafts | grep -c '^[0-9]*$' || :)
 dr 'finding ROW-999 | not a row of the draft

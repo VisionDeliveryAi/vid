@@ -79,7 +79,8 @@ run() { MO=$1; tw_toy "$T/toy"; sh "$GS" spec-setup > "$T/out" 2>&1 || fail 'spe
   printf 'vid: started\nby: DP\n' > "$T/c"; gh issue comment "$K" -R $R --body-file "$T/c" > /dev/null; sh "$GS" round-read > .vid/round/read 2>/dev/null || fail 'the round read failed'
   refd staging 'Take the test site down'; ok "^refused down staging: staging is taken: the staging okay #$K is started and not reported yet$"
   # once that okay is lost, it holds no more: the take-down posts
-  printf 'lost d1 #%s\n' "$((K * 1000 + 1))" > "$G/d1/items"; cs deploy down staging 'Take the test site down'; [ "$RC" = 0 ] && ok '^asked [0-9]* down staging$' || fail "the take-down after the lost okay exited $RC"; }
+  printf 'lost d1 #%s\n' "$((K * 1000 + 1))" > "$G/d1/items"; cs deploy down staging 'Take the test site down'; [ "$RC" = 0 ] && ok '^asked [0-9]* down staging$' || fail "the take-down after the lost okay exited $RC"
+  ct_posts "$MO"; }   # each message left on GitHub has its form in the contract
 run auto
 T=$T0/manual-t; mkdir -p "$T"; run manual
 # FB-2 A4, the guard: only the owner's command takes a site down. In checks/, close.sh's deploy entry alone calls cmd_down, cmd_down

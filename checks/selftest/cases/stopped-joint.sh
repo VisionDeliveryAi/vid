@@ -25,4 +25,5 @@ WHY=$(git -C "$T/code.git" show refs/heads/vid-results/stopped-1:stopped-1/resul
 # ViD's round: the wait ends new, the step flags the stop in dm.sh's own words
 VID_WAIT_TICK=1 VID_WAIT_MAX=5 rd wait; grep -qx new "$T/out" || fail "dm.sh's stopped report did not end ViD's wait: $(cat "$T/out")"
 rd step; grep -qxF "flag devagent-stopped stopped-1: $WHY" "$T/out" || fail "ViD's step did not flag dm.sh's stop as '$WHY': $(grep flag "$T/out")"
+ct_posts auto   # each message left on GitHub has its form in the contract
 echo 'stopped-joint: ok'

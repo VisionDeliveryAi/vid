@@ -17,7 +17,7 @@ fail() { echo "devagent-start: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 # the plugin's copy, a space in its folder: checks/ and the dev side as devagent/, or a stub dm.sh
 PL="$T/the plugin"; mkdir -p "$PL/devagent/dev-manager"; cp -R "$CHECKS" "$PL/checks"; SIDE=''
 for d in "$CHECKS/../devagent"; do [ -f "$d/dev-manager/dm.sh" ] || continue; cp -R "$d/." "$PL/devagent/"; SIDE=$d; break; done
-[ -n "$SIDE" ] || printf '#!/bin/sh\nMODEL0=claude-opus-5-5   # a stub: the dev side is not beside checks/\necho "stub dm.sh $*"\n' > "$PL/devagent/dev-manager/dm.sh"
+[ -n "$SIDE" ] || printf '#!/bin/sh\nMODEL0=claude-opus-5-6   # a stub: the dev side is not beside checks/\nEFFORT0=medium\necho "stub dm.sh $*"\n' > "$PL/devagent/dev-manager/dm.sh"
 DM="$PL/devagent/dev-manager/dm.sh"; M0=$(sed -n 's/^MODEL0=\([^ ]*\).*/\1/p' "$DM"); [ -n "$M0" ] || fail 'no MODEL0 in the dev side'"'"'s dm.sh'
 pr() { RC=0; sh "$PL/checks/devagent-start.sh" "$@" > "$T/out" 2>&1 || RC=$?; }
 snap() { find . -path ./.vid -prune -o -type f -print | LC_ALL=C sort | while IFS= read -r f; do cksum "$f"; done; }
@@ -49,6 +49,7 @@ NT=$(sed -n 's/^2\. Save this job note, exactly as it is, to \(.*\) (a folder th
 case $NT in "$T/p"/*|"$WK"/*) fail "the note goes inside the toy or the work folder: $NT" ;; esac
 # 0.26.10.28.8 (R12): the folder first, the note, then the conversation of its own (the default, PD §15), then the command line's background line
 Q="'$DM'"; L=$(grep "^mkdir -p '" "$T/print" || true); case $L in "mkdir -p '$WK/.claude' && { [ -e '$WK/.claude/settings.json' ] || printf '"*" > '$WK/.claude/settings.json'; }") ;; *) fail "the folder step: $L" ;; esac   # FB-8 E4: its compaction point with it
+grep -qF "(cd '$WK' && claude --model $M0 --effort medium)" "$T/print" && case $L in *'"model": "'"$M0"'"'*'"effortLevel": "medium"'*) ;; *) false ;; esac || fail 'the conversation is not opened on the default model and the medium effort'
 ln() { grep -nxF -- "$1" "$T/print" | head -n 1 | cut -d: -f1; }
 a=$(ln "$L"); b=$(grep -n '^2\. Save this job note' "$T/print" | cut -d: -f1); c=$(ln "/vid:vid-devagent '$NT'"); d=$(ln "sh $Q up '$NT'")
 [ -n "$a" ] && [ -n "$b" ] && [ -n "$c" ] && [ -n "$d" ] && [ "$a" -lt "$b" ] && [ "$b" -lt "$c" ] && [ "$c" -lt "$d" ] || fail "not folder, note, /vid:vid-devagent, then the background line: $a $b $c $d"

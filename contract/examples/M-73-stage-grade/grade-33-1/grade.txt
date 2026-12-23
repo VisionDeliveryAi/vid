@@ -1,0 +1,5 @@
+by: GR
+commit: 4f1c0b7d2a9e6835c1d07be4f2a86939d5e01c7b
+REQ-1 pass — every search of the list is found
+REQ-3 facade — the page is there, nothing is saved
+finding: bug high — a saved search is lost — on the list — save, sign out, sign in

@@ -34,6 +34,8 @@ thesis, journeys) and five machine blocks carrying what courts join
 no prose is written from the items that anyone reads back as demand,
 and no data file shadows the markdown. It is **portable** — seed,
 ledger, contract, and ratification record travel in the one file.
+Beside it stands **NOTES.md**, ViD's own working notes (§6): committed
+with PRD.md at each pause, or alone, and never given to the team.
 
 Where it runs: a ViD project, any repository, or a bare directory
 (standalone mode, below). Scope is **creation only** — the append paths
@@ -292,6 +294,13 @@ sub-heading of its own at every round it runs. A review held only in
   `read:`; a finding id appears once. A line written
   before this form (`review: delta, <n> findings`, no round) reads as
   round 1 and is never rewritten.
+- **Every finding is judged,** whichever review returned it. The same
+  finding from two readers is one; then: is it true; is it still true
+  beside the rulings and the other texts; what goes wrong if we do nothing;
+  is the repair the smallest, and in the right place? It ends as taken,
+  taken differently or not taken, with one line why, in the row's evidence;
+  the dispositions stay. At the next pause, sitting or draft the owner sees
+  those not taken, in one list.
 - **Dismissals.** A blocking finding ViD believes wrong is never
   dropped and never `noted`: it is a row, and only the owner disposes of
   it (`overruled A-NNN`). The question to the owner quotes the file and
@@ -445,6 +454,8 @@ materiality test to each:
 > downstream stage invent? If the answer is "nothing — a sensible default
 > exists," the question is discarded and the default is taken as a
 > `model_proposed` answer.
+
+What survives is asked only when two reasonable products would differ for the user, and gives one example on which the answers differ.
 
 Ask ONE batched set at decision critical mass, a recommendation attached
 wherever the evidence supports one. Every answer lands in the ledger,
@@ -637,6 +648,50 @@ the seed, the sources, the contract. The framing sentence:
 > consumer is a derivation that multiplies enumerable demand; every rule
 > here exists to make that derivation guess-free.
 
+In this order:
+
+> 1. **Notes first,** freely, in NOTES.md, before any requirement: what
+>    does the owner really decide here, one behaviour a line? How could a
+>    product break it and still look right, over days, while something else
+>    happens, by mistake or on purpose? Walk each use that changes data
+>    once: what if it fails, is interrupted, or stops half-way?
+> 2. **Then `templates/PATTERNS.md`.** Each part of a requirement takes the
+>    pattern that says it more clearly, with nothing of the owner's words
+>    lost or added. If none does, the plain sentence stays, and needs no
+>    reason. Several may stand in one requirement. Ask the pattern's
+>    question.
+> 3. The requirement says only what the owner decides: what it covers, for
+>    how long, with which exceptions. "If … then" says what the product must
+>    do when something goes wrong, beside the fail-if. Several conditions
+>    become a small table (`table:`, below) or list; a cell nobody decided is
+>    `?` and is an open question.
+> 4. One thought a sentence, its condition beside its action, the members of
+>    a list named, words and numbers with two readings defined once. Speed,
+>    load and uptime only where the owner wishes them, with what counts and
+>    how it is measured. What the product cannot control is written down as a
+>    limit.
+> 5. What ViD decides itself goes into the item, with its own numbered
+>    failure, and stays provisional as today.
+
+The patterns file is `${CLAUDE_PLUGIN_ROOT}/templates/PATTERNS.md`, the one
+home of its table.
+
+**NOTES.md** stands beside PRD.md. One line a note, its number never
+reused:
+
+    N-<n> | <REQ-/INV- id, or -> | <the idea, with its circumstance: how long, at which moment, beside what> | end: <ends, or owed>
+
+An end is `ROW-12 (2)` (its failure 2), `ROW-12 [3]` (its case 3), `HOS-4`,
+`RULE-7`, `A-031` (an answer), `OQ-5` or `Q12` (an open question), a
+checklist line's id, or `none: <why>`; several are separated by commas.
+`owed` is a note with no end yet. Each `model_proposed` answer row has a
+note, and so has each line the architecture step writes of an outside
+service, of old data and of what keeps a must-never-break item (vid-init).
+
+**A small table** is one field on the item's own line: `| table:
+<condition>, <condition> -> <result>; … ; <condition> -> ?`. A `?` is refused
+while no open question names the item.
+
 The field mandates ride the grammar (`templates/PRD.md`): the file starts
 from that template, whose header line `grammar: 0.26.11.1.2` puts it under the
 0.9.5 court's rules and later ones (v0.9.8.1 R38: join 17 reads every
@@ -768,7 +823,8 @@ you agreed it"); after the commit, `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" en
 
 1. the questions: the audit's gaps, then the must-never-break questions
    (`--pause` lists each with ViD's recommendation and the T0 items
-   waiting on it);
+   waiting on it). Each gives one example on which the answers differ; a
+   gap is asked only when two reasonable products would differ for the user;
 2. **the size sentence** (0.26.10.29.4, phase 4 R4), in plain words, its
    numbers from the `size:` line this pause's `--pause` prints, never
    estimated — N its `demand=`, P its `pilot=`, X and Y with n and m its
@@ -973,7 +1029,7 @@ not:
 | Thesis red-team (§4) | `passes/thesis-red-team.md` | seed, sources, ledger, the drafted thesis | the authoring session's reasoning — it judges the artifact, not the intent; any previous verdict |
 | Completeness judgment (§7) | `passes/completeness-audit.md` | the ratified thesis, the effective item set, the ledger, the ratified contract with the catalog prompts | the authoring session's reasoning; any previous verdict |
 | Wording lens (§9b) | `passes/wording-lens.md` | every demand item's id, statement and fail-if (the effective set), the seed, the ratified thesis | the authoring session's reasoning; any previous verdict; the derived inventory; other passes' findings |
-| Whole-set review (§10) | `passes/whole-set-review.md` | `mode: whole` — the entire effective set with seed, sources, ledger, contract (at consolidation, 7b: the consolidated file plus the arm ledger); `mode: delta` (the append doors, and every re-read round of § "Reviews converge") — the effective set, the one append's rows and answers verbatim (a re-read: the rows the repair changed, their affected set, ViD's recommended answer to every open `needs_owner` finding), the open entries `sh checks/prd.sh --arms` lists for the delta's own rows, the seed, the contract | the authoring session's reasoning; any previous verdict |
+| Whole-set review (§10) | `passes/whole-set-review.md` | `mode: whole` — the entire effective set with seed, sources, ledger, contract (at consolidation, 7b: the consolidated file plus the arm ledger); `mode: delta` (the append doors, and every re-read round of § "Reviews converge") — the effective set, the one append's rows and answers verbatim (a re-read: the rows the repair changed, their affected set, ViD's recommended answer to every open `needs_owner` finding), the open entries `sh checks/prd.sh --arms` lists for the delta's own rows, the seed, the contract; in both, `${CLAUDE_PLUGIN_ROOT}/templates/PATTERNS.md` | the authoring session's reasoning, NOTES.md among it; any previous verdict |
 | Final review (vid-init; and the door run, § "Reviews converge") | `final-review.md`, in this skill's passes folder | the PRD without its `## Findings` section, its append sections' `vid-prd-findings` blocks and its `review:` lines; the design when there is one (`DESIGN-BRIEF.md`, `design/screens/` with its `index.json`, `design/tokens.css`); ARCHITECTURE.md, DECISIONS.md, BASELINE.md, INVENTORY.md, GRADING-CHECKLIST.md; after the cut, STAGES.md and the output of `sh checks/stages.sh check` and `counts`; at the door run, those documents as the change leaves them and each spec file's difference from the newest commit that added or changed a `review: final` line in PRD.md, less every `## Findings` section, `vid-prd-findings` block and `review:` line | the session's reasoning; any previous verdict; at the door run, the whole-set review's output for the same change |
 
 Every pass file opens with the same fixed header — the independence

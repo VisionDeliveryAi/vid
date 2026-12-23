@@ -19,7 +19,7 @@
 #             github.sh tw-post; then the check. A step ticket holds the started step's rows less
 #             known limits, rows in an open ticket and rows sent unchanged; a fix ticket one unpublished fix line,
 #             by its key or the oldest holding the row, its rows less known limits, in the step of the close it names
-#             (`close #<n> of <S>`), else the first row's own started step (v0.26.10.25.4 R1, R2); `reached` the rows a ruling reached, in a ticket of their own;
+#             (`close #<n> of <S>`, `unmet #<n> of <S>`), else the first row's own started step (v0.26.10.25.4 R1, R2); `reached` the rows a ruling reached, in a ticket of their own;
 #             `amend <n>` open ticket n again, its rows as the plan now holds them, naming the plan change or export.
 #             Every new ticket carries the rows of rulings no ticket has listed (a ruling is a handed reached line, so a
 #             row a later ruling reaches goes out again). 0.26.11.1.2 (R5): the retired state is cut; a handed `row <id> retired`
@@ -44,7 +44,7 @@
 #             step-keyed reader here asks, leaves it out. `write amend <n>` writes an open one again from its file, refused when that did not change
 #   words <file>   the words of a message (checks/tell.sh): exit 1, one line per refusal, by check's own shapes; a quoted line (`> `) may name a path
 #   check <file>   exit 1, one line per refusal (`line <k>: <shape> — <word>`, or `item: …`): an item of the kind
-#             missing, empty or out of order; a part over 60,000 bytes; outside the quoted lines (`> ` in The step,
+#             missing, empty or out of order; a part over 60,000 bytes; outside the quoted lines (`> ` in Read this first, The step,
 #             Rows, Requirements, Decisions, Rules, Laws, Non-goals, Faulted rows, Rows a ruling reached, Grading
 #             checklist, Golden sets, The stack and hosting, Further reading) code or a test (a backtick or { } < > $ \
 #             =), a file path (a word with a / outside a web address that is not the product's own: a word of a ratified line the
@@ -97,10 +97,11 @@
 #             the ticket only quotes never owes one; it is refreshed the next time the ticket is amended for one of these, or for its
 #             rows (GM-2 T6), as an amendment is written at the applied commit. A retired test stays listed in its ticket's Rows, marked retired, leaves its rows= for a
 #             `retired=` field of the meta and log line, and the notice names it `- retired:`; a reached one `- reached:`. A test landed
-#             after a ticket was published stays in it (no landed id leaves it, none owes a follow-up). A step whose tickets are
+#             after a ticket was published stays in it (no landed id leaves it). A step whose tickets are
 #             closed owes `new step <S>`, a follow-up holding exactly the rows impact sorts reset or reached since the own commit
-#             of the closed ticket that last held each and no open ticket holds, never the step's others, beside an open ticket of the
-#             step too, the skeleton's step included (`write skeleton` or `write step <S>` writes it, a step ticket). A ticket left
+#             of the closed ticket that last held each and no open ticket holds, beside an open ticket of the step too, and, once none of
+#             the step's tickets is open, the rows no ticket ever held (one that waited for the owner, one a plan change added), never the
+#             step's others, the skeleton's step included (`write skeleton` or `write step <S>` writes it, a step ticket). A ticket left
 #             with only retired tests, once amended, owes `withdraw <n> retired=<ids>`, the owner's move.
 #   due --why   (GM-4 F7: one due rule set, its reasons printed by due itself, no subcommand of their own) due's lines, then, in
 #             GitHub manual alone (GM M5: a landed test kept in its ticket, restated), what the rules above owe since each ticket's
@@ -140,7 +141,7 @@ PTRF='function ptr(l,   n, w, i, a, x) { if (match(l, /(https?:\/\/)?claude\.ai\
       if (tolower(a) ~ /^artifacts?$/ && x ~ /^[A-Za-z0-9_-]+$/ && x ~ /[0-9]/ && length(x) >= 16 && match(l, a "[^A-Za-z0-9_ \t-]*[ \t]+[^A-Za-z0-9_ \t-]*" x)) return substr(l, RSTART, RLENGTH) } return "" }
   function unptr(l,   p, i) { while ((p = ptr(l)) != "") { i = index(l, p); l = substr(l, 1, i - 1) "(ViD\047s records)" substr(l, i + length(p)) } return l }'
 A1=$PTRF'
-  function isr(s, l) { return l ~ /^>/ && (s == "Decisions" || (s == "Requirements" && l ~ /^> *A-[0-9]+([ \t]+AMENDED)?[ \t]*[|]/)) }
+  function isr(s, l) { return l ~ /^>/ && (s == "Decisions" || s == "Read this first" || (s == "Requirements" && l ~ /^> *A-[0-9]+([ \t]+AMENDED)?[ \t]*[|]/)) }
   function rw(l, re, s,   r, b) { r = ""; while (match(l, "(^|[^A-Za-z0-9_])" re)) { b = substr(l, RSTART, 1); if (b ~ /[A-Za-z0-9_]/) b = ""; r = r substr(l, 1, RSTART - 1) b s; l = substr(l, RSTART + RLENGTH) } return r l }
   function unq(l) { l = rw(l, "owner chose:? \"[^\"]*\"(,? (and )?\"[^\"]*\")*", "chosen by the owner"); l = rw(l, "owner: \"[^\"]*\"", "confirmed by the owner"); return rw(l, "A: (\"[^\"]*\"; )+", "A: ") }'"$PROF"   # 0.26.11.1.2 (R7): prof, lib.sh's word check, the one list
 # SP: a plan's steps, `id name modules builds rows kind`, tab-separated, ranges expanded
@@ -201,7 +202,8 @@ load() {
   { git show "$AT:ARCHITECTURE.md" 2>/dev/null || true; } > "$T/arch"
   if [ -n "${VID_WRITER_AT:-}" ]; then set -- --at "$AT"; else set --; fi   # GM-4 F7: in either mode
   printf '%s\n' ${VID_WRITER_CLOSED:-} > "$T/vwc"   # GM-3 U4: the tickets the call's read shows closed, read as no longer open (GM-4 F7: in either mode)
-  sh "$HERE/planner.sh" rows "$@" > "$T/rows0" 2>/dev/null || die 'planner.sh rows failed'; grep -v '^#' "$T/rows0" > "$T/rows" || true
+  sh "$HERE/planner.sh" rows "$@" > "$T/rows0" 2>/dev/null || die 'planner.sh rows failed'; : > "$T/wait"
+  awk -F'\t' -v W="$T/wait" '/^#/ { next } { print } $2 == "row" && $11 ~ /(^| · )test: owed:[ \t]*owner-decision/ { print $1 > W }' "$T/rows0" > "$T/rows"
   PH=$(grep '^plan-change ' .vid/metrics-events 2>/dev/null | tail -n 1 | sed -n 's/^plan-change what=[^ ]* hash=\([0-9a-f]*\) .*/\1/p'); PF=.vid/plans/$PH.plan
   [ -n "$PH" ] && [ -f "$PF" ] || die 'no recorded plan (sh checks/plan.sh change create …)'
   awk "$TR$SP" "$PF" > "$T/steps"
@@ -214,6 +216,10 @@ load() {
   # 0.26.10.29.2 (R11): and a step ticket withdrawn for a big change with its step kept (`kept=`), so the rows the step keeps go out again
   awk '$1 == "withdrawn" && ($3 == "decision=closed-outside" || / kept=/) { print $2 }' "$T/lg" | sort -u > "$T/cow"
   awk -v C="$T/cow" 'BEGIN { while ((getline l < C) > 0) W[l] = 1 } ($1 == "published" || $1 == "amended") && ($2 in W) { next } $1 == "sent" { for (i = 3; i <= NF; i++) if ($i ~ /^ticket=/ && (substr($i, 8) in W)) next } { print }' "$T/lg" > "$T/lgc"
+  # wait: the rows that wait for the owner's answer, their test field `owed: owner-decision` (a limit nobody set yet, say), that no ticket ever
+  # held: lim leaves them out of every ticket; answered, the field says so no more and each goes out as any row no ticket has held
+  [ ! -s "$T/wait" ] || { awk -v LG="$T/lg" 'BEGIN { while ((getline l < LG) > 0) { n = split(l, w, " "); if (w[1] != "published" && w[1] != "amended") continue; for (i = 3; i <= n; i++) if (w[i] ~ /^rows=/) { m = split(substr(w[i], 6), a, ","); for (j = 1; j <= m; j++) H[a[j]] = 1 } } }
+    !($1 in H)' "$T/wait" > "$T/wait0"; cat "$T/wait0" > "$T/wait"; }
   awk -v ST="$T/st" -v BAD="$T/badh" -v RW="$T/rwait" 'BEGIN { while ((getline x < RW) > 0) RWT[x] = 1 } { l = $0; if (l ~ /^[ \t]*(#|$)/) next
       if (l !~ /[|][ \t]*stand-in/) { print "line " FNR ": no stand-in label" > BAD; next }
       sub(/[ \t]*[|][ \t]*stand-in.*$/, "", l); n = split(l, w, " "); split(l, p, /[ \t]*[|][ \t]*/)
@@ -262,7 +268,11 @@ sentin() { awk "$KV"' ($1 == "published" || $1 == "amended") && kv("step") == s 
 # lgof <step>: the log a step is owed by: closed-outside tickets as never published. 0.26.10.29.2 (R4): for a step of a closed stage
 # too, whose rows then go out again in a new ticket, the stage left closed (round.sh leaves its step closed)
 lgof() { echo "$T/lgc"; }
-lim() { awk -F'\t' -v r="$1" '$1 == r && $2 == "row" && $6 ~ /^(limit|later|record)$/ { f = 1 } END { exit !f }' "$T/rows" || case "$(state "$1")" in known-limit) true ;; *) false ;; esac; }
+lim() { awk -F'\t' -v r="$1" '$1 == r && $2 == "row" && $6 ~ /^(limit|later|record)$/ { f = 1 } END { exit !f }' "$T/rows" || case "$(state "$1")" in known-limit) true ;; *) [ -s "$T/wait" ] && grep -qxF "$1" "$T/wait" ;; esac; }
+# waits <step>: its rows that wait for the owner's answer ($T/wait), with commas
+waits() { srows "$1" | grep -xF -f "$T/wait" | paste -sd, - | sed 's/,/, /g'; }
+# allwait <step>: every row of it is left out (lim), one at least for the owner's answer: no ticket of it is owed yet
+allwait() { [ -s "$T/wait" ] && [ -n "$(waits "$1")" ] && [ -z "$(srows "$1" | while IFS= read -r r; do lim "$r" || echo "$r"; done)" ]; }
 owed() { awk -F'\t' -v r="$1" '$1 == r && $2 == "row" && $7 ~ /(^| )(owed-[a-z]+|seam)( |$)/ { f = 1 } END { exit !f }' "$T/rows"; }
 
 # q <file>: each line of the file quoted (`> `)
@@ -384,7 +394,7 @@ rowsec() {
         if (k ~ /^ROW-/ && i == 8 && x ~ /^owed:/) { n8 = split(f[i], w8, " "); o8 = ""; for (j = 1; j <= n8; j++) if (!index(w8[j], "/") || index(w8[j], "/vid") == 1) o8 = o8 (o8 == "" ? "" : " ") w8[j]; f[i] = " " o8 " " }
         o = o (o == "" ? "" : "|") f[i] }
       sub(/[ \t]+$/, "", o); print "> " o; print "- " id " marks: " (M[id] == "" ? "none" : M[id]) (id in P ? "; run with the product'"'"'s processes" : "")
-      if (W != "") { m = split(W, wp, "; "); v = W; for (j = 1; j <= m; j++) if (index(wp[j], id ": ") == 1) { v = substr(wp[j], length(id) + 3); break } print "- " id ((v ~ /^could not run there: /) ? " " clean(v) "; make its test run on the deployed test site" : " failed: " clean(v)) } }' W="${WHY:-}" "$T/rl"; }   # PB-5: a row of a staging run that could not run there
+      if (W != "") { m = split(W, wp, "; "); v = W; for (j = 1; j <= m; j++) if (index(wp[j], id ": ") == 1) { v = substr(wp[j], length(id) + 3); break } print "- " id ((v ~ /^no test shows /) ? ": " clean(v) "; the row stays accepted, add the test that shows it" : (v ~ /^could not run there: /) ? " " clean(v) "; make its test run on the deployed test site" : " failed: " clean(v)) } }' W="${WHY:-}" "${1:-$T/rl}"; }   # PB-5: a row of a staging run that could not run there
 # lists: $T/reg and $T/flt — the regression rows (accepted or by ruling, of the golden path, a journey, a protection row
 # with fault-proven, a shell or reachability row, a rule row (v0.26.10.26.4 R5), a row of a bug finding, a reached row; never a known limit, a
 # deploy-owed row or the ticket's own) and the faulted rows (the ticket's rows not deploy-owed: every protection row with
@@ -532,7 +542,7 @@ rowasks() { setup_; awk -F'\t' -v IDS="$T/ids" -v FU="$FU" -v MAN="${1:-}" 'BEGI
       if ($1 ~ /^DIF-/) print "- " $1 ": a test difference: the test environment uses its test value as the stand-in, and the report names it."
       if (index($11, "actor: (process)") || index(m, " journey ")) print "- " $1 ": run with the product'"'"'s own declared processes, not inline."
       if (m ~ / (owed-[a-z]+|seam) /) D = D " " $1 } END { if (D != "") print "- Deploy-owed rows take part in " (FU == "" && MAN == "" ? "T1 and T5" : "T1") " only:" D "." }' "$T/rows"; }
-qdasks() { printf '\nQuestions: a product question goes as a comment on this issue, its pull request or a run ask, its first line beginning Question: and naming the rows or step it concerns. Label the issue %sblocked only when the work cannot go on without the answer; otherwise build on your default, and say the default in the question.\n\nDecisions: the pull request'"'"'s body holds a section that begins with the line Decisions:, then one line a technical decision of the branch, "- what was chosen | why: the reason", or the one line Decisions: none. A decision is a choice that picked between plausible alternatives, constrains later code, or would surprise a competent newcomer. A hand-rolled security mechanism (cryptography, one-time codes, session tokens, signing) is always one, and names the standard it implements; so is a change to stored data, naming what it changes and how it is rolled back. A new or extended lifecycle, the states a stored record moves through, is a question on this ticket before it is built. The scope of a decision is this ticket (only its own rows), this lane (modules only this lane builds), another lane (a module another lane builds or depends on) or the project (the stack, storage, sign-in, the error model); a line of the last two ends with | scope: project. A decision that touches the architecture, one that changes anything ARCHITECTURE.md states (a module added, removed, split or merged, what depends on what, a seam or an outside interface, the stack, the hosting, how the product stores its data) or whose scope is another lane or the project, is never settled here alone: before it is built, ask it as a comment on this issue whose first line begins Question: architecture —, with the default you build on; the work goes on with that default, and the merge waits for the answer. Keep the section current from the first head on; ViD records it when the pull request merges. A pull request whose body lacks the section is not accepted: its decision reads not yet until the section is there.' "$PFX"; }   # the two paragraphs every ticket asks, in both modes; DR-7, DR-8.1 (ENGINEERS-WATCH): the scopes and the architecture question
+qdasks() { printf '\nQuestions: a product question goes as a comment on this issue, its pull request or a run ask, its first line beginning Question: and naming the rows or step it concerns. Label the issue %sblocked only when the work cannot go on without the answer; otherwise build on your default, and say the default in the question.\n\nDecisions: the pull request'"'"'s body holds a section that begins with the line Decisions:, then one line a technical decision of the branch, "- what was chosen | why: the reason", or the one line Decisions: none. Each line names the text it rests on, or says new choice. A decision is a choice that picked between plausible alternatives, constrains later code, or would surprise a competent newcomer. A hand-rolled security mechanism (cryptography, one-time codes, session tokens, signing) is always one, and names the standard it implements; so is a change to stored data, naming what it changes and how it is rolled back. A new or extended lifecycle, the states a stored record moves through, is a question on this ticket before it is built. The scope of a decision is this ticket (only its own rows), this lane (modules only this lane builds), another lane (a module another lane builds or depends on) or the project (the stack, storage, sign-in, the error model); a line of the last two ends with | scope: project. A decision that touches the architecture, one that changes anything ARCHITECTURE.md states (a module added, removed, split or merged, what depends on what, a seam or an outside interface, the stack, the hosting, how the product stores its data) or whose scope is another lane or the project, is never settled here alone: before it is built, ask it as a comment on this issue whose first line begins Question: architecture —, with the default you build on; the work goes on with that default, and the merge waits for the answer. Keep the section current from the first head on; ViD records it when the pull request merges. A pull request whose body lacks the section is not accepted: its decision reads not yet until the section is there.' "$PFX"; }   # the two paragraphs every ticket asks, in both modes; DR-7, DR-8.1 (ENGINEERS-WATCH): the scopes and the architecture question
 # rowasks [manual]: the lines of the rows that ask more. masks (FB-3 A1.7): the asks in GitHub manual: the tests pass in the team's own results at the commit of main it asks about; a red run and a
 # break are read if it makes one; no grade. No ask of a file for each engine
 masks() {
@@ -571,20 +581,99 @@ asks() {
   [ -z "$FU" ] || printf 'This ticket follows #%s. This step had its grade at its first ticket, #%s: this one asks no T5, so it has no grade and no sort. The stage'"'"'s grade reads its code.\n\n' "$FU" "$(ffst "$S")"   # 0.26.10.28.10 (R1)
   rowasks
   qdasks; printf '\n\nA decision line beginning analyst due asks for DevAgent'"'"'s test analyst on the cases that could not run.\n\nResults: every report in ViD'"'"'s results format, by name: ViD results format 1.\n\nWork on any branch, from the base above; open one pull request into main whose body begins ticket: #, then this issue'"'"'s number.\n'; }   # v0.26.10.26.7 (R6, W-7): outside the hash (qhash); 0.26.10.29.5 (DP-1 R1): the Decisions paragraph after the Questions one, outside it too
-# qhash: what an amendment is owed on; 0.26.10.29.2 (R3): the earlier work lines too
-qhash() { awk '/^## / { s = substr($0, 4); next } s == "Header" && /^- (kind|step|rows|earlier work):/ { print; next } s ~ /^(The step|Rows|Requirements|Decisions|Rules that bear on these rows|Laws|Non-goals|Rows a ruling reached|Grading checklist and records|Golden sets|The stack and hosting)$/' "$1" | git hash-object --stdin | cut -c1-12; }
+# qhash: what an amendment is owed on; 0.26.10.29.2 (R3): the earlier work lines too. The testing strategy's part M: `## Read this first` when
+# the text holds it, but where only what is owed is asked (HB, the newest writing the team has) not when that writing has no such section
+# and no item of .vid/plan/later is what puts one there: a ticket already out with neither owes nothing for it
+rtf() { [ -z "$1" ] || awk '/^## / { on = ($0 == "## Read this first"); next } on' "$1" 2>/dev/null; }   # no name, no earlier writing: awk would read its caller's input
+qhash() { _qr=''; if grep -qx '## Read this first' "$1" && { [ -z "${HB:-}" ] || grep -qx '## Read this first' "$HB" 2>/dev/null || rtf "$1" | grep -qx '\*\(Not\|Also\) shown here\*'; }; then _qr=1; fi
+  awk -v RQ="$_qr" '/^## / { s = substr($0, 4); if (s == "Read this first" && RQ != "") print; next } s == "Read this first" && RQ != "" { print; next } s == "Header" && /^- (kind|step|rows|earlier work):/ { print; next } s ~ /^(The step|Rows|Requirements|Decisions|Rules that bear on these rows|Laws|Non-goals|Rows a ruling reached|Grading checklist and records|Golden sets|The stack and hosting)$/' "$1" | git hash-object --stdin | cut -c1-12; }
 # regtell (FB-7 C4, GitHub auto): an amendment whose regression list is not the ticket's as it stands says so in its comment, by the rows
 # added and left out; GitHub manual's comment names the tests its move changed alone (GM-2 T5)
 regtell() { [ -n "$AMW" ] && ! manual || return 0
   awk '/^## / { on = ($0 == "## Regression rows"); next } on && /^- / { print $2 }' ".vid/tw/out/issue-$NUM.md" > "$T/rg0" 2>/dev/null || :; awk '/^- / { print $2 }' "$T/reg" > "$T/rg1"
   _a=$(grep -vxF -f "$T/rg0" "$T/rg1" | paste -sd ' ' -); _l=$(grep -vxF -f "$T/rg1" "$T/rg0" | paste -sd ' ' -); [ -z "$_a$_l" ] || printf '\nRows to run again: %s added; %s left out.\n' "${_a:-none}" "${_l:-none}" >> "$T/tell"; }
+# top (the testing strategy's parts M and K): $T/top, the ticket's `## Read this first`, from the records alone, each part left out when
+# empty, the section too. What else applies: the readiness reads' applies lines (.vid/plan/ready) of the ticket's rows, each in its own
+# step's record, the newest of a row and text, its text still in the spec. What was open: those rows' findings, each with its settlement,
+# the owner's answer in their words; the plan's own (modules) is none of the team's. Not shown here and Also shown here: .vid/plan/later's
+# items, the newest of a row and part, of a row the spec still holds: on the row's own ticket where each is shown; on the ticket of the
+# step named, and on a fix ticket of a request no test met (its links, `unmet #<n> of <step>`, name that step), what its test must carry, the row's line whole and
+# the row among the regression rows; and, under Not shown here, each failure or case of the ticket's rows the owner gave up (`waived:`, planner.sh
+# rows), with the answer that gave it up, said once. Facts: DECISIONS.md's lines labelled fact that name a row of the ticket, or in applies-to: a module of
+# its step, and ARCHITECTURE.md's Service: and Old data: lines a note of one of those rows (NOTES.md) names (the skeleton's ticket quotes
+# them all already). Words of ViD's records go through plainw, so one that holds a path or a command never refuses a ticket
+top() { : > "$T/top"; : > "$T/tp"; _rf=.vid/plan/ready; [ -s "$_rf" ] || _rf=/dev/null; _lf=.vid/plan/later; [ -s "$_lf" ] || _lf=/dev/null
+  awk -F'\t' 'FILENAME == ARGV[1] { W[$1] = 1; next } ($1 in W) && match($11, /(^| · )waived: [^ ]+ A-[0-9]+/) { x = substr($11, RSTART, RLENGTH); sub(/^.*waived: /, "", x); split(x, a, " "); while (match(a[1], /^[[(][0-9]+[])]/)) { print $1 " " substr(a[1], 1, RLENGTH) "\t" a[2]; a[1] = substr(a[1], RLENGTH + 1) } }' "$T/ids" "$T/rows" > "$T/wv"
+  if [ "$_rf$_lf" = /dev/null/dev/null ] && [ ! -s "$T/wv" ] && ! grep -q '| *label: *fact' "$T/dec" && ! grep -qE '^- (Service|Old data): ' "$T/arch"; then return 0; fi
+  [ -f "$T/kid" ] || { awk -F'|' "$TR"' { k = tr($1); if (k ~ /^(rule|difference|exception|suppression|hostility|seam)$/) k = tr($2); print k }' "$T/inv"; sed -n 's/^\([A-Z][A-Z]*-[0-9][0-9]*\)[[:space:]]*\(AMENDED[[:space:]]*\)\{0,1\}|.*/\1/p' "$T/prd"; sed -n 's/^- \*\*\(D-[0-9]*\)\*\*.*/\1/p' "$T/dec"
+    awk '/^```vid-contract/ { b = 1; next } /^```/ { b = 0 } b && sub(/^interface:[ \t]*/, "") { sub(/[ \t\r]+$/, ""); gsub(/[ \t]+/, " "); print }' "$T/arch"; } > "$T/kid"
+  for r in $(cat "$T/ids"); do if [ "$K" = step ] || [ "$K" = skeleton ]; then echo "$r $S"; else echo "$r $(stepof "$r")"; fi; done > "$T/rst"
+  # a door's draft, its replacements followed as plan.sh's rd_door follows them: landed, or waiting on the owner's yes; declined, or a
+  # replacement that leads nowhere, the finding is open
+  awk '$1 == "settled" && $4 == "door" { print $5 }' "$_rf" | sort -u | while read -r _d; do _dn=$_d; _dv=' '; while :; do case $_dv in *" $_dn "*) _ds=open; break ;; esac; _dv="$_dv$_dn "; _dx=.vid/decide/drafts/$_dn
+      if [ -f "$_dx/landed" ] || grep -qE "^land-landed draft=$_dn( |\$)" .vid/metrics-events 2>/dev/null; then _ds=landed; break; fi
+      [ ! -f "$_dx/declined" ] || { _ds=open; break; }
+      if [ -f "$_dx/replaced" ]; then _dn=$(head -n 1 "$_dx/replaced" | tr -cd 0-9); [ -n "$_dn" ] || { _ds=open; break; }; continue; fi
+      if [ -f "$_dx/base" ]; then _ds=waiting; elif [ "$_dn" = "$_d" ]; then _ds=landed; else _ds=open; fi; break; done; echo "$_d $_ds"; done > "$T/drs"
+  awk -v RS1="$T/rst" -v KID="$T/kid" -v ANS=.vid/decide/queue/answers -v DRS="$T/drs" 'function end(x) { gsub(/^[ \t]+|[ \t.]+$/, "", x); return x "." }
+    BEGIN { while ((getline l < RS1) > 0) { split(l, x, " "); ST[x[1]] = x[2] } while ((getline l < KID) > 0) KN[l] = 1; while ((getline l < DRS) > 0) { split(l, x, " "); DS[x[1]] = x[2] }
+      while ((getline l < ANS) > 0) { split(l, x, "\t"); if (x[2] ~ /^own:/) { A[x[2]] = (x[3] == "-") ? x[4] : x[3]; AB[x[2]] = x[5] } } }
+    { w0 = index($0, "|") ? substr($0, index($0, "|") + 1) : ""; sub(/^ /, "", w0) }
+    $1 == "applies" { if (ST[$3] != $2) next; h = $0; sub(/ \|.*/, "", h); sub(/^applies [^ ]+ [^ ]+ /, "", h); if (!(h in KN)) next; k = $3 SUBSEP h; if (!(k in AP)) AO[++na] = k; AP[k] = "- " $3 ", " h ": " end(w0); next }
+    $1 == "finding" { if ($4 == "modules") next; h = $0; sub(/[ \t]*\|.*$/, "", h); n = split(h, w, " "); in_ = 0; ids = ""; for (i = 5; i <= n; i++) { if ((w[i] in ST) && ST[w[i]] == $2) in_ = 1; ids = ids (i == 5 ? "" : w[i] ~ /^\[/ ? " " : ", ") w[i] } if (!in_) next
+      k = $2 " " $3; n = split(w0, p, / \| /); t = w0; if ($4 == "number" || $4 == "contradiction") sub(/^[a-z]+ \| /, "", t)
+      if ($4 == "number") t = "the spec did not say: " end(t); else if ($4 == "contradiction") t = "two texts did not agree: " end(t)
+      else if ($4 == "world") t = "it needs what is not built: " end(p[1] (p[n] == "none" || n < 2 ? "" : ", built by " p[n]))
+      else if ($4 == "case") { z = w0; sub(/^.* \| /, "", z); y = substr(w0, 1, length(w0) - length(z) - 3); t = "it names " y ", looked for in " end(z) } else t = "not tried for real yet."
+      if (!(k in F)) FO[++nf] = k; F[k] = "- " ids ": " t; next }
+    $1 == "settled" { k = $2 " " $3; if ($4 == "question") { Q[k] = $5; H[k] = ""; next } H[k] = $4; RF[k] = $5; HW[k] = w0; next }
+    END { for (i = 1; i <= na; i++) print "1\t" AP[AO[i]]
+      for (i = 1; i <= nf; i++) { k = FO[i]; o = F[k]; h = H[k]; if (k in Q) { if (!(Q[k] in A)) { if (h == "") h = "asked" } else if (AB[Q[k]] == "owner") o = o " The product owner answered: \"" A[Q[k]] "\"." }
+        if (h == "door" && DS[RF[k]] == "open") h = ""
+        if (h == "decision") o = o " Settled by " RF[k] ": " end(HW[k]); else if (h == "plan") o = o " Settled by a change of the plan: " end(HW[k]); else if (h == "door") o = o (DS[RF[k]] == "waiting" ? " A change of the spec waits for the product owner" "\047" "s yes: " : " Settled by a change of the spec: ") end(HW[k])
+        else if (h == "none") o = o " No change was needed: " end(HW[k]); else if (h == "later") o = o " It is shown elsewhere, as said below: " end(HW[k]); else if (h == "asked") o = o " Asked of the product owner: no answer yet."; else if (o !~ /The product owner answered: /) o = o " Still open."
+        print "2\t" o } }' "$_rf" >> "$T/tp"
+  _um=''; [ "$K" != fix ] || _um=$(awk -F'\t' -v k="${FIXL:--}" '$1 == "fix" && $2 == k { if ($5 ~ /^unmet /) { gsub(/[,;]/, " ", $5); print " " $5 " " }; exit }' "$T/st")   # the steps whose ticket did not meet it: `unmet #<n> of <step>, …`
+  : > "$T/rsp"; { [ "$_lf" = /dev/null ] && [ ! -s "$T/wv" ]; } || awk -F'\t' -v WV="$T/wv" -v INV="$T/inv" -v IDS="$T/ids" -v K="$K" -v S="$S" -v UM="$_um" -v SF="$T/steps" -v HO="$(rtf "${HB:-$([ "$NUM" = pending ] || bw "$NUM")}" | awk '/^\*/ { on = ($0 == "*Also shown here*") } on && /^- / { print $2 " " $3 }' | tr -d ',' | paste -sd '|' -)" -v RG="$T/rsp" "$TR"'
+    function end(x) { gsub(/^[ \t]+|[ \t.]+$/, "", x); return x "." }
+    function words(r, p,   n, f, i, x, q, y) { n = split(L[r], f, "|"); if (p ~ /^\[/) { for (i = 2; i <= n; i++) { x = tr(f[i]); if (index(x, "cases:") == 1 && (q = index(x, p))) { x = substr(x, q + length(p)); sub(/;[ \t]*\[[0-9]+\].*/, "", x); return tr(x) } } return "" }
+      for (i = 2; i <= n; i++) if ((q = index(tolower(f[i]), "fails if")) && (y = index(substr(f[i], q), p))) { x = substr(f[i], q + y - 1 + length(p)); sub(/[;,]?[ \t]*(or |and )?\([0-9]+\).*/, "", x); sub(/[ \t;,.]+$/, "", x); return tr(x) } return "" }
+    BEGIN { while ((getline l < INV) > 0) { split(l, f, "|"); k = tr(f[1]); if (k ~ /^(rule|difference|exception|suppression|hostility|seam)$/) k = tr(f[2]); if (!(k in L)) L[k] = l } while ((getline l < SF) > 0) { sub(/\t.*/, "", l); P[l] = 1 } while ((getline l < IDS) > 0) W[l] = 1; m = split(HO, h, "|"); for (i = 1; i <= m; i++) HELD[h[i]] = 1; while ((getline l < WV) > 0) { split(l, f, "\t"); VO[++nv] = f[1]; GV[f[1]] = f[2] } }
+    NF >= 4 { r = tr($1); if (!(r in L)) next; x = $2; while (match(x, /\[[0-9]+\]|\([0-9]+\)/)) { p = substr(x, RSTART, RLENGTH); x = substr(x, RSTART + RLENGTH); k = r " " p; if (!(k in T)) O[++n] = k; T[k] = tr($3); SS[k] = tr($4); Y[k] = tr($5) } }
+    END { for (i = 1; i <= n; i++) { k = O[i]; split(k, a, " "); r = a[1]; p = a[2]; c = words(r, p); t = "- " r " " p (c == "" ? "" : ", " c) ": " end(Y[k] == "" ? "it cannot be shown in its own step" : Y[k]); st = (T[k] in P) || T[k] !~ /^[A-Z]+-[0-9]+$/
+        if ((st && T[k] == S && K ~ /^(step|skeleton)$/ && !(r in W)) || (index(UM, " of " T[k] " ") && (r in W) && SS[k] == "open")) { if (SS[k] != "open" && !(SS[k] == "shown" && (k in HELD))) continue
+            num = substr(p, 2, length(p) - 2); printf "4\t%s The name of its test holds %s and %s %s%s.\n4r\t%s\n", t, r, (p ~ /^\[/ ? "case" : "failure"), num, (r in W ? "" : "; " r " is one of this ticket" "\047" "s regression rows"), L[r]; if (!(r in W) && K != "skeleton" && !G[r]++) print r > RG; continue }
+        if ((r in W) && !(k in GV)) print "3\t" t (SS[k] == "ruled" ? " The product owner gave it up; it was to be shown " : " Shown ") (st ? "at step " : "by ") T[k] "." }
+      for (i = 1; i <= nv; i++) { split(VO[i], a, " "); c = words(a[1], a[2]); print "3\t- " VO[i] (c == "" ? "" : ", " c) ": given up by the product owner, in the answer " GV[VO[i]] "; no test of it is asked." } }' "$_lf" >> "$T/tp"
+  if [ -s "$T/rsp" ]; then while IFS= read -r r; do lim "$r" || grep -qxF -- "- $r" "$T/reg" || echo "- $r"; done < "$T/rsp" > "$T/rga"; cat "$T/rga" >> "$T/reg"; fi
+  # facts, quoted
+  awk -F'|' -v IDS="$T/ids" -v MO="$T/stepmods" "$WHOLE"' function nm(s) { gsub(/`/, "", s); gsub(/\./, "/", s); sub(/\/+$/, "", s); return s } BEGIN { while ((getline l < IDS) > 0) W[l] = 1; while ((getline l < MO) > 0) M[l] = 1 }
+    { f0 = t = 0; for (i = 2; i <= NF; i++) { x = $i; gsub(/^[ \t]+|[ \t]+$/, "", x); if (x ~ /^label:[ \t]*fact$/) f0 = 1; if (x ~ /^replaced-by:/) next; if (x ~ /^applies-to:/) { sub(/^applies-to:[ \t]*/, "", x); n = split(x, a, /[ ,]+/); for (j = 1; j <= n; j++) if (nm(a[j]) in M) t = 1 } } if (!f0) next
+      for (r in W) if (has($0, r)) t = 1; if (t) print "5q\t" $0 }' "$T/dec" >> "$T/tp"
+  if [ "$K" != skeleton ] && grep -E '^- (Service|Old data): ' "$T/arch" > "$T/sol"; then git show "$AT:NOTES.md" 2>/dev/null | awk -v IDS="$T/ids" -v SO="$T/sol" "$WHOLE"' BEGIN { while ((getline l < IDS) > 0) W[l] = 1; while ((getline l < SO) > 0) { x = l; sub(/^- (Service|Old data):[ \t]*/, "", x); i = index(x, " — "); if (i) x = substr(x, 1, i - 1); gsub(/`/, "", x); O[++n] = l; KY[n] = tolower(x) } }
+      /^[ \t]*N-[0-9]+[ \t]*\|/ { e = $0; if (!match(e, /\|[ \t]*end:/)) next; e = substr(e, RSTART); t = 0; for (r in W) if (has(e, r)) t = 1; if (t) for (i = 1; i <= n; i++) if (has(tolower($0), KY[i])) Y[i] = 1 } END { for (i = 1; i <= n; i++) if (Y[i]) print "5q\t" O[i] }' >> "$T/tp"; fi
+  [ -s "$T/tp" ] || return 0
+  [ -f "$T/ownw" ] || { git show HEAD:PRD.md 2> /dev/null || :; git show HEAD:INVENTORY.md 2> /dev/null | grep -v '[|][[:space:]]*origin: plan' || :; } | slashw > "$T/ownw"
+  grep '^4r	' "$T/tp" | cut -f2- > "$T/r4" || :; { WHY='' rowsec "$T/r4" | grep '^> ' || :; } > "$T/r4q"
+  plainw < "$T/tp" | awk -F'\t' -v R4="$T/r4q" 'BEGIN { split("What else applies|What was open, and how it was settled|Not shown here|Also shown here|Facts", L, "|") } { n = substr($1, 1, 1); t = substr($0, length($1) + 2); if ($1 == "4r") { getline t < R4 } else if ($1 == "5q") t = "> " t; B[n] = B[n] t "\n" }
+    END { printf "\n## Read this first\n"; for (n = 1; n <= 5; n++) if (B[n] != "") printf "\n*%s*\n\n%s", L[n], B[n] }' > "$T/top"; }
+# plainw: lines of `<part> TAB <words>`, each part but the quoted ones (…q, …r) in words a ticket may hold: a pointer into ViD's records and
+# a word of lib.sh's list written as everywhere, what the owner chose or said with its value and no quote marks, a mark of code in words, and any word check would refuse, or one that looks like a key, left out
+plainw() { awk -v OWNF="$T/ownw" "$A1$SHP"' function ref(s) { bad = 1 }
+    function own(l,   i, j, x) { l = rw(l, "([Tt]he )?([Pp]roduct )?owner chose:? \"", "the product owner chose: \001"); l = rw(l, "([Tt]he )?([Pp]roduct )?owner: \"", "the product owner: \001")
+      while (i = index(l, "\001")) { x = substr(l, i + 1); if (j = index(x, "\"")) x = substr(x, 1, j - 1) substr(x, j + 1); l = substr(l, 1, i - 1) x } return l }
+    BEGIN { SET = "`{}<>$\\="; while ((getline x < OWNF) > 0) OWN[x] = 1; split("“ ” ‘ ’ « »", q, " "); for (i in q) TQ[q[i]] = 1 }
+    { p = $0; sub(/\t.*/, "", p); if (p ~ /[qr]$/) { print; next } l = substr($0, length(p) + 2); l = profx(unq(own(unptr(l)))); gsub(/`/, "", l); gsub(/>=[ \t]*/, "at least ", l); gsub(/<=[ \t]*/, "at most ", l); gsub(/ -> /, " to ", l); gsub(/ < ?/, " under ", l); gsub(/ > ?/, " over ", l); gsub(/ = /, " is ", l); gsub(/and\/or/, "or", l)
+      n = split(l, w, " "); o = ""; for (i = 1; i <= n; i++) { bad = 0; shapes(w[i], 0); x = w[i]; gsub(/[^A-Za-z0-9_+-]/, "", x); if (length(x) >= 20 && x ~ /[0-9]/ && x ~ /[A-Za-z]/ && x !~ /^[0-9a-f-]+$/ || x ~ /^[0-9a-f]+$/ && length(x) >= 32) bad = 1
+        if (bad) { e = w[i]; h = ""; while (e ~ /[.,;:)"]$/) { h = substr(e, length(e)) h; e = substr(e, 1, length(e) - 1) } w[i] = ((substr(w[i], 1, 1) == "(" || substr(w[i], 1, 1) == "\"") ? substr(w[i], 1, 1) : "") "(left out)" h } o = o (i > 1 ? " " : "") w[i] }
+      print p "\t" o }'; }
 # ticket <file>: the ticket of K, S, $T/ids, NUM, BASE, EXP, WHY, FIXL, REACH, RUL and AMW, and its meta
 ticket() {
   F=$1; PFX=$(twkey labels-prefix); stepsec "$S"; reqs
   SN=$(awk -F'\t' -v s="$S" '$1 == s { print $2 }' "$T/steps"); [ -n "$SN" ] || SN=$(sed -n 1p "$T/sl" | sed -n 's/.*|[[:space:]]*name:[[:space:]]*\([^|]*[^|[:space:]]\).*/\1/p'); STG=$(awk -F'\t' -v r="$(head -n 1 "$T/ids")" '$1 == r { print $5; exit }' "$T/rows")
   STN=$(git show "$AT:STAGES.md" 2>/dev/null | sed -n "s/^[[:space:]]*STAGE-0*${STG:-x}[[:space:]]*|[[:space:]]*\([^|]*[^|[:space:]]\)[[:space:]]*|.*/\1/p" | head -n 1)
   AO=yes; for r in $(cat "$T/ids"); do owed "$r" || AO=no; done; [ -s "$T/ids" ] || AO=no
-  : > "$T/reg"; : > "$T/flt"; [ "$K" = skeleton ] || lists
+  : > "$T/reg"; : > "$T/flt"; [ "$K" = skeleton ] || lists; top
   case $K in skeleton) TT=Skeleton ;; step) TT=Step; [ -z "$FU" ] || TT=Follow-up ;; fix) TT=Fix ;; *) TT=Reached-rows ;; esac
   {
     printf '# %s ticket %s: %s\n\n## Header\n\n- number: %s\n- kind: %s\n- step: %s\n- stage: %s%s\n- plan: %s\n- base: %s\n- export: %s\n- rows: %s\n' "$TT" "$S" "$SN" "$NUM" "$K" "$S" "${STG:-?}" "${STN:+, $STN}" "$PH" "$BASE" "$EXP" "$(paste -sd ' ' "$T/ids")"
@@ -592,7 +681,7 @@ ticket() {
     earlier   # 0.26.10.29.2 (R3)
     [ -z "$AMW" ] || printf -- '- amended: %s\n' "$AMW"
     [ "$BASE" != none ] || printf '\nThe code repository is empty: start main with your first commit, then work from it.\n'   # v0.26.10.28.2 (R3)
-    printf '\n## The step\n\n'; q "$T/sl"; printf '\n## Rows\n\n'; rowsec
+    cat "$T/top"; printf '\n## The step\n\n'; q "$T/sl"; printf '\n## Rows\n\n'; rowsec
     for _r in ${RET:-}; do printf -- '- %s marks: retired; the spec no longer holds this test: it stays listed in this ticket, and nothing is built or run for it\n' "$_r"; done   # GM-3 U4
     printf '\n## Requirements\n\n'; q_ "$T/items"; printf '\nThe answers they cite:\n\n'; q_ "$T/ans"
     printf '\n## Decisions\n\n'; decsec; printf '\n## Rules that bear on these rows\n\n'; q_ "$T/rules"; printf '\n## Laws\n\n'; laws
@@ -660,14 +749,14 @@ check() {
   # a slash word the product's own spec holds is no file path: the slash words of the ratified lines the ticket quotes (the step's own
   # line and the plan's shared: line, PL's rows, the owner's known findings and the export's paths apart: those are ViD's words or paths), of PRD.md and of
   # INVENTORY.md at HEAD (PL's rows apart), each less any leading or trailing punctuation mark other than / or typographic quote (letters of any script kept)
-  { awk -v QS="|The step|Rows|Requirements|Decisions|Rules that bear on these rows|Laws|Non-goals|Faulted rows|Rows a ruling reached|Grading checklist and records|Golden sets|The stack and hosting|" '
+  { awk -v QS="|Read this first|The step|Rows|Requirements|Decisions|Rules that bear on these rows|Laws|Non-goals|Faulted rows|Rows a ruling reached|Grading checklist and records|Golden sets|The stack and hosting|" '
       /^## / { sec = substr($0, 4); next } index(QS, "|" sec "|") && /^> / && !(sec == "The step" && /^> [ \t]*(step[ \t]|shared:)/) && !/[|][ \t]*origin: plan/' "$1"
     git show HEAD:PRD.md 2> /dev/null || :; git show HEAD:INVENTORY.md 2> /dev/null | grep -v '[|][[:space:]]*origin: plan' || :; } |
     slashw > "$T/own"
   # FB-3 A1.7, GM M8: the asks of a ticket in GitHub manual ask no grade
   awk -v REF="$T/ref" -v MANT="$(! manual || echo 1)" -v RL="$T/roles" -v XF="$T/xp" -v X="$X" -v OWNF="$T/own" "$A1$SHP"'
     function ref(s) { print s > REF }
-    BEGIN { SET = "`{}<>$\\="; QS = "|The step|Rows|Requirements|Decisions|Rules that bear on these rows|Laws|Non-goals|Faulted rows|Rows a ruling reached|Grading checklist and records|Golden sets|The stack and hosting|Known, ruled by the owner|Further reading|"
+    BEGIN { SET = "`{}<>$\\="; QS = "|Read this first|The step|Rows|Requirements|Decisions|Rules that bear on these rows|Laws|Non-goals|Faulted rows|Rows a ruling reached|Grading checklist and records|Golden sets|The stack and hosting|Known, ruled by the owner|Further reading|"
       while ((getline x < RL) > 0) rl = rl x "\n"; while ((getline x < XF) > 0) XP[x] = 1; while ((getline x < OWNF) > 0) OWN[x] = 1; split("“ ” ‘ ’ « »", q, " "); for (i in q) TQ[q[i]] = 1 }
     { l = $0 }
     sec != "Header" && (x = ptr(l)) != "" { ref("line " NR ": a pointer into ViD" "\047" "s records — " x) }
@@ -685,7 +774,7 @@ check() {
     qd && sec == "Further reading" && !(substr(l, 3) in XP) { ref("line " NR ": a path outside the export " X " — " substr(l, 3)) }
     sec == "Further reading" && (index(l, "The spec repository, https://github.com/") == 1 || index(l, "The spec, in the folder https://github.com/") == 1) { srn = 1 }   # GM-4 K13: or the folder
     sec == "Header" && match(l, /^- [a-z]+: /) { k = substr(l, 3, RLENGTH - 4); v = substr(l, RLENGTH + 1); gsub(/[ \t]+$/, "", v); hv[k] = v }
-    sec == "Rows" && l ~ /^- [A-Z]+-[0-9]+ (failed|could not run there): [^ ]/ { why++ }
+    sec == "Rows" && l ~ /^- [A-Z]+-[0-9]+( failed| could not run there|: no test shows)(:? )[^ ]/ { why++ }
     sec == "Asks" { at = at " " l; if (l ~ /^- T[1-5] /) ask[substr(l, 3, 2)] = 1 }
     sec == "Engines" && l ~ /^- primary: [^ ]/ { prim = 1 }
     sec == "Roles" { rb = rb l "\n" }
@@ -694,7 +783,7 @@ check() {
     sec == "The stack and hosting" && index(l, "What the tests need") == 1 { part = "tests"; next }   # the lead line stack() prints: the quoted lines after it count as neither
     sec == "The stack and hosting" && l ~ /^>/ && l != ">" { sh[part]++ }
     END { K = hv["kind"]; if (K !~ /^(skeleton|step|fix|reached)$/) { ref("item: the header'"'"'s kind is missing, or not skeleton, step, fix or reached"); K = "step" }
-      want = "Header|The step|Rows|Requirements|Decisions|Rules that bear on these rows|Laws|Non-goals|" (K == "skeleton" ? "The stack and hosting" : "Engines|Regression rows|Faulted rows|Rows a ruling reached") "|Grading checklist and records|Golden sets|History|" (K == "skeleton" ? "" : "Test lessons|") "Known, ruled by the owner|Further reading|Roles|Asks"
+      want = "Header|" (("Read this first" in seen) ? "Read this first|" : "") "The step|Rows|Requirements|Decisions|Rules that bear on these rows|Laws|Non-goals|" (K == "skeleton" ? "The stack and hosting" : "Engines|Regression rows|Faulted rows|Rows a ruling reached") "|Grading checklist and records|Golden sets|History|" (K == "skeleton" ? "" : "Test lessons|") "Known, ruled by the owner|Further reading|Roles|Asks"
       n = split(want, Wn, "|"); got = ""; for (i = 1; i <= ns; i++) got = got (i > 1 ? "|" : "") so[i]
       for (i = 1; i <= n; i++) { if (!(Wn[i] in seen)) ref("item: the section ## " Wn[i] " is missing"); else if (!body[Wn[i]]) ref("item: the section ## " Wn[i] " is empty") }
       if (got != want) ref("item: the sections are not, in order, " want)
@@ -832,7 +921,7 @@ parts_() {
 # lnew <step>, the step's landed rows no ticket published since their landing holds, known limits apart
 # by the log's order, a landing's `landed … ids=` line (checks/land.sh) against each ticket's `published` line, never by the second
 # GM-3 U4 (GM M5): in GitHub manual a test landed after a ticket was published stays in it, restated, or is added by a top-up: no
-# landed id leaves a ticket, and no started step owes a follow-up for one (stl and lnew read nothing there)
+# landed id leaves a ticket, and one no ticket ever held is mnew's (stl and lnew read nothing there)
 stl() { ! manual || return 0; awk -v n="$1" '$1 == "published" && $2 == n { p = 1; next } p && $1 == "landed" { for (i = 2; i <= NF; i++) if ($i ~ /^ids=/) { m = split(substr($i, 5), a, ","); for (j = 1; j <= m; j++) print a[j] } }' "$T/lg" | sort -u; }
 lnew() { ! manual || return 0; srows "$1" > "$T/lr"; [ -s "$T/lr" ] || return 0   # GM M5, as stl
   awk -v LR="$T/lr" 'BEGIN { while ((getline l < LR) > 0) W[l] = 1 }
@@ -843,6 +932,7 @@ lnew() { ! manual || return 0; srows "$1" > "$T/lr"; [ -s "$T/lr" ] || return 0 
 openrows() { if manual; then opn | awk "$KV"' FILENAME == ARGV[1] { if (!($1 in O)) { O[$1] = 1; K[++n] = $1 } next } ($1 == "published" || $1 == "amended") && ($2 in O) { L[$2] = $0 }
       END { for (i = 1; i <= n; i++) { $0 = L[K[i]]; m = split(kv("rows"), a, ","); for (j = 1; j <= m; j++) if (a[j] !~ /^-*$/) print a[j] } }' - "$T/lg" | sort -u; return 0; fi
   for n in $(opn); do stl "$n" > "$T/sl.$n"; fld "$(tk "$n")" rows | tr , '\n' | grep -vxF -f "$T/sl.$n" || true; done | grep -v '^-*$' | sort -u; }
+openrows_acc() { cp "$T/vwc" "$T/vwc0"; awk '{ print $2 }' .vid/decide/accepted-at >> "$T/vwc" 2>/dev/null || :; ( VID_WRITER_CLOSED=1; openrows ); cp "$T/vwc0" "$T/vwc"; }
 # 0.26.10.29.2 (R4): listed reads the closed-outside log, so a fix line or a ruling a ticket closed outside carried is owed a new ticket,
 # whatever its kind and stage; its rows accepted on that ticket's unmerged pull request go out too (known limits left out, lim)
 listed() { awk "$KV"' $1 == "published" || $1 == "amended" { print kv(k) }' k="$1" "$T/lgc" | tr , '\n' | grep -v '^-*$' | sort -u; }
@@ -871,26 +961,29 @@ ffst() { awk "$KV"' $1 == "published" && kv("step") == s && kv("kind") ~ /^(step
 newset() {
   NUM=pending; AMW=''; RET=''; WHY=''; FIXL=''; FU=''; BASE=$(awk "$KV"' $1 == "sync" { v = kv("main") } END { print v }' "$T/lg"); pendreach
   case "$1" in
-    skeleton) K=skeleton; S=$(awk -F'\t' '$6 == "skeleton" { print $1; exit }' "$T/steps"); [ -n "$S" ] || ref 'the plan has no skeleton step'; srows "$S" > "$T/ids"; REACH=''; RUL=''
+    skeleton) K=skeleton; S=$(awk -F'\t' '$6 == "skeleton" { print $1; exit }' "$T/steps"); [ -n "$S" ] || ref 'the plan has no skeleton step'; srows "$S" | grep -vxF -f "$T/wait" > "$T/ids" || :; [ -s "$T/ids" ] || ref "$S has no row to send: it waits for the owner's answer ($(waits "$S"))"; REACH=''; RUL=''
       # GM-3 U4: in GitHub manual, once the skeleton's step has a ticket, what it is owed is a follow-up step
-      # ticket of that step holding exactly its reset or reached tests (mfollow), as for any step
+      # ticket of that step holding exactly its reset or reached tests and those no ticket held (mfollow), as for any step
       if manual && [ -n "$(fup "$S")" ]; then K=step; mfollow "$S" > "$T/ids"; [ -s "$T/ids" ] || ref "$S, the skeleton's step, has no reset or reached test of a closed ticket to send"; FU=$(fup "$S"); fi ;;
     step) K=step; S=$2; awk -F'\t' -v s="$S" '$1 == s { f = 1 } END { exit !f }' "$T/steps" || ref "${S:-(none)} is no step of the recorded plan"
       lnew "$S" > "$T/ln"; SO=$(for n in $(opn); do [ "$(fld "$(tk "$n")" step)" != "$S" ] || echo "$n"; done)
       [ "$(awk -F'\t' -v s="$S" '$1 == s { print $6 }' "$T/steps")" != skeleton ] || [ -s "$T/ln" ] || { manual && [ -n "$(fup "$S")" ]; } || ref "$S is the skeleton: write skeleton"   # GM-3 U4 (GM M5): the skeleton's follow-up
       if [ -s "$T/ln" ] && { [ -n "$SO" ] || [ "$(awk -F'\t' -v s="$S" '$1 == s { print $6 }' "$T/steps")" = skeleton ]; }; then srows "$S" | grep -xF -f "$T/ln" > "$T/ids"   # R4: its own ticket, beside the open one; FB-7 C4: in the plan's order, as an amendment writes it
-      elif manual && [ -n "$(fup "$S")" ]; then mfollow "$S" > "$T/ids"   # GM-3 U4: a follow-up holds exactly the closed tickets' reset or reached rows
+      elif manual && [ -n "$(fup "$S")" ]; then mfollow "$S" > "$T/ids"   # GM-3 U4: a follow-up holds exactly the closed tickets' reset or reached rows, and those no ticket held
       else openrows > "$T/or"; srows "$S" | while IFS= read -r r; do lim "$r" || grep -qxF "$r" "$T/or" || [ "$(sentin "$r" "$S")" = "$(rhash "$r")" ] || echo "$r"; done > "$T/ids"; fi
-      [ -s "$T/ids" ] || ref "$S has no row to send: each is a known limit, in an open ticket, or sent unchanged"; FU=$(fup "$S") ;;
+      [ -s "$T/ids" ] || ref "$S has no row to send: each is a known limit, in an open ticket, or sent unchanged$([ -z "$(waits "$S")" ] || echo ", or waits for the owner's answer ($(waits "$S"))")"; FU=$(fup "$S") ;;
     fix) K=fix; R=${2:-}; isrow() { awk -F'\t' -v r="$1" '$1 == r && $2 == "row" { f = 1 } END { exit !f }' "$T/rows"; }
-      case $R in *[!0-9]*|'') isrow "$R" || ref "${R:-(none)} is no row of the inventory"; ! lim "$R" || ref "$R is a known limit, a later-phase row or a record: it gets no fix ticket" ;; esac
+      case $R in *[!0-9]*|'') isrow "$R" || ref "${R:-(none)} is no row of the inventory"; ! lim "$R" || ref "$R is a known limit, a later-phase row, a record or a row that waits for the owner's answer: it gets no fix ticket" ;; esac
       openrows > "$T/or"; listed fix > "$T/lf"; FL=$(awk -F'\t' -v a="$R" -v LF="$T/lf" 'BEGIN { while ((getline l < LF) > 0) D[l] = 1 } $1 == "fix" && !($2 in D) && ($2 == a || index("," $3 ",", "," a ",")) { print $2 "\t" $3 "\t" $4 "\t" $5; exit }' "$T/st")
       [ -n "$FL" ] || ref "no fix ask for $R waits in .vid/tw/handed"; IFS='	' read -r FIXL RS WHY LK <<EOF
 $FL
 EOF
+      # part O, GM-4 K3: in GitHub manual an accepted ticket stays open until its step closes and reads as closed to the writer, so it
+      # holds back no line of what it did not show
+      case $LK in 'unmet #'*) ! manual || openrows_acc > "$T/or" ;; esac
       for r in $(printf '%s' "$RS" | tr , ' '); do isrow "$r" || ref "$r is no row of the inventory"; lim "$r" && continue; ! grep -qxF "$r" "$T/or" || ref "$r is in an open ticket: FX fixes it in that pull request"; echo "$r"; done > "$T/ids"
       [ -s "$T/ids" ] || ref "every row of the fix ask $FIXL is a known limit: it owes nothing"
-      S=$(printf '%s' "$LK" | sed -n 's/.*close #[0-9]* of \([^ :,]*\).*/\1/p'); [ -n "$S" ] || S=$(stepof "$(head -n 1 "$T/ids")") ;;
+      S=$(printf '%s' "$LK" | sed -n -e 's/.*close #[0-9]* of \([^ :,]*\).*/\1/p' -e 's/^unmet #[0-9]* of \([^ :,]*\).*/\1/p'); [ -n "$S" ] || S=$(stepof "$(head -n 1 "$T/ids")") ;;
     reached) K=reached; [ -n "$REACH" ] || ref 'no row a ruling reached waits'; printf '%s\n' $REACH > "$T/ids"; S=$(stepof "$(head -n 1 "$T/ids")") ;;
     *) die 'usage — sh checks/writer.sh write skeleton | step <S> | fix <key|row> | reached | task <key> [--to <token|->] | amend <n>' ;;
   esac
@@ -1037,12 +1130,12 @@ mwall() { [ ! -f "$T/mwall" ] || return 0; opn > "$T/wop"
 # mquiet: the open tickets that owe nothing for certain, one a line; due1 stays the one judge of every other, so in doubt a ticket is
 # not named. Quiet (GM-2 T6, GM M5, BL-B1 R1 as due1 and amendset hold them): a step or skeleton ticket of a step the plan holds; at
 # least one test, each in the rows table (none retired) and still in that step; no retired= of an earlier writing; mwall gave it nothing;
-# and, for the newest open ticket of its step, no test of the step that no ticket of it held (the log read as lgof reads it), known limits
-# and accepted ones apart. A ground added to due1 or to amendset is added here, and to the plants of the case call-cost-passes-court
+# and, for the newest open ticket of its step, no test of the step that no ticket of it held (the log read as lgof reads it), known limits,
+# accepted ones and those that wait for the owner's answer apart. A ground added to due1 or to amendset is added here, and to the plants of the case call-cost-passes-court
 mquiet() { mwall || return 0; while IFS= read -r _q; do [ ! -f "$T/mw.$_q" ] || [ -s "$T/mw.$_q" ] || printf '%s\n' "$_q"; done < "$T/wop" > "$T/wnil"
-  awk -v OP="$T/wop" -v NL="$T/wnil" -v LG="$T/lg" -v LC="$T/lgc" -v SP="$T/steps" -v RW="$T/rows" -v STF="$T/st" '
+  awk -v OP="$T/wop" -v NL="$T/wnil" -v LG="$T/lg" -v LC="$T/lgc" -v SP="$T/steps" -v RW="$T/rows" -v STF="$T/st" -v WF="$T/wait" '
     function f_(l, k,   w, m, i) { m = split(l, w, " "); for (i = 2; i <= m; i++) if (index(w[i], k "=") == 1) return substr(w[i], length(k) + 2); return "" }
-    BEGIN { while ((getline l < OP) > 0) { O[l] = 1; K[++n] = l } while ((getline l < NL) > 0) NIL[l] = 1
+    BEGIN { while ((getline l < OP) > 0) { O[l] = 1; K[++n] = l } while ((getline l < NL) > 0) NIL[l] = 1; while ((getline l < WF) > 0) LM[l] = 1
       while ((getline l < RW) > 0) { split(l, a, "\t"); RID[a[1]] = 1; if (a[2] == "row" && a[6] ~ /^(limit|later|record)$/) LM[a[1]] = 1 }
       while ((getline l < STF) > 0) { split(l, a, "\t"); if (a[1] == "rs") ST[a[2]] = a[3] }
       while ((getline l < SP) > 0) { split(l, a, "\t"); SR[a[1]] = SR[a[1]] " " a[5]; m = split(a[5], r, " "); for (j = 1; j <= m; j++) IN[a[1], r[j]] = 1 }
@@ -1061,7 +1154,24 @@ mfall() { [ ! -f "$T/mfa" ] || return 0; opn > "$T/fo"
   cut -f3 "$T/fa" | sort -u > "$T/fac"; while IFS= read -r _c; do ( mimp "$_c" ) 2> /dev/null || return 1; done < "$T/fac"
   awk -F'\t' -v TD="$T" -v RW="$T/rows" -v STF="$T/st" 'BEGIN { while ((getline l < RW) > 0) { split(l, a, "\t"); if (a[2] == "row" && a[6] ~ /^(limit|later|record)$/) LM[a[1]] = 1 } while ((getline l < STF) > 0) { split(l, a, "\t"); if (a[1] == "rs") ST[a[2]] = a[3] } }
     !($3 in S) { S[$3] = 1; g = TD "/mi." $3; while ((r = (getline l < g)) > 0) { split(l, a, "\t"); M[$3, a[2]] = 1 } if (r < 0) exit 1; close(g) }
-    (($3, $2) in M) && !($2 in LM) && ST[$2] != "known-limit" { print $1 "\t" $2 }' "$T/fa" > "$T/mfa.t" || return 1; mv "$T/mfa.t" "$T/mfa"; }
+    (($3, $2) in M) && !($2 in LM) && ST[$2] != "known-limit" { print $1 "\t" $2 }' "$T/fa" > "$T/mfa.t" || return 1
+  mnew; [ ! -s "$T/mnw" ] || { awk -F'\t' 'FILENAME != ARGV[3] { W[$1, $2] = 1; next } { m = split($5, r, " "); for (j = 1; j <= m; j++) if (($1, r[j]) in W) print $1 "\t" r[j] }' "$T/mfa.t" "$T/mnw" "$T/steps" > "$T/mfb"; cat "$T/mfb" > "$T/mfa.t"; }
+  mv "$T/mfa.t" "$T/mfa"; }
+# mnew: $T/mnw, `<step> TAB <row>`, the rows a follow-up takes though no ticket ever held them (the log read as lgof reads it): of a step that had a
+# step or skeleton ticket, not withdrawn, and has none open (while one is, its next amendment takes them, amendset); one a plan change added, or that waited
+# for the owner and is answered. A deploy-owed one too: its gate asks it of the team by its ticket alone.
+# Never one that waits still, a known limit, a later-phase row, a record or one the handed record holds settled
+mnew() { [ ! -f "$T/mnw" ] || return 0; opn > "$T/mno"
+  awk -v OP="$T/mno" -v LC="$T/lgc" -v SP="$T/steps" -v RW="$T/rows" -v STF="$T/st" -v WF="$T/wait" '
+    function f_(l, k,   w, m, i) { m = split(l, w, " "); for (i = 2; i <= m; i++) if (index(w[i], k "=") == 1) return substr(w[i], length(k) + 2); return "" }
+    BEGIN { while ((getline l < OP) > 0) O[l] = 1; while ((getline l < WF) > 0) X[l] = 1
+      while ((getline l < RW) > 0) { split(l, a, "\t"); if (a[2] == "row") R[a[1]] = 1; if (a[6] ~ /^(limit|later|record)$/) X[a[1]] = 1 }
+      while ((getline l < STF) > 0) { split(l, a, "\t"); if (a[1] == "rs") H[a[2]] = a[3] }
+      while ((getline l < LC) > 0) { split(l, a, " "); if (a[1] == "withdrawn") delete P[a[2]]; if (a[1] != "published" && a[1] != "amended") continue
+        if (a[1] == "published" && f_(l, "kind") ~ /^(step|skeleton)$/) P[a[2]] = f_(l, "step"); m = split(f_(l, "rows"), r, ","); for (j = 1; j <= m; j++) X[r[j]] = 1 }
+      for (n in P) if (n in O) OS[P[n]] = 1; else S[P[n]] = 1
+      while ((getline l < SP) > 0) { split(l, a, "\t"); if (!(a[1] in S) || (a[1] in OS)) continue; m = split(a[5], r, " ")
+        for (j = 1; j <= m; j++) { x = r[j]; if ((x in R) && !(x in X) && H[x] !~ /^(accepted|accepted-by-ruling|known-limit|owed|paid)$/) print a[1] "\t" x } } }' < /dev/null > "$T/mnw"; }
 # mstarted: each step of the plan that started (started's rule), in the plan's order, with its kind, whether a step or skeleton ticket of it
 # was published (owed_'s test, the log read as lgof reads it) and its newest one not withdrawn (fup): `<step> TAB <kind> TAB <1|0> TAB <n>`
 mstarted() { { cat .vid/metrics-events 2> /dev/null || :; } | awk -v SP="$T/steps" -v LG="$T/lg" -v LC="$T/lgc" '
@@ -1072,13 +1182,13 @@ mstarted() { { cat .vid/metrics-events 2> /dev/null || :; } | awk -v SP="$T/step
       for (n in P) if (!(P[n] in F) || n + 0 > F[P[n]] + 0) F[P[n]] = n
       while ((getline l < SP) > 0) { split(l, a, "\t"); if (a[1] in S) print a[1] "\t" a[6] "\t" ((a[1] in H) ? 1 : 0) "\t" ((a[1] in F) ? F[a[1]] : "") } }'; }
 # mfollow <step>: GitHub manual's follow-up of a step (GM-3 U4): exactly the rows of the step whose newest writing is a ticket no longer
-# open (nor withdrawn) and that impact sorts reset or reached between that writing's own commit and AT, never the step's others;
-# known limits apart
+# open (nor withdrawn) and that impact sorts reset or reached between that writing's own commit and AT, and those no ticket ever held
+# (mnew), never the step's others; known limits apart
 mfollow() { if [ -f "$T/mfa" ]; then awk -F'\t' -v s="$1" '$1 == s { print $2 }' "$T/mfa"; return 0; fi   # made by owed_ or why_ (mfall)
-  srows "$1" > "$T/mff"; opn > "$T/fo"
+  srows "$1" > "$T/mff"; mnew; opn > "$T/fo"
   awk "$KV"' $1 == "withdrawn" { W[$2] = 1 } $1 == "published" || $1 == "amended" { m = split(kv("rows"), a, ","); for (j = 1; j <= m; j++) { N[a[j]] = $2; A[a[j]] = kv("at") } }
     END { for (r in N) if (!(N[r] in W)) print r "\t" N[r] "\t" A[r] }' "$T/lg" > "$T/fh"
-  while IFS= read -r _r; do _l=$(awk -F'\t' -v r="$_r" '$1 == r { print $2 "\t" $3 }' "$T/fh"); [ -n "$_l" ] || continue
+  while IFS= read -r _r; do ! grep -qxF "$1	$_r" "$T/mnw" || { echo "$_r"; continue; }; _l=$(awk -F'\t' -v r="$_r" '$1 == r { print $2 "\t" $3 }' "$T/fh"); [ -n "$_l" ] || continue
     ! grep -qx "${_l%%	*}" "$T/fo" || continue; _oc=$(ownc "${_l#*	}"); [ -n "$_oc" ] && [ "$_oc" != "$AT" ] || continue; mimp "$_oc"
     awk -F'\t' -v r="$_r" '$2 == r { f = 1 } END { exit !f }' "$T/mi.$_oc" && ! lim "$_r" && echo "$_r"; done < "$T/mff"; return 0; }
 # FP-P3 R3: rowchg <n> <its log line>, after due's rewrite of open ticket n into $T/re.md: true when it would hold other rows, one of its
@@ -1092,6 +1202,8 @@ rowchg() { _m=$(sed -n 1p "$T/re.meta"); [ "$(fset "$_m" rows)" = "$(fset "$2" r
   for _r in $(cat "$T/ids"); do [ "$(awk -v r="$_r" '$1 == r { print $2 }' "$T/rsh")" = "$(rhash "$_r")" ] || return 0; done
   for _d in $(cat "$T/named" 2>/dev/null); do grep -qF "> - **$_d**" "$T/re.md" && ! grep -qF "> - **$_d**" ".vid/tw/out/issue-$1.md" 2>/dev/null && return 0; done; return 1; }
 tkq() { awk -v n="$1" '($1 == "published" || $1 == "amended" || $1 == "noted") && $2 == n { l = $0 } END { print l }' "$T/lg"; }
+# bw <n>: ticket n's newest writing the team has, the base of what is owed and of a note (note_)
+bw() { if [ "$(tkq "$1" | cut -d' ' -f1)" = noted ]; then echo "$OUT/noted-$1.md"; else echo "$OUT/issue-$1.md"; fi; }
 # due: what the round owes (R7, R9); R2 (0.26.10.28.6): a fix ticket whose every row is a known limit, with no pull request
 # naming it, `withdraw <n> limits=<rows>`; with one, nothing, so it merges
 # BL-B1 R6 (F-54): with DUEL set (handovers or fresh limited to named tickets), due computes the open tickets of $T/duen alone and
@@ -1113,7 +1225,7 @@ due1() { n=$1; L=$(tk "$n"); k=$(fld "$L" kind); s=$(fld "$L" step)
   # (GM-2 T6); an apply never posts it
   if [ -n "$_ar" ] && [ -z "$(fld "$L" rows | tr -d ',-')" ]; then echo "withdraw $n retired=$(fld "$L" retired)"; return 0; fi
   if [ -z "$_ar" ] && { [ "$k" = step ] || [ "$k" = skeleton ]; } && ! awk -F'\t' -v s="$s" '$1 == s { f = 1 } END { exit !f }' "$T/steps"; then wd "$n" "$s"; return 0; fi
-  rc=0; if manual; then ( NOTELL=1; amendset "$n" ) > /dev/null 2>&1 || rc=$?; else   # GM-2 T6: what is owed is the rows alone
+  HB=$(bw "$n"); rc=0; if manual; then ( NOTELL=1; amendset "$n" ) > /dev/null 2>&1 || rc=$?; else   # GM-2 T6: what is owed is the rows alone
     ( amendset "$n"; ticket "$T/re.md" ) > /dev/null 2>&1 || rc=$?; fi
   # 0.26.10.29.2 (R11): with a pull request naming it, the known-limit fix ticket is told once (`tell <n> limits=`, github.sh tw-tell), not withdrawn
   if [ "$rc" = 4 ]; then x=$(paste -sd , "$T/ids0"); if prn "$n"; then grep -qx "told $n limits=$x at=.*" "$T/lg" || echo "tell $n limits=$x"; else echo "withdraw $n limits=$x"; fi
@@ -1133,9 +1245,11 @@ due1() { n=$1; L=$(tk "$n"); k=$(fld "$L" kind); s=$(fld "$L" step)
 owed_() {
   # GM-3 U4: in GitHub manual per row, the skeleton's step too, beside an open ticket: every step in one pass (mstarted, mfall)
   if manual && mfall; then mstarted | awk -F'\t' -v M="$T/mfa" 'BEGIN { while ((getline l < M) > 0) { split(l, a, "\t"); K[a[1]] = 1 } }
-      $3 == 0 { print ($2 == "skeleton") ? "new skeleton" : "new step " $1; next } ($1 in K) { print "new step " $1 }'; return 0; fi
+      $3 == 0 { print ($2 == "skeleton") ? "new skeleton" : "new step " $1; next } ($1 in K) { print "new step " $1 }' | while read -r _w k s; do
+      ! allwait "${s:-$(awk -F'\t' '$6 == "skeleton" { print $1; exit }' "$T/steps")}" || continue; echo "new $k${s:+ $s}"; done; return 0; fi
   awk -F'\t' '{ print $1 "\t" $6 }' "$T/steps" | while IFS='	' read -r s kd; do started "$s" || continue
     if ! awk "$KV"' $1 == "published" && kv("step") == s && kv("kind") ~ /^(step|skeleton)$/ { f = 1 } END { exit !f }' s="$s" "$(lgof "$s")"; then
+      ! allwait "$s" || continue   # every row of it waits for the owner's answer
       if [ "$kd" = skeleton ]; then echo 'new skeleton'; else echo "new step $s"; fi
     elif manual; then [ -z "$(mfollow "$s")" ] || echo "new step $s"   # GM-3 U4: per row, the skeleton's step too, beside an open ticket
     elif [ -n "$(lnew "$s")" ]; then sopen "$s" || echo "new step $s"   # R1 (0.26.10.28.10): never beside an open ticket of the step
@@ -1165,8 +1279,7 @@ due() {
 # changed), then the other quoted sections whose text differs; its quoted words pass the writer's rewriting and its check. The meta's
 # named= counts them
 note_() { N=$1; case $N in ''|*[!0-9]*) die 'usage — sh checks/writer.sh write note <n>' ;; esac
-  amendset "$N"; [ "$K" = skeleton ] || [ -n "$(sv eng)" ] || noeng; ticket "$T/nw.md"
-  BW=$OUT/issue-$N.md; [ "$(tkq "$N" | cut -d' ' -f1)" != noted ] || BW=$OUT/noted-$N.md; [ -f "$BW" ] || ref "no writing of #$N is kept ($BW)"
+  amendset "$N"; [ "$K" = skeleton ] || [ -n "$(sv eng)" ] || noeng; ticket "$T/nw.md"; BW=$(bw "$N"); [ -f "$BW" ] || ref "no writing of #$N is kept ($BW)"
   dl() { awk '/^## / { on = ($0 == "## Decisions"); next } on && match($0, /^> - \*\*D-[0-9]+\*\*[ \t]*/) { id = substr($0, 7, RLENGTH - 6); sub(/\*\*[ \t]*$/, "", id); print id "\tF\t" substr($0, RLENGTH + 1); next }
       on && match($0, /^> - D-[0-9]+: /) { id = substr($0, 5, RLENGTH - 6); print id "\tI\t" substr($0, RLENGTH + 1) }' "$1"; }
   dl "$BW" > "$T/d0"; dl "$T/nw.md" > "$T/d1"
@@ -1177,9 +1290,18 @@ note_() { N=$1; case $N in ''|*[!0-9]*) die 'usage — sh checks/writer.sh write
   qs() { awk -v s="$2" '/^## / { c = substr($0, 4); next } s == "Header" ? (c == "Header" && /^- (kind|step|rows|earlier work):/) : (c == s)' "$1"; }
   _o=''; _c=0; for _s in Header 'The step' Rows Requirements 'Rules that bear on these rows' Laws Non-goals 'Rows a ruling reached' 'Grading checklist and records' 'Golden sets' 'The stack and hosting'; do
     qs "$BW" "$_s" > "$T/s0"; qs "$T/nw.md" "$_s" > "$T/s1"; cmp -s "$T/s0" "$T/s1" || { _o="$_o${_o:+, }$( [ "$_s" = Header ] && echo 'the header' || echo "$_s")"; _c=$((_c + 1)); }; done
+  # `## Read this first`: each item added or no longer there, quoted whole under its part's name (a decision named above is not said twice)
+  rtu() { rtf "$1" | awk -v ND="$T/nd" 'BEGIN { while ((getline l < ND) > 0) if (match(l, /D-[0-9]+/)) D[substr(l, RSTART, RLENGTH)] = 1 } function out() { if (u != "") print p "\t" u; u = "" }
+      /^\*[A-Z].*\*$/ { out(); p = substr($0, 2, length($0) - 2); next } /^[ \t]*$/ { next } /^- / { out(); u = substr($0, 3); next }
+      /^> - / { out(); if (match($0, /^> - \*\*D-[0-9]+/) && (substr($0, 7, RLENGTH - 6) in D)) next; u = substr($0, 5); next } { gsub(/\t/, " "); u = u "\t" $0 } END { out() }'; }
+  rtu "$BW" > "$T/r0"; rtu "$T/nw.md" > "$T/r1"
+  { grep -vxF -f "$T/r0" "$T/r1" | sed 's/^\([^	]*\)	/- \1, added: /'; grep -vxF -f "$T/r1" "$T/r0" | sed 's/^\([^	]*\)	\([^	]*\).*/- \1, no longer there: \2/'; } | tr '\t' '\n' > "$T/rd" || :
+  [ ! -s "$T/rd" ] || _c=$((_c + 1))
   { printf 'vid: note. At the spec export %s, what this ticket quotes beside its rows changed. No row of it changed: earlier results stand.\n' "$EXP"
     [ ! -s "$T/nd" ] || { echo; awk "$A1"' { print profx(unq(unptr($0))) }' "$T/nd"; }
-    [ -z "$_o" ] || printf '\nAlso changed: %s.\n' "$_o"; printf '\nEach is in full in the spec repository at that export.\n'; } > "$T/nt" || exit 1
+    [ -z "$_o" ] || printf '\nAlso changed: %s.\n' "$_o"
+    [ ! -s "$T/rd" ] || { printf '\nRead this first, at the top of the ticket, changed:\n\n'; cat "$T/rd"; }
+    { [ -s "$T/rd" ] && [ ! -s "$T/nd" ] && [ -z "$_o" ]; } || printf '\nEach %sis in full in the spec repository at that export.\n' "$([ ! -s "$T/rd" ] || echo 'of the others ')"; } > "$T/nt" || exit 1
   awk "$A1"' (x = ptr($0)) != "" { print "line " NR ": a pointer into ViD" "\047" "s records — " x } (x = prof($0)) != "" { print "line " NR ": profanity — " x }
     unq($0) != $0 { print "line " NR ": an owner quote — " substr($0, 1, 40) }' "$T/nt" > "$T/ref"
   [ ! -s "$T/ref" ] || { sed 's/^/ViD writer: check refused — /' "$T/ref" >&2; exit 1; }

@@ -1,11 +1,12 @@
 #!/bin/sh
 # Purpose: DevAgent's test manager's run script (v0.26.10.24.1 R4, v0.26.10.24.2 R2, R4, R5, v0.26.10.24.4 R2, R4, R5, v0.26.10.26.2 R8). One reported test run: at a
-# named commit, in a clean checkout, in every engine, its report pushed alone on its branch in ViD results format 1. It reads
+# named commit, in a clean checkout, in every engine, its report pushed alone on its branch in the form of ViD's contract. It reads
 # the dev setup record (setup.md, beside this file) and nothing of ViD's. Each process group it starts is stopped by its
 # recorded id. A red-<ticket> ask runs in the primary engine alone and needs its rows: line. `engines:` goes in a report only
 # when the run covered every engine the record declares.
 #   run.sh run|start --setup <record> --ask <report id without its attempt> --commit <full id> [--select <runner words>]
 #                    [--engines "<engine> …"] [--no-product] [--line "<a retested:, stand-in: or rows: line>"]…
+#                    [--cases <file>], on red-<ticket> and pr-<n>-<head12> alone: the test author's ends (cases.sh), in the report as cases.txt, word for word
 #                    a close chunk (v0.26.10.25.3 R8): --ask req-<issue>-p<k>c<k>, the chunk's rows and engines as given, and no line
 #   run.sh run|start --setup <record> --ask req-<issue>-p1cx --commit <full id> --leave-out "<row id> …|none" [--select "<runner words>"]
 #                    a stage's rest chunk (v0.26.10.26.1 R7): the cases outside the rows, in the primary engine alone: the suite less the cases of the
@@ -25,10 +26,14 @@
 #                    with the newest one's files and faults/<row>/; what could not run has inconclusive.txt, and the next still runs
 #   run.sh blind --setup <record> --commit <full id>     prints a fresh folder under the work folder, that tree as one new commit; needs only repo:
 #   run.sh grade --setup <record> --ask grade-pr-<n>-<head12> --file <grade.txt> [--second <grade.txt>]     pushes it alone, by: GR first, its commit on origin; with --second, the two readers joined, one line a row (v0.26.10.25.2 R1)
+#                    [--doubts <work folder>/doubts-<ticket>.txt] (the testing strategy, N): refused, naming each, while a doubt left to the graders has no answer in the grade,
+#                    `doubt <row> [<n>] answered — <why>` or a `breached test` line of its row; the answers go beside it, doubts.txt, never in grade.txt
 #   (v0.26.10.27.2: an owner's grade ask the same, a finding's severity after its tag, `--reqs -` for a robustify ask's findings alone)
 #   run.sh grade --setup <record> --ask grade-<issue> --commit <full id> --reqs "<REQ id> …" --file <grade.txt>     a stage grade, S1 (v0.26.10.26.1 R7): one reader; its
 #                    commit the ask's; one line for each requirement the ask names, none other, none twice, each pass, partial, facade or absent with its reason; findings tagged bug or rule
 #   run.sh sort --setup <record> --ask sort-pr-<n>-<head12> --lines <to-sort.txt> --file <sorted.txt>     pushes it alone, by: SR first, its commit on origin, its lines those of to-sort.txt one for one
+#   run.sh ready --setup <record> --ticket <n> --pr <p> --head <full id>     before each ask (the testing strategy, amendment 1, R), read only, from origin: `ready`,
+#                    exit 0; a `gap <row, or ticket> — <what is missing>` line each, exit 1; not checked, exit 2. Its rules: ready_, below
 #   run.sh wait <run folder>     at most 200 seconds; prints the result, or `running` and the log's last line; a run gone with no result whose supervisor
 #                    file holds a fork failure says it was lost to the host's process limit (v0.26.10.28.2, R1). A run gone with no result is
 #                    retired by the wait that finds it: its line written as its result and 3 as its exit (FP-P4 §5)
@@ -113,8 +118,140 @@ stake() { slock || return 2; _n=0; for _s in "$SL"/*; do [ -f "$_s" ] && [ "${_s
   else { mkdir -p "$SL/.wait" && printf '%s\n%s\n%s\n%s\n%s\n' "$3" "$4" "${5:-}" "$_wt" "$1" > "$SL/.wait/$2"; } 2>/dev/null || :; fi; rm -rf "$SL/.lock"; return $_r; }
 # smax <record>: its max-environments:, 3 when it has none
 smax() { v=$(sed -n 's/^max-environments: *//p' "$1" | head -n 1 | tr -d ' \r'); case $v in '') echo 3 ;; *[!0-9]*|0*) return 1 ;; *) echo "$v" ;; esac; }
+# CASEX: a cases file's cases, a line each: P, the case's name and passed|failed|setup|errored|skipped (setup: a failure or an error whose message begins so), as ViD reads them
+DECF='function chr(n) { return (n > 8 && n < 127) ? sprintf("%c", n) : "?" }
+  function hex(s,   i, v) { v = 0; for (i = 1; i <= length(s); i++) v = v * 16 + index("0123456789abcdef", tolower(substr(s, i, 1))) - 1; return v }
+  function dec(s) { gsub(/&lt;/, "<", s); gsub(/&gt;/, ">", s); gsub(/&quot;/, "\"", s); gsub(/&apos;/, "\047", s)
+    while (match(s, /&#[0-9]+;/)) s = substr(s, 1, RSTART - 1) chr(substr(s, RSTART + 2, RLENGTH - 3) + 0) substr(s, RSTART + RLENGTH)
+    while (match(s, /&#[xX][0-9a-fA-F]+;/)) s = substr(s, 1, RSTART - 1) chr(hex(substr(s, RSTART + 3, RLENGTH - 4))) substr(s, RSTART + RLENGTH)
+    gsub(/&amp;/, "\\&", s); return s }
+'
+CASEX="$DECF"'function attr(t, a,   v, q, p) { if (!match(t, "[ \t\n\r]" a "[ \t\n\r]*=[ \t\n\r]*[\"\047]")) return ""; q = substr(t, RSTART + RLENGTH - 1, 1); v = substr(t, RSTART + RLENGTH); p = index(v, q); return dec(substr(v, 1, p - 1)) }
+  function setup(m) { if (m !~ /[^ \t\n\r]/) { m = $0; sub(/^[^>]*>/, "", m) } sub(/^[ \t\n\r]+/, "", m); sub(/^[^ \t]*(Error|Exception|Failed|Failure):[ \t]*/, "", m); return m ~ /^setup:/ }
+  function end() { if (c) print P "\t" n "\t" (k == 4 ? "errored" : k == 3 ? "setup" : k == 2 ? "failed" : k == 1 ? "skipped" : "passed"); c = 0 } BEGIN { RS = "<" } NR == 1 { next }
+  /^testcase([ \t\n\r\/>]|$)/ { end(); n = attr(" " $0, "name"); gsub(/[\t\r\n]/, " ", n); k = 0; c = 1; if ($0 ~ /^[^>]*\/>/) end(); next }
+  /^\/testcase/ { end(); next } c && /^(failure|error|skipped)([ \t\n\r\/>]|$)/ { x = /^skipped/ ? 1 : setup(attr(" " $0, "message")) ? 3 : /^error/ ? 4 : 2; if (x > k) k = x } END { end() }'
+# ready (the testing strategy, amendment 1, R): the ask's rule checked before `vid: decide <head>` (../agents/dev-manager.md, the ask), and every
+# row a case, read only from origin into a copy in the machine's temporary space, removed at its end; it starts nothing. It names only what ViD's
+# decision at that head gives too, and nothing it may not: no head report (none at the head, its newest attempt not whole, or naming another
+# commit); a row of the plain ticket's Rows, or a journey's transition, with no case of it in any engine (not a known limit, a deploy-owed,
+# retired or could-not-run-there row, nor a rule row with no covers: above 0, whose reason is its covers: line); and, of a row whose cases all passed in
+# every engine, by the format's rules for a fault: a break of it at this head its test misses; a needed fault (a faulted row's, the skeleton's, a retested
+# row's, or that of a row no case of which failed in a red run, once each red run there can be read) with no folder at this head and no proof that stands from an earlier report of the pull request, one asked at a head ViD never decided among them; a
+# needed fault left inconclusive, its control named when that did not pass in the head report, with no such proof and no failed case of it in a red run;
+# the grade a ticket asking T5 or a task owes (not a reached ticket, not a follow-up); of that grade's lines, while no sort report is there, a weak test
+# (`breached test`) with no break of it at the grade's own head, and the sort, once a line is `breached product`, `unclear`, or of a deploy-owed row,
+# each of a row not a known limit and not disputed. It never says whether a red is a good one, nor reads a covers: count beyond 0
+ready_() { _s=''; _n=''; _p=''; _h=''; RU='usage: run.sh ready --setup <record> --ticket <n> --pr <p> --head <full id>'
+  rno() { echo "run.sh: ready: $*; not checked" >&2; exit 2; }
+  while [ $# -gt 0 ]; do [ $# -ge 2 ] || rno "$RU"; case $1 in --setup) _s=$2 ;; --ticket) _n=$2 ;; --pr) _p=$2 ;; --head) _h=$2 ;; *) rno "$RU" ;; esac; shift 2; done
+  case $_n in ''|*[!0-9]*) rno "$RU" ;; esac; case $_p in ''|*[!0-9]*) rno "$RU" ;; esac
+  case $_h in ''|*[!0-9a-f]*) rno 'the head must be a full id' ;; esac; [ "${#_h}" -eq 40 ] || rno 'the head must be a full id'
+  [ -f "$_s" ] || rno "no dev setup record at '$_s'"; W=$(cd "$(dirname "$_s")" && pwd -P)
+  REPO=$(sed -n 's/^repo: *//p' "$_s" | head -n 1 | tr -d '\r'); [ -n "$REPO" ] || rno 'the record has no repo: line'
+  TK=$W/tickets/$_n-plain.md; [ -f "$TK" ] || rno "no plain ticket at $TK"; H=$(printf %s "$_h" | cut -c1-12)
+  X=$(mktemp -d "${TMPDIR:-/tmp}/vid-ready.XXXXXX") || rno 'no folder could be made in the temporary space'; trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$X"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "run.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
+  git init -q --bare "$X/r" > /dev/null 2>&1 || rno "git init failed in $X"
+  o=$(git ls-remote --heads "$REPO" "vid-results/pr-$_p-*" "vid-results/grade-pr-$_p-*" "vid-results/sort-pr-$_p-*" "vid-results/red-$_n-*" 2>/dev/null) || rno "the results branches of $REPO could not be read${NETW:+ ($NETW)}"
+  printf '%s\n' "$o" | awk '$2 ~ /^refs\/heads\/vid-results\// { print substr($2, 12) }' > "$X/refs"
+  if [ -s "$X/refs" ]; then git -C "$X/r" fetch -q "$REPO" $(sed 's|.*|+refs/heads/&:refs/heads/&|' "$X/refs") > /dev/null 2>&1 || rno "the results branches of $REPO could not be fetched${NETW:+ ($NETW)}"; fi
+  rg() { git -C "$X/r" "$@"; }
+  # the plain ticket: kind, follows:, T5, engines, rows (marks, transitions), faulted rows, rows that could not run there
+  LC_ALL=C awk -F'|' 'function tr(s) { gsub(/^[ \t]+|[ \t\r]+$/, "", s); return s }
+    { sub(/\r$/, "") } /^- T5 / { print "t5" } /^## / { s = substr($0, 4); next }
+    s == "Header" && /^- kind: / { print "kind\t" tr(substr($0, 9)); next } s == "Header" && /^- follows: / { print "follows"; next }
+    s == "Engines" && /^- (primary|also): / { sub(/^- [a-z]+: /, ""); print "eng\t" tr($0); next }
+    s == "Rows" && /^> / { a = tr(substr($1, 3)); b = tr($2); id = (a ~ /^[A-Z]+-[0-9]/) ? a : b; o[++n] = id; t = 0; p = index($0, "transitions:")
+      if (p) { r = " " substr($0, p + 12); while ((q = index(r, " " (t + 1) ". ")) > 0) { r = substr(r, q + 1); t++ } } N[id] = t; next }
+    s == "Rows" && match($0, /^- [^ ]+ marks: /) { split($0, w, " "); m = substr($0, RLENGTH + 1); gsub(/\t/, " ", m); M[w[2]] = m; next }
+    s == "Rows" && /^- [A-Z]+-[0-9]+ could not run there: / { split($0, w, " "); print "unrun\t" w[2]; next }
+    s == "Faulted rows" && /^- [A-Z]+-[0-9]/ { split($0, w, " "); sub(/:$/, "", w[2]); print "flt\t" w[2]; next }
+    END { for (i = 1; i <= n; i++) printf "row\t%s\t%s\t%d\n", o[i], (M[o[i]] == "" ? "-" : M[o[i]]), N[o[i]] }' "$TK" > "$X/in"
+  KD=$(sed -n 's/^kind	//p' "$X/in" | head -n 1); E=$(sed -n 's/^eng	//p' "$X/in" | tr '\n' ' ')
+  [ ! -f "$W/known-limits.txt" ] || awk 'NF { print "kl\t" $1 }' "$W/known-limits.txt" >> "$X/in"
+  # the head report: its newest attempt at this head, as ViD takes it: its folder alone on the branch, by: TM, this commit, a retested: line of
+  # row ids, a cases file closing its outer tag for each engine. Taken, HS=read; not, HS=none, a gap. A fault folder in it with neither
+  # inconclusive.txt nor a cases file closing its outer tag for the primary engine leaves HS=unsure: ViD may refuse the report, so no line on it
+  # or its rows. Every cases file of the report is read, an engine the ticket does not ask too, whose failure fails a row
+  HS=none; k=$(sed -n "s/^vid-results\/pr-$_p-$H-\([0-9][0-9]*\)\$/\1/p" "$X/refs" | sort -n | tail -n 1)
+  closes() { t=$(grep -Eo '<testsuites?[ \t>/]' "$1" | head -n 1 | sed 's/[^a-z]*$//') && [ -n "$t" ] && grep -q "</${t#<}>" "$1"; }
+  if [ -n "$k" ]; then i=pr-$_p-$H-$k; R=refs/heads/vid-results/$i
+    if [ -z "$(rg ls-tree -r --name-only "$R" | grep -v "^$i/" | head -n 1)" ] && rg show "$R:$i/results.txt" 2>/dev/null | tr -d '\r' > "$X/res" && [ "$(head -n 1 "$X/res")" = 'by: TM' ] && [ "$(sed -n 's/^commit: *//p' "$X/res" | head -n 1)" = "$_h" ] &&
+      ! sed -n 's/^retested: *//p' "$X/res" | sed -E 's/[[:space:]]*[|][[:space:]]*why:.*$//' | tr ' ' '\n' | grep -v '^$' | grep -Evq '^[A-Z]+-[0-9][A-Za-z0-9-]*$'; then
+      [ "$KD" != skeleton ] || E=$(sed -n 's/^engines: *//p' "$X/res" | head -n 1); HS=read; [ -n "$E" ] || HS=none
+      for e in $E; do rg show "$R:$i/cases-$e.xml" > "$X/c" 2>/dev/null && grep -q '<testcase' "$X/c" && closes "$X/c" || { HS=none; break; }; done
+      P1=${E%% *}; for d in $(rg ls-tree --name-only "$R:$i/faults" 2>/dev/null); do rg cat-file -e "$R:$i/faults/$d/inconclusive.txt" 2>/dev/null ||
+          { rg show "$R:$i/faults/$d/cases-$P1.xml" > "$X/c" 2>/dev/null && closes "$X/c"; } || HS=unsure; done
+      [ "$HS" != read ] || for e in $(rg ls-tree --name-only "$R:$i" | sed -n 's/^cases-\(.*\)\.xml$/\1/p'); do rg show "$R:$i/cases-$e.xml" 2>/dev/null |
+        LC_ALL=C awk -v P="c	$e" "$CASEX" >> "$X/in"; done
+      sed -n 's/^covers: *//p' "$X/res" | awk '{ print "cov\t" $1 "\t" $2 }' >> "$X/in"
+      sed -n 's/^retested: *//p' "$X/res" | sed 's/[|].*//' | tr ' ' '\n' | awk 'NF { print "ret\t" $1 }' >> "$X/in"; fi; fi
+  # the breaks: the reports of the pull request that hold any, or a retested: line, this head's newest attempt first (0), then its earlier ones, then each
+  # earlier head's, newest first, its retested: lines after its last attempt; of an attempt, only the folders a later one of its head does not hold unchanged. A
+  # line each, by report: `rep`, its cases file's cases (`o`), each folder's control (`fd`), inconclusive.txt (`fi`), cases (`fc`) and forbidden-effect lines (`fx`)
+  if [ "$HS" = read ]; then P1=${E%% *}; _k=0; _ph=''; mkdir "$X/a"; : > "$X/rt"; red_() { [ ! -s "$X/rt" ] || awk -v k="$_k" '{ print "or\t" k "\t" $1 }' "$X/rt" >> "$X/in"; : > "$X/rt"; }
+    for i in "pr-$_p-$H-$k" $(rg for-each-ref --sort=-committerdate --format='%(refname:lstrip=3)' "refs/heads/vid-results/pr-$_p-*" | awk -v c="pr-$_p-$H-$k" -v h="pr-$_p-$H-" '$0 != c { b = $0; sub(/-[^-]*$/, "", b); n = $0; sub(/.*-/, "", n); if (!(b in s)) { s[b] = ++m; B[m] = b } L[s[b], ++N[s[b]]] = $0; V[s[b], N[s[b]]] = n + 0 }
+        END { for (p = 1; p <= 2; p++) for (i = 1; i <= m; i++) if ((B[i] "-" == h) == (p == 1)) while (1) { x = 0; for (j = 1; j <= N[i]; j++) if (!D[i, j] && (!x || V[i, j] > V[i, x])) x = j; if (!x) break; D[i, x] = 1; print L[i, x] } }'); do
+      R=refs/heads/vid-results/$i; _hh=${i%-*}; [ "$_hh" = "$_ph" ] || { red_; : > "$X/seen"; _ph=$_hh; }; rg ls-tree "$R:$i/faults" 2>/dev/null | cut -d' ' -f3 > "$X/fl" || : > "$X/fl"
+      [ "$_hh" = "pr-$_p-$H" ] || rg show "$R:$i/results.txt" 2>/dev/null | tr -d '\r' | sed -n 's/^retested: *//p' | sed 's/[|].*//' | tr ' ' '\n' | grep . >> "$X/rt" || :
+      grep -vxFf "$X/seen" "$X/fl" > "$X/new" || :; [ -s "$X/new" ] || continue; cat "$X/new" >> "$X/seen"; [ "$i" = "pr-$_p-$H-$k" ] || _k=$((_k + 1))
+      rg archive "$R" "$i" 2>/dev/null | tar -xf - -C "$X/a" 2>/dev/null || rno "the report $i could not be read"; A=$X/a/$i; echo "rep	$_k	$([ "$_hh" = "pr-$_p-$H" ] && echo h || echo a)" >> "$X/in"
+      [ "$_k" = 0 ] || for f in "$A"/cases-*.xml; do [ ! -f "$f" ] || { e=${f##*/cases-}; LC_ALL=C awk -v P="o	$_k	${e%.xml}" "$CASEX" "$f" >> "$X/in"; }; done
+      while IFS=$(printf '\t') read -r _o d; do printf 'fd\t%s\t%s\t%s\n' "$_k" "$d" "$(head -n 1 "$A/faults/$d/control.txt" 2>/dev/null | tr -d ' \r')"
+        if [ -f "$A/faults/$d/inconclusive.txt" ]; then printf 'fi\t%s\t%s\n' "$_k" "$d"; elif [ -f "$A/faults/$d/cases-$P1.xml" ]; then LC_ALL=C awk -v P="fc	$_k	$d" "$CASEX" "$A/faults/$d/cases-$P1.xml"
+          { LC_ALL=C awk "$DECF"'{ print dec($0) }' "$A/faults/$d/cases-$P1.xml" | grep -Eo 'vid-forbidden-effect: [A-Za-z0-9-]+' || :; } | sort -u | awk -v k="$_k" -v d="$d" '{ print "fx\t" k "\t" d "\t" $2 }'; fi; done < "$X/new" >> "$X/in"; rm -rf "$A"; done; red_
+    # the red runs: a case that failed there may be its row's red, which stands beside an inconclusive break
+    for i in $(sed -n "s/^vid-results\/\(red-$_n-[0-9]*\)\$/\1/p" "$X/refs"); do R=refs/heads/vid-results/$i; [ "$(rg show "$R:$i/results.txt" 2>/dev/null | head -n 1 | tr -d '\r')" = 'by: TM' ] && rg show "$R:$i/cases-$P1.xml" > "$X/c" 2>/dev/null && closes "$X/c" || { echo rbad >> "$X/in"; continue; }
+      LC_ALL=C awk -v P="rc	$i" "$CASEX" "$X/c" >> "$X/in"; done; fi
+  # the ticket's one grade, as ViD reads it: the oldest grade branch's newest attempt, its folder alone, by: GR and a commit of that head; any
+  # other, GR=unsure, no line on the grade or the sort
+  GR=''; SO=''; GH=''; g=$(rg for-each-ref --sort=committerdate --format='%(refname:lstrip=3)' "refs/heads/vid-results/grade-pr-$_p-*" | head -n 1)
+  if [ -n "$g" ]; then GR=unsure; g=${g%-*}; g=$g-$(sed -n "s/^vid-results\/$g-\([0-9][0-9]*\)\$/\1/p" "$X/refs" | sort -n | tail -n 1); R=refs/heads/vid-results/$g; c=${g%-*}; c=${c##*-}
+    if [ -z "$(rg ls-tree -r --name-only "$R" | grep -v "^$g/" | head -n 1)" ] && rg show "$R:$g/grade.txt" 2>/dev/null | tr -d '\r' > "$X/gr" && [ "$(head -n 1 "$X/gr")" = 'by: GR' ]; then
+      case $(sed -n 's/^commit: *//p' "$X/gr" | head -n 1) in "$c"*) GR=1; GH=$c; sed 's/^/g	/' "$X/gr" >> "$X/in" ;; esac; fi; fi
+  ! grep -q '^vid-results/sort-pr-' "$X/refs" || SO=1
+  LC_ALL=C awk -F'\t' -v HS="$HS" -v GR="$GR" -v SO="$SO" -v E="$E" -v GN="$([ -n "$GH" ] && [ "$GH" = "$H" ] && echo 1)" 'function norm(s) { gsub(/[-_.]/, "-", s); return s }
+    function hit(n, id,   o, p, a, b, s) { id = norm(id); o = 1; while ((p = index(substr(n, o), id)) > 0) { a = o + p - 1; b = (a > 1) ? substr(n, a - 1, 1) : ""; s = substr(n, a + length(id), 1); if (b !~ /[A-Za-z0-9]/ && s !~ /[A-Za-z0-9]/) return 1; o = a + 1 } return 0 }
+    # t3(k, r): the row passed in the report k, every case of it in every engine the ticket asks, none failed in another
+    function t3(k, r,   j, q, g) { if ((k, r) in T3) return T3[k, r]; for (j = 1; j <= ne; j++) { g = 0; for (q = 1; q <= oc[k]; q++) if (oe[k, q] == en[j] && hit(on[k, q], r)) { if (os[k, q] == "passed") g = 1; else return T3[k, r] = 0 } if (!g) return T3[k, r] = 0 }
+      for (q = 1; q <= oc[k]; q++) if (!index(" " E " ", " " oe[k, q] " ") && os[k, q] ~ /^(failed|errored)$/ && hit(on[k, q], r)) return T3[k, r] = 0; return T3[k, r] = 1 }
+    function scan(k, d, r,   q) { sn = sf = sb = 0; for (q = 1; q <= fc[k, d]; q++) if (hit(fn[k, d, q], r)) { sn++; if (fs[k, d, q] == "failed") sf++; else if (fs[k, d, q] != "passed") sb++ } }
+    # break1(k, d, r, b): the break d of the report k on the row r of the journey b, as ViD reads it: missed, proven, inc, or nothing; CW, the control that did not pass in its report
+    function break1(k, d, r, b,   c, t, n, f) { CW = ""; if ((k, d) in fi) return "inc"; c = fctl[k, d]; scan(k, d, r); if (r != b && !sf) { for (t = 1; t <= nt[b]; t++) if (b "-T" t != r) { scan(k, d, b "-T" t); if (sf) return "" } scan(k, d, r) }
+      if (!sn || sb) return "inc"; if (!sf) return "missed"; n = sn; f = sf; if (mk[b] ~ /[ ;]protection[ ;]/ && !((k, d, r) in fx) && !((k, d, b) in fx)) return "inc"
+      if (c == "") return (KD == "skeleton") ? "proven" : "inc"; if (!t3(k, c)) { CW = c; return "inc" } if (c == r || c == b) { scan(k, d, c); return (sb || sn <= sf) ? "inc" : "proven" } scan(k, d, c); return (!sn || sf || sb) ? "inc" : "proven" }
+    # breaks(k, r, b): of every break of the row in the report k, one its test misses first, then one it caught; BD, the folder; none, nothing, and HB whether it has any
+    function breaks(k, r, b,   j, d, v, w, m, x) { w = ""; m = 0; BD = BC = ""; HB = 0; for (j = 1; j <= nd[k]; j++) { d = fd[k, j]; if (own(d) != r && own(d) != b) continue; HB = 1; v = break1(k, d, r, b); x = (v == "missed") ? 3 : (v == "proven") ? 2 : (v == "inc") ? 1 : 0; if (x > m) { m = x; w = v; BD = d; BC = CW } } return w }
+    function own(d,   p) { if (d in OW) return OW[d]; for (p = length(d); p > 1; p--) if ((p == length(d) || substr(d, p + 1, 1) == "-") && (substr(d, 1, p) in ID)) return OW[d] = substr(d, 1, p); return OW[d] = "" }
+    # stands(r, b): 1 when a break the row caught in an earlier report stands: none after it missed, and the row not retested since; 2 when only one left inconclusive does
+    function stands(r, b,   k, v, i) { i = 0; if (((0, r) in ot) || ((0, b) in ot)) return 0; for (k = 1; k <= nk; k++) { if (!here[k] && ((r in rt) || (b in rt))) return 0; v = t3(k, r) ? breaks(k, r, b) : ""; if (v == "proven") return 1; if (v == "missed" || ((k, r) in ot) || ((k, b) in ot)) return i; if (v == "inc") i = 2 } return i }
+    function red(r,   q, f, e) { if (KD == "skeleton") return 0; for (q = 1; q <= nrc; q++) { if (ri[q] != ri[q - 1]) { if (f && !e) return 1; f = e = 0 } if (hit(rn[q], r)) { if (rs[q] == "failed") f = 1; if (rs[q] == "errored" || rs[q] == "setup") e = 1 } } return f && !e }
+    $1 == "kind" { KD = $2 } $1 == "follows" { FU = 1 } $1 == "t5" { T5 = 1 } $1 == "row" { o[++nr] = $2; mk[$2] = " " $3 " "; nt[$2] = $4; ID[$2] = 1; for (t = 1; t <= $4; t++) ID[$2 "-T" t] = 1 }
+    $1 == "flt" { fl[$2] = 1 } $1 == "unrun" { un[$2] = 1 } $1 == "kl" { kl[$2] = 1 } $1 == "c" { q = ++oc[0]; oe[0, q] = $2; on[0, q] = norm($3); os[0, q] = $4 }
+    $1 == "o" { q = ++oc[$2]; oe[$2, q] = $3; on[$2, q] = norm($4); os[$2, q] = $5 } $1 == "rep" { nk = $2; here[$2] = ($3 == "h") } $1 == "or" { ot[$2, $3] = 1 } $1 == "rbad" { RB = 1 } $1 == "rc" { rn[++nrc] = norm($3); ri[nrc] = $2; rs[nrc] = $4 }
+    $1 == "fd" { fd[$2, ++nd[$2]] = $3; fctl[$2, $3] = $4 } $1 == "fi" { fi[$2, $3] = 1 } $1 == "fx" { fx[$2, $3, $4] = 1 } $1 == "fc" { q = ++fc[$2, $3]; fn[$2, $3, q] = norm($4); fs[$2, $3, q] = $5 }
+    $1 == "cov" { cov[$2] = $3 } $1 == "ret" { rt[$2] = 1 } $1 == "g" { gl[++ng] = $2 }
+    END { ne = split(E, en, " ")
+      if (HS == "read" && KD == "skeleton") for (i = 1; i <= nr; i++) for (t = (nt[o[i]] ? 1 : 0); t <= nt[o[i]]; t++) { r = t ? o[i] "-T" t : o[i]; if ((t3(0, r) && breaks(0, r, o[i]) == "proven") || stands(r, o[i]) == 1) SK = 1 }
+      if (HS == "none") print "gap ticket — no head report"
+      else if (HS == "read") for (i = 1; i <= nr; i++) { b = o[i]; m = mk[b]; if (m ~ /[ ;](owed-[a-z-]*|seam)[ ;]/ || m ~ /^ retired;/ || (b in kl) || (b in un)) continue
+        rule = (m ~ /[ ;]rule[ ;]/); cv = ((b in cov) && cov[b] + 0 > 0); n = nt[b] + 0
+        for (t = (n ? 1 : 0); t <= n; t++) { r = t ? b "-T" t : b; if (r in kl) continue; any = 0; for (q = 1; q <= oc[0]; q++) if (hit(on[0, q], r)) { any = 1; break }
+          if (!any) { if (!rule || cv) print "gap " r " — no case of it in the results"; continue }
+          if (!t3(0, r) || (rule && !cv)) continue
+          v = breaks(0, r, b); w = BC; hb = HB; if (v == "missed") { print "gap " r " — its fault not proven" (BD == r ? "" : ", faults/" BD) ": its test still passes with the break in"; continue }
+          re = ((r in rt) || (b in rt)); if (v == "proven" || SK || ((KD == "reached" || KD == "task") && !re)) continue   # retested, each transition owes its own proof: a break proves those it failed alone
+          if (!re && KD != "skeleton" && !(r in fl) && !(b in fl) && (RB || red(r))) continue   # a row with no red owes its fault too
+          x = stands(r, b); if (x == 1 || (v == "" && hb && !re) || ((v == "inc" || x == 2) && red(r))) continue
+          print "gap " r " — " (v == "inc" ? "fault inconclusive" (w == "" ? "" : ": its control " w " did not pass in this head\047s report, or has no case there") : "no fault folder" (hb ? ": its journey\047s break fails another transition, and retested each needs its own proof" : "")) } }
+      if (KD != "reached" && !FU && (T5 || KD == "task")) { if (GR == "") print "gap ticket — no grade report"
+        else if (GR == 1 && !SO) { for (j = 1; j <= ng; j++) { l = gl[j]; if (l ~ /^(by|commit|finding):/ || index(l, "disputed: ") || split(l, w2, " ") < 2) continue; x = w2[1]; b = x; sub(/-T[0-9]+$/, "", b); if ((x in kl) || (b in kl)) continue
+          if (w2[2] == "unclear" || (w2[2] == "breached" && (w2[3] != "test" || mk[b] ~ /[ ;](owed-[a-z-]*|seam)[ ;]/))) sr = 1; else if (w2[2] == "breached" && GN && HS == "read" && (x in ID) && !broken(x, b)) print "gap " x " — a weak test by the grade, with no break of it planted at this head" }
+          if (sr) print "gap ticket — no sort report" } } }
+    function broken(r, b,   j) { for (j = 1; j <= nd[0]; j++) if (own(fd[0, j]) == r || own(fd[0, j]) == b) return 1; return 0 }' "$X/in" > "$X/gaps"
+  if [ -s "$X/gaps" ]; then cat "$X/gaps"; exit 1; fi; echo ready; exit 0; }
 case $CMD in
-  stamp) stamp "$1"; exit 0 ;; is) is "$1" "$2" && exit 0; exit 1 ;; fresh) fresh "$1" && exit 0; exit 1 ;;
+  ready) ready_ "$@" ;; stamp) stamp "$1"; exit 0 ;; is) is "$1" "$2" && exit 0; exit 1 ;; fresh) fresh "$1" && exit 0; exit 1 ;;
   slot) case ${1:-} in take) [ $# -eq 5 ] || [ $# -eq 6 ] && [ -f "$2" ] && { [ "$4" = run ] || [ "$4" = instance ]; } || die 'usage: run.sh slot take <record> <name> run|instance <folder> [<predecessor>]'
         M=$(smax "$2") || die "the record's max-environments: could not be read as a whole number, 1 or more, in $2"; rc=0; stake "$M" "$3" "$4" "$5" "${6:-}" || rc=$?; exit "$rc" ;;
       free) [ $# -eq 3 ] || die 'usage: run.sh slot free <name> <folder>'; [ -f "$SL/$2" ] || exit 0; slock || exit 0; { [ "$(sed -n 2p "$SL/$2")" = "$3" ] && rm -f "$SL/$2"; } 2>/dev/null || true; rm -rf "$SL/.lock"; exit 0 ;;
@@ -132,16 +269,16 @@ case $CMD in
       sleep 2; n=$((n + 2)); done
     echo "running: $(tail -n 1 "$1/log" 2>/dev/null || true)"; exit 75 ;;
   stop) [ -f "${1:-}/pid" ] || die "no run at ${1:-}"; [ ! -f "$1/exit" ] || die "the run at $1 has ended"; same "$1" || { ! fresh "$1" || die "the run at $1 is not signalled: its pid is not its start, though its beat is fresh: its process is not one this side can signal"; die "the run at $1 is gone: its pid is not its start"; }; kill -s TERM "$(cat "$1/pid")"; exit 0 ;;
-  run|start|blind|grade|sort) ;; *) die 'usage: run.sh run|start|blind|grade|sort|wait|stop|slot …, see its head' ;;
+  run|start|blind|grade|sort) ;; *) die 'usage: run.sh run|start|blind|grade|sort|ready|wait|stop|slot …, see its head' ;;
 esac
 HALT=''; trap 'HALT=stop' TERM INT
-SETUP=''; ASK=''; COMMIT=''; SELECTION=''; ENGINES=''; NO_PRODUCT=''; LINES=''; D=''; HERE=''; FAULTS=''; FILE=''; PATCH=''; SECOND=''; LEAVE=''; REQS=''; AGAINST=''; SIGNIN=''; PLANT=''
+SETUP=''; ASK=''; COMMIT=''; SELECTION=''; ENGINES=''; NO_PRODUCT=''; LINES=''; D=''; HERE=''; FAULTS=''; FILE=''; PATCH=''; SECOND=''; LEAVE=''; REQS=''; AGAINST=''; SIGNIN=''; PLANT=''; ENDS=''; DBT=''
 parse() { while [ $# -gt 0 ]; do [ "$1" = --no-product ] && { NO_PRODUCT=1; shift; continue; }
     [ $# -ge 2 ] || die "$1 needs a value"
-    case $1 in --setup) SETUP=$2 ;; --ask) ASK=$2 ;; --commit) COMMIT=$2 ;; --select) SELECTION=$2 ;; --engines) ENGINES=$2 ;; --here) HERE=$2 ;; --faults) FAULTS=$2 ;; --file) FILE=$2 ;; --second) SECOND=$2 ;; --lines) SUGG=$2 ;; --leave-out) LEAVE=$2 ;; --reqs) REQS=$2 ;; --against) AGAINST=$2 ;; --plant-red) PLANT="${PLANT:+$PLANT }$2" ;;
+    case $1 in --setup) SETUP=$2 ;; --ask) ASK=$2 ;; --commit) COMMIT=$2 ;; --select) SELECTION=$2 ;; --engines) ENGINES=$2 ;; --here) HERE=$2 ;; --faults) FAULTS=$2 ;; --file) FILE=$2 ;; --second) SECOND=$2 ;; --lines) SUGG=$2 ;; --leave-out) LEAVE=$2 ;; --reqs) REQS=$2 ;; --cases) ENDS=$2 ;; --doubts) DBT=$2 ;; --against) AGAINST=$2 ;; --plant-red) PLANT="${PLANT:+$PLANT }$2" ;;
       --signin) printf '%s\n' "$2" | grep -Eqx '[A-Za-z][A-Za-z0-9_-]* https?://[^[:space:]]+' || die "--signin is \"<role> <address>\", not '$2'"; SIGNIN="${SIGNIN:+$SIGNIN
 }$2" ;;
-      --dir) D=$2 ;; --line) case $2 in retested:*|rows:*) ! printf "%s\n" ${2#*:} | LC_ALL=C grep -qv "^[A-Z][A-Z]*-[0-9][A-Za-z0-9-]*\$" || die "row ids alone on this line: $2" ;; stand-in:*) ;; *) die "not a report line: $2" ;; esac
+      --dir) D=$2 ;; --line) _li=${2#*:}; case $2 in retested:*) _li=$(printf "%s\n" "$_li" | sed -E "s/[[:space:]]*[|][[:space:]]*why:[[:space:]]*(weak|wrong|changed)[[:space:]]*\$//") ;; esac; case $2 in retested:*|rows:*) ! printf "%s\n" $_li | LC_ALL=C grep -qv "^[A-Z][A-Z]*-[0-9][A-Za-z0-9-]*\$" || die "row ids alone on this line: $2" ;; stand-in:*) ;; *) die "not a report line: $2" ;; esac
         LINES="$LINES$2
 " ;;
       *) die "unknown $1" ;; esac; shift 2; done; }
@@ -149,6 +286,8 @@ parse "$@"
 ids() { [ -n "$1" ] && ! printf '%s\n' $1 | LC_ALL=C grep -qv "^[A-Z][A-Z]*-[0-9][A-Za-z0-9-]*\$"; }
 [ -z "$LEAVE" ] || case $ASK in req-*-p1cx) [ "$LEAVE" = none ] || ids "$LEAVE" || die "--leave-out holds row ids alone, or none: $LEAVE" ;; *) die "--leave-out is a rest chunk's alone, req-<issue>-p1cx" ;; esac
 [ -z "$REQS" ] || case $CMD:$ASK in grade:grade-[0-9]*) [ "$REQS" = - ] || ids "$REQS" || die "--reqs holds requirement ids alone, or - for a robustify ask: $REQS" ;; *) die "--reqs is a stage grade's alone, grade-<issue>" ;; esac
+[ -z "$ENDS" ] || { case $CMD:$ASK in run:red-*|start:red-*|run:pr-*|start:pr-*) [ -z "$FAULTS$HERE" ] ;; *) false ;; esac || die '--cases goes with the red run and the head run alone'; [ -f "$ENDS" ] || die "no cases file at $ENDS"; }
+[ -z "$DBT" ] || { case $CMD:$ASK in grade:grade-pr-*) [ -f "$DBT" ] || die "no doubts file at $DBT" ;; *) die "--doubts goes with a head's grade alone, grade-pr-<n>-<head12>" ;; esac; }
 [ -z "$SIGNIN" ] || [ -n "$AGAINST" ] || die '--signin goes with --against alone'
 [ -z "$PLANT" ] || case $CMD:$ASK in run:req-*-p1cx|start:req-*-p1cx|run:req-*|start:req-*) printf '%s\n' "$ASK" | grep -Eqx 'req-[0-9]+-p[0-9]+c[0-9]+' || die "--plant-red is a close chunk's alone, req-<issue>-p<k>c<k>"
     ids "$PLANT" || die "--plant-red holds a row id: $PLANT"; [ -z "$FAULTS$HERE$LINES" ] || die '--plant-red goes on a close chunk alone' ;; *) die "--plant-red is a close chunk's alone, req-<issue>-p<k>c<k>" ;; esac
@@ -200,7 +339,13 @@ S1='BEGIN { n = split(Q, q, " "); for (i = 1; i <= n; i++) a[q[i]] = 1 }
   END { if (bad) exit 1; for (i = 1; i <= n; i++) if (!(q[i] in s)) no("no line for " q[i]) }'
 # FB-8 E3: a grade's or a sort's files are taken with no CR at a line's end, in copies; a file with none is taken as it is, and no file given is changed
 nocr() { [ -f "$1" ] && LC_ALL=C awk '/\r$/ { f = 1; exit } END { exit !f }' "$1" || { printf '%s\n' "$1"; return 0; }; mkdir -p "$IN/$2"; LC_ALL=C awk '{ sub(/\r$/, "") } 1' "$1" > "$IN/$2/$(basename "$1")"; printf '%s\n' "$IN/$2/$(basename "$1")"; }
+# the testing strategy, N: undoubt <file> <folder>: a head's grade without its answers to the doubts its job note named, kept in $IN/answers, so every reader
+# of a grade reads what it always did. unanswered: each doubt of --doubts left to the graders with neither an answer nor a `breached test` line of its row, or of a transition of it, in either reader's file
+undoubt() { grep -q '^doubt ' "$1" 2>/dev/null || { printf '%s\n' "$1"; return 0; }; grep '^doubt ' "$1" >> "$IN/answers"; mkdir -p "$IN/$2"; grep -v '^doubt ' "$1" > "$IN/$2/$(basename "$1")" || true; printf '%s\n' "$IN/$2/$(basename "$1")"; }
+unanswered() { LC_ALL=C awk -v AN="$IN/answers" -v GR="$IN/read" 'BEGIN { FS = "\t"; while ((getline l < AN) > 0) if (match(l, /^doubt [^ ]+ [^ ]+ answered (—|-) *[^ ]/)) { split(l, f, " "); A[f[1] " " f[2] " " f[3]] = 1 } while ((getline l < GR) > 0) if (l ~ /^[^ ]+ breached test( |$)/) { sub(/ .*/, "", l); B[l] = 1; sub(/-T[0-9]+$/, "", l); B[l] = 1 } }
+    $1 == "grade" { k = $2; sub(/ [|] .*/, "", k); split(k, f, " "); if (!(k in A) && !(f[2] in B)) { print "run.sh: no answer to: " $2; x = 1 } } END { exit !x }' "$DBT"; }
 case $CMD in grade|sort) IN=$(mktemp -d) || die 'no temporary folder'; trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$IN"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "run.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT; GF=$FILE; GL=${SUGG:-}; FILE=$(nocr "$FILE" f); SECOND=$(nocr "$SECOND" s); SUGG=$(nocr "${SUGG:-}" l) ;; esac
+case $CMD:$ASK in grade:grade-pr-*) : > "$IN/answers"; FILE=$(undoubt "$FILE" uf); SECOND=$(undoubt "$SECOND" us); cat "$FILE" ${SECOND:+"$SECOND"} > "$IN/read" 2> /dev/null || true ;; esac
 if [ "$CMD" = grade ]; then [ -f "$FILE" ] || die "no grade file at '$FILE'"; [ "$(head -n 1 "$FILE")" = 'by: GR' ] || die "a grade's first line is by: GR"
   C=$(sed -n 's/^commit: *//p' "$FILE" | head -n 1); full "$C"
   case $ASK in grade-pr-*) case $ASK in grade-pr-*-"$(printf %s "$C" | cut -c1-12)") ;; *) die "$ASK is not the grade of $C" ;; esac ;;
@@ -210,8 +355,11 @@ if [ "$CMD" = grade ]; then [ -f "$FILE" ] || die "no grade file at '$FILE'"; [ 
   D=$W/runs/grade-$$; mkdir -p "$D"; git clone -q "$REPO" "$D/c" 2>/dev/null || die "$REPO could not be cloned"
   git -C "$D/c" cat-file -e "$C^{commit}" 2>/dev/null || die "$C is not on origin; nothing pushed"
   if [ -n "$SECOND" ]; then [ -f "$SECOND" ] || die "no grade file at '$SECOND'"; LC_ALL=C awk "$JOIN" "$FILE" "$SECOND" > "$D/joined" || die 'the two readers cannot be joined; nothing pushed'; FILE=$D/joined; fi
-  K=$(attempts) || die "$K"; ID=$ASK-$((${K:-0} + 1)); mkrep || die "not pushed: vid-results/$ID: $PW"; { mkdir "$R/$ID" && cp "$FILE" "$R/$ID/grade.txt"; } || { rm -rf "$RT"; die "not pushed: vid-results/$ID: the report could not be written in $R"; }; pushrep GR || die "not pushed: vid-results/$ID: $PW"; echo "pushed vid-results/$ID"; exit 0; fi
-if [ "$CMD" = sort ]; then [ -f "$FILE" ] && [ -f "${SUGG:-}" ] || die "no sorted file at '$FILE', or no lines at '${SUGG:-}'"; [ "$(head -n 1 "$FILE")" = 'by: SR' ] || die "a sort's first line is by: SR"; C=$(sed -n 's/^commit: *//p' "$FILE" | head -n 1); full "$C"; case $ASK in sort-pr-*-"$(printf %s "$C" | cut -c1-12)") ;; *) die "$ASK is not the sort of $C" ;; esac; LC_ALL=C awk 'FNR <= 2 { next } NR == FNR { q[++n] = $1; t[n] = $0; next } { i++; if (i > n || index($0, q[i] " ") != 1 || substr($0, length($0) - length(t[i]) - 4) != " — " t[i]) b = 1 } END { exit !(i == n + 0 && !b) }' "$SUGG" "$FILE" || die "the lines of $GF are not those of $GL, one for one"
+  [ -z "$DBT" ] || ! unanswered >&2 || die 'the grade leaves those doubts unanswered; nothing pushed'
+  K=$(attempts) || die "$K"; ID=$ASK-$((${K:-0} + 1)); mkrep || die "not pushed: vid-results/$ID: $PW"; { mkdir "$R/$ID" && cp "$FILE" "$R/$ID/grade.txt" && { [ ! -s "$IN/answers" ] || cp "$IN/answers" "$R/$ID/doubts.txt"; }; } || { rm -rf "$RT"; die "not pushed: vid-results/$ID: the report could not be written in $R"; }; pushrep GR || die "not pushed: vid-results/$ID: $PW"; echo "pushed vid-results/$ID"; exit 0; fi
+if [ "$CMD" = sort ]; then [ -f "$FILE" ] && [ -f "${SUGG:-}" ] || die "no sorted file at '$FILE', or no lines at '${SUGG:-}'"
+  x=$(LC_ALL=C grep -m 1 -E '(^[^ ]+ |— also: )(unclear — |(unclear|breached (product|test)) — scope: )disputed: [^ ]' "$SUGG" | cut -d' ' -f1 || :); [ -z "$x" ] || die "$x's line disputes its criterion: ViD asks the owner, so it is left out of the lines to sort"   # the testing strategy, part O
+  [ "$(head -n 1 "$FILE")" = 'by: SR' ] || die "a sort's first line is by: SR"; C=$(sed -n 's/^commit: *//p' "$FILE" | head -n 1); full "$C"; case $ASK in sort-pr-*-"$(printf %s "$C" | cut -c1-12)") ;; *) die "$ASK is not the sort of $C" ;; esac; LC_ALL=C awk 'FNR <= 2 { next } NR == FNR { q[++n] = $1; t[n] = $0; next } { i++; if (i > n || index($0, q[i] " ") != 1 || substr($0, length($0) - length(t[i]) - 4) != " — " t[i]) b = 1 } END { exit !(i == n + 0 && !b) }' "$SUGG" "$FILE" || die "the lines of $GF are not those of $GL, one for one"
   D=$W/runs/grade-$$; mkdir -p "$D"; git clone -q "$REPO" "$D/c" 2>/dev/null || die "$REPO could not be cloned"
   git -C "$D/c" cat-file -e "$C^{commit}" 2>/dev/null || die "$C is not on origin; nothing pushed"
   K=$(attempts) || die "$K"; ID=$ASK-$((${K:-0} + 1)); mkrep || die "not pushed: vid-results/$ID: $PW"; { mkdir "$R/$ID" && cp "$FILE" "$R/$ID/sorted.txt"; } || { rm -rf "$RT"; die "not pushed: vid-results/$ID: the report could not be written in $R"; }; pushrep SR || die "not pushed: vid-results/$ID: $PW"; echo "pushed vid-results/$ID"; exit 0; fi
@@ -246,6 +394,7 @@ echo $$ > "$D/pid"; stamp $$ > "$D/lstart.t" && mvr "$D/lstart.t" "$D/lstart"   
 # the beat, every 2 s while this run's process lives and has written no exit (finish writes it last); gone with the run
 beat; RP=$$; ( trap - TERM INT; while kill -0 "$RP" 2>/dev/null && [ ! -f "$D/exit" ]; do beat || true; sleep 2; done; rm -f "$D/beat" ) > /dev/null 2>&1 < /dev/null 9>&- &
 [ -f "$D/run.txt" ] || { printf 'ask %s\nstarted %s\n' "${ASK:-here}" "$(utc)" > "$D/run.txt"; dmlive; }   # BL2-1 D1: start wrote it, and posted it, for a detached run
+[ -z "$ENDS" ] || cp "$ENDS" "$D/cases.txt" || die "the cases file $ENDS could not be copied"   # as it stands now, whatever a later correction makes of it
 LOG=$D/log; : > "$LOG"; : > "$D/groups"; : > "$D/covers"; CO=$D/checkout
 RUN_ID=run$$; CASE_LIMIT=$(key case-limit); ALL=$(key engines); [ -n "$ENGINES" ] || ENGINES=$ALL
 # the selection's form: bare names go into the record's select-form:, at <words>; runner words, a path, or a record with no form stand
@@ -362,7 +511,11 @@ if [ -z "$FAULTS" ]; then for E in $ENGINES; do one_run "$E" "$D/cases-$E.xml"; 
     for r in $PLANT; do grep -qx "$r" "$D/planted" || finish 1 "not pushed: the plant's row $r has no case in this run"; done
     for r in $PLANT; do LINES="${LINES}plant: $r — a labelled plant, for the test alone: its cases made to read failed, nothing else changed
 "; done; fi
-else K=$(attempts) || finish 1 "not run: $K"; [ -n "$K" ] || finish 1 'not run: no head report at this head to add faults to'; TAB=$(printf '\t'); mkdir -p "$D/faults"; awk 1 "$FAULTS" > "$D/list"
+else K=$(attempts) || finish 1 "not run: $K"; [ -n "$K" ] || finish 1 'not run: no head report at this head to add faults to'; TAB=$(printf '\t'); mkdir -p "$D/faults"; awk -F'\t' -v OFS='\t' -v LD="$LD" 'NF > 1 && $2 != "" && $2 !~ /^\// { $2 = LD "/" $2 } 1' "$FAULTS" > "$D/list"   # each patch's path whole, as read below
+  # a control that did not pass in the head report itself leaves ViD's reading of the fault inconclusive, so no fault runs until each has one that did
+  git -C "$CO" show "origin/vid-results/$ASK-$K:$ASK-$K/cases-$PE.xml" 2>/dev/null | LC_ALL=C awk -v P=c "$CASEX" > "$D/t3"
+  x=$(LC_ALL=C awk -F'\t' "$XF"'FILENAME == ARGV[1] { n[++m] = norm($2); s[m] = $3; next } $1 != "" && $3 != "" && $3 != "none" { p = b = 0; for (i = 1; i <= m; i++) if (hit(n[i], norm($3))) { if (s[i] == "passed") p = 1; else if (s[i] != "skipped") b = 1 } if (!p || b) printf "%s%s of %s", (k++ ? ", " : ""), $3, $1 }' "$D/t3" "$D/list")
+  [ -z "$x" ] || finish 1 "not run: a control did not pass in this head's report $ASK-$K, or has no case there, so ViD could read no fault by it: $x; name a row that passed there, or the row's own id when it has more than one case"
   while IFS=$TAB read -r ROW PATCH CTRL SELECTION <&3; do [ -n "$ROW" ] || continue; F=$D/faults/$ROW; mkdir -p "$F"; SELECTION=$(form "$SELECTION")
     case $PATCH in /*) ;; *) PATCH=$LD/$PATCH ;; esac; git -C "$CO" reset -q --hard; git -C "$CO" clean -qxffd
     if ! git -C "$CO" apply --check "$PATCH" >> "$LOG" 2>&1; then echo 'the patch did not apply' > "$F/inconclusive.txt"; continue; fi
@@ -408,6 +561,7 @@ NL=''; case $ASK in req-*-p1cx) cat "$D"/cases-*.xml 2>/dev/null | grep -q '<tes
 mkdir -p "$R/$ID" || rnot
 { echo 'by: TM'; echo "commit: $COMMIT"; printf '%s' "$EL"; echo "environments: $(key environments)"; sort -k2,2 -k3,3n "$D/covers" | awk '!s[$2]++'; printf '%s' "$LINES$NL"; } > "$R/$ID/results.txt" || rnot
 for E in $ENGINES; do cp "$D/cases-$E.xml" "$R/$ID/" || rnot; done
+[ -z "$ENDS" ] || cp "$D/cases.txt" "$R/$ID/cases.txt" || rnot
 pushrep TM || finish 1 "not pushed: vid-results/$ID: $PW"
 finish 0 "pushed vid-results/$ID"
 exit

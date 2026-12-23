@@ -59,7 +59,7 @@ work: /full/path/to/jobdigest-search-devagent
 time-limit: 86400
 agent-time-limit: 10800
 agent-turn-limit: 500
-model: claude-opus-5-5
+model: claude-opus-5-6
 ```
 
 | Line | Its key | What it is | Where its value comes from |

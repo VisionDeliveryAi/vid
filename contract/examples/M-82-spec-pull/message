@@ -1,0 +1,3 @@
+vid: this pull request brings the spec ViD exported, export 4f1c0b7d2a9e, into the folder docs/spec, and changes nothing outside it. The file docs/spec/EXPORT names the export.
+
+Merge it before working on a ticket that quotes this export. ViD merges nothing.

@@ -82,4 +82,5 @@ sh "$QS" answer "$QL" again 'once more' > "$T/out" 2>&1 || fail 'again refused';
 sh "$QS" answer "$QL" no 'leave it' > "$T/out" 2>&1 || fail 'no refused'; [ -f .vid/decide/grade/$L/withdrawn ] && [ "$(cat "$T/gh/issues/$L/state")" = CLOSED ] || fail 'not withdrawn'; grep -rq '^vid: withdrawn' "$T/gh/issues/$L/comments" || fail 'no withdrawn comment'
 sh "$QS" sync > /dev/null 2>&1; ! grep -q "grade ask #$L could not be read" .vid/RUN-STATE.md || fail 'the withdrawn ask kept its Q line'
 sh "$QS" status > "$T/out" 2>&1; ok '^grade asks: 0 out · '
+ct_posts auto   # each message left on GitHub has its form in the contract
 exit 0

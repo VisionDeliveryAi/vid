@@ -14,7 +14,7 @@
 
 <!-- The owner's class lines and the four standing lines:
        <row id> | moved: STAGE-<k> A-NNN
-       <row id> | limit: A-NNN
+       <row id> | limit: A-NNN        or, for one numbered failure or case alone: limit: A-NNN (2), limit: A-NNN [3]
        standing <rehearsal|sign-in|fields|work> | <row ids, or none: <why>>
      The rows ViD adds go into INVENTORY.md's rows block, in the schema's own form, the next free number of the
        class, `| origin: plan <item id>` last (a pin row's `| origin: plan pin <package>`), and nothing else of the inventory changes:
@@ -37,7 +37,8 @@
          validation and display;
        work — when it routes work to queues or schedules, a rule row: every routed task and every schedule has a
          consumer.
-     moved: puts a row in a later stage than its own; limit: makes it a known limit. Each A-NNN is an answer row
+     moved: puts a row in a later stage than its own; limit: makes it a known limit, or with (2) or [3]
+       that failure or case alone, the row keeping its class and its step. Each A-NNN is an answer row
        of PRD.md, the owner's. A class line names a row, never a transition or a record.
      A row's class is read, never written: a known limit (limit:), moved by the owner (moved:), deploy-owed in its
        stage (an owed- mark or seam), planned to its stage, later phase (its items all phase: later), or a record

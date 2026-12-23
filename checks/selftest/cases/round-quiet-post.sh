@@ -24,4 +24,5 @@ rd step; grep -qx 'devagent-quiet #1' .vid/decide/flags || fail 'the flag does n
 # a sign clears it; raised again, posted again
 printf 'vid: claimed\nby: DM\n' > "$T/c"; gh issue comment 1 -R $R --body-file "$T/c" > /dev/null; rd step; ! grep -q '^devagent-quiet ' .vid/decide/flags || fail 'a claim did not clear it'
 back; rd step; ok '^flag devagent-quiet #1: '; [ "$(qs)" = 2 ] || fail "a second raise left $(qs) vid: quiet comments, not 2"
+ct_posts auto   # each message left on GitHub has its form in the contract
 exit 0

@@ -70,7 +70,14 @@ finding: rule — <one line that must hold everywhere>
   promise: it asserts what was already true, stops before the effect, or binds
   the wrong boundary.
 - `unclear`: what you may read cannot settle it. A breach that is a dispute
-  over how far the row reaches begins its reason `scope:`.
+  over how far the row reaches begins its reason `scope:`. A criterion that
+  refuses a right product, with a proof, is `unclear — disputed: <the text's
+  id and the words of it that count, or what was tried and what came of it>`:
+  the owner settles it, not the sort. "Too strict" is no proof.
+
+A failure or case the ticket lists under *Not shown here* is shown by the
+step or the row it names, or given up by the owner: that no test here shows
+it is no breach, and no `test it`; judge the row on the rest.
 
 A row that is paid at a deploy has run nowhere yet: read its written test by
 the same checks. Every line has its reason after a dash. A finding is

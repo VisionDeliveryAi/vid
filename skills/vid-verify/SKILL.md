@@ -166,8 +166,12 @@ two-channel rule of the calling verb). The question's form (v0.9.7.0.4
 > grading rounds (say N) · (c) record it as a known limit: <the part
 > excluded, owed, with its reason>`
 
-For `reason=scope` it quotes the grader's `scope:` text, and (a)
-answers it. The answer releases the row:
+Before it is asked, read the row's criterion: each number, limit, name and
+order in it has a source; its failure names the harm, not one way to
+prevent it; "every", "only", "never" and "unchanged" hold against the other
+rows. The question's summary says which you find at fault, the criterion or
+the product. For `reason=scope` it quotes the grader's `scope:` text, and
+(a) answers it. The answer releases the row:
 - **(a)** a law commit amending the row as drafted (`amended`);
 - **(b)** `sh checks/event.sh 'reissued row=ID why=<the ratified answer
   id> rounds=<N>'`;

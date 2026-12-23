@@ -3,7 +3,7 @@
 # `Q` line, its number stable and the `questions:` key true; a held row's recommendation by the rule, and the session's own; a
 # `Question:` comment with no label, and a role-prefixed one, printed as questions; a blocked label left on while a question stands;
 # a delegated answer posted `RM:` and in the status; an owner's question by `ask`, answered, the label off; a ticket's findings, a
-# line for the ticket and one for a high one, a `finding` line once; a finding ruled known reaching the next ticket's known section,
+# line for the ticket and one for a high one, a `finding` line once, its low ones waiting for their stage's end and one with no rank asked; a finding ruled known reaching the next ticket's known section,
 # which passes the writer's check; an owner's ruling on a held row, and an answer not released; pause and continue; the status's block;
 # a defect counted; a lesson. v0.26.10.26.3: the status's new lines, after the old ones (R1). Env: CHECKS.
 set -eu
@@ -23,20 +23,21 @@ mkdir -p .vid/round .vid/decide .vid/results; sh "$GS" round-read > .vid/round/r
 printf 'open\t4\t%s\t%s\tfalse\t\t1\t1\t2026-11-09T10:00:00Z\t\n' "$N" "$H" >> .vid/round/read
 printf 'ROW-003\tROW-003\theld\tevidence missing\twaits\theld — evidence missing — no fault folder, pr-4-%s-1\t0\tpassed\t\t0\t\nROW-004\tROW-004\theld\tfailing\tnot-proven\theld — it did not shrink — failing, a weak test — its fault not proven, pr-4-%s-1\t0\tpassed\tw\t1\tw\n' "$h" "$h" > .vid/decide/pr-4-$h.rows
 printf 'ROW-003\theld\tevidence missing\t4\t%s\t2026-11-09T10:00:00Z\nROW-004\theld\tfailing\t4\t%s\t2026-11-09T10:00:00Z\n' "$h" "$h" > .vid/decide/state
-printf 'ticket %s, pull request 4, head %s\nfinding: bug high — the list leaks — the page — open it twice\nfinding: rule low — names drift\nfinding: note — a word\n' "$N" "$H" > .vid/results/pr-4-$h.txt
+printf 'ticket %s, pull request 4, head %s\nfinding: bug high — the list leaks — the page — open it twice\nfinding: rule low — names drift\nfinding: note — a word\nfinding: bug — a page is slow\n' "$N" "$H" > .vid/results/pr-4-$h.txt
+printf 'published %s kind=step step=S02 rows=ROW-003,ROW-004 at=2026-11-09T09:00:00Z\n' "$N" >> .vid/tw/log   # its step is of stage 1, so its low findings wait for that stage's end
 # the sync: the Q lines, numbered, the key true; the questions with no answer and no line printed; a finding line once
-qs sync; [ "$RC" = 0 ] || fail 'sync failed'; ok "^question $N 1$"; ok "^question $N 2$"; ok "^question $N 3$"; ok "^finding $N high the list leaks"
+qs sync; [ "$RC" = 0 ] || fail 'sync failed'; ok "^question $N 1$"; ok "^question $N 2$"; ok "^question $N 3$"; ok "^finding $N high the list leaks"; ok "^finding $N unranked a page is slow"; ! grep -q '^finding .* low ' "$T/out" || fail 'a low finding has a line of its own'
 line "^- Q1 · asked .* · gates #$N · held ROW-003 · #$N · evidence missing — no fault folder.* (a) accept by ruling .*recommended: a — "; line "· held ROW-004 · .*recommended: c — "
-line "· gates nothing · findings of #$N · 1 high, 0 medium, 2 low · rule each: fix, a row, known, or no · .vid/decide/queue.html"; line "· gates nothing · finding of #$N, high · bug high — the list leaks"
+line "· gates nothing · findings of #$N · 1 high, 0 medium, 1 with no rank · 2 low wait for the end of stage 1 · rule each: fix, a row, known, or no · .vid/decide/queue.html"; line "· gates nothing · finding of #$N, high · bug high — the list leaks"
 grep -q '^questions: 4 open · next Q5$' .vid/RUN-STATE.md || fail "the questions key: $(grep '^questions:' .vid/RUN-STATE.md)"
 cp .vid/RUN-STATE.md "$T/rs1"; qs sync; no_f() { ! grep -q "$1" "$T/out" || fail "a line again: $1"; }; no_f '^finding '; cmp -s "$T/rs1" .vid/RUN-STATE.md || fail 'a second sync moved the numbers'
 # the session's own recommendation
 qs recommend Q2 b 'the case was rewritten once already'; qs sync; line '· held ROW-004 · .*recommended: b — the case was rewritten once already'
 # a delegated answer: posted RM:, the label stays while another question stands; the status lists it
-qs answer "$N:1" --by RM 'Blue, as the spec says'; [ "$RC" = 0 ] || fail 'the delegated answer failed'; last=$(ls "$T/gh/issues/$N/comments" | sort -n | tail -n 1)
+qs answer "$N:1" --by RM 'Blue, a new choice'; [ "$RC" = 0 ] || fail 'the delegated answer failed'; last=$(ls "$T/gh/issues/$N/comments" | sort -n | tail -n 1)
 head -n 1 "$T/gh/issues/$N/comments/$last" | grep -qx "RM: Question: ROW-003, which colour? Default: blue, built." || fail 'the answer does not quote the question'
 grep -q blocked "$T/gh/issues/$N/labels" 2>/dev/null || fail 'the label came off while questions stand'
-qs status; ok '^== where things stand'; ok "question:$N:1 — Blue, as the spec says"; for k in tickets: rows: 'steps closed:' 'open questions:' 'plan changes since' flags: elapsed: stage: now: left: tests: 'test state:' debt: landings: cost: hardening: estimate:; do ok "^$k"; done
+qs status; ok '^== where things stand'; ok "question:$N:1 — Blue, a new choice"; for k in tickets: rows: 'steps closed:' 'open questions:' 'plan changes since' flags: elapsed: stage: now: left: tests: 'test state:' debt: landings: cost: hardening: estimate:; do ok "^$k"; done
 # an owner's question: asked, a Q line; answered, the line closes; the last question answered, the label off
 C0=$(ls "$T/gh/issues/$N/comments" | grep -c .); mkdir -p "$T/failgh"; printf '#!/bin/sh\n[ "$1 $2" = "issue comment" ] && exit 1\nexec %s "$@"\n' "$(command -v gh)" > "$T/failgh/gh"; chmod +x "$T/failgh/gh"
 qs ask "$N:3"; [ "$(ls "$T/gh/issues/$N/comments" | grep -c .)" = "$C0" ] && ! grep -q '^waiting-comment-failed' "$T/out" || fail 'a waiting comment right after the ask'
@@ -48,7 +49,7 @@ qs sync; line "· gates #$N · Question: ROW-003 needs the owner"; QN=$(sed -n "
 qs ask "$N:3"; qs sync; [ "$(ls "$T/gh/issues/$N/comments" | grep -c .)" = $((C0 + 1)) ] || fail 'the waiting comment was posted twice'
 sh "$GS" round-read > .vid/round/read 2>/dev/null; printf 'open\t4\t%s\t%s\tfalse\t\t1\t1\t2026-11-09T10:00:00Z\t\n' "$N" "$H" >> .vid/round/read; qs sync
 awk -F'\t' -v k="$N:3" '$1 == k { print $4 }' .vid/decide/queue/questions | grep -qx asked || fail "the scan read the waiting comment as the answer: $(grep "^$N:3" .vid/decide/queue/questions)"; line "· gates #$N · Question: ROW-003 needs the owner"
-qs answer "$N:2" --by RM 'One a day stands'; grep -q blocked "$T/gh/issues/$N/labels" || fail 'the label came off with a question still asked'
+qs answer "$N:2" --by RM 'One a day stands, a new choice'; grep -q blocked "$T/gh/issues/$N/labels" || fail 'the label came off with a question still asked'
 qs answer "$QN" 'Yes, public'; [ "$RC" = 0 ] || fail "the owner's answer failed"; qs sync; ! grep -q 'needs the owner' .vid/RUN-STATE.md || fail "the owner's question stays after its answer"
 ! grep -q blocked "$T/gh/issues/$N/labels" 2>/dev/null || fail 'the label stayed with no question left'
 # a question asked and answered before the next sync: no waiting comment for it, ever
@@ -73,4 +74,5 @@ grep -q 'queue-answered what=control by=owner' .vid/metrics-events || fail 'the 
 # a defect, counted; a lesson
 qs defect results 'a report was refused'; qs defect results 'a report was refused'; grep -q '^- seen: 2$' .vid/VID-FINDINGS.md || fail 'a defect seen twice is not one entry counted'
 qs lesson ROW-004,ROW-005 'a test that reads a stated value'; grep -qx 'lesson ROW-004,ROW-005 | a test that reads a stated value | stand-in: RM' .vid/tw/handed || fail 'no lesson line'
+ct_posts auto   # each message left on GitHub has its form in the contract
 exit 0

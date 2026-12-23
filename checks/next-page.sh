@@ -385,7 +385,7 @@ make() {
       hold = ""; for (i = 1; i <= nh; i++) { x = HO[i]; hold = add(hold, "{\"id\":" js(x) ",\"words\":" js(HW[x]) ",\"where\":" js((x in UNS) || !(x in AT) ? "not sorted yet" : AT[x]) "}") }
       # the counts, as the call printed them, each with what it means
       M["total"] = "tests not with the team as they stand now, each counted once"; M["to-place"] = "of them with no step yet"; M["added"] = "of them added since the version the team has"; M["retired"] = "of them retired since the version the team has"
-      M["restated"] = "of them reworded since their ticket was written"; M["reset"] = "of them changed since the version the team has, in no ticket"; M["unpublished"] = "of them in no ticket sent yet"
+      M["restated"] = "of them reworded since their ticket was written"; M["reset"] = "of them changed since the version the team has, in no ticket"; M["unpublished"] = "of them in no ticket sent yet"; M["waiting"] = "of them waiting for your answer, in no ticket before it"
       M["critical"] = "changes that call for a re-plan now"; M["important"] = "changes that may call for a re-plan, new or changed at the last call"; M["unchanged"] = "such changes, as they were at an earlier call"; M["minor"] = "small changes, taken in at the next re-plan"; M["declined"] = "such changes you declined"
       cnt = ""; for (i = 1; i <= ncnt; i++) { k = CK[i]; if (k == "total" || CNT[k] + 0) cnt = add(cnt, "{\"n\":" CNT[k] + 0 ",\"words\":" js((k in M) ? M[k] : k) "}") }
       n = split("critical important unchanged minor declined", a, " "); for (i = 1; i <= n; i++) if (TIER[a[i]] + 0) cnt = add(cnt, "{\"n\":" TIER[a[i]] + 0 ",\"words\":" js(M[a[i]]) "}")

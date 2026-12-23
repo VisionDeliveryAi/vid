@@ -38,7 +38,7 @@ printf 'row INVENTORY.md | %s\n' "$(dw_row ROW-022 S02 S02/listed)" > "$K/edits"
 sh "$CHECKS/design-join.sh" "$K/DESIGN-BRIEF.md" "$K/design/screens" > "$T/out" 2>&1 || fail 'the work copy does not join clean as a pack'
 clean 'the round in the work copy changed the working tree'
 sed 's/^\(ROW-019 | .*\)Fails if a digest/\1It reaches a person within a day. Fails if a digest/' INVENTORY.md > "$T/i" && cp "$T/i" INVENTORY.md
-dw_land '/vid fix: ROW-019 reaches a person within a day' 'Yes, land it' || { cp "$T/dl" "$T/out"; fail 'another draft could not land while the round was open'; }
+dw_land '/vid fix: seen: ROW-019 said nothing of how soon ; right: it reaches a person within a day ; stays: the rest of ROW-019' 'Yes, land it' || { cp "$T/dl" "$T/out"; fail 'another draft could not land while the round was open'; }
 grep -q '^landed 1 at ' "$T/dl" || { cp "$T/dl" "$T/out"; fail 'the other draft did not land'; }
 dw_plan ROW-022
 for f in "$DW_S1" "$S2" DESIGN-BRIEF.md DESIGN-AMENDMENT-BRIEF.md; do cp "$K/$f" "$T/want-$(basename "$f")"; done

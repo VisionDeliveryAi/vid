@@ -14,7 +14,7 @@ has() { j "$1" | grep -qF -- "$2" || fail "$3"; }
 has "$TM" "Every grader's plain ticket, at every head and of every kind, drops the \`why:\` of each decision, each decision line kept up to \` | why:\`" "a step ticket's grader still reads each decision's why"
 has "$TM" "a fix ticket's also drops its \`failed:\` lines and its history" "a fix ticket's grader reads its failed: lines or history"
 ! j "$TM" | grep -qF "a fix ticket's plain ticket drops its \`failed:\` lines, its history and the \`why:\` of each decision" || fail 'the why is still dropped for a fix ticket alone'
-has "$TM" "the plain ticket (its body and parts, no other comment; each decision's \`why:\` dropped, as step 4 says)" "the break grader's job note keeps each decision's why"
+has "$TM" "the plain ticket (its body, parts and ViD's notes, no other comment; each decision's \`why:\` dropped, as step 4 says)" "the break grader's job note keeps each decision's why"
 has "$TM" "before the job note is written, each line up to \` | why:\`" "the head grader's job note lacks this head's Decisions section, its rules alone"
 has "$GR" "the decision sweep reads the exported decisions, each up to \` | why:\` and never past it, and the Decisions section your job note carries" "the grader's sweep reads an exported decision past its rule"
 has "$GR" "at a head, this pull request's Decisions section, each line up to \` | why:\`" "the grader's job note does not name this head's Decisions section"

@@ -37,6 +37,8 @@ idle() { upto "[ ! -d '$T/$1/view/run' ]" 400 "a view of $1 never ended"; }
 vj() { git -C "$CG" show "$V:view.json" 2>/dev/null | jq -r "$1"; }
 one() { [ "$(git -C "$CG" rev-list --count "$V")" = 1 ] && [ "$(git -C "$CG" ls-tree -r --name-only "$V")" = view.json ] || fail "$1: the branch is not one commit of one file"; }
 drop() { grep -v "^devagent: $1 " "$T/gh/issues/1/body" > "$T/rb"; cp "$T/gh/issues/1/body" "$T/rb.was"; cp "$T/rb" "$T/gh/issues/1/body"; }; back() { cp "$T/rb.was" "$T/gh/issues/1/body"; }
+# chg: issue 10 changed, dated now as GitHub dates a change, a second after any write before it, so that the newest update the views read moves
+chg() { sleep 1; date -u '+%Y-%m-%dT%H:%M:%SZ' > "$T/gh/issues/10/updated"; }
 DM_VIEW=3600; DM_VIEW_WAIT=240; DM_VIEW_LAST=240; export DM_VIEW DM_VIEW_WAIT DM_VIEW_LAST   # a stop's own two limits, long until step 9: a busy machine is no failure
 # 1. posted after a step
 mkdir -p "$T/ws"; at ws here owner/code s; [ "$RC" = 0 ] || fail "here ($RC)"; at ws next; [ "$RC" = 0 ] || fail "next ($RC)"
@@ -49,15 +51,15 @@ R1=$(wc -l < "$T/reads"); N1=$(cat "$T/ws/view/next"); at ws next; sleep 2; idle
 DM_VIEW=0; echo 0 > "$T/ws/view/next"; at ws next; idle ws; [ "$(wc -l < "$T/reads")" = "$R1" ] || fail 'with nothing changed GitHub was read again whole'; [ "$(tip)" = "$C1" ] || fail 'with nothing changed a view was pushed'
 # 3. a change
 wp_comment 10 dev-bot 2026-11-20T10:00:00Z 'Question: S1.1 — may a list hold a thousand items?
-BU asked; default: yes'; echo 2026-11-20T10:00:00Z > "$T/gh/issues/10/updated"
+BU asked; default: yes'; chg
 at ws next; upto '[ "$(tip)" != "$C1" ]' 240 'a change was not posted'; idle ws; one 'the second'; vj '.questions[].text' | grep -q 'a thousand items' || fail 'the view lacks the new question'; git -C "$CG" show "$V:view.json" > "$T/view2"
 # 4. a push refused five times: one line; then one that goes through says nothing and ends it
 printf '#!/bin/sh\ncase $1 in refs/heads/vid-dev/view-*) echo x >> "%s"; echo "views are not allowed here"; exit 1 ;; esac\n' "$T/refused" > "$CG/hooks/update"; chmod +x "$CG/hooks/update"; : > "$T/refused"; C2=$(tip)
-for k in 1 2 3 4 5; do wp_comment 10 dev-bot "2026-11-20T11:0$k:00Z" "Question: S1.1 — the question $k?"; echo "2026-11-20T11:0$k:00Z" > "$T/gh/issues/10/updated"; at ws next; upto "[ \$(wc -l < '$T/refused') -ge $k ]" 240 "the push $k was not tried"; idle ws; done
+for k in 1 2 3 4 5; do wp_comment 10 dev-bot "2026-11-20T11:0$k:00Z" "Question: S1.1 — the question $k?"; chg; at ws next; upto "[ \$(wc -l < '$T/refused') -ge $k ]" 240 "the push $k was not tried"; idle ws; done
 [ "$(grep -c "DevAgent's view could not be posted: views are not allowed here; it is tried again" "$T/ws/dm-report.txt")" = 1 ] || fail 'five refused pushes are not one line'; [ "$(tip)" = "$C2" ] && [ "$(cat "$T/ws/view/fails")" = 5 ] || fail 'the five were not counted'
 rm -f "$CG/hooks/update"; at ws next; upto '[ "$(tip)" != "$C2" ]' 240 'the post after the refusals did not go through'; idle ws; [ ! -f "$T/ws/view/fails" ] && [ "$(grep -c "DevAgent's view" "$T/ws/dm-report.txt")" = 1 ] || fail 'a post that went through did not end it, or said a line'
 # 5. a stop, one view under way: it is waited for, and the last view says stopped
-echo 2026-11-20T12:00:00Z > "$T/gh/issues/10/updated"; R0=$(wc -l < "$T/reads"); : > "$T/gate"; at ws next; upto '[ $(wc -l < "$T/reads") -gt $R0 ]' 240 'no view was under way'
+chg; R0=$(wc -l < "$T/reads"); : > "$T/gate"; at ws next; upto '[ $(wc -l < "$T/reads") -gt $R0 ]' 240 'no view was under way'
 ( cd "$T/ws" && DM_WORK=$T/ws exec sh "$DM" stopped "the user's stop" ) > "$T/out" 2>&1 < /dev/null & P=$!; upto 'grep -q "^state.stopped" "$T/ws/live.txt"' 240 'the stop did not write live.txt'; sleep 1
 [ -d "$T/ws/view/run" ] || fail 'the view under way was not waited for'; rm -f "$T/gate"; RC=0; wait "$P" || RC=$?; [ "$RC" = 0 ] || fail "stopped ($RC)"; one 'the last'
 vj '.now[]' | grep -q "^DevAgent stopped at .*: the user's stop" || fail "after the stop the view says: $(vj .now)"; [ ! -f "$T/ws/dm-claimed" ] && [ ! -d "$T/ws/view/run" ] || fail 'the stop left a claim or a view under way'
@@ -81,7 +83,7 @@ drop t; rm -f "$T/pass"; upto '! kill -0 "$LP" 2>/dev/null' 400 'the loop runs o
 # 8. the limits: the first read gets the longer one, a later one its own; a read stopped is said once with it
 V=refs/heads/vid-dev/view-s; git -C "$CG" update-ref -d "$V"; rm -rf "$T/ws/view"; : > "$T/gate"; DM_VIEW_TIME=2; DM_VIEW_WHOLE=40; export DM_VIEW_TIME DM_VIEW_WHOLE
 at ws next; sleep 6; [ -d "$T/ws/view/run" ] || fail 'the first read was stopped at the limit of a later one'; rm -f "$T/gate"; upto '[ -n "$(tip)" ]' 100 'the first read was not posted'; idle ws
-: > "$T/gate"; echo 2026-11-20T13:00:00Z > "$T/gh/issues/10/updated"; rm -f "$T/ws/view/next"; at ws next; idle ws; grep -q "DevAgent's view could not be posted: GitHub was not read within 2 s; it is tried again" "$T/ws/dm-report.txt" || fail 'a read past its limit is not said'; rm -f "$T/gate"; unset DM_VIEW_TIME DM_VIEW_WHOLE
+: > "$T/gate"; chg; rm -f "$T/ws/view/next"; at ws next; idle ws; grep -q "DevAgent's view could not be posted: GitHub was not read within 2 s; it is tried again" "$T/ws/dm-report.txt" || fail 'a read past its limit is not said'; rm -f "$T/gate"; unset DM_VIEW_TIME DM_VIEW_WHOLE
 # 9. a stop is short. GitHub answers nothing: at its two limits, the one under way is stopped and the last view given up, said once
 # quick <what>: the stop, timed from live.txt's word of it, its notes' save before that left out; what was under way is gone
 quick() { P0=$(cat "$T/ws/view/run/pid" 2>/dev/null || true); [ -n "$P0" ] || fail "$1: no view was under way"; : > "$T/ws/dm-report.txt"
@@ -89,7 +91,7 @@ quick() { P0=$(cat "$T/ws/view/run/pid" 2>/dev/null || true); [ -n "$P0" ] || fa
   [ "$RC" = 0 ] && [ -f "$T/gate" ] && [ "$SEC" -le 40 ] || fail "$1: the stop ended $RC, $SEC s after live.txt said it"; ! kill -0 "$P0" 2>/dev/null && [ ! -d "$T/ws/view/run" ] || fail "$1: the view under way runs on"
   [ "$(grep -c "DevAgent's view" "$T/ws/dm-report.txt")" = 1 ] || fail "$1: not one line"; }
 under() { R0=$(wc -l < "$T/reads"); rm -f "$T/ws/view/next" "$T/ws/view/fails"; at ws next; upto '[ $(wc -l < "$T/reads") -gt $R0 ] && [ -s "$T/ws/view/run/pid" ]' 240 "$1"; }
-: > "$T/gate"; echo 2026-11-20T14:00:00Z > "$T/gh/issues/10/updated"; under 'no view was under way at the limits'; C3=$(tip); DM_VIEW_WAIT=2; DM_VIEW_LAST=4
+: > "$T/gate"; chg; under 'no view was under way at the limits'; C3=$(tip); DM_VIEW_WAIT=2; DM_VIEW_LAST=4
 quick 'at the limits'; grep -q "DevAgent's view could not be posted: GitHub was not read within 4 s" "$T/ws/dm-report.txt" || fail 'the last view given up is not said'; [ "$(tip)" = "$C3" ] || fail 'a view was posted at the limits'
 # the first read under way, nothing kept: its own limits would hold it for minutes, and the stop does not wait for them
 unset DM_VIEW_WAIT DM_VIEW_LAST; rm -rf "$T/ws/view"; under 'no first read was under way'

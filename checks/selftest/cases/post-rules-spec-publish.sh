@@ -154,4 +154,5 @@ rule${TAB}pr${TAB}section${TAB}Risks${TAB}CONTRIBUTING.md"; gh_wclear; sp
 [ "$RC" = 0 ] || fail "the owed ticket's call was refused over the pull request posted before the rules ($RC)"; I3=$(tick "$P3"); [ -n "$I3" ] || fail 'the third owed ticket was not made'
 [ "$(grep -cxF "ViD github: pull request #$P3 was posted before these rules: the team's check may fail on it until the next export's publish; mend it by hand if the team needs it now" "$T/out")" = 1 ] ||
   fail "the pull request's breach is not said in one line"
+ct_posts manual   # each message left on GitHub has its form in the contract
 exit 0

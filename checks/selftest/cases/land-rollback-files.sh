@@ -46,7 +46,7 @@ LS=$CHECKS/land.sh; B=$(git rev-parse HEAD)
 awk '/^ROW-020 \|/ { print; print "ROW-021 | behavior | REQ-001 | (process) | n/a | A job read twice in a day is listed once with its first read time. Fails if a second read moves its time. | REQ-001 | owed: spec-only — ticket"; next } { print }' INVENTORY.md > "$T/i" && cp "$T/i" INVENTORY.md
 sed -n '/^```vid-plan/,/^```$/p' .vid/RUN-STATE.md | sed '1d;$d' | sed 's/^\(step S02 .*rows: [^|]*RULE-005\) /\1 ROW-021 /; s/^\(needs ROW-001 .*RULE-005\) /\1 ROW-021 /' > "$T/plan"
 grep -q 'RULE-005 ROW-021 |' "$T/plan" || fail "the plan block was not drafted: $(grep 'step S02' "$T/plan")"
-printf 'none\n' > "$T/rv"; RC=0; sh "$LS" draft --review "$T/rv" --why 'REQ-001 amended, and ROW-021 added to S02' --plan "$T/plan" > "$T/out" 2>&1 || RC=$?
+printf 'none\n' > "$T/rv"; RC=0; sh "$LS" draft --review "$T/rv" --why 'seen: the old words ; right: REQ-001 amended, and ROW-021 added to S02 ; stays: the rest' --plan "$T/plan" > "$T/out" 2>&1 || RC=$?
 [ "$RC" = 0 ] || fail "the draft failed ($RC)"; N=$(sed -n 's/^draft \([0-9][0-9]*\)$/\1/p' "$T/out"); [ -n "$N" ] || fail 'no draft number'
 grep -q '^added ROW-021$' "$T/out" || fail 'the draft adds no row'
 sh "$CHECKS/queue.sh" control continue 'go on' > /dev/null 2>&1 || true

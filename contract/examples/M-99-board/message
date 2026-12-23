@@ -1,0 +1,5 @@
+vid: watch board
+labels-prefix: vid:
+mode: auto
+as-of: 2026-12-01T10:00:00Z
+spec: acme/shop-spec -

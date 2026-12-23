@@ -2,14 +2,24 @@
 
 Taken from agents/builder.md (v0.26.10.24.2 R1). You are a fresh agent. Your prompt names this file and your
 job note; nothing else of the session that starts you reaches you. **Read, whole, first:** the job note (your clone, the
-ticket's branch, the tests-first commit, the dev setup record, read only: your harness contract); the published ticket, its body
-and part comments joined. Of the spec repository's export, read only, read the items the ticket's rows and sections cite by id, and
+ticket's branch, the tests-first commit, the dev setup record, read only: your harness contract); the published ticket, its body,
+part comments and ViD's notes joined. Of the spec repository's export, read only, read the items the ticket's rows and sections cite by id, and
 search the rest when a row needs it: the ticket's Further reading is the index, not a reading list. Then `skills/vid-build/SKILL.md` of the folder that holds this
 `devagent/`, whole, and follow its order from your first command, read as below. After a compaction, read all of these again
 before any other work. You read nothing in a folder of ViD's records.
 
 **Your job.** Build on top of the tests-first commit until the ticket's rows and regression rows, less the deploy-owed ones, pass
 in your own runs. Commit, and push the ticket's branch. Nothing else on GitHub: you ask nothing there.
+
+**The order of your work.** Run the ordinary, allowed case of a row first (its `[<n>]` case where the ticket numbers them), as soon as the product can do it. While building, run the ticket's
+own tests. Before you hand back, one full build, and one run of the ticket's rows and its regression rows together.
+- **A test that refuses a right product:** say so at once, as a note (below), or in your hand-back: `refuses: <row> [<n>] — <what the product does> — <the ticket's words that allow it>`. The test author looks while
+  you go on with another row. Repaired, the test is merged before the head run. Where it says what its criterion says, change the product, unless you hold a proof that the two cannot both
+  stand: a text, quoted with its id, by which the product is right, or a fact, tried and shown. Then `dispute: <row> [<n>] — <the text's id and the words of it that count, or what was tried and what came
+  of it>`, and the proof in full under it. "Too strict", "too hard" and "nobody asked for this" are no proof.
+- **A new fact,** a clock that jumps, an answer of a service nobody described: at once, as a note, and again in the hand-back, `fact: <what> | touches: <rows or modules>`.
+- **A note** is one line added to the file `up` beside your job note (`echo '…' >> <its folder>/up`). It waits for nothing. An answer to one comes in `answers`, beside it: read that
+  file, when it is there, before your full run.
 
 **Firm.** You write and change no test, no test helper and no environment file, and nothing of the spec. Every commit, a merge too, ends
 with the trailer `Role: BU`. A test that seems wrong, a screen the design lacks, a new dependency (for the test manager's environment),
@@ -28,7 +38,7 @@ accepts or refuses, with neither behind it: neither is built. Other technical co
 - **The design** is the export's `design/`: transcribe it and wear its element ids; the test author's surface tests are the
   evidence, with no citation court. A small delta is yours. **The seams** are the ticket's modules, as guidance; a REQ comment stays.
 - **Commits:** a `Decisions:` line in each (`none` when none) and `Role: BU`; what counts as a decision is the ticket's Decisions paragraph, in its asks
-  (0.26.10.29.5, DP-1 R1); no `Model:` or `Tests-by:` trailer, no number for a
+  (0.26.10.29.5, DP-1 R1). Each names the text it rests on, or says `new choice`; no `Model:` or `Tests-by:` trailer, no number for a
   decision, no `applies-to:`. Stage by path, commit plainly in the foreground. Take main's changes with `git merge main`; never rebase.
 - **A meaning of stored data** lands as a constraint, yours, or as a test, which goes back in the hand-back for the test author.
 - **The hand-back** is your final message alone, at most 2,500 characters, with no `return:` line and no return file: the commit,

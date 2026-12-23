@@ -1,6 +1,6 @@
 # DevAgent, ViD's own dev side
 
-**What it is.** DevAgent's side of ticket mode, shipped with ViD: ViD's own dev side, for a project with no outside dev team. It works the tickets ViD publishes on a code repository: its agents write the tests and the code, run them, report the results on `vid-results/*` branches, and merge a pull request once ViD's decision says `ticket: accepted`. ViD and this side meet only on the repository, in the forms of `docs/RESULTS-FORMAT.md`.
+**What it is.** DevAgent's side of ticket mode, shipped with ViD: ViD's own dev side, for a project with no outside dev team. It works the tickets ViD publishes on a code repository: its agents write the tests and the code, run them, report the results on `vid-results/*` branches, and merge a pull request once ViD's decision says `ticket: accepted`. ViD and this side meet only on the repository, in the forms of `contract/CONTRACT.md`.
 
 - `dev-manager/dm.sh`: the loop, and the one script a person runs.
 - `agents/`: the roles it starts, each a fresh agent: a `claude -p` of its own, or a helper of DevAgent's conversation (below).
@@ -14,7 +14,7 @@
 With no `agents:` line, `/vid:vid-devagent` asks once, recommending the conversation, the default, whatever the `claude` command's sign-in, and writes the answer in the note; `dm.sh` alone reads such a note as `agents: command`. So `dm.sh up` from a terminal needs `agents: command` in the note, written there before `up`: once the conversation has written the default there, `up` refuses it.
 
 **What it needs.**
-- With `agents: command`, `claude` on the PATH, signed in. Every agent runs on the job note's `model:`, or on the default `dev-manager/dm.sh` names when it has none.
+- With `agents: command`, `claude` on the PATH, signed in. Every agent runs on the job note's `model:`, or on the default `dev-manager/dm.sh` names when it has none, at the effort named beside it. That needs a Claude Code version that knows the model.
 - `gh`, signed in with write access to the code repository.
 - Docker, running.
 - git.
@@ -69,7 +69,7 @@ plugin's real folder. Make the work folder, and save the note where it says. The
   picking up where it stopped.
 - A word you type while the conversation waits is read when its wait ends, within 9 minutes. Esc ends only the wait, never DevAgent.
 - A permission prompt for the wait pauses only the view.
-- The conversation's own turns run on your session's model; they only follow. DevAgent's agents run on the note's `model:`.
+- With the command line, the conversation's own turns run on your session's model; they only follow. With `agents: conversation`, `dm.sh here` prints the model and the effort the conversation and its helpers run on, and the line that opens it on them; a new work folder's `.claude/settings.json` sets both. Opened on another model, its helpers run on that one too; and a `CLAUDE_CODE_EFFORT_LEVEL` you export yourself outranks the effort there.
 
 **The other choice, the command line, for a run with no conversation to watch it,** in the background. It needs `agents: command` in the job note: write that line at the note's end before `up`. From any terminal:
 

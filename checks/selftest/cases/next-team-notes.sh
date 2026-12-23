@@ -37,7 +37,7 @@ sh "$T/ck/queue.sh" raise "$T/L" > "$T/out" 2>&1 || fail 'queue.sh raise failed'
 P=.vid/face/list.json; grep -q 'report branches left out' "$P" && grep -q 'vid-results/stopped-a' "$P" || fail 'the list counts no report left out'
 rm -f .vid/round/reports-skipped; tr_ 'none left'; sh "$T/ck/next-page.sh" write "$T/L" > "$T/out" 2>&1 || fail 'the list was not written'; grep -q 'report branches left out' "$P" && fail 'the count stays with none left out'
 # A4: accepted by ruling, in no ticket
-for r in ROW-017 ROW-018; do grep -q "^counted${TB}unpublished${TB}$r${TB}" "$T/L" || fail "$r is not counted before"; done; N0=$(sed -n "s/^count${TB}total${TB}//p" "$T/L")
+for r in 'unpublished ROW-017' 'waiting ROW-018'; do grep -q "^counted${TB}${r% *}${TB}${r#* }${TB}" "$T/L" || fail "$r is not counted before"; done; N0=$(sed -n "s/^count${TB}total${TB}//p" "$T/L")
 printf 'row ROW-017 accepted-by-ruling | stand-in: owner at 2026-11-24T09:00:00Z, words "accepted before"\n' > .vid/tw/handed; printf 'ROW-018\taccepted by ruling\t-\t-\n' > .vid/decide/state
 printf 'ROW-018\tno-step\t2026-11-19T09:00:00Z\tyes, later\n' > .vid/tw/to-place; tr_ 'accepted'
 grep -q "^counted${TB}[a-z-]*${TB}ROW-01[78]${TB}" "$T/L" && fail 'a row accepted by ruling is counted as not yet with the team'

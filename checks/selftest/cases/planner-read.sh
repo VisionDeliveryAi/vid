@@ -8,7 +8,8 @@
 # row has the class later; a difference with no paying step is a record; ViD's appended rows read back like the rest,
 # and `rows --added` prints them as written. An unread line and a missing golden set are
 # flagged; `rows --short` cuts a promise to 80 characters; `rows` runs with no PLAN.md. FB-7 C3: a `;` right before the first "fails if"
-# ends the promise, and the two still make the line; a `;` elsewhere, and another mark before it, end none. Env: CHECKS.
+# ends the promise, and the two still make the line; a `;` elsewhere, and another mark before it, end none. A row's numbered failures,
+# `Fails if (1) …; (2) …`, are its fail-if whole, and `together:` is carried and not counted against the form of an `origin: plan` row. Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "planner-read: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
@@ -74,6 +75,14 @@ is ROW-019 8 'Every digest names its address;'; is ROW-019 9 'fails if one is se
 is ROW-016 8 'A digest is short. It names one address, or two;'; is ROW-016 9 'Fails if it names none; or fails if it names three.'
 for r in ROW-013 ROW-014 ROW-008; do is $r 8 ''; done; is ROW-014 9 'Every digest names its address, fails if one is sent without it.'
 for r in ROW-019 ROW-016; do o=$(awk -F'|' -v r="$r" 'function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s } tr($1) == r { print tr($6) }' INVENTORY.md); [ "$(col $r 8) $(col $r 9)" = "$o" ] || fail "$r's promise and fail-if do not make its line"; done
+# a row's numbered failures are its fail-if, whole; a labelled field the row may add (`together:`) is carried, and is no field of the form of an `origin: plan` row
+F8='Fails if (1) a job is sent twice; (2) a job is lost; (3) the address is wrong; (4) the link is dead; (5) the date is wrong; (6) it names no sender; (7) it is late; (8) it is empty.'
+fresh; pt_set ROW-019 "ROW-019 | behavior | REQ-012 | anonymous | n/a | Every digest is whole; so is each of its jobs. $F8 $W3 | origin: REQ-012 | together: one template writes it all"
+pt_after ROW-020 "ROW-021 | behavior | REQ-012 | anonymous | n/a | A digest goes out on the day. $F8 $W3 | origin: plan REQ-012 | together: one clock sends it"
+rows; is ROW-019 8 'Every digest is whole; so is each of its jobs.'; is ROW-019 9 "$F8"; has ROW-019 'together: one template writes it all'
+is ROW-021 9 "$F8"; has ROW-021 'together: one clock sends it'; give > "$T/out" || fail 'a row with numbered failures is not given back whole'
+pt_check; ! grep -q 'ROW-021 — an origin: plan row with' "$T/out" || fail "an origin: plan row's together: is counted as a field of its form"
+pt_set ROW-021 "ROW-021 | behavior | REQ-012 | anonymous | n/a | A digest goes out on the day. $F8 $W3 | origin: plan REQ-012 | actor: two"; pt_check; pt_has 'form ROW-021 — an origin: plan row with 10 fields'
 # the later-phase row and the record sit in no step; a later-phase row in a step is flagged
 fresh; pt_set 'step S05' 'step S05 | name: synonyms | modules: search | builds-on: S02 | rows: ROW-017 ROW-020 | lane: devagent'; pt_check; pt_has 'class ROW-020 — a later-phase row, in step S05'
 fresh; pt_set 'step S05' 'step S05 | name: synonyms | modules: search | builds-on: S02 | rows: ROW-017 DIF-003 | lane: devagent'; pt_check; pt_has 'class DIF-003 — a record, in step S05'

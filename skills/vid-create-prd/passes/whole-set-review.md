@@ -12,8 +12,8 @@ Independence is a mechanism here, not a property.
 <!-- Moved verbatim from vid-create-prd SKILL.md §10 — v0.9.1 spec 3.1. -->
 
 mode: whole | delta
-receives: mode whole — the entire effective set with seed, sources, ledger, contract (at consolidation, 7b: the consolidated file plus the arm ledger `.vid/consolidation-arms-<date>.md`); mode delta — the effective set, the DELTA (the rows and answers of one append, verbatim), the seed, the contract, and the open entries `sh checks/prd.sh --arms` lists for the delta's own rows (each kept arm in other words: `<id> arm <n> <disposition> | was: <old arm> | now: <the item's fail-if>`; none when it lists none); and, once ARCHITECTURE.md and INVENTORY.md exist at HEAD (a project past init; a delta reread while the PRD is being created has neither and receives neither), ARCHITECTURE.md and the inventory's seam rows, as the change leaves them.
-must not receive: the authoring session's reasoning; any previous verdict.
+receives: mode whole — the entire effective set with seed, sources, ledger, contract (at consolidation, 7b: the consolidated file plus the arm ledger `.vid/consolidation-arms-<date>.md`); mode delta — the effective set, the DELTA (the rows and answers of one append, verbatim), the seed, the contract, and the open entries `sh checks/prd.sh --arms` lists for the delta's own rows (each kept arm in other words: `<id> arm <n> <disposition> | was: <old arm> | now: <the item's fail-if>`; none when it lists none); and, once ARCHITECTURE.md and INVENTORY.md exist at HEAD (a project past init; a delta reread while the PRD is being created has neither and receives neither), ARCHITECTURE.md and the inventory's seam rows, as the change leaves them; and the inventory rows the change adds or rewrites, verbatim, and with them, for a correction or an answer: ARCHITECTURE.md, BASELINE.md and DECISIONS.md, whole, `skills/vid-test-inventory/passes/counterexample-lens.md`, `seed/mistakes.md` and, when the change places fewer than ten rows in steps, the plan block's line of each step that holds one, and, to search, INVENTORY.md whole and the open tickets' writings; in both modes, `templates/PATTERNS.md`.
+must not receive: the authoring session's reasoning, NOTES.md among it; any previous verdict.
 
 A fresh pass over the entire effective set. Three lenses: **coherence**
 (contradictions between items; a dimension both decided and left
@@ -36,7 +36,8 @@ finiteness mandate applies verbatim to this pass. Every finding carries
 severity (`blocking` | `advisory`), a target id (*"a finding with no
 target cannot be repaired or verified"* — a finding naming a target
 outside the set is refused whole; a target may be an item, a mechanism,
-a dimension or an answer `A-NNN`), evidence, and a triage class:
+a dimension, an answer `A-NNN`, or in delta mode an inventory row it
+received), evidence, and a triage class:
 
 | triage_class | meaning |
 |---|---|
@@ -105,6 +106,13 @@ target the changed item or answer, its evidence the line, quoted with
 its file. Builders follow ARCHITECTURE.md, so a stale line builds the
 old. A line the delta leaves true draws no finding.
 
+**Everywhere else that says the old.** Of a correction or an answer, search
+also INVENTORY.md whole, the contracts of ARCHITECTURE.md, DECISIONS.md,
+the dev side's recorded decisions among them, and the rows of the open
+tickets, when you are handed them. The review names each line that still
+says the old, as a stale line above. An open ticket's copy of a row the
+change itself rewrites is none: the landing amends the ticket.
+
 **Kept arms in other words (0.26.10.29.4, phase 3 R4).** For each
 `--arms` entry you receive, ask: *do the new words still fail every
 wrong build the old words failed?* An arm kept word for word with a
@@ -131,6 +139,45 @@ would change a fail-if or a row's obligation carries that answer as text
 the caller can draft; the caller runs `sh checks/inventory.sh impact` on
 the draft and quotes, in the owner's question, the rows it would reset and
 put to confirm (vid-develop's two-channel rule).
+
+**The inventory rows the change adds or rewrites.** For each you receive,
+and for no requirement: *Is this one promise or several? A row holding
+two failures of which one can be repaired while the other stays broken is
+a finding, naming the split. So is a `together:` whose reason does not
+hold. Rows the change does not touch are not asked.* Such a finding may
+target the row itself: `ROW-n` in the door's review file,
+`INVENTORY.md:ROW-n` in a PRD.md findings block. An add's rows are
+written later, and the strength pass asks this of them there.
+
+Of a correction's or an answer's rows, in the same sitting, ask the
+strength questions too, from the text you are handed,
+`skills/vid-test-inventory/passes/counterexample-lens.md` (what it may not
+receive is for its own pass):
+its per-row questions of each of these rows, then its table pass's
+question of each feature they belong to (which wrong product would pass
+all of its rows?), and the known mistakes of `seed/mistakes.md` last. When
+you are handed the steps, say also of each row whether it can be shown in
+its step, with what that step and the ones it builds on bring: one that
+cannot is a finding. Ten or more rows in steps go to the placement review.
+
+## Three questions more
+
+In both modes, after the lenses, with `templates/PATTERNS.md` beside you,
+never NOTES.md. Of requirements alone, never of inventory rows, ask:
+
+> A. **The form.** Compare each item with the owner's words it rests on: was
+>    anything lost or added by its pattern? Then the pattern goes and the
+>    words stay. Ask its pattern's question. Has every behaviour its failure,
+>    is every word settled?
+> B. **Two rules that meet.** Which one wins?
+> C. **Each goal:** suppose every requirement is met and the goal still
+>    fails. What happened: a requirement missing, a belief nobody wrote down,
+>    or one of our own protections in the way?
+
+A and B read, in mode delta, the delta's own rows and their affected set. C
+is asked in mode whole, and in mode delta for the goals the delta serves. An
+item with no pattern is no finding. ViD settles what two reasonable products
+would not differ on.
 
 ## Consolidation review (v0.9.1 3.4 — 7b, mode whole over a consolidated file)
 

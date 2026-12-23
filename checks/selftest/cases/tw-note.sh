@@ -46,4 +46,5 @@ printf 'repo: owner/code\nlabels-prefix:\n' > .vid/tw/settings
 RC=0; sh checks/round.sh next > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "next exited $RC"
 grep -q '^github tw-act note 2$' .vid/order || fail "the round did not run the owed note: $(tr '\n' ';' < .vid/order)"
 grep -qx 'noted 2' "$T/out" || fail "the round does not print noted 2: $(cat "$T/out")"
+ct_posts auto   # each message left on GitHub has its form in the contract
 echo 'tw-note: ok'

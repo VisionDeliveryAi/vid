@@ -326,7 +326,9 @@ E4='   A decision that bears on one module, or a few, names their module ids
 P1='The design transcription law: `vid-build`.'
 P2='Building a step — steps 0–6: `vid-build` (`${CLAUDE_PLUGIN_ROOT}/skills/vid-build/SKILL.md`).'
 FRAME='A builder or fixer lands no law — no line in the regions `checks/lawfiles` names, no PRD change, nothing under checks/, no weakened ledger test, no protected design/ change, no DEPLOYMENT.md change — and hands it back instead.'
-HANDB='Law you needed and did not land is a `not` line whose reason begins `law-needed:`. Write no `agent:` line: the run manager adds your agent id.'
+# the testing strategy, part O: the disputed criterion's sentences stand between the two (`law-needed: criterion — …`), so each is held alone
+HANDB='Law you needed and did not land is a `not` line whose reason begins `law-needed:`.'
+HANDB2='Write no `agent:` line: the run manager adds your agent id.'
 buildtext() { # $1=vid-build $2=vid-develop $3=vid-fix
   r=0
   printf '%s\n' "$E3N" > "$TB/e3n"; printf '%s\n' "$E3O" > "$TB/e3o"
@@ -348,7 +350,7 @@ buildtext() { # $1=vid-build $2=vid-develop $3=vid-fix
   case "$(tr '\n' ' ' < "$1" | tr -s ' ')" in *"$(printf '%s\n' "$E4" | tr '\n' ' ' | tr -s ' ' | sed 's/ $//')"*) ;; *) echo "passes: $1 lacks step 6's module labels"; r=1 ;; esac
   grep -qF 'set them aside with a WIP commit (on a side branch, never a' "$1" || { echo "passes: $1 lacks step 5's dirty-law exception"; r=1; }
   grep -qF 'test file per screen (v0.9.8.1 R18), the surface test-author' "$1" || { echo "passes: $1 lacks the design law's file per screen"; r=1; }
-  for l in "$FRAME" "$HANDB"; do case "$(tr '\n' ' ' < "$1" | tr -s ' ')" in *"$l"*) ;; *) echo "passes: $1 lacks, word for word: $l"; r=1 ;; esac; done
+  for l in "$FRAME" "$HANDB" "$HANDB2"; do case "$(tr '\n' ' ' < "$1" | tr -s ' ')" in *"$l"*) ;; *) echo "passes: $1 lacks, word for word: $l"; r=1 ;; esac; done
   grep -q '^user-invocable: false$' "$1" || { echo "passes: $1 is not internal (user-invocable: false)"; r=1; }
   awk 'length($0) > 30' "$BASE" > "$TB/long"
   for f in "$2" "$3"; do grep -xFf "$TB/long" "$f" > /dev/null && { echo "passes: $f still holds the moved text: $(grep -xFf "$TB/long" "$f" | head -n 1)"; r=1; }; done

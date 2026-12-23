@@ -39,7 +39,7 @@ PR=''; ! grep -q 'plan pin' "$CHECKS/planner.sh" || PR=ROW-030
 pin v1 1.2.0 "$C1"; grep -q '^seam | SEAM-002 | .* through I-07 v1 |' INVENTORY.md || fail 'the scene is wrong: SEAM-002 does not name I-07 v1'
 sed -n '/^```vid-plan/,/^```$/p' .vid/RUN-STATE.md | sed '1d;$d' | sed -e "s/^\(step S02 .*\) SEAM-002 /\1 SEAM-002 $PR /" -e "s/^\(needs .*\) SEAM-002 \(.*\)\$/\1 SEAM-002 $PR \2/" -e 's/  */ /g' > "$T/plan"
 [ -z "$PR" ] || { grep -q '^step S02 .* ROW-030 ' "$T/plan" && grep -q '^needs .* ROW-030 ' "$T/plan"; } || fail 'the scene is wrong: the pin row is not placed in S02'
-ld draft --review "$T/rv" --why 'the join: the job feed is the partner system'"'"'s I-07 v1' --plan "$T/plan"; [ "$RC" = 0 ] || fail "the join was not drafted ($RC)"
+ld draft --review "$T/rv" --why 'seen: the old words ; right: the join: the job feed is the partner system'"'"'s I-07 v1 ; stays: the rest' --plan "$T/plan"; [ "$RC" = 0 ] || fail "the join was not drafted ($RC)"
 ld 1 --words 'Yes, join'; [ "$RC" = 0 ] || fail "the join did not land ($RC)"
 grep -q "^consumes: I-07 v1 >= feed-client 1.2.0 via SEAM-002 — " ARCHITECTURE.md || fail 'the join did not land the block'
 
@@ -48,7 +48,7 @@ pin v2 2.0.0 "$C2"
 D5="- **D-005** the job feed is read through the partner system's I-07 v2, the pin moved from v1 with SEAM-002's row amended | why: the owner's answer to an architecture question | enforced: convention | applies-to: ingest"
 printf '%s\n' "$D5" >> DECISIONS.md
 grep -q '^seam | SEAM-002 | .* through I-07 v2 | .* | probe: unreachable-risk(credentials not-yet) |' INVENTORY.md && { [ -z "$PR" ] || grep -q '^ROW-030 | .* release 2\.0\.0 or later' INVENTORY.md; } || fail 'the scene is wrong: the rows were not amended'
-ld draft --review "$T/rv" --why 'the architecture answer: the job feed moves to I-07 v2'; [ "$RC" = 0 ] || fail "the pin's move was not drafted ($RC)"
+ld draft --review "$T/rv" --why 'seen: the old words ; right: the architecture answer: the job feed moves to I-07 v2 ; stays: the rest'; [ "$RC" = 0 ] || fail "the pin's move was not drafted ($RC)"
 H1=$(git rev-parse HEAD); ld 2 --words 'Yes, move to v2'; [ "$RC" = 0 ] || fail "the pin's move did not land ($RC)"
 [ "$(git log --reverse --format=%H "$H1..HEAD" | while read -r c; do git diff-tree --no-commit-id --name-only -r "$c" | paste -sd ' ' -; done | paste -sd '|' -)" = 'ARCHITECTURE.md|INVENTORY.md|DECISIONS.md' ] ||
   fail "the landing's commits are not ARCHITECTURE.md, INVENTORY.md, DECISIONS.md in order: $(git log --stat --oneline "$H1..HEAD")"

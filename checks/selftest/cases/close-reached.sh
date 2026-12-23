@@ -30,7 +30,7 @@ FX=$(gh issue create -R $R --title fx --body b --label ticket | sed 's/.*\///');
 ca S02 ROW-001 ROW-005; ca S03 ROW-006 ROW-008; I3=$i; ca S04 ROW-002 ROW-001 ROW-014; ca S05 ROW-017 ROW-008; tw_hand 'closed S05'
 # landing A: REQ-001 amended, no row changed
 amend() { { cat PRD.md; printf '\n### 2026-11-10 (%s)\n\n```vid-prd\n' "$1"; grep "^$2 |" PRD.md | head -n 1 | sed "s/^$2 |/$2 AMENDED |/; s/$3/$4/"; printf '```\n'; } > "$T/p" && cp "$T/p" PRD.md; }
-land() { printf 'none\n' > "$T/rv"; RC=0; sh "$LS" draft --review "$T/rv" --why "$1" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "draft refused ($RC)"; n=$(sed -n 's/^draft \([0-9]*\)$/\1/p' "$T/out")
+land() { printf 'none\n' > "$T/rv"; RC=0; sh "$LS" draft --review "$T/rv" --why "seen: the old words ; right: $1 ; stays: the rest" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "draft refused ($RC)"; n=$(sed -n 's/^draft \([0-9]*\)$/\1/p' "$T/out")
   RC=0; sh "$LS" "$n" --words 'Yes' > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "landing $n refused ($RC)"; }
 amend 'once more' REQ-001 'arrive in one day' 'arrive in one day, or one is sent before eight'; grep -q '^REQ-001 AMENDED' PRD.md || fail 'no REQ-001 to amend'; land 'REQ-001 amended'
 ok '^withdrawn S02 1$'; ok '^withdrawn S03 1$'; ok '^withdrawn S04 1$'; no '^withdrawn S05'; grep -q '^closed S05 ' .vid/tw/handed || fail 'S05 was reopened'

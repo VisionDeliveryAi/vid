@@ -69,8 +69,8 @@ gh_() { sh "$HERE/github.sh" "$@"; }
 . "$HERE/close-production.sh"   # FB-2 C3: production, RH, CR, D2 and CP
 # why (R5): each stage with no candidate named and none due, what keeps it, counted by kind
 cmd_why() { for x in $(sstages); do c=$(snc "$x"); [ -z "$c" ] || [ ! -f "$SD/$x/$c/named" ] || continue; ! sdue "$x" || continue; [ -s "$SX/why$x" ] || continue
-    awk -v n="$x" '/ not merged$/ { a++ } / owed a ticket$/ { b++ } / failing$/ { c++ } / held$/ { d++ } / not decided$/ { e++ } / out$/ { f++ } /^tooling task open/ { g++ } /: what the ticket writer owes could not be read/ { u = $0 }
-      END { printf "%s: no candidate yet", n; if (a) printf " · steps not merged %d", a; if (b) printf " · steps owed a ticket %d", b; if (c) printf " · rows failing %d", c; if (d) printf " · rows held %d", d; if (e) printf " · rows not yet decided %d", e; if (f) printf " · closes out %d", f; if (g) printf " · tooling tasks open %d", g; if (u != "") printf " · %s", u; print "" }' "$SX/why$x"; done; }
+    awk -v n="$x" '/^a fix ticket is owed for / { h++; next } / not merged$/ { a++ } / owed a ticket$/ { b++ } / failing$/ { c++ } / held$/ { d++ } / not decided$/ { e++ } / out$/ { f++ } /^tooling task open/ { g++ } /: what the ticket writer owes could not be read/ { u = $0 }
+      END { printf "%s: no candidate yet", n; if (a) printf " · steps not merged %d", a; if (b) printf " · steps owed a ticket %d", b; if (c) printf " · rows failing %d", c; if (d) printf " · rows held %d", d; if (e) printf " · rows not yet decided %d", e; if (f) printf " · closes out %d", f; if (g) printf " · tooling tasks open %d", g; if (h) printf " · fix tickets owed for what no test shows %d", h; if (u != "") printf " · %s", u; print "" }' "$SX/why$x"; done; }
 # tclose <step> [<commit>] (GM-4 K3, GM M8: a step is decided on its ticket, so its tickets stay open until its close): in GitHub
 # manual, once the step is closed, each open published ticket of it closed on GitHub with one comment, `vid: closed — the step's
 # close passed at <commit12>`. Its record, <step>/tickets: `commit <c12>`, `commented <n>` once a ticket's comment posted, then

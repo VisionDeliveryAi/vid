@@ -16,7 +16,7 @@ awk '{ print } index($0, "mv \"$T/fl0\" \"$T/flags\"") { n++; print "  awk -F\"\
 CK=$T/ck; printf 'none\n' > "$T/rv"; R=.vid/plan/ratified-flags
 run() { RC=0; sh "$@" > "$T/out" 2>&1 || RC=$?; }
 reword() { sed "/^ROW-005 /s/$1/$2/" INVENTORY.md > "$T/i"; ! cmp -s "$T/i" INVENTORY.md || fail 'ROW-005 was not reworded'; cat "$T/i" > INVENTORY.md; }
-land() { run "$1/land.sh" draft --review "$T/rv" --why "$3"; [ "$RC" = 0 ] || fail "draft $2 was refused ($RC)"; run "$1/land.sh" "$2" --words 'Yes, land it'; [ "$RC" = 0 ] || fail "landing $2 was refused ($RC)"; }
+land() { run "$1/land.sh" draft --review "$T/rv" --why "seen: the old words ; right: $3 ; stays: the rest"; [ "$RC" = 0 ] || fail "draft $2 was refused ($RC)"; run "$1/land.sh" "$2" --words 'Yes, land it'; [ "$RC" = 0 ] || fail "landing $2 was refused ($RC)"; }
 tw_toy "$T/toy" > "$T/out" 2>&1 || fail 'the toy could not be made'
 run "$CK/planner.sh" check; [ "$RC" = 1 ] || fail 'the new court flags nothing'; NF=$(grep -c '^newcourt ' "$T/out"); [ "$NF" -gt 3 ] && [ "$NF" = "$(grep -c . "$T/out")" ] || fail 'the toy is flagged by more than the new court'
 run "$CK/planner.sh" ratified; [ "$RC" = 1 ] && grep -q 'newcourt ROW-00' "$T/out" || fail "with nothing let through yet, the gate is not shut on the new court's flags ($RC)"

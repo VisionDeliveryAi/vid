@@ -8,7 +8,7 @@
 # stage's close waits on D1; the next, `not done`, is refused again and a Q line for the owner, which RM may not rule; the owner's
 # known is recorded and the same report then read, its real line in the read; a later candidate's okay lists the line no more. Then,
 # where devagent/ and docs/ stand beside checks/, SR's table has its one `prove it real` row and the format names the word. Env: CHECKS.
-# selftest-reads: the files devagent/agents/second-reviewer.md, docs/RESULTS-FORMAT.md — the documents it reads by name
+# selftest-reads: the files devagent/agents/second-reviewer.md, contract/CONTRACT.md — the documents it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T0=$(mktemp -d); trap 'rm -rf "$T0"' EXIT
@@ -43,8 +43,8 @@ G
   sed 's/^finding: note — /finding: real — /' "$T0/ev-note" > "$T0/ev-note2"; cmp -s "$T0/ev-note2" "$T0/ev-real" || { diff "$T0/ev-note2" "$T0/ev-real" > "$T0/out" || true; fail 'the evidence differs beyond the finding line'; }
   cmp -s "$T0/dec-note" "$T0/dec-real" || { diff "$T0/dec-note" "$T0/dec-real" > "$T0/out" || true; fail 'the ticket decision differs between note it and prove it real'; }
   # the queue: the note is a low finding of #3; the real line is no finding the owner rules
-  grep -q '^findings:3	.*0 high, 0 medium, 2 low' "$T0/keys-note" || { cp "$T0/keys-note" "$T0/out"; fail 'the note tree does not count two low findings'; }
-  grep -q '^findings:3	.*0 high, 0 medium, 1 low' "$T0/keys-real" || { cp "$T0/keys-real" "$T0/out"; fail 'the real line was counted as a finding for the owner to rule'; }
+  grep -q '^findings:3	.*0 high, 0 medium, 1 low, 1 with no rank' "$T0/keys-note" || { cp "$T0/keys-note" "$T0/out"; fail 'the note tree does not count one low finding and one with no rank'; }
+  grep -q '^findings:3	.*0 high, 0 medium, 0 low, 1 with no rank' "$T0/keys-real" || { cp "$T0/keys-real" "$T0/out"; fail 'the real line was counted as a finding for the owner to rule'; }
   exit 0 ) || exit 1
 # --- part 2: the staging okay, the real: lines and the close -----------------------------------------------------------------
 T=$T0/two; mkdir -p "$T"
@@ -98,8 +98,9 @@ K2=.vid/decide/stage/1/2; mkdir -p $K2; printf 'issue\t1\ncommit\t%s\nasked\t202
 cs okay --stage 1; ok '^asked [0-9]* okay stage-1$'; O2=$(sed -n 's/^asked \([0-9]*\) okay stage-1$/\1/p' "$T0/out")
 ! grep -qF "$L" "$T/gh/issues/$O2/body" || fail 'a later okay listed a real line the okay before it settled'; ! grep -q "^real${TAB}" $K2/d1/ask || fail 'a later okay recorded a settled real line'
 # the sort's word and the format, where they stand beside checks/
-SR=$CHECKS/../devagent/agents/second-reviewer.md; RF=$CHECKS/../docs/RESULTS-FORMAT.md
-[ -f "$SR" ] && [ -f "$RF" ] || { echo 'needs devagent/agents/second-reviewer.md and docs/RESULTS-FORMAT.md for the table and the format'; exit 77; }
+SR=$CHECKS/../devagent/agents/second-reviewer.md; RF=$CHECKS/../contract/CONTRACT.md
+[ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/ and contract/ for the table and the format'; exit 77; }
+[ -f "$SR" ] && [ -f "$RF" ] || fail 'no devagent/agents/second-reviewer.md or no contract/CONTRACT.md'
 grep -c '`prove it real`' "$SR" > /dev/null || fail 'SR names no prove it real'
 [ "$(grep -c '^| .* | `prove it real` |$' "$SR")" = 1 ] || fail "SR's table has not one prove it real row: $(grep '^|' "$SR")"
 grep '^| .* | `prove it real` |$' "$SR" | grep -q '^| yes | yes | no' || fail "SR's prove it real row is reachable for a line that does not belong or cannot happen: $(grep 'prove it real` |$' "$SR")"

@@ -1,0 +1,12 @@
+vid: watch finding
+kind: gap
+stage: 1
+about: ROW-12
+promise: a search finds each item
+breaks-if: an item is not found
+saw: 
+where: 
+evidence: 
+proposal: 
+same-as: none
+hold: no

@@ -26,6 +26,7 @@ tk() { printf '# t\n\n## Header\n\n- number: %s\n- kind: %s\n- step: %s\n- stage
 gh issue create -R $R --title t0 --body b > /dev/null; tw_close 1
 tk 2 skeleton S01 ROW-003,ROW-004 0; tk 3 step S02 ROW-001 1; tk 4 step S03 ROW-006,SEAM-001,RULE-001 1; tk 5 step S04 ROW-002 1
 for r in ROW-003 ROW-004 ROW-001 ROW-006 ROW-002 RULE-001 SEAM-001; do tw_hand "row $r accepted"; done; tw_hand 'closed S01'
+sh "$CHECKS/plan.sh" parse 2>/dev/null | awk -F'\t' '$1 == "row" && $3 ~ /^S0[234]$/ { print $2 }' | while read -r r; do grep -q "^row $r " .vid/tw/handed || tw_hand "row $r paid"; done   # the stage's other planned rows, in no ticket here: each would keep the stage waiting
 # pending: REQ-099 in stage 1, the staging line of the hosting block
 awk '{ print } /^REQ-001 \| / { print "REQ-099 | functional | T1 | A digest names its sender. | fail-if: a digest names no sender | serves: trust | authority: authoritative | source: seed | covers: DIM-notifications | phase: pilot | feature: FEAT-01" }' PRD.md > P.x && mv P.x PRD.md
 sed 's/^staging: .*/staging: a pending address no team has/' ARCHITECTURE.md > A.x && mv A.x ARCHITECTURE.md

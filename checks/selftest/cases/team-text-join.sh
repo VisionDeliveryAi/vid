@@ -2,7 +2,9 @@
 # Purpose: selftest case — the text for the team and the reader hold the same ids (FB-3 A3), so the rules and the words change together.
 # In GitHub manual: each beginning that makes an id no result report (results.sh rlist) is named in `results.sh team`. In GitHub auto: each
 # id the form takes from the dev side (form's own line, GitHub manual's step- ones apart) is in the text. And back, in each mode: each id the
-# text gives, its places filled in, is a report the form knows, refused for its missing branch alone. Env: CHECKS.
+# text gives, its places filled in, is a report the form knows, refused for its missing branch alone. The advice on testing what a ticket asks
+# (the testing strategy's part E) stands whole in GitHub manual's text, right before the asks for a run or a deploy, and not in GitHub
+# auto's. Env: CHECKS.
 # selftest-reads: the files checks/results.sh — the script it reads by name
 set -eu
 unset VID_CALLER 2>/dev/null || true
@@ -22,4 +24,10 @@ mode auto; grep -qF -e 'stopped-<k>' "$T/auto" || fail 'in GitHub auto the text 
 l=$(grep -E '^ *form\(\)|case \$1 in red-\*\) FN=' "$CHECKS/results.sh" | grep -oE 'case \$1 in red-\*\) FN=.*' | head -n 1); [ -n "$l" ] || fail "form's own line was not found in results.sh"
 n=0; for x in $(printf '%s\n' "$l" | grep -oE '(^case \$1 in |;; |\|)[a-z]+-([a-z]+-)?(\[0-9\])?\*' | grep -oE '[a-z]+-([a-z]+-)?(\[0-9\])?\*$' | sed 's/\[0-9\]//; s/\*$//' | sort -u); do case $x in *step-) continue ;; esac; n=$((n + 1)); grep -qF -e "\`$x<" "$T/auto" || fail "in GitHub auto the text gives no id beginning $x"; done
 [ "$n" -ge 7 ] || fail "only $n ids were found in form's own line"
+# the advice, GitHub manual's alone
+adv() { awk '/^## Testing what a ticket asks: advice, nothing is checked$/ { on = 1; next } on && /^## / { print; exit } on' "$T/$1"; }
+adv manual > "$T/adv"; [ "$(tail -n 1 "$T/adv")" = '## When ViD asks for a run or a deploy' ] || fail 'in GitHub manual the advice does not stand right before the asks for a run or a deploy'
+[ "$(grep -cE '^[1-5]\. ' "$T/adv")" = 5 ] || fail 'in GitHub manual the advice does not have its five points'; tr '\n' ' ' < "$T/adv" | tr -s ' ' > "$T/adv1"
+for x in 'lists its failures and its cases by number. Give each an end: tried, the same as another case and why, or a question to us.' 'What would also make this test pass though the rule is broken?' 'should have found something once.' 'What the ticket lists under *Not shown here* needs no proof now.' '`Question: criterion — <its id> — <the text it contradicts, with its words, or what you tried and what came of it>`, then the rest.'; do grep -qF -e "$x" "$T/adv1" || fail "in GitHub manual the advice lacks: $x"; done
+[ -z "$(adv auto)" ] && ! grep -q 'Question: criterion' "$T/auto" || fail "GitHub auto's text holds the advice to an outside team"
 echo 'team-text-join: ok'

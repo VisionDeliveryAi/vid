@@ -36,7 +36,9 @@ Read `brief.md` whole. For each item:
   a page reloaded mid-way. `done`, or `not done — <why>`.
 
 Write down, as you go, anything a user would call wrong: a `finding:` line each, tagged `bug` (one case, here) or `rule` (it would
-hold everywhere: every page, every form, every list), in plain words, what you did and what you saw.
+hold everywhere: every page, every form, every list), then its rank, measured against the product's promise: `high`, a user meets real
+harm (data, money, safety or access); `medium`, the product breaks a promise without that harm; `low`, only a wording is wrong and the
+product keeps its promise. Then, in plain words, what you did and what you saw.
 
 ## Your return
 
@@ -50,7 +52,7 @@ golden path: done | stopped — <what> | not done — <why>
 <row id>: done | stopped — <what> | not done — <why>
 screen <name>: matches | differs — <what> | not done — <why>
 wander: done | not done — <why>
-finding: bug|rule — <one line>
+finding: bug|rule <high|medium|low> — <one line>
 ```
 
 One line for each item the brief names, by its own id or name, and no other item. Then end.

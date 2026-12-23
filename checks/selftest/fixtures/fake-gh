@@ -166,6 +166,13 @@ DMIQ0='.[] | [.number, ([.labels[].name] | join(",")), ([.comments[].body | spli
 # \001-joined as the first lines are (enby); the forms before, DMPQ0 and DMIQ1, are still served
 DMEQ='([.comments[] | if (.body | startswith("EN: decision ")) then ((.body | split("\n") | map(rtrimstr("\r")) | .[1:] | map(select(startswith("by: "))) | .[0]) // "") else "" end] | join("\u0001"))'
 DMPQ0=$DMPQ; DMPQ=${DMPQ%'] | @tsv'}", $DMEQ] | @tsv"; DMIQ1=$DMIQ; DMIQ=${DMIQ%'] | @tsv'}", $DMEQ] | @tsv"
+# the contract's number: DMIQ2 is DMIQ with one more last column, the highest number in the descriptions of the issue's labels, 0 for none (lnum)
+DMLQ='(([.labels[] | (.description // "") | select(test("^ViD: .* \\(contract [0-9]+\\)$")) | capture("\\(contract (?<n>[0-9]+)\\)$").n | tonumber] | max) // 0)'
+DMIQ2=${DMIQ%'] | @tsv'}", $DMLQ] | @tsv"
+lnum() { _m=0; while IFS= read -r _l; do [ -n "$_l" ] && [ -f "$F/labels/$_l" ] || continue; _v=$(sed -n 's/^ViD: .* (contract \([0-9][0-9]*\))$/\1/p' "$F/labels/$_l"); [ "${_v:-0}" -le "$_m" ] || _m=$_v; done <<X
+$(cat "$1/labels" 2>/dev/null)
+X
+  printf %s "$_m"; }
 enby() { for _j in $(ls "$1/comments" 2>/dev/null | sort -n | head -n 100); do if head -n 1 "$1/comments/$_j" | grep -q '^EN: decision '; then
     awk 'NR > 1 && /^by: / { sub(/\r$/, ""); print; f = 1; exit } END { if (!f) print "" }' "$1/comments/$_j"; else echo; fi; done | awk 'NR > 1 { printf "\001" } { printf "%s", $0 }'; }
 DMRQ='.[] | select(.pull_request == null) | select(((.body // "") | split("\n") | .[0] | rtrimstr("\r")) == "vid: registry") | .number'
@@ -428,7 +435,7 @@ case "$CMD" in
     hook "$_rd/remote.git" "$_n"; wlog "$_n" 'repo create'; printf '%s\n' "$_rd/remote.git" > "$_rd/remote"; if has --private "$@"; then echo true; else echo false; fi > "$_rd/private"
     echo "https://github.com/$_n"; exit 0 ;;
   'repo clone') [ "${3:-}" = "$REPO" ] || die "no repository ${3:-}" 1; git clone -q "$REMOTE" "${4:-${REPO#*/}}" 2>/dev/null; exit $? ;;
-  'label create') shift 2; chkrepo "$@"; wlog "$REPO" 'label create'; mkdir -p "$F/labels"; : > "$F/labels/$1"; exit 0 ;;
+  'label create') shift 2; chkrepo "$@"; wlog "$REPO" 'label create'; mkdir -p "$F/labels"; printf '%s' "$(opt --description "$@")" > "$F/labels/$1"; exit 0 ;;   # its description is the file's content
   # BL2-3 §4: the labels' names, one a line (--json name --jq .[].name), as labels/ holds them, sorted; $FAKEGH/label-list-fail fails it in its words
   'label list') shift 2; chkrepo "$@"; [ "$(opt --json "$@")" = name ] && [ "$(opt --jq "$@")" = '.[].name' ] || die 'label list is understood with --json name --jq .[].name alone' 64
     [ ! -f "$F/label-list-fail" ] || die "$(cat "$F/label-list-fail")" 1; ls "$F/labels" 2>/dev/null | LC_ALL=C sort; exit 0 ;;
@@ -475,7 +482,7 @@ case "$CMD" in
       for n in $(isel); do d=$F/issues/$n; printf '%s\t%s\t%s\t%s\n' "$n" "$(labels_of "$d")" "$(heads "$d" 100)" "$(cat "$d/title")$(ccount "$d")"
         awk -v n="$n" '{ printf "\002\t%s\t%s\n", n, $0 } END { if (NR == 0) printf "\002\t%s\t\n", n }' "$d/body" 2>/dev/null || printf '\002\t%s\t\n' "$n"; done; exit 0; fi
     if [ "$q" = "$RIQ" ] || [ "$q" = "$RIQC" ]; then for n in $(isel); do d=$F/issues/$n; printf '%s\t%s\t%s\t%s\n' "$n" "$(labels_of "$d")" "$(heads "$d" 100)" "$(upd "$d")$([ "$q" = "$RIQ" ] || ccount "$d")"; done; exit 0; fi
-    if [ "$q" = "$DMIQ" ] || [ "$q" = "$DMIQ1" ] || [ "$q" = "$DMIQ0" ]; then for n in $(isel); do d=$F/issues/$n; printf '%s\t%s\t%s\t%s\t%s\t%s%s\n' "$n" "$(labels_of "$d")" "$(heads "$d" 100)" "$(upd "$d")" "$(sed -n 's/^- chunk \([^,]*\),.*/\1/p' "$d/body" | paste -sd ' ' -)" "$(sed -n 's/^- stage: \([^,]*\).*/\1/p' "$d/body" | head -n 1 | grep . || echo 0)" "$([ "$q" = "$DMIQ0" ] || printf '\t'; [ "$q" = "$DMIQ0" ] || head -n 1 "$d/body"; [ "$q" != "$DMIQ" ] || printf '\t%s' "$(enby "$d")")"; done; exit 0; fi
+    if [ "$q" = "$DMIQ2" ] || [ "$q" = "$DMIQ" ] || [ "$q" = "$DMIQ1" ] || [ "$q" = "$DMIQ0" ]; then for n in $(isel); do d=$F/issues/$n; printf '%s\t%s\t%s\t%s\t%s\t%s%s\n' "$n" "$(labels_of "$d")" "$(heads "$d" 100)" "$(upd "$d")" "$(sed -n 's/^- chunk \([^,]*\),.*/\1/p' "$d/body" | paste -sd ' ' -)" "$(sed -n 's/^- stage: \([^,]*\).*/\1/p' "$d/body" | head -n 1 | grep . || echo 0)" "$([ "$q" = "$DMIQ0" ] || printf '\t'; [ "$q" = "$DMIQ0" ] || printf %s "$(head -n 1 "$d/body")"; case $q in ("$DMIQ"|"$DMIQ2") printf '\t%s' "$(enby "$d")" ;; esac; [ "$q" != "$DMIQ2" ] || printf '\t%s' "$(lnum "$d")")"; done; exit 0; fi
     if [ "$q" = '.[] | [.number, .state] | @tsv' ]; then for n in $(isel); do printf '%s\t%s\n' "$n" "$(cat "$F/issues/$n/state")"; done; exit 0; fi   # GM-3 S1: github.sh tickets
     if [ "$q" = '.[].number' ]; then isel; exit 0; fi
     _js=$(opt --json "$@"); [ -n "$_js" ] || die "unknown --jq for issue list: $q" 64; needjq "$@"
