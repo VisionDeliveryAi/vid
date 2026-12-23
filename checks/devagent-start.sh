@@ -42,7 +42,9 @@ WK=$B/$NAME-devagent; NT=$B/$NAME-devagent-note.txt
 SJ=$WK/.claude/settings.json   # FB-8 E4: the conversation's compaction point, made with the folder, never over a settings file there
 # PD §2.6: a registry, the start lines by name; the old, nameless loop is switched before any other DevAgent starts
 if [ -n "$(devagents)" ]; then RP=${REPO:-'<owner/name>'}; TB=$(printf '\t')
-  starts() { echo "/vid:vid-devagent $RP $(sq "$1")"; echo; echo "Open that conversation, in that folder, with: claude --model $2 --effort $EFFORT"; echo; echo "Or, the other choice, the command line, for a run with no conversation to watch it: it needs agents: command in that folder's dm-note.txt (made with that line alone when there is none), written there first; then run this one line in that folder:"; echo; echo "sh $(sq "$DM") up $RP $(sq "$1")"; }
+  # a gpt- model: that DevAgent is a Codex conversation's
+  starts() { case $2 in gpt-*) . "$ROOT/devagent/harness/codex.sh"; echo "\$vid:vid-devagent $RP $(sq "$1")"; echo; echo "Type that in a new Codex conversation, not a Claude Code one, with ViD's plugin installed there, opened in that folder with: $(h_open "$2" "$EFFORT"), or in the Codex app on that model, with full access."; return 0 ;; esac
+    echo "/vid:vid-devagent $RP $(sq "$1")"; echo; echo "Open that conversation, in that folder, with: claude --model $2 --effort $EFFORT"; echo; echo "Or, the other choice, the command line, for a run with no conversation to watch it: it needs agents: command in that folder's dm-note.txt (made with that line alone when there is none), written there first; then run this one line in that folder:"; echo; echo "sh $(sq "$DM") up $RP $(sq "$1")"; }
   echo "DevAgent, ViD's own dev side, works this project's tickets (you answered GitHub auto) as the DevAgents of the registry, each by its name. You start each one; ViD starts nothing and does not wait for them."
   [ -n "$REPO" ] || { echo; echo "The code repository is not recorded yet: write it where <owner/name> stands, before you start."; }
   if ! grep -q '^routing ' .vid/tw/log 2>/dev/null; then SN=$(devagents | awk -F"$TB" '$4 == 1 { print $1; exit }')

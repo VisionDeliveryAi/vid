@@ -186,7 +186,7 @@ DVF='function dtrim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
       k = substr(f, 1, RLENGTH - 1); v = dtrim(substr(f, RLENGTH + 1)); if (k in S) return "the field " k ": twice"; S[k] = 1
       if (k == "lanes") { if (v == "") return "lanes: is empty (- for none)"; if (v != "-" && v ~ /(^|[ \t])-([ \t]|$)/) return "lanes: - stands alone, for none"; DLS = v }
       else if (k == "engineer") { if (v !~ /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$/ || length(v) > 39) return "engineer: \"" v "\" is not a GitHub login" }
-      else if (k == "model") { if (v !~ /^claude-[a-z0-9][a-z0-9.-]*$/) return "model: \"" v "\" is not the exact name a first message shows, as claude-opus-5-6" }
+      else if (k == "model") { if (v !~ /^(claude|gpt)-[a-z0-9][a-z0-9.-]*$/) return "model: \"" v "\" is not the exact name a first message shows, as claude-opus-5-6" }
       else if (k == "time-limit" || k == "agent-time-limit" || k == "agent-turn-limit") { if (v !~ /^[0-9]+$/) return k ": \"" v "\" is not a whole number" }
       else if (k == "deploy") { if (v != "local") return "deploy: \"" v "\" is not local" }
       else return "an unknown field \"" k ":\"" }

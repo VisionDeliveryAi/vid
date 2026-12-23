@@ -386,6 +386,7 @@ fi
 if [ "$CMD" = start ]; then
   D=$W/runs/$(date -u '+%Y%m%dT%H%M%SZ')-$$; mkdir -p "$D"; printf 'ask %s\nstarted %s\n' "${ASK:-here}" "$(utc)" > "$D/run.txt"   # BL2-1 D1
   beat   # its first beat before start returns
+  set -m   # a group of its own: Codex ends what a command left in its group
   nohup sh "$0" run --dir "$D" "$@" > "$D/supervisor" 2>&1 < /dev/null 9>&- &
   echo $! > "$D/pid"; dmlive bg; echo "$D"; exit 0
 fi

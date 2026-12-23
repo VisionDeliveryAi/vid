@@ -5,6 +5,8 @@ description: Start ViD's own DevAgent, the dev side of GitHub auto, in a Claude 
 
 # /vid:vid-devagent <owner/repo> <name>, or <job note>
 
+**In a Codex conversation,** read `../../devagent/harness/codex.md` (from this file's folder) whole first: it says how each thing below is done there.
+
 **Two starts** (PARALLEL-DEVAGENTS §3). Where ViD keeps a DevAgent registry, each DevAgent has a name, and its start is `/vid:vid-devagent <owner/repo> <name>`, typed in its own work folder: an empty folder, or its own old one. Its note is that folder's `dm-note.txt`, which DevAgent writes from the name's line on the registry issue and reads again at each pass; it waits for that issue when there is none yet, and says once on it that it has started. Otherwise the start is a job note's path, as before. Below, `<the start>` is the repository and the name, each quoted as given, or `"<the note>"`, the job note's path, quoted as given.
 
 **One name, one live copy.** A named start's `here` or `up` that prints `not started: <name> runs in another work folder …` is refused: another folder's copy of the name is working or waiting. `… runs in another conversation on this machine …`, the same: another conversation still runs it in this very folder. Show it word for word and ask the user once whether that copy is stopped, its machine gone or that conversation closed. On their yes, run the same command again with their own words, quoted, as a third argument (`… here <the start> "<their words>"`), which DevAgent's notes record; else stop.
