@@ -200,7 +200,7 @@ wsay_() { [ -f "$L/watch" ] || [ -f "$L/watch-unread" ] || return 0; touch "$L/w
   awk -F'\t' -v A="$D/queue/answers" -v S="$L/ws" 'BEGIN { while ((getline l < A) > 0) { split(l, x, "\t"); X[x[2]] = 1 } while ((getline l < S) > 0) if (l ~ /^hold /) H[substr(l, 6)] = 1; close(S) }
     $1 == "wbody" && $3 ~ /^hold: asked for stage [0-9]+$/ && !(("watch:" $2) in X) && !($2 in H) { H[$2] = 1; n = $3; sub(/^hold: asked for stage /, "", n); print "watch-hold " $2 " " n; print "hold " $2 >> S }' "$L/watch" 2>/dev/null
   put "$L/watch-said" < "$L/ws" || exit 1; }
-# what is new from the dev side: unanswered asks, unrecorded merges, blocked questions
+# what is new from the dev side: unanswered asks, unrecorded merges, blocked questions, a DevAgent's declaration, a ticket left
 # GM-4 E1: in GitHub manual (MA) the asks are the tickets', `ask #<n> <commit>` (lib.sh tasks_; FB-5 B1.4: on a step's own pull request too); a merge in unit-merges
 # is recorded (E4); an ask adopt_ dealt with, at this head under this first line (.vid/tw/adopts), is no news
 # the DevAgent communication design §1, §5.1: unsd_, each deploy report that is pushed while no comment on its open okay says so, in the signature
@@ -215,9 +215,12 @@ sig_() { hsig_; unsd_; { [ -z "$(man_)" ] || tasks_ "$L/read" | awk -F'\t' '{ pr
   function cntq(h,   c, i, n, k) { n = split(h, c, "\001"); for (i = 1; i <= n; i++) if (isq(c[i])) k++; return k + 0 }   # FP-P3 R6: lib.sh isq
   $1 == "issue" { q = cntq($4); if (q) print "qs", $2, q } $1 == "open" { q = cntq($10); if (q) print "qs", $2, q }
   !MA && ($1 == "issue" || $1 == "open" || $1 == "merged") { nc = split($1 == "issue" ? $4 : $1 == "open" ? $10 : $6, nt, "\001"); for (i = 1; i <= nc; i++) if (nt[i] ~ /^[A-Z][A-Z]: / && nt[i] !~ /^(RM: |EN: |DM: taken |DM: not taken |DM: decision from |DM: left: |DM: done ")/ && !isq(nt[i])) print "note #" $2, i, nt[i]; else if (nt[i] ~ /^fact:/) print "fact #" $2, i, nt[i] }   # DR-5: the EN: lines of an engineer and the replies to them are no notes; nor a message done, as one taken (checks/tell.sh)
+  # what the dev side says of itself, which only the step reads: a DevAgent declared or signed off on the registry issue, and a ticket left
+  $1 == "issue" && index("," $3 ",", REG) { k = cnt($4, "^vid: (devagent|retired) "); if (k) print "registry", $2, k }
+  !MA && $1 == "issue" { k = cnt($4, "^DM: left: "); if (k) print "left", $2, k }
   $1 == "main" { print "main", $2 }
   NR == 1 { while ((getline l < RSK) > 0) { split(l, x, "\t"); RS_[x[1]] = 1 } }
-  $1 == "result" && ($2 ~ /^stopped-/ || ST || ($2 in RS_)) { print "result", $2, $3 }' RUN=",${PX}run," GRD=",${PX}grade," DPL=",${PX}deploy," RSK="$L/reports-skipped" ST="$(grep -q '^devagent-stopped ' "$D/flags" 2>/dev/null && echo 1)" "$L/read"; }   # v0.26.10.28.2 (R4): the code repository's main, so a wait notices it
+  $1 == "result" && ($2 ~ /^stopped-/ || ST || ($2 in RS_)) { print "result", $2, $3 }' RUN=",${PX}run," GRD=",${PX}grade," DPL=",${PX}deploy," REG=",${PX}registry," RSK="$L/reports-skipped" ST="$(grep -q '^devagent-stopped ' "$D/flags" 2>/dev/null && echo 1)" "$L/read"; }   # v0.26.10.28.2 (R4): the code repository's main, so a wait notices it
 # PD §2.2, §2.4, §2.6 (PARALLEL-DEVAGENTS): regsync_, in GitHub auto with a registry, first in step and next: github.sh registry-sync, its lines
 # (`registry #<n> made`, `routing <token> before #<n>`), the records saved once the issue is made, so a lost save never makes a second.
 # routing_: routing began (its line in .vid/tw/log); RTK, RTB its bare-mark token and its before number, RTA its at= in seconds

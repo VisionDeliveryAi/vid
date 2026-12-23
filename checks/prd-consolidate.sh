@@ -189,8 +189,11 @@ ANS_POST=$(printf '%s\n' "$ANS_SECT" | awk 'BEGIN{inb=0; done=0} done { print; n
 # --- open decisions: the carriers, one line each; prose to history ---------
 OQ_SECT=$(sect 'Open decisions')
 OQ_COMMENT=$(printf '%s\n' "$OQ_SECT" | awk 'NR==1{next} /^<!--/ && !done {on=1} on {print} /-->/ && on {on=0; done=1}')
-CARRIERS=$(grep -E '^(VID-QUESTION:|RESOLVED: \(OQ-[0-9]+\))' "$PRD" || true)
-OQ_PROSE=$(printf '%s\n' "$OQ_SECT" | sed '1d' | awk '/<!--/ {inc=1} !inc {print} /-->/ {inc=0}' | grep -vE '^(VID-QUESTION:|RESOLVED: \(OQ-[0-9]+\))' | grep -v '^[[:space:]]*$' || true)
+# a carrier written over several lines is one paragraph: its further lines, up to a blank line or a line that begins something else, join it
+CARF='function car(l) { return l ~ /^(VID-QUESTION:|RESOLVED: \(OQ-[0-9]+\))/ }
+  function more(l) { return l !~ /^[ \t]*$/ && l !~ /^(#|```|<!--|\||[ \t]*[-*+] |[ \t]*[0-9]+[.)] )/ }'
+CARRIERS=$(awk "$CARF"'{ sub(/\r$/, "") } car($0) { if (on) print c; c = $0; on = 1; next } on && more($0) { x = $0; gsub(/^[ \t]+|[ \t]+$/, "", x); sub(/[ \t]+$/, "", c); c = c " " x; next } on { print c; on = 0 } END { if (on) print c }' "$PRD")
+OQ_PROSE=$(printf '%s\n' "$OQ_SECT" | sed '1d' | awk '/<!--/ {inc=1} !inc {print} /-->/ {inc=0}' | awk "$CARF"'car($0) { on = 1; next } on && more($0) { next } { on = 0 } !/^[ \t]*$/ { print }')
 
 # --- findings, ratifications verbatim; appends emptied to the comment -------
 FINDINGS_SECT=$(sect Findings); RAT_SECT=$(sect Ratifications)
@@ -285,6 +288,7 @@ if [ "$NAMENDED" -gt 0 ]; then
         function norm(s) { gsub(/[ \t]+/, " ", s); gsub(/^ | $/, "", s); return s }
         # under the numbered grammar (0.26.11.1.2, R13) an arm is a numbered part: (1), then each "; (<n+1>) "
         function arms(s, arr,   k, depth, i, c, cur, L, m) {
+          if (norm(s) == "") return 0   # no fail-if, no arm
           if (gnum == "yes" && substr(s, 1, 4) == "(1) ") { s = substr(s, 5); k = 0
             while ((i = index(s, m = "; (" (k + 2) ") ")) > 0) { arr[++k] = norm(substr(s, 1, i - 1)); s = substr(s, i + length(m)) }
             arr[++k] = norm(s); return k }

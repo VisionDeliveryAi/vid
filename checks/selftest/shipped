@@ -1743,6 +1743,7 @@ notes-door.sh
 tests-need-lines.sh
 auto-requests-hold.sh
 ready-read.sh
+ticket-own-sign.sh
 ticket-top.sh
 later-ticket.sh
 devagent-test-reader.sh
@@ -1776,6 +1777,7 @@ ready-parity.sh
 ready-reads-only.sh
 decide-also.sh
 decide-also-readers.sh
+merged-accepted-part.sh
 merged-no-results.sh
 read-delta-equal.sh
 read-delta-accepted.sh

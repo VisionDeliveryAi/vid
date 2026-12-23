@@ -414,9 +414,12 @@ cap() { WHY="stopped: $2, last output at $LO
 analyst due: cap stop=$1 last-output=$LO"; }
 # whole <report>: a report counts when it holds a case and ends with the closing tag of what it first opened: a killed
 # runner's does not
+# clean <report>: less the control characters XML does not allow. A runner that quotes a file it could not read puts them in, and a NUL among
+# them makes grep take the report for a binary file, so a whole report read as none
+clean() { [ ! -s "$1" ] || { LC_ALL=C tr -d '\000-\010\013\014\016-\037' < "$1" > "$1.t" && mvr "$1.t" "$1"; }; }
 # v0.26.10.26.7 (R7): a rest chunk's report may hold no case, when every case is a row's: its outer tag still closes (or closes itself)
-whole() { case $ASK in req-*-p1cx) [ -s "$1" ] || return 1 ;; *) grep -q "<testcase" "$1" 2>/dev/null || return 1 ;; esac; t=$(grep -Eo "<testsuites?" "$1" | head -n 1); [ -n "$t" ] || return 1
-  tail -c 40 "$1" | tr -d " \n\r\t" | grep -q "</${t#<}>$" || { ! grep -q "<testcase" "$1" && [ "$(grep -Eo '<testsuites?[ >/]' "$1" | grep -c .)" = 1 ] && tail -c 40 "$1" | tr -d " \n\r\t" | grep -q '/>$'; }; }   # self-closing: the outer tag alone
+whole() { case $ASK in req-*-p1cx) [ -s "$1" ] || return 1 ;; *) LC_ALL=C grep -aq "<testcase" "$1" 2>/dev/null || return 1 ;; esac; t=$(LC_ALL=C grep -aEo "<testsuites?" "$1" | head -n 1); [ -n "$t" ] || return 1
+  tail -c 40 "$1" | tr -d " \n\r\t" | grep -q "</${t#<}>$" || { ! LC_ALL=C grep -aq "<testcase" "$1" && [ "$(LC_ALL=C grep -aEo '<testsuites?[ >/]' "$1" | grep -c .)" = 1 ] && tail -c 40 "$1" | tr -d " \n\r\t" | grep -q '/>$'; }; }   # self-closing: the outer tag alone
 # step <start|tests|stop> <command>: its own process group, its output in the log, but start's in start.log: the product
 # inherits that, and only what the tests print counts as not silent. One tick a second, counted, so a host sleep never
 # counts. The watcher, on the step's own output, sets WHY and takes the group down. RC is the command's exit.
@@ -502,8 +505,8 @@ one_run() { ENGINE=$1; RESULTS=$2; n=0; GONE=''; admit
     if [ -z "$AGAINST" ]; then step stop "$(key stop)"
       if [ "$RC" -ne 0 ]; then GONE="stopped: stop: failed, exit $RC; the environment is kept, and no run goes until a setup pass mends it and removes $W/stop-failed"; EC=3; LEFT='leftovers: the environment, kept'; echo "$GONE" > "$W/stop-failed"; : > "$D/kept"; return 0; fi; fi; sweep
     [ -z "$w" ] || { GONE=$w; EC=3; return 0; }
-    if whole "$RESULTS"; then tail -c +"$((OFF + 1))" "$LOG" | grep -a '^covers: [^ ]* [0-9]*$' >> "$D/covers" || true; return 0; fi
-    [ "$n" -lt 2 ] || { GONE="no results report: $ENGINE wrote none, twice; nothing pushed; its last lines:"; EC=2; return 0; }
+    clean "$RESULTS"; if whole "$RESULTS"; then tail -c +"$((OFF + 1))" "$LOG" | grep -a '^covers: [^ ]* [0-9]*$' >> "$D/covers" || true; return 0; fi
+    [ "$n" -lt 2 ] || { _g=none; [ ! -s "$RESULTS" ] || _g='one cut short or with no test in it'; GONE="no results report: $ENGINE wrote $_g, twice; nothing pushed; its last lines:"; EC=2; return 0; }
     echo "$ENGINE wrote no results report; once more" >> "$LOG"
   done; }
 if [ -z "$FAULTS" ]; then for E in $ENGINES; do one_run "$E" "$D/cases-$E.xml"; [ -z "$GONE" ] || finish "$EC" "$GONE"; done

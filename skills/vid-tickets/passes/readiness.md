@@ -42,7 +42,12 @@ say it. Look for six things, and only these:
 5. **What else applies.** Another criterion, ruling or contract on the same
    subject as a row, that what you were given does not quote and that the
    row's reader must know: name it by its id (a contract by its interface and
-   version) and say what it says. It is no gap: it is handed on with the
+   version) and say what it says. Only the id of a row, a requirement, an
+   answer or a decision, or a contract, is taken there, and never the row
+   itself: a line that names anything else has the whole read refused. A
+   part of ARCHITECTURE.md (`Kept by`, `Observed at`) has no id: name the
+   requirement or decision it rests on, and say in the last field which part
+   it is; with neither, leave it out. It is no gap: it is handed on with the
    ticket. Only what would change how the row is built or tested; none is a
    good answer.
 6. **The modules.** Once: the modules of the architecture's table the rows

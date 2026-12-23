@@ -375,7 +375,7 @@ inventory() {
       if (A[8] ~ /^owed:[ \t]*sign-off([ \t]|$)/) { cut(ob); keep(c1, "record", "", it, "", PP, FF, CC, GL); next }
       if (kd != "journey") { cut(ob); keep(c1, "row", "", it, mk, PP, FF, CC, GL); next }
       t = index(ob, " transitions:"); r = substr(ob, t + 13); p = t ? num(r, 1, 1) : 0
-      if (!p) { cut(ob); keep(c1, "row", "", it, mk, PP, FF, CC, GL); print c1 ": a journey with no transitions: graded as one row" > NI; next }   # one row, as develop reads it
+      if (!p) { cut(ob); keep(c1, "row", "", it, mk, PP, FF, CC, GL); print c1 (t ? ": a journey whose transitions are not numbered 1., 2., and so on: graded as one row, none of them on its own" : ": a journey with no transitions: graded as one row") > NI; next }   # one row, as develop reads it
       keep(c1, "row", "", it, mk, substr(ob, 1, t - 1), GEN, CC, GL); sep = substr(r, 1, p - 1)
       for (k = 1; p; k++) { s = p + length(k ". "); q = num(r, k + 1, s)
         x = q ? unsep(substr(r, s, q - s)) : substr(r, s)

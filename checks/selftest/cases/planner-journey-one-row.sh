@@ -3,7 +3,7 @@
 # (checks/planner.sh), and the writer's fault line names the row itself (checks/writer.sh). On the ticket writer's toy (the planner's
 # toy, fixtures/tw-toy.sh) with ROW-004's `transitions:` part removed: `planner.sh check` exits 0 with no `unread ROW-004`; `rows
 # --short` lists ROW-004 once, marked journey, and no ROW-004-T1; the plan page notes "a journey with no transitions: graded as one
-# row"; the skeleton's ticket (S01 holds ROW-004), written in GitHub auto, quotes it, and its fix ticket, red, reads
+# row", and one whose transitions are numbered (1), (2) in words of its own; the skeleton's ticket (S01 holds ROW-004), written in GitHub auto, quotes it, and its fix ticket, red, reads
 # `- ROW-004 (of the journey ROW-004): …` in its fault
 # list, never an empty id. ROW-005, a journey with transitions, keeps its -T rows. Env: CHECKS.
 set -eu
@@ -22,6 +22,10 @@ sh "$CHECKS/planner.sh" rows --short > "$T/rows" 2> "$T/out" || fail 'rows faile
 [ "$(awk -F'\t' '$1 == "ROW-004"' "$T/rows" | grep -c .)" = 1 ] && [ "$(awk -F'\t' '$1 == "ROW-004" { print $7 }' "$T/rows")" = journey ] || { cp "$T/rows" "$T/out"; fail 'ROW-004 is not one row marked journey'; }
 ! awk -F'\t' '$1 ~ /^ROW-004-T/' "$T/rows" | grep -q . || fail 'ROW-004 gained -T rows'
 awk -F'\t' '$1 == "ROW-005-T1"' "$T/rows" | grep -q . || fail 'ROW-005, a journey with transitions, lost its -T rows'
+cp INVENTORY.md "$T/keep"; sed '/^ROW-004 | journey | /s/ | REQ-/ transitions: (1) a visitor saves; (2) the digest comes | REQ-/' INVENTORY.md > "$T/i" && cat "$T/i" > INVENTORY.md; grep -q '^ROW-004 .* transitions: (1)' INVENTORY.md || fail 'the toy did not gain its numbers in brackets'
+g commit -qam 'ROW-004, its transitions numbered in brackets'; tw_ratify 'Yes, publish it' || fail 'the plan with numbers in brackets was not ratified'
+grep -qF 'ROW-004: a journey whose transitions are not numbered 1., 2., and so on: graded as one row' .vid/plan/PLAN-PAGE.md || fail 'the plan page does not say the transitions are not read'
+cat "$T/keep" > INVENTORY.md; g commit -qam 'ROW-004, with no transitions again'
 tw_ratify 'Yes, publish it' || fail 'the plan was not ratified again'
 grep -qF 'a journey with no transitions: graded as one row' .vid/plan/PLAN-PAGE.md || fail 'the plan page does not note the journey with no transitions'
 sh "$CHECKS/github.sh" spec-setup > "$T/out" 2>&1 && sh "$CHECKS/github.sh" tw-sync >> "$T/out" 2>&1 && tw_start S01 || fail 'the skeleton round could not begin'

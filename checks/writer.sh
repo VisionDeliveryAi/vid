@@ -659,12 +659,12 @@ top() { : > "$T/top"; : > "$T/tp"; _rf=.vid/plan/ready; [ -s "$_rf" ] || _rf=/de
   plainw < "$T/tp" | awk -F'\t' -v R4="$T/r4q" 'BEGIN { split("What else applies|What was open, and how it was settled|Not shown here|Also shown here|Facts", L, "|") } { n = substr($1, 1, 1); t = substr($0, length($1) + 2); if ($1 == "4r") { getline t < R4 } else if ($1 == "5q") t = "> " t; B[n] = B[n] t "\n" }
     END { printf "\n## Read this first\n"; for (n = 1; n <= 5; n++) if (B[n] != "") printf "\n*%s*\n\n%s", L[n], B[n] }' > "$T/top"; }
 # plainw: lines of `<part> TAB <words>`, each part but the quoted ones (…q, …r) in words a ticket may hold: a pointer into ViD's records and
-# a word of lib.sh's list written as everywhere, what the owner chose or said with its value and no quote marks, a mark of code in words, and any word check would refuse, or one that looks like a key, left out
+# a word of lib.sh's list written as everywhere, what the owner chose or said with its value and no quote marks, a mark of code in words (an equals sign that is the product's own stays), and any word check would refuse, or one that looks like a key, left out
 plainw() { awk -v OWNF="$T/ownw" "$A1$SHP"' function ref(s) { bad = 1 }
     function own(l,   i, j, x) { l = rw(l, "([Tt]he )?([Pp]roduct )?owner chose:? \"", "the product owner chose: \001"); l = rw(l, "([Tt]he )?([Pp]roduct )?owner: \"", "the product owner: \001")
       while (i = index(l, "\001")) { x = substr(l, i + 1); if (j = index(x, "\"")) x = substr(x, 1, j - 1) substr(x, j + 1); l = substr(l, 1, i - 1) x } return l }
     BEGIN { SET = "`{}<>$\\="; while ((getline x < OWNF) > 0) OWN[x] = 1; split("“ ” ‘ ’ « »", q, " "); for (i in q) TQ[q[i]] = 1 }
-    { p = $0; sub(/\t.*/, "", p); if (p ~ /[qr]$/) { print; next } l = substr($0, length(p) + 2); l = profx(unq(own(unptr(l)))); gsub(/`/, "", l); gsub(/>=[ \t]*/, "at least ", l); gsub(/<=[ \t]*/, "at most ", l); gsub(/ -> /, " to ", l); gsub(/ < ?/, " under ", l); gsub(/ > ?/, " over ", l); gsub(/ = /, " is ", l); gsub(/and\/or/, "or", l)
+    { p = $0; sub(/\t.*/, "", p); if (p ~ /[qr]$/) { print; next } l = substr($0, length(p) + 2); l = profx(unq(own(unptr(l)))); gsub(/`/, "", l); gsub(/>=[ \t]*/, "at least ", l); gsub(/<=[ \t]*/, "at most ", l); gsub(/ -> /, " to ", l); gsub(/ < ?/, " under ", l); gsub(/ > ?/, " over ", l); if (!("=" in OWN)) gsub(/ = /, " is ", l); gsub(/and\/or/, "or", l)
       n = split(l, w, " "); o = ""; for (i = 1; i <= n; i++) { bad = 0; shapes(w[i], 0); x = w[i]; gsub(/[^A-Za-z0-9_+-]/, "", x); if (length(x) >= 20 && x ~ /[0-9]/ && x ~ /[A-Za-z]/ && x !~ /^[0-9a-f-]+$/ || x ~ /^[0-9a-f]+$/ && length(x) >= 32) bad = 1
         if (bad) { e = w[i]; h = ""; while (e ~ /[.,;:)"]$/) { h = substr(e, length(e)) h; e = substr(e, 1, length(e) - 1) } w[i] = ((substr(w[i], 1, 1) == "(" || substr(w[i], 1, 1) == "\"") ? substr(w[i], 1, 1) : "") "(left out)" h } o = o (i > 1 ? " " : "") w[i] }
       print p "\t" o }'; }
@@ -726,18 +726,26 @@ where_() { L0=$(tk "$1"); [ -n "$L0" ] || ref "#$1 is no ticket TW published"; s
         if { [ "$(fld "$l" step)" = "$s" ] && { [ "$k" = step ] || [ "$k" = skeleton ]; }; } || fld "$l" rows | tr , '\n' | grep -qxF "$r"; then m=$x; break; fi; done
       if [ -n "$m" ]; then w="to step $s, ticket #$m"; elif [ "$s" = "$s0" ]; then w="stays in step $s: a new ticket of it carries it"; else w="to step $s, back to planned: a new ticket of it carries it"; fi; fi
     printf -- '- %s (%s): %s\n' "$r" "${pr:-no promise}" "$w"; done; }
-# slashw: the slash words of stdin, each less its marks, once
-slashw() { awk 'function bare(x,   c, q) { do { c = x; for (q in TQ) { if (index(x, q) == 1) x = substr(x, length(q) + 1); if (length(x) >= length(q) && substr(x, length(x) - length(q) + 1) == q) x = substr(x, 1, length(x) - length(q)) }
+# slashw: the slash words of stdin, each less its marks, once; and `=` when the text uses it as a sign of the product's own, a key or a button:
+# a word by itself, beside a word that says so (or, and, press, key …) or another sign by itself, as in `Enter or =` and `5 + = shows 5`
+slashw() { awk "$LONE"'function says(x) { x = tolower(lone(x)); return x ~ /^(or|and|then|press(es|ed)?|types?|typed|clicks?|clicked|keys?|buttons?|signs?|[-+*\/]|−|×|÷)$/ }
+      function bare(x,   c, q) { do { c = x; for (q in TQ) { if (index(x, q) == 1) x = substr(x, length(q) + 1); if (length(x) >= length(q) && substr(x, length(x) - length(q) + 1) == q) x = substr(x, 1, length(x) - length(q)) }
       if (x != "" && substr(x, 1, 1) != "/" && substr(x, 1, 1) ~ /[[:punct:]]/) x = substr(x, 2); if (x != "" && substr(x, length(x)) != "/" && substr(x, length(x)) ~ /[[:punct:]]/) x = substr(x, 1, length(x) - 1) } while (x != c); return x }
       BEGIN { split("“ ” ‘ ’ « »", q, " "); for (i in q) TQ[q[i]] = 1 }
-      { n = split($0, w, /[ \t]+/); for (i = 1; i <= n; i++) if (index(w[i], "/")) { x = bare(w[i]); if (index(x, "/")) print x } }' | sort -u; }
+      { n = split($0, w, /[ \t]+/); for (i = 1; i <= n; i++) if (index(w[i], "/")) { x = bare(w[i]); if (index(x, "/")) print x }
+        for (i = 1; i <= n; i++) if (lone(w[i]) == "=" && (says(w[i - 1]) || says(w[i + 1]))) print "=" }' | sort -u; }
+# LONE: lone, a word less the marks a sentence puts round it, so a sign that stands by itself is the sign
+LONE='function lone(x) { gsub(/^[("]+|[).,;:"]+$/, "", x); return x }
+  '
 # SHP: bare, a word less its leading and trailing marks; word, the word of a line that holds a mark; shapes, code, a test, a file path or a runner
 # command in a line, each a ref (its caller's): check's and wordsck's, the one rule
-SHP='
+SHP=$LONE'
     function bare(x,   c, q) { do { c = x; for (q in TQ) { if (index(x, q) == 1) x = substr(x, length(q) + 1); if (length(x) >= length(q) && substr(x, length(x) - length(q) + 1) == q) x = substr(x, 1, length(x) - length(q)) }
       if (x != "" && substr(x, 1, 1) != "/" && substr(x, 1, 1) ~ /[[:punct:]]/) x = substr(x, 2); if (x != "" && substr(x, length(x)) != "/" && substr(x, length(x)) ~ /[[:punct:]]/) x = substr(x, 1, length(x) - 1) } while (x != c); return x }
     function word(l, c,   n, w, i) { n = split(l, w, /[ \t]+/); for (i = 1; i <= n; i++) if (index(w[i], c)) return w[i]; return c }
-    function shapes(l, k,   i, c, u, n, w, x) { for (i = 1; i <= length(SET); i++) { c = substr(SET, i, 1); if (index(l, c)) ref("line " k ": code or a test — " word(l, c)) }
+    # code: whether l holds the mark c as code: anywhere, or, for a sign of the product (OWN), in a word that is not the sign by itself
+    function code(l, c,   n, w, i) { if (!index(l, c)) return 0; if (!(c in OWN)) return 1; n = split(l, w, /[ \t]+/); for (i = 1; i <= n; i++) if (index(w[i], c) && lone(w[i]) != c) return 1; return 0 }
+    function shapes(l, k,   i, c, u, n, w, x) { for (i = 1; i <= length(SET); i++) { c = substr(SET, i, 1); if (code(l, c)) ref("line " k ": code or a test — " word(l, c)) }
       u = l; gsub(/https?:\/\/[^ \t]*/, "", u); n = split(u, w, /[ \t]+/)
       for (i = 1; i <= n; i++) if (index(w[i], "/")) { x = bare(w[i]); if (!(x in OWN)) { ref("line " k ": a file path — " w[i]); break } }
       for (i = 1; i <= n; i++) { x = w[i]; if (x !~ /@/ && x ~ /(^|[^A-Za-z0-9_-])[a-z0-9_-][a-z0-9_-]+\.[a-z][a-z]?[a-z]?[a-z]?([^A-Za-z0-9]|$)/) ref("line " k ": a file path — " x)
