@@ -18,21 +18,25 @@ Submit only material that you have the right to contribute under these terms. Ob
 
 Do not submit credentials, private customer material, personal data or other confidential information. Customer-specific deliverables must remain separate from reusable project contributions unless the necessary permissions have been obtained.
 
-## Sign off public contributions
+## Developer Certificate of Origin (DCO)
 
-For contributions to the public project, sign off each commit to confirm that you can truthfully make the certifications in the [Developer Certificate of Origin 1.1](DCO). Use your name and an email address you are authorised to make public:
+All contributions to ViD are made under the repository's [Apache License 2.0](LICENSE). By signing off a commit, you certify that the contribution complies with the [Developer Certificate of Origin 1.1](DCO): in short, that you have the right to submit it.
 
-```text
-Signed-off-by: Your Name <your-email@example.com>
-```
-
-Git can add this line using:
+Every commit you contribute must contain a `Signed-off-by` line. The standard way to add it is:
 
 ```sh
-git commit -s
+git commit -s -m "commit message"
 ```
 
-The DCO records contribution authority and provenance. The contribution licence above supplies the Apache 2.0 permissions; a sign-off does not assign copyright. The DCO also explains that the contribution and sign-off record are public and may be retained and redistributed.
+This produces a line with the name and email address from your Git settings, which must match the commit's author:
+
+```text
+Signed-off-by: Full Name <email@example.com>
+```
+
+Use an email address you are authorised to make public: the contribution and its sign-off are a public record that may be retained and redistributed. If a commit in your pull request lacks the line, add it with `git commit --amend -s` for the last commit, or `git rebase --signoff main` for all of the branch's commits, then update the pull request.
+
+The sign-off only records where a contribution comes from and your right to submit it. It is not a copyright assignment and does not transfer ownership of your work to ViD or its maintainers.
 
 If the project or contribution is private and the DCO's public-contribution certification is not accurate, contact the maintainers for a written Apache 2.0 contribution and provenance confirmation instead. Do not make an inaccurate DCO certification.
 
