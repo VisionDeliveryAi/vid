@@ -15,6 +15,16 @@ spec). `sh checks/planner.sh` judges it all (its header names each subcommand).
 
 ## Before any work
 
+**A spec someone else wrote (SPEC-ON-GITHUB R4).** `/vid:vid-plan <owner/name>`, the spec's repository, in an empty folder:
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" home-open <owner/name> --words "<the person's words>"`, and say the lines it prints. Not an empty folder: say
+that this needs one, and stop. Exit 3: its last line asks whether they take the spec over from whoever opened it; ask that once, and on a yes run it again
+with `--take-over "<their words>"`, on a no end. Any other refusal: say why, and end. Opened, say what did not come along: anything the first writer has
+not approved yet, and an open design round, are still on their machine. Then go on below: the words that named the repository are also the answer
+to `spec-home`, in the setup.
+
+**Who is in charge of the spec.** Before anything else in a folder that holds a spec, and again before step 1 of "The owner's words",
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy held`. Anything it prints, or a failure: `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/COPY.md`.
+
 0. **The refresh** (v0.26.10.26.7, R1). `sh "${CLAUDE_PLUGIN_ROOT}/checks/refresh.sh"`, the plugin's copy, before
    anything reads `checks/`. It prints `refresh: current`, or copies the plugin's `checks/` and commits it alone. A
    project with no `checks/` at all is refreshed the same way. On exit 3 it has listed local edits it would
@@ -64,8 +74,13 @@ spec). `sh checks/planner.sh` judges it all (its header names each subcommand).
      with `spec-publish: hand`, in GitHub manual, `sh checks/planner.sh setup spec-publish hand --words "<their words>"`); an empty
      `labels-prefix:` when none is there. "Not yet" is offered for these repositories alone: their keys stay out, and a later `/vid:vid-plan` asks again.
      A repository named here that does not exist yet is made by ViD, private and empty, at the next connect (FB-2 A1): naming it is the owner's yes to make it, and the read-only access check saying it is not reached is expected until then.
+   - **Where the spec lives** (SPEC-ON-GITHUB R1), first of these two, in both GitHub modes: "Where should the spec itself live? In a private
+     repository that everyone who writes the spec can open. ViD's records about people and your chats are not in it. I suggest <name>; naming it
+     is your yes for me to make it, private." The name to offer: the early copy's (`copy asked`, below, after its `yes`), unless it is the
+     `state-repo:` already, else `<the code repository's owner>/<project>-vid-home`. Record it with `setup spec-home <owner/name>`. There is no
+     "not yet" for it either. For a plan approved before this question, nothing is asked: a start's `connect home-place:` line says it.
    - **Where ViD's own records go** (RECORDS-REPO R1), with the repositories, in both GitHub modes, one project one repository: `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy asked`
-     first; offer the name after its `yes`, else `<the code repository's owner>/<project>-vid-state`. "Where should ViD keep its own records (your words, the plan, notes on people)? In a
+     for the question above; offer `<the code repository's owner>/<project>-vid-state`, never the spec's home. "Where should ViD keep its own records (your words, the plan, notes on people)? In a
      private repository that only you can open, with whoever you add (in an organisation, its owners too). I suggest <name>; naming it is
      your yes for me to make it, private." Record it with `setup state-repo <owner/name>`. There is no "not yet" for it: the plan cannot be approved without it.
      When it is refused and names `state-move`, the project saved records before: the vid-connect skill's "Moving the records" moves them, on the owner's yes to what it says, and records the answer.
@@ -324,6 +339,8 @@ first plan, `--trigger initial` in place of `discovered-dependency`:
 >   separated without changing the outcome or its quality. The answer is a re-cut (`/vid stage`) or a ratified
 >   addition to the stage.
 
+The owner says that a part needs a technical design: the `vid-tech-design` skill, "The owner's word".
+
 **Record the plan:** `sh checks/plan.sh check` until `ViD plan: ok`, then `sh checks/plan.sh change create "<why>"
 --trigger initial --expect "<one line>"`, then `sh checks/planner.sh check` until `planner: clean`.
 
@@ -353,6 +370,9 @@ a split finding apart, which is the owner's (the vid-placement-review skill, ste
 check again, and its one second round; the page shows what still stands, and a first ratification is refused while the two
 readers have not read the placements. A finding refuses nothing: one you do not take up is left, its reason in the prose.
 
+**What nobody has said how to do,** in parallel with the placement review: invoke the `vid-tech-design` skill's look, over the steps
+its "When it looks" gives. A mark refuses no ratification.
+
 **How strong the tests are**, last: once the row review's rounds and the placement review's rounds have closed and
 `planner.sh check` is clean, before the page, run the strength pass, skills/vid-test-inventory/passes/counterexample-lens.md,
 in `mode: plan`, one round, spawned the way vid-test-inventory §3, "How it is spawned", says, over what
@@ -375,7 +395,7 @@ again here; a ratification made by `/vid mode` runs no lens.
 `.vid/pages/PLAN-PAGE.html`. Then run `sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh" plan` and do what its lines say: it
 puts the page in the index and gives the words on publishing, so the owner's answer on that holds here too. Tell the
 owner in plain words what the plan holds — the steps, their waves, the largest and smallest, the setup and its lanes —
-what they must provide, with the first step that needs it, and what the flags and the notes say: counts only, never a score. Run it after every change, so the owner sees each.
+what they must provide, with the first step that needs it, the parts marked for a technical design, each by its name, and what the flags and the notes say: counts only, never a score. Run it after every change, so the owner sees each.
 
 ## The owner's words
 
@@ -389,8 +409,11 @@ owner says yes to a page whose flags say none:
    the go the ticket writer reads before it publishes.
 3. Commit the change to INVENTORY.md's `origin: plan` rows alone, its
    message citing the ratification and the owner's words; then PLAN.md alone.
+   A line this sitting put in BASELINE.md's Owner hints goes in the first of them, beside INVENTORY.md, or alone where the plan
+   added no row, with the file it names. A design such a line names (`- Has a technical design:`) is then taken in, before the
+   hand-back: the `vid-incorporate` skill.
 4. `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy push`: the early copy on GitHub, when the owner asked for one at init (RECORDS-REPO
-   R3). Say the line it prints; it says nothing without a copy, and a failure stops nothing.
+   R3). Say the line it prints, as `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/COPY.md` says; it says nothing without a copy.
 
 For a team of people (FB-1 C1: `github-mode` left unanswered, so `check` flags it and `ratify` refuses), steps 1 and 2 are
 the switch's: make step 3's commits, then on the owner's yes run `/vid mode manual --applied <the plan's commit> --words

@@ -76,8 +76,8 @@ both "$RR_H2" 'gap ROW-001 — a weak test by the grade, with no break of it pla
 del "$G2"; rr_send "$G"; rr_send "sort-pr-4-$H-1"
 # proofs at a head ViD never decided: they stand at the next, but a retested row's, and one whose test missed a later break
 rm -rf .vid/decide "$T/r/$Q/faults"; rr_put "$Q" results.txt "$(printf 'by: TM\ncommit: %s\ncovers: RULE-001 2' "$RR_H2")"; rr_send "$Q"; both "$RR_H2" ready; grep -qx 'ticket: accepted' "$T/dec" || fail 'a proof at a head never decided does not stand'
-# nor one older than its row's amendment, which ViD alone reads
-rm -rf .vid/decide; cp .vid/tw/log "$T/log-kept" 2>/dev/null || : > "$T/log-kept"; echo 'amended 3 kind=step at=2099-01-01T00:00:00Z added=- restated=ROW-002-T1' >> .vid/tw/log; both "$RR_H2" ready; grep -q '^ROW-002-T1 evidence missing — no fault folder' "$T/dec" && grep -qx 'HOS-001 accepted' "$T/dec" || fail 'a proof older than an amendment stands'; cp "$T/log-kept" .vid/tw/log
+# nor one older than its row's amendment, which ViD alone reads: in GitHub auto a loosened criterion that stays in its ticket (lib.sh landf)
+rm -rf .vid/decide; cp .vid/tw/log "$T/log-kept" 2>/dev/null || : > "$T/log-kept"; printf 'published 3 kind=step rows=ROW-001,ROW-002,HOS-001,RULE-001 at=2026-01-01T00:00:00Z\nlanded 1 ids=ROW-002 stays=ROW-002 at=2026-01-02T00:00:00Z\namended 3 kind=step rows=ROW-001,ROW-002,HOS-001,RULE-001 at=2099-01-01T00:00:00Z restated=ROW-002\n' >> .vid/tw/log; both "$RR_H2" ready; grep -qx 'ROW-002-T1 evidence missing — no case in results sent since its amendment' "$T/dec" && grep -qx 'HOS-001 accepted' "$T/dec" || fail 'a proof older than an amendment stands'; cp "$T/log-kept" .vid/tw/log
 rm -rf .vid/decide; rr_put "$Q" results.txt "$(printf 'by: TM\ncommit: %s\ncovers: RULE-001 2\nretested: HOS-001' "$RR_H2")"; rr_send "$Q"; both "$RR_H2" 'gap HOS-001 — no fault folder'
 rm -rf .vid/decide; rr_put "$Q" results.txt "$(printf 'by: TM\ncommit: %s\ncovers: RULE-001 2' "$RR_H2")"; rr_send "$Q"
 rr_put "$A" faults/HOS-001/cases-alpha.xml "$(rr_cases HOS-001=pass ROW-001=pass)"; rr_send "$A"; both "$RR_H2" 'gap HOS-001 — no fault folder'

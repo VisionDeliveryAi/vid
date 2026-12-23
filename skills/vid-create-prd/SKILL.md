@@ -105,11 +105,18 @@ item under the id you present it by, or `empty <section> | <why>`. The
 script reads the rest from `--pause` and the scorecard. A refused line
 is rewritten and the call made again; the presentation itself is as
 above, whether or not a panel is there. After step (5)'s commit:
-`sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end pause-N`. Then, at pause 3
-after its record commit, `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy
-push` (RECORDS-REPO R3): the project's private copy on GitHub, when init's
-owner asked for one; say the line it prints. Without one it says nothing;
-a failure stops nothing. This skill never asks for a copy itself.
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end pause-N`. Then
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy push` (RECORDS-REPO R3; at
+pause 3, after its record commit): the project's private copy on GitHub,
+when init's owner asked for one. Without one it says nothing. This skill
+never asks for a copy itself.
+
+**Who is in charge of the spec (SPEC-ON-GITHUB R4).** In a folder that
+holds a commit already, when this verb starts and again right before each
+pause's commit and each of consolidation's two,
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy held`. Anything it or
+`copy push` prints, or a failure:
+`${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/COPY.md`.
 
 **Every pause, in the panel and in the chat alike (0.26.10.29.6, S1, S2,
 S4, S7, S10).** This holds for the interview, the three pauses and
@@ -327,7 +334,10 @@ uncommitted, else an `A-NNN AMENDED` row in a new append restating the
 full row `human`. The commit that adds a human ruling carries at least
 one `Owner:` trailer quoting the owner's words — `Owner: "<words>"` for
 the sitting, or, when the answers came in different words, one per
-answer, `Owner: A-NNN "<words>"`. An answer ViD writes under the owner's
+answer, `Owner: A-NNN "<words>"`. While the commit checks are not on yet
+(`git config core.hooksPath` prints nothing) and `git config vid.login`
+prints a login, the message's last line is `Said-by: <that login>`, whose
+yes it is (SPEC-ON-GITHUB R7); once they are on, ViD's hook writes it. An answer ViD writes under the owner's
 delegation is the owner's at once: `human`, its row carrying the field
 `delegated: yes`, its trailer quoting the delegation, and, in a ViD
 project, marked delegated before its commit (`sh checks/metrics.sh
@@ -1248,6 +1258,7 @@ are one such item (§ The court gate, "Every pause"). `changes` holds
 every other change only, one item each (it
 starts at Fine); a section with nothing in it is `empty <section> | <why>`.
 After the two commits,
+`copy push` as after a pause, and
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end consolidation`. Run from
 vid-fix, after init, the map has passed the stop: the write writes
 nothing and you ask in the chat, item by item, with the page.

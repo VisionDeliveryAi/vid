@@ -1012,6 +1012,8 @@ function vals(s, out,    off, t, p, v, b, b2, n, seen) {
 }
 # nparts (testing strategy, G): the numbered failures of s, `(1) ` then each `; (<n+1>) ` in turn, as arms_of reads them
 function nparts(s,   n, i, m) { if (substr(s, 1, 4) != "(1) ") return 0; n = 1; while ((i = index(s, m = "; (" (n + 1) ") ")) > 0) { s = substr(s, i + length(m)); n++ } return n }
+# unnum: s with those part numbers dropped — they number the failures and are no values
+function unnum(s,   n, i, m, o) { if (gnum != "yes" || substr(s, 1, 4) != "(1) ") return s; s = substr(s, 5); o = ""; n = 1; while ((i = index(s, m = "; (" (n + 1) ") ")) > 0) { o = o substr(s, 1, i + 1); s = substr(s, i + length(m)); n++ } return o s }
 # undecided: a cell of the table t is `?`; asked: an open question names the item, or its confirms_via: names an open one
 function undecided(t,   n, k, c) { n = split(t, c, /,|;|->|→/); for (k = 1; k <= n; k++) if (trim(c[k]) == "?") return 1; return 0 }
 function asked(id, cv,   k, q) { for (k = 1; k <= NQL; k++) { q = QID[k]
@@ -1222,7 +1224,7 @@ END {
     if (au == "authoritative" || (au == "provisional" && kind == "owner-decision")) {
       if (door != "") { UNCH++; if (G && P) gap("join 19 (" id "): cites the door sitting \047" door "\047 at a pause — create-prd rows cite no door sitting; cite the decision that states each value.") }
       else if (G) {
-        n = vals(ISTMT[id], VV)
+        n = vals(unnum(ISTMT[id]), VV)
         for (k = 1; k <= n; k++) {
           v = VV[k]; if (v == "0" || v == "1") continue
           ok = (cseed && (v in SEEDV)) || (cth && (v in THV)) || (nsrc && (v in SRCV))

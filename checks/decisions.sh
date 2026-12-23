@@ -252,7 +252,7 @@ addown() { case ${1:-} in ''|*[!0-9]*) usage ;; esac; [ $# -eq 5 ] && [ "$2" = -
 
 # The testing strategy, part O. fitems: of the words on standard input, the items of $TMPD/hj, a line each: a transition as its journey, a module
 # as the plan writes it. factowe <D-n> <items file>: in GitHub manual, the open tickets it touches, by a row they hold or a module of their step,
-# owed a comment. factsay: those owed, told
+# owed a comment. factsay: those owed, told; SPEC-ON-GITHUB R5: once the spec is saved in its home, else each stays owed, nothing posted
 fitems() { tr ' ,\t' '\n\n\n' | sed 's/`//g; s/^\([A-Z][A-Z]*-[0-9][0-9]*\)-T[0-9][0-9]*$/\1/; s/[.;:]*$//; s#/*$##' | awk 'FILENAME == ARGV[1] { J[$0] = 1; next } { if (!($0 in J) && $0 !~ /\//) gsub(/\./, "/") } ($0 in J) && !s[$0]++' "$TMPD/hj" -; }
 factowe() { manual || return 0; plan_block > "$TMPD/fpb" 2>/dev/null || : ; touch .vid/decide/facts
   awk -v D="$1" -v I="$2" -v P="$TMPD/fpb" -v F=.vid/decide/facts -v M=.vid/decide/merges 'function nm(x) { gsub(/[ \t`]/, "", x); gsub(/\./, "/", x); sub(/\/+$/, "", x); return x }
@@ -260,10 +260,10 @@ factowe() { manual || return 0; plan_block > "$TMPD/fpb" 2>/dev/null || : ; touc
       while ((getline l < P) > 0) { n = split(l, x, "|"); split(x[1], h, /[ \t]+/); if (h[1] != "step") continue; for (i = 2; i <= n; i++) { v = x[i]; sub(/^[ \t]+/, "", v); if (v !~ /^modules:/) continue; m = split(substr(v, 9), y, /[ ,\t]+/); for (k = 1; k <= m; k++) if (y[k] != "" && (nm(y[k]) in W)) S[h[2]] = 1 } } }
     $1 == "withdrawn" { G[$2] = 1 } $1 == "published" || $1 == "amended" || $1 == "reopened" { if ($1 == "published" && !($2 in N)) { N[$2] = 1; O[++c] = $2 } if ($1 == "reopened") delete G[$2]; for (i = 3; i <= NF; i++) { if ($i ~ /^rows=/) R[$2] = substr($i, 6); if ($i ~ /^step=/) T[$2] = substr($i, 6) } }
     END { for (i = 1; i <= c; i++) { t = O[i]; if (t in G) continue; f = (T[t] in S); n = split(R[t], x, ","); for (k = 1; k <= n; k++) if (x[k] in W) f = 1; if (f) print D "\t" t "\towed" } }' .vid/tw/log >> .vid/decide/facts; }
-factsay() { [ -s .vid/decide/facts ] || return 0; : > "$TMPD/fs"; while IFS="$TAB" read -r _fd _ft _fw <&4; do
+factsay() { [ -s .vid/decide/facts ] || return 0; _hs=''; ! grep -q "${TAB}owed\$" .vid/decide/facts || homesave > /dev/null 2>&1 || _hs=no; : > "$TMPD/fs"; while IFS="$TAB" read -r _fd _ft _fw <&4; do
     if [ "$_fw" = owed ]; then _fl=$(git show HEAD:DECISIONS.md | sed -n "s/^- \*\*$_fd\*\* //p" | head -n 1); _fo=$(printf '%s\n' "$_fl" | sed -n 's/.*| enforced: ticket \([0-9]*\) |.*/\1/p')
       printf 'vid: fact %s — %s\n\nFound while building #%s. Every later ticket it touches carries it at its top. Nothing is asked of you.\n\nby: RM\n' "$_fd" "${_fl%% | *}" "$_fo" > "$TMPD/fb"
-      if sh "$HERE/github.sh" comment "$_ft" --body-file "$TMPD/fb" > /dev/null 2>&1; then _fw=told; else echo "fact unsaid #$_ft $_fd"; fi; fi
+      if [ -z "$_hs" ] && sh "$HERE/github.sh" comment "$_ft" --body-file "$TMPD/fb" > /dev/null 2>&1; then _fw=told; else echo "fact unsaid #$_ft $_fd"; fi; fi
     printf '%s\t%s\t%s\n' "$_fd" "$_ft" "$_fw" >> "$TMPD/fs"; done 4< .vid/decide/facts; cmp -s "$TMPD/fs" .vid/decide/facts || cat "$TMPD/fs" > .vid/decide/facts; }
 
 case "$CMD" in
@@ -332,6 +332,9 @@ case "$CMD" in
     # one <key> <lines file> <what>: the lines numbered and appended, one commit of DECISIONS.md alone; its event and its line;
     # refused for now, nothing recorded and tried again next time, while other changes are staged or DECISIONS.md holds changes HEAD
     # does not, so the commit holds DECISIONS.md alone and only these lines
+    # made <key> <what>: a commit of <what> is there already, by a call stopped before its event: recorded and told, never written again
+    made() { _ids=$(git log --format='%s%x09%b%x00' 2>/dev/null | tr '\n\000' ' \n' | awk -F'\t' -v w="decisions: the dev side's, from $2" '{ sub(/^ /, "", $1) } $1 == w && match($2, /Decisions: D-[0-9]+(, D-[0-9]+)*/) { print substr($2, RSTART + 11, RLENGTH - 11); exit }')
+      [ -n "$_ids" ] || return 1; _k=$(printf '%s\n' "$_ids" | tr ',' '\n' | grep -c .); ev "decisions-recorded $1 n=$_k"; echo "decisions recorded $1 n=$_k $(printf '%s' "$_ids" | tr -d ' ')"; CM=1; }
     one() { _o=$(git diff --cached --name-only 2>/dev/null | grep -vxF DECISIONS.md || true)
       if [ -n "$_o" ] || ! git diff --quiet HEAD -- DECISIONS.md 2>/dev/null; then echo "decisions unread $1: $( [ -n "$_o" ] && echo "other changes are staged ($(printf '%s' "$_o" | paste -sd ' ' -))" || echo 'DECISIONS.md holds changes HEAD does not')"; return 0; fi
       _o=$(lawheld); if [ -n "$_o" ]; then echo "decisions unread $1: $_o hold changes HEAD does not"; return 0; fi
@@ -359,6 +362,7 @@ case "$CMD" in
         sh "$HERE/github.sh" pr-body "$_p" > "$TMPD/body" 2> "$TMPD/e" || { echo "decisions unread pr=$_p: $(tail -n 1 "$TMPD/e")"; continue; }
         sect "$TMPD/body" > "$TMPD/sec"; if [ "$_u" = u ] && [ "$(head -n 1 "$TMPD/sec")" = missing ]; then continue; fi   # GM-4 E4: read again at each call
         case $(head -n 1 "$TMPD/sec") in missing|none) ev "decisions-recorded pr=$_p n=$(head -n 1 "$TMPD/sec")"; continue ;; esac
+        ! made "pr=$_p" "pull request #$_p (ticket #$_t)" || continue
         _it=$(items "$_t" | paste -sd , - | sed 's/,/, /g'); lines "ticket $_t" "$( [ -n "$_it" ] && echo "applies-to: $_it" || echo 'scope: project')" < "$TMPD/sec" > "$TMPD/ln"
         if [ -s "$TMPD/ln" ]; then one "pr=$_p" "$TMPD/ln" "pull request #$_p (ticket #$_t)"; else ev "decisions-recorded pr=$_p n=none"; fi
       done 3< "$TMPD/um"; fi
@@ -371,6 +375,7 @@ case "$CMD" in
       git --git-dir=.vid/code show "refs/heads/vid-results/$_id:$_id/report.txt" > "$TMPD/rp0" 2>/dev/null || continue; tr -d '\r' < "$TMPD/rp0" > "$TMPD/rp"
       sed -n 's/^decision: *//p' "$TMPD/rp" > "$TMPD/sec"
       if [ ! -s "$TMPD/sec" ]; then grep -qE '^decisions: *none[[:space:]]*$' "$TMPD/rp" && ev "decisions-recorded deploy=$_id n=none"; continue; fi
+      ! made "deploy=$_id" "deploy report $_id" || continue
       git show HEAD:DECISIONS.md > "$TMPD/hd" 2>/dev/null || : > "$TMPD/hd"   # held by HEAD's lines alone: an edit not committed holds nothing
       lines "deploy $_id" 'scope: project' < "$TMPD/sec" | awk 'FILENAME == ARGV[1] { if ($0 !~ /^- \*\*D-[0-9]+\*\* / || index($0, " | enforced: deploy ") == 0 || $0 !~ /\| origin: dev-side$/) next
           w = $0; sub(/^- \*\*D-[0-9]+\*\* /, "", w); sub(/ \| enforced: deploy .*$/, "", w); sub(/ \| replaced-by: [^|]* \| why:/, " | why:", w); H[w] = 1; next }

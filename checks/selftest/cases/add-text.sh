@@ -2,7 +2,7 @@
 # Purpose: selftest case — the /vid add refresh (v0.26.10.11 R1–R9) and the add guards (v0.26.10.24 R1, R2), in the plugin
 # repository: vid-add and vid-develop's completion grade say what the spec says (vid-replan's new-work row went with it, 0.26.10.28.1). Every failing check is named, then the case
 # fails. In a project ViD's skills are not beside checks/ and the case proves nothing. Env: CHECKS.
-# selftest-reads: the files skills/vid-add/SKILL.md, skills/vid-develop/SKILL.md — the skill texts it reads by name
+# selftest-reads: the files skills/vid-add/SKILL.md, skills/vid-develop/SKILL.md, templates/VID-FINDINGS.md — the texts it reads by name
 set -eu
 A="$CHECKS/../skills/vid-add/SKILL.md"
 [ -f "$A" ] || { echo 'needs skills/vid-add/SKILL.md'; exit 77; }
@@ -65,6 +65,7 @@ has 'a further dated append' && no 'vid-add still says "a further dated append"'
 S3=$(awk '/^## 3\./ { on = 1; next } /^## 4\./ { on = 0 } on' "$A" | tr '\n' ' ' | tr -s ' ')
 S4=$(awk '/^## 4\./ { on = 1 } /^## 5\./ { on = 0 } on' "$A" | tr '\n' ' ' | tr -s ' ')
 for _t in 'invoke the vid-develop skill (the Skill tool)' '"Before any work"' 'stage name=add state=end' 'develop starts through its "continue" path'; do printf '%s' "$S3" | grep -qF -- "$_t" || no "§3 does not name $_t"; done
+grep -qF 'records <n, the number alone on the `records:` line of checks/records-version>' "$CHECKS/../templates/VID-FINDINGS.md" || no 'the findings form does not say which number records is'
 for _t in '## 4. Throughout the add' 'inventory.sh impact' '.vid/VID-FINDINGS.md'; do printf '%s' "$S4" | grep -qF -- "$_t" || no "§4 does not name $_t"; done
 has 'One grade' && no 'vid-add still has "One grade"'
 has 'Run the /vid develop loop' && no 'vid-add still says "Run the /vid develop loop"'

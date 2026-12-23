@@ -34,7 +34,7 @@ sh "$CHECKS/round.sh" asks > "$T/out" 2>&1 || fail 'round.sh asks stopped with n
 cs step S01; [ "$RC" = 1 ] || fail "a close with no engines exited $RC"; ok '^refused S01: the handed record names no engines yet$'
 printf 'engines alpha beta | stand-in: owner at 2026-11-09T11:00:00Z, words "yes"\n' >> .vid/tw/handed; cs owed; ok '^close S01$'
 # the ask's words
-cs step S01; ok '^asked [0-9]* close S01$'; N=$(sed -n 's/^asked \([0-9]*\) close S01$/\1/p' "$T/out"); N1=$N; cp "$T/gh/issues/$N/body" "$T/out"
+cs step S01; ok '^asked [0-9]* close S01$'; N=$(sed -n 's/^asked \([0-9]*\) close S01$/\1/p' "$T/out"); N1=$N; cp "$T/gh/issues/$N/body" "$T/out"; ok " needs the slot\\. Parts may run at once, each on its own test environment\\.\$"
 ! grep -qE 'by: TM|cases-<engine>' "$T/out" || fail 'the ask asks for a role or an engine file'
 ok "Report each chunk as its own results report, vid-results/req-<this issue>-<chunk>-<k>, its results.txt beginning by: and the name of whoever made it, its commit the one above, with one results file or more (.xml), of any name, then comment \`vid: reported <chunk>-<k>\` here. Comment \`vid: started\` when the first chunk starts."
 # a person's chunk, its rows shared out over suites
@@ -54,7 +54,7 @@ tm "req-$N-p1c1-3" 'web.xml=ROW-003=pass ROW-003-second=pass' 'back.xml=ROW-001=
 # the staging run's ask and read (CS, as CR and CP), by the same form and pool: a rule row is read by its covers: line only when there is one, and a
 # row that could not run in an attempt stands on the attempt before it that passed
 Z=.vid/decide/stage/0/1; mkdir -p "$Z/d1"; : > "$Z/named"; echo "$M" > "$Z/commit"; printf 'issue\t0\n' > "$Z/ask"; : > "$Z/d1/passed"; printf 'd1\tpassed\t1\nstaging\thttps://staging.invalid\n' > "$Z/d1/read"
-cs ask --cs 0; ok '^asked [0-9]* '; N=$(sed -n 's/^asked \([0-9]*\) .*/\1/p' "$T/out"); cp "$T/gh/issues/$N/body" "$T/out"; ! grep -qE 'by: TM|cases-<engine>' "$T/out" || fail 'the staging run asks for a role or an engine file'
+cs ask --cs 0; ok '^asked [0-9]* '; N=$(sed -n 's/^asked \([0-9]*\) .*/\1/p' "$T/out"); cp "$T/gh/issues/$N/body" "$T/out"; ! grep -qE 'by: TM|cases-<engine>' "$T/out" || fail 'the staging run asks for a role or an engine file'; ! grep -qF 'Parts may run at once' "$T/out" || fail 'the staging run says its parts may run at once'
 ok 'vid-results/req-<this issue>-<chunk>-<k>, its results.txt beginning by: and the name of whoever made it, .* of any name, and a covers: line for each rule row'
 printf -- '- RULE-001 marks: rule\n' >> .vid/tw/out/issue-1.md; awk -F'\t' -v OFS='\t' '$1 == "chunk" { if ($2 != "p1c1") next; $4 = "ROW-003 RULE-001" } { print }' "$Z/cs/ask" > "$T/a" && cat "$T/a" > "$Z/cs/ask"
 crd() { sh "$GS" results-fetch > /dev/null 2>&1 || fail 'results-fetch failed'; sh "$CHECKS/results.sh" close --cs 0 > "$T/out" 2>&1 || fail 'the staging run could not be read'; }

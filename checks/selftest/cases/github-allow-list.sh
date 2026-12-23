@@ -128,6 +128,10 @@ grep -q -- '--with-token' "$GS" && fail 'the file holds "--with-token"'
 gh_vid "$T/vid"; V=$(pwd -P); printf 'x\n' > "$T/f"
 mkdir -p "$T/gh/issues/1/comments"; echo OPEN > "$T/gh/issues/1/state"
 sh checks/github.sh comment 1 --body-file "$T/f" > "$T/out" 2>&1 || fail 'comment failed'
+# R12-l: the words of a comment given on standard input reach it, though gh is given none under its time limit; no words, nothing posted
+nc() { ls "$FAKEGH/issues/1/comments" | grep -c .; }; n0=$(nc)
+printf 'words on standard input\n' > "$T/si"; sh checks/github.sh comment 1 --body-file /dev/stdin < "$T/si" > "$T/out" 2>&1 && grep -qx 'words on standard input' "$FAKEGH/issues/1/comments/$(ls "$FAKEGH/issues/1/comments" | sort -n | tail -n 1)" || fail 'a comment from standard input was not posted with its words'
+! sh checks/github.sh comment 1 --body-file /dev/stdin < /dev/null > "$T/out" 2>&1 && [ "$(nc)" = $((n0 + 1)) ] && grep -q 'holds no words' "$T/out" || fail 'a comment with no words was not refused'
 sh checks/github.sh label 1 --add ready > "$T/out" 2>&1 || fail 'label failed'
 sh checks/github.sh close 1 > "$T/out" 2>&1 || fail 'close failed'
 LOK='auth status|repo view|label create|issue create|issue edit|issue view|issue list|issue comment|issue close|pr view|pr list|pr comment|api repos/owner/code/milestones|api -X'

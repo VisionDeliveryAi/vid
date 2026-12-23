@@ -7,6 +7,8 @@
 # PH-7, PH-6: a ticket that waits on this DevAgent's user, `dm.sh asked <n> "<question>"`, is `asked <n> <question>` and calls for nothing, whatever its
 # line was, a merge too, so the wait waits its time and another ticket's line still ends it; its `quiet` line and `release` stand; the mark outlives `here`;
 # `answered <n>` brings its line back. Both subcommands refuse a wrong call, and a job note whose agents run by the claude command. Both texts hold the rule.
+# TEST-RUN-OPT (15): `asked` says the question on the issue, `DM: waits on its user — <question>`, once, not again for the same one, again for another;
+# `answered` says `DM: goes on`; a post that failed leaves dm-asked as it was, exit 1, and the same call works after; a refused call posts nothing.
 # selftest-reads: the files devagent/dev-manager/dm.sh, devagent/agents/dev-manager.md, skills/vid-devagent/SKILL.md — the two texts and the script it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] && [ -d "$CHECKS/../skills" ] || { echo 'needs devagent/ and skills/'; exit 77; }
@@ -20,12 +22,13 @@ gh_fake; W=$T/work; mkdir -p "$W/tickets"; DM_WORK=$W; export DM_WORK
 printf 'repo: owner/code\nlabels-prefix: \nwork: %s\ntime-limit: 3600\nagent-time-limit: 600\nagent-turn-limit: 40\nagents: conversation\n' "$W" > "$W/dm-note.txt"
 g() { gh "$@" > /dev/null; }
 # the fake gh, each call's start and end timed in $T/reads (an issue list's as start and end, any other's as busy and idle), and
-# an issue list failing while $T/gh-down stands
+# an issue list failing while $T/gh-down stands, a comment's post while $T/gh-nopost does
 mv "$T/bin/gh" "$T/bin/gh.real" 2>/dev/null || fail 'the fake gh is not where the case looks'
 cat > "$T/bin/gh" <<SH
 #!/bin/sh
 tm() { perl -MTime::HiRes=time -e 'printf "%.3f\\n", time' 2>/dev/null || date +%s; }
 b=busy; e=idle; [ "\$1 \$2" != "issue list" ] || { b=start; e=end; }; echo "\$b \$(tm)" >> "$T/reads"
+if [ "\$1 \$2" = 'issue comment' ] && [ -f "$T/gh-nopost" ]; then echo "no network" >&2; echo "\$e \$(tm)" >> "$T/reads"; exit 1; fi
 if [ "\$b" = start ] && [ -f "$T/gh-down" ]; then echo "no network" >&2; echo "\$e \$(tm)" >> "$T/reads"; exit 1; fi
 "$T/bin/gh.real" "\$@"; rc=\$?; echo "\$e \$(tm)" >> "$T/reads"; exit \$rc
 SH
@@ -71,9 +74,17 @@ cp "$W/dm-note.txt" "$T/n"; grep -v '^repo:' "$T/n" > "$W/dm-note.txt"; nw 2 60;
 # PH-6: a ticket that waits on the user. Two tickets of its own in a project with nothing else open: one needs the user, one is blocked on ViD
 for i in $(gh issue list -R owner/code --state open --limit 100 --json number --jq '.[].number'); do g issue close "$i" -R owner/code; done; rm -f "$W"/tickets/*
 tk; U=$n; UP=$p; UH=$H; tk; V=$n; g issue edit "$V" -R owner/code --add-label blocked; printf 'Question: which list first\nby: DM\n' > "$T/b"; g issue comment "$V" -R owner/code --body-file "$T/b"
+# cn <n>: how many comments the issue holds; said <n> <count> <first line>: it holds that many, the last those words and `by: DM`
+cn() { ls "$T/gh/issues/$1/comments" 2>/dev/null | wc -l | tr -d ' '; }
+said() { [ "$(cn "$1")" = "$2" ] && [ "$(cat "$T/gh/issues/$1/comments/$2")" = "$3
+by: DM" ] || fail "#$1 holds $(cn "$1") comments, not $2, or the last is not: $3; it is: $(cat "$T/gh/issues/$1/comments/$(cn "$1")")"; }
 dm() { RC=0; sh "$DM" "$@" > "$T/out" 2> "$T/err" || RC=$?; }
 nw 1 60; [ "$RC" = 0 ] && grep -qx "work $U" "$T/out" && grep -qx "blocked $V" "$T/out" && [ "$SEC" -le 30 ] || fail "two tickets, one that needs the user ($RC, $SEC s)"
-Q='sign in to the package host for C:\code here, then say so'; dm asked "$U" "$Q"; [ "$RC" = 0 ] || fail "asked ($RC): $(cat "$T/err")"
+Q='sign in to the package host for C:\code here, then say so'; c0=$(cn "$U"); dm asked "$U" "$Q"; [ "$RC" = 0 ] || fail "asked ($RC): $(cat "$T/err")"
+said "$U" $((c0 + 1)) "DM: waits on its user — $Q"; dm asked "$U" "$Q"; [ "$RC" = 0 ] && [ "$(cn "$U")" = $((c0 + 1)) ] || fail "the same question asked again was posted again ($RC)"
+# a post that fails: neither a new question nor an answer is kept
+cp "$W/dm-asked" "$T/asked0"; touch "$T/gh-nopost"; dm asked "$U" 'another'; [ "$RC" = 1 ] && cmp -s "$W/dm-asked" "$T/asked0" || fail "a question whose post failed was kept ($RC)"
+dm answered "$U"; [ "$RC" = 1 ] && cmp -s "$W/dm-asked" "$T/asked0" && [ "$(cn "$U")" = $((c0 + 1)) ] || fail "an answer whose post failed took the question out ($RC)"; rm -f "$T/gh-nopost"
 nw 1 5; [ "$RC" = 0 ] && [ "$(cat "$T/out")" = "asked $U $Q
 blocked $V" ] && [ "$SEC" -ge 5 ] || fail "with the one ticket that calls asked, the wait did not wait ($RC, $SEC s of 5)"
 ( sleep 3; printf 'RM: Question: which list first\nthe short one\n' > "$T/b.v"; gh issue comment "$V" -R owner/code --body-file "$T/b.v" > /dev/null; gh issue edit "$V" -R owner/code --remove-label blocked > /dev/null ) & K=$!; nw 1 60; wait "$K" || true; K=''
@@ -82,7 +93,7 @@ g issue edit "$V" -R owner/code --add-label blocked
 # the mark outlives a conversation opened again
 dm here "$T/n"; [ "$RC" = 0 ] || fail "here ($RC): $(cat "$T/err")"; nw 1 3; grep -qxF "asked $U $Q" "$T/out" && ! grep -qx "work $U" "$T/out" || fail 'the mark did not outlive here'
 # a question asked again on the same ticket stands in place of the first, on one line
-dm asked "$U" "$(printf 'the merge was refused\there:\nrun it yourself')"; [ "$RC" = 0 ] || fail "asked again ($RC)"; nw 1 3; [ "$(grep -c "^asked $U " "$T/out")" = 1 ] && grep -qx "asked $U the merge was refused here: run it yourself" "$T/out" || fail 'a second question on one ticket'
+dm asked "$U" "$(printf 'the merge was refused\there:\nrun it yourself')"; [ "$RC" = 0 ] || fail "asked again ($RC)"; said "$U" $((c0 + 2)) 'DM: waits on its user — the merge was refused here: run it yourself'; nw 1 3; [ "$(grep -c "^asked $U " "$T/out")" = 1 ] && grep -qx "asked $U the merge was refused here: run it yourself" "$T/out" || fail 'a second question on one ticket'
 # accepted meanwhile: its merge is set aside too; its quiet line returns at once; a message of ViD's waits with it, and hides no quiet line
 ask "$UP" "vid: decide $UH" 5; ask "$UP" "vid: decision $UH
 ticket: accepted" 4; nw 1 3; [ "$SEC" -ge 3 ] && grep -q "^asked $U " "$T/out" && ! grep -q '^merge ' "$T/out" || fail "a merge of an asked ticket was not set aside ($SEC s)"
@@ -90,13 +101,17 @@ echo 'vid: quiet' > "$T/b"; g issue comment "$U" -R owner/code --body-file "$T/b
 printf 'vid: tell 1 — do\nsay the version\nby: RM\n' > "$T/b"; g issue comment "$U" -R owner/code --body-file "$T/b"; nw 1 60; grep -qx "quiet $U" "$T/out" && [ "$SEC" -le 30 ] || fail "a message of ViD's hid an asked ticket's quiet line ($SEC s)"
 printf 'DM: awake — the user\nby: DM\n' > "$T/b"; g issue comment "$U" -R owner/code --body-file "$T/b"; nw 1 3; grep -q "^asked $U " "$T/out" && [ "$SEC" -ge 3 ] || fail "after its quiet line was answered, the asked ticket called again ($SEC s)"
 printf 'DM: taken "vid: tell 1 — do"\nby: DM\n' > "$T/b"; g issue comment "$U" -R owner/code --body-file "$T/b"; printf 'DM: done "vid: tell 1 — do"\nsaid\nby: DM\n' > "$T/b"; g issue comment "$U" -R owner/code --body-file "$T/b"
-dm answered "$U"; [ "$RC" = 0 ] || fail "answered ($RC): $(cat "$T/err")"; nw 1 60; grep -qx "merge $U" "$T/out" && ! grep -q '^asked ' "$T/out" && [ "$SEC" -le 30 ] || fail "after answered, the merge is not back ($SEC s)"
-# wrong calls, and the claude command's way, which has no user to ask: refused, nothing kept
+c0=$(cn "$U"); dm answered "$U"; [ "$RC" = 0 ] || fail "answered ($RC): $(cat "$T/err")"; said "$U" $((c0 + 1)) 'DM: goes on'; nw 1 60; grep -qx "merge $U" "$T/out" && ! grep -q '^asked ' "$T/out" && [ "$SEC" -le 30 ] || fail "after answered, the merge is not back ($SEC s)"
+# wrong calls, and the claude command's way, which has no user to ask: refused, nothing kept or posted
+c0=$(cn "$U")
 for a in "answered|$U" 'asked|x|why' "asked|$U" "asked|$U| " 'answered|x'; do ( IFS='|'; set -f; set -- $a; sh "$DM" "$@" > "$T/out" 2> "$T/err" ) && fail "dm.sh $a was not refused"; [ ! -s "$W/dm-asked" ] || fail "dm.sh $a kept something"; done
-sed 's/^agents: .*/agents: command/' "$T/n" > "$W/dm-note.txt"; dm asked "$U" "$Q"; [ "$RC" = 1 ] && grep -q 'agents: conversation' "$T/err" && [ ! -s "$W/dm-asked" ] || fail "asked with agents: command ($RC): $(cat "$T/err")"; cp "$T/n" "$W/dm-note.txt"
+sed 's/^agents: .*/agents: command/' "$T/n" > "$W/dm-note.txt"; dm asked "$U" "$Q"; [ "$RC" = 1 ] && grep -q 'agents: conversation' "$T/err" && [ ! -s "$W/dm-asked" ] || fail "asked with agents: command ($RC): $(cat "$T/err")"
+printf '%s\t%s\n' "$U" "$Q" > "$W/dm-asked"; dm answered "$U"; [ "$RC" = 1 ] && [ -s "$W/dm-asked" ] || fail "answered with agents: command ($RC)"; rm -f "$W/dm-asked"
+[ "$(cn "$U")" = "$c0" ] || fail "a refused call posted: $(cat "$T/gh/issues/$U/comments/$(cn "$U")")"; cp "$T/n" "$W/dm-note.txt"
 # PH-7: the rule, in both texts
 DMD=$CHECKS/../devagent/agents/dev-manager.md; J=$(awk '/^## Questions/ { on = 1; next } /^## / { on = 0 } on' "$DMD" | tr '\n' ' ')
 for w in '**What your rules tell you to do needs no yes.**' 'Never ask your user for permission for one.' 'A product question goes to ViD as a `Question:`, not to your user.' 'dm.sh asked' 'dm.sh answered'; do printf '%s' "$J" | grep -qF -- "$w" || fail "dev-manager.md's Questions lack: $w"; done
+printf '%s' "$J" | grep -qF "A close run that waits so, a setup pass inside it too, is asked about by the close run's own number. \`asked\` and \`answered\` say it on the issue, where ViD reads it." || fail "dev-manager.md's Questions do not say a waiting close run's number"
 for w in 'What its rules tell it to do needs no yes' 'dm.sh" asked <n>' 'dm.sh" answered <n>' '**`asked <n> <question>`:**'; do grep -qF -- "$w" "$SK" || fail "vid-devagent lacks: $w"; done
 # its own times, and the skill's wait
 grep -qF '${DM_NEXT:-540}' "$DM" && grep -qF 'dm.sh next --wait' "$DM" || fail "dm.sh's wait is not 540 s, or its head does not say next --wait"

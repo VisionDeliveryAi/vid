@@ -3,7 +3,8 @@
 # `/vid grade` ask, each asked in GitHub manual as ViD's own, and made in either mode, a switch to GitHub auto since included. It prepares a fresh agent's brief, shows it the changes it may read, and checks and keeps what it wrote. It
 # starts no agent and decides nothing. Run at the top of ViD's repository.
 # What it reads, the whole list: ViD's own repository at the applied commit, the published tickets and ViD's records; the names, results
-# and messages of the test cases in the results reports at the commit (.vid/code, the reports' own folders); and the changes of the
+# and messages of the test cases in the results reports at the commit (.vid/code, the reports' own folders), and what those reports'
+# own text files say has no test (SP-F88: gaps_); and the changes of the
 # tickets' merged pull requests, from GitHub's list of a pull request's files (github.sh pr-files).
 # What it never writes: any of the team's code. `show` prints a change and writes nothing, no file and no object of .vid/code; it prints
 # only for a pull request on the review's own list. What it prints stands in the reader's own conversation.
@@ -11,7 +12,7 @@
 #       grade. prepare <an ask's ten digits>: that ask's. Writes .vid/round/review/<id>/ (not saved): brief.md from
 #       skills/vid-accept-step/passes/review.md, ticket.md, spec/ (ViD's own repository's spec), prs (the list). The id: step-<n>-<c12>, or
 #       the ask's number. Prints `brief <id> <path>`. A ticket no pull request of which is found: `review #<n>: no pull request of this
-#       ticket was found`, and .vid/decide/review/none-step-<n> holds the commit, for the decision. A requirement none of whose tickets has
+#       ticket was found`, and .vid/decide/review/none-step-<n> holds the commit, for the decision; refused with no read of GitHub's to look in. A requirement none of whose tickets has
 #       one is the script's own line; with no other to ask, the grade is recorded at once, `recorded <id>`. A ticket whose review is
 #       recorded and not sorted: the second reviewer's brief again, `to-sort <k> <brief>`
 #   show <id> [list <part>]     the list: each pull request with its ticket, its files and their counts, at most 20,000 characters a part
@@ -70,6 +71,14 @@ rows_() { awk -F'|' -v L="$LOG" -v n="$1" 'function tr(s) { gsub(/^[ \t]+|[ \t]+
 pass_() { _pr=${CLAUDE_PLUGIN_ROOT:-}; [ -n "$_pr" ] && [ -f "$_pr/skills/vid-accept-step/passes/review.md" ] || _pr=$(cd "$HERE/.." && pwd); PASS=$_pr/skills/vid-accept-step/passes/review.md; [ -f "$PASS" ] || die "the reviewer's pass is not found (set CLAUDE_PLUGIN_ROOT): no $PASS"; }
 sect() { for _s in "$@"; do awk -v s="## $_s" '/^## / { p = ($0 == s) } p' "$PASS"; done; }
 cases_() { sh "$HERE/results.sh" cases "$1" 2>/dev/null; }
+# gaps_ <report> <file> <rows file>, its text on stdin (SP-F88): the lines under a heading that names known limits, gaps or what is not tested, to
+# the next heading as high, and any other line that says so of a row of the ticket, `- <report> <file>: <the line>` each
+gaps_() { tr -d '\r' | awk -F'\t' -v H="$1 $2" -v R="$3" "$(hitf)"'
+  function un(x) { return x ~ /(^|[^a-z])(untested|not (yet )?(tested|covered)|no (automated )?tests?|without (a |any )?tests?)([^a-z]|$)/ }
+  BEGIN { while ((getline l < R) > 0) { sub(/-T[0-9]+$/, "", l); if (!s[l]++) B[++n] = l } }
+  { x = tolower($0); h = 0; if (match($0, /^#+ /)) h = RLENGTH - 1; else if ($0 ~ /^[^ \t>*-].*:[ \t]*$/) h = 9
+    if (h && !(on && h > on)) { on = (x ~ /known (limit|gap)|limitation|(^|[^a-z])gaps?([^a-z]|$)/ || un(x)) ? h : 0; if (on) next } }
+  /[^ \t]/ { f = on; if (!f && un(x)) { y = norm($0); for (i = 1; i <= n && !f; i++) f = hit(y, B[i]) } if (f) print "- " H ": " $0 }'; }
 
 cmd_prepare() { pass_
   case ${1:-} in
@@ -91,17 +100,21 @@ cmd_prepare() { pass_
     printf '%s\n' $RQ | grep . > "$X/rq"; if [ -n "$(ak robustify)" ]; then live_ > "$X/t"; else awk -F'\t' 'FILENAME == ARGV[1] { Q[$1] = 1; next } ($1 in Q) { print $2 }' "$X/rq" "$X/qt" | sort -un > "$X/t"; fi; fi
   if [ -s "$X/t" ]; then plist "$C" "$VS"; else : > "$X/pl"; fi; cp "$X/pl" "$F/prs"
   if [ "$KIND" = ticket ]; then
+    # none known, and no read of GitHub's to know one from: that is said, never "none"
+    if [ ! -s "$X/pl" ] && { [ ! -s "$RD" ] || grep -q "^unread${TAB}round$TAB" "$RD"; }; then die "#$n: whether a pull request names this ticket is not known, as GitHub was not read: sh checks/round.sh read, then this again"; fi
     if [ ! -s "$X/pl" ]; then mkdir -p "$RV"; echo "$C" > "$X/no"; put "$RV/none-step-$n" < "$X/no" || exit 1; echo "review #$n: no pull request of this ticket was found"; return 0; fi
     rm -f "$RV/none-step-$n"; rm -rf "$RW/step-$n-"*; cp ".vid/tw/out/issue-$n.md" "$F/ticket.md"; rows_ "$n" > "$F/rows"; [ -s "$F/rows" ] || die "#$n holds no row to grade"
     sh "$HERE/results.sh" read --ticket "$n" --at "$C" > "$X/ev" 2> "$X/e" || die "#$n's results could not be read: $(tail -n 1 "$X/e")"
-    # the cases at the commit that name a row of the ticket, from the reports that read counted
-    sed -n 's/^report \(.* read\).*/\1/p' "$X/ev" | tr ' ' '\n' | sed 's/:$//' | awk '!s[$0]++' | grep -E '^[!#-~]+$' | grep -vE '^(red|grade|sort)-' | while read -r i; do G rev-parse -q --verify "refs/heads/vid-results/$i" > /dev/null 2>&1 || continue
+    # the cases at the commit that name a row of the ticket, from the reports that read counted, and what those reports say has no test ($X/gp)
+    : > "$X/gp"; sed -n 's/^report \(.* read\).*/\1/p' "$X/ev" | tr ' ' '\n' | sed 's/:$//' | awk '!s[$0]++' | grep -E '^[!#-~]+$' | grep -vE '^(red|grade|sort)-' | while read -r i; do G rev-parse -q --verify "refs/heads/vid-results/$i" > /dev/null 2>&1 || continue
+      G ls-tree --name-only "refs/heads/vid-results/$i:$i" 2>/dev/null | grep -iE '\.(txt|md)$' | while IFS= read -r f; do G show "refs/heads/vid-results/$i:$i/$f" 2>/dev/null | gaps_ "$i" "$f" "$F/rows"; done >> "$X/gp"
       G ls-tree --name-only "refs/heads/vid-results/$i:$i" 2>/dev/null | grep '\.xml$' | while IFS= read -r f; do cases_ "refs/heads/vid-results/$i:$i/$f" | awk -F'\t' -v h="$i $f" '$1 == "c" { print h "\t" $2 "\t" $3 "\t" $4 }'; done; done > "$X/cs"
     awk -F'\t' "$(hitf)"' FILENAME == ARGV[1] { id = $1; sub(/-T[0-9]+$/, "", id); if (!s[id]++) B[++n] = id; next }
       { x = norm($2); for (i = 1; i <= n; i++) if (hit(x, B[i])) { print "- " $1 ": " $2 ": " $3 ($4 == "" ? "" : " — " $4); next } }' "$F/rows" "$X/cs" > "$X/cx"
     { printf '# ViD'"'"'s review of ticket #%s: your brief\n\n' "$n"; head_; sect 'Every form' 'The ticket form'
       printf '## The ticket\n\nIts whole writing: `%s/ticket.md`. The commit of main decided: %s.\n\nThe rows you grade, a line each:\n\n' "$RW/$ID" "$C"; sed 's/^/- /' "$F/rows"; printf '\n'; awk '/^## / { s = ($0 == "## Rows") } s && /^> /' "$F/ticket.md"
-      printf '\n## The cases at the commit, by the rows'"'"' ids in their names\n\n'; if [ -s "$X/cx" ]; then cat "$X/cx"; else echo 'none'; fi; spec__; } > "$F/brief.md"
+      printf '\n## The cases at the commit, by the rows'"'"' ids in their names\n\n'; if [ -s "$X/cx" ]; then cat "$X/cx"; else echo 'none'; fi
+      [ ! -s "$X/gp" ] || { printf '\n## What the reports themselves say has no test\n\n'; awk 'NR <= 200 { print } END { if (NR > 200) print "- and " NR - 200 " lines more" }' "$X/gp"; }; spec__; } > "$F/brief.md"
   else
     if [ -n "$(ak robustify)" ]; then : > "$F/unread"; [ -s "$X/pl" ] || die "$n: no pull request of any ticket was found: nothing to read"; else awk -F'\t' 'FILENAME == ARGV[1] { P[$2] = 1; next } FILENAME == ARGV[2] { if ($2 in P) R[$1] = 1; next } !($1 in R)' "$X/pl" "$X/qt" "$X/rq" > "$F/unread"; fi
     grep -vxFf "$F/unread" "$X/rq" > "$F/reqs" || :; rm -rf "${RW:?}/$ID"
@@ -173,7 +186,7 @@ cmd_due() { for f in $(ls -d "$D"/stage/*/*/s1ask 2>/dev/null); do AF=$f; i=$(ak
   manual || return 0   # a ticket's review is GitHub manual's alone; an own ask on record is made in either mode
   # a ticket's: prepared and not recorded, no pull request found, or its newest decision lacking the review
   { ls -d "$RW"/step-*/brief.md 2>/dev/null | sed 's|/brief.md$||; s|.*/step-||; s|-| |'; for f in $(ls "$RV"/none-step-* 2>/dev/null); do echo "${f##*none-step-} $(cut -c1-12 "$f")"; done
-    for f in $(ls "$D"/last-step-* 2>/dev/null); do t=${f##*last-step-}; c=$(head -n 1 "$f" | cut -c1-12); ! grep -q '^review missing' "$D/step-$t-$c.txt" 2>/dev/null || echo "$t $c"; done; } | awk '!s[$1]++' | while read -r t c; do ls -d "$RV/grade-step-$t-"* > /dev/null 2>&1 || ! live_ | grep -qx "$t" || echo "review #$t $c"; done
+    for f in $(ls "$D"/last-step-* 2>/dev/null); do t=${f##*last-step-}; c=$(head -n 1 "$f" | cut -c1-12); ! grep -q '^review missing' "$D/step-$t-$c.txt" 2>/dev/null || echo "$t $c"; done; } | awk '!s[$1]++' | while read -r t c; do ls -d "$RV/grade-step-$t-"* > /dev/null 2>&1 || ! live_ | grep -qx "$t" || grep -q "^accepted-outside ticket=$t " .vid/metrics-events 2> /dev/null || echo "review #$t $c"; done   # accepted outside ViD: the words settle it
   for d in $(ls -d "$RV"/grade-step-*-1 2>/dev/null); do ID=${d##*/grade-}; ID=${ID%-1}; RID=grade-$ID-1; [ ! -d "$RV/sort-$ID-1" ] || continue
     k=$(awk -F'\t' "$CRITF"'FILENAME == ARGV[1] { U[$2] = $3; next } { split($0, w, " ") } $0 ~ /^[^ ]+ (breached|unclear)/ && U[w[1]] != "limit" && dspw($0) == "" { k++ } END { print k + 0 }' "$([ -f "$D/rulings" ] && echo "$D/rulings" || echo /dev/null)" "$d/grade.txt"); [ "$k" = 0 ] || echo "to-sort $ID $k"; done; return 0; }
 CMD=${1:-}; [ $# -eq 0 ] || shift

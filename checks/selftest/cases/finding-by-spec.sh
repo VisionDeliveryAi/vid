@@ -117,6 +117,13 @@ change "$(row ROW-022 'A digest is sent before noon. Fails if one is sent later.
 draft 'a digest before noon' --for finding:7:2; qs answer "draft:$DN" --by RM yes REQ-001; [ "$RC" != 0 ] || fail 'a draft for an unruled finding landed by ViD'
 QN=$(qof "draft:$DN"); H2=$(git rev-parse HEAD); qs answer "$QN" yes 'Yes, before noon'; [ "$RC" = 0 ] || fail "the owner's yes was refused"
 git log --format=%B "$H2..HEAD" > "$T/msg"; grep -qx 'Owner: "Yes, before noon"' "$T/msg" && grep -qx "The owner's yes, during the run: \"Yes, before noon\"" "$T/msg" || { cp "$T/msg" "$T/out"; fail "the owner's landing lost their words"; }
+# a yes given in the owner's place says so everywhere, and no trailer quotes the owner
+change "$(row ROW-024 'A digest is sent once a day. Fails if two are sent on one day.')"
+draft 'one digest a day' --for finding:7:2; H4=$(git rev-parse HEAD); wc -l < .vid/metrics-events > "$T/m0"; qs answer "draft:$DN" --by delegate yes 'as recommended'; [ "$RC" = 0 ] || fail "a delegate's yes was refused"
+git log --format=%B "$H4..HEAD" > "$T/msg"; sed -n "$(($(cat "$T/m0") + 1)),\$p" .vid/metrics-events > "$T/ev"
+grep -qx "ViD's yes, in the owner's place: \"as recommended\"" "$T/msg" && grep -q "^Decisions: admits .* — ViD's yes, in the owner's place$" "$T/msg" && ! grep -q "^Owner:\|[Tt]he owner's yes" "$T/msg" || { cp "$T/msg" "$T/out"; fail "a delegate's yes reads as the owner's in the commits"; }
+! grep -q "the owner's yes" "$T/ev" || { cp "$T/ev" "$T/out"; fail "a delegate's yes reads as the owner's in the events"; }
+[ "$MODE" = manual ] || { grep '^plan-change ' "$T/ev" | grep -q "ViD's yes, in the owner's place, to draft $DN" && tail -n 1 .vid/plan/ratified | grep -q " words=ViD, in the owner's place: as recommended$"; } || fail "the plan change or the ratification does not say whose yes: $(tail -n 1 .vid/plan/ratified)"
 # limits nobody set (part I): the draft of a finding ViD ruled carries their table as its own answer row, so ViD's yes is refused and the draft
 # asked; the owner's one yes lands the rows and the answer, and no second question stands (limit-waits shows that the row goes out)
 ig() { sh "$CHECKS/inventory.sh" 2>&1 | grep '^GAP ' || :; }; ig > "$T/g0"   # the toy's own gaps, before

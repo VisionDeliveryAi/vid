@@ -42,7 +42,7 @@
 #                      applied commit's) in its body that its recorded writing, all its parts, does not name; dropped, when the
 #                      body opens `Ticket #<n>, part 1 of <m>, writing <h>.` (ViD's own part 1), an id part 1 of the recorded
 #                      writing names that the body no longer does, else (the project's own form) a row of the ticket (the log
-#                      line's rows=) the body no longer names. Part 1 is the recorded writing's own `part 1` stretch when it holds
+#                      line's rows=) the body no longer names, unless a sub-issue of the ticket names it (SP-F75). Part 1 is the recorded writing's own `part 1` stretch when it holds
 #                      the part lines, else writer.sh parts' first part of it. GM-2 T5, T7: dropped is against every id the kept body
 #                      (.vid/tw/body/issue-<n>) ever held, when there is one; a change is not printed when an answer in
 #                      .vid/next/team-answers covers it with the same evidence, or a `moved` line of that ticket names the id; an added
@@ -147,6 +147,8 @@
 #     warning rules - <none|changed> <- or the paths and checks> <the risk>   (BL2-3 §7) in GitHub manual, last, bound to no move: none,
 #                                         no record of the team's rules for ViD's posts (.vid/tw/post-rules); changed, .vid/round/rules (the
 #                                         read's) names sources changed on main or checks failed on ViD's own open publish: /vid mode manual
+#     warning blocked-by #<n> fake <the tickets it names> <the risk>   (SP-F87) in GitHub manual, bound to no move: an open ticket whose body's
+#                                         Blocked by names the ticket of a step that fakes its own, or of one that builds on such a step
 # The count's kinds (first match wins; a test already in a published ticket at its current text is not counted): to-place, on
 # .vid/tw/to-place and in no published ticket; added, retired, pending; restated, a row a published ticket quotes whose text
 # there differs from the working tree's (differ); reset, pending, in no published ticket; waiting, in none and waiting
@@ -267,6 +269,20 @@ steps_() { plan_block | awk -F'|' "$RNG$TRIM"' /^[ \t]*step[ \t]/ { id = tr($1);
     for (i = 2; i <= NF; i++) { x = tr($i); if (x ~ /^lane:/) ln = tr(substr(x, 6)); else if (x ~ /^rows:/) rw = substr(x, 6) }
     gsub(/[ \t,]+/, " ", rw); m = split(rw, t, " "); r = ""; for (j = 1; j <= m; j++) if (t[j] != "") r = r " " rng(t[j])
     print id "\t" (ln == "" ? "-" : ln) "\t" substr(r, 2) }' > "$T/steps"; }
+# blockedby_: SP-F87, `BB TAB <n> TAB <#b, …> TAB <step>` for each open ticket of the read whose body's Blocked by names the ticket of a step
+# that fakes its own, or of one that builds on such a step (lib.sh waitson never): posted before ViD left those out, or changed since. The
+# lines read: those under the issue form's heading of {blocked-by}, or a line of the body that says Blocked by, to the next heading (to the
+# next blank line when it is no heading)
+blockedby_() { [ -f "$RD" ] || return 0; plan_block | awk -F'|' "$TRIM"' /^[ \t]*step[ \t]/ { id = tr($1); sub(/^step[ \t]+/, "", id); b = f = ""; for (i = 2; i <= NF; i++) { x = tr($i); if (x ~ /^builds-on:/) b = substr(x, 11); else if (x ~ /^fakes:/) f = substr(x, 7) }
+      gsub(/[ \t,]+/, " ", b); gsub(/[ \t,]+/, " ", f); if (tr(f) != "" && tr(f) != "-") k = 1; print id "\t" tr(b) "\t" tr(f) } END { exit !k }' > "$T/bbs" || return 0   # no step fakes another
+  waitson never < "$T/bbs" > "$T/bbn"; [ -s "$T/bbn" ] || return 0; _bf=$(skey issue-form)
+  { [ -z "$_bf" ] || git show "HEAD:$_bf" 2> /dev/null || :; } | tr -d '\r' | awk 'NR > 1 { t = $0; gsub(/^[ \t]+|[ \t]+$/, "", t); if (t == "{blocked-by}") { print p; exit } if (t ~ /^#/) p = t }' > "$T/bbh"
+  awk -F'\t' -v OFS='\t' -v H="$(cat "$T/bbh")" -v PB="$T/pub" -v NV="$T/bbn" 'BEGIN { while ((getline l < NV) > 0) { split(l, a, "\t"); X[a[1], a[2]] = 1 } while ((getline l < PB) > 0) { split(l, a, "\t"); S[a[1]] = a[2]; O[++n] = a[1] } }
+    $1 == "ticket" { if ($3 == "OPEN") OP[$2] = 1; next } $1 != "body" || !($2 in S) { next }
+    { t = substr($0, length($1 $2) + 3); gsub(/^[ \t]+|[ \t\r]+$/, "", t); h = (t ~ /^#+[ \t]/); st = ((H != "" && t == H) || tolower(t) ~ /^[#*_ \t-]*blocked[ -]by/)
+      if (st) on[$2] = h ? 2 : 1; else if (h || (t == "" && on[$2] == 1)) on[$2] = 0
+      if (on[$2]) { m = split(t, w, /[^#0-9A-Za-z_\/-]+/); for (i = 1; i <= m; i++) if (w[i] ~ /^#[0-9]+$/) { b = substr(w[i], 2); if ((b in S) && ((S[$2], S[b]) in X) && !(($2, b) in D)) { D[$2, b] = 1; L[$2] = L[$2] (L[$2] == "" ? "" : ", ") "#" b } } } }
+    END { for (i = 1; i <= n; i++) if ((O[i] in L) && (O[i] in OP)) print "BB", O[i], L[O[i]], S[O[i]] }' "$RD"; }
 # pubs_: $T/pub, `<n><TAB><step><TAB><rows, space-separated>`, each ticket the log publishes and does not withdraw, its newest line; a task ticket,
 # no step's (the DevAgent communication design §4.3), left out
 pubs_() { { cat "$LOG" 2> /dev/null || true; } | awk 'function kv(k,   i) { for (i = 3; i <= NF; i++) if (index($i, k "=") == 1) return substr($i, length(k) + 2); return "" }
@@ -277,7 +293,7 @@ pubs_() { { cat "$LOG" 2> /dev/null || true; } | awk 'function kv(k,   i) { for 
 # anywhere in their text, so a row no inventory holds any longer is still read in a body, and a requirement or an answer the
 # writing quotes is never read as a test
 ids_() { invat > "$T/iw"; keys "$T/iw" | cut -f1 > "$T/ids"; A=$(applied); if [ -n "$A" ] && invat "$A" > "$T/ia" 2> /dev/null; then keys "$T/ia" | cut -f1 >> "$T/ids"; fi
-  { cut -f3 "$T/pub" | tr ' ' '\n'; for f in .vid/tw/out/issue-*.md; do [ ! -f "$f" ] || cat "$f"; done; } |
+  { cut -f3 "$T/pub" | tr ' ' '\n'; for f in .vid/tw/out/issue-*.md; do [ ! -f "$f" ] || cat "$f" 2> /dev/null || :; done; } |
     awk '{ m = split($0, w, /[^A-Za-z0-9_-]+/); for (i = 1; i <= m; i++) if (w[i] ~ /^(ROW|RULE|HOS|DIF|SEAM)-[0-9]+$/) print w[i] }' >> "$T/ids"
   for f in .vid/tw/body/issue-*; do [ ! -f "$f" ] || grep -v '^[[:space:]]*$' "$f" >> "$T/ids" || true; done   # GM-2 T5: every id a kept body holds
   sort -u "$T/ids" -o "$T/ids"; }
@@ -307,23 +323,25 @@ changes0_() {
   for f in .vid/tw/body/issue-* "$T"/p1.* "$T"/p1no.* .vid/tw/out/issue-*.md; do [ ! -f "$f" ] || printf '%s\n' "$f"; done > "$T/have"
   # one pass over every ticket read: `<place> TAB 0 TAB <its unread line>`, or an id added (1) or dropped (2), `<place> TAB <1|2> TAB <n> TAB <id>`.
   # ids: the inventory ids ($T/ids) a line names, each a whole word (no letter, digit, _ or - beside it). Dropped (GM-2 T5): against every id the kept body ever held, when
-  # there is one; else as phase 1 reads it, the first writing's, or the ticket's rows
+  # there is one; else as phase 1 reads it, the first writing's, or the ticket's rows; never one a sub-issue of the ticket, at any depth, open or closed, names (SP-F75)
   awk -v RD="$RD" -v UB="$T/ubody" -v IDS="$T/ids" -v PUB="$T/pub" -v HV="$T/have" -v TD="$T" '
     function ids(l, S,   m, w, i) { m = split(l, w, /[^A-Za-z0-9_-]+/); for (i = 1; i <= m; i++) if (w[i] in I) S[w[i]] = 1 }
     BEGIN { while ((getline l < UB) > 0) U[l] = 1; while ((getline l < IDS) > 0) I[l] = 1; while ((getline l < HV) > 0) HAS[l] = 1
-      while ((getline l < RD) > 0) { split(l, a, "\t"); if (a[1] == "body") B[a[2], ++NB[a[2]]] = substr(l, length(a[1] a[2]) + 3) }
+      while ((getline l < RD) > 0) { split(l, a, "\t"); if (a[1] == "body") B[a[2], ++NB[a[2]]] = substr(l, length(a[1] a[2]) + 3); else if (a[1] == "sub" && a[8] != "") { m = split(a[8], b, ","); for (i = 1; i <= m; i++) SUB[a[2], b[i]] = 1 } }
       while ((getline l < PUB) > 0) { split(l, a, "\t"); PR[a[1]] = a[3] } }
     { n = $1; if (n in U) next; F = ".vid/tw/out/issue-" n ".md"; k++
       if (!(F in HAS)) { print k "\t0\tunread\twriting\t" n "\tno recorded writing (" F ")"; next }
       split("", S); split("", WR); split("", WAS); for (i = 1; i <= NB[n]; i++) ids(B[n, i], S)
-      while ((getline l < F) > 0) ids(l, WR); close(F)
+      while ((g = (getline l < F)) > 0) ids(l, WR); close(F)
+      if (g < 0) { print k "\t0\tunread\twriting\t" n "\tthe recorded writing (" F ") could not be read"; next }   # R12-gg: never every test of its body added
       G = ".vid/tw/body/issue-" n; P = TD "/p1." n
-      if (G in HAS) { while ((getline l < G) > 0) if (l !~ /^[ \t\r\f\v]*$/) WAS[l] = 1; close(G) }
+      if (G in HAS) { while ((g = (getline l < G)) > 0) if (l !~ /^[ \t\r\f\v]*$/) WAS[l] = 1; close(G)
+        if (g < 0) { print k "\t0\tunread\twriting\t" n "\tthe kept body (" G ") could not be read"; next } }
       else if ((TD "/p1no." n) in HAS) { print k "\t0\tunread\twriting\t" n "\tpart 1 of the recorded writing could not be made"; next }
       else if (P in HAS) { while ((getline l < P) > 0) ids(l, WAS); close(P) }
       else { m = split(PR[n], a, " "); for (i = 1; i <= m; i++) WAS[a[i]] = 1 }
       for (x in S) if (!(x in WR)) print k "\t1\t" n "\t" x
-      for (x in WAS) if (!(x in S)) print k "\t2\t" n "\t" x }' "$T/ctk" > "$T/ch0" || { echo 'ViD next: refused — the read'"'"'s tickets could not be compared with their writings' >&2; return 1; }
+      for (x in WAS) if (!(x in S) && !((n, x) in SUB)) print k "\t2\t" n "\t" x }' "$T/ctk" > "$T/ch0" || { echo 'ViD next: refused — the read'"'"'s tickets could not be compared with their writings' >&2; return 1; }
   sort -t "$TAB" -k1,1n -k2,2n -k4 "$T/ch0" > "$T/ch"
   # the evidence (GM-2 T7, §5): for an added id the hash of the body lines that name it; BL-B1 R8 (B1-DROP): for a dropped one what
   # the drop is about, 12 hex of `dropped<TAB><n><TAB><id>`, never the body's other words, so a rewording or a sub-issue never
@@ -519,7 +537,7 @@ triggers_() {
   # BL2-3 §7: in GitHub manual, the team's rules for ViD's posts: not on record (no .vid/tw/post-rules), or changed since, as the read
   # found it (.vid/round/rules: the sources changed on main, the checks failed on ViD's own open publish), one warning line
   if [ -n "$MN" ]; then if [ ! -f .vid/tw/post-rules ]; then printf 'RUL\tnone\t-\n' >> "$T/f"
-    else ruleschg | sed 's/^/RUL	changed	/' >> "$T/f"; fi; fi   # SP-F70: lib.sh's one reading
+    else ruleschg | sed 's/^/RUL	changed	/' >> "$T/f"; fi; blockedby_ >> "$T/f"; fi   # SP-F70: lib.sh's one reading
   # EC-3.7 (ECOSYSTEM): the hub read's standing lines (round.sh's .vid/round/eco), `ECO <tier> <what> <subject> <evidence>`; in GitHub
   # manual its hub-changed, hub-proposal and hub-baseline too, `HUB <what> <its fields…>`, context lines of every call while the read
   # holds them (judged at this call; outside the tiers and the re-plan), which GitHub auto's step prints itself
@@ -567,7 +585,7 @@ triggers_() {
     $1 == "WD" { if (!($2 in WDS)) WDO[++nwd] = $2; WDS[$2] = $3; next }
     $1 == "OW" { OWK = $2; next } $1 == "CA" { CAO[++nca] = $2; CAC[nca] = substr($3, 1, 12); next } $1 == "CU" { CUO[++ncu] = $2 "\t" $3 "\t" $4 "\t" $5; next } $1 == "SS" { SSO[++nss] = $2 "\t" $3; next }
     $1 == "CLZ" { CLO[++ncl] = "#" $2 "\t" $3; next }
-    $1 == "RSK" { RSO[++nrs] = $2 "\t" $3; next } $1 == "TRP" { TRP = $2; next } $1 == "FLD" { FLD = $2; next } $1 == "RUL" { RUK = $2; RUW = $3; next } $1 == "HUB" { hbx = $2; for (hbi = 3; hbi <= NF; hbi++) hbx = hbx "\t" $hbi; HBL[++nhb] = hbx; next } $1 == "PBW" { PBL[++npb] = "#" $2 "\t" $3; next }
+    $1 == "RSK" { RSO[++nrs] = $2 "\t" $3; next } $1 == "TRP" { TRP = $2; next } $1 == "FLD" { FLD = $2; next } $1 == "RUL" { RUK = $2; RUW = $3; next } $1 == "BB" { BB[++nbb] = "#" $2 "\tfake\tnames " $3 ", the tickets of steps that work against a fake of " $4 " or build on one that does\tthey may wait on #" $2 " while it waits on them: take them off its Blocked by, in its body and its links, by hand on GitHub"; next } $1 == "HUB" { hbx = $2; for (hbi = 3; hbi <= NF; hbi++) hbx = hbx "\t" $hbi; HBL[++nhb] = hbx; next } $1 == "PBW" { PBL[++npb] = "#" $2 "\t" $3; next }
     $1 == "SM" { if (!(($2, $3) in SMS)) { SMS[$2, $3] = 1; SMK[++nsm] = $2; SMN[nsm] = $3; SMC[nsm] = $4 } next }
     END {
       # with exactly one lane, a step naming none is that lane'"'"'s, as the planner reads it
@@ -658,9 +676,9 @@ triggers_() {
       for (i = 1; i <= ndu; i++) { split(DU[i], a, " "); if (a[1] != "amend") continue; n = a[2]; o = TR[n]; gsub(/ /, ",", o); w = SR[TS[n]]; gsub(/ /, ",", w)
         print "move", "amend", "#" n, "@", "amends #" n ", its tests " (o == "" ? "-" : o) " at its last writing, step " TS[n] "'"'"'s tests now " (w == "" ? "-" : w) ", as writer.sh due owes it" ((("#" n) in AO) ? "; owed by the apply " AO["#" n] ", whose post did not go out" : "") NW }
       # GM-3 U4: a follow-up writer.sh due owes for a step whose tickets are closed, the reset or reached tests
-      # of a closed ticket and those no ticket held (a follow-up the apply did not post), listed as the publish move of that step
+      # of a closed ticket and those no ticket of it held (a follow-up the apply did not post), listed as the publish move of that step
       for (i = 1; i <= ndu; i++) { split(DU[i], a, " "); if (a[1] != "new" || a[2] != "step" || !(a[3] in PS)) continue
-        h = ""; m = split(SR[a[3]], x_, " "); for (j = 1; j <= nt; j++) if (TS[TO[j]] == a[3] && TKS[TO[j]] == "OPEN") m = 0; for (j = 1; j <= m; j++) { r = x_[j]; if ((r in TEST) && !(r in IN) && !(r in WQ) && !(r in WAP) && !(r in PI) && ST[r] !~ /^(accepted|owed|paid)/) h = add(h, r) }   # those no ticket held (writer.sh mnew), named
+        h = ""; m = split(SR[a[3]], x_, " "); for (j = 1; j <= nt; j++) if (TS[TO[j]] == a[3] && TKS[TO[j]] == "OPEN") m = 0; for (j = 1; j <= m; j++) { r = x_[j]; k_ = 0; y_ = split((r in IN) ? IN[r] : "", z_, ","); for (q_ = 1; q_ <= y_; q_++) if (TS[z_[q_]] == a[3]) k_ = 1; if ((r in TEST) && !k_ && !(r in WQ) && !(r in WAP) && !(r in PI) && ST[r] !~ /^(accepted|owed|paid)/) h = add(h, r) }   # those no ticket of the step held (writer.sh mnew), named
         print "move", "publish", a[3], "@", "publishes the follow-up of " a[3] ", the reset or reached tests of its closed ticket" (h == "" ? "" : " and its tests in no ticket yet, " h) ", as writer.sh due owes it" ((a[3] in AO) ? "; owed by the apply " AO[a[3]] ", whose post did not go out" : "") NW }
       for (i = 1; i <= ndu; i++) { split(DU[i], a, " "); if (a[1] == "withdraw") print "move", "withdraw", "#" a[2], "@", "withdraws #" a[2] ", as writer.sh due owes it (" DU[i] ")" NW }
       # the team'"'"'s changes (GM-2 T7): a pending-only one is the apply move'"'"'s; a yes to an added test of another step'"'"'s published ticket
@@ -691,6 +709,7 @@ triggers_() {
       # BL-B1: with a content kept as listed, the yes applies the proposal made again when it does the same
       else if (RYS == "own" && RYO == "due") print "move", "implement-replan", "-", "@", (RYL == "kept" ? "makes its own proposal for the pending changes again, nothing in them adding a test, and applies it if it does the same as what was listed, else shows its page and applies nothing" : "makes its own proposal for the pending changes, nothing in them adding a test, shows its page and applies nothing") "; named again, it applies what was shown; needs your words"
       else if (RYS == "own" && RYO != "refused") print "move", "implement-replan", "-", "@", "applies the pending changes with its own proposal " RYP ", nothing in them adding a test: " RYW (RYV == "needed" ? "; the rows ViD'"'"'s planner adds need a fresh agent'"'"'s review first" : "") "; needs your words"
+      for (i = 1; i <= nbb; i++) print "warning", "blocked-by", BB[i]   # SP-F87
       # BL2-3 §7: the rules for the posts, one warning line, after the moves and bound to none
       if (RUK == "none") print "warning", "rules", "-", "none", "-", "the team\047s rules for ViD\047s posts are not on record: /vid mode manual reads them"
       else if (RUK == "changed") print "warning", "rules", "-", "changed", RUW, "the team\047s rules may have changed: /vid mode manual reads them again"

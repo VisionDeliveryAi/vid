@@ -21,6 +21,7 @@ no() { ! grep -q -- "$1" "$T/out" || fail "a line: $1"; }; mg() { printf '%s\t%s
 # a reached ticket, closed outside: the ruling pending again, then its row in a new ticket listing it
 tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 tw_hand 'reached ROW-003 REQ-001'; rd next; R1=$(pub ' kind=reached '); [ -n "$R1" ] || fail "the reached ticket was not published: $(cat "$T/out")"
+ok "^published $R1 — the reached-rows ticket of S01: 1 row to run again, as a change reached them; it builds no new step\$"   # its line says what it is
 gh issue close "$R1" -R $R > /dev/null; rd step; ok "^closed-outside $R1 S01\$"; owedc; no '^close S01$'   # not asked again without the ruling's work
 sh "$CHECKS/writer.sh" pending > "$T/out" 2>&1; ok '^ROW-003 S01$'
 rd next; R2=$(awk -v n="$R1" '$1 == "published" && $2 != n && (/ kind=reached .*rows=ROW-003[ ,]/ || / reached=([^ ]*,)?ROW-003[ ,]/) { m = $2 } END { print m }' .vid/tw/log)

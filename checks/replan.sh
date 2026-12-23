@@ -128,6 +128,8 @@
 #              the proposal did not show (its ticket closed since the read) is left owed, named, exit 3, for the next call's publish move. A post that fails stays
 #              owed (`owed amend #<n>` or `owed publish <S>`, exit 3), for the next call; steps 1 to 5 stand. The proposal is then
 #              kept as .vid/next/applied-proposal
+#              The marks of .vid/next/designs, where it is there, are recorded (plan.sh designs read) right after steps 1 to 5, and the
+#              file goes: `designs recorded`; refused, `designs not recorded: <why>; …` with the command, the file kept, the apply going on
 #              FP-P1 F-36: its progress beside the chat, a `prog now` line under the part that stands: `The new plan is recorded`
 #              once steps 1 to 5 stand; `The spec is sent to the team: pull request #<p>` (or `The spec's publish is owed: <why>`);
 #              before each post `Ticket <i> of <N>: <#n or step>, <amending|publishing|follow-up>`, N the posts it makes, the same
@@ -628,9 +630,15 @@ pwprep_() { for _x in h a; do awk -F'\t' '!/^#/ && $1 != "" { print $1 "\t" ($8 
 IDW='function idw(s,   m, a, j, o, t, b, c) { m = split(s, a, " "); o = ""; for (j = 1; j <= m; j++) { t = a[j]; b = ""; c = ""; while (t ~ /^[(]/) { b = b "("; t = substr(t, 2) }
     while (t ~ /[.,;:)]$/) { c = substr(t, length(t)) c; t = substr(t, 1, length(t) - 1) } if (t ~ /^(#[0-9]+|S[0-9]+|[A-Z]+-[0-9]+)$/) t = "{ref: " t "}"; o = o (j > 1 ? " " : "") b t c } return o }'
 # rsaid_ <dir> [pending]: the reviewers' paragraph, one line: the two readers' result of the placements, then the review of the tests
-# ViD adds (pending: the review not made yet, as the apply's own proposal has it until --review). Needs pwprep_
+# ViD adds (pending: the review not made yet, as the apply's own proposal has it until --review), then what the design reader found
+# (.vid/next/designs, the vid-tech-design skill's lines in passes/reader.md's form; nothing said without it): how many it found, each
+# mark's step, promise and reach, the owner's own asks, and what was left with why. Needs pwprep_
 rsaid_() { _o=''; if [ -n "${VID_REPLAN_OWN:-}" ] || [ "$(cat "$1/made" 2>/dev/null)" = own ]; then _o=1; fi
-  awk -F'\t' -v PL="$1/placements" -v RV="$1/review" -v WH="$T/pw.wh" -v NM="$T/pw.nm" -v OWN="$_o" -v PEND="${2:-}" "$IDW"'
+  awk -F'\t' -v PL="$1/placements" -v RV="$1/review" -v WH="$T/pw.wh" -v NM="$T/pw.nm" -v OWN="$_o" -v PEND="${2:-}" -v DS=.vid/next/designs "$IDW"'
+    # btw(s, a, b): the text of s after its first a, to the next b, or to the end; rw(s): idw, a step or a test in its words first
+    function btw(s, a, b,   p) { p = index(s, a); if (!p) return ""; s = substr(s, p + length(a)); if (b != "" && (p = index(s, b))) s = substr(s, 1, p - 1); return tr(s) }
+    function rw(s,   m, a, j, o, t, c) { m = split(s, a, " "); o = ""; for (j = 1; j <= m; j++) { t = a[j]; c = ""; while (t ~ /[.,;:)]$/) { c = substr(t, length(t)) c; t = substr(t, 1, length(t) - 1) }
+        o = o (j > 1 ? " " : "") (((t in N) && N[t] != "") ? st(t) c : (t in W) ? tw(t) c : idw(a[j])) } return o }
     function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
     function tw(x) { return ((x in W) ? W[x] " " : "") "{ref: " x "}" }
     function st(x) { x = tr(x); return (x == "" || x == "-" || x == "none") ? "no step" : (((x in N) && N[x] != "") ? N[x] " " : "") "{ref: " x "}" }
@@ -647,7 +655,13 @@ rsaid_() { _o=''; if [ -n "${VID_REPLAN_OWN:-}" ] || [ "$(cat "$1/made" 2>/dev/n
       if (PEND != "") o = o " A fresh agent reviews the tests ViD adds before the apply."
       else if (n) { o = o " The review of the tests ViD adds found: "; for (i = 1; i <= n; i++) o = o (i > 1 ? "; " : "") R[i]; o = o ". Your words to the apply keep each finding shown here." }
       else o = o " The review of the tests ViD adds has nothing to show."
-      print o }' < /dev/null; }
+      nd = 0; sd = 0; dm = ""; dl = ""; while ((getline l < DS) > 0) { sub(/\r$/, "", l); if (l ~ /^steps=/) { sd = (l !~ /^steps=0[ \t]/); continue } if (l !~ /^[ \t]*design /) continue
+        split(l, a, "|"); s = tr(a[1]); sub(/^design +/, "", s); kd = tr(a[2]); q = btw(l, "| quote: ", " | looked for: "); sub(/ *\([^()]*\)$/, "", q); sub(/^"/, "", q); sub(/[.]?"$/, "", q); p = index(l, " | question: "); qs = p ? substr(l, p + 13) : ""
+        lf = btw(qs, " | left: ", ""); p = index(qs, " | left: "); if (p) { dl = dl " Looked at and left: " st(s) ", " idw(tr(substr(qs, 1, p - 1))) " \342\200\224 " idw(lf) (lf ~ /[.]$/ ? "" : "."); continue }
+        if (kd != "owner") nd++
+        dm = dm " In " st(s) (kd == "owner" ? " you asked for a technical design: \"" : ": \"") idw(q) "\". A wrong guess would reach " rw(btw(l, " | reaches: ", " | question: ")) ". Nothing waits for it. `/vid:vid-tech-design " s "` has ViD work it out." }
+      if (sd) o = o " A reader looked for promises whose way of building is written nowhere, and found " (nd ? nd : "none") "."
+      print o dm dl }' < /dev/null; }
 # ownc_ <at>: the applied commit in force at that time (.vid/tw/applied.log), as the writer's ownc reads it: a ticket's own commit
 ownc_() { awk -F'\t' -v t="$1" 'NF >= 2 { if (f == "") f = $1; if ($2 <= t) c = $1 } END { print (c != "" ? c : f) }' .vid/tw/applied.log 2>/dev/null | grep . || echo "$A"; }
 # rpw_ <dir>: <dir>/REPLAN-PAGE.md written whole, in R2's order: the status line, in short, the counts, by kind of change, by ticket,
@@ -658,11 +672,14 @@ rpw_() { _d=$1; pwprep_ "$_d" || return 1
   sh "$HERE/inventory.sh" impact --base "$A" --prd "$T/pw.prd" --inventory "$T/pw.inv" --detail --tickets > "$T/pw.imp" 2> "$T/e" || return 1
   { model prd "$T/pw.prd" 2>/dev/null | awk -F'|' '{ k = $1; gsub(/[ \t]/, "", k); sub(/AMENDED$/, "", k); t = $4; gsub(/^[ \t]+|[ \t]+$/, "", t); if (k != "" && t != "") print k "\t" t }'
     git show HEAD:DECISIONS.md 2>/dev/null | sed -n 's/^- \*\*\(D-[0-9]*\)\*\* *\([^|]*\).*/\1	\2/p' | sed 's/[[:space:]]*$//'; } > "$T/pw.tt"
-  # a follow-up's tests: new, held by no ticket yet, else reworded or to re-check as due sorts them, by impact from the own commit of the closed ticket that last held each
+  # a follow-up's tests: new, held by no ticket of its step yet (writer.sh mnew), else reworded or to re-check as due sorts them, by impact from the own commit of the closed ticket that last held each
   : > "$T/pw.fk"; if [ -s "$_d/followup" ]; then
     awk '$1 == "withdrawn" { W[$2] = 1 } $1 == "published" || $1 == "amended" { r = ""; t = ""; for (j = 3; j <= NF; j++) { if ($j ~ /^rows=/) r = substr($j, 6); if ($j ~ /^at=/ && t == "") t = substr($j, 4) }
         m = split(r, a, ","); for (j = 1; j <= m; j++) { N[a[j]] = $2; AT[a[j]] = t } } END { for (x in N) if (!(N[x] in W)) print x "\t" AT[x] }' .vid/tw/log 2>/dev/null > "$T/pw.fh"
-    for _r in $(cut -f2 "$_d/followup" | tr ',' ' '); do grep -q "^$_r$TAB" "$T/pw.fh" || { printf '%s\tnew\t\n' "$_r" >> "$T/pw.fk"; continue; }; _c=$(ownc_ "$(awk -F'\t' -v r="$_r" '$1 == r { print $2 }' "$T/pw.fh")")
+    awk -F'\t' -v LG=.vid/tw/log 'BEGIN { while ((getline l < LG) > 0) { n = split(l, w, " "); if (w[1] != "published" && w[1] != "amended") continue; s = ""; r = ""; for (i = 3; i <= n; i++) { if (w[i] ~ /^step=/) s = substr(w[i], 6); if (w[i] ~ /^rows=/) r = substr(w[i], 6); if (w[1] == "published" && w[i] ~ /^kind=/ && w[i] !~ /^kind=(step|skeleton)$/) F[w[2]] = 1 }
+        m = split(r, a, ","); for (j = 1; j <= m; j++) if (w[2] in F) A[a[j]] = 1; else S[s, a[j]] = 1 } }
+      { m = split($2, a, ","); for (j = 1; j <= m; j++) if (a[j] != "" && !(a[j] in A) && !(($1, a[j]) in S)) print a[j] }' "$_d/followup" > "$T/pw.fm"
+    for _r in $(cut -f2 "$_d/followup" | tr ',' ' '); do ! grep -qxF "$_r" "$T/pw.fm" && grep -q "^$_r$TAB" "$T/pw.fh" || { printf '%s\tnew\t\n' "$_r" >> "$T/pw.fk"; continue; }; _c=$(ownc_ "$(awk -F'\t' -v r="$_r" '$1 == r { print $2 }' "$T/pw.fh")")
       [ -f "$T/pw.fi.$_c" ] || sh "$HERE/inventory.sh" impact --base "$_c" --prd "$T/pw.prd" --inventory "$T/pw.inv" --detail --tickets > "$T/pw.fi.$_c" 2>/dev/null || : > "$T/pw.fi.$_c"
       awk -F'\t' -v r="$_r" -v OFS='\t' '$2 == r && $3 != "transition" && ($1 == "reset" || $1 == "reached") && !f { print r, $1, $3; f = 1 } END { if (!f) print r, "reached", "" }' "$T/pw.fi.$_c" >> "$T/pw.fk"; done; fi
   # a retired test's words: at the applied commit, else at its ticket's own commit, else from the ticket's recorded writing
@@ -782,8 +799,8 @@ rpw_() { _d=$1; pwprep_ "$_d" || return 1
       if (nl) print ""
       getline sd < SAID; print "## What the reviewers said\n\n" sd "\n"
       print "## Heads-ups\n"; nh = 0
-      split("size|builds|held|limit|stage-ahead|not-taken|outside|withdraw", HK, "|"); split("A large ticket|Built apart|Not asked again|Over the open-ticket limit|Ahead of its stage|Not taken yet|Waits on another system|A ticket withdrawn", HL, "|")
-      for (i = 1; i <= 8; i++) LAB[HK[i]] = HL[i]
+      split("size|builds|held|limit|stage-ahead|not-taken|outside|withdraw|design", HK, "|"); split("A large ticket|Built apart|Not asked again|Over the open-ticket limit|Ahead of its stage|Not taken yet|Waits on another system|A ticket withdrawn|Needs a technical design", HL, "|")
+      for (i = 1; i <= 9; i++) LAB[HK[i]] = HL[i]
       while ((getline l < WN) > 0) { split(l, a, "\t"); k = tr(a[1]); if (k == "") continue; x = tr(a[2]); y = tr(a[3]); nh++; lb = (k in LAB) ? LAB[k] : k; gsub(/-/, " ", lb)
         p = index(y, " \342\200\224 ")
         if (k == "held" && p) print "- **" lb "** on " ref(x) ": " tw(substr(y, 1, p - 1)) " — " plain(substr(y, p + 5)) "."
@@ -923,6 +940,10 @@ apply_() { WD=''; RVF=''; while [ $# -gt 0 ]; do case $1 in --words) [ $# -ge 2 
   # FP-P1 F-36: the plan recorded, said; the owner's list written again at once (its failure fails nothing); each team the new plan
   # gives its first steps, named with its area, for the owner to set (the vid-next skill)
   prog now 'The new plan is recorded'; sh "$HERE/next-page.sh" write > /dev/null 2>&1 || :
+  # the marks the page showed, recorded once the plan is; refused, the file stays, the command to run again said, and the apply goes on
+  if [ -f .vid/next/designs ]; then _dr=0; sh "$HERE/plan.sh" designs read .vid/next/designs > "$T/ds" 2>&1 || _dr=$?
+    if [ "$_dr" = 0 ]; then rm -f .vid/next/designs; echo 'designs recorded'; grep -v '^[[:space:]]*$' "$T/ds" | sed 's/^/    /' || :
+    else echo "designs not recorded: $(last_ "$T/ds"); they stay in .vid/next/designs, to run again once put right: sh checks/plan.sh designs read .vid/next/designs"; fi; fi
   [ -n "$TFR" ] || ! sh "$HERE/planner.sh" steps > "$T/tf1" 2> /dev/null || awk -F'\t' -v TT="$T/tft" -v B="$T/tf0" '
     function team(l,   t) { if ((l == "" || l == "-") && nl == 1) return one; t = l; if (t in TM) return t; sub(/-[0-9]+$/, "", t); return (t in TM) ? t : "" }
     BEGIN { while ((getline x < TT) > 0) { split(x, a, "\t"); if (a[1] == "") continue; TM[a[1]] = 1; AR[a[1]] = a[2]; TO[++nt] = a[1]; nl += (a[4] + 0 > 0 ? a[4] : 1); one = a[1] }

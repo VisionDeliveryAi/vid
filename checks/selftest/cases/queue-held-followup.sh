@@ -36,6 +36,12 @@ rd "open|4|3|$C3|false|||||"; ql; L=$(awk -F'\t' '$2 == "held:ROW-001"' "$T/ql")
 printf '%s\n' "$L" | grep -q ' · severity: low · how far? ' || fail "the held line has no low severity: $L"
 printf '%s\n' "$L" | grep -q '(d) amend (e) a follow-up · recommended: ' || fail "the held line offers no follow-up: $L"
 [ "$(printf '%s\n' "$L" | cut -f3)" = 'a | b <N> | c | d | e "<words>"' ] || fail "list does not give e: $(printf '%s\n' "$L" | cut -f3)"
+# an answer not the owner's says whose it is, in its door line (each tried on a copy of the records)
+cp -R .vid "$T/vid0"; for x in "delegate|ViD, in the owner's place" 'RM|ViD, by the spec' 'stand-in|a stand-in'; do
+  sh "$QS" answer "$Q" --by "${x%%|*}" e 'carry it' > "$T/out" 2>&1 || fail "e --by ${x%%|*} was refused"
+  grep -q "^door: .* known limit of its ticket (${x#*|}: carry it)" "$T/out" || fail "the follow-up's door line does not say who answered: ${x#*|}"; rm -rf .vid; cp -R "$T/vid0" .vid
+  sh "$QS" answer "$Q" --by "${x%%|*}" d 'say it so' > "$T/out" 2>&1 || fail "d --by ${x%%|*} was refused"
+  grep -qx "door: /vid fix — amend ROW-001 (${x#*|}): say it so" "$T/out" || fail "the amendment's door line does not say who answered: ${x#*|}"; rm -rf .vid; cp -R "$T/vid0" .vid; done
 sh "$QS" answer "$Q" e 'carry it to the next ticket' > "$T/out" 2>&1 || fail 'the answer e was refused'
 grep -qx "door: /vid fix — a follow-up of ROW-001: a new row for its promise, ROW-001 now a known limit of its ticket (the owner: carry it to the next ticket) · into step S01, sent in its follow-up ticket after #3" "$T/out" || fail 'no follow-up door line naming the step'
 awk -F'\t' '$1 == "ROW-001" && $2 == "known limit"' .vid/decide/state | grep -q . || fail "e did not rule ROW-001 a known limit: $(grep '^ROW-001' .vid/decide/state)"

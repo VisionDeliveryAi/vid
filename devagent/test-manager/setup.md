@@ -13,9 +13,10 @@ must not receive:
   - any other session's reasoning, plans or verdicts
 ```
 
-Everything below is guidance, apart from two firm points. The record exists before the first reported run, and every
+Everything below is guidance, apart from three firm points. The record exists before the first reported run, and every
 head report of the skeleton declares its engines and environments. And the engines cover every browser the spec names as
 supported: leaving one out is a product question, asked on the ticket, never a choice made for speed (0.26.10.29.1).
+And no `leave-form:` that names words is written before step 10's proof has passed.
 
 ## When it runs
 
@@ -75,6 +76,17 @@ never only because the cases grew (v0.26.10.28.2, R5).
    Step 3's run at the product's first start waits until it first works.
 9. **The test differences** (v0.26.10.24.4 R6): the record keeps every one in use, one `stand-in:` line each, in the report's form, below
    the head, with any set-up door (the door table in `SKILL.md`) and, for a door alone, the row or step that replaces it.
+10. **Leaving cases out,** before the first rest chunk of a stage's full run (`p1cx`), when the record has no `leave-form:` line, and
+    again when `run:` or the runner changes. Write the line, so that a case is left out when its name holds a left-out id with no
+    letter or digit next to it. SELECTION goes where `run:` puts it: when leaving out needs another option than choosing, `run:`
+    tells the two apart.
+    Prove it once, in a throwaway clone, never pushed, whose tests are only these four, named as this project names its own: one of
+    the row ROW-10; one of ROW-101; one of no row in the same file as ROW-10's and, where the runner has groups whose name its
+    report does not write into the test's name, in a group named after ROW-10; one of no row in another file. Fill the form with two
+    ids, ROW-10 and one no test has, and run `run:`: the other three run, and only ROW-10's does not. Then take the two of no row
+    away and fill it with ROW-10 and ROW-101: nothing runs, and `run:` still writes its results report.
+    A form that leaves out one case too many is never written: those tests would go unrun and the report read as whole. When no words
+    pass, write `leave-form: none — <why>`: the whole suite runs, as before.
 
 ## The record
 
@@ -98,6 +110,8 @@ run: <command>                             runs ENGINE and, in the runner's own 
                                            failure's message beginning with the assertion's own line, its traceback in the text,
                                            and lets a case's own `covers:` lines through to its output
 select-form: <the runner's words>          how to name cases, with <words> where the names go, quoted as the runner needs: a dev manager gives the names alone
+leave-form: <the runner's words>           how to leave cases out, with <words:JOIN> where the names go, JOIN what stands between two of them, so <words:|>
+                                           gives ROW-1|ROW-2; or `none — <why>` when the runner has no such words (step 10)
 entry: <file or command>                   the product's entry (step 8); the builder's own runs need it
 services: <command>                        optional: prints a line for each service that died, with its exit code, as
                                            `<name> died … exit <code>`, nothing while all live. 137 means memory
@@ -142,6 +156,6 @@ measure, pick and prove figures, or the reason for one environment; the question
 
 ## Return
 
-The record's path and at most 10 lines: the choice, the engines, the environments, and anything left to ask, a line each with its default.
+The record's path and at most 10 lines: the choice, the engines, the environments, the leave-form, or why none, and anything left to ask, a line each with its default.
 Hand back only once every run you started has ended, waited on with `run.sh wait`; a run you give up on, stop with `run.sh stop`.
 Your hand-back never says you wait on work of your own (FP-P4 §5).

@@ -2,6 +2,8 @@ close: stage-1
 commit: 4f1c0b7d2a9e6835c1d07be4f2a86939d5e01c7b
 engines: chromium firefox webkit
 
+The full run of stage 1's candidate: run these rows at the commit above, chunk by chunk. Parts may run at once, each on its own test environment.
+
 - chunk p1c1, chromium: ROW-12 RULE-3
 - chunk p2c1, firefox webkit: ROW-12 RULE-3
 - chunk p1cx, chromium: every other test case of the suite

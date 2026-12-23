@@ -16,6 +16,11 @@ the add drafts through the door as the ticket-mode branch below does, with
 GitHub manual's one difference as the door says it (no plan block).
 The hand-back names /vid next in place of /vid run.
 
+**Who is in charge of the spec (SPEC-ON-GITHUB R4).** When this starts, and
+again right before the append commit and any later one of the owner's
+approval, `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy held`. Anything
+it prints, or a failure: `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/COPY.md`.
+
 **Ticket mode (v0.26.10.25.5, R1).** While `.vid/RUN-STATE.md` says `mode:
 tickets`, the add is a draft through the door, the vid-fix skill's
 ticket-mode branch: it records no stage event, so the run's stage stays
@@ -61,6 +66,8 @@ DECISIONS.md first. Then interview exactly as init does, scoped to the new
 feature: load-bearing product questions only, one small batch, a
 recommendation wherever the evidence supports one. Re-ask the design hint
 question only if the feature has surface the recorded hints don't cover.
+The owner says that a part needs a technical design: the `vid-tech-design`
+skill, "The owner's word".
 Every answer lands in the PRD's answer ledger (below); a skipped product
 answer is a `model_proposed` ledger row and the item it grounds is born
 `provisional | confirms_via: owner-decision/no` — routed, never narrated;
@@ -184,11 +191,12 @@ the owner's yes. **Raised questions (0.26.10.29.3 R4):** a question an agent's r
   commit, its placement (above), and §2b. After the add's last commit of the
   spec, `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy push` (RECORDS-REPO
   R3): the project's private copy on GitHub, when the owner asked for one at
-  init; say the line it prints. Without one, or once ViD's records are saved
+  init; say the line it prints, as the text above says. Without one, or once ViD's records are saved
   on GitHub, it says nothing; a failure stops nothing.
   Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
 - BASELINE/ARCHITECTURE changes only if the feature genuinely adds a seam,
-  stack element, or Tier-0 row — rare; prefer existing seams.
+  stack element, or Tier-0 row — rare; prefer existing seams. A line in
+  BASELINE.md's Owner hints that "The owner's word" (§1) keeps is the one more.
 
 ## 2b. The inventory delta — delegated to /vid test-inventory (append mode)
 

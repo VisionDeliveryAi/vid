@@ -47,6 +47,7 @@ grep -q "^stage-candidate stage=1 commit=$X candidate=1 " .vid/metrics-events ||
 B=$T/gh/issues/$N/body; grep -qx 'close: stage-1' "$B" && grep -qx "commit: $X" "$B" && grep -qx 'engines: alpha beta' "$B" || fail 'the C3 ask names no stage, commit or engines'
 for r in ROW-001 ROW-003 ROW-006 ROW-002 ROW-005 ROW-012 ROW-013; do grep -q -- "^- chunk p1c[0-9]*, alpha: .*$r" "$B" && grep -q -- "^- chunk p2c[0-9]*, beta: .*$r" "$B" || fail "C3 leaves out $r"; done
 for r in DIF-001; do ! grep -q -- "^- chunk p[12]c[0-9]*, [a-z ]*: .*$r" "$B" || fail "C3 runs $r"; done
+grep -q 'Run a chunk again only after a comment `vid: again <chunk>`\. Parts may run at once, each on its own test environment\.$' "$B" || fail 'the C3 ask does not say its parts may run at once'
 grep -qx -- '- chunk p1cx, alpha: every other test case of the suite, but the cases of the deploy-owed rows DIF-001; when no case is left outside the rows, send the cases file with no test case and the line `none left` in results.txt' "$B" || fail "the rest chunk: $(grep p1cx "$B")"
 grep -q "^chunk${TAB}p1cx${TAB}alpha${TAB}\$" $K/ask || fail 'the rest chunk holds a row in the record'
 cs owed; no '^stage 1$'; no '^close S0'; cs out; ok '^out stage-1$'

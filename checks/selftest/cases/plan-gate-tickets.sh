@@ -2,7 +2,7 @@
 # Purpose: selftest case — the gate under ticket mode (v0.26.10.9 spec R9; §5 plan-gate-tickets). RUN-STATE `mode:
 # tickets`, `plan: required`, `run: active`, a toy inventory and plan block: with `stage name=plan` started the gate is
 # on and `plan.sh change create` records a plan-change; after the plan stage's end it is off; with `stage
-# name=replan` started it is on again, and after its end off. A develop start under mode: tickets reads it off, and
+# name=replan` started it is on again, a first plan is recorded there too, and after its end off. A develop start under mode: tickets reads it off, and
 # without mode: tickets a plan start does. Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -20,6 +20,9 @@ grep -q '^plan-change what=create hash=' .vid/metrics-events || fail 'no plan-ch
 ev plan end 2026-10-24T10:30:00Z; if on; then fail 'the gate is on after the plan stage ended'; fi
 grep -q 'the plan stage has ended' "$T/out" || fail 'the off reason does not name the ended plan stage'
 ev replan start 2026-10-25T09:00:00Z; on || fail 'the gate is off in a replan session'
+# a call's first plan, none recorded before, is recorded as /vid plan's is: PLAN.md and the check come after, with the ratification
+cp .vid/metrics-events "$T/ev"; grep -v '^plan-change ' "$T/ev" > .vid/metrics-events
+sh checks/plan.sh change create 'the first plan' --trigger initial --expect 'the skeleton ticket first' > "$T/out" 2>&1 || fail "a call's first plan was refused"; cp "$T/ev" .vid/metrics-events
 ev replan end 2026-10-25T09:30:00Z; if on; then fail 'the gate is on after the replan stage ended'; fi
 ev develop start 2026-10-25T10:00:00Z; if on; then fail 'a develop start reads the gate on under mode: tickets'; fi
 sed '/^mode: tickets$/d' .vid/RUN-STATE.md > "$T/rs" && cat "$T/rs" > .vid/RUN-STATE.md

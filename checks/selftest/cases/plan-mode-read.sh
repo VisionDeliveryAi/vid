@@ -13,8 +13,8 @@ fail() { echo "plan-mode-read: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 P() { RC=0; sh "$CHECKS/plan.sh" "$@" > "$T/out" 2>&1 || RC=$?; }
 ev() { printf '%s at=%s\n' "$1" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >> .vid/metrics-events; }
 starts() { grep -c "^step-start step=$1 " .vid/metrics-events || true; }
-# no copy of the mode read
-grep -n 'setup-answered key=github-mode\|VID_CALLER\|tw/applied' "$CHECKS/plan.sh" | grep -v '^[0-9]*:[[:space:]]*#' > "$T/out" || :
+# no copy of the mode read; tplanner's one line asks who calls, not the mode: a switch of the mode holds its plan to planner.sh check itself (R12-q)
+grep -n 'setup-answered key=github-mode\|VID_CALLER\|tw/applied' "$CHECKS/plan.sh" | grep -v '^[0-9]*:[[:space:]]*#' | grep -vF 'tickets_mode || return 0; case ${VID_CALLER:-} in mode|mode-auto) return 0 ;; esac' > "$T/out" || :
 [ ! -s "$T/out" ] || fail 'plan.sh reads the mode, the caller mark or the applied record itself (above), not through lib.sh'
 grep -q 'lib\.sh' "$CHECKS/plan.sh" || fail 'plan.sh does not load lib.sh'
 tw_toy "$T/toy"; mkdir -p checks; cp "$CHECKS/stages.sh" "$CHECKS/prd.sh" checks/   # the stage rule reads them at the home

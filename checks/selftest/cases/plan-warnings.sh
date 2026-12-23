@@ -6,7 +6,8 @@
 # limit warning (2 open, 3 with it, over 1) and the not-taken one (#3); S05, of stage 2, also stage-ahead (stage 1's 3 tests not
 # yet accepted); S04, of stage 1, no stage-ahead. The lines are the ones next.sh triggers gives the same moves, word for word, and
 # the helper writes nothing. With the limit raised and #3 assigned, S04 has none: exit 0, no line. In GitHub auto a ticket's
-# stage is its step's, and the lines stand. A step the plan lacks is refused, exit 1. Env: CHECKS.
+# stage is its step's, and the lines stand. Each mark for a technical design not settled that has a test in the step is warned of, in both modes, in words
+# by its state (open, the owner's own, waiting for an answer, answered, a task, a draft); a dropped or landed one is not. A step the plan lacks is refused, exit 1. Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/planner-toy.sh"
@@ -45,6 +46,18 @@ grep -q "^warning${TB}publish${TB}S05${TB}stage-ahead${TB}stage 2, ahead of stag
 # none: the limit raised, #3 assigned
 printf 'open-tickets: 9\n' > .vid/tw/settings; sed "s/^ticket${TB}3${TB}OPEN${TB}-${TB}/ticket${TB}3${TB}OPEN${TB}someone${TB}/" .vid/round/read > "$T/rd"; cp "$T/rd" .vid/round/read
 W S04; [ "$RC" = 0 ] && [ ! -s "$T/out" ] || fail "with no warning due S04 printed lines or exited $RC"
+# a technical design: each mark not settled with a test of the step, by its state
+mkdir -p .vid/decide/queue .vid/decide/drafts/1 .vid/tw/tasks; printf '1\tt\tROW-002\tHow?\n' > .vid/decide/queue/own; echo x > .vid/decide/drafts/1/base; echo x > .vid/tw/tasks/t1.md
+printf 'finding S04 1 design ROW-002 | once | "ten searches" (REQ-006) | x | S05, the store | How?\n' > .vid/plan/ready
+dw() { printf "warning${TB}publish${TB}S04${TB}design${TB}%s${TB}S05, the store built twice\n" "$1" > "$T/dw"; W S04; [ "$RC" = 0 ] && cmp -s "$T/dw" "$T/out" || fail "the design's warning is not: $1"; }
+se() { printf 'settled S04 1 %s at=t | %s\n' "$1" "${2:-so}" >> .vid/plan/ready; }
+HE=': /vid:vid-tech-design S04 has ViD work it out, /vid:vid-incorporate takes in the team'"'"'s own design'
+dw "no text says how \"ten searches\" is kept$HE"; W S05; ! grep -q "${TB}design${TB}" "$T/out" || fail 'a step with none of the tests is warned'
+se 'question own:1'; dw 'its design waits for your answer, own:1'; printf 't\town:1\tso\towner\t-\n' > .vid/decide/queue/answers; dw 'your answer to its design is not taken in yet: /vid:vid-tech-design S04'
+se 'task t1'; dw 'its design waits for the result of task t1'; se 'door 1' 'shown by ROW-002 — so'; dw 'its design waits in draft 1 to land'
+: > .vid/decide/drafts/1/landed; W S04; [ ! -s "$T/out" ] || fail 'a landed design is warned of'
+sed 's/^finding S04 1 design ROW-002 | once | "ten searches" (REQ-006)/finding S04 2 design ROW-002 | owner | "make it fast" (owner)/' .vid/plan/ready | head -n 1 >> .vid/plan/ready; dw "you asked for a technical design of this$HE"
+echo 'settled S04 2 none - at=t | build it without' >> .vid/plan/ready; W S04; [ ! -s "$T/out" ] || fail 'a dropped design is warned of'
 # GitHub auto: a ticket's stage is its step's
 printf 'open-tickets: 1\n' > .vid/tw/settings; grep -v 'key=github-mode' .vid/plan/setup > "$T/su"; cp "$T/su" .vid/plan/setup
 W S05; [ "$RC" = 0 ] || fail "in GitHub auto plan.sh warnings S05 exited $RC"

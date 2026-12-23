@@ -40,6 +40,8 @@
 #       words, and last each withdrawn ask's issue closed on GitHub. --by RM after the words (queue.sh answer draft:<n> --by RM yes): a landing
 #       ViD makes by the spec, the words the ids the findings break; its commits, plan change (trigger test-evidence) and ratification say so,
 #       and none names the owner; refused unless that entry found it ViD's to land (<n>/byspec)
+#       --by delegate or stand-in (an answer given in the owner's place, or by a stand-in): the same landing as the owner's yes, its texts saying
+#       whose it is; an Owner: line only where the draft adds an owner's answer, its words saying the same
 # Records: .vid/decide/landed (`<id> <the landing, 12> <time>`, each reset or added line, a journey's transitions with it);
 # for each: its counts, limits, halted, record and state lines gone, a `reset` ruling, its handed row line dropped, every
 # unpublished fix line without it; `reached <row> <item> <landing> | stand-in: SP` for a reached row a ticket holds; a
@@ -80,7 +82,7 @@
 #       draft=<n> base=<12>` recorded and `land recovered: …` printed; failing, exit 1 naming the step, the mark kept. lib.sh's
 #       landing_recover runs it first at the named entries (connect.sh start, round.sh, queue.sh answer, github.sh tw-hand,
 #       next-move.sh call, land.sh <n> and draft); github.sh state-save and state-restore refuse while the mark exists
-# Usage: sh checks/land.sh draft --review <file> [--why "<…>"] [--plan <file>] [--for <keys>] [--replaces <n>] [--map <file>] | count <n> | <n> --words "<the owner's yes>" [--by RM] | step … | recover
+# Usage: sh checks/land.sh draft --review <file> [--why "<…>"] [--plan <file>] [--for <keys>] [--replaces <n>] [--map <file>] | count <n> | <n> --words "<the owner's yes>" [--by RM|delegate|stand-in] | step … | recover
 # serves: tickets (0.26.10.28.4, M9)
 set -u
 LC_ALL=C; export LC_ALL
@@ -122,7 +124,8 @@ ddel() { grep '^design/' "$1/deleted" 2>/dev/null || :; }
 HASHF='PRD.md INVENTORY.md STAGES.md GRADING-CHECKLIST.md ARCHITECTURE.md PLAN.md'
 JUDGED="$HASHF DECISIONS.md design"   # SC-11: what a draft's checks were judged on
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-LBY=''   # --by RM: the words as given, the landing ViD's, by the spec (queue.sh's dspec): no commit, plan change or ratification names the owner, and WORDS says so
+LBY=''; LYES=''   # --by: the words as given, and whose yes it is when not the owner's: RM's, by the spec (queue.sh's dspec), a delegate's in the owner's place, or
+# a stand-in's. No commit, plan change or ratification then says the owner's yes, and WORDS says whose they are
 # GM-3 U2: MAN, GitHub manual. GM-4 F2 (I4): the landing opens no stage of its own; the call's is vid-connect's (connect.sh start),
 # so with the gate off a landing is refused as GitHub auto's is, and a draft by plan.sh's refusal in its dry run
 MAN=''; ! manual || { MAN=1; trap 'exit 1' INT TERM; }
@@ -209,7 +212,10 @@ cmd_draft() { WHY=''; PL=''; FOR=''; RPL=''; RV=''; MP=''; while [ $# -ge 2 ]; d
     awk -F'\t' -v i="${k#question:}" '$1 == i && index($3, "Question: architecture —") == 1 { f = 1 } END { exit !f }' .vid/decide/queue/questions 2>/dev/null || continue
     for f in ARCHITECTURE.md DECISIONS.md; do case " $CH " in *" $f "*) ;; *) ref "the draft answers the architecture question ${k#question:}: it changes ARCHITECTURE.md and DECISIONS.md both, and $f is unchanged" ;; esac; done; done
   case " $CH " in *' PLAN.md '*) [ -z "$MAN" ] || ref 'GitHub manual: the draft changes PLAN.md, and a landed PLAN.md change would end the ratification: the standing and class lines the change needs come with the analysis (/vid next planning-analysis); put PLAN.md back as HEAD holds it and draft again' ;; esac
-  mkdir -p "$DR"; n=$(( $(ls "$DR" 2>/dev/null | grep -E '^[0-9]+$' | sort -n | tail -n 1 | grep . || echo 0) + 1 )); X=$DR/$n; mkdir -p "$X/files"
+  mkdir -p "$DR"; n=$(( $(ls "$DR" 2>/dev/null | grep -E '^[0-9]+$' | sort -n | tail -n 1 | grep . || echo 0) + 1 ))
+  # made under a name no reader takes for a draft, and given its number once it is whole: a call stopped midway leaves no half draft that
+  # the readers wait for; what one left goes here
+  rm -rf "$DR"/.making-*; X=$DR/.making-$n; mkdir -p "$X/files"
   git rev-parse HEAD > "$X/base"; printf '%s\n' "${WHY:-a change to the spec}" > "$X/why"; [ -z "$MP" ] || cp "$MP" "$X/map"; [ -z "$FOR" ] || printf '%s\n' "$FOR" | tr ',' '\n' | grep . > "$X/for"; [ -z "$PL" ] || pblock "$PL" > "$X/plan" 2>/dev/null; [ -z "$PL" ] || [ -s "$X/plan" ] || cp "$PL" "$X/plan"
   # 0.26.10.29.2 (R2): a spec file the tree deletes (STAGES.md, a re-cut back to one stage) is carried as a line of <n>/deleted
   for f in $CH; do if [ -f "$f" ]; then cp "$f" "$X/files/$f"; else echo "$f" >> "$X/deleted"; fi; done
@@ -238,6 +244,7 @@ cmd_draft() { WHY=''; PL=''; FOR=''; RPL=''; RV=''; MP=''; while [ $# -ge 2 ]; d
     if [ -n "$w" ]; then awk '!f && /^ViD land: refused — / { f = 1; next } { print }' "$T/dre" > "$T/dro"; else sed '$d' "$T/dre" > "$T/dro"; fi
     [ ! -s "$T/dro" ] || { echo "ViD land: the dry run's checks said:" >&2; sed 's/^/    /' "$T/dro" >&2; }
     ref "the draft could not land, so it is not made, and the tree is kept to correct: ${w:-$(tail -n 1 "$T/dre")}"; }
+  mv "$X" "$DR/$n" || { rm -rf "$X"; ref "the draft could not be given its number, so it is not made, and the tree is kept: draft it again"; }; X=$DR/$n
   for f in $CH; do if git cat-file -e "HEAD:$f" 2>/dev/null; then git checkout -q HEAD -- "$f"; else rm -f "$f"; fi; done
   dback HEAD "$T/dall" || echo "ViD land: design/ could not be put back as HEAD holds it: put it back by hand (git checkout HEAD -- design/, the draft's new files removed)" >&2   # BL-B3 R8
   [ -s "$T/dall" ] && CH="$CH design/"
@@ -264,7 +271,9 @@ fkey() { printf '%s' "$1" | sed 's/[[:space:]]*[|][[:space:]]*stand-in.*$//' | t
 # records <root> <landing, 12> <draft dir>: R4's and R5's records under <root>; the asks it withdrew in $T/wd (`<step> <k> <issue>`)
 records() { ( cd "$1" || exit 1; L=$2; X=$3; W=$(now); mkdir -p "$D" .vid/tw; touch "$D/counts" "$D/limits" "$D/halted" "$D/record" "$D/state" "$D/rulings" "$D/landed" "$HAND"
   awk -F'\t' '$1 == "reset" || $1 == "added" { print $2 }' "$X/sets" | awk '!s[$0]++' > "$T/x"
-  printf 'landed %s ids=%s at=%s\n' "$(basename "$X")" "$(paste -sd , "$T/x")" "$W" >> "$LOG"   # the log's order: tickets published before it, and after
+  # GitHub auto: stays=, the disputed criterion the owner loosened, or the one that gave way: it stays in its open ticket (lib.sh landf)
+  sy=''; [ -n "$MAN" ] || [ ! -f "$X/for" ] || sy=$(sed -n 's/^question:\([0-9]*\):/\1-/p' "$X/for" | while IFS= read -r l; do sed -n 's/^criterion: //p; s/^other-id: //p' "$D/queue/dispute/$l" 2>/dev/null; done | grep -xF -f "$T/x" | sort -u | paste -sd , -)
+  printf 'landed %s ids=%s%s at=%s\n' "$(basename "$X")" "$(paste -sd , "$T/x")" "${sy:+ stays=$sy}" "$W" >> "$LOG"   # the log's order: tickets published before it, and after
   while read -r i; do printf '%s %s %s\n' "$i" "$L" "$W" >> "$D/landed"; printf '%s\t%s\treset\tlanded at %s\tSP\n' "$W" "$i" "$L" >> "$D/rulings"; done < "$T/x"
   for f in counts limits; do awk -v X="$T/x" 'BEGIN { while ((getline l < X) > 0) R[l] = 1 } { split($0, a, " ") } !(a[1] in R)' "$D/$f" > "$T/f" || exit 1; put "$D/$f" < "$T/f" || exit 1; done
   awk -F'\t' -v X="$T/x" 'BEGIN { while ((getline l < X) > 0) R[l] = 1 } !($2 in R)' "$D/halted" > "$T/f" || exit 1; put "$D/halted" < "$T/f" || exit 1
@@ -347,7 +356,9 @@ commits() { X=$1; why=$(cat "$X/why"); n=$(basename "$X")
       while IFS= read -r p; do git rm -q -- "$p" || return 1; done < "$T/dd"; fs=' design'; VR=fix; fi   # a full round's deletions
     for f in ${g%%|*}; do if gone "$X" "$f"; then git rm -q -- "$f" || return 1; fs="$fs $f"; continue; fi   # 0.26.10.29.2 (R2): a deletion the draft carries
       [ -f "$X/files/$f" ] || continue; put "$f" < "$X/files/$f" || return 1; git add -- "$f" || return 1; fs="$fs $f"; done; [ -n "$fs" ] || continue
-    if [ -n "$LBY" ]; then printf 'Land draft %s, %s: %s\n\nViD'"'"'s yes, by the spec: "%s"\n\nDecisions: admits %s (%s) — ViD'"'"'s yes, by the spec\n' "$n" "${g#*|}" "$why" "$LBY" "$DW" "$CL" > "$T/msg"
+    # an Owner: line there only when the draft adds an owner's answer, which commit-msg asks it for: its words say whose they are
+    if [ -n "$LBY" ]; then printf 'Land draft %s, %s: %s\n\n%s: "%s"%s\n\nDecisions: admits %s (%s) — %s\n' "$n" "${g#*|}" "$why" "$LYES" "$LBY" "${AN:+
+Answers: $AN}" "$DW" "$CL" "$LYES" > "$T/msg"; [ -z "$AN" ] || printf 'Owner: "%s"\n' "$WORDS" >> "$T/msg"
     else printf 'Land draft %s, %s: %s\n\nThe owner'"'"'s yes, during the run: "%s"%s\n\nDecisions: admits %s (%s) — the owner'"'"'s yes\nOwner: "%s"\n' "$n" "${g#*|}" "$why" "$WORDS" "${AN:+
 Answers: $AN}" "$DW" "$CL" "$WORDS" > "$T/msg"; fi
     GIT_AUTHOR_DATE=$DT GIT_COMMITTER_DATE=$DT VID_ROLE=$VR git commit -q -F "$T/msg" -- $fs > "$T/ce" 2>&1 || { cat "$T/ce" >&2; return 1; }; git rev-parse HEAD; done; }   # the draft's paths alone, whatever else is staged
@@ -361,7 +372,7 @@ PCX='/^## / { t = ($0 ~ /^## The plan/) } t && !d && /^```vid-plan[ \t]*$/ { pri
 dargs() { X=$1; PB=''; [ ! -s "$X/plan" ] || PB=$X/plan
   ids=$(awk -F'\t' '($1 == "reset" || $1 == "added") && $3 != "transition" { print $2 }' "$X/sets" | paste -sd ' ' -); st=$(dblock "$X" > "$T/blk"; awk -F'\t' '($1 == "reset" || $1 == "added") && $3 != "transition" { print $2 }' "$X/sets" > "$T/xb"; stepsof "$T/xb" "$T/blk" | cut -d' ' -f2 | sort -u | paste -sd ' ' -)
   PW="the owner's yes to draft $(basename "$X"): $(cat "$X/why")"; PT=$(recut "$X" && echo scope-change || echo owner-answer); PE=commit:$2
-  [ -z "$LBY" ] || { PW="ViD's yes, by the spec, to draft $(basename "$X"): $(cat "$X/why")"; PT=test-evidence; }
+  [ -z "$LBY" ] || PW="$LYES, to draft $(basename "$X"): $(cat "$X/why")"; [ "$LYES" != "ViD's yes, by the spec" ] || PT=test-evidence
   PX="${ids:+a new ticket of ${st:-its step} for $ids}${ids:-no row changes: the spec export carries it}"; }
 plan_change() { dargs "$1" "$2"; pchange "$PB" "$PW" "$PT" "$PE" "$PX"; }
 # pchange <block file or empty> <why> <trigger> <evidence or empty> <expect>: the landing step's plan change (GM-4 F9): the block's
@@ -427,7 +438,7 @@ dryrun() { X=$1; B=$2; WORDS=$3
   # the dry run: a scratch copy, the records and commits made there with the hooks on, the plan change, planner.sh check
   SC=$T/sc; git clone -q -c core.longpaths=true --no-hardlinks . "$SC" 2> "$T/ge" || ref "no scratch copy: $(tail -n 1 "$T/ge")"
   BR=$(git symbolic-ref -q --short HEAD || true); if [ -n "$BR" ]; then git -C "$SC" checkout -q -B "$BR" "$B"; else git -C "$SC" checkout -q --detach "$B"; fi
-  for k in core.hooksPath core.filemode user.name user.email; do v=$(git config --get "$k" || true); [ -z "$v" ] || git -C "$SC" config "$k" "$v"; done   # core.filemode: 0.26.11.1.4 (R5), below
+  for k in core.hooksPath core.filemode user.name user.email vid.login; do v=$(git config --get "$k" || true); [ -z "$v" ] || git -C "$SC" config "$k" "$v"; done   # core.filemode: 0.26.11.1.4 (R5), below; vid.login: SPEC-ON-GITHUB R7, so the copy's commits are the landing's own, name for name
   [ ! -d checks ] || cp -R checks "$SC/"   # the hooks and courts as the working tree holds them, committed or not
   # 0.26.11.1.4 (R5): each of the copy's hooks executable as the live tree's is, since cp keeps a file's mode where it exists: on a synced
   # folder the live tree runs them whatever their recorded mode, and a hook checked out 100644 would be skipped in the dry run alone. With
@@ -462,7 +473,11 @@ dryrun() { X=$1; B=$2; WORDS=$3
   case $_pr in 0) : > "$T/pk" ;; *) [ "$_pr" = 1 ] && [ -s "$T/pk" ] || ref "the dry run's planner.sh check could not read the plan: $(tail -n 1 "$T/pke"); nothing landed" ;; esac
   # P7-3: every flag the draft adds, ten at most then the count; a contract's or a package's missing row said with what the draft lacks
   flagsadded "$T/pk0" "$T/pk" > "$T/pkn"; [ ! -s "$T/pkn" ] || ref "the dry run's planner.sh check flags the plan: $(awk 'NR <= 10 { printf "%s%s", (NR > 1 ? " · " : ""), $0 } END { if (NR > 10) printf " and %d more", NR - 10 }' "$T/pkn"); nothing landed$(! grep -qE '^(provides|pin) ' "$T/pkn" || echo '; the draft carries that row and its step in the plan block (the vid-plan skill)')"
-  ( cd "$SC" && rratify "$WORDS" reratify "$B" "$LD" "${HD%,}" ) > /dev/null 2>&1 || ref "the dry run's reratify refuses: $(sed -n 's/^ViD planner: reratify refused — //p' "$T/rr" | head -n 1); nothing landed"
+  # with the run's gate off (a pause, most often) the plan change above recorded nothing, so a draft that changes the plan stops here: the gate is named
+  ( cd "$SC" && rratify "$WORDS" reratify "$B" "$LD" "${HD%,}" ) > /dev/null 2>&1 || { _go=$(sed -n 's/^ViD plan: note — \(.*\) — plan change is off .*/\1/p' "$T/pc" | head -n 1)
+    if [ -n "$_go" ] && grep -q 'the plan block is not the newest recorded plan' "$T/rr"; then case $(sed -n 's/^run:[[:space:]]*//p' .vid/RUN-STATE.md | head -n 1) in 'stopped owner asked to pause'*) ref "the run is paused at the owner's word, and this draft changes the plan, which only a run that goes on records: draft it again after the owner's continue; nothing landed" ;; esac
+      ref "this draft changes the plan, and the run's gate is off ($_go), so no plan change is recorded: draft it again once the run goes on; nothing landed"; fi
+    ref "the dry run's reratify refuses: $(sed -n 's/^ViD planner: reratify refused — //p' "$T/rr" | head -n 1); nothing landed"; }
 }
 
 # FP-P2 OW-5: the landing's roll-back in two parts, one text for the landing's own back() and for recover. rb_records <mark> <stage or
@@ -479,8 +494,9 @@ rb_git() { git reset -q --soft "$1" || return 1; for f in $SPEC; do git reset -q
   { dlist "${2:-/nonexistent}" && ddel "${2:-/nonexistent}"; } > "$T/rz" || return 1; dback "$1" "$T/rz" || return 1
   [ "$(git rev-parse HEAD)" = "$(git rev-parse "$1^{commit}")" ] && [ -z "$(git status --porcelain -- $SPEC 2>/dev/null)" ] && dclean; }
 
-cmd_land() { n=${1:-}; shift; WORDS=''; [ "${1:-}" = --words ] && WORDS=${2:-}; [ "${3:-}" != --by ] || { [ "${4:-}" = RM ] || die "--by ${4:-}: RM alone, for a landing ViD makes by the spec"; LBY=$WORDS; WORDS=${LBY:+ViD, by the spec: $LBY}
-    [ -f "$DR/$n/byspec" ] || ref "--by RM: draft $n was not read as ViD's to land by the spec: sh checks/queue.sh answer draft:$n --by RM yes \"<the ids>\" reads it, and lands it or asks it"; }; [ -n "$WORDS" ] || die 'usage — sh checks/land.sh <n> --words "<the owner'"'"'s yes>" | --words "<the ids>" --by RM'
+cmd_land() { n=${1:-}; shift; WORDS=''; [ "${1:-}" = --words ] && WORDS=${2:-}; [ "${3:-}" != --by ] || { LBY=$WORDS
+    case ${4:-} in RM) LYES="ViD's yes, by the spec"; LW='ViD, by the spec' ;; delegate) LYES="ViD's yes, in the owner's place"; LW="ViD, in the owner's place" ;; stand-in) LYES="a stand-in's yes"; LW='a stand-in' ;; *) die "--by ${4:-}: RM, delegate or stand-in (queue.sh answer passes it); none, the owner's yes" ;; esac; WORDS=${LBY:+$LW: $LBY}
+    [ "$4" != RM ] || [ -f "$DR/$n/byspec" ] || ref "--by RM: draft $n was not read as ViD's to land by the spec: sh checks/queue.sh answer draft:$n --by RM yes \"<the ids>\" reads it, and lands it or asks it"; }; [ -n "$WORDS" ] || die 'usage — sh checks/land.sh <n> --words "<the owner'"'"'s yes>" | --words "<the words>" --by RM|delegate|stand-in'
   X=$DR/$n; [ -f "$X/base" ] || die "no draft $n"; [ ! -f "$X/landed" ] || ref "draft $n landed already, at $(cat "$X/landed")"
   [ ! -f "$X/replaced" ] || ref "draft $n was replaced by draft $(cat "$X/replaced"): ask that one"
   # GM-3 U2: in GitHub manual a saved draft that places rows or changes PLAN.md (one made in GitHub auto
@@ -550,12 +566,14 @@ cmd_land() { n=${1:-}; shift; WORDS=''; [ "${1:-}" = --words ] && WORDS=${2:-}; 
     cat "$T/wn" >> .vid/next/withdrawn || echo "ViD land: .vid/next/withdrawn could not be written: the withdrawn asks are $(cut -f1 "$T/wn" | paste -sd , -)" >&2
     rm -rf "$M"   # FP-P2 OW-5: the landing done, its last local record made
     cat "$T/rec" "$T/stm" 2>/dev/null; awk -F'\t' '{ print "withdrawn #" $1 ": " $4 }' "$T/wn"; echo "landed $n at $L: $(sed -n 1p "$X/count")"; return 0; fi
-  # 4. last, each withdrawn ask's issue closed on GitHub, with a comment naming the landing
+  # 4. last, each withdrawn ask's issue closed on GitHub, with a comment naming the landing. SPEC-ON-GITHUB R5: only once the spec that
+  # holds the landing is saved in its home; refused, nothing is posted, each is `ask-open`, and close.sh's reclose tells it later
+  HSV=''; ! awk -v A="$T/wd" 'NF > (FILENAME == A ? 2 : 3) { f = 1 } END { exit !f }' "$T/wd" "$T/ws" || homesave > /dev/null 2>&1 || HSV=no
   while read -r s k i; do [ -n "$i" ] || continue; printf 'vid: withdrawn. The landing %s changed rows of %s; this close is asked again once its new tickets merge. A later report for it is not read.\n' "$L" "$s" > "$T/wc"
-    sh "$HERE/github.sh" comment "$i" --body-file "$T/wc" > /dev/null 2>&1 && sh "$HERE/github.sh" close "$i" > /dev/null 2>&1 && echo "issue $i" >> "$D/close/$s/$k/withdrawn" || echo "ask-open $s $i"; done < "$T/wd"
+    [ -z "$HSV" ] && sh "$HERE/github.sh" comment "$i" --body-file "$T/wc" > /dev/null 2>&1 && sh "$HERE/github.sh" close "$i" > /dev/null 2>&1 && echo "issue $i" >> "$D/close/$s/$k/withdrawn" || echo "ask-open $s $i"; done < "$T/wd"
   # 0.26.10.29.2 (R2): and each ask a re-cut withdrew at a stage's candidate
   while read -r N c w i; do [ -n "$i" ] || continue; printf 'vid: withdrawn. The landing %s re-cut the stages and changed stage %s; its candidate %s is withdrawn, and a new one is named once one is due. A later report for this one is not read.\n' "$L" "$N" "$c" > "$T/wc"
-    sh "$HERE/github.sh" comment "$i" --body-file "$T/wc" > /dev/null 2>&1 && sh "$HERE/github.sh" close "$i" > /dev/null 2>&1 && echo "issue $i" >> "$SD/$N/$c/withdrawn" || echo "ask-open stage-$N $i"; done < "$T/ws"   # FB-1 C3: recorded, so a failed one is close.sh reclose's
+    [ -z "$HSV" ] && sh "$HERE/github.sh" comment "$i" --body-file "$T/wc" > /dev/null 2>&1 && sh "$HERE/github.sh" close "$i" > /dev/null 2>&1 && echo "issue $i" >> "$SD/$N/$c/withdrawn" || echo "ask-open stage-$N $i"; done < "$T/ws"   # FB-1 C3: recorded, so a failed one is close.sh reclose's
   cat "$T/rec" "$T/stm" 2>/dev/null; hadsay; echo "landed $n at $L: $(sed -n 1p "$X/count")"; }
 
 # FP-P2 OW-5: recover, a landing stopped from outside rolled back (the header says how); rfail <step>, the mark kept, exit 1
@@ -592,5 +610,5 @@ case $CMD in
   [0-9]*) landing_recover; cmd_land "$CMD" "$@" ;;
   step) RC=0; landstep "$@" || RC=$?; [ "$RC" != 2 ] || die 'usage — sh checks/land.sh step [--stages <commit>] [--block <file>] [--if-new] --why "<line>" --trigger <t> [--evidence <e>] --expect "<line>" [--plan-only] (--reratify <base> <to> <held> | --review <file> [--had <file>]) --words "<words>"'
     [ "$RC" = 0 ] || { echo "ViD land: $LSWHY" >&2; exit 1; } ;;   # GM-4 F9
-  *) echo 'usage: sh checks/land.sh draft --review <file> [--why "<…>"] [--plan <file>] [--for <keys>] [--replaces <n>] [--map <file>] | count <n> | <n> --words "<the owner'"'"'s yes>" [--by RM] | step … | recover' >&2; exit 2 ;;
+  *) echo 'usage: sh checks/land.sh draft --review <file> [--why "<…>"] [--plan <file>] [--for <keys>] [--replaces <n>] [--map <file>] | count <n> | <n> --words "<the owner'"'"'s yes>" [--by RM|delegate|stand-in] | step … | recover' >&2; exit 2 ;;
 esac

@@ -51,7 +51,7 @@
 #   a fault folder at the head is read as a row, whether the ticket lists it or not. SP-F73: the folder named by a row's id, or `<row id>-<words>`,
 #   another break of it, is of that row (folds_), and every break of a row counts; a folder of no known row adds none, refuses nothing and is only said
 # v0.26.10.25.5 R4: an id landed after a ticket was published (.vid/decide/landed) has no evidence from that ticket's reports, retested
-#   lines or fault folders; a row's transitions and marks come from the newest ticket holding it, by .vid/tw/log
+#   lines or fault folders (a disputed criterion the owner loosened, which stays there: none from before its amendment, lib.sh landf); a row's transitions and marks come from the newest ticket holding it, by .vid/tw/log
 # FB-3 A2: skipped [--ticket <n>]               the report branches github.sh results-fetch left out, with the owner's words for each (a flag's); a
 #   ticket's, a `report left out — vid-results/<id>: <why>` line each. `read` says each of the ticket's, `report skipped <id> <why>`
 # FB-6 A2.2: missing --ticket <n> --at <commit>  (GitHub manual) in one line what an ask at a commit with no result lacks, posted by round.sh accept
@@ -204,10 +204,12 @@ atids() { rlist; awk -F'\t' -v c="$1" -v t="$(tid "$1")" '{ print (($2 != "" && 
 # hits <id>: a case of the report names one of the rows of $T/hr (a line each); kept in $T/hit.<id>. HT, the matching, as the evidence's
 hits() { [ -f "$T/hit.$1" ] || { load "$1"; cat "$T/cx/$1/"[0-9]* 2>/dev/null | awk -F'\t' -v H="$T/hr" "$HT"' BEGIN { while ((getline l < H) > 0) r[++n] = l } $1 == "c" && !f { x = norm($2); for (i = 1; i <= n && !f; i++) if (hit(x, r[i])) f = 1 } END { print f + 0 }' > "$T/hit.$1"; }; [ "$(cat "$T/hit.$1")" = 1 ]; }
 HT=$(hitf)
-# the testing strategy, part K: partre, the name of one part of a row (`case 3`, `failure 2`), in any words around it; elsewhere, that a case's name is of a
+# the testing strategy, part K: partre, the name of one part of the row id: `case 3` or `failure 2`, in any words around it, or its number as the
+# row's own line writes it, right after the row's id: `ROW-012 [3] …`, `ROW-012 (2) …` (a number in brackets elsewhere is a runner's own); elsewhere, that a case's name is of a
 # part of the row that another step or a deploy shows, or the owner gave up (ld: laterl's lines): skipped, it is no case of the row, in a decision or a close
-LTF='  function partre(t) { return "(^|[^a-z])" (t ~ /^\(/ ? "failure" : "case") "[^a-z0-9]*0*" substr(t, 2, length(t) - 2) "([^0-9]|$)" }
-  function elsewhere(id, name,   i, x, t) { sub(/-T[0-9]+$/, "", id); for (i = 1; i <= nld; i++) if (ldr[i] == id) { x = ldp[i]; while (match(x, /^[[(][0-9]+[])]/)) { t = substr(x, 1, RLENGTH); x = substr(x, RLENGTH + 1); if (tolower(name) ~ partre(t)) return 1 } } return 0 }'
+LTF='  function partre(t, id,   n, f) { n = substr(t, 2, length(t) - 2); f = (t ~ /^\(/); id = tolower(id); gsub(/[-_.]/, "[-_.]?", id)
+    return "(^|[^a-z])" (f ? "failure" : "case") "[^a-z0-9]*0*" n "([^0-9]|$)|(^|[^a-z0-9])" id "(-t[0-9]+)?[ \t]+(" (f ? "[(][0-9]+[)]" : "[[][0-9]+[]]") "[ \t]*)*" (f ? "[(]" n "[)]" : "[[]" n "[]]") }
+  function elsewhere(id, name,   i, x, t) { sub(/-T[0-9]+$/, "", id); for (i = 1; i <= nld; i++) if (ldr[i] == id) { x = ldp[i]; while (match(x, /^[[(][0-9]+[])]/)) { t = substr(x, 1, RLENGTH); x = substr(x, RLENGTH + 1); if (tolower(name) ~ partre(t, id)) return 1 } } return 0 }'
 laterl() { [ ! -s .vid/plan/later ] || awk -F'\t' '$4 != "shown" { print "ld\t" $1 "\t" $2 }' .vid/plan/later; }
 # at <ticket> [<commit>] (GitHub manual): the result reports at that commit whose form is right, an id a line; with no commit, the newest
 # commit of main's first-parent line at which one holds a case of one of the ticket's rows
@@ -352,7 +354,7 @@ issue names, itself.
 
 You are asked for no grade: ViD makes the stage's itself.
 
-The full form of every file: ViD results format 1 (`docs/RESULTS-FORMAT.md`), which the product owner can hand you.
+The full form of every file: ViD contract @CN@ (`contract/CONTRACT.md`), which the product owner can hand you.
 W
 }
 tauto() { cat <<'W'
@@ -376,11 +378,11 @@ Each names its `commit:`, the commit it was made at, and a run has a whole `case
 is a comment on the pull request, `vid: decide <the head's full commit>`; its description begins `ticket: #` and the ticket's number, and
 holds a Decisions section. The label `@PX@blocked` only when the work cannot go on without an answer.
 
-The full form of every file: ViD results format 1 (`docs/RESULTS-FORMAT.md`).
+The full form of every file: ViD contract @CN@ (`contract/CONTRACT.md`).
 W
 }
 cmd_team() { case "$#:${1:-}" in 0:|1:--hand) ;; *) die 'usage — sh checks/results.sh team [--hand]' ;; esac; _r=$(skey repo); _p=$(skey labels-prefix)
-  { if [ -n "$MAN" ]; then tmanual; else tauto; fi; } | awk -v r="${_r:-the code repository}" -v p="$_p" 'function sub1(s, k, v,   i) { while ((i = index(s, k)) > 0) s = substr(s, 1, i - 1) v substr(s, i + length(k)); return s } { print sub1(sub1($0, "@REPO@", r), "@PX@", p) }' > "$T/team" || exit 1
+  { if [ -n "$MAN" ]; then tmanual; else tauto; fi; } | awk -v r="${_r:-the code repository}" -v p="$_p" -v c="$CONTRACT" 'function sub1(s, k, v,   i) { while ((i = index(s, k)) > 0) s = substr(s, 1, i - 1) v substr(s, i + length(k)); return s } { print sub1(sub1(sub1($0, "@REPO@", r), "@PX@", p), "@CN@", c) }' > "$T/team" || exit 1
   # FB-5 B1.7: in GitHub manual, with the team's own rules on record (team-rules), --hand prints the text and writes nothing
   [ $# = 0 ] || { [ -n "$MAN" ] && [ -n "$(skey team-rules)" ]; } || { mkdir -p .vid/plan && put .vid/plan/TEAM-REPORTS.md < "$T/team"; } || exit 1; cat "$T/team"; }
 # the evidence, from the stream $T/in: the format's matching, red rule and faults
@@ -388,13 +390,15 @@ EV=$HT$LTF'
   function add(set, name, st, f, fbd,   i) { i = ++nc[set]; cn[set, i] = norm(name); cr[set, i] = name; cs[set, i] = st; cf[set, i] = f; cb[set, i] = " " fbd " " }
   # `case TAB <row> TAB <name>`, each distinct name of a case at the commit that names the row, as scan matches it: of every row in GitHub
   # manual (POOL), of the rows a `request:` line names in GitHub auto (TS-2 F)
-  function caselines(rid,   j, k, set) { for (j = 1; j <= ne; j++) { set = "h:" en[j]; for (k = 1; k <= nc[set]; k++) if (hit(cn[set, k], rid) && !((rid, cr[set, k]) in csd)) { csd[rid, cr[set, k]] = 1; print "case\t" rid "\t" cr[set, k] } } }
+  # SP-F82: the names a refused report there holds too (xc) and, with no head report read, those of the red runs, so a test added later is told from one there before
+  function caselines(rid,   j) { for (j = 1; j <= ne; j++) caseset(rid, "h:" en[j]); caseset(rid, "x"); if (hs != "read") for (j = 1; j <= n2; j++) caseset(rid, "t:" o2[j]) }
+  function caseset(rid, set,   k) { for (k = 1; k <= nc[set]; k++) if (hit(cn[set, k], rid) && !((rid, cr[set, k]) in csd)) { csd[rid, cr[set, k]] = 1; print "case\t" rid "\t" cr[set, k] } }
   # part K of the testing strategy: later_, of each open item of .vid/plan/later the ticket is asked to show, `later TAB <row> TAB <parts>`, and `part TAB <row> TAB
   # <part> TAB passed` for each part whose name (the row and `case <n>` or `failure <n>`) a case that passed at the commit bears, and no
   # case that failed, was skipped or could not run; decide.sh goes by that line alone, in both GitHub modes
   # a report that counts for no row, and one made before the row was amended (old, of), shows no part
   function later_(  i, j, k, m, x, t, w, e, g) { for (i = 1; i <= nlt; i++) { print "later\t" ltr[i] "\t" ltp[i]; x = ltp[i]
-      while (match(x, /^[[(][0-9]+[])]/)) { t = substr(x, 1, RLENGTH); x = substr(x, RLENGTH + 1); w = partre(t); g = 0
+      while (match(x, /^[[(][0-9]+[])]/)) { t = substr(x, 1, RLENGTH); x = substr(x, RLENGTH + 1); w = partre(t, ltr[i]); g = 0
         for (j = 1; j <= ne; j++) { e = en[j]; sub(/:.*/, "", e); if (POOL ? ((ltr[i] SUBSEP e) in of) : (hs != "read" || (ltr[i] in old))) continue; e = "h:" en[j]; for (k = 1; k <= nc[e]; k++) if (tolower(cr[e, k]) ~ w && hit(cn[e, k], ltr[i])) g = (g < 0 || cs[e, k] != "passed") ? -1 : 1 }
         if (g > 0) print "part\t" ltr[i] "\t" t "\tpassed" } } }
   function scan(set, id,   i, w) { sn = 0; sfail = 0; sbad = 0; serr = 0; ssu = 0; sline = ""; sbline = ""; sfb = ""
@@ -449,7 +453,7 @@ EV=$HT$LTF'
   $1 == "kind" { KD = $2 } $1 == "eng" { en[++ne] = $2 } $1 == "xeng" { en[++ne] = $2; xa[$2] = 1 } $1 == "later" { LAT = 1 }
   $1 == "line" { print $2 }
   $1 == "row" { i = ++nr; id[i] = $2; kd[i] = $3; cl[i] = $4; ow[i] = ($5 ~ /(^|[ ;])(owed-[a-z-]*|seam)($|[ ;])/); dwo[$2] = ow[i]; prot[$2] = ($5 ~ /(^|[ ;])protection($|[ ;])/); rl[$2] = ($5 ~ /(^|[ ;])rule($|[ ;])/); bs[i] = $6; bm[$2] = $6; nj[$2] = $7 + 0; if ($2 != $6) jt[$6] = jt[$6] " " $2 }
-  $1 == "flt" { fl[$2] = 1 } $1 == "unrun" { un[$2] = 1 } $1 == "old" { old[$2] = 1 } $1 == "hs" { hs = $2; hw = $3 } $1 == "h" { add("h:" $2, $3, $4, $5, $6) } $1 == "cov" { if (!POOL || !($2 in cov) || $3 + 0 < cov[$2] + 0) cov[$2] = $3 } $1 == "ret" { ret[$2] = 1 }
+  $1 == "flt" { fl[$2] = 1 } $1 == "unrun" { un[$2] = 1 } $1 == "old" { old[$2] = 1 } $1 == "hs" { hs = $2; hw = $3 } $1 == "h" { add("h:" $2, $3, $4, $5, $6) } $1 == "xc" { add("x", $2, $3, $4, $5) } $1 == "cov" { if (!POOL || !($2 in cov) || $3 + 0 < cov[$2] + 0) cov[$2] = $3 } $1 == "ret" { ret[$2] = 1 }
   $1 == "ts" { ts[$2] = $3; tw[$2] = $4; o2[++n2] = $2 } $1 == "tr" { tl[$2, $3] = 1 } $1 == "t" { add("t:" $2, $3, $4, $5, $6) }
   $1 == "fd" { if (!($2 in fdir) && $4 != "") fr[$4, ++nfr[$4]] = $2; fdir[$2] = 1; if ($3 != "") fctl[$2] = $3 } $1 == "fi" { inc[$2] = $3 } $1 == "f" { add("f:" $2, $3, $4, $5, $6) }
   $1 == "lt" { ltr[++nlt] = $2; ltp[nlt] = $3 } $1 == "ld" { ldr[++nld] = $2; ldp[nld] = $3 }
@@ -462,7 +466,7 @@ EV=$HT$LTF'
             scan("t:" k, r); RED = (sfail && !serr) ? "red" : "no-red"; RW = (RED == "red") ? "" : (sbline != "" ? "T2: " sbline : (sn ? "T2: it passed" : "T2: no case")); break } } }
       isret = (hs == "read" && ((r in ret) || (b in ret))); hs0 = hs; if (hs == "read" && ((r in old) || (b in old))) { hs = "old"; isret = 0 }; ncs = 0   # GM-4 E3
       if (ow[i]) { T3v = "owed"; TR = isret ? "retested: owed again" : "" }
-      else if (hs == "refused") { T3v = "missing"; TR = "head report refused: " hw } else if (hs == "none") { T3v = "missing"; TR = "no head report" } else if (hs == "old") { T3v = "missing"; TR = "no head report since its amendment" }
+      else if (hs == "refused") { T3v = "missing"; TR = "head report refused: " hw } else if (hs == "none") { T3v = "missing"; TR = "no head report" } else if (hs == "old") { T3v = "missing"; TR = "no head report since its amendment"; ncs = !POOL }
       else { split("", ES); split("", EN); split("", EF); split("", UX); CT = 1; t3(r); CT = 0; T3v = T3; TR = TW; ncs = (!POOL && T3 == "missing" && nocase(TW)); if (POOL && T3 == "failed" && FI != "") fin[++nfin] = "fin\t" r "\t" FI; Pe = ""; Fe = ""
         for (j = 1; j <= ne; j++) { e = en[j]; if (EF[e]) Fe = Fe (Fe == "" ? "" : " ") e; else if (ES[e] && !EN[e]) Pe = Pe (Pe == "" ? "" : " ") e; if (UX[e]) cx[e]++ }
         if (Pe != "" && Fe != "") spl[++nsl] = "split\t" r "\t" Pe "\t" Fe }
@@ -549,22 +553,23 @@ cmd_read() { N=''; P=''; HD=''; AT=''; : > "$T/pids"; while [ $# -ge 2 ]; do cas
   else [ -n "$N" ] && [ -n "$P" ] && [ -n "$HD" ] || die 'usage — sh checks/results.sh read --ticket <n> --pr <p> --head <commit> | --ticket <n> --at <commit>'; K=pr-$P; fi
   ticket "$N"; HD=$(G rev-parse -q --verify "$HD^{commit}" 2>/dev/null || echo "$HD"); H=$(printf %s "$HD" | cut -c1-12); : > "$T/in"; printf 'kind\t%s\n' "$KIND" >> "$T/in"; mkdir -p .vid/results
   if [ -n "$AT" ]; then printf 'line\tticket %s, at %s\n' "$N" "$HD"; else printf 'line\tticket %s, pull request %s, head %s\n' "$N" "$P" "$HD"; fi >> "$T/in"
-  if [ -n "$MAN" ]; then pool; else
+  if [ -n "$MAN" ]; then pool; else amlist "$N"
   for k in $(G for-each-ref --format='%(refname:lstrip=3)' "refs/heads/vid-results/red-$N-*" 2>/dev/null | sed -n "s/^red-$N-\([0-9][0-9]*\)\$/\1/p" | sort -rn); do i=red-$N-$k; R=refs/heads/vid-results/$i
     if form "$i" ''; then printf 'ts\t%s\tread\t\n' "$i"; printf 'line\treport T2 %s read: %s\n' "$i" "$(tally "$R:$i/cases-${ENGS%% *}.xml")"; push "$R:$i/cases-${ENGS%% *}.xml" "t$TAB$i"
     else printf 'ts\t%s\trefused\t%s\n' "$i" "$WHY"; printf 'line\treport T2 %s refused %s\n' "$i" "$WHY"; fi >> "$T/in"
     l=$(G show "$R:$i/results.txt" 2>/dev/null | sed -n 's/^rows: *//p' | head -n 1 || true)
-    if [ -n "$l" ]; then for r in $l; do printf 'tr\t%s\t%s\n' "$i" "$r"; done >> "$T/in"; else [ -z "$WHY" ] || printf 'ts\t%s\tlost\t%s\n' "$i" "$WHY" >> "$T/in"; fi; done
+    amends "$i"; if [ -n "$l" ]; then for r in $l; do [ -s "$T/oldr" ] && isold "$r" || printf 'tr\t%s\t%s\n' "$i" "$r"; done >> "$T/in"; else [ -z "$WHY" ] || printf 'ts\t%s\tlost\t%s\n' "$i" "$WHY" >> "$T/in"; fi; done
   # a task (the DevAgent communication design §4.4, §4.5): its done-when lines are read as a regression row is, passing or not; no red run and no fault is asked
   case $KIND in skeleton|reached|task) ;; *) [ -n "$(G for-each-ref "refs/heads/vid-results/red-$N-*" 2>/dev/null)" ] || printf 'line\treport T2 none\n' >> "$T/in" ;; esac
   k=$(newest "$K-$H"); i=$K-$H-${k:-0}; RET=''; FD=''
   if [ -z "$k" ]; then printf 'hs\tnone\t\nline\treport head none\n' >> "$T/in"
   elif echo "$i" > "$T/pids"; ! form "$i" "$HD"; then printf 'hs\trefused\t%s\nline\treport head %s refused %s\n' "$WHY" "$i" "$WHY" >> "$T/in"
+    R=refs/heads/vid-results/$i; for f in $(G ls-tree --name-only "$R:$i" 2>/dev/null | grep '^cases-[^ ]*\.xml$'); do push "$R:$i/$f" xc; done
   else R=refs/heads/vid-results/$i; printf 'hs\tread\t\n' >> "$T/in"; E=$ENGS; [ "$KIND" != skeleton ] || E=$(sl "$i" engines | head -n 1)
     X=$(others_)
     printf 'line\treport head %s read:' "$i" >> "$T/in"; for e in $E $X; do printf ' %s %s;' "$e" "$(tally "$R:$i/cases-$e.xml")" >> "$T/in"; done; echo >> "$T/in"
     headin
-    [ "$KIND" != task ] || { amlist "$N"; amends "$i"; sed "s/^/old$TAB/" "$T/oldr" >> "$T/in"; }
+    amends "$i"; sed "s/^/old$TAB/" "$T/oldr" >> "$T/in"
     { for w in engines environments; do x=$(sl "$i" "$w" | tr '\n' ' ' | sed 's/ *$//'); [ -z "$x" ] || printf 'tail\t%s: %s\n' "$w" "$x"; done; x=$(printf '%s\n' "$RET" | sed 's/ *$//'); [ -z "$x" ] || printf 'tail\tretested: %s\ntail\tretested-why: %s\n' "$x" "$(retw "$i")"; } >> "$T/in"; fi; fi
   awk -F'\t' '$1 == "flt" || $1 == "unrun"' "$T/tk" > "$T/in.rows"
   case $KIND in reached|task) ;; *) awk -F'\t' '$1 == "row" { if ($5 + 0 > 0) { for (i = 1; i <= $5; i++) printf "row\t%s-T%d\ttransition\tt\t%s\t%s\n", $2, i, $4, $2 } else printf "row\t%s\t%s\tt\t%s\t%s\n", $2, $3, $4, $2 }' "$T/tk" >> "$T/in.rows" ;; esac
@@ -612,10 +617,11 @@ umet_() { while IFS=$TAB read -r _l _r _f <&7; do [ -f "$_f" ] || continue
     grep -vxF -- "$_l" "$T/ev" > "$T/ev2" || :; cat "$T/ev2" > "$T/ev"; done 7< "$T/ua"; }
 # own <grade|sort> <file> (FB-3 A1.4): the ticket's own review's id, from its record
 own() { ls .vid/decide/review/ 2>/dev/null | grep "^$1-step-$N-" | while read -r x; do [ ! -f ".vid/decide/review/$x/$2" ] || { echo "$x"; break; }; done; }
-# GM-4 E3 (GitHub manual; in GitHub auto, a task's done-when lines alone, which no landing resets): amends <n> <id>, the tests the newest `amended <n>` log line naming them in added= or restated= names, where that
+# GM-4 E3 (GitHub manual; in GitHub auto, a task's done-when lines, which no landing resets, and a loosened criterion that stays in its ticket, lib.sh landf): amends <n> <id>, the tests the newest `amended <n>` log line naming them in added= or restated= names, where that
 # line is as new as the report or newer (FB-3 A1.2: per report): $T/oldr, and an `of` line of the stream each, so the report is not read for them
 rtime() { G log -1 --format=%ct "refs/heads/vid-results/$1" 2>/dev/null || echo 0; }
-amlist() { : > "$T/am2"; [ -f .vid/tw/log ] || return 0; awk -v n="$1" '$1 == "amended" && $2 == n { a = ""; for (i = 3; i <= NF; i++) if ($i ~ /^at=/) a = substr($i, 4); for (i = 3; i <= NF; i++) if ($i ~ /^(added|restated)=/) { m = split(substr($i, index($i, "=") + 1), w, ","); for (j = 1; j <= m; j++) if (w[j] != "" && w[j] != "-") A[w[j]] = a } } END { for (r in A) print r "\t" A[r] }' .vid/tw/log > "$T/am"
+amlist() { : > "$T/am2"; [ -f .vid/tw/log ] || return 0
+  if [ -z "$MAN" ] && [ "$KIND" != task ]; then awk -v n="$1" "$LANDF"'BEGIN { landf(n, ".vid/tw/log", S); for (r in S) if (S[r] != "gone") print r "\t" ((S[r] == "wait") ? "2999-01-01T00:00:00Z" : S[r]) }' > "$T/am"; else awk -v n="$1" '$1 == "amended" && $2 == n { a = ""; for (i = 3; i <= NF; i++) if ($i ~ /^at=/) a = substr($i, 4); for (i = 3; i <= NF; i++) if ($i ~ /^(added|restated)=/) { m = split(substr($i, index($i, "=") + 1), w, ","); for (j = 1; j <= m; j++) if (w[j] != "" && w[j] != "-") A[w[j]] = a } } END { for (r in A) print r "\t" A[r] }' .vid/tw/log > "$T/am"; fi
   while IFS=$TAB read -r r a; do printf '%s\t%s\n' "$r" "$(epoch "$a")" >> "$T/am2"; done < "$T/am"; }
 amends() { : > "$T/oldr"; [ -s "$T/am2" ] || return 0; awk -F'\t' -v t="$(rtime "$1")" '$2 + 0 >= t + 0 { print $1 }' "$T/am2" > "$T/oldr"; awk -v i="$1" '{ print "of\t" $0 "\t" i }' "$T/oldr" >> "$T/in"; }
 isold() { grep -qxF -e "$1" -e "${1%-T[0-9]*}" "$T/oldr"; }
@@ -627,7 +633,7 @@ fdl() { c=''; [ -z "$r" ] || { c=$(G show "$D/control.txt" 2>/dev/null | head -n
 pool() { RET=''; RWY=''; FD=''; RX=''; : > "$T/pids"; printf 'pool\t1\n' >> "$T/in"; amlist "$N"; subs "$N" > "$T/iss"
   for i in $(G for-each-ref --sort=-committerdate --format='%(refname:lstrip=3)' 'refs/heads/vid-results/red-*' 2>/dev/null); do x=${i#red-}; grep -qxF "${x%%-*}" "$T/iss" || continue
     if form "$i" ''; then printf 'ts\t%s\tread\t\nline\treport T2 %s read:%s\n' "$i" "$i" "$(tallyf "$i")" >> "$T/in"; amends "$i"; pushf "$i" "t$TAB$i"; else printf 'line\treport T2 %s refused %s\n' "$i" "$WHY" >> "$T/in"; fi; done
-  for i in $(atids "$HD"); do form "$i" "$HD" || { RX=1; continue; }; echo "$i" >> "$T/pids"; printf 'line\treport head %s read:%s\n' "$i" "$(tallyf "$i")" >> "$T/in"; amends "$i"; R=refs/heads/vid-results/$i
+  for i in $(atids "$HD"); do form "$i" "$HD" || { RX=1; load "$i"; cat "$T/cx/$i/"[0-9]* 2>/dev/null | awk -F'\t' '$1 == "c" { print "xc\t" $2 "\t" $3 "\t" $4 "\t" $5 }' >> "$T/in"; continue; }; echo "$i" >> "$T/pids"; printf 'line\treport head %s read:%s\n' "$i" "$(tallyf "$i")" >> "$T/in"; amends "$i"; R=refs/heads/vid-results/$i
     poolin
     x=$(retw "$i"); [ -z "$x" ] || RWY="$RWY${RWY:+, }$x"   # every report's, so a second one's why is kept
     for w in engines environments retested; do case $w in retested) x=$(rets "$i") ;; *) x=$(sl "$i" "$w" | tr -d '\r') ;; esac; x=$(printf '%s\n' "$x" | tr '\n' ' ' | sed 's/ *$//'); [ -z "$x" ] || grep -q "^tail$TAB$w: " "$T/in" || printf 'tail\t%s: %s\n' "$w" "$x" >> "$T/in"; done; done
@@ -648,7 +654,7 @@ setups() { : > "$T/su"; for h in $(G for-each-ref --format='%(refname:lstrip=3)'
 more() { has "$1" && return 0; case "$RTD " in *" ${1%-T[0-9]*} "*) return 0 ;; esac; n=$(tcount "$1"); m=$(mark "$1"); case " $RET " in *" $1 "*) i=0; while [ "$i" -lt "${n:-0}" ]; do i=$((i + 1)); printf 'row\t%s-T%d\ttransition\t%s\t%s\t%s\n' "$1" "$i" "$3" "$m" "$1"; done >> "$T/in.rows"; [ "${n:-0}" = 0 ] || return 0 ;; esac
   printf 'row\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$m" "$1" "${n:-0}" >> "$T/in.rows"; }
 # v0.26.10.25.5 (R4): stale <n>, the ids landed after ticket n was published; tfile <row>, the newest ticket holding it, by the log
-stale() { [ -f .vid/tw/log ] || return 0; awk -v n="$1" '$1 == "published" && $2 == n { p = 1; next } p && $1 == "landed" { for (i = 2; i <= NF; i++) if ($i ~ /^ids=/) { m = split(substr($i, 5), a, ","); for (j = 1; j <= m; j++) print a[j] } }' .vid/tw/log | sort -u; }   # by the log's order: a landing's line follows the ticket's
+stale() { [ -f .vid/tw/log ] || return 0; awk -v n="$1" "$LANDF"'BEGIN { landf(n, ".vid/tw/log", S); for (r in S) if (S[r] == "gone") print r }' | sort -u; }   # by the log's order: a landing's line follows the ticket's
 tfile() { n=''; [ ! -f .vid/tw/log ] || n=$(awk -v r="$1" '($1 == "published" || $1 == "amended") { for (i = 3; i <= NF; i++) if ($i ~ /^rows=/ && index("," substr($i, 6) ",", "," r ",")) n = $2 } END { print n }' .vid/tw/log 2>/dev/null)
   if [ -n "$n" ] && [ -f ".vid/tw/out/issue-$n.md" ]; then echo ".vid/tw/out/issue-$n.md"; else ls .vid/tw/out/issue-*.md 2>/dev/null; fi; }
 tcount() { grep -h "^> $1 | " $(tfile "$1") /dev/null 2>/dev/null | head -n 1 | awk '{ t = 0; p = index($0, "transitions:"); if (p) { r = " " substr($0, p + 12); while ((q = index(r, " " (t + 1) ". ")) > 0) { r = substr(r, q + 1); t++ } } print t }'; }

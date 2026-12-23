@@ -17,7 +17,7 @@ mn_project() {
   git init -q; git config user.email vid@selftest; git config user.name vid; git add -A; git commit -qm 'the spec'; AP=$(git rev-parse HEAD)
   mkdir -p .vid/tw .vid/plan
   printf 'repo: owner/code\nspec-repo: owner/code-spec\nstate-repo: owner/vid-state\nlabels-prefix: vid:\nlayout: separate\nsplit: journey\nslack-channels: none\n' > .vid/tw/settings
-  for k in layout team split repo spec-repo slack-channels state-repo issue-form issue-parent plan-page; do printf 'setup-answered key=%s value="the toy" words="the toy, answered" at=2026-11-03T09:00:00Z\n' "$k"; done > .vid/plan/setup
+  for k in layout team split repo spec-repo spec-home slack-channels state-repo issue-form issue-parent plan-page; do printf 'setup-answered key=%s value="the toy" words="the toy, answered" at=2026-11-03T09:00:00Z\n' "$k"; done > .vid/plan/setup
   tk_code; gh_fake; { gh repo create owner/code-spec --private > /dev/null 2>&1 || :; }; printf 'none\n' > "$T/review"; gh_wclear
 }
 mn_ticket() {

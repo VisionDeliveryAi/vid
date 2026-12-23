@@ -10,9 +10,9 @@
 #                    a close chunk (v0.26.10.25.3 R8): --ask req-<issue>-p<k>c<k>, the chunk's rows and engines as given, and no line
 #   run.sh run|start --setup <record> --ask req-<issue>-p1cx --commit <full id> --leave-out "<row id> …|none" [--select "<runner words>"]
 #                    a stage's rest chunk (v0.26.10.26.1 R7): the cases outside the rows, in the primary engine alone: the suite less the cases of the
-#                    rows --leave-out names (every chunk's rows and the deploy-owed rows, v0.26.10.26.7 R7): the runner's words, as given and never put in
-#                    select-form:, may keep them from running; the report holds none of them, nor their covers:. With no case left, the report holds
-#                    none, its outer tag closed, and results.txt the line `none left`
+#                    rows --leave-out names (every chunk's rows and the deploy-owed rows, v0.26.10.26.7 R7). The runner is told to leave them out by the
+#                    record's leave-form:; with none, the whole suite runs and the report drops them. --select stands as given. The report holds none of
+#                    them, nor their covers:. With no case left, it holds none, its outer tag closed, and results.txt the line `none left`
 #   run.sh run|start --setup <record> --ask req-<issue>-p<k>c<k> --commit <full id> --against <address> [--signin "<role> <address>"]… [--select …] [--engines …]
 #                    a staging run's chunk, CS (v0.26.10.26.2 R8): the asked rows against that address, the runner given it as BASE_URL and the sign-ins as
 #                    SIGNIN, a "<role> <address>" line each; nothing is started or stopped, no services: or logs: read. CR and CP chunks too (v0.26.10.27.1 R8)
@@ -399,7 +399,11 @@ LOG=$D/log; : > "$LOG"; : > "$D/groups"; : > "$D/covers"; CO=$D/checkout
 RUN_ID=run$$; CASE_LIMIT=$(key case-limit); ALL=$(key engines); [ -n "$ENGINES" ] || ENGINES=$ALL
 # the selection's form: bare names go into the record's select-form:, at <words>; runner words, a path, or a record with no form stand
 form() { F=$(key select-form); case $F in *'<words>'*) case $1 in ''|-*|*/*|*::*) ;; *) printf '%s' "${F%%<words>*}$1${F#*<words>}"; return ;; esac ;; esac; printf '%s' "$1"; }
-case $ASK in req-*-p1cx) ;; *) SELECTION=$(form "$SELECTION") ;; esac
+# the rest chunk's own words: the ids left out, joined, go into the record's leave-form:, at <words:JOIN>; no such words, exit 1
+leave() { F=$(key leave-form); case $F in *'<words:'*'>'*) ;; *) return 1 ;; esac
+  _a=${F%%'<words:'*}; _b=${F#*'<words:'}; _j=${_b%%'>'*}; _o=''; for _i in $LEAVE; do _o=${_o:+$_o$_j}$_i; done; printf '%s' "$_a$_o${_b#*'>'}"; }
+case $ASK in req-*-p1cx) [ -n "$SELECTION" ] || [ "$LEAVE" = none ] || SELECTION=$(leave) || echo "the whole suite runs, the rows' cases dropped from the report: the record's leave-form: names no words" >> "$LOG" ;;
+  *) SELECTION=$(form "$SELECTION") ;; esac
 export ENGINE RESULTS SELECTION CASE_LIMIT NO_PRODUCT RUN_ID
 SIL=$(key silent-seconds); SIL=${SIL:-1200}; SUL=$(key startup-seconds); SUL=${SUL:-3600}
 LIM=$(key run-seconds); LIM=${LIM:-86400}; SVE=$(key service-seconds); SVE=${SVE:-15}; LB=$(key log-bytes); LB=${LB:-104857600}

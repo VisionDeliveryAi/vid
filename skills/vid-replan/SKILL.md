@@ -93,6 +93,9 @@ The order:
    too. Correct each finding you agree with, a split finding apart, which is the owner's (the vid-placement-review skill, step 5),
    check again, and its one second round. `analyse` refuses a candidate with placements
    listed and no result, and never for a finding; one you do not take up is left, its reason in the change's line, else told to the owner with the page.
+   **What nobody has said how to do,** in parallel with it: remove an older `.vid/next/designs` first (one an apply could not record is
+   recorded first, by the command that apply said). Then, where a new or changed test holds a hard promise, or `sh checks/plan.sh
+   designs plan --block .vid/next/candidate/block` prints an `owner:` line, invoke the `vid-tech-design` skill's look on the candidate.
 4. **The analysis.** `sh "${CLAUDE_PLUGIN_ROOT}/checks/replan.sh" analyse <the move's arguments>`. On exit 1, each line it
    printed names a breach or a gap: correct the candidate, never a rule, and run it again. A `consumes:` pin of the
    `vid-ecosystem` block added since the last plan, naming a package, gets its row as the planner appends protection rows (ECOSYSTEM
@@ -101,7 +104,7 @@ The order:
    row the same way (one ROW testing every example of the block, `| origin: plan provides <id> v<n>`), flagged `provides <id> v<n>`
    until it has one, and a version no longer provided retires its row; the hub's lines (`hub-pending`, `eco-due`, `eco-index`, `eco-provides`, `eco-seam`) are kinds it
    takes, like any trigger's. On exit 0, tell the owner in plain words what `.vid/pages/REPLAN-PAGE.html` shows ("The re-plan
-   page", below), counts only, never a score. Say that nothing is recorded or posted, and that `/vid next implement-replan "<their words>"` applies it as shown,
+   page", below), counts only, never a score, and name the parts marked for a technical design. Say that nothing is recorded or posted, and that `/vid next implement-replan "<their words>"` applies it as shown,
    their words also their words past each warning and for each finding shown, the two readers' too. Then show the page ("The re-plan page", below).
 
 **The screens the spec moves under** (vid-design §5, "The spec moves, the design is told"): with every proposal, before the owner's
@@ -117,12 +120,16 @@ proposal; `/vid next` asks (`proposal due: …`: what it covers and touches, how
 `implement-replan "<words>"`, which makes it and shows it and applies nothing (after a listing that kept its content, one made again
 that does the same is applied at once, the call saying so): say in plain words what `.vid/pages/REPLAN-PAGE.html` shows, as after an analysis, and show the page ("The re-plan page", below); named again, it applies what was shown. One that cannot be made is
 refused with its reason, and the move is not listed while that reason stands.
+Before a move that will make the proposal is run, the look of step 3 on the plan as recorded, by the same rule (`designs plan` with no
+`--block`). Named again, it applies what was shown: no look, and `.vid/next/designs` stays as it is.
 
 **The apply,** the move `implement-replan "<words>"`, then `--review "<file>"` when its line says the rows ViD's planner adds
 need a fresh agent's review: that review made first by the `vid-row-review` skill and saved as the file. `replan.sh apply` posts
 through the vid-tickets skill's one path, and, with `layout: one`, the spec into the folder first (the vid-spec-publish skill's
 entry); its lines are said as it prints them, first its `needs … missing` lines (FB-4 A3): what its posts lack, as the
 listed move said it before the owner's yes, with the command that gives each; none refuses, and a post that cannot be made stays owed.
+Under its `done spec-publish` line, `ViD github: replaces files edited in <folder>: <paths>`: say that skill's step 4 words for it. `owed the export: …
+the spec is not saved on GitHub yet: <why>`: nothing is posted; the vid-connect skill, "The records and the spec, saved".
 
 ## The re-plan page
 

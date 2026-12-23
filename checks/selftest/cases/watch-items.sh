@@ -54,6 +54,7 @@ head -n 1 "$FAKEGH/issues/$K/comments/1" | grep -q '^RM: known since ' || fail '
 wf eng defect 'the unsubscribe link works'; S=$WN; wf eng defect 'the unsubscribe link works in one click' "same-as: watch #$S"; S2=$WN; rd step; li
 ! has "$S2" || fail 'a same-as finding is an item of its own'; grep "	watch:$S	" "$T/ql" | grep -q "evidence: #$S2" || fail 'the same-as finding is not on the item it names'
 # each kind's rulings and doors
+cp -Rp .vid "$T/vid0"; cp -Rp "$FAKEGH" "$T/gh0"; sh "$QS" answer "watch:$S" --by delegate fix 'Fix it' > "$T/out" 2>&1 || fail 'fix by a delegate was refused'; grep -q "^door: .* (ViD, in the owner's place: Fix it)" "$T/out" || fail "a watch finding's door line does not say who answered"; rm -rf .vid "$FAKEGH"; mv "$T/vid0" .vid; mv "$T/gh0" "$FAKEGH"
 sh "$QS" answer "watch:$S" fix 'Fix it in the next ticket' > "$T/out" 2>&1 || fail 'fix on a defect was refused'; grep -q "^door: /vid fix — .*--for watch:$S" "$T/out" || fail 'a defect fix prints no door'
 wf eng gap 'a digest names its date'; G=$WN; rd step; ! sh "$QS" answer "watch:$G" fix 'x' > "$T/out" 2>&1 || fail 'a gap took fix'
 sh "$QS" answer "watch:$G" row 'A row for it' > "$T/out" 2>&1 || fail 'row on a gap was refused'; grep -q '^door: .*/vid:vid-add' "$T/out" || fail 'the gap door does not offer /vid:vid-add'

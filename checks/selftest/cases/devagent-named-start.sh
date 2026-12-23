@@ -79,7 +79,7 @@ nx a; [ "$(kv a agent-turn-limit)" = 300 ] || fail 'a limit changed in the body 
 # a model changed in the body while a builder runs leaves that builder running
 mkdir -p "$T/wm/clones/builder-5-1"; echo 'agents: command' > "$T/wm/dm-note.txt"; (cd "$T/wm" && sh "$DM" check owner/code toy-m) > "$T/out" 2>&1 || fail "check owner/code toy-m: $(cat "$T/out")"; nx m
 printf 'ticket: 5\nthe job\n' > "$T/wm/job"; RC=0; (cd "$T/wm" && DM_WORK=$T/wm DM_AGENT_CLAUDE=$T/bin/claude FC_MODEL=claude-toy-1 FC_MODE=hang sh "$DM" start builder "$T/wm/job" "$T/wm/clones/builder-5-1") > "$T/out" 2>&1 || RC=$?
-[ "$RC" = 0 ] || fail "the builder did not start ($RC)"; B=$(tail -n 1 "$T/out")
+[ "$RC" = 0 ] || fail "the builder did not start ($RC)"; B=$(grep "^builder-" "$T/out")
 sed 's/model: claude-toy-1/model: claude-toy-2/' "$T/reg" > "$T/reg2"; g issue edit 2 -R owner/code --body-file "$T/reg2"; nx m; [ "$(kv m model)" = claude-toy-2 ] || fail 'the model changed in the body did not reach the kept note'
 RC=0; (cd "$T/wm" && DM_WORK=$T/wm sh "$DM" wait "$B") > "$T/out" 2>&1 || RC=$?; [ "$RC" = 75 ] && [ "$(cat "$T/out")" = running ] || fail "a model changed in the body stopped the builder that runs ($RC)"
 (cd "$T/wm" && DM_WORK=$T/wm sh "$DM" stop "$B") > /dev/null 2>&1 || true; g issue edit 2 -R owner/code --body-file "$T/reg"

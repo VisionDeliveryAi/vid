@@ -64,8 +64,10 @@ P=$K/vid-plan/SKILL.md
 # TESTING-STRATEGY-2 K and L: the known limit of one failure or case, the size and the ceiling with cases, the paragraph on where each row can be
 # shown and on the early try, and the strength pass over what changed, added on purpose, so the sentence moved down fifteen lines; after it, what
 # the owner must provide is told too
-[ "$(sed -n '1,373p' "$P" | cksum)" = '4052708812 37718' ] && [ "$(sed -n '379,$p' "$P" | cksum)" = '4052071914 2004' ] || fail "vid-plan changed outside its sentence on the page"
-sed -n '372,376p' "$P" | tr '\n' ' ' > "$T/s"
+# SPEC-ON-GITHUB R1, R4 and TECH-DESIGN: a spec someone else wrote, who is in charge, where the spec lives, the look and the owner's word, added on
+# purpose, so the sentence moved down twenty lines; it names the parts marked for a technical design too
+[ "$(sed -n '1,393p' "$P" | cksum)" = '3565243264 39771' ] && [ "$(sed -n '399,$p' "$P" | cksum)" = '223790339 2333' ] || fail "vid-plan changed outside its sentence on the page"
+sed -n '392,396p' "$P" | tr '\n' ' ' > "$T/s"
 grep -qF 'sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh" plan' "$T/s" && grep -qF 'do what its lines say' "$T/s" || fail "vid-plan's sentence does not send the page through pages.sh plan"
 grep -qiE 'publish it|private artifact' "$T/s" && fail 'vid-plan still tells the session to publish by itself'
 V=$K/vid-view/SKILL.md

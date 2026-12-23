@@ -65,7 +65,12 @@ decide_k() { K=$KD/$k; [ ! -f "$K/withdrawn" ] || return 0; n=$(akey issue); tou
   HR=$(heldrow) || HR=''   # FB-7 A1: held, no question of the run goes, its rows landed or not
   # a late report ends its chunk's loss; PH-2: and a red item its chunk no longer reads, green now or red with other rows
   [ -n "$HR" ] || awk -F'|' 'NR == FNR { if ($2 == "green" || $2 == "red") R[$1] = "red " $1 $4; next } { split($0, w, " ") } !((w[2] in R) && (w[1] == "lost" || (w[1] == "red" && $0 != R[w[2]])))' "$K/chunks" "$K/items" > .vid/round/it || exit 1; [ -n "$HR" ] || put "$K/items" < .vid/round/it || exit 1
-  if [ -s "$K/chunks" ] && ! awk -F'|' '$2 != "green" { exit 1 }' "$K/chunks"; then :; elif [ -s "$K/chunks" ] && heldsay; then return 0; elif [ -s "$K/chunks" ] && [ -n "$CSM" ]; then numbers; cs_green; return 0; elif [ -s "$K/chunks" ] && [ -n "$STG" ]; then numbers; stage_green; return 0; elif [ -s "$K/chunks" ]; then numbers
+  # PT-18: a step's green close, a fix ticket of a request no test met still to come, or merged after its commit, waits for it as a red one waits for its
+  # fix: in `fixes`, its issue closed, and the close is owed again once that ticket has merged (again1)
+  uw=''; if [ -z "$STG" ] && [ -s "$K/chunks" ] && awk -F'|' '$2 != "green" { exit 1 }' "$K/chunks"; then uw=$(awk -F'\t' 'FILENAME == ARGV[1] { F[$1] = 1; next } $1 in F { print 1; exit }' "$K/fixes" "$D/unmet" 2>/dev/null) || uw=''; ufixs "$s" > "$SX/uw"; [ -z "${WUN:-}" ] || die "$WUN"; X=$(akey commit)
+    while IFS=$TAB read -r f r m; do ! grep -qs "^$f$TAB" "$KD"/[0-9]*/fixes || continue; [ -z "$m" ] || { [ "$m" != "$X" ] && anc "$X" "$m"; } || continue   # once a line, so no close waits for one twice
+      uw=1; echo "$r" >> "$K/lined"; printf '%s\t%s\n' "$f" "$r" >> "$K/fixes"; echo "close-waits $s $r"; done < "$SX/uw"; fi
+  if [ -n "$uw" ] || { [ -s "$K/chunks" ] && ! awk -F'|' '$2 != "green" { exit 1 }' "$K/chunks"; }; then :; elif [ -s "$K/chunks" ] && heldsay; then return 0; elif [ -s "$K/chunks" ] && [ -n "$CSM" ]; then numbers; cs_green; return 0; elif [ -s "$K/chunks" ] && [ -n "$STG" ]; then numbers; stage_green; return 0; elif [ -s "$K/chunks" ]; then numbers
     c=$(akey commit); echo "closed $s | stand-in: close #$n at $(printf %.12s "$c")" >> "$HAND"; ev "close-closed step=$s issue=$n commit=$c"
     gh_ close "$n" > /dev/null 2>&1 || true; echo "closed $s"; tclose "$s" "$c"; return 0; fi
   # splits, from the close
@@ -176,13 +181,24 @@ toolheld() { tooltasks "$1" | grep -q '^open ' || toolnew "$1" "$2"; }
 twd() { grep -q '^tooling ' "$1/withdrawn" 2>/dev/null; }
 wdby() { if twd "$1"; then echo 'for a tooling fix'; else echo 'by a re-cut'; fi; }
 # waitrows <N>: each row of stage N's steps that waits for the owner's answer and that no ticket ever held (writer.sh, $T/wait): it is in no ticket yet, and the stage waits for it, its question named.
-# In GitHub manual too each row of a step that had a ticket which no ticket ever held, waiting for nobody (one answered since, one a plan change added): the step's next writing owes it (writer.sh, mnew), and until it is in the stage waits; a deploy-owed one too, whose gate asks it by its ticket alone
+# In GitHub manual too each row of a step that had a ticket which no ticket of that step ever held (a fix or reached ticket counts for any), waiting for nobody (one answered since, one a plan change added or moved in): the step's next writing owes it (writer.sh, mnew), and until it is in the stage waits; a deploy-owed one too, whose gate asks it by its ticket alone
 waitrows() { [ -s "$SX/plw" ] || manual || return 0; _wr=/dev/null; ! manual || _wr=$SX/plr; { stp "$1"; echo; cat "$SX/ps"; } | awk -F'\t' -v HD="$HAND" -v PW="$SX/plw" -v PR="$_wr" -v LG="$LOG" 'BEGIN { '"$HLOAD"'; while ((getline l < PW) > 0) { split(l, a, "\t"); W[a[1]] = a[2] }
       while ((getline l < PR) > 0) { split(l, a, "\t"); if (a[2] == "row" && a[6] !~ /^(limit|later|record)$/ && !(a[1] in W)) N[a[1]] = 1 }
-      while ((getline l < LG) > 0) { n = split(l, w, " "); if (w[1] == "published" || w[1] == "amended") for (i = 3; i <= n; i++) { if (w[i] ~ /^step=/) T[substr(w[i], 6)] = 1; if (w[i] ~ /^rows=/) { m = split(substr(w[i], 6), a, ","); for (j = 1; j <= m; j++) { delete W[a[j]]; delete N[a[j]] } } } } }
+      while ((getline l < LG) > 0) { n = split(l, w, " "); if (w[1] != "published" && w[1] != "amended") continue; s = ""; r = ""; for (i = 3; i <= n; i++) { if (w[i] ~ /^step=/) s = substr(w[i], 6); if (w[i] ~ /^rows=/) r = substr(w[i], 6); if (w[1] == "published" && w[i] ~ /^kind=/ && w[i] !~ /^kind=(step|skeleton)$/) F[w[2]] = 1 }
+        T[s] = 1; m = split(r, a, ","); for (j = 1; j <= m; j++) { delete W[a[j]]; if (w[2] in F) delete N[a[j]]; else HE[s, a[j]] = 1 } } }
     !p && $0 == "" { p = 1; next } !p { S[$1] = 1; next } !($1 in S) || H[$2] ~ /^(accepted|accepted-by-ruling|known-limit|owed|paid)$/ { next }
-    ($2 in W) { print "row " $2 " waits for the owner'"'"'s answer, not decided" (W[$2] == "" ? "" : " (" W[$2] ")") } ($2 in N) && ($1 in T) { print "row " $2 " is in no ticket yet, not decided" }'; }
+    ($2 in W) { print "row " $2 " waits for the owner'"'"'s answer, not decided" (W[$2] == "" ? "" : " (" W[$2] ")") } ($2 in N) && ($1 in T) && !(($1, $2) in HE) { print "row " $2 " is in no ticket yet, not decided" }'; }
 # The testing strategy, part O: ufix <N>, `<row>, no test shows <words>` for each fix line of a request no test met (.vid/decide/unmet) whose
-# ticket the writer still owes, of a step of stage N: the stage's close waits for it from the start, the step's once its ticket is out
+# ticket the writer still owes, of a step of stage N: the stage's close waits for it from the start
 ufix() { [ -s "$D/unmet" ] || return 0; [ -n "${WDUE+x}" ] || { wread due; WDUE=$WR; }; printf '%s\n' "${WDUE:-}" | sed -n 's/^new fix //p' > "$SX/uf"; stp "$1" > "$SX/us"
   awk -F'\t' -v UF="$SX/uf" -v US="$SX/us" -v LG=.vid/tw/log 'BEGIN { while ((getline l < UF) > 0) K[l] = 1; while ((getline l < US) > 0) S[l] = 1; while ((getline l < LG) > 0) { n = split(l, x, " "); if (x[1] == "published") for (i = 3; i <= n; i++) if (x[i] ~ /^step=/) P[x[2]] = substr(x[i], 6) } } $6 == "fix" && ($1 in K) && (P[$5] in S) { print $2 ", no test shows " $8 }' "$D/unmet"; }
+# ufixs <step> (PT-18): the same lines of one step, `<key> TAB <row> TAB <merge>`, a line whose ticket is out too, its merge once it has one: no close of
+# the step is owed (owed1) while a line has no merge, and a green close does not close the step while its commit lacks one (decide_k). A line whose every
+# row is a known limit, and one whose ticket a plan change withdrew (gone), wait for nothing
+ufixs() { [ -s "$D/unmet" ] || return 0; [ -n "${WDUE+x}" ] || { wread due; WDUE=$WR; }; printf '%s\n' "${WDUE:-}" | sed -n 's/^new fix //p' > "$SX/uf"
+  awk -F'\t' -v s="$1" -v UF="$SX/uf" -v LG="$LOG" -v ST="$D/state" -v MP="$D/merged-prs" -v MG="$D/merges" -v RD="$RD" 'BEGIN { '"$MLOAD"'; '"$LLOAD"'; while ((getline l < UF) > 0) K[l] = 1
+      while ((getline l < LG) > 0) { n = split(l, x, " "); if (x[1] == "withdrawn") { if (x[3] == "decision=closed-outside") CO[x[2]] = 1; else GN[x[2]] = 1 } if (x[1] != "published") continue; for (i = 3; i <= n; i++) { if (x[i] ~ /^step=/) P[x[2]] = substr(x[i], 6); if (x[i] ~ /^fix=/) FT[substr(x[i], 5)] = x[2] } } }
+    P[$5] != s || lim($2) { next } $1 in K { print $1 "\t" $2 "\t"; next } $1 in FT { t = FT[$1]; if ((t in GN) || (t in CO)) next; m = ""; if (t in MV) { split(MV[t], w, " "); m = w[2] } print $1 "\t" $2 "\t" m } '"$LFN" "$D/unmet"; }
+# PT-18: ufixw <step>: no fix ticket of a request no test met is still to come for it (ufixs), else exit 1, WHY its row
+ufixw() { ufixs "$1" > "$SX/uo"; [ -z "${WUN:-}" ] || { WHY=$WUN; return 1; }; _uo=$(awk -F'\t' '$3 == "" { print $2; exit }' "$SX/uo")
+  [ -n "$_uo" ] || return 0; WHY="the fix ticket for the test of $_uo that no ticket of $1 added is not merged"; return 1; }

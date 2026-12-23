@@ -19,7 +19,9 @@ wp_note() { mkdir -p "${3:-$T/w}"; printf 'repo: owner/code\nlogin: %s\ndevagent
 wp_issue() { _d=$T/gh/issues/$1; mkdir -p "$_d/comments"; echo "$2" > "$_d/state"; printf '%s\n' "$3" | tr ',' '\n' | grep . > "$_d/labels" || : > "$_d/labels"
   echo "$4" > "$_d/author"; printf '%s' "$5" > "$_d/title"; cp "$6" "$_d/body"; echo 2026-11-10T09:00:00Z > "$_d/updated"; }
 wp_comment() { _d=$T/gh/issues/$1; [ -d "$_d" ] || _d=$T/gh/prs/$1; mkdir -p "$_d/comments" "$_d/cby" "$_d/cat"; _k=$(( $(ls "$_d/comments" | grep -c . || true) + 1 ))
-  printf '%s\n' "$4" > "$_d/comments/$_k"; echo "$2" > "$_d/cby/$_k"; echo "$3" > "$_d/cat/$_k"; }
+  printf '%s\n' "$4" > "$_d/comments/$_k"; echo "$2" > "$_d/cby/$_k"; echo "$3" > "$_d/cat/$_k"
+  # FX-3: the item dated by its comment, as GitHub dates it, unless it holds a later date: a read of what changed sees it
+  { cat "$_d/updated" 2>/dev/null; echo "$3"; } | sort | tail -n 1 > "$_d/updated.x" && mv "$_d/updated.x" "$_d/updated"; }
 # wp_pr <n> <branch> <OPEN|MERGED> <body file> [<merge commit>]
 wp_pr() { _d=$T/gh/prs/$1; mkdir -p "$_d/comments"; echo "$2" > "$_d/head"; echo main > "$_d/base"; echo "$3" > "$_d/state"; echo false > "$_d/draft"
   cp "$4" "$_d/body"; printf '%s' "the pull request $1" > "$_d/title"; echo 2026-11-10T09:00:00Z > "$_d/updated"; [ -z "${5:-}" ] || echo "$5" > "$_d/merge"; }

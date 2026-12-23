@@ -75,7 +75,7 @@
 #   ratify, no rule of it written here; the review itself is the row review's skill, run before the call, its file --review): the
 #   block and PLAN.md written, the plan change recorded when the block is not the newest recorded
 #   plan (create, trigger initial, with none recorded; else other, trigger scope-change, evidence commit:<HEAD>), the review
-#   recorded, the page; (8) the `place` flags recorded in .vid/tw/to-place in the --to-place words, any other flag a refusal,
+#   recorded, the page; (8) the `place` flags recorded in .vid/tw/to-place in the --to-place words, any other flag the last ratification did not let through (.vid/plan/ratified-flags; else said, `flagged before: …`) a refusal,
 #   then planner.sh ratify in the --words; (9) on a switch, github-mode manual through planner.sh setup and the `mode
 #   name=manual from=<auto|team|none> words=` event. On every path the records are saved and the lock freed
 #   once taken, and the end's `team-plan` line printed (FP-P1 F-45). A refused switch changes no mode; the next call goes on from what it wrote.
@@ -140,9 +140,10 @@ else grep -q '^mode:[[:space:]]*tickets[[:space:]]*$' .vid/RUN-STATE.md || ref "
   rs_edit awk 'BEGIN { d = 0 } /^run:/ && !d { print "run: waiting"; d = 1; next } { print } END { if (!d) print "run: waiting" }' || ref 'RUN-STATE.md could not be written'; fi
 
 # 2. the setup
-: > "$W/ask"; for k in layout team split repo spec-repo slack-channels state-repo issue-form issue-parent plan-page; do   # GM-2 (§5): the form's keys; GM-4 J5: spec-repo in both layouts
+: > "$W/ask"; for k in layout team split repo spec-repo spec-home slack-channels state-repo issue-form issue-parent plan-page; do   # GM-2 (§5): the form's keys; GM-4 J5: spec-repo in both layouts
   # FB-3 B2: but with one repository it is GitHub auto's alone, asked again at the switch to auto when dropped or become the state repository
   if [ "$k" = spec-repo ] && [ "$(skey layout)" = one ]; then [ "$TG" = auto ] || continue; [ -n "$SWA" ] && { [ -z "$(skey spec-repo)" ] || [ "$(skey spec-repo)" = "$(skey state-repo)" ]; } && { echo "ask $k" >> "$W/ask"; continue; }; fi
+  [ "$k" != spec-home ] || [ ! -s .vid/plan/ratified ] || continue   # SPEC-ON-GITHUB R1: a plan approved before is never asked it
   [ "$k" != state-repo ] || ! mvup > /dev/null || continue   # RECORDS-REPO R2: a move of the records under way has its answer, and the start ends it
   grep -q "^setup-answered key=$k " .vid/plan/setup 2>/dev/null || echo "ask $k" >> "$W/ask"; done
 if [ -s "$W/ask" ]; then cat "$W/ask"; echo "ViD mode: the setup keys above have no answer of the owner's: ask each, record it (sh checks/planner.sh setup <key> <answer> --words \"<their words>\"), then run this again" >&2; trap - EXIT; rm -rf "$W"; prog 'done'; prog stop 'your answers to the setup'; exit 3; fi
@@ -269,6 +270,7 @@ if [ -s "$W/lk" ]; then
   git show "$LB:INVENTORY.md" > "$W/bi" 2>/dev/null && [ "$(grep -c '^```vid-inventory' "$W/bi")" -gt 0 ] || ref "INVENTORY.md at $LB holds no vid-inventory block to take the rows into"
   ins "$W/bi" "$W/tl" > "$W/ti"; OW=$(printf %s "$TO" | tr '"' "'")
   printf 'The take-over: the rows the published tickets quote, on the commit they were written from\n\nREQs: none\nDecisions: none — %s, quoted by the published tickets and missing from INVENTORY.md here, each from the copy they were written from, its line matching the quote, taken over by /vid mode manual in the owner'"'"'s words (checks/mode.sh, GM-3 S2)\nSeams: none\nOwner: "%s"\n' "$(echo "$TR" | sed 's/ /, /g')" "$OW" > "$W/tm"
+  _vl=$(git config --get vid.login || true); [ -z "$_vl" ] || echo "Said-by: $_vl" >> "$W/tm"   # SPEC-ON-GITHUB R7: no hook runs on commit-tree
   rm -f "$W/ix"; TT=$(GIT_INDEX_FILE=$W/ix; export GIT_INDEX_FILE; git read-tree "$LB" && git update-index --add --cacheinfo "100644,$(git hash-object -w "$W/ti"),INVENTORY.md" \
     && { [ -z "$PMC" ] || git update-index --add --cacheinfo "100644,$(git hash-object -w "$PM"),PLAN.md"; } && git write-tree) && TC=$(git commit-tree "$TT" -p "$LB" -F "$W/tm") || ref 'the take-over commit could not be made'
   K=$(git for-each-ref --format='%(refname)' refs/vid/applied/ | sed 's#.*/##' | awk '$1 ~ /^[0-9]+$/ && $1 + 0 > m { m = $1 + 0 } END { print m + 1 }')
@@ -301,7 +303,7 @@ if [ -z "$RT" ] && tko "$AC"; then B=$(git rev-parse "$AC^1") || ref "the take-o
   if [ -s "$W/hl" ]; then git diff --quiet HEAD -- INVENTORY.md 2>/dev/null || ref 'INVENTORY.md has changes not committed: commit them, then run this again'
     git show HEAD:INVENTORY.md > "$W/hi0" && ins "$W/hi0" "$W/hl" > "$W/hi" && cat "$W/hi" > INVENTORY.md || ref 'INVENTORY.md could not be written'
     { printf 'INVENTORY.md: the rows the published tickets quote, taken over by /vid mode manual\n\nREQs: none\nDecisions: none — %s, the rows of the take-over commit %s that no commit since the tickets'"'"' commit has held, added at HEAD (checks/mode.sh, GM-3 S2)\nSeams: none\n' "$(echo "$HR" | sed 's/^ //; s/ /, /g')" "$(git rev-parse --short "$AC")"
-      git log -1 --format=%B "$AC" | grep '^Owner: '; } > "$W/hm"
+      git log -1 --format=%B "$AC" | grep -e '^Owner: ' -e '^Said-by: '; } > "$W/hm"
     git add INVENTORY.md && git commit -q -F "$W/hm" -- INVENTORY.md > "$W/cm" 2>&1 || { sed 's/^/    /' "$W/cm" >&2; git checkout -q HEAD -- INVENTORY.md 2>/dev/null; ref 'the taken-over rows could not be committed at HEAD'; }
     echo "at-head $(git rev-parse HEAD)$HR"; fi; fi
 
@@ -446,9 +448,11 @@ prog on 'Checking the plan'
 # is the one at the commit in force when last ratified (.vid/tw/applied.log); the rest are listed and asked
 KR=''; if [ -n "$RT" ] && [ -z "$SWA" ] && [ -z "$WD" ] && pl ratified > "$W/rk" 2>/dev/null; then
   KR=$(tail -n 1 .vid/plan/ratified | awk -v p="plan=$(sed -n 's/.*, plan //p' "$W/rk")" '$3 == p && $4 ~ /^at=/ { print substr($4, 4) }'); fi
+# the flags the last ratification let through (.vid/plan/ratified-flags) refuse nothing here either, as in planner.sh ratified: only one added
+{ cat .vid/plan/ratified-flags 2>/dev/null || :; } > "$W/had"
 if [ -z "$KR" ]; then
 [ ! -f .vid/tw/to-place ] || { cp .vid/tw/to-place "$W/tp0" && : > .vid/tw/to-place; }
-pl check > "$W/ck" 2>&1; grep -v '^planner: clean' "$W/ck" | grep -v '^place ' > "$W/of" || :
+pl check > "$W/ck" 2>&1; grep -v '^planner: clean' "$W/ck" | grep -v '^place ' > "$W/of0" || :; flagsadded "$W/had" "$W/of0" > "$W/of"
 [ ! -s "$W/of" ] || { sed 's/^/    /' "$W/of" >&2; pl page > /dev/null 2>&1; ref "the check flags the plan beyond the rows to place (the lines above): change the plan or the spec, then run this again$(! grep -q '^stages STAGES' "$W/of" || echo "; a STAGES.md the stage court refuses: fix it in a commit and give it with --applied")"; }
 awk '$1 == "place" { print $2 "\t" (index($0, " — in no step") ? "no-step" : "other-stage") }' "$W/ck" > "$W/pf"
 # kept: $W/kp, the list's lines that stand; asked: $W/nw, the rest of the flagged rows
@@ -462,13 +466,14 @@ awk -F'\t' -v K="$W/kp" 'BEGIN { while ((getline l < K) > 0) { split(l, x, "\t")
 if [ -s "$W/pf" ]; then [ -n "$TW" ] || [ ! -s "$W/nw" ] || { n=$(grep -c . "$W/nw" | tr -d ' '); PST="your words for $n $([ "$n" = 1 ] && echo test || echo tests) to place"; sed 's/^/    place /' "$W/nw" >&2; pl page > /dev/null 2>&1; ref "$(grep -c . "$W/nw" | tr -d ' ') rows are to place (above): the owner's words accepting them, --to-place \"<their words>\""; }
   { cat "$W/kp"; awk -F'\t' -v t="$(now)" -v w="$TW" -v OFS='\t' '{ print $1, $2, t, w }' "$W/nw"; } > "$W/tp"; put .vid/tw/to-place < "$W/tp" || ref '.vid/tw/to-place could not be written'
   awk -F'\t' '{ print "to-place " $1 " " $2 }' "$W/nw"; [ ! -s "$W/kp" ] || echo "to-place-kept $(grep -c . "$W/kp" | tr -d ' ') — accepted before, unchanged"
-  pl check > "$W/ck2" 2>&1 || { sed 's/^/    /' "$W/ck2" >&2; ref 'the check still flags the plan with the rows to place recorded'; }
+  pl check > "$W/ck2" 2>&1 || { flagsadded "$W/had" "$W/ck2" > "$W/of"; [ ! -s "$W/of" ] || { sed 's/^/    /' "$W/of" >&2; ref 'the check still flags the plan with the rows to place recorded'; }; }
 else : > "$W/tp"; [ ! -f .vid/tw/to-place ] || put .vid/tw/to-place < "$W/tp"; fi; fi
 pl page > "$W/pg" 2>&1 || { sed 's/^/    /' "$W/pg" >&2; ref 'the page could not be written'; }
 [ -z "$KR" ] || echo "ratified-kept $KR — the spec and the plan are as ratified then; $({ cat .vid/tw/to-place 2>/dev/null || :; } | grep -c . || :) rows to place stay accepted: nothing asked"
 prog on 'Recording your approval'
 [ -n "$WD$KR" ] || { PST='your yes to the plan'; ref "the page is written (.vid/plan/PLAN-PAGE.md, .vid/pages/PLAN-PAGE.html): show it to the owner, then run this again with their yes, --words \"<their words>\"$([ -z "$SWA" ] || echo "; $WA is refused until the plan is ratified again in auto, in the owner's words")"; }
-[ -n "$KR" ] || pl ratify --words "$WD" > "$W/ra" 2>&1 || { sed 's/^/    /' "$W/ra" >&2; ref 'the ratification was refused (the lines above)'; }
+[ -n "$KR" ] || pl ratify --words "$WD" --had "$W/had" > "$W/ra" 2>&1 || { sed 's/^/    /' "$W/ra" >&2; ref 'the ratification was refused (the lines above)'; }
+[ -n "$KR" ] || [ ! -s .vid/plan/ratified-flags ] || echo "flagged before: $(grep -c . .vid/plan/ratified-flags) flag(s) the last ratification let through, and this one: $(head -n 3 .vid/plan/ratified-flags | awk '{ printf "%s%s", (NR > 1 ? " · " : ""), $0 }')"
 
 # 9. the mode, last; GM-4 F4 (I3, D6): GitHub manual's owner-questions: all written, the switch to auto's taking it out
 oq() { { grep -v '^owner-questions:' .vid/tw/settings 2>/dev/null || :; [ "$1" = off ] || echo 'owner-questions: all'; } > "$W/oq"; cmp -s "$W/oq" .vid/tw/settings || put .vid/tw/settings < "$W/oq"; }

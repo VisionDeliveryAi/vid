@@ -58,7 +58,7 @@ Three things follow, and they are the ones to remember.
 
 **Choose local auto instead when** nobody else needs to follow the work and you want the shortest path: one session, no repositories, and ViD's deploy command, which you run yourself, to take the product to its host.
 
-**What GitHub auto costs over local auto:** three repositories; a second process to start and to keep alive until its time limit; findings from every ticket's review and every stage's review, each put to you as a line of its own to rule on; and, at the end, a host the dev side deploys to, which you choose and whose command-line tool you log in to yourself.
+**What GitHub auto costs over local auto:** four repositories; a second process to start and to keep alive until its time limit; findings from every ticket's review and every stage's review, each put to you as a line of its own to rule on; and, at the end, a host the dev side deploys to, which you choose and whose command-line tool you log in to yourself.
 
 ---
 
@@ -94,11 +94,11 @@ Product questions are yours, always. The fixed points, in order:
 
 **1. The spec.** In an empty folder you type `/vid:vid-init` and answer ViD's interview. This part is the same as in local auto, and the local auto overview's sections 2 and 3 describe every sitting. It ends with a spec and no product. In the local auto run, the practice product's spec took 59 minutes and came to 3 requirements and 59 test conditions (*rows*).
 
-**2. Three repositories, made by ViD.** You create nothing on GitHub. You name a code repository, a spec repository and one for ViD's own records at the plan's setup, and ViD makes all three, private and empty, when the run starts.
+**2. Four repositories, made by ViD.** You create nothing on GitHub. You name a code repository, a spec repository (the copy the dev side reads), the spec's own home and one for ViD's own records at the plan's setup, and ViD makes all four, private, when the run starts.
 
 **3. The plan.** You type `/vid:vid-run`. No plan is approved yet, so the run plans first. ViD asks where the code lives, whether ViD's own DevAgent or an outside team works the tickets (here: ViD's own), who is on the team (here: the default, one team named `devagent`), how many DevAgents work the tickets (here: the default, one), and how fine the steps should be. It writes the plan as *steps*, each a handful of rows that belong together, and shows you one page. The first step is always the *skeleton*: the thinnest working product, with its test setup. Your yes approves the plan and allows ViD to publish from it.
 
-**4. The run.** On your yes the same session goes on into the run. It stays open until the end. It makes the three private repositories, publishes the spec in the spec repository, and publishes the first ticket on the code repository. In both recorded runs the first ticket was on GitHub three minutes after the run started. While nothing is new, the session waits inside a quiet command and uses no model.
+**4. The run.** On your yes the same session goes on into the run. It stays open until the end. It makes the four private repositories, publishes the spec in the spec repository, and publishes the first ticket on the code repository. In both recorded runs the first ticket was on GitHub three minutes after the run started. While nothing is new, the session waits inside a quiet command and uses no model.
 
 **5. The dev side.** When the run starts, ViD prints each DevAgent's start line, by its name, in two ways. Its limits and model are on one issue of the code repository, the *registry*, which ViD keeps. ViD writes no file for it and starts nothing itself. With several DevAgents, each holds its own lanes and its own tickets, under a label with its name; the one that does stage work starts first, and ViD prints the others' lines once it has declared itself on the registry issue. A project that names no DevAgents is started from a short *job note* instead, which ViD prints.
 
@@ -204,7 +204,7 @@ You have five ways, from the quickest to the most thorough.
 **1. The status.** Ask where things stand. ViD prints one block under the heading `== where things stand`. Four of its lines, from a recorded run with a team of people on the dev side, where the same block is printed:
 
 ```
-rows: passing 3 · accepted 4
+rows: passing 3 (accepted before, and passed again since) · accepted 4
 steps closed: S1 S5 S6 · closes out: stage-0
 now: #13 S2 …: 0 of 6 rows accepted
 test state: of 35 rows · red seen at T2 2 · T3 passed 4 · fault proven 2
@@ -256,7 +256,7 @@ So "in production" in this mode means: the release passed every gate, and the ve
 
 - **The dev side stops at its time limit.** The registry issue gives each DevAgent a limit in seconds. At the limit it stops its agents and itself. It says so in the conversation that follows it, in a comment `vid: stopped` on each issue it was working, and in a report that ViD reads. ViD then tells you in one line which DevAgent stopped, why, and how to start it again. Starting it again picks up from its records. In the small recorded run a loop with a four-hour limit stopped with work still to do, and a test run that ViD had asked for was not made until the loop was started again.
 - **A dev side that was never started** leaves the tickets unclaimed. After two hours with tickets open and none claimed, ViD tells you that no dev side has answered.
-- **A session that dies stays dead.** If ViD's session ends, nothing is read or decided until you type `/vid:vid-run` again. It picks up from its records, which are saved in their own private repository.
+- **A session that dies stays dead.** If ViD's session ends, nothing is read or decided until you type `/vid:vid-run` again. It picks up from its records, which are saved in their own private repository. Someone else can go on from there too: `/vid:vid-mode in-charge <login> "<your words>"` hands the delivery to them.
 - **The start has been proved in ViD's own test cases only.** In the recorded runs the dev side ran as the same loop, started by hand in another way, or as one long session. No recorded run shows the conversation that follows the dev side, or the background command, with real tools; nor a run with several DevAgents, or the DevAgent console.
 - **The browsers.** Nothing checks the browsers the dev side tests in against the ones your spec names. In the larger recorded run the dev side left one out.
 - **A walk that cannot finish.** A walker has a browser and nothing else. A journey that goes through an email, or waits for the next day, needs help that the test site has to give. In the small recorded run the first two walks came back "not done" for that reason, and the third finished only after the test site had been given an inbox and a clock by hand.

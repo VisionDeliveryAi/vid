@@ -4,7 +4,7 @@
 # the plugin's own copy, sh "${CLAUDE_PLUGIN_ROOT}/checks/connect.sh", from the project's top level, as refresh.sh is: every step
 # before the refresh runs the plugin's own scripts, so nothing is committed before the lock is held (GM-4 F2's order: the mode, the
 # repositories, the restore, the lock, the refresh). Slack is the skill's (a connector's tools, not a script).
-#   start [--yes] [--run] [--state <owner/name>]   the connect, one line each, in order: with --run in GitHub manual, refused
+#   start [--yes] [--run] [--state <owner/name>] [--take-over "<words>"]   the connect, one line each, in order: with --run in GitHub manual, refused
 #                   first, naming /vid next, nothing restored, refreshed or written (GM-1 S1); with --state (an empty folder), the
 #                   records restored from that state repository first (the plugin's github.sh state-restore <repo>); the mode: a
 #                   project not in ticket mode, or planned by the old ticket mode, or recorded in the retired GitHub team (FB-1 C1) but
@@ -20,13 +20,20 @@
 #                   private at every call; the records restored; the lock taken; the read the call
 #                   before ended with, .vid/round/read, copied once to .vid/round/read.prev (GM-4 F3), before any read of the call;
 #                   the refresh (refresh.sh beside this file; --yes passes the owner's yes to the local edits it lists); the notices
-#                   (lib/wsl.sh notice, its line as it prints it); the commit checks (hooks, below, FB-1 A1); github.sh access; then the stage, once (GM-4 F2, I4):
+#                   (lib/wsl.sh notice, its line as it prints it); the commit checks (hooks, below, FB-1 A1); github.sh access; the contract's number on the labels, once a number
+#                   and mode (github.sh contract-sync, `connect contract:`; one that fails ends the call, exit 1, the lock freed); then the stage, once (GM-4 F2, I4):
 #                   without --run the call's, `stage name=replan state=start session=<s> records=29`, unless a stage holds plan.sh's
 #                   gate on already (its session kept in .vid/connect-stage, so the end ends it; one a call that died left is ended
 #                   first); with --run the run's start in its place (below). Each script the call runs finds the gate on, and opens
 #                   none of its own. The refresh waiting on the owner (its exit 3) ends the call, the lock freed, exit 3; a no the
 #                   owner gave (refresh-no) ends every start until a start with --yes, exit 3. A line not ready ends the call, the
 #                   lock freed, exit 1. Ready: `connect: ready`, exit 0, the lock held
+#                   SPEC-ON-GITHUB R1, R6: right after the lock, with a spec-home: in the settings: the spec's home made or checked while
+#                   it is not in use (github.sh home-setup, its `connect spec-home:` line), and who is in charge (home_, who_): a start by
+#                   another login than the one the records name last, or of a spec somebody opened elsewhere to plan it, ends with
+#                   `connect in-charge: <login> is in charge since <date>; no lock is held`, exit 1, until --take-over brings the person's
+#                   yes, in their words; a home whose delivery keeps its records elsewhere ends it naming that delivery; a login that cannot be
+#                   read ends it. R8: with none, nothing is compared, and after access `connect home-place:` says where the spec is kept
 #     --run         the run's start, /vid run's alone, after access: the run's stage, `stage name=run state=start session=<s>
 #                   records=29`; the run state (RUN-STATE's run: active, unless a pause is recorded or a hold whose stage has closed,
 #                   its stage-closed line in .vid/tw/handed; session: <s>; plan: required; and `run state=active` recorded when
@@ -67,7 +74,7 @@
 # a project whose ignore files leave .vid/ unignored gets the line .vid/ in the repository's info/exclude, never in .gitignore and
 # never in a commit. FP-P2 REC-2: the
 # records line names .vid/replaced/<time> when the restore kept this folder's earlier records there.
-# Usage: sh connect.sh start [--yes] [--run] [--state <owner/name>] | hooks | refresh-no "<words>" | end
+# Usage: sh connect.sh start [--yes] [--run] [--state <owner/name>] [--take-over "<words>"] | hooks | refresh-no "<words>" | end
 # serves: tickets
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -112,9 +119,29 @@ hooks_() { [ -z "$(git config --get core.hooksPath 2>/dev/null)" ] || return 0; 
   rm -f "$HO"
   if git config core.hooksPath checks/hooks; then echo 'connect hooks: the commit checks are on; a commit made by hand now needs the message lines REQs:, Decisions: and Seams:'
   else echo 'connect hooks: the commit checks pass, but core.hooksPath could not be set; the next call tries again'; fi; }
+# SPEC-ON-GITHUB R1, R6. huse: the home the settings name (HM) is in use, home-setup's or home-open's line in the log. ic_ <arguments>:
+# github.sh in-charge, its line in $W/ic. who_: an open claim settled, then the sign-in's login against the record: the same, silent;
+# another, the start ended, or the take-over written where the person's yes came with it (TO); no record, the login that started.
+# home_: the home made or checked, once, between the two; a claim home-setup finds is settled and home-setup run again
+HM=''; TO=''; huse() { awk -v n="$HM" '$1 == "spec-home" && tolower($2) == tolower(n) { f = 1 } END { exit !f }' .vid/tw/log 2>/dev/null; }
+ic_() { sh "$HERE/github.sh" in-charge "$@" > "$W/ic" 2> "$W/ice"; }
+who_() { ic_ --settle || :; read -r _wa _wl _ws _wr < "$W/ic" || _wa=''; _wn=''
+  case $_wa in me) return 0 ;; none) _wn=1; ic_ --first || : ;;
+    other) [ -n "$TO" ] || { echo "connect in-charge: $_wl is in charge since ${_ws%%T*}; no lock is held"; exit 1; }; _wn=1; ic_ --take "$TO" || : ;;
+    runs) echo "connect in-charge: $_wl runs the delivery since ${_ws%%T*}: ask them for your change, or go on with it by /vid:vid-run $_wr; no lock is held"; exit 1 ;; esac
+  read -r _wa _wl _ws < "$W/ic" || _wa=''
+  [ -n "$_wn" ] && [ "$_wa" = me ] || { sed 's/^/    /' "$W/ice" >&2; echo 'connect in-charge: who is signed in to GitHub could not be read, or not recorded; no lock is held'; exit 1; }
+  echo "connect in-charge: $_wl"; }
+home_() { HM=$(skey spec-home); [ -n "$HM" ] || return 0   # with no home only vid.login is kept, by the access check (R7)
+  if huse || [ -s .vid/tw/in-charge ] || [ -s .vid/home-claim ]; then who_; ! huse || return 0; fi
+  _hn=''; [ -s .vid/tw/in-charge ] || _hn=1; _hr=0; sh "$HERE/github.sh" home-setup > "$W/o" 2>&1 || _hr=$?
+  if [ "$_hr" != 0 ] && [ -s .vid/home-claim ]; then who_; _hn=''; _hr=0; sh "$HERE/github.sh" home-setup > "$W/o" 2>&1 || _hr=$?; fi
+  [ "$_hr" = 0 ] || { sed 's/^/    /' "$W/o" >&2; echo 'connect spec-home: not ready; no lock is held'; exit 1; }; say spec-home
+  _hh=0; [ ! -s .vid/tw/in-charge ] || _hh=1; who_; [ -z "$_hn" ] || [ "$_hh" -eq 0 ] || echo "connect in-charge: $_wl"; }
 case ${1:-} in
   start) shift; Y=''; RUN=''; SR=''
-    while [ $# -gt 0 ]; do case $1 in --yes) Y=--yes ;; --run) RUN=1 ;; --state) [ $# -ge 2 ] || { sed -n 's/^# Usage: /usage: /p' "$0" >&2; exit 2; }; SR=$2; shift ;; *) sed -n 's/^# Usage: /usage: /p' "$0" >&2; exit 2 ;; esac; shift; done
+    while [ $# -gt 0 ]; do case $1 in --yes) Y=--yes ;; --run) RUN=1 ;; --state) [ $# -ge 2 ] || { sed -n 's/^# Usage: /usage: /p' "$0" >&2; exit 2; }; SR=$2; shift ;;
+      --take-over) [ -n "$(printf %s "${2:-}" | tr -d '[:space:]')" ] || { sed -n 's/^# Usage: /usage: /p' "$0" >&2; exit 2; }; TO=$2; shift ;; *) sed -n 's/^# Usage: /usage: /p' "$0" >&2; exit 2 ;; esac; shift; done
     # FIX-BATCH-T2 (B-13): git on Windows refuses ViD's deep paths unless core.longpaths is true; set first, silently, before the restore
     # (its fast-forward writes the project's files) and the refresh (its add stages checks/); an unknown key to git elsewhere
     if git rev-parse --git-dir > /dev/null 2>&1 && [ "$(git config --bool --get core.longpaths 2>/dev/null || true)" != true ]; then git config core.longpaths true 2> /dev/null || :; fi
@@ -166,8 +193,9 @@ case ${1:-} in
     sh "$HERE/github.sh" lock-take > "$W/o" 2>&1 || { sed 's/^/    /' "$W/o" >&2; echo "connect lock: not taken ($(tail -n 1 "$W/o")); the call ends"; exit 1; }; say lock
     # call-cost part 4: the lock held, the call's folder put in place for every github.sh of the call (with none, the scratch one kept)
     # /vid run's start (--run) puts none in place: the run never ends by connect.sh end, and GitHub auto's round keeps its own (§4.4)
-    ! manual || [ -n "$RUN" ] || [ ! -d "$W/call" ] || printf 'start %s\n' "$CST" > "$W/call/start" || :
+    CM=auto; if manual; then CM=manual; [ -n "$RUN" ] || [ ! -d "$W/call" ] || printf 'start %s\n' "$CST" > "$W/call/start" || :; fi
     HELD=1; if [ -z "$RUN" ] && [ -d "$W/call" ] && vcall start "$W/call"; then unset VID_CALL_DIR; fi
+    home_   # SPEC-ON-GITHUB R1, R6: before anything else is done under the lock
     pcall
     # GM-4 F3 (I2): the read the call before ended with, once, before any read of this call
     if [ -f .vid/round/read ]; then put .vid/round/read.prev < .vid/round/read || { echo 'connect read: .vid/round/read.prev could not be written; the lock freed'; exit 1; }; fi
@@ -183,8 +211,11 @@ case ${1:-} in
     prog now 'checking GitHub access'
     gh_ access > "$W/a" 2>&1; sed 's/^/connect /' "$W/a"
     if ! grep -qx 'access: ok' "$W/a"; then pstop "GitHub ready: the chat says what is missing"; trap 'rm -rf "$W"' EXIT; lfree_ "$W/o" || { echo "connect lock: could not be freed: $(tail -n 1 "$W/o")"; [ -z "$LFC" ] || rm -rf "$LFC"; exit 1; }; [ -z "$LFC" ] || rm -rf "$LFC"; echo 'connect: GitHub is not ready; the lock freed, the call ends'; exit 1; fi
+    # the contract's number where the dev side reads it (github.sh contract-sync), once a number and mode; a call after that starts nothing for it
+    contractat "$CM" || { gh_ contract-sync > "$W/o" 2>&1 || { sed 's/^/    /' "$W/o" >&2; stop_ "connect contract: contract $CONTRACT could not be put on the work labels ($(tail -n 1 "$W/o")); the call ends"; }; [ ! -s "$W/o" ] || say contract; }
     # RECORDS-REPO R1: a project from before, its records still in the spec repository: who can read them, and how to move them
     if [ -z "$(recrepo)" ] && ! mvup > /dev/null; then sh "$HERE/github.sh" records-place > "$W/o" 2>&1 && say records-place || :; fi
+    [ -n "$HM" ] || { sh "$HERE/github.sh" home-place > "$W/o" 2> /dev/null && [ -s "$W/o" ] && say home-place; } || :   # SPEC-ON-GITHUB R8
     if [ -z "$RUN" ]; then
       # GM-4 F2 (I4): the call's stage, once, unless a stage holds the gate on; one a call that died left open is ended first
       stend || stop_ 'connect stage: the stage an earlier call left open could not be ended (checks/event.sh); the call ends'

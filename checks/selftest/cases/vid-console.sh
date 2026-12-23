@@ -193,6 +193,11 @@ git -c core.hooksPath=/dev/null -c user.name=selftest -c user.email=selftest@exa
 sh "$NP" console > "$T/out" 2>&1 || fail 'the write with a backslash title failed'
 [ "$(q .title)" = 'Job\tDigest\n desk' ] || fail "the title's backslash sequences did not stay as they stand: $(jq .title "$J")"
 
+# R12-a: a PRD.md with no title: fixed words, never the project folder's name, which the posted console would carry to GitHub
+cp PRD.md "$T/prd0"; sed 1d "$T/prd0" > PRD.md; git -c core.hooksPath=/dev/null -c user.name=selftest -c user.email=selftest@example.invalid commit -qm 'no title' PRD.md || fail 'the untitled PRD.md could not be committed'
+sh "$NP" console > "$T/out" 2>&1 || fail 'the write with no title failed'; [ "$(q .title)" = 'ViD project' ] || fail "with no title in PRD.md the console says '$(q .title)'"
+cat "$T/prd0" > PRD.md; git -c core.hooksPath=/dev/null -c user.name=selftest -c user.email=selftest@example.invalid commit -qm 'the title again' PRD.md || fail 'the title could not be committed again'
+
 # LIVE-PANELS §4: repo, the code repository's name: the settings' repo:, ARCHITECTURE.md's vid-code block before it, empty where neither
 # names one (the file written all the same)
 rp() { sh "$NP" console > "$T/out" 2>&1 || fail "the write with $1 failed"; [ "$(q .repo)" = "$2" ] || fail "repo with $1 is '$(q .repo)', not '$2'"; }

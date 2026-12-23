@@ -34,7 +34,7 @@ scenes
 C=$(main); tkt S04 ROW-011; K=$(ap_child "$N"); ap_pull sub-one "$(body "$K")"; no "$(open_w "$C")" "$C"
 U='its pull requests could not be read from GitHub now: accept again at the next step'
 tkt S04 ROW-018; K=$(ap_child "$N"); echo 'HTTP 502: Bad Gateway' > "$FAKEGH/pr-list-fail"; no "$U" "$C"; grep -q '^unread	round	' .vid/round/read || fail 'the toy read did not fail'; rm "$FAKEGH/pr-list-fail"
-printf 'gql1 differs 1 2026-11-18T09:00:00Z\n' > .vid/tw/read-form   # the form with a GET a ticket, which the toy can fail for one
+printf 'gql2 differs 1 2026-11-18T09:00:00Z\n' > .vid/tw/read-form   # the form with a GET a ticket, which the toy can fail for one
 echo 'HTTP 502: Bad Gateway' > "$FAKEGH/issues/$N/sub-fail"; no "$U" "$C"; grep -q "^unread	sub	$N	" .vid/round/read || fail 'the toy sub-issue read did not fail'; rm "$FAKEGH/issues/$N/sub-fail"; yes "$C"
 MD=auto; printf 'setup-answered key=github-mode value="auto" words="to auto" at=2026-11-20T09:00:00Z\n' >> .vid/plan/setup; scenes
 exit 0

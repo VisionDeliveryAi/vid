@@ -34,7 +34,7 @@ This is ViD's *GitHub manual* mode: your own developers build through GitHub tic
 - **Claude Code,** signed in, with ViD installed (the two lines below this list, typed inside Claude Code).
 - **git,** and the **GitHub command line,** `gh`, signed in (`gh auth login`; with HTTPS also `gh auth setup-git`).
 - **Docker,** running (Docker Desktop on macOS, or Docker Engine with the compose plugin on Linux), with about 1.6 GB of disk free. The practice product's tests run in it, in a real browser. The first test run fetches one base image and builds two; nothing is fetched after that.
-- **A GitHub account** where ViD may create three private repositories for you, the code repository, the spec repository and one for its own records: it makes them in stop 4.
+- **A GitHub account** where ViD may create four private repositories for you, the code repository, the spec repository, one where the spec itself lives and one for its own records: it makes them in stop 4.
 
 ```
 /plugin marketplace add VisionDeliveryAi/vid
@@ -135,12 +135,13 @@ cd $HOME/jobdigest-work/spec && claude
 
 Every ViD command is a slash command of this form. Type `/vid` to see the list. No plan is approved yet, so this first call plans before anything else: it is the planner's sitting, and nothing reaches GitHub before your approval in stop 4.
 
-**The setup questions.** *Typed session:* before it plans, ViD asks where the code lives and where the specs go, who is on the team, who works the tickets, and how fine the steps should be. Answer:
+**The setup questions.** *Typed session:* before it plans, ViD asks where the code lives and where the specs go, where the spec itself lives, who is on the team, who works the tickets, and how fine the steps should be. Answer:
 
 | It asks | You answer |
 |---|---|
 | Where the code lives and the specs go | Two separate repositories: the code in `<your account>/jobdigest`, the spec in `<your account>/jobdigest-spec`. Neither exists yet: naming them is your yes for ViD to make them, private, at the switch of stop 4 |
-| Where ViD's own records go | `<your account>/jobdigest-state`. Your answer is also your yes for ViD to make it, private. It holds ViD's lock and saved records, and is neither of your two repositories |
+| Where the spec lives | `<your account>/jobdigest-vid-home`, a private repository that everyone who writes the spec can open: the spec itself, as you approve it. ViD's records about people are not in it. The spec repository beside it is the copy your developers read. *Not seen in a recorded run:* there the spec was kept with ViD's records |
+| Where ViD's own records go | `<your account>/jobdigest-state`. Your answer is also your yes for ViD to make it, private. It holds ViD's lock and saved records, and is none of your other repositories |
 | The teams | One team of one person, for the whole product |
 | Who works the tickets | Your own developers. ViD leaves this one open: the switch of stop 4 answers it |
 | The step size | Steps by journey, the default |
@@ -160,7 +161,7 @@ Your draft may be cut differently: the planner is a model, and it plans afresh. 
 **Ask for one change.** The lab has code for two small steps after the skeleton, so ask for those two as steps of their own. This is also what a lead really does with a plan: you say what you want built first, in words, and ViD re-plans. Type this, with your account's name:
 
 ```
-The setup: the code repository is <your account>/jobdigest and the spec repository is <your account>/jobdigest-spec, both separate and private. ViD's own records go in <your account>/jobdigest-state, private. One team of one person, steps by journey: your defaults are right. My own developers work the tickets: leave that question open, as I will switch this project to GitHub manual.
+The setup: the code repository is <your account>/jobdigest and the spec repository is <your account>/jobdigest-spec, both separate and private. The spec itself lives in <your account>/jobdigest-vid-home, private. ViD's own records go in <your account>/jobdigest-state, private. One team of one person, steps by journey: your defaults are right. My own developers work the tickets: leave that question open, as I will switch this project to GitHub manual.
 
 One change to the plan before I approve it. Right after the skeleton, put ROW-006 (the header and footer on every page) in a step of its own, and right after that ROW-019 (the support address in every digest's footer) in a step of its own, each building on the skeleton alone. Every other row stays where you put it.
 
@@ -760,7 +761,7 @@ Left open on purpose, and worth a look before you tidy:
 - The follow-up ticket of ROW-006 from stop 10, never claimed.
 - In the lead's list, the findings of ViD's reviews and of its grade of stage 0, if any, which wait for the lead's ruling. Each can be ruled a fix, a new row, a known limit or nothing. The overview's section 6 says what each means.
 
-To tidy: delete the three repositories on GitHub (the code, the spec, and ViD's state repository) and the `$WORK` folder. Deleting a repository is permanent; check the name twice.
+To tidy: delete the four repositories on GitHub (the code, the spec, the spec's home and ViD's state repository) and the `$WORK` folder. Deleting a repository is permanent; check the name twice.
 
 ```bash
 docker image rm jobdigest-lab-product jobdigest-lab-tests

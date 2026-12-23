@@ -123,9 +123,10 @@ limw() { _ll=$(awk -F'\t' -v r="$1" '$2 == r && $3 == "limit" { l = $0 } END { p
 limres() { [ -f "$2" ] || { echo 'not run'; return; }; awk -F'\t' -v r="$1" -v b="${1%-T[0-9]*}" '$1 == "row" && ($4 == r || $4 == b || index($4, r "-T") == 1) { n++; if ($5 == "failed") f = 1; else if ($5 == "could not run") c = 1; else if ($5 != "passed") o = 1 } END { print f ? "failed" : c ? "could not run" : (o || !n) ? "not run" : "passed" }' "$2"; }
 limits() { upto "$1"; plr; for _l0 in $(awk -F'\t' '$2 == "known limit" { print $1 }' "$D/state" 2>/dev/null | sort -u); do _lb=${_l0%-T[0-9]*}; grep -qxF "$_lb" "$SX/up$1" || continue; if limited "$_lb"; then echo "$_lb"; else echo "$_l0"; fi; done | awk '!s[$0]++' | while read -r _l1; do _lb=${_l1%-T[0-9]*}
     _lq=$(awk -F'\t' -v r="$_lb" 'index($1, r "-T") == 1 && $2 == "known limit" { print $1; exit }' "$D/state"); printf 'limit\t%s\t%s\t%s\t%s\tfull run: %s · staging run: %s\n' "$_l1" "$(rname "$_lb")" "$(awk -F'\t' -v r="$_lb" '$1 == r { print $8; exit }' "$SX/plr")" "$(limw "$_l1" "${_lq:-$_l1}")" "$(limres "$_l1" "$2/read")" "$(limres "$_l1" "$2/cs/read")"; done; }
+designs() { grep -q '^finding [^ ]* [0-9]* design ' .vid/plan/ready 2>/dev/null || return 0; sh "$HERE/plan.sh" designs --stage "$1" > "$SX/dsg" 2> "$SX/dse" || { echo "ViD close: the designs of stage $1 could not be read, so the facts lack them: $(head -n 1 "$SX/dse")" >&2; return 0; }; grep "^design$TAB" "$SX/dsg" || :; }
 # summary --stage <N> (R2): the facts the summary must name, <c>/facts.txt: `working`, `went-back`, `decided <id> <words>` (0.26.10.29.5,
 # DP-1 R4: every answer not given by the owner, `<words> (by <who>)`; each DECISIONS.md line, a team decision's with how it stands with the
-# architecture after a tab, ADR-1b; each model_proposed PRD answer), `walk`, `limit` (FB-7 A3)
+# architecture after a tab, ADR-1b; each model_proposed PRD answer), `walk`, `limit` (FB-7 A3), `design`
 # taken <N> (the testing strategy, part P): each finding of stage N's grade and walk, and of its tickets, whose newest ruling is work (row or fix), one
 # `taken TAB <key> TAB <what was found> TAB <the ruling's words>` fact: the summary names those that no pattern of their item would have shown
 taken() { stp "$1" | awk -F'\t' -v N="$1" 'FILENAME == "-" || FILENAME == "" { S[$1] = 1; next } FILENAME ~ /log$/ { split($0, w, " "); if (w[1] == "published") for (i = 3; i in w; i++) if (w[i] ~ /^step=/ && (substr(w[i], 6) in S)) T[w[2]] = 1; next }
@@ -146,9 +147,8 @@ cmd_summary() { N=${2:?}; c=$(snc "$N"); F=$SD/$N/$c; [ -n "$c" ] || die "no can
     git log --since="${P:-1970-01-01T00:00:00Z}" -p -- DECISIONS.md 2>/dev/null | sed -n 's/^+- \*\*\(D-[0-9][0-9]*\)\*\* \(.*\)/decided\t\1\t\2/p'
     # 0.26.10.29.5 (DP-1 R4): each PRD answer row marked model_proposed added since, read from PRD.md's history as DECISIONS.md's, its answer's words
     git log "$(lrev)" --since="${P:-1970-01-01T00:00:00Z}" -p -- PRD.md 2>/dev/null | grep -E '^\+[[:space:]]*A-[0-9]+([[:space:]]+AMENDED)?[[:space:]]*\|[[:space:]]*model_proposed[[:space:]]*\|' | awk -F'|' '{ k = $1; sub(/^\+[ \t]*/, "", k); sub(/[ \t].*/, "", k); a = ""; for (i = 2; i <= NF; i++) { y = $i; gsub(/^[ \t]+|[ \t]+$/, "", y); if (y ~ /^A:/) { a = y; sub(/^A:[ \t]*/, "", a) } } print "decided\t" k "\t" a " (model_proposed, PRD.md)" }'
-    # 0.26.10.28.6 (R1): the walk, when no screen walk was owed or the owner closed without it; the summary carries the words as they stand
-    wwords "$F/w1" | while IFS= read -r l; do printf 'walk\t%s\n' "$l"; done
-    limits "$N" "$F"   # FB-7 A3
+    wwords "$F/w1" | while IFS= read -r l; do printf 'walk\t%s\n' "$l"; done   # 0.26.10.28.6 (R1): the walk, when no screen walk was owed or the owner closed without it; the summary carries the words as they stand
+    limits "$N" "$F"; designs "$N"   # FB-7 A3; what the stage's designs came to
     # the testing strategy, part P: how the stage went, ten numbers from the records, and the findings taken as work; neither refuses a summary
     sh "$HERE/metrics.sh" stage-numbers "$N" 2>/dev/null | sed -n "s/^- \([^:]*\): \(.*\)\$/number$TAB\1$TAB\2/p"; taken "$N"
     # EW-4.8 (ENGINEERS-WATCH): the watch's line, while a watcher: line stands: the checks by family and the findings by kind

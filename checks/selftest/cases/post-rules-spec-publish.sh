@@ -42,12 +42,13 @@ tick() { sed -n "s/^spec-ticket pr=$1 issue=\([0-9]*\) .*/\1/p" .vid/tw/log | ta
 export_new() { echo "$1" >> PRD.md; g commit -qam "$1"; git rev-parse HEAD > .vid/tw/applied
   sh "$GS" spec-export > "$T/out" 2>&1 || fail 'the export failed'; E12=$(awk '$1 == "export" { v = $2 } END { print substr(v, 1, 12) }' .vid/tw/log); }
 sh "$GS" spec-export > "$T/out" 2>&1 || fail 'the export failed'
-# no record: today's calls
+# no record: today's calls (SPEC-ON-GITHUB R9: the folder on main read first, one call here, where it is not there yet)
 pr_mark; : > "$T/sent"; sp; [ "$RC" = 0 ] || fail "the publish with no record exited $RC"; pr_calls > "$T/calls"
 cat > "$T/today" <<'EOF'
 gh auth status
 gh auth status
 gh repo view owner/code --json url --jq .url
+gh api repos/owner/code/git/trees/<h> --jq .tree[] | select(.path == "upstream" and .type == "tree") | .sha
 gh api -X POST repos/owner/code/git/blobs --input <p>/pj --jq .sha
 gh api -X POST repos/owner/code/git/blobs --input <p>/pj --jq .sha
 gh api -X POST repos/owner/code/git/blobs --input <p>/pj --jq .sha

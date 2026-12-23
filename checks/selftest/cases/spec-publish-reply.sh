@@ -5,7 +5,7 @@
 # fixture's toy (fixtures/form.sh) with `layout: one` and `spec-path: upstream/vid`, after the export: `gh auth status` failing with
 # gh's neutral words: exit 5, the marker holding the log's newest export; gh's "not
 # logged into any" words stay a refusal (exit 1, no line logged). A blob call GitHub refuses, the tree call (FB-3 B1: one, main's
-# tree with the export's files), the read back of the folder it made, the commit call and the branch call each end the publish
+# tree with the export's files), the read of the folder on main (SPEC-ON-GITHUB R9), the commit call and the branch call each end the publish
 # unfinished (exit 5, FB-1 B5) with a line that carries GitHub's reply; a tree GitHub makes whose folder is not what the export holds,
 # caught by the read back, ends it with a refusal (exit 1, no line logged) naming the tree and the export's own file. Nothing is posted
 # (no branch, no pull request). Then the branch read's `git ls-remote`, the open pull requests' read

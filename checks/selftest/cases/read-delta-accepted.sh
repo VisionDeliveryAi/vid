@@ -35,7 +35,7 @@ chk() { rd "$T/d"; rm -rf "$T/kept"; cp -R .vid/round/kept "$T/kept"; rm -rf .vi
   [ -s "$T/w" ] || fail "$FLAV, $1: an empty read"; }
 world() {
   mn_project "$T/p"; printf 'mode: tickets\nplan: required\nrun: waiting\n' > .vid/RUN-STATE.md
-  printf 'setup-answered key=github-mode value="%s" words="the toy" at=2026-11-19T09:00:00Z\n' "$1" >> .vid/plan/setup; printf 'gql1 same 1 2026-12-01T09:00:00Z\n' > .vid/tw/read-form
+  printf 'setup-answered key=github-mode value="%s" words="the toy" at=2026-11-19T09:00:00Z\n' "$1" >> .vid/plan/setup; printf 'gql2 same 1 2026-12-01T09:00:00Z\n' > .vid/tw/read-form
   mkdir -p .vid/decide; : > .vid/tw/log; echo 0 > "$FAKEGH/next"
   mk 1 'Ticket A'; mk 2 'A level 1' 1; mk 3 'A level 2' 2; mk 4 'Ticket B'; mk 5 'Ticket C'; echo CLOSED > "$FAKEGH/issues/5/state"; com 5 3
   mk 6 'Ticket D'; echo CLOSED > "$FAKEGH/issues/6/state"; mk 7 'D child' 6; mk 8 'Ticket E'; com 8 98

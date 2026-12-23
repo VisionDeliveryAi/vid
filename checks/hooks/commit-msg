@@ -34,6 +34,9 @@
 # FB-4 C2: a refused message says every reason at once — its checks go on past a refusal, and one `refused` event at the
 # end names them, comma-separated. Run by hand on a draft, `sh checks/hooks/commit-msg <file>`, it checks the draft against
 # the staged files. VID_NEEDS=1 (pre-commit's call on a commit it refuses, to say what the message will need): no event.
+# SPEC-ON-GITHUB R7: a message it accepts that holds an `Owner:` line and no `Said-by:` gets one last line, `Said-by: <login>`, the GitHub
+# login this repository's vid.login holds (a start, github.sh copy set and home-open set it); none set, none written. Only in git's own
+# message file (COMMIT_EDITMSG or MERGE_MSG of this repository's git folder), so a draft checked by hand, or VID_NEEDS=1, changes nothing.
 # serves: both (0.26.10.28.4, M9)
 _vidwsl=${0%/*}/../lib/wsl.sh; [ ! -f "$_vidwsl" ] || . "$_vidwsl"   # FB-7 D1: the whole hook, in ticket mode on Windows
 set -eu
@@ -122,4 +125,15 @@ if [ -n "$ADDED" ]; then
   fi
 fi
 [ -z "$BYM" ] || { refused "$BYM"; exit 1; }
+# SPEC-ON-GITHUB R7: said_by, the login under a yes (the header above). The line goes after the message's last line of text, before the
+# comment lines and the scissors an editor's message ends with, which git drops
+said_by() {
+  [ -z "${VID_NEEDS:-}" ] || return 0
+  _sl=$(git config --get vid.login 2>/dev/null) && [ -n "$_sl" ] || return 0
+  case ${MSG_FILE##*/} in COMMIT_EDITMSG|MERGE_MSG) ;; *) return 0 ;; esac
+  _sg=$(git rev-parse --git-dir 2>/dev/null) && [ "$(cd "$_sg" && pwd -P)" = "$(cd "$(dirname "$MSG_FILE")" && pwd -P)" ] || return 0
+  SL="$_sl" awk '/^[^ ]+ -+ >8 -+$/ { c = 1 } { L[NR] = $0 } !c && !/^#/ { if ($0 ~ /[^ \t\r]/) e = NR; if ($0 ~ /^Owner:/) o = 1; if ($0 ~ /^Said-by:/) s = 1 }
+    END { if (!o || s) exit 1; for (i = 1; i <= NR; i++) { print L[i]; if (i == e) print "Said-by: " ENVIRON["SL"] } }' "$MSG_FILE" > "$MSG_FILE.vid" && mv -f "$MSG_FILE.vid" "$MSG_FILE" || rm -f "$MSG_FILE.vid"
+}
+said_by || true
 exit 0

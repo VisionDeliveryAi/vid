@@ -58,6 +58,19 @@ ended "$K" 'the plan change'
 pt_rs 's/^\(step S05 | name: \)search by other names/\1search by any name/'
 K=$(reps); P change rows 'Yes, any name' --trigger owner-answer --evidence ticket:99 --expect 'the step named'
 [ "$RC" = 1 ] || fail "a change naming no published ticket was not refused ($RC)"; ended "$K" 'a refused plan change'
+pt_rs 's/^\(step S05 | name: \)search by any name/\1search by other names/'
+# a call's change is held to the plan check, as a run's is, in both modes: a flag it adds refuses it, the recorded plan kept; in manual a row the
+# owner accepted to place is no flag. S02 has not started, so no other check of the change names its row
+pcs() { grep -c '^plan-change ' .vid/metrics-events; }
+cp .vid/RUN-STATE.md "$T/rs1"; cp .vid/plan/setup "$T/setup1"
+for MD in manual auto; do cp "$T/rs1" .vid/RUN-STATE.md; [ "$MD" = manual ] || cp "$T/setup0" .vid/plan/setup; pt_rs 's/ ROW-012//'
+  N=$(pcs); P change rows 'ROW-012 left out' --trigger owner-answer --evidence ticket:7 --expect 'S02 smaller'
+  [ "$RC" = 1 ] && [ "$(pcs)" = "$N" ] && grep -q 'planner.sh check: this change adds .* ROW-012 — in no step' "$T/out" || fail "in $MD a call's change that leaves a planned row in no step was recorded ($RC)"
+  cp "$T/setup1" .vid/plan/setup; done
+printf 'ROW-012\tno-step\t%s\tplace it later\n' "$(at)" > .vid/tw/to-place
+P change rows 'ROW-012 waits, as the owner accepted' --trigger owner-answer --evidence ticket:7 --expect 'S02 smaller'
+[ "$RC" = 0 ] || fail "in manual a change leaving a row the owner accepted to place was refused ($RC)"
+rm .vid/tw/to-place; cp "$T/rs1" .vid/RUN-STATE.md; P change rows 'ROW-012 back' --trigger owner-answer --evidence ticket:7 --expect 'S02 as before'; [ "$RC" = 0 ] || fail 'the row put back was refused'
 ev 'stage name=replan state=end session=call'
 P change rows 'Yes, any name' --trigger owner-answer --evidence ticket:7 --expect 'the step named'
 [ "$RC" = 1 ] && grep -q "the call's stage" "$T/out" || fail "in manual with no stage open a plan change was not refused ($RC)"

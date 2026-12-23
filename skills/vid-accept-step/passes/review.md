@@ -88,7 +88,8 @@ row's line.
 **The checks,** in this order, beside the fail-if:
 
 1. Read the test's restatement against the row, clause by clause. A clause no
-   test reaches is `breached test`.
+   test reaches is `breached test`. So is one the reports themselves say has
+   no test (the brief lists what they say), unless you see its test.
 2. Name the plausible wrong behaviour at the test's boundary that the test
    would not catch; if you can, the row is `breached test`. An assertion that
    was already true before the action is not evidence that the action worked.

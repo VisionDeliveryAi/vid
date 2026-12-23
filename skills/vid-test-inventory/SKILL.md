@@ -138,6 +138,12 @@ Three modes, chosen by what exists and who called:
   materialise the new rows red.
   Brownfield adoption and a reverse-PRD import arrive through this door
   when their callers exist; they are not verbs of this release.
+  **Who is in charge of the spec (SPEC-ON-GITHUB R4):** in this mode, run
+  by the owner's own command, `sh
+  "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy held` when it starts and
+  again right before the ratification commits, and `copy push` after the
+  last. Anything either prints, or a failure:
+  `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/COPY.md`.
 
 ## The chain
 

@@ -45,6 +45,8 @@ pr 30 bo; pr 31 toy; printf 'spec-published pr=30 export=0123456789ab path=upstr
 grep -qxF 'publish #30 waits for an approval' "$T/out" && ! grep -q '^publish #31' "$T/out" || fail 'the step does not say the logged publish alone'
 [ "$(item 30)" = 'to do|you|pull request #30: waits for an approval|-' ] || fail 'the backlog does not hold it in GitHub auto'
 rs step; ! grep -q '^publish #' "$T/out" || fail 'said again with nothing changed'
+# the spec's own pull request is a new question here: the wait names it once before it waits (PT-14), the next one waits
+VID_WAIT_TICK=1 VID_WAIT_MAX=1 rs wait; [ "$(cat "$T/out")" = 'say first: Q1' ] || fail 'the new question is not named once before the wait'
 VID_WAIT_TICK=1 VID_WAIT_MAX=1 rs wait; grep -qx timeout "$T/out" || fail 'a wait ended with nothing changed'
 rev 30 ana CHANGES_REQUESTED 2026-11-21T09:00:00Z 'No'; VID_WAIT_TICK=1 VID_WAIT_MAX=5 rs wait; grep -qx new "$T/out" || fail 'a review did not end the wait'
 rs step; grep -qxF 'publish #30 ana asks for changes' "$T/out" || fail 'the change is not said'; rs step; ! grep -q '^publish #' "$T/out" || fail 'the change is said twice'

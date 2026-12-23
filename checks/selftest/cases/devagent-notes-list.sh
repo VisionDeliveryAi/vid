@@ -6,7 +6,7 @@
 # remote's head; a listed record over 1 MB is left out, the commit message names it, and `vid: notes not saved - — …` names it on the open
 # ticket the pass works, once over two failed saves, then `vid: notes saved -` once; a failure standing across two tickets tells each once
 # and both hear `vid: notes saved`, the closed one too; with no open ticket nothing is posted, until the next ticket's pass; a lost folder
-# brings the list back with the deployer's state, a hosted production's `live` and `prev`, and nothing off the list; a dm-report.txt
+# brings the list back with a ticket's open doubt and the deployer's state, a hosted production's `live` and `prev`, and nothing off the list; a dm-report.txt
 # over 1 MB is saved as its newest whole lines, under 1 MB, the folder's own left whole; a loop's pass (agents: command) tells its ticket once
 # and a whole save then says so. Skips where devagent/
 # is absent. Env: CHECKS.
@@ -37,12 +37,14 @@ cnt() { n=0; for k in $(ls "$FAKEGH/issues/$1/comments" 2>/dev/null); do head -n
 big() { awk 'BEGIN { for (i = 0; i < 15000; i++) printf "ROW-%05d a known limit, written out at some length to pass a megabyte in all\n", i }' > "$W/known-limits.txt"; }
 g issue create -R owner/code --title t1 --body x --label ticket
 mkdir -p "$W/tickets"; echo 'claimed: the record' > "$W/tickets/1.txt"; printf 'host: local\n' > "$W/dev-setup.txt"; echo 'off the list' > "$W/scratch.txt"
+printf 'grade\tdoubt ROW-001 (1) | what | repair\t\n' > "$W/doubts-1.txt"; echo part > "$W/doubts-1.txt.t"
 dd if=/dev/null of="$W/big.bin" bs=1 seek=105906176 2> /dev/null || fail 'the 101 MB sparse file could not be made'
 # a 101 MB file in the work folder: the notes saved, and it is not in the pushed tree, nor a file off the list
 nx; grep -qx 'claim 1' "$T/out" || fail 'next did not print claim 1'
 on tickets/1.txt || fail "the notes were not saved beside a 101 MB file: $(tail -n 3 "$W/dm-report.txt" 2>/dev/null)"
 on dm-note.txt && on dev-setup.txt || fail 'the job note or the dev setup record is not in the notes'
 ! on big.bin || fail 'the 101 MB file reached the notes branch'; ! on scratch.txt || fail 'a file off the list reached the notes branch'
+on doubts-1.txt || fail "a ticket's settled doubts are not in the notes"; ! on doubts-1.txt.t || fail 'a part-written doubts file reached the notes branch'
 ! git -C "$T/code.git" ls-tree -r --name-only "$NB" | grep -q '^\.claude/' || fail 'the work folder'"'"'s .claude/ reached the notes branch'
 [ "$(cnt 1 'vid: notes ')" = 0 ] || fail 'a whole save posted a notes comment'
 # a local notes history holding a refused commit: the next save starts from the remote's head and succeeds
@@ -90,6 +92,7 @@ on production/live && on production/hosted && on production/p2-1/prev && on prod
 W2=$T/w2; mkdir -p "$W2"; note "$W2" 2; RC=0; sh "$DM" here "$T/note.2" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "here in a new folder failed ($RC)"
 [ "$(cat "$W2/production/live" 2>/dev/null)" = p2-1 ] && [ "$(cat "$W2/production/p2-1/prev" 2>/dev/null)" = 0000000 ] || fail "a lost folder did not find its hosted production's live and prev again"
 grep -qx 'claimed: the record' "$W2/tickets/1.txt" && [ -f "$W2/dev-setup.txt" ] || fail 'a lost folder did not get its records back'
+RC=0; DM_WORK=$W2 sh "$DM" doubts 1 > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] && grep -q '^settled 1: .*1 open' "$T/out" && grep -qxF 'doubt ROW-001 (1) | what | repair' "$T/out" || fail "a lost folder lost the ticket's open doubt ($RC)"
 [ ! -e "$W2/scratch.txt" ] && [ ! -e "$W2/production/p2-1/checkout" ] || fail 'a lost folder got back a file off the list'
 [ "$(sed -n 's/^work: *//p' "$W2/dm-note.txt")" = "$W2" ] || fail 'the given note did not stand over the one the notes hold'
 # the loop (agents: command), on a stand-in GitHub of its own: a pass whose save leaves a file out tells the pass's ticket once, then a whole save says so

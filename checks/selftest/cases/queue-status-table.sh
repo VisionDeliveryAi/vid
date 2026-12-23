@@ -7,7 +7,8 @@
 # from the landed drafts' resets, transitions apart, an unlanded draft left out; cost, the closed step's lines and the median; the
 # hardening and estimate lines; a step-start a start; under breadth first, a row an amendment moved out of a
 # feature ticket into a hardening step, deferred. The tripwire (R3): sync prints `regression <close> <n>` once; the debt carries it until a later close
-# of the step reads zero, a stage's until it passes, a step's until it closes. Env: CHECKS.
+# of the step reads zero, a stage's until it passes, a step's until it closes. FX-27: a fix or a reached ticket's row accepted before the
+# ticket was out counts there only once decided since, or once the ticket is accepted; a step's ticket keeps its count. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -101,4 +102,11 @@ echo 'step-start step=S04 plan=x base=y at=2026-11-09T12:00:00Z' >> .vid/metrics
 pt_rs 's/^\(step S03 .*\)ROW-014 \(.*\)$/\1\2/'; pt_rs 's/^\(step S05 .*rows: ROW-017\) \(.*\)$/\1 ROW-014 \2 | kind: hardening/'
 echo 'amended 3 kind=step step=S03 rows=ROW-006,ROW-007 at=2026-11-09T12:00:00Z' >> .vid/tw/log; printf 'ROW-014\tpassing\tpassing\t31\t%s\tx\n' $h2 >> "$D/state"; st   # a regression's pass resolves nothing
 grep -q '^debt: .* · deferred 1 · ' "$T/out" || fail "the amended-out row is not deferred: $(grep '^debt:' "$T/out")"; is 'hardening: 2 rows in 1 steps not accepted'
+# FX-27: a fix ticket of an accepted row, and a reached ticket of an accepted journey: none accepted before any work on them
+echo 'published 5 kind=fix step=S03 rows=ROW-006 at=2026-11-09T12:30:00Z' >> .vid/tw/log; echo 'published 6 kind=reached step=S01 rows=ROW-004 at=2026-11-09T12:30:00Z' >> .vid/tw/log; echo 'published 7 kind=step step=S01 rows=ROW-004 at=2026-11-09T12:30:00Z' >> .vid/tw/log
+printf 'issue\t5\tticket\t\nissue\t6\tticket\t\nissue\t7\tticket\t\n' > .vid/round/read; S1=$(awk -F'|' '/^step S01 /{ sub(/^ *name: */, "", $2); sub(/ *$/, "", $2); print $2; exit }' .vid/RUN-STATE.md); S3='S03 the footer, unsubscribe and the mail provider'
+dt() { grep -v -e '^ROW-006' -e '^ROW-004' "$D/state" > "$T/sx" || :; printf 'ROW-006\taccepted\taccepted\t11\t%s\t%s\nROW-004-T1\taccepted\taccepted\t11\t%s\t%s\n' $h2 "$1" $h2 "$1" >> "$T/sx"; cat "$T/sx" > "$D/state"; }
+dt 2026-11-09T10:00:00Z; st; is "now: #5 $S3: 0 of 1 rows accepted · #6 S01 $S1: 0 of 1 rows accepted · #7 S01 $S1: 1 of 1 rows accepted"
+dt 2026-11-09T13:00:00Z; st; is "now: #5 $S3: 1 of 1 rows accepted · #6 S01 $S1: 1 of 1 rows accepted · #7 S01 $S1: 1 of 1 rows accepted"
+dt 2026-11-09T10:00:00Z; printf 'step-5 5 %s at=2026-11-09T13:00:00Z\n' $h2 >> "$D/accepted-at"; st; is "now: #5 $S3: 1 of 1 rows accepted · #6 S01 $S1: 0 of 1 rows accepted · #7 S01 $S1: 1 of 1 rows accepted"
 exit 0

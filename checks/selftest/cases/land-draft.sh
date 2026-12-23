@@ -1,6 +1,6 @@
 #!/bin/sh
 # Purpose: selftest case — a counted change landed during a run (v0.26.10.25.5, R1–R5), checks/land.sh on the writer's toy and the
-# fake gh. A draft commits nothing and counts every line by its id (a reset journey with its transitions, a reset hostility row, a
+# fake gh. A draft stopped midway is no draft. A draft commits nothing and counts every line by its id (a reset journey with its transitions, a reset hostility row, a
 # reset skeleton row, an added row in its step, five reached rows, a record that owes nothing); the Q line asks it; a pause and a
 # stop wait for continue; a dry run refused by rule A's ceiling lands nothing; a draft whose base moved is stale; a module-table
 # edit lands through the same door with zero rows; the landing's three commits go through the hooks, the plan change is accepted,
@@ -41,7 +41,12 @@ amend() { SK=${1:-yes}; { cat PRD.md; printf '\n### 2026-11-09 (the self-test)\n
     /^difference \| DIF-003 \|/ { print; print "difference | DIF-004 | the clock | a fixed clock | the real clock | the digest reads only the date"; next } { print }' SK="$SK" INVENTORY.md > "$T/i" && cp "$T/i" INVENTORY.md; }
 sed -n '/^```vid-plan/,/^```$/p' .vid/RUN-STATE.md | sed '1d;$d' | sed 's/^\(step S02 .*rows: [^|]*RULE-005\) /\1 ROW-021 /; s/^\(needs ROW-001 .*RULE-005\) /\1 ROW-021 /' > "$T/plan"
 grep -q 'RULE-005 ROW-021 |' "$T/plan" || fail "the plan block was not drafted: $(grep 'step S02' "$T/plan")"
-amend no; ld draft --why 'seen: one a day ; right: one before eight, ROW-021 added ; stays: the rest' --plan "$T/plan"; [ "$RC" = 0 ] || fail "the draft failed ($RC)"   # v0.26.10.26.7 (R4): S01's row apart, so it can land
+amend no; ld_w='seen: one a day ; right: one before eight, ROW-021 added ; stays: the rest'
+# a call stopped while it makes the draft leaves none that a reader waits for, and the change in the tree; the next call makes draft 1
+cp -R "$CHECKS" "$T/ck"; printf '#!/bin/sh\n[ "$1" != impact ] || { kill -9 "$(ps -o ppid= -p $PPID | tr -d " ")" $PPID; exit 1; }\nexec sh "%s/inventory.sh" "$@"\n' "$CHECKS" > "$T/ck/inventory.sh"
+LS=$T/ck/land.sh; ld draft --why "$ld_w" --plan "$T/plan" 2> /dev/null; LS=$CHECKS/land.sh; [ "$RC" -gt 128 ] || fail "the toy's draft was not stopped ($RC)"
+[ -z "$(ls .vid/decide/drafts | grep -E '^[0-9]+$')" ] || fail 'a stopped draft left a half one'; [ -n "$(git status --porcelain -- INVENTORY.md)" ] || fail 'the stopped draft took the change from the tree'
+ld draft --why 'seen: one a day ; right: one before eight, ROW-021 added ; stays: the rest' --plan "$T/plan"; [ "$RC" = 0 ] || fail "the draft failed ($RC)"   # v0.26.10.26.7 (R4): S01's row apart, so it can land
 ok '^draft 1$'; ok '^impact reset=2 added=1 reached=6 records=1$'; ok '^reset ROW-005,HOS-001$'; ok '^added ROW-021$'; ok '^reached ROW-001,ROW-003,ROW-004,ROW-008,ROW-012,RULE-005$'; ok '^record DIF-004$'
 ok '^state ROW-005 held$'; ok '^state ROW-003 accepted$'; ok '^words This changes 2 rows, adds 1 in S02, and reaches 6 more: ROW-001, ROW-003, ROW-004, ROW-008, ROW-012, RULE-005. Land it?$'
 [ -z "$(git status --porcelain -- PRD.md INVENTORY.md)" ] || fail 'the draft left the working tree changed'; [ "$(git rev-parse HEAD)" = "$(cat .vid/decide/drafts/1/base)" ] || fail 'the draft committed'

@@ -12,7 +12,7 @@ D=$CHECKS/../devagent/agents/dev-manager.md; S=$CHECKS/../devagent/test-manager/
 fail() { echo "ready-ask: $*" >&2; exit 1; }
 A=$(grep '^\*\*The reached rows,\*\*' "$D" || true); [ -n "$A" ] || fail "dev-manager.md has no paragraph of the ask"
 for w in 'sh run.sh ready --setup <record> --ticket <n> --pr <p> --head <the head>' 'that every row has a case in the head report' 'once in this ask' 'then `ready` again' \
-  '`gap <row> — no case of it in the results`' 'do not hold the ask for it' 'the fix round that follows' 'under it each gap line still open, word for word' \
+  '`gap <row> — no case of it in the results`' 'do not hold the ask for it' 'the fix round that follows' 'decision reads `question open`: no step for it' 'under it each gap line still open, word for word' \
   "ViD's decision is the same with or without them" '`ready` never means accepted'; do printf '%s' "$A" | grep -qF -- "$w" || fail "the ask lacks: $w"; done
 r=${A%%sh run.sh ready*}; g=${A%%'`gh pr ready <p>`'*}; [ "${#r}" -lt "${#g}" ] || fail 'the ask asks before its check'
 T7=$(grep '^7\. \*\*The ask\.\*\*' "$S" || true); for w in 'sh run.sh ready --setup <record> --ticket <n> --pr <p> --head <the head' 'read only' 'starts nothing' '`ready`, exit 0' 'exit 1' 'exit 2'; do

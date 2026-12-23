@@ -17,7 +17,7 @@ n0=$(ncom "$O"); dmis "$O" blocked 'before the report'
 dep "$O" 1 'outcome: passed' "$ST
 real: #$O-1 not done — the sign-in page did not answer the check"
 rd step; no "real check #$O-1"; unsaid 11
-RC=0; VID_WAIT_TICK=1 VID_WAIT_MAX=8 sh "$CHECKS/round.sh" wait > "$T/out" 2>&1 || RC=$?; grep -qx new "$T/out" || fail 'the wait did not end on a report pushed eleven minutes ago'
+RC=0; rm -f .vid/decide/queue/unsaid; VID_WAIT_TICK=1 VID_WAIT_MAX=8 sh "$CHECKS/round.sh" wait > "$T/out" 2>&1 || RC=$?; grep -qx new "$T/out" || fail 'the wait did not end on a report pushed eleven minutes ago'   # the questions given are said (say-lines, PT-14)
 rd step; [ "$(grep -c "^d1-item 0 notreal 1 the real check #$O-1 is not done: the sign-in page did not answer the check" "$T/out")" = 1 ] || fail 'the owner is not told of the report, in one line'
 [ "$(ncom "$O")" = $((n0 + 1)) ] || fail "the okay has $(ncom "$O") comments, not one more than $n0"; last "$O" > "$T/out"
 grep -q '^vid: tell [0-9]* — do$' "$T/out" && grep -q '^Read d1-1: a real check is not done' "$T/out" && grep -q "^> the real check #$O-1 is not done: the sign-in page did not answer the check\$" "$T/out" && grep -q "It waits on the owner's ruling; nothing to deploy until ViD's next word" "$T/out" || fail 'the words on the okay'

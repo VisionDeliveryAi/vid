@@ -20,6 +20,9 @@ name=stage state=start session=$CLAUDE_CODE_SESSION_ID records=28"` when
 this skill starts and `sh checks/event.sh "stage name=stage state=end
 session=$CLAUDE_CODE_SESSION_ID"` when it hands back.
 
+**Who is in charge of the spec (SPEC-ON-GITHUB R4).** When this starts, and again right before each commit of what the owner approved, `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy held`; after the last of
+those commits, the same with `copy push`. Anything either prints, or a failure: `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/COPY.md`.
+
 **GitHub manual (GM-3 U2).** When
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/devagent-start.sh" mode` prints `manual`,
 a re-cut drafts through the door as the ticket-mode branch below does, with
@@ -309,6 +312,8 @@ or production.
 The owner sees the ladder and the recommended rung's cards and, in one
 sitting, picks a rung, adjusts one, or keeps a single stage (the top
 rung). The picked rung's cards are drawn and shown.
+The owner says that a part needs a technical design: the
+`vid-tech-design` skill, "The owner's word".
 
 **Size, counted** (0.26.10.29.4 phase 4 R4). The sitting shows the size
 sentence (vid-create-prd, §8, item 2) with the counts of that moment,

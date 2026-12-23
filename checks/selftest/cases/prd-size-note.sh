@@ -32,6 +32,9 @@ put new.md 11 ' | together:'; run; grep -qxF "$(L REQ-001 11)" "$T/out" || fail 
 awk -v f="$(parts 12)" 'index($0, "INV-001 | ") == 1 { sub(/A job present in both feeds appears once in the listing store\./, f) } { print }' new.md > PRD.md; grep -q '^INV-001 .*; (12) ' PRD.md || fail 'the invariant was not changed'
 sed '/^INV-001 | /s/$/ | together: one listing/' PRD.md > p3; cp PRD.md p4; cp p3 PRD.md; run; RI=$RC; ! grep -q 'over 10' "$T/out" || fail 'an invariant kept together prints it'
 cp p4 PRD.md; run; grep -qxF "$(L INV-001 12)" "$T/out" && [ "$RC" = "$RI" ] || fail 'no note on an invariant of 12, or another exit code'
+# the part numbers of an invariant are no values (join 19); a value inside a part is traced
+! grep -q '^GAP  join 19 (INV-001)' "$T/out" || fail 'the part numbers of an invariant are read as values'
+sed '/^INV-001 | /s/in way c;/in way c after 77 days;/' p4 > PRD.md; run; [ "$(grep -c '^GAP  join 19 (INV-001)' "$T/out")" = 1 ] && grep -q "^GAP  join 19 (INV-001): value '77' " "$T/out" || fail 'a value inside a part is not traced, or a part number is'
 # a final PRD: what it held is not spoken of; an append's row is, until it is committed
 cp final.md PRD.md; run; R0=$RC; [ "$RC" = 0 ] || fail 'the final PRD is refused'; quiet 'a final PRD'
 put final.md 11; run; quiet 'a base item of a final PRD'; cp PRD.md base.md

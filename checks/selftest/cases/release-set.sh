@@ -37,7 +37,6 @@ OWN="the owner's words:|[Oo]wner'?s? rulings?,? (of )?20[0-9][0-9]-|[Oo]wner rul
 # of its file, or more than one, fails, so none stands for lines it was not written for; a file the tree lacks (a scoped copy) has none to cover. This file's own lists are its own.
 # vid-verify's line is frozen (0.26.10.28.4's freeze of skills/vid-verify), so it is named here rather than changed.
 cat > "$T/exempt" <<'X'
-checks/queue.sh|amend ${r%-T[0-9]*} in the owner's words: $*
 checks/writer.sh|the three forms the writer rewrites (owner chose "…", owner: "…", A: "…"; )
 checks/writer.sh|rewrites and nothing else (owner chose "…" one or more, owner: "…", an answer's own A: "…"; )
 checks/writer.sh|(match(l, /owner chose:? "[^"]*"|owner: "[^"]*"|A: "[^"]*"; /)

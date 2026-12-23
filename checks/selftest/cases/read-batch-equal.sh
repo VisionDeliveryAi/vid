@@ -41,7 +41,7 @@ i=1; while [ "$i" -le 102 ]; do printf 'Said %s\n' "$i" > "$d/comments/$i"; if [
 printf 'ana\tCHANGES_REQUESTED\t2026-11-21T09:00:00Z\tPlease drop it\nbo\tAPPROVED\t2026-11-23T09:00:00Z\tGood\ncy\tCOMMENTED\t2026-11-24T09:00:00Z\tA thought\n' > "$d/reviews"; echo 121 > "$FAKEGH/next"
 pub 1 7 115 116 117 999 118; printf 'withdrawn 117 decision=none at=2026-11-02T09:00:00Z\n' >> .vid/tw/log
 # rd <form> <out>: the read in that form, its calls in <out>.log
-rd() { printf 'gql1 %s 1 2026-12-01T09:00:00Z\n' "$1" > .vid/tw/read-form; : > "$FAKEGH/log"; gh_wclear
+rd() { printf 'gql2 %s 1 2026-12-01T09:00:00Z\n' "$1" > .vid/tw/read-form; : > "$FAKEGH/log"; gh_wclear
   sh "$CHECKS/github.sh" round-read --bodies > "$2" 2> "$T/err" || { cp "$T/err" "$T/out"; fail "round-read --bodies exited $? in the $1 form"; }; cp "$FAKEGH/log" "$2.log"; }
 # mask <file>: each unread line's words set aside (gh's own words differ between a view and a query)
 mask() { awk -F'\t' -v OFS='\t' '$1 == "unread" { $4 = "-" } { print }' "$1"; }

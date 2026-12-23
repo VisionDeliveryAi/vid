@@ -361,6 +361,34 @@
 #                      its exit; then ready due's lines. round.sh step reads every step's readiness from it.
 #   ready --states <step>…   AC-4: one load; for each step named (in the recorded plan, not started) its `state` lines, as ready due
 #                      --states prints them, with no walk. round.sh next reads the steps it may publish from it.
+# A part that needs a technical design (TECH-DESIGN; the vid-tech-design skill): its marks and their ends in .vid/plan/ready, in ticket mode,
+#   both GitHub modes, numbered with the step's findings, each mark a finding of the kind `design`:
+#     finding <step> <k> design <test ids> | <kind> | "<promise>" (<id>) | <looked for> | <reaches> | <question>
+#     settled <step> <k> question own:<id> | task <key> | door <n> | none -   at=<t> | <words>
+#     looked steps=<n> designs=<n> at=<t>
+#   A mark is `open` (nothing yet, a question answered, a task ended, a draft declined), `waiting own:<id>`, `waiting task:<key>`, `waiting
+#   door:<n>` (a replaced draft followed), `dropped` (none), or, its draft landed: `not-held` while a test it is shown by is held or a known limit
+#   in the handed record, `held` once every one is accepted, accepted by ruling or paid and .vid/plan/later holds nothing of it, else `not-shown`.
+#   designs            `design <step> <k> <state> | <question>`, the plan's order, a step the plan lacks last
+#   designs plan [--block <file>]   the newest recorded plan's block (or that one), `judge: <the steps not started, or none>`, then `owner: <words>` for
+#                      each `- Needs a technical design:` line of BASELINE.md that no mark quotes
+#   designs read [--hand] <file>   `design <step> | size|once|same|ability | tests: <ids> | quote: "<the promise>" (<id>) | looked for: … | reaches: … |
+#                      question: …[ | left: <why>]` a line, then `steps=<n> designs=<n>`, or the steps judged by name (by hand, or with the owner's alone, that line may lack): each
+#                      recorded, `left:` settled none with it, and the looked line (none at `steps=0`: no reader ran). Refused whole, by line and word: another form, a step or test the
+#                      plan lacks, a quote with no id or one the spec lacks (before the first ratification the working tree's INVENTORY.md and
+#                      PRD.md count too). Said and not added: a reader's line beside a mark of that kind with one of its tests, open, waiting or
+#                      dropped with the same promise, or beside one of the owner's not dropped; by hand, refused beside one open or waiting. The
+#                      kind `owner`, its quote `"<their words>" (owner)`, is always taken; an open or waiting mark of another kind with one of
+#                      its tests is settled none, `in <step>:<k>`
+#   designs due        `design-due <step> <k> <what>`, each open mark, the same order: `answer own:<id>`, `measured <key>`, `declined <n>` while the last
+#                      line of proposals/<step>-<k>.md at HEAD, `taken: <own:<id>|task:<key>|draft:<n>>[, …]`, does not name it; else `write` (no
+#                      proposal), `check` (no heading `Tests and decisions`) or `ask`. In GitHub manual also `go-owed <n>`: an open ticket stopped
+#                      for a design, no go sent since, its step with no mark left to settle
+#   designs page       the plan page's part "What nobody has said how to do"
+#   designs --stage <N>   `design TAB <step>:<k> TAB <the step's name>: <question> TAB held|not yet shown|did not hold TAB <its tests, how each stands>`
+#   ready <step> settle <k> question own:<id> | task <key> | door <n> "shown by <row>[, <row>…] — <words>" | none   for a mark: while it waits, only
+#                      none (not over a question), and door while a task is out; never once dropped or landed. It holds each step one of its
+#                      tests stands in: `open <step>:<k> design <ids>`, `waiting <step>:<k> own:<id>|task:<key>|door:<n>` from ready <step>.
 # What a later step shows (the testing strategy's part K): .vid/plan/later, this script's alone, in ticket mode, both GitHub modes: a failure or a case
 #   of a row that its own step cannot show, a line an item: `<row> TAB <parts> TAB <to> TAB open|carried|shown|ruled TAB <why> TAB <evidence>`,
 #   <parts> its failures and cases, `(2)` or `[3]`, several joined with nothing between.
@@ -379,12 +407,12 @@
 #   ready <step> settle <k> later <row>:<parts> "<words>": settled by an item on record, its row one of the finding's.
 # Call-cost part 6 (§4.3): warnings is a read entry (lib.sh dstart): the rows and steps tables it reads are the planner's parts of the
 # call (planner.sh); next.sh keeps its lines as a part of the call
-# Usage: sh checks/plan.sh gate | home-of | home --brief <f> | check | change <what> "<why>" [--trigger … --expect … ] [--not-needed-by <ids> "<why>"] | strategy <s> --by owner --words "<…>" | start <id> | admit --brief <f> | map [--all] | charged | base <id> | parse [<file>] | redstamp --staged | skeleton | guard --paths - | run-start | warnings <step>… | admit <step> | ready <step> [settled | read <file> | settle <k> <how> [<ref>] "<words>"] | ready due [--states [<step>…]] | ready --states <step>… | later <row>:<parts> <to> "<why>" [--block <file>] | later list [--step <s>] [--stage <N>] | later ruled <row>:<parts> --words "<…>"
+# Usage: sh checks/plan.sh gate | home-of | home --brief <f> | check | change <what> "<why>" [--trigger … --expect … ] [--not-needed-by <ids> "<why>"] | strategy <s> --by owner --words "<…>" | start <id> | admit --brief <f> | map [--all] | charged | base <id> | parse [<file>] | redstamp --staged | skeleton | guard --paths - | run-start | warnings <step>… | admit <step> | ready <step> [settled | read <file> | settle <k> <how> [<ref>] "<words>"] | ready due [--states [<step>…]] | ready --states <step>… | designs [plan [--block <file>] | read [--hand] <file> | due | page | --stage <N>] | later <row>:<parts> <to> "<why>" [--block <file>] | later list [--step <s>] [--stage <N>] | later ruled <row>:<parts> --words "<…>"
 # serves: both (0.26.10.28.4, M9)
 set -u
 IFS='
 '
-usage() { echo 'ViD plan: usage — sh checks/plan.sh gate | home-of | home --brief <f> | check | change <what> "<why>" --trigger <t>[,<t>…] [--evidence <ref>[,<ref>…]] --expect "<one line>" [--alternatives "<one line>"] [--not-needed-by <id>[,<id>…] "<why>"] | args --block <f> --trigger <t> [--evidence <refs>] --expect "<one line>" | strategy <depth-first|breadth-first> --by owner --words "<the owner'"'"'s words>" | start <id> | admit --brief <f> | map [--all] | charged | base <id> | parse [<file>] | redstamp --staged | skeleton | guard --paths - | run-start | canon | warnings <step>… | admit <step> | rule-a | ready <step> [settled | read <file> | settle <k> <how> [<ref>] "<words>"] | ready due [--states [<step>…]] | ready --states <step>… | later <row>:<parts> <to> "<why>" [--block <file>] | later list [--step <s>] [--stage <N>] | later ruled <row>:<parts> --words "<the owner'"'"'s>"' >&2; exit 2; }
+usage() { echo 'ViD plan: usage — sh checks/plan.sh gate | home-of | home --brief <f> | check | change <what> "<why>" --trigger <t>[,<t>…] [--evidence <ref>[,<ref>…]] --expect "<one line>" [--alternatives "<one line>"] [--not-needed-by <id>[,<id>…] "<why>"] | args --block <f> --trigger <t> [--evidence <refs>] --expect "<one line>" | strategy <depth-first|breadth-first> --by owner --words "<the owner'"'"'s words>" | start <id> | admit --brief <f> | map [--all] | charged | base <id> | parse [<file>] | redstamp --staged | skeleton | guard --paths - | run-start | canon | warnings <step>… | admit <step> | rule-a | ready <step> [settled | read <file> | settle <k> <how> [<ref>] "<words>"] | ready due [--states [<step>…]] | ready --states <step>… | designs [plan [--block <file>] | read [--hand] <file> | due | page | --stage <N>] | later <row>:<parts> <to> "<why>" [--block <file>] | later list [--step <s>] [--stage <N>] | later ruled <row>:<parts> --words "<the owner'"'"'s>"' >&2; exit 2; }
 top() { git rev-parse --show-toplevel 2>/dev/null || pwd -P; }
 # bound_here <home>: this checkout's branch has a live agent or an unfinished Codex job of the run at <home> bound to it
 # (v0.26.10.3 R8, R10: checks/testenv.sh bound, the one liveness rule; without it, nothing is bound)
@@ -691,7 +719,7 @@ dep_safeguard() {
     $3 != "-" && D[$3] != "" { print $1 "\t" $3 "\t" D[$3] }' "$_pv" "$TMPD/newh" > "$TMPD/deps"
   [ -s "$TMPD/deps" ] || return 0
   # the steps read: the hardening steps holding the moved rows (their breaches), and every dependent still in the plan (done)
-  _q=$( { cut -f2 "$TMPD/newh"; cut -f3 "$TMPD/deps" | tr ' ' '\n'; } | grep -v '^$' | sort -u | while IFS= read -r _x; do grep -q "^step	$_x	" "$TMPD/parsed" && printf '%s\n' "$_x"; done | paste -sd, -)
+  _q=$( { cut -f2 "$TMPD/newh"; cut -f3 "$TMPD/deps" | tr ' ' '\n'; } | grep -v '^$' | sort -u | while IFS= read -r _x; do hasstep "$_x" && printf '%s\n' "$_x"; done | paste -sd, -)
   stepstate "$_q" || { echo "ViD plan: refused — the dependency safeguard cannot read step-state (checks/metrics.sh): $(head -n 1 "$TMPD/ss.err")" >&2; return 1; }
   _need=$(awk -F'\t' -v sf="$TMPD/ss" 'function kv(l, k,   n, a, i) { n = split(l, a, " "); for (i = 2; i <= n; i++) if (index(a[i], k "=") == 1) return substr(a[i], length(k) + 2); return "" }
     BEGIN { while ((getline l < sf) > 0) { split(l, a, " "); if (a[1] == "breach") BR[kv(l, "row")] = 1; else if (a[1] == "step-state") DN[kv(l, "step")] = kv(l, "done") } }
@@ -709,6 +737,8 @@ dep_safeguard() {
 # .vid/tw/log, never evidence or receipts: closed steps (`closed <step>`), row states (`row <id> <state>`, the newest
 # counts), the current stage's candidate (`candidate <n>`) ---
 # tickets_mode: RUN-STATE at the home says `mode: tickets`
+# hasstep <id>: the parsed plan holds that step, its id read as it stands, never as a pattern nor a number
+hasstep() { awk -F'\t' -v s="$1" '$1 == "step" && $2 "" == s "" { f = 1; exit } END { exit !f }' "$TMPD/parsed"; }
 tickets_mode() { [ "$(sed -n 's/^mode:[[:space:]]*//p' "$H/.vid/RUN-STATE.md" 2>/dev/null | head -n 1 | sed 's/[[:space:]]*$//')" = tickets ]; }
 # hand <kind>: the handed lines of that kind, less the kind and the stand-in label; trs: $TMPD/rs, `<row><TAB><state>`
 hand() { [ -f "$H/.vid/tw/handed" ] && sed -n "s/^$1[[:space:]][[:space:]]*//p" "$H/.vid/tw/handed" | sed 's/[[:space:]]*|[[:space:]]*stand-in.*$//'; }
@@ -718,7 +748,7 @@ TOK='function ok(x) { return x ~ /^(accepted|accepted-by-ruling|owed|paid|held|k
 # plan in a settled handed state (accepted, accepted by ruling, owed, paid, held, known limit), so rows it gained after
 # its close, rows a landing reset and rows a later C3 marked failing all hold it open; TUN, the rows that are not settled,
 # set only when it has its closed line
-tclosed() { TUN=''; { hand closed || true; } | grep -qx "$1" || return 1
+tclosed() { TUN=''; { hand closed || true; } | grep -qxF -- "$1" || return 1
   TUN=$(awk -F'\t' -v b="$1" "$TOK"' FILENAME == ARGV[1] { S[$1] = $2; next } $1 == "row" && $3 == b && !ok(S[$2]) { printf "%s%s", (n++ ? " " : ""), $2 }' "$TMPD/rs" "$TMPD/parsed"); [ -z "$TUN" ]; }
 # trules <step> <new rows file>: rule B — each step it builds on closed at its current rows (tclosed), or its rows owed, paid,
 # held or known limits; rule A — the rows of started steps not accepted, ruled, owed, paid, held or limits, with the step's
@@ -834,7 +864,7 @@ admit_step() {
   # v0.9.7.0.11 (3.8a, R16): a raw-hash mismatch is no change when the block equals the last recorded plan in canonical form
   if [ "$_lh" != "$PLANHASH" ] && [ -f "$H/.vid/plans/$_lh.plan" ] && [ "$(canon < "$TMPD/block")" = "$(canon < "$H/.vid/plans/$_lh.plan")" ]; then PLANHASH=$_lh; fi
   if [ "$_lh" != "$PLANHASH" ]; then echo "ViD plan: refused — the plan changed without a recorded change (block $PLANHASH, last recorded $_lh): run sh checks/plan.sh change <what> \"<why>\"." >&2; refused_ev unrecorded-plan "$_s"; return 1; fi
-  grep -q "^step	$_s	" "$TMPD/parsed" || { echo "ViD plan: refused — no step $_s in the plan." >&2; refused_ev no-step "$_s"; return 1; }
+  hasstep "$_s" || { echo "ViD plan: refused — no step $_s in the plan." >&2; refused_ev no-step "$_s"; return 1; }
   # v0.26.10.5 (R6): with STAGES.md at the home, a step holding a row outside stages 1 to the current one is refused,
   # started or not, a pull-forward or not — the next stage's steps are planned when the current one closes
   if [ -z "$_nh" ] && [ -f "$H/STAGES.md" ] && [ -f "$H/checks/stages.sh" ]; then
@@ -853,7 +883,7 @@ admit_step() {
       ( cd "$H" && amemo rows sh "$_pl" rows ) > "$TMPD/plr" 2> "$TMPD/plr.err" || { echo "ViD plan: refused — the plan's rows cannot be read (checks/planner.sh rows): $(head -n 1 "$TMPD/plr.err")" >&2; refused_ev stage "$_s"; return 1; }
       [ "$_cur" -lt 1 ] || tinvids | grep '^SEAM-' >> "$TMPD/st0"
       awk -F'\t' -v c="$_cur" 'FILENAME == ARGV[1] { if ($1 !~ /^#/ && ($5 ~ /^[0-9]+$/ || $5 == "later")) P[$1] = ($5 != "later" && $5 + 0 <= c); next } !($1 in P) || P[$1] { print } END { for (r in P) if (P[r]) print r }' "$TMPD/plr" "$TMPD/st0" > "$TMPD/stscope"
-      started; ! grep -qx "$_s" "$TMPD/started" || cut -f2 "$TMPD/parsed" >> "$TMPD/stscope"; fi
+      started; ! grep -qxF -- "$_s" "$TMPD/started" || cut -f2 "$TMPD/parsed" >> "$TMPD/stscope"; fi
     _lo=1; sed -n '/^```vid-stages$/,/^```$/p' "$H/STAGES.md" | grep -qE '^[[:space:]]*STAGE-0+[[:space:]]*\|' && _lo=0   # v0.26.10.8 (R2)
     _out=$(awk -F'\t' 'NR == FNR { S[$1] = 1; next } $1 == "row" && $3 == s && !($2 in S) { printf "%s%s", (n++ ? ", " : ""), $2 }' s="$_s" "$TMPD/stscope" "$TMPD/parsed")
     if [ -n "$_out" ]; then
@@ -862,7 +892,7 @@ admit_step() {
     fi
   fi
   started
-  if grep -qx "$_s" "$TMPD/started"; then
+  if grep -qxF -- "$_s" "$TMPD/started"; then
     # v0.26.10.24 (R4): `start` on a started step is recorded, outside ticket mode, for the commit guard
     if [ "${RESUMING:-}" = yes ] && ! tickets_mode; then printf 'step-resumed step=%s plan=%s at=%s\n' "$_s" "$PLANHASH" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >> "$H/.vid/metrics-events"; fi
     echo "ViD plan: $_s already started — admitted (a started step is never refused again)"; return 0; fi
@@ -967,16 +997,18 @@ write_decision() {
     if [ "$1" = refused ]; then printf 'refusal=%s\n' "$2"; fi
   } > "$_dd/$DID.why.tmp" && mv "$_dd/$DID.why.tmp" "$_dd/$DID.why"
 }
-# 0.26.10.29.2 (R1): runstage, the newest stage start at the home (the gate's order) is `run`. tplanner: in ticket mode, while
-# the run's stage is `run` (never /vid plan's session, which records first and checks after, nor develop), the candidate is
+# 0.26.10.29.2 (R1): runstage, the newest stage start at the home (the gate's order). tplanner: in ticket mode, while it is `run`, or
+# `replan`, a call's own (connect.sh), with a plan recorded before (never /vid plan's session, /vid mode's sitting, VID_CALLER, nor a
+# call's first plan, which are recorded first and checked by the ratification after, nor develop), the candidate is
 # held to ticket mode's own plan rules before it is recorded: planner.sh check on it, at the ceiling this change raises
 # (`other` naming unverified-rows=<n>, read as the kept plan's raise is), refused only on a flag the newest recorded plan,
 # checked at that same ceiling, did not have; so a flag outside the block, or one already there, never blocks a change.
 # The flags it adds are printed and the refusal is kept as any other (result=refused, the recorded hash unchanged).
 # planner.sh's P3 (a planned, moved or owed row in no step) refuses a change that orphans a started row, whatever its state
-runstage() { [ -f "$H/.vid/metrics-events" ] && [ "$(stage_order "$H/.vid/metrics-events" | awk -F'\t' '$3 == "stage" && $5 == "start" { l = $4 } END { print l }')" = run ]; }
+runstage() { [ -f "$H/.vid/metrics-events" ] && stage_order "$H/.vid/metrics-events" | awk -F'\t' '$3 == "stage" && $5 == "start" { l = $4 } END { print l }'; }
 tplanner() {
-  tickets_mode && runstage || return 0
+  tickets_mode || return 0; case ${VID_CALLER:-} in mode|mode-auto) return 0 ;; esac
+  case $(runstage) in run) ;; replan) [ "$PREV" != none ] || return 0 ;; *) return 0 ;; esac
   _pl=$(cd "$(dirname "$0")" && pwd)/planner.sh; _cl=''
   [ "$WHAT" != other ] || _cl=$(printf '%s\n' "$WHY" | sed -n 's/.*unverified-rows=\([0-9][0-9]*\).*/\1/p' | head -n 1)
   _rc=0; ( cd "$H" && sh "$_pl" check --ceiling "$_cl" ) > "$TMPD/pk" 2> "$TMPD/pk.err" || _rc=$?
@@ -985,7 +1017,8 @@ tplanner() {
   if [ "$_rc" != 1 ] || [ ! -s "$TMPD/pk" ]; then echo "ViD plan: refused — planner.sh check could not read the plan ($(tail -n 1 "$TMPD/pk.err")); the plan keeps its recorded hash." >&2; return 1; fi
   _pb=$H/.vid/plans/$PREV.plan; [ "$PREV" != none ] && [ -f "$_pb" ] || { _pb=$TMPD/none.plan; : > "$_pb"; }   # no recorded plan: an empty block's flags
   ( cd "$H" && sh "$_pl" check --block "$_pb" --ceiling "$_cl" ) > "$TMPD/pk0" 2> /dev/null || :
-  ( . "$LIBF" && flagsadded "$TMPD/pk0" "$TMPD/pk" ) > "$TMPD/pkn"   # SC-10b: lib.sh's one comparison
+  # GM M4: in GitHub manual a size flag is a warning (rule A holds no ticket back), as in planner.sh ratify
+  ( . "$LIBF" && flagsadded "$TMPD/pk0" "$TMPD/pk" ) > "$TMPD/pkn"; ! pman "$H" || { grep -v '^size ' "$TMPD/pkn" > "$TMPD/pkm" || :; mv "$TMPD/pkm" "$TMPD/pkn"; }   # SC-10b: lib.sh's one comparison
   [ -s "$TMPD/pkn" ] || return 0
   echo "ViD plan: refused — planner.sh check: this change adds $(grep -c . "$TMPD/pkn") flag(s) the recorded plan ($PREV) did not have: $(awk '{ printf "%s%s", (NR > 1 ? " · " : ""), $0 }' "$TMPD/pkn"). Change the plan to clear them; the plan keeps its recorded hash." >&2
   sed 's/^/    /' "$TMPD/pkn" >&2; return 1
@@ -1047,7 +1080,7 @@ change_body() {
   if tickets_mode && [ "$WHAT" = other ]; then BUDOV=$(printf '%s\n' "$WHY" | sed -n 's/.*unverified-rows=\([0-9][0-9]*\).*/\1/p' | head -n 1); fi
   # GM-2 T7: in GitHub manual rows added to a started step skip rules A and B, as start's admission does (T2)
   pman "$H" || for st in $(cat "$TMPD/started"); do
-    grep -q "^step	$st	" "$TMPD/parsed" || continue
+    hasstep "$st" || continue
     if [ -n "$_pv" ]; then awk -F'\t' -v s="$st" 'FILENAME == ARGV[1] { if ($1 == "row" && $3 == s) C[$2] = 1; next } $1 == "row" && $3 == s && !($2 in C) { print $2 }' "$_pv" "$TMPD/parsed" > "$TMPD/added"
     else awk -F'\t' -v s="$st" 'FILENAME == ARGV[1] { C[$1] = 1; next } $1 == "row" && $3 == s && !($2 in C) { print $2 }' "$TMPD/charged" "$TMPD/parsed" > "$TMPD/added"; fi
     [ -s "$TMPD/added" ] || continue
@@ -1107,7 +1140,7 @@ guard() {
 }
 # GM-4 K9 (J2): warnings_ <step>…, read only: GM M12's publish warnings for each step named, in its order, next.sh's line form
 # and next.sh's predicates (moved here, not changed). Read at the top of ViD's repository, in a subshell holding lib.sh's helpers
-# (manual, epoch, lread); it writes nothing. A step the plan lacks, or a read that fails, refuses (exit 1), no line printed
+# (manual, epoch, lread); it writes nothing. A technical design's `design` line, each mark not settled with a test in the step, comes last. A step the plan lacks, or a read that fails, refuses (exit 1), no line printed
 warnings_() { (
   HERE=$(cd "$(dirname "$0")" && pwd); . "$LIBF"; cd "$(top)" || exit 1; dstart; tmpd; WD=$TMPD/warn; rm -rf "$WD"; mkdir -p "$WD"
   lread "$WD/rows" planner rows --newest || exit 1; lread "$WD/steps" planner steps || exit 1
@@ -1130,6 +1163,15 @@ warnings_() { (
     # EC-4.3 (ECOSYSTEM): in GitHub manual, each step's unmet outside: lines (ecosystem.sh status), asked only when STAGES.md holds one
     if manual && grep -qE '^[[:space:]]*outside:' STAGES.md 2> /dev/null; then for _ws; do sh "$HERE/ecosystem.sh" status "$_ws" > "$WD/eco" || exit 1
       [ ! -s "$WD/eco" ] || printf 'OUT\t%s\t%s\n' "$_ws" "$(sed -n 's/^unmet //p' "$WD/eco" | paste -sd ';' - | sed 's/;/; /g')"; done; fi
+    # the marks not settled with a test in the step, `DSG <step> <words> <risk>` (a technical design; in GitHub manual they hold nothing)
+    H=$(pwd -P); RF=$H/.vid/plan/ready; _dm=''; if [ -f "$RF" ]; then while IFS=' ' read -r _d1 _d2 _d3 _d4 _d5; do case "$_d1 $_d4" in 'finding design') _dm=1; break ;; esac; done < "$RF"; fi   # no program started where there is none
+    if [ -n "$_dm" ]; then rd_dsn
+      awk -F'\t' '$4 == "open" && $10 == "question" { print $1 " " $2 " " $11 }' "$TMPD/dsn" | while IFS=' ' read -r _d1 _d2 _d3; do rd_dwhat "$_d1" "$_d2" question "$_d3"; case $DW in answer*) echo "$_d1 $_d2" ;; esac; done > "$WD/dan"
+      awk -F'\t' -v OFS='\t' -v AN="$WD/dan" 'BEGIN { while ((getline l < AN) > 0) A[l] = 1 } FILENAME == ARGV[1] { n = split($4, a, /[ ,]+/); for (i = 1; i <= n; i++) RWS[a[i]] = $1; next }
+        $4 ~ /^(open|waiting )/ { C = "/vid:vid-tech-design " $1; q = $7; sub(/ \([^()]*\)$/, "", q); w = substr($4, 9)
+          if ($4 == "open") w = (($1 " " $2) in A) ? "your answer to its design is not taken in yet: " C : ($6 == "owner" ? "you asked for a technical design of this" : "no text says how " q " is kept") ": " C " has ViD work it out, /vid:vid-incorporate takes in the team" "\047" "s own design"
+          else if (w ~ /^own:/) w = "its design waits for your answer, " w; else if (sub(/^task:/, "", w)) w = "its design waits for the result of task " w; else { sub(/^door:/, "", w); w = "its design waits in draft " w " to land" }
+          split("", D); n = split($3, a, " "); for (i = 1; i <= n; i++) if ((a[i] in RWS) && !D[RWS[a[i]]]++) print "DSG", RWS[a[i]], w, $9 " built twice" }' "$WD/steps" "$TMPD/dsn"; fi
   } > "$WD/f"
   awk -F'\t' -v OFS='\t' '
     function num(s) { return s ~ /^[0-9]+$/ }
@@ -1145,6 +1187,7 @@ warnings_() { (
     $1 == "ISS" { IH[$2] = $4; ISO[$2] = 1; next } $1 == "SUB" { HASSUB[$2] = 1; next }
     $1 == "TK" { TKS[$2] = $3; TKA[$2] = $4; TKE[$2] = $5; HTK = 1; if ($3 == "OPEN") OPEN++; next }
     $1 == "WANT" { WO[++nw] = $2; next } $1 == "OUT" { OUT[$2] = $3; next }
+    $1 == "DSG" { DG[$2, ++dg[$2]] = $3 OFS $4; next }
     END {
       # the tests: rows of kind row, class planned, moved or owed, not a known limit by its handed state
       for (i = 1; i <= nr; i++) { r = RO[i]; if (RK[r] == "row" && RC[r] ~ /^(planned|moved|owed)$/ && ST[r] != "known-limit") TEST[r] = 1 }
@@ -1163,7 +1206,8 @@ warnings_() { (
         g = PSTG[s]
         if (lo != "" && g != "" && g + 0 > lo + 0) { c = 0; for (r in TEST) if (RG[r] == lo && !acc(ST[r])) c++; print "warning", "publish", s, "stage-ahead", "stage " g ", ahead of stage " lo ", the lowest active stage, whose " c " tests are not yet accepted", "half-built work in a release, lost learning" }
         if (nst) print "warning", "publish", s, "not-taken", nst " published tickets not taken 7 days after their creation: " st, "a stale ticket"
-        if (s in OUT) print "warning", "publish", s, "outside", OUT[s], "work built before another system has what it needs" } }' "$WD/f"
+        if (s in OUT) print "warning", "publish", s, "outside", OUT[s], "work built before another system has what it needs"
+        for (j = 1; j <= dg[s]; j++) print "warning", "publish", s, "design", DG[s, j] } }' "$WD/f"
 ) }
 # GM-4 K1 (J3): admit_dry <step>, read only — whether the step may start, as `start` would judge it now (the gate, then the
 # admission, DRY: no start, no refusal, nothing else recorded; git's index never refreshed), one line `admit <step> ok|held
@@ -1241,9 +1285,10 @@ rd_state() {
   # each finding still counted (a row of the step among its ids, or none at all), by its newest settlement; a door's draft as rd_door reads it
   Q=$H/.vid/decide/queue
   awk -v s="$1" '$1 == "settled" && $2 == s && $4 == "door" { print $5 }' "$RF" 2> /dev/null | sort -u | while read -r _d; do printf '%s\t%s\n' "$_d" "$(rd_door "$_d")"; done > "$TMPD/rdoor"
-  awk -v s="$1" -v RS0="$TMPD/srows" -v OWN="$Q/own" -v ANS="$Q/answers" -v DRS="$TMPD/rdoor" '
+  awk -v s="$1" -v DM="$TMPD/dmk" -v RS0="$TMPD/srows" -v OWN="$Q/own" -v ANS="$Q/answers" -v DRS="$TMPD/rdoor" '
     BEGIN { while ((getline l < RS0) > 0) R[l] = 1; while ((getline l < OWN) > 0) { split(l, x, "\t"); if (x[1] != "") O[x[1]] = 1 }
       while ((getline l < ANS) > 0) { split(l, x, "\t"); A[x[2]] = 1 } while ((getline l < DRS) > 0) { split(l, x, "\t"); DS[x[1]] = x[2] } }
+    $1 == "finding" && $4 == "design" { if (!dm++) print > DM; next }   # a mark, of any step: its hold is below, by where its tests stand
     $1 == "finding" && $2 == s { k = $3; h = $0; sub(/[ \t]*\|.*$/, "", h); n = split(h, w, " "); ids = ""; inv = 0; in_ = 0
       for (i = 5; i <= n; i++) { ids = ids " " w[i]; if (w[i] ~ /^[A-Z]+-[0-9]+$/ && w[i] !~ /^(D|A)-/) { inv = 1; if (w[i] in R) in_ = 1 } }
       if (!(k in K)) { K[k] = 1; KO[++nk] = k } KIND[k] = $4; IDS[k] = ids; CNT[k] = (!inv || in_); next }
@@ -1254,6 +1299,7 @@ rd_state() {
         else if (L[k] != "" && L[k] != "question") continue
         if (k in Qn) { if (!(Qn[k] in A)) { print "waiting " k " " Qn[k]; continue } }
         print "open " k " " KIND[k] IDS[k] } }' "$RF" 2> /dev/null >> "$TMPD/miss"
+  if [ -f "$TMPD/dmk" ]; then rd_dsn; awk -F'\t' 'FILENAME == ARGV[1] { R[$1] = 1; next } $4 ~ /^(open|waiting )/ { n = split($3, a, " "); for (i = 1; i <= n; i++) if (a[i] in R) { i = $1 ":" $2; print ($4 == "open" ? "open " i " design " $3 : "waiting " i substr($4, 8)); next } }' "$TMPD/srows" "$TMPD/dsn" >> "$TMPD/miss"; fi
   if [ -s "$TMPD/miss" ]; then cat "$TMPD/miss"; return 3; fi
   echo "ready $1"; return 0
 }
@@ -1323,7 +1369,7 @@ rd_read() {
 # no longer there (a decision less its label, and less its mark when a readiness decision of this step replaced it); rd_txnew <step>, its
 # newest recorded hash an id; rd_txrec <step> [all], the hashes recorded, all of them at a read, at a settlement those with none yet
 rd_txids() { rd_rows "$1" > "$TMPD/txr"; awk -v s="$1" -v SR="$TMPD/txr" 'BEGIN { while ((getline l < SR) > 0) R[l] = 1 } function p(x) { if (!(x in R) && !S[x]++) print x }
-    $2 != s { next } $1 == "finding" { h = $0; sub(/[ \t]*\|.*$/, "", h); F[$3] = h; next } $1 == "settled" { n = split(F[$3], w, " "); for (i = 5; i <= n; i++) if (w[i] ~ /^[A-Z]+-[0-9]+$/) p(w[i]); if ($4 == "decision") p($5); next }
+    $2 != s || ($1 == "finding" && $4 == "design") { next } $1 == "finding" { h = $0; sub(/[ \t]*\|.*$/, "", h); F[$3] = h; next } $1 == "settled" { n = split(F[$3], w, " "); for (i = 5; i <= n; i++) if (w[i] ~ /^[A-Z]+-[0-9]+$/) p(w[i]); if ($4 == "decision") p($5); next }
     $1 == "applies" { h = $0; sub(/ \|.*$/, "", h); sub(/^applies [^ ]+ [^ ]+ /, "", h); p(h) }' "$RF" 2> /dev/null; }
 rd_txh() { [ -f "$TMPD/rtx" ] || { cat "$TMPD/ri"
       git -C "$H" show "$RAT:PRD.md" 2> /dev/null | awk '/^```vid-prd/ { b = 1; next } /^```/ { b = 0; next } b' | awk -F'|' '{ k = $1; sub(/[ \t]+AMENDED[ \t]*$/, "", k); gsub(/^[ \t]+|[ \t]+$/, "", k); if (k ~ /^[A-Z]+-[0-9]+$/) print k "\t" $0 }'
@@ -1341,7 +1387,7 @@ rd_settled() { rd_rows "$1" > "$TMPD/srows"; awk -v s="$1" '$1 == "settled" && $
   [ -f "$RF" ] || return 0
   awk -v s="$1" -v SR="$TMPD/srows" -v ANS="$H/.vid/decide/queue/answers" -v DRS="$TMPD/rdoor" 'BEGIN { while ((getline l < SR) > 0) R[l] = 1; while ((getline l < DRS) > 0) { split(l, x, "\t"); DS[x[1]] = x[2] }
       while ((getline l < ANS) > 0) { split(l, x, "\t"); if (x[2] ~ /^own:/ && x[5] == "owner") AW[x[2]] = (x[3] == "-") ? x[4] : x[3] } }
-    $2 != s { next }
+    $2 != s || ($1 == "finding" && $4 == "design") { next }
     $1 == "finding" { h = $0; sub(/[ \t]*\|.*$/, "", h); n = split(h, w, " "); inv = in_ = 0; for (i = 5; i <= n; i++) if (w[i] ~ /^[A-Z]+-[0-9]+$/ && w[i] !~ /^(D|A)-/) { inv = 1; if (w[i] in R) in_ = 1 }
       if (inv && !in_) next; t = $0; sub(/^finding [^ ]+ [^ ]+ /, "", t); if (!($3 in T)) O[++m] = $3; T[$3] = t; next }
     $1 == "settled" { w0 = $0; sub(/^[^|]*\| /, "", w0); if ($4 == "question") { Q[$3] = $5; delete L[$3]; next } L[$3] = $4 ($5 == "-" ? "" : " " $5) ": " w0; if ($4 == "door" && DS[$5] ~ /^(waiting|open)/) delete L[$3]; next }
@@ -1357,6 +1403,12 @@ rd_door() { [ -f "$TMPD/rlanded" ] || events land-landed | awk "$AWKAT"' { print
     [ ! -f "$_dx/declined" ] || { echo open; return 0; }
     if [ -f "$_dx/replaced" ]; then _dn=$(head -n 1 "$_dx/replaced" | tr -cd 0-9); [ -n "$_dn" ] || { echo open; return 0; }; continue; fi
     if [ -f "$_dx/base" ]; then echo "waiting $_dn"; elif [ "$_dn" = "$1" ]; then echo none; else echo open; fi; return 0; done; }
+# rd_draft: the draft a door settlement names (RFX): landed (its event), or made and waiting on the owner's yes: neither landed, declined nor replaced
+rd_draft() { case "$RFX" in ''|*[!0-9]*) echo "ViD plan: refused — door names a draft's number" >&2; return 1 ;; esac
+      if ! events land-landed | grep -qE "^land-landed draft=$RFX( |\$)"; then _dx=$H/.vid/decide/drafts/$RFX
+        [ -f "$_dx/base" ] || { echo "ViD plan: refused — no draft $RFX: it was not made (no .vid/decide/drafts/$RFX/base) and has not landed" >&2; return 1; }
+        [ ! -f "$_dx/declined" ] || { echo "ViD plan: refused — draft $RFX was declined" >&2; return 1; }
+        [ ! -f "$_dx/replaced" ] || { echo "ViD plan: refused — draft $RFX was replaced by draft $(head -n 1 "$_dx/replaced"): settle on that one" >&2; return 1; }; fi; }
 # rd_settle <step> <k> <how> <ref> <words>: checked, then `settled <step> <k> <how> <ref> at=<t> | <words>`
 rd_settle() {
   S=$1; K=$2; HW=$3; RFX=$4; WD=$5
@@ -1364,6 +1416,7 @@ rd_settle() {
   [ -n "$(printf '%s' "$WD" | tr -d ' \t')" ] || { echo 'ViD plan: refused — a settlement needs its words: why it is settled so' >&2; return 1; }
   FL=$(awk -v s="$S" -v k="$K" '$1 == "finding" && $2 == s && $3 == k { print; exit }' "$RF" 2> /dev/null)
   [ -n "$FL" ] || { echo "ViD plan: refused — step $S has no finding $K in .vid/plan/ready" >&2; return 1; }
+  ! rd_isd "$S" "$K" || { rd_dset; return $?; }
   FK=$(printf '%s\n' "$FL" | awk '{ print $4 }'); cut -f1 "$TMPD/ri" > "$TMPD/riids"
   FR=$(printf '%s\n' "$FL" | sed 's/[[:space:]]*|.*$//' | awk '{ for (i = 5; i <= NF; i++) print $i }' | grep -xF -f "$TMPD/riids" || true)
   PRV=$(awk -v s="$S" -v k="$K" '$1 == "settled" && $2 == s && $3 == k { p = $4 " " $5 } END { print p }' "$RF" 2> /dev/null)   # the newest settlement
@@ -1387,12 +1440,7 @@ rd_settle() {
       case "$RFX" in own:?*) ;; *) echo "ViD plan: refused — a question settlement names the owner's question, own:<id>" >&2; return 1 ;; esac
       awk -F'\t' -v i="${RFX#own:}" '$1 == i { f = 1 } END { exit !f }' "$H/.vid/decide/queue/own" 2> /dev/null || { echo "ViD plan: refused — the queue holds no own question $RFX (sh checks/queue.sh ask own …)" >&2; return 1; } ;;
     door)
-      case "$RFX" in ''|*[!0-9]*) echo "ViD plan: refused — door names a draft's number" >&2; return 1 ;; esac
-      # landed (its event), or made and waiting on the owner's yes: neither landed, declined nor replaced
-      if ! events land-landed | grep -qE "^land-landed draft=$RFX( |\$)"; then _dx=$H/.vid/decide/drafts/$RFX
-        [ -f "$_dx/base" ] || { echo "ViD plan: refused — no draft $RFX: it was not made (no .vid/decide/drafts/$RFX/base) and has not landed" >&2; return 1; }
-        [ ! -f "$_dx/declined" ] || { echo "ViD plan: refused — draft $RFX was declined" >&2; return 1; }
-        [ ! -f "$_dx/replaced" ] || { echo "ViD plan: refused — draft $RFX was replaced by draft $(head -n 1 "$_dx/replaced"): settle on that one" >&2; return 1; }; fi ;;
+      rd_draft || return 1 ;;
     plan)
       events plan-change | awk "$AWKAT"' kv("decision") == d { f = 1 } END { exit !f }' d="$RFX" || { echo "ViD plan: refused — no plan change recorded with decision=$RFX" >&2; return 1; }
       if [ "$FK" = seam ]; then rd_seam "$S" "$(printf '%s\n' "$FL" | awk '{ print $5 }')" || return 1; fi ;;
@@ -1417,6 +1465,146 @@ rd_seam() {
     awk -F'\t' -v BR="$TMPD/br" 'BEGIN { while ((getline l < BR) > 0) B[l] = 1 } ($1 in B) && $2 == "row" && $7 !~ /(^| )(seam|owed-[a-z]+)( |$)/ { f = 1 } END { exit !f }' "$TMPD/prow" && return 0; done
   echo "ViD plan: refused — in the recorded plan $1 builds on no step holding $2 and a row tested at its head (a row with no seam or owed- mark, or $2 itself placed place: dev)" >&2; return 1
 }
+# TECH-DESIGN, the record of the designs (the header): rd_dsn, every mark of $RF, a line each in $TMPD/dsn, tab-separated: 1 step, 2 k, 3 tests,
+# 4 state (open | waiting own:<id>|task:<key>|door:<n> | dropped | held | not-shown | not-held), 5 question, 6 kind, 7 "<promise>" (<id>),
+# 8 looked for, 9 reaches, 10 the newest settlement's way, 11 what it names (a draft's replacements followed), 12 its words. Read once a process,
+# and only where the file holds a mark. A task has ended when each TASK- line of its newest ticket is accepted, accepted by ruling or a known
+# limit, when that ticket was withdrawn or its merge is on record, or when it was never sent and is dropped or its file is gone
+rd_dsn() { tmpd; [ ! -f "$TMPD/dsn" ] || return 0
+  awk -v OFS='\t' '{ gsub(/\t/, " ") } $1 == "finding" && $4 == "design" { i = $2 SUBSEP $3; if (!(i in S)) O[++n] = i; m = split($0, p, / \| /); t = p[1]; sub(/^finding [^ ]+ [^ ]+ design /, "", t); S[i] = $2 OFS $3 OFS t; Q[i] = p[6] OFS p[2] OFS p[3] OFS p[4] OFS p[5]; next }
+    $1 == "settled" && (($2 SUBSEP $3) in S) { i = $2 SUBSEP $3; H[i] = $4; R[i] = $5; w = $0; sub(/^[^|]*\| /, "", w); W[i] = w }
+    END { for (j = 1; j <= n; j++) { i = O[j]; print S[i], "", Q[i], H[i], R[i], W[i] } }' "$RF" > "$TMPD/ds0"
+  awk -F'\t' '$10 == "door" { print $11 }' "$TMPD/ds0" | sort -u | while read -r _dd; do rd_door "$_dd" > "$TMPD/ddo"; printf '%s\t%s\t%s\n' "$_dd" "$(cat "$TMPD/ddo")" "$_dn"; done > "$TMPD/ddr"
+  awk -F'\t' '$10 == "task" { print $11 }' "$TMPD/ds0" | sort -u > "$TMPD/dt0"; : > "$TMPD/dtf"; : > "$TMPD/dte"
+  if [ -s "$TMPD/dt0" ]; then while read -r _dk; do [ ! -f "$H/.vid/tw/tasks/$_dk.md" ] || echo "$_dk"; done < "$TMPD/dt0" > "$TMPD/dtf"
+    awk -v V="$H/.vid" -v TF="$TMPD/dtf" 'BEGIN { while ((getline l < TF) > 0) F[l] = 1; while ((getline l < (V "/tw/log")) > 0) { split(l, x, " "); if (x[1] == "published" && x[3] == "kind=task") { k = substr(x[4], 5); N[k] = x[2]; delete D[k] } if (x[1] == "withdrawn") W[x[2]] = 1; if (x[1] == "task-dropped") D[x[2]] = 1 }
+        while ((getline l < (V "/decide/merges")) > 0) { split(l, x, "\t"); M[x[2]] = 1 } while ((getline l < (V "/decide/merged-tickets")) > 0) { split(l, x, "\t"); M[x[1]] = 1 } while ((getline l < (V "/decide/state")) > 0) { split(l, x, "\t"); S[x[1]] = x[2] } }
+      { k = $0; if (!(k in N)) e = (k in D) || !(k in F); else if ((N[k] in W) || (N[k] in M)) e = 1; else { c = 0; e = 1; f = V "/tw/out/issue-" N[k] ".md"; while ((getline l < f) > 0) if (l ~ /^> TASK-/) { split(l, x, " "); c++; if (S[x[2]] !~ /^(accepted|accepted by ruling|known limit)$/) e = 0 } if (!c) e = 0 }
+        if (e) print k }' "$TMPD/dt0" > "$TMPD/dte"; fi
+  awk -F'\t' -v OFS='\t' -v V="$H/.vid" -v DR="$TMPD/ddr" -v TE="$TMPD/dte" 'BEGIN { while ((getline l < DR) > 0) { split(l, x, "\t"); DS[x[1]] = x[2]; DN[x[1]] = x[3] } while ((getline l < TE) > 0) E[l] = 1; while ((getline l < (V "/decide/queue/answers")) > 0) { split(l, x, "\t"); A[x[2]] = 1 }
+      while ((getline l < (V "/tw/handed")) > 0) { split(l, x, " "); if (x[1] == "row") T[x[2]] = x[3] } while ((getline l < (V "/plan/later")) > 0) { split(l, x, "\t"); if (x[4] ~ /^(open|carried)$/) L[x[1]] = 1 } }
+    function landed(w,   n, i, a, r, t, ok) { ok = 0; if (sub(/^shown by /, "", w) && (i = index(w, " — "))) { n = split(substr(w, 1, i - 1), a, /[ ,]+/); ok = n > 0
+        for (i = 1; i <= n; i++) { r = a[i]; if (r == "") continue; t = T[r]; if (t ~ /^(held|known-limit)$/) return "not-held"; if (t !~ /^(accepted|accepted-by-ruling|paid)$/ || (r in L)) ok = 0 } } return ok ? "held" : "not-shown" }
+    { s = "open"; if ($10 == "none") s = "dropped"; else if ($10 == "question" && !($11 in A)) s = "waiting " $11; else if ($10 == "task" && !($11 in E)) s = "waiting task:" $11
+      else if ($10 == "door") { d = DS[$11]; if (d ~ /^waiting /) s = "waiting door:" substr(d, 9); else if (d != "open") s = landed($12); $11 = DN[$11] } $4 = s; print }' "$TMPD/ds0" > "$TMPD/dsn"; }
+# rd_dwhat <step> <k> <way> <what it names>: DW, what is due for an open mark, from its proposal at HEAD: an answer, a task's result or a declined
+# draft its last line, `taken: …`, does not name; else write (no proposal), check (no `Tests and decisions` in it) or ask
+rd_dwhat() { git -C "$H" show "HEAD:./proposals/$1-$2.md" > "$TMPD/dpr" 2> /dev/null || : > "$TMPD/dpr"
+  case $3 in question) _dt=$4; DW="answer $4" ;; task) _dt=task:$4; DW="measured $4" ;; door) _dt=draft:$4; DW="declined $4" ;; *) _dt='' ;; esac
+  DW=$(awk -v t="$_dt" -v d="${DW:-}" '{ sub(/[ \t\r]+$/, "") } /^#+[ \t]+Tests and decisions$/ { c = 1 } $0 != "" { l = $0 } END { if (t != "") { n = 0; if (sub(/^taken:[ \t]*/, "", l)) n = split(l, a, /[ \t,]+/); for (i = 1; i <= n; i++) if (a[i] == t) t = "" } print (t != "" ? d : l == "" ? "write" : c ? "ask" : "check") }' "$TMPD/dpr"); }
+# rd_isd <step> <k>: a mark; rd_iv: the ids of the inventory on stdin
+rd_isd() { awk -v s="$1" -v k="$2" '$1 == "finding" && $2 == s && $3 == k && $4 == "design" { f = 1; exit } END { exit !f }' "$RF" 2> /dev/null; }
+rd_iv() { awk '/^```vid-inventory/ { b = 1; next } /^```/ { b = 0; next } b' | awk -F'|' '{ k = $1; gsub(/^[ \t]+|[ \t]+$/, "", k); if (k ~ /^(rule|difference|exception|suppression|hostility|seam)$/) { k = $2; gsub(/^[ \t]+|[ \t]+$/, "", k) } if (k ~ /^[A-Z]+-[0-9]+$/) print k }'; }
+# rd_dset: a mark's settlement (rd_settle's S, K, HW, RFX and WD): its own order, by its state now; no text hashes are recorded for it
+rd_dset() { rd_dsn; _ds=$(awk -F'\t' -v s="$S" -v k="$K" '$1 == s && $2 == k { print $4 }' "$TMPD/dsn")
+  dno() { echo "ViD plan: refused — the design $S:$K $*" >&2; return 1; }
+  case $HW in question|task|door|none) ;; *) dno "is settled by question own:<id>, task <key>, door <n> or none, not '$HW'"; return 1 ;; esac
+  case $_ds in open) ;; 'waiting own:'*) dno "waits for the owner's answer to ${_ds#waiting }: once answered, it is settled again"; return 1 ;;
+    'waiting task:'*) case $HW in none|door) ;; *) dno "waits for the task ${_ds#waiting task:}: door <n> or none settles it before that"; return 1 ;; esac ;;
+    'waiting door:'*) [ "$HW" = none ] || { dno "waits on draft ${_ds#waiting door:}: only none settles it before that"; return 1; } ;;
+    *) dno "is settled already ($_ds): make a new mark"; return 1 ;; esac
+  case $HW in
+    question) case "$RFX" in own:?*) ;; *) dno "is asked by the owner's question, own:<id>"; return 1 ;; esac
+      awk -F'\t' -v i="${RFX#own:}" '$1 == i { f = 1 } END { exit !f }' "$H/.vid/decide/queue/own" 2> /dev/null || { dno "cannot wait on $RFX: the queue holds no such question (sh checks/queue.sh ask own …)"; return 1; } ;;
+    task) case "$RFX" in ''|*[!A-Za-z0-9_-]*) dno "names no task: '$RFX'"; return 1 ;; esac
+      [ -f "$H/.vid/tw/tasks/$RFX.md" ] || awk -v k="key=$RFX" '$1 == "published" && $3 == "kind=task" && $4 == k { f = 1 } END { exit !f }' "$H/.vid/tw/log" 2> /dev/null || { dno "cannot wait on the task $RFX: no file .vid/tw/tasks/$RFX.md and no ticket"; return 1; } ;;
+    door) rd_draft || return 1; _dw=${WD#shown by }; { [ "$_dw" != "$WD" ] && [ "${_dw%% — *}" != "$_dw" ] && [ -n "$(printf '%s' "${_dw#* — }" | tr -d ' \t')" ]; } || { dno "lands with the tests that show it: \"shown by <row>[, <row>…] — <words>\""; return 1; }
+      { cut -f1 "$TMPD/ri"; cat "$H/.vid/decide/drafts/$RFX/files/INVENTORY.md" 2> /dev/null | rd_iv; git -C "$H" show HEAD:./INVENTORY.md 2> /dev/null | rd_iv; } | sort -u > "$TMPD/div"
+      _dw=$(printf '%s\n' "${_dw%% — *}" | awk -v I="$TMPD/div" 'BEGIN { while ((getline l < I) > 0) K[l] = 1 } { n = split($0, a, /[ \t,]+/); for (i = 1; i <= n; i++) if (!(a[i] in K)) { print "\047" a[i] "\047"; exit } }')
+      [ -z "$_dw" ] || { dno "is shown by $_dw, which is no row of draft $RFX's inventory or of the recorded one"; return 1; } ;;
+  esac
+  printf 'settled %s %s %s %s at=%s | %s\n' "$S" "$K" "$HW" "$RFX" "$(rd_now)" "$(printf '%s' "$WD" | tr '\n\t' '  ')" >> "$RF"
+  echo "ViD plan: design $S:$K settled — $HW $RFX"; }
+# rd_dord: the marks in the plan's order, each step's as they were made, a step the plan lacks last
+rd_dord() { awk -F'\t' 'FILENAME == ARGV[1] { if ($1 == "step") P[$2] = ++n; next } { print (($1 in P) ? P[$1] : 999999) "\t" FNR "\t" $0 }' "$TMPD/rp" "$TMPD/dsn" | sort -t "$(printf '\t')" -k1,1n -k2,2n | cut -f3-; }
+# rd_dgo: GitHub manual, `go-owed <n>` for an open ticket (published, not withdrawn, not decided or closed) whose newest message to stop for a
+# design (.vid/tell/<k>.md) has no go after it, by their numbers (a post read back late is logged late), once no mark of its step, or with a test in it, is left to settle
+rd_dgo() { [ -s "$H/.vid/tell/log" ] || return 0; awk -F'\t' '$4 ~ /^(open|waiting )/' "$TMPD/dsn" > "$TMPD/dsu"
+  awk -v V="$H/.vid" -v DU="$TMPD/dsu" -v RP="$TMPD/rp" 'BEGIN { while ((getline l < RP) > 0) { split(l, x, "\t"); if (x[1] == "row") RWS[x[2]] = x[3] } while ((getline l < DU) > 0) { split(l, x, "\t"); B[x[1]] = 1; n = split(x[3], t, " "); for (i = 1; i <= n; i++) if (t[i] in RWS) B[RWS[t[i]]] = 1 }
+      while ((getline l < (V "/tw/log")) > 0) { n = split(l, x, " "); if (x[1] == "withdrawn") delete P[x[2]]; if (x[1] == "published" || x[1] == "amended") { if (x[1] == "published") P[x[2]] = 1; for (i = 3; i <= n; i++) if (index(x[i], "step=") == 1) ST[x[2]] = substr(x[i], 6) } }
+      while ((getline l < (V "/decide/merges")) > 0) { split(l, x, "\t"); delete P[x[2]] } while ((getline l < (V "/round/read")) > 0) { split(l, x, "\t"); if (x[1] == "ticket" && x[3] == "CLOSED") delete P[x[2]] } }
+    $1 == "told" { n = substr($3, 2); if ($4 == "go" && $2 + 0 > Y[n]) Y[n] = $2 + 0; if ($4 == "do") { s = ""; f = V "/tell/" $2 ".md"; while ((getline l < f) > 0) s = s " " l; close(f); gsub(/[ \t]+/, " ", s); if (index(s, "Stop the work on this ticket and keep what you have.") && index(s, "worked out on paper first")) { if (!(n in O)) { O[n] = 1; W[++m] = n } if ($2 + 0 > G[n]) G[n] = $2 + 0 } } }
+    END { while ((getline l < (V "/tell/pending")) > 0) { split(l, x, "\t"); if (x[3] == "go" && x[1] + 0 > Y[x[2]]) Y[x[2]] = x[1] + 0 } for (i = 1; i <= m; i++) if (G[W[i]] > Y[W[i]] && (W[i] in P) && !(ST[W[i]] in B)) print "go-owed " W[i] }' "$H/.vid/tell/log"; }
+# rd_dread [--hand] <file>: the reader's lines, or one written by hand, checked, then recorded in one write; a refusal names each line and word
+rd_dread() { DH=''; [ "${1:-}" != --hand ] || { DH=1; shift; }; [ $# -eq 1 ] || usage; [ -f "$1" ] || { echo "ViD plan: refused — no file $1 (the reader's lines, saved unchanged)" >&2; return 1; }
+  rd_load || return 1; [ -s "$H/.vid/plan/ratified" ] || { rd_iv < "$H/INVENTORY.md"; awk '/^```vid-prd/ { b = 1; next } /^```/ { b = 0; next } b' "$H/PRD.md" | awk -F'|' '{ k = $1; sub(/[ \t]+AMENDED[ \t]*$/, "", k); gsub(/^[ \t]+|[ \t]+$/, "", k); if (k ~ /^[A-Z]+-[0-9]+$/) print k }'; } >> "$TMPD/rids" 2> /dev/null
+  : > "$TMPD/dsn0"; if [ -n "$DSM" ]; then rd_dsn; cp "$TMPD/dsn" "$TMPD/dsn0"; fi; : > "$TMPD/dad"; : > "$TMPD/dsy"
+  awk -v HD="$DH" -v AT="$(rd_now)" -v RP="$TMPD/rp" -v ID="$TMPD/rids" -v DM="$TMPD/dsn0" -v RF="$RF" -v AD="$TMPD/dad" -v SY="$TMPD/dsy" '
+    function tr(x) { gsub(/^ +| +$/, "", x); return x }
+    function bad(m, w) { print "line " NR ": " m " — " w; B = 1 }
+    function words(q) { sub(/^"/, "", q); sub(/" \([^()]*\)$/, "", q); gsub(/ +/, " ", q); sub(/[ .]+$/, "", q); return q }
+    function share(a, b,   n, m, i, j, x, y) { n = split(a, x, " "); m = split(b, y, " "); for (i = 1; i <= n; i++) for (j = 1; j <= m; j++) if (x[i] == y[j]) return 1; return 0 }
+    function live(j) { return MS[j] ~ /^(open|waiting )/ }
+    function add(i,   k) { k = ++K[ST[i]]; OUT = OUT "finding " ST[i] " " k " design " TS[i] " | " KD[i] " | " QU[i] " | " LK[i] " | " RE[i] " | " QN[i] "\n"; j = ++nm; MP[j] = ST[i]; MK[j] = k; MT[j] = TS[i]; MS[j] = "open"; MD[j] = KD[i]; MQ[j] = QU[i]; MN[j] = QN[i]; NEW[j] = 1
+      if (LF[i] != "") { OUT = OUT "settled " ST[i] " " k " none - at=" AT " | " LF[i] "\n"; MS[j] = "dropped" } SAY = SAY "ViD plan: design " ST[i] ":" k " marked, " KD[i] ", " TS[i] (LF[i] != "" ? " — left: " LF[i] : "") "\n"; return k }
+    function had(i, j) { SAY = SAY "ViD plan: line " LN[i] " not added: " MP[j] ":" MK[j] " has it, " MS[j] "\n" }
+    BEGIN { NL = split("tests:|quote:|looked for:|reaches:|question:|left:", L, "|"); while ((getline l < RP) > 0) { split(l, x, "\t"); if (x[1] == "step") SP[x[2]] = 1; if (x[1] == "row") RWS[x[2]] = x[3] } while ((getline l < ID) > 0) I[l] = 1
+      while ((getline l < RF) > 0) { split(l, x, " "); if (x[1] == "finding" && x[3] + 0 > K[x[2]]) K[x[2]] = x[3] + 0 } while ((getline l < DM) > 0) { split(l, x, "\t"); j = ++nm; MP[j] = x[1]; MK[j] = x[2]; MT[j] = x[3]; MS[j] = x[4]; MN[j] = x[5]; MD[j] = x[6]; MQ[j] = x[7] } }
+    { gsub(/[\t\r]/, " "); l = tr($0) } l == "" { next }
+    LOOK != "" { bad("a line after the last one, `steps=<n> designs=<n>`", l); next }
+    l ~ /^steps=[0-9]+ designs=[0-9]+$/ { LOOK = l; sub(/ .*/, "", LOOK); next }
+    # the steps judged named, not counted: counted here
+    l ~ /^steps=[^ |]+([ ,]+[^ |=]+)* designs=[0-9]+$/ { t = l; sub(/^steps=/, "", t); sub(/ designs=[0-9]+$/, "", t); n = split(t, a, /[ ,]+/); e = B; B = 0
+      split("", JS); m = 0; for (i = 1; i <= n; i++) { if (!(a[i] in SP)) bad("no step of the recorded plan", a[i]); if (!(a[i] in JS)) m++; JS[a[i]] = 1 } if (B) next; B = e; LOOK = "steps=" m; next }
+    { n = split(l, p, / *\| */); if (split(p[1], w, / +/) != 2 || w[1] != "design" || n < 3) { bad("a line is `design <step> | <kind> | tests: … | quote: \"…\" (<id>) | looked for: … | reaches: … | question: …`", l); next }
+      s = w[2]; kd = p[2]; split("", V); c = 0; for (i = 3; i <= n; i++) { if (c < NL && index(p[i], L[c + 1]) == 1) { c++; V[c] = tr(substr(p[i], length(L[c]) + 1)) } else if (!c) break; else V[c] = V[c] " / " p[i] }
+      if (c < 5) { bad("the form misses `" L[c + 1] "`", l); next } for (i = 1; i <= c; i++) if (V[i] == "") { bad("`" L[i] "` says nothing", l); next }
+      e = B; B = 0; if (kd !~ /^(size|once|same|ability|owner)$/) bad("an unknown kind (size, once, same, ability)", kd); if (!(s in SP)) bad("no step of the recorded plan", s)
+      n = split(V[1], a, /[ ,]+/); t = ""; for (i = 1; i <= n; i++) { if (a[i] == "" || a[i] == "none") continue; if (s in SP && RWS[a[i]] != s) bad("no test of step " s " in the recorded plan", a[i]); t = t (t == "" ? "" : " ") a[i] } if (t == "") bad("names no test", "tests: " V[1])
+      q = V[2]; if (!match(q, /" *\([^()]*\)[ .]*$/) || q !~ /^"/ || RSTART < 3) bad("the quote is \"<the promise>\" (<its id>)", q)
+      else { d = substr(q, RSTART + 1); q = substr(q, 1, RSTART); gsub(/^ *\(|\)[ .]*$/, "", d); d = tr(d); q = q " (" d ")"; if (kd == "owner") { if (d != "owner") bad("the quote of an owner" "\047" "s line ends with (owner)", d) } else { n = split(d, a, /[ ,]+/); if (!n) bad("the quote has no id", V[2]); for (i = 1; i <= n; i++) if (!(a[i] in I)) bad("the spec has no such id", a[i]) } }
+      if (kd == "owner" && c == 6) bad("what the owner asked for is not left out", "left: " V[6])
+      if (B) next; B = e; i = ++N; LN[i] = NR; ST[i] = s; KD[i] = kd; TS[i] = t; QU[i] = q; LK[i] = V[3]; RE[i] = V[4]; QN[i] = V[5]; LF[i] = (c == 6) ? V[6] : ""; if (kd != "owner") ND++ }
+    END { if (LOOK == "" && !HD && !B && (ND || !N)) bad("no last line, `steps=<n> designs=<n>`", "the end of the file"); if (B) exit 1
+      # what the owner asked for first: it takes the place of another kind, not settled, that shares a test, and stands beside another of theirs
+      for (i = 1; i <= N; i++) { if (KD[i] != "owner") continue; h = 0; for (j = 1; j <= nm && !h; j++) if (MD[j] == "owner" && live(j) && MP[j] == ST[i] && MT[j] == TS[i] && MQ[j] == QU[i] && MN[j] == QN[i]) h = j; if (h) { had(i, h); continue }
+        m = nm; k = add(i); for (j = 1; j <= m; j++) if (MD[j] != "owner" && live(j) && share(MT[j], TS[i])) { OUT = OUT "settled " MP[j] " " MK[j] " none - at=" AT " | in " ST[i] ":" k "\n"; SAY = SAY "ViD plan: design " MP[j] ":" MK[j] " settled — in " ST[i] ":" k (MS[j] == "open" ? "" : "; it was " MS[j]) "\n"; MS[j] = "dropped" } }
+      for (i = 1; i <= N; i++) { if (KD[i] == "owner") continue; h = 0; for (j = 1; j <= nm && !h; j++) { if (!share(MT[j], TS[i])) continue
+          if (MD[j] == "owner") { if (HD ? live(j) : MS[j] != "dropped") h = j } else if (MD[j] != KD[i]) continue; else if (NEW[j]) { if (MQ[j] == QU[i] && MN[j] == QN[i]) h = j } else if (live(j) || (!HD && MS[j] == "dropped" && words(MQ[j]) == words(QU[i]))) h = j }
+        if (!h) add(i); else if (HD) { NR = LN[i]; bad("the step has this design already", MP[h] ":" MK[h] ", " MS[h]) } else had(i, h) }
+      if (B) exit 1; if (LOOK != "" && LOOK != "steps=0") { OUT = OUT "looked " LOOK " designs=" ND + 0 " at=" AT "\n"; SAY = SAY "ViD plan: the look recorded — " LOOK " designs=" ND + 0 "\n" }
+      printf "%s", OUT > AD; printf "%s", SAY > SY }' "$1" > "$TMPD/derr" || { echo 'ViD plan: refused — the design lines do not hold:' >&2; cat "$TMPD/derr" >&2; return 1; }
+  mkdir -p "$H/.vid/plan"; cat "$TMPD/dad" >> "$RF" && cat "$TMPD/dsy"; }
+# rd_dpage: the plan page's part "What nobody has said how to do": each mark not settled, then each looked at and left; one landed is in the spec
+rd_dpage() { _dg=''; ! pman "$H" || _dg=1; : > "$TMPD/dsn1"; : > "$TMPD/dso"; : > "$TMPD/rst"; if [ -n "$DSM" ]; then rd_load || return 1; rd_dsn; rd_dord > "$TMPD/dsn1"
+    { cat "$TMPD/rst"; awk '$1 == "published" && ($3 == "kind=step" || $3 == "kind=skeleton") { P[$2] = $4 } $1 == "withdrawn" { delete P[$2] } END { for (n in P) print substr(P[n], 6) }' "$H/.vid/tw/log" 2> /dev/null; } > "$TMPD/dso"; else : > "$TMPD/rp"; fi
+  awk -F'\t' -v MAN="$_dg" -v RF="$RF" -v RP="$TMPD/rp" -v SO="$TMPD/dso" 'function end(x) { sub(/[ .]+$/, "", x); return x ~ /[?!]$/ ? x : x "." }
+      function nm(s, t,   n, i, a) { if (s in N) return N[s]; n = split(t, a, " "); for (i = 1; i <= n; i++) if (a[i] in RWS) return N[RWS[a[i]]]; return "A part the plan no longer has" }
+      function named(x,   o, w, r) { o = ""; while (match(x, /[A-Za-z0-9_-]+/)) { w = substr(x, RSTART, RLENGTH); o = o substr(x, 1, RSTART - 1) ((w in N) ? N[w] " (" w ")" : w); x = substr(x, RSTART + RLENGTH) } return o x }
+      BEGIN { while ((getline l < RP) > 0) { split(l, x, "\t"); if (x[1] == "step") N[x[2]] = x[3]; if (x[1] == "row") RWS[x[2]] = x[3] } while ((getline l < SO) > 0) OT[l] = 1
+        while ((getline l < RF) > 0) if (l ~ /^looked /) { split(l, x, " "); sub(/^steps=/, "", x[2]); LK = 1; if (x[2] + 0 > m) m = x[2] + 0 } }
+      { q = $7; sub(/ \([^()]*\)$/, "", q); sub(/[.]"$/, "\"", q); s = nm($1, $3) }
+      $4 ~ /^(open|waiting )/ { A = A "- **" s ".** " ($6 == "owner" ? "You asked for a technical design: " q "." : "You promised: " q ". No text says how this is done.") " A wrong guess would reach " end(named($9)) " To work out: " end($5) " "
+        A = A (MAN ? (($1 in OT) ? "This part is already being built." : "Nothing waits.") " Say so and ViD works it out, or the team does." : "ViD works this out on paper first and asks you once. " (($1 in OT) ? "This part is already being built." : "This part and what builds on it wait; everything else goes on.")) " Say \"build it without\" to skip it.\n" }
+      $4 == "dropped" { w = $12; if (w ~ /^in [^ ]+:[0-9]+$/) w = "it is in what you asked for yourself"; else if (w ~ /^said again as /) w = "you said it again, with more"; Z = Z "Looked at and left: " s ", " $5 " — " end(w) "\n\n" }
+      END { print "## What nobody has said how to do\n"; print (LK ? "A reader looked through " m " part" (m == 1 ? "" : "s") " for promises whose way of building is written nowhere." : "Nobody has looked yet."); if (A != "") printf "\n%s", A; if (Z != "") { sub(/\n$/, "", Z); printf "\n%s", Z } if (LK && A Z == "") print "\nEvery part" "\047" "s way of building is said, or is ordinary." }' "$TMPD/dsn1"; }
+# rd_dstage <N>: whether each landed design held, for the stage's summary: one whose step, or a test that shows it, stands in the stage
+rd_dstage() { ( cd "$H" && sh "${LIBF%/lib.sh}/planner.sh" steps ) > "$TMPD/dst" 2> "$TMPD/dste" || { echo "ViD plan: refused — the plan's steps cannot be read (checks/planner.sh steps): $(head -n 1 "$TMPD/dste")" >&2; return 1; }
+  awk -F'\t' -v OFS='\t' -v N="$1" -v V="$H/.vid" -v RP="$TMPD/rp" 'FILENAME == ARGV[1] { G[$1] = $3; NM[$1] = $2; next }
+    function say(r,   o) { o = (r in T) ? T[r] : "not decided yet"; if (o == "accepted-by-ruling") o = "accepted by ruling"; if (o == "known-limit") o = "a known limit"; return r " " o ((r in L) ? ", " L[r] : "") }
+    BEGIN { while ((getline l < RP) > 0) { split(l, x, "\t"); if (x[1] == "row") RWS[x[2]] = x[3] } while ((getline l < (V "/tw/handed")) > 0) { split(l, x, " "); if (x[1] == "row") T[x[2]] = x[3] }
+      while ((getline l < (V "/plan/later")) > 0) { split(l, x, "\t"); if (x[4] ~ /^(open|carried)$/) L[x[1]] = ((x[1] in L) ? L[x[1]] ", " : "") x[2] " to be shown by " x[3] } }
+    $4 !~ /^(held|not-shown|not-held)$/ { next }
+    { w = $12; sub(/^shown by /, "", w); sub(/ — .*/, "", w); n = split(w, a, /[ ,]+/); f = (($1 in G) && G[$1] == N); o = ""; for (i = 1; i <= n; i++) { if (a[i] == "") continue; if ((a[i] in RWS) && G[RWS[a[i]]] == N) f = 1; o = o (o == "" ? "" : "; ") say(a[i]) }
+      if (f) print "design", $1 ":" $2, (($1 in NM) ? NM[$1] : "a part the plan no longer has") ": " $5, ($4 == "held" ? "held" : $4 == "not-held" ? "did not hold" : "not yet shown"), o }' "$TMPD/dst" "$TMPD/dso"; }
+# designs_ [plan [--block <f>] | read [--hand] <f> | due | page | --stage <N>]: the one reader and writer of marks (the header)
+designs_() { H=$(home_of 2> /dev/null) || H=$(top); tmpd; tickets_mode || { echo 'ViD plan: refused — technical designs are worked out in the GitHub modes (ticket mode) alone' >&2; return 1; }
+  RF=$H/.vid/plan/ready; DSM=''; ! grep -q '^finding [^ ]* [^ ]* design ' "$RF" 2> /dev/null || DSM=1
+  case ${1:-} in
+    plan) shift; DB=''; if [ $# -gt 0 ]; then { [ $# -eq 2 ] && [ "$1" = --block ]; } || usage; DB=$2; [ -f "$DB" ] || { echo "ViD plan: refused — no file $DB" >&2; return 1; }; fi
+      if [ -z "$DB" ]; then rd_load || return 1; DB=$H/.vid/plans/$RPH.plan
+      else parse_block "$DB" '' > "$TMPD/rp" || { echo "ViD plan: refused — $DB is no plan block:" >&2; sed -n 's/^ERR	/    /p' "$TMPD/rp" >&2; return 1; }; events step-start | awk "$AWKAT"' { print kv("step") }' > "$TMPD/rst"; fi
+      cat "$DB"; awk -F'\t' 'FILENAME == ARGV[1] { S[$1] = 1; next } $1 == "step" && !($2 in S) { o = o " " $2 } END { print "judge:" (o == "" ? " none" : o) }' "$TMPD/rst" "$TMPD/rp"
+      : > "$TMPD/dq"; [ -z "$DSM" ] || awk -F' [|] ' '/^finding [^ ]+ [^ ]+ design / { print $3 }' "$RF" > "$TMPD/dq"
+      sed -n 's/^[[:space:]]*- Needs a technical design:[[:space:]]*//p' "$H/BASELINE.md" 2> /dev/null | awk 'function nm(x) { gsub(/ *[|] */, " / ", x); gsub(/[ \t\r]+/, " ", x); sub(/^ ?"/, "", x); sub(/" ?$/, "", x); return x }
+        FILENAME == ARGV[1] { q = $0; sub(/ \([^()]*\)$/, "", q); Q[nm(q)] = 1; next } { x = nm($0) } x != "" && !(x in Q) { print "owner" ": " x }' "$TMPD/dq" - ;;
+    read) shift; rd_dread "$@" ;;
+    page) [ $# -eq 1 ] || usage; rd_dpage ;;
+    ''|due|--stage) case ${1:-} in --stage) [ $# -eq 2 ] || usage; case $2 in ''|*[!0-9]*) usage ;; esac ;; *) [ $# -le 1 ] || usage ;; esac
+      [ -n "$DSM" ] || return 0; rd_load || return 1; rd_dsn; rd_dord > "$TMPD/dso"
+      case ${1:-} in '') awk -F'\t' '{ print "design " $1 " " $2 " " $4 " | " $5 }' "$TMPD/dso" ;; --stage) rd_dstage "$2" ;;
+        due) awk -F'\t' '$4 == "open" { print $1 " " $2 " " ($10 == "" ? "-" : $10) " " ($11 == "" ? "-" : $11) }' "$TMPD/dso" | while IFS=' ' read -r _d1 _d2 _d3 _d4; do rd_dwhat "$_d1" "$_d2" "$_d3" "$_d4"; echo "design-due $_d1 $_d2 $DW"; done; ! pman "$H" || rd_dgo ;; esac ;;
+    *) usage ;; esac; }
 # Call-cost part 8 (§8.2 "Readiness"): a step's readiness (what rd_state prints, and its exit) is a part of the call (lib.sh dpon, the
 # call's folder and its state: in GitHub auto the round's, from round.sh step to the end of next), worked out at most once between two
 # writes: kept in $RDK/<step> (its exit, then its lines), reused by every read-only `ready` (due, --states, <step>) under the same state
@@ -1437,7 +1625,7 @@ rd_kst() { if rd_kok "$1" && [ -f "$RDK/$1" ]; then { IFS= read -r _ke; cat; } <
 rd_kin() { ! rd_kok "$1" || : > "$RDK/$1.$2" 2> /dev/null || :; }
 # rd_blk: before ready due's walk, the steps of the plan that admission refuses for certain in GitHub auto, one a line, in one pass over
 # the same files; rd_can answers no for them and asks the whole admission for every other step. It may only be stricter than trules: a
-# step that started, an id the admission's greps could read as a pattern, and every step when a read failed (exit 1) are not named
+# step that started, an id of other characters than letters, digits, _ and -, and every step when a read failed (exit 1) are not named
 # R12-SPEED part B: rule B in ticket mode refuses a step with a test no started step ever held while a step it builds on is closed with a
 # test not settled (accepted, accepted by ruling, owed, paid, held, known limit), or not closed with a test not owed, paid, held or a
 # known limit. The rule stands in plan.sh twice, in trules and in rd_blk: changed in both, or in neither
@@ -1484,7 +1672,7 @@ ready_() {
       else rd_can "$_s" || continue; rd_walk "$_s" || echo "ready-due $_s" >> "$TMPD/rdf"; fi; done
     [ -z "$_st" ] || for _s in "$@"; do grep -qxF -- "$_s" "$TMPD/rwk" && continue; if grep -qxF -- "$_s" "$TMPD/rst" || ! rd_has "$_s"; then rd_kin "$_s" out; else rd_sl "$_s" || :; fi; done
     cat "$TMPD/rdf" "$TMPD/rdue"; return 0; fi
-  rd_has "$1" || { echo "ViD plan: refused — no step $1 in the recorded plan $RPH" >&2; return 1; }
+  rd_has "$1" || { [ "${2:-}" = settle ] && rd_isd "$1" "${3:-}"; } || { echo "ViD plan: refused — no step $1 in the recorded plan $RPH" >&2; return 1; }   # a mark outlives its step
   case "${2:-}" in
     '') [ $# -eq 1 ] || usage; rd_kst "$1"; return $? ;;
     settled) [ $# -eq 2 ] || usage; rd_settled "$1"; return $? ;;
@@ -1671,6 +1859,7 @@ case "${1:-}" in
     echo "ViD plan: strategy $SS, set by the owner — decision $DID (.vid/plans/decisions/$DID.why)"
     exit 0 ;;
   ready) shift; [ $# -ge 1 ] || usage; ready_ "$@"; exit $? ;;   # FP-P3 R7.2: readiness before a step's first ticket
+  designs) shift; designs_ "$@"; exit $? ;;   # TECH-DESIGN: the parts marked as needing a technical design
   warnings) shift; [ $# -ge 1 ] || usage; warnings_ "$@"; exit $? ;;   # GM-4 K9 (J2): read only, GM M12's publish warnings
   canon) canon; exit 0 ;;   # 0.26.10.29.2 (R1): stdin's plan block in the admission's canonical form, for planner.sh's ratified, shared not copied
   parse)
@@ -1821,7 +2010,7 @@ case "${1:-}" in
     [ -n "$STEP" ] || { echo "ViD plan: refused — a $ROLE brief names its step in the header (step: <id>)." >&2; exit 1; }
     git cat-file -e "$QAT^{commit}" 2>/dev/null || { echo "ViD plan: refused — quoted-at '$QAT' names no commit." >&2; exit 1; }
     load_plan || exit 1
-    grep -q "^step	$STEP	" "$TMPD/parsed" || { echo "ViD plan: refused — the brief names step $STEP, which is no step of the plan." >&2; refused_ev no-step "$STEP"; exit 1; }
+    hasstep "$STEP" || { echo "ViD plan: refused — the brief names step $STEP, which is no step of the plan." >&2; refused_ev no-step "$STEP"; exit 1; }
     OUTR=$(awk '/^## [0-9]/ { on = ($2 == 1); next } on' "$BF" | grep -oE '^ROW-[0-9A-Za-z-]+' | awk -F'\t' -v s="$STEP" -v pf="$TMPD/parsed" 'BEGIN { while ((getline l < pf) > 0) { split(l, a, "\t"); if (a[1] == "row" && a[3] == s) R[a[2]] = 1 } } !($1 in R) { printf "%s%s", (n++ ? " " : ""), $1 }')
     [ -z "$OUTR" ] || { echo "ViD plan: refused — the brief's rows are not all rows of step $STEP: $OUTR." >&2; refused_ev rows-not-of-step "$STEP"; exit 1; }
     admit_step "$STEP" "$QAT"; exit $? ;;

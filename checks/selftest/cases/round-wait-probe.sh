@@ -17,8 +17,9 @@ rd() { RC=0; sh "$CHECKS/round.sh" "$@" > "$T/out" 2>&1 || RC=$?; }
 sh "$GS" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=29'; sh "$GS" lock-take t > "$T/out" 2>&1 || fail 'no lock'
 tw_hand 'candidate 1'; tw_ready || fail 'the steps were not made ready'
 rd next; [ "$RC" = 0 ] || fail 'next failed'; N=$(sed -n 's/^published \([0-9]*\)$/\1/p' "$T/out" | head -n 1); [ -n "$N" ] || fail 'no ticket went out'
-# fixed update times (the fake bumps none on a write, so each change below sets its item's, as GitHub does); the step keeps the baseline
-fix() { for d in "$FAKEGH"/issues/* "$FAKEGH"/prs/*; do [ -d "$d" ] && [ ! -f "$d/updated" ] && echo 2026-12-01T10:00:00Z > "$d/updated"; done; :; }
+# fixed update times (the fake bumps none on a write, so each change below sets its item's, as GitHub does); the step keeps the baseline;
+# the run has said the questions a step gave it, so no wait names one first (say-lines, PT-14)
+fix() { for d in "$FAKEGH"/issues/* "$FAKEGH"/prs/*; do [ -d "$d" ] && [ ! -f "$d/updated" ] && echo 2026-12-01T10:00:00Z > "$d/updated"; done; rm -f .vid/decide/queue/unsaid; }
 bump() { d=$FAKEGH/issues/$1; [ -d "$d" ] || d=$FAKEGH/prs/$1; echo "$2" > "$d/updated"; }
 fix; rd step; [ "$RC" = 0 ] || fail 'the step failed'; fix; rd step; [ "$RC" = 0 ] || fail 'the second step failed'
 [ -s .vid/round/probe ] || fail 'the step kept no baseline for the wait (.vid/round/probe)'

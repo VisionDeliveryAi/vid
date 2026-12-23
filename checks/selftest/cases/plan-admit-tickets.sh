@@ -90,4 +90,13 @@ pt_rs 's/^plan: required$/plan: required\nstrategy: breadth-first/'
 admitted S01 'under breadth first'
 refused S02 graded 'under breadth first with S01 open' 'S01 is not closed: never closed'
 tw_closed S01; admitted S02 'under breadth first with S01 closed'
+# a step's id is itself, never a pattern: S.2 is neither started nor closed because S02 is, and is no step because S02 is one
+cd "$T"; rm -rf "$T/gh" "$T/code.git" "$T/dev"; tw_toy "$T/e"; mkdir -p checks; cp "$CHECKS/stages.sh" "$CHECKS/prd.sh" checks/; tw_hand 'candidate 0'; tw_hand 'staged 0'; sed 's/^open-tickets: 2/open-tickets: 9/' .vid/tw/settings > "$T/s" && cat "$T/s" > .vid/tw/settings
+admitted S01 'in the fifth toy'; tw_closed S01; admitted S02 'in the fifth toy'; tw_closed S02
+refused S.2 no-step 'as no step of the plan' 'no step S.2 in the plan'
+pt_rs 's/^\(step S04 .*\) ROW-018 /\1 /'; pt_rs 's/^\(step S05 .*\)$/\1\nstep S.2 | name: the failure log | modules: digest | builds-on: S02 | rows: ROW-018 | lane: devagent/'
+pt_rs 's/^\(step S03 .*builds-on: \)S01 /\1S01 S.2 /'
+sh "$P" change split 'ROW-018 in its own step' --trigger scope-change --evidence step:S04 --expect 'S.2 ships it' > "$T/out" 2>&1 || fail 'the split into S.2 was refused'
+refused S03 rule-B 'with S.2 open' 'S03 builds on S.2, which is not closed'
+admitted S.2 'with S02 started'
 exit 0

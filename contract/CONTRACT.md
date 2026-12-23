@@ -34,9 +34,6 @@ the old form stand on open issues. A form once released is read for good, unless
 | The head of an ask or of a ticket | ignored by the programs; the agents read all of it | keeps the number, when nothing must be done about it |
 | The registry's body, a field or a line; a declaration, a field | ignored | keeps the number |
 
-**For now** the number stands on the registry alone, and neither side compares it: DevAgent takes what it knows, as before. The two
-paragraphs below hold from the next release on, which writes the number in the other places and reads it.
-
 **Where the number stands.** At the end of the description of the labels on ViD's work, `(contract 2)`, on the registry as `devagent-form: 2`,
 and in the asks of each ticket. No comment and no report carries it.
 
@@ -70,7 +67,7 @@ One line a message, its fields separated by tabs, the first line naming them.
 | `since`, `until` | the number it came in with, and the one it was retired at, or `-` |
 
 Four messages are general, M-54, M-62, M-66 and M-80: a first line is one of those only when it is no other. The numbers M-105 to M-109 are taken, by what
-passes between other repositories or is GitHub's own state; M-110 and M-111 are kept for two messages nobody writes yet; the next free one is M-115.
+passes between other repositories or is GitHub's own state; the next free one is M-116.
 
 ```contract-messages
 id	writer	reader	modes	place	first line	found by	words	team	since	until
@@ -178,9 +175,12 @@ M-101	dev	people	auto	branch	^vid-dev/view-[a-z0-9-]+$	words	vid-dev/view-	-	2	-
 M-102	vid	vid	both	branch	^vid-state/records$	words	vid-state/records	-	2	-
 M-103	vid	vid	both	branch	^vid-state/lock$	words	vid-state/lock	-	2	-
 M-104	vid	people	both	branch	^vid-state/console$	words	vid-state/console	-	2	-
+M-110	dev	vid	auto	comment	^DM: waits on its user — 	words	DM: waits on its user — 	-	2	-
+M-111	dev	vid	auto	comment	^DM: goes on$	words	DM: goes on	-	2	-
 M-112	vid	team	manual	comment	^No report that can be read has come since ViD asked again, 	words	No report that can be read has come since ViD asked again	reads	2	-
 M-113	vid	team	manual	comment	^Read: production runs this okay's commit, [0-9a-f]{7,40}, by your recovery; 	words	Read: production runs this okay	reads	2	-
 M-114	vid	team	manual	comment	^The newest recovery comment here names no commit ViD knows, 	words	The newest recovery comment here names no commit ViD knows	reads	2	-
+M-115	dev	vid	both	comment	^DM: withdrawn "Question: .*"$	words	DM: withdrawn 	may	2	-
 ```
 
 ## The lines
@@ -420,6 +420,9 @@ neither a letter nor a digit directly before or after it.
 - `ROW-12` does not match `ROW-120`.
 - `ROW-12-T1` matches `test_ROW_12_T1_opens_cart`.
 - A journey's id also matches its transitions' cases. A journey listed by its id means all its transitions.
+- A part of a row the ticket is asked to show (*Also shown here*, or a `request <row> [3] — to be shown by this ticket` line) is shown by a case
+  whose name holds the row's id and the part's: `case 3` or `failure 2` anywhere in it, or `[3]` or `(2)` right after the id, as the row's own line
+  writes it: `ROW-12 [3] adds an item twice`. Brackets elsewhere in the name are a test runner's own, and show nothing.
 
 **A row's result, when several cases match it.** The row passes when every matching case passed. It fails when any
 case failed, errored or was skipped. When none matches, in an engine the ticket asks, and no case of it failed in another, it has not failed: it is
@@ -501,6 +504,7 @@ step's last merge), the engines (every one declared) and the chunks. Phase 1, `p
 phase 2, `p2c1`, …, every other engine together, the same rows chunk by chunk. A journey is named by its own id, all its
 transitions in one chunk. Each chunk's report is `req-<ask issue>-<chunk>-<k>`, `by: TM`, its `commit:` the asked one, one
 `cases-<engine>.xml` for each engine of its chunk; a report without them is not read, and its chunk reads absent.
+Chunks may run at once, each on its own test environment. Their reports and comments come in any order.
 
 A chunk whose run TM lost, with no report, is said on the issue once, as the comment `vid: lost <chunk> <k>`, `by: DM` on its second line, `<k>` the
 number of `vid: again <chunk>` comments on the issue then. ViD reads it at once, with no wait for the issue to go quiet: the first loss is asked again,
@@ -797,6 +801,11 @@ zero `covers:` makes its rule row fail unless its test could not run, and a rete
   of what is owed, once a raise, two lines: `vid: quiet`, then `no sign from the dev side since <UTC>`. The dev manager answers it with
   a comment whose first line is `DM: awake — <what the ticket waits on now>`, with `by: DM` on its second line; that comment is a sign of
   the dev side.
+- **A wait on the dev side's own user** *(M-110, GitHub auto)*: when work on an issue waits on something only DevAgent's user can give, a
+  sign-in or a command their machine would not run, the dev manager comments there, once a question: `DM: waits on its user — <the question>`,
+  on one line, then `by: DM`. ViD tells it to its own user once, and asks nothing: the answer is given in DevAgent's conversation.
+- **The end of that wait** *(M-111, GitHub auto)*, a comment on the same issue: `DM: goes on`, then `by: DM`. A post that failed may have
+  landed, so either may stand twice, and then says the same thing again.
 - **A move:** when a plan change moves a taken ticket's step to another lane, ViD comments on the ticket, once a move,
   `vid: move <the new DevAgent's token>`, then `by: RM`. The DevAgent holding it stops its work there, closes its own pull request,
   deletes its branch, and comments `vid: released <its own token>`, then `by: DM`. The marks after the newest `vid: released` alone
@@ -805,7 +814,7 @@ zero `covers:` makes its rule row fail unless its test could not run, and a rete
   removed, split or merged, what depends on what, a seam or an outside interface, the stack, the hosting, how the product stores its
   data), or whose scope is another lane or the project, is asked before it is built: a comment on the ticket whose first line begins
   `Question: architecture —`, with the default the work builds on. The work goes on with that default; the merge waits: ViD's decision
-  reads `not yet`, `architecture question open — <n>:<k>: its ruling waits`, until it is answered, posted as `RM: <the question's
+  reads `not yet`, `architecture question open — <n>:<k>: its ruling waits`, until it is taken back (M-115), or answered, posted as `RM: <the question's
   first line>` and the words. Applying it, the dev manager replies `DM: taken "<the RM: line's first line>"`.
 - **A disputed criterion:** whoever holds a proof that a row's criterion fails a right product says so in a comment on the ticket whose first
   line is `Question: criterion — <row> [<n>] — <the text's id and the words of it that count, or what was tried and what came of it>`, then the
@@ -828,6 +837,10 @@ zero `covers:` makes its rule row fail unless its test could not run, and a rete
   What it cannot do it asks: a comment whose first line begins `Question: vid: tell <k> —` and says why; the message waits for the answer.
 - **An answer** of ViD's to any question, `RM: <the question's first line>` and the words, is taken the same way, with
   `DM: taken "<the RM: line whole>"`.
+- **A question taken back** *(M-115, both modes)*: when nothing in an open question is left to answer, whoever asked it says so where it stands, on the
+  same issue or pull request, in a comment after it: `DM: withdrawn "<the question's first line, whole>"`, then `by: DM`, then why, in a line or two. ViD
+  closes the question: it asks nobody, holds no decision for it any more, and posts no `RM:` line to it. It takes back the questions of that first line
+  above it; the same line asked again later is a new question. Nothing else takes a question back: neither its comment deleted nor other words that say so.
 
 ## The engineers' watch *(ENGINEERS-WATCH)*
 
@@ -947,6 +960,8 @@ The forms ViD writes that the text above does not give in full. "Nothing" means 
   DevAgent, `devagent: <name> | token: <token> | engineer: <login>`, then ` | stage`, ` | retiring`, ` | time-limit: …`, ` | agent-time-limit: …`, ` | agent-turn-limit: …`, ` | model: …` and ` | deploy: …` as they apply. A named DevAgent finds its settings there.
 - **A board closed** *(M-53, GitHub auto)*, a comment on it: `RM: this DevAgent is retired, so its board is closed.`, `by: RM`. Nothing.
 - **A question passed on** *(M-56)*, a comment where it was asked: `RM: this question waits on the owner (Q<n>); go on with what it does not block.` Nothing: the answer comes as `RM: <the question's first line>`.
+- **The spec's pull request** *(M-82)*, with one repository, the spec put into the team's folder: its first line names the export and the folder, then what to merge first. When it replaces files somebody edited in the folder, a paragraph after that names them,
+  `These files were changed in this folder since ViD last wrote them.` …, ten at most and then how many more. The team merges it; whoever wants an edit kept tells the person in charge of the spec.
 - **The order of the tickets** *(M-57, GitHub manual)*, GitHub's own links, no words: a ticket a sub-issue of the setup's parent issue, blocked by the tickets its step builds on, and listed in the parent's body as `- [ ] #<n>`.
 
 ## The dev side's own messages, in words

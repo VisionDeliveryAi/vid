@@ -26,7 +26,7 @@ cat > "$T/today" <<'EOF'
 gh auth status
 gh repo view owner/vid-state --json isPrivate,url --jq "\(.isPrivate)\t\(.url)"
 gh repo view owner/code-spec --json url --jq .url
-gh label create ticket -R owner/code --force --description ViD: a ticket
+gh label create ticket -R owner/code --force --description ViD: a ticket (contract 2)
 gh label create blocked -R owner/code --force --description ViD: a question stops this
 gh issue create -R owner/code --title S02: new jobs only, each listed once --body-file <p>/fb --label ticket
 gh issue comment 2 -R owner/code --body-file <p>/part-1.md

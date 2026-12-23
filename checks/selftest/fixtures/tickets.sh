@@ -77,7 +77,7 @@ gh_vid() {
   printf '.vid/\n' > .gitignore; g add -A && g commit -qm 'the spec'
   tk_ticket_mode
   printf '\n## The plan\n\n```vid-plan\nstep A | name: sign in | modules: app/login | builds-on: - | rows: ROW-001\nstep B | name: notes | modules: app/notes | builds-on: A | rows: ROW-002\nstep C | name: sharing | modules: app/share | builds-on: A | rows: ROW-004\nshared: tests/invariants/harness.py\n```\n' >> .vid/RUN-STATE.md
-  sh checks/plan.sh change create 'the plan' --trigger initial --expect 'the skeleton first' > /dev/null 2>&1
+  sh checks/plan.sh change create 'the plan' --trigger initial --expect 'the skeleton first' > "$T/gv" 2>&1 || { cat "$T/gv" >&2; echo 'tickets fixture: gh_vid recorded no plan' >&2; exit 1; }
   tk_code; gh_fake
 }
 # tk_receipt <sha> <run> <attempt> <pr|-> <stage|-> <case line>…: a CI receipt in ViD's records, as the first ticket

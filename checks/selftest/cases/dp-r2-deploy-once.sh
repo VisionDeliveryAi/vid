@@ -4,7 +4,7 @@
 # deploy-11-1 (passed) holds A and B, recorded D-002 and D-003, `decisions-recorded deploy=deploy-11-1 n=2`; stage 2's deploy-12-1
 # (passed, the same record) holds A and B again: no line, no commit, `n=0`; stage 3's deploy-14-1, `outcome: failed migrate`,
 # not refused, holds A, B and a new C: C alone recorded, D-004, `n=1`, as a failed deploy's report is read like any other the
-# reader did not refuse. 0.26.11.1.1 (R3, R6): each passed D1
+# reader did not refuse; one whose call was stopped before its event is told at the next. 0.26.11.1.1 (R3, R6): each passed D1
 # carries its seed: line and duties.txt, so it is read as before. Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -25,4 +25,7 @@ H0=$(git rev-parse HEAD); dpr_rec; [ "$RC" = 0 ] || fail "record exited $RC"
 grep -qxF -- '- **D-004** the migration runs before the start | why: the old code reads the new columns | enforced: deploy deploy-14-1 | scope: project | origin: dev-side' DECISIONS.md || fail "a failed, not refused, report's new line was not recorded: $(grep 'enforced: deploy' DECISIONS.md)"
 grep -q '^decisions-recorded deploy=deploy-11-1 n=2 at=' .vid/metrics-events && grep -q '^decisions-recorded deploy=deploy-12-1 n=0 at=' .vid/metrics-events && grep -q '^decisions-recorded deploy=deploy-14-1 n=1 at=' .vid/metrics-events || fail "the events: $(grep decisions-recorded .vid/metrics-events)"
 [ "$(git rev-list --count "$H0..HEAD")" = 2 ] || fail "not one commit for each report with a new line: $(git rev-list --count "$H0..HEAD")"
+# a call stopped after its commit and before its event: the next records it, n=1, commits nothing more and exports
+grep -v '^decisions-recorded deploy=deploy-14-1 ' .vid/metrics-events > "$T/ev"; cp "$T/ev" .vid/metrics-events; H1=$(git rev-parse HEAD); dpr_rec; [ "$RC" = 0 ] || fail "the record after a stop exited $RC"
+grep -q '^decisions-recorded deploy=deploy-14-1 n=1 at=' .vid/metrics-events && [ "$(git rev-parse HEAD)" = "$H1" ] && [ "$(dpr_spec)" = "$(git show HEAD:DECISIONS.md)" ] || fail 'a deploy report recorded by a stopped call was not told with its line'
 exit 0

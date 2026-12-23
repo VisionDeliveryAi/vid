@@ -5,7 +5,7 @@
 # with ViD's reading makes it the owner's item, the words now and the new ones in it; refused with no reading, with a new line that
 # changes more than the criterion, and, its proof another item, with no new line of that one. RM, a stand-in and a delegate never answer it. With no
 # proof it is sent back, its why posted, closed, and no item ever was; the same line again is no question, a line with a new proof, from
-# the same text too, is one. `loosen`: the row stays uncounted until the new words are landed (GitHub auto) or applied (GitHub manual);
+# the same text too, is one. `loosen`: the row stays uncounted until the new words are in its open ticket (GitHub auto, PT-12) or applied (GitHub manual);
 # the draft lands on that yes with no second question when it changes those words alone, and is asked when it changes more; one declined
 # leaves the criterion standing. `stands`: the row counts again, the same line again is refused. Two criteria that contradict each
 # other: the answer says which gives way, and that one's draft lands the same way, an item of a PRD ratified final too, its new line given with or without AMENDED (PT-15). A team's ordinary question is as it was. Env: CHECKS.
@@ -75,7 +75,7 @@ H1=$(git rev-parse HEAD); printf '%s\n' "$NW" > "$T/new"; swap "$R1"; printf '%s
 qs answer "draft:$D1" --by RM yes question:9:9; bad 'the key of no answer'; qs answer "draft:$D1" --by RM yes "question:$K1"; bad 'a draft with another row'; [ -f ".vid/decide/drafts/$D1/asked" ] && [ "$(git rev-parse HEAD)" = "$H1" ] || fail 'a draft that changes more was not asked'; again; row "$R1" 'question open'; echo 9 > ".vid/decide/drafts/$D1/replaced"
 printf '%s\n' "$NW" > "$T/new"; swap "$R1"; AK=$((AK - 1)); law "$OW"; draft "$K1"; qs answer "draft:$DN" --by RM yes "question:$K1"; good 'the draft did not land on that yes'
 [ -f ".vid/decide/drafts/$DN/landed" ] && ! grep -q "^draft:$DN$TB" "$QD/ids" || fail 'a second question was asked'; git log --format=%B "$H1..HEAD" | grep -qx "Owner: \"$OW\"" || fail "the commits lack the owner's words"; [ "$(inv "$R1" | sed 's/ | law-changed:.*//')" = "$NW" ] || fail 'the new words are not there'
-if [ "$MODE" = auto ]; then again; ! grep -q "^$R1 " "$DF" || { cp "$DF" "$T/out"; fail "the landed row is still the ticket's"; }
+if [ "$MODE" = auto ]; then again; row "$R1" 'question open'; [ "$(spent "$R1")" = 0 ] || fail 'counted before its ticket has the new words'
 else again; row "$R1" 'question open'; git rev-parse HEAD > .vid/tw/applied; again; row "$R1" 'failing'; fi
 # a new proof, from the same text too: a new question; it stands, the row counts, and the same line again is refused
 L3="Question: criterion — $R2 — D-001 \"the mail provider is the one\""; cmt "$L3"; K3=$K; again; row "$R2" 'question open'; rdg 'stands — D-001 says nothing of it' "new: $N2 | cases: [1] a slow page still comes"; qs ask "$K3" "$T/rd"; good 'a numbered case is the criterion'"'"'s too, and was refused'; Q3=$(qof "$K3"); grep "^question:$K3$TB" "$QD/items" | grep -q 'cases: \[1\] a slow page still comes' || fail 'the case is not in the item'

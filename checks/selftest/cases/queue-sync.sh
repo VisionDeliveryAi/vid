@@ -30,6 +30,9 @@ qs sync; [ "$RC" = 0 ] || fail 'sync failed'; ok "^question $N 1$"; ok "^questio
 line "^- Q1 · asked .* · gates #$N · held ROW-003 · #$N · evidence missing — no fault folder.* (a) accept by ruling .*recommended: a — "; line "· held ROW-004 · .*recommended: c — "
 line "· gates nothing · findings of #$N · 1 high, 0 medium, 1 with no rank · 2 low wait for the end of stage 1 · rule each: fix, a row, known, or no · .vid/decide/queue.html"; line "· gates nothing · finding of #$N, high · bug high — the list leaks"
 grep -q '^questions: 4 open · next Q5$' .vid/RUN-STATE.md || fail "the questions key: $(grep '^questions:' .vid/RUN-STATE.md)"
+# SP-F81: a finding of a ticket decided on its own (GitHub manual's evidence, step-<n>) names its ticket
+mkdir -p .vid/decide/last-step-77; printf 'ticket 77, head %s\nfinding: bug high — a digest is sent twice\n' "$H" > .vid/results/step-77-$h.txt
+qs sync; ok '^finding 77 high a digest is sent twice'; rm -rf .vid/decide/last-step-77 .vid/results/step-77-$h.txt .vid/decide/queue/f.step-77; grep -v '^step-77	' .vid/decide/queue/prs > "$T/prs"; cat "$T/prs" > .vid/decide/queue/prs; qs sync
 cp .vid/RUN-STATE.md "$T/rs1"; qs sync; no_f() { ! grep -q "$1" "$T/out" || fail "a line again: $1"; }; no_f '^finding '; cmp -s "$T/rs1" .vid/RUN-STATE.md || fail 'a second sync moved the numbers'
 # the session's own recommendation
 qs recommend Q2 b 'the case was rewritten once already'; qs sync; line '· held ROW-004 · .*recommended: b — the case was rewritten once already'

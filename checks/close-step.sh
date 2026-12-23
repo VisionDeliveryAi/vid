@@ -66,13 +66,13 @@ wdue() { ! rpend "$1" || return 0; [ -n "${WDUE+x}" ] || { wread due; WDUE=$WR; 
     ($1 == "new" && $2 == "step" && $3 == s) || ($1 == "new" && $2 == "skeleton" && sk != "") || ($1 == "new" && $2 == "fix" && ($3 in K)) { f = 1 } END { exit !f }'; }
 # GM-4 K3: WHY, the first thing it found missing, for `step`'s refusal. GitHub manual (GM M3): an ask a landing withdrew waits,
 # owed by no rule, until the applied commit holds that landing (lwait)
-owed1() { WHY='closed already'; closed "$1" && return 1; k=$(nk "$1"); [ -z "$k" ] || [ -f "$C/$1/$k/withdrawn" ] || { again1 "$1" "$k"; return; }
+owed1() { WHY='closed already'; closed "$1" && return 1; k=$(nk "$1"); [ -z "$k" ] || [ -f "$C/$1/$k/withdrawn" ] || { again1 "$1" "$k" && ufixw "$1"; return; }
   if [ -n "$k" ] && lwait "$C/$1/$k/withdrawn"; then WHY="its close ask $k was withdrawn by the landing $LW, which the applied commit does not hold yet"; return 1; fi
   t=$(tix "$1"); WHY="no ticket of $1 is published"; [ -n "$t" ] || return 1
   WHY="no step ticket of $1 is published"; printf '%s\n' "$t" | grep -qE ' (step|skeleton)$' || return 1
   u=$(printf '%s\n' "$t" | munm | sort -n | sed 's/^/#/' | paste -sd ' ' -)   # call-cost part 8 (K16): one awk for the tickets' merges
   WHY="$u has no merge on record"; case $u in *' '*) WHY="$u have no merge on record" ;; esac; [ -z "$u" ] || return 1
-  WHY='a ticket holding its reached rows has no merge on record'; ! rwait "$1" || return 1; WHY="the ticket writer owes $1 a ticket"; ! wdue "$1" || return 1
+  WHY='a ticket holding its reached rows has no merge on record'; ! rwait "$1" || return 1; WHY="the ticket writer owes $1 a ticket"; ! wdue "$1" || return 1; ufixw "$1" || return 1
   # FB-3 A1.5: in GitHub manual no close is owed while no engines are named, so round.sh asks never stops on it
   if manual; then WHY='the handed record names no engines yet'; [ -n "$(sed -n 's/^engines \(.*\) | stand-in.*/\1/p' "$HAND" 2>/dev/null | tail -n 1)" ] || return 1; fi; WHY=''; }
 # lwait <withdrawn file> (GM-4 K3, GM M3): in GitHub manual, the landing that withdrew the ask (its first word, a commit of this
@@ -107,10 +107,12 @@ wout() { ! wfin "$1/w1" || return 1; ws=$(ls "$1/w1" 2>/dev/null | grep -E '^[0-
 dout() { [ -f "$1/d1/ask" ] && [ ! -f "$1/d1/passed" ] && { [ ! -f "$1/d1/closed" ] || grep -q '^failed ' "$1/d1/closed"; }; }
 # R3 (v0.26.10.25.5): a withdrawn ask whose issue is still open, its issue closed again, at each owed; silent. reclose <step>, that
 # step's alone (GM-4 K3, `step`). GitHub manual (GM M3): one a pending landing withdrew waits for the apply (lwait), told and closed after; FB-1 C3:
-# a stage candidate's withdrawn asks too, at a whole owed
-reclose() { for W in $(ls "$C"/${1:-*}/*/withdrawn 2>/dev/null); do s=$(basename "$(dirname "$(dirname "$W")")"); ! grep -q '^issue ' "$W" || continue; ! lwait "$W" || continue; i=$(sed -n "s/^issue$TAB//p" "$(dirname "$W")/ask" | head -n 1); [ -n "$i" ] || continue
+# a stage candidate's withdrawn asks too, at a whole owed. SPEC-ON-GITHUB R5, hsaved: one that names a landing waits, nothing posted, until
+# the spec is saved in its home (lib.sh homesave, once a reclose, only with such an ask to tell)
+hsaved() { [ -n "$HSV" ] || { HSV=yes; homesave > /dev/null 2>&1 || HSV=no; }; [ "$HSV" = yes ]; }
+reclose() { HSV=''; for W in $(ls "$C"/${1:-*}/*/withdrawn 2>/dev/null); do s=$(basename "$(dirname "$(dirname "$W")")"); ! grep -q '^issue ' "$W" || continue; ! lwait "$W" || continue; i=$(sed -n "s/^issue$TAB//p" "$(dirname "$W")/ask" | head -n 1); [ -n "$i" ] || continue
     w1=$(head -n 1 "$W" | cut -d' ' -f1); if [ "$w1" = closed-outside ]; then printf 'vid: withdrawn. Ticket %s of %s was closed outside ViD; its rows come in a new ticket, and this close is asked again once it merges. A later report for it is not read.\n' "$(head -n 1 "$W" | cut -d' ' -f2)" "$s" > .vid/round/wc
-    else printf 'vid: withdrawn. The landing %s changed rows of %s; this close is asked again once its new tickets merge. A later report for it is not read.\n' "$w1" "$s" > .vid/round/wc; fi
+    else hsaved || continue; printf 'vid: withdrawn. The landing %s changed rows of %s; this close is asked again once its new tickets merge. A later report for it is not read.\n' "$w1" "$s" > .vid/round/wc; fi
     gh_ comment "$i" --body-file .vid/round/wc > /dev/null 2>&1 && gh_ close "$i" > /dev/null 2>&1 && echo "issue $i" >> "$W"; done
   # FB-1 C3: and, at a whole owed, each ask a re-cut withdrew at a stage's candidate (land.sh's: its C3 unless passed or done, its S1
   # when s1withdrawn, its D1 when d1/closed says the landing withdrew it), by the step's rule: the read shows it open, no `issue <i>`
@@ -121,7 +123,7 @@ reclose() { for W in $(ls "$C"/${1:-*}/*/withdrawn 2>/dev/null); do s=$(basename
       [ ! -f "$F/s1withdrawn" ] || sed -n "s/^issue$TAB//p" "$F/s1ask" 2>/dev/null | head -n 1
       ! grep -q '^withdrawn by the landing ' "$F/d1/closed" 2>/dev/null || sed -n "s/^issue$TAB//p" "$F/d1/ask" 2>/dev/null | head -n 1; } > .vid/round/wi
     while read -r i; do [ -n "$i" ] && ! grep -qx "issue $i" "$W" || continue
-      h=$(awk -F'\t' -v i="$i" '$1 == "issue" && $2 == i { print $4; f = 1; exit } END { exit !f }' "$RD" 2>/dev/null) || continue   # open, as the read shows it
+      h=$(awk -F'\t' -v i="$i" '$1 == "issue" && $2 == i { print $4; f = 1; exit } END { exit !f }' "$RD" 2>/dev/null) || continue; hsaved || continue   # open, as the read shows it
       printf 'vid: withdrawn. The landing %s re-cut the stages and changed stage %s; its candidate %s is withdrawn, and a new one is named once one is due. A later report for this one is not read.\n' "$L0" "$N" "$c" > .vid/round/wc
       printf '%s\n' "$h" | tr '\001' '\n' | grep -qF "vid: withdrawn. The landing $L0 " || gh_ comment "$i" --body-file .vid/round/wc > /dev/null 2>&1 || continue
       gh_ close "$i" > /dev/null 2>&1 && echo "issue $i" >> "$W"; done < .vid/round/wi; done
@@ -197,7 +199,7 @@ cmd_ask() { s=$1; owed1 "$s" || die "no close is owed for $s"; E=$(sed -n 's/^en
   awk -v m=$((M * 60)) '{ if (n && t + $2 > m) { n++; t = 0 } else if (!n) n = 1; t += $2; c[n] = c[n] (c[n] == "" ? "" : " ") $1 } END { for (i = 1; i <= n; i++) print i "\t" c[i] }' "$K/rows" > "$K/packed"
   name=$(plan_block | awk -F' [|] ' -v s="step $s" '$1 == s { sub(/^name: /, "", $2); print $2 }')
   { printf 'close: %s\ncommit: %s\nengines: %s\n\n' "$s" "$last" "$E"
-    printf 'Run these rows at the commit above, chunk by chunk, in the engines each chunk names: phase 1, the primary engine, first, then phase 2. Report each chunk as its own results report, vid-results/req-<this issue>-<chunk>-<k>, %s, then comment `vid: reported <chunk>-<k>` here. Comment `vid: started` when the first chunk starts. Run a chunk again only after a comment `vid: again <chunk>`. A chunk may wait while a ticket'"'"'s run needs the slot.\n\n' "$(crep)"
+    printf 'Run these rows at the commit above, chunk by chunk, in the engines each chunk names: phase 1, the primary engine, first, then phase 2. Report each chunk as its own results report, vid-results/req-<this issue>-<chunk>-<k>, %s, then comment `vid: reported <chunk>-<k>` here. Comment `vid: started` when the first chunk starts. Run a chunk again only after a comment `vid: again <chunk>`. A chunk may wait while a ticket'"'"'s run needs the slot. Parts may run at once, each on its own test environment.\n\n' "$(crep)"
     while IFS=$TAB read -r c rows; do printf -- '- chunk p1c%s, %s: %s\n' "$c" "$P1" "$rows"; done < "$K/packed"
     [ -z "$P2" ] || while IFS=$TAB read -r c rows; do printf -- '- chunk p2c%s, %s: %s\n' "$c" "$P2" "$rows"; done < "$K/packed"
     w=''; for r in $(cut -d' ' -f1 "$K/rows"); do procs "$r" && w="$w $r"; done; [ -z "$w" ] || printf -- '- with the product'"'"'s own declared processes:%s\n' "$w"; } > "$K/body"

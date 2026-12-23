@@ -14,7 +14,7 @@ This is ViD's *GitHub auto* mode: ViD builds your product through GitHub. Every 
 
 1. An approved spec of three requirements.
 2. A plan in steps, approved by you.
-3. Three private repositories on GitHub: one for the spec, one for the code, one for ViD's own records.
+3. Four private repositories on GitHub: one for the code, one where the spec lives, one with the spec's published copy, which the dev side reads, and one for ViD's own records.
 4. ViD's DevAgent started, followed and stopped by your own hand.
 5. Read a ticket and a decision on GitHub.
 6. Answered numbered questions and ruled on findings.
@@ -40,7 +40,7 @@ Where no recorded run shows a step, the stop says so in a line that begins *Not 
 ### What you need
 
 - **Claude Code,** signed in, with ViD installed (the two lines below this list, typed inside Claude Code). By default the dev side's agents run in a Claude Code conversation of its own; only the command line, the other choice, also needs the `claude` command on your path and signed in. Stop 7 checks it.
-- **git,** and the **GitHub command line,** `gh`, signed in (`gh auth login`; with HTTPS also `gh auth setup-git`) to an account where you may create three private repositories.
+- **git,** and the **GitHub command line,** `gh`, signed in (`gh auth login`; with HTTPS also `gh auth setup-git`) to an account where you may create four private repositories.
 - **Docker,** installed and running. The dev side will not start without it, and normally runs the tests in it.
 - **A browser installed on the machine.** ViD's walker drives it at stop 13 and installs nothing itself. In the small recorded run it drove Google Chrome.
 - **On a PC:** WSL2, the Linux layer for Windows, with Docker Desktop's WSL2 integration switched on for it. Do everything inside it. Native Windows is not supported.
@@ -133,7 +133,7 @@ In the local auto run this part took 59 minutes, ten typed messages, and gave 3 
 
 ---
 
-## Part 2. Three repositories, a plan, a run
+## Part 2. Four repositories, a plan, a run
 
 ### Stop 3. Start the run
 
@@ -145,7 +145,7 @@ In the local auto run this part took 59 minutes, ten typed messages, and gave 3 
 
 This is the one command of this part. No plan is approved yet, so the run plans first: stop 4 is that plan, and stop 5 the run going on after your approval. Nothing reaches GitHub before your approval.
 
-You make no repository. ViD makes all three itself, private and empty, at stop 5: the code repository, the spec repository and the one for its own records, under the names you give at stop 4. You do not clone the code repository and you do not push to it. The dev side makes its first commit.
+You make no repository. ViD makes all four itself, private, at stop 5: the code repository, the spec repository, the spec's own home and the one for its own records, under the names you give at stop 4. You do not clone the code repository and you do not push to it. The dev side makes its first commit.
 
 In the larger recorded run the code repository started empty in this way, and the dev side's first commit on it held. In the small recorded run the first commit was made by hand. *Not seen in a recorded run:* ViD making the code repository, and the plan as the run's first step; in both recorded runs the repository was made by hand, and the plan was a command of its own before the run.
 
@@ -153,15 +153,16 @@ In the larger recorded run the code repository started empty in this way, and th
 
 *Session,* the same: the run is planning.
 
-**The setup questions.** Before it plans, ViD asks six things, once. Answer in one message, with your account's name:
+**The setup questions.** Before it plans, ViD asks seven things, once. Answer in one message, with your account's name:
 
 ```
-The code repository is <your account>/jobdigest-search, and the spec repository is separate: <your account>/jobdigest-search-spec. ViD's own records go in <your account>/jobdigest-search-vid-state. ViD's own DevAgent works the tickets: this is GitHub auto. One team, your default: devagent, the whole product, one person. One DevAgent, your default: jobdigest-search-a, every lane and the stage work, with me as its engineer. Steps by journey, your default.
+The code repository is <your account>/jobdigest-search, and the spec repository is separate: <your account>/jobdigest-search-spec. The spec itself lives in <your account>/jobdigest-search-vid-home. ViD's own records go in <your account>/jobdigest-search-vid-state. ViD's own DevAgent works the tickets: this is GitHub auto. One team, your default: devagent, the whole product, one person. One DevAgent, your default: jobdigest-search-a, every lane and the stage work, with me as its engineer. Steps by journey, your default.
 ```
 
 | It asks | What your answer means |
 |---|---|
 | Where the code lives and the specs go | Two repositories. Neither exists yet; naming them is your yes for ViD to make them, private and empty, at stop 5 |
+| Where the spec lives | A private repository that everyone who writes the spec can open: the spec itself, as you approve it. ViD's records about people are not in it. The spec repository beside it is the copy your dev side reads. *Not seen in a recorded run:* there the spec was kept with ViD's records |
 | Where ViD's own records go | One more private repository, for your words, the plan and notes on people. Only you can open it, with whoever you add. *Not seen in a recorded run:* there the records were on a branch of the spec repository |
 | The teams | One team named `devagent` |
 | Who works the tickets | ViD's own DevAgent, which is GitHub auto, or an outside team's, which is GitHub manual. Your answer is what makes ViD print the dev side's start at stop 5 |
@@ -195,7 +196,7 @@ Yes, I approve this plan as it stands on the page. Publish from it.
 
 **This session stays open until the end.** It publishes tickets, reads what the dev side sends, decides, and brings you whatever only you can answer. At its start it does four things you will notice:
 
-1. **It makes the three repositories,** private and empty, and publishes the spec in the spec repository.
+1. **It makes the four repositories,** private, puts the spec in its home, and publishes the spec in the spec repository.
 2. **It may ask a numbered question,** `Q1`: may ViD set this project's compaction point, so that the long session summarises itself before it grows large. If you said yes to this at the housekeeping sitting of Part 1, it is not asked again. If it is asked, either answer is fine:
 
 ```
@@ -672,9 +673,10 @@ Each side picks up from its records. Neither restarts by itself.
 - **Docker images** the dev side built for the tests.
 - **On the code repository:** the closed issues, the merged pull requests, and many branches named `vid-results/…`, one for each report. They are the record. Leave them.
 - **On the spec repository:** the spec on `main`.
+- **On the spec's home:** the spec as you approved it, on `main`, and branches of ViD's own.
 - **On the records' repository:** ViD's own records, on branches of its own.
 
-To tidy for good: delete the three repositories on GitHub, and the project folder and the work folder. Deleting a repository is permanent; check the name twice.
+To tidy for good: delete the four repositories on GitHub, and the project folder and the work folder. Deleting a repository is permanent; check the name twice.
 
 ---
 

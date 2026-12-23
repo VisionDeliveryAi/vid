@@ -9,11 +9,14 @@ One verb for a record someone already wrote: a decision record (a choice made) o
 The owner names it and says what to do with it ("this is a decision, take all of it"; "take the new write path, leave
 the cost part for later"). Nothing else is read: a record the owner did not name is never read or acted on, and the
 skill never goes looking for records. Requires an existing ViD project, else point the owner at /vid:vid-init: in develop,
-CLAUDE.md with a ```vid-placement block; in ticket mode, `.vid/RUN-STATE.md` saying `mode: tickets` (no CLAUDE.md is needed).
+CLAUDE.md with a ```vid-placement block; in ticket mode, `.vid/RUN-STATE.md` saying `mode: tickets` (no CLAUDE.md is needed). An
+init under way, before its spec commit, is the one exception (§0). A technical design is a record like any other, whoever made it,
+and needs no form.
 
 Every call below is the project's `checks/` copy, run at the top of ViD's repository (the project, in develop). When
 `checks/incorporate.sh` is not there, the project's `checks/` predates this verb: tell the owner it needs the refresh
-(vid-develop's "Version skew"; in ticket mode, vid-connect's) and stop before any work.
+(vid-develop's "Version skew"; in ticket mode, vid-connect's) and stop before any work. An init that has not copied `checks/` yet
+needs none of them: §0's intake is a copy and a line.
 
 ## 0. The mode
 
@@ -21,6 +24,9 @@ Every call below is the project's `checks/` copy, run at the top of ViD's reposi
 - **GitHub manual:** `sh "${CLAUDE_PLUGIN_ROOT}/checks/devagent-start.sh" mode` prints `manual`. GM-3 U2: it drafts as GitHub
   auto does (one draft, one yes), so below, where a step names GitHub auto, GitHub manual takes it too.
 - **GitHub auto:** `mode: tickets` otherwise.
+
+**Who is in charge of the spec (SPEC-ON-GITHUB R4).** In develop, when this starts, and again right before each commit of §5's, `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy held`; after the last of
+those commits, the same with `copy push`. Anything either prints, or a failure: `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/COPY.md`.
 
 **Work kept before** (GitHub auto, GitHub manual). First, `sh checks/incorporate.sh work`. When it prints, an incorporation
 was under way here: tell the owner in plain words which record (each cite of its first line), from which commit (`base=`) and
@@ -35,12 +41,28 @@ other files; it is refused when a spec file or a cited record changed since the 
 holds a change that is neither HEAD's nor the kept copy's. Refused, it changes nothing: say it to the owner in one line, and
 drop the work or put the tree right on their word. Develop keeps none of this: its stage event and `.vid/incorporate/<n>/` keep its work.
 
+**Before there is a spec or a plan to change.** The record waits where it is safe, with one line in BASELINE.md's Owner hints,
+`- Has a technical design: proposals/<name>.md`, and is taken in as soon as it can be. The line goes with that change.
+- **vid-init at work, before the spec commit:** there is no spec to change yet. Copy the file to `proposals/<name>.md`, uncommitted,
+  and write the line (in BASELINE.md as soon as init writes it); both go with the spec commit, and the architecture is written by the design. Right after that commit, before
+  the stages are cut (vid-init, 7b), it is taken in as develop's below; its map then holds only what init did not write already.
+- **vid-plan at work, before the first ratification:** no draft can be made yet, since a landing ratifies again what is not ratified.
+  The file and the line wait in the working tree and go with vid-plan's own commits: the line with INVENTORY.md in one (alone where
+  the plan added no row), the file in a commit of its own right after. Then it is taken in by an ordinary draft, before vid-plan
+  hands back.
+- **No plan recorded and no code yet, in a project whose spec is committed:** taken in now, as develop's below. It starts no build.
+
 ## 1. The input, the owner's words, the read
 
 **The record** is, in every mode, a path in ViD's repository. It must be committed and unchanged:
 `sh checks/incorporate.sh cite <path>` prints its cite, `<path>@<12-hex commit>`, and refuses otherwise. A path not yet
 committed is committed first, on the owner's word, before it is read, so the cite names a commit (in GitHub manual
-this is the only way a record the team wrote reaches ViD: the owner puts a copy in ViD's repository).
+this is the only way a record the team wrote reaches ViD: the owner puts a copy in ViD's repository, or names the file, below).
+
+**A file from elsewhere:** a file the owner names or gives, wherever it is on this machine, is copied to `proposals/<name>.md` in
+ViD's repository (its own name, spaces made hyphens; another file of that name there: the next free `<name>-2`) and committed alone;
+their naming it is the word. The copy is the record from there on. A proposal of the vid-tech-design skill, `proposals/<step>-<k>.md`,
+is committed by that skill already.
 
 In GitHub auto it may also be a GitHub link, a file at a commit or a pull request: read it with
 `sh checks/github.sh record-read <link>`, which writes nothing. Each file it prints follows a line
@@ -57,7 +79,8 @@ link, another repository or a commit the mirror does not hold. Read the file fro
 (the clone `.vid/ecosystem`'s `clone:` names). For a `hub-pending <main12> <path>` item the commit is the one its
 `pending` record of `.vid/hub/log` cites (its last field: the main, or for a deleted file main's last commit holding it).
 
-**The owner's words** say what the record is and what to take. Keep them verbatim: they go into the draft's `--why`
+**The owner's words** say what the record is and what to take; for a proposal of the vid-tech-design skill on a mark they are the
+answer to its question, `own:<id>`. Keep them verbatim: they go into the draft's `--why`
 (GitHub auto, GitHub manual) or each commit's `Owner: "<words>"` trailer (develop). The owner asked for the
 incorporation, so every incorporation waits for their yes, technical or not.
 
@@ -112,6 +135,7 @@ decisions, PRD) and its counts; the rows' lines (their changes and their `left:`
   final review's lens alone (vid-create-prd, "Reviews converge"), where §5 says for its mode. Its record is a
   `### <date> — promise against mechanism, run <k>` heading under PRD.md's `## Findings`, with its `PRD.md` change line
   on the map, as append mode's own records (§4).
+- **A technical design asked for.** The owner says that a part needs a technical design: the `vid-tech-design` skill, "The owner's word".
 - **A pin added or moved** (a `consumes:` line of the `vid-ecosystem` block, EC-2.3, EC-10.1) is an architecture change,
   the owner's: ARCHITECTURE.md and DECISIONS.md change in the same landing. The decision line's `applies-to:` names the
   rows and requirements the pin bears on; its text names the `via` seams (a seam id is no label). Each seam row the
@@ -168,6 +192,9 @@ CHANGED, ORPHANED and UNCHANGED; and ratifies with its own questions, never one 
   version no longer provided retires it. `incorporate.sh check` takes it, and refuses one for a version no `provides:`
   line names, one whose example ids are not the block's, or a second one. In GitHub auto this draft carries it, with its step in the
   plan block, in vid-plan's form, also when a block's examples change. In GitHub manual the next planning-analysis adds and places it.
+- A design whose question was answered (a proposal of the vid-tech-design skill on a mark): its tests and decision lines are taken
+  word for word from its part "Tests and decisions", only the numbers, the cite and each row's origin added. The owner's yes stands
+  for their ratification: append mode asks nothing again. A design with no such part, or one without that yes, is asked as above.
 - Append mode's own PRD records (its findings, and an open question it routes to the owner) are its own appends, not a
   promise the record changes: each gets a `PRD.md` change line on the map, by its id where it has one.
 
@@ -197,6 +224,10 @@ Outside a develop run, in /vid:vid-add's order, so no law file is left dirty und
    through the new and changed rows. An incorporation that brings no row (every decision a `left:` line, or every row
    declined at the ratification) has nothing to build: it still records the end event above, so the plan's guard holds
    nothing open, tells the owner the counts, and stops with no hand-over.
+   **With no code and no plan yet** (`sh checks/plan.sh skeleton` prints `not started …`, and RUN-STATE.md is not there or holds no
+   vid-plan block), an incorporation never starts the build, rows or none: it records the end event, tells the owner the counts and
+   the two ways on, `/vid develop` and `/vid plan`, and hands back; whichever comes takes the rows as any. Inside vid-init it hands
+   back to vid-init, which says them at its own end.
 
 ### GitHub auto
 
@@ -242,7 +273,24 @@ after its commits; GitHub auto and GitHub manual: once the door lands the draft 
 vid-replan then re-plans what the change leaves. Leaving an item instead takes the owner's own words, recorded with it:
 `sh checks/ecosystem.sh judged <main12> --drop <path> "<the owner's words>"`.
 
+### A design whose question was answered (GitHub auto, GitHub manual)
+
+A proposal of the vid-tech-design skill on a mark: the draft is made as above, the same reviews over the change, with
+`--for own:<id>` added.
+- They find nothing that changes a test or a decision: the draft is made and handed back to that skill, which lands it on the yes the
+  owner gave. It is never asked.
+- They do: no draft is made and the spec files are put back as HEAD holds them. The proposal is corrected and committed, its `taken:`
+  line naming the answer, and the owner is asked about that change alone, by a new `ask own` that settles the mark again.
+
+A design worked out without a mark, and one the owner or the team brings, is asked as any incorporation: its map, its tests, one
+draft and its yes.
+
+**A mark it answers.** Where a record was taken in without its mark being named, and `sh checks/plan.sh designs` lists a mark not
+settled for what it covers, invoke the vid-tech-design skill, "The answer", as "I have one": it settles the mark by the draft. In a
+project with no plan, the owner's kept line in BASELINE.md's Owner hints that asked for it is taken out in the same change.
+
 ## 6. Hand back
 
 The map's counts, the rows' counts (append mode's buckets), and where it landed: the commits (develop),
-or the draft and its question (GitHub auto, GitHub manual). Counts, never scores.
+or the draft and its question (GitHub auto, GitHub manual; for a design whose question was answered, the draft alone, to the
+vid-tech-design skill). Counts, never scores.

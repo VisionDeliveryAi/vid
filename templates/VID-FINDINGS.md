@@ -15,7 +15,7 @@
 
 ## F-<n> · <title>
 
-- **Seen:** <UTC date> · ViD <version> · records <n> · <verb>, <step>
+- **Seen:** <UTC date> · ViD <version> · records <n, the number alone on the `records:` line of checks/records-version> · <verb>, <step>
 - **Where:** <the ViD file>[:<line>, if known]
 - **What happened:** <what ViD did, and what it should have done>
 - **Evidence:** <project paths: .vid/…, commits, receipts, briefs>

@@ -116,7 +116,7 @@ $(cat "$HERE/lib/pace.awk")" < /dev/null 2>/dev/null) || _pl=''
 # inputs <lines file>: every source as tagged lines into $T/f, read by the one awk program below; NOP when the plan could not be read
 inputs() { NOP=''
   title=$({ git show HEAD:PRD.md 2>/dev/null || cat PRD.md 2>/dev/null || true; } | sed -n '1s/^# //p' | sed 's/[[:space:]]*—[[:space:]]*PRD[[:space:]]*$//')
-  { printf 'CFG\ttitle\t%s\nCFG\tnowt\t%s\n' "${title:-$(basename "$(pwd -P)")}" "$(now)"; sed 's/^/S	/' "$T/sorted"
+  { printf 'CFG\ttitle\t%s\nCFG\tnowt\t%s\n' "${title:-ViD project}" "$(now)"; sed 's/^/S	/' "$T/sorted"
     [ ! -f "$QD/backlog" ] || awk -F'\t' '$3 != "done" { print "B\t" $1 "\t" $5 }' "$QD/backlog"; } > "$T/f"
   manual || { echo 'CFG	auto	1' >> "$T/f"; return 0; }
   if plan_; then :; else NOP=1; : > "$T/pteams"; : > "$T/psteps"; echo 'CFG	noplan	1' >> "$T/f"; fi
@@ -276,6 +276,7 @@ make() {
       else if (t == "context" && $3 == "unit-ask") { x = $4; sub(/^#/, "", x); PASK[++npask] = "Pull request #" x " asks for a decision at " $6 ": " $7 }
       else if (t == "tiers") { for (i = 3; i <= NF; i++) { split($i, kv, "="); TIER[kv[1]] = kv[2] } }
       else if (t == "move" && $3 == "team-change") { s = $4; sub(/^#/, "", s); split(s, a, " "); TC[++ntc] = a[1] SUBSEP a[2] }
+      else if (t == "quiet" && $4 == "team-dropped" && $7 == "declined") { s = $5; sub(/^#/, "", s); split(s, a, " "); TDC[a[1], a[2]] = 1 }   # SP-F75: a drop the owner declined is said no more
       next }
     $1 == "C" || $1 == "P" { r = $1; t = $2
       if (t == "ticket") { HAS[r, $3] = 1; if (r == "P") PT = 1; TST[r, $3] = $4; TA[r, $3] = $5; TCR[r, $3] = $6 }
@@ -296,7 +297,7 @@ make() {
         if (nlan == 1) for (i = 1; i <= ns; i++) if (SL[SO[i]] == "-" || SL[SO[i]] == "") SL[SO[i]] = LS[TM[1], 1]
         if (PREV && RB["P"] && !PT) PREV = 0
         for (q in QN0) { n = tk("C", q); if (n != "") QN[n] += QN0[q] }
-        for (i = 1; i <= ntc; i++) { split(TC[i], a, SUBSEP); if (names("C", a[1], a[2])) TADD[a[1]]++; else TDROP[a[1]]++ }
+        for (i = 1; i <= ntc; i++) { split(TC[i], a, SUBSEP); if (names("C", a[1], a[2])) TADD[a[1]]++; else if (!((a[1], a[2]) in TDC)) TDROP[a[1]]++ }
         # what is new since the last call: a ticket left out of the comparison is one a read holds an unread line of, or of its piece
         for (k = 1; k <= 2; k++) { r = (k == 1 ? "C" : "P"); for (i = 1; i <= NUN[r]; i++) { split(UNL[r, i], a, SUBSEP); if (a[2] == "-") continue; n = tk(r, a[2]); if (n != "") BAD[n] = 1 } }
         if (PREV) for (i = 1; i <= nt; i++) { n = TO[i]; if (!HAS["C", n] || (n in BAD)) continue; x = ""
@@ -310,7 +311,7 @@ make() {
             for (j = 1; j <= NMG["C"]; j++) { p = MGO["C", j]; if (tk("C", MG["C", p]) == n && !(("P", p) in MG)) x = add(x, "pull request #" p " merged") } }
           gsub(/,/, ", ", x); NEWS[n] = x }
         # the steps, then the tickets of a step the plan no longer holds, each by a key of its own
-        for (i = 1; i <= nt; i++) { n = TO[i]; s = TS_[n]; if (!(s in INPLAN)) { s = "gone " TS_[n]; if (!(s in SID)) { SID[s] = TS_[n] == "-" ? "#" n : TS_[n]; SNM[s] = "a ticket of no step in the plan"; GONE[++ngone] = s } } SOF[n] = s; STK[s] = STK[s] (STK[s] == "" ? "" : " ") n }
+        for (i = 1; i <= nt; i++) { n = TO[i]; s = TS_[n]; if (!(s in INPLAN)) { s = "gone " (TS_[n] == "-" ? "#" n : TS_[n]); if (!(s in SID)) { SID[s] = TS_[n] == "-" ? "#" n : TS_[n]; SNM[s] = (TK[n] == "task" ? "a task" : "a ticket of no step in the plan"); GONE[++ngone] = s; if (TK[n] != "task") gonet = 1 } } SOF[n] = s; STK[s] = STK[s] (STK[s] == "" ? "" : " ") n }
         for (i = 1; i <= ns; i++) step_(SO[i])
         for (i = 1; i <= ngone; i++) step_(GONE[i])
         # what each step not accepted builds on: every step not accepted it reaches (REA)
@@ -356,7 +357,7 @@ make() {
         for (ti = 1; ti <= ntm + 2; ti++) { tm = (ti > ntm ? "" : TM[ti]); nn = 0; split("", A)
           if (ti == ntm + 2) for (i = 1; i <= ngone; i++) A[++nn] = GONE[i]; else for (i = 1; i <= ns; i++) if (STT[SO[i]] == tm) A[++nn] = SO[i]
           if (ti > ntm && !nn) continue
-          tn = (ti <= ntm ? nm(tm) : ti == ntm + 1 ? "Lanes no team of the setup holds" : "Tickets of no step in the plan"); tw = (ti == ntm + 2 ? pl(nn, "ticket") : tally(A, nn)); rel = ""
+          tn = (ti <= ntm ? nm(tm) : ti == ntm + 1 ? "Lanes no team of the setup holds" : (gonet ? "Tickets of no step in the plan" : "Tasks")); tw = (ti == ntm + 2 ? pl(nn, gonet ? "ticket" : "task") : tally(A, nn)); rel = ""
           print ++sec + 5 ". " (ti <= ntm ? "Team " : "") tn ": " tw > TX
           mf = ""; if (ti <= ntm && TAR[tm] != "-" && TAR[tm] != "") mf = mdl(mf, "area", mdv(TAR[tm])); mdb("## " mdv((ti <= ntm ? "Team " : "") tn), mdl(mf, "in all", mdv(tw)))
           if (ti == ntm + 2) { cs = ""; for (i = 1; i <= nn; i++) { cs = add(cs, card(A[i])); tline(A[i]); mdc(A[i]) } rel = "{\"n\":-1,\"name\":\"\",\"words\":\"\",\"tracks\":[{\"name\":\"\",\"cards\":[" cs "]}]}" }
@@ -540,7 +541,7 @@ console_() { _gm=$(ghmode); [ "$_gm" = auto ] || ref "ViD's console is GitHub au
   { devagents 2>/dev/null || :; } | cut -f1,2 > "$T/dn"
   msgs; _ra=$(cut -f2 "$DVF/readat" 2>/dev/null || :); _wy=$(sed -n 1p "$DVF/why" 2>/dev/null || :)
   _o=''; [ ! -f "$D/completion.md" ] || _o=$(sed -n '1s/[[:space:]]*$//p' "$D/completion.outcome" 2>/dev/null || :); [ -n "$_o" ] || _o=unknown
-  VC_BF="$T/bb" VC_BW="$BW" VC_TI="${title:-$(basename "$(pwd -P)")}" VC_NOW="$(now)" VC_PC="$T/pc" VC_ST="$T/st" VC_QM="$D/queue.md" VC_QH="$D/queue.html" \
+  VC_BF="$T/bb" VC_BW="$BW" VC_TI="${title:-ViD project}" VC_NOW="$(now)" VC_PC="$T/pc" VC_ST="$T/st" VC_QM="$D/queue.md" VC_QH="$D/queue.html" \
     VC_CM="$D/completion.md" VC_CP="$D/completion.md" VC_CO="$_o" VC_CA="$T/cards" VC_DN="$T/dn" VC_MS="$T/msg" VC_PL="$T/pace" \
     VC_DV="$DVF" VC_RA="$_ra" VC_WY="$_wy" VC_RP="$(crepo)" awk "$(cat "$HERE/lib/board.awk")"'
     # a record whole, as a JSON string: every byte as it stands, its newlines and the line ending it kept

@@ -45,7 +45,7 @@ call; ok '^stage-c3 0 passed$'; ok '^asked [0-9]* okay stage-0$'; O2=$(sed -n 's
 # it deploys; the real check is not done, and that waits on the owner; they answer, and it is reported again
 X=$M; dep "$O2" 1 'outcome: passed' "$ST
 real: #$O2-1 not done — the mail account is not made yet"; call; ok '^d1-item 0 notreal 1 '; [ "$(ncom "$O2")" = 1 ] || fail 'not one comment'; last "$O2" > "$T/out"; ok '^Read d1-1: a real check is not done.$'; ok "It waits on the owner's ruling"; no 'vid: tell'
-call; [ "$(ncom "$O2")" = 1 ] || fail 'said twice'; bl; Q=$(awk -F'\t' '$2 ~ /d1:notreal/ && $3 == "to do" { print $1 }' .vid/decide/queue/backlog); [ -n "$Q" ] || fail 'the owner was not asked'
+call; [ "$(ncom "$O2")" = 1 ] || fail 'said twice'; bl; Q=$(awk -F'\t' '$2 ~ /d1:notreal/ && $3 == "to do" { print $1 }' .vid/decide/queue/backlog); [ -n "$Q" ] || fail 'the owner was not asked'; grep -q 'once it is fixed, for the team to report again;' .vid/decide/queue/items && ! grep -q 'for DevAgent to report again' .vid/decide/queue/items || fail 'the item names DevAgent where the team works'
 sh "$CHECKS/queue.sh" answer "$Q" again 'the account is made' > "$T/out" 2>&1 || fail 'the answer'; call; ok '^d1-refused 0 1$'; last "$O2" > "$T/out"; ok '^vid: refused d1-1$'
 dep "$O2" 2 'outcome: passed' "$ST
 real: #$O2-1 done — the journey, on the host"; call; ok '^d1 0 passed$'; ok '^staged 0$'

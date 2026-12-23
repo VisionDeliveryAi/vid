@@ -23,11 +23,18 @@ G=$T/g; git clone -q "$T/code.git" "$G" 2>/dev/null; git -C "$G" checkout -q -b 
 P=$(gh pr create -R $R --head ticket-1 --base main --title t --body "$(printf 'ticket: #1\n\nDecisions: none')" | sed 's/.*\///'); rd step
 # a note on the issue wakes the wait, and is printed once
 say 1 'vid: claimed' issue; say 1 'DM: this run cannot hold the change; a later build can' issue; wt; grep -qx new "$T/out" || fail 'a note did not end the wait'
+# in GitHub auto the wait says what the dev side shows it works on, before its last line
+d=$(cat "$T/gh/prs/$P/draft"); echo true > "$T/gh/prs/$P/draft"; rm -f .vid/round/probe; wt; grep -qx "on #1: taken by the dev side · pull request #$P open, a draft" "$T/out" && tail -n 1 "$T/out" | grep -qx new || fail 'the wait does not say who took the ticket and its open draft'
+echo "$d" > "$T/gh/prs/$P/draft"
 rd step; grep -qx 'note #1 2 DM: this run cannot hold the change; a later build can' "$T/out" || fail 'the note is not printed'; ! grep -qx idle "$T/out" || fail 'a step that prints a note says idle'
 rd step; ! grep -q '^note ' "$T/out" || fail 'the note is printed twice'; wt; grep -qx timeout "$T/out" || fail 'a note seen ends a wait again'
 # another role's, on the pull request; a second on the issue, by its own number
 say "$P" 'TM: four cases cannot run on the test site' pr; say 1 'TM: the same' issue; rd step
 grep -qx "note #$P 1 TM: four cases cannot run on the test site" "$T/out" && grep -qx 'note #1 3 TM: the same' "$T/out" && [ "$(grep -c '^note ' "$T/out")" = 2 ] || fail 'the notes on the pull request and the issue'
+# TEST-RUN-OPT (15): DevAgent's wait on its own user, and its end, each wake the wait and are printed once
+say 1 'DM: waits on its user — sign in to the package host' issue; wt; grep -qx new "$T/out" || fail "DevAgent's wait on its user did not end the wait"; rd step; grep -qx 'note #1 4 DM: waits on its user — sign in to the package host' "$T/out" || fail 'the wait on the user is not printed'
+say 1 'DM: goes on' issue; wt; grep -qx new "$T/out" || fail "the end of DevAgent's wait did not end the wait"; rd step; grep -qx 'note #1 5 DM: goes on' "$T/out" && [ "$(grep -c '^note ' "$T/out")" = 1 ] || fail 'the end of the wait is not printed, or the wait is twice'
+rd step; ! grep -q '^note ' "$T/out" || fail 'the end of the wait is printed twice'
 # none of these
 for w in 'RM: the answer' 'Question: which words?' 'TA: Question: which words?' 'TA: question on ROW-001' 'DM: left: no account' 'vid: reported p1c1-1' 'vid: again p1c1' 'a plain word' 'DMX: no role'; do say 1 "$w" issue; done
 rd step; ! grep -q '^note ' "$T/out" || fail "one of these is printed as a note: $(grep '^note ' "$T/out")"
@@ -39,11 +46,14 @@ sh_() { PATH="$T/shim:$PATH" sh "$CHECKS/round.sh" step >> "$T/both" 2>&1; }
 : > "$T/both"; : > "$T/hold"; say 1 'TM: before the step' issue; PATH="$T/shim:$PATH" sh "$CHECKS/round.sh" step >> "$T/both" 2>&1 & HP=$!; n=0; while [ ! -f "$T/held" ] && [ "$n" -lt 90 ]; do sleep 1; n=$((n + 1)); done; [ -f "$T/held" ] || { rm -f "$T/hold"; wait "$HP" || true; fail 'the step never reached its save'; }
 say 1 'DM: while it runs' issue; sh "$CHECKS/round.sh" read > /dev/null 2>&1 || true; rm -f "$T/hold"; wait "$HP" || fail 'the step that waited failed'; sh_; sh_; cp "$T/both" "$T/out"
 for w in 'TM: before the step' 'DM: while it runs'; do [ "$(grep -c "$w" "$T/both")" = 1 ] || fail "printed $(grep -c "$w" "$T/both" || true) times: $w"; done
+# rows accepted before and passed again since are said beside the accepted count, on the progress line and in the status
+cp .vid/decide/state "$T/st0" 2>/dev/null || : > "$T/st0"; printf 'ROW-001\tpassing\tpassing\t9\tx\t2026-12-20T10:00:00Z\nTASK-1-1\tpassing\tpassing\t9\tx\t2026-12-20T10:00:00Z\n' >> .vid/decide/state; rd step; grep -q '^progress: accepted=.* passed-again=1 (accepted before, and passed again since)$' "$T/out" || fail 'the progress line does not say what left the accepted count'
+sh "$CHECKS/queue.sh" status > "$T/out" 2>&1 || fail 'the status failed'; grep -q '^rows: .*passing 2 (1 of them accepted before, and passed again since)' "$T/out" || fail 'the status does not say what passing means'; cat "$T/st0" > .vid/decide/state
 # on a pull request once it is merged
 gh pr merge "$P" -R $R --merge > /dev/null 2>&1 || { echo MERGED > "$T/gh/prs/$P/state"; git -C "$G" push -q origin ticket-1:main 2>/dev/null; git -C "$G" rev-parse ticket-1 > "$T/gh/prs/$P/merge"; git -C "$G" rev-parse ticket-1 > "$T/gh/prs/$P/headoid"; }
 [ "$(cat "$T/gh/prs/$P/state")" = MERGED ] || fail 'the pull request is not merged: nothing is proved'; say "$P" 'DM: merged with one row open' pr; sh "$CHECKS/round.sh" step > "$T/out" 2>&1 || true; grep -qx "note #$P 2 DM: merged with one row open" "$T/out" || fail "a merged pull request's note is not printed"
 # GitHub manual prints none
-say 1 'DM: another' issue; VID_CALLER=mode sh "$CHECKS/round.sh" step > "$T/out" 2>&1 || true; ! grep -q '^note ' "$T/out" || fail 'GitHub manual printed a note'
+say 1 'DM: another' issue; say 1 'DM: waits on its user — a sign-in' issue; say 1 'DM: goes on' issue; VID_CALLER=mode sh "$CHECKS/round.sh" step > "$T/out" 2>&1 || true; ! grep -q '^note ' "$T/out" || fail 'GitHub manual printed a note'
 if [ -d "$CHECKS/../skills/vid-run" ]; then grep -q "^| \`note #<n> <k> <first line>\` (FB-7 B7) | The vid-answer skill's line for it, in /vid run |\$" "$CHECKS/../skills/vid-run/SKILL.md" || fail "vid-run's table has no note row"
-  grep -q '^| `note #<n> <k> <first line>` (FB-7 B7) | Read comment `<k>` whole, and say in one line what it says and what you did about it, or that it asks nothing of ViD; when it says an ask cannot be met or takes a claim back, act on that before anything more is asked there |$' "$CHECKS/../skills/vid-answer/SKILL.md" || fail 'vid-answer has no note row'; fi
+  grep -q '^| `note #<n> <k> <first line>` (FB-7 B7) | Read comment `<k>` whole, and say in one line what it says and what you did about it, or that it asks nothing of ViD; when it says an ask cannot be met or takes a claim back, act on that before anything more is asked there; when it begins `DM: waits on its user — `, tell the owner the question, and that #<n> waits until it is answered in the dev side'"'"'s own conversation: ViD cannot answer it |$' "$CHECKS/../skills/vid-answer/SKILL.md" || fail 'vid-answer has no note row'; fi
 echo 'round-notes: ok'

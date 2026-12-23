@@ -29,6 +29,11 @@ lines() { W=$(grep "$1" "$T/out") || fail "no refusal line: $1"; [ "$(printf '%s
 H0=$(git rev-parse HEAD); cp .vid/tw/handed "$T/handed"; open_; spec
 ld draft --why 'ROW-021 added to S04' --plan "$T/plan"; [ "$RC" = 1 ] || fail "rule B did not refuse the draft ($RC)"; lines 'the draft could not land'
 [ "$(git rev-parse HEAD)" = "$H0" ] && [ ! -d .vid/decide/drafts/1 ] || fail 'a refused draft was made or committed'; git checkout -q -- INVENTORY.md
+# paused, the same draft is refused for the pause, not for the plan block; with no stage open, for the gate
+cp "$T/handed" .vid/tw/handed; cp .vid/RUN-STATE.md "$T/rs0"; sed 's/^run:.*/run: stopped owner asked to pause/' "$T/rs0" > .vid/RUN-STATE.md; grep -q '^run: stopped owner asked to pause' .vid/RUN-STATE.md || fail 'the toy has no run: line'
+spec; ld draft --why 'ROW-021 added to S04' --plan "$T/plan"; [ "$RC" = 1 ] && grep -q "the run is paused at the owner's word, and this draft changes the plan" "$T/out" && ! grep -q 'reratify' "$T/out" || fail "a paused run's refusal does not name the pause ($RC)"; [ ! -d .vid/decide/drafts/1 ] || fail 'a draft was made while paused'
+sed 's/^run:.*/run: stopped the watcher is not running/' "$T/rs0" > .vid/RUN-STATE.md; ld draft --why 'ROW-021 added to S04' --plan "$T/plan"; [ "$RC" = 1 ] && grep -q "the run's gate is off (" "$T/out" && ! grep -q 'reratify\|paused' "$T/out" || fail "a stopped run's refusal does not name the gate ($RC)"
+cat "$T/rs0" > .vid/RUN-STATE.md; git checkout -q -- INVENTORY.md
 # the landing's refusal (LA:241): the draft made with S02 and S03 closed, then the records change so that rule B refuses it
 cp "$T/handed" .vid/tw/handed; spec; ld draft --why 'ROW-021 added to S04' --plan "$T/plan"; [ "$RC" = 0 ] || fail "the draft failed ($RC)"; grep -q '^draft 1$' "$T/out" || fail 'no draft 1'
 open_; ld 1 --words 'Yes, land it'; [ "$RC" = 1 ] || fail "rule B did not refuse the landing ($RC)"; lines "the dry run's plan change was refused"

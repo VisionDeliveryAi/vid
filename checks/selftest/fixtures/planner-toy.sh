@@ -162,7 +162,7 @@ S02 and S03 run side by side: the feeds and the mail share no module. S04 builds
 for the mail; S05 builds on S02 for the listings. Stage 2 is a draft, planned again at stage 1's close.
 EOF
   printf 'stage name=plan state=start session=S1 records=29 at=2026-11-03T09:00:00Z\ncontext-window requested=declined at=2026-11-03T09:00:00Z\n' > .vid/metrics-events   # v0.26.10.26.7 (R13): the compaction question answered
-  mkdir -p .vid/plan; for k in layout team split repo spec-repo state-repo github-mode; do printf 'setup-answered key=%s value="the toy" words="the toy, answered" at=2026-11-03T09:00:00Z\n' "$k"; done > .vid/plan/setup   # v0.26.10.26.7 (R11): the toy's setup answered; github-mode (v0.26.10.28.8, R3) and state-repo (RECORDS-REPO R1) too
+  mkdir -p .vid/plan; for k in layout team split repo spec-repo spec-home state-repo github-mode; do printf 'setup-answered key=%s value="the toy" words="the toy, answered" at=2026-11-03T09:00:00Z\n' "$k"; done > .vid/plan/setup   # v0.26.10.26.7 (R11): the toy's setup answered; github-mode (v0.26.10.28.8, R3) and state-repo (RECORDS-REPO R1) too
   pt_placed .vid/plan/placement
   pt_record
 }

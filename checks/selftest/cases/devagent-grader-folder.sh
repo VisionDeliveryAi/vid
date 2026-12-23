@@ -14,6 +14,7 @@ cp "$RT/skills/vid-verify/passes/grader.md" "$P/skills/vid-verify/passes/"; cp "
 DM=$P/devagent/dev-manager/dm.sh; W="$T/work folder"; mkdir -p "$W/c1" "$W/c2" "$W/c3" "$T/bin"; DM_WORK=$W; export DM_WORK
 M=$(sed -n 's/^MODEL0=\([^ ]*\).*/\1/p' "$DM"); printf 'repo: owner/code\nlabels-prefix: \nwork: %s\ntime-limit: 600\nagent-time-limit: 600\nagent-turn-limit: 40\n' "$W" > "$W/dm-note.txt"
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/fc"\nprintf "{\\"type\\":\\"system\\",\\"subtype\\":\\"init\\",\\"model\\":\\"%s\\"}\\n"\nprintf "{\\"type\\":\\"result\\",\\"subtype\\":\\"success\\",\\"is_error\\":false,\\"num_turns\\":1,\\"result\\":\\"done\\"}\\n"\n' "$T" "$M" > "$T/bin/claude"; chmod +x "$T/bin/claude"
+printf '#!/bin/sh\nexit 0\n' > "$T/bin/gh"; chmod +x "$T/bin/gh"; PATH=$T/bin:$PATH; export PATH   # a GitHub with no comment there: start reads the ticket's (PT-20)
 printf 'ticket: 7\nthe job\n' > "$W/job"; L='The plugin folder, the one your role file means by the folder that holds the dev side'
 for r in grader stage-grader builder; do c=c1; [ "$r" = stage-grader ] && c=c2; [ "$r" = builder ] && c=c3
   A=$(DM_AGENT_CLAUDE="$T/bin/claude" sh "$DM" start "$r" "$W/job" "$W/$c" 2> "$T/out") || fail "the $r did not start"

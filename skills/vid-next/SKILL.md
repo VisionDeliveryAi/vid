@@ -48,7 +48,8 @@ The call's order, nothing more: every tier, warning, count, check and every move
    it keeps what was shown in the owner's queue and prints the re-plan's question when one is due: a `proposal due` line, its yes the
    move it names. No list is said in the chat: the panel has it, once sorted (step 7). A `warning rules` line is said to the owner
    in one sentence (BL2-3 §7): `none`, the team's rules for ViD's posts are not on record; `changed`, the files or checks it names
-   may have changed them. On their yes, `/vid mode manual` (the `vid-mode` skill) takes stock and reads them again.
+   may have changed them; so is a `warning blocked-by` one: the ticket, the tickets to take off its Blocked by by hand on GitHub, and why.
+   For the rules, on their yes, `/vid mode manual` (the `vid-mode` skill) takes stock and reads them again.
 6. **The moves named.** With `/vid next <moves>`, in place of step 5's call (a call whose moves hold an answer that lands
    a draft, or `implement-replan`, whose apply lands the plan change through `land.sh`'s step, runs with
    `run_in_background: true`, under no `timeout`, waited on until its task ends, as the vid-answer skill's step 3 says):
@@ -82,6 +83,10 @@ The call's order, nothing more: every tier, warning, count, check and every move
      area as the setup holds it; offer to set the area, which the owner's words do with
      `sh "${CLAUDE_PLUGIN_ROOT}/checks/planner.sh" setup team "<name> | <area> | <strict|core> | <people>" --words "<their words>"`
      (it replaces that team's line).
+
+   The owner says that a part needs a technical design: the `vid-tech-design` skill, "The owner's word". It needs no line
+   of the listing. Each `go-owed <n>` that `sh "${CLAUDE_PLUGIN_ROOT}/checks/plan.sh" designs due` prints is said among the call's lines,
+   at every call until it is sent, with its move `tell "#<n>" go`: the ticket's work was stopped for a design that is settled now.
 
    Invoke each named move's skill (the Skill tool) first, unless this call has invoked it already. Never pass a move the owner did not name, and never words that are not theirs. Say each line it prints, in plain words:
    what was done; what was refused, at which step and in what words; what is shown again and why (not done: the owner names

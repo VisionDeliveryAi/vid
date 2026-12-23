@@ -4,18 +4,19 @@
 # agents: command) is refused while the first's live.txt says waiting under its id, also after the second ran check and so got the notes back,
 # naming when that copy last saved and how to go on, its conversation's outcome end, and nothing is pushed; once the first is stopped the
 # second starts and claims the name, its claim leaving out the host's command lines an older save left in the notes; the stopped first
-# folder's next is refused, pushing nothing; a restart in the same folder starts; the first's start is then refused, with empty words too,
+# folder's next is refused, pushing nothing; a restart in the same folder starts, but not a second conversation's while the first is open there; the first's start is then refused, with empty words too,
 # and goes on with the engineer's own words, which the notes record; the copy started over then saves nothing and ends. Two starts that read the notes at the same moment: a stub git lands a
 # rival's claim just before one start's own, which is then refused, never rebuilt on the newer head; with the engineer's words too, which
 # start over the copy read first alone, and none when it read stopped. Before the code repository has main, two folders start and nothing is pushed; the first save after
 # main claims the name, and the other folder's next ends, its save pushing nothing. Skips where devagent/ is absent. Env: CHECKS.
 # selftest-reads: the files devagent/dev-manager/dm.sh — the script it runs by name
 set -eu
+unset CLAUDE_PID CLAUDE_CODE_SESSION_ID
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 DM=$(cd "$CHECKS/.." && pwd -P)/devagent/dev-manager/dm.sh
 T=$(cd "$(mktemp -d)" && pwd -P); HOME=$T/home; mkdir -p "$HOME"; export HOME
 # a loop this case started is stopped by its recorded pid alone
-trap 'for p in $(cat "$T"/w*/dm-loop.pid 2>/dev/null | sed -n 1p | grep -E "^[0-9]+$"); do kill -TERM "$p" 2>/dev/null || true; done; rm -rf "$T"' EXIT
+trap 'for p in $(cat "$T/zs" 2>/dev/null); do kill "$p" 2>/dev/null || true; done; for p in $(cat "$T"/w*/dm-loop.pid 2>/dev/null | sed -n 1p | grep -E "^[0-9]+$"); do kill -TERM "$p" 2>/dev/null || true; done; rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/tickets.sh"
 fail() { echo "devagent-one-copy: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 TAB=$(printf '\t'); RG=$(command -v git)
@@ -65,6 +66,19 @@ IB=$(nl | cut -f5); [ "$(nl | cut -f2)" = waiting ] && [ -n "$IB" ] && [ "$IB" !
 HB=$(head_); step a next; grep -q '^end ' "$T/out" && grep -q 'your own words' "$T/out" || fail "the stopped first folder's next went on: $(cat "$T/out")"
 [ "$(head_)" = "$HB" ] || fail "the stopped first folder's next pushed to the notes: $(nl)"
 start b here; [ "$RC" = 0 ] || fail "a restart in the same folder was refused ($RC)"
+# two conversations of this machine in this same folder (AD-5), each a process of its own: while the first is open the second's start is refused,
+# changes nothing and leaves its helper alone; the first's own start again goes on, by its process and by its session; the engineer's words go
+# on, recorded; and once a conversation is closed, the next one starts
+sleep 600 & Z1=$!; sleep 600 & Z2=$!; echo "$Z1 $Z2" > "$T/zs"
+cv() { CLAUDE_PID=$1; CLAUDE_CODE_SESSION_ID=$2; export CLAUDE_PID CLAUDE_CODE_SESSION_ID; shift 2; "$@"; unset CLAUDE_PID CLAUDE_CODE_SESSION_ID; }
+cv "$Z1" s1 start b here; [ "$RC" = 0 ] || fail "the first conversation's start ($RC)"; mkdir -p "$T/wb/agents/builder-9"; for f in mode start role ticket; do echo 1 > "$T/wb/agents/builder-9/$f"; done
+echo next > "$T/wb/dm-outcome.txt"; HZ=$(head_); cv "$Z2" s2 start b here; [ "$RC" != 0 ] && grep -q 'not started: toy-a runs in another conversation on this machine' "$T/out" && grep -q 'your own words' "$T/out" || fail "a second conversation in the same folder started ($RC)"
+[ "$(head_)" = "$HZ" ] && [ ! -d "$T/wb/agents/builder-9/done" ] && [ "$(cat "$T/wb/dm-outcome.txt")" = next ] || fail 'the refused second conversation changed something of the first'
+cv "$Z2" s1 start b here; [ "$RC" = 0 ] || fail "the first conversation, opened again, was refused ($RC)"; cv "$Z2" s3 start b here; [ "$RC" = 0 ] || fail "a new session of the same process was refused ($RC)"
+cv "$Z1" s4 step b next; cv "$Z1" s4 start b here; [ "$RC" != 0 ] || fail 'a next of another conversation took the claim'
+cv "$Z1" s4 start b here 'that window is closed'; [ "$RC" = 0 ] && grep -q "started over another conversation in this work folder, on the engineer's words: that window is closed" "$T/wb/dm-report.txt" || fail "the engineer's words did not go on in the same folder ($RC)"
+kill "$Z1"; wait "$Z1" 2>/dev/null || true; cv "$Z2" s5 start b here; [ "$RC" = 0 ] || fail "a start after the other conversation was closed was refused ($RC)"
+kill "$Z2"; wait "$Z2" 2>/dev/null || true; rm -f "$T/zs"; start b here; [ "$RC" = 0 ] || fail "a start with no conversation named was refused ($RC)"
 # the first again: refused, empty words too; the engineer's own words go on, recorded in the notes
 start a here; refused 'the first folder started while the second is waiting'
 start a here ''; refused 'empty words went on'

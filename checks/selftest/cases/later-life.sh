@@ -2,8 +2,8 @@
 # Purpose: selftest case — the whole life of an item across the plan's and the ticket's halves (the testing strategy, part K), in GitHub auto and
 # GitHub manual, each ticket the real writer's (fixtures/life.sh). ROW-001's case [3] is put on step S04 by `plan.sh later`; S02's ticket says it
 # under *Not shown here* and is accepted without it, nothing asked; S04's says it under *Also shown here*, with the row's line, the name its test
-# carries, and the row among its regression rows; with every other case green and none by that name it is not accepted, the missing test named; and the stage, every other
-# condition met, does not close over it; a green case by that name makes it `shown`, at that head, the ticket is accepted and the stage may close. The
+# carries, and the row among its regression rows; with every other case green and none by that name it is not accepted, the missing test named (a number in brackets that does not follow the row's id is no such name); and the stage, every other
+# condition met, does not close over it; a green case by that name, `case 3` or, right after the row's id, `[3]` as the row's line writes it (PT-16), makes it `shown`, at that head, the ticket is accepted and the stage may close. The
 # writer reads nothing from the caller's own input while it writes a first ticket with an item on record. Env: CHECKS.
 # selftest-reads: its fixture alone — TW's toy, built in a scratch folder
 set -eu
@@ -27,9 +27,9 @@ for M in auto manual; do lf_toy "$T0/$M"
   # the step named
   lf_ticket S04; B=.vid/tw/out/issue-$N.md; lf_part "$B" 'Also shown here' > "$T/also"
   grep -qxF -- '- ROW-001 [3], the mail service sends one digest twice: only the failure log sees it. The name of its test holds ROW-001 and case 3; ROW-001 is one of this ticket'"'"'s regression rows.' "$T/also" && grep -q '^> ROW-001 | .*\[3\] the mail service' "$T/also" && grep -qx -- '- ROW-001' "$B" && ! grep -q 'Not shown here' "$B" || { cp "$B" "$T/out"; fail 'the second ticket does not say what it is to show'; }
-  lf_commit; lf_report; lf_decide; [ "$(sed -n 2p "$T/out")" = 'ticket: not yet' ] && grep -qF 'request ROW-001 [3] — to be shown by this ticket: a test whose name holds ROW-001 and "case 3"' "$T/out" || fail 'the ticket is accepted with the part not shown'; item open -
+  lf_commit; lf_report 'ROW-001 sends one digest [3]=pass' 'ROW-001 [2] a job held over a day=pass' 'ROW-006 [3] another row=pass'; lf_decide; [ "$(sed -n 2p "$T/out")" = 'ticket: not yet' ] && grep -qF 'request ROW-001 [3] — to be shown by this ticket: a test whose name holds ROW-001 and "case 3"' "$T/out" || fail 'the ticket is accepted with the part not shown'; item open -
   conds; [ "$(cat "$T/out")" = '5 ROW-001 [3] is still to be shown, by a test of a step of this stage' ] || fail 'the stage does not wait for the part, or for something else'
-  lf_commit; lf_report ROW-001_the_mail_case_3=pass; lf_decide; [ "$(sed -n 2p "$T/out")" = 'ticket: accepted' ] && ! grep -q '^request' "$T/out" || fail 'the ticket is not accepted with the part green'
+  lf_commit; if [ "$M" = auto ]; then lf_report 'ROW-001 [3] the mail service sends one digest twice=pass'; else lf_report ROW-001_the_mail_case_3=pass; fi; lf_decide; [ "$(sed -n 2p "$T/out")" = 'ticket: accepted' ] && ! grep -q '^request' "$T/out" || fail 'the ticket is not accepted with the part green'
   if [ "$M" = manual ]; then item shown "step-$N-$H"; else item shown "pr-$P-$H"; fi
   conds; [ ! -s "$T/out" ] || fail 'the stage may not close with the part shown'; cd "$T0"; done
 echo 'later-life: ok'

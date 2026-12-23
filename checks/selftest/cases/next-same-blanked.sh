@@ -9,6 +9,7 @@ set -eu
 fail() { echo "next-same-blanked: $*" >&2; exit 1; }
 for f in lib.sh writer.sh next.sh; do [ -f "$CHECKS/$f" ] || fail "no checks/$f"; done
 PROF=$(sed -n '/^PROF=/,/^# BLKL/p' "$CHECKS/lib.sh" | sed '$d'); eval "$PROF"
+MP=$(sed -n '/^MPF=/,/^PROF=/p' "$CHECKS/lib.sh" | sed '$d'); eval "$MP"   # PTRF starts with it
 PT=$(sed -n '/^PTRF=/,/^A1=/p' "$CHECKS/writer.sh" | sed '$d'); eval "$PT"
 CMP=$(sed -n '/^    function norm(s)/p; /^    function same(q, v)/p' "$CHECKS/next.sh")
 [ -n "$PROF" ] && [ -n "$PTRF" ] && [ "$(printf '%s\n' "$CMP" | grep -c 'function')" = 2 ] || fail 'the shipped functions could not be read'

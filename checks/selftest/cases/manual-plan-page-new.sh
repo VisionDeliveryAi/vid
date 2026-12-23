@@ -56,6 +56,9 @@ pp_trig "$T/c3"
 pp_write "$T/c3"; [ "$PP_RC" = 0 ] || fail "call 3's write failed ($PP_RC)"
 W="S01: 1 test dropped by the team|S02: 1 question of the team waits for an answer|S03: 1 test added by the team"
 [ "$(news)" = "$W" ] || fail "call 3's cards say '$(news)', not the two team changes, and the question still"
+# SP-F75: the drop declined by the owner is said no more, though its move is still listed
+{ cat "$T/c3"; printf 'quiet\timportant\tteam-dropped\t#%s ROW-003\tthe body of #%s no longer names ROW-003\tdeclined\n' "$A" "$A"; } > "$T/c3d"; pp_write "$T/c3d"
+[ "$PP_RC" = 0 ] && [ "$(news)" = "${W#*|}" ] || fail "the drop the owner declined is still said: '$(news)'"
 # call 4: #2 closed, given a piece, one of its pieces' pull requests merged; a pull request of #3 opened; #96 (S04) sent; #1 closed, but
 # the read holds an unread line of it, so it is left out
 cp "$T/c3" "$T/c4"; cp .vid/round/read .vid/round/read.prev

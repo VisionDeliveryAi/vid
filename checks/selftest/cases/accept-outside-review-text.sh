@@ -25,6 +25,8 @@ at() { printf '%s\n' "$P" | awk -v k="$1" '{ print index($0, k) }'; }
 for _t in 'GitHub manual' 'a recorded review' 'at whatever commit' 'breached or unclear' 'sort' 'sh checks/review.sh due' \
   '"The review"' 'none-step-<n>' 'nothing to review' 'never prevent' '`--rows`' 'GitHub auto' 'sh checks/github.sh results-fetch'; do
   has "$_t" || no "the paragraph does not name $_t"; done
+# R12-b: GitHub is read before the review looks for the ticket's pull requests
+S=$(at 'sh checks/round.sh read'); O=$(at '"The review"'); if [ "$S" = 0 ] || [ "$O" = 0 ] || [ "$S" -ge "$O" ]; then no 'the one-ticket entry does not read GitHub before the review'; fi
 # the review's steps come before the outside entry the paragraph runs after them
 S=$(at '"The review"'); O=$(at '--outside'); if [ "$S" = 0 ] || [ "$O" = 0 ] || [ "$S" -ge "$O" ]; then no 'the review'"'"'s steps do not come before the `--outside` entry'; fi
 # it sits with the outside entry of a ticket

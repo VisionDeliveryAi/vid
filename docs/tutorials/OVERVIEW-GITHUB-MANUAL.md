@@ -65,7 +65,8 @@ ViD keeps its work in a folder of plain text files, under git, on your machine. 
   request. The spec your team reads holds a short `TEAM-PLAN.md` that links to it. If GitHub refuses the write (a rule
   protecting every branch, say), your call says so in one line and goes on; the team sees the last version written. The same plan
   is kept as a page, `.vid/pages/team-plan.html`, which you can share.
-- **ViD's own state repository,** a third one, private too, holds ViD's lock and its saved records. It is neither of the other two, and your developers never need it.
+- **The spec's home,** a third one, private too, is where the spec itself lives, for whoever writes it with you. What your developers read is the published copy above.
+- **ViD's own state repository,** a fourth one, private too, holds ViD's lock and its saved records. It is none of the others, and your developers never need it.
 
 ### 2.1 A requirement, read closely
 
@@ -539,7 +540,7 @@ What comes to you, and stays until you answer it:
 
 While a call runs, its parts show above the panel's sections, as they happen. There is nothing to pause or to continue: nothing goes out but what a move you name sends, and nothing is read or decided between your calls. Call `/vid:vid-next` whenever you want ViD to read what your team has sent.
 
-A session can be closed or lost without harm. ViD keeps its lock and its records in its own state repository, and each call restores them.
+A session can be closed or lost without harm. ViD keeps its lock and its records in its own state repository, and each call restores them. To hand the delivery to someone else, `/vid:vid-mode in-charge <login> "<your words>"`: ViD first says what they will be able to read.
 
 ---
 

@@ -17,7 +17,7 @@ fail() { echo "publish-review-read: $*" >&2; cat "$T/L" >&2 2>/dev/null; cat "$T
 TB=$(printf '\t')
 mn_project "$T/p"; printf 'mode: tickets\nplan: required\nrun: waiting\n' > .vid/RUN-STATE.md; : > .vid/tw/log
 mode() { printf 'setup-answered key=github-mode value="%s" words="the toy" at=2026-11-19T09:00:00Z\n' "$1" >> .vid/plan/setup; }
-mode manual; printf 'gql1 differs 1 2026-12-01T09:00:00Z\n' > .vid/tw/read-form
+mode manual; printf 'gql2 differs 1 2026-12-01T09:00:00Z\n' > .vid/tw/read-form
 H=0123456789abcdef0123456789abcdef01234567
 # pr <n> <author>: an open pull request, its one commit of 20 November; own <n>: the owner's own, in place of the one before ($O)
 # push <n> <when>; rev <n> <who> <state> <when> <first line>; com <n> <who> <when> <body>
@@ -74,10 +74,10 @@ echo 'HTTP 502: the read the case makes fail' > "$FAKEGH/prs/30/view-fail"; rd '
 grep -q "^publish${TB}30${TB}unread${TB}.*HTTP 502" "$T/L" || fail 'a failed view is not said'; ! grep -q "^unread$TB" "$T/L" || fail 'a failed view made the read a partial one'
 grep -q "^publish${TB}39${TB}push" "$T/L" && grep -q "^main$TB" "$T/L" || fail 'a failed view stopped the rest of the read'; words 30 'its reviews could not be read'; words 39 'waits for an approval'
 # the batched form: every pull request read in one query, no view, and the query again without the failed one, its own line, no `unread` line, the rest read
-printf 'gql1 same 1 2026-12-01T09:00:00Z\n' > .vid/tw/read-form; rd 'batched, a failed view'
+printf 'gql2 same 1 2026-12-01T09:00:00Z\n' > .vid/tw/read-form; rd 'batched, a failed view'
 [ "$(views)" = 0 ] && [ "$(grep '^gh api graphql ' "$FAKEGH/log" | grep -vc 'k0\.totalCount')" = 2 ] || fail 'in the batched form the pull requests are not one query, and one again without the failed one'
 grep -q "^publish${TB}30${TB}unread${TB}" "$T/L" && ! grep -q "^unread$TB" "$T/L" && grep -q "^publish${TB}39${TB}push" "$T/L" || fail 'in the batched form a failed pull request is not its own line'
-printf 'gql1 differs 1 2026-12-01T09:00:00Z\n' > .vid/tw/read-form
+printf 'gql2 differs 1 2026-12-01T09:00:00Z\n' > .vid/tw/read-form
 # GitHub auto: the logged one alone, since the dev side may share the account
 rm -f "$FAKEGH/prs/30/view-fail"; mode auto; rd 'GitHub auto'; [ "$(views)" = 1 ] && grep -q "^publish${TB}30${TB}push" "$T/L" && ! grep -q "^publish${TB}39$TB" "$T/L" || fail 'GitHub auto does not read the logged publish alone'
 # no pull request of either: no call more

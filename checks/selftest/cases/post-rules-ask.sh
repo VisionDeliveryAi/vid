@@ -20,7 +20,7 @@ pr_mark; N0=$(sh "$GS" run-ask --step S02 --commit "$C" --title 'Close run: S02'
 pr_calls > "$T/calls"
 cat > "$T/today" <<'EOF'
 gh auth status
-gh label create run -R owner/code --force --description ViD: a close run
+gh label create run -R owner/code --force --description ViD: a close run (contract 2)
 gh issue create -R owner/code --title Close run: S02 --body-file <p>/b1 --label run
 EOF
 cmp -s "$T/calls" "$T/today" || { diff "$T/today" "$T/calls" > "$T/out" || :; fail "with no record the ask's calls are not today's"; }

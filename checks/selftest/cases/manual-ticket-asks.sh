@@ -21,7 +21,7 @@ pair() { n=$1; shift; for m in auto manual; do mode $m; F=$(sh "$W" write "$@" 2
   { sec "$T/$n.auto" Roles; sec "$T/$n.auto" Asks; } | sed "/^- $SU$/d" | cksum | cut -d' ' -f1 >> "$T/sums"
   { sec "$T/$n.manual" Roles; sec "$T/$n.manual" Asks; } > "$T/m"; cp "$T/m" "$T/out"
   ! grep -nE '(^|[^A-Za-z])(GR|SR)s?([^A-Za-z]|$)|T5|DevAgent|pull request.s head|head report|second reviewer' "$T/m" >&2 || fail "the $n ticket in GitHub manual names a grader, a T5, DevAgent or a head"
-  for x in 'in your own results at the commit of main you ask about' 'vid: decide' 'Questions: a product question' 'Decisions: the pull request' 'ViD results format 1' 'the page on reports' "ticket: #"; do grep -qF "$x" "$T/m" || fail "the $n ticket in GitHub manual does not hold: $x"; done
+  for x in 'in your own results at the commit of main you ask about' 'vid: decide' 'Questions: a product question' 'Decisions: the pull request' 'ViD contract 2.' 'the page on reports' "ticket: #"; do grep -qF "$x" "$T/m" || fail "the $n ticket in GitHub manual does not hold: $x"; done
   if grep -qF 'ViD makes its own review' "$T/m"; then [ "$n" != reached ]; else [ "$n" = reached ]; fi || fail "the $n ticket in GitHub manual says the wrong thing of ViD's own review, which a reached ticket has not"; }
 tw_toy "$T/toy"; mkdir -p .vid/plan; git rev-parse HEAD > .vid/tw/applied; : > "$T/sums"
 sh "$CHECKS/github.sh" spec-setup > "$T/out" 2>&1 && sh "$CHECKS/github.sh" tw-sync >> "$T/out" 2>&1 && tw_start S01 || fail 'the skeleton could not start'
@@ -31,5 +31,5 @@ tw_start S02 || fail 'S02 was refused'; pair step step S02; for t in T2 T4; do g
 tw_post step S02 || fail 'S02 was not posted'; tw_hand 'fix ROW-003 | the saved state lost its line in the close run | close run 4300'; pair fix fix ROW-003
 tw_hand 'reached ROW-004 REQ-001'; pair reached reached
 for x in skeleton:1 step:1 fix:0 reached:0; do [ "$(grep -c "^- $SU$" "$T/${x%:*}.auto" || true)" = "${x#*:}" ] || fail "the ${x%:*} ticket's setup line"; done
-[ "$(paste -sd ' ' "$T/sums")" = '3518857364 267950204 574979025 533143270' ] || { cp "$T/sums" "$T/out"; fail "GitHub auto's roles or asks changed"; }   # ENGINEERS-WATCH DR-7, DR-8.1: the Decisions paragraph widened; the testing strategy, N: each line names its text or says new choice; RECORDS-REPO §2: rule 8 no longer says the spec repository's other branches hold ViD's records, in all four
+[ "$(paste -sd ' ' "$T/sums")" = '2496409792 3766426291 1808885813 3109711503' ] || { cp "$T/sums" "$T/out"; fail "GitHub auto's roles or asks changed"; }   # ENGINEERS-WATCH DR-7, DR-8.1: the Decisions paragraph widened; the testing strategy, N: each line names its text or says new choice; RECORDS-REPO §2: rule 8 no longer says the spec repository's other branches hold ViD's records, in all four; the contract's number in place of the results format's, in all four
 echo 'manual-ticket-asks: ok'

@@ -39,7 +39,8 @@
 #             the home step (the most of its other rows, the earliest on a tie) of one of its items, in its stage or before;
 #             v0.26.10.12.3.2: a step with a builds-on: whose every needs line names exactly those steps (R7); a step's rows 10
 #             or more places in the block after the last step their needs line names, a `-` line naming the block's first (R8);
-#             FP-P3 R8: a step not started and not the skeleton over 15 rows, or under 5 (a journey counted once); FB-4 A2: the seams paid at staging only because no credentials were held
+#             FP-P3 R8: a step not started and not the skeleton over 15 rows, or under 5 (a journey counted once); FB-4 A2: the seams paid at staging only because no credentials were held;
+#             SP-F87: a step that builds, directly or through others, on a step that fakes it
 #   rows [--short]   the rows table, tab-separated after a `#` header line: id, kind (row, tr or record), parent,
 #             items, stage, class, marks, promise, fail-if, class text, carried (`name: value` joined by ` · `), golden
 #             (the set's path, or -); --short cuts each promise to 80 characters. PLAN.md may be absent
@@ -184,7 +185,7 @@ DVF='function dtrim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
       k = substr(f, 1, RLENGTH - 1); v = dtrim(substr(f, RLENGTH + 1)); if (k in S) return "the field " k ": twice"; S[k] = 1
       if (k == "lanes") { if (v == "") return "lanes: is empty (- for none)"; if (v != "-" && v ~ /(^|[ \t])-([ \t]|$)/) return "lanes: - stands alone, for none"; DLS = v }
       else if (k == "engineer") { if (v !~ /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$/ || length(v) > 39) return "engineer: \"" v "\" is not a GitHub login" }
-      else if (k == "model") { if (v !~ /^claude-[a-z0-9][a-z0-9.-]*$/) return "model: \"" v "\" is not the exact name a first message shows, as claude-opus-5-5" }
+      else if (k == "model") { if (v !~ /^claude-[a-z0-9][a-z0-9.-]*$/) return "model: \"" v "\" is not the exact name a first message shows, as claude-opus-5-6" }
       else if (k == "time-limit" || k == "agent-time-limit" || k == "agent-turn-limit") { if (v !~ /^[0-9]+$/) return k ": \"" v "\" is not a whole number" }
       else if (k == "deploy") { if (v != "local") return "deploy: \"" v "\" is not local" }
       else return "an unknown field \"" k ":\"" }
@@ -655,6 +656,9 @@ plcore() {
         if (h) print s ": " h " rows sit 10 or more steps after the last step they need: " o > NO
         if (!ssk[s] && !(s in STD) && cnt[s] > (2 * wc > cnt[s] ? 30 : 15)) print s ": " cnt[s] " rows, over " (2 * wc > cnt[s] ? "30; the aim, with cases, is near 20" : "15; the aim is near 10") > NO
         if (!ssk[s] && !(s in STD) && cnt[s] && cnt[s] < 5) print s ": " cnt[s] " rows, under 5; fold it into a neighbour unless its needs forbid" > NO }
+      # SP-F87: a step that builds, directly or through others, on a step that fakes it
+      for (i = 1; i <= ns; i++) { s = sorder[i]; o = ""; for (j = 1; j <= ns; j++) { t = sorder[j]; if (t != s && on(sfk[t], s) && rch(s, t)) o = o (o == "" ? "" : ", ") t }
+        if (o != "") print s " builds on " o ", directly or through others, which fakes: " s ": each waits on the other once the fake gives way to the real step; its ticket is blocked by no such step" > NO }
       # FB-4 A2: the seams that are staging only because no credentials were held, one note for all
       o = ""; for (i = 1; i <= nr; i++) { id = order[i]; if (M[id, "seam"] && cls[id] ~ /^(moved|owed)$/ && index(" · " rc[id] " · ", " · probe: unreachable-risk(credentials not-yet) · ")) o = o (o == "" ? "" : ", ") id }
       if (o != "") print o ": outside services checked on the test site only because no credentials were held; if the developers can reach one, say so: it goes with the step that builds it" > NO
@@ -678,8 +682,9 @@ plcore() {
   # v0.26.10.26.7 (R11, W-13): before the first ratify, each setup key no setup-answered line covers (a written default is no
   # answer); a plan ratified before this release, with no such lines in .vid/plan/setup, is never flagged for them
   # GM-1 S1, GM M15 (ViD's own state repository): in GitHub manual state-repo too; GM M2 (the mode recorded last): under /vid mode's mark github-mode is not asked, as the switch records it last
-  # RECORDS-REPO R1: state-repo in GitHub auto too, so no new plan is approved without it; a plan approved before is never asked here
-  if [ ! -s .vid/plan/ratified ]; then KS='layout team split repo spec-repo state-repo'; [ "${VID_CALLER:-}" = mode ] || KS="$KS github-mode"   # GM M15, GM M2
+  # RECORDS-REPO R1: state-repo in GitHub auto too, so no new plan is approved without it; a plan approved before is never asked here;
+  # SPEC-ON-GITHUB R1: nor without spec-home, the spec's own repository
+  if [ ! -s .vid/plan/ratified ]; then KS='layout team split repo spec-repo spec-home state-repo'; [ "${VID_CALLER:-}" = mode ] || KS="$KS github-mode"   # GM M15, GM M2
     for k in $KS; do grep -q "^setup-answered key=$k " .vid/plan/setup 2>/dev/null && continue
       [ "$k" != spec-repo ] || ! noxr || continue   # FB-3 B2
       echo "setup $k — no answer of the owner's is recorded: ask it, then sh checks/planner.sh setup $k <the answer> --words \"<their words>\"" >> "$T/fl0"; done; fi
@@ -1193,6 +1198,7 @@ case "$CMD" in
       if [ -s "$T/notes" ]; then sed 's/^/- /' "$T/notes"; else echo '- none'; fi; setuppage
       planpage; setsuppage; ownspage
       printf '\n## Where the tests go: what two readers found\n\n'; planned; placeshow .vid/plan/placement   # FB-4 A1
+      echo; ( cd "${ORIG:-.}" && sh "$HERE/plan.sh" designs page ) || echo 'The parts marked for a technical design could not be read: sh checks/plan.sh designs page says why.'
       printf '\n## The rows ViD added\n\nAppended to INVENTORY.md with `origin: plan`, each in the schema'"'"'s form for its kind; every other row\nis the ratified inventory'"'"'s, word for word.\n'
       table "$(ids '$11 ~ /(^| · )origin: plan( |$)/')"
       printf '\nThe standing rows:\n\n'
@@ -1271,11 +1277,11 @@ case "$CMD" in
     echo "planner: ratified, hash $H, in the owner's words" ;;
   setup)   # v0.26.10.26.7 (R11, W-13): one setup answer, as the owner gave it: its key in .vid/tw/settings and setup-answered
     K=${1:-}; V=${2:-}; [ $# -ge 2 ] && shift 2; OW=''; [ "${1:-}" = --words ] && OW=${2:-}
-    [ -n "$K" ] && [ -n "$V" ] && [ -n "$OW" ] || die 'usage — sh checks/planner.sh setup <layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead|title-rule|post-rules|wait-tick> <the answer, or "not yet" for a repository> --words "<the owner'"'"'s words>"'
-    case $K in layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead|title-rule|post-rules|wait-tick) ;; *) die "setup $K: no setup question has that key" ;; esac
+    [ -n "$K" ] && [ -n "$V" ] && [ -n "$OW" ] || die 'usage — sh checks/planner.sh setup <layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|spec-home|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead|title-rule|post-rules|wait-tick> <the answer, or "not yet" for a repository> --words "<the owner'"'"'s words>"'
+    case $K in layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|spec-home|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead|title-rule|post-rules|wait-tick) ;; *) die "setup $K: no setup question has that key" ;; esac
     # FB-1 C1: the old team mode is retired
     [ "$K:$V" != github-mode:team ] || die "setup github-mode team: GitHub team is retired: a team of people works the tickets in GitHub manual (/vid mode manual); ViD's own DevAgent, in GitHub auto"
-    case "$K:$V" in layout:separate|layout:one|split:journey|split:fine|team:*|devagent:*|repo:*|spec-repo:*|spec-path:*|spec-stamp:*|spec-publish:vid|spec-publish:hand|github-mode:auto|github-mode:manual|state-repo:*|slack-channels:*|issue-form:*|issue-parent:*|plan-page:*|team-rules:*|watcher:*|team-lead:*|title-rule:*|post-rules:*|wait-tick:*) ;; *) die "setup $K: $V is no answer to it" ;; esac
+    case "$K:$V" in layout:separate|layout:one|split:journey|split:fine|team:*|devagent:*|repo:*|spec-repo:*|spec-path:*|spec-stamp:*|spec-publish:vid|spec-publish:hand|github-mode:auto|github-mode:manual|spec-home:*|state-repo:*|slack-channels:*|issue-form:*|issue-parent:*|plan-page:*|team-rules:*|watcher:*|team-lead:*|title-rule:*|post-rules:*|wait-tick:*) ;; *) die "setup $K: $V is no answer to it" ;; esac
     # GM-1 S1, GM M2: GitHub manual is entered and left only by /vid mode, which marks its own calls (VID_CALLER=mode)
     # GM-4 F13: and /vid mode's switch to auto (VID_CALLER=mode-auto) records github-mode auto last, as the switch to manual does
     if [ "$K" = github-mode ] && case ${VID_CALLER:-} in mode|mode-auto) false ;; *) true ;; esac && { [ "$V" = manual ] || [ "$(ghmode)" = manual ]; }; then
@@ -1283,11 +1289,18 @@ case "$CMD" in
     # FB-3 B2: the key of a spec repository that holds exports not moved into the project yet is not dropped
     if [ "$K:$V" = 'spec-repo:not yet' ] && noxr && grep -q '^export ' .vid/tw/log 2>/dev/null && ! git rev-parse -q --verify refs/vid/export > /dev/null 2>&1; then
       echo 'ViD planner: refused — setup spec-repo "not yet": the exports pushed there are not in this project yet: /vid:vid-spec-publish moves them in, then run this again' >&2; exit 1; fi
+    # SPEC-ON-GITHUB R1: spec-home, the spec's own private repository, is none of the other three, nor they it, whatever the letter case; once the
+    # spec was saved there (.vid/tw/home-first) it has that name
+    lo() { printf %s "$1" | tr 'A-Z' 'a-z' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'; }   # GitHub's names ignore case; spaces around one are no part of it
+    case $K in spec-home) printf %s "$V" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || die "setup spec-home: $V is not owner/name"
+        for k in repo spec-repo state-repo; do [ "$(lo "$(skey "$k")")" != "$(lo "$V")" ] || die "setup spec-home: $V is the $k:; the spec's home is a repository of its own"; done
+        _mv=$(mvup) && [ "$(lo "${_mv%% *}")" = "$(lo "$V")" ] && die "setup spec-home: $V is where ViD's records are being moved; the spec's home is a repository of its own"
+        _hf=$(sed -n '1s/ at=.*//p' .vid/tw/home-first 2>/dev/null || true); [ -z "$_hf" ] || [ "$(lo "$_hf")" = "$(lo "$V")" ] || die "setup spec-home: the spec's home is $_hf already" ;;
+      repo|spec-repo|state-repo) [ "$(lo "$(skey spec-home)")" != "$(lo "$V")" ] || die "setup $K: $V is the spec-home:, the spec's own repository" ;; esac
     # GM-1 S1 (§5): state-repo, ViD's own private repository for the lock and the saved records, owner/name, never the code
     # repository or the spec repository; slack-channels, the channel names comma-separated, or none
     case "$K:$V" in
       state-repo:*) printf %s "$V" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || die "setup state-repo: $V is not owner/name"
-        lo() { printf %s "$1" | tr 'A-Z' 'a-z'; }   # GitHub's names ignore case
         for k in repo spec-repo; do [ "$k" != spec-repo ] || [ "$(skey layout)" != one ] || continue; [ "$(lo "$(skey "$k")")" != "$(lo "$V")" ] || die "setup state-repo: $V is the $k:; ViD's own state repository is neither the code repository nor the spec repository"; done
         # RECORDS-REPO R1: outside GitHub manual (GM M15) the setting is never changed past the records (FB-3 B2's answer, the old spec repository itself, moves nothing while none is set)
         # P9-6: past records already saved in their own repository, in GitHub manual neither

@@ -8,12 +8,17 @@
 # labelled with the new module and with ingest (S02's), one new row in a new step and a line of PLAN.md. The map is kept beside the
 # review, its counts in the count and the ask's line (`map: <c> changes, <l> left, <o> open`). On the yes it lands in four commits,
 # in order: ARCHITECTURE.md and BASELINE.md; INVENTORY.md; PLAN.md; DECISIONS.md (FP-P2 §11.2: the decisions last). Then the writer owes S02's
-# open ticket a note (FP-P3 R3: a decision on its module, no row changed) and, once the new step is admitted, one new step ticket for the new row; the closed ticket is untouched. Env: CHECKS.
+# open ticket a note (FP-P3 R3: a decision on its module, no row changed) and, once the new step is admitted, one new step ticket for the new row; the closed ticket is untouched.
+# The record is a file from elsewhere, copied to proposals/ and committed alone, and the decisions cite it there; where the skills are
+# beside checks/, vid-incorporate says so. Env: CHECKS.
+# selftest-reads: the files skills/vid-incorporate/SKILL.md — its sentence on a file from elsewhere
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/tw-toy.sh"
 fail() { echo "incorporate-auto-draft: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
+I=$CHECKS/../skills/vid-incorporate/SKILL.md
+[ ! -f "$I" ] || tr '\n' ' ' < "$I" | grep -qF "wherever it is on this machine, is copied to \`proposals/<name>.md\` in ViD's repository" || fail 'vid-incorporate does not take a file from elsewhere (TECH-DESIGN section 6)'
 tw_toy "$T/toy"; git config user.email vid@selftest; git config user.name vid
 # the courts the hook runs, stubbed; the hook, the label join and the law files real
 mkdir -p checks/hooks; for c in placement conformance imports seams inventory census design-cite prd harness; do
@@ -25,7 +30,10 @@ tw_start S02 || fail "S02 was refused: $(cat "$T/start")"; tw_post step S02 || f
 cksum < "$T/gh/issues/$N1/body" > "$T/n1body"; ls "$T/gh/issues/$N1/comments" | wc -l > "$T/n1com"
 LS=$CHECKS/land.sh; QS=$CHECKS/queue.sh; printf 'none\n' > "$T/rv"
 ld() { RC=0; sh "$LS" "$@" > "$T/out" 2>&1 || RC=$?; }; ok() { grep -q -- "$1" "$T/out" || fail "no line: $1"; }
-CITE='https://github.com/owner/code/blob/0123456789abcdef0123456789abcdef01234567/records/feed-log.md'
+# the record: a file from elsewhere, copied to proposals/ and committed alone, cited at that commit (TECH-DESIGN section 6)
+mkdir -p proposals; printf '# feed log\n\nEach feed read is written to the feed log first.\n' > proposals/feed-log.md; g add proposals
+git commit -qm 'the record: feed log' > "$T/out" 2>&1 || fail 'the record was not taken alone'
+CITE="https://github.com/owner/state/blob/$(git rev-parse HEAD)/proposals/feed-log.md"
 D5="- **D-005** each feed read is written to the feed log before its jobs are stored | why: $CITE | enforced: convention | applies-to: feedlog, ingest"
 module() { awk '{ print } /^\| ingest \|/ { print "| feedlog | the log of each feed read | feed reads | the read log | ingest |" }' ARCHITECTURE.md > "$T/a" && cp "$T/a" ARCHITECTURE.md
   printf '%s\n' "$D5" >> DECISIONS.md; }

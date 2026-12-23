@@ -589,6 +589,9 @@ commit. **Commit B (spec, immediately after)** — the PRD appends and
 DECISIONS entries of the dual-write, and DESIGN-AMENDMENT-BRIEF.md. In
 ticket mode §2's ticket-mode part takes the place of the two commits.
 
+**Who is in charge of the spec (SPEC-ON-GITHUB R4).** When this sitting starts, a design delta's (§6) too, and again right before commit A, `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy held`; after the last of
+those commits, the same with `copy push`. Anything either prints, or a failure: `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/COPY.md`.
+
 **The `design-approval` sitting (0.26.10.29.6, S1, S2).** The approval is
 asked as this sitting, `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" write
 design-approval <file>`, after the review of the prepared append (below)

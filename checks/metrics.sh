@@ -116,7 +116,7 @@ if [ "${1:-}" = stage-numbers ]; then
       while ((getline l < ".vid/tw/handed") > 0) { split(l, w, " "); if (w[1] == "row" && (bs(w[2]) in R)) { if (w[3] ~ /^accepted/) AR[w[2]] = 1; else delete AR[w[2]] }
         if (w[1] == "lesson" && index(l, "| refused a right product: ")) { n = split(w[2], a, ","); for (i = 1; i <= n; i++) if (bs(a[i]) in R) WR[bs(a[i])] = 1 }
         if (match(l, /[|] unmet #[0-9]+ /)) { t = substr(l, RSTART + 9, RLENGTH - 10); if (t in T) UM[t]++ } }
-      while ((getline l < ".vid/plan/ready") > 0) { split(l, w, " "); s = w[2]; if (!(s in FT)) continue; if (w[1] == "read") { at = ep(kv(l, "at")); if (!(s in RD)) RD[s] = at; if (at <= PA[FT[s]]) RB[s] = 1 } if (w[1] == "finding" && at <= PA[FT[s]]) OP[s, w[3]] = 1
+      while ((getline l < ".vid/plan/ready") > 0) { split(l, w, " "); s = w[2]; if (!(s in FT)) continue; if (w[1] == "read") { at = ep(kv(l, "at")); if (!(s in RD)) RD[s] = at; if (at <= PA[FT[s]]) RB[s] = 1 } if (w[1] == "finding" && w[4] != "design" && at <= PA[FT[s]]) OP[s, w[3]] = 1
         if (w[1] == "settled" && ((s, w[3]) in OP)) { split(l, a, " [|] "); if (ep(kv(a[1], "at")) <= PA[FT[s]]) delete OP[s, w[3]] } }
       # to decide by
       k = u = 0; for (s in FT) if (FT[s] in AC) { if (s in RD) H[++k] = AC[FT[s]] - RD[s]; else u++ }

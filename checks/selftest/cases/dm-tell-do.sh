@@ -4,7 +4,7 @@
 # with no `RM:` answer makes the message wait, the issue its usual line; the answer makes it `work` until `DM: taken` quotes the RM: line and,
 # for a `do`, `DM: done` quotes the message; a `go` or a `note` asks no done. An `RM:` answer to any `Question:` of a ticket, its pull request
 # or an okay is `work` until taken, one given again after its taking too; a blocked label still holds an answer, and an `RM:` comment that
-# quotes no question is no answer. A ticket with work of its own goes on while a message's question waits. Skips where devagent/ is absent
+# quotes no question is no answer. A question taken back, `DM: withdrawn`, ends the message's wait. A ticket with work of its own goes on while a message's question waits. Skips where devagent/ is absent
 # (a project's layout). Env: CHECKS.
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
@@ -34,6 +34,8 @@ cm 1 "$(printf 'Question: the host log-in\nby: DP')"; cm 1 'RM: Question: the ho
 # a go asked about: it waits, and its taken answer ends it, no done asked
 tell 1 3 go; dm 1 taken 'vid: tell 3 — go'; is 'wait 1' 'a go taken'; cm 1 'Question: vid: tell 3 — which hold is lifted?'; is 'wait 1' "a go's question"; cm 1 'RM: Question: vid: tell 3 — which hold is lifted?'; is 'work 1' "a go's answer"
 dm 1 taken 'RM: Question: vid: tell 3 — which hold is lifted?'; is 'wait 1' "a go's answer taken"
+# a question taken back (PT-21): the message waits no more
+tell 1 9 do; dm 1 taken 'vid: tell 9 — do'; cm 1 'Question: vid: tell 9 — which host?'; is 'wait 1' "a do's question"; dm 1 withdrawn 'Question: vid: tell 9 — which host?'; is 'work 1' 'its question taken back'; dm 1 'done' 'vid: tell 9 — do'; is 'wait 1' 'that do done'
 # words that quote no question are no answer, as before; a blocked label holds an answer while another question waits
 cm 1 'RM: the release can start'; is 'wait 1' 'free words'; cm 1 'Question: one'; cm 1 'Question: two'; g issue edit 1 -R owner/code --add-label vid:blocked; cm 1 'RM: Question: one'; is 'blocked 1' 'one of two answered, blocked'
 cm 1 'RM: Question: two'; g issue edit 1 -R owner/code --remove-label vid:blocked; is 'work 1' 'both answered'; dm 1 taken 'RM: Question: one'; is 'work 1' 'one taken'; dm 1 taken 'RM: Question: two'; is 'wait 1' 'both taken'

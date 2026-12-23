@@ -49,7 +49,7 @@ sh checks/plan.sh charged > "$T/ch" 2>&1; grep -q '^ROW-001	' "$T/ch" || fail 'w
 rm -rf "$T/auto"; mkdir -p "$T/auto/checks" "$T/auto/.vid"; cd "$T/auto"; git init -q
 cp "$CHECKS/plan.sh" "$CHECKS/planner.sh" "$CHECKS/lib.sh" "$CHECKS/stages.sh" "$CHECKS/prd.sh" checks/
 printf '#!/bin/sh\n# Purpose: a stub that must never run\n: > "%s/evidence-called"\nexit 1\n' "$T" > checks/evidence.sh
-st_files; printf '.vid/\n' > .gitignore; g add -A && g commit -qm root
+st_files; printf '# Plan\n' > PLAN.md; printf '.vid/\n' > .gitignore; g add -A && g commit -qm root
 printf 'run: active\nsession: S1\nmode: tickets\nplan: required\nstage: 1\n\n## The plan\n\n```vid-plan\nstep A | name: sign in | modules: app/login | builds-on: - | rows: ROW-001 ROW-002\nshared: -\n```\n' > .vid/RUN-STATE.md
 printf 'stage name=replan state=start session=S1 records=29 at=2026-10-24T10:00:00Z\n' > .vid/metrics-events
 sh checks/plan.sh change create 'the plan' --trigger initial --expect 'A first' > "$T/out" 2>&1 || fail 'auto: the plan was not recorded'

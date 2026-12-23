@@ -34,6 +34,7 @@ sleep "\$(cat "$T/for-\$r" 2>/dev/null || echo 0)"
 printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":1000,"num_turns":1,"result":"%s"}\n' "\$(sed 's/"/\\\\"/g' "$T/say-\$r" 2>/dev/null | awk '{ printf "%s%s", (NR > 1 ? "\\\\n" : ""), \$0 }')"
 C
 chmod +x "$T/bin/claude"; DM_AGENT_CLAUDE=$T/bin/claude; export DM_AGENT_CLAUDE
+printf '#!/bin/sh\nexit 0\n' > "$T/bin/gh"; chmod +x "$T/bin/gh"; PATH=$T/bin:$PATH; export PATH   # a GitHub with no comment there: start reads the ticket's (PT-20)
 echo 'done' > "$T/say-builder"
 # st <role> <n> [<more of the job note>]: ID, the agent started on ticket n in a clone of its own; its branch is checked out there
 st() { _k=$(ls "$W/clones" | wc -l | tr -d ' '); C1=$W/clones/$1-$2-$_k; git clone -q -b "ticket-$2" "$T/code.git" "$C1" 2>/dev/null || fail "no clone for $1"; printf 'ticket: %s\n%s\n' "$2" "${3:-the job}" > "$W/job"; ID=$(sh "$DM" start "$1" "$W/job" "$C1" 2> "$T/out") || return 1; }

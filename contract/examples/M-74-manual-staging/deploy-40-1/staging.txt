@@ -1,3 +1,4 @@
 staging: https://staging.shop.example
 differs: none
+seed: synthetic
 stays: up

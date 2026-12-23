@@ -51,4 +51,9 @@ pj_is "[x['id'] for x in cs]" '["S01", "S02", "S03", "S05", "S04", "S99"]' 'each
 pj_is "c('S99')['ticket']" 4 '#4'
 pj_is "[c('S05')['ticket'], c('S05')['notes']]" '[5, ["#5 was not read at this call"]]' '#5, not in the read'
 pj_is "where('S04')[0][0]" 'Lanes no team of the setup holds' 'S04, in a lane no team holds'
+# P9-15: a task is called a task, each on a card of its own; with no ticket of a step the plan lost, its section too
+{ grep -v '^published 4 ' .vid/tw/log; for n in 6 7; do printf 'published %s kind=task step=- rows=- at=2026-11-13T09:00:00Z words="go"\n' "$n"; done; } > "$T/lg"; cat "$T/lg" > .vid/tw/log
+pp_write "$T/trig"; [ "$PP_RC" = 0 ] || fail "the write with two tasks failed ($PP_RC)"
+pj_is "[t['name'] for t in d['teams']]" '["alpha", "beta", "Lanes no team of the setup holds", "Tasks"]' 'the sections with two tasks'
+pj_is "[[c(i)['ticket'], c(i)['name']] for i in ('#6', '#7')]" '[[6, "a task"], [7, "a task"]]' 'the tasks'
 echo 'manual-plan-page: ok'

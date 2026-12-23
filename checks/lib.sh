@@ -44,6 +44,15 @@ EXPORTP='PRD.md DECISIONS.md BASELINE.md ARCHITECTURE.md design/ GRADING-CHECKLI
 # skey <key>: .vid/tw/settings' value of `<key>:`, its trailing space trimmed; twkey, the same
 skey() { sed -n "s/^$1:[[:space:]]*//p" .vid/tw/settings 2>/dev/null | head -n 1 | sed 's/[[:space:]]*$//'; }
 twkey() { skey "$1"; }
+# homesave (SPEC-ON-GITHUB R5), before a post that tells the dev side of a commit: the spec saved in its home, and the records that name it
+# (github.sh home-save: its lines, the reason last; exit 1 when the save is refused, and the caller posts nothing). No process with no home named
+homesave() { grep -q '^spec-home:' .vid/tw/settings 2>/dev/null || return 0; sh "$HERE/github.sh" home-save; }
+# CONTRACT: the number of the contract with the dev side this ViD writes (contract/CONTRACT.md, line 1). lword <kind>: the description of the
+# label on that kind of ViD's work, which says it, read by DevAgent. contractat <auto|manual>: 0 when the newest `contract <n> <mode> at=`
+# line of .vid/tw/log says this number, else 1; CTAT that line's number, empty with none. The shell reads it, so a call with nothing new starts no program
+CONTRACT=2
+lword() { case $1 in ticket) _lw='a ticket' ;; run) _lw='a close run' ;; grade) _lw='a stage grade' ;; deploy) _lw='a deploy okay' ;; board) _lw='its messages to a DevAgent' ;; *) return 1 ;; esac; printf 'ViD: %s (contract %s)\n' "$_lw" "$CONTRACT"; }
+contractat() { CTAT=''; [ -f .vid/tw/log ] || return 1; while IFS=' ' read -r _c1 _c2 _c3 _c4; do [ "$_c1" != contract ] || [ "$_c3" != "$1" ] || CTAT=$_c2; done < .vid/tw/log; [ "$CTAT" = "$CONTRACT" ]; }
 # ghmode (GitHub manual, GM-1 S1): the GitHub mode, the owner's newest `setup-answered key=github-mode` line of .vid/plan/setup:
 # auto, team (FB-1 C1: retired, an old project's answer, which connect.sh start refuses) or manual; none with no answer (a `github-mode:` line written by hand is no answer). manual: in GitHub manual, or in
 # a call /vid mode marks as its own switch to or re-take of GitHub manual (VID_CALLER=mode), which reads under manual's rules
@@ -142,6 +151,13 @@ engnone() { [ -z "$(sed -n 's/^engines \(.*\) | stand-in.*/\1/p' .vid/tw/handed 
 ENGASK='engines not named — /vid:vid-accept-step engines "<primary> <other>…" "<words>"'
 # plan_block [<RUN-STATE>]: the vid-plan block's lines under "## The plan", strict fence, trailing space trimmed: plan.sh's `block`, whose hash is the plan's
 plan_block() { [ -f "${1:-.vid/RUN-STATE.md}" ] || return 0; awk '/^## The plan/ { s = 1; next } s && /^## / { exit } s && /^```vid-plan[ \t]*$/ { b = 1; next } b && /^```[ \t]*$/ { exit } b { print }' "${1:-.vid/RUN-STATE.md}" | sed 's/[[:space:]]*$//'; }
+# waitson [never]: SP-F87, from the plan's steps on stdin (`<step> TAB <builds-on> TAB <fakes>`, each list spaces between), `<step> TAB <a step
+# its ticket is blocked by>` a line: each step it builds on, but one that fakes it, or that builds, at any depth, on one that does: the work
+# against the fake ends on the real step, so neither may hold its ticket back. never: each pair left so, listed by the plan or not
+waitson() { awk -F'\t' -v NV="${1:-}" '{ O[++n] = $1; B[$1] = $2; F[$1] = " " $3 " " }
+    function fk(b, s,   m, a, i) { if ((b, s) in V) return V[b, s]; V[b, s] = (index(F[b], " " s " ") > 0); m = split(B[b], a, " "); for (i = 1; i <= m; i++) if (fk(a[i], s)) V[b, s] = 1; return V[b, s] }
+    END { for (k = 1; k <= n; k++) { s = O[k]; if (NV != "") { for (j = 1; j <= n; j++) if (O[j] != s && fk(O[j], s)) print s "\t" O[j]; continue }
+        c = split(B[s], b, " "); for (j = 1; j <= c; j++) if (!fk(b[j], s)) print s "\t" b[j] } }'; }
 # specfiles (FB-7 D2): the spec's files, the one list: the ticket writer's gate, and a refused recording of decisions, which waits for them
 specfiles() { printf '%s\n' PRD.md INVENTORY.md STAGES.md GRADING-CHECKLIST.md ARCHITECTURE.md PLAN.md DECISIONS.md BASELINE.md CLAUDE.md design
   sed -n 's/.*|[[:space:]]*golden:[[:space:]]*\([^ |]*\).*/\1/p' INVENTORY.md 2>/dev/null | sort -u; }
@@ -168,6 +184,15 @@ RNG='function rng(y,   a, b, p, lo, hi, w, k, r) { if (y !~ /\.\./) return y; a 
 # PROF (0.26.11.1.2, R7): the word check, awk functions prepended to a program, the one list: profw(<word>), a word of the list; prof(<line>),
 # its first such word, lower case, or ""; profx(<line>), the line with each such word (a run of letters, digits and _) written "(a word)", every other
 # character as it was. The writer refuses or blanks by it; the spec export (github.sh exptree) blanks by it and refuses nothing
+# TDL-12: MPF, a path of the machine ViD runs on: a word that holds the home folder or the project's own, or names one of macOS's own places (an outside disk, a temporary folder), with the words after it that go on the path
+# (a folder's name may hold a space); til, and `~/<folder>/…` too, for the free words of a comment (in a ticket it may be the product's own). mpath gives the
+# first, unpath writes each as "(a path on our machine)". A path of any other shape may be a product's address, and stays
+MPF='function mpath(l, til,   H, k, i, t, r) { H[1] = ENVIRON["HOME"]; H[2] = ENVIRON["PWD"]; for (k = 1; k <= 2; k++) { sub(/\/+$/, "", H[k]); if (H[k] !~ /^\/./) continue; r = l; t = 0
+      while ((i = index(r, H[k])) > 0) { t += i; r = substr(r, i + length(H[k])); if (r ~ /^[A-Za-z0-9_-]/) { t += length(H[k]) - 1; continue } return substr(l, t, length(H[k])) mprest(r) } }
+    if (match(l, /(^|[^A-Za-z0-9_.\/-])\/(Volumes|private\/(tmp|var)|var\/folders)\/[A-Za-z0-9]/)) { i = RSTART; if (substr(l, i, 1) != "/") i++; return mprest(substr(l, i)) }
+    if (til && match(l, /(^|[^A-Za-z0-9_.\/~-])~\/[A-Za-z0-9]/)) { i = RSTART + RLENGTH - 3; return "~" mprest(substr(l, i + 1)) } return "" }
+  function mprest(r) { if (!match(r, /^\/[^ \t"`(),;<>|\047]*( [^ \t"`(),;<>|\047\/]+\/[^ \t"`(),;<>|\047]*)*/)) return ""; r = substr(r, 1, RLENGTH); sub(/[.:!?]+$/, "", r); return r }
+  function unpath(l, til,   p, i) { while ((p = mpath(l, til)) != "") { i = index(l, p); l = substr(l, 1, i - 1) "(a path on our machine)" substr(l, i + length(p)) } return l }'
 PROF='function profw(w) { return tolower(w) ~ /^(f+u+c+k[a-z0-9_]*|shit[a-z0-9_]*|bullshit[a-z0-9_]*|damn[a-z0-9_]*|goddam[a-z0-9_]*|crap[a-z0-9_]*|bitch[a-z0-9_]*|bastard[a-z0-9_]*|asshole[a-z0-9_]*|arsehole[a-z0-9_]*|piss[a-z0-9_]*|cunt[a-z0-9_]*|dick(head)?s?|wtf|motherf[a-z0-9_]*|bloody|bollocks)$/ }
   function prof(l,   n, w, i) { n = split(tolower(l), w, /[^a-z0-9_]+/); for (i = 1; i <= n; i++) if (profw(w[i])) return w[i]; return "" }
   function profx(l,   r, w) { r = ""; while (match(l, /[A-Za-z0-9_]+/)) { w = substr(l, RSTART, RLENGTH); r = r substr(l, 1, RSTART - 1) (profw(w) ? "(a word)" : w); l = substr(l, RSTART + RLENGTH) } return r l }'
@@ -216,7 +241,7 @@ QTKF='function qof(n) { return (n in TKT) ? TKT[n] : n }
 CRITF='function crit(x) { return index(x, "Question: criterion — ") == 1 } function crow(x) { sub(/^Question: criterion — /, "", x); sub(/[ \t].*$/, "", x); return x }
   function dspw(l) { if (!match(l, /(^[^ ]+ |— also: )(unclear — |(unclear|breached (product|test)) — scope: )disputed: [^ ]/)) return ""; l = substr(l, RSTART + RLENGTH - 1); sub(/ — also: .*$/, "", l); return l }'
 # disputes: each disputed criterion on record, `<n> TAB <row> TAB <state> TAB <n>:<k>`: read, for ViD to read first; asked, the owner's; loosen, its new
-# words not in the ticket yet (landed in GitHub auto, applied in GitHub manual); stands; sent, sent back. One whose new words are there has no line. A row
+# words not landed yet (GitHub auto; its ticket's amendment is landf's, below) or not applied (GitHub manual); stands; sent, sent back. One whose new words are there has no line. A row
 # that gives way in the disputed one's place has a loosen line of its own. Every court that reads a dispute's state reads it here. dgone <n>:<k>: 0 its
 # draft's words are in the ticket, 1 not yet, 2 the owner declined it and no other is open
 dgone() { _dw=1; for _df in $(grep -lxF "question:$1" .vid/decide/drafts/*/for 2>/dev/null); do _df=${_df%/for}
@@ -228,6 +253,14 @@ disputes() { _dq=.vid/decide/queue; grep -q "Question: criterion — " "$_dq/que
       case $_ds in loosen) dgone "$_dk" && continue || _dc=$?; [ "$_dc" != 2 ] || _ds=stands ;;
         stands) _do=$(sed -n 's/^other-id: //p' "$_dq/dispute/${_dk%%:*}-${_dk#*:}" 2>/dev/null); [ -z "$_do" ] || { _dc=0; dgone "$_dk" || _dc=$?; [ "$_dc" != 1 ] || printf '%s\t%s\tloosen\t%s\n' "$_dn" "$_do" "$_dk"; } ;; esac
       printf '%s\t%s\t%s\t%s\n' "$_dn" "$_dr" "$_ds" "$_dk"; done; }
+# LANDF (R4): an awk function: landf(n, F, S), each id landed after ticket n was published, by the order of the log F: S[id] `gone`, it leaves the
+# ticket, as a changed promise is a new one and no evidence for the old counts for it; but a disputed criterion the owner loosened, or the one that gave
+# way (the landing's stays=, land.sh, in GitHub auto), stays in the ticket that holds it: `wait` till an amendment restates it there, then
+# that amendment's time, from which its evidence counts. Any other landing of it takes it out, for good
+LANDF='function landf(n, F, S,   l, x, m, i, k, a, b, r, q, R, V) { split("", S); q = 0; R = ","; while ((getline l < F) > 0) { if (l !~ /^(published|amended|landed) /) continue; m = split(l, x, " ")
+    if (x[1] != "landed" && x[2] != n) continue; split("", V); for (i = 3; i <= m; i++) { k = index(x[i], "="); if (k && !(substr(x[i], 1, k - 1) in V)) V[substr(x[i], 1, k - 1)] = "," substr(x[i], k + 1) "," }
+    if (x[1] == "landed") { if (!q) continue; k = split(V["ids"], a, ","); for (i = 1; i <= k; i++) if (a[i] != "" && S[a[i]] != "gone") { b = a[i]; sub(/-T[0-9]+$/, "", b); S[a[i]] = (index(V["stays"], "," b ",") && index(R, "," b ",")) ? "wait" : "gone" }; continue }
+    q = 1; R = V["rows"]; for (r in S) { b = r; sub(/-T[0-9]+$/, "", b); if (S[r] == "gone") continue; if (!index(R, "," b ",")) S[r] = "gone"; else if (index(V["restated"], "," b ",")) S[r] = substr(V["at"], 2, length(V["at"]) - 2) } } close(F) }'
 # askall_ <read> (GM-4 E1, FB-5 B1.4, GitHub manual): the newest ask of each place a ticket is asked at, `<n> TAB <its commit, as it is asked> TAB <- or
 # the pull request> TAB <1 answered, or 0> TAB <- or its head>`: the issue of a published ticket not withdrawn, and each pull request whose
 # ticket line is such a ticket, an open one, or a merged one this read is the first to show (in neither unit-merges nor merged-prs) or that

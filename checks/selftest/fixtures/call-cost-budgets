@@ -30,6 +30,9 @@
 # times right after it published and 9 in an ordinary round, where 8 was meant: main's head, looked at again before anything is posted.
 # 0.26.12.13.0: N of ga:next-again, 1430 to 1440: counted 1430 with the testing strategy's parts alone and 1420 with the read of what
 # changed (0.26.12.12.1) alone, each within its budget; 1432 with both joined.
+# SPEC-ON-GITHUB 1: a start of a project whose spec has no home of its own says so in one line (connect.sh, github.sh home-place): one
+# script more. N of the three connect-start lines, 340 to 390 (381 counted), and gm-call X, 80 to 90 (81), and N, 2590 to 2640 (2636).
+# All pieces of the release joined: gm-call N, 2640 to 2660 (2657): its :lines count 1229 programs, 24 more than 0.26.12.13.0's, inside their own budget.
 ga:close-owed G 0 0
 ga:close-owed W 0 0
 ga:close-owed X 10 0
@@ -87,7 +90,7 @@ gm-call:mode H 0 0
 gm-call:connect-start G 10 0
 gm-call:connect-start W 10 0
 gm-call:connect-start X 20 0
-gm-call:connect-start N 340 20
+gm-call:connect-start N 390 20
 gm-call:connect-start D 0 0
 gm-call:connect-start H 0 0
 gm-call:own-work G 0 0
@@ -134,8 +137,8 @@ gm-call:connect-end D 0 0
 gm-call:connect-end H 0 0
 gm-call G 20 0
 gm-call W 10 0
-gm-call X 80 0
-gm-call N 2590 140
+gm-call X 90 0
+gm-call N 2660 140
 gm-call D 0 0
 gm-call H 10 0
 gm-amend:mode G 0 0
@@ -147,7 +150,7 @@ gm-amend:mode H 0 0
 gm-amend:connect-start G 10 0
 gm-amend:connect-start W 10 0
 gm-amend:connect-start X 20 0
-gm-amend:connect-start N 340 20
+gm-amend:connect-start N 390 20
 gm-amend:connect-start D 0 0
 gm-amend:connect-start H 0 0
 gm-amend:own-work G 0 0
@@ -207,7 +210,7 @@ gm-twomove:mode H 0 0
 gm-twomove:connect-start G 10 0
 gm-twomove:connect-start W 10 0
 gm-twomove:connect-start X 20 0
-gm-twomove:connect-start N 340 20
+gm-twomove:connect-start N 390 20
 gm-twomove:connect-start D 0 0
 gm-twomove:connect-start H 0 0
 gm-twomove:own-work G 0 0

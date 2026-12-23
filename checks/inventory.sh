@@ -103,6 +103,13 @@ _vidwsl=${0%/*}/lib/wsl.sh; [ ! -f "$_vidwsl" ] || . "$_vidwsl"   # 0.26.10.29.3
 IFS='
 '
 
+# hasline <lines> <line> [E]: the list holds that line, or, with E, one the pattern matches; a here-document, never a pipe, since grep
+# stops at the first and would leave a writer a broken pipe
+hasline() { grep -q"${3:-xF}" -- "$2" <<HASLINE
+$1
+HASLINE
+}
+
 MODE=default
 case "${1:-}" in --strict) MODE=strict ;; --report) MODE=report ;; protected) MODE=protected ;; esac
 
@@ -565,7 +572,7 @@ if [ "$MODE" = protected ]; then
   { t0reqs; t0invs; } > "$PT/t0req"
   : > "$PT/hos"; : > "$PT/hreq"; for h in $HOSTS; do
     t=$(lastfield "$h"); paid=no; hid=$(field "$h" 2)
-    case "$t" in tests/*) printf '%s\n' "$h" | grep -q 'proved-red:' && paid=yes ;; esac
+    case "$t" in tests/*) case "$h" in *proved-red:*) paid=yes ;; esac ;; esac
     printf '%s\t%s\t%s\n' "$hid" "$(labeled "$h" protects)" "$paid" >> "$PT/hos"
     # the items this probe protects in 2d's meaning: named, or carried by a named rule row's origin: or a named row's derived-from
     prot_reqs "$(labeled "$h" protects | tr ' ,' '\n\n' | grep -v '^$' || true)" | grep -v '^$' | sort -u | while read -r q; do printf '%s\t%s\n' "$hid" "$q"; done >> "$PT/hreq"
@@ -611,7 +618,7 @@ CITABLE=''
 [ "$INGIT" = yes ] && CITABLE=$( { git ls-files --cached 2>/dev/null; git ls-tree -r --name-only HEAD 2>/dev/null; } | sort -u || true)
 cited_exists() { # $1=path — index, then HEAD, never the worktree; a file, never a directory
   if [ "$INGIT" = yes ]; then
-    printf '%s\n' "$CITABLE" | grep -qxF "$1"
+    hasline "$CITABLE" "$1"
   else
     [ -f "$1" ]
   fi
@@ -640,7 +647,7 @@ owed_row() { # $1=id $2=subject $3=test field $4=row|other — the OWED line, cl
 }
 proved_join() { # $1=id $2=path $3=sha $4=names the file must carry (space-separated) $5=whole row
   [ "$INGIT" = yes ] || return 0
-  if [ "$MODE" = default ]; then printf '%s\n' "$STAGEDROWS" | grep -qxF "$5" || return 0; fi
+  if [ "$MODE" = default ]; then hasline "$STAGEDROWS" "$5" || return 0; fi
   if ! git cat-file -e "$3^{commit}" 2>/dev/null; then
     echo "GAP  $1 — proved-red '$3' resolves to no commit; the stamp names where the test was observed red, and nowhere is not a place."
     MISSING_TESTS=$((MISSING_TESTS + 1)); return 0
@@ -650,7 +657,7 @@ proved_join() { # $1=id $2=path $3=sha $4=names the file must carry (space-separ
     MISSING_TESTS=$((MISSING_TESTS + 1)); return 0
   fi
   pat=$(printf '%s\n' "$4" | tr ' ,' '\n\n' | grep -v '^$' | paste -sd '|' -)
-  if ! git show "$3:$2" 2>/dev/null | grep -qE "$pat"; then
+  if [ "$(git show "$3:$2" 2>/dev/null | grep -cE "$pat" || true)" = 0 ]; then
     echo "GAP  $1 — '$2' at proved-red $3 never names the row ($4); the observed red was some other row's."
     MISSING_TESTS=$((MISSING_TESTS + 1)); return 0
   fi
@@ -667,14 +674,14 @@ fi
 # proved-red contract (§3.6) is active once any row carries the field —
 # pre-v0.7 inventories are unaffected until they adopt it.
 PROVED_ACTIVE=no
-printf '%s\n' "$BLOCK" | grep -q 'proved-red:' && PROVED_ACTIVE=yes
+case "$BLOCK" in *proved-red:*) PROVED_ACTIVE=yes ;; esac
 
 GAPS=0; OWED=0; ORPHANS=0; MISSING_TESTS=0; HGAPS=0; NT0=0; DEPLOYOWED=0
 
 # 1. Route-table diff — a route in code with no inventory row fails the commit.
 if [ "$ROUTESRC" = yes ]; then
   for route in $ROUTES; do
-    if ! printf '%s\n' "$SUBJECTS" | grep -qxF "$route"; then
+    if ! hasline "$SUBJECTS" "$route"; then
       echo "GAP  route $route exists in code but has no row in INVENTORY.md — additions are permitted, never silent."
       GAPS=$((GAPS + 1))
     fi
@@ -699,7 +706,7 @@ check_test() { # $1=id $2=subject $3=test $4=whole-row $5=names the test must ca
       if ! cited_exists "$tpath"; then
         echo "GAP  $1 cites '$tpath' as its test, but no such file exists at the commit under construction (index, then HEAD) — promissory and worktree-only refs are invalid."
         MISSING_TESTS=$((MISSING_TESTS + 1))
-      elif [ "$PROVED_ACTIVE" = yes ] && ! printf '%s\n' "$4" | grep -q 'proved-red:'; then
+      elif [ "$PROVED_ACTIVE" = yes ] && [ "${4#*proved-red:}" = "$4" ]; then
         echo "OWED  $1 ($2) — unproved: test cited but never observed red (no proved-red field; §3.6)"
         OWED=$((OWED + 1))
       else
@@ -734,7 +741,7 @@ if [ "$MODE" = default ] || [ "$MODE" = strict ]; then
   [ "$INGIT" = yes ] && HEADRULES=$(git show HEAD:INVENTORY.md 2>/dev/null | sed -n '/^```vid-inventory/,/^```$/p' | grep -E '^[[:space:]]*rule[[:space:]]*\|' || true)
   CERR=$(mktemp)
   for r in $RULES; do
-    printf '%s\n' "$HEADRULES" | grep -qxF "$r" && continue
+    hasline "$HEADRULES" "$r" && continue
     cmd=$(printf '%s\n' "$r" | awk -F'|' '{ n = NF; while (n > 4 && $n ~ /^[[:space:]]*(origin|proved-red|paid-at|cases|added):/) n--; c = ""; for (i = 4; i <= n - 2; i++) c = c (i > 4 ? "|" : "") $i; gsub(/^[ \t]+|[ \t]+$/, "", c); print c }')
     case "$cmd" in ''|checks/extractors/*|sites:*) continue ;; esac
     case "$cmd" in *' :: '*) arms="${cmd%% :: *}
@@ -804,7 +811,7 @@ for h in $HOSTS; do
       if ! cited_exists "$tpath"; then
         echo "GAP  $id cites '$tpath' as its probe, but no such file exists at the commit under construction (index, then HEAD) — promissory and worktree-only refs are invalid."
         MISSING_TESTS=$((MISSING_TESTS + 1))
-      elif ! printf '%s\n' "$h" | grep -q 'proved-red:'; then
+      elif [ "${h#*proved-red:}" = "$h" ]; then
         echo "GAP  $id ($prot) — rejected at materialisation: probe cited but never observed red (no proved-red; §4.2). Disable the protection by its own toggle, watch the probe fail on its assertion, restore, watch it pass, then stamp the sha."
         HGAPS=$((HGAPS + 1))
       else
@@ -858,7 +865,7 @@ for r in $RULES; do
   rid=$(field "$r" 2)
   is_t0 "$(rule_tier "$r")" || continue
   NT0=$((NT0 + 1))
-  printf '%s\n' "$PROTECTED" | grep -qxF "$rid" && continue
+  hasline "$PROTECTED" "$rid" && continue
   echo "OWED  $rid (Tier-0) — no hostility sibling: this protection has never been attempted, only read (§4.1)."
   OWED=$((OWED + 1))
 done
@@ -877,7 +884,7 @@ if [ -f PRD.md ]; then
   PROTREQS=$(prot_reqs "$PROTECTED")
   for q in $T0REQS; do
     NT0=$((NT0 + 1))
-    printf '%s\n' "$PROTREQS" | grep -qxF "$q" && continue
+    hasline "$PROTREQS" "$q" && continue
     echo "OWED  $q (Tier-0 item) — no hostility sibling: this protection has never been attempted, only read (§4.1)."
     OWED=$((OWED + 1))
   done
@@ -930,8 +937,8 @@ for r in $ROWS; do
 done
 for tg in $PROTECTED; do
   case "$tg" in ROW-*) ;; *) continue ;; esac
-  printf '%s\n' "$ROWS" | grep -qE "^[[:space:]]*$tg[[:space:]]*\|" || continue
-  printf '%s\n' "$CTLOF" | grep -qxF "$tg" && continue
+  hasline "$ROWS" "^[[:space:]]*$tg[[:space:]]*\|" E || continue
+  hasline "$CTLOF" "$tg" && continue
   echo "NOTE  $tg — no control sibling: the allowed case is never shown working (§4.4)"
   NCTL=$((NCTL + 1))
 done
@@ -954,7 +961,7 @@ if [ "$ROUTESRC" = yes ]; then
     kind=$(field "$r" 2); subject=$(field "$r" 3)
     [ "$kind" = surface ] || continue
     case "$subject" in /) continue ;; /*\[*|/*\<*|/*:*) continue ;; /*) ;; *) continue ;; esac
-    printf '%s\n' "$ROUTES" | grep -qxF "$subject" || continue
+    hasline "$ROUTES" "$subject" || continue
     LINKED=no
     for p in $PREFIXES; do
       case "$p" in tests*|checks*|design*) continue ;; esac

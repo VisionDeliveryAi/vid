@@ -15,8 +15,9 @@ sh "$GS" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; sh "$CHECKS/eve
 tw_hand 'candidate 1'; tw_ready || fail 'the steps were not made ready'
 rd next; [ "$RC" = 0 ] || fail 'next failed'; N=$(sed -n 's/^published \([0-9]*\)$/\1/p' "$T/out" | head -n 1); [ -n "$N" ] || fail 'no ticket went out'
 rd step; [ "$RC" = 0 ] || fail 'the step failed'   # the round's seen record, so a wait waits
-# bg <env…>: a wait in the background, returned from once its first read is done (the round's now record)
-bg() { rm -f .vid/round/now; env "$@" sh "$CHECKS/round.sh" wait > "$T/w" 2>&1 & WP=$!; i=0; while [ ! -f .vid/round/now ] && [ "$i" -lt 600 ]; do sleep 0.1; i=$((i + 1)); done; [ -f .vid/round/now ] || fail 'the wait made no read'; }
+# bg <env…>: a wait in the background, returned from once its first read is done (the round's now record); the run has said
+# the questions it was given, so none is named first (say-lines, PT-14)
+bg() { rm -f .vid/round/now .vid/decide/queue/unsaid; env "$@" sh "$CHECKS/round.sh" wait > "$T/w" 2>&1 & WP=$!; i=0; while [ ! -f .vid/round/now ] && [ "$i" -lt 600 ]; do sleep 0.1; i=$((i + 1)); done; [ -f .vid/round/now ] || fail 'the wait made no read'; }
 fin() { wait "$WP" || fail "the wait failed: $(cat "$T/w")"; WP=''; cat "$T/w" > "$T/out"; }
 # a Question: comment on the open ticket wakes the wait
 bg VID_WAIT_TICK=1 VID_WAIT_MAX=10; printf 'Question: which port does the service listen on?\n' > "$T/c"; gh issue comment "$N" -R $R --body-file "$T/c" > /dev/null

@@ -13,7 +13,7 @@ HOME=$T/home; export HOME; mkdir -p "$HOME"
 . "$CHECKS/selftest/fixtures/planner-toy.sh"; . "$CHECKS/selftest/fixtures/tickets.sh"; . "$CHECKS/selftest/fixtures/manual.sh"
 fail() { echo "read-delta-cost: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 mn_project "$T/p"; printf 'mode: tickets\nplan: required\nrun: waiting\n' > .vid/RUN-STATE.md
-printf 'setup-answered key=github-mode value="manual" words="the toy" at=2026-11-19T09:00:00Z\n' >> .vid/plan/setup; printf 'gql1 same 1 2026-12-01T09:00:00Z\n' > .vid/tw/read-form
+printf 'setup-answered key=github-mode value="manual" words="the toy" at=2026-11-19T09:00:00Z\n' >> .vid/plan/setup; printf 'gql2 same 1 2026-12-01T09:00:00Z\n' > .vid/tw/read-form
 mkdir -p .vid/decide; : > .vid/tw/log; : > .vid/decide/merges
 mk() { d=$FAKEGH/issues/$1; mkdir -p "$d/comments"; printf 'Ticket %s' "$1" > "$d/title"; printf 'The work of %s.\n' "$1" > "$d/body"; echo OPEN > "$d/state"; echo toy > "$d/author"
   echo 2026-11-01T09:00:00Z > "$d/updated"; [ -z "${2:-}" ] || printf '%s' "$2" > "$d/parent"; }

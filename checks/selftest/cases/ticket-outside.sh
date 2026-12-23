@@ -36,5 +36,5 @@ G=$(tk S06 ROW-006); HG=$(br tk-g); PG=$(pr tk-g "$G"); gh pr ready "$PG" -R $R;
 gh issue close "$G" -R $R > /dev/null; rd step; ok "^closed-outside $G S06\$"; no "^decided $PG"
 grep -rqx "vid: ticket #$G was closed outside ViD and is withdrawn; its rows come in a new ticket." "$T/gh/prs/$PG/comments" || fail 'no comment on its pull request'
 k=$(ls "$T/gh/prs/$PG/comments" | grep -c .); rd step; no "^decided $PG"; [ "$(ls "$T/gh/prs/$PG/comments" | grep -c .)" = "$k" ] || fail 'commented twice'
-VID_WAIT_MAX=3 VID_WAIT_TICK=1 sh "$CHECKS/round.sh" wait > "$T/out" 2>&1 || true; ok '^timeout$'   # its pull request's ask wakes nothing
+rm -f .vid/decide/queue/unsaid; VID_WAIT_MAX=3 VID_WAIT_TICK=1 sh "$CHECKS/round.sh" wait > "$T/out" 2>&1 || true; ok '^timeout$'   # its pull request's ask wakes nothing; the questions given are said (say-lines, PT-14)
 exit 0

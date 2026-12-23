@@ -1,0 +1,6 @@
+log-in: done — each role signs in
+environments: done — the settings are apart from the live ones
+outside-services: done — the test accounts are used
+sending-domain: not needed — no mail leaves staging
+deploy-notes: done — in the report
+captures: done — each page once

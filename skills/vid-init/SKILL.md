@@ -148,14 +148,20 @@ adoption's below, never inside a pause: `sh
 once, in the chat: "Keep a private copy of this project on GitHub from now
 on? It holds the project's files, and its code too once there is some. I
 would bring it up to date each time you approve the PRD, the test list or
-the plan. Say a name, for example <owner>/<project>-vid-state, or no.
+the plan. Say a name, for example <owner>/<project>-vid-home, or no.
 Without it, the project is on this machine alone." A name: `copy set
 <owner/name> --words "<their words>"`, which makes it, private, and
 pushes; say its lines. When it refuses (not signed in, a public
 repository, one that holds things of others), nothing is kept: say why and take another
 name or a no. A no: `copy no`, never asked again. Left open, ask at the
 next pause. After that, `copy push` follows each approval, as written
-where it is made; its one line is said, and a failure stops nothing.
+where it is made, and each commit of an approval names whose yes it is
+(vid-create-prd, "The owner's words": the `Said-by:` line, yours to write
+until step 6 puts the hooks on). `sh
+"${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy held` comes before each
+approval from the second on, and when a session goes on with an init begun
+earlier. What either prints, or a failure:
+`${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/COPY.md`.
 
 **Technical foundation** — design direction, architecture, stack — is
 init's channel and never the skill's (that verb asks product questions
@@ -219,6 +225,9 @@ Always ask the two optional hint questions, verbatim:
    **scaling decision, not a taste preference** — hand-rolled framework
    equivalents cost several times the lines per requirement that framework
    leverage does. Say so when recommending.
+   The owner says that a part needs a technical design: the
+   `vid-tech-design` skill, "The owner's word". The owner hands a design over: the
+   vid-incorporate skill's §0, and step 2 writes the architecture by it.
 
 **Where it runs (v0.26.10.8 R4).** With hint 2, for every project, invoke
 the `vid-staging-setup` skill's Part 1 (the Skill tool): where the product
@@ -566,6 +575,11 @@ test is written yet. After it, `sh
 "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy push` (§1).
 
 ## 7b. The stage cut (v0.26.10.5 R1, R2)
+
+A design handed over before the spec commit (a line
+`- Has a technical design:` in BASELINE.md's Owner hints) is taken in
+first, by the vid-incorporate skill, which hands back here and starts no
+build. A part the owner asks a design for here is kept as at hint 2.
 
 After the spec commit and before the hand-back, run the vid-stage
 skill (`${CLAUDE_PLUGIN_ROOT}/skills/vid-stage/SKILL.md`) inline: it reads

@@ -50,7 +50,7 @@ sec "$S" 'The stack and hosting' | grep -q '^> | web | one small web framework' 
 sec "$S" 'Grading checklist and records' | grep -q 'Digest repeats' && sec "$S" 'Grading checklist and records' | grep -q '^> difference | DIF-003 ' || fail 'the checklist or the records are missing'
 A=$(sec "$S" Asks); for t in T1 T3 T4 T5; do printf '%s\n' "$A" | grep -q "^- $t " || fail "the skeleton does not ask $t"; done
 ! printf '%s\n' "$A" | grep -q '^- T2 ' && printf '%s\n' "$A" | grep -q 'declares the engines, the primary first, and how many test environments' || fail 'the skeleton asks T2, or not for the engines and test environments'
-printf '%s\n' "$A" | grep -q 'ViD results format 1' || fail 'the results format is not named'
+printf '%s\n' "$A" | grep -q 'ViD contract 2[.]' || fail 'the contract is not named'
 printf '%s\n' "$A" | grep -qxF "Work on any branch, from the base above; open one pull request into main whose body begins ticket: #, then this issue's number." || fail 'the ticket does not say how to return'   # v0.26.10.26.7 (R6)
 # a step ticket: engines first
 tw_hand 'row ROW-003 accepted'; tw_hand 'row ROW-004 accepted'; tw_closed S01; tw_hand 'candidate 0'; tw_hand 'staged 0'; tw_close 1; sh "$GS" tw-sync > /dev/null 2>&1

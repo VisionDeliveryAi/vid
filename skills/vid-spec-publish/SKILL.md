@@ -34,7 +34,9 @@ team's line, posts and commits nothing, and one line names the rule, the filled 
 takes stock again: say it to the owner. A publish posted before the rules stays as it was posted. A
 republish of the same export into a changed folder reuses its pull request and ticket and gives both this publish's title and body. It changes only files ViD put there (FB-3 B1): every file of
 the folder the export lacks stays, and a file the spec dropped is deleted only while main holds it as an earlier publish of ViD's
-put it there. Nothing outside the folder is sent: an entry that would
+put it there. A file it replaces that somebody edited in the folder since the last export merged there (on a first publish, any file that stood at such a path) is
+named, ten at most and then how many more, in the pull request's body and in the line `ViD github: replaces files edited in <folder>: <paths>`;
+ViD reads names and ids, never what was changed. Nothing outside the folder is sent: an entry that would
 fall outside it is refused, and nothing is posted. It reads and sends no code, and pushes nothing from this machine: the one
 request to GitHub the run's never-push names as its exception. The team merges the pull request; ViD merges nothing. Its record
 is the log line `spec-published pr=<n> export=<12 hex> path=<folder> stamp=<file|-> at=<time> words="<the owner's words>"`, the
@@ -76,16 +78,20 @@ nothing; optional in GitHub auto.
    and `changes.tsv`; they, or you when they ask for it, take the files through the team's process, and this command is called
    again with that pull request's number, or with none once it is merged. Say what it printed:
    the pull request and the publish ticket, with the owner's words said back as the yes they gave (the `spec-published` log line
-   keeps them); the export published already; or the refusal, nothing posted.
+   keeps them); the export published already; or the refusal, nothing posted. With the line `ViD github: replaces files edited in <folder>: <paths>`, say it too:
+   "Somebody changed these files in <folder> since the last publish: <paths>. Merging the pull request replaces their changes; they stay in the
+   repository's history. If one of them belongs in the spec, tell me which, and I make it a change of the spec."
 
 ## Its other callers
 
 - **/vid run,** GitHub auto: `round.sh next` runs it after its export, and a refusal is its `refused spec-publish …` line, tried again once the export changes;
-  a failed call to GitHub is its `failed spec-publish <12>: …` line, tried again at the next round (`round.sh step` says `retry spec-publish <12>`). DevAgent
+  a failed call to GitHub is its `failed spec-publish <12>: …` line, tried again at the next round (`round.sh step` says `retry spec-publish <12>`). Its line `ViD github: replaces files edited in …` is
+  printed as it is: say it to the owner as step 4 does. DevAgent
   reads the private spec repository, as before, and merges only what ViD accepted, so the folder's pull request is the owner's to
   merge: one `Q<n>` line names it, gone once the read shows it merged.
 - **The apply,** GitHub manual: `replan.sh apply` runs it after its export, before any ticket is posted: `done spec-publish
-  <12 hex>`, or `owed spec-publish <12>: <why>`, which holds every post until it goes out.
+  <12 hex>`, with its `ViD github: replaces files edited in …` line under it when there is one, said as step 4 does, or `owed spec-publish <12>:
+  <why>`, which holds every post until it goes out.
 - **The tickets** name the place each quotes, the spec repository or the folder; in GitHub manual, while the newest folder pull
   request is open, a ticket or amendment names it and asks the team to merge it first (the vid-tickets skill's writer).
 - **A hand publish** made outside ViD is read by this entry with `spec-publish: hand`, and, for the applied version a switch finds, by the take-stock, `/vid:vid-mode`, from the stamp on main.

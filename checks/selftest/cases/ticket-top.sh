@@ -3,7 +3,7 @@
 # ticket writer's toy (fixtures/tw-toy.sh), in GitHub auto and GitHub manual. With no record the ticket has no such section and its hash
 # is of the sections it always was of. A readiness record planted after S02's ticket went out, whose text holds no section, owes no note
 # and no amendment. A ticket written then holds each part from its record: what else applies; what was open and how it was settled, the
-# owner's answer in their words, a door's draft followed to the one that replaced it, a point about the plan's modules left out, and one of a row it does not hold; the facts, a decision
+# owner's answer in their words, a door's draft followed to the one that replaced it, a point about the plan's modules and a mark for a technical design left out, and one of a row it does not hold; the facts, a decision
 # labelled fact and the Service: and Old data: lines a note of one of its rows names, no other line of either. No path, secret, pointer or
 # command of a record reaches it, and the writer's own check passes over the section and refuses one planted in it. In GitHub auto a
 # point settled after S03's ticket, which holds the section, went out owes one note, which quotes the line added and the line gone and is
@@ -46,6 +46,7 @@ settled S03 4 question own:2 at=2026-12-01T02:00:00Z | asked
 finding S03 5 seam SEAM-001 | probe: owed
 settled S03 5 none - at=2026-12-01T02:00:00Z | tried on the test site
 finding S03 6 modules | digest
+finding S03 9 design ROW-006 | once | "every page" (REQ-012) | looked in the plan | S04 | How is it kept?
 settled S03 6 plan 20261201T000000Z-x at=2026-12-01T02:00:00Z | the digest too
 finding S03 8 number ROW-014 | product | how long a search is kept
 finding S03 7 number ROW-017 | technical | a row of another step
@@ -66,7 +67,7 @@ R
   g add -A; g commit -qm 'the facts'; ap; tw_ratify 'Yes, the facts too' || fail 'the facts were not ratified'; due
   tw_start S03 || fail 'S03 was not admitted'; tw_post step S03 || fail "S03's ticket failed"; N3=$TW_N
   [ "$(grep -n '^## ' "$TW_F" | head -n 3 | cut -d: -f2- | paste -sd, -)" = '## Header,## Read this first,## The step' ] || fail 'the section does not stand after the header'
-  holds 'What else applies' '- ROW-019, D-002: it is one click, with no sign-in.'; lacks D-088; lacks 'another step'; lacks 'and no sign-in'
+  holds 'What else applies' '- ROW-019, D-002: it is one click, with no sign-in.'; lacks 'How is it kept'; lacks 'ROW-006: not tried'; lacks D-088; lacks 'another step'; lacks 'and no sign-in'
   O='What was open, and how it was settled'
   holds "$O" '- ROW-007: the spec did not say: how long the unsubscribe page keeps the address. The product owner answered: "one day; no longer, whatever the plan". No change was needed: the product owner: one day.'
   holds "$O" '- D-004, A-005, RULE-001: two texts did not agree: plain words against a link. Settled by a change of the plan: the footer goes first.'

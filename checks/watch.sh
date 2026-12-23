@@ -362,7 +362,7 @@ bp3() { cat <<'AWK'
   # P: each Question: comment on a ticket or its pull request, keyed <n>:<k> as ViD's queue keys it, with any RM: answer
   for (n in CNN) { if (!(n in TK) && !(n in PS)) continue; t = (n in TK) ? n : PT[n]
     for (k = 1; k <= CNN[n]; k++) { y = fline(CB[n, k]); if (!isq(y)) continue
-      an = ""; at = ""; for (j = 1; j <= CNN[n]; j++) if (fline(CB[n, j]) == "RM: " y) { an = CB[n, j]; at = CC[n, j] }
+      an = ""; at = ""; for (j = 1; j <= CNN[n]; j++) { if (fline(CB[n, j]) == "RM: " y) { an = CB[n, j]; at = CC[n, j] } else if (j > k && fline(CB[n, j]) == "DM: withdrawn \"" y "\"") { an = "\036taken back by DevAgent"; at = CC[n, j] } }
       c = newcard("q#" n ":" k, "P"); m = split(CB[n, k], g, "\036"); rl = ""; df = ""; for (j = 1; j <= m; j++) { if (rl == "" && match(g[j], /(^|[^A-Z])(TA|BU|FX|TM|AN|DM|GR|SR|DP)([^A-Z]|$)/)) { rl = substr(g[j], RSTART, RLENGTH); gsub(/[^A-Z]/, "", rl) } if (df == "" && match(g[j], /[Dd]efault: /)) df = substr(g[j], RSTART + RLENGTH) }
       r = rowsof(y); setw(c, y, CA[n, k] (rl != "" ? " (" rl ")" : ""), df, t, (n in PS) ? n : TPR[t], (r != "" ? r : TROWS[t]), TMOD[t], mx(CC[n, k], at))
       CQA[c] = (an != ""); if (an != "") { split(an, g, "\036"); CANS[c] = g[2] } } }
@@ -571,7 +571,7 @@ function runof(x,   t, p) { if (x ~ /^red-/) { t = x; sub(/^red-/, "", t); sub(/
 function runres(x,   n, i, y, o) { o = ""; if (x ~ /^grade/) { n = 0; for (i = 1; i <= RLN[x, "grade.txt"]; i++) if (RL[x, i] ~ /^finding: /) n++; return n " findings" }
   if (x ~ /^sort/) return RLN[x, "sorted.txt"] - 2 " lines sorted"; for (i = 1; i <= RLN[x, "results.txt"]; i++) { y = RL[x, i]; if (y ~ /^stand-in: /) o = "a stand-in"; if (y ~ /^rows: /) o = y } return (o == "" ? "reported" : o) }
 function qof(n,   k, y, an, j, g, m, rl) { for (k = 1; k <= CNN[n]; k++) { y = fline(CB[n, k]); if (!isq(y)) continue
-    an = 0; for (j = 1; j <= CNN[n]; j++) if (fline(CB[n, j]) == "RM: " y) an = 1; nq++; if (an) nqa++; NQ++; QS_[NQ] = (an ? "answered" : "waiting"); QT_[NQ] = (n in TK) ? n : PT[n]
+    an = 0; for (j = 1; j <= CNN[n]; j++) if (fline(CB[n, j]) == "RM: " y || j > k && fline(CB[n, j]) == "DM: withdrawn \"" y "\"") an = 1; nq++; if (an) nqa++; NQ++; QS_[NQ] = (an ? "answered" : "waiting"); QT_[NQ] = (n in TK) ? n : PT[n]
     m = split(CB[n, k], g, "\036"); rl = ""; for (j = 1; j <= m; j++) if (rl == "" && match(g[j], /(^|[^A-Z])(TA|BU|FX|TM|AN|DM)([^A-Z]|$)/)) { rl = substr(g[j], RSTART, RLENGTH); gsub(/[^A-Z]/, "", rl) } QR_[NQ] = rl; QX_[NQ] = y } }
 function logof(n,   k, y) { for (k = 1; k <= CNN[n]; k++) { y = fline(CB[n, k]); if (y ~ /^(vid|DM): / && y !~ /^vid: (watch|probe)/) { NL++; LT[NL] = CC[n, k]; LG[NL] = "#" n " " y } } }
 # cardj <card> <k>: its line of the console's file; reach ran for it

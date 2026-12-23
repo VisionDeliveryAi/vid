@@ -197,7 +197,8 @@ RPQC=${RPQ%'] | @tsv'}', (.comments | length)] | @tsv'; RMQC=${RMQ%'] | @tsv'}',
 RIQC=${RIQ%'] | @tsv'}', (.comments | length)] | @tsv'; AQC=${AQ%'] | @tsv'}', (.comments | length)] | @tsv'
 AQB='.[] | ([.number, ([.labels[].name] | join(",")), ([.comments[].body | split("\n") | .[0]] | join("\u0001")), .title, (.comments | length)] | @tsv), (.number as $n | (.body // "") | split("\n")[] | "\u0002\t\($n)\t\(.)")'   # CALL-COST §5.1: and each body
 ccount() { _k=$(ls "$1/comments" 2>/dev/null | grep -c . || true); [ "$_k" -le 100 ] || _k=100; printf '\t%s' "$_k"; }
-SQ='.[] | [.number, .state, .title, ([.assignees[].login] | join(","))] | @tsv'
+SQ='.[] | [.number, .state, .title, ([.assignees[].login] | join(","))] | @tsv'; TIDS='([(.body // "") | splits("[^A-Za-z0-9_-]+") | select(test("^(ROW|RULE|HOS|DIF|SEAM)-[0-9]+$"))] | unique | join(","))'
+SQI='.[] | [.number, .state, .title, ([.assignees[].login] | join(",")), '"$TIDS"'] | @tsv'
 RPL='.state + "\t" + ([.comments[].body | select(startswith("vid: replaced by"))] | length | tostring)'
 # BL2-3 §7: github.sh's read of the failed checks on ViD's own open publish (pr view --json statusCheckRollup), each check's name
 RCQ='.statusCheckRollup[] | select(((.conclusion // "") | test("^(FAILURE|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE)$")) or ((.state // "") | test("^(FAILURE|ERROR)$"))) | (.name // .context)'
@@ -303,7 +304,7 @@ xpages() { [ -z "${FAKEGH_PAGES:-}" ] || [ "$1" -le 0 ] || echo "$1" >> "$FAKEGH
 # pull request folders as GitHub answers it: the text a query (else exit 64), GitHub's node limit kept (each connection's first or last
 # times its parents', at most 500,000 a query, at most 100 a connection: else the errors GitHub gives, no data). Each alias <k><n>:
 # issue(number: <n>) or pullRequest(number: <n>) is the issue's or pull request's fields its letter names (t a ticket: number, state,
-# stateReason, createdAt, updatedAt, body, assignees, labels, its first 100 sub-issues, each with number, state, title, assignees and
+# stateReason, createdAt, updatedAt, body, assignees, labels, its first 100 sub-issues, each with number, state, title, body, assignees and
 # subIssuesSummary.total; s a node's sub-issues; c an issue's comments' bodies; p a pull request's author, its first 100 commits'
 # dates, its reviews and comments as PBQ reads them; r and m their next pages), a page of 100, its cursor o<offset> (after: the next).
 # An alias whose issue or pull request is not here, an issue's comments with issues/<n>/view-fail, a pull request with prs/<n>/view-fail:
@@ -328,7 +329,7 @@ function lst(p, f,  A, k, i, s) { k = lns(p, A); s = ""; for (i = 1; i <= k; i++
 function pg(e, m, off) { return "\"pageInfo\":{\"hasNextPage\":" (e < m ? "true" : "false") ",\"endCursor\":" (e > off ? js("o" e) : "null") "}" }
 function srt(a, m,  i, j, t) { for (i = 2; i <= m; i++) { t = a[i]; for (j = i - 1; j >= 1 && a[j] + 0 > t + 0; j--) a[j + 1] = a[j]; a[j + 1] = t } }
 function subc(p, off,  a, m, e, i, s, x) { m = split(CH[p], a, " "); srt(a, m); e = off + 100; if (e > m) e = m; s = ""
-  for (i = off + 1; i <= e; i++) { x = a[i]; s = s (s == "" ? "" : ",") "{\"number\":" x ",\"state\":" js(ST[x]) ",\"title\":" js(TI[x]) ",\"assignees\":" lst(F "/issues/" x "/assignees", "login") ",\"subIssuesSummary\":{\"total\":" (NC[x] + 0) "}}" }
+  for (i = off + 1; i <= e; i++) { x = a[i]; s = s (s == "" ? "" : ",") "{\"number\":" x ",\"state\":" js(ST[x]) ",\"title\":" js(TI[x]) ",\"body\":" js(rd(F "/issues/" x "/body")) ",\"assignees\":" lst(F "/issues/" x "/assignees", "login") ",\"subIssuesSummary\":{\"total\":" (NC[x] + 0) "}}" }
   return "{" pg(e, m, off) ",\"nodes\":[" s "]}" }
 function cms(d, off, k,  cmd, l, a, m, e, i, s, b, by, at) { m = 0; cmd = "ls \"" d "/comments\" 2>/dev/null | sort -n"; while ((cmd | getline l) > 0) a[++m] = l; close(cmd); e = off + 100; if (e > m) e = m; s = ""
   for (i = off + 1; i <= e; i++) { b = rd(d "/comments/" a[i]); if (k == "c") o = "{\"body\":" js(b) "}"
@@ -587,6 +588,8 @@ case "$CMD" in
     p=''; c=''; while [ $# -gt 0 ]; do case "$1" in -f|-F) case "$2" in p=*) p=${2#p=} ;; c=*) c=${2#c=} ;; esac; shift 2 ;; *) shift ;; esac; done
     [ -d "$F/issues/${c#I_}" ] && [ -d "$F/issues/${p#I_}" ] || die 'no such issue for addSubIssue'
     wlog "$REPO" 'api graphql addSubIssue'; printf '%s' "${p#I_}" > "$F/issues/${c#I_}/parent"; echo "{\"data\":{\"addSubIssue\":{\"issue\":{\"number\":${p#I_}}}}}"; exit 0 ;;
+  api\ users/*)   # SPEC-ON-GITHUB R6: an account's type, --jq .type alone: User, or what $FAKEGH/users/<login> holds; `none` there is no account
+    [ $# -eq 4 ] && [ "$3 $4" = '--jq .type' ] || die 'api users/<login> is read as --jq .type alone' 64; _u=$(cat "$TOP/users/${2#users/}" 2>/dev/null || echo User); [ "$_u" != none ] || die 'gh: Not Found (HTTP 404)'; echo "$_u"; exit 0 ;;
   api\ *)
     shift; X=POST; path=''; jq=''; set -- "$@"; T=''; DE=''; ST=''; BF=''; PG=''
     FLD=''; XSET=''; NF_=0; SI=''; II=''; IN=''; while [ $# -gt 0 ]; do case "$1" in -X) X=$2; XSET=1; shift 2 ;; --jq) jq=$2; shift 2 ;; --input) IN=$2; shift 2 ;; --paginate) PG=1; shift ;; -f|-F) FLD=1; NF_=$((NF_ + 1)); case "$2" in title=*) T=${2#title=} ;; description=*) DE=${2#description=} ;; state=*) ST=${2#state=} ;; body=@*) BF=${2#body=@} ;; sub_issue_id=*) SI=${2#sub_issue_id=} ;; issue_id=*) II=${2#issue_id=} ;; esac; shift 2 ;; *) path=$1; shift ;; esac; done
@@ -628,8 +631,8 @@ case "$CMD" in
         if [ "$X" = POST ] && [ -n "$XSET" ]; then [ "$NF_" = 1 ] && [ -n "$SI" ] || die "a sub-issue is added with one field, sub_issue_id" 64
           c=$(iss "$SI"); [ -n "$c" ] || die "no issue with the id $SI" 1; [ ! -s "$F/issues/$c/parent" ] || die "Sub issue may only have one parent" 1
           wlog "$REPO" "sub-issue $n $c"; printf '%s' "$n" > "$F/issues/$c/parent"; echo "{\"number\":$c}"; exit 0; fi
-        [ -z "$FLD" ] && { [ -z "$XSET" ] || [ "$X" = GET ]; } || die "sub_issues is read with GET alone" 64; [ "$jq" = "$SQ" ] || die "unknown --jq for sub_issues: $jq" 64; [ ! -f "$F/issues/$n/sub-fail" ] || die "$(cat "$F/issues/$n/sub-fail")" 1   # CALL-COST §5.1: a node whose GET fails, in its words
-        for d in $(ls -d "$F"/issues/* 2>/dev/null); do [ "$(cat "$d/parent" 2>/dev/null)" = "$n" ] || continue; printf '%s\t%s\t%s\t%s\n' "${d##*/}" "$(tr 'A-Z' 'a-z' < "$d/state")" "$(cat "$d/title")" "$(asg "$d")"; done | sort -n ;;
+        [ -z "$FLD" ] && { [ -z "$XSET" ] || [ "$X" = GET ]; } || die "sub_issues is read with GET alone" 64; [ "$jq" = "$SQ" ] || [ "$jq" = "$SQI" ] || die "unknown --jq for sub_issues: $jq" 64; [ ! -f "$F/issues/$n/sub-fail" ] || die "$(cat "$F/issues/$n/sub-fail")" 1   # CALL-COST §5.1: a node whose GET fails, in its words
+        for d in $(ls -d "$F"/issues/* 2>/dev/null); do [ "$(cat "$d/parent" 2>/dev/null)" = "$n" ] || continue; printf '%s\t%s\t%s\t%s\n' "${d##*/}" "$(tr 'A-Z' 'a-z' < "$d/state")" "$(cat "$d/title")" "$(asg "$d")$([ "$jq" = "$SQ" ] || printf '\t%s' "$(jq -Rrs "{body: .} | $TIDS" < "$d/body")")"; done | sort -n ;;
       "repos/$REPO/issues/"*/dependencies/blocked_by)   # GM-2 T11: a POST of one field, issue_id
         n=${path#repos/$REPO/issues/}; n=${n%/dependencies/blocked_by}; [ -d "$F/issues/$n" ] || die "no issue $n" 1
         [ "$X" = POST ] && [ -n "$XSET" ] && [ "$NF_" = 1 ] && [ -n "$II" ] || die "a blocked-by link is added with -X POST and one field, issue_id" 64

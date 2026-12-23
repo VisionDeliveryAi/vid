@@ -1,13 +1,13 @@
 ---
 name: vid-mode
-description: GitHub manual and GitHub auto, both ways — `/vid mode manual` switches a ticket-mode project to GitHub manual and `/vid mode auto` switches it back to GitHub auto, each taking stock of the tickets already published; run again in the mode it is in (in GitHub manual after any hand publish, amendment or spec application), it takes stock again. The switch to auto is refused while an open ticket has sub-issues, a change is pending or a row is to place, and until the plan is ratified again in GitHub auto in the owner's words. It posts nothing to the team's repositories. Use when the owner says "vid mode manual" or "vid mode auto", or wants ViD to take stock of the published tickets.
+description: GitHub manual and GitHub auto, both ways — `/vid mode manual` switches a ticket-mode project to GitHub manual and `/vid mode auto` switches it back to GitHub auto, each taking stock of the tickets already published; run again in the mode it is in (in GitHub manual after any hand publish, amendment or spec application), it takes stock again. The switch to auto is refused while an open ticket has sub-issues, a change is pending or a row is to place, and until the plan is ratified again in GitHub auto in the owner's words. It posts nothing to the team's repositories. `/vid mode in-charge <login> "<words>"` hands the delivery to another person, in both GitHub modes. Use when the owner says "vid mode manual" or "vid mode auto", hands the delivery over, or wants ViD to take stock of the published tickets.
 ---
 
 # /vid:vid-mode
 
 The switch's order, nothing more: every step and check is `checks/mode.sh`'s (GM-1 S2; GM-4 F13), each refusal printed by it.
 `/vid:vid-mode auto|manual`: `manual` switches to GitHub manual, or takes stock again in it; `auto` switches from GitHub manual
-to GitHub auto, or takes stock again in it (GM M2). From any other mode, `auto` is refused.
+to GitHub auto, or takes stock again in it (GM M2). From any other mode, `auto` is refused. `/vid:vid-mode in-charge <login> "<words>"` is no switch: "Handing the delivery over", below.
 
 1. **Nothing asked first** (GM-3 S1). The switch finds its own inputs: the register from GitHub and ViD's record, the plan block, PLAN.md
    and the applied commit from ViD's records, each printed `found …` with where it came from. Ask the owner nothing before
@@ -36,6 +36,9 @@ to GitHub auto, or takes stock again in it (GM M2). From any other mode, `auto` 
      says, and records the answer; then run the switch again.
    - 4: the refresh of `checks/` waits, as in vid-connect: ask once; on a yes run again with `--refresh-yes`, on a no run
      `sh "${CLAUDE_PLUGIN_ROOT}/checks/connect.sh" refresh-no "<their words>"` and end.
+   - 1, `the connection is not ready`: the lines above it are vid-connect's, each said as that skill says it. At `connect in-charge: <login> is in
+     charge since <date>`, on the owner's yes to taking it over run `sh "${CLAUDE_PLUGIN_ROOT}/checks/connect.sh" start --take-over "<their
+     words>"`, then the switch again as it was: the switch's own `--take-over` is for rows, never for this.
    - 1: say each refusal in plain words. When the page is written, show it to the owner
      (`.vid/pages/PLAN-PAGE.html`) and tell them what it holds, counts only. Rows to place need their words accepting
      them (`--to-place "<their words>"`; on a take-stock only the rows not accepted before, or changed since, are listed and
@@ -123,6 +126,17 @@ changes alone, a line each (a source changed, gone, or a file new on main), and 
 `rules-check-failed #<p> <check>`, find that check in the copy (its workflow, the script it runs) and the rule ViD's post broke, and
 draft it as any rule; when the copy does not show it, ask the owner what the check said on GitHub, which they can see there. Never
 leave such a line without a rule drafted or a sentence saying why none is.
+
+**Handing the delivery over** (SPEC-ON-GITHUB R6), when the person in charge wants someone else to go on. In a `/vid run` conversation, end the
+run first, as at the vid-run skill's `run: waiting` stop.
+1. `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" hand-over <login>`, without words, even when they have said yes already. It hands nothing over: it prints
+   what that person will be able to read and the repositories they need write access to. Tell the person in charge exactly that, and ask
+   whether to hand it over. The access is theirs to give, on GitHub: ViD adds nobody.
+2. On their yes to that line: `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" hand-over <login> --words "<their words>"`. Say its lines: who is in charge from
+   now, and what that person types, `/vid:vid-run <state repo>` in an empty folder, and in GitHub manual `/vid:vid-next` there after it, for
+   the person in charge to pass on. Nothing more is approved from this folder.
+3. Refused: nothing was handed over; say why. `only they hand it over`: someone else is in charge, and the vid-connect skill's take-over question is
+   the other way. `the spec has no home of its own on GitHub yet`: that skill's `connect home-place:` says how one is named.
 
 **What stays readable after the switch** (GM-4 F13): what GitHub manual recorded at a step's end is read in both modes, and the
 switch keeps it as it is: each ticket's `step-` decision files and merge lines, and the units' merges in `.vid/decide/unit-merges`,

@@ -189,7 +189,7 @@ close: S02
 commit: <merge>
 engines: alpha beta
 
-Run these rows at the commit above, chunk by chunk, in the engines each chunk names: phase 1, the primary engine, first, then phase 2. Report each chunk as its own results report, vid-results/req-<this issue>-<chunk>-<k>, by: TM, its commit the one above, a cases-<engine>.xml for each engine of the chunk, then comment `vid: reported <chunk>-<k>` here. Comment `vid: started` when the first chunk starts. Run a chunk again only after a comment `vid: again <chunk>`. A chunk may wait while a ticket's run needs the slot.
+Run these rows at the commit above, chunk by chunk, in the engines each chunk names: phase 1, the primary engine, first, then phase 2. Report each chunk as its own results report, vid-results/req-<this issue>-<chunk>-<k>, by: TM, its commit the one above, a cases-<engine>.xml for each engine of the chunk, then comment `vid: reported <chunk>-<k>` here. Comment `vid: started` when the first chunk starts. Run a chunk again only after a comment `vid: again <chunk>`. A chunk may wait while a ticket's run needs the slot. Parts may run at once, each on its own test environment.
 
 - chunk p1c1, alpha: ROW-001 ROW-012 RULE-001 ROW-003
 - chunk p2c1, beta: ROW-001 ROW-012 RULE-001 ROW-003

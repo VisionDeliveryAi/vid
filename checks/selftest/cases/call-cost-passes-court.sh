@@ -189,10 +189,10 @@ K=owed; due; may S100; both plan.sh ready due; broken state plan.sh '/^rd_blk() 
 hand 'row ROW-009 known-limit'; K=limit; due; may S100; hand 'row ROW-009 accepted'; hand 'row DIF-001 accepted-by-ruling'; hand 'closed S04'; K=closed; due; may S100
 hand 'row ROW-009 reset'; K=reset; due; maynot S100 'S04, which is closed, but its rows ROW-009 '
 if chmod 000 .vid/tw/handed && ! cat .vid/tw/handed > /dev/null 2>&1; then K=unreadable; dues; [ ! -s "$TOP/blk" ] || fail 'rd_blk names steps by handed records it could not read'; fi; chmod 644 .vid/tw/handed
-# S04 started, and its ROW-009 the one test of S105, which builds on S104, not settled: neither rule is asked of it; S109 named S.4, which the
-# admission's grep reads as S04, started
+# S04 started, and its ROW-009 the one test of S105, which builds on S104, not settled: neither rule is asked of it; S109 named S.4, which
+# is itself, never S04 read by a pattern: held
 printf 'step-start step=S04 plan=%s base=- at=2026-12-10T09:00:00Z\n' "$(sed -n 's/^plan-change .* hash=\([0-9a-f]*\) .*/\1/p' .vid/metrics-events | tail -n 1)" >> .vid/metrics-events
-recut '/^step S04 /s/ROW-009 //; /^step S105 /s/rows: [^|]*/rows: ROW-009 /; s/^step S109 /step S.4 /'; K=charged; due; may S105; may S.4; maynot S106 'S105, which is not closed'
+recut '/^step S04 /s/ROW-009 //; /^step S105 /s/rows: [^|]*/rows: ROW-009 /; s/^step S109 /step S.4 /'; K=charged; due; may S105; maynot S.4 'S108, which is not closed'; maynot S106 'S105, which is not closed'
 both plan.sh ready due; broken charged plan.sh '/^rd_blk() /,/^ready_() /s/if (!($2 in CH)) NEW/NEW/'; found plan.sh ready due
 K=charged; spared "*'\"step-start\" || \$1 == \"plan-change\"'*"; spared "*'(closed|row)'*"
 # breadth first: S05, on a closed step, and S105, its test a started step's, are hardening steps

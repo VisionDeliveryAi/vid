@@ -56,6 +56,12 @@ sed -i.b '/^stand-in: on$/d' .vid/tw/settings; rm -f .vid/tw/settings.b
 # the alarms, each once until it clears; incidents on the progress line
 sed -i.b "s/^\(published $N .*\) at=.*/\1 at=2020-01-01T00:00:00Z/" .vid/tw/log; rm -f .vid/tw/log.b; awk -F'\t' -v OFS='\t' 'NR == 1 { $1 = "2020-01-01T00:00:00Z" } { print }' .vid/round/dev > "$T/dv"; cat "$T/dv" > .vid/round/dev; printf '%s 90\n' "$(date +%s)" >> .vid/decide/accepted-log; rd step; ok "^flag ticket-hours $N"; ok "^flag devagent-quiet #.*: no sign since 2020-01-01T00:00:00Z$"; no '^flag ticket-quiet'; ok '^flag row-drop'; ok 'incidents=[1-9]'; rd step; no '^flag'; grep -q "word=ticket-hours on=$N" .vid/metrics-events && grep -q "FLAG devagent-quiet #" .vid/HEARTBEAT.md || fail 'no flag event or heartbeat line'
 printf 'vid: started\nby: DM\n' > "$T/c"; gh issue comment "$N" -R $R --body-file "$T/c" > /dev/null; rd step; grep -q "flag-cleared word=devagent-quiet on=#" .vid/metrics-events || fail 'a flag did not clear'
+# row-drop is a real loss alone: 24 rows accepted before, half passed again and half waiting on a run asked again, are none; the same rows failing are
+cp .vid/decide/state "$T/st0"; cp .vid/tw/handed "$T/hd0"; cp .vid/decide/accepted-log "$T/al0"; : > .vid/decide/accepted-log
+rws() { cat "$T/st0"; i=0; while [ "$i" -lt 24 ]; do i=$((i + 1)); w=$1; [ "$i" -le 12 ] || w=$2; printf 'ROW-9%02d\t%s\t%s\t9\tx\t2026-12-20T10:00:00Z\n' "$i" "$w" "$w"; done; }
+i=0; while [ "$i" -lt 24 ]; do i=$((i + 1)); tw_hand "row ROW-9$(printf %02d "$i") accepted"; done
+rws accepted accepted > .vid/decide/state; rd step; no '^flag row-drop'; rws passing 'evidence missing' > .vid/decide/state; rd step; no '^flag row-drop'; ! grep -q '^row-drop ' .vid/decide/flags || fail 'rows only run again stand as a drop'; rws failing failing > .vid/decide/state; rd step; ok '^flag row-drop'
+cat "$T/st0" > .vid/decide/state; cat "$T/hd0" > .vid/tw/handed; cat "$T/al0" > .vid/decide/accepted-log
 # one read a tick: 4 calls
 : > "$T/gh/log"; sh "$GS" round-read > /dev/null; [ "$(wc -l < "$T/gh/log" | tr -d ' ')" = 4 ] || { cat "$T/gh/log" > "$T/out"; fail 'round-read is not 4 calls'; }
 # wait: timeout; new on a new ask, and ViD's own post ends no wait; a lost lock writes nothing; a pause publishes nothing
