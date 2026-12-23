@@ -1,6 +1,6 @@
 {
   "name": "vid",
-  "version": "0.26.12.13.0",
+  "version": "0.26.12.14.1",
   "description": "ViD's DevAgent on Codex: the dev side of a ViD project, which builds, tests and reports its tickets on GitHub.",
   "author": { "name": "AI Value Link", "url": "https://aivaluelink.com" },
   "homepage": "https://visiondelivery.ai",
