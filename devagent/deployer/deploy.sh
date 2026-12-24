@@ -94,7 +94,8 @@ CMD=${1:-}; [ $# -eq 0 ] || shift
 case $CMD in deploy|stop|live|production|rollback|restore) ;; *) die 'usage: deploy.sh deploy|stop|live|production|rollback|restore …, see its head' ;; esac
 HERE=$(cd "$(dirname "$0")" && pwd -P); RUN=$(dirname "$HERE")/test-manager/run.sh
 # every git ls-remote, fetch, push, pull and clone with a time limit and one more try, a stop said on standard error and kept in NETW (devagent/net.sh)
-NETN=deploy.sh; . "$HERE/../net.sh"; . "$HERE/../group.sh"
+NETN=deploy.sh; . "$HERE/../net.sh"
+. "$HERE/../group.sh"
 SETUP=''; ASK=''; COMMIT=''; SEED=synthetic; PC=''; FS=''; TG=''; LW=''; REP=''
 while [ $# -gt 0 ]; do [ "$1" != --lose-writes ] || { LW=1; shift; continue; }; [ $# -ge 2 ] || die "$1 needs a value"
   case $1 in --setup) SETUP=$2 ;; --ask) ASK=$2 ;; --commit) COMMIT=$2 ;; --seed) SEED=$2 ;; --product-change) PC=$2 ;; --fail-step) FS=$2 ;; --target) TG=$2 ;; --report) REP=$2 ;; *) die "unknown $1" ;; esac; shift 2; done

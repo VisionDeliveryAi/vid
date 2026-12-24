@@ -61,7 +61,8 @@ mvr() { _mn=1; until mv -f "$1" "$2"; do [ "$_mn" -lt 5 ] || return 1; _mn=$((_m
 # BL2-1 D1: utc, the record's time; rended <run folder> <exit> <report>: the end's three lines, once; dmlive: dm.sh live, in a conversation's work folder alone
 RD=$(cd "$(dirname "$0")" && pwd -P); utc() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
 # every git ls-remote, fetch, push, pull and clone with a time limit and one more try, a stop said on standard error and kept in NETW (devagent/net.sh)
-NETN=run.sh; . "$RD/../net.sh"; . "$RD/../group.sh"
+NETN=run.sh; . "$RD/../net.sh"
+. "$RD/../group.sh"
 rended() { [ -f "$1/run.txt" ] && ! grep -q '^ended ' "$1/run.txt" || return 0; printf 'ended %s\nexit %s\nreport %s\n' "$(utc)" "$2" "$3" >> "$1/run.txt"; }
 # dmlive bg: detached, at start, which so never waits on the notes save (phase 8 part 8)
 dmlive() { [ "$(sed -n 's/^agents: *//p' "$W/dm-note.txt" 2>/dev/null | head -n 1 | sed 's/[[:space:]]*$//')" = conversation ] || return 0

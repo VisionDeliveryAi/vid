@@ -101,7 +101,8 @@ HERE=$(cd "$(dirname "$0")" && pwd -P); ROOT=$(dirname "$(dirname "$HERE")"); TA
 # dm-report.txt and kept in .net.<pid> (the process's own; its subshells share the pid), which net_out writes on standard error and
 # removes: at die, at a conversation step's save and at the process's exit (its EXIT trap; up's own trap calls it too), so it is said
 # whatever the call site did with git's or gh's own error words; net_tell keeps a line there alone
-NETN=dm.sh; . "$HERE/../net.sh"; . "$HERE/../group.sh"
+NETN=dm.sh; . "$HERE/../net.sh"
+. "$HERE/../group.sh"
 net_say() { if [ -f "${W:-}/dm-note.txt" ]; then echo "$(now) $1" >> "$W/dm-report.txt"; fi; net_tell "$1"; }
 net_tell() { if [ -f "${W:-}/dm-note.txt" ]; then echo "dm.sh: $1" >> "$W/.net.$$"; else echo "dm.sh: $1" >&9; fi; }
 net_out() { [ -n "${W:-}" ] && [ -f "$W/.net.$$" ] || return 0; cat "$W/.net.$$" >&2; rm -f "$W/.net.$$"; }
