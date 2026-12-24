@@ -15,10 +15,16 @@ h_ready() { case $1 in conversation) ;; *) miss "agents: conversation: on Codex,
     off) miss "ViD's Stop hook, turned off in Codex: $h_w" ;;
     none) miss "ViD's Stop hook in Codex, which keeps this conversation going: install or turn on ViD's plugin there" ;;
     *) echo "unchecked: whether Codex trusts ViD's Stop hook, which this Codex could not say: look $h_w" ;; esac; }
+# codex_: the Codex this conversation runs on: the program its shell came from, else the one on the PATH, either only at the version Codex gives its
+# shells (CODEX_VERSION, where it does). Another copy on the machine, an older one, may call trusted what this one does not. DM_CODEX: the self-test's stand-in
+codex_() { [ -z "${DM_CODEX:-}" ] || { echo "$DM_CODEX"; return 0; }; c_p=$$; while [ "${c_p:-1}" -gt 1 ]; do c_x=$(readlink "/proc/$c_p/exe" 2> /dev/null || ps -o comm= -p "$c_p" 2> /dev/null) || break
+    case $c_x in /*/codex) ! same_ "$c_x" || { echo "$c_x"; return 0; } ;; esac; c_p=$(ps -o ppid= -p "$c_p" 2> /dev/null | tr -d ' '); done
+  c_x=$(command -v codex 2> /dev/null) && same_ "$c_x" && echo "$c_x"; }
+same_() { [ -z "${CODEX_VERSION:-}" ] || case " $("$1" --version 2> /dev/null) " in *" $CODEX_VERSION "*) ;; *) return 1 ;; esac; }
 # trust_: what Codex itself says of ViD's Stop hook (codex app-server, hooks/list; it reads and starts nothing): trusted, managed, untrusted, modified,
 # off, or none; nothing when it could not say within 20 seconds. Where more than one copy is installed, the one that is not trusted is said
-trust_() { command -v codex > /dev/null 2>&1 || return 0; t_d=$(mktemp -d) || return 0; mkfifo "$t_d/in" || { rm -rf "$t_d"; return 0; }
-  codex app-server < "$t_d/in" > "$t_d/out" 2> /dev/null 9>&- & t_p=$!; exec 8> "$t_d/in"
+trust_() { t_x=$(codex_) || return 0; t_d=$(mktemp -d) || return 0; mkfifo "$t_d/in" || { rm -rf "$t_d"; return 0; }
+  "$t_x" app-server < "$t_d/in" > "$t_d/out" 2> /dev/null 9>&- & t_p=$!; exec 8> "$t_d/in"
   t_c=$(printf %s "$PWD" | sed 's/[\\"]/\\&/g')
   { echo '{"id":1,"method":"initialize","params":{"clientInfo":{"name":"vid-devagent","version":"1"},"capabilities":{"experimentalApi":true}}}' >&8; } 2> /dev/null || true
   t_n=0; t_s=1; while [ "$t_n" -lt 100 ] && kill -0 "$t_p" 2> /dev/null; do

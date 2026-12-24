@@ -4,7 +4,7 @@
 # gpt- one; in a Claude one started from there (CLAUDECODE) the note is Claude's again, and DM_HARNESS outranks both; a harness with no file is refused.
 # here writes no Claude settings, names codex.md and the line that opens Codex; start prints Codex's model and starts nothing, its note naming that model;
 # done and take work. check says what Codex says of ViD's Stop hook (a stub codex app-server): trusted passes; untrusted, modified, off and not there are
-# missing, one stale copy beside a trusted one too; no answer is `unchecked:`, and holds nothing back. A note with no agents: line is refused by check, up
+# missing, one stale copy beside a trusted one too; no answer, or no Codex of this conversation's version to ask, is `unchecked:`, and holds nothing back. A note with no agents: line is refused by check, up
 # and loop, which say what to write. A second conversation (another CODEX_THREAD_ID) in one work folder is refused by here until the user's own words, the
 # same one is not, nor any after stopped. start refuses a job note with no rows: line, prints how a helper is run, and writes in its note what it must know;
 # done names each row left out and the second model's helper, and, where that one left it out too, the user. The Stop hook tells each tool to wait in its own words. ViD's list of DevAgents takes a gpt- model. The Codex manifest has ViD's
@@ -21,14 +21,14 @@ gh_fake; W=$T/work; mkdir -p "$W" "$T/c1"; printf '#!/bin/sh\necho stub\n' > "$T
 # a stub codex: app-server answers initialize, then hooks/list from $T/hooks, one `<trust> <enabled>` line a copy of the hook; `mute` answers nothing
 cat > "$T/bin/codex" <<'C'
 #!/bin/sh
-[ "${1:-}" = app-server ] || exit 9
+case ${1:-} in --version) echo 'codex-cli 1.2.3'; exit 0 ;; app-server) ;; *) exit 9 ;; esac
 while IFS= read -r l; do case $l in
   *'"method":"initialize"'*) [ "$(cat "$STUB_HOOKS")" != mute ] || exit 0; echo '{"id":1,"result":{"userAgent":"stub"}}' ;;
   *'"method":"hooks/list"'*) printf '{"id":2,"result":{"data":[{"cwd":"/x","hooks":[{"key":"other","command":"sh /o.sh","enabled":true,"trustStatus":"untrusted"}'
     while read -r t e; do printf ',{"key":"vid@vid:x","command":"DM_HARNESS=codex sh \\"/p/hooks/devagent-stop.sh\\"","enabled":%s,"trustStatus":"%s"}' "$e" "$t"; done < "$STUB_HOOKS"
     echo '],"warnings":[],"errors":[]}]}}' ;; esac; done
 C
-chmod +x "$T/bin/docker" "$T/bin/claude" "$T/bin/codex"; STUB_HOOKS=$T/hooks; export STUB_HOOKS; echo 'trusted true' > "$T/hooks"
+chmod +x "$T/bin/docker" "$T/bin/claude" "$T/bin/codex"; STUB_HOOKS=$T/hooks; DM_CODEX=$T/bin/codex; export STUB_HOOKS DM_CODEX; echo 'trusted true' > "$T/hooks"
 NT=$T/note.txt; printf 'repo: owner/code\nlabels-prefix: \nwork: %s\ntime-limit: 3600\nagent-time-limit: 600\nagent-turn-limit: 40\nagents: conversation\n' "$W" > "$NT"
 ck() { RC=0; sh "$DM" check "$1" > "$T/out" 2>&1 || RC=$?; }
 ck "$NT"; [ "$RC" = 0 ] && [ "$(cat "$T/out")" = ready ] || fail "check in a Codex session ($RC)"
@@ -36,6 +36,7 @@ ck "$NT"; [ "$RC" = 0 ] && [ "$(cat "$T/out")" = ready ] || fail "check in a Cod
 for h in 'untrusted true' 'modified true' 'trusted false' ''; do printf '%s\n' "$h" | sed '/^$/d' > "$T/hooks"; ck "$NT"; [ "$RC" = 1 ] && grep -q "^missing: .*ViD's Stop hook" "$T/out" && grep -qx '1 missing' "$T/out" || fail "check took a Stop hook that is '${h:-not there}'"; done
 printf 'trusted true\nmodified true\n' > "$T/hooks"; ck "$NT"; [ "$RC" = 1 ] || fail 'check took a stale copy of the hook beside a trusted one'
 echo mute > "$T/hooks"; ck "$NT"; [ "$RC" = 0 ] && grep -q "^unchecked: whether Codex trusts ViD's Stop hook" "$T/out" && grep -qx ready "$T/out" || fail 'check with no answer from Codex'; echo 'trusted true' > "$T/hooks"
+RC=0; (unset DM_CODEX; CODEX_VERSION=9.9.9 sh "$DM" check "$NT") > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] && grep -q "^unchecked: whether Codex trusts" "$T/out" || fail 'another version of Codex was asked than the conversation runs on'
 # no agents: line: nothing starts, and it is said what to write
 grep -v '^agents:' "$NT" > "$T/n0"; ck "$T/n0"; [ "$RC" = 1 ] && grep -q '^missing: agents: conversation: .*Write the line agents: conversation in the job note' "$T/out" || fail 'check took a note with no agents: line'
 for c in up loop; do RC=0; DM_WORK=$W sh "$DM" $c "$T/n0" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] && grep -q 'not started: on Codex there is no loop: agents: conversation, and dm.sh here' "$T/out" && [ ! -e "$W/dm-loop.pid" ] || fail "$c on Codex ($RC)"; done
