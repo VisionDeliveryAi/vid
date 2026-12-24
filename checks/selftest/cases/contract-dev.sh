@@ -15,7 +15,7 @@ fail() { echo "contract-dev: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 K=$R/contract; DM=$R/devagent/dev-manager/dm.sh; [ -f "$K/CONTRACT.md" ] && [ -f "$DM" ] || fail 'no contract/CONTRACT.md or no dm.sh'
 NB=$(sed -n '1s/^# ViD contract \([0-9][0-9]*\)$/\1/p' "$K/CONTRACT.md"); [ -n "$NB" ] && [ "$(sed -n 's/^DMFORM=\([0-9]*\);.*/\1/p' "$DM")" = "$NB" ] || fail "dm.sh's DMFORM is not the contract's number, ${NB:-none}"
 # DevAgents of 2, 3 and 4: this one, its number set
-for d in 2 3 4; do mkdir -p "$T/d$d/devagent/dev-manager" "$T/d$d/devagent/test-manager"; cp "$R/devagent/net.sh" "$T/d$d/devagent"; cp "$R/devagent/test-manager/run.sh" "$T/d$d/devagent/test-manager"
+for d in 2 3 4; do mkdir -p "$T/d$d/devagent/dev-manager" "$T/d$d/devagent/test-manager"; cp "$R/devagent/net.sh" "$T/d$d/devagent"; cp -R "$R/devagent/harness" "$T/d$d/devagent"; cp "$R/devagent/test-manager/run.sh" "$T/d$d/devagent/test-manager"
   sed "s/^DMFORM=[0-9]*;/DMFORM=$d;/" "$DM" > "$T/d$d/devagent/dev-manager/dm.sh"; grep -q "^DMFORM=$d;" "$T/d$d/devagent/dev-manager/dm.sh" || fail "a DevAgent of $d could not be made"; done
 { git init -q --bare "$T/code.git"; git -C "$T/code.git" symbolic-ref HEAD refs/heads/main; git init -q "$T/s"; git -C "$T/s" -c user.email=a@b -c user.name=a commit -q --allow-empty -m base; git -C "$T/s" push -q "$T/code.git" HEAD:refs/heads/main HEAD:refs/heads/t-1 HEAD:refs/heads/t-2; }
 gh_fake; g() { gh "$@" > /dev/null; }
