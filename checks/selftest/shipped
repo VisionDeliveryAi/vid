@@ -1864,3 +1864,5 @@ ask-answers.sh
 ask-list.sh
 ask-round.sh
 devagent-codex.sh
+devagent-no-terminal.sh
+devagent-tool-names.sh

@@ -1,7 +1,15 @@
 # Purpose: DevAgent on Claude Code: all that is this tool's own, sourced by dm.sh, whose head says what each function is for. Never run alone.
 # serves: dev side
+MP=${CLAUDE_PID:-}; MS=${CLAUDE_CODE_SESSION_ID:--}   # this conversation's process and session
 h_model() { case $1 in *[!a-z0-9.-]*) return 1 ;; claude-[a-z0-9]*) ;; *) return 1 ;; esac; }
 h_open() { echo "claude --model $1 --effort $2"; }
+h_second() { return 1; }   # one model for every agent
+h_loop() { return 0; }
+# what a helper is told and how it is run are in the shared files, which are written for this tool; its rows are read there too
+h_note() { :; }
+h_brief() { :; }
+h_how() { :; }
+h_left() { :; }
 h_ready() {
   if [ "$1" = conversation ]; then :   # the conversation runs the agents, so claude and its sign-in are not needed
   elif ! command -v claude > /dev/null 2>&1; then miss 'claude on the PATH'

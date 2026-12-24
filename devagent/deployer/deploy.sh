@@ -94,7 +94,7 @@ CMD=${1:-}; [ $# -eq 0 ] || shift
 case $CMD in deploy|stop|live|production|rollback|restore) ;; *) die 'usage: deploy.sh deploy|stop|live|production|rollback|restore …, see its head' ;; esac
 HERE=$(cd "$(dirname "$0")" && pwd -P); RUN=$(dirname "$HERE")/test-manager/run.sh
 # every git ls-remote, fetch, push, pull and clone with a time limit and one more try, a stop said on standard error and kept in NETW (devagent/net.sh)
-NETN=deploy.sh; . "$HERE/../net.sh"
+NETN=deploy.sh; . "$HERE/../net.sh"; . "$HERE/../group.sh"
 SETUP=''; ASK=''; COMMIT=''; SEED=synthetic; PC=''; FS=''; TG=''; LW=''; REP=''
 while [ $# -gt 0 ]; do [ "$1" != --lose-writes ] || { LW=1; shift; continue; }; [ $# -ge 2 ] || die "$1 needs a value"
   case $1 in --setup) SETUP=$2 ;; --ask) ASK=$2 ;; --commit) COMMIT=$2 ;; --seed) SEED=$2 ;; --product-change) PC=$2 ;; --fail-step) FS=$2 ;; --target) TG=$2 ;; --report) REP=$2 ;; *) die "unknown $1" ;; esac; shift 2; done
@@ -129,7 +129,7 @@ names() { RUN_ID=$(cat "$1/id"); TARGET=$(cat "$1/target" 2>/dev/null || echo st
 hprod() { names "$1"; TARGET=production; BASE_URL=$PA; PORT=''; DATA_DIR=''; STAGING=''; SEED=''; export TARGET BASE_URL PORT DATA_DIR STAGING SEED; }
 # bounded <seconds> <folder> <command> [<where>]: the command in the folder's checkout, or where, its own process group, recorded; stopped by its group past the
 # seconds. RC its exit, 124 when stopped
-bounded() { set -m; ( cd "${4:-$2/checkout}" && exec nohup sh -c "$3" ) >> "$2/log" 2>&1 < /dev/null 9>&- & P=$!; set +m; echo "$P" >> "$2/groups"; n=0
+bounded() { own; ( cd "${4:-$2/checkout}" && grp nohup sh -c "$3" ) >> "$2/log" 2>&1 < /dev/null 9>&- & P=$!; set +m; echo "$P" >> "$2/groups"; n=0
   while kill -0 "$P" 2>/dev/null && [ "$n" -lt "$1" ]; do sleep 1; n=$((n + 1)); done
   if kill -0 "$P" 2>/dev/null; then kill -s TERM -- "-$P" 2>/dev/null || true; sleep 1; kill -s KILL -- "-$P" 2>/dev/null || true; fi
   RC=0; wait "$P" 2>/dev/null || RC=$?; [ "$n" -lt "$1" ] || RC=124; }

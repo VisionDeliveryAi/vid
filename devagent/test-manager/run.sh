@@ -61,7 +61,7 @@ mvr() { _mn=1; until mv -f "$1" "$2"; do [ "$_mn" -lt 5 ] || return 1; _mn=$((_m
 # BL2-1 D1: utc, the record's time; rended <run folder> <exit> <report>: the end's three lines, once; dmlive: dm.sh live, in a conversation's work folder alone
 RD=$(cd "$(dirname "$0")" && pwd -P); utc() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
 # every git ls-remote, fetch, push, pull and clone with a time limit and one more try, a stop said on standard error and kept in NETW (devagent/net.sh)
-NETN=run.sh; . "$RD/../net.sh"
+NETN=run.sh; . "$RD/../net.sh"; . "$RD/../group.sh"
 rended() { [ -f "$1/run.txt" ] && ! grep -q '^ended ' "$1/run.txt" || return 0; printf 'ended %s\nexit %s\nreport %s\n' "$(utc)" "$2" "$3" >> "$1/run.txt"; }
 # dmlive bg: detached, at start, which so never waits on the notes save (phase 8 part 8)
 dmlive() { [ "$(sed -n 's/^agents: *//p' "$W/dm-note.txt" 2>/dev/null | head -n 1 | sed 's/[[:space:]]*$//')" = conversation ] || return 0
@@ -386,8 +386,8 @@ fi
 if [ "$CMD" = start ]; then
   D=$W/runs/$(date -u '+%Y%m%dT%H%M%SZ')-$$; mkdir -p "$D"; printf 'ask %s\nstarted %s\n' "${ASK:-here}" "$(utc)" > "$D/run.txt"   # BL2-1 D1
   beat   # its first beat before start returns
-  set -m   # a group of its own: Codex ends what a command left in its group
-  nohup sh "$0" run --dir "$D" "$@" > "$D/supervisor" 2>&1 < /dev/null 9>&- &
+  own   # a group of its own: Codex ends what a command left in its group
+  grp nohup sh "$0" run --dir "$D" "$@" > "$D/supervisor" 2>&1 < /dev/null 9>&- &
   echo $! > "$D/pid"; dmlive bg; echo "$D"; exit 0
 fi
 [ -n "$D" ] || { D=$W/runs/$(date -u '+%Y%m%dT%H%M%SZ')-$$; mkdir -p "$D"; }
@@ -421,7 +421,7 @@ whole() { case $ASK in req-*-p1cx) [ -s "$1" ] || return 1 ;; *) grep -q "<testc
 # step <start|tests|stop> <command>: its own process group, its output in the log, but start's in start.log: the product
 # inherits that, and only what the tests print counts as not silent. One tick a second, counted, so a host sleep never
 # counts. The watcher, on the step's own output, sets WHY and takes the group down. RC is the command's exit.
-step() { O=$LOG; [ "$1" != start ] || O=$D/start.log; set -m; ( cd "$CO" && exec sh -c "$2" ) >> "$O" 2>&1 < /dev/null 9>&- & P=$!; set +m
+step() { O=$LOG; [ "$1" != start ] || O=$D/start.log; own; ( cd "$CO" && grp sh -c "$2" ) >> "$O" 2>&1 < /dev/null 9>&- & P=$!; set +m
   echo "$P" >> "$D/groups"; SI=0; SU=0; SZ=$(wc -c < "$O"); LO=$(date -u '+%Y-%m-%dT%H:%M:%SZ'); SV=0
   while kill -0 "$P" 2>/dev/null; do sleep 1; AW=$((AW + 1)); SU=$((SU + 1)); SV=$((SV + 1)); B=$(wc -c < "$O")
     if [ "$B" != "$SZ" ]; then SZ=$B; SI=0; LO=$(date -u '+%Y-%m-%dT%H:%M:%SZ'); else SI=$((SI + 1)); fi
@@ -437,8 +437,8 @@ step() { O=$LOG; [ "$1" != start ] || O=$D/start.log; set -m; ( cd "$CO" && exec
   done
   if kill -0 "$P" 2>/dev/null; then kill -s TERM -- "-$P" 2>/dev/null || true; sleep 1; kill -s KILL -- "-$P" 2>/dev/null || true; fi
   RC=0; wait "$P" 2>/dev/null || RC=$?; }
-# sweep: everything the run started has stopped; what has not is stopped now, by its group, and named. A process that cannot be signalled is there, not gone
-there() { kill -0 -- "-$1" 2>/dev/null || kill -0 -- "-$1" 2>&1 | grep -q 'not permitted'; }
+# sweep: everything the run started has stopped; what has not is stopped now, by its group, and named. A process that cannot be signalled is there, not gone. `-s 0`: dash takes no `--` after `-0`
+there() { kill -s 0 -- "-$1" 2>/dev/null || kill -s 0 -- "-$1" 2>&1 | grep -q 'not permitted'; }
 sweep() { for g in $(cat "$D/groups"); do there "$g" || continue
     kill -s TERM -- "-$g" 2>/dev/null || true; sleep 1; kill -s KILL -- "-$g" 2>/dev/null || true; sleep 1; if there "$g"; then LEFT="${LEFT:-leftovers:} group $g not gone"; else LEFT="${LEFT:-leftovers:} stopped group $g"; fi; done
   : > "$D/groups"; [ -z "$(key leftovers)" ] || { o=$( (cd "$CO" && sh -c "$(key leftovers)") 2>/dev/null | head -n 5 || true)

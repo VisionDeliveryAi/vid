@@ -1,5 +1,5 @@
 #!/bin/sh
-# Purpose: selftest case — the dev side is DevAgent, by name and by path (0.26.10.28.8, R1). devagent/ holds its 19 files (the early reader's role file, the testing strategy's part N; devagent/net.sh, phase 8 part 8 NL-1a), the example job note (0.26.10.28.8; the deployer's role file, 0.26.11.1.1 R2) the example registry body (PARALLEL-DEVAGENTS §12) and harness/'s three files, what is one tool's own, and no folder of
+# Purpose: selftest case — the dev side is DevAgent, by name and by path (0.26.10.28.8, R1). devagent/ holds its 20 files (the early reader's role file, the testing strategy's part N; devagent/net.sh, phase 8 part 8 NL-1a; devagent/group.sh), the example job note (0.26.10.28.8; the deployer's role file, 0.26.11.1.1 R2) the example registry body (PARALLEL-DEVAGENTS §12) and harness/'s three files, what is one tool's own, and no folder of
 # the old name is in the tree; the published set's files name the old folder only on the four lines that keep it (results.sh's three, the
 # test-difference record, and the frozen grader.md:5) and the six lines that pin the frozen files to their commits; the two frozen files'
 # blobs are those of 00109a8 and aa6e610, proved by id with no history; selftest/shipped lists each devagent-*.sh case and no case of
@@ -14,9 +14,9 @@ O=stand; O=${O}in
 # the files, and no folder of the old name
 ( cd "$R/devagent" && find . -type f | sed 's|^\./||' | LC_ALL=C sort ) > "$T/files"
 printf '%s\n' README.md agents/builder.md agents/deployer.md agents/dev-manager.md agents/fixer.md agents/grader.md agents/second-reviewer.md agents/stage-grader.md \
-  agents/test-analyst.md agents/test-author.md agents/test-reader.md deployer/deploy.sh dev-manager/dm.sh harness/claude.sh harness/codex.md harness/codex.sh job-note.example manifest.example net.sh test-manager/SKILL.md test-manager/cases.sh test-manager/run.sh \
+  agents/test-analyst.md agents/test-author.md agents/test-reader.md deployer/deploy.sh dev-manager/dm.sh group.sh harness/claude.sh harness/codex.md harness/codex.sh job-note.example manifest.example net.sh test-manager/SKILL.md test-manager/cases.sh test-manager/run.sh \
   test-manager/setup.md test-manager/untouched.sh | LC_ALL=C sort > "$T/want"
-cmp -s "$T/files" "$T/want" || { diff "$T/want" "$T/files" > "$T/out" || true; fail 'devagent/ does not hold its 19 files, job-note.example and manifest.example'; }
+cmp -s "$T/files" "$T/want" || { diff "$T/want" "$T/files" > "$T/out" || true; fail 'devagent/ does not hold its 20 files, job-note.example and manifest.example'; }
 [ -z "$(find "$R" -path "$R/.git" -prune -o -name "$O" -print -o -name "$O-*" -print | head -n 1)" ] || { find "$R" -path "$R/.git" -prune -o -name "$O*" -print > "$T/out"; fail "a path of the old name is in the tree"; }
 # the token in the published set: the four kept lines and the six pin lines alone
 SET=$(grep -v '^#' "$R/docs/PUBLISH-SET" | grep -v '^[[:space:]]*$')

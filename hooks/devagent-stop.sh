@@ -23,7 +23,7 @@ case $0 in */*) HD=${0%/*} ;; *) HD=. ;; esac
 R=${CLAUDE_PLUGIN_ROOT:-$(cd "$HD/.." && pwd -P)}
 # esc <text>: as a JSON string's inside: each backslash and double quote escaped
 esc() { e=$1; out=''; while [ -n "$e" ]; do c=${e%"${e#?}"}; e=${e#?}; case $c in '\'|'"') out="$out\\$c" ;; *) out="$out$c" ;; esac; done; printf '%s' "$out"; }
-t="in the foreground with the Bash tool's timeout at 600000"; [ "${DM_HARNESS:-}" != codex ] || t='polled until it exits'
+t="in the foreground with the Bash tool's timeout at 600000"; [ "${DM_HARNESS:-}" != codex ] || t="polled until it exits, as $R/devagent/harness/codex.md says of each tool these words name"
 q="'"; WQ=$(printf '%s' "$W" | sed "s/'/'\\\\''/g")
 s=${l#state"$TAB"}; s=${s%%"$TAB"*}
 printf '{"decision":"block","reason":"%s"}\n' "$(esc "DevAgent's live.txt says $s: it still has work, or waits for it. Run its wait again, as it stands here, since a shorter one only costs more turns, $t: DM_WORK=$q$WQ$q sh \"$R/devagent/dev-manager/dm.sh\" next --wait — and go on as its lines say.")"
