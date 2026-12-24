@@ -27,7 +27,7 @@ hook() { sum "$1" > "$T/b1"; sum "$HOME" > "$T/b2"; sum "$T/tmp" > "$T/b3"
     | ( cd "$1" && CLAUDE_PLUGIN_ROOT=$RT CLAUDE_PROJECT_DIR=$1 TMPDIR=$T/tmp sh "$RT/$HK" ) > "$T/hk" 2> "$T/hke" || fail "the hook failed in $1: $(cat "$T/hke")"
   [ ! -s "$T/hke" ] || fail "the hook wrote to stderr: $(cat "$T/hke")"
   sum "$1" | cmp -s - "$T/b1" && sum "$HOME" | cmp -s - "$T/b2" && sum "$T/tmp" | cmp -s - "$T/b3" || fail "the hook wrote something, in $1"; }
-blocks() { for a in false true; do hook "$1" "$a"; tr -d ' \n' < "$T/hk" | grep -q '^{"decision":"block","reason":"' && grep -qF 'next --wait' "$T/hk" || fail "$2 (stop_hook_active $a): $(cat "$T/hk")"; done; }
+blocks() { for a in false true; do hook "$1" "$a"; tr -d ' \n' < "$T/hk" | grep -q '^{"decision":"block","reason":"' && grep -qF 'next --wait' "$T/hk" && grep -qF 'a shorter one only costs more turns' "$T/hk" || fail "$2 (stop_hook_active $a): $(cat "$T/hk")"; done; }
 ends() { for a in false true; do hook "$1" "$a"; [ ! -s "$T/hk" ] || fail "$2 (stop_hook_active $a): $(cat "$T/hk")"; done; }
 W=$T/w; mkdir -p "$W"; printf 'repo: owner/code\nlabels-prefix: \nwork: %s\ntime-limit: 3600\nagent-time-limit: 600\nagent-turn-limit: 40\nagents: conversation\n' "$W" > "$T/note"
 RC=0; (cd "$W" && sh "$DM" here "$T/note") > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "here ($RC)"; cp "$W/.claude/settings.json" "$T/settings"

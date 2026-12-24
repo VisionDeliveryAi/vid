@@ -658,6 +658,8 @@ ViD writes its proposal, what the change does to the plan and to each published 
 
 If your draft added no row, there is no analysis to name. The call asks instead, in a line `proposal due`, whether to make the proposal now, and says what it covers and how long it takes. Your yes is `implement-replan` itself: named once it makes the proposal, shows it and applies nothing; named again, it applies what it showed. The apply exports the spec again to the spec repository and sends what the change owes your developers. Its lines say what it sent.
 
+**When you want the spec written by somebody else than this conversation.** A change that ViD needs itself, from a finding or an answer of yours, is written in the call. Tell ViD "let a helper write the changes to the spec", and it writes `spec-writer: helper` in its settings: a fresh agent then writes each such change in a folder of its own, the call waits for it, and you are asked as before. A correction you type yourself, as above, stays with you. "Write them here again" takes it back. You may name another tool in place of the helper, by its command; ViD's instructions are not proven there, so ViD has all it writes read before you are asked.
+
 ### Stop 10. What the change sent your developers
 
 *Dev seat:*
@@ -802,6 +804,8 @@ Part 1 used a spec that was already written. With your own product you write it 
 | Pushes one folder as one branch | How a report travels |
 
 **4. Share the work out.** In Part 1 you were everyone. A team shares the work as it likes; the overview's section 4.2 says what ViD needs to know. Two habits make tests worth more: whoever writes a row's test does not build it, and the builder never weakens a test. Your team grades nothing. Hand it the page the switch wrote, `.vid/plan/TEAM-REPORTS.md`; `/vid:vid-accept-step reports` shows it again. A team that already works to rules of its own keeps them; the overview's section 4.4 says what to tell ViD.
+
+**5. When others work on the spec with you.** In stop 9 you changed the spec yourself. A colleague can prepare a change too: `/vid:vid-fix` or `/vid:vid-add` with the repository your spec lives in, typed in an empty folder of their own. Your next `/vid:vid-next` shows it, checked, for your yes or no. An outside team can comment on the spec without ViD. [Your spec and other people](YOUR-SPEC-AND-OTHER-PEOPLE.md) says how.
 
 ---
 

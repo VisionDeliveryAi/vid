@@ -51,8 +51,8 @@ has "The hand-back (§5) is the door's" && has "back to /vid run's loop at 2" ||
 # R9, moved to develop (v0.26.10.24 R2): without the standing authorization nothing deploys; the last line names "deploy to staging"
 printf '%s' "$G" | grep -qF "the completion report's last line is \"rule on the findings table, then say 'deploy to staging'\"" || no "develop's scoped grade does not end the report with rule on the findings table, then say 'deploy to staging'"
 # v0.26.10.24 R1, v0.26.10.25.5 R1, v0.26.10.26.7 R3, R5: the ticket-mode paragraph, byte for byte (GM-4 F9: it names the door, the
-# vid-fix skill's ticket-mode branch, its copy of the ask and the landing cut)
-[ "$(awk '/^\*\*Ticket mode/ { on = 1 } on && !NF { exit } on' "$A" | cksum)" = '24054938 1590' ] || no 'the ticket-mode paragraph is not the base'"'"'s, byte for byte'
+# vid-fix skill's ticket-mode branch, its copy of the ask and the landing cut; the plan's part is vid-plan/PLACING.md's)
+[ "$(awk '/^\*\*Ticket mode/ { on = 1 } on && !NF { exit } on' "$A" | cksum)" = '3037313304 1520' ] || no 'the ticket-mode paragraph is not the base'"'"'s, byte for byte'
 # (a) the start's floor and the takeover
 has 'read `checks/records-version` first: absent or below 32' || no "vid-add's start does not stop below records 32"
 has 'whenever a session takes the add over, record it again with its first `base=`' || no "vid-add does not record the add's start again at a takeover"

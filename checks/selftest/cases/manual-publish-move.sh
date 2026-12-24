@@ -9,7 +9,9 @@
 # words, the records are saved to the state repository after it, the call's read holds the new ticket's line and its body as
 # posted, the moves open and end no stage of their own (GM-4 F2, I4: each call runs inside the call's stage, opened and ended
 # as vid-connect's start and end open and end it, and next-move.sh opens none of its own), and its to-do, a `Q<n>` line of the
-# owner's queue (GM-4 F4), is off the list once the move is done. Env: CHECKS.
+# owner's queue (GM-4 F4), is off the list once the move is done. The readiness read holds none of them: S01 goes out with no read, S02
+# with a contradiction of the architecture open, S05 with one that waits on the owner, each said on its ticket; and
+# `answer Q<n> "<words>" -- publish S03 "<words>"` does both in one call, S03's ticket holding the answer. Env: CHECKS.
 set -eu
 unset VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -35,6 +37,15 @@ call() { stg start ' records=29'; K=$(grep -c '^stage ' .vid/metrics-events)
   sh "$CHECKS/plan.sh" gate > /dev/null 2>&1 || fail "the gate is off after the moves: they ended the call's stage"
   stg end ''; }
 pub() { awk -v s="step=$1" '$1 == "published" { for (i = 3; i <= NF; i++) if ($i == s) print }' .vid/tw/log; }
+# contra <step> <row>: the step's readiness read, one contradiction of two lines of the architecture; KR its number
+contra() { printf 'contradiction ARCHITECTURE ARCHITECTURE %s | technical | the pages do it, and only the worker may\nmodules | %s\n' "$2" "$3" > "$T/rl"
+  sh "$CHECKS/plan.sh" ready "$1" read "$T/rl" > "$T/out" 2>&1 || fail "the read of $1 was refused"; KR=$(awk -v s="$1" '$1 == "finding" && $2 == s && $4 == "contradiction" { print $3 }' .vid/plan/ready); [ -n "$KR" ] || fail "the read of $1 recorded no contradiction"; }
+# asks <step>: that contradiction asked of the owner; QN its line in the queue
+asks() { sh "$CHECKS/queue.sh" ask own "Of $1: do the pages do it, or the worker?" --gates "$2" > "$T/out" 2>&1 || fail "the question of $1 was refused"
+  QN=$(sed -n 's/^asked \(Q[0-9]*\) own .*/\1/p' "$T/out"); QO=$(sed -n 's/^asked Q[0-9]* own \([^ ]*\).*/\1/p' "$T/out"); [ -n "$QN" ] || fail "no queue line for the question of $1"
+  sh "$CHECKS/plan.sh" ready "$1" settle "$KR" question "own:$QO" 'asked of the owner' > "$T/out" 2>&1 || fail "the settlement of $1 was refused"; }
+# says <step> <words>: its ticket as written says the point so
+says() { grep -qF -- "two texts did not agree: the pages do it, and only the worker may. $2" ".vid/tw/out/issue-$(pub "$1" | awk '{ print $2 }').md" || fail "$1's ticket does not say the point: $2"; }
 # call 1: the listing, kept
 call; [ "$RC" = 0 ] || fail "the call with no move exited $RC"
 grep -q "^move:publish:[0-9a-f]\{12\}:S01${TB}" .vid/decide/queue/raised 2>/dev/null || fail 'the listing kept no publish S01 move in the owner'"'"'s queue (.vid/decide/queue/raised)'
@@ -49,18 +60,20 @@ case $L1 in *' words="Yes, publish the skeleton"') ;; *) fail "S01's log line do
 grep -q "^sync main=$M1 " .vid/tw/log || fail 'the move made no sync'
 # call 3: the team merges; S02 goes out on the newer main
 tk_dev 'the team merges a change'; M2=$(git -C "$T/code.git" rev-parse main); [ "$M2" != "$M1" ] || fail 'the merge did not move main'
+contra S02 ROW-001 'ingest digest'
 call publish S02 'Yes, publish S02'; [ "$RC" = 0 ] || fail "the call publishing S02 exited $RC"
-L2=$(pub S02); [ -n "$L2" ] || fail 'S02 was not published'
+L2=$(pub S02); [ -n "$L2" ] || fail 'S02 was not published'; says S02 'Still open.'
 case $L2 in *" base=$M2 "*) ;; *) fail "S02's ticket is not on main as it was at the move ($M2): $L2" ;; esac
 # the listing of S05: past the limit and ahead of stage 0
 sh "$CHECKS/next.sh" read > "$T/out" 2>&1 || fail 'next.sh read failed'
 sh "$CHECKS/next.sh" triggers > "$T/lines" 2> "$T/out" || fail 'next.sh triggers failed'
 grep -q "^warning${TB}publish${TB}S05${TB}limit${TB}" "$T/lines" && grep -q "^warning${TB}publish${TB}S05${TB}stage-ahead${TB}" "$T/lines" || { cp "$T/lines" "$T/out"; fail 'the listing does not warn S05 past the limit and ahead of the lowest active stage'; }
 WS=$(awk -F'\t' '$1 == "warning" && $2 == "publish" && $3 == "S05" { printf "%s%s %s", s, $4, $5; s = " | " }' "$T/lines")
-# call 4: S05, past both warnings, never refused for them
+# call 4: S05, past both warnings and a question waiting on the owner, never refused for them
+contra S05 ROW-017 search; asks S05 ROW-017
 call publish S05 'Yes, publish S05, past both warnings'; [ "$RC" = 0 ] || fail "the call publishing S05 exited $RC"
 grep -q '^done publish S05' "$T/out" || fail 'S05, past its warnings, is not reported done'
-L5=$(pub S05); [ -n "$L5" ] || fail 'S05 was not published past its warnings'
+L5=$(pub S05); [ -n "$L5" ] || fail 'S05 was not published past its warnings'; says S05 'Asked of the product owner: no answer yet.'
 N5=$(printf '%s\n' "$L5" | awk '{ print $2 }')
 case $L5 in *' words="Yes, publish S05, past both warnings"') ;; *) fail "S05's log line does not end with the owner's words — $L5" ;; esac
 awk -F'\t' -v n="$N5" -v w="$WS" '$1 == n && $2 == "S05" && $3 == w && $4 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T/ && $5 == "Yes, publish S05, past both warnings" { f = 1 } END { exit !f }' .vid/next/published 2>/dev/null ||
@@ -79,4 +92,9 @@ if sh "$CHECKS/plan.sh" gate > /dev/null 2>&1; then fail 'a stage is left open a
 # the to-do, done by its move
 sh "$CHECKS/queue.sh" list > "$T/ql" 2> "$T/out" || fail 'queue.sh list failed'
 ! grep -q "${TB}move:publish:[0-9a-f]*:S05@" "$T/ql" || fail "S05's to-do is still on the list after its move"
+# call 5: a question answered and its step published, in one call
+contra S03 ROW-019 'web mail'; asks S03 ROW-019
+call answer "$QN" 'The worker does it' -- publish S03 'Yes, publish S03'; [ "$RC" = 0 ] || fail "the call answering $QN and publishing S03 exited $RC"
+grep -q "^done answer $QN" "$T/out" && grep -q '^done publish S03' "$T/out" || fail 'the answer and the publish are not both done'
+[ -n "$(pub S03)" ] || fail 'S03 was not published'; says S03 'The product owner answered: "The worker does it".'
 exit 0

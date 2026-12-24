@@ -43,7 +43,7 @@ work 1
 quiet 3' 'a vid: quiet past the first 100 comments is not seen'
 # next --wait returns at it at once, the one line that calls for work
 g issue close 1 -R owner/code
-s=$(date +%s); RC=0; DM_NEXT=30 DM_TICK=10 sh "$DM" next --wait > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] && grep -qx 'quiet 3' "$T/out" && [ $(($(date +%s) - s)) -lt 10 ] || fail 'next --wait did not return at a quiet line'
+s=$(date +%s); RC=0; DM_SELFTEST_NEXT=30 DM_TICK=10 sh "$DM" next --wait > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] && grep -qx 'quiet 3' "$T/out" && [ $(($(date +%s) - s)) -lt 10 ] || fail 'next --wait did not return at a quiet line'
 # an accepted ticket with an unanswered vid: quiet reads merge, never quiet: acceptance means merge now
 g issue create -R owner/code --title t4 --body x --label ticket; cm 4 'vid: claimed'
 rm -rf "$T/s"; git clone -q "$T/code.git" "$T/s" 2>/dev/null; git -C "$T/s" checkout -q -B t-4 origin/main; git -C "$T/s" -c user.email=a@b -c user.name=a commit -q --allow-empty -m t-4; git -C "$T/s" push -q "$T/code.git" HEAD:refs/heads/t-4; H=$(git -C "$T/s" rev-parse HEAD)

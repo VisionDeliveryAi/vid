@@ -25,5 +25,5 @@ R=${CLAUDE_PLUGIN_ROOT:-$(cd "$HD/.." && pwd -P)}
 esc() { e=$1; out=''; while [ -n "$e" ]; do c=${e%"${e#?}"}; e=${e#?}; case $c in '\'|'"') out="$out\\$c" ;; *) out="$out$c" ;; esac; done; printf '%s' "$out"; }
 q="'"; WQ=$(printf '%s' "$W" | sed "s/'/'\\\\''/g")
 s=${l#state"$TAB"}; s=${s%%"$TAB"*}
-printf '{"decision":"block","reason":"%s"}\n' "$(esc "DevAgent's live.txt says $s: it still has work, or waits for it. Run its wait again, in the foreground with the Bash tool's timeout at 600000: DM_WORK=$q$WQ$q sh \"$R/devagent/dev-manager/dm.sh\" next --wait — and go on as its lines say.")"
+printf '{"decision":"block","reason":"%s"}\n' "$(esc "DevAgent's live.txt says $s: it still has work, or waits for it. Run its wait again, as it stands here, since a shorter one only costs more turns, in the foreground with the Bash tool's timeout at 600000: DM_WORK=$q$WQ$q sh \"$R/devagent/dev-manager/dm.sh\" next --wait — and go on as its lines say.")"
 exit 0

@@ -607,7 +607,7 @@ top() { : > "$T/top"; : > "$T/tp"; _rf=.vid/plan/ready; [ -s "$_rf" ] || _rf=/de
   awk -F'\t' 'FILENAME == ARGV[1] { W[$1] = 1; next } ($1 in W) && match($11, /(^| · )waived: [^ ]+ A-[0-9]+/) { x = substr($11, RSTART, RLENGTH); sub(/^.*waived: /, "", x); split(x, a, " "); while (match(a[1], /^[[(][0-9]+[])]/)) { print $1 " " substr(a[1], 1, RLENGTH) "\t" a[2]; a[1] = substr(a[1], RLENGTH + 1) } }' "$T/ids" "$T/rows" > "$T/wv"
   if [ "$_rf$_lf" = /dev/null/dev/null ] && [ ! -s "$T/wv" ] && ! grep -q '| *label: *fact' "$T/dec" && ! grep -qE '^- (Service|Old data): ' "$T/arch"; then return 0; fi
   [ -f "$T/kid" ] || { awk -F'|' "$TR"' { k = tr($1); if (k ~ /^(rule|difference|exception|suppression|hostility|seam)$/) k = tr($2); print k }' "$T/inv"; sed -n 's/^\([A-Z][A-Z]*-[0-9][0-9]*\)[[:space:]]*\(AMENDED[[:space:]]*\)\{0,1\}|.*/\1/p' "$T/prd"; sed -n 's/^- \*\*\(D-[0-9]*\)\*\*.*/\1/p' "$T/dec"
-    awk '/^```vid-contract/ { b = 1; next } /^```/ { b = 0 } b && sub(/^interface:[ \t]*/, "") { sub(/[ \t\r]+$/, ""); gsub(/[ \t]+/, " "); print }' "$T/arch"; } > "$T/kid"
+    awk '/^```vid-contract/ { b = 1; next } /^```/ { b = 0 } b && sub(/^interface:[ \t]*/, "") { sub(/[ \t\r]+$/, ""); gsub(/[ \t]+/, " "); print }' "$T/arch"; echo ARCHITECTURE; } > "$T/kid"
   for r in $(cat "$T/ids"); do if [ "$K" = step ] || [ "$K" = skeleton ]; then echo "$r $S"; else echo "$r $(stepof "$r")"; fi; done > "$T/rst"
   # a door's draft, its replacements followed as plan.sh's rd_door follows them: landed, or waiting on the owner's yes; declined, or a
   # replacement that leads nowhere, the finding is open

@@ -28,7 +28,7 @@ is b 'wait 2' "another's claimed ticket"
 cm 2 "$(printf 'vid: move toy-b\nby: RM')"
 is a 'release 2' 'a vid: move on its own ticket does not read release'
 is b 'wait 2' 'the move before the release'
-s=$(date +%s); RC=0; (cd "$T/wa" && DM_WORK=$T/wa DM_NEXT=30 DM_TICK=10 sh "$DM" next --wait) > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] && grep -qx 'release 2' "$T/out" && [ $(($(date +%s) - s)) -lt 10 ] || fail 'next --wait did not return at the release'
+s=$(date +%s); RC=0; (cd "$T/wa" && DM_WORK=$T/wa DM_SELFTEST_NEXT=30 DM_TICK=10 sh "$DM" next --wait) > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] && grep -qx 'release 2' "$T/out" && [ $(($(date +%s) - s)) -lt 10 ] || fail 'next --wait did not return at the release'
 RC=0; (cd "$T/wa" && DM_WORK=$T/wa sh "$DM" mark 2 released) > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] && [ "$(cat "$T/out")" = released ] || fail "mark 2 released ($RC)"
 k=$(ls "$FAKEGH/issues/2/comments" | sort -n | tail -n 1); [ "$(cat "$FAKEGH/issues/2/comments/$k")" = "$(printf 'vid: released toy-a\nby: DM')" ] || fail "the release's form: $(cat "$FAKEGH/issues/2/comments/$k")"
 is b 'claim 2' 'the released ticket is not open to the move'"'"'s target'

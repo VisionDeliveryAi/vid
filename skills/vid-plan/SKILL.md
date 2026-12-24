@@ -351,6 +351,7 @@ line>"`: `--trigger initial` before the ratification; after it, its real trigger
 (`step:<id>`, `commit:<sha>`). Then `planner.sh check` until clean and `planner.sh page` again, which shows each
 change. An edit not recorded so ends the ratification; a recorded one keeps it, and no new ratification is asked. A
 change to PRD.md, INVENTORY.md, STAGES.md, GRADING-CHECKLIST.md, ARCHITECTURE.md or PLAN.md needs a new one.
+A change to the spec made during a run is placed by `PLACING.md` beside this file, which the door sends to in GitHub auto.
 
 ## The review
 

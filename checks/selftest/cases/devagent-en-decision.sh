@@ -73,5 +73,5 @@ RC=0; DM_WORK=$W0 sh "$DM" next > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] && [ "$(
 # a repository that cannot be read: next fails, as it did before, never an empty line and exit 0
 sed 's#^repo: .*#repo: owner/none#' "$W0/dm-note.txt" > "$T/n0" && cp "$T/n0" "$W0/dm-note.txt"
 RC=0; DM_WORK=$W0 sh "$DM" next > "$T/out" 2> "$T/err" || RC=$?; [ "$RC" = 1 ] && [ ! -s "$T/out" ] || fail "next on a repository it cannot read exited $RC, printing: $(cat "$T/out")"
-RC=0; DM_WORK=$W0 DM_TICK=1 DM_NEXT=2 sh "$DM" next --wait > "$T/out" 2> "$T/err" || RC=$?; [ "$RC" = 1 ] && [ ! -s "$T/out" ] || fail "next --wait on a repository it cannot read exited $RC, printing: $(cat "$T/out")"
+RC=0; DM_WORK=$W0 DM_TICK=1 DM_SELFTEST_NEXT=2 sh "$DM" next --wait > "$T/out" 2> "$T/err" || RC=$?; [ "$RC" = 1 ] && [ ! -s "$T/out" ] || fail "next --wait on a repository it cannot read exited $RC, printing: $(cat "$T/out")"
 exit 0

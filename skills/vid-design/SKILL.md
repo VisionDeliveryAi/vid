@@ -5,6 +5,8 @@ description: Turn an owner-approved design into the ratified visual half of a Vi
 
 # /vid design
 
+**A spec folder (SPEC-ON-GITHUB part 2).** With `.vid/spec-folder` here, or typed with the spec's repository `<owner/name>` in an empty folder: `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/SPEC-FOLDER.md` first; it says what differs there.
+
 The owner decides; this verb ratifies. It exists to take a design the
 owner approves and give it the same standing PRD.md has — the second half
 of the spec, enforced by the courts, graded for fidelity. ViD's own
@@ -356,16 +358,16 @@ precedes it) the round records no stage event and ratification is a draft:
   them there, never in the tree, where the hook would refuse every other
   landing for hours: the brief, design/, the
   amendment brief, and as edits the PRD append, the new surface rows
-  (`owed: spec-only — ticket`), any checklist line and in GitHub auto the
-  plan block (the script's header gives the form). No test is written or run.
+  (`owed: spec-only — ticket`), any checklist line (the script's header gives each
+  form), and in GitHub auto the round's place in the plan, as the door's step 2 says. No test is written or run.
 - The owner's questions are asked in the chat (`face.sh` writes no
   sitting past the design's stop), each with ViD's recommendation; the PRD
   append's whole-set review (§4) is ruled there too, fixed in the work
   copy. Then the door's review: a fresh agent over the rows the draft
   touches, every changed screen's included; its output (`none`, or
   `finding <id>[, <id>…] | <why>` lines) a file.
-- The draft, with no wait before it: `sh "${CLAUDE_PLUGIN_ROOT}/checks/design-work.sh" draft --why "/vid design round: <the round, in a line>" --review <that file> [--plan <the block file>]`
-  (the plan in GitHub auto only). It stops, writing nothing, if design/ or
+- The draft, with no wait before it: `sh "${CLAUDE_PLUGIN_ROOT}/checks/design-work.sh" draft --why "/vid design round: <the round, in a line>" --review <that file>`,
+  with what its place adds. It stops, writing nothing, if design/ or
   `DESIGN-BRIEF.md` changed on HEAD since the round's commit (tell the
   owner); else it applies the copy to HEAD's files and drafts through the
   door (vid-fix's ticket-mode branch); a refusal restores the tree and
@@ -905,8 +907,8 @@ nothing over a delta the check refuses):
   file (`none` or `finding <id>[, <id>…] | <why>` lines, as vid-add's); then,
   with no wait between,
   `sh "${CLAUDE_PLUGIN_ROOT}/checks/design-work.sh" draft --delta <name> --review <file> --why "/vid design: <the delta, in a line>"`,
-  in GitHub auto with `--plan <block file>` placing the new rows (in
-  GitHub manual without it: the analysis places them). It stops, writing
+  in GitHub auto with what its place in the plan adds, as the door's step 2 says (in
+  GitHub manual the analysis places the new rows). It stops, writing
   nothing, if design/ or DESIGN-BRIEF.md changed on HEAD since the round's
   commit; otherwise it runs `merge`, applies the work copy's edits to
   HEAD's files and makes the draft through `land.sh draft` (a delta's why

@@ -25,7 +25,7 @@ find "$T/t/devagent" -type f | while IFS= read -r f; do dir=$(dirname "$f"); gre
 # every case is in checks/selftest/shipped: the pre-commit hook takes one that is not for the project's own, and runs it at each law commit of every project
 B=$(ls "$R/checks/selftest/cases" | grep '\.sh$' | grep -vxF -f "$R/checks/selftest/shipped" || true); [ -z "$B" ] || fail "in checks/selftest/cases and not in checks/selftest/shipped: $(echo $B)"
 # by each path, not each line. docs/PUBLISH-SET ships, listing itself (devagent-name reads it, 0.26.10.28.8); docs/specs and docs/notes.md are a project's own; view-page-diff skips when its docs/ folders are absent
-B=$(grep -rhoE 'docs/[A-Za-z0-9_.-]+' "$R/devagent" "$R/checks" --exclude=release-set.sh --exclude=view-page-diff.sh | grep -vxE 'docs/(RESULTS-FORMAT\.md|PUBLISH-SET|specs\.?|notes\.md)' || true); [ -z "$B" ] || fail "points into docs/: $B"
+B=$(grep -rhoE 'docs/[A-Za-z0-9_.-]+' "$R/devagent" "$R/checks" --exclude=release-set.sh --exclude=view-page-diff.sh | grep -vxE 'docs/(tutorials|RESULTS-FORMAT\.md|PUBLISH-SET|specs\.?|notes\.md)' || true); [ -z "$B" ] || fail "points into docs/: $B"
 B=$(grep -rnE '/Users/|(^|[ "=(`])/home/|/private/tmp|scratchpad' "$R/devagent" "$R/checks" --exclude=release-set.sh || true); [ -z "$B" ] || fail "a machine path: $B"
 # 0.26.10.28.5 (R4): the whole set, scanned. Always on, the exact lists: a decision cited by number (the queue's own output form "the first
 # decision <n> of <m>" and ViD's comment form "vid: decision <commit>" aside); a review-round phrase; a field-run phrase, a project's version tag and a field finding's id among them; an owner-quotation phrase, a ruling cited by its date or its number among them
@@ -63,17 +63,23 @@ README.md|Official repository: [
 .claude-plugin/plugin.json|"repository": "https://github.com/
 X
 for x in exempt allowed; do while IFS='|' read -r f w; do [ -f "$T/t/$f" ] || continue; n=$(grep -cF -- "$w" "$T/t/$f" 2>/dev/null || true); [ "${n:-0}" = 1 ] || fail "the $x line of $f, \"$w\", names ${n:-0} lines"; done < "$T/$x"; done
+# FORMS: ViD's own forms, taken out of a line before the lists read it: the queue's count, a decision by its commit, the outside review's message and count (S-10), the
+# lines `change-review <n>` and `ask-review <n>`, and a GraphQL query's `repository(owner: "…"`
+FORMS='function own(u) { if (index(u, "ecision ")) { gsub(/first decision [0-9]+ of [0-9]+/, "", u); gsub(/vid: decision [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]/, "", u) }
+    if (index(u, "review ")) { gsub(/vid: review [0-9]+ of the spec/, "", u); gsub(/review [0-9]+: [0-9]+ open, [0-9]+ answered/, "", u); gsub(/(change|ask)-review [0-9]+/, "", u) }
+    if (index(u, "owner: ")) gsub(/repository,?\((name: "[^"]*", )?owner: /, "", u); return u }
+  '
 # scan <tree>: every line the lists or the names convict, as path:line: words; none prints nothing
-scan() { ( cd "$1"; { grep -rnIE "$DEC|$REV|$FLD|$OWN" . --exclude=release-set.sh || true; } | A="$DEC|$REV|$FLD|$OWN" awk -v X="$T/exempt" '
+scan() { ( cd "$1"; { grep -rnIE "$DEC|$REV|$FLD|$OWN" . --exclude=release-set.sh || true; } | A="$DEC|$REV|$FLD|$OWN" awk -v X="$T/exempt" "$FORMS"'
     BEGIN { A = ENVIRON["A"]; while ((getline l < X) > 0) { i = index(l, "|"); E[++n] = "./" substr(l, 1, i - 1); W[n] = substr(l, i + 1) } }
     { p = $0; sub(/:.*/, "", p); r = substr($0, length(p) + 2); k = r; sub(/:.*/, "", k); t = substr(r, length(k) + 2)
       for (j = 1; j <= n; j++) if (E[j] == p && index(t, W[j])) next
-      u = t; gsub(/first decision [0-9]+ of [0-9]+/, "", u); gsub(/vid: decision [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]/, "", u); if (u ~ A) print }'
+      u = t; u = own(u); if (u ~ A) print }'
   # a note wrapped across two lines: each line joined to the next, its comment mark taken off, convicts where neither line alone does. awk only
-  # joins (the last 60 characters of one line and the first 60 of the next, the queue's output form taken out first); grep finds the joins the lists convict; awk then drops those a
+  # joins (the last 60 characters of one line and the first 60 of the next, ViD's own forms taken out first); grep finds the joins the lists convict; awk then drops those a
   # line convicts alone, and the exempt ones
-  { grep -rlI --null '' . --exclude=release-set.sh < /dev/null || true; } | xargs -0 awk 'FNR == 1 { q = ""; pl = "" }
-    { u = $0; sub(/^[ \t]*(#|>|\/\/)?[ \t]*/, "", u); if (index(u, "first decision")) gsub(/first decision [0-9]+ of [0-9]+/, "", u); if (index(u, "vid: decision")) gsub(/vid: decision [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]/, "", u); if (q != "") printf "%s\001%d\001%s %s\001%s\001%s\001%s\001%s\n", FILENAME, FNR - 1, substr(q, length(q) > 60 ? length(q) - 59 : 1), substr(u, 1, 60), q, u, pl, $0; q = u; pl = $0 }' |
+  { grep -rlI --null '' . --exclude=release-set.sh < /dev/null || true; } | xargs -0 awk "$FORMS"'FNR == 1 { q = ""; pl = "" }
+    { u = $0; sub(/^[ \t]*(#|>|\/\/)?[ \t]*/, "", u); u = own(u); if (q != "") printf "%s\001%d\001%s %s\001%s\001%s\001%s\001%s\n", FILENAME, FNR - 1, substr(q, length(q) > 60 ? length(q) - 59 : 1), substr(u, 1, 60), q, u, pl, $0; q = u; pl = $0 }' |
     { grep -E "$DEC|$REV|$FLD|$OWN" || true; } | A="$DEC|$REV|$FLD|$OWN" awk -F '\001' -v X="$T/exempt" '
     BEGIN { A = ENVIRON["A"]; while ((getline l < X) > 0) { i = index(l, "|"); E[++n] = "./" substr(l, 1, i - 1); W[n] = substr(l, i + 1) } }
     { j = $3; q = $4; u = $5
@@ -100,6 +106,8 @@ if [ -z "${VID_RELEASE_SET_COPY:-}" ]; then
   B=$(VID_RELEASE_NAMES=$T/no-such-list scan "$T/p"); [ -n "$B" ] || fail 'a VID_RELEASE_NAMES that names no file passes the scan'
   plant passes 'vid: decision 48515924be63eab070523d824e849c2f2915fc0a'; plant passes '| G-14 | low | a grade finding of the product |'; plant fails '(v0.8.1d, G-08): a field finding'
   plant passes "$(printf -- '- numbers only, the defaults unless the owner\n  said otherwise')"; plant passes "# the round's refusal key, read once per round"; plant passes '# v0.26.10.28.5 (R4): a version note of the plugin'; plant passes "printf 'flag at=2026-11-10T09:00:00Z\\n'"; plant passes 'accepted at the first decision 2 of 2'
+  plant passes 'vid: review 2 of the spec at 0718f98392ac, until 2027-01-15'; plant passes 'review 1: 9 open, 0 answered'; plant passes 'change-review 2 .vid/tw/changes/2'; plant passes 'ask-review 1 .vid/tw/asks/1'; plant passes 'query { repository(owner: "ann", name: "look") { url } }'
+  plant fails 'the lock goes first, as review 2 of the spec found'; plant fails 'the cap is ten, owner: "ten is plenty"'
 fi
 # the same case, run once from the tree that set's own list copied: the installed plugin's self-test reads its PUBLISH-SET there
 [ -n "${VID_RELEASE_SET_COPY:-}" ] || VID_RELEASE_SET_COPY=1 CHECKS=$T/t/checks sh "$T/t/checks/selftest/cases/release-set.sh" || fail 'the case fails in the tree its own set copied'

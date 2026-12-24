@@ -15,7 +15,7 @@ m=
 hm_checks; hm_project "$T/a"; G home-save; [ "$RC" = 0 ] && [ ! -s "$T/out" ] || fail 'home-save with no home says or does something'
 hm_ref export 'an export'; hm_home; H=$(git rev-parse HEAD)
 [ "$(hm_h)" = "$H" ] && [ "$(hm_h vid/export)" = "$(git rev-parse refs/vid/export)" ] || fail 'the home does not hold the spec'
-git --git-dir="$(rr_at $HOM)" show vid/in-charge:in-charge > "$T/ic"; grep -q '^in-charge toy since=[^ ]* by=toy$' "$T/ic" && [ "$(tail -n 1 "$T/ic")" = "state-repo: $STR" ] && [ "$(grep -c . "$T/ic")" = 2 ] || { cat "$T/ic" >&2; fail 'vid/in-charge is not the record less its words'; }
+git --git-dir="$(rr_at $HOM)" show vid/in-charge:in-charge > "$T/ic"; grep -q '^in-charge toy since=[^ ]* by=toy$' "$T/ic" && [ "$(sed -n 2p "$T/ic")" = "state-repo: $STR" ] && sed -n 3p "$T/ic" | grep -qxE 'spec-contract: [0-9]+' && [ "$(sed -n 4p "$T/ic")" = 'stages-closed: -' ] && [ "$(grep -c . "$T/ic")" = 4 ] || { cat "$T/ic" >&2; fail 'vid/in-charge is not the record less its words'; }
 has() { git --git-dir="$(rr_at $STR)" cat-file -e "vid-state/records:$1" 2>/dev/null; }
 ! has home.bundle && has home.head && has tw/home-first && has tw/in-charge && ! has home-at || fail 'the records are not the home'"'"'s kind'
 G home-save; [ "$RC" = 0 ] && [ ! -s "$T/out" ] || fail 'home-save after a save did something'

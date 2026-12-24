@@ -20,8 +20,8 @@
 #                           to a question of the issue that no `DM: taken` quotes; and its board, an issue labelled <prefix>board: `work` by these, else `wait`
 #                           `stop <why>`, alone, with a start of either form, when work of ViD's is open and its contract number is above this DevAgent's or
 #                           more than one below it (contract/CONTRACT.md, When the numbers differ)
-#   dm.sh next --wait       (FB-8 E4) the conversation's quiet wait: next read again each DM_TICK seconds (60), for at most DM_NEXT (540, under the 10 minutes a
-#                           conversation's call may take); its lines, at the first that calls for work or a vid-silent line not said yet, else at its time
+#   dm.sh next --wait       (FB-8 E4) the conversation's quiet wait: next read again each DM_TICK seconds (60), for at most 540 seconds (under the 10 minutes a
+#                           conversation's call may take), and no setting makes it shorter: it uses no model, and each return costs a turn; its lines, at the first that calls for work or a vid-silent line not said yet, else at its time
 #   dm.sh asked <n> "<question>"   (PH-6) agents: conversation: issue <n> waits on something only this DevAgent's user can give on this machine, said to them
 #                           once. Until `dm.sh answered <n>`, its claim, work, not-yet or merge line is `asked <n> <question>`, which calls for nothing, so
 #                           next --wait waits for the others' lines; its quiet and release lines stand, and a quiet behind such a line shows in its place.
@@ -517,7 +517,7 @@ waits() { [ -f "$W/.board" ] || : > "$W/.board"; printf '%s\n' "$1" | grep '^wai
 # newsilent <next's lines> (FB-8 E4): a vid-silent ticket the wait has not returned yet is among them; those that stand are kept where the loop keeps its own, dm-loop.silent
 newsilent() { f=$W/dm-loop.silent; v=$(printf '%s\n' "$1" | sed -n 's/^vid-silent \([0-9]*\) .*/\1/p'); [ -n "$v" ] || { rm -f "$f"; return 1; }; r1=1; for n in $v; do grep -qx "$n" "$f" 2>/dev/null || r1=0; done; printf '%s\n' "$v" > "$f"; return "$r1"; }
 # next_wait (FB-8 E4): a read that fails is tried again at the next tick, as the loop tries it; the last one failing is the wait's failure
-next_wait() { [ -n "$(key repo)" ] || die "no repo: in $N"; e=$(($(date +%s) + ${DM_NEXT:-540})); while :; do r=0; X=$(cmd_next) || r=1; [ "$r" = 1 ] || { q=0; newsilent "$X" || q=1; [ "$q" = 1 ] && [ -z "$(calls "$X")" ] && ! printf '%s\n' "$X" | grep -qE '^(stop|end) '; } || break
+next_wait() { [ -n "$(key repo)" ] || die "no repo: in $N"; e=$(($(date +%s) + ${DM_SELFTEST_NEXT:-540})); while :; do r=0; X=$(cmd_next) || r=1; [ "$r" = 1 ] || { q=0; newsilent "$X" || q=1; [ "$q" = 1 ] && [ -z "$(calls "$X")" ] && ! printf '%s\n' "$X" | grep -qE '^(stop|end) '; } || break
     vkick; t=$((e - $(date +%s))); [ "$t" -gt 0 ] || break; [ "$t" -lt "${DM_TICK:-60}" ] || t=${DM_TICK:-60}; sleep "$t"; done; [ "$r" = 0 ] || return 1; printf '%s\n' "$X"; }
 # sig <line>: the line and the tickets' records. A line can come back with a new head or decision after a pass that moved it; a pass that moved nothing leaves this as it was
 sig() { { printf '%s\n' "$1"; cat "$W"/tickets/*.txt 2>/dev/null || true; } | cksum; }

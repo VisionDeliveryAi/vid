@@ -92,16 +92,16 @@ endconds() { U=$SX/end; : > "$U"; F=$(finals); [ "$F" -ge 1 ] || F=1; c=$(snc "$
   awk -F'\t' -v LG="$LOG" 'BEGIN { while ((getline l < LG) > 0) { split(l, x, " "); if (x[1] == "published" && x[3] == "kind=task") S[substr(x[4], 5)] = 1; if (x[1] == "task-dropped") S[x[2]] = 1 } }
     NF >= 3 && !($4 in S) { i = $3; gsub(/,/, ", ", i); print "4 " i ", changed in #" $2 " after its acceptance, has no task yet" }' "$D/changed-owed" 2>/dev/null >> "$U"   # P9-7
   sh "$HERE/queue.sh" keys 2>/dev/null > "$SX/qk" || : > "$SX/qk"
-  # EW-4.6 (ENGINEERS-WATCH): a watch item holds nothing; one ruled whose door draft has not landed is counted below, as any ruled draft is
-  awk -F'\t' '$1 !~ /^(production|production-lost|finding|findings|stage|grade|watch|signoff):/ { print "5 " $2 " open: " substr($3, 1, 80) } $1 ~ /^(finding|findings|stage|grade):/ { print "6 " $2 " not ruled: " substr($3, 1, 80) }' "$SX/qk" >> "$U"
+  # SPEC-ON-GITHUB part 2: nor does a change somebody handed in. EW-4.6 (ENGINEERS-WATCH): a watch item holds nothing; one ruled whose door draft has not landed is counted below, as any ruled draft is
+  awk -F'\t' '$1 !~ /^(production|production-lost|finding|findings|stage|grade|watch|signoff|change):/ { print "5 " $2 " open: " substr($3, 1, 80) } $1 ~ /^(finding|findings|stage|grade):/ { print "6 " $2 " not ruled: " substr($3, 1, 80) }' "$SX/qk" >> "$U"
   unsigned stage 'gate 2' | sed 's/^/6 /' >> "$U"   # P8-4
   # ADR-1b: what the team's decisions still owe the architecture, a yes not in yet and a no's task not sent among them; the open question is among the keys above
   if grep -q '^architecture-due ' .vid/metrics-events 2>/dev/null; then
     sh "$HERE/architecture.sh" owed --end > "$SX/ar" 2>/dev/null || echo "5 what the team's decisions owe the architecture could not be read" >> "$U"; sed -n 's/^decisions architecture /5 the architecture: /p' "$SX/ar" >> "$U"; fi
   awk -v I="$D/queue/ids" 'BEGIN { while ((getline l < I) > 0) { split(l, y, "\t"); O[y[2]] = 1 } } /^## Open product questions/ { on = 1; next } on && /^## / { exit } on && /^- Q[0-9]+ / && !($2 in O) { print "5 " $2 " open in RUN-STATE: " substr($0, 1, 80) }' .vid/RUN-STATE.md >> "$U"   # the session's own questions
   grep -n '^VID-QUESTION: ' "$(sf PRD.md)" 2>/dev/null | sed 's/^\([0-9]*\):.*VID-QUESTION:*[[:space:]]*/5 PRD.md:\1 VID-QUESTION /' | cut -c1-120 >> "$U"
-  awk -F'\t' '$3 == "row" || $3 == "fix" || ($3 == "limit" && $2 ~ /^unmet:/) { print $2 }' "$D/queue/answers" 2>/dev/null | sort -u | while read -r k; do grep -qxF "$k" "$D/queue/doors" 2>/dev/null || continue; ok=''
-    for f in $(grep -lxF "$k" "$D"/drafts/*/for 2>/dev/null); do X0=${f%/for}; { [ -f "$X0/landed" ] || [ -f "$X0/declined" ]; } && ok=1; done; [ -n "$ok" ] || echo "6 $k ruled, its draft not landed or declined"; done >> "$U"
+  AS=''; [ ! -s .vid/tw/asks/log ] || { AS=1; sh "$HERE/ask.sh" list --left 2>/dev/null | sed 's/^/5 a request to who writes the spec is open: /' | cut -c1-140 >> "$U"; }; awk -F'\t' -v A="$AS" '$3 == "row" || $3 == "fix" || ($3 == "limit" && $2 ~ /^unmet:/) { K[$2] = 1; next } A { delete K[$2] } END { for (k in K) print k }' "$D/queue/answers" 2>/dev/null | sort | while read -r k; do grep -qxF "$k" "$D/queue/doors" 2>/dev/null || continue; ok=''
+    for f in $(grep -lxF "$k" "$D"/drafts/*/for 2>/dev/null); do X0=${f%/for}; { [ -f "$X0/landed" ] || [ -f "$X0/declined" ]; } && ok=1; done; [ -n "$ok" ] || echo "6 $k ruled, its draft not landed or declined"; done >> "$U"   # THREE-LAYERS-2, R7, R8: with requests (AS) each left is named, and an item is read by its newest answer, as the stage's end reads it
   [ ! -s "$U" ]; }
 # wwords <w1 folder> (0.26.10.28.6, R1): the walk's words, when W1 is none or a limit: none's line, or the limit's words with who answered and when;
 # FB-7 C1: a done walk's, when the product stopped items of it (walk.sh read's line, kept in done)

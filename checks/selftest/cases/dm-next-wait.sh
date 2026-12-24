@@ -3,7 +3,7 @@
 # nothing, or with a ticket that waits, is blocked or left, it reads again at each tick and returns at its time, never before, with next's
 # own lines; with a line that calls for work it returns at once, and within a tick of one that comes; at a vid-silent line too, once while it stands; a read that fails is tried again, and
 # the last one failing is its failure; with no repo: in the note it is refused at once. next without it reads once and prints its lines as before.
-# Its time is 540 seconds and its tick 60, and vid-devagent's conversation waits by it alone. Skips where devagent/ or skills/ is absent. Env: CHECKS.
+# Its time is 540 seconds, which a conversation cannot shorten, and its tick 60, and vid-devagent's conversation waits by it alone. Skips where devagent/ or skills/ is absent. Env: CHECKS.
 # PH-7, PH-6: a ticket that waits on this DevAgent's user, `dm.sh asked <n> "<question>"`, is `asked <n> <question>` and calls for nothing, whatever its
 # line was, a merge too, so the wait waits its time and another ticket's line still ends it; its `quiet` line and `release` stand; the mark outlives `here`;
 # `answered <n>` brings its line back. Both subcommands refuse a wrong call, and a job note whose agents run by the claude command. Both texts hold the rule.
@@ -35,8 +35,10 @@ SH
 chmod +x "$T/bin/gh"
 # nw <tick> <time>: next --wait, its seconds in SEC, its reads (issue lists) in RD, and in GAP the longest time with no gh call
 # running, after the first call's end: the tick and dm.sh's own work, a slow read's gh calls never counted in it
-nw() { : > "$T/reads"; s=$(date +%s); RC=0; DM_TICK=$1 DM_NEXT=$2 sh "$DM" next --wait > "$T/out" 2> "$T/err" || RC=$?; SEC=$(($(date +%s) - s)); RD=$(grep -c '^start ' "$T/reads" || true)
+nw() { : > "$T/reads"; s=$(date +%s); RC=0; DM_TICK=$1 DM_SELFTEST_NEXT=$2 sh "$DM" next --wait > "$T/out" 2> "$T/err" || RC=$?; SEC=$(($(date +%s) - s)); RD=$(grep -c '^start ' "$T/reads" || true)
   GAP=$(awk '$1 == "start" || $1 == "busy" { if (!n && e != "" && $2 - e > m) m = $2 - e; n++ } ($1 == "end" || $1 == "idle") && n > 0 { if (!--n) e = $2 } END { printf "%.3f", m + 0 }' "$T/reads"); }
+# a conversation's own shorter time, in any name but the self-test's, shortens nothing
+DM_NEXT=1; export DM_NEXT; nw 1 5; unset DM_NEXT; [ "$RC" = 0 ] && [ "$SEC" -ge 5 ] || fail "a conversation shortened its own wait to $SEC s of 5 ($RC)"
 # nothing to do: at its time, never before, reading again at each tick: at a tick of 2 over 12 s, 3 reads or more, and no
 # stretch with no gh call running as long as two ticks (a tick and dm.sh's own work), so a skipped tick is seen
 nw 2 12; [ "$RC" = 0 ] && [ "$(cat "$T/out")" = none ] || fail "with no line ($RC)"; [ "$SEC" -ge 12 ] || fail "it returned after $SEC s of 12 with nothing to do"; [ "$RD" -ge 3 ] || fail "it read $RD times in 12 s at a tick of 2"
@@ -47,7 +49,7 @@ nw 2 5; [ "$RC" = 0 ] && [ "$(cat "$T/out")" = 'wait 3
 blocked 1
 left 2' ] || fail "with lines that wait ($RC)"; [ "$SEC" -ge 5 ] || fail "it returned after $SEC s of 5 with lines that wait alone"
 # next without it: one read, its lines, at once (within 15 s, a margin a loaded machine's read does not reach)
-: > "$T/reads"; s=$(date +%s); DM_TICK=5 DM_NEXT=20 sh "$DM" next > "$T/o2" 2>&1 || fail 'next'; [ $(($(date +%s) - s)) -le 15 ] && [ "$(grep -c '^start ' "$T/reads")" = 1 ] && cmp -s "$T/o2" "$T/out" || fail 'next without --wait changed'
+: > "$T/reads"; s=$(date +%s); DM_TICK=5 DM_SELFTEST_NEXT=20 sh "$DM" next > "$T/o2" 2>&1 || fail 'next'; [ $(($(date +%s) - s)) -le 15 ] && [ "$(grep -c '^start ' "$T/reads")" = 1 ] && cmp -s "$T/o2" "$T/out" || fail 'next without --wait changed'
 # a `vid-silent` line not said yet: the wait returns at it, once while it stands; answered, and silent again at a later ask, once more; another ticket's, once too
 ago() { _e=$(($(date +%s) - $1 * 60 - 5)); date -u -r "$_e" '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date -u -d "@$_e" '+%Y-%m-%dT%H:%M:%SZ'; }
 ask() { printf '%s\n' "$2" > "$T/b.$1"; mkdir -p "$T/gh/prs/$1/cat"; ago "$3" > "$T/gh/prs/$1/cat/$(($(ls "$T/gh/prs/$1/comments" 2>/dev/null | wc -l) + 1))"; g pr comment "$1" -R owner/code --body-file "$T/b.$1"; }
@@ -114,7 +116,8 @@ for w in '**What your rules tell you to do needs no yes.**' 'Never ask your user
 printf '%s' "$J" | grep -qF "A close run that waits so, a setup pass inside it too, is asked about by the close run's own number. \`asked\` and \`answered\` say it on the issue, where ViD reads it." || fail "dev-manager.md's Questions do not say a waiting close run's number"
 for w in 'What its rules tell it to do needs no yes' 'dm.sh" asked <n>' 'dm.sh" answered <n>' '**`asked <n> <question>`:**'; do grep -qF -- "$w" "$SK" || fail "vid-devagent lacks: $w"; done
 # its own times, and the skill's wait
-grep -qF '${DM_NEXT:-540}' "$DM" && grep -qF 'dm.sh next --wait' "$DM" || fail "dm.sh's wait is not 540 s, or its head does not say next --wait"
+grep -qF '${DM_SELFTEST_NEXT:-540}' "$DM" && grep -qF 'dm.sh next --wait' "$DM" || fail "dm.sh's wait is not 540 s, or its head does not say next --wait"
 grep -F 'devagent/dev-manager/dm.sh" next --wait' "$SK" | grep -qF '`vid-silent` line not said yet' && grep -qF 'devagent/dev-manager/dm.sh" next --wait' "$SK" && ! grep -qi 'wait 5 minutes' "$SK" || fail "vid-devagent's conversation does not wait by next --wait alone"
+grep -F 'dm.sh" next --wait' "$SK" | grep -qF 'each return costs a turn, so run it always as it stands here' || fail "vid-devagent does not say to run the wait as it stands"
 grep -F 'dm.sh" next --wait' "$SK" | grep -qF '600000' || fail "vid-devagent does not give next --wait's Bash timeout"
 echo "dm-next-wait: ok (the longest time between two reads at a tick of 2: $G1 s)"

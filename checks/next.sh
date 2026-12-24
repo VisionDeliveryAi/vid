@@ -106,6 +106,9 @@
 #     context waiting-question <OQ-n> <rows,> — <its words>   in GitHub manual, an open question of PRD.md that planned rows wait on and no
 #                                         asked draft answers (queue.sh waiting): ViD drafts it at this call
 #     context dispute <n> <k> — <its line>    in GitHub manual, a disputed criterion ViD has not read (queue.sh waiting): ViD reads it at this call
+#     context change <#n> — <words>       (SPEC-ON-GITHUB part 2) in GitHub manual, each change to the spec somebody handed in that waits (queue.sh
+#                                         changes): to be checked, for its review, its question with its answers, or its yes given and not in yet
+#     context ask-<what> <K> …            (THREE-LAYERS-2, R8) in GitHub manual, ask.sh list's lines: what is to be done of each request to who writes the spec
 #     context assigned <#n> <labels> <title>
 #     context report <id> <words>         (FB-3 A2) in GitHub manual, a report branch left out, its words what to do
 #     context team-reports <why>          (FB-3 A3) in GitHub manual, the text telling the team what its reports hold is not the one handed
@@ -436,6 +439,10 @@ triggers_() {
   if [ -s "$T/nrows" ]; then cp "$T/nrows" "$T/rows"; else mustread "$T/rows" planner rows --newest; fi
   awk -F'\t' -v OFS='\t' '!/^#/ { q = $11; if (q !~ /(^| · )test: owed:[ \t]*owner-decision/) q = ""; else { sub(/.*owner-decision/, "", q); q = match(q, /OQ-[0-9]+/) ? substr(q, RSTART, RLENGTH) : "-" } print "R", $1, $2, $5, $6, q }' "$T/rows" >> "$T/f"   # q: the question its answer waits on
   if manual && { grep -q 'owed:[[:space:]]*owner-decision' INVENTORY.md || grep -qs 'Question: criterion — ' .vid/round/read .vid/decide/queue/questions; }; then sh "$HERE/queue.sh" waiting | sed 's/^waiting-question /WQS	&/; s/^dispute /WQS	&/' >> "$T/f"; fi
+  # SPEC-ON-GITHUB part 2, R16: each change to the spec handed in that waits, as the queue says it
+  if [ -s .vid/tw/changes/log ] && manual; then sh "$HERE/queue.sh" changes | awk -F'\t' '{ print "WQS\tchange #" $1 " — " $3 }' >> "$T/f"; fi
+  # THREE-LAYERS-2, R8: what is to be done of the requests to who writes the spec, as ask.sh says it; time and a folder outside change it, so it is never kept
+  if [ -s .vid/tw/asks/log ] && manual; then : > "$T/keep-not"; sh "$HERE/ask.sh" list | sed 's/^/WQS	/' >> "$T/f"; fi
   if [ -s "$T/retk" ]; then [ -s "$T/arows" ] || arows_ || exit 1; awk -F'\t' -v OFS='\t' '!/^#/ { print "AR", $1, $2, $6 }' "$T/arows" >> "$T/f"; fi
   { awk -F'\t' '{ print $1 "\t" $2 }' .vid/decide/state 2> /dev/null || true; sed -n 's/^row \([^ ]*\) \([^ |]*\).*/\1	\2/p' "$HAND" 2> /dev/null || true; } | sed 's/^/S	/' >> "$T/f"
   sed 's/^pending/P/' "$T/pend" >> "$T/f"; sed 's/^/C	/' "$T/rec" >> "$T/f"; sed 's/^spec/SP/' "$T/spec" >> "$T/f"

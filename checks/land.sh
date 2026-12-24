@@ -351,16 +351,19 @@ commits() { X=$1; why=$(cat "$X/why"); n=$(basename "$X")
   # files in the law commit, written into place right before it (the hook refuses every commit while design/ holds an unstaged change),
   # that commit made with VID_ROLE=fix when it holds a file under design/
   dlist "$X" > "$T/dz" || return 1; ddel "$X" > "$T/dd"
+  CHL=$(cat "$X/change" 2>/dev/null) || :   # SPEC-ON-GITHUB part 2, R14: a change handed in by others: its lines, in each message before Owner:
   for g in 'ARCHITECTURE.md BASELINE.md|the architecture' 'PRD.md GRADING-CHECKLIST.md NOTES.md DESIGN-AMENDMENT-BRIEF.md|the PRD' 'INVENTORY.md STAGES.md DESIGN-BRIEF.md|the law' 'PLAN.md|the plan file' 'DECISIONS.md|the decisions'; do fs=''; VR=${VID_ROLE:-}   # FP-P2 §11.2: DECISIONS.md last
     if [ "${g#*|}" = 'the law' ] && { [ -s "$T/dz" ] || [ -s "$T/dd" ]; }; then while IFS= read -r p; do mkdir -p "$(dirname "$p")" && put "$p" < "$X/$p" && git add -- "$p" || return 1; done < "$T/dz"
       while IFS= read -r p; do git rm -q -- "$p" || return 1; done < "$T/dd"; fs=' design'; VR=fix; fi   # a full round's deletions
     for f in ${g%%|*}; do if gone "$X" "$f"; then git rm -q -- "$f" || return 1; fs="$fs $f"; continue; fi   # 0.26.10.29.2 (R2): a deletion the draft carries
       [ -f "$X/files/$f" ] || continue; put "$f" < "$X/files/$f" || return 1; git add -- "$f" || return 1; fs="$fs $f"; done; [ -n "$fs" ] || continue
     # an Owner: line there only when the draft adds an owner's answer, which commit-msg asks it for: its words say whose they are
-    if [ -n "$LBY" ]; then printf 'Land draft %s, %s: %s\n\n%s: "%s"%s\n\nDecisions: admits %s (%s) — %s\n' "$n" "${g#*|}" "$why" "$LYES" "$LBY" "${AN:+
-Answers: $AN}" "$DW" "$CL" "$LYES" > "$T/msg"; [ -z "$AN" ] || printf 'Owner: "%s"\n' "$WORDS" >> "$T/msg"
-    else printf 'Land draft %s, %s: %s\n\nThe owner'"'"'s yes, during the run: "%s"%s\n\nDecisions: admits %s (%s) — the owner'"'"'s yes\nOwner: "%s"\n' "$n" "${g#*|}" "$why" "$WORDS" "${AN:+
-Answers: $AN}" "$DW" "$CL" "$WORDS" > "$T/msg"; fi
+    if [ -n "$LBY" ]; then printf 'Land draft %s, %s: %s\n\n%s: "%s"%s\n\nDecisions: admits %s (%s) — %s%s\n' "$n" "${g#*|}" "$why" "$LYES" "$LBY" "${AN:+
+Answers: $AN}" "$DW" "$CL" "$LYES" "${CHL:+
+$CHL}" > "$T/msg"; [ -z "$AN" ] || printf 'Owner: "%s"\n' "$WORDS" >> "$T/msg"
+    else printf 'Land draft %s, %s: %s\n\nThe owner'"'"'s yes, during the run: "%s"%s\n\nDecisions: admits %s (%s) — the owner'"'"'s yes%s\nOwner: "%s"\n' "$n" "${g#*|}" "$why" "$WORDS" "${AN:+
+Answers: $AN}" "$DW" "$CL" "${CHL:+
+$CHL}" "$WORDS" > "$T/msg"; fi
     GIT_AUTHOR_DATE=$DT GIT_COMMITTER_DATE=$DT VID_ROLE=$VR git commit -q -F "$T/msg" -- $fs > "$T/ce" 2>&1 || { cat "$T/ce" >&2; return 1; }; git rev-parse HEAD; done; }   # the draft's paths alone, whatever else is staged
 # plan_change <draft dir> <landing>: the draft's block in RUN-STATE, then plan.sh change rows
 # 0.26.10.29.2 (R2): a re-cut's change is a scope-change, the rows of a moved stage taken out of their open tickets by the plan

@@ -40,6 +40,10 @@
 #                                              one that a part's technical design was settled to (.vid/plan/ready, the mark's newest settlement
 #                                              `question own:<id>`): the owner's or their delegate's alone, and
 #                                              `door: /vid:vid-tech-design <step> <k> — the owner: <words>`
+#   answer change:<n> [--by delegate] yes|no "<words>"   (SPEC-ON-GITHUB part 2) a change to the spec somebody handed in and that was checked: yes
+#                                              takes it in (change.sh land, its lines and its exit), no sends its writer the words and closes it (change.sh no);
+#                                              never by RM or a stand-in, and only to the question as the owner was last shown it
+#   changes                                    (the same) `<n> TAB <state> TAB <words>` of each change that waits, read only (next.sh triggers)
 #   answer <Q<n>|<n>:<k>> [--by RM|delegate|stand-in] … held row: a | b <N> | c | d | e "<words>" (e: a known limit and a follow-up row); question: "<words>", posted as `RM:` (not the owner's own: they name a text of the spec, or say `new choice`, else refused); findings:
 #                                              <finding> fix|row|known|no "<words>"; close: again|limit "<words>". Recorded with who and an event.
 #                                              The testing strategy: a finding `row` or `fix` by RM only as byspec allows, a stage's grade line `same <its
@@ -126,11 +130,11 @@ D=.vid/decide; Q=$D/queue; RS=.vid/RUN-STATE.md; RD=.vid/round/read; HAND=.vid/t
 sfile() { if manual; then _sa=$(applied); [ -n "$_sa" ] && git show "$_sa:./$1" 2>/dev/null; else cat "$1" 2>/dev/null; fi; return 0; }
 shas() { if manual; then _sa=$(applied); [ -n "$_sa" ] && git cat-file -e "$_sa:./$1" 2>/dev/null; else [ -f "$1" ]; fi; }
 # GM-4 F3: one read in every mode, .vid/round/read; in GitHub manual it holds the ticket bodies, sub-issues and assignees too
-case ${1:-} in closes|waiting) ;; *) mkdir -p "$Q" .vid/round; touch "$Q/ids" "$Q/answers" "$Q/questions" "$Q/recommend" "$Q/seen" ;; esac   # closes and waiting read only
+case ${1:-} in closes|waiting|changes) ;; *) mkdir -p "$Q" .vid/round; touch "$Q/ids" "$Q/answers" "$Q/questions" "$Q/recommend" "$Q/seen" ;; esac   # closes, waiting and changes read only
 # QW: the call's own folder for the files it rebuilds at each call (the rows' and the tickets' joins, the status's and the cost's
 # working files), removed on exit, so no save of .vid/decide carries them; a file read across calls stays a record in $Q. Their
 # copies an earlier version left in $Q are removed, so no save carries them either
-case ${1:-} in closes|waiting) QW=$(mktemp -d) ;; *) QW=$(mktemp -d "$PWD/$D/tmp.XXXXXX") || exit 1
+case ${1:-} in closes|waiting|changes) QW=$(mktemp -d) ;; *) QW=$(mktemp -d "$PWD/$D/tmp.XXXXXX") || exit 1
     for _f in plr0 plr hd ds rst tix steps open tixs ord dl eo evd tw ct cpa aa cost rg; do rm -f "$Q/$_f"; done ;; esac || exit 1; trap 'rm -rf "$QW"' EXIT
 # ownerq (GM-4 F4, D6): every question is the owner's, the setting the switch to GitHub manual writes; in GitHub manual with no
 # `owner-questions:` line at all too (a project switched before the setting was written), the switch to auto alone taking it out
@@ -243,6 +247,24 @@ c_items() { { for s in $(ls "$D/close" 2>/dev/null); do k=$(nk "$s"); [ -n "$k" 
 # v0.26.10.25.5 (R1, R3): a draft asked, its count in words, until it lands or the owner says no
 d_items() { for x in $(ls "$D/drafts" 2>/dev/null | grep -E '^[0-9]+$' | sort -n); do X=$D/drafts/$x; [ -f "$X/asked" ] && [ ! -f "$X/landed" ] && [ ! -f "$X/declined" ] && [ ! -f "$X/replaced" ] || continue
     w=$(cat "$X/state" 2>/dev/null); printf 'draft:%s\tthe spec\tdraft %s by SP: %s · %s%s · answer yes to land it, or no\n' "$x" "$x" "$(cat "$X/why")" "$(cat "$X/words" 2>/dev/null)" "${w:+ · $w}"; done; }
+# SPEC-ON-GITHUB part 2, R17: a change to the spec somebody handed in, `change:<n>`, from change.sh's records alone (.vid/tw/changes/log, the newest
+# state of each counting). chst_ [<n>]: `<n> TAB <state> TAB <its folder> TAB <what tells this asking from another>` of each that is not over,
+# nothing with no home named. chw_ <its
+# folder>: the question as change.sh wrote it (question), on one line. ch_items: each that asks, till its state says otherwise, whatever was
+# answered; $QW/chids the askings listed. $Q/shown: those the owner was shown, by a step's line to say or a call's end: an answer is to words they
+# saw, so one to an asking not in it is refused, and that refusal shows nothing by itself: an answer given with it was given before
+CHF=.vid/tw/changes
+chst_() { [ ! -s "$CHF/log" ] || ! grep -q '^spec-home:' .vid/tw/settings 2>/dev/null || awk -v F="$CHF" -v w="${1:-}" '$2 ~ /^#[0-9]+$/ { n = substr($2, 2); if (!(n in S)) O[++k] = n; S[n] = $1; H[n] = $3; A[n] = $0 }
+  END { for (i = 1; i <= k; i++) { n = O[i]; if ((w == "" || w == n) && S[n] ~ /^(seen|checked|review|asked|yes)$/) { gsub(/\t/, " ", A[n]); print n "\t" S[n] "\t" F "/" n "/" H[n] "\t" n " " A[n] } } }' "$CHF/log"; }
+chw_() { tr '\t\r' '  ' < "$1/question" 2>/dev/null | awk 'NR == 1 { sub(/^change: #[0-9]+ /, "") } NF { sub(/ +$/, ""); o = o (o == "" ? "" : " · ") $0 } END { print o }'; }
+ch_items() { : > "$QW/chids"; chst_ | while IFS=$TAB read -r n s f a; do [ "$s" = asked ] || continue; w=$(chw_ "$f"); [ -n "$w" ] || continue
+    printf '%s\n' "$a" >> "$QW/chids"; printf 'change:%s\tnothing\tchange #%s to the spec: %s · answer yes to take it in, or no\n' "$n" "$n" "$w"; done; }
+# chsay_ <Q n> <key> <words>, GitHub auto: an asking not shown yet is said, one asked again included, in its words now
+chsay_() { ! manual || return 0; _ca=$(grep "^${2#change:} " "$QW/chids"); ! grep -qxF -- "$_ca" "$Q/shown" 2>/dev/null || return 0
+  { { [ ! -s "$Q/say" ] || grep -v "^$1$TAB" "$Q/say" || [ $? = 1 ]; } && printf '%s\t%s\n' "$1" "$3"; } > "$QW/sy" && put "$Q/say" < "$QW/sy" || :; }   # one that could not be written leaves the list as it was, and is said at the next sync: it is not in shown yet
+# cmd_changes: `<n> TAB <state> TAB <words>` of each change that waits, for next.sh triggers; it writes nothing
+cmd_changes() { chst_ | while IFS=$TAB read -r n s f a; do case $s in seen|checked) w="handed in, to be checked: sh checks/change.sh check $n" ;; review) w='waits for its review by a fresh agent' ;;
+    yes) w='has its yes and is not in yet' ;; *) w=$(chw_ "$f"); w="${w:-its question is missing} · answer change:$n yes \"<words>\", or no \"<words>\"" ;; esac; printf '%s\t%s\t%s\n' "$n" "$s" "$w"; done; }
 # v0.26.10.26.4 (R2): every finding of a stage, `key TAB stage TAB candidate TAB source TAB words`: each line of every candidate's
 # findings (S1's grades and finding: lines; an unmatched case keyed by its name, once) and of its W1's (but a withdrawn walk's); and
 # each moved here by `later <M>`, at this stage's newest candidate, once it has one
@@ -413,7 +435,7 @@ um_items() { [ -s "$D/unmet" ] && [ -f .vid/tw/log ] || return 0; sstg; awk -F'\
 # umrec <row>: its line of .vid/decide/unmet that waits on the owner. umset <key> <word>: that line's word now
 umrec() { awk -F'\t' -v r="$1" '$2 == r && $6 == "owner" { l = $0 } END { if (l != "") print l }' "$D/unmet" 2>/dev/null; }
 umset() { awk -F'\t' -v OFS='\t' -v k="$1" -v s="$2" -v w="$(stamp)" '$1 == k { $6 = s; $7 = w } { print }' "$D/unmet" > "$Q/um" && put "$D/unmet" < "$Q/um" || exit 1; }
-items() { wtgt > "$Q/wa"; { held_items; q_items; o_items; f_items; c_items; s_items; p_items; u_items; d_items; g_items; h_items; x_items; r_items; sp_items; n_items; w_items; sg_items; um_items; } |
+items() { wtgt > "$Q/wa"; { held_items; q_items; o_items; f_items; c_items; s_items; p_items; u_items; d_items; g_items; h_items; x_items; r_items; sp_items; n_items; w_items; sg_items; um_items; ch_items; } |
     awk -F'\t' -v OFS='\t' -v WA="$Q/wa" 'BEGIN { while ((getline l < WA) > 0) { split(l, x, "\t"); if (x[2] !~ /^watch:/) E[x[2]] = E[x[2]] " #" x[1] } } ($1 in E) { $3 = $3 " · evidence: watch" E[$1] } { print }'; }   # EW-4.5
 num() { awk -F'\t' -v k="$1" '$1 == k { print $2; exit }' "$Q/ids"; }
 nextq() { n=$(sed -n 's/^questions:.*next Q\([0-9][0-9]*\).*/\1/p' "$RS" | head -n 1); m=$(awk -F'\t' '{ sub(/^Q/, "", $2); if ($2 + 0 > m) m = $2 + 0 } END { print m + 1 }' "$Q/ids"); a=$(awk '/^## Open product questions/ { on = 1; next } on && /^## / { exit } on && /^- Q[0-9]+ / { sub(/^- Q/, ""); sub(/ .*/, ""); if ($0 + 0 > m) m = $0 + 0 } END { print m + 1 }' "$RS"); for x in "$m" "$a"; do [ "${n:-0}" -ge "$x" ] || n=$x; done; echo "$n"; }
@@ -437,6 +459,7 @@ qclose() { [ -f "$Q/heldsrc" ] || return 0
     ev "queue-closed $n why=$why"; printf '%s\t%s\n' "$n" "$w" >> "$Q/closed-say"; done < "$Q/heldsrc"; }
 cmd_sync() { wsync; items > "$Q/it0" || exit 1; qclose; put "$Q/heldsrc" < "$Q/hs0" || exit 1; put "$Q/items" < "$Q/it0" || exit 1; : > "$Q/lines"
   while IFS=$TAB read -r k g w; do n=$(num "$k"); if [ -z "$n" ]; then n=Q$(nextq); printf '%s\t%s\t%s\n' "$k" "$n" "$(stamp)" >> "$Q/ids"; ev "queue-asked $n what=${k%%:*}"; manual || printf '%s\t%s\n' "$n" "$w" >> "$Q/say"; fi
+    case $k in change:*) chsay_ "$n" "$k" "$w" ;; esac
     a=$(awk -F'\t' -v k="$k" '$1 == k { print $3; exit }' "$Q/ids"); printf -- '- %s · asked %s · gates %s · %s\n' "$n" "$a" "$g" "$w" >> "$Q/lines"; done < "$Q/items"
   # the section: our lines, and the session's own planning questions as they were; 0.26.11.1.3 (R4): it is the queue's alone, so any
   # other line in it (but a <!-- … --> comment) is dropped, each named on standard error
@@ -483,7 +506,7 @@ wqans() { wqs RESOLVED | while IFS=$TAB read -r _q _rs _w _st; do case $_st in a
 # csays (FP-P4 §12): a `sync --say`'s closing words, each once, in both modes
 csays() { [ -s "$Q/closed-say" ] || return 0; while IFS=$TAB read -r n w; do echo "say to the owner now, as text: $w"; done < "$Q/closed-say"; : > "$Q/closed-say"; }
 says() { ! manual && [ -s "$Q/say" ] || return 0
-  while IFS=$TAB read -r n w; do grep -q "^- $n · " "$Q/lines" || continue; case $(qn "$n") in finding:*|findings:*|stage:*|held:[!T]*) echo "read before asking: $n: $w" ;; *) echo "say to the owner now, as text: $n: $w"; echo "$n" >> "$Q/unsaid" ;; esac; done < "$Q/say" || :; : > "$Q/say"; }
+  while IFS=$TAB read -r n w; do grep -q "^- $n · " "$Q/lines" || continue; case $(qn "$n") in finding:*|findings:*|stage:*|held:[!T]*) echo "read before asking: $n: $w" ;; *) echo "say to the owner now, as text: $n: $w"; echo "$n" >> "$Q/unsaid"; case $(qn "$n") in change:*) _ck=$(qn "$n"); grep "^${_ck#change:} " "$QW/chids" >> "$Q/shown" ;; esac ;; esac; done < "$Q/say" || :; : > "$Q/say"; }
 # --- FB-3 D1: the backlog, the owner's one list, in their order. $Q/backlog, tab-separated: `<id> <key> <state> <who> <words> <next
 # action> <note> <since> <ended or ->`, saved with .vid/decide in both GitHub modes. Ids: Q<n>, a queue line; B<n>, an item of the
 # owner's or the session's own. This script is its one writer, under a lock of this machine (.vid/backlog.lock); the panel's
@@ -976,7 +999,7 @@ dsq_() { [ ! -f .vid/plan/ready ] || awk -v q="$1" '$1 == "finding" && $4 == "de
 cmd_answer() { [ $# -ge 2 ] || die 'usage — answer <Q<n>|<n>:<k>|<key>> [--by RM|delegate|stand-in] … "<words>"'; t=$1; QT=$1; shift; BY=owner; [ "$1" = --by ] && { BY=$2; shift 2; }
   case $BY in owner|RM|delegate|stand-in) ;; *) die "--by $BY: the owner (no --by), RM, delegate, or stand-in (the round's, for an absent answerer)" ;; esac
   # a Q line by its name, an item by its key (as the move runner names one), or a question by <n>:<k>
-  qmig; case $t in Q[0-9]*) k=$(qn "$t"); [ -n "$k" ] || die "$t is no line of the queue" ;; draft:[0-9]*) k=$t ;; *:*) if [ -n "$(num "$t")" ]; then k=$t; else k=question:$t; fi ;; *) die "no question $t" ;; esac
+  qmig; case $t in Q[0-9]*) k=$(qn "$t"); [ -n "$k" ] || die "$t is no line of the queue" ;; draft:[0-9]*|change:[0-9]*) k=$t ;; *:*) if [ -n "$(num "$t")" ]; then k=$t; else k=question:$t; fi ;; *) die "no question $t" ;; esac
   ! odec "$k" > /dev/null || { adec "$k" "$@"; echo "answered $QT"; return 0; }   # ADR-1b
   case $BY in RM) WHO='ViD, by the spec' ;; delegate) WHO="ViD, in the owner's place" ;; stand-in) WHO='a stand-in' ;; *) WHO='the owner' ;; esac   # whose words a door line gives: a landing copies that line into its commits
   WHW="in the owner's words"; [ "$BY" = owner ] || WHW="($WHO)"
@@ -1151,6 +1174,15 @@ cmd_answer() { [ $# -ge 2 ] || die 'usage — answer <Q<n>|<n>:<k>|<key>> [--by 
           cmd_sync > /dev/null; [ "$rc" = 0 ] || exit "$rc" ;;
         no) : > "$X/declined"; rec "$k" no "$*" "$BY" declined
           for _c in $(sed -n 's/^question://p' "$X/for" 2>/dev/null); do ! crat "$_c" > /dev/null || echo "$_c" >> "$Q/arch"; done ;; *) die 'a draft: yes or no' ;; esac ;;   # part O: its criterion stands, so its ticket is decided again
+    # SPEC-ON-GITHUB part 2, R17: yes runs change.sh land, no change.sh no, which record and post; the item goes by the change's own state
+    change:*) x=${k#change:}; v=${1:-}; [ $# -gt 0 ] && shift; case $v in yes|no) ;; *) die 'a change: yes or no' ;; esac
+      case $BY in RM|stand-in) die "$QT is a change to the spec somebody handed in: its yes and its no are the owner's, or their delegate's (no --by $BY)" ;; esac
+      ch_items > "$QW/ci"; _ca=$(grep "^$x " "$QW/chids") || die "change #$x asks nothing now; nothing recorded"
+      grep -qxF -- "$_ca" "$Q/shown" 2>/dev/null || die "$QT asks something else than the owner was last shown, or was not shown yet; nothing recorded. It is put to them as it stands at the round's next step, or at the call's end: take their answer after that — asked now: $(awk -F'\t' -v k="$k" '$1 == k { print $3 }' "$QW/ci")"
+      _cw=${*:-$v}; if [ "$v" = no ]; then set -- "$x" "$_cw"; else v=land; set -- "$x" --words "$_cw"; [ "$BY" = owner ] || set -- "$@" --by "$BY"; fi; rc=0; sh "$HERE/change.sh" "$v" "$@" > "$Q/land" 2>&1 || rc=$?; cat "$Q/land"
+      [ "$rc" = 0 ] || landing_recover; ns=$(chst_ "$x" | cut -f2)
+      [ "$ns" = asked ] || rec "$k" "$([ "$v" = no ] && echo no || echo yes)" "$_cw" "$BY" "$(case $v:$rc:$ns in (no:*) echo 'not taken' ;; (land:0:*) echo landed ;; (*:yes) echo 'not in yet' ;; (*:review) echo 'to be reviewed, and asked again' ;; (*) echo 'closed, not in' ;; esac)"
+      cmd_sync > /dev/null; [ "$rc" = 0 ] || exit "$rc" ;;
     pduty:*) [ "$BY" = owner ] || die "a production duty's known is the owner's alone, never $BY's"; [ "${1:-}" = known ] && [ -n "${2:-}" ] || die 'a production duty: known "<words>"'; shift
       rec "$k" known "$*" "$BY" ruled ;;   # 0.26.11.1.1 (R3)
     close:*/cs:stand-in:*) [ "$BY" = owner ] || die "a stand-in row is the owner's alone, never $BY's"; v=${1:-}; [ $# -gt 0 ] && shift; s=$(printf %s "$k" | cut -d: -f2); r=$(printf %s "$k" | cut -d: -f4); CF=$(cdir "$s")   # 0.26.11.1.1 (R4)
@@ -1516,13 +1548,13 @@ cmd_raise() { [ $# -eq 1 ] && [ -f "$1" ] || die 'usage — raise <the call'"'"'
     $1 == "move" { one("move:" $2 ":" substr($4, 1, 12) ":" $3, "move", $2 " " $3 ": " $5) }
     END { if (KP) for (i = 1; i <= no; i++) if (!(OK[i] in N)) print OL[i] }' "$1" > "$Q/ra" || exit 1
   ! manual || ! vcf > /dev/null || SOD=1   # call-cost part 6 (K20): in a GitHub manual call the list is the sort's, made once a call
-  put "$Q/raised" < "$Q/ra" || exit 1; echo "$g" > "$Q/rn" && put "$Q/raises" < "$Q/rn" || exit 1; NPW=''; cmd_scan; cmd_sync > /dev/null; [ -n "$NPW" ] || so_list   # FB-5 A1: the board is of this call's read and lines, whatever the list did
+  put "$Q/raised" < "$Q/ra" || exit 1; echo "$g" > "$Q/rn" && put "$Q/raises" < "$Q/rn" || exit 1; NPW=''; cmd_scan; cmd_sync > /dev/null; [ ! -s "$QW/chids" ] || cat "$QW/chids" >> "$Q/shown"; [ -n "$NPW" ] || so_list   # FB-5 A1: the board is of this call's read and lines, whatever the list did
   echo "raised $(grep -c . "$Q/raised" || true), $(awk -F'\t' -v g="$(cat "$Q/raises")" '$2 == g' "$Q/raised" | grep -c . || true) new"; }
 # GM-4 K6, I6: ans <key>, the answers a Q line takes, as answer takes them; a close's as its kind takes them (phase 8 part 8): a red chunk limit alone; a deploy D1, D2, the rehearsal,
 # the rest chunk or S1 lost again alone; a walk close without the walk only where its line offers it
 ans() { if _ao=$(odec "$1"); then echo "$([ "$_ao" = 1 ] || echo "--form $_ao ")yes|no|leave \"<words>\""; return 0; fi; case $1 in held:*) echo 'a | b <N> | c | d | e "<words>"' ;; question:*) if crq "$1"; then echo 'loosen|stands "<words>"'; else echo '"<words>" | there "<words>"'; fi ;; findings:*|finding:*) echo '<finding> fix|row|known|no "<words>"' ;;
     production-lost:*) echo 'known <commit>|none "<words>"' ;; production:*) echo 'yes|no|grade "<words>"' ;; grade:*:lost) echo 'again|no "<words>"' ;; grade:*) echo 'row|fix|no|known "<words>"' ;;
-    stage:*:*:lows) echo 'act <numbers>|none "<words>"' ;; stage:*) echo 'row|fix|no|known "<words>" | later <M> "<words>"' ;; context:window|draft:*) echo 'yes|no "<words>"' ;; hold:*) echo 'continue "<words>"' ;; pduty:*) echo 'known "<words>"' ;;
+    stage:*:*:lows) echo 'act <numbers>|none "<words>"' ;; stage:*) echo 'row|fix|no|known "<words>" | later <M> "<words>"' ;; context:window|draft:*|change:*) echo 'yes|no "<words>"' ;; hold:*) echo 'continue "<words>"' ;; pduty:*) echo 'known "<words>"' ;;
     unmet:*) echo 'test|limit "<words>"' ;;
     signoff:*) if awk -F'\t' -v k="$1" '$1 == k && $3 ~ /waits for the next apply$/ { f = 1 } END { exit !f }' "$Q/items" 2>/dev/null; then echo 'none: the next apply takes it to the team'; else echo 'signed "<their words>"'; fi ;;   # P8-4
     close:*/cs:stand-in:*) echo 'limit|again "<words>"' ;; close:*/d1:notreal:*) echo 'again|known|row "<words>"' ;; close:*/d1:notdone:*) echo 'again|known "<words>"' ;;
@@ -1560,6 +1592,7 @@ case $CMD in
   closes) c_items | awk -F'\t' '{ split($1, a, ":"); if (a[3] == "twice" || a[3] == "shrink") print "close-" a[3] "\t" $1 }' ;;
   keys) items > "$Q/ky" || exit 1; while IFS=$TAB read -r k g w; do printf '%s\t%s\t%s\n' "$k" "$(num "$k" | grep . || echo -)" "$w"; done < "$Q/ky" ;; cost) cmd_cost "$@" ;; answer) cmd_answer "$@" ;; status) cmd_status ;; waiting) wqsay; dspnew ;; addresses) case ${1:-} in ''|*[!0-9]*) die 'usage — addresses <stage>' ;; esac; c=$(snc "$1"); if [ -n "$c" ]; then addrs "$D/stage/$1/$c" "$1"; else echo 'test site: not known yet'; fi ;; control) cmd_control "$@" ;; blockers) cmd_blockers "$@" ;; defect) cmd_defect "$@" ;; lesson) cmd_lesson "$@" ;;
   # part O: --fault, for a held row of the spec: what ViD's reading of its criterion finds at fault
+  changes) cmd_changes ;;   # SPEC-ON-GITHUB part 2
   recommend) case ${1:-} in watch:*) k=$1 ;; *) k=$(qn "${1:-}") ;; esac; _fl=''; [ "${4:-}" != --fault ] || { _fl=${5:-}; case $k:$_fl in held:TASK-*|[!h]*) die '--fault is for a held row of the spec' ;; *:criterion|*:product) ;; *) die 'recommend Q<n> <letter> "<why>" --fault criterion|product' ;; esac; }
     case $k in held:*|stage:*|watch:*|unmet:*) printf '%s\t%s\t%s%s\n' "$k" "${2:-}" "${3:-}" "${_fl:+$TAB$_fl}" >> "$Q/recommend"; echo "recommended ${2:-} for $1" ;; *) die "${1:-} is no held row's, stage finding's, watch finding's or unshown problem's line" ;; esac ;;
   ask) if [ "${1:-}" = own ]; then shift; qw=$(printf '%s' "${1:-}" | tr '\t\n\r' '   '); [ $# -gt 0 ] && shift; gt='all remaining work'   # FB-1 B2

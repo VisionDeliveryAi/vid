@@ -11,10 +11,18 @@
 #     repository's vid-results/ branches: each that looks like a message has a form of that mode, and holds its lines. Other text is
 #     a person's. `both`, for a test that changes the mode on the way: each is judged under one mode, then the other. Printed last,
 #     `posted: M-<n> …`: every line whose form was found; messages with one first line in common are all named.
+#   check.sh -C <folder> <any of these>
+#     The same on another contract kept in this form, contract/spec: its CONTRACT.md, HISTORY.md, not-messages and examples/, its sides those its
+#     file `sides` names. Without -C, or for a key that file lacks, ViD's and the dev side's.
 # Exit 0 with no finding, 1 with a line for each, 2 for wrong use. It writes nothing but its lines. The expressions go to grep -E alone.
 set -u
 LC_ALL=C; export LC_ALL
-H=$(cd "$(dirname "$0")" && pwd -P); C=$H/CONTRACT.md; TAB=$(printf '\t')
+H=$(cd "$(dirname "$0")" && pwd -P); SD=/dev/null
+# -C <folder>, first: another contract kept in the same form; its file `sides` names what differs (letter:, title:, writers:, readers:, words:)
+if [ "${1:-}" = -C ]; then H=$([ -n "${2:-}" ] && cd "$2" 2>/dev/null && pwd -P) || { echo "check.sh: no folder ${2:-}" >&2; exit 2; }; SD=$H/sides; shift 2; fi
+sd() { _v=$(sed -n "s/^$1: //p" "$SD" 2>/dev/null | head -n 1); printf %s "${_v:-$2}"; }
+LT=$(sd letter M); TT=$(sd title "ViD contract"); WR=$(sd writers "vid|dev|team|eng"); RD=$(sd readers "vid|dev|team|eng|people"); WS=$(sd words "vid|dev")
+C=$H/CONTRACT.md; TAB=$(printf '\t')
 usage() { echo 'usage: check.sh self | words <vid|dev> <folder>… | posts <auto|manual|both> <folder> [<code repository>]' >&2; exit 2; }
 [ -f "$C" ] || { echo "check.sh: no CONTRACT.md beside it" >&2; exit 2; }
 W=$(mktemp -d) || exit 2; trap 'rm -rf "$W"' EXIT; : > "$W/bad"
@@ -74,12 +82,12 @@ gather() { mkdir -p "$2"; : > "$2/first"; : > "$2/at"; : > "$2/text"; : > "$2/ha
       A[r] = F } END { for (i = 1; i <= r; i++) print A[i] > (D "/first") }' "$1"; }
 
 self() {
-  L1=$(head -n 1 "$C"); NB=$(printf '%s\n' "$L1" | sed -n 's/^# ViD contract \([0-9][0-9]*\)$/\1/p'); [ -n "$NB" ] || say "CONTRACT.md's first line is not its title with the number: $L1"
-  awk -F'\t' 'function bad(w) { print "messages, " ($1 == "" ? "line " NR : $1) ": " w } function in_(v, s) { return index("|" s "|", "|" v "|") > 0 && v !~ /\|/ }
+  L1=$(head -n 1 "$C"); NB=$(printf '%s\n' "$L1" | sed -n "s/^# $TT \\([0-9][0-9]*\\)\$/\\1/p"); [ -n "$NB" ] || say "CONTRACT.md's first line is not its title with the number: $L1"
+  awk -F'\t' -v LT="$LT" -v WR="$WR" -v RD="$RD" 'function bad(w) { print "messages, " ($1 == "" ? "line " NR : $1) ": " w } function in_(v, s) { return index("|" s "|", "|" v "|") > 0 && v !~ /\|/ }
     NR == 1 { if ($0 != "id\twriter\treader\tmodes\tplace\tfirst line\tfound by\twords\tteam\tsince\tuntil") bad("the first line does not name the fields"); next }
     { if (NF != 11) { bad(NF " fields, not 11"); next } for (i = 1; i <= 11; i++) if ($i == "") bad("field " i " is empty")
-      if ($1 !~ /^M-[1-9][0-9]*$/) bad("no id"); if ($1 in I) bad("the id is there twice"); I[$1] = 1
-      if (!in_($2, "vid|dev|team|eng")) bad("writer " $2); n = split($3, a, ","); for (i = 1; i <= n; i++) if (!in_(a[i], "vid|dev|team|eng|people")) bad("reader " a[i])
+      if ($1 !~ ("^" LT "-[1-9][0-9]*$")) bad("no id"); if ($1 in I) bad("the id is there twice"); I[$1] = 1
+      if (!in_($2, WR)) bad("writer " $2); n = split($3, a, ","); for (i = 1; i <= n; i++) if (!in_(a[i], RD)) bad("reader " a[i])
       if (!in_($4, "both|auto|manual")) bad("modes " $4); n = split($5, a, "+"); for (i = 1; i <= n; i++) if (!in_(a[i], "issue|comment|pull|report|branch|label|commit|file|act")) bad("place " a[i])
       if (!in_($7, "words|pattern|none")) bad("found by " $7); if (($7 == "words") == ($8 == "-")) bad("found by " $7 " with words " $8); if (!in_($9, "must|may|reads|-")) bad("team " $9)
       if ($10 !~ /^[0-9]+$/) bad("since " $10); if ($11 != "-" && ($11 !~ /^[0-9]+$/ || $11 + 0 < $10 + 0)) bad("until " $11); X[$1] = $6; O[++o] = $1 }
@@ -91,7 +99,7 @@ self() {
   { awk -F'\t' 'NR > 1 && $6 !~ /^(=|-$)/ { print $1 "\t" $6 }' "$W/m"; awk -F'\t' 'NR > 1 && $5 != "-" { print $1 "\t" $5 }' "$W/l"; } | while IFS=$TAB read -r id re; do grep -E -e "$re" /dev/null > /dev/null 2>&1; [ $? -lt 2 ] || say "$id: grep -E does not take the expression $re"; done
   # the samples: <id>-<words>/, judged in GitHub auto where the message has it, but for <id>-manual-<words>/
   : > "$W/s.auto"; : > "$W/s.manual"; : > "$W/names"
-  for d in "$H"/examples/*/; do d=${d%/}; [ -d "$d" ] || continue; n=${d##*/}; id=$(printf '%s\n' "$n" | sed -n 's/^\(M-[0-9][0-9]*\)-..*/\1/p')
+  for d in "$H"/examples/*/; do d=${d%/}; [ -d "$d" ] || continue; n=${d##*/}; id=$(printf '%s\n' "$n" | sed -n "s/^\\($LT-[0-9][0-9]*\\)-..*/\\1/p")
     R=$(awk -F'\t' -v i="$id" 'NR > 1 && $1 == i { p = $5; sub(/[+].*/, "", p); print $4 " " p }' "$W/m"); [ -n "$id" ] && [ -n "$R" ] || { say "the sample $n names no message"; continue; }
     m=${R% *}; p=${R#* }; [ "$m" != both ] || m=auto; case $n in "$id"-manual-*) m=manual ;; esac
     x=$(cat "$d/expect" 2>/dev/null); case $x in ok) ;; 'bad '?*) ;; *) say "the sample $n has no expect, ok or bad and words"; continue ;; esac
@@ -109,7 +117,7 @@ self() {
   HN=$(sed -n 's/^Number: \([0-9][0-9]*\), raised$/\1/p' "$H/HISTORY.md" 2>/dev/null | head -n 1); [ "$HN" = "$NB" ] || say "HISTORY.md's newest entry that raised the number says ${HN:-none}, the contract $NB"
   done_; }
 
-words() { case ${1:-} in vid|dev) S=$1 ;; *) usage ;; esac; shift; [ $# -gt 0 ] || usage; for d in "$@"; do [ -e "$d" ] || { echo "check.sh: no $d" >&2; exit 2; }; done
+words() { case ${1:-} in ''|*'|'*) usage ;; esac; case "|$WS|" in *"|$1|"*) S=$1 ;; *) usage ;; esac; shift; [ $# -gt 0 ] || usage; for d in "$@"; do [ -e "$d" ] || { echo "check.sh: no $d" >&2; exit 2; }; done
   sed -n '/^#/d;/./p' "$H/not-messages" > "$W/not" 2>/dev/null || { echo 'check.sh: no not-messages beside it' >&2; exit 2; }
   find "$@" \( -type d \( -name selftest -o -name vendor -o -name tests -o -name .git \) -prune \) -o -type f ! -name '*.test.*' -print | awk -F'\t' -v N="$W/not" 'BEGIN { while ((getline l < N) > 0) { split(l, a, "\t"); if (a[1] ~ /\/$/) D[a[1]] = 1 } } { for (d in D) if (index("/" $0, "/" d)) next; print }' | sort > "$W/files"
   while IFS= read -r f; do cat "$f"; echo; done < "$W/files" > "$W/all"
@@ -135,11 +143,11 @@ posts() { case ${1:-} in auto|manual) MS=$1 ;; both) MS='auto manual' ;; *) usag
   for m in $MS; do judge $m "$W/p"
     awk -F'\t' 'FILENAME == ARGV[1] { Y[$1] = 1; next } FILENAME == ARGV[2] { P[++p] = $2; next } { n++; if (!(n in Y) && (P[n] == "report" || $0 ~ /^(vid: |[A-Z][A-Z]: |Question|fact: |okay: |close: |grade: |Ticket #|Production|ticket: #)/)) print n "\tno form for: " $0 }' "$W/p/ids.$m" "$W/p/at" "$W/p/first" >> "$W/p/bad.$m"; done
   [ -f "$W/p/bad.auto" ] || { cp "$W/p/bad.manual" "$W/p/bad.auto"; cp "$W/p/ids.manual" "$W/p/ids.auto"; }; [ -f "$W/p/bad.manual" ] || { cp "$W/p/bad.auto" "$W/p/bad.manual"; cp "$W/p/ids.auto" "$W/p/ids.manual"; }
-  awk -F'\t' -v D="$W/p" 'function rd(f, B, Q,  l, i, r) { while ((getline l < f) > 0) { i = index(l, "\t"); r = substr(l, 1, i - 1); Q[r]++; B[r, Q[r]] = substr(l, i + 1) } }
+  awk -F'\t' -v LT="$LT" -v D="$W/p" 'function rd(f, B, Q,  l, i, r) { while ((getline l < f) > 0) { i = index(l, "\t"); r = substr(l, 1, i - 1); Q[r]++; B[r, Q[r]] = substr(l, i + 1) } }
     BEGIN { rd(D "/bad.auto", A, NA); rd(D "/bad.manual", M, NM); rd(D "/ids.auto", IA, KA); rd(D "/ids.manual", IM, KM); while ((getline l < (D "/at")) > 0) { split(l, a, "\t"); K[++k] = a[1] }
       for (r = 1; r <= k; r++) { if (NA[r] && NM[r]) for (i = 1; i <= NA[r]; i++) print A[r, i] ", " K[r]
         if (NA[r] && !NM[r]) for (i = 1; i <= KM[r]; i++) S[substr(IM[r, i], 3) + 0] = 1; else for (i = 1; i <= KA[r]; i++) S[substr(IA[r, i], 3) + 0] = 1 }
-      for (x in S) if (x + 0 > z) z = x + 0; o = ""; for (i = 1; i <= z; i++) if (i in S) o = o " M-" i; print "posted:" (o == "" ? " none" : o) > (D "/posted") }' < /dev/null >> "$W/bad"
+      for (x in S) if (x + 0 > z) z = x + 0; o = ""; for (i = 1; i <= z; i++) if (i in S) o = o " " LT "-" i; print "posted:" (o == "" ? " none" : o) > (D "/posted") }' < /dev/null >> "$W/bad"
   cat "$W/bad" "$W/p/posted"; [ ! -s "$W/bad" ] || exit 1; exit 0; }
 
 case ${1:-} in self) [ $# -eq 1 ] || usage; self ;; words) shift; words "$@" ;; posts) shift; posts "$@" ;; *) usage ;; esac

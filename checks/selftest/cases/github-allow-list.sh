@@ -52,7 +52,8 @@ OK="$OK"'|api "repos/\$REPO/pulls/\$1/files\?per_page=100"'
 OK="$OK"'|api "repos/\$REPO/issues\?labels=\$\(wenc\)&state=open&per_page=100"|api "repos/\$REPO/issues/\$n/comments"'
 grep -q "^WATCHREAD=''" "$GS" && grep -q '\[ "\${WATCHREAD:-}" = yes \] && \[ "\$_p" = "repos/\$REPO/issues?labels=\$(wenc)&state=open&per_page=100" \]' "$GS" || fail 'the watch issues are not read under WATCHREAD alone, by their one path'
 # CALL-COST §5.4 (part 8): the change probe's GET of the newest updated issue or pull request, under PROBEREAD, which the file sets empty first
-OK="$OK"'|api "repos/\$REPO/issues\?\$PROBEQ"'
+# and, held by spcall to the home alone (spc-allow-list), the same GET of the spec's home
+OK="$OK"'|api "repos/\$REPO/issues\?\$PROBEQ"|api "repos/\$HM/issues\?\$PROBEQ"'
 grep -q "^PROBEREAD=''" "$GS" && grep -q '\[ "\${PROBEREAD:-}" = yes \] && \[ "\$_p" = "repos/\$REPO/issues?\$PROBEQ" \]' "$GS" && grep -q "^PROBEQ='state=all&sort=updated&direction=desc&per_page=1'$" "$GS" || fail 'the change probe is not read under PROBEREAD alone, by its one path'
 # READ-DELTA: the read of what changed, the GET of the items updated since a time, under DELTAREAD alone, which the file sets empty first
 OK="$OK"'|api "repos/\$REPO/issues\?state=all&sort=updated&direction=desc&since=\$_se&per_page=100"'

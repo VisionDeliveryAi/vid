@@ -15,6 +15,9 @@ One job: connect a call, and close it. It decides nothing. Every rule is in `che
 
 ## The connect, for every caller
 
+**With `.vid/spec-folder` there,** this is a spec folder, where a change to the spec is prepared: `SPEC-FOLDER.md` beside this file is the whole of the start and the end. It is for five
+verbs, vid-add, vid-fix, vid-stage, vid-incorporate and vid-design; called by any other, start nothing, say in one line that the verb belongs to the delivery's own folder, and stop.
+
 1. `sh "${CLAUDE_PLUGIN_ROOT}/checks/connect.sh" start`, the plugin's own copy, from the project's top level. In an empty folder
    with a state repository named, `--state <owner/name>`: the records are restored from it first, and a repository that is not
    private is refused. It runs the mode, the repositories, the records' restore and the lock first, then the refresh of

@@ -51,6 +51,12 @@ homesave() { grep -q '^spec-home:' .vid/tw/settings 2>/dev/null || return 0; sh 
 # label on that kind of ViD's work, which says it, read by DevAgent. contractat <auto|manual>: 0 when the newest `contract <n> <mode> at=`
 # line of .vid/tw/log says this number, else 1; CTAT that line's number, empty with none. The shell reads it, so a call with nothing new starts no program
 CONTRACT=2
+# SPECCONTRACT: the number of the contract between the spec side and the planner (contract/spec/CONTRACT.md, line 1)
+SPECCONTRACT=1
+# stclosed (contract/spec, S-2's `stages-closed:`): each stage closed (a stage-closed line of .vid/tw/handed, once is enough) or deployed as land.sh
+# counts it (a candidate whose D1 passed, not withdrawn but for its tooling, or a production line covering it), one number a line, lowest first
+stclosed() { { sed -n 's/^stage-closed \([0-9][0-9]*\) .*/\1/p' .vid/tw/handed 2>/dev/null; for _sc in .vid/decide/stage/*/*/d1/passed; do [ -f "$_sc" ] || continue; _sc=${_sc%/d1/passed}; [ ! -f "$_sc/withdrawn" ] || grep -q '^tooling ' "$_sc/withdrawn" || continue; _sc=${_sc%/*}; echo "${_sc##*/}"; done
+    _sp=$(sed -n 's/^production \([0-9][0-9]*\) .*/\1/p' .vid/tw/handed 2>/dev/null | sort -n | tail -n 1); [ -z "$_sp" ] || { sed -n '/^```vid-stages/,/^```$/p' STAGES.md 2>/dev/null | sed -n 's/^[[:space:]]*STAGE-0*\([0-9][0-9]*\)[[:space:]]*|.*/\1/p' | grep . || echo 1; } | awk -v p="$_sp" '$1 + 0 <= p + 0'; } | grep -E '^[0-9]+$' | sort -nu; }
 lword() { case $1 in ticket) _lw='a ticket' ;; run) _lw='a close run' ;; grade) _lw='a stage grade' ;; deploy) _lw='a deploy okay' ;; board) _lw='its messages to a DevAgent' ;; *) return 1 ;; esac; printf 'ViD: %s (contract %s)\n' "$_lw" "$CONTRACT"; }
 contractat() { CTAT=''; [ -f .vid/tw/log ] || return 1; while IFS=' ' read -r _c1 _c2 _c3 _c4; do [ "$_c1" != contract ] || [ "$_c3" != "$1" ] || CTAT=$_c2; done < .vid/tw/log; [ "$CTAT" = "$CONTRACT" ]; }
 # ghmode (GitHub manual, GM-1 S1): the GitHub mode, the owner's newest `setup-answered key=github-mode` line of .vid/plan/setup:

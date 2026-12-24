@@ -36,10 +36,13 @@ The call's order, nothing more: every tier, warning, count, check and every move
    exited 1 or printed a line saying that a part could not be read (the folder's, the hub's or the watch's), and say those as it says.
    On exit 1 `.vid/round/read` is as it was, and the call goes on. One other case loads it, at step 1: a connect that reads Slack channels
    does so by its Slack steps, and GitHub's read is not made there. The read's `unread` lines come with step 4's lines.
+   Its lines that begin `change-`, a change to the spec somebody handed in (SPEC-ON-GITHUB part 2): Invoke the `vid-answer` skill (the Skill tool) and do
+   what its section "A change somebody handed in" says for each, own work on or off, before step 4: the check of each one due, one at a time. A `changes unread` line is said in one line.
 4. **Triggers, warnings, moves.** `sh "${CLAUDE_PLUGIN_ROOT}/checks/next.sh" triggers --short`, the vid-triggers skill's entry: its
    lines as it prints them, in plain words, keeping each number as printed; an `unread` line says what could not be read, and why.
    Invoke the `vid-triggers` skill (the Skill tool) only when it printed a `context folder` or a `context publish` line, and say those as it says (CALL-COST §9).
    A `context waiting-question` or `context dispute` line is done at this call, before step 5, own work on or off: Invoke the `vid-answer` skill (the Skill tool) and do its `waiting-question` or `dispute` row; an `answered-question` line of the sync the same, by its own row.
+   A `context ask-…` line, a request to who writes the spec (THREE-LAYERS, step 2), is done at this call too, before step 5: `${CLAUDE_PLUGIN_ROOT}/skills/vid-answer/ASKING.md`, its line for it. The call waits for the writer and the reader, and says so in one line.
    In a system of an ecosystem its lines hold the hub's too (ECOSYSTEM
    EC-3.7): `context hub-changed` and `context hub-proposal` are judged at this call, each by the command its line names
    (`ecosystem.sh judged`, `judged-pr`), shown at every call until judged, and `context hub-baseline` is said once; `hub-pending`,
@@ -51,12 +54,12 @@ The call's order, nothing more: every tier, warning, count, check and every move
    may have changed them; so is a `warning blocked-by` one: the ticket, the tickets to take off its Blocked by by hand on GitHub, and why.
    For the rules, on their yes, `/vid mode manual` (the `vid-mode` skill) takes stock and reads them again.
 6. **The moves named.** With `/vid next <moves>`, in place of step 5's call (a call whose moves hold an answer that lands
-   a draft, or `implement-replan`, whose apply lands the plan change through `land.sh`'s step, runs with
+   a draft or takes in a change, or `implement-replan`, whose apply lands the plan change through `land.sh`'s step, runs with
    `run_in_background: true`, under no `timeout`, waited on until its task ends, as the vid-answer skill's step 3 says):
    `sh "${CLAUDE_PLUGIN_ROOT}/checks/next-move.sh" call <move> [-- <move>]…`, each move as the owner named it, in the
    owner's order, `--` between two, one argument each, quoted (a bare `#` would open a shell comment), the owner's words the
    last. Each move is named by its kind and its subject, never by a number:
-   - `publish …`: the `vid-tickets` skill's move, named as that skill gives it;
+   - `publish …`: the `vid-tickets` skill's move, named as that skill gives it; in GitHub manual its step is read first, as that skill's Readiness says;
    - `amend …`: the `vid-tickets` skill's move, named as that skill gives it;
    - `withdraw …`: the `vid-tickets` skill's move, named as that skill gives it: `#<n>`, a ticket, or `t<k>`, a task not sent, which needs no line of
      the listing;

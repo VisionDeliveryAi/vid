@@ -197,6 +197,8 @@ skill's §0 says.
 
 It is the owner's, or their delegate's; ViD never says yes to a design by itself, nor does a stand-in.
 
+- **With a `spec-writer:` line in `.vid/tw/settings`,** taking a design in, the two **Yes** and **I have one** below, is a request, verb `incorporate`, item and key `own:<id>`, its record committed first:
+  `${CLAUDE_PLUGIN_ROOT}/skills/vid-answer/ASKING.md` in place of the vid-incorporate skill. The draft it ends in is landed and settled as below.
 - **Yes:** the vid-incorporate skill on the proposal, its draft made with `--for own:<id>`, then the landing on that same yes:
   `sh checks/queue.sh answer draft:<n> yes "<their words>"` (`--by delegate` before the `yes` where a delegate gave it), in the
   background as the vid-answer skill's step 3 says. The draft is never asked. Only once it has landed:

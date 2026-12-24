@@ -100,7 +100,7 @@ The three commands in the Install section above.
 An install is checked the way ViD checks anything: the judges prove they
 convict, and one real init completes. Three steps, in order:
 
-1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.14.1**.
+1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.15.0**.
 2. **Court self-test.** Ask Claude: *"Run ViD's court self-test suite —
    `checks/selftest/run.sh` under the installed plugin root — and report
    the verdict line."* Expected: every case that ran convicts, `selftest:
@@ -207,6 +207,12 @@ plugin is `vid`, and each verb is one of its skills.
   any time. A fresh agent writes the design, another checks it, and you
   read it on a page: your yes takes it into the spec with its tests. A
   design you already have is taken in the same way.
+- **vid-spec-review** (`/vid:vid-spec-review`): lets people without ViD comment on
+  the spec on GitHub. ViD makes a few pages for them, shows them to you
+  first and puts them in a private repository as one pull request a round.
+  Each comment gets an outcome you rule and one answer. Your own answers,
+  the reasons behind your decisions and where the product runs are never
+  on the pages.
 - **vid-design** (`/vid:vid-design`): turns the design you approve into the visual half of
   the spec. ViD writes the screen-and-state brief from the PRD; a second
   conversation, opened with `/vid:vid-design draw`, draws it on a private

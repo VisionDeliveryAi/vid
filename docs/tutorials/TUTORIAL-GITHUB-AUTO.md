@@ -438,6 +438,8 @@ Q5: a
 
 In the small recorded run the dev side asked five questions in the first ticket's first minutes, and ViD answered four of them from the spec. Before the ticket merged, two questions had reached the lead, with the compaction question and one line of findings (25 of them: 9 medium, 16 low, none high). A draft followed five minutes after the merge. The whole line of findings was ruled with one word, `known`. That run was driven by a script, which could not be answered while it worked; a typed session should take your message between its steps.
 
+**When you want the spec written beside the run.** A finding or an answer of yours that changes the spec is written by the conversation that runs your tickets, and the run waits for it. Tell it "let a helper write the changes to the spec", and ViD writes `spec-writer: helper` in its settings: from then on it hands each such change to a fresh agent in a folder of its own, goes on with the tickets, and asks you about the result as before. "Write them here again" takes it back. You may name another tool in place of the helper, by its command; ViD's instructions are not proven there, so ViD has all it writes read before you are asked.
+
 ### Stop 10. Where things stand, on both sides
 
 **ViD's side.** *Session.* Ask in your own words:
@@ -734,6 +736,8 @@ The practice product was chosen to be small. For your own, two habits carry over
 5. **The limits on the registry issue.** A larger product needs a longer `time-limit:`, given at the setup's DevAgents question and taken when the dev side is started again, or a habit of starting the dev side again when ViD says it stopped.
 6. **Several DevAgents.** For a larger product, name more than one at the setup, each with its lanes and its engineer. Each is started by its own line, in its own folder; the one that does stage work starts first, and ViD prints the others' lines once it has declared itself. An engineer may watch a DevAgent's work with `/vid:vid-watch` and the DevAgent console; ViD's README says how.
 
+**When others work on the spec with you:** a colleague types `/vid:vid-fix` or `/vid:vid-add` with the repository your spec lives in, in an empty folder of their own, and hands the change in; you get a `Q` line. An outside team can comment on it without ViD. [Your spec and other people](YOUR-SPEC-AND-OTHER-PEOPLE.md) says how.
+
 **And when you have a team:** keep the product side exactly as it is, and let your developers take the tickets. That is GitHub manual mode, and it has its own overview and tutorial.
 
 ---
@@ -751,6 +755,7 @@ The practice product was chosen to be small. For your own, two habits carry over
 | `Where do things stand?` | At any time |
 | `pause`, `continue` | To hold back new tickets, and to release them |
 | `/vid:vid-fix <the correction>`, `/vid:vid-add <the feature>` | To change the product during the run. ViD drafts, counts and asks |
+| `/vid:vid-spec-review` | To have an outside team comment on the spec on GitHub, without ViD |
 
 **In the DevAgent conversation**
 

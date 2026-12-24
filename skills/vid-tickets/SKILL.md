@@ -79,10 +79,7 @@ writer.sh's, not TW's choice. The rows are the inventory's lines, less what V2 l
 
 ## Readiness (FP-P3 R7)
 
-In GitHub auto a step not started goes out only once `sh checks/plan.sh ready <step>` prints `ready <step>`: the round holds it
-(`refused start, not ready: <k> step(s) — <step> …; …`, one line naming every step so refused, each tried again once a read or a
-settlement is recorded; its reasons are what `plan.sh ready <step>` prints) and asks for it ahead, while the step still waits for its turn (`ready-due <step>` from `round.sh step`). A step already started owes no read: its follow-up,
-fix and reached tickets go out as before. The owner's own `/vid:vid-tickets publish` is the owner's word and passes. GitHub manual has no hold (GM M12: its holds are warnings the owner reads). On `ready-due <step>` or that refusal, for each step it names run `sh checks/plan.sh ready <step>` and do what each line it prints asks:
+In GitHub auto a step not started goes out only once `sh checks/plan.sh ready <step>` prints `ready <step>`: the round holds it (`refused start, not ready: <k> step(s) — <step> …; …`, one line naming every step so refused, each tried again once a read or a settlement is recorded; its reasons are what `plan.sh ready <step>` prints) and asks for it ahead, while the step still waits for its turn (`ready-due <step>` from `round.sh step`). A step already started owes no read: its follow-up, fix and reached tickets go out as before. The owner's own `/vid:vid-tickets publish` is the owner's word and passes. On `ready-due <step>` or that refusal, for each step it names run `sh checks/plan.sh ready <step>` and do what each line it prints asks:
 
 1. **`unread …`** (no read, a row added or changed, the step's line changed, the spec the rows rest on changed, a landing among it, or, `unread text`, a text behind a settled point): the read. Spawn a fresh agent with the Agent tool, general-purpose, in the foreground, by `passes/readiness.md`: its prompt is that brief and the output of `sh checks/writer.sh inputs <step>`, verbatim, at a second reading the output of `sh checks/plan.sh ready <step> settled` too, the project's folder to search, and nothing else. Save its return unchanged to a file and record it, `sh checks/plan.sh ready <step> read <file>`. A refusal names each line and word: spawn the read again with the refusal added to the brief's prompt; never edit the agent's lines.
 2. **`open <k> <kind> <ids>`**: settle it, by its kind:
@@ -97,12 +94,15 @@ fix and reached tickets go out as before. The owner's own `/vid:vid-tickets publ
 | `modules` | A plan change setting the step's `modules:` to what the rows need, then `settle <k> plan <its decision> "<words>"` |
 | `design` (`open <step>:<k> design …`) | Nothing here: it is the round's `design-due`, the vid-tech-design skill's |
 
-   A finding is judgement: one that is no gap is settled `settle <k> none "<why>"`. A plan change made to settle a finding changes
-   the step's rows or line, so `ready` asks for a read again of what changed; a finding settled stays settled.
+   A finding is judgement: one that is no gap is settled `settle <k> none "<why>"`. A plan change made to settle a finding changes the step's rows or line, so `ready` asks for a read again of what changed; a finding settled stays settled.
    An `applies` line needs no settling: the ticket hands it on.
 3. **`waiting <k> own:<id>`** or **`waiting <k> door:<n>`**: nothing; it waits on the owner. **`waiting <step>:<k> task:<key>`**: nothing; a design waits for that task's result. The answer turns `own:` `open`; draft n landing settles `door:`, and its decline turns it `open` again. `round.sh step` says `ready-due` again when what it prints changes.
 
 When a read or a settlement leaves a held step `ready`, run `sh checks/round.sh next` at once: the round runs `next` on new GitHub work, a plan change or a `retry` line, and a readiness record is none of them, so without it a run with no ticket open would wait on GitHub for ever.
+
+**In GitHub manual** no script holds a step (GM M12). When the owner names `publish <step>`, after the call's connect and before the move is passed on, do the read of point 1 for each step named that has no `read <step>` line in `.vid/plan/ready` and no `published` line of that step in `.vid/tw/log` (several steps: their readers together). The prompt names the commit in `.vid/tw/applied`, so that every text is the spec the team has. Then settle its findings. No gap: `settle <k> none "<why>"`. `contradiction`, either class, and `number … product`: the owner, as the table's product line says, with your recommendation in the question. Once answered, the table's product line again. `number … technical`: `settle <k> none "the team chooses it and says which on the ticket"`. `world`, `case`, `seam`: say it to the owner in one line, with `planning-analysis` as the move that changes the plan. It stays open and the ticket says so. `modules`: nothing.
+
+A step whose read put a question to the owner in this call is not passed on: say the questions, and that naming the step again sends it, answered or not. Every other step is passed on as named. A read that cannot be made or recorded, tried twice, holds nothing: say so and pass the step on.
 
 ## Called by hand (0.26.10.29.2, R12)
 

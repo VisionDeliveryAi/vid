@@ -65,6 +65,8 @@ what each mode takes on trust.
 
 - [Several systems as one ecosystem: the tutorial](TUTORIAL-ECOSYSTEM.md): three made-up systems, one of them a legacy, defined as one ecosystem; a contract between two of them; each new system built against stand-ins of its neighbours, and what only staging proves. Written from ViD's scripts; not walked from end to end.
 
+**Other people comment on your spec, or change it** (a client, a colleague, yourself on another machine). Once you know one of the two GitHub ways, read [Your spec and other people](YOUR-SPEC-AND-OTHER-PEOPLE.md): what they do, what you are asked, and the two contracts in one page.
+
 **You are an engineer who keeps a DevAgent running for a team.** ViD's own README, in the section on the engineers' watch and the DevAgent console, says how to watch its work.
 
 ---

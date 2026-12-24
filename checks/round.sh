@@ -49,11 +49,20 @@
 #          its step started or not, nor while a step's design waits for a task's result. A step that lacks only its design is `ready-due` once.
 #   read   (GM-4 F3) the one read of GitHub, github.sh round-read, written whole to .vid/round/read (lib.sh put); in GitHub manual with
 #          --bodies, the ticket bodies, sub-issues and assignees after it, as /vid next reads them. A read that fails leaves the file as it
-#          was, names the failure and exits 1. It prints nothing when the read succeeds, and writes nothing under .vid/ but .vid/round/
+#          was, names the failure and exits 1. It prints nothing when the read succeeds (but the changes handed in, below), and writes nothing under .vid/ but .vid/round/
 #          (FB-4 B1: in GitHub manual with layout: one, the folder's names and ids among it, github.sh spec-folder; that one failing is said and stops nothing)
 #          (FB-3 D2: and its part in .vid/face, where a call named its parts; the read done, the next part, for next.sh triggers writes nothing).
 #          ECOSYSTEM (EC-3.1): then, in a project in an ecosystem, the hub's read (step's), its lines in .vid/round/eco for next.sh triggers; one
 #          that fails is said on stderr and stops nothing.
+#   wait, step, read   (SPEC-ON-GITHUB part 2, R15, R16) with a spec-home: in the settings alone, the changes handed in are read (change.sh read, chr_): in GitHub auto at
+#          each step and at each wait's end, which ends `new` on a line of it; in GitHub manual at `read`. Its lines are printed as they are
+#          (`change-due <n>` and the others, change.sh's header); no check runs in here: change.sh check is a command of its own, beside the round, and a change whose check runs is not named. What ViD owes on one is work
+#          left (no `nothing-left`); one that waits on the owner holds nothing
+#   wait, step   (docs/specs/THREE-LAYERS-2-SPEC.md, R8) in GitHub auto, where a request to who writes the spec was made (.vid/tw/asks/log): the step prints
+#          ask.sh list's lines as they are, each until it is done, and one that is work left stands against `nothing-left`; the wait ends `new` on
+#          `ask-ready <K>`, an answer there and not taken. Both kinds: the end of what the run started beside itself for one, a change's check, the writer or
+#          a reading, ends the wait `new` within 5 seconds, once, seen in its files alone (side_); and news in the spec's home, by one GET a tick, has the
+#          changes read then, which ends it when a line comes of it (homen_). GitHub manual's are the call's (next.sh)
 #   asks   (GM-4 E5) next's first part alone: renews the lock, reads, the export, then the owed asks, okays and stage close; next calls it,
 #          so GitHub auto is unchanged (a stage close ends next there). In GitHub manual no export (a write to the spec repository, done only
 #          inside a move the owner names, GM-2 T1); the owed asks, okays and stage close as in GitHub auto (GM-4 K11: the stage's too).
@@ -721,18 +730,44 @@ onit_() { ! manual && [ -f "$L/read" ] || return 0; open_ > "$L/ono" || return 0
       if (t != "") { W[$2] = t; K[$2] = 1 } }
     $1 == "open" && ($3 in O) { P[$3] = P[$3] " · pull request #" $2 " open" ($5 == "true" ? ", a draft" : ""); K[$3] = 1 }
     END { for (n in K) { l = W[n] P[n]; sub(/^ · /, "", l); print "on #" n ": " l } }' "$L/ono" "$L/read" | sort -t"#" -k2n; }
-cmd_wait() { if [ "$(ghmode)" = auto ] && [ -f "$HERE/next-page.sh" ]; then { devagents 2>/dev/null || :; } | cut -f1 | grep -qv '^-$' && DVON=1; dvfin_ nowrite
+# chr_ (SPEC-ON-GITHUB part 2, R15, R16): the changes to the spec others handed in, read by change.sh read, its lines printed; no process of it with no
+# home named. CHD: a line was printed; CHL: ViD owes work on one, by the newest state of each in change.sh's log, one
+# whose check runs, which no line names, among them. A read that failed is said once until one succeeds, and ends no wait
+chr_() { CHD=''; CHL=''; grep -q '^spec-home:' .vid/tw/settings 2>/dev/null || return 0
+  sh "$HERE/change.sh" read > "$L/ch" 2> "$L/che" || { grep -q '^changes unread ' "$L/ch" || echo "changes unread — $(tail -n 1 "$L/che")" >> "$L/ch"; }
+  CHL=$(awk '{ S[$2] = $1 } END { for (n in S) if (S[n] ~ /^(seen|checked|review|yes)$/) { print 1; exit } }' .vid/tw/changes/log 2>/dev/null)
+  grep '^changes unread ' "$L/ch" > "$L/chu" || :; if [ ! -s "$L/chu" ]; then rm -f "$L/ch-unread"; elif ! cmp -s "$L/chu" "$L/ch-unread"; then cat "$L/chu"; cat "$L/chu" > "$L/ch-unread"; fi
+  grep -v '^changes unread ' "$L/ch" > "$L/cho" || :; [ ! -s "$L/cho" ] || { cat "$L/cho"; CHD=1; }; }
+# reqs_ (docs/specs/THREE-LAYERS-2-SPEC.md, R8), GitHub auto: the planner's requests to who writes the spec, ask.sh list's lines; no process of it without one. ASD: a line
+# was printed; ASL: one is work left. reqr_, the wait's own look: an answer lies in the folder of the one that is out, by a read of files alone, and it is to be taken
+reqs_() { ASD=''; ASL=''; [ -s .vid/tw/asks/log ] || return 0; sh "$HERE/ask.sh" list > "$L/rql" 2> "$L/rqe" || echo "requests unread — $(tail -n 1 "$L/rqe")" >> "$L/rql"
+  [ ! -s "$L/rql" ] || { cat "$L/rql"; ASD=1; }; [ -z "$ASD$(sh "$HERE/ask.sh" list --left 2> /dev/null)" ] || ASL=1; }
+reqr_() { [ -s .vid/tw/asks/log ] || return 1; _ak=$(awk '{ S[$2] = $0 } END { for (k in S) if (S[k] ~ /^out /) { l = S[k]; sub(/^.* folder="/, "", l); sub(/".*$/, "", l); print l; exit } }' .vid/tw/asks/log); [ -n "$_ak" ] && [ -s "$_ak/.vid/asked/answer" ] || return 1
+  sh "$HERE/ask.sh" list 2> /dev/null | grep '^ask-ready ' > "$L/rqr"; }
+# side_: what the run started beside itself for a change or a request has ended since the last look at them (chr_'s $L/ch, reqs_'s $L/rql): a check's
+# outcome in change.sh's log, a writer's failure in ask.sh's, a reading's `answer`, the writer's. No GitHub, and a process only once a log is newer. nap_ <s>: a
+# tick's sleep, 5 seconds at a time where there is any of it; 0 as soon as side_ is
+newer_() { [ -s "$1" ] && { [ ! -e "$2" ] || [ "$1" -nt "$2" ]; }; }
+side_() { ! newer_ .vid/tw/changes/log "$L/ch" || case $(tail -n 1 .vid/tw/changes/log) in 'asked '*|'review '*|'yes '*|'back '*) return 0 ;; esac
+  ! newer_ .vid/tw/asks/log "$L/rql" || case $(tail -n 1 .vid/tw/asks/log) in 'back '*) return 0 ;; esac
+  for _f in .vid/tw/changes/*/*/answer; do ! newer_ "$_f" "$L/ch" || return 0; done; for _f in .vid/tw/asks/*/answer "${_ak:-.}/.vid/asked/answer"; do ! newer_ "$_f" "$L/rql" || return 0; done; return 1; }
+nap_() { [ -s .vid/tw/changes/log ] || [ -s .vid/tw/asks/log ] || { sleep "$1"; return 1; }; _n=$1; while [ "$_n" -gt 5 ]; do sleep 5; _n=$((_n - 5)); ! side_ || return 0; done; sleep "$_n"; side_; }
+# homen_: the home's newest update (HMN, the tick's own GET there) is another than the one the changes were last read for, .vid/round/home-tick: they are read now, and 0
+# when a line came of it, HR then, so the wait's end reads them no second time. News that is nothing to do, ViD's own posts among it, costs that one read and no turn; a read that failed is made again at the next tick
+homen_() { [ -n "$HMN" ] && [ "$HMN" != "$(cat "$L/home-tick" 2> /dev/null)" ] || return 1; ! side_ || return 0; chr_; [ -s "$L/chu" ] || printf '%s\n' "$HMN" > "$L/home-tick" || exit 1
+  HR=$CHD; [ -n "$HR" ]; }
+cmd_wait() { _ak=''; HR=''; if [ "$(ghmode)" = auto ] && [ -f "$HERE/next-page.sh" ]; then { devagents 2>/dev/null || :; } | cut -f1 | grep -qv '^-$' && DVON=1; dvfin_ nowrite
     sh "$HERE/next-page.sh" console > /dev/null 2>&1 || :; for _f in .vid/console.failed .vid/console-post.failed; do [ ! -s "$_f" ] || echo "console failed — $(sed -n '1s/^[^ ]* //p' "$_f")"; done; dvgo_; fi
   # PT-14: a question printed to be said since the last wait, still open: named once more, and no wait begun, as a wait keeps the chat silent for minutes
   if [ -s "$D/queue/unsaid" ]; then _u=$(awk 'NR == FNR { if ($1 == "-") O[$2] = 1; next } ($1 in O) && !s[$1]++ { printf " %s", $1 }' "$D/queue/lines" "$D/queue/unsaid" 2>/dev/null); rm -f "$D/queue/unsaid"; [ -z "$_u" ] || { echo "say first:$_u"; return 0; }; fi
-  TS=''; [ -n "${VID_WAIT_TICK:-}" ] || TS=$(sed -n 's/^wait-tick: *\([1-9][0-9]*\) *$/\1/p' .vid/tw/settings | tail -n 1); T=${VID_WAIT_TICK:-${TS:-60}}; t0=$(date +%s); M=$((${VID_WAIT_MAX:-540} - t0 + W0)); printf 'start=%s\nmax=%s\n' "$t0" "$M" > "$L/wait" || exit 1; trap 'rm -f "$L/wait"; lock_free "$L/lock"' EXIT; while :; do tick_; sig_ > "$L/now"; if ! cmp -s "$L/now" "$L/seen"; then r=new; break; fi; [ $(($(date +%s) - t0 + T)) -le "$M" ] || { r=timeout; _w=$((M - $(date +%s) + t0)); [ -n "$TS" ] && [ "$_w" -gt 0 ] || break; T=$_w; TS=''; }; sleep "$T"; dvfin_; dvgo_; done; dvfin_; wrenew_; onit_; echo "$r"; }
+  TS=''; [ -n "${VID_WAIT_TICK:-}" ] || TS=$(sed -n 's/^wait-tick: *\([1-9][0-9]*\) *$/\1/p' .vid/tw/settings | tail -n 1); T=${VID_WAIT_TICK:-${TS:-60}}; t0=$(date +%s); M=$((${VID_WAIT_MAX:-540} - t0 + W0)); printf 'start=%s\nmax=%s\n' "$t0" "$M" > "$L/wait" || exit 1; trap 'rm -f "$L/wait"; lock_free "$L/lock"' EXIT; while :; do tick_; sig_ > "$L/now"; if ! cmp -s "$L/now" "$L/seen"; then r=new; break; fi; if homen_ || reqr_ || side_; then r=new; break; fi; [ $(($(date +%s) - t0 + T)) -le "$M" ] || { r=timeout; _w=$((M - $(date +%s) + t0)); [ -n "$TS" ] && [ "$_w" -gt 0 ] || break; T=$_w; TS=''; }; ! nap_ "$T" || { r=new; break; }; dvfin_; dvgo_; done; dvfin_; wrenew_; [ -n "$HR" ] || chr_; [ -z "$CHD" ] || r=new; ! reqr_ || { cat "$L/rqr"; r=new; }; onit_; echo "$r"; }
 # CALL-COST §5.4 (part 8): tick_, the wait's tick — github.sh probe first (the newest updated issue or pull request, main and the reports;
-# with a hub its main, the tick's one hub GET, into .vid/round/hub-tick as htick_'s); all it prints but the hub the same as .vid/round/probe
+# with a hub its main, the tick's one hub GET, into .vid/round/hub-tick as htick_'s); all it prints but the hub and the home the same as .vid/round/probe
 # (the step's read's, else this wait's last read's) is nothing changed on GitHub: no read, the read before stands and the signature is
 # made from it as before. Else, or a probe that fails, the round read as before (and htick_ when the probe failed), and the probe kept
-tick_() { _pr=0; gh_ probe > "$L/pb" 2> /dev/null || _pr=$?
+tick_() { _pr=0; HMN=''; gh_ probe > "$L/pb" 2> /dev/null || _pr=$?; while IFS= read -r _l; do case $_l in 'home	'*) HMN=$_l ;; esac; done < "$L/pb"
   if [ "$_pr" = 0 ]; then ! econ || { awk -F'\t' '$1 == "hub" { print $2; exit }' "$L/pb" > "$L/hub-tick.n"; if [ -s "$L/hub-tick.n" ]; then mv "$L/hub-tick.n" "$L/hub-tick"; else rm -f "$L/hub-tick.n"; fi; }
-    grep -v '^hub	' "$L/pb" > "$L/pb1" || :; [ -s "$L/pb1" ] && cmp -s "$L/pb1" "$L/probe" && return 0; fi
+    grep -vE '^(hub|home)	' "$L/pb" > "$L/pb1" || :; [ -s "$L/pb1" ] && cmp -s "$L/pb1" "$L/probe" && return 0; fi
   read_; if [ "$_pr" = 0 ]; then put "$L/probe" < "$L/pb1" || exit 1; else rm -f "$L/probe"; htick_; fi; }
 # wrenew_, the wait's renewal (github.sh lock-renew --wait: no sign-in check unless a call fails, the state repository's address kept in
 # .vid/round/state-url, so one push); a renewal that fails drops that address, so the next is made whole; as renew otherwise
@@ -785,6 +820,8 @@ cmd_step() { manual || vround start || :; TK0=$(tkn_); prog on "ViD's own work";
   grep '^publish ' "$L/now" | while IFS= read -r l; do grep -qxF -- "$l" "$L/seen" 2>/dev/null || echo "$l"; done   # FB-5 C2: once a change
   pnow_ 'the closes owed and read'; cl round "$L/ow2" "$L/cleft"; pnow_ 'the walk and the grade asks'; sh "$HERE/walk.sh" pending > "$L/wp" 2>/dev/null || true; cat "$L/wp"
   sh "$HERE/grade.sh" step 2> "$L/e" || fail grade "$(tail -n 1 "$L/e")"   # v0.26.10.27.2: the owner's grade asks, read
+  manual || { chr_; [ -z "$CHD" ] || DID=1; }   # SPEC-ON-GITHUB part 2: before the sync, so a question asked or ended is in it; GitHub manual's is the call's read
+  ASD=''; ASL=''; [ ! -s .vid/tw/asks/log ] || manual || { reqs_; [ -z "$ASD" ] || DID=1; }
   record_   # 0.26.10.29.5 (DP-1 R2): after the merges and the deploy reports this step read, before a stage summary's facts
   # v0.26.10.26.5: `summary <N>` while a close is owed with no summary yet (its facts written); `plan-stage <N+1>` while the next stage has no step
   # GM-4 K4 (GM M16): in GitHub manual the walk and the summary are moves the owner names: `summary <N>` writes no facts here, and
@@ -809,7 +846,7 @@ cmd_step() { manual || vround start || :; TK0=$(tkn_); prog on "ViD's own work";
     # own question; the holds below are read only for a ready step
     if [ -z "$left" ] && ! manual; then rst_ "$s"; case $? in 1) left=1; continue ;; 2) continue ;; esac; fi
     if refused "start $s"; then ! ecout || ! sh "$HERE/ecosystem.sh" status "$s" 2> /dev/null | grep -q '^unmet ' || left=1; else left=1; fi; done
-  manual || dsgn_
+  manual || { dsgn_; [ -z "$CHL$ASL" ] || left=1; }
   # FP-P3 R7.5: in GitHub auto, `ready-due <step>` for plan.sh ready due's steps; something new, so /vid run reads the step and runs next
   # after it. A step whose readiness still owes ViD's own work (plan.sh ready prints any line but `waiting …`) is said at every step,
   # so a line not acted on is said again; one waiting on the owner alone, or lacking only a technical design (`open <step>:<k> design …`,
@@ -1051,5 +1088,5 @@ cmd_accept() { OS=''; OW=''; RS=''; RW=''; TS=''; TL=''; n=''; c=''; k=0; while 
   if [ "$a" != "$b" ] || [ -n "$AP" ]; then echo "decided #$n $h $TL"; weak_ "$D/posted-step-$n-$h" "#$n" "$h"; stop_ "$S0" "#$n" "$h"; fi
   if [ "$TL" = 'ticket: accepted' ]; then if [ -z "$PA" ]; then echo "accepted #$n $h"; else cat "$L/rec"; fi; fi; lacks_ "$n" "$C"; DID=1; }
 CMD=${1:-}
-cmd_read() { [ $# -eq 0 ] || { echo 'usage: sh checks/round.sh read' >&2; exit 2; }; prog on 'Reading GitHub'; rd_ || { rneed 'a look at the chat: GitHub could not be read'; sed 's/^/    /' "$L/e" >&2; echo 'ViD round: the read failed (the lines above) — .vid/round/read is as it was' >&2; exit 1; }; hub_; ! manual || { wsay_; bsync_; tell_; }; folder_; prog on 'Working out what changed'; }
+cmd_read() { [ $# -eq 0 ] || { echo 'usage: sh checks/round.sh read' >&2; exit 2; }; prog on 'Reading GitHub'; rd_ || { rneed 'a look at the chat: GitHub could not be read'; sed 's/^/    /' "$L/e" >&2; echo 'ViD round: the read failed (the lines above) — .vid/round/read is as it was' >&2; exit 1; }; hub_; GMR=''; ! manual || { GMR=1; wsay_; bsync_; tell_; }; folder_; [ -z "$GMR" ] || [ -n "${VID_CALLER:-}${VID_READ_TICKETS:-}" ] || chr_; prog on 'Working out what changed'; }   # SPEC-ON-GITHUB part 2: not in a read beneath another script, whose output nobody sees
 case $CMD in wait) cmd_wait ;; step) cmd_step; _rc=$?; ownend_; exit "$_rc" ;; next) cmd_next ;; asks) cmd_asks; _rc=$?; ownend_; exit "$_rc" ;; accept) shift; cmd_accept "$@"; _rc=$?; ownend_; exit "$_rc" ;; read) shift; cmd_read "$@" ;; *) echo 'usage: sh checks/round.sh wait|step|next|asks|accept <ticket> [<commit>]|accept <ticket> <commit> --outside "<words>"|accept --rows "<ids>" --outside "<words>"|accept --tickets "<n>[@<commit>] …" --outside "<words>"|read' >&2; exit 2 ;; esac

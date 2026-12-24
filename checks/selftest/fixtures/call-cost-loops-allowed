@@ -12,6 +12,7 @@ checks/brief.sh	-	while IFS= read -r _r; do	the distinct red reports of one step
 checks/brief.sh	-	for r in $(printf '%s\n' "$AR" | tr ', ' '\n\n' | grep -v '^$'); do	the rows the caller names as kept, one event each, after an authority check
 checks/brief.sh	-	while IFS=' ' read -r ln l; do	the row lines of one grader's return, at most its brief's rows (one step's, about 50), in develop
 checks/brief.sh	-	while IFS=' ' read -r id r; do	the row lines of one grader's return, evidence.sh once a distinct receipt (kept in reach.<receipt>), in develop
+checks/change.sh	cmd_read	while IFS= read -r n; do IFS=' ' read -r _ LO H ST BR < "$T/c/$n.change"; newest "$n"; W=''; [ "$(awk '/^[ \t]*$/ { exit	the changes of one read, at most 30 open and 20 ended ones; a script or gh runs only for one with something owed on GitHub (S-6, S-7, S-8), once
 checks/close-candidate.sh	sst	for N in $(sstages); do upto "$N"	the stages; the stage table and the plan's rows are read once a process (stab, plr), whatever the count of stages
 checks/close-candidate.sh	sdue	for s in $(stp "$N"); do t=$(tix "$s")	the steps of one stage; writer.sh due is read once a process (WDUE)
 checks/close-candidate.sh	sdue	for e in $(sstages); do [ "$e" -lt "$N" ] || continue; [ -n "$(stp "$e")" ] || continue; set -- $(sclosed "$e"); [ -n "$	the earlier stages; the steps' stages are read once a process (sst)
@@ -111,6 +112,9 @@ checks/github.sh	-	while IFS="$(printf '\t')" read -r i _ t d c <&4; do n=$(GIT_
 checks/github.sh	-	for _lk in ticket run grade deploy board; do ghc label create "$PFX$_lk" -R "$REPO" --force --description "$(lword "$_lk	the five labels of ViD's work, once a number of the contract and a GitHub mode
 checks/github.sh	hrest	while IFS=' ' read -r _hc _hb; do _hn=$(hfnd "$_hb" "$W/hrl"); [ "$_hn" != "$_hc" ] || continue	the refs one folder holds under refs/vid (the export, one a landed change), at a restore; its start is gref's, the refusal, which ends the process
 checks/github.sh	-	for k in repo spec-repo state-repo; do [ "$(lc "$(twkey "$k")")" != "$(lc "$HM")" ] || gref "spec-home: $HM is the $k:;	the three other repositories' names; its start is gref's, the refusal, which ends the process
+checks/github.sh	spcall	for _a in "$@"; do _sk=$((_sk + 1)); [ $_sk -gt 2 ] || continue	one call's own arguments; its start is gref's, the refusal, which ends the process
+checks/github.sh	rvnot	for _x in "$(codekey repo)" "$(twkey repo)" "$(twkey spec-repo)" "$(twkey state-repo)" "$(twkey spec-home)" "$(git confi	the seven names of repositories a project uses; its start is gref's, the refusal, which ends the process
+checks/github.sh	-	for _cn in "$@"; do chnum "$_cn"; done; chome	the change numbers one read names, at most 40; chnum looks at a number and starts gh for none
 checks/grade.sh	cmd_step	for n in $(outs); do X=$G/$n; touch "$X/again"; sh "$HERE/results.sh" grade --ask "$n" > /dev/null 2> .vid/round/ge || d	the grade asks of the owner's that are still out: one or two, and none as a rule
 checks/inventory.sh	-	for w in old new; do { sh "$IMR" --effective "$IMT/prd.$w" 2> /dev/null || true; } | awk -F'|' '{ k = $1; gsub(/[ \t]/,	the old and the new PRD
 checks/job.sh	-	for J in $L; do	the jobs of one develop run, read when its state is asked
@@ -221,6 +225,7 @@ checks/round.sh	tkclose_	for v_t in $(awk '$1 == "published" && $3 == "kind=task
 checks/round.sh	cmd_step	while IFS=$TAB read -r t p H m <&3; do ! noticket_ "$t" || { adopt_ "$t" "$p" "$H"; continue; }; pnow_ "deciding #$t's p	one decision an ask of the team's not yet decided at its head: the asks of one round; or one task an ask that names no ticket, once a head
 checks/round.sh	due_	while IFS= read -r w <&3; do refused "$w" && continue; pnow_ "the ticket owed: $w"; set -- $w	one act a ticket line owed, each a ticket written once
 checks/round.sh	asks_	while read -r w s x <&3; do [ "$w" = walk ] || pnow_ "asking $w $s"; case $w in stage) cl ask --stage "$s" ;; okay) case	one ask a close or an okay owed, each asked once
+checks/spec-review.sh	-	while IFS="$TAB" read -r k s u kd id st _wh _n <&3; do	the comments of one round of an outside team's review, one post each when the person in charge has ruled it, by hand
 checks/tell.sh	again_	for _n in $(cat "$TD/unblock"); do	the issues whose blocked label GitHub would not take off, one try each a call, and none when the list is empty
 checks/tell.sh	cmd_read	for _n in $(cat "$W/ub"); do if grep -qx "K$TAB$_n" "$W/ev"; then unb "$_n"; elif grep -qx W "$W/ev"; then drop "$TD/unb	the blocked issues whose questions are all answered, one label taken off each, once
 checks/tell.sh	cmd_read	for _n in $(sed -n "s/^A$TAB//p" "$W/ev"); do if post_ "$_n" do "$W/bw" ''; then echo "$_n" >> "$TD/blocked"; else [ "$_	the dev side's issues labelled blocked with no question, one message each, once while the label stands

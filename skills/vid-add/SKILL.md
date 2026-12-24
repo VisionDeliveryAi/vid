@@ -5,6 +5,8 @@ description: Add a feature to an existing ViD project — mini-interview, PRD ap
 
 # /vid add
 
+**A spec folder (SPEC-ON-GITHUB part 2).** With `.vid/spec-folder` here, or typed with the spec's repository `<owner/name>` in an empty folder: `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/SPEC-FOLDER.md` first; it says what differs there.
+
 The same loop, smaller. Requires an existing ViD project (CLAUDE.md law file
 with a ```vid-placement block) — otherwise point the owner at /vid init.
 
@@ -13,7 +15,7 @@ with a ```vid-placement block) — otherwise point the owner at /vid init.
 **GitHub manual (GM-3 U2).** When
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/devagent-start.sh" mode` prints `manual`,
 the add drafts through the door as the ticket-mode branch below does, with
-GitHub manual's one difference as the door says it (no plan block).
+GitHub manual's one difference as the door says it.
 The hand-back names /vid next in place of /vid run.
 
 **Who is in charge of the spec (SPEC-ON-GITHUB R4).** When this starts, and
@@ -27,17 +29,16 @@ ticket-mode branch: it records no stage event, so the run's stage stays
 the newest and `plan.sh` stays on, and it commits nothing. Run §1, §2 (the
 placement in STAGES.md included) and §2b's derivation and ratification in
 the working tree, uncommitted, the new rows written `owed: spec-only —
-ticket`, with any checklist line in GRADING-CHECKLIST.md, and the plan
-block as it will stand in a file: the step each new row goes in, or a new
-step with its name, modules, lane, builds-on and `needs` line. Keep §4's
+ticket`, with any checklist line in GRADING-CHECKLIST.md, and, in GitHub
+auto, the add's place in the plan, as the door's step 2 says. Keep §4's
 count: first the whole-set review in delta mode by a fresh agent, its
 output (`none`, or `finding <id>[, <id>…] | <why>` lines) in a file; then,
 only in a project whose INVENTORY.md, as the add leaves it, holds a seam
 row carrying `shared:` (with none, no lens runs), the promise-against-mechanism
 lens alone, its record under PRD.md's `## Findings` and its last round's
 rows joining that file as `final:` lines, as the door's step 3 says; then `sh
-checks/land.sh draft --review <that file> --why "/vid add: <the add, in a line>"
---plan <the block file>` prints it (refused, it names the check and keeps
+checks/land.sh draft --review <that file> --why "/vid add: <the add, in a line>"`,
+with what its place adds, prints it (refused, it names the check and keeps
 the tree: v0.26.10.26.7, R4, R5); the door's ask and landing take it from
 there. No §3: grading stays per ticket, and staging stays the dev
 team's. The hand-back (§5) is the door's: "the add is draft <n>, asked as
@@ -51,8 +52,8 @@ design conversation as vid-design §2 says. In ticket mode that round
 makes no draft of its own: its files stay in its work copy (vid-design §2,
 ticket mode) and go into the tree in the add's draft step, joining the
 add's one draft, which is then made with
-`sh "${CLAUDE_PLUGIN_ROOT}/checks/design-work.sh" draft --why "/vid add: <the add, in a line>" --review <that file> --plan <the block file>`
-in place of `land.sh draft`. Only a round started on its own, or by a
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/design-work.sh" draft --why "/vid add: <the add, in a line>" --review <that file>`
+in place of `land.sh draft`, with what the add's place adds. Only a round started on its own, or by a
 correction, drafts as vid-design says. Where the add's rows touch a screen
 already designed, ViD says so and offers a design delta (vid-design §5,
 "The spec moves, the design is told"): in ticket mode the draft's dry run

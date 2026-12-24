@@ -29,7 +29,7 @@ printf '{"type":"system","subtype":"init","model":"%s"}\n' "${FC_MODEL:-claude-t
 printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":1000,"num_turns":1,"result":"done"}\n'
 C
 printf '#!/bin/sh\necho stub\n' > "$T/bin/docker"; chmod +x "$T/bin/claude" "$T/bin/docker"
-DM_TICK=1; DM_IDLE=600; DM_FIRST=5; DM_WAIT=2; DM_NEXT=2; export DM_TICK DM_IDLE DM_FIRST DM_WAIT DM_NEXT
+DM_TICK=1; DM_IDLE=600; DM_FIRST=5; DM_WAIT=2; DM_SELFTEST_NEXT=2; export DM_TICK DM_IDLE DM_FIRST DM_WAIT DM_SELFTEST_NEXT
 cm() { printf '%s\n' "$2" > "$T/c"; g issue comment "$1" -R owner/code --body-file "$T/c"; }
 heads() { for k in $(ls "$T/gh/issues/$1/comments" 2>/dev/null | sort -n); do head -n 1 "$T/gh/issues/$1/comments/$k"; done; }
 cnt() { heads "$1" | grep -cxF "$2" || true; }

@@ -132,10 +132,11 @@ function lab(r, k,   n, a, i, f) { n = split(r, a, "|"); for (i = 2; i <= n; i++
 function low(s) { return tolower(s) }
 function seen(id, r,   s) { s = lab(r, "shown"); return (s != "" && sub(/^pause-[0-9]+[ \t]+/, "", s) && (id in SM) && s == SM[id]) }
 function said(id) { return (id in IR) ? (lab(IR[id], "plain") != "" ? lab(IR[id], "plain") : fld(IR[id], NPOS)) : "" }
-function arms(s,   d, c, i, L, ch, o) { d = 0; c = ""; o = ""; i = 1; L = length(s)
-  while (i <= L) { ch = substr(s, i, 1); if (ch == "(") d++; else if (ch == ")" && d > 0) d--
-    if (d == 0) { if (substr(s, i, 5) == "; or " || substr(s, i, 5) == ", or ") { o = o "- " c "\n"; c = ""; i += 5; continue }
-      if (substr(s, i, 4) == " or ") { o = o "- " c "\n"; c = ""; i += 4; continue } }
+# arms: a fail-if as points, every word kept: one opening "(1) " is cut before each "; (<n+1>) " in turn, any other after each
+# "; ", neither inside brackets; a text with neither stands whole, for an "or" or a comma may stand in the middle of a phrase
+function arms(s,   d, c, i, L, ch, o, n) { d = 0; c = ""; o = ""; i = 1; L = length(s); n = (substr(s, 1, 4) == "(1) ")
+  while (i <= L) { ch = substr(s, i, 1); if (ch == "(" || ch == "[") d++; else if ((ch == ")" || ch == "]") && d > 0) d--
+    if (d == 0 && substr(s, i, 2) == "; " && (!n || index(substr(s, i + 2), "(" (n + 1) ") ") == 1)) { o = o "- " c ";\n"; c = ""; if (n) n++; i += 2; continue }
     c = c ch; i++ }
   return o "- " c "\n" }
 # tbl: an item'\''s table: field (testing strategy, G) drawn, a column for each condition and the result last; a `?` in words
@@ -145,6 +146,8 @@ function tbl(t,   n, a, i, p, m, w, c, k, R, L, o) { n = split(t, a, ";"); m = 1
   o = "| When |"; for (i = 2; i <= m; i++) o = o " and |"; o = o " Then |\n|"; for (i = 1; i <= m + 1; i++) o = o "---|"
   for (i = 1; i <= w; i++) { k = split(L[i], c, ","); o = o "\n|"; for (p = 1; p <= m; p++) o = o " " (p <= k ? trim(c[p]) : "") " |"; o = o " " R[i] " |" }
   return o "\n\n" }
+# asfirst: the summary is frozen at its approval, so once anything was appended the line that opens it says so
+function asfirst() { return NAP ? "This summary is the text as first approved. Where a requirement below says otherwise, the requirement holds.\n\n" : "" }
 function entry(id,   r, o) { r = IR[id]
   o = "{at: " low(id) "}\n**" said(id) "** {id: " id "}\n\n"
   if (mode == "spec") o = "{tags: stage=" SG[id] "; phase=" PH[id] "; tier=" fld(r, 3) "}\n" o
@@ -224,7 +227,7 @@ END {
       SG[id] = (id !~ /^(REQ|INV)-/) ? "none" : (ph == "later") ? "later" : (id in STG) ? STG[id] : NOST ? "1" : "none"
       if (!(ph in PS)) { PS[ph] = ++NPS; PO[NPS] = ph } }
     print "[[contents]]\n"
-    print "## The summary and the goals\n"; printf "%s\n", clean(TH, "Evidence basis")
+    print "## The summary and the goals\n"; printf "%s%s\n", asfirst(), clean(TH, "Evidence basis")
     print "## The users and their journeys\n"; if (AJ == "") print "None are written yet.\n"; else printf "%s\n", clean(AJ, "")
     print "## The scope by phase\n"
     for (k = 0; k <= NPS; k++) { p = (k == 0) ? "pilot" : PO[k]; if ((k > 0 && p == "pilot") || !(p in PS)) continue
@@ -241,7 +244,7 @@ END {
     exit }
   print HEADL "\n"
   print "[[contents]]\n"
-  print "## The summary\n"; printf "%s\n", TH
+  print "## The summary\n"; printf "%s%s\n", asfirst(), TH
   print "## The qualities it must have\n"
   for (i = 1; i <= NC; i++) { r = CR[CO[i]]; if (lab(r, "status") ~ /^na owner/) continue; print "- **" fld(r, 2) "**: Needs it {id: " CO[i] "}" }
   for (i = 1; i <= NC; i++) { r = CR[CO[i]]; if (lab(r, "status") !~ /^na owner/) continue; print "- **" fld(r, 2) "**: Not needed (your ruling) {id: " CO[i] "}" }

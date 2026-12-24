@@ -60,7 +60,7 @@
 #        lines list it: close.sh walk <N> (the brief, then the walker started by walk.sh start, a session of its own no call waits for),
 #        close.sh read-walk <N>, close.sh summary <N> (the summary's facts; its words are the skill's); its line then taken out of
 #        .vid/next/stage-moves, an event `stage-move` keeping the owner's words
-#   answer <#<n>:<k>|Q<n>> [<its answer>…] "<words>"   (T8; vid-answer, GM-4 K6) queue.sh answer, the one entry of every answer: a
+#   answer <#<n>:<k>|Q<n>|change:<n>> [<its answer>…] "<words>"   (T8; vid-answer, GM-4 K6) queue.sh answer, the one entry of every answer: a
 #        team question by its place (`there` when the owner answered it on GitHub), any `Q<n>` line with the answer it takes; queue.sh
 #        refuses one it does not hold open
 #   tell #<n> go|do|note <words file> "<words>"   (vid-tell; the DevAgent communication design §3, §8) tell.sh post <n> <kind> --file
@@ -89,7 +89,7 @@
 #        (the owed post a move of the next call); 4, the proposal stale, is shown again, not done
 #   GM-4 F9 (I5): a draft of the door is asked through the owner's queue (queue.sh ask draft) and landed by the owner's answer yes
 #   (answer Q<n> yes "<words>"); no move of its own
-# Prints a line a move: `done <kind> <subject>: <what>`, `refused <kind> <subject> at <step>: <its words>` (the step's output
+# Prints a line a move: `done <kind> <subject>: <what>`, under an answer to a change handed in change.sh's lines, indented, `refused <kind> <subject> at <step>: <its words>` (the step's output
 #   under it, indented), `again <kind> <subject>: <why>; shown again, not done` (then its move and warning lines), `not done <kind>
 #   <subject>: <why>`, `not saved: …`; then `after the moves:` and the lines, when a move ran; then the re-plan's
 #   question, when one is due.
@@ -159,7 +159,7 @@ i=0; while [ $i -lt "$NM" ]; do i=$((i + 1)); F=$W/m/$i; na=$(grep -c '' "$F"); 
     tell) [ "$na" = 5 ] && printf '%s' "$s" | grep -Eq '^#?[0-9]+$' && case $(arg 3) in go|do|note) true ;; *) false ;; esac || { echo 'ViD next-move: usage — tell #<n> go|do|note <the words'"'"' file> "<words>"' >&2; exit 2; } ;;
     task) [ "$na" = 3 ] && printf '%s' "$s" | grep -Eq '^t[1-9][0-9]*$' && [ -n "$(arg 3 | tr -d ' \n')" ] || { echo 'ViD next-move: usage — task <key> "<words>"' >&2; exit 2; } ;;
     walk-stage|read-walk|write-summary) [ "$na" = 3 ] && printf '%s' "$s" | grep -Eq '^[0-9]+$' || { echo "ViD next-move: usage — $k <N> \"<words>\": the stage by its number" >&2; exit 2; } ;;   # GM-4 K4
-    answer) [ "$na" -ge 3 ] && printf '%s' "$s" | grep -Eq '^(#?[0-9]+:[0-9]+|Q[0-9]+)$' || { echo 'ViD next-move: usage — answer <#<n>:<k>|Q<n>> [<its answer>…] "<words>"' >&2; exit 2; } ;;
+    answer) [ "$na" -ge 3 ] && printf '%s' "$s" | grep -Eq '^(#?[0-9]+:[0-9]+|Q[0-9]+|change:[0-9]+)$' || { echo 'ViD next-move: usage — answer <#<n>:<k>|Q<n>|change:<n>> [<its answer>…] "<words>"' >&2; exit 2; } ;;
     decline) [ "$na" = 3 ] || [ "$na" = 4 ] || { echo 'ViD next-move: usage — decline <what> [<subject>] "<words>"' >&2; exit 2; } ;;
     amend|withdraw|reopen) [ "$na" = 3 ] && { printf '%s' "$s" | grep -Eq '^#?[0-9]+$' || { [ "$k" = withdraw ] && printf '%s' "$s" | grep -Eq '^t[1-9][0-9]*$' && [ -n "$(arg 3 | tr -d ' \n')" ]; }; } || { echo "ViD next-move: usage — $k #<n> \"<words>\"$([ "$k" != withdraw ] || echo ', or withdraw t<k> "<words>" for a task not sent')" >&2; exit 2; } ;;
     # CALL-COST §7 (part 7): the kind, added or dropped, between the id and the answer, named for a change the last call did not raise
@@ -320,7 +320,7 @@ mv_stage() { WD=$(arg 3); [ -n "$(printf '%s' "$WD" | tr -d '[:space:]')" ] || {
     *) echo "done write-summary $MS: $(grep '^facts ' "$W/sto" | tail -n 1); its summary, in plain product words from those facts, is the vid-stage-close skill's" ;; esac; : > "$W/so"; }
 # GM-4 K6: the answer, the owner's queue's one entry (queue.sh answer), its arguments as named
 mv_answer() { set -- "${MS#\#}"; _j=2; while [ "$_j" -lt "$na" ]; do _j=$((_j + 1)); set -- "$@" "$(arg "$_j")"; done
-  step 'the answer' sh "$HERE/queue.sh" answer "$@" || return 0; echo "done answer $MS: $(grep -v '^[[:space:]]*$' "$W/so" | tail -n 1)"; }
+  step 'the answer' sh "$HERE/queue.sh" answer "$@" || return 0; echo "done answer $MS: $(grep -v '^[[:space:]]*$' "$W/so" | tail -n 1)"; sed -n 's/^change-[a-z]* /    &/p' "$W/so"; }
 # GM-4 F4: a decline answers each open `Q<n>` line of a trigger of that what (and subject) the last call raised
 mv_decline() { WD=$(arg "$na"); DS=''; [ "$na" != 4 ] || DS=$(arg 3); raised trigger "$MS" "$DS" | cut -f1 > "$W/dk"; n=0
   while IFS= read -r _k; do open_ "$_k" || continue; step 'the decline' sh "$HERE/queue.sh" answer "$_k" decline "$WD" < /dev/null || return 0; n=$((n + 1)); done < "$W/dk"
@@ -355,7 +355,7 @@ i=0; RAN=''; AMV=''; while [ $i -lt "$NM" ]; do i=$((i + 1)); F=$W/m/$i; na=$(gr
   [ -z "$RAN" ] || lines "$W/L" || { PST='a look at the chat: what changed could not be worked out again, so the moves after it were not done'; echo "not done $MK $MS: the call's lines could not be made again; the moves after it are not done"; exit 1; }
   case $MK in
     planning-analysis|implement-replan) MS=- ;;
-    answer) case $MS in Q*) ;; *) MS="#${MS#\#}" ;; esac ;; withdraw) case $MS in t*) MK=drop ;; *) MS="#${MS#\#}" ;; esac ;; amend|reopen|tell) MS="#${MS#\#}" ;; team-change) MS="#${MS#\#} $(arg 3)" ;;
+    answer) case $MS in Q*|change:*) ;; *) MS="#${MS#\#}" ;; esac ;; withdraw) case $MS in t*) MK=drop ;; *) MS="#${MS#\#}" ;; esac ;; amend|reopen|tell) MS="#${MS#\#}" ;; team-change) MS="#${MS#\#} $(arg 3)" ;;
   esac
   case $MK in
     publish|amend|withdraw|reopen|team-change|planning-analysis|implement-replan|walk-stage|read-walk|write-summary) rc=0; SAME=''

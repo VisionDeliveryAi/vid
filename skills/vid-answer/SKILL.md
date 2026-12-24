@@ -21,7 +21,7 @@ and in every mode (GM-4 K6); no other path records one.
    changed is shown again, nothing posted.
 3. **The answer.** `sh checks/queue.sh answer <Q<n>|<n>:<k>> <answer> "<their words>"`, one argument each, quoted. Say what it
    printed in plain words: what was recorded, what was posted, or what was refused and why. A refusal records nothing.
-   **An answer that lands a draft** (the `yes` of a draft's `Q<n>` line, which runs `sh checks/land.sh <n>`, or of a question on the architecture, which lands its own draft, alone or among a
+   **An answer that lands a draft** (the `yes` of a draft's `Q<n>` line, which runs `sh checks/land.sh <n>`, or of a question on the architecture, which lands its own draft, or of a change somebody handed in, alone or among a
    call's moves) can take longer than one command may run (a landing took about eleven minutes in a run on Windows, and the
    tool allows ten): start it with `run_in_background: true`, under no `timeout` of your own, and wait until its task ends
    (its notice) before anything else touches the spec files or ViD's records: under /vid run no round step, `round.sh` or
@@ -33,7 +33,8 @@ and in every mode (GM-4 K6); no other path records one.
    "When it looks" says; with neither, no look.
 4. **A `door:` line.** The answer changes rows: the change goes through the door, the vid-fix skill's ticket-mode branch, run here
    on the words the line gives. It drafts and asks; it lands nothing. A `door:` line that names `/vid:vid-tech-design` goes to that
-   skill instead, "The answer", and never to the vid-fix skill.
+   skill instead, "The answer", and never to the vid-fix skill. With a `spec-writer:` line in `.vid/tw/settings` the door, by its first
+   sentence, is `${CLAUDE_PLUGIN_ROOT}/skills/vid-answer/ASKING.md`: a request in place of the change, and what to do at each `ask-…` line.
 5. **What waits.** After an answer, its one line: `sh checks/queue.sh sorted --line`. When the owner asks what waits, `sh checks/queue.sh list`: each
    open line, `Q<n>`, its key, the answers it takes and its words, in plain words, with the answers it takes as the script gives them; then
    `sh checks/queue.sh backlog`, and end with its `next:` line. How much was asked of them, by stage, and what was asked twice on the same row or
@@ -73,6 +74,8 @@ owner's words, and is acted on at once:
 - findings: `<finding> fix|row|known|no`, one by one; `known` reaches every later ticket, and `fix` and `row` print a `door:` line: SP drafts the new row the finding needs, whose ticket's red shows the defect. Before recommending `row` or `fix`, read the finding against the effective text (`sh checks/prd.sh --effective PRD.md`) and the owner's answers: one resting on a replaced text, or against an answer, is recommended `no`, naming the amendment or the answer (FP-P4 §13);
 - a close: a red chunk `limit` (its fix ticket is written already); a lost chunk, a row red again after its fix (`again` is another fix ticket) or a fix loop that did not shrink `again` or `limit`; a staging deploy, the rehearsal, a production deploy, the rest chunk or S1 lost `again`; a walk `again`, or `close without the walk` where its line offers it;
 - a draft (v0.26.10.25.5): `yes "<their words>"` lands it, `no` declines it;
+- a change to the spec somebody handed in (`change:<n>`): `yes "<their words>"` takes it in, `no "<their words>"` sends its writer those words and closes it.
+  The owner's, or their delegate's, never `--by RM` or `--by stand-in`: "A change somebody handed in", below;
 - a watch finding (ENGINEERS-WATCH EW-4.5, `watch:<n>`, an engineer's finding on a watch issue), by its kind: a defect `fix`, `row`,
   `known` or `no`; a gap or a rule `row`, `known` or `no`; a decision `incorporate "<what to take>"` (ViD keeps the owner's copy of the
   proposal and prints `door: /vid:vid-incorporate <its path>`), `keep "<why>"` or `no`; a question, the owner's answer, posted back; any
@@ -114,6 +117,28 @@ owner's words, and is acted on at once:
 
 **A stage's low findings**, its tickets' and its own, are one item after its walk, `stage:<N>:<c>:lows`. Read its list, `.vid/decide/stage/<N>/<c>/lows` (number, key, words), and recommend the few you would work on: `sh checks/queue.sh recommend Q<n> "act 3,7" "<why>"`. Tell the owner those in product words, then the others as a numbered list, and where the work goes, as the item ends. Their answer is `sh checks/queue.sh answer Q<n> act <numbers|none> "<their words>"`; those not named are accepted. Its `door:` line is one draft for all those named, landed on their own answer with no second question: `sh checks/queue.sh answer draft:<n> --by RM yes "stage:<N>:<c>:lows"`; refused, it is asked.
 
+## A change somebody handed in (SPEC-ON-GITHUB part 2)
+
+A change to the spec, prepared by somebody else or on another machine, waits in the spec's home on GitHub. In both GitHub modes ViD checks it, asks the
+owner, and takes it in only on their yes. It holds up nothing: not the tickets, not the team's decisions, not the round. With no home named none of these lines comes.
+
+| Line | What you do |
+|---|---|
+| `change-due <n>` | Start `sh checks/change.sh check <n>`, a command of its own with `run_in_background: true`, under no `timeout`; one at a time, the others after it. In /vid run go on with the round at once: never wait for it, and act on what it printed when its notice comes. In /vid next wait until its task ends, before step 4, and say so in one line when it takes long. While it runs the change is not named; start no second one beside it. One that ends 1 failed itself, not the change: say why in one line; the next read names it again |
+| `change-review <n> <folder>` | A fresh agent reviews the change in that folder against the spec as it is now, by the review the vid-fix skill's step 3 names, its answer saved to `<folder>/answer`, which ends the round's wait: `none`, or its findings. In /vid run it works beside the round; the line comes again till it is done, and one at work is not started again. Then, only while that folder is still there, `sh checks/change.sh reviewed <n> <folder>/answer <folder>`, the folder as the line gave it: a folder that is gone means the writer handed in another version, whose own check and review come, and this answer is thrown away. Findings go back to the writer, `none` makes it the owner's question |
+| `asked <n>` | Its question is a `Q<n>` line at the round's next step, or among the call's lines: tell the owner in product words who wrote it, why, what it changes, and what others said of it. Never answer it yourself |
+| `change-yes <n>` | It has its yes and is not in: what stopped it was not the change. Mend that first when it is yours. Then `sh checks/change.sh land <n>`, with no words of yours, since the yes on record is the one it lands on; run it and wait for it as step 3 says of a landing |
+| `change-place <n> <ids>`, or `change-place <n> <ids or -> — <flags>` | GitHub auto: the plan is yours to mend first; the yes stands. New tests `<ids>`: write the plan block in a file, as `${CLAUDE_PLUGIN_ROOT}/skills/vid-plan/PLACING.md` says, and give it as `--plan <file>`. With `<flags>`, what the plan says wrong once the change is in: a step or a `needs` line that names a test the change took out, or a new one, is the block's. A `standing` or `class` flag of a line of PLAN.md is that file's, as when the product keeps its first data and `standing rehearsal` still says `none:`, or a line names a test that is gone: write the whole of PLAN.md as it should stand, in a file outside the tree, by the vid-plan skill's "The standing rows", and give it as `--plan-md <file>`; the tree's own PLAN.md stays as it is. Never ask the change's writer for either. Then `sh checks/change.sh land <n> [--plan <file>] [--plan-md <file>]`, both together when both are wanted, and each again at every try, as the row above. The same flag again after that: tell the owner, and go on with the rest |
+| `change-back <n> — <why>` | Tell the owner in one line, always, as GitHub mails nobody about their own words: the change went back to its writer, and why |
+| `change-in <n> <commit>` | Tell the owner in one line that it is in. In GitHub manual it is pending, as any change of the spec is, till it is applied. In GitHub auto go on as after a `landed` line (step 3) |
+| `change-gone <n>` | Tell the owner in one line: its writer took it back, or somebody closed it |
+| `change-other <n> <title>` | Tell the owner in one line: a pull request in the spec's home that is no change ViD can read. ViD leaves it alone |
+| `changes unread — <why>` | Say it in one line. It stops nothing |
+
+The owner's yes is to the question as they were shown it. When the change or what is said of it moved since, the answer is refused, nothing is recorded, and
+`asked now: …` gives the question as it stands. It is put to them at the round's next step, or at the end of the call: show it then, and take their answer to it;
+an answer they gave before that is never used again.
+
 ## In /vid run: the round's lines
 
 | Line | What you do |
@@ -137,7 +162,7 @@ owner's answers, named in the call and passed to `next-move.sh call` as the vid-
 
 - `answer "#<n>:<k>" "<words>"`, a team question by its place, or `answer "#<n>:<k>" there "<words>"` when the owner answered it
   on GitHub; `answer Q<n> <its answer> "<words>"` for any open `Q<n>` line, with the answer `queue.sh list` gives it (a draft's
-  `yes`, landed by the door's landing, included);
+  `yes`, landed by the door's landing, included); `answer change:<n> yes|no "<words>"` for a change somebody handed in;
 - `decline <what> ["<subject>"] "<words>"`: each open line of a trigger of that what (and subject) the last call raised, declined.
 - `done "<kind> <subject>" "<words>"`: a to-do of the list done in the owner's words, its `Q<n>` line answered `done`;
 - `team-change "#<n>" <id> yes "<words>"`, or `no`: the team's change to a published ticket's test taken in or declined; a yes

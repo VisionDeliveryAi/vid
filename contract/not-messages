@@ -8,5 +8,12 @@ grade: ViD	a sentence of the page for a team
 okay: a	a sentence about an okay
 okay: the	a sentence about an okay
 okay: those	a sentence about an okay
+vid: answered	a message of contract/spec
+vid: review	a message of contract/spec
 vid: generated	a mark in a file of the shared folder, no message
 vid: written	a mark in a file of the shared folder, no message
+vid: change	a message of contract/spec
+vid: yes	a message of contract/spec
+vid: back	a message of contract/spec
+vid: no	a message of contract/spec
+vid: in	a message of contract/spec

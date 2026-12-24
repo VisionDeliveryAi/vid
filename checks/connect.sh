@@ -59,6 +59,11 @@
 #   end             the call's stage ended (when the start opened it), in GitHub manual the plan by team written (FP-P1 F-45: github.sh
 #                   team-plan, its `team-plan made|written|unwritten` line as it prints it, a failure stopping nothing), the records saved
 #                   and the lock freed, one line each; the lock is freed even when the save fails (exit 1)
+#   SPEC-ON-GITHUB part 2, R18: in a spec folder (.vid/spec-folder, github.sh change-open), start and end are other calls. start: the home read
+#                   again (github.sh change-who), the folder brought to its main while nothing in it would be lost, then the commit checks
+#                   (hooks): no lock, no records, no refresh, nothing on GitHub written. `connect spec-folder: <home> at <commit, 12>; in charge: <login>`
+#                   and `connect: ready`, before them why the folder stays where it is: work not handed in, commits of its own, or GitHub not
+#                   read. Exit 1 when the two sides' ViD are too far apart, or for the start of a run, of /vid mode or of a restore. end: nothing, exit 0
 # Call-cost part 6 (§4.5): in GitHub manual, start writes the call's start time in its scratch call's folder (`start <seconds>`), put
 # in place once the lock is held, so a start refused at the lock leaves a running call as it was; end prints as its last line
 # `call: took <m> min <s> s; <g> GitHub calls` (BL2-2's kept results are cut: no parts reused or differing are named), every end, a
@@ -138,10 +143,32 @@ home_() { HM=$(skey spec-home); [ -n "$HM" ] || return 0   # with no home only v
   if [ "$_hr" != 0 ] && [ -s .vid/home-claim ]; then who_; _hn=''; _hr=0; sh "$HERE/github.sh" home-setup > "$W/o" 2>&1 || _hr=$?; fi
   [ "$_hr" = 0 ] || { sed 's/^/    /' "$W/o" >&2; echo 'connect spec-home: not ready; no lock is held'; exit 1; }; say spec-home
   _hh=0; [ ! -s .vid/tw/in-charge ] || _hh=1; who_; [ -z "$_hn" ] || [ "$_hh" -eq 0 ] || echo "connect in-charge: $_wl"; }
+# vidout_: a project whose ignore files leave .vid/ unignored (made before eol.sh wrote the line) gets .vid/ in the repository's own
+# info/exclude, local and never committed, so ViD's local records stay out of a commit made by hand; .gitignore is not touched;
+# an exclude file holding the line already gets no second (a negation in .gitignore outranks it, and stays the team's)
+vidout_() { if ! git check-ignore -q --no-index .vid/ 2> /dev/null && _ex=$(git rev-parse --git-path info/exclude 2> /dev/null) && [ -n "$_ex" ]; then
+    grep -qx '\.vid/' "$_ex" 2> /dev/null || { mkdir -p "$(dirname "$_ex")" && { [ ! -s "$_ex" ] || [ -z "$(tail -c 1 "$_ex")" ] || echo >> "$_ex"; } && printf '.vid/\n' >> "$_ex"; } || :; fi; }
+# SPEC-ON-GITHUB part 2, R18. specf_: a spec folder's whole start. The folder is moved only from a commit of the home's own: one its main
+# holds, or the one this start put it on (refs/spec-home/at), which the planner may have put aside since. spwork: work not handed in, a line each
+spwork() { git --no-optional-locks status --porcelain -uno -- . ':(exclude).vid'; git ls-files --others --exclude-standard -- ':(glob)*.md' design; }
+specf_() { [ -z "$RUN$SR$TO$MC" ] || { echo 'connect spec-folder: this folder is for a change to the spec: the delivery is run from its own folder; nothing was done here'; exit 1; }
+  vidout_; _sh=$(sed -n 's/^home: //p' .vid/spec-folder | head -n 1); _at() { git rev-parse --short=12 "$1"; }
+  if sh "$HERE/github.sh" change-who > "$W/o" 2> "$W/e"; then _sm=refs/spec-home/main
+    if [ -n "$(spwork)" ]; then echo "connect spec-folder: a change not handed in yet is here, so the folder stays at $(_at HEAD); the spec is at $(_at $_sm)"
+    elif ! git merge-base --is-ancestor HEAD $_sm 2> /dev/null && [ "$(git rev-parse HEAD)" != "$(git rev-parse -q --verify refs/spec-home/at)" ]; then echo "connect spec-folder: commits made here are not in the spec, so the folder stays at $(_at HEAD); the spec is at $(_at $_sm)"
+    elif git -c core.hooksPath=/dev/null reset -q --keep $_sm > "$W/o" 2>&1; then git update-ref refs/spec-home/at HEAD
+    else echo "connect spec-folder: the folder could not be brought to the spec, so it stays at $(_at HEAD): $(tail -n 1 "$W/o")"; fi
+  else _sw=$(tail -n 1 "$W/e" | sed 's/^ViD github: refused — //')
+    case $_sw in *'update the plugin'*|*'it is updated first'*|*"ViD is updated first"*|'nobody is in charge'*) echo "connect spec-folder: $_sw; nothing was done here"; exit 1 ;; esac
+    echo "connect spec-folder: GitHub could not be read, so the folder stays at $(_at HEAD) and nothing can be handed in yet: $_sw"; fi
+  hooks_; _sl=$(sed -n 's/^in-charge \([^ ]*\) .*/\1/p' .vid/spec-folder | tail -n 1); echo "connect spec-folder: $_sh at $(_at HEAD); in charge: $_sl"; echo 'connect: ready'; exit 0; }
+# a folder the delivery made for one request of its own (ask.sh open; its .vid/spec-folder begins `asked:`) takes no start and no end: nothing here, no call to GitHub
+case ${1:-} in start|end) [ ! -f .vid/spec-folder ] || ! grep -q '^asked: ' .vid/spec-folder || exit 0 ;; esac
 case ${1:-} in
   start) shift; Y=''; RUN=''; SR=''
     while [ $# -gt 0 ]; do case $1 in --yes) Y=--yes ;; --run) RUN=1 ;; --state) [ $# -ge 2 ] || { sed -n 's/^# Usage: /usage: /p' "$0" >&2; exit 2; }; SR=$2; shift ;;
       --take-over) [ -n "$(printf %s "${2:-}" | tr -d '[:space:]')" ] || { sed -n 's/^# Usage: /usage: /p' "$0" >&2; exit 2; }; TO=$2; shift ;; *) sed -n 's/^# Usage: /usage: /p' "$0" >&2; exit 2 ;; esac; shift; done
+    [ ! -f .vid/spec-folder ] || specf_
     # FIX-BATCH-T2 (B-13): git on Windows refuses ViD's deep paths unless core.longpaths is true; set first, silently, before the restore
     # (its fast-forward writes the project's files) and the refresh (its add stages checks/); an unknown key to git elsewhere
     if git rev-parse --git-dir > /dev/null 2>&1 && [ "$(git config --bool --get core.longpaths 2>/dev/null || true)" != true ]; then git config core.longpaths true 2> /dev/null || :; fi
@@ -173,11 +200,7 @@ case ${1:-} in
       # new only when nothing of it was ever saved: not from this folder, nor, read here, at the old place
       [ -f .vid/state-at ] || grep -q '^ratified ' .vid/plan/ratified 2>/dev/null || { _ol=$(sh "$HERE/github.sh" records-old 2> "$W/o") || { sed 's/^/    /' "$W/o" >&2; echo 'connect mode: whether this project saved records before could not be read; nothing restored, taken or saved'; exit 1; }; [ "$_ol" = saved ]; } || { echo "connect mode: ViD keeps its lock and records in a private repository of their own, and .vid/tw/settings names no state-repo: — answer it (sh checks/planner.sh setup state-repo <owner/name> --words \"<their words>\"); nothing restored, taken or saved"; exit 1; }
     fi
-    # a project whose ignore files leave .vid/ unignored (made before eol.sh wrote the line) gets .vid/ in the repository's own
-    # info/exclude, local and never committed, so ViD's local records stay out of a commit made by hand; .gitignore is not touched;
-    # an exclude file holding the line already gets no second (a negation in .gitignore outranks it, and stays the team's)
-    if ! git check-ignore -q --no-index .vid/ 2> /dev/null && _ex=$(git rev-parse --git-path info/exclude 2> /dev/null) && [ -n "$_ex" ]; then
-      grep -qx '\.vid/' "$_ex" 2> /dev/null || { mkdir -p "$(dirname "$_ex")" && { [ ! -s "$_ex" ] || [ -z "$(tail -c 1 "$_ex")" ] || echo >> "$_ex"; } && printf '.vid/\n' >> "$_ex"; } || :; fi
+    vidout_
     # GM-2 T10, GM-4 F2; FB-2 A1: each repository the settings name and the log has no line for under the name they hold now (a renamed
     # one made too), made private and empty or checked: the code repository, the spec repository (both layouts, GM-4 J5; none with one repository in GitHub manual, FB-3 B2), the state repository
     for k in repo spec-repo state-repo; do if [ "$k" = state-repo ]; then n=$(recrepo); else n=$(skey "$k"); fi; [ -n "$n" ] || continue   # RECORDS-REPO R1: none, outside GitHub manual, when it is the spec repository
@@ -246,7 +269,8 @@ case ${1:-} in
   hooks) hooks_; exit 0 ;;
   refresh-no) [ -n "${2:-}" ] || { echo 'usage: sh connect.sh refresh-no "<the owner'"'"'s words>"' >&2; exit 2; }
     mkdir -p .vid/next; printf '%s at=%s\n' "$2" "$(now)" > "$W/n"; put .vid/next/refresh-no < "$W/n"; echo 'connect refresh: the owner said no; recorded'; exit 0 ;;
-  end) rc=0; HELD=1; [ -n "$MC" ] || prog on 'Saving the records'
+  end) [ ! -f .vid/spec-folder ] || exit 0   # R18: nothing was taken, so nothing is saved or freed
+    rc=0; HELD=1; [ -n "$MC" ] || prog on 'Saving the records'
     # FP-P1 F-45 (§14 design 3): in GitHub manual, the plan by team written to the code repository's branch vid-plan before the save
     # (github.sh team-plan), its one line said; a failure stops nothing. Call-cost part 6 (K20): written before the stage's end is
     # recorded, so its list is the one the call's sort made (no write between them); its line said after the stage's, as before

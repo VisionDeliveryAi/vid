@@ -7,8 +7,9 @@
 # and newer words take the older's place. `plan.sh ready <step> settled` gives a second reading each settled point, one line each, an
 # owner's answer in their words, and each applies line. A text behind a settled point changed, the step is `unread text <id>` until it is
 # read again, the replaced mark the step's own decision puts there apart; a record from before this release, with no hash of those texts,
-# asks for nothing. The reader's brief and the skill hold the new forms, and what the reader may and must not receive. Env: CHECKS.
-# selftest-reads: the files skills/vid-tickets/SKILL.md, skills/vid-tickets/passes/readiness.md — the reader's brief and the caller's steps
+# asks for nothing. `ARCHITECTURE` names a line of ARCHITECTURE.md in a contradiction, twice or beside another text, and in an applies line, and
+# nowhere else: no contradiction without a row of the step, no number, world or case, no section after it. The reader's brief and the skill hold the new forms, and what the reader may and must not receive; the skills say when GitHub manual reads. Env: CHECKS.
+# selftest-reads: the files skills/vid-tickets/SKILL.md, skills/vid-tickets/passes/readiness.md, skills/vid-next/SKILL.md — the reader's brief and the caller's steps
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; HOME=$T/home; export HOME; mkdir -p "$HOME"
 . "$CHECKS/selftest/fixtures/tw-toy.sh"
@@ -40,6 +41,13 @@ no 'applies ROW-019 | D-005 |' 'an applies line is `applies <row>'
 no 'applies ROW-019 | D-005' 'an applies line is `applies <row>'
 no 'applies ROW-017 | D-005 | pages are kept' 'names no row of step S03'
 no 'guess ROW-019 | something' 'an unknown kind (number, contradiction, world, case, applies, modules) — guess'
+no 'contradiction ARCHITECTURE ARCHITECTURE | technical | the page or the worker sends it' 'a contradiction names two texts'
+no 'contradiction ARCHITECTURE ARCHITECTURE ARCHITECTURE | technical | the page or the worker sends it' 'names no row of step S03'
+no 'contradiction ARCHITECTURE-§7 ARCHITECTURE ROW-019 | technical | the page or the worker sends it' 'no row of the inventory, requirement, answer or decision — ARCHITECTURE-§7'
+no 'number ARCHITECTURE | technical | how many mails' 'names no row of step S03'
+no 'world ARCHITECTURE | a real mailbox | none' 'names no row of step S03'
+no 'case ARCHITECTURE [1] | the list of jobs | PRD.md' 'names no row of step S03'
+no 'applies ARCHITECTURE | D-005 | pages are kept' 'names no row of step S03'
 
 # 2. applies leaves the step ready; a case is a gap to settle
 printf 'applies ROW-019 | D-005 | raw pages are kept a week | the footer never shows them\napplies ROW-019 | postbox v2 | one mail at a time\nmodules | web mail\n' > "$T/r0"
@@ -91,13 +99,30 @@ rdy S03; hasnt 'unread text'; g rev-parse HEAD > .vid/tw/applied; rdy S03; hasnt
 sed 's/a digest is one mail/a digest is two mails/' DECISIONS.md > d && mv d DECISIONS.md; commit 'changed'; rdy S03; hasnt 'unread text'; g rev-parse HEAD > .vid/tw/applied; rdy S03; has "unread text $D8"
 rm .vid/tw/applied; cp "$T/rfk" "$RF"; grep -v 'key=github-mode value="manual"' .vid/plan/setup > "$T/st"; cat "$T/st" > .vid/plan/setup
 
+# 4b. a line of ARCHITECTURE.md, which has no id: in a contradiction, twice or beside a decision, and in an applies line; it asks for no reading after
+cp "$RF" "$T/rfk"
+printf 'contradiction ARCHITECTURE ARCHITECTURE ROW-019 | technical | the page sends the mail, and only the worker may\ncontradiction ARCHITECTURE D-005 ROW-019 | technical | pages kept a day against a month\napplies ROW-019 | ARCHITECTURE | only the mail worker calls the provider\nmodules | web mail\n' > "$T/ra"
+rdy S03 read "$T/ra"; [ "$RC" = 0 ] || fail "a read naming ARCHITECTURE exited $RC"
+grep -qE '^finding S03 [0-9]+ contradiction ARCHITECTURE ARCHITECTURE ROW-019 [|] technical [|] the page sends the mail, and only the worker may$' "$RF" || fail 'a contradiction of two lines of the architecture is not recorded'
+grep -qE '^finding S03 [0-9]+ contradiction ARCHITECTURE D-005 ROW-019 [|] technical [|] pages kept a day against a month$' "$RF" || fail 'a contradiction of the architecture and a decision is not recorded'
+grep -qxF 'applies S03 ROW-019 ARCHITECTURE | only the mail worker calls the provider' "$RF" || fail 'the applies line of the architecture is not recorded'
+rdy S03; hasnt unread; printf '\nA line more.\n' >> ARCHITECTURE.md; commit 'the architecture grew'; rdy S03; hasnt 'unread text'; cp "$T/rfk" "$RF"
+
 # 5. a record from before: no texts line, nothing asked
 grep -v '^texts ' "$RF" > "$T/rf" && cp "$T/rf" "$RF"; rdy S03; hasnt 'unread text'
 
 # 6. the texts the reader and the caller go by
 [ -d "$CHECKS/../skills" ] || { echo 'ready-read: ok (no skills here)'; exit 0; }
-B=$CHECKS/../skills/vid-tickets/passes/readiness.md; K=$CHECKS/../skills/vid-tickets/SKILL.md
-for w in 'case <row> [<n>] | <the value, list or record it names> | <where it was looked for>' 'applies <row> | <id of the text> | ' 'PRD.md, ARCHITECTURE.md, DECISIONS.md, INVENTORY.md' 'any earlier read but the settled points, at a second reading'; do
+B=$CHECKS/../skills/vid-tickets/passes/readiness.md; K=$CHECKS/../skills/vid-tickets/SKILL.md; N=$CHECKS/../skills/vid-next/SKILL.md
+for w in 'case <row> [<n>] | <the value, list or record it names> | <where it was looked for>' 'applies <row> | <id of the text> | ' 'PRD.md, ARCHITECTURE.md, DECISIONS.md, INVENTORY.md' 'any earlier read but the settled points, at a second reading' \
+  'or lines of ARCHITECTURE.md. Read there, for this, what it says of the step'"'"'s modules, of the services that run them and of who may write or call what.' 'when one is a decision or a line of ARCHITECTURE.md.' \
+  'it is `ARCHITECTURE` (twice, where both texts are); one such `applies` line a row holds all its points of ARCHITECTURE.md.' 'with no path, file name or code mark: a ticket leaves such words out.'; do
   tr '\n' ' ' < "$B" | tr -s ' ' | grep -qF -- "$w" || fail "the reader's brief does not hold: $w"; done
 for w in 'sh checks/plan.sh ready <step> settled' '`case'; do grep -qF -- "$w" "$K" || fail "the vid-tickets skill does not hold: $w"; done
+awk '/^## / { on = ($0 ~ /^## Readiness/) } on' "$K" | tr '\n' ' ' | tr -s ' ' > "$T/rs"
+for w in '**In GitHub manual** no script holds a step (GM M12).' 'for each step named that has no `read <step>` line in `.vid/plan/ready` and no `published` line of that step in `.vid/tw/log`' 'the commit in `.vid/tw/applied`' \
+  '`contradiction`, either class, and `number … product`: the owner' 'the team chooses it and says which on the ticket' '`world`, `case`, `seam`: say it to the owner in one line, with `planning-analysis`' \
+  'A step whose read put a question to the owner in this call is not passed on' 'A read that cannot be made or recorded, tried twice, holds nothing'; do grep -qF -- "$w" "$T/rs" || fail "vid-tickets' Readiness does not hold: $w"; done
+! grep -qF 'GitHub manual has no hold' "$K" || fail 'vid-tickets still says GitHub manual makes no read'
+grep -F -- '- `publish …`:' "$N" | grep -qF "in GitHub manual its step is read first, as that skill's Readiness says" || fail "vid-next's publish move does not name the read"
 echo 'ready-read: ok'

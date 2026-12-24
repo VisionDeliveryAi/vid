@@ -496,6 +496,8 @@ The section that names such a row, from the practice run's ticket:
 
 For a reached row, someone must look at its test against the changed clause: keep it when the clause is not one it tests; otherwise, or when unsure, rewrite it. Then results at a commit of `main`, and the ask.
 
+**Somebody else can change the spec too,** from a folder of their own, and an outside team can comment on it without ViD. Nothing goes in without your yes: [Your spec and other people](YOUR-SPEC-AND-OTHER-PEOPLE.md).
+
 **Rules for a good amendment.**
 
 1. **Change the fail-if, not only the statement.** "Within one working day" in the statement with the old fail-if would have changed nothing that anyone checks.
@@ -531,6 +533,7 @@ What comes to you, and stays until you answer it:
 | **Findings** from ViD's review of a ticket or its grade of a stage: things its readers saw outside the rows | For each: fix it, make it a row, mark it known, or no |
 | **A close that could not finish** | Ask again, or rule a limit |
 | **A drafted change** to the spec | Yes or no |
+| **A change somebody handed in:** a change to the spec that a colleague, or you on another machine, prepared and handed in on GitHub. ViD checks it first | Yes or no: `/vid:vid-next answer change:<n> yes "<your words>"` |
 | **A review of a pull request you opened,** ViD's publish of the spec among them | Each call reads it. When a reviewer asks for changes, ViD drafts them first, then your yes. While it waits for an approval, it stands under Waiting |
 | **A move:** a step to publish, a ticket to amend or withdraw, a change to apply | Name it in a call, in your words, when you want it done. Left alone, it stays in the list |
 

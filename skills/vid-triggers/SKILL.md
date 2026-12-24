@@ -13,6 +13,8 @@ in plain words, keeping each number as printed. A `context folder` line (FB-4 B1
 applied version's: say which commit's it holds and the command it names; the owner judges which is right. A `context publish #<n> <words>` line (FB-5 C2) says
 what stands on an open pull request of the owner's own, or on a publish's: say it as it is; a review there is the owner's to answer. In GitHub auto the round prints it, `publish #<n> <words>`, for the spec's publish alone, once a
 change: say it to the owner in one line; it stops nothing.
+A `context change #<n> — <words>` line (SPEC-ON-GITHUB part 2) is a change to the spec somebody handed in that waits: say its words; what is done with it
+is the vid-answer skill's, "A change somebody handed in". This skill checks none.
 
 **Called by the owner** as `/vid:vid-triggers`, in either GitHub mode: inside /vid run's own conversation it uses the run's lock and
 leaves it held; anywhere else the vid-connect skill's start first and its end after, however the call ends (GM-4 S0). The vid-read skill's read

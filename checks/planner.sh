@@ -127,7 +127,8 @@
 #             a draft file of the team's rules for ViD's posts, checked by post-rules.sh valid, every fault a line and nothing written, and its
 #             issue and ticket title rules checked as title-rule is; else
 #             written whole to .vid/tw/post-rules, never to the settings, the record's value its first 12 hex), or wait-tick (the seconds
-#             between two checks of the round's wait, a whole number from 30 to 600, or default, which writes no key); written to .vid/tw/settings, and `setup-answered key=` in
+#             between two checks of the round's wait, a whole number from 30 to 600, or default, which writes no key), or spec-writer (who writes a change of the spec the planner asks for: helper, `command: <one shell
+#             line>`, or here, the session itself, which writes no key; docs/specs/THREE-LAYERS-2-SPEC.md, R1; refused in local develop); written to .vid/tw/settings, and `setup-answered key=` in
 #             .vid/plan/setup, the planner's own record (it writes no event) — until
 #             the first ratify, check flags `setup <key>` for each of layout, team, split, repo, spec-repo (FB-3 B2: with
 #             layout: one in GitHub auto alone, the export being kept in the project in manual) and github-mode that no such event covers; in GitHub manual (GM-1 S1) state-repo too, and github-mode
@@ -1277,11 +1278,11 @@ case "$CMD" in
     echo "planner: ratified, hash $H, in the owner's words" ;;
   setup)   # v0.26.10.26.7 (R11, W-13): one setup answer, as the owner gave it: its key in .vid/tw/settings and setup-answered
     K=${1:-}; V=${2:-}; [ $# -ge 2 ] && shift 2; OW=''; [ "${1:-}" = --words ] && OW=${2:-}
-    [ -n "$K" ] && [ -n "$V" ] && [ -n "$OW" ] || die 'usage — sh checks/planner.sh setup <layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|spec-home|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead|title-rule|post-rules|wait-tick> <the answer, or "not yet" for a repository> --words "<the owner'"'"'s words>"'
-    case $K in layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|spec-home|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead|title-rule|post-rules|wait-tick) ;; *) die "setup $K: no setup question has that key" ;; esac
+    [ -n "$K" ] && [ -n "$V" ] && [ -n "$OW" ] || die 'usage — sh checks/planner.sh setup <layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|spec-home|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead|title-rule|post-rules|wait-tick|spec-writer> <the answer, or "not yet" for a repository> --words "<the owner'"'"'s words>"'
+    case $K in layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|spec-home|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead|title-rule|post-rules|wait-tick|spec-writer) ;; *) die "setup $K: no setup question has that key" ;; esac
     # FB-1 C1: the old team mode is retired
     [ "$K:$V" != github-mode:team ] || die "setup github-mode team: GitHub team is retired: a team of people works the tickets in GitHub manual (/vid mode manual); ViD's own DevAgent, in GitHub auto"
-    case "$K:$V" in layout:separate|layout:one|split:journey|split:fine|team:*|devagent:*|repo:*|spec-repo:*|spec-path:*|spec-stamp:*|spec-publish:vid|spec-publish:hand|github-mode:auto|github-mode:manual|spec-home:*|state-repo:*|slack-channels:*|issue-form:*|issue-parent:*|plan-page:*|team-rules:*|watcher:*|team-lead:*|title-rule:*|post-rules:*|wait-tick:*) ;; *) die "setup $K: $V is no answer to it" ;; esac
+    case "$K:$V" in layout:separate|layout:one|split:journey|split:fine|team:*|devagent:*|repo:*|spec-repo:*|spec-path:*|spec-stamp:*|spec-publish:vid|spec-publish:hand|github-mode:auto|github-mode:manual|spec-home:*|state-repo:*|slack-channels:*|issue-form:*|issue-parent:*|plan-page:*|team-rules:*|watcher:*|team-lead:*|title-rule:*|post-rules:*|wait-tick:*|spec-writer:helper|spec-writer:here|spec-writer:command:*) ;; *) die "setup $K: $V is no answer to it" ;; esac
     # GM-1 S1, GM M2: GitHub manual is entered and left only by /vid mode, which marks its own calls (VID_CALLER=mode)
     # GM-4 F13: and /vid mode's switch to auto (VID_CALLER=mode-auto) records github-mode auto last, as the switch to manual does
     if [ "$K" = github-mode ] && case ${VID_CALLER:-} in mode|mode-auto) false ;; *) true ;; esac && { [ "$V" = manual ] || [ "$(ghmode)" = manual ]; }; then
@@ -1343,6 +1344,10 @@ case "$CMD" in
       # the round's wait tick, whole seconds from 30 to 600, or default (no key: the round's own)
       wait-tick:*) [ "$V" = default ] || { case $V in *[!0-9]*|0*) die "setup wait-tick: $V is not a whole number of seconds, or default" ;; esac
         [ "$V" -ge 30 ] && [ "$V" -le 600 ] || die "setup wait-tick: $V is not from 30 to 600 seconds"; } ;;
+      # who writes a change to the spec the delivery itself asks for (docs/specs/THREE-LAYERS-2-SPEC.md, R1): helper, command: <one shell line>, or
+      # here, no key, the planner's own conversation. Asked in no sitting; ticket mode's alone
+      spec-writer:*) grep -qs '^mode:[[:space:]]*tickets' .vid/RUN-STATE.md || { echo 'ViD planner: refused — setup spec-writer: the setting is ticket mode'"'"'s; in local develop the run writes the spec itself' >&2; exit 1; }
+        case $V in command:*) V=$(printf %s "${V#command:}" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'); [ -n "$V" ] && [ "$(printf '%s\n' "$V" | grep -c '')" = 1 ] || die 'setup spec-writer: command: takes one shell line'; V="command: $V" ;; esac ;;
       # BL2-3 §3: the team's rules for ViD's posts, a draft of the record checked by post-rules.sh valid, given the owner's words (a
       # trailer rule from the owner keeps a line of them); one fault refuses it, nothing written
       post-rules:*) [ -f "$V" ] || die "setup post-rules: $V is no file (the draft of .vid/tw/post-rules)"
@@ -1354,7 +1359,7 @@ case "$CMD" in
     mkdir -p .vid/tw; touch .vid/tw/settings
     grep -q '^labels-prefix:' .vid/tw/settings || echo 'labels-prefix:' >> .vid/tw/settings   # no question asks it; the writer needs the line (the walk)
     case "$K:$V" in
-      repo:'not yet'|spec-repo:'not yet'|spec-stamp:none|team-rules:none|wait-tick:default) grep -v "^$K:" .vid/tw/settings > "$T/st" || true; put .vid/tw/settings < "$T/st" || exit 1 ;;   # a written default goes; no stamp, no key
+      repo:'not yet'|spec-repo:'not yet'|spec-stamp:none|team-rules:none|wait-tick:default|spec-writer:here) grep -v "^$K:" .vid/tw/settings > "$T/st" || true; put .vid/tw/settings < "$T/st" || exit 1 ;;   # a written default goes; no stamp, no key
       team:*) V=$(printf '%s\n' "$V" | awk -F'|' -v OFS='|' '{ $1 = tolower($1) } 1')   # GM-3 S2, GM-4 F11: the name lower-cased, in both modes
         grep -q '^setup-answered key=team ' .vid/plan/setup 2>/dev/null || { grep -v '^team:' .vid/tw/settings > "$T/st" || true; put .vid/tw/settings < "$T/st" || exit 1; }   # the first answer replaces a written default
         # FP-P1 F-36: a name already set replaces that team's line, in its place; a new name is added last

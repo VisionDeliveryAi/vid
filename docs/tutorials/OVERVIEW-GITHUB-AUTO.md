@@ -175,6 +175,7 @@ Everything that waits on you is one numbered line, `Q1`, `Q2`, …, in ViD's ses
 | **A ticket's findings** | What the reviewers saw outside the rows | For each: fix, make it a row, known, or no |
 | **A close that could not finish** | A step's closing run went missing twice, or a row was red again after its fix | Again, or rule a limit |
 | **A drafted change to the spec** | Your own correction or feature, or a change one of your answers needs, counted before anything is written | Your yes or your no |
+| **A change somebody handed in** | A change to the spec that a colleague, or you on another machine, prepared and handed in on GitHub, checked before you are asked | Your yes or your no |
 | **A stage's findings** | From the stage's review and the walk | For each: a new row, known, later (with the stage), or no |
 | **The production question** | What the release changes, and "Deploy to production? yes or no" | Your yes, your no, or first a review of the whole product |
 | **An architecture question** | One the dev side raised, `Question: architecture —`. ViD never answers it; a team lead's ruling, when there is one, shows as ViD's recommendation. Its ticket does not merge until you answer | Your words |
@@ -192,6 +193,8 @@ A question never stops another ticket. It stops its own ticket only when the wor
 | "continue" | A pause ends |
 
 **Changing the product during a run** is drafted as in GitHub manual mode: you say the correction with `/vid:vid-fix`, or the feature with `/vid:vid-add`, in the run's session. ViD drafts the change, counts the rows it touches, and asks you once. Nothing is written before your yes.
+
+**Somebody else can change it too,** from a folder of their own, and an outside team can comment on the spec without ViD. Nothing goes in without your yes: [Your spec and other people](YOUR-SPEC-AND-OTHER-PEOPLE.md).
 
 **Nothing pops up.** A waiting question is written in the session and in ViD's records. Nothing is sent to you. You have to look.
 

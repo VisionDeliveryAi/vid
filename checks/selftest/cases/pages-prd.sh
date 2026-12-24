@@ -2,11 +2,11 @@
 # Purpose: selftest case — the PRD as a page (usability, B2). On the pages' toy, with an append that amends A-001 and
 # adds a ViD answer never shown: `pages.sh prd` writes .vid/pages/PRD.md whose head line carries six of `prd.sh
 # --report`'s figures, each equal; parts 2 to 6 (the summary, the qualities, the features, the decisions, the open
-# questions) hold every effective item of `prd.sh --effective` by id, each requirement's every way to fail from
-# `--failifs` one line each, "Must never break" on each T0 item and "Rests on a ViD decision" on each provisional one,
+# questions) hold every effective item of `prd.sh --effective` by id, each requirement's ways to fail from
+# `--failifs` word for word and in order, a point for each numbered part or semicolon and never a cut at an "or", "Must never break" on each T0 item and "Rests on a ViD decision" on each provisional one,
 # each feature headed with its counts from `--pause`; REQ-002 and A-001 only in their latest wording; the owner's answers
 # under "Yours" and ViD's under "ViD's", each marked seen or not; the open questions; every quality, the one ruled out
-# last; the append as history under its warning, and the ratification lines. Env: CHECKS.
+# last; the append as history under its warning, and the summary said to be as first approved, and the ratification lines. Env: CHECKS.
 # selftest-reads: the files checks/selftest/fixtures/prd-known-good.md — the fixture it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -40,18 +40,10 @@ printf '%s\n' "$body" | grep -qF 'stops all digests for that address within one 
 printf '%s\n' "$body" | grep -qF 'stops all digests for that address.' && fail "REQ-002's replaced wording is shown"
 printf '%s\n' "$body" | grep -qF 'per search, always' || fail "A-001's latest answer is not shown"
 printf '%s\n' "$body" | grep -qF 'combined digests bury the niche searches' && fail "A-001's replaced answer is shown"
-# every way to fail, one line each, in its requirement's entry
-sh "$CHECKS/prd.sh" --failifs PRD.md > "$T/fi"
-while IFS="$(printf '\t')" read -r i f; do
-  e=$(printf '%s\n' "$body" | awk -v a="{at: $(printf '%s' "$i" | tr 'A-Z' 'a-z')}" '$0 == a { on = 1; next } on && /^\{at: / { exit } on && /^(::: |## )/ { exit } on')
-  [ -n "$e" ] || fail "$i has no entry"
-  printf '%s\n' "$e" | grep -qx 'It fails if:' || fail "$i has no It fails if:"
-  printf '%s\n' "$f" | awk '{ s = $0; d = 0; c = ""; i = 1; L = length(s)
-      while (i <= L) { ch = substr(s, i, 1); if (ch == "(") d++; else if (ch == ")" && d > 0) d--
-        if (d == 0) { if (substr(s, i, 5) == "; or " || substr(s, i, 5) == ", or ") { print c; c = ""; i += 5; continue }
-          if (substr(s, i, 4) == " or ") { print c; c = ""; i += 4; continue } }
-        c = c ch; i++ } print c }' | while IFS= read -r a; do printf '%s\n' "$e" | grep -qxF -- "- $a" || fail "$i: the way to fail \"$a\" is not one line"; done
-done < "$T/fi"
+# the ways to fail, word for word, in the requirement's entry; none here holds a number or a semicolon, so each stands whole
+points() { awk -v a="{at: $(printf '%s' "$1" | tr 'A-Z' 'a-z')}" '$0 == a { on = 1; next } on && (/^\{at: / || /^(::: |## )/) { exit } on && /^It fails if:$/ { f = 1; next } f && /^- / { p = 1; print; next } p { exit }' "$M"; }
+sh "$CHECKS/prd.sh" --failifs PRD.md > "$T/fi"; [ -s "$T/fi" ] || fail 'the fixture holds no way to fail'
+while IFS="$(printf '\t')" read -r i f; do [ "$(points "$i")" = "- $f" ] || { points "$i" >&2; fail "$i: its way to fail does not stand whole, word for word"; }; done < "$T/fi"
 # marks: must never break on the T0 items, a ViD decision on the provisional ones
 [ "$(printf '%s\n' "$body" | grep -cx 'Must never break')" = 2 ] || fail 'not two "Must never break"'
 [ "$(printf '%s\n' "$body" | grep -cx 'Rests on a ViD decision')" = 3 ] || fail 'not three "Rests on a ViD decision"'
@@ -78,6 +70,13 @@ printf '%s\n' "$Q" | tail -n 1 | grep -q 'Technical SEO contract.*Not needed (yo
 [ "$(printf '%s\n' "$Q" | grep -c 'Needs it')" = 5 ] || fail 'not five qualities needed'
 # the summary as written; history under its warning; the ratification lines
 sec 'The summary' | grep -qF 'JobDigest merges two job feeds into one deduplicated listing store' || fail 'the summary is not as written'
+# an append since: the summary, which is frozen, opens by saying so, above the requirements, on this page and the team's; none, no such line
+SF='This summary is the text as first approved. Where a requirement below says otherwise, the requirement holds.'
+first() { awk '/^## The summary/ { on = 1; next } on && NF { print; exit }' "$1"; }
+[ "$(first "$M")" = "$SF" ] || fail 'the summary does not open by saying it is the text as first approved'
+[ "$(awk -v s="$SF" '$0 == s { on = 1 } on && /^\{at: req-/ { print "yes"; exit }' "$M")" = yes ] || fail 'no requirement stands below that line'
+mkdir "$T/none"; ( cd "$T/none"; mkdir .vid; sed '/^## Appends$/,$d' "$T/toy/PRD.md" > PRD.md; for p in prd spec; do sh "$CHECKS/pages.sh" $p; done ) > "$T/out" 2>&1 || fail 'the pages with no append failed'
+[ -n "$(first "$T/none/$M")" ] && ! grep -qF 'as first approved' "$T/none/.vid/pages/PRD.md" "$T/none/.vid/pages/SPEC.md" || fail 'with no append the summary is said to be replaced'
 H=$(sec 'History: what changed after the final wording was agreed')
 printf '%s\n' "$H" | grep -qxF 'Wording here may have been replaced since. Parts 2 to 6 show what holds now.' || fail 'the history has no warning'
 printf '%s\n' "$H" | grep -qxF '::: fold 2026-08-29 (owner answer)' && printf '%s\n' "$H" | grep -qxF '::: fold 2026-08-30 (owner answer)' || fail 'an append is not its own block'
@@ -89,6 +88,23 @@ sh "$CHECKS/pages.sh" prd > "$T/out" 2>&1 || fail 'prd with a revised answer fai
 grep -F '{id: A-005}' "$M" | grep -qF 'twelve' || fail 'the revised answer is not shown'
 grep -F '{id: A-005}' "$M" | grep -qF 'you have seen this' && fail 'an answer revised since it was shown is said to be seen'
 grep -F '{id: A-007}' "$M" | grep -qF 'you have seen this' || fail 'an answer shown as it stands is not said to be seen'
+# a fail-if in points: at its numbers, else at its semicolons; never at an "or", at a "(n)" in a sentence or inside brackets
+cat > "$T/w1" <<'TXT'
+(1) a matching job is missing;
+(2) a search misses a job, one whose employer or location holds it included; or its count is wrong, as in (1);
+(3) a sign (a comma; (4) a dash; or a dot) stops the search, or the page is empty, as in (2) or worse
+TXT
+cat > "$T/w2" <<'TXT'
+a digest repeats a job, or loses one;
+or two digests (one early; one late) arrive in a day;
+the hour [the owner's; the reader's] is wrong or ignored
+TXT
+for w in w1 w2; do f=$(tr '\n' ' ' < "$T/$w" | sed 's/ $//')
+  awk -v f="$f" '/^REQ-003 \| / { sub(/fail-if: [^|]*[^| ]/, "fail-if: " f) } { print }' PRD.md > P.x && mv P.x PRD.md
+  [ "$(sh "$CHECKS/prd.sh" --failifs PRD.md | sed -n 's/^REQ-003[[:space:]]//p')" = "$f" ] || fail "$w was not put in"
+  sh "$CHECKS/pages.sh" prd > "$T/out" 2>&1 || fail "prd with $w failed"
+  points REQ-003 > "$T/pt"; [ "$(sed 's/^- //' "$T/pt" | tr '\n' ' ' | sed 's/ $//')" = "$f" ] || { cat "$T/pt" >&2; fail "$w: a word of the way to fail is lost or moved"; }
+  sed 's/^- //' "$T/pt" | cmp -s - "$T/$w" || { cat "$T/pt" >&2; fail "$w: the points are not those of the text"; }; done
 # the older grammar: five positions (the priority column), the header line under the seed, read as prd.sh reads it
 mkdir "$T/old"; cd "$T/old"; mkdir .vid
 awk '{ print } /^## Seed$/ { print ""; print "grammar: 0.9.4" }' "$CHECKS/selftest/fixtures/prd-known-good.md" > PRD.md

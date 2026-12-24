@@ -27,10 +27,13 @@ say it. Look for six things, and only these:
    when it is a promise to the product's user (what they see, how long they
    wait, how many they may keep); `technical` when it is the builders'
    choice.
-2. **A contradiction.** Two of the texts given cannot both hold, and at
-   least one of the step's rows rests on them. `product` when both are
-   product text (rows, requirements, the owner's answers); `technical` when
-   one is a decision.
+2. **A contradiction.** Two texts of the spec cannot both hold, and at
+   least one of the step's rows rests on them: two of the texts given, or
+   lines of ARCHITECTURE.md. Read there, for this, what it says of the
+   step's modules, of the services that run them and of who may write or
+   call what. `product` when both are product text (rows, requirements, the
+   owner's answers); `technical` when one is a decision or a line of
+   ARCHITECTURE.md.
 3. **A world not built.** A row whose test needs something the plan builds
    later or never: another edition, another platform, a module no step
    before it builds, a service no step reaches. Name the step or stage that
@@ -71,5 +74,11 @@ nothing else; every id as it is written in the spec:
     case <row> [<n>] | <the value, list or record it names> | <where it was looked for>
     applies <row> | <id of the text> | <what it says that the row's reader must know>
     modules | <module> …
+
+A line of ARCHITECTURE.md has no id: in a `contradiction` or an `applies`
+line it is `ARCHITECTURE` (twice, where both texts are); one such `applies`
+line a row holds all its points of ARCHITECTURE.md. Say what each line
+says in plain words, a module by what it does, with no path, file name or
+code mark: a ticket leaves such words out.
 
 The caller saves it unchanged and records it with `sh checks/plan.sh ready <step> read <file>`.

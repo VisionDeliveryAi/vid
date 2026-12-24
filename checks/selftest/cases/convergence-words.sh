@@ -1,10 +1,10 @@
 #!/bin/sh
 # Purpose: selftest case — a step's convergence in words (R3 to R8). The vid-accept-step skill's `stopped` line: the brief by
 # decide.sh stop-brief, one fresh vid:test-analyst with the brief alone, each row's recommendation, one plain message, and its pass file
-# with the causes and the row line; vid-run naming the line; vid-answer's held answer e and the severity; the door (vid-fix) and the
+# with the causes and the row line; vid-run naming the line; vid-answer's held answer e and the severity; the planner's PLACING.md and the
 # re-plan (vid-replan) placing a finding's row in its ticket's own step; the dev manager's stopped line first; the severity scale
 # against the product's promise in the contract and both graders. Env: CHECKS.
-# selftest-reads: the files skills/vid-accept-step/SKILL.md, skills/vid-accept-step/passes/stop.md, skills/vid-run/SKILL.md, skills/vid-answer/SKILL.md, skills/vid-fix/SKILL.md, skills/vid-replan/SKILL.md, devagent/agents/dev-manager.md, devagent/agents/grader.md, devagent/agents/stage-grader.md, contract/CONTRACT.md — the texts it reads by name
+# selftest-reads: the files skills/vid-accept-step/SKILL.md, skills/vid-accept-step/passes/stop.md, skills/vid-run/SKILL.md, skills/vid-answer/SKILL.md, skills/vid-plan/PLACING.md, skills/vid-replan/SKILL.md, devagent/agents/dev-manager.md, devagent/agents/grader.md, devagent/agents/stage-grader.md, contract/CONTRACT.md — the texts it reads by name
 set -eu
 R=$CHECKS/..; [ -f "$R/skills/vid-accept-step/SKILL.md" ] || { echo 'convergence-words: no skills beside checks (project layout)' >&2; exit 77; }
 fail() { echo "convergence-words: $*" >&2; exit 1; }
@@ -19,7 +19,7 @@ for c in 'weak tests reopened by stronger ones' 'rows not ready or contradictory
 has $P 'row <id> <high|medium|low> <a|b|c|d|e> — <why, in one sentence>'; has $P 'cause: <one of the causes above>'
 has skills/vid-run/SKILL.md '`stopped <#n or pull request> <head 12> — <why>` | The vid-accept-step skill'
 has skills/vid-answer/SKILL.md '`e` a follow-up (the row a known limit of its ticket'; has skills/vid-answer/SKILL.md '`medium` for a product failure and `low` for a weak test or missing evidence'
-has skills/vid-fix/SKILL.md "a row drafted for a ticket's finding or a held row's follow-up goes in that ticket's own step, never a new step"
+has skills/vid-plan/PLACING.md "**A ticket's finding, or a held row's follow-up:** in that ticket's own step, never a new step"
 has skills/vid-replan/SKILL.md "finding or a held row's follow-up is placed in that ticket's own step, never a new step"
 has devagent/agents/dev-manager.md 'A decision with a `stopped —` line comes before every route'
 F=contract/CONTRACT.md

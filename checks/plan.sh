@@ -319,7 +319,8 @@
 #                      <where it was looked for>` (a case of the row's `cases:`), `applies <row> | <id of the text> | <words>` (another
 #                      text on the row's subject, a contract's `<interface> v<n>` of ARCHITECTURE.md among them), `modules | <module> …`
 #                      exactly once; every id a row of the
-#                      inventory, an item or answer of PRD.md's machine blocks or a decision of DECISIONS.md; every line but a
+#                      inventory, an item or answer of PRD.md's machine blocks, a decision of DECISIONS.md or, in a contradiction
+#                      or an applies line, `ARCHITECTURE`, a line of ARCHITECTURE.md, which has no id; every line but a
 #                      contradiction and the modules
 #                      names one row of the step, a contradiction at least one among its ids; every module one of ARCHITECTURE.md's
 #                      table. A refusal names each line and word (`line <k>: <why> — <word>`), records nothing, exit 1. Else records
@@ -1313,7 +1314,7 @@ rd_read() {
     function nm(x) { gsub(/`/, "", x); gsub(/\./, "/", x); sub(/\/+$/, "", x); return x }
     function rest(from,   i, o) { o = ""; for (i = from; i <= NF; i++) o = o (i > from ? "|" : "") $i; return tr(o) }
     BEGIN { while ((getline l < SR) > 0) R[l] = 1; while ((getline l < ID) > 0) I[l] = 1; while ((getline l < MO) > 0) M[l] = 1
-      while ((getline l < CT) > 0) C[l] = 1
+      while ((getline l < CT) > 0) C[l] = 1; I["ARCHITECTURE"] = 1   # a line of ARCHITECTURE.md, which has no id
       while ((getline l < RI) > 0) { m = split(l, a, "|"); k = a[1]; sub(/\t.*/, "", k); for (i = 2; i <= m; i++) { x = tr(a[i]); if (index(x, "cases:") == 1) while (match(x, /\[[0-9]+\]/)) { CS[k " " substr(x, RSTART, RLENGTH)] = 1; x = substr(x, RSTART + RLENGTH) } } } }
     /^[ \t]*$/ { next }
     { h = tr($1); n = split(h, w, /[ \t]+/); kd = w[1]

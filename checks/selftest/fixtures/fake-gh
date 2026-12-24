@@ -369,14 +369,58 @@ END { split(SK, z, " "); for (i in z) SKW[z[i]] = 1; qs = rd(Q); R = ""; RX = "[
     else { print "unknown alias " al > "/dev/stderr"; exit 64 }
     R = R (R == "" ? "" : ",") js(al) ":" v }
   printf "{\"data\":{\"repository\":{%s}}%s}\n", R, (E == "" ? "" : ",\"errors\":[" E "]"); if (E != "") { printf "%s", EM > (F "/gq.err") } }'
+# SPEC-ON-GITHUB part 2, R3 (2a): github.sh review-read's and review-open's query of one repository the fake made (or the code's), answered as GitHub
+# answers it, through the --jq: visibility; main, its commit; pullRequests(headRefName: …), the open ones of that branch; pr, a pull request's state,
+# head, comments (whole), reviews (said: prs/<n>/rvs/<id>/ with who, state, at and body) and review threads (lines: prs/<n>/threads/<id>/ with path, line
+# and comments/<id>, cby/<id>, cat/<id>, the first its key); issues, and x, one issue. Every connection by its first: and after: (cursor o<offset>),
+# nested ones too; $TOP/rv-page, a number: at most that many a page. A pull request on a branch review/… whose head main holds is merged (rvland)
+rvland() { for _d in "$F"/prs/*; do [ -f "$_d/head" ] && [ "$(cat "$_d/state")" = OPEN ] || continue; case $(cat "$_d/head") in review/*) ;; *) continue ;; esac
+    _h=$(headsha "$(cat "$_d/head")"); [ -n "$_h" ] && [ ! -f "$TOP/no-land" ] && git --git-dir="$REMOTE" merge-base --is-ancestor "$_h" refs/heads/main 2>/dev/null && echo MERGED > "$_d/state"; done; return 0; }
+rvone() { jq -n -c --arg u "$1" --rawfile b "$2" --arg w "$(cat "$3" 2>/dev/null || echo toy)" --arg t "$(cat "$4" 2>/dev/null || echo 2026-11-20T09:00:00Z)" --arg s "${5:-SUBMITTED}" '{url: $u, body: $b, author: (if $w == "ghost" then null else {login: $w} end), createdAt: $t, submittedAt: $t, state: $s}'; }
+rvall() { for _j in $(ls "$1/comments" 2>/dev/null | sort -n); do rvone "$2$(($3 + _j))" "$1/comments/$_j" "$1/cby/$_j" "$1/cat/$_j"; done | jq -s -c .; }
+rvgql() { _u=https://github.com/$REPO; rvland; _pn=$(grep -oE 'pullRequest\(number: [0-9]+' "$1" | grep -oE '[0-9]+' | head -n 1); _pd=$F/prs/${_pn:-none}; [ -z "$_pn" ] || [ -d "$_pd" ] || die "Could not resolve to a PullRequest with the number of $_pn." 1
+  rvall "$_pd" "$_u/pull/$_pn#issuecomment-" "$((${_pn:-0} * 1000))" > "$F/rv1.$$"
+  for _d in $(ls "$_pd/rvs" 2>/dev/null | sort -n); do rvone "$_u/pull/$_pn#pullrequestreview-$_d" "$_pd/rvs/$_d/body" "$_pd/rvs/$_d/who" "$_pd/rvs/$_d/at" "$(cat "$_pd/rvs/$_d/state")"; done | jq -s -c . > "$F/rv2.$$"
+  for _d in $(ls "$_pd/threads" 2>/dev/null | sort -n); do rvall "$_pd/threads/$_d" "$_u/pull/$_pn#discussion_r" 0 | jq -c --arg p "$(cat "$_pd/threads/$_d/path")" --arg l "$(cat "$_pd/threads/$_d/line")" '{path: $p, line: ($l | tonumber), originalLine: null, all: .}'; done | jq -s -c . > "$F/rv3.$$"
+  for _d in $(ls "$F/issues" 2>/dev/null | sort -n); do rvone "$_u/issues/$_d" "$F/issues/$_d/body" "$F/issues/$_d/author" "$F/issues/$_d/created" "$(cat "$F/issues/$_d/state")" | jq -c --argjson n "$_d" --rawfile t "$F/issues/$_d/title" --argjson c "$(rvall "$F/issues/$_d" "$_u/issues/$_d#issuecomment-" "$((_d * 1000))")" '. + {number: $n, title: $t, all: $c}'; done | jq -s -c . > "$F/rv4.$$"
+  _br=$(sed -n 's/.*headRefName: "\([^"]*\)".*/\1/p' "$1"); _op='[]'; [ -z "$_br" ] || _op=$(for _d in "$F"/prs/*; do [ -f "$_d/head" ] && [ "$(cat "$_d/state")" = OPEN ] && [ "$(cat "$_d/head")" = "$_br" ] && echo "{\"number\":${_d##*/}}"; done | jq -s -c .)
+  jq -n -c --rawfile q "$1" --argjson cap "$(cat "$TOP/rv-page" 2>/dev/null || echo 100)" --slurpfile w "$F/rv1.$$" --slurpfile r "$F/rv2.$$" --slurpfile t "$F/rv3.$$" --slurpfile i "$F/rv4.$$" --argjson op "$_op" \
+    --arg st "$(cat "$_pd/state" 2>/dev/null)" --arg ho "$(headsha "$(cat "$_pd/head" 2>/dev/null)")" --arg mo "$(headsha main)" --arg vis "$([ "$(cat "$F/private" 2>/dev/null || echo true)" = true ] && echo PRIVATE || echo PUBLIC)" '
+    def args($re): [$q | capture($re + "\\(first: (?<f>[0-9]+)(, after: \"o(?<a>[0-9]+)\")?")] | .[0];
+    def page($all; $g): (($g.a // "0") | tonumber) as $o | ([($g.f | tonumber), $cap] | min) as $k | ($all[$o:($o + $k)]) as $n | {pageInfo: {hasNextPage: (($all | length) > $o + $k), endCursor: (if ($n | length) > 0 then "o" + ($o + ($n | length) | tostring) else null end)}, nodes: $n, o: $o};
+    def edges: . as $p | {pageInfo, nodes, edges: [range(0; .nodes | length) as $j | {cursor: ("o" + ($p.o + $j + 1 | tostring)), node: $p.nodes[$j]}]};
+    ([$q | capture("(line originalLine|login \\}) comments\\(first: (?<f>[0-9]+)(, after: \"o(?<a>[0-9]+)\")?")] | .[0] // {f: "100", a: null}) as $in
+    | def inner: . + {comments: page(.all; $in)} | del(.all);
+    {data: {repository: ({}
+      + (if $q | test("visibility") then {visibility: $vis} else {} end) + (if $q | test("main: ref") then {main: (if $mo == "" then null else {target: {oid: $mo}} end)} else {} end)
+      + (if $q | test("pullRequests\\(") then {pullRequests: {nodes: $op}} else {} end)
+      + (if $q | test("pr: pullRequest\\(") then {pr: ({state: $st, headRefOid: $ho} + (args("whole: comments") as $g | if $g then {whole: page($w[0]; $g)} else {} end) + (args("said: reviews") as $g | if $g then {said: page($r[0]; $g)} else {} end)
+          + (args("lines: reviewThreads") as $g | if $g then {lines: (page($t[0]; $g) | .nodes |= map(inner) | edges)} else {} end))} else {} end)
+      + (args("issues: issues") as $g | if $g then {issues: (page($i[0]; $g) | .nodes |= map(inner))} else {} end)
+      + (([$q | capture("x: issue\\(number: (?<n>[0-9]+)\\)")] | .[0]) as $x | if $x then {x: ($i[0][] | select(.number == ($x.n | tonumber)) | . as $s | {state, title, whole: page($s.all; args("whole: comments"))})} else {} end))}}' > "$F/rvq.$$" || die 'the review query could not be answered' 64
+  _r=0; jout "$2" < "$F/rvq.$$" || _r=1; rm -f "$F"/rv[1-4q].$$; return $_r; }
+# SPEC-ON-GITHUB part 2: github.sh change-list's read: main's commit, the open pull requests (30 at most, oldest first), the ended (20, the highest
+# numbers first) and each asked for by number, with their comments (cby/<k>, cat/<k>; ced/<k>, when it was edited), through the call's own --jq
+chone() { _d=$F/prs/$1; _o=$(cat "$_d/headoid" 2>/dev/null || headsha "$(cat "$_d/head")"); for _j in $(ls "$_d/comments" 2>/dev/null | sort -n | tail -n 50); do
+    jq -n -c --rawfile b "$_d/comments/$_j" --arg a "$(cat "$_d/cby/$_j" 2>/dev/null || echo toy)" --arg t "$(cat "$_d/cat/$_j" 2>/dev/null || echo 2026-11-20T09:00:00Z)" --arg e "$(cat "$_d/ced/$_j" 2>/dev/null)" '{author:{login:$a},body:$b,createdAt:$t,lastEditedAt:(if $e == "" then null else $e end)}'; done > "$F/chc.$$"
+  jq -n -c --argjson n "$1" --slurpfile c "$F/chc.$$" --rawfile t "$_d/title" --rawfile b "$_d/body" --arg s "$(cat "$_d/state")" --arg h "$(cat "$_d/head")" --arg o "$_o" --arg m "$(cat "$_d/base")" --arg a "$(cat "$_d/author" 2>/dev/null || echo dev)" --arg e "$(cat "$_d/edited" 2>/dev/null)" \
+    '{number:$n,state:$s,title:$t,body:$b,lastEditedAt:(if $e == "" then null else $e end),headRefName:$h,headRefOid:$o,baseRefName:$m,isCrossRepository:false,author:{login:$a},comments:{nodes:$c}}'; rm -f "$F/chc.$$"; }
+chfake() { _hn=$(sed -n 's/^query { repository(owner: "\([^"]*\)", name: "\([^"]*\)").*/\1\/\2/p' "$_qf"); _hd=$TOP/repos/$(printf '%s' "$_hn" | tr '/' '%'); [ -d "$_hd" ] || die "Could not resolve to a Repository with the name '$_hn'." 1; F=$_hd; REPO=$_hn; REMOTE=$(cat "$_hd/remote"); pullsync "$F" "$REMOTE"
+  _co=''; _cd=''; for _n in $(ls "$F/prs" 2>/dev/null | sort -n); do if [ "$(cat "$F/prs/$_n/state")" = OPEN ]; then _co="$_co $_n"; else _cd="$_n $_cd"; fi; done; _tc=$(echo "$_co" | tr ' ' '\n' | grep -c .)
+  for _n in $(echo "$_co" | tr ' ' '\n' | grep . | head -n 30); do chone "$_n"; done > "$F/cho.$$"; for _n in $(echo "$_cd" | tr ' ' '\n' | grep . | head -n 20); do chone "$_n"; done > "$F/chd.$$"
+  for _n in $(sed -n 's/^p\([0-9]*\): .*/\1/p' "$_qf"); do [ -d "$F/prs/$_n" ] || { rm -f "$F"/ch?.$$; die "gh: Could not resolve to a PullRequest with the number of $_n." 1; }; chone "$_n"; done > "$F/chp.$$"
+  jq -n -c --arg m "$(headsha main)" --argjson k "${_tc:-0}" --slurpfile o "$F/cho.$$" --slurpfile d "$F/chd.$$" --slurpfile p "$F/chp.$$" '{data:{repository:({main:{target:{oid:$m}},open:{totalCount:$k,nodes:$o},done:{nodes:$d}} + ($p | map({key:("p" + (.number|tostring)),value:.}) | from_entries))}}' | jq -r "$_jq"; _r=$?; rm -f "$F"/ch?.$$; return $_r; }
 gqfake() { _qf=$(opt -F "$@"); _qf=${_qf#query=@}; _jq=$(opt --jq "$@"); [ -f "$_qf" ] || die "open $_qf: no such file or directory" 1
   [ "$(head -c 6 "$_qf")" = 'query ' ] && ! grep -q mutation "$_qf" || die 'only a query is understood from a query file' 64; needjq "$@"
+  if grep -q '^open: pullRequests(' "$_qf"; then chfake; exit $?; fi   # SPEC-ON-GITHUB part 2c
   _gc=$(($(cat "$F/gql-count" 2>/dev/null || echo 0) + 1)); echo "$_gc" > "$F/gql-count"; grep -oE "[a-z][0-9]+: (issue|pullRequest)[(]" "$_qf" | cut -d: -f1 | paste -sd " " - >> "$F/gql-aliases"
   [ ! -f "$F/read-gql-fail" ] || die 'HTTP 502: Bad Gateway (https://api.github.com/graphql)' 1
   if [ -f "$F/read-gql-refuse" ]; then printf '{"errors":[{"message":"%s"}]}\n' "$(cat "$F/read-gql-refuse")"; echo "gh: $(cat "$F/read-gql-refuse")" >&2; exit 1; fi
   set -- $(awk "$GQNODE" "$_qf" | tr ' ' '\n')
   if [ "$2" -gt 100 ]; then printf '{"errors":[{"type":"EXCESSIVE_PAGINATION","message":"Requesting %s records on the connection exceeds the `first` limit of 100 records."}]}\n' "$2"; echo "gh: Requesting $2 records on the connection exceeds the \`first\` limit of 100 records." >&2; exit 1; fi
   if [ "$1" -gt 500000 ]; then printf '{"errors":[{"message":"This query requests up to %s possible nodes which exceeds the maximum of 500,000."}]}\n' "$1"; echo "gh: This query requests up to $1 possible nodes which exceeds the maximum of 500,000." >&2; exit 1; fi
+  if grep -qE 'reviewThreads[(]|(whole: comments|said: reviews|issues: issues)[(]|visibility main: ref|headRefName: "|x: issue[(]' "$_qf"; then _hn=$(sed -n 's/^query { repository(owner: "\([^"]*\)", name: "\([^"]*\)").*/\1\/\2/p' "$_qf"); _hd=$TOP/repos/$(printf '%s' "$_hn" | tr '/' '%'); [ "$_hn" = "$REPO" ] || { [ -d "$_hd" ] || die "Could not resolve to a Repository with the name '$_hn'." 1; F=$_hd; REPO=$_hn; REMOTE=$(cat "$_hd/remote"); }
+    rvgql "$_qf" "$_jq"; exit $?; fi
   rm -f "$F/gq.err"; if grep -q ': search(' "$_qf"; then gqsearch "$_qf" "$_jq"; exit $?; fi
   if grep -q ' k0: issues(' "$_qf"; then gqcount "$_qf" "$_jq"; exit $?; fi
   ls "$F/issues" 2>/dev/null | awk -v F="$F" -v Q="$_qf" -v ME="$ME" -v RM="$REMOTE" -v NOW="$(date -u '+%Y-%m-%dT%H:%M:%SZ')" -v SK="$(cat "$F/gql-skew" 2>/dev/null)" "$GQANS" > "$F/gq.$$" || { rm -f "$F/gq.$$"; exit 64; }
@@ -410,7 +454,7 @@ gqcount() { _cl=$(sed -n 's/.* k1: issues(states: OPEN, labels: \["\([^"]*\)"\])
 # rvmany <repo view's arguments> (call-cost part 4): --json naming two or more of url, isPrivate and viewerPermission, each answered as
 # the one field is (their reads and side effects too), as one JSON object put through --jq; any other --json left to the one field's answer
 rvmany() { _jf=$(opt --json "$@"); case $_jf in *,*) ;; *) return 0 ;; esac
-  for _f in $(printf '%s\n' "$_jf" | tr ',' '\n'); do case $_f in url|isPrivate|viewerPermission) ;; *) return 0 ;; esac; done; needjq "$@"; _js=''
+  for _f in $(printf '%s\n' "$_jf" | tr ',' '\n'); do case $_f in url|isPrivate|viewerPermission|visibility) ;; *) return 0 ;; esac; done; needjq "$@"; _js=''
   for _f in $(printf '%s\n' "$_jf" | tr ',' '\n'); do _v=$(FAKEGH_SUB=1 sh "$0" repo view "$3" --json "$_f" 2>/dev/null) || die "no repository $3" 1
     case $_f in isPrivate) ;; *) _v="\"$_v\"" ;; esac; _js="$_js${_js:+,}\"$_f\":$_v"; done
   printf '{%s}\n' "$_js" | jout "$(opt --jq "$@")"; exit $?; }
@@ -423,7 +467,7 @@ case "$CMD" in
   'repo view')
     _rd=$F/repos/$(printf '%s' "${3:-}" | tr '/' '%')
     if [ "${3:-}" != "$REPO" ] && [ -d "$_rd" ]; then
-      rvmany "$@"; case "$(opt --json "$@")" in url) printf '%s url\n' "$3" >> "$F/reads"; pullsync "$_rd" "$(cat "$_rd/remote")"; cat "$_rd/remote" ;; isPrivate) cat "$_rd/private" ;; viewerPermission) cat "$_rd/perm" 2>/dev/null || echo ADMIN ;; *) printf '%s\n' "${3#*/}" ;; esac; exit 0; fi
+      rvmany "$@"; case "$(opt --json "$@")" in url) printf '%s url\n' "$3" >> "$F/reads"; pullsync "$_rd" "$(cat "$_rd/remote")"; cat "$_rd/remote" ;; isPrivate) cat "$_rd/private" ;; visibility) if [ "$(cat "$_rd/private")" = true ]; then echo PRIVATE; else echo PUBLIC; fi ;; viewerPermission) cat "$_rd/perm" 2>/dev/null || echo ADMIN ;; *) printf '%s\n' "${3#*/}" ;; esac; exit 0; fi
     [ "${3:-}" = "$REPO" ] && [ ! -f "$F/no-code" ] || die "Could not resolve to a Repository with the name '${3:-}'." 1
     # its code repository honours a filter, as GitHub does, unless $FAKEGH/no-filter (0.26.10.28.4, M5)
     rvmany "$@"; case "$(opt --json "$@")" in url) git -C "$REMOTE" config uploadpack.allowFilter "$([ -f "$F/no-filter" ] && echo false || echo true)" 2>/dev/null || true; printf '%s\n' "$REMOTE" ;; isPrivate) cat "$F/code-private" 2>/dev/null || echo true ;; viewerPermission) cat "$F/perm" 2>/dev/null || echo ADMIN ;; *) printf '%s\n' "${REPO#*/}" ;; esac; exit 0 ;;
@@ -490,7 +534,9 @@ case "$CMD" in
     for n in $(isel | sort -rn); do ijson "$F/issues/$n" 100 gql; done | gsel "$_js" "$q" || exit 1; exit 0 ;;
   'pr create')
     shift 2; chkrepo "$@"; wlog "$REPO" 'pr create'; h=$(opt --head "$@"); [ -n "$(headsha "$h")" ] || die "no branch $h on the remote"
-    n=$(nxt); d=$F/prs/$n; mkdir -p "$d/comments"; printf '%s' "$(opt --title "$@")" > "$d/title"; body_from "$@" > "$d/body"
+    case $h in vid-change/*) for d in "$F"/prs/*; do [ -f "$d/state" ] && [ "$(cat "$d/state") $(cat "$d/head")" = "OPEN $h" ] && die "a pull request for branch \"$h\" into branch \"main\" already exists:
+https://github.com/$REPO/pull/${d##*/}" 1; done ;; esac   # SPEC-ON-GITHUB part 2
+    n=$(nxt); d=$F/prs/$n; mkdir -p "$d/comments"; case $h in vid-change/*) printf '%s\n' "$ME" > "$d/author" ;; esac; printf '%s' "$(opt --title "$@")" > "$d/title"; body_from "$@" > "$d/body"
     printf '%s' "$h" > "$d/head"; b=$(opt --base "$@"); printf '%s' "${b:-main}" > "$d/base"; echo OPEN > "$d/state"
     if has --draft "$@"; then echo true > "$d/draft"; else echo false > "$d/draft"; fi
     l=$(opts --label "$@"); [ -z "$l" ] || printf '%s\n' "$l" | tr ',' '\n' > "$d/labels"   # BL2-3: a pull request's labels, every --label
@@ -501,7 +547,7 @@ case "$CMD" in
     if has --body-file "$@" || has --body "$@"; then body_from "$@" > "$d/body"; fi; t=$(opt --title "$@"); [ -z "$t" ] || printf '%s' "$t" > "$d/title"; exit 0 ;;
   'pr ready') n=$3; wlog "$REPO" "pr ready $n"; shift 3; d=$F/prs/$n; [ -d "$d" ] || die "no pull request $n"; if has --undo "$@"; then echo true > "$d/draft"; else echo false > "$d/draft"; fi; exit 0 ;;
   'pr view')
-    n=$3; shift 3; chkrepo "$@"; d=$F/prs/$n; [ -d "$d" ] || die "no pull request $n"; q=$(opt --jq "$@")
+    n=$3; shift 3; [ -z "$HUBCALL" ] || rvland; chkrepo "$@"; d=$F/prs/$n; [ -d "$d" ] || die "no pull request $n"; q=$(opt --jq "$@")
     case "$q" in
       .body) cat "$d/body" ;;
       '[.labels[].name] | join(",")') labels_of "$d"; echo ;;
@@ -593,6 +639,10 @@ case "$CMD" in
   api\ *)
     shift; X=POST; path=''; jq=''; set -- "$@"; T=''; DE=''; ST=''; BF=''; PG=''
     FLD=''; XSET=''; NF_=0; SI=''; II=''; IN=''; while [ $# -gt 0 ]; do case "$1" in -X) X=$2; XSET=1; shift 2 ;; --jq) jq=$2; shift 2 ;; --input) IN=$2; shift 2 ;; --paginate) PG=1; shift ;; -f|-F) FLD=1; NF_=$((NF_ + 1)); case "$2" in title=*) T=${2#title=} ;; description=*) DE=${2#description=} ;; state=*) ST=${2#state=} ;; body=@*) BF=${2#body=@} ;; sub_issue_id=*) SI=${2#sub_issue_id=} ;; issue_id=*) II=${2#issue_id=} ;; esac; shift 2 ;; *) path=$1; shift ;; esac; done
+    # SPEC-ON-GITHUB part 2, R5: the reply to a comment on a line, -X POST --input <file> {"body": …}, to a thread's first comment alone, as GitHub takes it
+    case $path in "repos/$REPO/pulls/"[0-9]*/comments/[0-9]*/replies) [ "$X" = POST ] && [ -n "$XSET" ] && [ -f "$IN" ] && [ -z "$FLD" ] || die 'a reply is -X POST --input <file>' 64; _x=${path#"repos/$REPO/pulls/"}; n=${_x%%/*}; _x=${_x%/replies}; _x=${_x##*/}
+      d=$F/prs/$n/threads/$_x; [ -d "$d" ] || die 'Not Found (HTTP 404)' 1; k=$(($(cat "$F/cid" 2>/dev/null || echo 900) + 1)); echo "$k" > "$F/cid"; mkdir -p "$d/cby"; jq -j -e '.body | strings' "$IN" > "$d/comments/$k" || die 'Problems parsing JSON (HTTP 400)' 1; printf '%s\n' "$ME" > "$d/cby/$k"
+      wlog "$REPO" "reply $n $_x"; echo "https://github.com/$REPO/pull/$n#discussion_r$k"; exit 0 ;; esac
     # ECOSYSTEM: each GET of a repository the fake made, in the reads log
     [ -z "$HUBCALL" ] || [ -n "$FLD$IN" ] || { [ -n "$XSET" ] && [ "$X" != GET ]; } || printf '%s GET %s\n' "$REPO" "$path" >> "$TOP/reads"
     # iss <id>: the issue number of an issue id (GM-2 T11: 100000 + n), or nothing when no such issue is here

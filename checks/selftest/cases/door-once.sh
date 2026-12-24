@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: selftest case — one door, its text once (GM-4 F9, A10). The door's text stands in vid-fix's ticket-mode branch alone: the
 # draft asked through the queue (`queue.sh ask draft <n>`), landed by the owner's yes through vid-answer, a stale draft drafted again
-# with `--replaces <n>`, and GitHub manual's one difference (no plan block; the change waits as pending until the apply, GM M3),
+# with `--replaces <n>`, and GitHub manual's one difference (no place in the plan; the change waits as pending until the apply, GM M3),
 # named by its ruling. vid-add, vid-stage and vid-incorporate each name that branch where they draft, keep only what is their own
 # (what they write, their `--why` mark), and hold no copy: no ask of their own, no landing, no stale draft, no "in place of the
 # queue's ask". The run skill names the door where a change to rows comes through it, and holds none of the door's lines: the
@@ -17,7 +17,7 @@ one() { tr '\n' ' ' < "$1" | tr -s ' '; }
 # the door's text, in vid-fix's ticket-mode branch
 awk '/^\*\*Ticket mode \(v0\.26\.10\.25\.5, R1\)/ { on = 1 } on && /^\*\*Stage events/ { exit } on' "$F" | tr '\n' ' ' | tr -s ' ' > "$T/door"
 [ -s "$T/door" ] || fail 'vid-fix has no ticket-mode branch'
-for p in 'sh checks/queue.sh ask draft <n>' 'vid-answer' '--replaces <n>' 'GM M3' 'devagent-start.sh" mode' 'no plan block' 'landed <n> at <commit>' 'a `provides` or `pin` flag among them means'; do
+for p in 'sh checks/queue.sh ask draft <n>' 'vid-answer' '--replaces <n>' 'GM M3' 'devagent-start.sh" mode' 'no place in the plan here' 'landed <n> at <commit>' '/skills/vid-plan/PLACING.md`'; do
   grep -qF -- "$p" "$T/door" || fail "the door in vid-fix's ticket-mode branch lacks: $p"; done
 # each verb that drafts names the door, and holds no copy of it
 for k in vid-add vid-stage vid-incorporate; do G=$S/$k/SKILL.md; [ -f "$G" ] || fail "there is no $k skill"

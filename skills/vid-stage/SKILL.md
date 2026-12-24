@@ -5,6 +5,8 @@ description: Cut a ViD project into stages the owner ratifies in one sitting —
 
 # /vid stage
 
+**A spec folder (SPEC-ON-GITHUB part 2).** With `.vid/spec-folder` here, or typed with the spec's repository `<owner/name>` in an empty folder: `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/SPEC-FOLDER.md` first; it says what differs there.
+
 A product large enough is delivered in stages: each built stage is
 closed, tagged and can go to staging, and at each close the owner decides
 whether to go live or carry on (vid-develop, vid-deploy). This skill
@@ -26,8 +28,10 @@ those commits, the same with `copy push`. Anything either prints, or a failure: 
 **GitHub manual (GM-3 U2).** When
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/devagent-start.sh" mode` prints `manual`,
 a re-cut drafts through the door as the ticket-mode branch below does, with
-GitHub manual's one difference as the door says it (no plan block: moving
+GitHub manual's one difference as the door says it (moving
 the rows into steps of their new stages is `/vid next planning-analysis`'s).
+
+**Asked by the delivery itself (THREE-LAYERS, step 2).** When a `door:` line, a finding or an answer of the run's or the call's brings you here, nobody having typed the verb in this folder, and `.vid/tw/settings` has a `spec-writer:` line: `${CLAUDE_PLUGIN_ROOT}/skills/vid-answer/ASKING.md`, in place of all that follows; when a person typed it here, go on here.
 
 **Ticket mode (0.26.10.29.2, R2).** While `.vid/RUN-STATE.md` says `mode:
 tickets`, a re-cut is a draft through the door, the vid-fix skill's
@@ -40,10 +44,8 @@ owner's answer as its row in PRD.md's appended `vid-prd-answers` block
 INVENTORY.md row the cut's doors write (below; a split of a ratified row
 is additive here: the original row and its test stay, the stage-local
 rows are added, since the landing carries spec files only); STAGES.md as
-ratified, or STAGES.md deleted for one stage; and, in a file, the plan
-block as it will stand: each row whose stage changed moved out of its step into a step of
-its new stage (a new step with its name, modules, lane, builds-on and
-`needs` line when none fits), so `sh checks/planner.sh check` passes. The
+ratified, or STAGES.md deleted for one stage; and, in GitHub auto, its
+place in the plan, as the door's step 2 says. The
 writer amends each open ticket that held a moved row at the next round.
 A stage already closed (a `stage-closed <N>` line in `.vid/tw/handed`) or
 deployed (any of its candidates' D1 passed, or a `production` line that
@@ -57,7 +59,7 @@ its output (`none`, or `finding <id>[, <id>…] | <why>` lines) in a file, and
 the record of the answer's append in the append, as "What it writes" says
 (0.26.10.29.3 R3: the landing commits through the hooks); then
 `sh checks/land.sh draft --review <that file> --why "/vid stage: <the
-re-cut, in a line>" --plan <the block file>` (the why's `/vid stage: `
+re-cut, in a line>"`, with what its place adds (the why's `/vid stage: `
 marks a re-cut; refused, it names the check and keeps the tree); the
 door's ask and landing take it from there. No staging question here:
 staging stays the dev team's. On the owner's yes the law commit cites the

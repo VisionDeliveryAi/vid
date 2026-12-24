@@ -3,7 +3,7 @@
 # ticket writer's toy (fixtures/tw-toy.sh), in GitHub auto and GitHub manual. With no record the ticket has no such section and its hash
 # is of the sections it always was of. A readiness record planted after S02's ticket went out, whose text holds no section, owes no note
 # and no amendment. A ticket written then holds each part from its record: what else applies; what was open and how it was settled, the
-# owner's answer in their words, a door's draft followed to the one that replaced it, a point about the plan's modules and a mark for a technical design left out, and one of a row it does not hold; the facts, a decision
+# owner's answer in their words, a door's draft followed to the one that replaced it, a line of the architecture among the texts of a point and of what else applies, a point about the plan's modules and a mark for a technical design left out, and one of a row it does not hold; the facts, a decision
 # labelled fact and the Service: and Old data: lines a note of one of its rows names, no other line of either. No path, secret, pointer or
 # command of a record reaches it, and the writer's own check passes over the section and refuses one planted in it. In GitHub auto a
 # point settled after S03's ticket, which holds the section, went out owes one note, which quotes the line added and the line gone and is
@@ -49,6 +49,12 @@ finding S03 6 modules | digest
 finding S03 9 design ROW-006 | once | "every page" (REQ-012) | looked in the plan | S04 | How is it kept?
 settled S03 6 plan 20261201T000000Z-x at=2026-12-01T02:00:00Z | the digest too
 finding S03 8 number ROW-014 | product | how long a search is kept
+finding S03 10 contradiction ARCHITECTURE ARCHITECTURE ROW-019 | technical | the web pages send the digest mail, and only the mail worker may send mail
+finding S03 11 contradiction ARCHITECTURE D-004 ROW-019 | technical | the mail worker writes the footer, and the web pages write it
+settled S03 11 question own:3 at=2026-12-01T00:00:00Z | asked
+finding S03 12 contradiction ARCHITECTURE ARCHITECTURE ROW-007 | technical | the web pages keep the address, and only the store may keep one
+settled S03 12 question own:1 at=2026-12-01T00:00:00Z | asked
+applies S03 ROW-019 ARCHITECTURE | only the mail worker calls the mail provider
 finding S03 7 number ROW-017 | technical | a row of another step
 applies S03 ROW-019 D-002 | it is one click | and no sign-in
 applies S03 ROW-019 D-002 | it is one click, with no sign-in
@@ -67,10 +73,14 @@ R
   g add -A; g commit -qm 'the facts'; ap; tw_ratify 'Yes, the facts too' || fail 'the facts were not ratified'; due
   tw_start S03 || fail 'S03 was not admitted'; tw_post step S03 || fail "S03's ticket failed"; N3=$TW_N
   [ "$(grep -n '^## ' "$TW_F" | head -n 3 | cut -d: -f2- | paste -sd, -)" = '## Header,## Read this first,## The step' ] || fail 'the section does not stand after the header'
+  holds 'What else applies' '- ROW-019, ARCHITECTURE: only the mail worker calls the mail provider.'
   holds 'What else applies' '- ROW-019, D-002: it is one click, with no sign-in.'; lacks 'How is it kept'; lacks 'ROW-006: not tried'; lacks D-088; lacks 'another step'; lacks 'and no sign-in'
   O='What was open, and how it was settled'
   holds "$O" '- ROW-007: the spec did not say: how long the unsubscribe page keeps the address. The product owner answered: "one day; no longer, whatever the plan". No change was needed: the product owner: one day.'
   holds "$O" '- D-004, A-005, RULE-001: two texts did not agree: plain words against a link. Settled by a change of the plan: the footer goes first.'
+  holds "$O" '- ARCHITECTURE, ARCHITECTURE, ROW-019: two texts did not agree: the web pages send the digest mail, and only the mail worker may send mail. Still open.'
+  holds "$O" '- ARCHITECTURE, D-004, ROW-019: two texts did not agree: the mail worker writes the footer, and the web pages write it. Asked of the product owner: no answer yet.'
+  holds "$O" '- ARCHITECTURE, ARCHITECTURE, ROW-007: two texts did not agree: the web pages keep the address, and only the store may keep one. The product owner answered: "one day; no longer, whatever the plan".'
   holds "$O" '- ROW-010: it needs what is not built: a real mailbox. Asked of the product owner: no answer yet.'
   holds "$O" '- ROW-014: the spec did not say: how long a search is kept. Settled by a change of the spec: the product owner chose: a year.'
   holds "$O" '- SEAM-001: not tried for real yet. No change was needed: tried on the test site.'
@@ -80,6 +90,7 @@ R
   holds Facts '> - **D-005** the mail service answers within a minute on weekdays | why: told by the team | enforced: convention | label: fact | applies-to: ROW-006'
   holds Facts '> - Service: SEAM-001 — asked ; answers: yes, no, late: an hour'; holds Facts '> - Old data: the old footer list — doubled: two lines'
   lacks SEAM-002; lacks 'saved-search file'; lacks accents; lacks 'Not shown here'; lacks 'Also shown here'
+  sh "$W" check "$TW_F" > "$T/out" 2>&1 || fail "the ticket does not pass the writer's check"
   # the writer's refusals run over the section
   awk -v h="$H" '{ print } $0 == h { print "\n- see src/app/mail.ts" }' "$TW_F" > "$T/planted"; RC=0; sh "$W" check "$T/planted" > "$T/out" 2>&1 || RC=$?
   [ "$RC" = 1 ] && grep -q 'a file path — src/app/mail.ts' "$T/out" || fail 'the check does not read the section'
