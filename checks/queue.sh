@@ -1339,9 +1339,11 @@ qfin() { shas STAGES.md || { echo 1; return; }; sfile STAGES.md | sed -n '/^```v
 # mline (GM-1 S1): the status's first line, the project's mode: develop, or GitHub auto or manual (lib.sh ghmode); FB-1 C1: team retired
 mline() { if [ "$(sed -n 's/^mode:[[:space:]]*//p' .vid/RUN-STATE.md | head -n 1 | sed 's/[[:space:]]*$//')" != tickets ]; then echo 'mode: develop'; return 0; fi
   case $(ghmode) in auto) echo 'mode: GitHub auto' ;; team) echo 'mode: GitHub team (retired: /vid mode manual)' ;; manual) echo 'mode: GitHub manual' ;; *) echo 'mode: GitHub, who works the tickets not recorded' ;; esac; }
-# FB-7 B1: qdev, the status's line while the round's devagent-quiet stands: what the dev side owes, and the age of its last sign
-qdev() { grep -q '^devagent-quiet ' "$D/flags" 2>/dev/null && [ -s .vid/round/dev ] || return 0; IFS=$TAB read -r dt dw < .vid/round/dev; [ -n "$dw" ] || return 0
-  da=$(( $(date +%s) - $(epoch "$dt") )); echo "waits on: the dev side, $dw: no sign for $((da / 3600)) h $(((da % 3600) / 60)) m"; }
+# FB-7 B1: qdev, the status's line while the round's devagent-quiet stands: what the dev side owes, and the age of its last sign. A flag that
+# names a DevAgent (PD §4) has a line of its own, from that one's sign, .vid/round/dev-<token>: .vid/round/dev is no longer written then
+qdev() { sed -n 's/^devagent-quiet //p' "$D/flags" 2>/dev/null | while read -r dn dw; do case $dn in '#'*) df=.vid/round/dev; dn='' ;; *) df=.vid/round/dev-$dn; dn=" $dn," ;; esac
+    [ -s "$df" ] || continue; IFS=$TAB read -r dt dw < "$df"; [ -n "$dw" ] || continue
+    da=$(( $(date +%s) - $(epoch "$dt") )); echo "waits on: the dev side,$dn $dw: no sign for $((da / 3600)) h $(((da % 3600) / 60)) m"; done; }
 cmd_status() { E=$(sed -n 's/^run-start //p' .vid/decide/queue/started 2>/dev/null); [ -n "$E" ] || { E=$(date +%s); echo "run-start $E" > "$Q/started"; }
   L=$(cat "$Q/updated" 2>/dev/null || echo 0); mline; echo '== where things stand'
   echo "tickets: open $(awk -F'\t' -v GC="$(gclosedl)" -v R=" $(onrec | tr '\n' ' ') " -v T=",${PX}ticket," '$1 == "issue" && !index(GC, " " $2 " ") && (index(R, " " $2 " ") || index("," $3 ",", T)) { print $2 }' "$RD" 2>/dev/null | notask | grep -c .) · merged $(cat "$D/merged-prs" 2>/dev/null | grep -c . || true) · items for the owner $(cat "$Q/items" 2>/dev/null | grep -c . || true)$(qnums) · steps waiting $(orn "$(c=$(rkey); k=$(stkey); awk -v c="$c" -v k="$k" '$1 == "start" && ($NF == c || $NF == k) { print $2 }' "$D/refused" 2>/dev/null | sort -u | paste -sd ' ' -)")"

@@ -1290,7 +1290,8 @@ Added by PARALLEL-DEVAGENTS (several DevAgents on one ViD system), each in GitHu
   each plan step, its lane and that lane's holder at the last label pass, the file written whole at each pass; a move is asked only
   for a step whose lane now differs from the recorded lane, and only when the ticket's mark is the recorded holder.
 - **`.vid/round/dev-<token>`** *(PD §4)*, `checks/round.sh` step's alarms while routing: one DevAgent's own sign, in `.vid/round/dev`'s
-  form, from what it owes (by holder) and what only it makes on its own work; `devagent-quiet <token> <items>` reads it.
+  form, from what it owes (by holder) and what only it makes on its own work; `devagent-quiet <token> <items>` reads it, and
+  `queue.sh status` prints its age while that flag stands.
 - **`.vid/decide/flags`' named lines** *(PD §2.4, §2.5, §4, §5, §6)*: a flag's key is its whole line, `<word> <on>`, its `on` of one word
   or more: `devagent-waiting|devagent-retiring|devagent-retired <token>`, `bare-mark <n>`, `open-tickets <n> <m>`, `rule-a <token>`, and
   while routing `devagent-stopped <token> <id>`, `devagent-quiet <token> <items>`, `ticket-hours <n> <token>`; *(FP-P4 §10)*

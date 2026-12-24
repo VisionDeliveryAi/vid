@@ -627,7 +627,7 @@ named_() { [ -s "$L/hn" ] || holders_
 # dev_ <what it owes>: the dev side's sign in .vid/round/dev, `<UTC> TAB <what it owes>` and a `<what> TAB <value>` line for each thing only it makes
 # (a pull request's head and draft state, a merge, a report's commit, its comments' first lines on an issue or a pull request). The time is when a
 # line new or changed was first seen, or, with nothing owed, now. One no longer read keeps its line: an issue ViD closes is no sign
-dev_() { awk -F'\t' -v OFS='\t' 'function its(h,   c, i, n, k) { n = split(h, c, "\001"); for (i = 1; i <= n; i++) if (c[i] ~ /^(vid: (claimed|started|reported|lost|decide|recovered|stopped)( |$)|[A-Z][A-Z]: |Question:)/ && c[i] !~ /^(RM|EN): /) k = k "\001" c[i]; return k }   # DR-5: the EN: line of an engineer is no sign of the dev side
+dev_() { awk -F'\t' -v OFS='\t' 'function its(h,   c, i, n, k) { n = split(h, c, "\001"); for (i = 1; i <= n; i++) if (c[i] ~ /^(vid: (claimed|started|reported|lost|decide|recovered|stopped)( |$)|[A-Z][A-Z]: |Question:|fact: .*[|] touches: )/ && c[i] !~ /^(RM|EN): /) k = k "\001" c[i]; return k }   # DR-5: the EN: line of an engineer is no sign of the dev side
     FNR == NR { if ($1 == "publish") X[$2] = 1; next }
     $1 == "open" && $3 != "-" && !($2 in X) { print "open " $2, $4 " " $5 } $1 == "merged" && $3 != "-" { print "merged " $2, 1 } $1 == "result" { print "result " $2, $3 }
     $1 == "open" || $1 == "issue" || $1 == "merged" { k = its($1 == "issue" ? $4 : $1 == "open" ? $10 : $6); if (k != "") print "said " $2, k }' "$L/read" "$L/read" > "$L/dv"
