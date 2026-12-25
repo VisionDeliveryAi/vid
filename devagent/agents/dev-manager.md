@@ -93,7 +93,7 @@ A header line `- earlier work: ticket #<m>[, pull request #<p>]` names an earlie
    no other, and make its body's first line `ticket: #<n>`.
 2. A test author, for a case of each `TASK-<j>-<i>` line, named by its id. Then a builder, whose job note quotes the task whole. The roles stay apart: the builder writes and grades no test, the test author
    builds nothing, the test manager runs, the grader grades. There is no red run and no needed fault: the task's decision reads neither.
-3. `untouched.sh`, then the head run, at every head: the `TASK-<j>-<i>` lines and the ticket's *Regression rows*, in each of its *Engines*. A case corrected later gets its `retested: TASK-<j>-<i>` line.
+3. `untouched.sh`, then the head run, at every head: the `TASK-<j>-<i>` lines and the ticket's *Regression rows*, in each of its *Engines*; not the rows of *Left to the closes*, but for one a run showed red or an earlier decision or `retested:` line of the ticket named. A case corrected later gets its `retested: TASK-<j>-<i>` line.
 4. At the first head, once, the grade over the `TASK-<j>-<i>` lines, as over a ticket's rows, and the sort (SKILL.md's steps 4 to 6). Then the Decisions section, the ask, ViD's decision, its lines routed as a
    ticket's, and the merge on `ticket: accepted`.
 5. **A task to make the slowest tests faster** (its *Why* names them, with their seconds) is the test author's alone, no builder's: each test, repaired where it waits or sets up more than it needs, keeps its row's whole

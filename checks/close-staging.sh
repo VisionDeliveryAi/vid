@@ -165,7 +165,7 @@ cssel() { upto "$N"; psteps
   G0=$(plan_block | awk -F' [|] ' '{ for (i = 2; i <= NF; i++) if ($i == "kind: skeleton") { s = $1; sub(/^[ \t]*step[ \t]+/, "", s); print s; exit } }')
   awk -F'\t' -v s="$G0" '$1 == s { print $2 }' "$SX/ps" > "$SX/gp"
   awk '$1 == "published" { k[$2] = 1 } $1 == "withdrawn" { delete k[$2] } END { for (n in k) print n }' "$LOG" | sort -n | while read -r t; do m=$(mrg "$t" | cut -d' ' -f2); [ -n "$m" ] && { [ "$m" = "$X" ] || anc "$m" "$X"; } || continue
-    awk '/^## / { x = substr($0, 4); next } x == "Rows" && /^> / { split(substr($0, 3), a, "|"); i = a[1]; gsub(/[ \t]/, "", i); if (i !~ /^[A-Z]+-[0-9]/) { i = a[2]; gsub(/[ \t]/, "", i) } print i } x == "Regression rows" && /^- [A-Z]+-[0-9]/ { print $2 }' ".vid/tw/out/issue-$t.md" 2>/dev/null; done | awk '!s[$0]++' > "$SX/cr"
+    tkrows ".vid/tw/out/issue-$t.md" 2>/dev/null; done | awk '!s[$0]++' > "$SX/cr"
   if [ "$KN" = cs ]; then : > .vid/round/cx; else { cmd_owned "$KN-$N"; fxo; } > .vid/round/cx; fi; : > "$1/rows"; : > "$1/owed"; : > "$1/seam"; : > "$SX/lm"
   while read -r r; do mk=$(grep -h "^- $r marks: " $(tfile "$r") /dev/null 2>/dev/null | head -n 1); dw=''; printf '%s\n' "$mk" | grep -qE "(^|[ ;])($DW)(\$|[ ;])" && dw=1
     # v0.26.10.27.1 (R2, R5): CR's and CP's golden path is its rows that are not deploy-owed at all

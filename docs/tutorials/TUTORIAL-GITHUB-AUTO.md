@@ -507,7 +507,7 @@ To start it again, do what you did at stop 7: type the command in the DevAgent c
 
 ### Stop 11. A step closes
 
-A merged ticket is not a closed step. After a step's last ticket merges, ViD asks for the step's rows and the earlier rows once more, at the merged commit. It asks with a new issue.
+A merged ticket is not a closed step. After a step's last ticket merges, ViD asks for the step's rows and the earlier rows, at the merged commit, the ones its tickets listed under *Left to the closes* too: those no ticket ran. It asks with a new issue.
 
 *Terminal:*
 

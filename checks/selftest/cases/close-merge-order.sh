@@ -4,10 +4,10 @@
 # a stage's candidate (close.sh ask --stage 1, its commit file) and a step close's commit (close.sh ask S02, its ask's commit line, S02's
 # step ticket and three fix tickets) are the same commit as the pairwise rule they replace gives over the same list (worked out here, a
 # merge-base --is-ancestor a pair): one merge holding the others (a merge commit of a branch, listed first); two branches never merged
-# (none holds the other: the last listed); commit dates out of order (the descendant's committer date years older); a merge missing from
-# .vid/code (the last listed); duplicates; a single merge. A PATH shim counts the git merge-base starts: for a list of distinct merges one,
+# (none holds the other: the last listed; at a step close the newest by date of the step's own); commit dates out of order (the descendant's committer date years older); a merge missing from
+# .vid/code (the last listed; at a step close that merge, not seen yet, so the newest); duplicates; a single merge. A PATH shim counts the git merge-base starts: for a list of distinct merges one,
 # --independent, where the pairwise rule ran M(M-1) (the step close: one in all; the stage: one --independent, and its --is-ancestor starts
-# at most one a ticket, the full run's rows' own), none for a single merge. Env: CHECKS.
+# at most one a ticket, the full run's rows' own), none for the stage's single merge. Env: CHECKS.
 # selftest-reads: the files checks/selftest/fixtures/closes.sh — the toy and its helpers
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
@@ -54,25 +54,28 @@ stage "$P1" "$MG" "$Z1" "$P2" "$P1"      # a merge missing from .vid/code: the l
 stage "$MG" "$P2" "$MG" "$P1" "$MG"      # duplicates around the holder
 stage "$P1" "$P1" "$P1" "$P1" "$P1"      # a single merge: no git merge-base
 # the step close: S02's step ticket (#3) and three fix tickets, their merges in the list close.sh ask reads (tix's order, kept here)
-cp .vid/tw/log "$T/l0"; for n in 6 7 8; do case $n in 6) fr=ROW-006 ;; 7) fr=ROW-002 ;; 8) fr=ROW-003 ;; esac; tk "$n" fix S02 "$fr" ''; tw_close "$n"; echo "$((n + 20))" >> .vid/decide/merged-prs; printf '%s\t%s\t%s\t%s\n' "$((n + 20))" "$n" "$H0" "$H0" >> .vid/decide/merges; done
+cp "$T/m0" .vid/decide/merges; cp .vid/tw/log "$T/l0"; for n in 6 7 8; do case $n in 6) fr=ROW-006 ;; 7) fr=ROW-002 ;; 8) fr=ROW-003 ;; esac; tk "$n" fix S02 "$fr" ''; tw_close "$n"; echo "$((n + 20))" >> .vid/decide/merged-prs; printf '%s\t%s\t%s\t%s\n' "$((n + 20))" "$n" "$H0" "$H0" >> .vid/decide/merges; done
 cp .vid/decide/merges "$T/m1"; cp .vid/tw/handed "$T/h1"
 order=$(awk -v s="step=S02" '$1 == "published" { k = ""; f = 0; for (i = 3; i <= NF; i++) { if ($i == s) f = 1; if ($i ~ /^kind=/) k = substr($i, 6) } if (f) K[$2] = k } $1 == "withdrawn" { delete K[$2] } END { for (n in K) print n, K[n] }' .vid/tw/log | cut -d' ' -f1 | paste -sd ' ' -)
 [ "$(echo $order | wc -w | tr -d ' ')" = 4 ] || fail "S02 does not hold four tickets: $order"
-# step <want> <m1> <m2> <m3> <m4>: the merges of the list in tix's order, m1 the first; the step ticket (#3) takes <want> (any: m4, the
-# last listed) in its place, and each fix ticket holds a row of its own (an earlier step's), so S02's ROW-001 is asked: a row is left out
-# of the ask while a ticket holding it has a merge the commit does not hold, and a close with no row to run asks nothing (no commit kept)
+# step <want> <m1> <m2> <m3> <m4>: the merges of the list in tix's order, m1 the first; the step ticket (#3) takes <want> (any: m4; the newest by date is
+# asked) in its place, and each fix ticket holds a row of its own (an earlier step's), so S02's ROW-001 is asked; a close with no
+# row to run asks nothing (no commit kept).
+# The merges of the other steps' tickets that hold the rows it asks are in the list too (docs/specs/STEP-TESTS-SPEC.md, R8), older and held by these: one start at most, always one
 step() { want=$1; w3=$want; [ "$want" != any ] || w3=$5; i=1; : > "$T/ms"; for n in $order; do eval "m=\${$((i + 1))}"; [ "$n" != 3 ] || m=$w3; printf '%s\t%s\n' "$n" "$m" >> "$T/ms"; i=$((i + 1)); done
   awk -F'\t' -v OFS='\t' -v MS="$T/ms" 'BEGIN { while ((getline l < MS) > 0) { split(l, f, "\t"); M[f[1]] = f[2] } } ($2 in M) { $3 = $4 = M[$2] } { print }' "$T/m1" > .vid/decide/merges
   L=$(cut -f2 "$T/ms" | paste -sd ' ' -)
-  rm -rf .vid/decide/close/S02; cat "$T/h1" > .vid/tw/handed; ref=$(pair "$L"); case $want in any) ;; *) [ "$ref" = "$want" ] || fail "the pairwise rule gives $ref, not $want, over: $L" ;; esac
+  rm -rf .vid/decide/close/S02; cat "$T/h1" > .vid/tw/handed; ref=$(pair "$L"); case $want in any) case " $L " in *" $Z1 "*) ref=$Z1 ;; *) ref=$(git --git-dir=.vid/code rev-list --no-walk $L | head -n 1) ;; esac ;; *) [ "$ref" = "$want" ] || fail "the pairwise rule gives $ref, not $want, over: $L" ;; esac
   cx ask S02; [ "$RC" = 0 ] || fail "the step close's ask failed ($RC) over: $L"; got=$(sed -n 's/^commit\t//p' .vid/decide/close/S02/1/ask)
-  [ "$got" = "$ref" ] || fail "the step close's commit is $got, the pairwise rule's $ref, over: $L"
-  d=$(printf '%s\n' $L | sort -u | wc -l | tr -d ' '); m=$(grep -c . "$T/mb" || true); [ "$d" -gt 1 ] && w=1 || w=0
+  [ "$got" = "$ref" ] || fail "the step close's commit is $got, not $ref, over: $L"
+  d=$(printf '%s\n' $L | sort -u | wc -l | tr -d ' '); m=$(grep -c . "$T/mb" || true); w=1
   [ "$m" = "$w" ] || fail "the step close started git merge-base $m times, not $w, over: $L ($(cat "$T/mb" | tr '\n' ';'))"
   echo "step: $d distinct of 4 merges, git merge-base $m (the pairwise rule's M(M-1): $((d * (d - 1))))"; }
 step "$MG" "$P1" "$MG" "$S1" "$P2"       # one holds the others
-step any "$X1" "$Y1" "$X1" "$Y1"         # two branches never merged: the last in the list's order (an X1 is left whatever #3 replaces)
+step any "$X1" "$Y1" "$X1" "$Y1"         # two branches never merged: the newest
+step any "$Y1" "$X1" "$Y1" "$X1"         # and in the other order
 step "$Q1" "$Q0" "$Q1" "$Q0" "$Q0"       # dates out of order
-step any "$Z1" "$MG" "$Z1" "$P1"         # a merge missing from .vid/code: the last in the list's order (a Z1 is left)
+step any "$Z1" "$MG" "$Z1" "$P1"         # a merge missing from .vid/code: that one
+step any "$P1" "$Z1" "$Z1" "$MG"         # and listed before another
 step "$P2" "$P2" "$P2" "$P2" "$P2"       # a single merge
 echo 'close-merge-order: ok'

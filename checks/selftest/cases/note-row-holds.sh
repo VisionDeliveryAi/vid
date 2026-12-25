@@ -13,10 +13,10 @@ fail() { echo "note-row-holds: $*" >&2; cat "$T/out" "$T/werr" "$T/post" 2> /dev
 later() { sh "$CHECKS/plan.sh" later "$@" > "$T/out" 2>&1 || fail "refused: later $*"; }
 told() { { sh "$CHECKS/github.sh" spec-export && sh "$CHECKS/github.sh" tw-sync; } > /dev/null 2>&1 || fail 'no export'; sh "$CHECKS/writer.sh" due > "$T/out" 2>&1 || fail 'due failed'; grep -qx "note $N" "$T/out" || fail "no note is owed: $1"
   sh "$CHECKS/github.sh" tw-act note "$N" > "$T/out" 2>&1 || fail "no note: $1"; }
-regl() { sed -n '/^## Regression rows/,/^## F/s/^- \([A-Z]*-[0-9]*\).*/\1/p' "$1" | paste -sd ' ' -; }
+regl() { sed -n '/^## Regression rows/,/^## L/s/^- \([A-Z]*-[0-9]*\).*/\1/p' "$1" | paste -sd ' ' -; }
 regs() { lf_commit; lf_report "$@"; lf_decide; awk -F'\t' '$2 == "regression" { print $1 }' "$T/ev" | paste -sd ' ' - > "$T/regs"; }
-lf_toy "$T0/t"; tw_closed S02; tw_closed S03; lf_ticket S04; R0=$(regl ".vid/tw/out/issue-$N.md"); [ -n "$R0" ] && case " $R0 " in *' ROW-001 '*) false ;; *' ROW-007 '*) ;; *) false ;; esac || fail "the scene: the ticket's regression rows are $R0"
-later 'ROW-001:[3]' S04 'only the failure log sees it'; tw_hand 'row ROW-007 failing'; told 'the item'; [ "$(regl ".vid/tw/out/noted-$N.md")" != "$R0 ROW-001" ] || fail 'the scene: the noted writing lists the other rows as before'
+lf_toy "$T0/t"; tw_closed S02; tw_closed S03; lf_ticket S04; R0=$(regl ".vid/tw/out/issue-$N.md"); [ -n "$R0" ] && case " $R0 " in *' ROW-001 '*) false ;; *' RULE-003 '*) ;; *) false ;; esac || fail "the scene: the ticket's regression rows are $R0"
+later 'ROW-001:[3]' S04 'only the failure log sees it'; tw_hand 'row RULE-003 failing'; told 'the item'; [ "$(regl ".vid/tw/out/noted-$N.md")" != "$R0 ROW-001" ] || fail 'the scene: the noted writing lists the other rows as before'
 regs ROW-001_case_3=fail:twice; [ "$(cat "$T/regs")" = "$R0 ROW-001" ] || { cp "$T/ev" "$T/out"; fail 'the new regression row is none of the ticket'"'"'s, or another row is'; }
 grep -q '^ROW-001 failing' "$T/out" && [ "$(sed -n 2p "$T/out")" = 'ticket: not yet' ] || fail 'its failing test does not hold the ticket'
 later ruled 'ROW-001:[3]' --words 'we take that risk'; told 'the item taken back'; regs; [ "$(cat "$T/regs")" = "$R0" ] || { cp "$T/ev" "$T/out"; fail 'the row is still one of the ticket'"'"'s'; }

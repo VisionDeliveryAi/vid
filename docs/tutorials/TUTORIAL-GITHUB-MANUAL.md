@@ -472,7 +472,7 @@ gh issue list --label ticket
 gh issue view 5
 ```
 
-This is a step ticket (`kind: step`) for ROW-006, the header and footer on every page. It has what the skeleton ticket lacked: an **Engines** section (the browser engines your team named), **Regression rows** (ROW-003 and ROW-004: rows already accepted, which this work must not break), and the ask T2, which is optional and which this lab skips.
+This is a step ticket (`kind: step`) for ROW-006, the header and footer on every page. It has what the skeleton ticket lacked: an **Engines** section (the browser engines your team named), **Regression rows** (ROW-003 and ROW-004: rows already accepted, which this work must not break), and the ask T2, which is optional and which this lab skips. Today most earlier rows stand under a section of their own instead, **Left to the closes**: you do not run them for this ticket, and the step's close does. ROW-003 and ROW-004 are such rows, so your own ticket lists them there.
 
 **DM: claim it.**
 
@@ -553,7 +553,7 @@ ROW-004 passing
 
 As at stop 5, the call makes ViD's review first, and a `request` line is gone past in the same way. That run gave its decision under the pull request; in GitHub manual it is on the ticket's issue. The ticket's own row is `accepted`. The regression rows are `passing`: they were accepted before, and they still pass.
 
-**The step's close.** ROW-006's step has no other ticket, so the same call, or your next one, asks for its close run: a new issue labelled `run`. A merged ticket is not a closed step: the close asks the step's rows and its regression rows once more, at the commit of its acceptance, as the step stands on `main`. The checked run's:
+**The step's close.** ROW-006's step has no other ticket, so the same call, or your next one, asks for its close run: a new issue labelled `run`. A merged ticket is not a closed step: the close asks the step's rows, its regression rows and the rows its tickets left to the closes, at the commit of its acceptance, as the step stands on `main`. The checked run's:
 
 ```bash
 gh issue list --label run

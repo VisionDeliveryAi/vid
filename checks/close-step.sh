@@ -140,19 +140,21 @@ oclose() { for _oi in $(awk -F'\t' -v L=",${PX}deploy," '$1 == "issue" && index(
 # call-cost part 8 (K16, §8.2 "owned over all acted rows in one pass"): every close's newest ask found at once (find), and every acted row of
 # them judged in one awk, by the rules above: the landed times, each fix line's ticket (fixt), its merge (MLOAD) or its withdrawal (gone),
 # the known limits (limited, LLOAD) read once each, not a dozen process starts a row
-cmd_owned() ( find "$C" "$SD" -mindepth 3 -maxdepth 3 -type f -name ask 2>/dev/null | awk -v C="$C/" -v SD="$SD/" -v X="${1:-}" -v LD="$D/landed" -v LG="$LOG" -v ST="$D/state" -v MP="$D/merged-prs" -v MG="$D/merges" -v RD="$RD" '
+cmd_owned() ( find "$C" "$SD" -mindepth 3 -maxdepth 3 -type f -name ask 2>/dev/null | awk -v C="$C/" -v SD="$SD/" -v X="${1:-}" -v LD="$D/landed" -v LG="$LOG" -v ST="$D/state" -v MP="$D/merged-prs" -v MG="$D/merges" -v RD="$RD" -v HD="$HAND" '
   BEGIN { '"$MLOAD"'; '"$LLOAD"'
+    while ((getline l < HD) > 0) if (index(l, "fix ") == 1) { sub(/[ \t]*[|].*/, "", l); n = split(l, f, " "); for (i = 2; i <= n; i++) FH[f[i]] = 1 }
     while ((getline l < LD) > 0) { split(l, f); LT[f[1]] = f[3] }
     while ((getline l < LG) > 0) { n = split(l, f); if (f[1] == "published") for (i = 3; i <= n; i++) if (index(f[i], "fix=") == 1) FT[substr(f[i], 5)] = f[2]
       if (f[1] == "withdrawn" && f[3] != "decision=closed-outside") GN[f[2]] = 1 } }
   { p = $0; if (index(p, C) == 1) { y = "s"; p = substr(p, length(C) + 1) } else if (index(p, SD) == 1) { y = "x"; p = substr(p, length(SD) + 1) } else next
     if (split(p, w, "/") != 3 || w[2] !~ /^[0-9]+$/) next; if (!((y, w[1]) in K) || w[2] + 0 > K[y, w[1]] + 0) K[y, w[1]] = w[2] }
   END { for (q in K) { split(q, w, SUBSEP); if (w[1] == "s") own(w[2], C w[2] "/" K[q]); else { own("stage-" w[2], SD w[2] "/" K[q]); own("cs-" w[2], SD w[2] "/" K[q] "/cs") } } }
-  function own(s, F,   a, l, x, z, n, i, r, t, fk) { if (s == X) return; a = ""; while ((getline l < (F "/ask")) > 0) if (a == "" && index(l, "asked\t") == 1) { a = substr(l, 7); break } close(F "/ask")
+  function own(s, F,   a, l, x, z, n, i, r, t, fk) { if (s == X) return; wn = (getline l < (F "/withdrawn")) >= 0; close(F "/withdrawn"); a = ""; while ((getline l < (F "/ask")) > 0) if (a == "" && index(l, "asked\t") == 1) { a = substr(l, 7); break } close(F "/ask")
     split("", FX); while ((getline l < (F "/fixes")) > 0) { split(l, x, "\t"); n = split(x[2], z, " "); for (i = 1; i <= n; i++) FX[z[i]] = x[1] } close(F "/fixes")
     while ((getline l < (F "/acted")) > 0) { r = l; sub(/\t.*/, "", r); gsub(/^[ \t]+|[ \t]+$/, "", r)   # cut -f1, then read
       t = LT[r]; if (t != "" && t > a) continue
-      fk = FX[r]; if (fk != "") { t = FT[fk]; if (t != "" && ((t in MV) || (t in GN))) continue }
+      t = ""; fk = FX[r]; if (fk != "") { t = FT[fk]; if (t != "" && ((t in MV) || (t in GN))) continue }
+      if (wn && (fk == "" || (t == "" && !(r in FH)))) continue   # STEP-TESTS-SPEC.md (R8): a withdrawn ask holds a row only while a fix line for it stands, so that no close waits on what nobody was asked
       if (!lim(r)) print r }
     close(F "/acted") }
   '"$LFN" | sort -u )
@@ -185,19 +187,21 @@ secs() { l=$(awk -F'\t' -v r="$1" '$4 == r { p = $2; h = $3 } END { if (p != "")
 crep() { if manual; then printf 'its results.txt beginning by: and the name of whoever made it, its commit the one above, with one results file or more (.xml), of any name'; else printf 'by: TM, its commit the one above, a cases-<engine>.xml for each engine of the chunk'; fi; }
 cmd_ask() { s=$1; owed1 "$s" || die "no close is owed for $s"; E=$(sed -n 's/^engines \(.*\) | stand-in.*/\1/p' "$HAND" | tail -n 1); [ -n "$E" ] || die 'the handed record names no engines yet'
   set -- $E; P1=$1; shift; P2=$*; M=$(skey close-chunk-minutes); M=${M:-20}; p=$(nk "$s"); k=$(( ${p:-0} + 1 )); K=$C/$s/$k
-  # the commit: the merge of the step's tickets, its fix tickets too, that holds every other's, whatever order they were read in
-  # call-cost part 8: the tickets' merges in one awk (mcom), the newest by one git command (nmerge, K12)
-  MS=$( { tix "$s" | cut -d' ' -f1; rrows "$s" | sort -u > .vid/round/rr; { [ -z "$p" ] || cat "$C/$s/$p/reached" 2>/dev/null; } > .vid/round/rh; rtix .vid/round/rr .vid/round/rh
-    [ -z "$p" ] || [ ! -s "$C/$s/$p/waits" ] || rtix /dev/null "$C/$s/$p/waits"; } | mcom)   # R9: and the tickets that held its reached rows; FB-7 A2: and those its waiting rows waited on
-  last=$(printf '%s\n' "$MS" | nmerge); [ -n "$last" ] || die "no merge commit for $s"
-  # the rows: its tickets' and the steps' it builds on, rows and regression rows, and every row an earlier ask covered; less deploy-owed rows,
-  # known limits, and the rows held at that commit (FB-7 A2): in a ticket whose merge it does not hold, or found red by another close (V2 §5.3 step 18)
+  # the rows: its tickets' and the steps' it builds on, rows, regression rows and rows left to the closes, and every row an earlier ask covered; less
+  # deploy-owed rows and known limits. docs/specs/STEP-TESTS-SPEC.md (R8): none is left out for being red at another close or in another open ticket: red, it waits (close-decide.sh)
   B=$(plan_block | awk -F' [|] ' -v s="step $s" '$1 == s { for (i = 2; i <= NF; i++) if ($i ~ /^builds-on: /) { sub(/^builds-on: /, "", $i); print $i } }' | tr ' ' '\n' | grep -v '^-$' | grep .)
   # 0.26.11.1.4 (R4): a ticket with no merge is skipped: its code is not at the close's commit, and its own decision and the stage's C3 cover its rows
-  R=$( { for n in $(for x in "$s" $B; do tix "$x" | cut -d' ' -f1; done); do [ -n "$(mrg "$n")" ] || continue; tkw "$n" | awk '/^## / { x = substr($0, 4); next } x == "Rows" && /^> / { split(substr($0, 3), a, "|"); i = a[1]; gsub(/[ \t]/, "", i); if (i !~ /^[A-Z]+-[0-9]/) { i = a[2]; gsub(/[ \t]/, "", i) } print i } x == "Regression rows" && /^- [A-Z]+-[0-9]/ { print $2 }'; done
+  R=$( { for n in $(for x in "$s" $B; do tix "$x" | cut -d' ' -f1; done); do [ -n "$(mrg "$n")" ] || continue; tkw "$n" | tkrows; done
     [ -z "$p" ] || cut -d' ' -f1 "$C/$s/$p/rows"; } | awk '!s[$0]++')
-  hrows "$s" "$last" > .vid/round/cx   # v0.26.10.25.5: another step's close owns a row, never this step's own
-  mkdir -p "$K"; : > "$K/rows"; for r in $R; do owed_ "$r" || limited "$r" || grep -qxF "$r" .vid/round/cx || printf '%s %s\n' "$r" "$(secs "$r")" >> "$K/rows"; done
+  mkdir -p "$K"; : > "$K/rows"; for r in $R; do owed_ "$r" || limited "$r" || printf '%s %s\n' "$r" "$(secs "$r")" >> "$K/rows"; done
+  # the commit: the merge of the step's tickets, its fix tickets too, that holds every other's, whatever order they were read in
+  # call-cost part 8: the tickets' merges in one awk (mcom), the newest by one git command (nmerge, K12). R9: and the tickets that held its reached rows;
+  # STEP-TESTS-SPEC.md (R8): and every merged ticket, of any kind, that holds a row it asks, so that no repair already in is missed
+  # The step's own tickets last, by date, and after them one not in .vid/code yet: where no merge holds every other, the last, the newest, is taken
+  _o=$(tix "$s" | cut -d' ' -f1 | mcom); _on=$(git --git-dir=.vid/code rev-list --no-walk --reverse --ignore-missing $_o 2>/dev/null) || :
+  MS=$( { { rrows "$s" | sort -u > .vid/round/rr; { [ -z "$p" ] || cat "$C/$s/$p/reached" 2>/dev/null; } > .vid/round/rh; rtix .vid/round/rr .vid/round/rh
+    cut -d' ' -f1 "$K/rows" > .vid/round/ra; rtix /dev/null .vid/round/ra; } | mcom; printf '%s\n' "$_on"; printf '%s\n' "$_o" | grep -vxF -- "$_on" || :; })
+  last=$(printf '%s\n' "$MS" | nmerge); [ -n "$last" ] || die "no merge commit for $s"
   [ -s "$K/rows" ] || { echo "closed $s | stand-in: close, no row to run" >> "$HAND"; ev "close-closed step=$s rows=0"; echo "closed $s"; tclose "$s" "$last"; return 0; }
   awk -v m=$((M * 60)) '{ if (n && t + $2 > m) { n++; t = 0 } else if (!n) n = 1; t += $2; c[n] = c[n] (c[n] == "" ? "" : " ") $1 } END { for (i = 1; i <= n; i++) print i "\t" c[i] }' "$K/rows" > "$K/packed"
   name=$(plan_block | awk -F' [|] ' -v s="step $s" '$1 == s { sub(/^name: /, "", $2); print $2 }')

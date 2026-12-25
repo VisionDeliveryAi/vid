@@ -230,6 +230,7 @@ A ticket is long because it carries everything a developer needs and nothing tha
 | Requirements, Decisions, Rules, Laws, Non-goals | The parts of the spec these rows rest on, quoted |
 | Engines | The browsers your team runs, the first the *primary*. Your results need no file for each; the step's close run names them |
 | **Regression rows** | Earlier rows that must still pass when you are done |
+| **Left to the closes** | Earlier rows you do not run for this ticket. They have not passed here: the step's close or the stage's full run runs each, and does not end while one is red |
 | Faulted rows | The rows a deliberate break (4.5) would tell most about. None is required |
 | Rows a ruling reached | Rows whose requirement changed since their tests were written (section 5) |
 | Grading checklist | What a reviewer must look for in this product, and the known test differences |
@@ -407,7 +408,7 @@ These are good questions. Each names its row, says what the spec does not say, a
 
 ### 4.9 The step close
 
-When every ticket of a step is accepted, the lead's next call (with ViD's own work on) opens one more issue, labelled `run`, that asks your team to run the step's rows and its regression rows again at the commit of the step's last acceptance, in every browser your team named, in small groups called *chunks*. Where a row must be run against the product as it really starts, the issue says so in a line of its own. The real one:
+When every ticket of a step is accepted, the lead's next call (with ViD's own work on) opens one more issue, labelled `run`, that asks your team to run the step's rows, its regression rows and the rows its tickets left to the closes at the commit of the step's last acceptance, in every browser your team named, in small groups called *chunks*. Where a row must be run against the product as it really starts, the issue says so in a line of its own. The real one:
 
 ```
 close: S07
@@ -586,6 +587,7 @@ A session can be closed or lost without harm. ViD keeps its lock and its records
 | Fault | A deliberate break of one row, to prove its test can fail; optional | Mutation testing; a mutant |
 | Control | A test that must keep passing while a fault is in place | Control |
 | Regression row | An earlier row that must still pass | Regression test |
+| Row left to the closes | An earlier row a ticket does not run; the step's close or the stage's full run does | Regression test run later |
 | Review | ViD's own reading of a ticket's changes, once, by a fresh reader; a second one sorts its doubts | Independent review |
 | Grade | ViD's own reading of a stage, at its end | Independent review |
 | Request | A test ViD's review asks for, in one decision | |

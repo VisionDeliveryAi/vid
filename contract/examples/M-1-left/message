@@ -1,0 +1,38 @@
+Ticket #12, part 1 of 1, writing 0718f98392ac.
+
+# Step ticket S02: search by name
+
+## Header
+
+- number: 12
+- kind: step
+- step: S02
+- stage: 1, Search
+- plan: b5e4d5834108
+- base: 9ab3599a83a7bc5b30d1ea007ed14295167dfa6d
+- export: 4f1c0b7d2a9e6835c1d07be4f2a86939d5e01c7b
+- rows: ROW-12, RULE-3
+- follows: #11
+
+## Rows
+
+> ROW-12 | A search finds each item whose name holds the words | Fail-if an item whose name holds them is missing
+
+## Engines
+
+- primary: chromium
+
+## Regression rows
+
+- RULE-1
+
+## Left to the closes
+
+Not run on this ticket, and not passed here. The next close that covers this ticket, its step's or its stage's, runs each of them, and does not end while one is red.
+
+- ROW-3
+- ROW-7
+
+## Asks
+
+- Claim it when you start: a comment, vid: claimed.

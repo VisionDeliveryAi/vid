@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: selftest case — fix tickets from a close (v0.26.10.25.4, R1, R3, R4), checks/close.sh with the writer, the queue and the plan on
 # the toy and the fake gh. A red chunk holding a row that could not run is asked again and nothing is acted on; once every row is read, the
-# red rows read failing with one count each, a later ticket leaves them out of its regression rows, and they go in one fix line, its plan
+# red rows read failing with one count each, a later ticket leaves them to the closes and runs none of them, and they go in one fix line, its plan
 # change accepted, the ask's issue closed, the asks kept by number; the fix ticket takes the line's three rows; the close is not owed again
 # while the fix ticket is open, and is once it merges, whole, at the fix's merge commit; a row red at an earlier close goes to the owner, a
 # `Q` line with both reasons and the three numbers, and no fix line, so the close is not owed again; the owner's again gives it its fix line;
@@ -15,7 +15,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "close-fix: $*" >&2; cat "$T/out" "$T/werr" >&2 2>/dev/null; exit 1; }
 tw_toy "$T/toy"; GS=$CHECKS/github.sh; CS=$CHECKS/close.sh; QS=$CHECKS/queue.sh; W=$CHECKS/writer.sh; R=owner/code; mkdir -p "$T/r"; : > "$T/werr"
 cs() { RC=0; sh "$CS" "$@" > "$T/out" 2>&1 || RC=$?; }; ok() { grep -q -- "$1" "$T/out" || fail "no line: $1"; }; no() { ! grep -q -- "$1" "$T/out" || fail "a line: $1"; }
-key() { printf '%s' "$1" | cksum | cut -d' ' -f1; }; reg() { awk '/^## Regression rows/ { on = 1; next } on && /^## / { exit } on' "$1"; }
+key() { printf '%s' "$1" | cksum | cut -d' ' -f1; }; reg() { awk '/^## / { on = ($0 == "## Regression rows" || $0 == "## Left to the closes"); next } on' "$1"; }   # its older rows, run at the ticket or left to the closes (STEP-TESTS-SPEC.md)
 sh "$GS" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; gh issue create -R $R --title t --body b --label ticket > /dev/null; tw_close 1
 sh "$GS" tw-sync > /dev/null 2>&1; tw_start S01 || fail 'S01 was refused'; mkdir -p .vid/round .vid/decide .vid/tw/out
 M=$(git --git-dir="$T/code.git" rev-parse main); printf 'close-chunk-minutes: 20\nclose-wait-minutes: 0\n' >> .vid/tw/settings
@@ -29,9 +29,9 @@ send() { rm -rf "$T/x"; mkdir -p "$T/x"; cp -R "$T/r/$1" "$T/x/"; git -C "$T/x" 
 rq() { Q=req-$N-$1; C0=$2; shift 2; rm -rf "$T/r/$Q"; rr_put "$Q" results.txt "$(printf 'by: TM\ncommit: %s' "$C0")"; rr_put "$Q" cases-alpha.xml "$(rr_cases "$@")"; send "$Q"; }
 fetch() { sh "$GS" results-fetch > /dev/null 2>&1; sh "$GS" round-read > .vid/round/read 2>/dev/null; }
 merge() { ( cd "$T/dev" && git -c user.name=a -c user.email=a@b commit -q --allow-empty -m "$1" && git push -q origin main ); MC=$(git --git-dir="$T/code.git" rev-parse main); echo "$2" >> .vid/decide/merged-prs; printf '%s\t%s\t%s\t%s\n' "$2" "$3" "$MC" "$MC" >> .vid/decide/merges; tw_close "$3"; sh "$GS" tw-sync > /dev/null 2>&1; fetch; }
-# a hand fix line of the close's step, written before the close: the golden rows are regression rows
+# a hand fix line of the close's step, written before the close: the golden rows are older rows of it, left to the closes
 L0='fix ROW-002 | ROW-002: a hand case in alpha | close #1 of S01: none'; tw_hand "$L0"; K0=$(key "$L0"); F0=$(sh "$W" write fix "$K0" 2> "$T/werr") || fail 'the hand fix was refused'
-reg "$F0" | grep -qx -- '- ROW-003' || fail "before the close ROW-003 is no regression row: $(reg "$F0")"
+reg "$F0" | grep -qx -- '- ROW-003' && grep -qx '## Left to the closes' "$F0" || fail "before the close ROW-003 is no older row of the fix ticket: $(reg "$F0")"
 # ask 1: a red chunk with a row that could not run is asked again, nothing acted on
 cs owed; ok '^close S01$'; cs ask S01; [ "$RC" = 0 ] || fail 'the ask failed'; N=$(sed -n 's/^asked \([0-9]*\) close.*/\1/p' "$T/out"); N1=$N; [ -f .vid/decide/close/S01/1/ask ] || fail 'the ask is not kept as ask 1'
 rq p1c1-1 "$M" ROW-003=fail:broke ROW-004-T1=fail:lost ROW-004-T2=pass ROW-001=err:setup:\ no\ door ROW-002=pass; fetch; cs decide S01
@@ -46,7 +46,7 @@ FL="fix ROW-003 ROW-004 ROW-001 | ROW-003: ROW-003 in alpha; ROW-004: ROW-004-T1
 grep -qxF "$FL | stand-in: RM" .vid/tw/handed || fail "the fix line: $(grep '^fix ' .vid/tw/handed)"; ok '^close-done S01$'; [ "$(cat "$T/gh/issues/$N/state")" = CLOSED ] || fail 'the ask stayed open'; ! grep -q '^lost ' .vid/decide/close/S01/1/items || fail 'the loss outlived its late report'
 no '^plan-refused'; grep -q '^plan-change what=other ' .vid/metrics-events || fail 'no plan change was recorded'
 cs decide S01; no '^failing '; no '^close-fix'; [ "$(grep -c "^ROW-003 close#$N" .vid/decide/counts)" = 1 ] && [ "$(grep -c '^fix ROW-003' .vid/tw/handed)" = 1 ] || fail 'a read again acted again'
-F1=$(sh "$W" write fix "$K0" 2> "$T/werr") || fail 'the hand fix was refused after the close'; ! reg "$F1" | grep -q 'ROW-003\|ROW-004' || fail "a failing row is still a regression row: $(reg "$F1")"
+F1=$(sh "$W" write fix "$K0" 2> "$T/werr") || fail 'the hand fix was refused after the close'; [ "$(reg "$F1" | grep -cx -- '- ROW-00[34]')" = 2 ] || fail "a row red since it was accepted is on neither list: $(reg "$F1")"; ! awk '/^## / { on = ($0 == "## Regression rows"); next } on' "$F1" | grep -q 'ROW-003\|ROW-004' || fail 'a red row runs at a later ticket'
 grep -vxF "$L0 | stand-in: the self-test" .vid/tw/handed > "$T/h"; cat "$T/h" > .vid/tw/handed
 # a journey ruled a known limit by its transitions is no longer owned
 cp .vid/decide/state "$T/st0" 2>/dev/null || : > "$T/st0"; printf 'ROW-004-T1\tknown limit\tx\nROW-004-T2\tknown limit\tx\n' >> .vid/decide/state; cs owned; no '^ROW-004$'; cat "$T/st0" > .vid/decide/state

@@ -5,8 +5,10 @@ akey() { sed -n "s/^$1$TAB//p" "$K/ask" | head -n 1; }
 # drop <key> <file>: the file's lines keyed <key> (its first tab field) removed (0.26.10.29.1, R2)
 drop() { [ -f "$2" ] || return 0; awk -F'\t' -v c="$1" '$1 != c' "$2" > .vid/round/dr && put "$2" < .vid/round/dr; }
 item() { grep -qxF "$1" "$K/items" 2>/dev/null || { echo "$1" >> "$K/items"; ev "close-item step=$s what=$(printf %s "$1" | cut -d' ' -f1-2 | tr ' ' '-')"; }; }
-# a red row's one line in the handed record, its mark kept
-hfail() { m=$(sed -n "s/^row $1 [^ ]* \(fault-proven\).*/\1/p" "$HAND" | tail -n 1); { grep -v "^row $1 " "$HAND" || true; printf 'row %s failing%s | stand-in: %s #%s\n' "$1" "${m:+ $m}" "${HL:-close}" "$n"; } > .vid/round/h || exit 1; put "$HAND" < .vid/round/h || exit 1; }
+# a red row's one line in the handed record, its mark kept; one accepted till now is on .vid/decide/record from then on, as decide.sh puts it there, so that the
+# ticket writer still knows it for an older row (docs/specs/STEP-TESTS-SPEC.md, R2)
+hfail() { ! grep -q "^row $1 accepted" "$HAND" || grep -qxF "$1" "$D/record" 2>/dev/null || echo "$1" >> "$D/record"
+  m=$(sed -n "s/^row $1 [^ ]* \(fault-proven\).*/\1/p" "$HAND" | tail -n 1); { grep -v "^row $1 " "$HAND" || true; printf 'row %s failing%s | stand-in: %s #%s\n' "$1" "${m:+ $m}" "${HL:-close}" "$n"; } > .vid/round/h || exit 1; put "$HAND" < .vid/round/h || exit 1; }
 # PB-5: a stage's staging run whose tests cannot run there, GitHub auto. cnl <row>: the row's could-not-run fix line of this stage, its
 # stand-in apart: the handed fix line whose words for it begin `could not run there:` and whose label is `CS #<n> of stage <N>:`, matched
 # whole. cnst <row>: none, unpublished, open <n>, merged <n> (held by the run's commit), after <n> (merged, not in it), withdrawn <n> (by a
@@ -177,6 +179,11 @@ tooltasks() { ls .vid/tw/tasks/t*.md > "$SX/tf" 2>/dev/null || return 0; ls -d "
       while ((getline l < MT) > 0) { split(l, x, "\t"); M[x[1]] = "-" } while ((getline l < MG) > 0) { split(l, x, "\t"); if (x[4] != "" && x[4] != "-") M[x[2]] = x[4]; else if (!(x[2] in M)) M[x[2]] = "-" } }
     FNR == 1 { fl(); k = FILENAME; sub(/^.*\//, "", k); sub(/\.md$/, "", k); s = ""; t = 0; h = 1 } /^why:/ { h = 0 } h && /^serves: *stage [0-9]/ { s = $NF + 0 } h && /^tooling: *yes/ { t = 1 } END { fl() }' $(cat "$SX/tf"); }
 toolnew() { tooltasks "$1" | sed -n 's/^merged [0-9]* \([0-9a-f][0-9a-f]*\)$/\1/p' > "$SX/tm"; [ -s "$SX/tm" ] || return 1; _tx=$(cat "$2/commit" 2>/dev/null); while read -r _tm; do [ "$_tm" = "$_tx" ] || anc "$_tm" "$_tx" || return 0; done < "$SX/tm"; return 1; }
+# taskleft <N> <folder> (docs/specs/STEP-TESTS-SPEC.md, R5): each task of stage N, or of an earlier one, merged at a commit the candidate there does not hold, that leaves
+# to the closes a row such a full run asks, `#<n>` a line; exit 0 when there is one: no run covers those rows before a new candidate's
+taskleft() { grep -lx '## Left to the closes' .vid/tw/out/issue-*.md 2>/dev/null > "$SX/tl" || return 1; upto "$1"; _lx=$(cat "$2/commit" 2>/dev/null); _lr=1
+  for _lf in $(xargs grep -lx -e '- kind: task' < "$SX/tl"); do _ls=$(sed -n 's/^- stage: *\([0-9][0-9]*\).*/\1/p' "$_lf" | head -n 1); [ -n "$_ls" ] && [ "$_ls" -le "$1" ] || continue
+    _ln=${_lf##*/issue-}; _ln=${_ln%.md}; _lm=$(mrg "$_ln" | cut -d' ' -f2); [ -n "$_lm" ] && [ "$_lm" != "$_lx" ] && ! anc "$_lm" "$_lx" || continue; awk '/^## / { o = ($0 == "## Left to the closes"); next } o && /^- [A-Z]+-[0-9]/ { print $2 }' "$_lf" | grep -qxF -f "$SX/up$1" || continue; echo "#$_ln"; _lr=0; done; return "$_lr"; }
 toolheld() { tooltasks "$1" | grep -q '^open ' || toolnew "$1" "$2"; }
 twd() { grep -q '^tooling ' "$1/withdrawn" 2>/dev/null; }
 # PD-6: wasdrop <folder>: the owner dropped this candidate's run (cmd_drop); dropped <folder>: and has not taken that back (`off`)

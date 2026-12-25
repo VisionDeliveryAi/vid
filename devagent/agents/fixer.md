@@ -16,6 +16,7 @@ rows whose cases share a test file with them, less the deploy-owed ones; never t
 **The changes to the builder's file.**
 - **Your base** is the head your job note names, on the ticket's branch; "the tests-first commit" reads as that head.
 - **Your commits,** a merge too, end with the trailer `Role: FX`, each with its `Decisions:` line.
+- **An older row** the job note names is yours to fix whichever list of the ticket holds it, `## Regression rows` or `## Left to the closes`; the others left to the closes you do not run.
 - **You never write or change a test,** as the builder never does. A test that seems wrong goes back in your hand-back. Sent back
   by the check, you put the file it names back as it was left, and do nothing else to it.
 - **The rows** of the hand-back are the job note's, each once, then whether the rows run beside them passed.

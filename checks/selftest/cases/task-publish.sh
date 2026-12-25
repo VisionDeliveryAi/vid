@@ -23,7 +23,7 @@ case $L in *' step='*|*' rows='*) echo "$L" > "$T/out"; fail 'the log line names
 F=.vid/tw/out/issue-$N.md; tk_body "$N" | sed '1,2d' | cmp -s - "$F" || { tk_body "$N" > "$T/out"; fail 'the body is not the writing'; }
 for x in "- number: $N" '- kind: task' '- step: none' '- stage: 1' '- rows: none' "- serves: #$A" '- TASK-1-1 marks: none' '- primary: chromium' '- also: firefox' '- ROW-003' '- ROW-004'; do [ "$x" != '- also: firefox' ] || continue; grep -qxF -- "$x" "$F" || { cat "$F" > "$T/out"; fail "no line: $x"; }; done
 ! grep -qE '^- (tooling|adopts):' "$F" || fail 'a header line this task has no cause for'
-[ "$(sed -n 's/^## //p' "$F" | paste -sd '|' -)" = 'Header|The task|Why|Rows|Engines|Regression rows|How it is decided|Further reading' ] || { grep '^## ' "$F" > "$T/out"; fail 'the sections'; }
+[ "$(sed -n 's/^## //p' "$F" | paste -sd '|' -)" = 'Header|The task|Why|Rows|Engines|Regression rows|Left to the closes|How it is decided|Further reading' ] || { grep '^## ' "$F" > "$T/out"; fail 'the sections'; }
 grep -q '^> TASK-1-2 | A deploy that stops says which step stopped it\.$' "$F" && grep -qxF '> the deploy said: deploy/web/host.sh stopped at its second step' "$F" || fail 'a done-when line or the quote'
 ! grep -qE '^- (ROW-006|ROW-011)$' "$F" || fail 'a known limit or a deploy-owed row among the regression rows'
 sh "$CHECKS/writer.sh" check "$F" > "$T/out" 2>&1 || fail 'its own check refuses it'

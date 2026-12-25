@@ -2,6 +2,17 @@
 
 The newest first. An entry gives the date, the release, whether the number rose, and why. An addition that keeps the number has its entry too.
 
+## 2026-12-25, 0.26.12.16.1, a ticket's older rows in two lists
+
+Number: 2, kept
+
+A step's, a follow-up, a fix, a reached-rows and a task ticket (M-1, M-2) may hold one section more after `## Regression rows`: `## Left to the closes`, the older
+rows that are not run at that ticket. The next close that covers the ticket runs each of them, and does not end while one is red. A dev side that does
+not know it runs the regression rows alone, which is what is asked. A left row that a report shows failed, or names on `retested:`, is a regression row of the ticket
+from then on, so a later head whose report lacks it reads as missing it; an older dev side may need a word to run it again. A ticket
+with one list is read as before. The decision (M-17) may end with one line more, `left to the closes — <k> older tests, not run at this ticket`,
+which no program reads. A step's close (M-20) now asks a row that is red at another close or stands in another open ticket too; its form does not change.
+
 ## 2026-12-25, 0.26.12.16.0, an open question holds the acceptance
 
 Number: 2, kept

@@ -404,10 +404,26 @@ rowsec() {
 # other transitions, and each needs its fault at the head, red or not; in GitHub manual, of the other rows, only one whose number
 # is a multiple of ten is listed, and a row of a finding (`origin: finding`) always; a reached-rows ticket's rows are regression
 # rows, faulted only when retested (T4)
+# The regression rows are told apart (docs/specs/STEP-TESTS-SPEC.md §1, §2): one that runs at this ticket goes to $T/reg, every other to $T/lef, the
+# ticket's `## Left to the closes`: a row the step's close and the stage's full run run (lib.sh tkrows). It runs at the ticket when a ruling or a changed
+# requirement reached it (a reached ticket's own rows too), or as a quick check of a product-wide rule: marked rule, or protection with its
+# fault proven, and not over the limit results.sh over knows; one whose time is not known runs. A row accepted once (.vid/decide/record) that is
+# failing or held now goes to $T/lef whatever it is, so that no ticket written while it is red loses it for the closes.
+# R9: once a step of its own rows is closed, or a full run of their lowest stage is named (tleave), no close is sure to run what it leaves: every row but a red one runs at it. A ticket whose file lacks the section went out with one list: it keeps one, whole
+two() { [ "$NUM" = pending ] || [ ! -f "$OUT/issue-$NUM.md" ] || grep -qx '## Left to the closes' "$OUT/issue-$NUM.md" 2>/dev/null; }
+# slows: $T/over, the accepted rule and protection rows whose tests took longer, once a process; none when they cannot be read, so each runs
+slows() { [ ! -f "$T/over" ] || return 0; awk -F'\t' -v ST="$T/st" 'BEGIN { while ((getline l < ST) > 0) { split(l, a, "\t"); if (a[1] == "rs") S[a[2]] = a[3] } } $2 == "row" && S[$1] ~ /^accepted(-by-ruling)?$/ && $7 ~ /(^| )(rule|protection)( |$)/ { print $1 }' "$T/rows" > "$T/ov0"
+  sh "$HERE/results.sh" over < "$T/ov0" > "$T/over" 2>/dev/null || : > "$T/over"; }
+# leftsec: the section as the ticket holds it, one sentence for every kind
+leftsec() { printf '\n## Left to the closes\n\n'; if [ -s "$T/lef" ]; then printf 'Not run on this ticket, and not passed here. The next close that covers this ticket, its step'"'"'s or its stage'"'"'s, runs each of them, and does not end while one is red.\n\n'; cat "$T/lef"; else echo none; fi; }
 lists() {
+  : > "$T/lef"; _tw=''; _all=''; ! two || { _tw=1; tleave "$(awk -F'\t' -v TD="$T" 'BEGIN { while ((getline l < (TD "/ids")) > 0) W[l] = 1; while ((getline l < (TD "/st")) > 0) { split(l, a, "\t"); if (a[1] == "closed") C[a[2]] = 1 }
+      while ((getline l < (TD "/steps")) > 0) { split(l, a, "\t"); if (a[1] in C) for (n = split(a[5], b, " "); n; n--) if (b[n] in W) x = 1 } } ($1 in W) && $2 == "row" && $5 ~ /^[0-9]+$/ && (m == "" || $5 + 0 < m) { m = $5 + 0 } END { if (!x) print m }' "$T/rows")" || _all=1; [ -n "$_all" ] || slows; }
   G=$(awk -F'\t' '$6 == "skeleton" { print $5; exit }' "$T/steps")   # GM M8: GitHub manual decides on the team's own results; MN keeps its faulted rows as before
-  awk -F'\t' -v IDS="$T/ids" -v ST="$T/st" -v G=" $G " -v RC=" $REACH " -v RG="$T/reg" -v FL="$T/flt" -v K="$K" -v CW="${WHY:-}" -v MN="$(! manual || echo 1)" '
-    BEGIN { while ((getline l < IDS) > 0) W[l] = 1; while ((getline l < ST) > 0) { split(l, a, "\t"); if (a[1] == "rs") { S[a[2]] = a[3]; F[a[2]] = a[4] } } }
+  awk -F'\t' -v IDS="$T/ids" -v ST="$T/st" -v G=" $G " -v RC=" $REACH " -v RG="$T/reg" -v FL="$T/flt" -v K="$K" -v CW="${WHY:-}" -v MN="$(! manual || echo 1)" -v LF="${_tw:+$T/lef}" -v OV="$T/over" -v AL="$_all" '
+    function now(r, m) { return AL != "" || has(RC, r) || (K == "reached" && (r in W)) || ((has(m, "rule") || (has(m, "protection") && F[r] == "fp")) && !(r in SL)) }
+    BEGIN { while (LF != "" && (getline l < OV) > 0) { split(l, a, "\t"); SL[a[1]] = 1 } while (LF != "" && (getline l < ".vid/decide/record") > 0) REC[l] = 1
+      while ((getline l < IDS) > 0) W[l] = 1; while ((getline l < ST) > 0) { split(l, a, "\t"); if (a[1] == "rs") { S[a[2]] = a[3]; F[a[2]] = a[4] } } }
     function has(m, x) { return index(" " m " ", " " x " ") }
     $2 == "tr" { k = $1; sub(/.*-T/, "", k); if (!($3 in lo) || k + 0 < lo[$3]) { lo[$3] = k + 0; ft[$3] = $1 } next }
     $2 == "row" { o[++n] = $1; mk[$1] = $7; cl[$1] = $6; d = $11; dis[$1] = ""; p = index(d, "disable: "); if (p) { x = substr(d, p); q = index(x, " · "); dis[$1] = q ? substr(x, 1, q - 1) : x } bug[$1] = (d ~ /(^| · )origin: finding([ -]|$)/) }
@@ -416,7 +432,8 @@ lists() {
           if (has(m, "protection")) { print "- " r ": make this row'"'"'s fail-if true, and nothing else; its disable: note, quoted:" > FL; d = dis[r]; sub(/[ \t]+$/, "", d); print "> " (d == "" ? "disable: none" : d) > FL }
           else if (has(m, "journey")) print "- " (ft[r] == "" ? r : ft[r]) " (of the journey " r "): make this transition'"'"'s fail-if true, and nothing else" > FL
           else if ((MN == "" || k % 10 == 0 || bug[r]) && !has(m, "service")) print "- " r ": make this row'"'"'s fail-if true, and nothing else" > FL; continue }
-        if ((S[r] == "accepted" || S[r] == "accepted-by-ruling") && !ow && cl[r] != "limit" && (has(G, r) || has(m, "journey") || (has(m, "protection") && F[r] == "fp") || has(m, "shell") || has(m, "reachability") || has(m, "rule") || bug[r] || has(RC, r))) print "- " r > RG } }' "$T/rows"   # v0.26.10.26.4 (R5): an accepted rule row, kept armed
+        rd = ((S[r] == "failing" || S[r] == "held") && (r in REC) && !(r in W))
+        if ((S[r] == "accepted" || S[r] == "accepted-by-ruling" || rd) && !ow && cl[r] != "limit" && (has(G, r) || has(m, "journey") || (has(m, "protection") && F[r] == "fp") || has(m, "shell") || has(m, "reachability") || has(m, "rule") || bug[r] || has(RC, r))) { if (!rd && (LF == "" || now(r, m))) print "- " r > RG; else print "- " r > LF } } }' "$T/rows"   # v0.26.10.26.4 (R5): an accepted rule row, kept armed
   touch "$T/reg" "$T/flt"; }
 q_() { if [ -s "$1" ]; then q "$1"; else echo none; fi; }
 # FP-P3 R1: decsec, the Decisions section: the decisions in full, then, when there are any, one unquoted lead line and the index lines
@@ -589,10 +606,11 @@ rtf() { [ -z "$1" ] || awk '/^## / { on = ($0 == "## Read this first"); next } o
 qhash() { _qr=''; if grep -qx '## Read this first' "$1" && { [ -z "${HB:-}" ] || grep -qx '## Read this first' "$HB" 2>/dev/null || rtf "$1" | grep -qx '\*\(Not\|Also\) shown here\*'; }; then _qr=1; fi
   awk -v RQ="$_qr" '/^## / { s = substr($0, 4); if (s == "Read this first" && RQ != "") print; next } s == "Read this first" && RQ != "" { print; next } s == "Header" && /^- (kind|step|rows|earlier work):/ { print; next } s ~ /^(The step|Rows|Requirements|Decisions|Rules that bear on these rows|Laws|Non-goals|Rows a ruling reached|Grading checklist and records|Golden sets|The stack and hosting)$/' "$1" | git hash-object --stdin | cut -c1-12; }
 # regtell (FB-7 C4, GitHub auto): an amendment whose regression list is not the ticket's as it stands says so in its comment, by the rows
-# added and left out; GitHub manual's comment names the tests its move changed alone (GM-2 T5)
+# added and left out, one that moved to `## Left to the closes` named apart; GitHub manual's comment names the tests its move changed alone (GM-2 T5)
 regtell() { [ -n "$AMW" ] && ! manual || return 0
   awk '/^## / { on = ($0 == "## Regression rows"); next } on && /^- / { print $2 }' ".vid/tw/out/issue-$NUM.md" > "$T/rg0" 2>/dev/null || :; awk '/^- / { print $2 }' "$T/reg" > "$T/rg1"
-  _a=$(grep -vxF -f "$T/rg0" "$T/rg1" | paste -sd ' ' -); _l=$(grep -vxF -f "$T/rg1" "$T/rg0" | paste -sd ' ' -); [ -z "$_a$_l" ] || printf '\nRows to run again: %s added; %s left out.\n' "${_a:-none}" "${_l:-none}" >> "$T/tell"; }
+  _a=$(grep -vxF -f "$T/rg0" "$T/rg1" | paste -sd ' ' -); grep -vxF -f "$T/rg1" "$T/rg0" > "$T/rgl" || :; sed -n 's/^- //p' "$T/lef" > "$T/rgc"; _m=$(grep -xF -f "$T/rgc" "$T/rgl" | paste -sd ' ' -); _l=$(grep -vxF -f "$T/rgc" "$T/rgl" | paste -sd ' ' -)
+  [ -z "$_a$_l$_m" ] || printf '\nRows to run again: %s added; %s left out%s.\n' "${_a:-none}" "${_l:-none}" "${_m:+; $_m now left to the closes}" >> "$T/tell"; }
 # top (the testing strategy's parts M and K): $T/top, the ticket's `## Read this first`, from the records alone, each part left out when
 # empty, the section too. What else applies: the readiness reads' applies lines (.vid/plan/ready) of the ticket's rows, each in its own
 # step's record, the newest of a row and text, its text still in the spec. What was open: those rows' findings, each with its settlement,
@@ -646,7 +664,7 @@ top() { : > "$T/top"; : > "$T/tp"; _rf=.vid/plan/ready; [ -s "$_rf" ] || _rf=/de
             num = substr(p, 2, length(p) - 2); printf "4\t%s The name of its test holds %s and %s %s%s.\n4r\t%s\n", t, r, (p ~ /^\[/ ? "case" : "failure"), num, (r in W ? "" : "; " r " is one of this ticket" "\047" "s regression rows"), L[r]; if (!(r in W) && K != "skeleton" && !G[r]++) print r > RG; continue }
         if ((r in W) && !(k in GV)) print "3\t" t (SS[k] == "ruled" ? " The product owner gave it up; it was to be shown " : " Shown ") (st ? "at step " : "by ") T[k] "." }
       for (i = 1; i <= nv; i++) { split(VO[i], a, " "); c = words(a[1], a[2]); print "3\t- " VO[i] (c == "" ? "" : ", " c) ": given up by the product owner, in the answer " GV[VO[i]] "; no test of it is asked." } }' "$_lf" >> "$T/tp"
-  if [ -s "$T/rsp" ]; then while IFS= read -r r; do lim "$r" || grep -qxF -- "- $r" "$T/reg" || echo "- $r"; done < "$T/rsp" > "$T/rga"; cat "$T/rga" >> "$T/reg"; fi
+  if [ -s "$T/rsp" ]; then while IFS= read -r r; do lim "$r" || grep -qxF -- "- $r" "$T/reg" || echo "- $r"; done < "$T/rsp" > "$T/rga"; cat "$T/rga" >> "$T/reg"; fi   # one left to the closes stays there too (STEP-TESTS-SPEC.md, R2): when the item goes, the closes still run it
   # facts, quoted
   awk -F'|' -v IDS="$T/ids" -v MO="$T/stepmods" "$WHOLE"' function nm(s) { gsub(/`/, "", s); gsub(/\./, "/", s); sub(/\/+$/, "", s); return s } BEGIN { while ((getline l < IDS) > 0) W[l] = 1; while ((getline l < MO) > 0) M[l] = 1 }
     { f0 = t = 0; for (i = 2; i <= NF; i++) { x = $i; gsub(/^[ \t]+|[ \t]+$/, "", x); if (x ~ /^label:[ \t]*fact$/) f0 = 1; if (x ~ /^replaced-by:/) next; if (x ~ /^applies-to:/) { sub(/^applies-to:[ \t]*/, "", x); n = split(x, a, /[ ,]+/); for (j = 1; j <= n; j++) if (nm(a[j]) in M) t = 1 } } if (!f0) next
@@ -674,7 +692,7 @@ ticket() {
   SN=$(awk -F'\t' -v s="$S" '$1 == s { print $2 }' "$T/steps"); [ -n "$SN" ] || SN=$(sed -n 1p "$T/sl" | sed -n 's/.*|[[:space:]]*name:[[:space:]]*\([^|]*[^|[:space:]]\).*/\1/p'); STG=$(awk -F'\t' -v r="$(head -n 1 "$T/ids")" '$1 == r { print $5; exit }' "$T/rows")
   STN=$(git show "$AT:STAGES.md" 2>/dev/null | sed -n "s/^[[:space:]]*STAGE-0*${STG:-x}[[:space:]]*|[[:space:]]*\([^|]*[^|[:space:]]\)[[:space:]]*|.*/\1/p" | head -n 1)
   AO=yes; for r in $(cat "$T/ids"); do owed "$r" || AO=no; done; [ -s "$T/ids" ] || AO=no
-  : > "$T/reg"; : > "$T/flt"; [ "$K" = skeleton ] || lists; top
+  : > "$T/reg"; : > "$T/flt"; : > "$T/lef"; [ "$K" = skeleton ] || lists; top
   case $K in skeleton) TT=Skeleton ;; step) TT=Step; [ -z "$FU" ] || TT=Follow-up ;; fix) TT=Fix ;; *) TT=Reached-rows ;; esac
   {
     printf '# %s ticket %s: %s\n\n## Header\n\n- number: %s\n- kind: %s\n- step: %s\n- stage: %s%s\n- plan: %s\n- base: %s\n- export: %s\n- rows: %s\n' "$TT" "$S" "$SN" "$NUM" "$K" "$S" "${STG:-?}" "${STN:+, $STN}" "$PH" "$BASE" "$EXP" "$(paste -sd ' ' "$T/ids")"
@@ -688,7 +706,7 @@ ticket() {
     printf '\n## Decisions\n\n'; decsec; printf '\n## Rules that bear on these rows\n\n'; q_ "$T/rules"; printf '\n## Laws\n\n'; laws
     awk -F'|' '{ k = $2; gsub(/^[ \t]+|[ \t]+$/, "", k); if (k == "non_goal") print }' "$T/eff" > "$T/ng"; printf '\n## Non-goals\n\n'; q_ "$T/ng"
     if [ "$K" = skeleton ]; then printf '\n## The stack and hosting\n\n'; stack
-    else engines; printf '\n## Regression rows\n\n'; if [ -s "$T/reg" ]; then cat "$T/reg"; else echo none; fi; printf '\n## Faulted rows\n\n'; if [ -s "$T/flt" ]; then cat "$T/flt"; else echo none; fi
+    else engines; printf '\n## Regression rows\n\n'; if [ -s "$T/reg" ]; then cat "$T/reg"; else echo none; fi; ! two || leftsec; printf '\n## Faulted rows\n\n'; if [ -s "$T/flt" ]; then cat "$T/flt"; else echo none; fi
       printf '\n## Rows a ruling reached\n\n'; reached; fi
     { git show "$AT:GRADING-CHECKLIST.md" 2>/dev/null || true; } > "$T/gc"; printf '\n## Grading checklist and records\n\n'; q_ "$T/gc"
     awk -F'\t' '$2 == "record" { print $1 }' "$T/rows" | while IFS= read -r r; do rline "$r"; done > "$T/rec"; printf '\nThe records, deliberately not tested:\n\n'; q_ "$T/rec"
@@ -776,7 +794,7 @@ check() {
     /^## / { sec = substr(l, 4); so[++ns] = sec; seen[sec] = 1; next }
     sec != "" && l ~ /[^ \t]/ { body[sec]++ }
     { qd = (index(QS, "|" sec "|") && (l ~ /^> / || l == ">")) }
-    sec ~ /^(Rows|Faulted rows|Rows a ruling reached|Regression rows)$/ && index(l, "owed: prerequisite") { x = (match(l, /[A-Z]+-[0-9]+/) ? substr(l, RSTART, RLENGTH) : "?"); ref("line " NR ": a prerequisite note — " x) }
+    sec ~ /^(Rows|Faulted rows|Rows a ruling reached|Regression rows|Left to the closes)$/ && index(l, "owed: prerequisite") { x = (match(l, /[A-Z]+-[0-9]+/) ? substr(l, RSTART, RLENGTH) : "?"); ref("line " NR ": a prerequisite note — " x) }
     isr(sec, l) && unq(l) != l { x = (match(l, /owner chose:? "[^"]*"|owner: "[^"]*"|A: "[^"]*"; /) ? substr(l, RSTART, RLENGTH) : l); ref("line " NR ": an owner quote — " substr(x, 1, 40)) }
     qd && sec == "The step" && l ~ /^> [ \t]*step[ \t]/ { n = split(l, f, "|"); for (i = 2; i <= n; i++) { x = f[i]; gsub(/^[ \t]+|[ \t]+$/, "", x); if (x ~ /^name:/) shapes(x, NR) } }
     qd && sec == "Rows" { n = split(substr(l, 3), f, "|"); a = f[1]; gsub(/^[ \t]+|[ \t]+$/, "", a); if (a !~ /^ROW-/) { a = f[2]; gsub(/^[ \t]+|[ \t]+$/, "", a) } RW[a] = 1
@@ -794,7 +812,7 @@ check() {
     sec == "The stack and hosting" && index(l, "What the tests need") == 1 { part = "tests"; next }   # the lead line stack() prints: the quoted lines after it count as neither
     sec == "The stack and hosting" && l ~ /^>/ && l != ">" { sh[part]++ }
     END { K = hv["kind"]; if (K !~ /^(skeleton|step|fix|reached)$/) { ref("item: the header'"'"'s kind is missing, or not skeleton, step, fix or reached"); K = "step" }
-      want = "Header|" (("Read this first" in seen) ? "Read this first|" : "") "The step|Rows|Requirements|Decisions|Rules that bear on these rows|Laws|Non-goals|" (K == "skeleton" ? "The stack and hosting" : "Engines|Regression rows|Faulted rows|Rows a ruling reached") "|Grading checklist and records|Golden sets|History|" (K == "skeleton" ? "" : "Test lessons|") "Known, ruled by the owner|Further reading|Roles|Asks"
+      want = "Header|" (("Read this first" in seen) ? "Read this first|" : "") "The step|Rows|Requirements|Decisions|Rules that bear on these rows|Laws|Non-goals|" (K == "skeleton" ? "The stack and hosting" : "Engines|Regression rows|" (("Left to the closes" in seen) ? "Left to the closes|" : "") "Faulted rows|Rows a ruling reached") "|Grading checklist and records|Golden sets|History|" (K == "skeleton" ? "" : "Test lessons|") "Known, ruled by the owner|Further reading|Roles|Asks"
       n = split(want, Wn, "|"); got = ""; for (i = 1; i <= ns; i++) got = got (i > 1 ? "|" : "") so[i]
       for (i = 1; i <= n; i++) { if (!(Wn[i] in seen)) ref("item: the section ## " Wn[i] " is missing"); else if (!body[Wn[i]]) ref("item: the section ## " Wn[i] " is empty") }
       if (got != want) ref("item: the sections are not, in order, " want)
@@ -834,6 +852,10 @@ tparse() { case $1 in t[1-9]*) ;; *) die "a task's key is t<j>, j its number: ${
 tstage() { case $TSV in 'stage '*) echo "${TSV#stage }"; return 0 ;; none) echo none; return 0 ;; esac; _tn=${TSV#\#}
   _tx=$(awk -v n="$_tn" "$KV"' $1 == "asked" && $2 == n { v = kv("stage"); if (v == "") v = kv("step") } END { print v }' "$T/lg"); _tx=${_tx#stage-}
   case $_tx in '') _tx=$(sed -n 's/^- stage: \([0-9][0-9]*\).*/\1/p' "$OUT/issue-$_tn.md" 2>/dev/null | head -n 1) ;; *[!0-9]*) _tr=$(srows "$_tx" | head -n 1); _tx=$(awk -F'\t' -v r="$_tr" '$1 == r { print $5; exit }' "$T/rows") ;; esac; echo "${_tx:-none}"; }
+# tleave <stage>: exit 0 when a full run is still to come that reads the rows a task or a ticket (lists) leaves: <stage> is one, and no candidate of it or a later one is named,
+# in the handed record, which the closes go by, or by its file.
+# A task merged after one is named all the same is close-decide.sh taskleft's
+tleave() { case $1 in ''|*[!0-9]*) return 1 ;; esac; { sed -n 's/^candidate \([0-9][0-9]*\) .*/\1/p' "$HF"; for _tf in .vid/decide/stage/*/*/named; do [ ! -f "$_tf" ] || { _ts=${_tf%/*/named}; echo "${_ts##*/}"; }; done; } | awk -v n="$1" '$1 >= n + 0 { f = 1 } END { exit f }'; }
 # thow: How it is decided, the fixed words of a task, by mode (§4.4, §4.5); the check asks for them word for word. TKA the pull request it adopts
 thow() { printf 'ViD decides this ticket as it decides every ticket, from reports alone. The lines under Rows above are its rows: each is shown by a case whose name matches its id.\n\n'
   echo '- T1 (TA): write at least one case for each line, its name matching the line'"'"'s id. TA is never the builder.'
@@ -859,8 +881,11 @@ tticket() { F=$1; PFX=$(twkey labels-prefix); TST=$(tstage); WHY=''
     printf '\n## The task\n\n'; awk "$A1"' { print profx($0) }' "$T/tl"; printf '\n## Why\n\n'; if [ -s "$T/ty" ]; then awk "$A1"' { print profx(unptr($0)) }' "$T/ty"; else echo none; fi
     printf '\n## Rows\n\n'; awk -v j="$TJ" '{ print "> TASK-" j "-" NR " | " $0; print "- TASK-" j "-" NR " marks: none" }' "$T/td"
     engines; printf '\n## Regression rows\n\n'
-    awk -F'\t' -v ST="$T/st" 'BEGIN { while ((getline l < ST) > 0) { split(l, a, "\t"); if (a[1] == "rs") S[a[2]] = a[3] } }
-      $2 == "row" && (S[$1] == "accepted" || S[$1] == "accepted-by-ruling") && $6 !~ /^(limit|later|record)$/ && $7 !~ /(^| )(owed-[a-z]+|seam)( |$)/ { print "- " $1; n++ } END { if (!n) print "none" }' "$T/rows"
+    # its rows by the rule of a quick check alone, the others, and one red since it was accepted, left to the stage's full run; one list, whole, where no such run is sure to come (tleave)
+    : > "$T/lef"; _tv=''; ! two || { _tv=1; ! tleave "$TST" || { _tv=2; slows; }; }
+    awk -F'\t' -v ST="$T/st" -v LF="$([ "$_tv" != 2 ] || echo "$T/lef")" -v OV="$T/over" 'BEGIN { while ((getline l < ST) > 0) { split(l, a, "\t"); if (a[1] == "rs") { S[a[2]] = a[3]; F[a[2]] = a[4] } } while (LF != "" && (getline l < OV) > 0) { split(l, a, "\t"); SL[a[1]] = 1 } while (LF != "" && (getline l < ".vid/decide/record") > 0) REC[l] = 1 }
+      { rd = ((S[$1] == "failing" || S[$1] == "held") && ($1 in REC)) } $2 == "row" && (S[$1] == "accepted" || S[$1] == "accepted-by-ruling" || rd) && $6 !~ /^(limit|later|record)$/ && $7 !~ /(^| )(owed-[a-z]+|seam)( |$)/ { if (!rd && (LF == "" || ((" " $7 " " ~ / rule / || (" " $7 " " ~ / protection / && F[$1] == "fp")) && !($1 in SL)))) { print "- " $1; n++ } else print "- " $1 > LF } END { if (!n) print "none" }' "$T/rows"
+    [ -z "$_tv" ] || leftsec
     printf '\n## How it is decided\n\n'; thow; printf '\n## Further reading\n\n'; reading; } > "$T/wf" || exit 1
   put "$F" < "$T/wf" || exit 1
   { printf 'kind=task key=t%s serves=%s to=%s %s%shash=%s plan=%s base=%s export=%s\n' "$TJ" "$(printf %s "$TSV" | tr ' ' -)" "$TTO" "${TKT:+tooling=yes }" "${TKA:+adopts=$TKA }" "$THS" "$PH" "$BASE" "$EXP"; inputs
@@ -896,7 +921,7 @@ tcheck() { : > "$T/ref"; parts_ "$1" 0 "$T/pk" > /dev/null 2>> "$T/ref" || true;
     sec == "Further reading" && (index(l, "The spec repository, https://github.com/") == 1 || index(l, "The spec, in the folder https://github.com/") == 1) { srn = 1 }
     sec == "Engines" && l ~ /^- primary: [^ ]/ { prim = 1 }
     { shapes(l, NR) }
-    END { want = "Header|The task|Why|Rows|Engines|Regression rows|How it is decided|Further reading"; n = split(want, W, "|"); if (got != want) ref("item: the sections are not, in order, " want)
+    END { want = "Header|The task|Why|Rows|Engines|Regression rows|" (("Left to the closes" in body) ? "Left to the closes|" : "") "How it is decided|Further reading"; n = split(want, W, "|"); if (got != want) ref("item: the sections are not, in order, " want)
       for (i = 1; i <= n; i++) if (!body[W[i]]) ref("item: the section ## " W[i] " is missing or empty")
       m = split("number step stage plan base export rows serves", H, " "); for (i = 1; i <= m; i++) if (hv[H[i]] == "") ref("item: the header has no " H[i])
       if (hv["step"] != "none" || hv["rows"] != "none") ref("item: a task has step: none and rows: none"); if (hv["serves"] !~ /^(#[0-9]+|stage [0-9]+|none)$/) ref("item: serves: is #<issue>, stage <N> or none")

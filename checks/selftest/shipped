@@ -833,6 +833,8 @@ state-save-no-queue-scratch.sh
 status-plan-changes.sh
 step-base.sh
 step-close-verb.sh
+step-tests-lists.sh
+step-tests-closes.sh
 stop-during-deployed-up.sh
 stop-during-up.sh
 strength-grain.sh

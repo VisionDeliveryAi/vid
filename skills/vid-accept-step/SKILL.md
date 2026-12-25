@@ -9,7 +9,10 @@ The order of a step's end and how each line is said, nothing more: what is decid
 are the scripts' (`checks/round.sh`, `checks/decide.sh`, `checks/results.sh`, `checks/decisions.sh`; each header says them).
 Every decision is made by the existing decision rules, unchanged, in both modes. A regression row a ticket lists (not one of its own
 rows) that a landing reset after the ticket was published is not asked of that ticket, in both modes: its evidence is owed where the
-landing put it.
+landing put it. A row under the ticket's `## Left to the closes` is not asked of it either, and an acceptance says nothing of it: the
+decision ends with `left to the closes — <k> older tests, not run at this ticket`, and the next close runs them. Never tell anyone that
+an accepted ticket passed every test. One of them that a report shows red, or names on `retested:`, holds the ticket from then on, until
+it is shown green (`.vid/results/armed-<n>.txt`).
 
 A task ticket (the vid-tickets skill) is decided the same way, by the same entries: its rows are its done-when lines,
 `TASK-<j>-<i>`, each shown by a case that bears its id. No red run and no fault is asked of it, and none of its lines enters

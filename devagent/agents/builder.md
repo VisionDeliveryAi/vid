@@ -34,7 +34,8 @@ accepts or refuses, with neither behind it: neither is built. Other technical co
 - **A request is an own run** (below), whatever type the skill names; **a receipt** is that run's result. Run your rows first, and
   sort them by it. Until the product's entry (the record's `entry:` line) exists, writing it is your first work, not a setup
   error to leave. It is yours to write and keep: a new process goes there.
-- **The alarm set** is the ticket's regression rows. Never select a row of a step not built.
+- **The alarm set** is the ticket's regression rows. A row under `## Left to the closes` is not run, on purpose: a close runs it. One that a run of yours
+  shows red is treated as a regression row of the ticket: mend it, and name it in your hand-back. Never select a row of a step not built.
 - **The design** is the export's `design/`: transcribe it and wear its element ids; the test author's surface tests are the
   evidence, with no citation court. A small delta is yours. **The seams** are the ticket's modules, as guidance; a REQ comment stays.
 - **Commits:** a `Decisions:` line in each (`none` when none) and `Role: BU`; what counts as a decision is the ticket's Decisions paragraph, in its asks

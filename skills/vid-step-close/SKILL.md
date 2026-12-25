@@ -5,6 +5,11 @@ description: The step's close run in ticket mode, in both GitHub modes — once 
 
 # /vid:vid-step-close (GM-4 K3)
 
+**A step closes only on a run, at a commit that holds all its merged tickets, in which every row on their lists passed:** their own, their
+regression rows and those they left to the closes. A row is run also when another close found it red or another ticket still holds it:
+red there, no second fix ticket is made, the step stays open, and its close is asked again once that ticket has merged or was withdrawn.
+Known limits and rows that only a deploy can show are not asked.
+
 The order of a step's close and how each line is said, nothing more: when a close is owed, what it asks, how its run is read,
 what closes a step and every refusal are `checks/close.sh`'s (its header says each). The fix ticket a red close owes is the
 vid-tickets skill's; a close is asked or read by `close.sh` alone.
@@ -39,6 +44,7 @@ says these lines as it says them.
 | `asked <n> close <step>` | Nothing: DevAgent runs the chunks; in GitHub manual the team does, its reports by anyone, in results files of any name (FB-3 A1.5) |
 | `closed <step>` | Say it to the owner, once: the step closed on a run in every engine |
 | `close-again <step> <chunk>`, `close-lost …`, `close-red …` | Nothing for the first; the others are `Q<n>` lines for the owner. Where ViD's line gives no recommendation, give none of your own: relay the line as it stands, with the owner's earlier answer it shows (0.26.11.1.4, R2) |
+| `close-waits <step> <row>` | Say it once, in one line: that older test is red here, and a ticket already out holds it, so the step stays open until that ticket is in; then its close is asked again, whole |
 | `failing <row>`, `close-fix <step> <rows>`, `close-done <step>` | Nothing: a close's red rows read failing and go in one fix line, which `next` makes one fix ticket; once its fix tickets merge, `next` asks the whole close again (v0.26.10.25.4) |
 | `close-twice <step> <row>` | A `Q<n>` line: the row failed again after its fix. Tell the owner both reasons, and go on; their `again` writes another fix line, their `limit` rules it a known limit |
 | `close-shrink <step> <rows>` (0.26.10.29.2, R7) | A `Q<n>` line: the close asked again after its fix tickets merged is red on rows that are not a strict subset of the close before it, so the fix loop has not shrunk and no fix line is written. Tell the owner both closes' red rows, as the line names them, and go on; their `again` writes the fix line, their `limit` rules the rows red now known limits. A stage's C3 is read the same way |

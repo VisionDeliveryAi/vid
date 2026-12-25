@@ -4,7 +4,8 @@
 # faults each of its rows, ROW-005 by its lowest transition and HOS-001 with its disable: note, never the deploy-owed SEAM-002
 # or DIF-002. With
 # the stand-in's row states for S02, S03's ticket lists exactly the accepted golden-path rows (ROW-003, ROW-004), the
-# journey ROW-005, HOS-001 (fault proven) and ROW-012 (a bug finding) as regression rows — never an accepted plain row,
+# journey ROW-005, HOS-001 (fault proven) and ROW-012 (a bug finding) as regression rows, in two lists: HOS-001 and RULE-005, checks of a
+# product-wide rule, run at the ticket, the others under Left to the closes (docs/specs/STEP-TESTS-SPEC.md, R1) — never an accepted plain row,
 # an accepted-by-ruling plain row, a failing or held row, or a deploy-owed row — and faults each of its rows, HOS-002, HOS-004
 # and HOS-005 each with its disable: note, never ROW-010 (deploy-owed, a multiple of ten) or SEAM-001. After ROW-005 is
 # ruled a known limit and S03's shell and reachability rows are accepted, S04's ticket lists ROW-006 and ROW-007 and not
@@ -30,13 +31,16 @@ sec "$P2" 'Faulted rows' | grep -qx '> disable: remove the merge by source id fr
 for r in 'ROW-001 accepted' 'ROW-005 accepted' 'ROW-008 accepted-by-ruling' 'ROW-012 accepted' 'ROW-013 accepted' 'HOS-001 accepted fault-proven' 'SEAM-002 owed' 'DIF-002 owed' 'ROW-015 failing' 'ROW-016 held' 'RULE-005 accepted'; do tw_hand "row $r"; done
 tw_closed S02 owed; tw_close "$TW_N"; sh "$GS" tw-sync > /dev/null 2>&1
 tw_start S03 || fail 'S03 was refused'; tw_post step S03 || fail "S03's ticket was refused"; P3=$TW_F
-[ "$(ids "$P3" 'Regression rows')" = 'ROW-003 ROW-004 ROW-005 ROW-012 HOS-001 RULE-005' ]   # v0.26.10.26.4 (R5): the accepted rule row too || fail "S03's regression rows are $(ids "$P3" 'Regression rows')"
+# v0.26.10.26.4 (R5): the accepted rule row too; docs/specs/STEP-TESTS-SPEC.md (R1): the list in two, the quick checks run here, the rest left to the closes
+[ "$(ids "$P3" 'Regression rows')" = 'HOS-001 RULE-005' ] || fail "S03's regression rows are $(ids "$P3" 'Regression rows')"
+[ "$(ids "$P3" 'Left to the closes')" = 'ROW-003 ROW-004 ROW-005 ROW-012' ] || fail "S03 leaves $(ids "$P3" 'Left to the closes') to the closes"
 [ "$(ids "$P3" 'Faulted rows')" = 'ROW-006 ROW-007 ROW-014 ROW-019 RULE-001 RULE-002 RULE-003 HOS-002 HOS-004 HOS-005' ] || fail "S03 faults $(ids "$P3" 'Faulted rows')"
 [ "$(sec "$P3" 'Faulted rows' | grep -c '^> disable: ')" = 3 ] || fail "S03's protection rows do not each show their disable: note"
 for r in 'ROW-006 accepted' 'ROW-007 accepted' 'ROW-005 known-limit'; do tw_hand "row $r"; done
 tw_closed S03 owed; tw_close "$TW_N"; sh "$GS" tw-sync > /dev/null 2>&1
 tw_hand 'row ROW-015 held'   # 0.26.10.29.2 (R9): S04 builds on S02, which waits while its ROW-015 is failing; held, it is settled (and no regression row)
 tw_start S04 || fail 'S04 was refused'; tw_post step S04 || fail "S04's ticket was refused"; P4=$TW_F
-[ "$(ids "$P4" 'Regression rows')" = 'ROW-003 ROW-004 ROW-006 ROW-007 ROW-012 HOS-001 RULE-005' ] || fail "S04's regression rows are $(ids "$P4" 'Regression rows')"
+[ "$(ids "$P4" 'Regression rows')" = 'HOS-001 RULE-005' ] || fail "S04's regression rows are $(ids "$P4" 'Regression rows')"
+[ "$(ids "$P4" 'Left to the closes')" = 'ROW-003 ROW-004 ROW-006 ROW-007 ROW-012' ] || fail "S04 leaves $(ids "$P4" 'Left to the closes') to the closes"
 [ "$(ids "$P4" 'Faulted rows')" = 'ROW-002 ROW-018 ROW-030 HOS-003 RULE-004' ] || fail "S04 faults $(ids "$P4" 'Faulted rows')"
 exit 0

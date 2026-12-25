@@ -79,7 +79,7 @@ sdue() { N=$1; W=$SX/why$N; : > "$W"; plr
   c=$(snc "$N"); [ -n "$c" ] || return 0; K=$SD/$N/$c; [ -f "$K/named" ] || return 0   # a post that failed: asked again
   _dr=''; ! dropped "$K" || _dr=1; [ -n "$_dr" ] || [ ! -f "$K/withdrawn" ] || return 0   # 0.26.10.29.2 (R2): a candidate a re-cut withdrew, its C3 out or not: a new one is due
   # FB-7 A1: a held build, its full run passed or not, is replaced as a passed one is, at a merge of its stages' rows it does not hold; and one the owner dropped (PD-6), said until then
-  if [ -n "$_dr" ] || [ -f "$K/passed" ] || bheld "$N" "$K" > /dev/null; then [ -n "$_dr" ] || ! toolnew "$N" "$K" || return 0; X=$(sed -n "s/^commit$TAB//p" "$K/ask" | head -n 1); upto "$N"
+  if [ -n "$_dr" ] || [ -f "$K/passed" ] || bheld "$N" "$K" > /dev/null; then [ -n "$_dr" ] || ! toolnew "$N" "$K" || return 0; ! taskleft "$N" "$K" > /dev/null || return 0; X=$(sed -n "s/^commit$TAB//p" "$K/ask" | head -n 1); upto "$N"
     while IFS=$TAB read -r p t H M; do [ "$M" != - ] && [ -n "$M" ] || continue; ! anc "$M" "$X" || continue; trows "$t" | grep -qxF -f "$SX/up$N" && return 0; done < "$D/merges"
     [ -z "$_dr" ] || echo "its full run was dropped on the owner's word: a new one is asked once work of the stage merges, or at drop $N off" >> "$W"; return 1; fi
   [ -f "$K/done" ] && againK "$K"; }
@@ -131,7 +131,7 @@ cmd_ask_stage() { N=$1; sdue "$N" || die "no candidate is due for stage $N: $(pa
   if [ ! -f "$K/ask" ]; then
     # C3's rows (R2): the rows and regression rows of every ticket merged at or before the candidate, of stages 1 to N
     awk '$1 == "published" { k[$2] = 1 } $1 == "withdrawn" { delete k[$2] } END { for (n in k) print n }' "$LOG" | sort -n | while read -r t; do m=$(mrg "$t" | cut -d' ' -f2); [ -n "$m" ] && { [ "$m" = "$X" ] || anc "$m" "$X"; } || continue
-      awk '/^## / { x = substr($0, 4); next } x == "Rows" && /^> / { split(substr($0, 3), a, "|"); i = a[1]; gsub(/[ \t]/, "", i); if (i !~ /^[A-Z]+-[0-9]/) { i = a[2]; gsub(/[ \t]/, "", i) } print i } x == "Regression rows" && /^- [A-Z]+-[0-9]/ { print $2 }' ".vid/tw/out/issue-$t.md" 2>/dev/null; done | awk '!s[$0]++' > "$SX/cr"
+      tkrows ".vid/tw/out/issue-$t.md" 2>/dev/null; done | awk '!s[$0]++' > "$SX/cr"
     : > "$K/rows"; : > "$SX/dw"; : > "$SX/lm"   # FB-7 A2: none left out for an open ticket or another close's red: red, such a row waits (close-decide.sh)
     while read -r r; do grep -qxF "$r" "$SX/up$N" || continue
       if owed_ "$r"; then echo "$r" >> "$SX/dw"; continue; fi; ! limited "$r" || echo "$r" >> "$SX/lm"; printf '%s %s\n' "$r" "$(secs "$r")" >> "$K/rows"; done < "$SX/cr"

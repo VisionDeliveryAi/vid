@@ -735,12 +735,18 @@ mustab() { lstab "$@" || { kill -s USR1 $$ 2>/dev/null; exit 1; }; }
 # inventory's ROW- lines carry `cases:`, so that each shows more at once; 60 for any other. .vid/budget's unverified-rows= overrides it
 radef() { awk '/^```vid-inventory/ { b = 1; next } /^```/ { b = 0 } b && /^[ \t]*ROW-[0-9]/ { n++; if ($0 ~ /[|][ \t]*cases:/) c++ } END { print (2 * c > n ? 120 : 60) }'; }
 # tkw <n> (the testing strategy, part K): ticket n's text for a reader of its rows: the ticket as published or last amended and, while a note is its
-# newest writing (GitHub auto), its regression rows as that note tells them: a row a line of *Also shown here* brought in, or left with. Every
+# newest writing (GitHub auto), its regression rows as that note tells them: a row a line of *Also shown here* brought in, or left with. One the note leaves to
+# the closes and the ticket ran alone (red since) stands there. Every
 # other change of that list the team is told at the next amendment alone, so it waits for it
 tkw() { _tw=.vid/tw/out/issue-$1.md; _tn=.vid/tw/out/noted-$1.md
   if [ ! -f "$_tn" ] || [ "$(awk -v n="$1" '($1 == "published" || $1 == "amended" || $1 == "noted") && $2 == n { k = $1 } END { print k }' .vid/tw/log 2>/dev/null)" != noted ]; then cat "$_tw"; return; fi
   awk 'function add(   i) { for (i = 1; i <= n; i++) if ((O[i] in R) && !(O[i] in S)) { S[O[i]] = 1; print "- " O[i] } }
-    FNR == 1 { f++; s = p = "" } /^## / { if (f == 2 && s == "Regression rows") { add(); print "" } s = substr($0, 4); p = "" } s == "Read this first" && /^\*[A-Z].*\*$/ { p = $0 } { a = (p == "*Also shown here*" && /^- [A-Z]+-[0-9]+ /); g = (s == "Regression rows" && /^- [A-Z]+-[0-9]/) }
-    f == 1 { if (a) O[++n] = $2; if (g) R[$2] = 1; next } a { B[$2] = 1 } g { if (($2 in B) && !($2 in R)) next; S[$2] = 1 } { print } END { if (f == 2 && s == "Regression rows") add() }' "$_tn" "$_tw"; }
+    function addl(   i) { for (i = 1; i <= d; i++) if (!(D[i] in P)) print "- " D[i]; if (d) print ""; d = 0 }
+    FNR == 1 { f++; s = p = "" } /^## / { if (f == 2 && s == "Regression rows") { add(); print "" } if (f == 2 && s == "Left to the closes") addl(); s = substr($0, 4); p = "" } s == "Read this first" && /^\*[A-Z].*\*$/ { p = $0 } { a = (p == "*Also shown here*" && /^- [A-Z]+-[0-9]+ /); g = (s == "Regression rows" && /^- [A-Z]+-[0-9]/); c = (s == "Left to the closes" && /^- [A-Z]+-[0-9]/) }
+    f == 1 { if (a) O[++n] = $2; if (g) R[$2] = 1; if (c) C[$2] = 1; next } a { B[$2] = 1 } c { P[$2] = 1 } g { if (($2 in B) && !($2 in R)) { if ($2 in C) D[++d] = $2; next } S[$2] = 1 } { print } END { if (f == 2 && s == "Regression rows") add(); if (f == 2 && s == "Left to the closes") addl() }' "$_tn" "$_tw"; }
+# tkrows [<file>]: every row a ticket's text (tkw's, on stdin) names for a run, a line each: its own, its regression rows and the older tests it
+# leaves to the closes. The one reader of the three closes (the step's, the stage's full run, a deployed site's), so that none misses a section alone
+tkrows() { awk '/^## / { x = substr($0, 4); next } x == "Rows" && /^> / { split(substr($0, 3), a, "|"); i = a[1]; gsub(/[ \t]/, "", i); if (i !~ /^[A-Z]+-[0-9]/) { i = a[2]; gsub(/[ \t]/, "", i) } print i }
+    (x == "Regression rows" || x == "Left to the closes") && /^- [A-Z]+-[0-9]/ { print $2 }' "$@"; }
 # run as a script, never when loaded: `sh checks/lib.sh model <part> [<file or commit>]`
 case ${0##*/} in lib.sh) if [ "${1:-}" = model ]; then HERE=$(cd "$(dirname "$0")" && pwd); shift; model "$@"; exit $?; fi ;; esac

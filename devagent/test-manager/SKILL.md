@@ -106,7 +106,9 @@ holds `log`, the tests' output, and `start.log`, the output of `start:` and of t
 - **The selection (TM § "Scoped runs, the floor, the engines, the fixtures"):** yours, in the runner's own syntax, built from the ticket's row ids. Where the record has `select-form:`, give the names alone: `run.sh` puts them in that form, in a fault line too. ViD names ids only.
   A head run selects the ticket's rows, its regression rows and any retested row, less the deploy-owed ones and the rows of
   `known-limits.txt` in the work folder: a row ViD's comment reads `known limit` leaves every later selection and needed fault, this ticket's and
-  later tickets'. Rows' kinds and marks are read from the ticket. A task ticket's rows are its `TASK-<j>-<i>` lines, selected by those ids beside its regression rows; its `retested:` line names them too.
+  later tickets'. The rows under the ticket's `## Left to the closes` are not run, on purpose; a close runs them. One a run
+  shows red all the same is a regression row of the ticket from then on, and so is each older row that a decision of this ticket or an
+  earlier `retested:` line of it has named: every later head run takes them. Rows' kinds and marks are read from the ticket. A task ticket's rows are its `TASK-<j>-<i>` lines, selected by those ids beside its regression rows; its `retested:` line names them too.
 - **Before the product exists:** `--no-product`, the skeleton's case only (the setup's step 7). A `setup:` error in every
   case that reaches for the product is what that run should show.
 - **The cases' ends:** `--cases <work folder>/cases-<ticket>.txt` on every red run and head run, when the file is there: the report carries it as `cases.txt`. A head grader's job note then says: `cases.txt` gives each numbered failure's and case's end; read every `same:` against the row, and take none on its word. No decision rests on it.

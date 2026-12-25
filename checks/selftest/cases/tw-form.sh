@@ -65,10 +65,10 @@ stale() { _n=$(ghw); if sh "$GS" tw-post ${3:-} "$1" > "$T/out" 2>&1; then fail 
   grep -q "stale — $2" "$T/out" && grep -q 'nothing posted' "$T/out" || fail "the refusal does not name what moved ($2)"; [ "$(ghw)" = "$_n" ] || fail "tw-post wrote to GitHub for a stale file: $1"; }
 stale "$P" "the ticket work moved: .* written for 'new step S02', which the round no longer owes"
 stale "$P" 'the ticket work moved: .* written as a new ticket, not the amendment of #2' '--amend 2'
-[ "$(order "$P")" = 'Header|The step|Rows|Requirements|Decisions|Rules that bear on these rows|Laws|Non-goals|Engines|Regression rows|Faulted rows|Rows a ruling reached|Grading checklist and records|Golden sets|History|Test lessons|Known, ruled by the owner|Further reading|Roles|Asks' ] || fail "the step ticket's sections are $(order "$P")"
+[ "$(order "$P")" = 'Header|The step|Rows|Requirements|Decisions|Rules that bear on these rows|Laws|Non-goals|Engines|Regression rows|Left to the closes|Faulted rows|Rows a ruling reached|Grading checklist and records|Golden sets|History|Test lessons|Known, ruled by the owner|Further reading|Roles|Asks' ] || fail "the step ticket's sections are $(order "$P")"
 grep -q '^> ROW-013 .* | INV-001 | origin: domain property-form$' "$P" && ! grep -q 'test_feed_repeat\|proved-red\|test_hostility_dupes' "$P" || fail 'a test path or proved-red stamp was not left out'
 sec "$P" Engines | grep -qx -- '- primary: chromium' && ! sec "$P" Engines | grep -q 'firefox' || fail 'the engines are not the primary alone'
-sec "$P" 'Regression rows' | grep -qx -- '- ROW-003' && sec "$P" 'Regression rows' | grep -qx -- '- ROW-004' || fail "the skeleton's accepted rows are not regression rows"
+sec "$P" 'Left to the closes' | grep -qx -- '- ROW-003' && sec "$P" 'Left to the closes' | grep -qx -- '- ROW-004' || fail "the skeleton's accepted rows are not regression rows"
 sec "$P" 'Faulted rows' | grep -q '^- ROW-005-T1 ' && sec "$P" 'Faulted rows' | grep -q '^- HOS-001: ' && sec "$P" 'Faulted rows' | grep -qx '> disable: remove the merge by source id from the ingest' || fail 'the faulted rows are not as V2 says'
 sec "$P" Decisions | grep -q 'D-001' && ! sec "$P" Decisions | grep -q 'D-002\|D-003\|D-004' || fail "the decisions are not develop's join"
 A=$(sec "$P" Asks); for t in T1 T2 T3 T4 T5; do printf '%s\n' "$A" | grep -q "^- $t " || fail "the step ticket does not ask $t"; done
