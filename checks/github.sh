@@ -112,6 +112,9 @@
 #   lock-renew --wait   the wait's renewal (round.sh wait): no sign-in check unless a call fails (NOAUTH), and the state repository's
 #                address as the lock's last take or renewal kept it in .vid/round/state-url (`<repo> <address>`; round.sh drops it when a
 #                renewal fails), so a renewal is one push
+#   lock-free --closed "<words>"   the owner's word that the conversation holding the lock is closed: its lock freed, `lock-closed session=<s>
+#                words="…" at=…` in .vid/tw/log, only when this folder on this computer pushed that lock last and its processes, where they
+#                are known (.vid/round/lock-proc), have ended. lock-take needs no word where they are seen to have ended
 #   pr-files <p> [<path>]   FB-3 A1.4: GitHub's list of a pull request's files (a GET of repos/<repo>/pulls/<p>/files), printed and kept nowhere, no file
 #                of it written: a line a file, its path, status, lines added and deleted, earlier path and patch|none (none: GitHub gives no
 #                change), tab-separated; with a path, that file's line less its path, then its change. checks/review.sh show's one read
@@ -251,15 +254,15 @@
 #   sh checks/github.sh code-setup | state-setup | ticket-writing <n> <file> | tickets [<folder>] | ticket-decided <n> | spec-fetch
 #   sh checks/github.sh tw-sync | tw-post [--amend <n>] [--words "<the owner's words>"] [--title "<a title>"] <ticket> | tw-outside <n>… | tw-close [--words "<w>"] [--cause "<line>"] <n> | tw-team-no <n> <id> <added|dropped> | tw-tell <n> | tw-handovers [<n>…] | tw-reopen [--words "<w>"] <n> | tw-publish <step> [--words "<w>"] [--title "<t>"] | tw-act <amend|withdraw|tell|note> <n> | tw-act new <write's arguments> [--words "<w>"] [--cause "<line>"] | tw-task --task "<line>" --serves "<#n|stage N|none>" --why <file> --done <file> [--to <token|->] [--tooling] [--adopts <p>] [--words "<w>"] | tw-task <key> | tw-record <n> <step> --words "<w>"
 #   sh checks/github.sh tw-hand write <writer.sh write's arguments>|close <n>|tell <n>|publish <step> [--words "<w>"] [--title "<t>"]|amend <n>|--withdraw <n> [<n>|--withdraw <n>…] [--words "<w>"] [--cause "<line>"]|withdraw <n> [--words "<w>"] [--cause "<line>"]|withdraw t<k> --words "<w>"|reopen <n> [--words "<w>"]|fix <key> [--words "<w>"]|reached [--words "<w>"]|task <key> [--to <token|->] [--title "<t>"] [--words "<w>"]|record <n> <step> --words "<w>"
-#   sh checks/github.sh decide-blocked <issue> <pr> | decide-post <pr> <file> | pr-body <pr> | ask-reads <folder> [body <pr>]… [blocked <issue> <pr>] | results-fetch | own-refs | pr-files <pr> [<path>] | closing-prs <issue>… | round-read [--bodies]
+#   sh checks/github.sh decide-blocked <issue> <pr> | decide-post <pr> <file> | pr-body <pr> | ask-reads <folder> [body <pr>]… [blocked <issue> <pr>] | results-fetch | own-refs | pr-files <pr> [<path>] | closing-prs <issue>… | look-read <UTC time> | round-read [--bodies]
 #   sh checks/github.sh record-read <a blob link at a commit, or a pull request link>
 #   sh checks/github.sh rules-read [<path>…]
 #   sh checks/github.sh deploy-ask|grade-ask --stage <N> --commit <c> --title <t> --body-file <f> | run-ask --step <s> --commit <c> --title <t> --body-file <f>
 #   sh checks/github.sh state-move <owner/name> --words "<w>" | state-move [--start] | records-place | records-old | copy asked|no|push|held | copy set <owner/name> --words "<w>"
 #   sh checks/github.sh in-charge [--take "<words>" | --first | --settle] | hand-over <login> [--words "<w>"]
 #   sh checks/github.sh home-setup | home-save | home-place | home-open <owner/name> --words "<w>" [--take-over "<w>"]
-#   sh checks/github.sh change-open <owner/name> | change-who | change-list [<n>…] | change-fetch <n> <head> <bare repository> | change-put <branch> <commit> <body file> [<n>] | change-say <n> <file> [--close]
-#   sh checks/github.sh state-save | state-restore [<repo>] | lock-take [<session>] | lock-renew [--wait] | lock-free | team-plan
+#   sh checks/github.sh change-open <owner/name> | change-who | change-list [<n>|i<n>…] | change-fetch <n> <head> <bare repository> | change-put <branch> <commit> <body file> [<n>] | change-say <n> <file> [--close] | ask-put <body file> [<n>] | ask-say <n> <file> | ask-say <n> --close
+#   sh checks/github.sh state-save | state-restore [<repo>] | lock-take [<session>] | lock-renew [--wait] | lock-free [--closed "<the owner's words>"] | team-plan
 #   sh checks/github.sh probe
 #   sh checks/github.sh comment <issue> --body-file <f> | label <issue> [--add <l>]… [--remove <l>]… | close <issue> | close --milestone <stage> --commit <sha>
 #   sh checks/github.sh registry-sync | holder-label <token> | contract-sync
@@ -342,6 +345,9 @@ if [ -n "$NETON" ]; then NETN='ViD github'; . "$HERE/net.sh"; NET_D=$W
 fi
 # gn <command…> (OW-1): a read of GitHub (ls-remote, fetch), run once more after VID_NET_WAIT seconds (5) when git itself failed (exit
 # 128); any other exit is the command's answer, kept. Each try's output in its own file, so a cut-off first answer is never printed twice
+# nofirst <a copy of the records>: `first: -` in the head of each Slack draft in it, whose earlier form held the first line of the message it answers:
+# somebody else's words, which never go to GitHub. The draft on this machine is not touched, so one approved there can still be sent there
+nofirst() { for _nf in "$1"/next/slack-send/S-*; do case ${_nf##*/S-} in ''|*[!0-9]*) continue ;; esac; awk '$0 == "text:" { t = 1 } !t && index($0, "first: ") == 1 { $0 = "first: -" } { print }' "$_nf" > "$W/nfd" || return 1; cmp -s "$W/nfd" "$_nf" || cat "$W/nfd" > "$_nf" || return 1; done; }
 gn() { _gf=$(mktemp "$W/gn.XXXXXX") || return 1; _gr=0; gnct "$@"; "$@" > "$_gf" || _gr=$?; if [ "$_gr" = 128 ]; then sleep "${VID_NET_WAIT:-5}"; _gr=0; gnct "$@"; "$@" > "$_gf" || _gr=$?; fi; cat "$_gf"; rm -f "$_gf"; [ "$_gr" = 0 ] || : > "$W/netfail"; return "$_gr"; }
 # gnct <gn's command…> (call-cost part 4): its line of the call's count, `git <ls-remote|fetch|clone>`, none for a fetch from a bundle or the spec mirror (no network)
 gnct() { [ -n "$VCF" ] || return 0; for _gnc in "$@"; do case $_gnc in *.bundle|.vid/spec.git) return 0 ;; esac; done; for _gnc in "$@"; do case $_gnc in ls-remote|fetch|clone) gct "git $_gnc"; return 0 ;; esac; done; gct git; }
@@ -362,7 +368,8 @@ GQREAD=''   # CALL-COST §5.1 (part 2): round-read's batched graphql read (gq), 
 # probe and the wait's renewal (lock-renew --wait); READ-DELTA: DELTAREAD, the read of what changed's GET of the items updated since a
 # time (dread). None from the environment
 PROBEREAD=''; DELTAREAD=''; NOAUTH=''
-SPC=''   # SPEC-ON-GITHUB part 2, R1: the one repository spcall lets a call reach, set by the arms review-* and change-*, and for its one GET by probe, alone, never from the environment
+LOOKREAD=''   # DEC-2: look-read's GET of the comments updated since a time, its switch never from the environment
+SPC=''   # SPEC-ON-GITHUB part 2, R1: the one repository spcall lets a call reach, set by the arms review-*, change-*, ask-put and ask-say, and for its one GET by probe, alone, never from the environment
 PKIND=''; PARENTPOST=''   # BL2-3 §5, §6: the post a create is (ghc's check and labels) and the parent's link, never from the environment
 RULEREAD=''; RMN=''   # BL2-3 §4, §7: the team's rules read (rules-read, rulesq), its switch and main's commit never from the environment
 # EC-6.3 (ECOSYSTEM): the hub's switches, never from the environment: HUBLIST (hub-list), HUBFETCH (hub-fetch), HUBREAD (hub-comments),
@@ -858,12 +865,13 @@ rvread() { VL=${VID_REVIEW_LIMIT:-100}; VM=$(printf '%s' "$ME" | tr 'A-Z' 'a-z')
 # each call: repo view <it>; pr create, and pr edit|view|comment|close <n>, and issue comment|close <n>, each with one -R <it> and the options
 # below, a number and never an address (an address names a repository of its own); api graphql -F query=@<file> [--jq <q>], one query with that
 # repository's own fields and nothing past them (spq); api -X POST repos/<it>/pulls/<n>/comments/<id>/replies --input <file> [--jq <q>]; under
-# PROBEREAD the change probe's GET of its newest updated item. And gh auth status, which names no repository: the check a failed call has made (signnow)
+# PROBEREAD the change probe's GET of its newest updated item; on the spec's home alone (HM), for a request (THREE-LAYERS-3, ask-put), issue create, and
+# issue edit|reopen <n>. And gh auth status, which names no repository: the check a failed call has made (signnow)
 spcall() { _sl=$(lc "$SPC"); sn() { case ${1:-} in ''|*[!0-9]*) return 1 ;; esac; }; printf '%s\n' "$SPC" | LC_ALL=C grep -qxE '[A-Za-z0-9-]+/[A-Za-z0-9._-]+' || gref "'$SPC' is not <owner>/<name>"
-  _so=''; _sp=''
+  _so=''; _sp=''; case "$1 ${2:-}" in 'issue create'|'issue edit'|'issue reopen') [ -n "${HM:-}" ] && [ "$(lc "$HM")" = "$_sl" ] || gref "gh $1 $2 is allowed on the spec's home alone, for a request, not on $SPC" ;; esac
   case "$1 ${2:-}" in 'auth status') [ $# -eq 2 ] || gref 'gh auth status takes nothing more'; return 0 ;;
-    'repo view') _so=' --json --jq ' ;; 'pr create') _so=' --head --base --title --body-file ' ;; 'pr edit') _so=' --title --body-file ' ;; 'pr view') _so=' --json --jq ' ;;
-    'pr comment'|'issue comment') _so=' --body-file ' ;; 'pr close'|'issue close') ;;
+    'repo view') _so=' --json --jq ' ;; 'pr create') _so=' --head --base --title --body-file ' ;; 'pr edit'|'issue create'|'issue edit') _so=' --title --body-file ' ;; 'pr view') _so=' --json --jq ' ;;
+    'pr comment'|'issue comment') _so=' --body-file ' ;; 'pr close'|'issue close'|'issue reopen') ;;
     "api repos/$SPC/issues?${PROBEQ:-}") [ "${PROBEREAD:-}" = yes ] && [ $# -eq 4 ] && [ "$3" = --jq ] || gref "gh api on $SPC's issues list is the change probe's GET alone"; return 0 ;;
     'api graphql') { [ $# -eq 4 ] || { [ $# -eq 6 ] && [ "$5" = --jq ]; }; } && [ "$3" = -F ] && case $4 in query=@?*) true ;; *) false ;; esac && spq "${4#query=@}" "$_sl" || gref "gh api graphql is allowed as one query file of $SPC, a read of that repository alone"
       return 0 ;;
@@ -878,7 +886,7 @@ spcall() { _sl=$(lc "$SPC"); sn() { case ${1:-} in ''|*[!0-9]*) return 1 ;; esac
       *) [ -z "$_sp" ] || gref "gh $_sc on $SPC takes one item"; _sp=$_a ;; esac; done
   [ -z "$_s" ] || gref "gh $_sc: $_s has no value"
   case $_sc in 'repo view') [ "$(lc "$_sp")" = "$_sl" ] || gref "gh repo view names '$_sp', and only $SPC may be reached" ;;
-    'pr create') [ -z "$_sp" ] && [ "$_sr" = 1 ] || gref "gh pr create is allowed with -R $SPC alone" ;;
+    'pr create'|'issue create') [ -z "$_sp" ] && [ "$_sr" = 1 ] || gref "gh $_sc is allowed with -R $SPC alone" ;;
     *) sn "$_sp" && [ "$_sr" = 1 ] || gref "gh $_sc is allowed as a number and -R $SPC alone" ;; esac; }
 # spq <file> <owner/name, lower case>: 0 when the file is one GraphQL query whose own fields are repository(owner: "…", name: "…"), that one by its name written
 # out, and rateLimit, and which names no field that leads from it to another repository; a mutation, a variable, a fragment by name, a second query, a comment or an escape: 1
@@ -983,6 +991,9 @@ ghc() {
           # READ-DELTA: or the read's GET of every item updated since a time (dchq), under DELTAREAD alone
           { [ "${WATCHREAD:-}" = yes ] && [ "$_p" = "repos/$REPO/issues?labels=$(wenc)&state=open&per_page=100" ] || { [ "${PROBEREAD:-}" = yes ] && [ "$_p" = "repos/$REPO/issues?$PROBEQ" ]; } ||
             { [ "${DELTAREAD:-}" = yes ] && case $_p in "repos/$REPO/issues?state=all&sort=updated&direction=desc&since="[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z"&per_page=100") true ;; *) false ;; esac; }; } && [ -z "$_fl" ] && [ -z "$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on the issues list is allowed as the watch read's GET of the watch label's open issues alone, the change probe's of the newest updated item, or the read's of the items updated since a time, not '$_p'" ;;
+        # DEC-2: the comments of every issue and pull request updated since a time, a GET, in look-read alone
+        "repos/$REPO/issues/comments?since="[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z"&per_page=100")
+          [ "${LOOKREAD:-}" = yes ] && [ -z "$_fl" ] && [ -z "$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; } || gref "gh api on the repository's comments is allowed as look-read's GET alone, not '$_p'" ;;
         "repos/$REPO/issues/"[0-9]*/comments) case "${_p#repos/$REPO/issues/}" in *[!0-9]*/comments|*/*/comments) gref "not an issue's comments: '$_p'" ;; esac   # PD §2.4: registry-sync's read alone, a GET; EW-4.1: and the watch read's of a log
           { [ "${REGREAD:-}" = yes ] && [ -z "$_fl" ] && [ -z "$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; }; } || { [ "${WATCHREAD:-}" = yes ] && [ -z "$_fl" ] && [ -z "$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; }; } || { [ "${PAGEREAD:-}" = yes ] && [ -z "$_fl" ] && [ -z "$_in" ] && { [ -z "$_m" ] || [ "$_m" = GET ]; }; } || gref "gh api on an issue's comments is allowed as registry-sync's read, the watch read's (EW-4.1) and the round read's page read (FP-P3 R4) alone (a GET, no field)" ;;
         "repos/$REPO/issues/"[0-9]*) case "${_p#repos/$REPO/issues/}" in *[!0-9]*) gref "not an issue: '$_p'" ;; esac   # GM-2 T3: the issue's id, a read alone
@@ -1210,9 +1221,14 @@ chs2() { hsaid "$1"; [ -n "$HCL" ] || gref "nobody is in charge of the spec in $
 chput() { mkdir -p .vid/tw && printf 'home: %s\naddress: %s\nlogin: %s\nspec-contract: %s\n%s\n' "$HM" "$HU" "$ME" "$SN" "$(hkey "$W/hc" | tail -n 1)" | put .vid/spec-folder || gref 'the folder'"'"'s records could not be written'
   { grep -v ' | told by the home$' .vid/tw/handed 2>/dev/null; for _cs in $(printf %s "$SS" | tr ' ' '\n'); do echo "stage-closed $_cs | told by the home"; done; } > "$W/chh" || :; put .vid/tw/handed < "$W/chh" || gref 'the closed stages could not be written'; }
 # chnum <n>: a pull request's number. CHQ: change-list's lines from GitHub's answer
+# chsign: git as this account has it set up can make a commit, else the home does not open, and the two lines to type are said; and git asks for no password from
+# here on, but fails. chpw: what git said of the home is that it cannot sign in there
+chsign() { GIT_TERMINAL_PROMPT=0; export GIT_TERMINAL_PROMPT; git var GIT_COMMITTER_IDENT > /dev/null 2>&1 || gref 'git has no name and address for commits on this computer, and every draft of the spec is one. Type these two, with your own, and open it again: git config --global user.name "<your name>"; git config --global user.email "<your address>"'; }
+chpw() { ! grep -qiE "could not read (Username|Password)|Authentication failed|terminal prompts disabled|Invalid username or (password|token)" "$1" || gref "$HM could not be read: git cannot sign in to GitHub on this computer, though gh can. Type gh auth setup-git, and open it again"; }
 chnum() { case ${1:-} in ''|*[!0-9]*) gref "'${1:-}' is no change's number" ;; esac; }
 CHF='number state title body lastEditedAt headRefName headRefOid baseRefName isCrossRepository author { login } comments(last: 50) { nodes { author { login } body createdAt lastEditedAt } }'
-CHQ='def t: (. // "") | tostring | gsub("\r"; "") | gsub("\t"; " "); def one: t | gsub("\n"; " "); .data.repository as $r | (["main", ($r.main.target.oid // "-")], (if ($r.open.totalCount // 0) > 30 then ["more", $r.open.totalCount] else empty end), ([$r.open.nodes[], $r.done.nodes[], ($r | to_entries[] | select(.key | test("^p[0-9]+$")) | .value | select(. != null))] | unique_by(.number) | .[] | . as $p | if (.headRefName | startswith("vid-change/")) and (.isCrossRepository | not) and .baseRefName == "main" then ["change", .number, (.author.login // "-"), .headRefOid, (.state | ascii_downcase), .headRefName], (if .lastEditedAt then ["edited", .number, .lastEditedAt] else empty end), (.body | t | split("\n")[] | ["body", $p.number, .]), (.comments.nodes[] | ["say", $p.number, (.author.login // "-"), (if .lastEditedAt then "edited" else "as-written" end), .createdAt, (.body | t | gsub("\n"; "\u0001"))]) elif .state == "OPEN" then ["other", .number, (.author.login // "-"), (.title | one)] else empty end)) | map(tostring) | join("\t")'
+CHI='number state body createdAt author { login } comments(last: 50) { nodes { author { login } body createdAt lastEditedAt } }'   # an issue, S-12
+CHQ='def t: (. // "") | tostring | gsub("\r"; "") | gsub("\t"; " "); def one: t | gsub("\n"; " "); .data.repository as $r | (["main", ($r.main.target.oid // "-")], (if ($r.open.totalCount // 0) > 30 then ["more", $r.open.totalCount] else empty end), ([$r.open.nodes[], $r.done.nodes[], ($r | to_entries[] | select(.key | test("^p[0-9]+$")) | .value | select(. != null))] | unique_by(.number) | .[] | . as $p | if (.headRefName | startswith("vid-change/")) and (.isCrossRepository | not) and .baseRefName == "main" then ["change", .number, (.author.login // "-"), .headRefOid, (.state | ascii_downcase), .headRefName], (if .lastEditedAt then ["edited", .number, .lastEditedAt] else empty end), (.body | t | split("\n")[] | ["body", $p.number, .]), (.comments.nodes[] | ["say", $p.number, (.author.login // "-"), (if .lastEditedAt then "edited" else "as-written" end), .createdAt, (.body | t | gsub("\n"; "\u0001"))]) elif .state == "OPEN" then ["other", .number, (.author.login // "-"), (.title | one)] else empty end), ([($r.asks.nodes // [])[], ($r | to_entries[] | select(.key | test("^i[0-9]+$")) | .value | select(. != null))] | unique_by(.number) | .[] | . as $p | select(.body | t | startswith("vid: wanted — ")) | ["wanted", .number, (.author.login // "-"), (.state | ascii_downcase), .createdAt], (.body | t | split("\n")[] | ["wbody", $p.number, .]), (.comments.nodes[] | ["wsay", $p.number, (.author.login // "-"), (if .lastEditedAt then "edited" else "as-written" end), .createdAt, (.body | t | gsub("\n"; "\u0001"))]))) | map(tostring) | join("\t")'
 # hmine: HI, a commit with no parent holding this folder's in-charge file, in HR. hpush <wants> <read>: each `<commit> <branch>` of the first
 # pushed over the commit the second names for it, or over none (a vid-kept/ one always: never over another), all or nothing; $W/hpe GitHub's words
 hmine() { HI=$(hwho | git --git-dir="$HR" hash-object -w --stdin) && HI=$(printf '100644 blob %s\tin-charge\n' "$HI" | git --git-dir="$HR" mktree) &&
@@ -2175,6 +2191,7 @@ $1"; shift ;; esac; done
         git -C "$W/hr" archive "$B0" | tar -x -C "$W/hb" || hfail 'the saved records could not be read — nothing written'; rm -f "$W/hb/home.head" "$W/hb/home.bundle"
         for f in RUN-STATE.md budget metrics-events decide tw plans plan next tell VID-FINDINGS.md design design-delta; do [ ! -e ".vid/$f" ] || cp -R ".vid/$f" "$W/hc/$f"; done; rm -rf "$W/hc"/decide/tmp.*; cp .vid/results/*.txt "$W/hc/results/" 2>/dev/null || true
         [ ! -f "$W/hc/metrics-events" ] || { awk -v s="lock-taken session=$HS " 'index($0, s) == 1 { k = NR } { a[NR] = $0 } END { for (i = 1; i <= NR; i++) if (i != k) print a[i] }' "$W/hc/metrics-events" > "$W/hm" && cat "$W/hm" > "$W/hc/metrics-events"; }
+        nofirst "$W/hb" && nofirst "$W/hc" || hfail 'the drafts of the Slack replies could not be read — nothing written'   # both sides: the last save may be of before nofirst
         find "$W/hb" "$W/hc" -mindepth 1 -depth -type d -empty -exec rmdir {} \; 2>/dev/null || true   # git keeps no empty folder
         diff -rq "$W/hb" "$W/hc" 2>/dev/null | awk -v B="$W/hb" -v C="$W/hc" '{ if ($1 == "Files") p = $2; else { p = substr($0, 9); i = index(p, ": "); p = substr(p, 1, i - 1) "/" substr(p, i + 2) }
           if (index(p, B) == 1) p = substr(p, length(B) + 1); else if (index(p, C) == 1) p = substr(p, length(C) + 1); sub(/^\/+/, "", p); print ".vid/" p }' > "$W/hd"
@@ -2905,6 +2922,20 @@ $1"; shift ;; esac; done
       awk -F'\t' -v OFS='\t' '$1 == "open" { print $2, $9 } $1 == "issue" && !t { print $2, $5 } $1 !~ /^(open|merged|issue)$/ { t = 1 }' "$W/wout" > "$W/wsn"; dsave "$W/wout" "$WST" "$W/wh" "$W/wtc" "$W/wsn"; fi
     if [ -z "$BOD" ]; then [ "${1:-}" != --watch ] || { pbase; wread; }; exit 0; fi
     prog now "$(grep -c . "$W/pn") tickets read"; rulesq "$W/p1"; wread; exit 0 ;;   # FB-3 D2; EW-4.1: GitHub manual's one read takes the watch read too; BL2-3 §7: and the rules' comparison   # EW-4.1: GitHub manual's one read takes the watch read too; BL2-3 §7: and the rules' comparison
+  # DEC-2: look-read <UTC time>: what was written or changed on GitHub at or after that time, read only, for checks/look.sh: `me <login>`; `item <n>
+  # <issue|pr> <state> <author> <User|Bot|…> <created> <its assignees, commas around each> <link> <title> <body>` for each issue and pull request
+  # updated since; `said <n> <author> <type> <time> <link> <words>` for each comment, and each review and review comment of those pull requests
+  # (asked 25 a query; GitHub gives the last 100 reviews of each, and the first 100 comments of a review); tab-separated, a text on one line as jq's @tsv writes it. Two GETs, and a
+  # query only when a pull request changed. A read that fails refuses the whole
+  look-read) [ $# -eq 1 ] && printf '%s\n' "$1" | grep -qE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' || usage; tw; ME=$(ghme); [ -n "$ME" ] || gref 'GitHub did not say which login is signed in'
+    _dr=0; DELTAREAD=yes; ghc api "repos/$REPO/issues?state=all&sort=updated&direction=desc&since=$1&per_page=100" --paginate --jq '.[] | ["item", .number, (if .pull_request then "pr" else "issue" end), .state, (.user.login // "-"), (.user.type // "User"), .created_at, ("," + ([.assignees[]?.login] | join(",")) + ","), .html_url, .title, (.body // "")] | @tsv' > "$W/lki" 2> "$W/e" || _dr=$?; DELTAREAD=''; [ "$_dr" = 0 ] || gref "what changed since $1 could not be read"
+    LOOKREAD=yes; ghc api "repos/$REPO/issues/comments?since=$1&per_page=100" --paginate --jq '.[] | ["said", (.html_url | capture("/(?<n>[0-9]+)#").n), (.user.login // "-"), (.user.type // "User"), .updated_at, .html_url, (.body // "")] | @tsv' > "$W/lkc" 2> "$W/e" || _dr=$?; LOOKREAD=''; [ "$_dr" = 0 ] || gref "the comments since $1 could not be read"
+    : > "$W/lkr"; awk -F'\t' '$3 == "pr" { print $2 }' "$W/lki" > "$W/lkp"; while [ -s "$W/lkp" ]; do
+      head -n 25 "$W/lkp" | awk -v o="${REPO%%/*}" -v r="${REPO#*/}" 'BEGIN { A = "author { login __typename }"; printf "query { repository(owner: \"%s\", name: \"%s\") {", o, r }
+        { printf " v%s: pullRequest(number: %s) { number reviews(last: 100) { nodes { %s state submittedAt updatedAt url body comments(first: 100) { nodes { %s updatedAt url body } } } } }", $1, $1, A, A } END { print " } }" }' > "$W/lk.q"
+      sed -n '26,$p' "$W/lkp" > "$W/lkq"; mv "$W/lkq" "$W/lkp"
+      GQREAD=yes; ghc api graphql -F query=@"$W/lk.q" --jq '.data.repository[] | select(. != null) | (.number | tostring) as $n | .reviews.nodes[] | (select((.body // "") != "") | ["said", $n, (.author.login // "-"), (.author.__typename // "User"), (.updatedAt // .submittedAt // ""), .url, ("(" + (.state | ascii_downcase | gsub("_"; " ")) + ") " + .body)]), (.comments.nodes[] | ["said", $n, (.author.login // "-"), (.author.__typename // "User"), .updatedAt, .url, (.body // "")]) | @tsv' >> "$W/lkr" 2> "$W/e" || _dr=$?; GQREAD=''; [ "$_dr" = 0 ] || gref 'the reviews could not be read'; done
+    printf 'me\t%s\n' "$ME"; cat "$W/lki" "$W/lkc"; awk -F'\t' -v s="$1" '$5 >= s' "$W/lkr"; exit 0 ;;
   deploy-ask)   # v0.26.10.26.2 (R1): deploy-ask --stage <N> --commit <c> --title <t> --body-file <f>: a staging okay, D1, an issue labelled <prefix>deploy (and, while routing, its holder's label: askhold), logged `asked <n> deploy`; prints its number
     planner; S=''; C=''; TT=''; F=''; while [ $# -ge 2 ]; do case $1 in --stage) S=$2 ;; --commit) C=$2 ;; --title) TT=$2 ;; --body-file) F=$2 ;; *) usage ;; esac; shift 2; done
     [ -n "$S" ] && [ -n "$C" ] && [ -n "$TT" ] && [ -f "$F" ] || usage; ghc label create "${PFX}deploy" -R "$REPO" --force --description "$(lword deploy)" > /dev/null || gref "the label ${PFX}deploy could not be made"
@@ -2944,7 +2975,7 @@ $1"; shift ;; esac; done
     # SPEC-ON-GITHUB R2: with a home of its own in use, the spec goes there first, and the records hold no packed copy; with none, all as before
     if homeof; then homepush; fi
     # the design's records too: .vid/design/ (the canvas line, the conversation line, the rounds, the work copy) and an open delta's folders
-    for f in RUN-STATE.md budget metrics-events decide tw plans plan next tell VID-FINDINGS.md design design-delta; do [ ! -e ".vid/$f" ] || cp -R ".vid/$f" "$RP/$f"; done; rm -rf "$RP"/decide/tmp.*; mkdir "$RP/results"; cp .vid/results/*.txt "$RP/results/" 2>/dev/null
+    for f in RUN-STATE.md budget metrics-events decide tw plans plan next tell VID-FINDINGS.md design design-delta; do [ ! -e ".vid/$f" ] || cp -R ".vid/$f" "$RP/$f"; done; nofirst "$RP" || gref 'the drafts of the Slack replies could not be read: nothing saved'; rm -rf "$RP"/decide/tmp.*; mkdir "$RP/results"; cp .vid/results/*.txt "$RP/results/" 2>/dev/null
     # EC-3.4 (ECOSYSTEM): the hub's two records, .vid/hub/seen and .vid/hub/log; never the mirror, .vid/hub.git (fetched again)
     for f in seen log; do [ ! -f ".vid/hub/$f" ] || { mkdir -p "$RP/hub" && cp ".vid/hub/$f" "$RP/hub/$f"; } || gref "the hub's $f could not be copied"; done
     # GM-4 F3 (I2), GM-2 T12: in GitHub manual alone, the one read and the read before it, alone of .vid/round/, for the call page's
@@ -3022,7 +3053,7 @@ $1"; shift ;; esac; done
     cpush() { [ ! -f .vid/state-at ] || return 0; nosent() { echo "ViD: the copy on GitHub was not brought up to date ($(ghwhy "$1")); your work here is safe, and the next approval tries again"; }
       _cp=$(ghc repo view "$CN" --json isPrivate,url --jq '"\(.isPrivate)\t\(.url)"' 2> "$W/ce") && [ -n "$_cp" ] || { [ -s "$W/ce" ] || echo 'no answer' > "$W/ce"; nosent "$W/ce"; return 0; }
       [ "${_cp%%"$(printf '\t')"*}" = true ] || { echo "ViD: $CN is public now: nothing was sent"; return 0; }   # its address from the same answer, never one kept before
-      chold || { nosent "$W/hfe"; return 0; }; if [ -n "$HL" ]; then echo "ViD: $HCL is in charge of the spec since ${HCD%%T*}: ask them to make this change. Nothing is approved here any more"
+      chold || { nosent "$W/hfe"; return 0; }; if [ -n "$HL" ]; then echo "ViD: the spec is planned from another folder since ${HCD%%T*}, $HCL in charge. Nothing is approved here any more: make this change in an empty folder, with /vid:vid-fix $CN, and $HCL is asked for the yes"
         _cb=$(hfnd main); git --git-dir="$HR" log --format='%h %s' "$(git rev-parse HEAD)" ${_cb:+"^$_cb"} > "$W/cun"; [ ! -s "$W/cun" ] || echo "ViD: approved here and not sent, so not in the spec: $(head -n 10 "$W/cun" | paste -sd ';' - | sed 's/;/; /g')$(awk 'END { if (NR > 10) print "; and " NR - 10 " more" }' "$W/cun"). $HCL can make them a change"; return 0; fi
       if git push -q "${_cp#*"$(printf '\t')"}" HEAD:refs/heads/main 2> "$W/ce"; then echo "ViD: the copy on GitHub, $CN, is up to date"
         HM=$CN; ! hatof || { awk -v h="$(git rev-parse HEAD)" '$1 == "at" && $3 == "main" { $2 = h } { print }' .vid/home-at > "$W/hap" && put .vid/home-at < "$W/hap"; }; else nosent "$W/ce"; fi; }
@@ -3119,14 +3150,14 @@ $1"; shift ;; esac; done
     # and no delivery runs, so a take-over is asked, the question the last line. A refusal leaves the folder empty
     HM=${1:-}; HW=''; HT=''; [ $# -eq 0 ] || shift; while [ $# -gt 0 ]; do [ $# -ge 2 ] || usage; case $1 in --words) HW=$2 ;; --take-over) HT=$2; [ -n "$(printf %s "$HT" | tr -d '[:space:]')" ] || usage ;; *) usage ;; esac; shift 2; done
     [ -n "$(printf %s "$HW" | tr -d '[:space:]')" ] || usage; printf %s "$HM" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || gref "$HM is not <owner>/<name>"
-    [ -z "$(ls -A)" ] || gref 'home-open takes an empty folder'; auth; ME=$(ghme); [ -n "$ME" ] || gref 'GitHub did not say which login is signed in'
+    [ -z "$(ls -A)" ] || gref 'home-open takes an empty folder'; chsign; auth; ME=$(ghme); [ -n "$ME" ] || gref 'GitHub did not say which login is signed in'
     hread "$HM" || gref "$HM could not be read: $(ghwhy "$W/hve")"; [ "$HPR" = true ] || gref "$HM is not a private repository: the spec's home is private"
-    HR=$W/hr; git init -q --bare "$HR"; hfetch || gref "$HM could not be read: $(ghwhy "$W/hfe")"
+    HR=$W/hr; git init -q --bare "$HR"; hfetch || { chpw "$W/hfe"; gref "$HM could not be read: $(ghwhy "$W/hfe")"; }
     ! grep -q ' vid-state/' "$W/hfound" || gref "ViD's records are there: /vid:vid-run $HM goes on with that delivery"
     _hf=$(hfnd main); [ -n "$_hf" ] && git --git-dir="$HR" cat-file -e "$_hf:PRD.md" 2>/dev/null || gref "$HM holds no spec: its main has no PRD.md"
     if git --git-dir="$HR" show refs/home/vid/in-charge:in-charge > "$W/hc" 2>/dev/null; then hsaid "$W/hc"; [ -z "$HCR" ] || gref "$HCW"; [ -n "$HT" ] || { echo "$HCW"; exit 3; }; else : > "$W/hc"; HT=''; fi
     [ -z "$(ls -A)" ] || gref 'home-open takes an empty folder'
-    trap 'find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +; rm -rf "$W"' EXIT; trap 'exit 1' INT TERM   # from here to its last line the folder's content is this call's
+    trap 'find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +; rm -rf "$W"' EXIT; sigend   # from here to its last line the folder's content is this call's
     git init -q . && git config core.longpaths true && gn git fetch -q --no-tags "$HR" refs/home/main 2> "$W/hge" && git -c core.longpaths=true checkout -q -B main "$_hf" 2>> "$W/hge" || gref "the project could not be laid out: $(ghwhy "$W/hge")"
     git config vid.copy "$HM" && git config remote.vid-copy.url "$HU" && git config vid.login "$ME" || gref 'the home could not be kept in this repository'
     mkdir -p .vid/tw; [ ! -s "$W/hc" ] || put .vid/home-claim < "$W/hc" || gref '.vid/home-claim could not be written'; sh "$0" in-charge --take "${HT:-$HW}" > "$W/ic" 2>&1 || gref "who is in charge could not be recorded: $(tail -n 1 "$W/ic" | sed 's/^ViD github: refused — //')"
@@ -3138,12 +3169,12 @@ $1"; shift ;; esac; done
   change-open)   # SPEC-ON-GITHUB part 2, R9: change-open <home>, in an empty folder: a spec folder, where a change is prepared and handed in: the home's main,
     # in GitHub manual's form, with nothing of the lock, the records or who is in charge. A refusal leaves the folder empty; nothing on GitHub changes
     [ $# -eq 1 ] || usage; HM=$1; printf %s "$HM" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || gref "$HM is not <owner>/<name>"; [ -z "$(ls -A)" ] || gref 'change-open takes an empty folder'
-    SPC=$HM; auth; ME=$(ghme); [ -n "$ME" ] || gref 'GitHub did not say which login is signed in'; hread "$HM" || gref "$HM could not be read: $(ghwhy "$W/hve")"; [ "$HPR" = true ] || gref "$HM is not a private repository: the spec's home is private"
+    chsign; SPC=$HM; auth; ME=$(ghme); [ -n "$ME" ] || gref 'GitHub did not say which login is signed in'; hread "$HM" || gref "$HM could not be read: $(ghwhy "$W/hve")"; [ "$HPR" = true ] || gref "$HM is not a private repository: the spec's home is private"
     HR=$W/hr; git init -q --bare "$HR"; gn git --git-dir="$HR" fetch -q --no-tags "$HU" '+refs/heads/main:refs/home/main' '+refs/heads/vid/in-charge*:refs/home/vid/in-charge*' 2> "$W/hfe" ||
-      { _hf=$(gn git ls-remote "$HU" refs/heads/main 2> /dev/null) && [ -z "$_hf" ]; } || gref "$HM could not be read: $(ghwhy "$W/hfe")"   # a home with no main yet was read
+      { chpw "$W/hfe"; _hf=$(gn git ls-remote "$HU" refs/heads/main 2> /dev/null) && [ -z "$_hf" ]; } || gref "$HM could not be read: $(ghwhy "$W/hfe")"   # a home with no main yet was read
     _hf=$(git --git-dir="$HR" rev-parse -q --verify refs/home/main); [ -n "$_hf" ] && git --git-dir="$HR" cat-file -e "$_hf:PRD.md" 2>/dev/null || gref "$HM holds no spec: its main has no PRD.md"
     git --git-dir="$HR" show refs/home/vid/in-charge:in-charge > "$W/hc" 2>/dev/null || : > "$W/hc"; chs2 "$W/hc"; [ -z "$(ls -A)" ] || gref 'change-open takes an empty folder'
-    trap 'find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +; rm -rf "$W"' EXIT; trap 'exit 1' INT TERM   # from here to its last line the folder's content is this call's
+    trap 'find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +; rm -rf "$W"' EXIT; sigend   # from here to its last line the folder's content is this call's
     git init -q . && git config core.longpaths true && gn git fetch -q --no-tags "$HR" refs/home/main 2> "$W/hge" && git -c core.longpaths=true checkout -q -B main "$_hf" 2>> "$W/hge" || gref "the spec could not be laid out: $(ghwhy "$W/hge")"
     git config vid.login "$ME" && mkdir -p .vid/plan && printf 'mode: tickets\n' > .vid/RUN-STATE.md && printf 'setup-answered key=github-mode value="manual" words="a spec folder" at=%s\n' "$(now)" > .vid/plan/setup || gref 'the folder'"'"'s records could not be written'; chput
     trap 'rm -rf "$W"' EXIT; trap - INT TERM; echo "ViD github: a spec folder of $HM at $(printf %.12s "$_hf"); in charge: $HCL"; exit 0 ;;
@@ -3156,10 +3187,15 @@ $1"; shift ;; esac; done
   change-list)   # R12: change-list [<n>…]: the home's changes, its oldest 30 open pull requests, the 20 closed or merged last and each one named, by one
     # read. Tab-separated: `main <commit>`; `more <how many are open>`, past 30; `change <n> <login> <head> <open|closed|merged> <branch>`; `edited <n> <time>`, its text's last edit; `body <n>
     # <line>`; `say <n> <login> <edited|as-written> <time> <text>`, its lines joined by \001; `other <n> <login> <title>`, an open one that is no change
-    for _cn in "$@"; do chnum "$_cn"; done; chome
+    # and the planner's requests, S-12, of the oldest 50 open issues, and each one named i<n>: `wanted <n> <login> <open|closed> <time>`, `wbody`, `wsay`, as `body` and `say`. An
+    # issue named that is on GitHub no more, which GitHub answers with a refusal of the whole, is `wanted <n> - closed -`, and the rest is read without it
+    for _cn in "$@"; do chnum "${_cn#i}"; done; chome; : > "$W/chx"; while :; do
     { printf 'query { repository(owner: "%s", name: "%s") { main: ref(qualifiedName: "refs/heads/main") { target { oid } }\n' "${HM%%/*}" "${HM#*/}"; echo "open: pullRequests(first: 30, states: [OPEN], orderBy: {field: CREATED_AT, direction: ASC}) { totalCount nodes { $CHF } }"
-      echo "done: pullRequests(first: 20, states: [MERGED, CLOSED], orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { $CHF } }"; for _cn in "$@"; do echo "p$_cn: pullRequest(number: $_cn) { $CHF }"; done; echo '} }'; } > "$W/chq"
-    ghc api graphql -F "query=@$W/chq" --jq "$CHQ" > "$W/chl" 2> "$W/che" && grep -q '^main	' "$W/chl" || gref "the changes in $HM could not be read: $(ghwhy "$W/che")"; cat "$W/chl"; exit 0 ;;
+      echo "done: pullRequests(first: 20, states: [MERGED, CLOSED], orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { $CHF } }"; echo "asks: issues(first: 50, states: [OPEN], orderBy: {field: CREATED_AT, direction: ASC}) { nodes { $CHI } }"
+      for _cn in "$@"; do case $_cn in i*) grep -q "^wanted	${_cn#i}	" "$W/chx" || echo "$_cn: issue(number: ${_cn#i}) { $CHI }" ;; *) echo "p$_cn: pullRequest(number: $_cn) { $CHF }" ;; esac; done; echo '} }'; } > "$W/chq"
+    ghc api graphql -F "query=@$W/chq" --jq "$CHQ" > "$W/chl" 2> "$W/che" && grep -q '^main	' "$W/chl" && break
+    _cn=$(sed -n 's/.*Could not resolve to an Issue with the number of \([0-9][0-9]*\).*/\1/p' "$W/che" | head -n 1); [ -n "$_cn" ] && ! grep -q "^wanted	$_cn	" "$W/chx" || gref "the changes in $HM could not be read: $(ghwhy "$W/che")"
+    printf 'wanted\t%s\t-\tclosed\t-\n' "$_cn" >> "$W/chx"; done; cat "$W/chl" "$W/chx"; exit 0 ;;
 
   change-fetch)   # R13: change-fetch <n> <head> <bare repository>: that change's head there, as refs/change/<n>, never in the project
     [ $# -eq 3 ] && [ -d "$3" ] || usage; chnum "$1"; chome; chaddr; gn git --git-dir="$3" fetch -q --no-tags "$HU" "+refs/pull/$1/head:refs/change/$1" 2> "$W/hfe" || gref "the change #$1 could not be fetched from $HM: $(ghwhy "$W/hfe")"
@@ -3182,6 +3218,28 @@ $1"; shift ;; esac; done
   change-say)   # R12 to R14: change-say <n> <file> [--close]: one comment on a change, then with --close the change closed; `-` for the file, with --close: closed alone
     [ $# -ge 2 ] && { [ -s "$2" ] || [ "$2:${3:-}" = -:--close ]; } || usage; chnum "$1"; [ $# -eq 2 ] || [ "$#:$3" = 3:--close ] || usage; chome; [ "$2" = - ] || ghc pr comment "$1" -R "$HM" --body-file "$2" > /dev/null 2> "$W/che" || gref "the change #$1 could not be answered: $(ghwhy "$W/che")"
     [ $# -eq 2 ] || ghc pr close "$1" -R "$HM" > /dev/null 2> "$W/che" || gref "the change #$1 is answered, and could not be closed: $(ghwhy "$W/che")"; exit 0 ;;
+
+  ask-put)   # THREE-LAYERS-3, R3: ask-put <body file> [<n>], the planner's: the request S-12, an issue of the home. The one that holds the same `request:` line, opened by a login that is
+    # or was in charge, or the one numbered, is written again, and opened again; else it is made. Prints `asked #<n> <sent>`:
+    # the count of the file, but one higher than the issue's where the issue has it already with other words, a post nobody logged. An issue numbered that is gone is made anew
+    [ $# -ge 1 ] && [ $# -le 2 ] && [ -s "$1" ] && [ ! -f .vid/spec-folder ] || usage; TPF=$(head -n 1 "$1"); case $TPF in 'vid: wanted — '?*) ;; *) usage ;; esac; _cq=$(sed -n '/^[[:space:]]*$/q; s/^request: //p' "$1" | head -n 1); [ -n "$_cq" ] || usage; [ -z "${2:-}" ] || chnum "$2"; chome; _ck=$(sed -n '/^[[:space:]]*$/q; s/^sent: //p' "$1" | head -n 1); chnum "$_ck"
+    # the text as one line, its sent: and at: left out, to be held against the issue's
+    awk '{ sub(/\r$/, "") } !b && /^$/ { b = 1 } !b && /^(sent|at): / { next } { s = s (NR > 1 ? "\001" : "") $0 } END { sub(/\001+$/, "", s); print s }' "$1" > "$W/chb"
+    { printf 'query { repository(owner: "%s", name: "%s") { main: ref(qualifiedName: "refs/heads/main") { target { oid } }\n' "${HM%%/*}" "${HM#*/}"; for _cn in 'ASC states: [OPEN]' 'DESC states: [OPEN, CLOSED]'; do echo "$(lc "${_cn%% *}"): issues(first: 50, ${_cn#* }, orderBy: {field: CREATED_AT, direction: ${_cn%% *}}) { nodes { number state body author { login } } }"; done
+      [ -z "${2:-}" ] || echo "one: issue(number: $2) { number state body author { login } }"; echo '} }'; } > "$W/chq"
+    ghc api graphql -F "query=@$W/chq" --jq '.data.repository | [.asc.nodes[], .desc.nodes[], (.one // empty)] | unique_by(.number) | .[] | [(.number | tostring), (.author.login // "-"), .state, ([(.body // "" | gsub("\r"; "") | split("\n\n")[0] | split("\n")[]) | select(startswith("request: "))][0] // "-"), ((.body // "" | gsub("\r"; "") | split("\n\n")) as $p | ([$p[0] // "" | split("\n")[] | select(startswith("sent: "))][0] // "sent: 0" | ltrimstr("sent: ")),
+      ([[$p[0] // "" | split("\n")[] | select((startswith("sent: ") or startswith("at: ")) | not)] | join("\n")] + $p[1:] | join("\n\n") | sub("\n+$"; "") | gsub("\n"; "\u0001") | gsub("\t"; "\u0002")))] | join("\t")' > "$W/chl" 2> "$W/che" || {
+      [ -z "${2:-}" ] || ! grep -q "Could not resolve to an Issue with the number of $2" "$W/che" || { sh "$0" ask-put "$1"; exit $?; }; gref "the requests in $HM could not be read: $(ghwhy "$W/che")"; }
+    hkey .vid/tw/in-charge | cut -d' ' -f2 > "$W/chi"; _cn=$(awk -F'\t' -v q="request: $_cq" -v n="${2:-}" 'FILENAME == ARGV[1] { L[tolower($1)] = 1; next } (tolower($2) in L) && ($4 == q || $1 == n) { if (x == "" || $1 == n) x = $1 " " $3 } END { print x }' "$W/chi" "$W/chl")
+    if [ -n "$_cn" ]; then _co=$(awk -F'\t' -v n="${_cn% *}" '$1 == n { print $5 }' "$W/chl"); case $_co in ''|*[!0-9]*) _co=0 ;; esac; awk -F'\t' -v n="${_cn% *}" '$1 == n { gsub(/\002/, "\t", $6); print $6 }' "$W/chl" | cmp -s - "$W/chb" || _co=$((_co + 1)); [ "$_co" -le "$_ck" ] || _ck=$_co; fi
+    awk -v k="$_ck" '/^[ \t]*$/ { b = 1 } !b && /^sent: / { $0 = "sent: " k } { print }' "$1" > "$W/chs"; set -- "$W/chs"
+    if [ -z "$_cn" ]; then _cn=$(ghc issue create -R "$HM" --title "$TPF" --body-file "$1" 2> "$W/che" | num_of_url); [ -n "$_cn" ] || gref "the request could not be posted in $HM: $(ghwhy "$W/che")"
+    else ghc issue edit "${_cn% *}" -R "$HM" --title "$TPF" --body-file "$1" > /dev/null 2> "$W/che" || gref "the request #${_cn% *} could not be written: $(ghwhy "$W/che")"
+      [ "${_cn#* }" = OPEN ] || ghc issue reopen "${_cn% *}" -R "$HM" > /dev/null 2> "$W/che" || gref "the request #${_cn% *} could not be opened again: $(ghwhy "$W/che")"; fi; echo "asked #${_cn% *} $_ck"; exit 0 ;;
+
+  ask-say)   # THREE-LAYERS-3, R5, R7: ask-say <n> <file>, in a spec folder: one comment on a request, S-13. ask-say <n> --close, the planner's: the request is over, S-14
+    [ $# -eq 2 ] || usage; chnum "$1"; if [ "$2" = --close ]; then [ ! -f .vid/spec-folder ] || gref 'a request is closed by the planner alone'; chome; ghc issue close "$1" -R "$HM" > /dev/null 2> "$W/che" || gref "the request #$1 could not be closed: $(ghwhy "$W/che")"
+    else [ -s "$2" ] && [ -f .vid/spec-folder ] || usage; chome; ghc issue comment "$1" -R "$HM" --body-file "$2" > /dev/null 2> "$W/che" || gref "the request #$1 could not be answered: $(ghwhy "$W/che")"; fi; exit 0 ;;
 
   state-move)   # RECORDS-REPO R2 (docs/specs/RECORDS-REPO-SPEC.md §3): the records moved from the spec repository to one of their own,
     # state-move <owner/name> --words "<the owner's yes>"; state-move alone goes on with one that stopped, --start as a call's start does, holding
@@ -3310,7 +3368,23 @@ $1"; shift ;; esac; done
     LK=$(cat .vid/lock-at 2>/dev/null || true); LKC=${LK%% *}; LKS=''; case $LK in *' '*) LKS=${LK#* } ;; esac
     # lpush: the lock pushed; its after: line, the lock it replaces (- for none), so each push is a new commit and a ref GitHub moves,
     # whatever the clock: a renewal in the same second as the last push of the lock was the same commit, a push that wrote nothing
-    lpush() { printf 'session: %s\nmachine: %s\nat: %s\nafter: %s\n' "$1" "$(hostname)" "$(date +%s)" "${LO:--}" > "$RP/lock"; git -C "$RP" -c core.longpaths=true add lock; C=$(GIT_AUTHOR_NAME=ViD GIT_AUTHOR_EMAIL=vid@export.invalid GIT_COMMITTER_NAME=ViD GIT_COMMITTER_EMAIL=vid@export.invalid git -C "$RP" commit-tree "$(git -C "$RP" write-tree)" -m 'ViD lock'); gct 'git push'; git -C "$RP" push -q "--force-with-lease=$LR:$LO" "$SU" "$C:$LR" 2>/dev/null || return 1; printf '%s %s\n' "$C" "$1" | put .vid/lock-at || :; }   # FP-P2 REC-1: the lock this folder pushed last, so a save reads it without a fetch
+    lpush() { printf 'session: %s\nmachine: %s\nat: %s\nafter: %s\n' "$1" "$(hostname)" "$(date +%s)" "${LO:--}" > "$RP/lock"; git -C "$RP" -c core.longpaths=true add lock; C=$(GIT_AUTHOR_NAME=ViD GIT_AUTHOR_EMAIL=vid@export.invalid GIT_COMMITTER_NAME=ViD GIT_COMMITTER_EMAIL=vid@export.invalid git -C "$RP" commit-tree "$(git -C "$RP" write-tree)" -m 'ViD lock'); gct 'git push'; git -C "$RP" push -q "--force-with-lease=$LR:$LO" "$SU" "$C:$LR" 2>/dev/null || return 1; printf '%s %s\n' "$C" "$1" | put .vid/lock-at || :; lkeep "$C"; }   # FP-P2 REC-1: the lock this folder pushed last, so a save reads it without a fetch
+    # RUN-CLOSED. lwho: the two processes that tell whether the lock's conversation lives, the nearest claude above this script and the command
+    # of its that runs this, each `<pid> TAB <start>` (lib.sh pstamp), after the computer; nothing when none is found (another shell, or a system whose
+    # ps does not show them). lpush keeps it beside the lock's commit in .vid/round/lock-proc.
+    # lgone: of the lock read, `gone` when both have ended, `runs <pid>` while one lives, `unknown` when nothing says; `away` when this
+    # folder on this computer did not push it last, where nothing is concluded and no word opens it
+    # lhost: the computer, since its last start: two of one name that share a synced folder are told apart, and a container or a sandbox sees processes of its own alone
+    lhost() { _hb=''; if [ -r /proc/sys/kernel/random/boot_id ]; then read -r _hb < /proc/sys/kernel/random/boot_id; _hb="$_hb/$(readlink /proc/self/ns/pid 2>/dev/null)"; else _hb=$(sysctl -n kern.bootsessionuuid 2>/dev/null); fi; printf '%s/%s\n' "$(hostname)" "$_hb"; }
+    lwho() { _lw=$(ps -Awwo pid=,ppid=,comm= 2>/dev/null | awk -v p="$$" '{ i = $1; P[i] = $2; $1 = ""; $2 = ""; sub(/^ +/, ""); sub(/^.*\//, ""); C[i] = $0 }
+        END { for (k = 0; k < 60 && (p in P) && p > 1; k++) { if (C[p] == "claude") { print p, c; exit } c = p; p = P[p] } }')
+      case $_lw in *' '[0-9]*) ;; *) return 0 ;; esac; _lx=$(pstamp "${_lw%% *}"); _ly=$(pstamp "${_lw#* }"); [ -n "$_lx" ] && [ -n "$_ly" ] || return 0
+      printf '%s\t%s\t%s\t%s\t%s\n' "$(lhost)" "${_lw%% *}" "$_lx" "${_lw#* }" "$_ly"; }
+    # written whole in one line, with no rename: half of it is no record, so nothing is concluded from it (lgone counts its fields)
+    lkeep() { _lp=$(lwho); if [ -n "$_lp" ] && { [ -d .vid/round ] || mkdir -p .vid/round; } && printf '%s\t%s\n' "$1" "$_lp" 2>/dev/null > .vid/round/lock-proc; then :; elif [ -e .vid/round/lock-proc ]; then rm -f .vid/round/lock-proc; fi; }
+    lgone() { [ -n "$LO" ] && [ "$LO" = "$LKC" ] && [ "$(printf '%s\n' "$LB" | sed -n 's/^machine: //p')" = "$(hostname)" ] || { echo away; return 0; }
+      [ -n "$(pstamp $$)" ] && awk -F'\t' -v c="$LO" -v h="$(lhost)" '$1 == c && $2 == h && NF == 6 { print $3 "\t" $4; print $5 "\t" $6; f = 1 } END { exit !f }' .vid/round/lock-proc > "$W/lgp" 2>/dev/null || { echo unknown; return 0; }
+      while IFS="$(printf '\t')" read -r _gp _gs; do [ "$(pstamp "$_gp")" != "$_gs" ] || { echo "runs $_gp"; return 0; }; done < "$W/lgp"; echo gone; }
     # FIX-BATCH-T2 (OW-4): GitHub never deletes a repository's default branch, and a repository whose first branch was the lock keeps
     # it as its default; refused for that, the lock is freed in place: a lock naming no session (-) at time 0, which every reader
     # reads as free (its age past VID_LOCK_COLD) and its old holder as not its own. ViD leaves the default branch as it is. lfree, the
@@ -3323,6 +3397,7 @@ $1"; shift ;; esac; done
       rm -f .vid/lock-session; echo "ViD github: the lock freed in place (vid-state/lock is the repository's default branch, which GitHub never deletes)"; exit 0; }
     # call-cost part 4 (C5, K19): a renewal or a free of the lock this folder pushed last for this session (.vid/lock-at) is one push with
     # a lease on that commit, with no read; one the lease refuses reads the lock as below and goes on as before
+    LCW=''; if [ "$CMD" = lock-free ] && [ $# -gt 0 ]; then [ "$1" = --closed ] && [ $# -eq 2 ] || usage; LCW=$(icwords "$2"); [ -n "$(printf %s "$LCW" | tr -d ' ')" ] || usage; ME=''; fi
     if [ "$CMD" != lock-take ] && [ -n "$ME" ] && [ -n "$LKC" ] && [ "$LKS" = "$ME" ]; then LO=$LKC
       case $CMD in lock-renew) if lpush "$ME"; then echo 'ViD github: the lock renewed'; exit 0; fi ;; lock-free) lfree || : ;; esac; fi
     # the lock's take right after the connect's restore reads its lock in the heads the restore read (the call's folder's heads), once
@@ -3333,7 +3408,9 @@ $1"; shift ;; esac; done
     if [ -n "$LO" ] && [ "$LO" = "$LKC" ] && { [ "$LKS" = - ] || { [ -n "$LME" ] && [ "$LKS" = "$LME" ]; }; }; then LS=$LKS; [ "$LS" != - ] || LS=''
     elif [ -n "$LO" ]; then gn git -C "$RP" fetch -q "$SU" "$LR" || gref 'the lock could not be read'; LB=$(git -C "$RP" show FETCH_HEAD:lock); LS=$(printf '%s\n' "$LB" | sed -n 's/^session: //p'); LA=$(printf '%s\n' "$LB" | sed -n 's/^at: //p'); [ "$LS" != - ] || LS=''; fi   # OW-4: a lock freed in place names nobody
     case $CMD in
-      lock-take) S=${1:-${CLAUDE_CODE_SESSION_ID:-session-$$-$(date +%s)}}; A=$(($(date +%s) - LA)); CO=${VID_LOCK_COLD:-900}; ! _mn=$(mvd "$LS") || gref "$(mvsay "$_mn")"; if [ -n "$LO" ] && [ "$LS" != "$S" ] && [ "$A" -lt "$CO" ]; then gref "the lock is held by $LS, ${A}s old; it may be taken in $((CO - A))s"; fi
+      lock-take) S=${1:-${CLAUDE_CODE_SESSION_ID:-session-$$-$(date +%s)}}; A=$(($(date +%s) - LA)); CO=${VID_LOCK_COLD:-900}; ! _mn=$(mvd "$LS") || gref "$(mvsay "$_mn")"; if [ -n "$LO" ] && [ "$LS" != "$S" ] && [ "$A" -lt "$CO" ]; then _lg=$(lgone); _lm="the lock is held by $LS, ${A}s old; it may be taken in $((CO - A))s"
+          case $_lg in gone) echo 'ViD github: the conversation that held the lock has ended on this computer' ;; runs*) gref "its conversation still runs on this computer (process ${_lg#* }): $_lm" ;;
+            unknown) gref "whether its conversation still runs on this computer is not known; the owner's word that they closed it opens it now (lock-free --closed \"<their words>\"): $_lm" ;; *) gref "$_lm" ;; esac; fi
         # GM-4 proof D2: GitHub makes the first branch pushed to an empty repository its default, and never deletes its default
         # branch; so on the repository that holds the lock (FB-1 B4: state-repo:, or else the spec repository) while it holds no
         # branch yet, a main is pushed first, one commit of no files whose message does not open "ViD export of " (ownp reads no
@@ -3344,7 +3421,10 @@ $1"; shift ;; esac; done
       lock-renew) lost() { echo "ViD github: refused — the lock is lost: $1" >&2; exit 3; }; [ -n "$ME" ] && [ "$LS" = "$ME" ] || lost "it is ${LS:-nobody}'s"; lpush "$ME" || { LL=$(gn git ls-remote "$SU" "$LR" 2>/dev/null) || gref 'the lock could not be renewed'; [ "$(printf '%s' "$LL" | cut -f1)" != "$LO" ] || gref 'the lock could not be renewed'; [ -n "$LL" ] || lost 'another session took it'
         # FB-7 B2: a newer lease of this same session's is no loss
         gn git -C "$RP" fetch -q "$SU" "$LR" || gref 'the lock could not be read'; [ "$(git -C "$RP" show FETCH_HEAD:lock | sed -n 's/^session: //p')" = "$ME" ] || lost 'another session took it'; }; echo 'ViD github: the lock renewed' ;;   # exit 3 only for a loss seen; a failed call is an error like any other (R4)
-      lock-free) [ -n "$ME" ] && [ "$LS" = "$ME" ] || gref "the lock is ${LS:-nobody}'s, not this session's"
+      lock-free) if [ -n "$LCW" ]; then [ -n "$LS" ] || { echo 'ViD github: nobody holds the lock'; exit 0; }; _lg=$(lgone)
+          case $_lg in runs*) gref "the conversation that holds the lock, $LS, still runs on this computer (process ${_lg#* }): it is not closed" ;; away) gref "the lock is $LS's, not taken from this folder on this computer: the word that it is closed does not open it" ;; esac
+          twlog "lock-closed session=$LS words=\"$LCW\" at=$(now)"; lfree || gref "the lock could not be freed: GitHub said: $(ghwhy "$W/lfe")"; fi
+        [ -n "$ME" ] && [ "$LS" = "$ME" ] || gref "the lock is ${LS:-nobody}'s, not this session's"
         lfree || gref "the lock could not be freed: GitHub said: $(ghwhy "$W/lfe")" ;;
     esac; exit 0 ;;
 

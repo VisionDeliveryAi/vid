@@ -5,7 +5,9 @@
 # records its merge, a draft of ViD's lands on the owner's yes, the next tickets go out, and the change is not named again;
 # one killed is named again at the next step. A change asked holds nothing and wakes no wait; it is the owner's question once. A read of the changes that
 # fails, or dies, is said once and stops nothing, and ends no wait. A wait that stands when the check ends, or when a fresh agent's review of
-# a change is written, ends then, whatever its tick; one begun after the end is seen by no step ends at once; and a review not written ends none early. Env: CHECKS.
+# a change is written, ends then, whatever its tick; one begun after the end is seen by no step ends at once; and a review not written ends none early.
+# A check that crashes, or fails itself, ends the wait that stands, once, and is named at its end; so does the agent at a review that stops with none. Env: CHECKS.
+# selftest-limit: 1800 s
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER VID_WAIT_TICK VID_WAIT_MAX 2>/dev/null || true
 T=$(mktemp -d); CP=''; trap '[ -z "$CP" ] || kill "$CP" 2>/dev/null || true; rm -rf "$T"' EXIT
@@ -56,8 +58,20 @@ rd step; [ "$RC" = 0 ] || fail 'a failed read of the changes failed the step'; n
 wl() { rm -f .vid/decide/queue/unsaid; t0=$(date +%s); VID_WAIT_MAX=${1:-240} VID_WAIT_TICK=${2:-120} rd wait; TK=$(($(date +%s) - t0)); [ "$RC" = 0 ] || fail 'the wait failed'; }
 rm "$T/ch/crash"; ch_open 9 cccc3333; rd step; ok '^change-due 9$'; : > "$T/ch/hold"; sh "$CHECKS/change.sh" check 9 > "$T/ck1" 2>&1 & CP=$!
 ( sleep 8; rm -f "$T/ch/hold" ) & wl; wait "$CP" || fail 'the check failed'; CP=''; [ "$TK" -lt 60 ] && [ "$(tail -n 1 "$T/out")" = new ] || fail "the wait went on past the end of the check ($TK s)"
-rd step; ok '^say to the owner now, as text: Q[0-9]*: change #9 '; wl 8 1; [ "$TK" -ge 6 ] && [ "$(tail -n 1 "$T/out")" = timeout ] || fail "the same end ended a second wait ($TK s)"
+rd step; ok '^wait their turn (1): Q[0-9]*$'; no '^say to the owner now'; wl 8 1; [ "$TK" -ge 6 ] && [ "$(tail -n 1 "$T/out")" = timeout ] || fail "the same end ended a second wait ($TK s)"
 sleep 1; ch_state yes 9 cccc3333; wl; [ "$TK" -lt 60 ] && [ "$(tail -n 1 "$T/out")" = new ] || fail "a wait begun after the end of a check waited ($TK s)"; ch_state in 9 cccc3333
 ch_open 10 dddd4444; rd step; ch_state 'review' 10 dddd4444; rd step; ok '^change-review 10 '; K=.vid/tw/changes/10/dddd4444; mkdir -p "$K"; wl 8 1; [ "$TK" -ge 6 ] || fail "a review not written ended a wait ($TK s)"
 rd step; ( sleep 8; echo none > "$K/answer" ) & wl; [ "$TK" -lt 60 ] && [ "$(tail -n 1 "$T/out")" = new ] || fail "the wait went on past the end of the review ($TK s)"; wl 8 1; [ "$TK" -ge 6 ] || fail "one review ended two waits ($TK s)"
+# a check that is killed, one that fails itself, each while a wait stands: ended, and named by it, once. The lock is what lib.sh makes of one
+ch_state back 10 dddd4444; ch_open 11 eeee5555; rd step; ok '^change-due 11$'; : > "$T/ch/hold"
+sh -c '. "$1/lib.sh"; lock_take .vid/change-11.lock 1; exec sh "$1/change.sh" check 11' k "$CHECKS" > "$T/ck1" 2>&1 & CP=$!
+i=0; while [ ! -f "$T/ch/running" ] && [ "$i" -lt 600 ]; do sleep 0.1; i=$((i + 1)); done; [ -d .vid/change-11.lock ] || fail 'the check holds no lock'; rd step; no '^change-due'
+( sleep 8; kill -9 "$CP" ) & wl; wait "$CP" 2>/dev/null || :; CP=''; [ "$TK" -lt 60 ] && [ "$(tail -n 1 "$T/out")" = new ] || fail "the wait went on past a check that was killed ($TK s)"; ok '^change-due 11$'; [ ! -e .vid/change-11.lock ] || fail 'the sign stays'
+rd step; ( sleep 8; : > .vid/change-11.failed.lock ) & wl; [ "$TK" -lt 60 ] || fail "the wait went on past a check that failed itself ($TK s)"; ok '^change-due 11$'; [ ! -e .vid/change-11.failed.lock ] || fail 'the sign stays'
+ch_state asked 11 eeee5555; rd step; wl 8 1; [ "$TK" -ge 6 ] && [ "$(tail -n 1 "$T/out")" = timeout ] || fail "one crash ended two waits ($TK s)"
+# the agent at a review stops and leaves nothing: the wait ends, once; an agent of another session, or one started since, ends none
+ag() { echo "agent-$1 session=$2 agent=$3 type=general-purpose transcript=- at=2026-12-20T10:00:00Z" >> .vid/metrics-events; }
+ch_open 12 ffff6666; rd step; ch_state 'review' 12 ffff6666; mkdir -p .vid/tw/changes/12/ffff6666; CLAUDE_CODE_SESSION_ID=t; export CLAUDE_CODE_SESSION_ID; ag start t agent-x; ag start u agent-z; rd step; ok '^change-review 12 '
+( sleep 4; ag stop u agent-z; ag start t agent-y; ag stop t agent-y ) & wl 12 1; [ "$TK" -ge 10 ] || fail "another's agent, or one begun since, ended the wait ($TK s)"; wait
+( sleep 8; ag stop t agent-x ) & wl; [ "$TK" -lt 60 ] && [ "$(tail -n 1 "$T/out")" = new ] || fail "the wait went on past an agent that left nothing ($TK s)"; ok '^change-review 12 '; wl 8 1; [ "$TK" -ge 6 ] || fail "one agent ended two waits ($TK s)"
 echo 'round-change: ok'

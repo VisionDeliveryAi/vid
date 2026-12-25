@@ -1,10 +1,10 @@
 #!/bin/sh
 # Purpose: ViD's face (0.26.10.29) — the plugin's hook after Bash, Write and Edit, and (usability, P4) at
 # UserPromptSubmit, Stop and StopFailure. Where the project holds .vid/face/standing.json (a panel reads it):
-#   - it keeps .vid/face/run.<session id>, one line, `<running|stopped> <since, UTC> <last step, UTC|->`, written
+#   - it keeps .vid/face/run.<session id>, one line, `<running|waiting|stopped> <since, UTC> <last step, UTC|->`, written
 #     whole by rename, so any face can tell whether the session runs: a prompt writes running (the last step kept);
 #     a step sets the last step, and turns a stopped or missing file to running begun now; Stop and StopFailure
-#     write stopped (the last step kept); a helper's events (an agent_id) never write it;
+#     write stopped (the last step kept), or waiting where the round's own wait runs on in the background (.vid/round/wait), whose end begins the next turn; a helper's events (an agent_id) never write it;
 #   - at Stop, the end of a turn, it recomputes the standing with checks/face.sh, so the map follows stops 6 to 9 (the
 #     technical hints, the design, the test list, the releases), which no sitting writes. From 0.26.11.1.3 (R1) a step,
 #     a helper's included, no longer recomputes it: the step only writes the run file.
@@ -41,7 +41,8 @@ standing() { (cd "$TOP" && sh "$R/checks/face.sh" standing > /dev/null 2>&1) || 
 [ -z "$NEW" ] || standing
 case $ev in
   UserPromptSubmit) put running "$now" "$last" ;;
-  Stop) put stopped "$now" "$last"; standing
+  Stop) st=stopped; [ ! -f "$TOP/.vid/round/wait" ] || { while IFS='=' read -r k v; do [ "$k" != pid ] || ! ps -p "$v" > /dev/null 2>&1 || st=waiting; done < "$TOP/.vid/round/wait"; } 2>/dev/null
+    put "$st" "$now" "$last"; standing
     # FB-5 A1: a ticket-mode project whose panel has no list yet (an upgraded one) gets one
     [ ! -f "$TOP/.vid/tw/settings" ] || [ -f "$TOP/.vid/face/list.json" ] || (cd "$TOP" && sh "$R/checks/next-page.sh" write > /dev/null 2>&1) || true ;;
   StopFailure) put stopped "$now" "$last" ;;

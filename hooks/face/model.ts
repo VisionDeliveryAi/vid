@@ -141,14 +141,17 @@ export function parseStanding(text: string): Parsed<Standing> {
   }
 }
 
-// usability (P4): `<running|stopped> <since> <last step|->`; anything else is no file
+// usability (P4): `<running|waiting|stopped> <since> <last step|->`; anything else is no file
 export function parseRun(text: string): Run | null {
   const f = text.trim().split(/\s+/)
-  if (f.length !== 3 || (f[0] !== 'running' && f[0] !== 'stopped')) return null
+  if (f.length !== 3 || (f[0] !== 'running' && f[0] !== 'waiting' && f[0] !== 'stopped')) return null
   return { state: f[0]!, since: f[1]!, last: f[2] === '-' ? '' : f[2]! }
 }
 
 export const running = (r: Run | null): boolean => r !== null && r.state === 'running'
+
+// The turn ended beside the round's wait, which begins the next one: within 40 minutes, past its longest, else it was lost
+export const waiting = (r: Run | null, nowMs: number): boolean => r !== null && r.state === 'waiting' && nowMs - Date.parse(r.since) < 40 * 60000
 
 // What the panel shows: one of these, from the files and the marks.
 export type Mode = 'sitting' | 'sent' | 'drafting' | 'run' | 'working' | 'stopped' | 'idle' | 'done' | 'problem' | 'none'

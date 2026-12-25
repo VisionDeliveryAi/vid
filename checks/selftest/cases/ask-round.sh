@@ -14,6 +14,9 @@ wl() { t0=$(date +%s); wt 240 120; [ $(($(date +%s) - t0)) -lt 60 ] && [ "$(tail
 rd step; no 'ask-'; as_rq fix a; AS new "$T/rq"; for i in 1 2; do rd step; ok '^ask-due 1 — fix what the item says$'; no '^idle'; no '^nothing-left'; done; K=1; as_folder; rd step; no 'ask-'; no '^nothing-left'; wt; no 'ask-'; [ "$(tail -n 1 "$T/out")" = timeout ] || fail 'a wait ends new for a writer at work'
 # a landing beside it
 sed 's/^| web | the pages |/| web | the pages and the operator pages |/' ARCHITECTURE.md > "$T/a"; cp "$T/a" ARCHITECTURE.md; sh "$CHECKS/land.sh" draft --review "$T/rv" --why 'the operator pages' > "$T/out" 2>&1 || fail 'the draft failed'; N=$(sed -n 's/^draft \([0-9]*\)$/\1/p' "$T/out"); sh "$CHECKS/queue.sh" ask draft "$N" > /dev/null 2>&1; sh "$CHECKS/queue.sh" answer "draft:$N" yes yes > "$T/out" 2>&1 || fail 'a landing beside a writer'; ok "^landed $N at "; rd step; no 'refused'
+# its helper stops with no answer: the wait ends, and take says it failed; then it is sent again
+ag() { echo "agent-$1 session=t agent=h1 type=general-purpose transcript=- at=2026-12-20T10:00:00Z" >> .vid/metrics-events; }
+ag start; ( sleep 5; ag stop ) & BG=$!; wl 'the end of a helper that left nothing'; wait "$BG"; no 'ask-'; AS take 1; [ "$RC" = 1 ] && grep -q '^ask-failed 1 1' "$T/out" || fail 'a helper with no answer is not a failure'; as_folder
 # the answer comes while the wait stands
 ( sleep 5; echo 'nothing REQ-1 so' > "$F/.vid/asked/answer" ) & BG=$!; wl 'the answer'; wait "$BG"; ok '^ask-ready 1$'; 
 rd step; ok '^ask-ready 1$'; cp .vid/RUN-STATE.md "$T/rs"; sed 's/^run:.*/run: stopped owner asked to pause/' "$T/rs" > .vid/RUN-STATE.md; rd step; no 'ask-'; no '^nothing-left'; cp "$T/rs" .vid/RUN-STATE.md

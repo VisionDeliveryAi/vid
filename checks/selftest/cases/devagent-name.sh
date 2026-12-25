@@ -14,9 +14,9 @@ O=stand; O=${O}in
 # the files, and no folder of the old name
 ( cd "$R/devagent" && find . -type f | sed 's|^\./||' | LC_ALL=C sort ) > "$T/files"
 printf '%s\n' README.md agents/builder.md agents/deployer.md agents/dev-manager.md agents/fixer.md agents/grader.md agents/second-reviewer.md agents/stage-grader.md \
-  agents/test-analyst.md agents/test-author.md agents/test-reader.md deployer/deploy.sh dev-manager/dm.sh job-note.example manifest.example net.sh test-manager/SKILL.md test-manager/cases.sh test-manager/run.sh \
+  agents/test-analyst.md agents/test-author.md agents/test-reader.md deployer/deploy.sh dev-manager/dm.sh job-note.example manifest.example net.sh own-session.sh test-manager/SKILL.md test-manager/cases.sh test-manager/run.sh \
   test-manager/setup.md test-manager/untouched.sh | LC_ALL=C sort > "$T/want"
-cmp -s "$T/files" "$T/want" || { diff "$T/want" "$T/files" > "$T/out" || true; fail 'devagent/ does not hold its 19 files, job-note.example and manifest.example'; }
+cmp -s "$T/files" "$T/want" || { diff "$T/want" "$T/files" > "$T/out" || true; fail 'devagent/ does not hold its 20 files, job-note.example and manifest.example'; }
 [ -z "$(find "$R" -path "$R/.git" -prune -o -name "$O" -print -o -name "$O-*" -print | head -n 1)" ] || { find "$R" -path "$R/.git" -prune -o -name "$O*" -print > "$T/out"; fail "a path of the old name is in the tree"; }
 # the token in the published set: the four kept lines and the six pin lines alone
 SET=$(grep -v '^#' "$R/docs/PUBLISH-SET" | grep -v '^[[:space:]]*$')

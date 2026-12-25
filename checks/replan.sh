@@ -192,7 +192,7 @@ LC_ALL=C; export LC_ALL
 VID_NEXT_NOREADY=1; export VID_NEXT_NOREADY
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib.sh"
-T=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$T"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "replan.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT; trap 'exit 1' INT TERM
+T=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$T"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "replan.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT; sigend
 TAB=$(printf '\t')
 die() { echo "ViD replan: $*" >&2; exit 2; }
 ref() { echo "ViD replan: refused — $*" >&2; exit 1; }

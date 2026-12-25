@@ -38,14 +38,14 @@ del "sort-pr-4-$H-1"; rd; is 'gap ticket — no sort report'
 # a grade with nothing to sort needs no sort
 G=grade-pr-4-$H-1; cp -R "$T/r/$G" "$T/g-kept"; rr_put "$G" grade.txt "$(printf 'by: GR\ncommit: %s\nROW-001 kept — seen\nSEAM-001 kept — seen\nfinding: bug — a stray route' "$RR_H")"; rr_send "$G"; rd; ok 'a grade with no line to sort'
 rm -rf "$T/r/$G"; cp -R "$T/g-kept" "$T/r/$G"; rr_send "$G"; rr_send "sort-pr-4-$H-1"; rd; ok 'the sort again'
-# a row with no case of it
+# a row with no case of it: one the newest attempt leaves out is read from the one before, so none holds it
 C=pr-4-$H-4; mkdir -p "$T/r/$C"; cp -R "$T/r/$A/." "$T/r/$C/"; rr_put "$C" cases-alpha.xml "$(rr_cases ROW-002-T1=pass ROW-002-T2=pass HOS-001=pass RULE-001=pass ROW-009=pass)"; rr_send "$C"
-rd; is 'gap ROW-001 — no case of it in the results'
+rd; ok 'a row only the attempts before hold'; del "$A"; del "pr-4-$H-1"; rd; is 'gap ROW-001 — no case of it in the results'
 # a known limit gives no gap
 echo 'ROW-001 a known limit' > "$W/known-limits.txt"; rd; ok 'a known limit with no case'; rm -f "$W/known-limits.txt"
 # a row with one part under Not shown here still needs a case for the rest
 awk '$0 == "## Rows" && !d { print "## Read this first"; print ""; print "*Not shown here*"; print ""; print "- ROW-001 (2), the digest is sent late: it needs a real day. Shown by ROW-090."; print ""; d = 1 } { print }' "$W/tickets/3-plain.md" > "$T/pl"; cp "$T/pl" "$W/tickets/3-plain.md"
-rd; is 'gap ROW-001 — no case of it in the results'; del "$C"; plain 3
+rd; is 'gap ROW-001 — no case of it in the results'; del "$C"; rr_send "pr-4-$H-1"; rr_send "$A"; plain 3
 # a follow-up ticket with no grade gives no gap
 awk '{ print } /^- kind: / && !d { print "- follows: #1"; d = 1 }' ".vid/tw/out/issue-3.md" > "$W/tickets/3-plain.md"
 del "grade-pr-4-$H-1"; del "sort-pr-4-$H-1"; rd; ok 'a follow-up with no grade'; plain 3; rd; is 'gap ticket — no grade report'

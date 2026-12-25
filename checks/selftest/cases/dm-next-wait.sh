@@ -116,8 +116,8 @@ for w in '**What your rules tell you to do needs no yes.**' 'Never ask your user
 printf '%s' "$J" | grep -qF "A close run that waits so, a setup pass inside it too, is asked about by the close run's own number. \`asked\` and \`answered\` say it on the issue, where ViD reads it." || fail "dev-manager.md's Questions do not say a waiting close run's number"
 for w in 'What its rules tell it to do needs no yes' 'dm.sh" asked <n>' 'dm.sh" answered <n>' '**`asked <n> <question>`:**'; do grep -qF -- "$w" "$SK" || fail "vid-devagent lacks: $w"; done
 # its own times, and the skill's wait
-grep -qF '${DM_SELFTEST_NEXT:-540}' "$DM" && grep -qF 'dm.sh next --wait' "$DM" || fail "dm.sh's wait is not 540 s, or its head does not say next --wait"
+grep -qF '${DM_SELFTEST_NEXT:-$1}' "$DM" && grep -qF 'n_s=540; [ "${2:-}" != --long ] || { n_s=1800; waited 1800 next; }' "$DM" && grep -qF 'dm.sh next --wait' "$DM" || fail "dm.sh's wait is not 540 s, and 1800 with --long, or its head does not say next --wait"
 grep -F 'devagent/dev-manager/dm.sh" next --wait' "$SK" | grep -qF '`vid-silent` line not said yet' && grep -qF 'devagent/dev-manager/dm.sh" next --wait' "$SK" && ! grep -qi 'wait 5 minutes' "$SK" || fail "vid-devagent's conversation does not wait by next --wait alone"
 grep -F 'dm.sh" next --wait' "$SK" | grep -qF 'each return costs a turn, so run it always as it stands here' || fail "vid-devagent does not say to run the wait as it stands"
-grep -F 'dm.sh" next --wait' "$SK" | grep -qF '600000' || fail "vid-devagent does not give next --wait's Bash timeout"
+grep -F 'dm.sh" next --wait' "$SK" | grep -qF "next --wait --long\` by the Bash tool's \`run_in_background\` and end the turn" || fail "vid-devagent does not run next --wait in the background, its turn ended"
 echo "dm-next-wait: ok (the longest time between two reads at a tick of 2: $G1 s)"

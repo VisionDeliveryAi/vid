@@ -4,7 +4,7 @@
 # `say to the owner now, as text: …` once for each question, under the command that bears it — a dev side's question asked through
 # the queue (`queue.sh ask <n>:<k>`), one of ViD's own (`ask own`), and one a step raises itself, at that step; not at the next one,
 # nor for a question that closed before; a sync of another command swallows none. The step's `update` and each `flag` line have one
-# too, once. The next `round.sh wait` names each question printed so since the last one and still open, `say first: Q<n> …`, at once and in place of a wait,
+# too, once. One question is out at a time (question-one-out). The next `round.sh wait` names it once more while it is open, `say first: Q<n>`, at once and in place of a wait,
 # and the wait after it waits (PT-14). GitHub manual prints none of them. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
@@ -26,11 +26,11 @@ printf 'Question: Which rounding does the total use?\nby: BU\n' > "$T/c"; gh iss
 K=$(sed -n 's/^question 1 //p' "$T/out"); q ask "1:$K"; N=$(sed -n 's/^asked \(Q[0-9]*\)$/\1/p' "$T/out"); grep -qF -- "$W$N: Question: Which rounding does the total use?" "$T/out" || fail 'the asked question has no say line of its words'; says 1 'the question asked'
 q ask "1:$K"; says 0 'the same question asked again'; rd step; says 0 'the step after the ask'
 # one of ViD's own
-q ask own 'Which days count as working days?' --gates ROW-002; N=$(sed -n 's/^asked \(Q[0-9]*\) own .*/\1/p' "$T/out"); grep -qF -- "$W$N: ViD's question: Which days count as working days?" "$T/out" || fail "ViD's own question has no say line"
-# the wait: both, once, before it blocks; one answered since is not named
+Q1=$N; q ask own 'Which days count as working days?' --gates ROW-002; N=$(sed -n 's/^asked \(Q[0-9]*\) own .*/\1/p' "$T/out"); says 0 'a second question, one out'; q answer "$Q1" there 'Said on GitHub'; q sync --say; grep -qF -- "$W$N: ViD's question: Which days count as working days?" "$T/out" || fail "ViD's own question has no say line"
+# the wait: the one out, once, before it blocks; one answered since is not named
 VID_WAIT_TICK=1; VID_WAIT_MAX=2; export VID_WAIT_TICK VID_WAIT_MAX
-rd wait; grep -qx "say first: Q1 $N" "$T/out" && ! grep -qE '^(new|timeout)$' "$T/out" || fail 'the wait began with the questions not named'; rd wait; ! grep -q '^say first' "$T/out" && grep -qE '^(new|timeout)$' "$T/out" || fail 'the wait after it did not wait'
-q ask own 'Which hours count?' --gates ROW-002; N=$(sed -n 's/^asked \(Q[0-9]*\) own .*/\1/p' "$T/out"); q answer "$N" 'nine to five' 'Nine to five'; rd wait; ! grep -q '^say first' "$T/out" || fail 'a question answered before the wait is named'
+rd wait; grep -qx "say first: $N" "$T/out" && ! grep -qE '^(new|timeout)$' "$T/out" || fail 'the wait began with the questions not named'; rd wait; ! grep -q '^say first' "$T/out" && grep -qE '^(new|timeout)$' "$T/out" || fail 'the wait after it did not wait'
+q answer "$N" 'Monday to Friday' 'Monday to Friday'; q ask own 'Which hours count?' --gates ROW-002; N=$(sed -n 's/^asked \(Q[0-9]*\) own .*/\1/p' "$T/out"); q answer "$N" 'nine to five' 'Nine to five'; rd wait; ! grep -q '^say first' "$T/out" || fail 'a question answered before the wait is named'
 # one a step raises itself: born at its sync; another command's sync before it swallows none, and one that closed is not said
 printf 'z1\t2026-11-25T10:00:00Z\tROW-002\tIs a half day a day?\nz2\t2026-11-25T10:00:00Z\tROW-002\tClosed at once?\n' >> .vid/decide/queue/own
 sh "$QS" sync > /dev/null 2>&1; grep -v 'Closed at once' .vid/decide/queue/own > "$T/own"; cat "$T/own" > .vid/decide/queue/own

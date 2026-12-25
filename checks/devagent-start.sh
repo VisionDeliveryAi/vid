@@ -11,6 +11,8 @@
 #                            .vid/tw/log holds no `routing` line, the stage holder's alone, with the switch of a DevAgent that runs today
 #                            in both modes (dm.sh down on its old note, then the new start in the same folder; or that conversation
 #                            closed and the new line typed in a new one there); once routing began, every DevAgent's, in the registry's order
+#                            Their first line, the repository and the name alone, holds on any computer with ViD's plugin; the one that names this
+#                            plugin's folder says it is for this computer alone
 #   devagent-start.sh mode   auto, manual, team (FB-1 C1: an old, retired answer) or none: the owner's recorded answer (a `github-mode:` line written by hand is no answer)
 # It writes nothing, makes no folder and starts nothing. repo: and labels-prefix: are read where ViD reads them (ARCHITECTURE.md's vid-code
 # block, then .vid/tw/settings). model: is devagent/dev-manager/dm.sh's MODEL0, and the effort its EFFORT0, read from that file. The work folder and the note go beside
@@ -42,7 +44,7 @@ WK=$B/$NAME-devagent; NT=$B/$NAME-devagent-note.txt
 SJ=$WK/.claude/settings.json   # FB-8 E4: the conversation's compaction point, made with the folder, never over a settings file there
 # PD §2.6: a registry, the start lines by name; the old, nameless loop is switched before any other DevAgent starts
 if [ -n "$(devagents)" ]; then RP=${REPO:-'<owner/name>'}; TB=$(printf '\t')
-  starts() { echo "/vid:vid-devagent $RP $(sq "$1")"; echo; echo "Open that conversation, in that folder, with: claude --model $2 --effort $EFFORT"; echo; echo "Or, the other choice, the command line, for a run with no conversation to watch it: it needs agents: command in that folder's dm-note.txt (made with that line alone when there is none), written there first; then run this one line in that folder:"; echo; echo "sh $(sq "$DM") up $RP $(sq "$1")"; }
+  starts() { echo "/vid:vid-devagent $RP $(sq "$1")"; echo; echo "The line holds on any computer: it needs ViD's plugin there, gh signed in with write access to $RP, git and Docker, and reads the rest from GitHub. Open that conversation, in that folder, with: claude --model $2 --effort $EFFORT"; echo; echo "Or, the other choice, the command line, for a run with no conversation to watch it: it needs agents: command in that folder's dm-note.txt (made with that line alone when there is none), written there first; then, on any computer, the line above starts it, and that conversation may be closed. On this computer alone, whose ViD folder it names, this one line in that folder starts it too:"; echo; echo "sh $(sq "$DM") up $RP $(sq "$1")"; }
   echo "DevAgent, ViD's own dev side, works this project's tickets (you answered GitHub auto) as the DevAgents of the registry, each by its name. You start each one; ViD starts nothing and does not wait for them."
   [ -n "$REPO" ] || { echo; echo "The code repository is not recorded yet: write it where <owner/name> stands, before you start."; }
   if ! grep -q '^routing ' .vid/tw/log 2>/dev/null; then SN=$(devagents | awk -F"$TB" '$4 == 1 { print $1; exit }')
@@ -50,7 +52,7 @@ if [ -n "$(devagents)" ]; then RP=${REPO:-'<owner/name>'}; TB=$(printf '\t')
 
 First $SN alone, the one that does stage work. The other DevAgents' lines come once it has declared itself on the registry issue: run this again then, so the old loop with no name never runs beside named ones.
 
-If DevAgent runs today, switch it to its name in the same folder, $(sq "$WK"):
+If DevAgent runs today on this computer, switch it to its name in the same folder, $(sq "$WK"):
 - with agents: command, stop it with sh $(sq "$DM") down $(sq "$NT"), then start it with a line below, in that folder;
 - with agents: conversation, close that conversation, then type the line below in a new Claude Code conversation opened in that folder.
 Keep that folder through the switch: its first save under its name carries its notes from there.

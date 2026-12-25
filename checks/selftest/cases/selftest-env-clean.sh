@@ -3,7 +3,7 @@
 # fails when VID_ROLE or VID_REQUEST is set: run.sh, called with VID_ROLE=fix and VID_REQUEST=x (a law commit's
 # hook, made with VID_ROLE=fix), passes; refusal-record's protected-path step failed that way every time. Env: CHECKS.
 set -eu
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d); TMPDIR=$T; export TMPDIR; trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/retry.sh"
 fail() { echo "selftest-env-clean: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 rt_suite "$T/p"

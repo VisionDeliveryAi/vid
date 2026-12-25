@@ -1,10 +1,9 @@
 #!/bin/sh
-# Purpose: selftest case — an answer under the owner's delegation recorded as such (v0.26.10.28.8),
-# checks/queue.sh on TW's toy. `answer Q<n> --by delegate` (the setup hold's continue) records who=delegate, an event by=delegate and
-# the hold's own line by the delegate, and the status lists it among
-# the delegated answers, marked as given under the owner's delegation; the owner's own answer (no --by) records owner and is not
-# listed; an answerer that is none of owner, RM and delegate is refused; the production yes is refused to the delegate, nothing
-# recorded; the delegation path passes --by delegate (vid-answer's, since GM-4 K6). Env: CHECKS.
+# Purpose: selftest case — an answer given in the owner's place (automated mode) recorded as such, checks/queue.sh on TW's toy. With the mode off it is
+# refused and nothing is recorded; on, `answer Q<n> --by delegate` records who=delegate and an event by=delegate, and the status lists it among the
+# delegated answers, one with no words too; the owner's own answer (no --by) records owner and is not listed; an answerer that is none of owner, RM and
+# delegate is refused; the production yes and the setup hold's continue, two stages at once, are refused, nothing recorded; vid-answer gives the
+# command. Env: CHECKS.
 # selftest-reads: the files skills/vid-answer/SKILL.md — the skill text it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
@@ -25,19 +24,21 @@ qa "$QC" --by someone continue 'not mine to say'; [ "$RC" != 0 ] || fail 'an ans
 # the production yes: the owner's alone, refused to the delegate
 qa "$QP" --by delegate yes 'go live, as you said I may'; [ "$RC" != 0 ] || fail 'the delegate gave the production yes'
 ! grep -q 'production:1:1:' .vid/decide/queue/answers 2>/dev/null || fail 'the refused production yes was recorded'
+# two stages at once, the setup hold's continue: the owner's alone too, the mode off or on
+sh "$QS" ask own 'Which day does the week start on?' > "$T/out" 2>&1 || fail 'no question'; sh "$QS" ask own 'Is the footer in two languages?' > "$T/out" 2>&1; sh "$QS" keys > "$T/keys" 2>&1 || true
+Q1=$(awk -F'\t' '$1 == "own:1" { print $2 }' "$T/keys"); Q2=$(awk -F'\t' '$1 == "own:2" { print $2 }' "$T/keys")
+qa "$Q1" --by delegate 'Monday, by REQ-001'; [ "$RC" != 0 ] && grep -q 'automated mode is off' "$T/out" && [ ! -s .vid/decide/queue/answers ] || fail 'an answer in the owner'"'"'s place was taken, the mode off'
+sh "$QS" control auto on 'decide for me' > "$T/out" 2>&1 || fail 'the mode was not switched on'
+qa "$QC" --by delegate continue 'the owner said: build on without me'; [ "$RC" != 0 ] && grep -q 'two stages at once' "$T/out" && ! grep -q 'hold:1' .vid/decide/queue/answers && ! grep -q '^setup-hold off' .vid/tw/handed || fail 'two stages at once in the owner'"'"'s place'
+qa "$QP" --by delegate yes 'go live, as you said I may'; [ "$RC" != 0 ] || fail 'the production yes was given in the owner'"'"'s place, the mode on'
 # a delegated answer: who=delegate, its event, listed apart in the status
-qa "$QC" --by delegate continue 'the owner said: build on without me'; [ "$RC" = 0 ] || fail "the delegated answer was refused ($RC)"
-awk -F'\t' '$2 == "hold:1" && $5 == "delegate" { f = 1 } END { exit !f }' .vid/decide/queue/answers || fail "the delegated answer's who: $(cut -f2,5 .vid/decide/queue/answers)"
-grep -q '^queue-answered what=hold by=delegate' .vid/metrics-events || fail 'no queue-answered event by=delegate'
-grep -q '^setup-hold off | stand-in: delegate the owner said: build on without me$' .vid/tw/handed && grep -q '^setup-hold state=off by=delegate' .vid/metrics-events || fail "the hold's line is not the delegate's: $(grep '^setup-hold' .vid/tw/handed)"
+qa "$Q1" --by delegate 'Monday, by REQ-001'; [ "$RC" = 0 ] || fail "the delegated answer was refused ($RC)"
+awk -F'\t' '$2 == "own:1" && $5 == "delegate" { f = 1 } END { exit !f }' .vid/decide/queue/answers || fail "the delegated answer's who: $(cut -f2,5 .vid/decide/queue/answers)"
+grep -q '^queue-answered what=own by=delegate' .vid/metrics-events || fail 'no queue-answered event by=delegate'
+printf '2026-11-10T00:00:00Z\tstage:1:9\tknown\t\tdelegate\truled\n' >> .vid/decide/queue/answers
 VID_STATUS_KEEP=1 sh "$QS" status > "$T/out" 2>&1 || true
-grep -qx 'delegated answers since the last update:' "$T/out" && grep -qx '  hold:1 — the owner said: build on without me · answered for you, under your delegation' "$T/out" || fail 'the status does not list the delegated answer apart'
-! grep -q '^  control:hold — ' "$T/out" || fail 'one delegated continue is listed twice'   # hold_off's own record is not listed again
-# the hold again, the run paused; a delegated continue with no words ends the pause, recorded as the delegate's, listed as such
-{ grep -v '^setup-hold off' .vid/tw/handed || true; } > "$T/h"; cat "$T/h" > .vid/tw/handed; sed 's/^run:.*/run: stopped owner asked to pause/' .vid/RUN-STATE.md > "$T/rs"; cat "$T/rs" > .vid/RUN-STATE.md
-qa "$QC" --by delegate continue; [ "$RC" = 0 ] || fail "the delegated continue ending a pause was refused ($RC)"
-awk -F'\t' '$2 == "control:continue" && $5 == "delegate" { f = 1 } END { exit !f }' .vid/decide/queue/answers && grep -q '^run state=active by=delegate' .vid/metrics-events || fail "the pause's end is not the delegate's: $(grep 'control:continue' .vid/decide/queue/answers | cut -f2,5)"
-VID_STATUS_KEEP=1 sh "$QS" status > "$T/out" 2>&1 || true; grep -qx '  control:continue — (no words) · answered for you, under your delegation' "$T/out" || fail "a delegated answer with no words: $(grep '^  control' "$T/out")"
+grep -qx 'delegated answers since the last update:' "$T/out" && grep -qx '  own:1 — Monday, by REQ-001 · answered for you, under your delegation' "$T/out" || fail 'the status does not list the delegated answer apart'
+grep -qx '  stage:1:9 — (no words) · answered for you, under your delegation' "$T/out" || fail 'a delegated answer with no words is not listed'
 # the owner's own answer: who=owner, not listed as delegated
 tw_hand "stage-closed 2 | stand-in: RM at $C12 candidate 1"; G=.vid/decide/stage/2/1; mkdir -p "$G"; cp "$F/ask" "$F/commit" "$F/named" "$F/passed" "$G/"
 printf 'production:2:1:8\tRehearsal of %s: migrates no. Deploy to production? yes or no\n' "$C12" > "$G/yes"; sh "$QS" sync > /dev/null 2>&1; sh "$QS" keys > "$T/keys" 2>&1 || true
@@ -50,5 +51,5 @@ sh "$QS" control pause 'a break' > /dev/null 2>&1; BY=delegate sh "$QS" control 
 awk -F'\t' '$4 == "back, the owner" { w = $5 } END { exit w != "owner" }' .vid/decide/queue/answers || fail "an exported BY was recorded as who said continue: $(grep 'back, the owner' .vid/decide/queue/answers | cut -f5)"
 # vid-answer (GM-4 K6 moves the run skill's delegation there): the delegation path passes --by delegate
 S=$CHECKS/../skills/vid-answer/SKILL.md
-[ ! -d "$CHECKS/../skills/vid-run" ] || grep -q 'in their place.*queue.sh answer Q<n> --by delegate' "$S" || fail 'vid-answer gives no --by delegate for an answer under delegation'
+[ ! -d "$CHECKS/../skills/vid-run" ] || grep -q 'queue.sh answer Q<n> --by delegate' "$S" || fail 'vid-answer gives no --by delegate for an answer under delegation'
 echo 'queue-delegate: ok'

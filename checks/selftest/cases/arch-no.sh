@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: selftest case — the owner's no, though the work is merged (ADR-1b §2.5). In GitHub auto and GitHub manual, on the toys of fixtures/arch.sh,
-# a question on two decisions: a no by the run manager or a stand-in is refused and recorded nowhere, the owner's delegate's
-# is taken. architecture.sh undo before the decision is refused. keep, stopped with its line written and one mark made, then run again: one new line,
+# a question on two decisions: a no by the run manager or a stand-in is refused and recorded nowhere, so is one in the
+# owner's place in automated mode; theirs is taken. architecture.sh undo before the decision is refused. keep, stopped with its line written and one mark made, then run again: one new line,
 # `- **D-c** <what> | why: <the owner's words> | enforced: own:1 | <the first one's label>`, no origin, both lines marked replaced by it, one commit of
 # DECISIONS.md alone; again, nothing. undo, stopped before its key is kept, then run again with other words: one task, the first words, a done-when
 # line for the merged ticket's tests, its key in own-1/task; then decisions.sh record prints no line. ViD issues the task in GitHub auto. In
@@ -17,7 +17,8 @@ for M in auto manual; do ar_toy "$M"; ar_merge 11 'the mail module keeps the sav
   touch .vid/decide/queue/answers; cp .vid/decide/queue/answers "$T/an0"
   for w in RM stand-in; do ar q answer "$Q" --by "$w" no 'they decide it'; [ "$RC" = 1 ] || fail "$M: $w's no was taken"; done; cmp -s .vid/decide/queue/answers "$T/an0" || fail "$M: a refused no was recorded"
   ar q answer "$Q" no ''; [ "$RC" = 1 ] || fail "$M: a no with no words was taken"
-  W='Keep them in the digest'; gh_wclear; ar q answer "$Q" --by delegate no "$W"; [ "$RC" = 0 ] || fail "$M: the delegate's no was refused"; has "decisions architecture no own:1: the decision that replaces $L"
+  W='Keep them in the digest'; gh_wclear; echo 'answers: auto 2026-11-20T09:00:00Z' >> .vid/RUN-STATE.md
+  ar q answer "$Q" --by delegate no "$W"; [ "$RC" = 1 ] || fail "$M: a no in the owner's place was taken"; ar q answer "$Q" no "$W"; [ "$RC" = 0 ] || fail "$M: the owner's no was refused"; has "decisions architecture no own:1: the decision that replaces $L"
   ar_rec; [ "$(cat "$T/out")" = "decisions architecture no own:1: the decision that replaces $L" ] || fail "$M: the first step's line"
   ar a undo own:1 'a' 'b' 'c'; [ "$RC" = 1 ] || fail "$M: the task came before the decision"
   # keep, stopped after the first mark

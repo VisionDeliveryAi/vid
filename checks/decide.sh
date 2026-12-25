@@ -7,7 +7,9 @@
 #   decide --ticket <n> --pr <p> --head <commit> [--post]   writes .vid/decide/pr-<p>-<head12>.txt, the comment, and prints it;
 #       with --post it posts that once a head, and again only if it changed. Refused, exit 1, with no evidence file for that head
 #       FB-3 A1.3: --dry, in place of --post: decides nothing and writes nothing; prints `review` when the decision would be `accepted` but for
-#       ViD's own review of the ticket, else nothing; FB-5 B1.8: and each `no Decisions section — #<p>` line
+#       ViD's own review of the ticket; FB-5 B1.8: each `no Decisions section — #<p>` line; and what else would keep it `not yet`: `not accepted
+#       <row>: <why>` for each row (or transition), the reason alone, and each line of the ticket that holds it (a request, an open question, no
+#       pull request to review). Nothing printed: it would be accepted
 #   merged --pr <p>                                         that pull request's merge: its rows enter .vid/tw/handed
 #   umap [--withdrawn]   (GM-4 E4, E9) each line of .vid/decide/unit-merges with its ticket as E4 maps it, `<p> TAB <ticket or -> TAB
 #       <head> TAB <merge>`; --withdrawn keeps a withdrawn ticket as the unit's. Reads only
@@ -47,6 +49,7 @@
 #     so the round decides the head again and the owner's list drops it
 #   changed <n>   (P9-7) reads only: the done-when lines of task n an amendment of it changed (its `reset` lines in rulings), still in the posted ticket
 #     and not accepted since, by the line's own state, nor by the owner outside ViD: `<id>,<id>…`, or nothing. Never by the newest rows file, which holds a failed line too
+#   rule <row> back   the owner takes back the row's newest ruling, one given in their place (queue.sh back): it is held again, till they rule
 #   rule <row> accept|limit|amend|more <n> [--by <who>]   records the owner's answer for a held row; limit takes any row a decision has read
 #   stop-brief <ticket or pull request>   the analyst's brief for the ticket's newest stop (conv_, a step's convergence), its path printed: `brief <path>`
 # .vid/decide/: counts (<row> <head12 or report id>, once each), limits (<row> <n>), rulings (date, row, word, words, who; tab),
@@ -95,11 +98,12 @@ set -eu
 LC_ALL=C; export LC_ALL
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib.sh"   # 0.26.10.28.4 (9.3 R3): the shared helpers, lib.sh beside this file
-die() { echo "ViD decide: $*" >&2; exit 2; }
-ref() { echo "ViD decide: refused — $*" >&2; exit 1; }
+die() { STS_=1; echo "ViD decide: $*" >&2; exit 2; }
+ref() { STS_=1; echo "ViD decide: refused — $*" >&2; exit 1; }
+# an end on exit 1 that neither says says where it stopped, last: what a call of its own said of why is the line above (round.sh why_ reads that one first)
 # outside … --test writes nothing, here either: the flag itself, never a flag's value
 D=.vid/decide; RO=''; if [ "${1:-}" = outside ]; then _v=''; for _a; do if [ -n "$_v" ]; then _v=''; continue; fi; case $_a in --ticket|--at|--note|--rows|--words) _v=1 ;; --test) RO=1 ;; esac; done; fi
-if [ -n "$RO" ]; then T=$(mktemp -d); else mkdir -p "$D/rows"; T=$(mktemp -d "$PWD/$D/tmp.XXXXXX"); fi; trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$T"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "decide.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
+if [ -n "$RO" ]; then T=$(mktemp -d); else mkdir -p "$D/rows"; T=$(mktemp -d "$PWD/$D/tmp.XXXXXX"); fi; trap '_x=$? _c=${BASH_COMMAND-exit}; _l=${LINENO:-}; [ "$_x" != 1 ] || [ -n "$STS_$RO" ] || echo "ViD decide: stopped at line $_l, at: $(printf %s "$_c" | tr "\n" " " | cut -c1-160)" >&2; rm -rf "$T"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "decide.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 TAB=$(printf '\t')
 [ -n "$RO" ] || touch "$D/counts" "$D/limits" "$D/rulings" "$D/log" "$D/state" "$D/record" "$D/halted" "$D/analyst" "$D/accepted-at"
 # hset <row> <word> [fault-proven] [<label>]: the row's one line in the handed record, its mark kept; held keeps its row, whatever a transition's answer
@@ -183,7 +187,7 @@ DE=$NM'
       if (t[i] == "failed") { prod = 1; fr = why(fr, "its test failed, " ((R in FN) ? FN[R] : hid)) }
       if (fv == "not-proven") { weak = 1; fr = why(fr, "its fault not proven, " hid missed(re[i])) }
       if (rd[i] == "missing") { tk = (match(re[i], /T2 [^ ,:]+/) ? substr(re[i], RSTART + 3, RLENGTH - 3) : t2); mr = why(mr, "T2 refused, " tk); K = K " " tk; TKU[tk] = 1 }
-      if (t[i] == "setup") { mr = why(mr, "its test could not run, " hid); K = K " " hid }
+      if (t[i] == "setup") { mr = why(mr, "its test could not run, " ((R in FN) ? FN[R] : hid)); K = K " " hid }
       # FB-3 A1.2, FB-7 C6: a row with no case in the results at the commit is not tested yet: no count is spent on it (GitHub manual, each row its results lack; GitHub auto, not one with no covers: line beside it)
       if (nc[i] && (MAN != "" || !index("; " re[i] ";", "; no covers: line;"))) { w0 = (MAN != "" && hs != "read") ? "no results at this commit" : index(re[i], "since its amendment") ? "no case in results sent since its amendment" : index(re[i], "no case ran") ? "no case of it ran at this commit" : "no case of it in the results at this commit"; mr = why(mr, w0 ((R in NE) ? "; passed at " NE[R] ", not at this commit" : "") (w0 ~ /^no case of it in/ ? " (a test is found by the row\047s id in its name)" : "")) }
       else if (t[i] == "missing") { w0 = index(re[i], "no covers:") ? "no covers: line, " : (hs == "refused") ? "report refused, " : "no head report, "; mr = why(mr, w0 hid); K = K " " hid }
@@ -218,7 +222,7 @@ DE=$NM'
     if (MAN != "") { if (KD != "reached" && FW == "") { if (gg != "read") SL = "review missing — " ((NONE != "") ? "no merged pull request names this ticket" : (gg == "refused") ? "ViD\047s own review could not be read, " ggid : "ViD\047s own review of this ticket is not made yet"); else if (ol && gs != "read") SL = "review missing — the lines ViD\047s own review left open are not sorted yet" } }
     else if (KD != "reached" && FW == "") { if (gg != "read") SL = "sort evidence missing — " ((gg == "refused") ? "grade report refused, " ggid : "no grade report"); else if (ol && gs != "read") SL = "sort evidence missing — " ((gs == "refused") ? "sort report refused, " gid : "no sort report"); if (SL != "") NOT = 1 } if (BL != "" || n == 0) NOT = 1
     if ((RQH != "" && nrc) || nrd) NOT = 1   # the requests hold this one decision (TS-2 F: in both modes)
-    if (ARQ != "") NOT = 1   # DR-8.3 (ENGINEERS-WATCH): an architecture question unanswered holds the merge, by ticket
+    if (ARQ != "") NOT = 1   # PD-7: a question unanswered holds the merge, by ticket
     if (DMS != "") NOT = 1   # 0.26.10.29.5 (DP-1 R8): a description with no Decisions section: a line of the ticket, against no row
     while ((getline l < DMF) > 0) { DML[++ndm] = l; if (DMT == "" && TRU == "") NOT = 1 }   # GM-4 E2: a unit merged under the ticket with no section, a line each
     if (MAN != "" && SL != "") { if (NOT) SL = ""; else { if (NONE == "") print "review" > RVF; NOT = 1 } }   # not yet for another reason: no review is asked
@@ -229,7 +233,7 @@ DE=$NM'
     for (i = 1; i <= neg; i++) print eg[i] >> CO
     if (KD != "skeleton" && (nsp || (SPH + 0 && NASK + 0 < split(DECL, w, " ")))) { AL = DECL; nd = split(SE, w, " "); for (j = 1; j <= nd; j++) if (index(" " DECL " ", " " w[j] " ") == 0) AL = AL (AL == "" ? "" : " ") w[j]; print "split — every engine is now asked: " AL >> CO }
     if (an >= 5 && (AH == "" || AH == H)) { print "analyst due — " ae ", " an " cases could not run over " ak " runs" >> CO; if (AH == "") print N "\t" H > ANF }
-    if (SL != "") print SL >> CO; naq = split(ARQ, aq, " "); for (j = 1; j <= naq; j++) print "architecture question open — " aq[j] ": its ruling waits" >> CO; if (DMS != "") print "decisions missing — the pull request\047s description has no Decisions section, nor Decisions: none" >> CO; if (TRU == "") for (i = 1; i <= ndm; i++) print DML[i] >> CO; for (i = 1; i <= nrq; i++) { split(RQL[i], x, " "); if ((x[1] in DQ) ? DQ[x[1]] == "hold" : RQH != "") { print "request " RQL[i] >> CO; rqp = 1 } } for (i = 1; i <= nlt; i++) if (i in LHO) { w0 = lname(LTR[i], LU[i]); sub(/^no /, "a ", w0); print "request " LTR[i] " " LU[i] " — to be shown by this ticket: " w0 ", passed at this head" >> CO; rqp = 1 } if (rqp) { print "requests open — each request above asks for one added test, this once: a later ask is not held by it" >> CO } if (NOT && TRU == "") for (i = 1; i <= nsk; i++) print "report left out — vid-results/" SKL[i] >> CO; if (NOT && TRU == "") for (i = 1; i <= nrf; i++) if (!(RFI[i] in SKI) && (!RFT[i] || (RFI[i] in TKU))) { SKI[RFI[i]] = 1; print "report left out — vid-results/" RFI[i] ": " RFW[i] "; put that right and send the report again as its next attempt" >> CO } if (SP) print "Fix the whole harm, not the instance named: name what must not happen, find every other way to it, and fix those too." >> CO
+    if (SL != "") print SL >> CO; naq = split(ARQ, aq, " "); for (j = 1; j <= naq; j++) print "question open — " aq[j] ": its answer waits" >> CO; if (DMS != "") print "decisions missing — the pull request\047s description has no Decisions section, nor Decisions: none" >> CO; if (TRU == "") for (i = 1; i <= ndm; i++) print DML[i] >> CO; for (i = 1; i <= nrq; i++) { split(RQL[i], x, " "); if ((x[1] in DQ) ? DQ[x[1]] == "hold" : RQH != "") { print "request " RQL[i] >> CO; rqp = 1 } } for (i = 1; i <= nlt; i++) if (i in LHO) { w0 = lname(LTR[i], LU[i]); sub(/^no /, "a ", w0); print "request " LTR[i] " " LU[i] " — to be shown by this ticket: " w0 ", passed at this head" >> CO; rqp = 1 } if (rqp) { print "requests open — each request above asks for one added test, this once: a later ask is not held by it" >> CO } if (NOT && TRU == "") for (i = 1; i <= nsk; i++) print "report left out — vid-results/" SKL[i] >> CO; if (NOT && TRU == "") for (i = 1; i <= nrf; i++) if (!(RFI[i] in SKI) && (!RFT[i] || (RFI[i] in TKU))) { SKI[RFI[i]] = 1; print "report left out — vid-results/" RFI[i] ": " RFW[i] "; put that right and send the report again as its next attempt" >> CO } if (SP) print "Fix the whole harm, not the instance named: name what must not happen, find every other way to it, and fix those too." >> CO
     # a decision after that of the requests: a requested row none of whose cases at this commit is new since the evidence at their commit
     if ((RQO RQA != "" && nrc) || nrq > nrc + nrd) printf "%s", notmet() >> CO
     printf "%s", notshown() >> CO
@@ -247,11 +251,11 @@ units() { _ur=.vid/round/read; [ -f "$_ur" ] || _ur=/dev/null
   awk -F'\t' '($1 == "open" || $1 == "merged") && $3 ~ /^[0-9]+$/ { print $2 "\t" $3 } $1 == "sub" { print $4 "\t" $2 }' "$_ur"
   awk -F'\t' '$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ { print $1 "\t" $2 }' "$D/merges" 2>/dev/null || :
   [ ! -s "$D/unit-merges" ] || umap | awk -F'\t' '$2 ~ /^[0-9]+$/ { print $1 "\t" $2 }'; }
-# arq <ticket>: the keys of the queue's records (.vid/decide/queue/questions, answers) of an unanswered `Question: architecture —` keyed on the
-# ticket, a unit mapped to it, open or merged; the records outlive the comment, so a deleted question holds until it is answered
-arq() { units > "$T/un" || :; awk -F'\t' -v n="$1" -v A="$D/queue/answers" 'BEGIN { M[n] = 1; while ((getline l < A) > 0) { split(l, x, "\t"); X[x[2]] = 1 } }
+# arq <ticket>: the keys of the queue's records (.vid/decide/queue/questions, answers) of an unanswered question, but a disputed criterion's, which
+# holds its row (dsp_), keyed on the ticket or a unit mapped to it, open or merged; the records outlive the comment, so a deleted question holds until it is answered
+arq() { units > "$T/un" || :; awk -F'\t' -v n="$1" -v A="$D/queue/answers" "$CRITF"'BEGIN { M[n] = 1; while ((getline l < A) > 0) { split(l, x, "\t"); X[x[2]] = 1 } }
     FILENAME == ARGV[1] { if ($2 == n) M[$1] = 1; next }
-    ($2 in M) && index($3, "Question: architecture —") == 1 && $4 != "answered" && !(("question:" $1) in X) { k = k (k == "" ? "" : " ") $1 } END { print k }' "$T/un" "$D/queue/questions" 2>/dev/null || :; }
+    ($2 in M) && !crit($3) && $4 != "answered" && !(("question:" $1) in X) { k = k (k == "" ? "" : " ") $1 } END { print k }' "$T/un" "$D/queue/questions" 2>/dev/null || :; }
 # dsp_ (the testing strategy, part O): $T/dsp, `<row> TAB <n>:<k> TAB read|asked|loosen` for each disputed criterion of the ticket whose answer, or whose new
 # words, are not there yet (lib.sh disputes; keyed on the ticket or a unit of it, as arq), a line of its one grade among them; $T/dq, for each request of
 # its evidence that a criterion which stands made of such a line, `<row> TAB <the head12 that asked it, or hold> TAB <the evidence there>`: each holds one decision
@@ -267,8 +271,12 @@ dq_() { : > "$T/dq"; sed -n 's/^request: \([^ ]*\) .* — the criterion stands, 
 # accepted evidence missing, no open question under its ` — also: `, or the sort missing, and no line of the ticket holding it for anything
 # else, a step's stop among them); other
 askw_() { awk -F'\t' 'FILENAME == ARGV[1] { if ($3 ~ /^(accepted|accepted by ruling|owed|known limit|passing|its state stands)$/) next; if ($4 == "evidence missing" && $6 !~ /^held — the step stopped/ && !index(substr($6, index($6 " — also: ", " — also: ")), "question open")) e = 1; else o = 1; next }
-    FNR == 2 { y = ($0 == "ticket: not yet") } /^sort evidence missing — / { e = 1 } (/^request / && !/^request not met — /) || /^(requests open|architecture question open|decisions missing|no Decisions section|review missing|stopped) — / { o = 1 }
+    FNR == 2 { y = ($0 == "ticket: not yet") } /^sort evidence missing — / { e = 1 } (/^request / && !/^request not met — /) || /^(requests open|(architecture )?question open|decisions missing|no Decisions section|review missing|stopped) — / { o = 1 }
     END { print !y ? "accepted" : (e && !o) ? "proof" : "other" }' "$T/ro" "$T/co"; }
+# dry_: what --dry says would keep the decision `not yet`, but the review and the Decisions sections, said before it: the table's rows, a reason
+# cut to its own words (no hint, sibling or earlier failure), then the ticket's own lines
+dry_() { awk -F'\t' '$3 !~ /^(accepted|accepted by ruling|owed|known limit|passing|its state stands)$/ { w = $6; gsub(/ \(a test is found by[^)]*\)/, "", w); sub(/ — (siblings|earlier|also): .*$/, "", w); print "not accepted " $1 ": " w }' "$T/ro"
+  grep -E '^(request [A-Z]|(architecture )?question open — |review missing — no merged )' "$T/co" || :; }
 # conv_ (a step's convergence): after the decision's table, never --dry. The trend line, at every decision; .vid/decide/trend, one line a
 # ticket and head, `<ticket> TAB <KP> TAB <head12> TAB <k> TAB <a> TAB <n> TAB <accepted base rows,|-> TAB <B> TAB <rulings read>`, k the
 # ticket's heads decided, a of n base rows accepted, B the budget: 4, raised by each `more <N>` ruled on its rows since the line before to
@@ -370,7 +378,7 @@ cmd_decide() { N=''; P=''; HD=''; POST=''; AT=''; DRY=''; while [ $# -gt 0 ]; do
     [ -z "$PW" ] || manual || awk -v n="$N" -v w="$PW" "$LANDF"'BEGIN { landf(n, ".vid/tw/log", S); for (r in S) if (S[r] != "gone" && S[r] > w) print r }' > "$T/noc"   # wait sorts after any time
     [ -z "$PW" ] || ! manual || awk -v n="$N" -v w="$PW" '$1 == "amended" && $2 == n { a = ""; for (i = 3; i <= NF; i++) if ($i ~ /^at=/) a = substr($i, 4); if (a <= w) next; for (i = 3; i <= NF; i++) if ($i ~ /^(added|restated)=/) { m = split(substr($i, index($i, "=") + 1), q, ","); for (j = 1; j <= m; j++) if (q[j] != "" && q[j] != "-") print q[j] } }' .vid/tw/log > "$T/noc"; fi
   dsp_; dq_ "$E"
-  W=$(now); awk -v N="$N" -v P="$P" -v KP="$KP" -v NCF="$T/noc" -v DMF="$T/dms" -v MAN="$MAN" -v DMT="$DMT" -v TRU="$TRU" -v NONE="$NONE" -v RQH="$RQH" -v RQO="$RQO" -v RQA="$RQA" -v RQC="$RQ" -v LAF="$D/requested-later-$N" -v LPH="$LPH" -v LSF="$T/ls" -v LHF="$T/lh" -v RVF="$T/rv" -v H="$H" -v KD="$KD" -v FW="$FW" -v BL="$BL" -v DMS="$DMS" -v DECL="$DECL" -v SPH="$SPH" -v NASK="$NASK" -v AH="$AH" -v SPF="$T/sp" -v ANF="$T/an" -v NOWT="$W" -v RD="$RDD" -v CF="$D/counts" -v LF="$D/limits" -v UF="$D/rulings" -v IF="$T/items" -v SF="$D/state" -v PF="$D/$KP-$PH.rows" -v PH="$PH" -v HF="$D/halted" -v STP="$D/stops" -v OWF="$T/ow" -v STF="$T/stale" -v HN="$T/hn" -v HX="$T/hx" -v CO="$T/co" -v RO="$T/ro" -v CN="$T/new" -v DR="$T/dr" -v DSF="$T/dsp" -v DQF="$T/dq" -v ARQ="$(arq "$N")" "$DE" "$E"; [ -z "$DRY" ] || { cat "$T/rv" "$T/dms"; return 0; }; : > "$T/sn"; conv_
+  W=$(now); awk -v N="$N" -v P="$P" -v KP="$KP" -v NCF="$T/noc" -v DMF="$T/dms" -v MAN="$MAN" -v DMT="$DMT" -v TRU="$TRU" -v NONE="$NONE" -v RQH="$RQH" -v RQO="$RQO" -v RQA="$RQA" -v RQC="$RQ" -v LAF="$D/requested-later-$N" -v LPH="$LPH" -v LSF="$T/ls" -v LHF="$T/lh" -v RVF="$T/rv" -v H="$H" -v KD="$KD" -v FW="$FW" -v BL="$BL" -v DMS="$DMS" -v DECL="$DECL" -v SPH="$SPH" -v NASK="$NASK" -v AH="$AH" -v SPF="$T/sp" -v ANF="$T/an" -v NOWT="$W" -v RD="$RDD" -v CF="$D/counts" -v LF="$D/limits" -v UF="$D/rulings" -v IF="$T/items" -v SF="$D/state" -v PF="$D/$KP-$PH.rows" -v PH="$PH" -v HF="$D/halted" -v STP="$D/stops" -v OWF="$T/ow" -v STF="$T/stale" -v HN="$T/hn" -v HX="$T/hx" -v CO="$T/co" -v RO="$T/ro" -v CN="$T/new" -v DR="$T/dr" -v DSF="$T/dsp" -v DQF="$T/dq" -v ARQ="$(arq "$N")" "$DE" "$E"; [ -z "$DRY" ] || { cat "$T/rv" "$T/dms"; dry_; return 0; }; : > "$T/sn"; conv_
   while read -r _k; do sh "$HERE/plan.sh" later shown "$_k" "$KP-$H" < /dev/null > /dev/null || die "$_k is shown at $H, and .vid/plan/later could not say so"; done < "$T/ls"
   if [ -n "$MAN" ] && [ -z "$PA" ] && [ "$(sed -n 2p "$T/co")" = 'ticket: not yet' ] && gclosed "$N"; then echo "$CLOSEDL" >> "$T/co"; fi; cat "$T/hn" >> "$D/halted"; cat "$T/an" >> "$D/analyst"
   [ ! -s "$T/hx" ] || { awk -F'\t' 'FILENAME == ARGV[1] { x[$1] = 1; next } !(($2 in x) && $3 == "i")' "$T/hx" "$D/halted" > "$T/h3" || exit 1; put "$D/halted" < "$T/h3" || exit 1; }   # 0.26.11.1.4 (R3): the released rows' i lines, as rule drops a line
@@ -443,7 +451,9 @@ rqread_() { if [ -n "$P" ]; then set -- --pr "$P" --head "$1"; else set -- --at 
 cmd_merged() { P=''; KP=''; NT=''; case ${1:-} in --pr) P=${2:-}; KP=pr-$P ;; --ticket) NT=${2:-}; P=step-$NT; KP=$P ;; esac; [ -n "${2:-}" ] || die 'usage — sh checks/decide.sh merged --pr <p> | --ticket <n>'
   [ -f "$D/last-$KP" ] || ref "no decision for ${NT:+ticket }${NT:-pull request $P}"
   HD=$(cat "$D/last-$KP"); H=$(printf %s "$HD" | cut -c1-12); sh "$HERE/close.sh" owned > "$T/ow" 2>/dev/null || : > "$T/ow"   # a passing regression row a close owns stays failing
-  awk -F'\t' '{ b = $2; if (!(b in s)) { s[b] = $3; o[++n] = b } else if ($3 !~ /^(accepted|owed|passing|known limit|accepted by ruling)$/ || s[b] == "accepted") s[b] = $3; if ($5 ~ /^proven/) p[b] = 1 } END { for (i = 1; i <= n; i++) print o[i] "\t" s[o[i]] "\t" (p[o[i]] ? "fault-proven" : "") }' "$D/$KP-$H.rows" > "$T/m"
+  # a row's state from its parts', whatever their order: one that is none of these (failing, held …) stands over owed, then known limit, accepted by ruling, accepted, passing
+  awk -F'\t' 'BEGIN { K["passing"] = 1; K["accepted"] = 2; K["accepted by ruling"] = 3; K["known limit"] = 4; K["owed"] = 5 }
+    { b = $2; k = ($3 in K) ? K[$3] : 6; if (!(b in s)) o[++n] = b; if (k > r[b] + 0) { s[b] = $3; r[b] = k } if ($5 ~ /^proven/) p[b] = 1 } END { for (i = 1; i <= n; i++) print o[i] "\t" s[o[i]] "\t" (p[o[i]] ? "fault-proven" : "") }' "$D/$KP-$H.rows" > "$T/m"
   DW=$(awk -F'\t' -v p="$P" -v h="$H" '$2 == p && $3 == h { t = $1 } END { print t }' "$D/log"); awk -v t="$DW" '$3 >= t { print $1 }' "$D/landed" > "$T/stale" 2>/dev/null || : > "$T/stale"   # R4: nothing from a decision before a landing, or in its second
   # GM-4 E3: in GitHub manual the results reader's one list holds what counts from an amendment; FB-5 B1.4: but a head accepted on its own pull request
   # (pr-asks) is on record only at its merge, so a test landed since that decision stays off the record, as in GitHub auto
@@ -467,10 +477,23 @@ cmd_changed() { case ${1:-} in ''|*[!0-9]*) die 'usage — sh checks/decide.sh c
   awk -v n="$1" -v SF="$D/state" -v UF="$D/rulings" -v EF=.vid/metrics-events 'BEGIN { while ((getline l < EF) > 0) if (index(l, "accepted-outside ticket=" n " ") == 1) { k = split(l, x, " "); O = substr(x[k], 4) }
       while ((getline l < SF) > 0) { split(l, x, "\t"); S[x[1]] = x[2] } while ((getline l < UF) > 0) { split(l, x, "\t"); if (x[3] == "reset" && x[4] == "amended in #" n && x[1] > O) C[x[2]] = 1 } }
     /^> TASK-/ && ($2 in C) && S[$2] !~ /^(accepted|accepted by ruling|passing|owed|known limit)$/ { r = r (r == "" ? "" : ",") $2 } END { if (r != "") print r }' ".vid/tw/out/issue-$1.md"; }
+# cmd_ruleback: its ruling's line keeps its place, its word `back` and the ruling after it, and one more line says so (round.sh counts the
+# lines); a held row again, as its newest decision had it, till a ruling: by its step's stop where the ticket has one, else released by a head that proves it
+cmd_ruleback() { [ "$BY" = owner ] || ref "only the owner takes a ruling back"
+  awk -F'\t' -v OFS='\t' -v r="$R" 'FNR == 1 { p++ } p == 1 { if ($2 == r) { n = FNR; b = $5 } next } FNR == n && b == "delegate" { $4 = $3 ($4 == "" ? "" : " " $4); $3 = "back"; $5 = "owner"; f = 1 } { print } END { exit !f }' "$D/rulings" "$D/rulings" > "$T/ru" || ref "the newest ruling on $R was not given in the owner's place"
+  printf '%s\t%s\tback\t\towner\n' "$(now)" "$R" >> "$T/ru"; put "$D/rulings" < "$T/ru" || exit 1
+  awk -v b="$B" '$1 != b && index($1, b "-T") != 1' "$D/limits" > "$T/l" && put "$D/limits" < "$T/l" || exit 1
+  P=$(st "$R" 4); { cat "$D/halted"; printf '%s\t%s\t%s\n' "$P" "$R" "$(awk -F'\t' -v p="$P" '$2 == p { f = 1 } END { print f ? "s" : "i" }' "$D/stops" 2>/dev/null)"; } > "$T/h2" && put "$D/halted" < "$T/h2" || exit 1
+  [ ! -f "$RF" ] || { awk -F'\t' -v OFS='\t' -v r="$R" '$1 == r { $3 = "held"; if ($6 !~ /^held — /) $6 = "held — " $6 } { print }' "$RF" > "$T/rf" && put "$RF" < "$T/rf" || exit 1; }
+  awk -F'\t' -v OFS='\t' -v r="$R" '$1 == r { $2 = "held" } { print }' "$D/state" > "$T/s" && put "$D/state" < "$T/s" || exit 1; hset "$B" held; echo "taken back: $R is held again"; }
 cmd_rule() { R=${1:-}; V=${2:-}; [ -n "$R" ] && [ -n "$V" ] || die 'usage — sh checks/decide.sh rule <row> accept|limit|amend|more <n> [--by <who>]'; shift 2; BY=owner; A=''
   while [ $# -gt 0 ]; do case $1 in --by) BY=${2:-owner}; shift 2 ;; *) A="$A${A:+ }$1"; shift ;; esac; done; S=$(st "$R" 2); U=$(st "$R" 3); B=${R%-T[0-9]*}
   RF=$D/pr-$(st "$R" 4)-$(st "$R" 5).rows; case $(st "$R" 4) in step-*) RF=$D/$(st "$R" 4)-$(st "$R" 5).rows ;; esac   # GM-4 E2: a ticket's decision
-  case $V in accept|amend|more) [ "$S" = held ] || ref "$R is not held" ;; limit) [ -n "$S" ] || ref "no decision holds $R" ;; *) die "unknown answer $V" ;; esac
+  # a ruling the owner took back is theirs alone till they rule it: the stand-in's switch (round.sh table) comes here past the queue
+  [ "$BY" = owner ] || [ "$(awk -F'\t' -v r="$R" '$2 == r { v = $3 } END { print v }' "$D/rulings" 2>/dev/null)" != back ] || ref "the owner took a ruling back on $R, so it is theirs alone"
+  if [ "$BY" = delegate ]; then w=$(autono); [ -z "$w" ] || ref "$w"   # automated mode
+    case $V in more) ! { awk -F'\t' -v r="$R" '$1 == r && index($6, "held — the step stopped") == 1' "$RF"; awk -F'\t' -v r="$R" -v p="$(st "$R" 4)" '$1 == p && $2 == r && $3 == "s"' "$D/halted"; } 2>/dev/null | grep -q . || ref "more rounds for $R, past its step's stop, are the owner's alone" ;; limit) [ "$U" != failing ] || ref "$R fails its test, and to accept that is a weaker promise, the owner's alone" ;; esac; fi
+  case $V in accept|amend|more) [ "$S" = held ] || ref "$R is not held" ;; limit) [ -n "$S" ] || ref "no decision holds $R" ;; back) cmd_ruleback; return 0 ;; *) die "unknown answer $V" ;; esac
   case $V in accept) [ "$U" = 'evidence missing' ] && [ "$(awk -F'\t' -v r="$R" '$1 == r { print $8 }' "$RF" | head -n 1)" = passed ] || ref "$R does not pass with only its evidence missing: it is $U" ;; more) case $A in ''|0*|*[!0-9]*) die 'more needs its number' ;; esac ;; esac
   printf '%s\t%s\t%s\t%s\t%s\n' "$(now)" "$R" "$V" "$A" "$BY" >> "$D/rulings"; n=$(awk -v r="$R" '$1 == r { c++ } END { print c + 0 }' "$D/counts")
   setst() { awk -F'\t' -v OFS='\t' -v r="$R" -v s="$1" '$1 == r { $2 = s } { print }' "$D/state" > "$T/s" || exit 1; put "$D/state" < "$T/s" || exit 1; }

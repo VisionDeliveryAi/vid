@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: selftest case — reading a step close (v0.26.10.25.3 R9). On made-up chunk reports req-<issue>-<chunk>-<k> at the asked commit:
 # no report, absent; passed, failed, could not run; in phase 1 a row, or a journey's transition, with no case: not run, saying which,
-# and failed once a second report of the chunk at that commit lacks it too (PH-2); a row with no case in phase 2, an engine line that stops nothing; could not run after an earlier attempt passed at the same commit, passed, and not after one at
+# and failed once a second report of the chunk at that commit was made and none holds it (PH-2); each row from the newest attempt that holds it (PD-4); a row with no case in phase 2, an engine line that stops nothing; could not run after an earlier attempt passed at the same commit, passed, and not after one at
 # another; a case the row's newest accepted head report named that the close lacks, not run, that head the newest that is an ancestor of the
 # close's commit; a refused report, absent with its refused line; a row failing in one engine and passing in another, a split line; chunk
 # green, red, incomplete, absent; each failed row with its first failing case (v0.26.10.25.4 R1); the newest ask of the step's numbered asks
@@ -25,8 +25,12 @@ cr p1c1 1 alpha "$C" ROW-001-a=pass ROW-002-T1=pass ROW-002-T2=pass; cr p1c2 1 a
 ln chunk p1c1 green 1; ln row p1c1 alpha ROW-001 passed; ln row p1c1 alpha ROW-002 passed; ln chunk p1c2 incomplete 1; ln row p1c2 alpha HOS-001 'could not run'; ln row p1c2 alpha RULE-001 passed; ln chunk p1c3 incomplete 1; ln row p1c3 alpha ROW-009 'not run' 'ROW-009 with no case'
 cr p1c3 1 alpha "$RR_H" ROW-008=pass; cr p1c3 2 alpha "$C" ROW-008=pass; rd; ln row p1c3 alpha ROW-009 'not run' 'ROW-009 with no case'   # the report before it is at another commit
 cr p1c3 1 alpha "$C" ROW-008=pass; rd; ln chunk p1c3 red 2; ln row p1c3 alpha ROW-009 failed 'ROW-009 with no case'
-cr p1c1 2 alpha "$C" ROW-001-a=pass ROW-002-T1=pass; rd; ln chunk p1c1 incomplete 2; ln row p1c1 alpha ROW-002 'not run' 'ROW-002-T2 with no case'
-cr p1c1 3 alpha "$C" ROW-001-a=pass ROW-002-T1=pass; rd; ln chunk p1c1 red 3; ln row p1c1 alpha ROW-002 failed 'ROW-002-T2 with no case'
+# a second attempt of a few rows: a row, or a transition, it leaves out is read from the one before, a pass and a failure alike; only one in no attempt is not run
+cr p1c1 2 alpha "$C" ROW-001-a=pass ROW-002-T1=pass; rd; ln chunk p1c1 green 2; ln row p1c1 alpha ROW-002 passed; ln from p1c1 alpha ROW-002 1; no from p1c1 alpha ROW-001
+cr p1c1 1 alpha "$C" ROW-001-a=pass ROW-002-T1=pass ROW-002-T2=fail:no; rd; ln chunk p1c1 red 2; ln row p1c1 alpha ROW-002 failed ROW-002-T2
+cr p1c1 1 alpha "$RR_H" ROW-001-a=pass ROW-002-T1=pass ROW-002-T2=pass; rd; ln chunk p1c1 incomplete 2; ln row p1c1 alpha ROW-002 'not run' 'ROW-002-T2 with no case'
+cr p1c1 1 alpha "$C" ROW-001-a=pass ROW-002-T1=pass; rd; ln chunk p1c1 red 2; ln row p1c1 alpha ROW-002 failed 'ROW-002-T2 with no case'
+cr p1c1 1 alpha "$C" ROW-001-a=pass ROW-002-T1=pass ROW-002-T2=err:setup:\ no; cr p1c1 2 alpha "$C" ROW-002-T2=pass; rd; ln chunk p1c1 green 2; ln row p1c1 alpha ROW-001 passed
 # could not run, after an earlier attempt at another commit, stays; after one that passed at the same commit, passed
 cr p1c2 1 alpha "$RR_H" HOS-001=pass RULE-001=pass; cr p1c2 2 alpha "$C" HOS-001=err:setup:\ no\ door RULE-001=pass; rd; ln row p1c2 alpha HOS-001 'could not run'
 cr p1c2 1 alpha "$C" HOS-001=pass RULE-001=pass; rd; ln chunk p1c2 green 2; ln row p1c2 alpha HOS-001 passed

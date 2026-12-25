@@ -5,7 +5,7 @@
 # second job whose record lacks the start time, `stop` saves nothing, keeps the worktree and records
 # `job-recovery-required try=… reason=no-identity`; and `open` lists jobs not collected and cleaned. Env: CHECKS.
 set -eu
-T=$(mktemp -d); P2=''; trap '[ -z "$P2" ] || kill -KILL -- "-$P2" 2>/dev/null; rm -rf "$T"' EXIT
+T=$(mktemp -d); P2=''; trap '[ -z "$P2" ] || kill -s KILL -- "-$P2" 2>/dev/null; rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/job.sh"
 fail() { echo "job-recovery: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 jb_repo "$T/repo" || fail 'fixture'

@@ -130,9 +130,9 @@ case "$CMD" in
     STOPPED=no
     while kill -0 "$CP" 2>/dev/null; do
       if [ -n "$(jk stop "$J")" ] && [ "$STOPPED" = no ]; then
-        STOPPED=yes; kill -TERM -- "-$CP" 2>/dev/null || kill -TERM "$CP" 2>/dev/null
+        STOPPED=yes; kill -s TERM -- "-$CP" 2>/dev/null || kill -TERM "$CP" 2>/dev/null
         _w=0; while group_alive "$CP" && [ "$_w" -lt 30 ]; do sleep 1; _w=$((_w + 1)); done
-        group_alive "$CP" && kill -KILL -- "-$CP" 2>/dev/null
+        group_alive "$CP" && kill -s KILL -- "-$CP" 2>/dev/null
       fi
       sleep 1
     done
@@ -205,8 +205,8 @@ case "$CMD" in
       # recovery: the supervisor is dead — save only with a full identity and the group gone
       if ident_ok "$J" || group_alive "$(jk pgid "$J")"; then
         if [ -n "$(jk pid-start "$J")" ]; then
-          kill -TERM -- "-$(jk pgid "$J")" 2>/dev/null; _w=0; while group_alive "$(jk pgid "$J")" && [ "$_w" -lt 30 ]; do sleep 1; _w=$((_w + 1)); done
-          group_alive "$(jk pgid "$J")" && kill -KILL -- "-$(jk pgid "$J")" 2>/dev/null; sleep 1
+          kill -s TERM -- "-$(jk pgid "$J")" 2>/dev/null; _w=0; while group_alive "$(jk pgid "$J")" && [ "$_w" -lt 30 ]; do sleep 1; _w=$((_w + 1)); done
+          group_alive "$(jk pgid "$J")" && kill -s KILL -- "-$(jk pgid "$J")" 2>/dev/null; sleep 1
         fi
       fi
       if [ -z "$(jk pid-start "$J")" ] || group_alive "$(jk pgid "$J")"; then

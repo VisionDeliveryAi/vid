@@ -17,3 +17,5 @@ vid: yes	a message of contract/spec
 vid: back	a message of contract/spec
 vid: no	a message of contract/spec
 vid: in	a message of contract/spec
+vid: wanted	a message of contract/spec
+vid: answer	a message of contract/spec

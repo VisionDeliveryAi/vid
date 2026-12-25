@@ -33,7 +33,7 @@ AQ='Question: architecture — the digest splits into a module of its own? Defau
 back issue 1 "$AQ"; cm issue 1 "$AQ" 'by: BU'; ask; rd step; ok "^decided $P $h ticket: not yet"; K=$(kq "$AQ"); onlist "$AQ" || fail 'the architecture question is not on the list'; Q=$(awk -F'\t' -v k="question:$K" '$2 == k { print $1; exit }' "$T/ql")
 # free words, and another question's withdrawal: it stands
 cm issue 1 'DM: the architecture question falls away: the digest stays where it is' 'by: DM'; back issue 1 'Question: architecture — another'; rd step; [ "$(st "$K")" = asked ] || fail 'free words closed the question'
-grep -qx "architecture question open — $K: its ruling waits" "$DF" || { cp "$DF" "$T/out"; fail 'the open question holds nothing'; }
+grep -qx "question open — $K: its answer waits" "$DF" || { cp "$DF" "$T/out"; fail 'the open question holds nothing'; }
 # taken back: off the list, no answer, the ticket accepted
 back issue 1 "$AQ"; rd step; ok "^decided $P $h ticket: accepted"; [ "$(st "$K")" = answered ] || fail 'the question taken back is still open'
 ! onlist "$AQ" || fail 'the question taken back is on the owner'"'"'s list'; ! grep -q "question:$K$TB" "$QD/answers" || fail 'an answer was recorded for it'; ! grep -rqxF "RM: $AQ" "$FAKEGH/issues/1/comments" || fail 'an answer was posted for it'
@@ -55,7 +55,7 @@ git -C "$T/dev" checkout -q -b unit-1 2>/dev/null; git -C "$T/dev" -c user.name=
 MP=$(gh pr create -R $R --head unit-1 --base main --title unit --body "$(printf 'ticket: #%s\n\nDecisions: none' "$AC_N")" | sed 's/.*\///'); echo "$UH" > "$FAKEGH/prs/$MP/headoid"; echo "$AC_C" > "$FAKEGH/prs/$MP/merge"; echo MERGED > "$FAKEGH/prs/$MP/state"
 printf 'Question: architecture — the store keeps one table per job? Default: one table.\n' > "$T/c"; gh pr comment "$MP" -R $R --body-file "$T/c" > /dev/null; MK=$MP:$(ls "$FAKEGH/prs/$MP/comments" | grep -c .)
 ac_round accept "$AC_N" "$AC_C"; grep -q "^decided #$AC_N $(printf %.12s "$AC_C") ticket: not yet" "$T/out" || fail 'in GitHub manual the merged pull request'"'"'s architecture question did not hold the ticket'
-grep -qx "architecture question open — $MK: its ruling waits" ".vid/decide/step-$AC_N-$(printf %.12s "$AC_C").txt" || fail 'the manual decision lacks the architecture line'
+grep -qx "question open — $MK: its answer waits" ".vid/decide/step-$AC_N-$(printf %.12s "$AC_C").txt" || fail 'the manual decision lacks the architecture line'
 sh "$QS" list > "$T/ql" 2> "$T/out" || fail 'queue.sh list failed'; MQ=$(awk -F'\t' -v k="question:$MK" '$2 == k { print $1; exit }' "$T/ql"); [ -n "$MQ" ] || fail 'the manual architecture question is no Q line'
 printf 'DM: withdrawn "Question: architecture — the store keeps one table per job? Default: one table."\nby: DM\n' > "$T/c"; gh pr comment "$MP" -R $R --body-file "$T/c" > /dev/null
 ac_round step; grep -q "^decide #$AC_N " "$T/out" || fail 'in GitHub manual the question taken back does not re-decide the ticket'; [ "$(st "$MK")" = answered ] || fail 'in GitHub manual the question taken back is open'; ! onlist 'one table per job' || fail 'in GitHub manual it is on the list'

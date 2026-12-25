@@ -16,6 +16,7 @@ ac_project "$T/p" || fail 'the toy could not be made'
 qa() { RC=0; sh "$QS" answer "$@" > "$T/out" 2>&1 || RC=$?; }
 for M in manual auto; do
   printf 'setup-answered key=github-mode value="%s" words="%s" at=2026-11-20T09:00:00Z\n' "$M" "$M" >> .vid/plan/setup; rm -rf .vid/decide/queue
+  grep -q '^answers: auto' .vid/RUN-STATE.md || echo 'answers: auto 2026-11-20T09:00:00Z' >> .vid/RUN-STATE.md   # automated mode on: GitHub auto's alone
   I=$(gh_issue "a ticket in $M"); AC_N=$I; for i in 1 2 3 4 5 6; do echo "Question: is it one digest a day, $i?" > "$T/q"; gh issue comment "$I" -R owner/code --body-file "$T/q" > /dev/null; done
   sh "$CHECKS/round.sh" read > /dev/null 2>&1 || true; sh "$QS" sync > "$T/out" 2>&1 || fail "$M: the questions were not read"; grep -q "^$I:6	" .vid/decide/queue/questions || fail "$M: no six questions: $(cat .vid/decide/queue/questions)"
   # neither a text nor `new choice`: refused, nothing posted, nothing recorded
@@ -23,9 +24,9 @@ for M in manual auto; do
     [ "$RC" != 0 ] && [ "$(ac_comments)" = "$c" ] && [ ! -s "$AN" ] && grep -qF "$ASKED" "$T/out" || fail "$M: an answer naming no text was taken, or its refusal does not ask the question: $w"; done
   qa "$I:1" --by delegate 'One a day.'; [ "$RC" != 0 ] && [ ! -s "$AN" ] || fail "$M: an answer in the owner's place naming no text was taken"
   # a text, or a new choice: taken and posted
-  k=1; for w in 'One a day: ROW-001.' 'One a day, as D-001 has it.' 'One a day; PRD.md says it under the digest.' 'One a day. New choice: no text says it.'; do qa "$I:$k" --by RM "$w"
+  k=1; for w in 'One a day: ROW-001.' 'One a day, as D-001 has it.' 'One a day; PRD.md says it under the digest.' 'One a day. New choice: no text says it.'; do case $M:$k in auto:4) w='One a day. New choice, adds no promise.'; qa "$I:$k" --by delegate "$w" ;; *) qa "$I:$k" --by RM "$w" ;; esac   # automated mode: ViD's own choice is the list's
     [ "$RC" = 0 ] && ac_last | grep -qF "$w" && grep -q "	question:$I:$k	" "$AN" || fail "$M: an answer that names its text was refused, or not posted: $w"; k=$((k + 1)); done
-  qa "$I:5" --by delegate 'One a day: ROW-001.'; [ "$RC" = 0 ] || fail "$M: an answer in the owner's place that names its text was refused"
+  qa "$I:5" --by delegate 'One a day: ROW-001.'; if [ "$M" = auto ]; then [ "$RC" = 0 ] || fail "$M: an answer in the owner's place that names its text was refused"; else [ "$RC" != 0 ] && grep -q "GitHub auto's alone" "$T/out" || fail "$M: an answer in the owner's place was taken"; fi
   qa "$I:6" 'One a day, and that is it.'; [ "$RC" = 0 ] && ac_last | grep -qF 'and that is it' || fail "$M: the owner's own words were refused"
 done
 # the two texts

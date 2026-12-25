@@ -8,6 +8,8 @@
 # not the command alone, the confirmation line, `sending`, one send only, `sent`, `drop`. (d) a replacement's new id, the old one
 # unsendable; a name-list change changes no draft; a draft edited after its approval refuses the send. (e) `refused` prints the
 # paste-ready text. (f) a reaction. (g) `--from` takes the sorted file's message word for word. (h) `slack-channels: none` refuses.
+# (l) the first line of the message answered is on the card `draft` prints and nowhere else: in no file but .vid/round's, whatever the draft goes
+# through, nor on a card printed later.
 # Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -19,6 +21,7 @@ SL() { sh "$CHECKS/slack.sh" "$@"; }
 ok() { SL "$@" > "$T/out" 2>&1 || fail "slack.sh $* was refused"; }
 no() { RC=0; SL "$@" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] || fail "slack.sh $* was not refused (exit $RC)"; }
 st() { awk -F'\t' -v s="$1" '$2 == s { x = $3 } END { print x }' .vid/next/slack-send/log; }
+nowhere() { ! grep -rlF -e "$F1" -e 'In the thread' .vid --exclude-dir=round > "$T/out" 2>/dev/null || fail "the message answered is written down $1"; }
 txt() { printf '%s\n' "$2" > "$T/$1"; }
 D=.vid/next/slack-send; W=https://acme-test.slack.com/archives
 L1=$W/C0DEV0001/p1764583320123456; TH="$W/C0DEV0001/p1764583400000200?thread_ts=1764583000.000100&cid=C0DEV0001&utm=x"
@@ -31,6 +34,7 @@ txt t1 'Thanks @kim, the export is fixed in #12.'; txt t2 'A plain note for the 
 ok draft --channel '#dev' C0DEV0001 $RE "$F1" --text-file "$T/t1"
 for k in 'S-1' '#dev (C0DEV0001)' "Ana's 2026-12-01T10:02Z message" "\"$F1\"" "$L1" 'tags: Kim Lee'; do grep -qF -- "$k" "$T/out" || fail "the card does not say: $k"; done
 grep -qxF 'Thanks @kim, the export is fixed in #12.' "$T/out" || fail 'the card does not show the exact text'
+nowhere 'by the draft'; ok card S-1; grep -qF "to: Ana's 2026-12-01T10:02Z message $L1" "$T/out" && ! grep -qF "$F1" "$T/out" || fail 'a card printed later does not show the author, the time and the link alone'
 ok draft --channel '#dev' C0DEV0001 --text-file "$T/t2"; grep -qF 'S-2' "$T/out" && grep -qF 'a new message in #dev (C0DEV0001)' "$T/out" && grep -qF 'tags: no one' "$T/out" || fail 'the second draft is not S-2, a new message tagging no one'
 [ "$(st S-1)" = drafted ] && [ "$(st S-2)" = drafted ] || fail "S-1 and S-2 are not drafted: $(cat $D/log)"
 ok card S-1; grep -qxF 'Thanks @kim, the export is fixed in #12.' "$T/out" || fail 'card S-1 does not show the text again'
@@ -97,7 +101,7 @@ ok refused S-11 'channel_not_found'; grep -qF 'S-11 not sent: channel_not_found.
 no sent S-11 "$W/C0DEV0001/p1"; no refused S-11 again
 # (f) a reaction
 no draft --channel '#dev' C0DEV0001 --react 'Eyes!' "$L1" Ana 2026-12-01T10:02Z "$F1"
-ok draft --channel '#dev' C0DEV0001 --react eyes "$L1" Ana 2026-12-01T10:02Z "$F1"; grep -qF 'S-12' "$T/out" && grep -qF ':eyes:' "$T/out" || fail 'the reaction is not S-12 with its emoji'
+ok draft --channel '#dev' C0DEV0001 --react eyes "$L1" Ana 2026-12-01T10:02Z "$F1"; grep -qF 'S-12' "$T/out" && grep -qF ':eyes:' "$T/out" || fail 'the reaction is not S-12 with its emoji'; grep -qF "message \"$F1\" $L1" "$T/out" || fail "a reaction's card does not show the message it answers"
 ok approve S-12 --words 'approve S-12'
 grep -qxF "React :eyes: to Ana's 2026-12-01T10:02Z message in #dev (C0DEV0001)? Say \"send S-12\"." "$T/out" || fail 'the reaction'"'"'s confirmation line is not as written'
 ok send S-12 --words 'send S-12'; grep -qx 'react eyes 1764583320.123456' "$T/out" && grep -qx 'channel C0DEV0001' "$T/out" && ! grep -qx 'text' "$T/out" || fail "the reaction's send is not channel and react: $(cat "$T/out")"
@@ -139,6 +143,7 @@ ok approve S-19 --words "$(printf 'approve S-19\t')"; ok refused S-19 "$(printf 
 sts | cmp -s - "$T/st0" || fail "words or a why holding a newline and a tab changed another draft's state: $(sts | diff "$T/st0" - || :)"
 [ -z "$(awk -F'\t' 'NF != 4' $D/log)" ] && [ -z "$(awk -F'\t' 'NF != 3' .vid/next/slack-names)" ] || fail "a record holds a line that is not one step: $(cat $D/log)"
 [ "$(st S-19)" = refused ] && [ "$(st S-15)" = dropped ] || fail 'S-19 or S-15 is not as it was left'
+nowhere 'once drafts were approved, sent, refused, replaced or dropped'
 # (h) not set up
 sed 's/^slack-channels:.*/slack-channels: none/' .vid/tw/settings > "$T/s" && cat "$T/s" > .vid/tw/settings
 no draft --channel '#dev' C0DEV0001 --text-file "$T/t2"; grep -qF 'slack: Slack is not set up in this project (slack-channels:)' "$T/out" || fail 'with slack-channels: none, the refusal does not say so'

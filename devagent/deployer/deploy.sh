@@ -92,7 +92,7 @@ if [ -z "${GIT_SSH_COMMAND:-}${GIT_SSH:-}" ] && [ -z "$(git config --get core.ss
 die() { echo "deploy.sh: $*${NETW:+ ($NETW)}" >&2; exit 1; }
 CMD=${1:-}; [ $# -eq 0 ] || shift
 case $CMD in deploy|stop|live|production|rollback|restore) ;; *) die 'usage: deploy.sh deploy|stop|live|production|rollback|restore …, see its head' ;; esac
-HERE=$(cd "$(dirname "$0")" && pwd -P); RUN=$(dirname "$HERE")/test-manager/run.sh
+HERE=$(cd "$(dirname "$0")" && pwd -P); . "$HERE/../own-session.sh"; RUN=$(dirname "$HERE")/test-manager/run.sh
 # every git ls-remote, fetch, push, pull and clone with a time limit and one more try, a stop said on standard error and kept in NETW (devagent/net.sh)
 NETN=deploy.sh; . "$HERE/../net.sh"
 SETUP=''; ASK=''; COMMIT=''; SEED=synthetic; PC=''; FS=''; TG=''; LW=''; REP=''
@@ -129,7 +129,7 @@ names() { RUN_ID=$(cat "$1/id"); TARGET=$(cat "$1/target" 2>/dev/null || echo st
 hprod() { names "$1"; TARGET=production; BASE_URL=$PA; PORT=''; DATA_DIR=''; STAGING=''; SEED=''; export TARGET BASE_URL PORT DATA_DIR STAGING SEED; }
 # bounded <seconds> <folder> <command> [<where>]: the command in the folder's checkout, or where, its own process group, recorded; stopped by its group past the
 # seconds. RC its exit, 124 when stopped
-bounded() { set -m; ( cd "${4:-$2/checkout}" && exec nohup sh -c "$3" ) >> "$2/log" 2>&1 < /dev/null 9>&- & P=$!; set +m; echo "$P" >> "$2/groups"; n=0
+bounded() { own nohup sh -c 'cd "$1" && exec sh -c "$2"' sh "${4:-$2/checkout}" "$3" >> "$2/log" 2>&1 < /dev/null 9>&-; echo "$P" >> "$2/groups"; n=0
   while kill -0 "$P" 2>/dev/null && [ "$n" -lt "$1" ]; do sleep 1; n=$((n + 1)); done
   if kill -0 "$P" 2>/dev/null; then kill -s TERM -- "-$P" 2>/dev/null || true; sleep 1; kill -s KILL -- "-$P" 2>/dev/null || true; fi
   RC=0; wait "$P" 2>/dev/null || RC=$?; [ "$n" -lt "$1" ] || RC=124; }

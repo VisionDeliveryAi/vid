@@ -66,7 +66,7 @@ utc() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
 QI1='[.number, .state, (.user.login // "-"), ([.labels[].name] | join(",")), (if .pull_request then "pr" else "issue" end), (.updated_at // ""), ((.title // "") | gsub("[\t\r\n]"; " ")), ((.body // "") | gsub("\r"; "") | gsub("\t"; " ") | gsub("\n"; "\u001e"))] | map(tostring) | join("\t")'
 QI=".[] | $QI1"
 QC='.[] | [(.user.login // "-"), (.created_at // ""), (.html_url // ""), ((.body // "") | gsub("\r"; "") | gsub("\t"; " ") | gsub("\n"; "\u001e"))] | join("\t")'
-QP='.[] | ["pr", .number, .state, .headRefOid, (.mergeCommit.oid // "-"), (.updatedAt // ""), ([(.closingIssuesReferences // [])[].number | tostring] | join(",")), ((.body // "") | gsub("\r"; "") | gsub("\t"; " ") | gsub("\n"; "\u001e"))] | map(tostring) | join("\t")'
+QP='.[] | ["pr", .number, .state, .headRefOid, (.mergeCommit.oid // "-"), (.updatedAt // ""), "", ((.body // "") | gsub("\r"; "") | gsub("\t"; " ") | gsub("\n"; "\u001e"))] | map(tostring) | join("\t")'
 # one pull request's commits, read on its own: GitHub refuses a list whose commits, with their authors, pass its node limit
 QPC='. as $p | (.commits // [])[] | ["commit", $p.number, .oid, (.committedDate // ""), (((.messageHeadline // "") + "\n\n" + (.messageBody // "")) | gsub("\r"; "") | gsub("\t"; " ") | gsub("\n"; "\u001e"))] | map(tostring) | join("\t")'
 SQ='.[] | [.number, .state, .title, ([.assignees[].login] | join(","))] | @tsv'
@@ -91,6 +91,13 @@ wsubs() { : > "$N/subs"; rm -f "$N"/sc.*; [ -s "$N/tknums" ] || return 0; split 
         tr -d '\r' < "$N/sq.o" | awk -F'\t' '$1 == "P" && $3 == "true" && $4 != "" { print $2 "\t" $4 }' > "$N/sq.next"; mv "$N/sq.next" "$N/sq.todo"
       else awk -F'\t' '$2 == "" { print $1 }' "$N/sq.todo" | while read -r t; do ghw api "repos/$REPO/issues/$t/sub_issues" --jq "$SQ" 2>/dev/null | awk -F'\t' -v t="$t" '{ print $1 "\t" t }'; done >> "$N/subs"; : > "$N/sq.todo"; fi
     done; done; rm -f "$N"/sc.* "$N/sq.todo" "$N/sq.q" "$N/sq.o"; }
+# wclos: in GitHub manual, the issues each pull request with no ticket line closes, as GitHub links them, put in its line of $N/pa: 100 pull
+# requests a GraphQL query. Not a field of the list above: an older gh does not know it there, and then no pull request is read, in either mode
+wclos() { rm -f "$N"/cl.*; awk -F'\t' '$1 == "pr" && $3 != "CLOSED" { split($8, a, "\036"); if (a[1] !~ /^ticket: #[0-9]+/) print $2 }' "$N/pa" > "$N/clq"; : > "$N/clo"
+  [ ! -s "$N/clq" ] || split -l 100 "$N/clq" "$N/cl."; for c in "$N"/cl.*; do [ -f "$c" ] || continue
+    awk -v O="${REPO%%/*}" -v R="${REPO#*/}" 'BEGIN { printf "query { repository(owner: \"%s\", name: \"%s\") {", O, R } { printf " l%s: pullRequest(number: %s) { number closingIssuesReferences(first: 100) { nodes { number } } }", $1, $1 } END { print " } }" }' "$c" > "$N/clq"
+    ghw api graphql -F query=@"$N/clq" --jq '.data.repository[] | select(. != null) | [.number, ([.closingIssuesReferences.nodes[].number | tostring] | join(","))] | @tsv' >> "$N/clo" 2> "$N/err" || return 1; done
+  awk -F'\t' -v OFS='\t' 'FILENAME == ARGV[1] { sub(/\r$/, ""); C[$1] = $2; next } $1 == "pr" && ($2 in C) { $7 = C[$2] } { print }' "$N/clo" "$N/pa" > "$N/clp" && mv "$N/clp" "$N/pa"; rm -f "$N"/cl.* "$N/clq" "$N/clo"; }
 # keptin <the last read's rows> <order> <rows' key column> <order's key column> [1] (LIVE-PANELS §5): the rows just read ($N/new, of the keys in
 # $N/ask) and the last read's of every other key, in the order a whole read writes them: key by key as in <order>; with 1, pull requests'
 # commits, each pull request's line first. So a read that asked for less is the whole read's, byte for byte
@@ -135,9 +142,9 @@ rdgh() { N=$W/read.new; rm -rf "$N"; mkdir -p "$N"; NOW=$(utc); BWHY=''; parted
   ghw api "repos/$REPO/issues?labels=$(enc "${PFX}watch")&state=all&per_page=100" --paginate --jq "$QI" > "$N/wt" 2> "$N/err" || die "GitHub could not be read (the watch issues): $(head -n 1 "$N/err") — the last read is kept"
   # the pull requests: open and merged ones whose description begins ticket: #, their commits read below (in GitHub manual also those that
   # close a ticket or one of its sub-issues, by GitHub's closing references, as review.sh finds them; subs, each sub-issue and its ticket)
-  ghw pr list -R "$REPO" --state all --limit 1000 --json number,state,body,headRefOid,mergeCommit,closingIssuesReferences,updatedAt --jq "$QP" > "$N/pa" 2> "$N/err" || die "GitHub could not be read (the pull requests): $(head -n 1 "$N/err") — the last read is kept"
+  ghw pr list -R "$REPO" --state all --limit 1000 --json number,state,body,headRefOid,mergeCommit,updatedAt --jq "$QP" > "$N/pa" 2> "$N/err" || die "GitHub could not be read (the pull requests): $(head -n 1 "$N/err") — the last read is kept"
   awk -F'\t' '$1 == "issue" || $5 == "issue"' "$N/tk" | cut -f1 > "$N/tknums"
-  if [ "$MODE" = manual ]; then wsubs; else : > "$N/subs"; fi
+  if [ "$MODE" = manual ]; then wsubs; wclos || die "GitHub could not be read (the issues the pull requests close): $(head -n 1 "$N/err") — the last read is kept"; else : > "$N/subs"; fi
   awk -F'\t' -v M="$MODE" 'FILENAME == ARGV[1] { K[$1] = 1; next } FILENAME == ARGV[2] { K[$1] = 1; next }
     $1 == "pr" { split($8, a, "\036"); ok = (a[1] ~ /^ticket: #[0-9]+/); if (!ok && M == "manual") { n = split($7, c, ","); for (i = 1; i <= n; i++) if (c[i] in K) ok = 1 }
       if (ok && $3 != "CLOSED") print }' "$N/tknums" "$N/subs" "$N/pa" > "$N/prs"; rm -f "$N/pa"

@@ -3,7 +3,7 @@
 # the fake gh: a stopped while b reports, `devagent-stopped a <id>` stands, a later report on b's ticket does not clear it and one on a's
 # does; the tokens a and a-1, each stopped once, each read as its own (stopped-a-1-1 is a-1's, never a's); b owing and silent past
 # quiet-hours while a gives a sign, `devagent-quiet b <items>` alone, its raise posting one `vid: quiet` (two lines) on b's ticket, none
-# while it stands, one again once it clears and rises anew (FP-P4 §6); a ticket moved to c five hours after its publish, with ticket-hours:
+# while it stands, one again once it clears and rises anew (FP-P4 §6), the status naming b and #<n> from b's own sign, and a `fact:` of b's clearing it; a ticket moved to c five hours after its publish, with ticket-hours:
 # 8, no flag at hour 9 and `ticket-hours <n> c` at hour 14; a bare stopped-7 committed before routing began not flagged as the stage holder's,
 # a bare stopped-8 committed after it flagged as a's. Env: CHECKS.
 set -eu
@@ -46,9 +46,13 @@ qs() { grep -lx 'vid: quiet' "$T/gh/issues/$1/comments"/* 2>/dev/null | grep -c 
 [ "$(qs "$Y")" = 1 ] || fail "the raise posted $(qs "$Y") vid: quiet comments on #$Y, not 1"; [ "$(qs "$X")" = 0 ] || fail "a vid: quiet on a's #$X"
 f=$(grep -lx 'vid: quiet' "$T/gh/issues/$Y/comments"/*); [ "$(sed -n 2p "$f")" = 'no sign from the dev side since 2020-01-01T00:00:00Z' ] || fail "its second line: $(sed -n 2p "$f")"
 rd step; grep -qx "devagent-quiet b #$Y" .vid/decide/flags || fail "b's flag does not stand"; [ "$(qs "$Y")" = 1 ] || fail "posted again on #$Y while b's flag stands"
+# the status names b, what it owes and its own sign's age, from its own file, never the old nameless one's
+printf '2020-01-01T00:00:00Z\t#900\n' > .vid/round/dev; sh "$CHECKS/queue.sh" status > "$T/out" 2>&1 || fail 'the status failed'; [ "$(grep -c '^waits on: the dev side' "$T/out")" = 1 ] && grep -qE "^waits on: the dev side, b, #$Y: no sign for [0-9]+ h [0-9]+ m\$" "$T/out" || fail "the status does not name b and #$Y alone"
 say "$Y" 'DM: back on it'; rd step; ! grep -q '^devagent-quiet b ' .vid/decide/flags || fail "b's sign did not clear its flag"
 awk -F'\t' -v OFS='\t' 'NR == 1 { $1 = "2020-01-01T00:00:00Z" } { print }' .vid/round/dev-b > "$T/dv" && cat "$T/dv" > .vid/round/dev-b
 rd step; ok "^flag devagent-quiet b #$Y: "; [ "$(qs "$Y")" = 2 ] || fail "b's second raise left $(qs "$Y") vid: quiet comments on #$Y, not 2"
+# a fact the dev side posts is a sign of it: b's flag clears
+say "$Y" 'fact: the service answers 429 past ten calls a second | touches: ROW-003'; rd step; ! grep -q '^devagent-quiet b ' .vid/decide/flags || fail "a fact of b's did not clear its flag"
 # Y moved to c five hours after its publish: judged from the move, flagged with its holder at hour 14 alone
 setl 's/^devagent: b | lanes: api /devagent: b | lanes: - /; s/^devagent: c | lanes: - /devagent: c | lanes: api /'; rd step; grep -q "^holder $Y c at=" .vid/decide/holders || fail 'the move to c is not recorded'
 tm() { sed "s/^\(published $Y .*\) at=.*/\1 at=$(ago "$1")/" .vid/tw/log > "$T/l" && cat "$T/l" > .vid/tw/log; awk -v n="$Y" -v a="$(ago "$2")" '$1 == "holder" && $2 == n { $4 = "at=" a } { print }' .vid/decide/holders > "$T/h" && cat "$T/h" > .vid/decide/holders; }

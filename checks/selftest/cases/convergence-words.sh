@@ -2,7 +2,7 @@
 # Purpose: selftest case — a step's convergence in words (R3 to R8). The vid-accept-step skill's `stopped` line: the brief by
 # decide.sh stop-brief, one fresh vid:test-analyst with the brief alone, each row's recommendation, one plain message, and its pass file
 # with the causes and the row line; vid-run naming the line; vid-answer's held answer e and the severity; the planner's PLACING.md and the
-# re-plan (vid-replan) placing a finding's row in its ticket's own step; the dev manager's stopped line first; the severity scale
+# re-plan (vid-replan) placing a finding ruled `row` in its ticket's own step and what waited in the next stage (PD-11); the dev manager's stopped line first; the severity scale
 # against the product's promise in the contract and both graders. Env: CHECKS.
 # selftest-reads: the files skills/vid-accept-step/SKILL.md, skills/vid-accept-step/passes/stop.md, skills/vid-run/SKILL.md, skills/vid-answer/SKILL.md, skills/vid-plan/PLACING.md, skills/vid-replan/SKILL.md, devagent/agents/dev-manager.md, devagent/agents/grader.md, devagent/agents/stage-grader.md, contract/CONTRACT.md — the texts it reads by name
 set -eu
@@ -19,8 +19,12 @@ for c in 'weak tests reopened by stronger ones' 'rows not ready or contradictory
 has $P 'row <id> <high|medium|low> <a|b|c|d|e> — <why, in one sentence>'; has $P 'cause: <one of the causes above>'
 has skills/vid-run/SKILL.md '`stopped <#n or pull request> <head 12> — <why>` | The vid-accept-step skill'
 has skills/vid-answer/SKILL.md '`e` a follow-up (the row a known limit of its ticket'; has skills/vid-answer/SKILL.md '`medium` for a product failure and `low` for a weak test or missing evidence'
-has skills/vid-plan/PLACING.md "**A ticket's finding, or a held row's follow-up:** in that ticket's own step, never a new step"
-has skills/vid-replan/SKILL.md "finding or a held row's follow-up is placed in that ticket's own step, never a new step"
+has skills/vid-plan/PLACING.md "**A ticket's finding ruled \`row\`:** in that ticket's own step, never a new step"; has skills/vid-plan/PLACING.md "**Findings chosen at a stage's end, or a held row's follow-up,**"
+has skills/vid-replan/SKILL.md "finding ruled \`row\` is placed in its ticket's own step, never a new step"; has skills/vid-replan/SKILL.md 'is placed in a step of the next stage'
+has $P 'the next stage, in the last stage into its own step; never for a `high` one'
+# PD-11: after acceptance, harm or a broken promise now, the rest waits; the owner's word wins
+A=skills/vid-answer/SKILL.md; has $A '**A finding on accepted work waits for the next stage**'; has $A 'does the product do real harm (to data, money, safety or access), or break a promise that stands?'
+has $A 'A test that is weak or missing, with no fault of the product shown, is neither.'; has $A '**"Do it now"** wins at any time'
 has devagent/agents/dev-manager.md 'A decision with a `stopped —` line comes before every route'
 F=contract/CONTRACT.md
 has $F '`high`, a user meets real'; has $F '`medium`, the product breaks a promise without that harm'; has $F '`low`, only a test or a wording is wrong'

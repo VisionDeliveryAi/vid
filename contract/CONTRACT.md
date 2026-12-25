@@ -350,10 +350,14 @@ put the report's files in a folder named `<id>` on it and push it again. `<id>` 
 | GitHub manual alone: the team's own results | any id but those beginning `red-`, `req-`, `grade-`, `sort-`, `deploy-` or `stopped-`; `step-<ticket>-<commit12>-<k>` for one | anyone |
 
 `<ticket>`, `<pull request>`, `<ask issue>` and `<okay issue>` are GitHub numbers; `<head12>` is the first 12
-characters of the head's commit id, `<commit12>` the same of a commit of the code repository's main; `<chunk>` is a close chunk's name, `p<phase>c<n>`. Only the newest attempt of a report counts, except for T2: each T2 report lists
-the rows it covers, and for each row the newest T2 report that lists it counts; and a close chunk's row that could not run in its
-newest attempt and passed in an earlier one at the same commit reads passed. A new attempt may carry the earlier
-attempt's unchanged files.
+characters of the head's commit id, `<commit12>` the same of a commit of the code repository's main; `<chunk>` is a close chunk's name, `p<phase>c<n>`. Of a head report, a close chunk's report and an attempt of a team's own results, each row is read, in each engine, from the
+newest attempt at that commit that holds a case of it, a journey by its transitions, a rule row's `covers:` and a `retested:` line's rows with it.
+So a second attempt may hold only the rows that lacked: a row it leaves out reads as the attempt before it says, passed or failed. A row in no attempt has no case.
+An attempt at another commit, one that cannot be read, or one made before the row was amended gives no row its result, and while the newest attempt is
+itself one that cannot be read, nothing is read until the next. Each attempt still holds a whole cases file for every engine asked, empty where nothing ran
+again. A close chunk's row that could not run in its newest attempt and passed in an earlier one at the same commit reads passed. Of T2, each report lists
+the rows it covers, and for each row the newest T2 report that lists it counts. Of a grade, a sort, a deploy and the rest chunk `p1cx`, which holds no row, the newest attempt alone counts. A new attempt may carry the
+earlier attempt's unchanged files. In GitHub auto no other id is read: a report under a name that is not in this table answers no ask.
 
 ## Test reports (T2, the head report, C1, C3, CS, CR, CP)
 
@@ -477,8 +481,8 @@ Every other line of `results.txt` is read when given: `covers:`, `retested:`, `s
 `environments:`.
 
 **It counts at a commit** when its `commit:` is that one, or one that holds the very same files; whose ticket or pull request it was made
-for does not matter. An id that ends with the first 7 or more characters of its own commit and a number is an attempt, its newest
-alone read; any other id is a report of its own. A test that passed at other files alone reads `passed at <commit12>, not at this
+for does not matter. An id that ends with the first 7 or more characters of its own commit and a number is an attempt: each row
+is read from the newest attempt that holds a case of it, in each engine whose file is named `cases-<engine>.xml`; any other id is a report of its own, and adds to the others. A test that passed at other files alone reads `passed at <commit12>, not at this
 commit`. A test an amendment of the ticket adds or restates is read only from reports made after it, each report by itself.
 
 **A row** (or a journey's transition) is read from all the reports at the commit as one: it passes when at least one file has a case of
@@ -511,19 +515,19 @@ number of `vid: again <chunk>` comments on the issue then. ViD reads it at once,
 `vid: again <chunk>`, and a loss said after that again is asked no more: the chunk waits on a person's answer. A loss whose `<k>` is older than the issue's count of agains, or that is older
 than the chunk's newest report, changes nothing.
 
-ViD reads each chunk's newest report. In each engine of its chunk a row reads:
+ViD reads each chunk's newest report, and for a row it holds no case of, the one before that does. In each engine of its chunk a row reads:
 
 | Reading | When |
 |---|---|
 | passed | every matching case passed |
-| failed | a case failed, errored but for `setup:`, or was skipped; or, in phase 1, no case matches the row, or one of a journey's transitions, and an earlier report of the chunk at the same commit had none either |
+| failed | a case failed, errored but for `setup:`, or was skipped; or, in phase 1, no case matches the row, or one of a journey's transitions, in any report of the chunk at the commit, and it is not the first |
 | could not run | every case that did not pass errored with `setup:`; it reads passed when an earlier attempt of the chunk, at the same commit, passed |
-| not run | a case that the row's newest accepted head report named, in that engine, is not in the close; that head report is the newest whose head is an ancestor of the close's commit. Or, in phase 1, no case matches the row, or one of a journey's transitions, for the first time |
+| not run | a case that the row's newest accepted head report named, in that engine, is not in the close; that head report is the newest whose head is an ancestor of the close's commit. Or, in phase 1, no case matches the row, or one of a journey's transitions, in the chunk's first report |
 
 In phase 2 a row with no case at all stops nothing: it is counted in the tab-separated line `engine <e> <n> could not run`. A chunk reads green when
 every row passed, red when one failed, incomplete when one could not run or was not run, and absent with no report, or with its
 newest not read. A failed row makes it red beside rows that only have no case. A chunk short of cases alone is asked again once, `vid: again <chunk>`, its `why:` line naming
-the rows: a report holds every row of its chunk. A row failing in one engine and passing in another reads a `split` line.
+the rows; the next report may hold those alone. A row failing in one engine and passing in another reads a `split` line.
 
 ## The stage's full run (C3)
 
@@ -810,12 +814,15 @@ zero `covers:` makes its rule row fail unless its test could not run, and a rete
   `vid: move <the new DevAgent's token>`, then `by: RM`. The DevAgent holding it stops its work there, closes its own pull request,
   deletes its branch, and comments `vid: released <its own token>`, then `by: DM`. The marks after the newest `vid: released` alone
   name the ticket's holder; until a mark follows it, only the DevAgent the move names may claim it.
+- **An open question holds the acceptance** *(M-62, both modes)*: the work, the tests and the grades go on, with the question's default if it has one; the
+  merge waits. While a question on the ticket, a unit of it or its pull request has no answer, posted as `RM: <the question's first line>` and the words,
+  and is not taken back (M-115), ViD's decision reads `not yet`, `question open — <n>:<k>: its answer waits`, and that counts as no failed round. Answered or
+  taken back, the same head is decided again with no new ask. No blocked label is needed for it. A disputed criterion holds its row instead (below).
 - **An architecture question** *(ENGINEERS-WATCH DR-8)*: a decision that changes anything ARCHITECTURE.md states (a module added,
   removed, split or merged, what depends on what, a seam or an outside interface, the stack, the hosting, how the product stores its
   data), or whose scope is another lane or the project, is asked before it is built: a comment on the ticket whose first line begins
-  `Question: architecture —`, with the default the work builds on. The work goes on with that default; the merge waits: ViD's decision
-  reads `not yet`, `architecture question open — <n>:<k>: its ruling waits`, until it is taken back (M-115), or answered, posted as `RM: <the question's
-  first line>` and the words. Applying it, the dev manager replies `DM: taken "<the RM: line's first line>"`.
+  `Question: architecture —`, with the default the work builds on. It holds the acceptance as any question
+  does. Applying its answer, the dev manager replies `DM: taken "<the RM: line's first line>"`.
 - **A disputed criterion:** whoever holds a proof that a row's criterion fails a right product says so in a comment on the ticket whose first
   line is `Question: criterion — <row> [<n>] — <the text's id and the words of it that count, or what was tried and what came of it>`, then the
   proof in full. A proof is one of two: a text (a requirement, a decision, an answer, another criterion), quoted, by which the product is right;

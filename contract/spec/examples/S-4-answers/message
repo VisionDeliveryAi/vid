@@ -1,0 +1,10 @@
+vid: change — the search page keeps its filters
+spec-contract: 2
+commit: 4f1c0b7d2a9e4f1c0b7d2a9e4f1c0b7d2a9e4f1c
+base: 0718f98392ac0718f98392ac0718f98392ac0718
+why: /vid add: the search page keeps its filters
+count: 0 changed, 3 added, 22 reached
+tool: claude-code
+answers: #7 1
+
+What changes, in plain words.

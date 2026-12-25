@@ -19,8 +19,8 @@ printf '%s' "$N" | grep -qF 'run_in_background: true' || fail "vid-next's step 6
 printf '%s' "$N" | sed 's/run_in_background: true.*//' | grep -qF 'implement-replan' || fail "vid-next's step 6 leaves implement-replan's landing to the caller's time limit"
 R=$(awk '/^\*\*After any owner message\*\*/ { on = 1 } on && /^$/ { exit } on' "$K/vid-run/SKILL.md" | flat)
 printf '%s' "$R" | grep -q 'lands a draft runs in the background' && printf '%s' "$R" | grep -qF 'go on at nothing' || fail "vid-run's loop does not wait on a background landing before its next step"
-# and the loop's own rules agree: its background rule names the landing's wait, and the wait is the one turn's end beside the stops
+# and the loop's own rules agree: its rule for a turn's end names the landing's wait beside the round's own wait and the stops
 L=$(awk '/^## The loop/ { on = 1; next } on && /^1\. / { exit } on' "$K/vid-run/SKILL.md" | flat)
-printf '%s' "$L" | grep -qF 'A landing in the background alone is waited on' || fail "vid-run's rule for a command in the background sends a landing's run on at 1"
-printf '%s' "$R" | grep -qF 'That wait ends your turn with nothing else run, the lock kept' && printf '%s' "$R" | grep -qF 'Only the stops below, and that wait, end it' || fail "vid-run does not say how a landing is waited on without a stop"
+printf '%s' "$L" | grep -qF 'A turn ends beside a wait that runs, a landing in the background ("After any owner message") or at a stop below, never else' || fail "vid-run's rule for a command in the background sends a landing's run on at 1"
+printf '%s' "$R" | grep -qF 'That wait ends your turn with nothing else run, the lock kept' || fail "vid-run does not say how a landing is waited on without a stop"
 echo 'land-background-text: ok'

@@ -96,7 +96,7 @@ decide_k() { K=$KD/$k; [ ! -f "$K/withdrawn" ] || return 0; n=$(akey issue); tou
         LS=''; ! said "$ch" || LS=1; [ "$st" = incomplete ] || [ "$q" -ge "$W" ] || [ -n "$LS" ] || grep -qxF "allow $ch" "$K/again" || continue; g=$(awk -v c="$ch" '$1 == c { print $2 }' "$K/again" | tail -n 1)
         sg=''; [ "$st" != incomplete ] || [ "${a:--}" = - ] || grep -q "^$ch $a " "$K/lostsig" 2>/dev/null || { sg=$(lsig "$ch"); echo "$ch $a $sg $(awk -F'\t' -v c="$ch" -v SF="$D/state" "$LIMB"'$1 == "row" && $2 == c && $5 == "could not run" && !($4 in L) { printf "%s%s", (n++ ? "," : ""), $4 } END { if (!n) printf "-" }' "$K/read")" >> "$K/lostsig"; }   # an attempt's first reading, from a report, never a refused or missing one; PB-5: its rows that could not run
         if [ -z "$g" ] || grep -qxF "allow $ch" "$K/again"; then wy=$(awk -F'\t' -v c="$ch" '$1 == c { w = $2 } END { print w }' "$K/againwhy" 2>/dev/null)
-          [ -n "$wy" ] || [ "$st" != incomplete ] || wy=$(awk -F'\t' -v c="$ch" -v SF="$D/state" "$LIMB"'$1 == "row" && $2 == c && !($4 in L) && $5 == "not run" && sub(/ with no case$/, "", $6) && !s[$6]++ { w = w (w == "" ? "" : ", ") $6 } END { if (w != "") print "the report holds no case of " w "; a report holds every row of its chunk" }' "$K/read")   # PH-2
+          [ -n "$wy" ] || [ "$st" != incomplete ] || wy=$(awk -F'\t' -v c="$ch" -v SF="$D/state" "$LIMB"'$1 == "row" && $2 == c && !($4 in L) && $5 == "not run" && sub(/ with no case$/, "", $6) && !s[$6]++ { w = w (w == "" ? "" : ", ") $6 } END { if (w != "") print "the report holds no case of " w "; the next report may hold those rows alone" }' "$K/read")   # PH-2
           { printf 'vid: again %s\nby: RM\n' "$ch"; [ -z "$wy" ] || printf 'why: %s\n' "$wy"; } > .vid/round/again; gh_ comment "$n" --body-file .vid/round/again > /dev/null 2>&1 || die "the ask #$n could not be commented"
           grep -vxF "allow $ch" "$K/again" > .vid/round/ag; put "$K/again" < .vid/round/ag || exit 1; drop "$ch" "$K/againwhy" || exit 1; drop "$ch" "$K/same" || exit 1
           echo "$ch ${a:--}" >> "$K/again"; ev "close-again step=$s chunk=$ch"; echo "close-again $s $ch"
@@ -179,7 +179,10 @@ tooltasks() { ls .vid/tw/tasks/t*.md > "$SX/tf" 2>/dev/null || return 0; ls -d "
 toolnew() { tooltasks "$1" | sed -n 's/^merged [0-9]* \([0-9a-f][0-9a-f]*\)$/\1/p' > "$SX/tm"; [ -s "$SX/tm" ] || return 1; _tx=$(cat "$2/commit" 2>/dev/null); while read -r _tm; do [ "$_tm" = "$_tx" ] || anc "$_tm" "$_tx" || return 0; done < "$SX/tm"; return 1; }
 toolheld() { tooltasks "$1" | grep -q '^open ' || toolnew "$1" "$2"; }
 twd() { grep -q '^tooling ' "$1/withdrawn" 2>/dev/null; }
-wdby() { if twd "$1"; then echo 'for a tooling fix'; else echo 'by a re-cut'; fi; }
+# PD-6: wasdrop <folder>: the owner dropped this candidate's run (cmd_drop); dropped <folder>: and has not taken that back (`off`)
+wasdrop() { grep -q '^dropped ' "$1/withdrawn" 2>/dev/null; }
+dropped() { wasdrop "$1" && ! grep -q '^off ' "$1/withdrawn"; }
+wdby() { if twd "$1"; then echo 'for a tooling fix'; elif wasdrop "$1"; then echo "on the owner's word"; else echo 'by a re-cut'; fi; }
 # waitrows <N>: each row of stage N's steps that waits for the owner's answer and that no ticket ever held (writer.sh, $T/wait): it is in no ticket yet, and the stage waits for it, its question named.
 # In GitHub manual too each row of a step that had a ticket which no ticket of that step ever held (a fix or reached ticket counts for any), waiting for nobody (one answered since, one a plan change added or moved in): the step's next writing owes it (writer.sh, mnew), and until it is in the stage waits; a deploy-owed one too, whose gate asks it by its ticket alone
 waitrows() { [ -s "$SX/plw" ] || manual || return 0; _wr=/dev/null; ! manual || _wr=$SX/plr; { stp "$1"; echo; cat "$SX/ps"; } | awk -F'\t' -v HD="$HAND" -v PW="$SX/plw" -v PR="$_wr" -v LG="$LOG" 'BEGIN { '"$HLOAD"'; while ((getline l < PW) > 0) { split(l, a, "\t"); W[a[1]] = a[2] }

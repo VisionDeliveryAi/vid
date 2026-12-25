@@ -1,0 +1,9 @@
+vid: wanted — the search page keeps its filters
+spec-contract: 2
+request: 12 2026-12-24T09:10:00Z
+sent: 1
+at: 0718f98392ac0718f98392ac0718f98392ac0718
+
+want: the search page keeps its filters
+verb: fix
+item: question:R-12:1

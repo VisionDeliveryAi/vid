@@ -2,6 +2,25 @@
 
 The newest first. An entry gives the date, the release, whether the number rose, and why. An addition that keeps the number has its entry too.
 
+## 2026-12-25, 0.26.12.16.0, an open question holds the acceptance
+
+Number: 2, kept
+
+Until now only a `Question: architecture —` held a ticket's acceptance, so a ticket could be merged before the answer to another question of its own came. Now every
+question on the ticket, a unit of it or its pull request does, until it is answered or taken back (M-115); a disputed criterion still holds its row alone.
+No message changes. The decision's line reads `question open — <n>:<k>: its answer waits`, for an architecture question too, in place of `architecture question
+open — <n>:<k>: its ruling waits`. No failed round is counted for it. A side that leaves a question open waits for its merge until it is answered; the work goes on as before.
+
+## 2026-12-25, 0.26.12.16.0, a row read from the newest attempt that holds it
+
+Number: 2, kept
+
+Until now only the newest attempt of a head's run, of a close's chunk and of a team's own results was read, so an attempt that held a few rows alone
+hid the whole one before it. Now each row is read, in each engine, from the newest attempt at that commit that holds a case of it. No message and no file changes. A side
+that sends every row again reads as it did, but for a row the newest attempt leaves out by mistake: it reads as the attempt before it said, no longer
+as missing. The words of an again for rows with no case say that the next report may hold those alone; ViD's older words, `a report holds every row of its
+chunk`, still ask no more than a whole report, which is read as before.
+
 ## 2026-12-23, 0.26.12.14.0, a question taken back
 
 Number: 2, kept

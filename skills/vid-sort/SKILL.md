@@ -21,27 +21,31 @@ else the vid-connect skill's start first and its end after, however the call end
    days, sort nothing and read nothing: say the one line `sh checks/queue.sh sorted --line` prints, and end.
    With no sort yet, every item is new.
 2. **Judge only what is new, changed or moved,** and a waiting line whose days are up; the rest stands as it is. Read for it, and for it alone,
-   what the records cannot say: the owner's own pull requests (the read's `publish` lines first), the issues assigned to them, the
-   threads they asked in, one `gh issue view <n> --comments` or `gh pr view <n> --comments` each, and Slack's notes (`.vid/next/slack`). Nothing else on
+   what the records cannot say: the owner's own pull requests (the read's `publish` lines first) and the issues assigned to them, one `gh issue view <n> --comments` or
+   `gh pr view <n> --comments` each. In GitHub manual what people wrote to the owner is the look's, on the list already (the vid-read skill, "The look"), the
+   link in the item's next action; in GitHub auto, the threads they asked in too, and Slack's notes (`.vid/next/slack`). Nothing else on
    GitHub: no search, no file of the code repository, no pull request's diff; nor a script's source, since the form is below.
    A `context` line of the call is said, and is no item.
 3. **Prepare before it is the owner's.** Whatever you can draft, look up or sum up first, you do, then put the line in.
+   An item that waits for a decision and that no line of the record answers goes to the `vid-decide` skill first (the Skill tool), all such items in
+   one call of it; what it gives back is what ViD would choose, and why. With no such item it is not called.
 4. What is owed outside ViD's lines is added first (`sh checks/queue.sh backlog add`, the vid-answer skill's backlog), and then has an id.
 5. **Write the sort** in a file: start from `.vid/decide/queue/sorted` (copied; its `sum` and `raise` lines may stay), change the blocks judged
    again, take out each id that closed, and each `new` and Changed line the last sort said. A to-do's block copied unchanged whose items were
    all put off or set waiting since stays out of My to do: one that comes back is written again. Then `sh checks/queue.sh sort <the file>`. Refused: correct what it names and run it once
    more; refused again, go on: the panel keeps the last sort, and its line says `not sorted`. Each `flag` it prints is yours to
    write again in product words, or shorter, once; none stops the call. Say its last line, and nothing more of the list in the chat;
-   in /vid run a new question was said in its own words before (the vid-run skill, 2).
+   in /vid run a question is said in its turn (the vid-run skill, 2).
 
 ## The rules
 
 - **A watch finding** (`watch:<n>`, ENGINEERS-WATCH) is an engineer's finding for the owner's ruling: sort it as a finding, its kind's
   rulings its choices; it holds no stage close unless the owner gated it (`ask own --for`).
-- **A clear high or medium finding** you rule before you write the list (the vid-answer skill), in GitHub manual too, so only what stays the owner's is in it;
-  a stage's low findings are one line, its `details` the numbered list.
+- **A clear high or medium finding** you rule, and one on accepted work that can wait you set aside, before you write the list (the vid-answer skill), in GitHub manual too, so only what stays the owner's is in it;
+  what waited for a stage's end is one line, its `details` the numbered list.
 - **My to do** (`todo`): only the owner can do or decide it, they can do it now, and nothing is left to prepare for that answer. A decision
-  is summed up so that no document need be opened, with its choices (one to three), and what ViD would choose and why when ViD has a view.
+  takes the vid-answer skill's form ("The form of a question"), so that no document need be opened: its first line is the `title`, today and what is wrong the `what`, the rest
+  of that in `about`, the question the `ask`, each answer, a colon and what it brings a `choice` (one to three), what ViD would choose and why the `choose`, what waits the `then`.
   Two decisions on one thing are one line with two asks. A message is written out, ready to send. A document's choices come one at a time.
   An answer that ends a kind of question ("always so, from now on") is offered as a choice where one fits.
 - **What a line of the record answers** is done and told under Changed, with the line, and never asked.
@@ -69,7 +73,8 @@ else the vid-connect skill's start first and its end after, however the call end
   Seven at most: what can wait is `later`.
 - **An operation on staging or production:** its `choice` holds the owner's full explicit words for it, whole, and no other choice stands beside it but putting it off.
 - **Words:** the product's, as the owner speaks of it. No id of a test, no `Q` or `B` number, no commit and no command in a shown part; those go
-  in `details`, and a `message` is written for the person it goes to. Title and do, 10 words each; what, 55; an ask, 20; then, 35.
+  in `details`, and a `message` is written for the person it goes to. Title and do, 10 words each; what, 55; an ask, 20;
+  an about and a choice, 30 each (none for the choice of an operation on staging or production); then, 35.
 
 ## The file
 

@@ -109,7 +109,8 @@ amendment's first commit in `.vid/incorporate/<n>/base`.
 
 In develop the map comes in **two parts**: the first holds the spec text (architecture, stack,
 decisions, PRD) and its counts; the rows' lines (their changes and their `left:` lines) join it at their ratification
-(§4). In GitHub auto and GitHub manual it is shown **whole**, after the rows are ratified.
+(§4). In GitHub auto and GitHub manual it is shown **whole**, after the rows are ratified,
+and each question to the owner, the rows' and any the record leaves open, has the vid-answer skill's form ("The form of a question").
 
 ## 3. The amendment
 

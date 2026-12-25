@@ -9,7 +9,7 @@ skill gets its row here.
 | Layer | Skills |
 |---|---|
 | Spec | vid-init, vid-create-prd, vid-test-inventory, vid-criteria, vid-design, vid-add, vid-fix, vid-stage, vid-incorporate, vid-ecosystem |
-| Planner | vid-plan, vid-mode, vid-run, vid-next, vid-connect, vid-read, vid-tickets, vid-accept-step, vid-step-close, vid-stage-close, vid-answer, vid-sort, vid-replan, vid-triggers, vid-row-review, vid-placement-review, vid-spec-publish, vid-tell, vid-slack |
+| Planner | vid-plan, vid-mode, vid-run, vid-next, vid-connect, vid-read, vid-tickets, vid-accept-step, vid-step-close, vid-stage-close, vid-answer, vid-sort, vid-decide, vid-replan, vid-triggers, vid-row-review, vid-placement-review, vid-spec-publish, vid-tell, vid-slack |
 | Spec and planner | vid-tech-design, vid-spec-review, vid-contract |
 | DevAgent's side | vid-devagent, vid-watch, vid-watch-act, vid-watch-trace |
 | Local develop | vid-develop, vid-build, vid-skeleton, vid-test-manager, vid-test-writing, vid-verify, vid-staging-setup |

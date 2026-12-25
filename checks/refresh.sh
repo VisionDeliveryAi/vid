@@ -18,6 +18,8 @@
 # commit is refused: checks/ is put back as it was, and current is read against HEAD's checks/, so no later run is fooled.
 # BL-B6 (B-22): current means both copies — each file of the plugin's checks/ matches the project's committed copy and its
 # working-tree copy (what a verb runs), so a file that differs in the working tree alone is stale and a refresh puts it back.
+# The commit checks (checks/hooks/) are current only as programs, in HEAD and on disk: git passes over one held as a plain file, as a
+# project made where git keeps no program mark (core.fileMode false) holds them; the refresh's commit marks them, wherever it runs.
 # --check, the read-only form local mode's develop, fix and deploy run after their floor check: `refresh: current` and exit
 # 0, or the `stale <path>` lines and a last line saying the project's checks/ differs from the installed plugin's, exit 5;
 # it copies, stages and commits nothing.
@@ -60,17 +62,18 @@ ID=$(printf '%s\n' "$FL" | awk "$SH $PL"'
   END { for (i = 1; i <= n; i++) if ((P[i] in W) && ok("checks/" P[i])) print "checks/" P[i]
     for (i = 1; i <= q; i++) if (ok("checks/" Q[i])) print "checks/" Q[i] }' | git hash-object --no-filters --stdin-paths 2>/dev/null || :)
 HT=$(git -c core.quotePath=false ls-tree -r HEAD -- checks/ 2>/dev/null || :)
+NX=''; for x in checks/hooks/*; do [ ! -f "$x" ] || [ -x "$x" ] || NX="$NX ${x#checks/} "; done; export NX   # those not programs on disk
 ST=$(printf '%s\n' "$FL" '@@ids' "$ID" '@@head' "$HT" | awk "$SH $PL"'
   $0 == "" { next } $0 == "@@ids" { z = 1; next } $0 == "@@head" { z = 2; next }
   z == 0 { if (index($0, h) == 1) { r = substr($0, length(h) + 1); if (pl(r)) { P[++n] = r; R[r] = ok(h r) } }
     else if (substr($0, 1, 7) == "checks/") { r = substr($0, 8); W[r] = 1; if (own(r)) C[r] = 1; if (rt(r)) { Q[++q] = r; G[r] = 1 } } next }
   z == 1 { I[++k] = $0; next }
-  { t = index($0, "\t"); if (!t) next; split(substr($0, 1, t - 1), a, " "); r = substr($0, t + 8); B[r] = a[3]; if (own(r)) C[r] = 1; if (rt(r)) G[r] = 1 }
+  { t = index($0, "\t"); if (!t) next; split(substr($0, 1, t - 1), a, " "); r = substr($0, t + 8); B[r] = a[3]; if (r ~ /^hooks\// && a[1] != "100755") X[r] = 1; if (own(r)) C[r] = 1; if (rt(r)) G[r] = 1 }
   END { for (i = 1; i <= n; i++) if (R[P[i]]) D[P[i]] = I[++m]
     for (i = 1; i <= n; i++) if (R[P[i]] && (P[i] in W) && ok("checks/" P[i])) E[P[i]] = I[++m]
     for (i = 1; i <= q; i++) if (ok("checks/" Q[i])) F[Q[i]] = I[++m]
     for (r in G) { x = substr(r, 16); print (((x " " B[r]) in N) || ((x " " F[r]) in N) ? "gone " : "ask ") x }
-    for (i = 1; i <= n; i++) { r = P[i]; if (!(r in D) || D[r] == "" || !(r in B) || B[r] != D[r] || !(r in E) || E[r] != D[r]) print "stale " r }
+    for (i = 1; i <= n; i++) { r = P[i]; if (!(r in D) || D[r] == "" || !(r in B) || B[r] != D[r] || !(r in E) || E[r] != D[r] || (r in X) || index(ENVIRON["NX"], " " r " ")) print "stale " r }
     for (r in C) c++; if (c) print "carried " c " of ViD'"'"'s own cases in checks/selftest/cases/, which the plugin keeps: the refresh removes them" }')
 # 0.26.12.10.1: of the names the retired list holds, `gone <name>` is ViD's by its bytes; `ask <name>` is ViD's only when the
 # project's history holds a listed form there (newest first, up to the path's last deletion; before or after a change, since a form
@@ -97,6 +100,8 @@ N=$(printf '%s\n' "$LC" | grep -c -E '^(commit|uncommitted) ' || true)
 # an edited one whose edit is older than the last refresh is in no line of local-changes.sh's: listed here
 [ -z "$ED" ] || { printf '%s\n' "$ED" | sed 's|^|edited checks/selftest/cases/|'; N=$((N + $(printf '%s\n' "$ED" | grep -c .))); }
 if [ "$N" -gt 0 ] && [ "$YES" != yes ]; then echo "refresh: waits for the owner's yes — $N local change(s) under checks/ listed above are overwritten"; exit 3; fi
+# a commit made in the middle of a merge ends it, and here without what it brought in: git's own refusal, `git commit -- checks`, before a file changes
+for x in MERGE_HEAD CHERRY_PICK_HEAD; do ! git rev-parse -q --verify "$x" > /dev/null 2>&1 || { echo "refresh: a merge or a cherry-pick is not finished in this folder: finish it or undo it, then refresh again; nothing is changed"; exit 4; }; done
 BK=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$BK"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "refresh.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT; [ ! -d checks ] || cp -Rp checks "$BK/checks"   # the tree as it was, for a refused commit
 mkdir -p checks
 # §6.1: the plugin's files less ViD's own cases, copied by name; then ViD's own cases the working tree holds, removed, the retired ones with them
@@ -106,11 +111,16 @@ printf '%s\n' "$FL" | VR=$BK/rm awk "$SH $PL"'
 ( cd "$HERE" && tar cf - -T "$BK/copy" ) | ( cd checks && tar xf - )
 [ -z "$RT" ] || printf '%s\n' "$RT" | sed 's|^|checks/selftest/cases/|' >> "$BK/rm"
 [ ! -s "$BK/rm" ] || xargs rm -f -- < "$BK/rm"
-git add -A -- checks
+# stg: checks/ into the index, the commit checks as programs: where core.fileMode is false, git add keeps what it held before
+stg() { git add -A -- checks && { [ ! -d checks/hooks ] || git ls-files -z -- checks/hooks | xargs -0 git update-index --chmod=+x --; }; }
+chmod +x checks/hooks/* 2>/dev/null || :
+stg
 git diff --cached --quiet -- checks && { echo 'refresh: current'; exit 0; }
+# checks/ alone, whatever else is staged: from HEAD in an index of its own (`git commit -- checks` would read the marks again and lose them)
 # the commit template the courts read (8.3, 8.1b): REQs:, Decisions:, Seams:; refused, the copy is unstaged
-if ! VID_ROLE=fix git commit -q -m "Refresh checks/ to VID $V" -m "REQs: none
+if ! ( GIT_INDEX_FILE=$BK/index; export GIT_INDEX_FILE; if git rev-parse -q --verify HEAD > /dev/null; then git read-tree HEAD; else git read-tree --empty; fi && stg &&
+  VID_ROLE=fix git commit -q -m "Refresh checks/ to VID $V" -m "REQs: none
 Decisions: none — checks/ copied from the plugin (checks/refresh.sh)
-Seams: none" -- checks; then git reset -q -- checks; rm -rf checks; [ ! -d "$BK/checks" ] || cp -Rp "$BK/checks" checks; echo "refresh: the commit was refused (above): checks/ is put back as it was, and nothing is committed"; exit 4; fi
+Seams: none" ); then git reset -q -- checks; rm -rf checks; [ ! -d "$BK/checks" ] || cp -Rp "$BK/checks" checks; echo "refresh: the commit was refused (above): checks/ is put back as it was, and nothing is committed"; exit 4; fi
 echo "refresh: refreshed $V $(git rev-parse --short HEAD)"
 exit

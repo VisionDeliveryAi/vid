@@ -67,4 +67,4 @@ missing), `b` one more round (when the cause says another round can
 fix it), `c` a known limit, `d` amend the spec (when the row is not
 ready or contradicts another), `e` a follow-up (the row leaves this
 ticket as a known limit, and a new row for the same promise goes into
-the step's next ticket).
+the next stage, in the last stage into its own step; never for a `high` one while `b` or `d` could end it).

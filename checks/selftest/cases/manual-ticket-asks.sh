@@ -4,7 +4,7 @@
 # tests pass in the team's own results at the commit of main it asks about, and nothing is said of a pull request's head; the asks keep the
 # Questions and the Decisions paragraphs and the results format, and name ViD's own review, `vid: decide` on the issue, and the page
 # on reports. Each passes writer.sh check in GitHub manual, and a ticket written in GitHub auto is refused there for its roles. In GitHub
-# auto the roles and the asks are those of 0.26.11.1.7, byte for byte (their checksums), the setup line of FB-4 A5 apart, which the skeleton's and the
+# auto the roles and the asks are those of 0.26.11.1.7, but for what was changed on purpose since (named at the sums), byte for byte (their checksums), the setup line of FB-4 A5 apart, which the skeleton's and the
 # step's hold once and the other two never. The hash an amendment is owed on is the same in both modes, so a ticket published with the older
 # words owes none. Env: CHECKS.
 set -eu
@@ -31,5 +31,5 @@ tw_start S02 || fail 'S02 was refused'; pair step step S02; for t in T2 T4; do g
 tw_post step S02 || fail 'S02 was not posted'; tw_hand 'fix ROW-003 | the saved state lost its line in the close run | close run 4300'; pair fix fix ROW-003
 tw_hand 'reached ROW-004 REQ-001'; pair reached reached
 for x in skeleton:1 step:1 fix:0 reached:0; do [ "$(grep -c "^- $SU$" "$T/${x%:*}.auto" || true)" = "${x#*:}" ] || fail "the ${x%:*} ticket's setup line"; done
-[ "$(paste -sd ' ' "$T/sums")" = '2496409792 3766426291 1808885813 3109711503' ] || { cp "$T/sums" "$T/out"; fail "GitHub auto's roles or asks changed"; }   # ENGINEERS-WATCH DR-7, DR-8.1: the Decisions paragraph widened; the testing strategy, N: each line names its text or says new choice; RECORDS-REPO §2: rule 8 no longer says the spec repository's other branches hold ViD's records, in all four; the contract's number in place of the results format's, in all four
+[ "$(paste -sd ' ' "$T/sums")" = '3381906787 2912827232 1882580355 2406772983' ] || { cp "$T/sums" "$T/out"; fail "GitHub auto's roles or asks changed"; }   # ENGINEERS-WATCH DR-7, DR-8.1: the Decisions paragraph widened; the testing strategy, N: each line names its text or says new choice; RECORDS-REPO §2: rule 8 no longer says the spec repository's other branches hold ViD's records, in all four; the contract's number in place of the results format's, in all four; the merge waits for every question (M-62): one sentence at the end of the Questions paragraph, in place of the Decisions paragraph's clause on the architecture question, in all four
 echo 'manual-ticket-asks: ok'

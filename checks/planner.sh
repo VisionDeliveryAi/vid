@@ -119,7 +119,7 @@
 #             the switch to manual too; RECORDS-REPO R1: asked in GitHub auto too; outside GitHub manual refused while none is set and the
 #             plan is approved, where the move of the records (state-move), which marks its call VID_CALLER=state-move, names it and moves the records, and refused, in both modes (P9-6),
 #             once the records are saved in the one set; P9-10: outside GitHub manual spec-repo is not changed while no state-repo is set and the records are
-#             saved, or the plan approved, for they are there; and outside GitHub auto spec-repo "not yet" is refused while pushed exports are not moved into the project)) or slack-channels (names, comma-separated, or none); GM-2 (§5): issue-form (a path in
+#             saved, or the plan approved, for they are there; and outside GitHub auto spec-repo "not yet" is refused while pushed exports are not moved into the project)) or slack-channels (names, comma-separated, or none), or slack-direct (DEC-2: on or off: whether the owner's direct messages are read, in GitHub manual alone; off until on; asked once by connect.sh, which writes `asked`); GM-2 (§5): issue-form (a path in
 #             ViD's repository, from its top, no .., never one of the spec export's own files), issue-parent (an issue number, or
 #             none) or plan-page (artifact, its link once made, or none), or team-rules (FB-5 B1.7: where the team's own rules for its reports are, a path or a link, or none; never asked), or title-rule (FP-P1 F-38: the team's title rule, an extended regular
 #             expression every ticket title ViD posts in GitHub manual matches; refused when grep -E cannot read it, or while no issue-form: is set; or
@@ -128,7 +128,7 @@
 #             issue and ticket title rules checked as title-rule is; else
 #             written whole to .vid/tw/post-rules, never to the settings, the record's value its first 12 hex), or wait-tick (the seconds
 #             between two checks of the round's wait, a whole number from 30 to 600, or default, which writes no key), or spec-writer (who writes a change of the spec the planner asks for: helper, `command: <one shell
-#             line>`, or here, the session itself, which writes no key; docs/specs/THREE-LAYERS-2-SPEC.md, R1; refused in local develop); written to .vid/tw/settings, and `setup-answered key=` in
+#             line>`, home, a request in the spec's home on GitHub (THREE-LAYERS-3, refused with no home in use), or here, the session itself, which writes no key; docs/specs/THREE-LAYERS-2-SPEC.md, R1; refused in local develop); written to .vid/tw/settings, and `setup-answered key=` in
 #             .vid/plan/setup, the planner's own record (it writes no event) — until
 #             the first ratify, check flags `setup <key>` for each of layout, team, split, repo, spec-repo (FB-3 B2: with
 #             layout: one in GitHub auto alone, the export being kept in the project in manual) and github-mode that no such event covers; in GitHub manual (GM-1 S1) state-repo too, and github-mode
@@ -376,7 +376,7 @@ inventory() {
       if (A[8] ~ /^owed:[ \t]*sign-off([ \t]|$)/) { cut(ob); keep(c1, "record", "", it, "", PP, FF, CC, GL); next }
       if (kd != "journey") { cut(ob); keep(c1, "row", "", it, mk, PP, FF, CC, GL); next }
       t = index(ob, " transitions:"); r = substr(ob, t + 13); p = t ? num(r, 1, 1) : 0
-      if (!p) { cut(ob); keep(c1, "row", "", it, mk, PP, FF, CC, GL); print c1 ": a journey with no transitions: graded as one row" > NI; next }   # one row, as develop reads it
+      if (!p) { cut(ob); keep(c1, "row", "", it, mk, PP, FF, CC, GL); print c1 (t ? ": a journey whose transitions are not numbered 1., 2., and so on: graded as one row, none of them on its own" : ": a journey with no transitions: graded as one row") > NI; next }   # one row, as develop reads it
       keep(c1, "row", "", it, mk, substr(ob, 1, t - 1), GEN, CC, GL); sep = substr(r, 1, p - 1)
       for (k = 1; p; k++) { s = p + length(k ". "); q = num(r, k + 1, s)
         x = q ? unsep(substr(r, s, q - s)) : substr(r, s)
@@ -1278,11 +1278,11 @@ case "$CMD" in
     echo "planner: ratified, hash $H, in the owner's words" ;;
   setup)   # v0.26.10.26.7 (R11, W-13): one setup answer, as the owner gave it: its key in .vid/tw/settings and setup-answered
     K=${1:-}; V=${2:-}; [ $# -ge 2 ] && shift 2; OW=''; [ "${1:-}" = --words ] && OW=${2:-}
-    [ -n "$K" ] && [ -n "$V" ] && [ -n "$OW" ] || die 'usage — sh checks/planner.sh setup <layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|spec-home|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead|title-rule|post-rules|wait-tick|spec-writer> <the answer, or "not yet" for a repository> --words "<the owner'"'"'s words>"'
-    case $K in layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|spec-home|state-repo|slack-channels|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead|title-rule|post-rules|wait-tick|spec-writer) ;; *) die "setup $K: no setup question has that key" ;; esac
+    [ -n "$K" ] && [ -n "$V" ] && [ -n "$OW" ] || die 'usage — sh checks/planner.sh setup <layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|spec-home|state-repo|slack-channels|slack-direct|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead|title-rule|post-rules|wait-tick|spec-writer> <the answer, or "not yet" for a repository> --words "<the owner'"'"'s words>"'
+    case $K in layout|team|devagent|split|repo|spec-repo|spec-path|spec-stamp|spec-publish|spec-home|state-repo|slack-channels|slack-direct|github-mode|issue-form|issue-parent|plan-page|team-rules|watcher|team-lead|title-rule|post-rules|wait-tick|spec-writer) ;; *) die "setup $K: no setup question has that key" ;; esac
     # FB-1 C1: the old team mode is retired
     [ "$K:$V" != github-mode:team ] || die "setup github-mode team: GitHub team is retired: a team of people works the tickets in GitHub manual (/vid mode manual); ViD's own DevAgent, in GitHub auto"
-    case "$K:$V" in layout:separate|layout:one|split:journey|split:fine|team:*|devagent:*|repo:*|spec-repo:*|spec-path:*|spec-stamp:*|spec-publish:vid|spec-publish:hand|github-mode:auto|github-mode:manual|spec-home:*|state-repo:*|slack-channels:*|issue-form:*|issue-parent:*|plan-page:*|team-rules:*|watcher:*|team-lead:*|title-rule:*|post-rules:*|wait-tick:*|spec-writer:helper|spec-writer:here|spec-writer:command:*) ;; *) die "setup $K: $V is no answer to it" ;; esac
+    case "$K:$V" in layout:separate|layout:one|split:journey|split:fine|team:*|devagent:*|repo:*|spec-repo:*|spec-path:*|spec-stamp:*|spec-publish:vid|spec-publish:hand|github-mode:auto|github-mode:manual|spec-home:*|state-repo:*|slack-channels:*|slack-direct:on|slack-direct:off|issue-form:*|issue-parent:*|plan-page:*|team-rules:*|watcher:*|team-lead:*|title-rule:*|post-rules:*|wait-tick:*|spec-writer:helper|spec-writer:home|spec-writer:here|spec-writer:command:*) ;; *) die "setup $K: $V is no answer to it" ;; esac
     # GM-1 S1, GM M2: GitHub manual is entered and left only by /vid mode, which marks its own calls (VID_CALLER=mode)
     # GM-4 F13: and /vid mode's switch to auto (VID_CALLER=mode-auto) records github-mode auto last, as the switch to manual does
     if [ "$K" = github-mode ] && case ${VID_CALLER:-} in mode|mode-auto) false ;; *) true ;; esac && { [ "$V" = manual ] || [ "$(ghmode)" = manual ]; }; then
@@ -1344,9 +1344,10 @@ case "$CMD" in
       # the round's wait tick, whole seconds from 30 to 600, or default (no key: the round's own)
       wait-tick:*) [ "$V" = default ] || { case $V in *[!0-9]*|0*) die "setup wait-tick: $V is not a whole number of seconds, or default" ;; esac
         [ "$V" -ge 30 ] && [ "$V" -le 600 ] || die "setup wait-tick: $V is not from 30 to 600 seconds"; } ;;
-      # who writes a change to the spec the delivery itself asks for (docs/specs/THREE-LAYERS-2-SPEC.md, R1): helper, command: <one shell line>, or
-      # here, no key, the planner's own conversation. Asked in no sitting; ticket mode's alone
+      # who writes a change to the spec the delivery itself asks for (docs/specs/THREE-LAYERS-2-SPEC.md, R1): helper, command: <one shell line>, home, a
+      # request in the spec's home on GitHub, once one is in use (THREE-LAYERS-3), or here, no key, the planner's own conversation. Asked in no sitting; ticket mode's alone
       spec-writer:*) grep -qs '^mode:[[:space:]]*tickets' .vid/RUN-STATE.md || { echo 'ViD planner: refused — setup spec-writer: the setting is ticket mode'"'"'s; in local develop the run writes the spec itself' >&2; exit 1; }
+        [ "$V" != home ] || awk -v n="$(skey spec-home | tr A-Z a-z)" 'n != "" && $1 == "spec-home" && tolower($2) == n && ($3 == "made" || $3 == "exists") { f = 1 } END { exit !f }' .vid/tw/log 2>/dev/null || { echo 'ViD planner: refused — setup spec-writer home: the spec has no home of its own on GitHub in use, where a request could go: setup spec-home <owner/name> first' >&2; exit 1; }
         case $V in command:*) V=$(printf %s "${V#command:}" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'); [ -n "$V" ] && [ "$(printf '%s\n' "$V" | grep -c '')" = 1 ] || die 'setup spec-writer: command: takes one shell line'; V="command: $V" ;; esac ;;
       # BL2-3 §3: the team's rules for ViD's posts, a draft of the record checked by post-rules.sh valid, given the owner's words (a
       # trailer rule from the owner keeps a line of them); one fault refuses it, nothing written
@@ -1372,6 +1373,7 @@ case "$CMD" in
       *) grep -v "^$K:" .vid/tw/settings > "$T/st" || true; printf '%s: %s\n' "$K" "$V" >> "$T/st" || exit 1; put .vid/tw/settings < "$T/st" || exit 1 ;;   # FP-P1 F-38: printf, so a backslash is kept byte for byte
     esac
     mkdir -p .vid/plan; printf 'setup-answered key=%s value="%s" words="%s" at=%s\n' "$K" "$(printf %s "$V" | tr '"' "'")" "$(printf %s "$OW" | tr '"' "'")" "$(now)" >> .vid/plan/setup   # the planner's own record: it writes no event (P8)
+    [ "$K:$V" != slack-direct:on ] || manual || echo 'planner: slack-direct is for GitHub manual alone: in GitHub auto ViD never reads direct messages, whatever this says'   # GM M15 (what Slack is read), DEC-2
     # BL2-3 §5: ViD's own spec publish open in the round read, posted before these rules, is said once, and left as it was posted
     if [ "$K" = post-rules ]; then _sl=$(grep '^spec-published ' .vid/tw/log 2>/dev/null | tail -n 1 || true); _sp=$(printf '%s\n' "$_sl" | sed -n 's/^spec-published pr=\([0-9][0-9]*\) .*/\1/p')
       if [ -n "$_sp" ] && ! printf '%s\n' "$_sl" | grep -qE ' at=[^ ]+ by=hand( |$)' && awk -F'\t' -v p="$_sp" '$1 == "open" && $2 == p { f = 1 } END { exit !f }' .vid/round/read 2>/dev/null; then

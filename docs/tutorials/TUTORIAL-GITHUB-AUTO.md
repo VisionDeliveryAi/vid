@@ -203,7 +203,7 @@ Yes, I approve this plan as it stands on the page. Publish from it.
 Q1: yes.
 ```
 
-3. **It prints how to start the dev side.** The print begins: *DevAgent, ViD's own dev side, works this project's tickets (you answered GitHub auto) as the DevAgents of the registry, each by its name. You start each one; ViD starts nothing and does not wait for them.* Then comes the start of the one that does stage work, first and alone; with one DevAgent, it is the only one. A paragraph that begins *If DevAgent runs today, switch it to its name in the same folder* is for a DevAgent already run from a job note: skip it, but note the folder it names. Then the default, typed in a Claude Code conversation of its own *opened in that folder (or, if no DevAgent ran before, in an empty folder of its own)*: `/vid:vid-devagent <your account>/jobdigest-search 'jobdigest-search-a'`, the name quoted as printed. Last comes the other choice, the command line, `sh <the path>/dm.sh up <your account>/jobdigest-search 'jobdigest-search-a'`, which needs `agents: command` in the work folder first. Each line carries the real path of your install, so you copy and never type a path. Keep this print on screen, or copy it into a file: stops 6 and 7 use it.
+3. **It prints how to start the dev side.** The print begins: *DevAgent, ViD's own dev side, works this project's tickets (you answered GitHub auto) as the DevAgents of the registry, each by its name. You start each one; ViD starts nothing and does not wait for them.* Then comes the start of the one that does stage work, first and alone; with one DevAgent, it is the only one. A paragraph that begins *If DevAgent runs today on this computer, switch it to its name in the same folder* is for a DevAgent already run from a job note: skip it, but note the folder it names. Then the default, typed in a Claude Code conversation of its own *opened in that folder (or, if no DevAgent ran before, in an empty folder of its own)*: `/vid:vid-devagent <your account>/jobdigest-search 'jobdigest-search-a'`, the name quoted as printed. Last comes the other choice, the command line, `sh <the path>/dm.sh up <your account>/jobdigest-search 'jobdigest-search-a'`, which needs `agents: command` in the work folder first. The first line holds on any computer with ViD's plugin; the last carries the real path of your install, on this computer alone, so you copy and never type a path. Keep this print on screen, or copy it into a file: stops 6 and 7 use it.
 
    Until the DevAgent starts, at stop 7, ViD says once that `jobdigest-search-a` is registered but has not started, with its start line. Nothing is wrong.
 4. **It publishes the first ticket.**
@@ -315,7 +315,7 @@ Open the conversation in the work folder and nowhere else: with a start by name,
 
 | What you do | What happens |
 |---|---|
-| Type `stop` | The dev side is stopped, and the conversation shows what the stop said. A word typed while it is waiting is read when its wait ends, within nine minutes |
+| Type `stop` | The dev side is stopped, and the conversation shows what the stop said. A word typed while it waits, or while an agent works, is read at once and answered. It changes nothing of the work: a wish belongs in ViD's own conversation |
 | Press Esc | Only the waiting ends. The dev side runs on |
 | Close the conversation, or quit Claude Code | With the default, the dev side stops until you open a conversation in the work folder again and type the command: it picks up where it stopped. With the command line, only the view ends: the dev side runs on. Stop it with `stop` here, or, in the work folder, with `dm.sh down` (stop 17) |
 | Type the command again, in the work folder | With the default, it picks up where it stopped. With the command line, it follows the loop that is running; if none runs, it starts one, which picks up where the last one stopped |
@@ -347,6 +347,7 @@ The background line starts the same loop as the conversation with the command li
 | `unchecked: claude's sign-in, …` | Your `claude` cannot show its sign-in without a model turn. Not counted as missing. Make sure yourself that `claude` starts signed in |
 | `missing: gh signed in (gh auth status)` | `gh auth login` |
 | `missing: write access to <the repository> (gh gives …)` | The code repository you named at stop 4 is wrong, or not reachable with your sign-in |
+| `missing: git reading <the repository> with this sign-in …` | `gh auth setup-git`, then again |
 | `missing: Docker answering (docker info)` | Start Docker |
 | `missing: the registry's model: for <the name>, the exact name a first message shows, as …` | The setup gave a short or mistyped model. Give the name the line gives, at the setup's DevAgents question |
 | `missing: the work folder's agents:, conversation or command (not '…')` | The `agents:` line of `dm-note.txt` holds something else. Write `conversation` or `command` |
@@ -401,6 +402,10 @@ Every comment carries your GitHub name, because both sides use your sign-in. Tel
 
 *Session.* While a ticket is worked, numbered lines appear in ViD's session. Each stays until you answer it. Answer by the number, in your own message. You can answer several in one message.
 
+ViD asks one question at a time, the one that holds up the most work first, and says how many more wait. "Show me all" gives the whole list. The recorded runs are older: where a page here shows several questions at once, you get them one by one.
+
+**If you would rather not be asked,** say "decide for me". ViD then answers in your place until you tell it to stop, and still leaves to you what is a risk or changes the spec, a decision, a test or the plan. "What did you decide?" gives the numbered list; "not number 3" takes that answer back.
+
 **A question from the dev side.** When the spec answers it, ViD answers on the ticket and you are not asked. A question that begins `Question: architecture —` is the exception: it is always yours, ViD never answers it, and its ticket does not merge until you have answered. When only you can say, it becomes a `Q` line, and the ticket gets this comment:
 
 > RM: this question waits on the lead (Q2); go on with what it does not block.
@@ -438,7 +443,7 @@ Q5: a
 
 In the small recorded run the dev side asked five questions in the first ticket's first minutes, and ViD answered four of them from the spec. Before the ticket merged, two questions had reached the lead, with the compaction question and one line of findings (25 of them: 9 medium, 16 low, none high). A draft followed five minutes after the merge. The whole line of findings was ruled with one word, `known`. That run was driven by a script, which could not be answered while it worked; a typed session should take your message between its steps.
 
-**When you want the spec written beside the run.** A finding or an answer of yours that changes the spec is written by the conversation that runs your tickets, and the run waits for it. Tell it "let a helper write the changes to the spec", and ViD writes `spec-writer: helper` in its settings: from then on it hands each such change to a fresh agent in a folder of its own, goes on with the tickets, and asks you about the result as before. "Write them here again" takes it back. You may name another tool in place of the helper, by its command; ViD's instructions are not proven there, so ViD has all it writes read before you are asked.
+**When you want the spec written beside the run.** A finding or an answer of yours that changes the spec is written by the conversation that runs your tickets, and the run waits for it. Tell it "let a helper write the changes to the spec", and ViD writes `spec-writer: helper` in its settings: from then on it hands each such change to a fresh agent in a folder of its own, goes on with the tickets, and asks you about the result as before. "Write them here again" takes it back. You may name another tool in place of the helper, by its command; ViD's instructions are not proven there, so ViD has all it writes read before you are asked. "Leave them on GitHub, I write the spec on another computer" is `spec-writer: home`: [Your spec and other people](YOUR-SPEC-AND-OTHER-PEOPLE.md), section 3.
 
 ### Stop 10. Where things stand, on both sides
 

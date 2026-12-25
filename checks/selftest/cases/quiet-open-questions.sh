@@ -32,6 +32,8 @@ grep -q 'observe: run activity [0-9]*s ago' .vid/HEARTBEAT.md || fail 'the raw a
 reset; rs active; hb "$(ago 100)" 'a step'; tick; ! grep -q 'observe: no step for' .vid/HEARTBEAT.md || fail 'the line came with a step inside two intervals'
 reset; rs active; hb "$(ago 185)" 'a step'; mkdir -p .vid/round; printf 'start=%s\nmax=600\n' "$(date +%s)" > .vid/round/wait; tick; rm -f .vid/round/wait
 ! grep -q 'observe: no step for' .vid/HEARTBEAT.md || fail 'the line came with a live round wait'
+reset; rs active; hb "$(ago 185)" 'a step'; sleep 1 & P=$!; wait "$P"; printf 'start=%s\nmax=1800\npid=%s\n' "$(date +%s)" "$P" > .vid/round/wait; tick; rm -f .vid/round/wait
+grep -q 'observe: no step for' .vid/HEARTBEAT.md || fail 'a round wait whose process is gone holds the line back'
 sleep 300 & P=$!
 reset; rs active; hb "$(ago 185)" 'a step'; mkdir -p .vid/ledger.lock; printf '%s\nstarted\n%s\n' "$P" "$(( $(date +%s) - 60 ))" > .vid/ledger.lock/holder; tick; rm -rf .vid/ledger.lock
 ! grep -q 'observe: no step for' .vid/HEARTBEAT.md || fail 'the line came while a live lock holder holds'

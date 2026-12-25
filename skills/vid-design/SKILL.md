@@ -748,7 +748,8 @@ has run:
   surface row changed. Say each line at once, naming the rows, and offer a
   design delta (§6) from them; ViD never edits design/ to follow the spec.
   Declined or deferred, it stays that question: in ticket mode
-  `sh checks/queue.sh ask own "<the screens and rows>"`; outside it, asked
+  `sh checks/queue.sh ask own "<the screens and rows>"`, said in the
+  vid-answer skill's form ("The form of a question"); outside it, asked
   in the chat and the answer recorded as a decision.
 
 The design binds the builder and never absolves it: a designed screen is

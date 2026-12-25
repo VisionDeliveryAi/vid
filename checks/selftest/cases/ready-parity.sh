@@ -45,7 +45,11 @@ fa "$A" ROW-002-T1; fa "$A" HOS-001; rr_send "$A"; both "$RR_H" ready; grep -qx 
 # a row with no case; a rule row with neither case nor covers: line, which ready leaves to the decision
 B=pr-4-$H-3; mkdir -p "$T/r/$B"; cp -R "$T/r/$A/." "$T/r/$B/"; printf 'by: TM\ncommit: %s\nenvironments: 2\n' "$RR_H" > "$T/r/$B/results.txt"
 rr_put "$B" cases-alpha.xml "$(rr_cases ROW-002-T1=pass ROW-002-T2=pass HOS-001=pass ROW-009=pass)"; rr_send "$B"
-both "$RR_H" 'gap ROW-001 — no case of it in the results'; grep -q '^RULE-001 .*no covers: line' "$T/dec" || fail 'the decision does not give the rule row its covers: line'; del "$B"
+both "$RR_H" ready; grep -qx 'ticket: accepted' "$T/dec" || fail 'a row the newest attempt leaves out is not read from the one before'
+del "pr-4-$H-1"; del "$A"; both "$RR_H" 'gap ROW-001 — no case of it in the results'; grep -q '^RULE-001 .*no covers: line' "$T/dec" || fail 'the decision does not give the rule row its covers: line'; del "$B"; rr_send "pr-4-$H-1"; rr_send "$A"
+# an attempt of one row, its break in the attempt before: each other row, its covers: and its break stand; a failure there stands too, and in the newest one it fails
+mkdir -p "$T/r/$B"; printf 'by: TM\ncommit: %s\nenvironments: 2\n' "$RR_H" > "$T/r/$B/results.txt"; rr_put "$B" cases-alpha.xml "$(rr_cases HOS-001=pass)"; rr_send "$B"; both "$RR_H" ready; grep -qx 'ticket: accepted' "$T/dec" || fail 'an attempt of one row hides the others'
+rr_put "$B" cases-alpha.xml "$(rr_cases HOS-001=fail:broke)"; rr_send "$B"; both "$RR_H" ready; grep -q '^HOS-001 failing' "$T/dec" || fail 'a failure in an attempt of one row is not read'; del "$B"; rm -rf "$T/r/$B"; mkdir -p "$T/r/$B"; cp -R "$T/r/$A/." "$T/r/$B/"; rm -rf "$T/r/$B/faults"
 # what ViD reads otherwise: a failure in an engine the ticket does not ask, a comment after the closing tag, a name in character references
 cp -R "$T/r/$A/." "$T/r/$B/"; rm -rf "$T/r/$B/faults/ROW-002-T1"; rr_put "$B" cases-beta.xml "$(rr_cases ROW-002-T1=fail:broke)"; rr_send "$B"; both "$RR_H" ready; grep -q '^ROW-002-T1 failing' "$T/dec" || fail 'the decision does not fail the row in the other engine'; del "$B"
 rm -rf "$T/r/$B"; mkdir -p "$T/r/$B"; cp -R "$T/r/$A/." "$T/r/$B/"; echo '<!-- complete -->' >> "$T/r/$B/cases-alpha.xml"; rr_send "$B"; both "$RR_H" ready

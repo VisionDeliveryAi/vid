@@ -5,6 +5,8 @@
 #       it answers) always; for (the keys of land.sh draft's --for, commas between), words, because, touches, stays; record, for an incorporation, a path HEAD holds. Exit 1 refused:
 #       a field missing or of no name, an item or a key an open request has, something of the plan in want, touches, stays or record
 #   open <K>        `ask-folder <K> <folder>`: a folder of its own outside the project: the spec at HEAD, no remote, no plan block, no ticket, no log, no lock. Exit 1 while another is out
+#       With `spec-writer: home` (docs/specs/THREE-LAYERS-3-SPEC.md) the request goes out as an issue of the spec's home, S-12, the records saved first: `ask-sent <K> #<n>`, each one at once. Exit 1
+#       when nothing was sent, and it stays due; the same call again writes the same issue. Its answers come by github.sh change-list: change.sh read keeps them in .vid/tw/asks/issues
 #   run <K>         a command named: run to its end in that folder, its brief on its standard input; `ask-ready <K>`, or `ask-failed <K> <times>`, exit 1
 #   take <K> [--plan <block file>] [--plan-md <file>]      the draft brought in: to HEAD, in its place, read where that is due, then land.sh draft's: `draft <n>` and its lines, exit 0. Else, exit 1:
 #       `ask-question <K> — …`, `ask-nothing <K> — …`, `ask-failed <K> <times>`, `ask-back <K> — <why>`, or refused, its state as it was; exit 3 `ask-review <K> <folder>`, what is to be read in
@@ -14,7 +16,9 @@
 #   waits <K> own:<id>       its question is on the owner's list as that one
 #   again <K> "<words>"      the words added, with their time, and `ask-due <K> — <want>`
 #   here <K>, end <K> "<why>"      it is over. end is refused while the newest answer of what it answers still asks for a change, or where no answer could settle that
-#   list [--left]   a line for each thing to do, nothing while the run is paused: ask-due, ask-ready, ask-question, ask-nothing, ask-review, ask-place, ask-stale <K> <n>. --left: `<K> — <want>` for each
+#       Of one that is out in the home, again, here and end are refused while a change stands for it (lib.sh standsfor): that change is answered first
+#   list [--left]   a line for each thing to do, nothing while the run is paused: ask-due, ask-ready, ask-question, ask-nothing, ask-review, ask-place, ask-stale <K> <n>; of one in the home ask-back <K> — <why>
+#       too, and in GitHub manual `ask-out <K> #<n> since <time> — <want>`, nothing to do. --left: `<K> — <want>` for each
 #       that is work left, one that is out among them, paused or not. One whose draft landed or was declined is over: its folder and its kept draft go
 # Records: .vid/tw/asks/log, `<state> <K> at=<UTC> …`, the newest of a K counting: open out question nothing review place back draft done; .vid/tw/asks/<K>/: request, more, draft/ (the
 # writer's, in land.sh's form, with `moved`, what changed of the spec since it was made and was not read), place/ (plan, plan-md, and `at`, what they were given for), reviewed (`whole`,
@@ -41,16 +45,21 @@ lg() { mkdir -p "$A" && printf '%s %s at=%s%s\n' "$1" "$2" "$(now)" "${3:+ $3}" 
 lastout() { awk -v k="$1" '$1 == "out" && $2 == k { l = $0 } END { print l }' "$AL" 2>/dev/null; }
 sentback() { awk -v k="$1" '$1 == "back" && $2 == k { n++ } END { print n + 0 }' "$AL" 2>/dev/null; }
 # f_ <K> <field>: a field of the request, its lines joined. keys_ <K>: the item and each key of `for`, one a line. ks: every K
-f_() { awk -v F="$2" 'match($0, /^(want|verb|item|for|words|because|touches|stays|record):/) { k = substr($0, 1, RLENGTH - 1); if (k == F) print substr($0, RLENGTH + 1); next } k == F' "$A/$1/request" 2>/dev/null | one; }
+f_() { askf "$1" "$2" | one; }
 keys_() { { f_ "$1" item; echo; f_ "$1" for | tr ',' '\n'; echo; } | sed 's/^ *//; s/ *$//' | grep . | awk '!s[$0]++'; }
 ks() { sed -n 's/^open \([0-9]*\) .*/\1/p' "$AL" 2>/dev/null | sort -nu; }
 req() { case ${1:-} in ''|*[!0-9]*) usage ;; esac; newest "$1"; [ -n "$NL" ] && [ -f "$A/$1/request" ] || ref "there is no request $1"; [ "$NS" != 'done' ] || ref "request $1 is over: $(qv why)"; }
-writer() { case $(skey spec-writer) in 'command: '*) echo 'command' ;; *) echo helper ;; esac; }
+writer() { case $(skey spec-writer) in 'command: '*) echo 'command' ;; home) echo home ;; *) echo helper ;; esac; }
+# home_ <K>: its text went out last as an issue of the spec's home: HI its number, HS how often it was sent; else 1. free_ <K>: no change stands for it, or refused. disp_ <K>: it settles a disputed criterion
+home_() { HI=''; HS=''; HL=$(lastout "$1"); case $HL in *' writer=home '*) HI=$(fv issue "$HL"); HS=$(fv sent "$HL") ;; *) return 1 ;; esac; }
+free_() { ! home_ "$1" || { BC=$(standsfor "$HI"); [ -z "$BC" ] || ref "a change stands for request $1: answer change #$BC first"; }; }
+disp_() { for k in $(f_ "$1" for | tr ',' ' '); do case $k in question:*) d=${k#question:}; [ ! -f "$Q/dispute/${d%%:*}-${d#*:}" ] || return 0 ;; esac; done; return 1; }
+DISPW='a disputed criterion is settled by a draft alone: the owner'"'"'s answer as its A- row, though the words stand already'
 # fold <K>: FD the folder it is out in, when it is there and was made for it
 fold() { FD=$(qv folder "$(lastout "$1")"); [ -n "$FD" ] && [ "$(cat "$FD/.vid/spec-folder" 2>/dev/null)" = "asked: $1" ] || { FD=''; return 1; }; }
 nofold() { ! fold "$1" || rm -rf "${FD:?}"; }
 over() { nofold "$1"; rm -rf "${A:?}/${1:?}/draft" "${A:?}/${1:?}/place" "${A:?}/${1:?}/to-read" "${A:?}/${1:?}/answer" "${A:?}/${1:?}/reviewed"; lg 'done' "$1" "why=\"$2\""; }
-hold() { lock_take .vid/ask.lock "${1:-60}" || return 1; trap 'lock_free .vid/ask.lock; rm -rf "${T:?}"' EXIT; trap 'exit 1' INT TERM; }
+hold() { lock_take .vid/ask.lock "${1:-60}" || return 1; trap 'lock_free .vid/ask.lock; rm -rf "${T:?}"' EXIT; sigend; }
 held() { hold || ref 'another call works on a request'; }
 quiet() { ( landing_recover ) > "$T/lr" 2>&1 || ref "a landing was stopped and could not be rolled back: $(why "$T/lr")"; [ ! -d .vid/landing ] || ref 'a landing runs: try again after it'; }
 paused() { case $(sed -n 's/^run:[[:space:]]*//p' .vid/RUN-STATE.md 2>/dev/null | head -n 1) in 'stopped owner asked to hold after stage '*) return 1 ;; stopped*) return 0 ;; esac; return 1; }
@@ -71,24 +80,37 @@ cmd_new() { [ $# -eq 1 ] && [ -s "$1" ] || usage; grep -q '^mode:[[:space:]]*tic
   lg open "$K"; echo "ask $K"; }
 cmd_waits() { [ $# -eq 2 ] || usage; held; req "$1"; [ "$NS" = question ] || ref "request $1 waits for no answer: it is $NS"; case $2 in own:?*) ;; *) usage ;; esac; awk -F'\t' -v i="${2#own:}" '$1 == i { f = 1 } END { exit !f }' "$Q/own" 2>/dev/null || ref "$2 is no question of the owner's list"
   lg question "$1" "own=${2#own:} words=\"$(qv words)\""; }
-cmd_again() { [ $# -eq 2 ] && [ -n "$(printf %s "$2" | tr -d ' \t\n')" ] || usage; held; req "$1"; unlay; req "$1"; { [ ! -f "$A/$1/more" ] || cat "$A/$1/more"; echo "said $(now):"; printf '%s\n' "$2"; } > "$T/m"; put "$A/$1/more" < "$T/m" || die 'the words could not be written'; nofold "$1"; lg open "$1"; echo "ask-due $1 — $(f_ "$1" want)"; }
-cmd_here() { [ $# -eq 1 ] || usage; held; req "$1"; unlay; nofold "$1"; lg 'done' "$1" 'why="written here"'; }   # its kept draft stays, to be read
+cmd_again() { [ $# -eq 2 ] && [ -n "$(printf %s "$2" | tr -d ' \t\n')" ] || usage; held; req "$1"; free_ "$1"; unlay; req "$1"; { [ ! -f "$A/$1/more" ] || cat "$A/$1/more"; echo "said $(now):"; printf '%s\n' "$2"; } > "$T/m"; put "$A/$1/more" < "$T/m" || die 'the words could not be written'; nofold "$1"; lg open "$1"; echo "ask-due $1 — $(f_ "$1" want)"; }
+cmd_here() { [ $# -eq 1 ] || usage; held; req "$1"; free_ "$1"; unlay; nofold "$1"; lg 'done' "$1" 'why="written here"'; }   # its kept draft stays, to be read
 # asks_ <key>: why the item still asks for a change, or that no answer could settle it; nothing where it is settled, or is the owner's own words
 asks_() { for _f in $(grep -lxF -- "$1" "$DR"/*/for 2>/dev/null); do _f=${_f%/for}; if [ -f "$_f/landed" ] || [ -f "$_f/declined" ]; then return 0; fi; done; case $1 in *' '*) return 0 ;; esac
   _v=$(awk -F'\t' -v k="$1" '$2 == k { v = $3; f = 1 } END { if (f) print "=" v }' "$Q/answers" 2>/dev/null)
   case $_v in =no|=known|=keep|=none|'=act none'|'=later '*|'=same '*|=sent-back|=a|=c) ;; =stands) ! grep -qxF -- "$1" "$Q/doors" 2>/dev/null || echo "$1 was answered stands, and the other text gives way" ;; =|=-|=there|=answer) echo "$1 was answered in words no other answer replaces" ;;
     '') echo "$1 has no answer that settles it" ;; *) echo "$1 was answered ${_v#=}, which asks for a change" ;; esac; }
-cmd_end() { [ $# -eq 2 ] && [ -n "$2" ] || usage; held; req "$1"; keys_ "$1" > "$T/k"; while IFS= read -r k; do w=$(asks_ "$k"); [ -z "$w" ] || ref "$w: again $1 \"<words>\", or here $1"; done < "$T/k"; unlay; over "$1" "$(printf %s "$2" | one)"; }
+cmd_end() { [ $# -eq 2 ] && [ -n "$2" ] || usage; held; req "$1"; free_ "$1"; keys_ "$1" > "$T/k"; while IFS= read -r k; do w=$(asks_ "$k"); [ -z "$w" ] || ref "$w: again $1 \"<words>\", or here $1"; done < "$T/k"; unlay; over "$1" "$(printf %s "$2" | one)"; }
 
 # --- the folder, and the command --------------------------------------------------------------------------------------------------------
-cmd_open() { [ $# -eq 1 ] || usage; held; quiet; settle; req "$1"; K=$1; case $NS in open|back) ;; out) ! fold "$K" || [ ! -s "$FD/.vid/asked/answer" ] || ref "the answer to request $K is there: take $K" ;; *) ref "request $K is not to be sent: it is $NS" ;; esac
-  for o in $(ks); do [ "$o" != "$K" ] || continue; newest "$o"; [ "$NS" != out ] || ref "request $o is worked on: one at a time"; done
+# sendhome <K>: the request in the spec's home. The records are saved first: an issue whose request no saved record holds is closed as nobody's, and it names what the home's main
+# holds. Found there by its number or its request: line, it is written again, so a stop before the log's line makes no second one
+sendhome() { home_ "$1" || :; T0=$(sed -n "s/^open $1 at=\([^ ]*\).*/\1/p" "$AL" | head -n 1); HD=$(git rev-parse HEAD) || ref 'no commit at HEAD'; S=$(($(awk -v k="$1" '$1 == "out" && $2 == k && / writer=home / && match($0, / sent=[0-9]+/) { n = substr($0, RSTART + 6, RLENGTH - 6) + 0; if (n > m) m = n } END { print m + 0 }' "$AL") + 1))
+  { echo "vid: wanted — $(f_ "$1" want | awk 'length($0) > 180 { $0 = substr($0, 1, 180); sub(/ [^ ]*$/, " …") } { print }')"; echo "spec-contract: $SPECCONTRACT"; echo "request: $1 $T0"; echo "sent: $S"; echo "at: $HD"; echo; cat "$A/$1/request"; [ ! -f "$A/$1/more" ] || cat "$A/$1/more"
+    echo; echo "In a folder of the spec, /vid:vid-fix $(skey spec-home) shows this request. Where it does not, the ViD plugin is older than this message: update it."; } > "$T/issue"
+  [ "$(tr -d '\200-\277' < "$T/issue" | wc -c)" -le 60000 ] || ref "the text of request $1 is over 60,000 characters, more than GitHub takes: say it shorter, in a new one (end or here this one)"
+  sh "$HERE/github.sh" state-save > "$T/ss" 2>&1 || ref "request $1 was not sent, and stays to be sent: the records could not be saved: $(why "$T/ss")"
+  sh "$HERE/github.sh" ask-put "$T/issue" $HI > "$T/ap" 2> "$T/e" || ref "request $1 was not sent, and stays to be sent: $(why "$T/e")"; read -r I S << EOF || :
+$(sed -n 's/^asked #//p' "$T/ap")
+EOF
+  [ -n "$I" ] || ref "request $1: GitHub named no issue; open it again"
+  nofold "$1"; lg out "$1" "session=${CLAUDE_CODE_SESSION_ID:-none} writer=home issue=$I sent=$S"; echo "ask-sent $1 #$I"; }
+cmd_open() { [ $# -eq 1 ] || usage; held; quiet; settle; req "$1"; K=$1; if [ "$NS" = out ] && home_ "$K"; then echo "ask-sent $K #$HI"; exit 0; fi; case $NS in open|back) ;; out) ! fold "$K" || [ ! -s "$FD/.vid/asked/answer" ] || ref "the answer to request $K is there: take $K" ;; *) ref "request $K is not to be sent: it is $NS" ;; esac
+  WR=$(writer); [ "$NS" != out ] || WR=$(fv writer); [ "$WR" != home ] || { sendhome "$K"; exit 0; }
+  for o in $(ks); do [ "$o" != "$K" ] || continue; newest "$o"; [ "$NS" != out ] || home_ "$o" || ref "request $o is worked on: one at a time"; done
   F=$(mktemp -d "${TMPDIR:-/tmp}/vid-ask.XXXXXX") && F=$(cd "$F" && pwd -P) || ref 'no folder could be made'; bad() { rm -rf "${F:?}"; ref "the folder could not be made: $(why "$T/e")"; }
   { git init -q "$F" && git -C "$F" symbolic-ref HEAD refs/heads/main && git -C "$F" config core.longpaths true && git -C "$F" fetch -q --no-tags "$(pwd -P)" HEAD && git -C "$F" reset -q --hard FETCH_HEAD && rm -f "${F:?}/.git/FETCH_HEAD" "${F:?}/.git/ORIG_HEAD"; } > "$T/e" 2>&1 || bad
   for k in core.hooksPath core.filemode user.name user.email vid.login; do v=$(git config --get "$k" || :); [ -z "$v" ] || git -C "$F" config "$k" "$v"; done; mkdir -p "$F/.git/info" && echo '.vid/' >> "$F/.git/info/exclude"
   { mkdir -p "$F/.vid/plan" "$F/.vid/tw" "$F/.vid/asked" && printf 'mode: tickets\n' > "$F/.vid/RUN-STATE.md" && stclosed | sed 's/$/ | the delivery'"'"'s/; s/^/stage-closed /' > "$F/.vid/tw/handed" && printf 'setup-answered key=github-mode value="manual" words="a spec folder" at=%s\n' "$(now)" > "$F/.vid/plan/setup" &&
     cat "$A/$K/request" > "$F/.vid/asked/request" && { [ ! -f "$A/$K/more" ] || cat "$A/$K/more" >> "$F/.vid/asked/request"; } && echo "asked: $K" > "$F/.vid/spec-folder"; } 2> "$T/e" || bad
-  nofold "$K"; lg out "$K" "session=${CLAUDE_CODE_SESSION_ID:-none} writer=$(writer) folder=\"$F\""; echo "ask-folder $K $F"; }
+  nofold "$K"; lg out "$K" "session=${CLAUDE_CODE_SESSION_ID:-none} writer=$WR folder=\"$F\""; echo "ask-folder $K $F"; }
 # answered <folder>: AW the word of the answer, AT its text; 1 where there is none in form
 answered() { AW=''; AT=''; [ -s "$1/.vid/asked/answer" ] || return 1; tr '\r' ' ' < "$1/.vid/asked/answer" | grep '[^[:space:]]' > "$T/an" || return 1; read -r AW _ < "$T/an"; AT=$(sed '1s/^[[:space:]]*[^[:space:]]*[[:space:]]*//' "$T/an" | one); case $AW in draft) case $AT in ''|*[!0-9]*) return 1 ;; esac ;; question|nothing) [ -n "$AT" ] ;; *) return 1 ;; esac; }
 cmd_run() { [ $# -eq 1 ] || usage; req "$1"; K=$1; [ "$NS" = out ] && fold "$K" || ref "request $K has no folder to work in: open $K first"; F=$FD; C=$(skey spec-writer); case $C in 'command: '*) C=${C#command: } ;; *) ref 'the setting names no command (spec-writer: command: <a shell line>)' ;; esac; [ "$(fv writer)" = 'command' ] || ref "request $K was sent to a helper: open $K again, for the command"
@@ -111,7 +133,19 @@ wait_() { [ -f "$DR/$1/base" ] && [ ! -f "$DR/$1/landed" ] && [ ! -f "$DR/$1/dec
 mine() { _n=$(awk -v k="$1" '$1 == "draft" && $2 == k { l = $4 } END { sub(/^n=/, "", l); print l }' "$AL" 2>/dev/null); [ -z "$_n" ] || ! wait_ "$_n" || echo "$_n"; }
 stale() { wait_ "$1" && grep -q '^stale' "$DR/$1/state" 2>/dev/null; }
 # settle: each request whose draft landed, was declined, or was drafted over by another than its own, is over; but the one a take stopped midway laid, whose newest draft unlay tells
-settle() { _lk=$(sed -n '1s/^laid \([0-9]*\) .*/\1/p' "$A/laid" 2>/dev/null); for _k in $(ks); do newest "$_k"; [ "$NS" = draft ] && [ "$_k" != "$_lk" ] || continue; _n=$(fv n); if [ -f "$DR/$_n/landed" ]; then over "$_k" landed; elif [ -f "$DR/$_n/declined" ]; then over "$_k" declined; elif [ -f "$DR/$_n/replaced" ]; then over "$_k" "drafted again as $(cat "$DR/$_n/replaced")"; fi; done; }
+# One in the home is over with a draft that carries its number, `request`: change.sh placed it for the landing, or declined it with the change
+settle() { for _k in $(ks); do newest "$_k"; [ "$NS" != 'done' ] && home_ "$_k" || continue; for _f in $(grep -lx "$_k" "$DR"/*/request 2>/dev/null); do _f=${_f%/request}; if [ -f "$_f/landed" ]; then over "$_k" landed; break; elif [ -f "$_f/declined" ]; then over "$_k" declined; break; fi; done; done
+  _lk=$(sed -n '1s/^laid \([0-9]*\) .*/\1/p' "$A/laid" 2>/dev/null); for _k in $(ks); do newest "$_k"; [ "$NS" = draft ] && [ "$_k" != "$_lk" ] || continue; _n=$(fv n); if [ -f "$DR/$_n/landed" ]; then over "$_k" landed; elif [ -f "$DR/$_n/declined" ]; then over "$_k" declined; elif [ -f "$DR/$_n/replaced" ]; then over "$_k" "drafted again as $(cat "$DR/$_n/replaced")"; fi; done; }
+# heard: each one out in the home, as the last read of the home holds it, in the text sent last: its newest answer that is no change, S-13, or its issue closed by somebody. Not while a change stands for it.
+# First each one the records hold as not sent, whose issue is there with a count they do not know: they were saved before the post and restored since, or the call ended there. It is out
+heard() { [ -s "$A/issues" ] || return 0; sed -n 's/^in-charge \([^ ]*\) .*/\1/p' .vid/tw/in-charge > "$T/hw" 2>/dev/null || :
+  awk -F'\t' 'FILENAME == ARGV[1] { L[tolower($1)] = 1; next } FILENAME == ARGV[2] { split($0, a, " "); k = a[2]; S[k] = a[1]; if (a[1] == "open" && !(k in B)) B[k] = substr(a[3], 4); if (a[1] == "out" && match($0, / sent=[0-9]+/) && substr($0, RSTART + 6, RLENGTH - 6) + 0 > M[k]) M[k] = substr($0, RSTART + 6, RLENGTH - 6) + 0; next }
+    $1 == "wanted" { h = ($4 == "open" && (tolower($3) in L)); k = "" } $1 == "wbody" && h { split($3, a, " "); if ($3 ~ /^[ \t]*$/) h = 0; else if (a[1] == "request:" && S[a[2]] == "open" && B[a[2]] == a[3]) k = a[2]; else if (a[1] == "sent:" && k != "" && a[2] ~ /^[0-9]+$/ && a[2] + 0 > M[k]) print k, $2, a[2] }' "$T/hw" "$AL" "$A/issues" > "$T/lost"
+  while read -r _k _i _s; do lg out "$_k" "session=- writer=home issue=$_i sent=$_s"; done < "$T/lost"
+  for _k in $(ks); do newest "$_k"; [ "$NS" = out ] && home_ "$_k" && [ -z "$(standsfor "$HI")" ] || continue
+    _w=$(awk -F'\t' -v n="$HI" -v s="$HS" '$2 != n { next } $1 == "wanted" { c = ($4 == "closed"); g = ($3 == "-") } $1 == "wbody" && !b { if ($3 ~ /^[ \t]*$/) b = 1; else if ($3 == "sent: " s) k = 1 }
+      $1 == "wsay" { m = split($6, l, "\001"); if (l[1] !~ /^vid: answer (question|nothing) — ./) next; for (i = 2; i <= m; i++) if (l[i] == "to: " s) { a = l[1]; sub(/^vid: answer /, "", a) } } END { if (g || (k && a == "" && c)) print "closed"; else if (k && a != "") print a }' "$A/issues" | one); _x=${_w#* — }
+    case $_w in closed) lg back "$_k" 'why="it was closed on GitHub"' ;; 'question '*) lg question "$_k" "words=\"$_x\"" ;; 'nothing '*) if disp_ "$_k"; then lg back "$_k" "why=\"$DISPW\""; else lg nothing "$_k" "words=\"$_x\""; fi ;; esac; done; }
 # copy_ <K> <draft folder>: the writer's draft into the records, what a change may hold alone; 1 with WHY
 copy_() { WHY=''; X=$2; N=$A/$1/.new; rm -rf "${A:?}/${1:?}/.new"; [ ! -L "$X" ] && [ -f "$X/base" ] && [ -s "$X/review" ] && [ -s "$X/why" ] && [ -f "$X/sets" ] || { WHY='its answer names a draft that is not there whole'; return 1; }
   git merge-base --is-ancestor "$(cat "$X/base")" HEAD 2>/dev/null || { WHY='it stands on a commit that is not the spec'"'"'s: nothing is committed in the folder'; return 1; }
@@ -136,9 +170,9 @@ cmd_take() { [ $# -ge 1 ] || usage; K=$1; shift; PF=''; PM=''; while [ $# -ge 2 
   # 2. what the writer answered, and its draft into the records
   case $NS in open|back) ref "request $K is $([ "$NS" = open ] && echo 'not sent' || echo 'sent back'): there is nothing to take" ;; question) echo "ask-question $K — $(qv words)"; exit 1 ;; nothing) echo "ask-nothing $K — $(qv words)"; exit 1 ;;
     draft) n=$(fv n); stale "$n" || { echo "draft $n"; cat "$DR/$n/count"; exit 0; } ;;
-    out) if ! fold "$K" || ! answered "$FD"; then failed "$K" 'its writer ended with no answer'; exit 1; fi
+    out) ! home_ "$K" || ref "request $K is out in the spec's home, #$HI: its answer comes from there, and nothing is taken here"; if ! fold "$K" || ! answered "$FD"; then failed "$K" 'its writer ended with no answer'; exit 1; fi
       case $AW in question) lg question "$K" "words=\"$AT\""; echo "ask-question $K — $AT"; exit 1 ;;
-        nothing) for k in $(f_ "$K" for | tr ',' ' '); do case $k in question:*) d=${k#question:}; [ ! -f "$Q/dispute/${d%%:*}-${d#*:}" ] || { back "$K" 'a disputed criterion is settled by a draft alone: the owner'"'"'s answer as its A- row, though the words stand already'; exit 1; } ;; esac; done
+        nothing) ! disp_ "$K" || { back "$K" "$DISPW"; exit 1; }
           lg nothing "$K" "words=\"$AT\""; echo "ask-nothing $K — $AT"; exit 1 ;; esac
       copy_ "$K" "$FD/$DR/$AT" || { back "$K" "$WHY"; exit 1; } ;; esac
   X=$A/$K/draft; [ -f "$X/base" ] || { failed "$K" 'its draft is gone from the records'; exit 1; }
@@ -178,12 +212,12 @@ cmd_reviewed() { [ $# -eq 2 ] && [ -s "$2" ] || usage; held; req "$1"; K=$1; [ "
   rm -f "${A:?}/${K:?}/place/plan"; w=$(sed 's/ *|.*//' "$T/fi" | tr -d ' ' | tr ',' '\n' | awk '!s[$0]++' | paste -sd ' ' -); p=$(sed 's/^[^|]*| *//; s/^step: *//' "$T/fi" | paste -sd ';' - | sed 's/;/; /g' | one | cut -c1-700); lg place "$K" "ids=\"$w\" why=\"$p\""; echo "ask-place $K $w — $p"; exit 4; }
 
 # --- list -------------------------------------------------------------------------------------------------------------------------------
-cmd_list() { LF=''; case ${1:-} in '') [ $# -eq 0 ] || usage ;; --left) LF=1 ;; *) usage ;; esac; [ -s "$AL" ] || return 0; [ -n "$LF" ] || ! paused || return 0; if hold 0; then settle; lock_free .vid/ask.lock; fi; OUT=''; DUE=''; for K in $(ks); do newest "$K"; [ "$NS" != out ] || OUT=$K; done
-  for K in $(ks); do newest "$K"; w=$(f_ "$K" want); l=''; case $NS in open|back) if [ -z "$OUT$DUE" ]; then DUE=$K; l="ask-due $K — $w"; else l=left; fi ;;
-      out) l=left; if fold "$K" && [ -s "$FD/.vid/asked/answer" ]; then l="ask-ready $K"; elif [ -z "$FD" ] || [ "$(fv session)" != "${CLAUDE_CODE_SESSION_ID:-none}" ]; then l="ask-due $K — $w"
+cmd_list() { LF=''; case ${1:-} in '') [ $# -eq 0 ] || usage ;; --left) LF=1 ;; *) usage ;; esac; [ -s "$AL" ] || return 0; [ -n "$LF" ] || ! paused || return 0; if hold 0; then settle; heard; lock_free .vid/ask.lock; fi; OUT=''; DUE=''; WH=''; [ "$(writer)" != home ] || WH=1; for K in $(ks); do newest "$K"; [ "$NS" != out ] || home_ "$K" || OUT=$K; done
+  for K in $(ks); do newest "$K"; w=$(f_ "$K" want); l=''; case $NS in open|back) if [ "$NS" = back ] && home_ "$K"; then l=left; [ -n "$(standsfor "$HI")" ] || l="ask-back $K — $(qv why)"; elif [ -n "$WH" ]; then l="ask-due $K — $w"; elif [ -z "$OUT$DUE" ]; then DUE=$K; l="ask-due $K — $w"; else l=left; fi ;;
+      out) l=left; if home_ "$K"; then if manual && [ -z "$(standsfor "$HI")" ]; then l="ask-out $K #$HI since $(fv at) — $w"; fi; elif fold "$K" && [ -s "$FD/.vid/asked/answer" ]; then l="ask-ready $K"; elif [ -z "$FD" ] || [ "$(fv session)" != "${CLAUDE_CODE_SESSION_ID:-none}" ]; then l="ask-due $K — $w"
         elif { printf 'a\t%s\n' "$(fv at)"; printf 'b\t%s\n' "$(now)"; } | epochs | awk -F'\t' '$1 == "a" { a = $NF } $1 == "b" { b = $NF } END { exit !(b - a > 3600) }'; then l="ask-due $K — $w · since $(fv at)"; fi ;;
-      question) i=$(fv own); if [ -z "$i" ]; then l="ask-question $K — $(qv words)"; else x=$(awk -F'\t' -v k="own:$i" '$2 == k { f = 1; w = $4 } END { if (f) print "=" w }' "$Q/answers" 2>/dev/null); [ -z "$x" ] || l="ask-due $K — $w · own:$i is answered: ${x#=}"; fi ;;
-      nothing) l="ask-nothing $K — $(qv words)" ;; review) if [ -n "$(fv read)" ]; then l="ask-ready $K"; else l="ask-review $K $A/$K"; fi ;; place) l="ask-place $K $(qv ids)"; x=$(qv why); [ -z "$x" ] || l="$l — $x" ;;
+      question|nothing) if home_ "$K" && [ -n "$(standsfor "$HI")" ]; then l=left; elif [ "$NS" = nothing ]; then l="ask-nothing $K — $(qv words)"; else i=$(fv own); if [ -z "$i" ]; then l="ask-question $K — $(qv words)"; else x=$(awk -F'\t' -v k="own:$i" '$2 == k { f = 1; w = $4 } END { if (f) print "=" w }' "$Q/answers" 2>/dev/null); [ -z "$x" ] || l="ask-due $K — $w · own:$i is answered: ${x#=}"; fi; fi ;;
+      review) if [ -n "$(fv read)" ]; then l="ask-ready $K"; else l="ask-review $K $A/$K"; fi ;; place) l="ask-place $K $(qv ids)"; x=$(qv why); [ -z "$x" ] || l="$l — $x" ;;
       draft) if stale "$(fv n)"; then l="ask-stale $K $(fv n)"; elif [ ! -f "$DR/$(fv n)/asked" ]; then l="ask-ready $K"; fi ;; esac; [ -n "$l" ] || continue; if [ -n "$LF" ]; then echo "$K — $w"; elif [ "$l" != left ]; then printf '%s\n' "$l"; fi; done; }
 
 CMD=${1:-}; [ $# -eq 0 ] || shift

@@ -118,6 +118,8 @@ for w in 'case <row> [<n>] | <the value, list or record it names> | <where it wa
   'or lines of ARCHITECTURE.md. Read there, for this, what it says of the step'"'"'s modules, of the services that run them and of who may write or call what.' 'when one is a decision or a line of ARCHITECTURE.md.' \
   'it is `ARCHITECTURE` (twice, where both texts are); one such `applies` line a row holds all its points of ARCHITECTURE.md.' 'with no path, file name or code mark: a ticket leaves such words out.'; do
   tr '\n' ' ' < "$B" | tr -s ' ' | grep -qF -- "$w" || fail "the reader's brief does not hold: $w"; done
+tr '\n' ' ' < "$B" | tr -s ' ' | grep -qF 'name it by its id (a contract by its interface and version), never the row itself, and say' || fail 'the brief does not say an applies line names another text than the row'
+! grep -qF 'has no id: name the' "$B" || fail 'the brief leaves out what ARCHITECTURE.md says, which an applies line takes'
 for w in 'sh checks/plan.sh ready <step> settled' '`case'; do grep -qF -- "$w" "$K" || fail "the vid-tickets skill does not hold: $w"; done
 awk '/^## / { on = ($0 ~ /^## Readiness/) } on' "$K" | tr '\n' ' ' | tr -s ' ' > "$T/rs"
 for w in '**In GitHub manual** no script holds a step (GM M12).' 'for each step named that has no `read <step>` line in `.vid/plan/ready` and no `published` line of that step in `.vid/tw/log`' 'the commit in `.vid/tw/applied`' \

@@ -13,7 +13,7 @@ GS=$CHECKS/github.sh
 for f in lc spcall spq ghc; do grep -q "^$f() {" "$T/ghc.sh" || fail "$f could not be read from github.sh"; done
 sh -n "$T/ghc.sh" || fail 'the functions read do not parse'
 mkdir "$T/bin"; printf '#!/bin/sh\necho "gh $*" >> "%s/log"\n' "$T" > "$T/bin/gh"; chmod +x "$T/bin/gh"; PATH="$T/bin:$PATH"
-call() { ( . "$T/ghc.sh"; REPO=owner/code; HUB=''; hubcall() { return 1; }; SPUB=yes; TPLAN=yes; SHARE=''; RECREAD=''; SPC=${S-ann/look}; ghc "$@" ) > "$T/said" 2>&1; }
+call() { ( . "$T/ghc.sh"; HM=${HM:-}; REPO=owner/code; HUB=''; hubcall() { return 1; }; SPUB=yes; TPLAN=yes; SHARE=''; RECREAD=''; SPC=${S-ann/look}; ghc "$@" ) > "$T/said" 2>&1; }
 no() { : > "$T/log"; if call "$@"; then fail "allowed: gh $*"; fi; [ ! -s "$T/log" ] || fail "a refused call reached gh: gh $*"; grep -q '^refused: ' "$T/said" || fail "not refused in words: gh $*: $(cat "$T/said")"; }
 ok() { : > "$T/log"; call "$@" || fail "refused: gh $*: $(cat "$T/said")"; [ -s "$T/log" ] || fail "an allowed call did not reach gh: gh $*"; }
 echo x > "$T/b"
@@ -35,6 +35,12 @@ no api -X POST repos/ann/look/pulls/3/comments/77/x/comments/8/replies --input "
 no issue create -R ann/look --title t; no issue edit 3 -R ann/look; no issue list -R ann/look; no pr list -R ann/look; no label create x -R ann/look; no repo create ann/look --private
 no pr merge 3 -R ann/look; no repo delete ann/look; no api user; no api repos/ann/look/contents/README.md; no api -X DELETE repos/ann/look/pulls/comments/7; no api -X PATCH repos/ann/look/pulls/3 --input "$T/b"
 no pr close 3 -R ann/look --delete-branch; no pr comment 3 -R ann/look --edit-last; no auth token; no auth status -t
+# a request, an issue of the spec's home (THREE-LAYERS-3, R3): made, written again and opened again on the home alone, so not on a copy given to a review
+no issue create -R ann/look --title t --body-file "$T/b"; no issue edit 3 -R ann/look --title t --body-file "$T/b"; no issue reopen 3 -R ann/look; HM=ann/home; no issue create -R ann/look --title t --body-file "$T/b"; no issue create -R ann/home --title t --body-file "$T/b"
+HM=Ann/Look; ok issue create -R ann/look --title t --body-file "$T/b"; ok issue edit 3 -R ann/look --title t --body-file "$T/b"; ok issue reopen 3 -R ann/look
+no issue create --title t --body-file "$T/b"; no issue create -R owner/code --title t; no issue create 3 -R ann/look --title t; no issue create -R ann/look --title t --label x; no issue create -R ann/look -R owner/code --title t; no issue edit 3 -R ann/look --add-assignee x
+for c in 'issue edit' 'issue reopen'; do IFS=' '; set -- $c; unset IFS; no "$@" 3 -R owner/code; no "$@" 3; no "$@" https://github.com/owner/code/issues/3 -R ann/look; no "$@" 3 4 -R ann/look; done; no issue delete 3 -R ann/look; no issue list -R ann/look; unset HM
+grep -q "^REPO=''; .* HM=''" "$GS" || fail 'HM is not set empty before any call'
 # a query: the one repository's own fields, and nothing past them
 q() { printf '%s\n' "$2" > "$T/q"; "$1" api graphql -F "query=@$T/q" --jq .; }
 R='repository(owner: "ann", name: "look")'
@@ -54,6 +60,6 @@ grep -q "^SPC=''" "$GS" || fail 'SPC is not set empty before any call'
 grep -v '^[[:space:]]*#' "$GS" | grep -n 'SPC=' | grep -v "^[0-9]*:SPC=''" > "$T/set" || :
 [ ! -s "$T/set" ] || awk -v S="$T/set" 'BEGIN { while ((getline l < S) > 0) { split(l, b, ":"); L[b[1]] = 1 } } /^[[:space:]]*#/ { next } { n++ } /^  [a-z][a-z|*-]*\)/ { a = $1 }
   # a function that sets it (chome) counts as set in every arm that calls it, and nowhere before the arms
-  (n in L) && a == "" && match($0, /^[a-z][a-z0-9_]*\(\) /) { H[substr($0, 1, RLENGTH - 3)] = 1; next } (n in L) && a !~ /^((review|change)-|probe\))/ { print (a == "" ? "line " n : a); f = 1 }
-  { for (h in H) if (a !~ /^((review|change)-|probe\))/ && $0 ~ ("(^|[^A-Za-z0-9_$-])" h "([^A-Za-z0-9_=-]|$)")) { print h " in " (a == "" ? "line " n : a); f = 1 } } END { exit f }' "$GS" > "$T/out" || fail "SPC is set outside the arms review-*, change-* and probe: $(cat "$T/out")"
+  (n in L) && a == "" && match($0, /^[a-z][a-z0-9_]*\(\) /) { H[substr($0, 1, RLENGTH - 3)] = 1; next } (n in L) && a !~ /^((review|change)-|ask-(put|say)\)|probe\))/ { print (a == "" ? "line " n : a); f = 1 }
+  { for (h in H) if (a !~ /^((review|change)-|ask-(put|say)\)|probe\))/ && $0 ~ ("(^|[^A-Za-z0-9_$-])" h "([^A-Za-z0-9_=-]|$)")) { print h " in " (a == "" ? "line " n : a); f = 1 } } END { exit f }' "$GS" > "$T/out" || fail "SPC is set outside the arms review-*, change-*, ask-put, ask-say and probe: $(cat "$T/out")"
 echo 'spc-allow-list: ok'

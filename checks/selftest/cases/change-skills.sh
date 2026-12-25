@@ -2,7 +2,7 @@
 # Purpose: selftest case — what the skills say of a change to the spec somebody handed in (docs/specs/SPEC-ON-GITHUB-2-SPEC.md, R15 to R17). Every line that
 # checks/round.sh passes on from change.sh has its row in the vid-answer skill's section, for both GitHub modes, and is named by vid-run's table, which sends it
 # there; the check is a command in the background, under no timeout, one at a time, beside the round in /vid run and waited for in /vid next; its landing is
-# waited for by step 3's rule; the yes is the owner's or their delegate's, to the question as shown; vid-next does the lines of its read before the triggers, own work
+# waited for by step 3's rule; the yes is the owner's alone, to the question as shown; vid-next does the lines of its read before the triggers, own work
 # on or off, and vid-triggers says the line of a change that waits. Needs the skills beside checks/ (exit 77 without them). Env: CHECKS.
 # selftest-reads: the files skills/vid-answer/SKILL.md, skills/vid-next/SKILL.md, skills/vid-run/SKILL.md, skills/vid-triggers/SKILL.md — the skill texts it reads by name
 set -eu

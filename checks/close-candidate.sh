@@ -77,12 +77,26 @@ sdue() { N=$1; W=$SX/why$N; : > "$W"; plr
   sed -n 's/^candidate \([0-9][0-9]*\) .*/\1/p' "$HAND" 2>/dev/null | awk -v n="$N" '$1 > n { f = 1 } END { exit f }' || return 1   # a later stage's C3 covers N
   for e in $(sstages); do [ "$e" -lt "$N" ] || continue; [ -n "$(stp "$e")" ] || continue; set -- $(sclosed "$e"); [ -n "${2:-}" ] && { [ -z "$(snc "$e")" ] || [ "$2" = "$(snc "$e")" ]; } || { echo "stage $e not closed at its newest candidate" >> "$W"; return 1; }; done   # v0.26.10.26.5 (R5a): stages close in order
   c=$(snc "$N"); [ -n "$c" ] || return 0; K=$SD/$N/$c; [ -f "$K/named" ] || return 0   # a post that failed: asked again
-  [ ! -f "$K/withdrawn" ] || return 0   # 0.26.10.29.2 (R2): a candidate a re-cut withdrew, its C3 out or not: a new one is due
-  # FB-7 A1: a held build, its full run passed or not, is replaced as a passed one is, at a merge of its stages' rows it does not hold
-  if [ -f "$K/passed" ] || bheld "$N" "$K" > /dev/null; then ! toolnew "$N" "$K" || return 0; X=$(sed -n "s/^commit$TAB//p" "$K/ask" | head -n 1); upto "$N"
+  _dr=''; ! dropped "$K" || _dr=1; [ -n "$_dr" ] || [ ! -f "$K/withdrawn" ] || return 0   # 0.26.10.29.2 (R2): a candidate a re-cut withdrew, its C3 out or not: a new one is due
+  # FB-7 A1: a held build, its full run passed or not, is replaced as a passed one is, at a merge of its stages' rows it does not hold; and one the owner dropped (PD-6), said until then
+  if [ -n "$_dr" ] || [ -f "$K/passed" ] || bheld "$N" "$K" > /dev/null; then [ -n "$_dr" ] || ! toolnew "$N" "$K" || return 0; X=$(sed -n "s/^commit$TAB//p" "$K/ask" | head -n 1); upto "$N"
     while IFS=$TAB read -r p t H M; do [ "$M" != - ] && [ -n "$M" ] || continue; ! anc "$M" "$X" || continue; trows "$t" | grep -qxF -f "$SX/up$N" && return 0; done < "$D/merges"
-    return 1; fi
+    [ -z "$_dr" ] || echo "its full run was dropped on the owner's word: a new one is asked once work of the stage merges, or at drop $N off" >> "$W"; return 1; fi
   [ -f "$K/done" ] && againK "$K"; }
+# drop <N> "<words>" | drop <N> off (PD-6, /vid:vid-stage-close drop): the owner calls off the full run of stage N's newest candidate, in their
+# own words alone, or takes that back. Its record, <c>/withdrawn: `dropped <time>`, `words TAB <the words>`, `off <time>` once taken back; its grade ask and
+# its staging okay, out, are withdrawn as a re-cut withdraws them, and reclose tells and closes each. Nothing is read as passed, and the
+# stage stays open: sdue names the next candidate at a merge of the stage's rows the dropped one does not hold, or once taken back
+cmd_drop() { num "${1:-}" drop; N=$1; [ $# -eq 2 ] || sref "$N" "a run is dropped with the owner's own words and nothing else, as drop $N \"<words>\", and taken back as drop $N off"
+  w=$(printf '%s' "$2" | tr '\t\r\n' '   '); case $w in --*) w='' ;; esac; [ -n "$(printf '%s' "$w" | tr -d ' ')" ] || sref "$N" "a run is dropped only with the owner's own words, as drop $N \"<words>\""
+  c=$(snc "$N"); F=$SD/$N/$c; [ -n "$c" ] && [ -f "$F/named" ] || sref "$N" 'no candidate is named: there is no run to drop'
+  if [ "$w" = off ]; then dropped "$F" || sref "$N" "the run of its candidate $c is not dropped"; printf 'off %s\n' "$(stamp)" >> "$F/withdrawn"; echo "drop-off $N $c"; return 0; fi
+  [ ! -f "$F/withdrawn" ] || sref "$N" "its candidate $c was withdrawn already, $(wdby "$F")"; set -- $(sclosed "$N"); [ "${2:-}" != "$c" ] || sref "$N" "closed already at $1"
+  [ ! -f "$F/d1/passed" ] || sref "$N" "the test site carries its candidate $c already: its run is not dropped"
+  printf 'dropped %s\nwords\t%s\n' "$(stamp)" "$w" > "$SX/dp"; put "$F/withdrawn" < "$SX/dp" || exit 1
+  [ ! -f "$F/s1ask" ] || [ -f "$F/s1done" ] || : > "$F/s1withdrawn"
+  [ ! -f "$F/d1/ask" ] || [ -f "$F/d1/closed" ] || printf "withdrawn by the owner's word %s\n" "$(stamp)" > "$F/d1/closed"
+  ev "stage-candidate-withdrawn stage=$N candidate=$c by=owner"; echo "dropped $N $c"; reclose; }
 # the candidate: the recorded merge holding every other (K12: by one git command, nmerge); FB-3 A4: in GitHub manual, with no merge on record, main's newest commit
 newest_merge() { MS=$(cut -f4 "$D/merges" 2>/dev/null | grep -v '^-*$'); [ -n "$MS" ] || ! manual || MS=$(git --git-dir=.vid/code rev-parse -q --verify refs/heads/main 2>/dev/null)
   printf '%s\n' "$MS" | nmerge; }

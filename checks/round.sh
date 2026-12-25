@@ -4,7 +4,10 @@
 # FP-P2 REC-1: every save the round makes is checked, the one after a stage's close among them: a save github.sh refuses (another folder
 # saved since, or the lock another session's) ends the round `error state-save`, its records kept in the folder.
 #   wait   R3's read each VID_WAIT_TICK seconds (else `wait-tick:` in .vid/tw/settings, its last tick cut to the wait's end, else 60), with no model. Prints `new` as soon as something is new from the dev side, or `timeout` after
-#          VID_WAIT_MAX seconds (540); either way it renews the lock, and in GitHub auto prints before it what the dev side shows it works on, `on #<n>: taken by <who> · pull request #<p> open, a draft`. ViD's own posts never end a wait. ECOSYSTEM (EC-3.2, EC-4.4): in a project
+#          VID_WAIT_MAX seconds (540, under the ten minutes a foreground command may take; with --long 1800, for a conversation that runs it in the
+#          background and ends its turn beside it: half of the hour in which the other side's silence alarm and a session's kept context both run out);
+#          either way it renews the lock, a long one also on its way, before the lock's 15 minutes are out. With --long, a wait that finds one of its own conversation running is
+#          `busy` at once, never a second one behind it; and in GitHub auto prints before it what the dev side shows it works on, `on #<n>: taken by <who> · pull request #<p> open, a draft`. ViD's own posts never end a wait. ECOSYSTEM (EC-3.2, EC-4.4): in a project
 #          in an ecosystem (a vid-ecosystem block, or .vid/ecosystem) each tick also makes one GET on the hub, its main (github.sh hub-list
 #          --main), which joins the signature, so a hub merge ends a wait `new`; the hub is never read further there. CALL-COST §5.4 (part
 #          8): each tick first asks GitHub whether anything changed (github.sh probe: the newest updated issue or pull request, main and the
@@ -62,7 +65,7 @@
 #          ask.sh list's lines as they are, each until it is done, and one that is work left stands against `nothing-left`; the wait ends `new` on
 #          `ask-ready <K>`, an answer there and not taken. Both kinds: the end of what the run started beside itself for one, a change's check, the writer or
 #          a reading, ends the wait `new` within 5 seconds, once, seen in its files alone (side_); and news in the spec's home, by one GET a tick, has the
-#          changes read then, which ends it when a line comes of it (homen_). GitHub manual's are the call's (next.sh)
+#          changes read then, which ends it when a line comes of it (homen_), or an answer to a request that is out there (THREE-LAYERS-3; askhome_). GitHub manual's are the call's (next.sh)
 #   asks   (GM-4 E5) next's first part alone: renews the lock, reads, the export, then the owed asks, okays and stage close; next calls it,
 #          so GitHub auto is unchanged (a stage close ends next there). In GitHub manual no export (a write to the spec repository, done only
 #          inside a move the owner names, GM-2 T1); the owed asks, okays and stage close as in GitHub auto (GM-4 K11: the stage's too).
@@ -81,7 +84,7 @@
 #          is answered `ticket: accepted at <its merge's commit12>; its close runs there`, nothing decided again; a ticket closed
 #          as completed is decided as an open one (FB-6 A1), one closed for another reason refused, naming /vid:vid-tickets reopen and withdraw (E6). Lines: `decided #<n> <c12> <the ticket line>`,
 #          `accepted #<n> <c12>`, `refused #<n> <why>`; FB-1 C2: after each `decided` line, in step and accept alike, one `weak <row>
-#          <#n or pull request> <head 12> — <the row's text>` line for each row of that decision reading `failing, a weak test`, then `stopped <#n or pull request> <head 12> — <why>` once, when that
+#          <#n or pull request> <head 12> — <the row's text>` line for each row of that decision reading `failing, a weak test`, DEC-1: `told <#n or pull request> <head 12> — …` (told_), then `stopped <#n or pull request> <head 12> — <why>` once, when that
 #          decision stopped the ticket's step (decide.sh conv_). In GitHub auto it decides the open pull request naming the ticket at its
 #          head, as step does, at the owner's word (`decided <p> <head12> …`)
 #   accept <ticket> <commit> --outside "<words>" | accept --rows "<ids>" --outside "<words>"   FB-3 A4, both modes: what the owner accepted outside
@@ -132,7 +135,7 @@ LC_ALL=C; export LC_ALL
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib.sh"   # 0.26.10.28.4 (9.3 R3): the shared helpers, lib.sh beside this file
 [ -f .vid/RUN-STATE.md ] && [ -f .vid/tw/settings ] || { echo "ViD round: run it at the top of ViD's repository, in ticket mode" >&2; exit 2; }
-landing_recover   # FP-P2 OW-5: every subcommand, read among them, rolls back a landing stopped from outside first (lib.sh)
+trap 'stopsay $? "${LINENO:-}"' EXIT; landing_recover   # FP-P2 OW-5: every subcommand, read among them, rolls back a landing stopped from outside first (lib.sh)
 # GM-1 S1: /vid run's loop does not drive a project in GitHub manual; the backstop of the run skill's own refusal, before anything is written
 # GM-4 E5: in GitHub manual step, asks and accept run when the call runs them; wait and next's publishing on its own still refuse
 if manual; then case ${1:-} in wait|next) echo "ViD round: refused — this project is in GitHub manual: /vid run does not drive it; call /vid next" >&2; exit 2 ;; esac; fi
@@ -140,16 +143,23 @@ D=.vid/decide; L=.vid/round; LOG=.vid/tw/log; HAND=.vid/tw/handed; mkdir -p "$L"
 # FB-7 B2: one_ <command>, in GitHub auto wait, step, next, asks and accept act one at a time, under .vid/round/lock (lib.sh lock_take), freed at
 # exit. One that finds it held by a live process prints `busy: round.sh <what>, since <UTC>, pid <p>`, exits 5 and writes nothing; a wait looks
 # for the round until its own limit first, so a session is not called back at once, and goes on with what is left of it. read is not held
-one_() { W0=$(date +%s); _s=0; [ "$1" != wait ] || _s=${VID_WAIT_MAX:-540}
+WMX=${VID_WAIT_MAX:-540}; [ "${1:-}:${2:-}" != wait:--long ] || WMX=${VID_WAIT_MAX:-1800}
+one_() { W0=$(date +%s); _s=0; [ "$1" != wait ] || _s=$WMX; [ "${2:-}" != --long ] || [ ! -d "$L/lock" ] || ! grep -q '^round.sh wait,' "$L/lock/what" 2>/dev/null || ! grep -qx "claude=${CLAUDE_PID:-}" "$L/wait" 2>/dev/null || _s=0
   lock_take "$L/lock" "$_s" || { _n=0; until [ -s "$L/lock/what" ] || [ "$_n" -ge 3 ]; do sleep 1; _n=$((_n + 1)); done   # it names itself just after it takes the lock
     b=$(cat "$L/lock/what" 2>/dev/null); echo "busy: ${b:-round.sh, since $(stamp)}, pid $(cut -d' ' -f1 "$L/lock/h" 2>/dev/null)"; exit 5; }
-  trap 'lock_free "$L/lock"' EXIT; echo "round.sh $1, since $(stamp)" > "$L/lock/what"; }
-case ${1:-} in wait|step|next|asks|accept) manual || one_ "$1" ;; esac
+  trap 'stopsay $? "${LINENO:-}"; lock_free "$L/lock"' EXIT; echo "round.sh $1, since $(stamp)" > "$L/lock/what"
+  [ "$1" != wait ] || waits_ "$(date +%s)" $((WMX - $(date +%s) + W0)); }
+# waits_ <start> <max>: this wait's record for the watcher and the panel, from its first moment, so a turn that ends beside it finds it; gone at its end. claude= is the
+# conversation it wakes: a long wait ends with it, so one opened again is never told that a wait runs which cannot wake it
+waits_() { printf 'start=%s\nmax=%s\npid=%s\nclaude=%s\n' "$1" "$2" "$$" "${CLAUDE_PID:-}" > "$L/wait" || exit 1; trap 'stopsay $? "${LINENO:-}"; rm -f "$L/wait"; lock_free "$L/lock"' EXIT; }
+case ${1:-} in wait|step|next|asks|accept) manual || one_ "$1" "${2:-}" ;; esac
 [ "${1:-}" = read ] || { mkdir -p "$D"; touch "$D/merged-prs" "$D/refused" "$D/flags" "$D/accepted-log" "$D/rulings" "$D/unit-merges"; }   # GM-4 F3: the read writes its file alone
 TAB=$(printf '\t'); DID=''
 gh_() { VID_CALLER=round sh "$HERE/github.sh" "$@"; }; dec() { sh "$HERE/decide.sh" "$@"; }; wr() { sh "$HERE/writer.sh" "$@"; }   # 0.26.10.29.2 (R12): the round marks its own calls
 PX=$(skey labels-prefix)
-fail() { rnr_; n=$(($(cat .vid/round-errors 2>/dev/null || echo 0) + 1)); echo "$n" > "$L/re" || exit 1; put .vid/round-errors < "$L/re" || exit 1; ev "round-error step=$1 count=$n"; rneed; echo "error $1 ($n running): $2"; exit 1; }
+# why_: why the call whose standard error $L/e holds stopped: its last line; decide.sh's own of where it stopped only when there is no other
+why_() { _wy=$(grep -v '^ViD decide: stopped at line ' "$L/e" 2>/dev/null | grep . | tail -n 1); [ -n "$_wy" ] || _wy=$(grep . "$L/e" 2>/dev/null | tail -n 1); printf '%s\n' "$_wy"; }
+fail() { [ -n "$2" ] || set -- "$1" 'it stopped, and said nothing of why'; rnr_; n=$(($(cat .vid/round-errors 2>/dev/null || echo 0) + 1)); echo "$n" > "$L/re" || exit 1; put .vid/round-errors < "$L/re" || exit 1; ev "round-error step=$1 count=$n"; rneed; STS_=1; echo "error $1 ($n running): $2"; exit 1; }
 # FB-3 D2: a call that ends here leaves its part stopped, with what it needs; not one marked as another script's (VID_CALLER: /vid mode
 # says its own stop, and next-move.sh goes on after a read that fails)
 rneed() { [ -n "${VID_CALLER:-}" ] || pneed "${1:-a look at the chat, which says why it stopped}"; }
@@ -209,7 +219,7 @@ wsay_() { [ -f "$L/watch" ] || [ -f "$L/watch-unread" ] || return 0; touch "$L/w
   awk -F'\t' -v A="$D/queue/answers" -v S="$L/ws" 'BEGIN { while ((getline l < A) > 0) { split(l, x, "\t"); X[x[2]] = 1 } while ((getline l < S) > 0) if (l ~ /^hold /) H[substr(l, 6)] = 1; close(S) }
     $1 == "wbody" && $3 ~ /^hold: asked for stage [0-9]+$/ && !(("watch:" $2) in X) && !($2 in H) { H[$2] = 1; n = $3; sub(/^hold: asked for stage /, "", n); print "watch-hold " $2 " " n; print "hold " $2 >> S }' "$L/watch" 2>/dev/null
   put "$L/watch-said" < "$L/ws" || exit 1; }
-# what is new from the dev side: unanswered asks, unrecorded merges, blocked questions
+# what is new from the dev side: unanswered asks, unrecorded merges, blocked questions, a DevAgent's declaration, a ticket left
 # GM-4 E1: in GitHub manual (MA) the asks are the tickets', `ask #<n> <commit>` (lib.sh tasks_; FB-5 B1.4: on a step's own pull request too); a merge in unit-merges
 # is recorded (E4); an ask adopt_ dealt with, at this head under this first line (.vid/tw/adopts), is no news
 # the DevAgent communication design §1, §5.1: unsd_, each deploy report that is pushed while no comment on its open okay says so, in the signature
@@ -224,9 +234,12 @@ sig_() { hsig_; unsd_; { [ -z "$(man_)" ] || tasks_ "$L/read" | awk -F'\t' '{ pr
   function cntq(h,   c, i, n, k) { n = split(h, c, "\001"); for (i = 1; i <= n; i++) if (isq(c[i])) k++; return k + 0 }   # FP-P3 R6: lib.sh isq
   $1 == "issue" { q = cntq($4); if (q) print "qs", $2, q } $1 == "open" { q = cntq($10); if (q) print "qs", $2, q }
   !MA && ($1 == "issue" || $1 == "open" || $1 == "merged") { nc = split($1 == "issue" ? $4 : $1 == "open" ? $10 : $6, nt, "\001"); for (i = 1; i <= nc; i++) if (nt[i] ~ /^[A-Z][A-Z]: / && nt[i] !~ /^(RM: |EN: |DM: taken |DM: not taken |DM: decision from |DM: left: |DM: done ")/ && !isq(nt[i])) print "note #" $2, i, nt[i]; else if (nt[i] ~ /^fact:/) print "fact #" $2, i, nt[i] }   # DR-5: the EN: lines of an engineer and the replies to them are no notes; nor a message done, as one taken (checks/tell.sh)
+  # what the dev side says of itself, which only the step reads: a DevAgent declared or signed off on the registry issue, and a ticket left
+  $1 == "issue" && index("," $3 ",", REG) { k = cnt($4, "^vid: (devagent|retired) "); if (k) print "registry", $2, k }
+  !MA && $1 == "issue" { k = cnt($4, "^DM: left: "); if (k) print "left", $2, k }
   $1 == "main" { print "main", $2 }
   NR == 1 { while ((getline l < RSK) > 0) { split(l, x, "\t"); RS_[x[1]] = 1 } }
-  $1 == "result" && ($2 ~ /^stopped-/ || ST || ($2 in RS_)) { print "result", $2, $3 }' RUN=",${PX}run," GRD=",${PX}grade," DPL=",${PX}deploy," RSK="$L/reports-skipped" ST="$(grep -q '^devagent-stopped ' "$D/flags" 2>/dev/null && echo 1)" "$L/read"; }   # v0.26.10.28.2 (R4): the code repository's main, so a wait notices it
+  $1 == "result" && ($2 ~ /^stopped-/ || ST || ($2 in RS_)) { print "result", $2, $3 }' RUN=",${PX}run," GRD=",${PX}grade," DPL=",${PX}deploy," REG=",${PX}registry," RSK="$L/reports-skipped" ST="$(grep -q '^devagent-stopped ' "$D/flags" 2>/dev/null && echo 1)" "$L/read"; }   # v0.26.10.28.2 (R4): the code repository's main, so a wait notices it
 # PD §2.2, §2.4, §2.6 (PARALLEL-DEVAGENTS): regsync_, in GitHub auto with a registry, first in step and next: github.sh registry-sync, its lines
 # (`registry #<n> made`, `routing <token> before #<n>`), the records saved once the issue is made, so a lost save never makes a second.
 # routing_: routing began (its line in .vid/tw/log); RTK, RTB its bare-mark token and its before number, RTA its at= in seconds
@@ -353,9 +366,19 @@ table() { awk -F'\t' '$3 == "held" { print $1 "\t" $4 "\t" ($8 == "" ? "-" : $8)
 # <head 12> — <the row's text>` line for each row line of the posted decision reading `failing, a weak test`, so the session runs
 # the lesson (vid-accept-step)
 weak_() { awk -v w="$2" -v h="$3" 'NR > 2 && index($0, "failing, a weak test") { t = substr($0, length($1) + 2); print "weak " $1 " " w " " h " — " t }' "$1" 2>/dev/null || true; }
+# DEC-1: told_ <#n or pull request> <head 12> <step-n or pr-p>, right after a `decided` line at the head the ticket's review was sorted at: one line,
+# for the owner alone, of the lines the sort dropped that say a test is weak, or leave a question: `told <#n or pull request> <head 12> —
+# <row>: <the reader's words>; …`. Nobody is asked and nothing is held for them. The sort: ViD's own in GitHub manual, else the dev side's report
+told_() { if manual; then cat "$D/review/sort-$3-$2-1/sorted.txt" 2>/dev/null; else _i=$(git --git-dir=.vid/code for-each-ref --sort=committerdate --format='%(refname:lstrip=3)' "refs/heads/vid-results/sort-$3-$2-*" 2>/dev/null | tail -n 1)
+    [ -z "$_i" ] || git --git-dir=.vid/code show "refs/heads/vid-results/$_i:$_i/sorted.txt" 2>/dev/null; fi | awk -v w="$1" -v h="$2" '$2 == "drop" && $3 == "it" { k = " — " $1 " breached test — "; p = index($0, k); if (!p) { k = " — " $1 " unclear — "; p = index($0, k) } if (!p) next
+      x = substr($0, p + length(k)); if (length(x) > 160) { x = substr(x, 1, 160); sub(/ [^ ]*$/, " …", x) } t = t (t == "" ? "" : "; ") $1 ": " x } END { if (t != "") print "told " w " " h " — " t }'; }
 # stop_ <stops lines before the step> <#n or pull request> <head 12>, right after a `decided` line (a step's convergence): `stopped <#n or
 # pull request> <head 12> — <why>` once, when this step's decision recorded a new stop (.vid/decide/stops), never at a later re-decision
 stop_() { awk -F'\t' -v s0="$1" -v w="$2" -v h="$3" 'NR > s0 + 0 && $3 == h { print "stopped " w " " h " — " $6 }' "$D/stops" 2>/dev/null || true; }
+# DEC-2: look_, in the owner's own read of GitHub manual: with GitHub's newest update (the read's `anchor`) later than the last look's, or chat
+# read since, look.sh collect puts what is new together; with neither it starts no program
+look_() { _la=-; _lm=''; [ ! -f "$L/kept/meta" ] || while read -r _lk _lv; do [ "$_lk" != anchor ] || _la=$_lv; done < "$L/kept/meta"; [ ! -f .vid/next/look ] || { read -r _lk _lm < .vid/next/look && _lm=${_lm:-$_lk}; } || :
+  [ "$_la" = - ] || [ "$_la" \> "$_lm" ] || [ -s "$L/look/chat" ] || return 0; sh "$HERE/look.sh" collect "$_la" || echo 'look unread — the script failed (the line above)'; }
 # FB-5 B1.8 (GitHub manual): lacks_ <ticket> <commit>, at a decision's end: what the team's older form lacked, one line to the owner, never posted:
 # results.sh lacks', and $L/dry's `no Decisions section` lines
 lacks_() { { sh "$HERE/results.sh" lacks --ticket "$1" --at "$2" 2>/dev/null; grep '^no Decisions section — ' "$L/dry"; } | awk -v n="$1" -v h="$(printf %.12s "$2")" '{ t = t (t == "" ? "" : "; ") $0 } END { if (t != "") print "lacks #" n " " h " — " t }'; }
@@ -370,18 +393,18 @@ moved_() { _u=$(sed -n "s|^$(skey repo) ||p" "$L/code-url" 2>/dev/null | head -n
     awk -v p="refs/pull/$1/head" -v h="$2" '{ k = (index($1, h) == 1) } $2 == p { f = 1; s = k } k { a = 1 } END { exit (f ? s : a) }' "$L/lsr"; }
 ask() { t=$1; p=$2; H=$3; h=$(printf %s "$H" | cut -c1-12); m=${4:-ask}; MV=''; ! moved_ "$p" "$H" || { MV=1; echo "not decided: pull request #$p has a newer head than $h"; return 0; }; S0=$(grep -c . "$D/stops" 2>/dev/null || true); askr_
   sh "$HERE/results.sh" read --ticket "$t" --pr "$p" --head "$H" > /dev/null 2> "$L/e" || fail results "$(tail -n 1 "$L/e")"
-  dec decide --ticket "$t" --pr "$p" --head "$H" > /dev/null 2> "$L/e" || fail decide "$(tail -n 1 "$L/e")"; dec queue > /dev/null 2>&1
-  if [ "$(skey stand-in)" = on ]; then table "$p" "$h"; dec decide --ticket "$t" --pr "$p" --head "$H" > /dev/null 2> "$L/e" || fail decide "$(tail -n 1 "$L/e")"; dec queue > /dev/null 2>&1; fi
+  dec decide --ticket "$t" --pr "$p" --head "$H" > /dev/null 2> "$L/e" || fail decide "$(why_)"; unr_; dec queue > /dev/null 2>&1
+  if [ "$(skey stand-in)" = on ]; then table "$p" "$h"; dec decide --ticket "$t" --pr "$p" --head "$H" > /dev/null 2> "$L/e" || fail decide "$(why_)"; unr_; dec queue > /dev/null 2>&1; fi
   gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"; [ "$m" = re ] || rm -f "$D/posted-pr-$p-$h"   # an ask always gets its answer
   b=''; [ ! -f "$D/posted-pr-$p-$h" ] || b=$(cksum < "$D/posted-pr-$p-$h")
-  dec decide --ticket "$t" --pr "$p" --head "$H" --post > /dev/null 2> "$L/e" || fail post "$(tail -n 1 "$L/e")"
+  dec decide --ticket "$t" --pr "$p" --head "$H" --post > /dev/null 2> "$L/e" || fail post "$(why_)"
   a=''; [ ! -f "$D/posted-pr-$p-$h" ] || a=$(cksum < "$D/posted-pr-$p-$h")
-  [ "$m" = ask ] || [ "$a" != "$b" ] || return 0; echo "decided $p $h $(sed -n 2p "$D/posted-pr-$p-$h")"; weak_ "$D/posted-pr-$p-$h" "$p" "$h"; stop_ "$S0" "$p" "$h"; DID=1; }
+  [ "$m" = ask ] || [ "$a" != "$b" ] || return 0; echo "decided $p $h $(sed -n 2p "$D/posted-pr-$p-$h")"; weak_ "$D/posted-pr-$p-$h" "$p" "$h"; told_ "$p" "$h" "pr-$p"; stop_ "$S0" "$p" "$h"; DID=1; }
 # touch_ (R4): what the rulings and answers added since the last step touch, in $L/touch: `row <id>` for a ruling's row and a held row's answer,
 # `on <n>` for a question's issue or pull request, `ticket <n>` for a finding's ticket. `ruled` holds the two files' line counts; an older
 # one-number form that matches their sum reads as nothing new, and any other as everything new. Only the lines there now are read, and
 # ruled_ saves these counts, so a line written while the step runs, by its own decisions or by an answer, is the next step's
-# DR-8.3 (ENGINEERS-WATCH): a third count, the architecture questions newly recorded (.vid/decide/queue/arch), each `on <n>` as an answer is;
+# PD-7: a third count, the questions newly recorded, answered on GitHub or taken back (.vid/decide/queue/arch), each `on <n>` as an answer is;
 # and, in GitHub manual, where a decision is the ticket's, each `on <n>` of a unit mapped to its ticket (decide.sh units) is `on <ticket>` too
 touch_() { a1=$(wc -l < "$D/rulings" | tr -d ' '); a2=$(cat "$D/queue/answers" 2>/dev/null | wc -l | tr -d ' '); a3=$(cat "$D/queue/arch" 2>/dev/null | wc -l | tr -d ' '); set -- $(cat "$D/ruled" 2>/dev/null || echo 0)
   w0=${3:-0}; if [ $# -ge 2 ]; then r0=$1; q0=$2; elif [ "${1:-0}" = $((a1 + a2)) ]; then r0=$a1; q0=$a2; else r0=0; q0=0; fi
@@ -568,6 +591,9 @@ reopen_() { touch "$D/reopened"; DU=''; for n in $(cow); do
 # PD §4: a flag's key is its whole line, `<word> <on>`, so an <on> of several words (a DevAgent's token and its report) is one flag; the event's on= has its spaces as -
 flag() { F="$F$1 $2
 "; grep -qxF "$1 $2" "$D/flags" && return 0; echo "$1 $2" >> "$D/flags"; ev "flag word=$1 on=$(printf %s "$2" | tr ' ' '-')"; echo "$(stamp) round: FLAG $1 $2${3:+: $3}" >> .vid/HEARTBEAT.md; echo "flag $1 $2${3:+: $3}"; manual || echo "say to the owner now, as text: this flag, in its row's words: $1 $2"; }   # FB-7 B3
+# unr_: a decision made without a file of a disputed criterion's (lib.sh disputes) says so, by the file's name
+unr_() { F=${F:-}; sed -n 's/^ViD: \([^ ]*\) could not be read: /\1 /p' "$L/e" | sort -u > "$L/ur"; [ ! -s "$L/ur" ] ||
+  flag dispute-unread "$(cut -d ' ' -f 1 "$L/ur" | paste -sd ' ' -)" "$(cut -d ' ' -f 2- "$L/ur" | paste -sd '|' - | sed 's/|/; /g')"; }
 # FP-P4 §6: qpost_ <the flag's word and token> <its items> <since>: a devagent-quiet newly raised (no such line in the flags before) is
 # said on each issue of its items, two lines: `vid: quiet`, then `no sign from the dev side since <UTC>`. Once a raise: none while it stands
 qpost_() { grep -q "^$1 " "$D/flags" && return 0; printf 'vid: quiet\nno sign from the dev side since %s\n' "$3" > "$L/qc" || exit 1
@@ -580,7 +606,7 @@ stopped_() { s=$(git --git-dir=.vid/code for-each-ref --sort=-refname --sort=-co
 # grade and okay ViD asked (ask_), open and not blocked, whose record is neither done, passed, closed nor with the owner (an open line of the queue)
 owes_() { awk -F'\t' -v T=",${PX}ticket," -v PX="$PX" -v R=" $(onrec | tr '\n' ' ') " -v O=" $(open_ | tr '\n' ' ') " -v D="$D" "$BLKL"'
     function held(f,   l, x, h, o) { while ((getline l < (f ".rows")) > 0) { split(l, x, "\t"); if (x[3] == "held") h = 1; else if (x[3] !~ /^(accepted|owed|passing|known limit|accepted by ruling|its state stands)$/) o = 1 } close(f ".rows")
-      while ((getline l < (f ".txt")) > 0) { if (l ~ /^decisions missing/) o = 1; if (index(l, "architecture question open — ") == 1) h = 1 } close(f ".txt"); return h && !o }   # DR-8.3: a head held for an architecture question alone is not owed
+      while ((getline l < (f ".txt")) > 0) { if (l ~ /^decisions missing/) o = 1; if (l ~ /^(architecture )?question open — /) h = 1 } close(f ".txt"); return h && !o }   # PD-7: a head held for a question alone is not owed (by the line of before too)
     $1 == "open" && $3 != "-" { if (blkl($6, PX) != "" || $7 + 0 > $8 + 0 || $8 + 0 > 0 && held(D "/pr-" $2 "-" substr($4, 1, 12))) V[$3] = 1 }
     $1 == "merged" { V[$3] = 1 }
     $1 == "issue" && index(O, " " $2 " ") && (index(R, " " $2 " ") || index("," $3 ",", T)) && blkl($3, PX) == "" { w = 0; m = split($4, c, "\001"); for (i = 1; i <= m; i++) { if (c[i] ~ /^DM: left: /) w = 1; else if (c[i] == "vid: reopened at the owner'"'"'s word") w = 0 } if (!w) I[$2] = 1 }
@@ -633,7 +659,7 @@ named_() { [ -s "$L/hn" ] || holders_
 # dev_ <what it owes>: the dev side's sign in .vid/round/dev, `<UTC> TAB <what it owes>` and a `<what> TAB <value>` line for each thing only it makes
 # (a pull request's head and draft state, a merge, a report's commit, its comments' first lines on an issue or a pull request). The time is when a
 # line new or changed was first seen, or, with nothing owed, now. One no longer read keeps its line: an issue ViD closes is no sign
-dev_() { awk -F'\t' -v OFS='\t' 'function its(h,   c, i, n, k) { n = split(h, c, "\001"); for (i = 1; i <= n; i++) if (c[i] ~ /^(vid: (claimed|started|reported|lost|decide|recovered|stopped)( |$)|[A-Z][A-Z]: |Question:)/ && c[i] !~ /^(RM|EN): /) k = k "\001" c[i]; return k }   # DR-5: the EN: line of an engineer is no sign of the dev side
+dev_() { awk -F'\t' -v OFS='\t' 'function its(h,   c, i, n, k) { n = split(h, c, "\001"); for (i = 1; i <= n; i++) if (c[i] ~ /^(vid: (claimed|started|reported|lost|decide|recovered|stopped)( |$)|[A-Z][A-Z]: |Question:|fact: .*[|] touches: )/ && c[i] !~ /^(RM|EN): /) k = k "\001" c[i]; return k }   # DR-5: the EN: line of an engineer is no sign of the dev side
     FNR == NR { if ($1 == "publish") X[$2] = 1; next }
     $1 == "open" && $3 != "-" && !($2 in X) { print "open " $2, $4 " " $5 } $1 == "merged" && $3 != "-" { print "merged " $2, 1 } $1 == "result" { print "result " $2, $3 }
     $1 == "open" || $1 == "issue" || $1 == "merged" { k = its($1 == "issue" ? $4 : $1 == "open" ? $10 : $6); if (k != "") print "said " $2, k }' "$L/read" "$L/read" > "$L/dv"
@@ -644,9 +670,9 @@ dev_() { awk -F'\t' -v OFS='\t' 'function its(h,   c, i, n, k) { n = split(h, c,
 # devagent-waiting <token> (the stage holder from the start, any other once routing began), devagent-retiring and devagent-retired <token>,
 # each once while it stands; rule-a <token> over its ceiling (plan.sh rule-a); while routing, bare-mark <n> for each open issue of the four kinds published after routing began (above the
 # routing line's before) holding a bare mark, and open-tickets <n> <m> while open-tickets: is below the live DevAgents holding lanes
-reg_() { [ -s "$L/devagents" ] || return 0; devagents > "$L/da"; RG=''; ! routing_ || RG=1; SH0=$(awk -F'\t' '$4 == 1 { print $2; exit }' "$L/da"); RW="sh checks/devagent-start.sh prints its start line"
+reg_() { [ -s "$L/devagents" ] || return 0; devagents > "$L/da"; RG=''; ! routing_ || RG=1; SH0=$(awk -F'\t' '$4 == 1 { print $2; exit }' "$L/da"); RW=$(skey repo)
   while IFS=$TAB read -r t st nm; do case $st in
-      waiting) [ -n "$RG" ] || [ "$t" = "$SH0" ] || continue; flag devagent-waiting "$t" "$nm is registered but has not started: $RW" ;;
+      waiting) [ -n "$RG" ] || [ "$t" = "$SH0" ] || continue; flag devagent-waiting "$t" "$nm is registered but has not started: start it in its own work folder, on any computer with ViD's plugin, with /vid:vid-devagent ${RW:-<owner/repo>} '$(printf %s "$nm" | sed "s/'/'\\\\''/g")'" ;;
       retiring) flag devagent-retiring "$t" "$nm was taken out of the registry: it takes nothing new, finishes its taken work and signs off; one that never runs again stays retiring, its taken work waiting for it" ;;
       retired) flag devagent-retired "$t" "$nm signed off and is retired" ;; esac; done < "$L/devagents"
   # PD §6: rule A's warning, a DevAgent over its ceiling (plan.sh rule-a), with a registry
@@ -716,7 +742,7 @@ dvfin_() { [ -n "$DVON" ] || return 0; _e=$(cat "$DVF/ended" 2>/dev/null) || ret
 dvgo_() { [ -n "$DVON" ] || return 0; mkdir -p "$DVF" 2>/dev/null || return 0
   if [ -s "$DVF/run" ]; then IFS=$TAB read -r _p _ps _t0 < "$DVF/run" || :
     if [ -n "$_p" ] && palive "$_p" "$_ps"; then case $_t0 in ''|*[!0-9]*) _t0=0 ;; esac; [ $(($(date +%s) - _t0)) -ge "${VID_VIEWS_MAX:-600}" ] || return 0
-      kill -TERM -- "-$_p" 2>/dev/null || kill -TERM "$_p" 2>/dev/null || :; sleep 1; kill -KILL -- "-$_p" 2>/dev/null || { ! palive "$_p" "$_ps" || kill -KILL "$_p" 2>/dev/null; } || :; rm -f "$DVF/run"; return 0; fi; fi
+      kill -s TERM -- "-$_p" 2>/dev/null || kill -TERM "$_p" 2>/dev/null || :; sleep 1; kill -s KILL -- "-$_p" 2>/dev/null || { ! palive "$_p" "$_ps" || kill -KILL "$_p" 2>/dev/null; } || :; rm -f "$DVF/run"; return 0; fi; fi
   if command -v setsid > /dev/null 2>&1; then setsid sh "$HERE/next-page.sh" devagents < /dev/null > /dev/null 2>&1 &
   elif command -v perl > /dev/null 2>&1; then perl -e 'use POSIX (); POSIX::setsid(); exec @ARGV or exit 127' sh "$HERE/next-page.sh" devagents < /dev/null > /dev/null 2>&1 &
   else set -m; sh "$HERE/next-page.sh" devagents < /dev/null > /dev/null 2>&1 & set +m; fi
@@ -734,6 +760,7 @@ onit_() { ! manual && [ -f "$L/read" ] || return 0; open_ > "$L/ono" || return 0
 # home named. CHD: a line was printed; CHL: ViD owes work on one, by the newest state of each in change.sh's log, one
 # whose check runs, which no line names, among them. A read that failed is said once until one succeeds, and ends no wait
 chr_() { CHD=''; CHL=''; grep -q '^spec-home:' .vid/tw/settings 2>/dev/null || return 0
+  for _f in .vid/change-*.lock; do if ! crshd_ "$_f"; then :; elif [ -d "$_f" ]; then lclear "$_f"; else rm -f "$_f"; fi; done   # the signs of a check that crashed: this read names its change
   sh "$HERE/change.sh" read > "$L/ch" 2> "$L/che" || { grep -q '^changes unread ' "$L/ch" || echo "changes unread — $(tail -n 1 "$L/che")" >> "$L/ch"; }
   CHL=$(awk '{ S[$2] = $1 } END { for (n in S) if (S[n] ~ /^(seen|checked|review|yes)$/) { print 1; exit } }' .vid/tw/changes/log 2>/dev/null)
   grep '^changes unread ' "$L/ch" > "$L/chu" || :; if [ ! -s "$L/chu" ]; then rm -f "$L/ch-unread"; elif ! cmp -s "$L/chu" "$L/ch-unread"; then cat "$L/chu"; cat "$L/chu" > "$L/ch-unread"; fi
@@ -742,25 +769,35 @@ chr_() { CHD=''; CHL=''; grep -q '^spec-home:' .vid/tw/settings 2>/dev/null || r
 # was printed; ASL: one is work left. reqr_, the wait's own look: an answer lies in the folder of the one that is out, by a read of files alone, and it is to be taken
 reqs_() { ASD=''; ASL=''; [ -s .vid/tw/asks/log ] || return 0; sh "$HERE/ask.sh" list > "$L/rql" 2> "$L/rqe" || echo "requests unread — $(tail -n 1 "$L/rqe")" >> "$L/rql"
   [ ! -s "$L/rql" ] || { cat "$L/rql"; ASD=1; }; [ -z "$ASD$(sh "$HERE/ask.sh" list --left 2> /dev/null)" ] || ASL=1; }
-reqr_() { [ -s .vid/tw/asks/log ] || return 1; _ak=$(awk '{ S[$2] = $0 } END { for (k in S) if (S[k] ~ /^out /) { l = S[k]; sub(/^.* folder="/, "", l); sub(/".*$/, "", l); print l; exit } }' .vid/tw/asks/log); [ -n "$_ak" ] && [ -s "$_ak/.vid/asked/answer" ] || return 1
+reqr_() { [ -s .vid/tw/asks/log ] || return 1; _ak=$(awk '{ S[$2] = $0 } END { for (k in S) if (S[k] ~ /^out / && S[k] !~ / writer=home /) { l = S[k]; sub(/^.* folder="/, "", l); sub(/".*$/, "", l); print l; exit } }' .vid/tw/asks/log); [ -n "$_ak" ] && [ -s "$_ak/.vid/asked/answer" ] || return 1
   sh "$HERE/ask.sh" list 2> /dev/null | grep '^ask-ready ' > "$L/rqr"; }
+# crsh_: a change's check crashed since the changes were last read: its sign, .vid/change-<n>.failed.lock (change.sh cmd_check), or its lock with its holder gone
+crshd_() { [ -e "$1" ] || return 1; case $1 in *.new.lock) return 1 ;; esac; ! lheld "$1"; }
+crsh_() { for _f in .vid/change-*.lock; do ! crshd_ "$_f" || return 0; done; return 1; }
+# hlp_, at the wait's start: HA, empty unless a fresh agent is owed an answer (a request out with a helper, a reading or a review due): the count of .vid/metrics-events'
+# lines, then this session's agents at work (hooks/record.sh's agent-start with no agent-stop after it). hend_: one of them has stopped since, whatever it left
+hlp_() { HA=''; cat .vid/tw/changes/log .vid/tw/asks/log 2>/dev/null | awk '{ S[$2] = $0 } END { for (k in S) if (S[k] ~ /^review / || S[k] ~ /^out .* writer=helper /) f = 1; exit !f }' || return 0
+  HA=$(awk -v s="session=${CLAUDE_CODE_SESSION_ID:-}" '$1 == "agent-start" && (s == "session=" || $2 == s) { L[$3] = 1 } $1 == "agent-stop" { delete L[$3] } END { for (k in L) a = a " " k; if (a != "") print NR a }' .vid/metrics-events 2>/dev/null) || HA=''; }
+hend_() { [ -n "$HA" ] && awk -v h="$HA" 'BEGIN { n = split(h, a, " "); for (i = 2; i <= n; i++) L[a[i]] = 1 } NR > a[1] + 0 && $1 == "agent-stop" && ($3 in L) { f = 1; exit } END { exit !f }' .vid/metrics-events 2>/dev/null; }
 # side_: what the run started beside itself for a change or a request has ended since the last look at them (chr_'s $L/ch, reqs_'s $L/rql): a check's
-# outcome in change.sh's log, a writer's failure in ask.sh's, a reading's `answer`, the writer's. No GitHub, and a process only once a log is newer. nap_ <s>: a
+# outcome in change.sh's log or its crash, a writer's failure in ask.sh's, a reading's `answer`, the writer's, an agent that stopped with none. No GitHub, and a process only once a log is newer. nap_ <s>: a
 # tick's sleep, 5 seconds at a time where there is any of it; 0 as soon as side_ is
+# askhome_ (THREE-LAYERS-3, R4): the newest line of ask.sh's log is an answer given in the spec's home, as change.sh read just took it, and nobody has worked on it
+askhome_() { awk '$1 == "out" { H[$2] = / writer=home / } { l = $0; k = $2 } END { exit !(H[k] && l !~ / own=/) }' .vid/tw/asks/log; }
 newer_() { [ -s "$1" ] && { [ ! -e "$2" ] || [ "$1" -nt "$2" ]; }; }
 side_() { ! newer_ .vid/tw/changes/log "$L/ch" || case $(tail -n 1 .vid/tw/changes/log) in 'asked '*|'review '*|'yes '*|'back '*) return 0 ;; esac
-  ! newer_ .vid/tw/asks/log "$L/rql" || case $(tail -n 1 .vid/tw/asks/log) in 'back '*) return 0 ;; esac
-  for _f in .vid/tw/changes/*/*/answer; do ! newer_ "$_f" "$L/ch" || return 0; done; for _f in .vid/tw/asks/*/answer "${_ak:-.}/.vid/asked/answer"; do ! newer_ "$_f" "$L/rql" || return 0; done; return 1; }
+  ! newer_ .vid/tw/asks/log "$L/rql" || case $(tail -n 1 .vid/tw/asks/log) in 'back '*) return 0 ;; 'question '*|'nothing '*) ! askhome_ || return 0 ;; esac
+  for _f in .vid/tw/changes/*/*/answer; do ! newer_ "$_f" "$L/ch" || return 0; done; for _f in .vid/tw/asks/*/answer "${_ak:-.}/.vid/asked/answer"; do ! newer_ "$_f" "$L/rql" || return 0; done; crsh_ || hend_; }
 nap_() { [ -s .vid/tw/changes/log ] || [ -s .vid/tw/asks/log ] || { sleep "$1"; return 1; }; _n=$1; while [ "$_n" -gt 5 ]; do sleep 5; _n=$((_n - 5)); ! side_ || return 0; done; sleep "$_n"; side_; }
 # homen_: the home's newest update (HMN, the tick's own GET there) is another than the one the changes were last read for, .vid/round/home-tick: they are read now, and 0
 # when a line came of it, HR then, so the wait's end reads them no second time. News that is nothing to do, ViD's own posts among it, costs that one read and no turn; a read that failed is made again at the next tick
 homen_() { [ -n "$HMN" ] && [ "$HMN" != "$(cat "$L/home-tick" 2> /dev/null)" ] || return 1; ! side_ || return 0; chr_; [ -s "$L/chu" ] || printf '%s\n' "$HMN" > "$L/home-tick" || exit 1
   HR=$CHD; [ -n "$HR" ]; }
-cmd_wait() { _ak=''; HR=''; if [ "$(ghmode)" = auto ] && [ -f "$HERE/next-page.sh" ]; then { devagents 2>/dev/null || :; } | cut -f1 | grep -qv '^-$' && DVON=1; dvfin_ nowrite
+cmd_wait() { _ak=''; HR=''; hlp_; if [ "$(ghmode)" = auto ] && [ -f "$HERE/next-page.sh" ]; then { devagents 2>/dev/null || :; } | cut -f1 | grep -qv '^-$' && DVON=1; dvfin_ nowrite
     sh "$HERE/next-page.sh" console > /dev/null 2>&1 || :; for _f in .vid/console.failed .vid/console-post.failed; do [ ! -s "$_f" ] || echo "console failed — $(sed -n '1s/^[^ ]* //p' "$_f")"; done; dvgo_; fi
-  # PT-14: a question printed to be said since the last wait, still open: named once more, and no wait begun, as a wait keeps the chat silent for minutes
-  if [ -s "$D/queue/unsaid" ]; then _u=$(awk 'NR == FNR { if ($1 == "-") O[$2] = 1; next } ($1 in O) && !s[$1]++ { printf " %s", $1 }' "$D/queue/lines" "$D/queue/unsaid" 2>/dev/null); rm -f "$D/queue/unsaid"; [ -z "$_u" ] || { echo "say first:$_u"; return 0; }; fi
-  TS=''; [ -n "${VID_WAIT_TICK:-}" ] || TS=$(sed -n 's/^wait-tick: *\([1-9][0-9]*\) *$/\1/p' .vid/tw/settings | tail -n 1); T=${VID_WAIT_TICK:-${TS:-60}}; t0=$(date +%s); M=$((${VID_WAIT_MAX:-540} - t0 + W0)); printf 'start=%s\nmax=%s\n' "$t0" "$M" > "$L/wait" || exit 1; trap 'rm -f "$L/wait"; lock_free "$L/lock"' EXIT; while :; do tick_; sig_ > "$L/now"; if ! cmp -s "$L/now" "$L/seen"; then r=new; break; fi; if homen_ || reqr_ || side_; then r=new; break; fi; [ $(($(date +%s) - t0 + T)) -le "$M" ] || { r=timeout; _w=$((M - $(date +%s) + t0)); [ -n "$TS" ] && [ "$_w" -gt 0 ] || break; T=$_w; TS=''; }; ! nap_ "$T" || { r=new; break; }; dvfin_; dvgo_; done; dvfin_; wrenew_; [ -n "$HR" ] || chr_; [ -z "$CHD" ] || r=new; ! reqr_ || { cat "$L/rqr"; r=new; }; onit_; echo "$r"; }
+  # PT-14: a question printed to be said since the last wait, still open: named once more, and no wait begun, as a wait keeps the chat silent for minutes; or the next in its turn (queue.sh turn)
+  if [ -s "$D/queue/unsaid" ]; then _u=$(sh "$HERE/queue.sh" turn 2> "$L/e") || fail queue "$(tail -n 1 "$L/e")"; [ -z "$_u" ] || { echo "say first: $_u"; return 0; }; fi
+  TS=''; [ -n "${VID_WAIT_TICK:-}" ] || TS=$(sed -n 's/^wait-tick: *\([1-9][0-9]*\) *$/\1/p' .vid/tw/settings | tail -n 1); T=${VID_WAIT_TICK:-${TS:-60}}; t0=$(date +%s); M=$((WMX - t0 + W0)); rn=$t0; [ "$M" -le 540 ] || [ "$T" -le 540 ] || T=540; while :; do [ "$M" -le 540 ] || [ -z "${CLAUDE_PID:-}" ] || kill -0 "$CLAUDE_PID" 2>/dev/null || { r=timeout; break; }; tick_; [ $(($(date +%s) - rn + T)) -lt "${VID_WAIT_RENEW:-600}" ] || { wrenew_; rn=$(date +%s); }; sig_ > "$L/now"; if ! cmp -s "$L/now" "$L/seen"; then r=new; break; fi; if homen_ || reqr_ || side_; then r=new; break; fi; [ $(($(date +%s) - t0 + T)) -le "$M" ] || { r=timeout; _w=$((M - $(date +%s) + t0)); [ -n "$TS" ] && [ "$_w" -gt 0 ] || break; T=$_w; TS=''; }; ! nap_ "$T" || { r=new; break; }; dvfin_; dvgo_; done; dvfin_; wrenew_; [ -n "$HR" ] || chr_; [ -z "$CHD" ] || r=new; ! reqr_ || { cat "$L/rqr"; r=new; }; onit_; echo "$r"; }
 # CALL-COST §5.4 (part 8): tick_, the wait's tick — github.sh probe first (the newest updated issue or pull request, main and the reports;
 # with a hub its main, the tick's one hub GET, into .vid/round/hub-tick as htick_'s); all it prints but the hub and the home the same as .vid/round/probe
 # (the step's read's, else this wait's last read's) is nothing changed on GitHub: no read, the read before stands and the signature is
@@ -903,7 +940,7 @@ cmd_asks() { renew; own_ -; asks_ || true; }
 # call-cost part 8 (§4.4): GitHub auto's round's folder (lib.sh vround), made new at step's start, taken over by the next of the same
 # session (else made new) and removed at its end, every exit; the scripts both run keep the sign-in, the addresses and the parts there
 pwn_() { grep -cE '^(published|withdrawn) ' "$LOG" 2>/dev/null || :; }
-cmd_next() { vround use || :; trap 'vround end; lock_free "$L/lock"' EXIT; next_; rnr_; routing_ || return 0; [ "$(wc -l < "$LOG" | tr -d ' ')" = "${NL0:-}" ] || read_; lpass_; }
+cmd_next() { vround use || :; trap 'stopsay $? "${LINENO:-}"; vround end; lock_free "$L/lock"' EXIT; next_; rnr_; routing_ || return 0; [ "$(wc -l < "$LOG" | tr -d ' ')" = "${NL0:-}" ] || read_; lpass_; }
 next_() { renew; read_; stray; regsync_; NL0=$(wc -l < "$LOG" | tr -d ' '); case $(sed -n 's/^run:[[:space:]]*//p' .vid/RUN-STATE.md | head -n 1) in 'stopped owner asked to hold after stage '*) ;; stopped*) echo 'stopped: nothing is published'; return 0 ;; esac   # v0.26.10.26.5 (R3): a hold stops the next stage alone
   asks_ || return 0
   # CALL-COST §5.3 (part 8): the second sync only when due_ logged a publish or a withdrawal since the first; else the first's open tickets stand
@@ -942,7 +979,23 @@ turn_() { holders_; KR=''; KS=''
         3) grep -v '^ViD github: held — ' "$L/o" > "$L/oh" || true; refuse "start $s" "$(tr '\n' ' ' < "$L/oh" | cut -c1-200)" "$(grep -q 'holds rows outside stages' "$L/oh" && echo stage)" ;;
         4) due_; O=$((O + 1)); got=1; break ;;
         *) fail post "$(tail -n 1 "$L/o")" ;; esac; done
-    if [ -n "$got" ]; then t="$t" awk -F'\t' -v OFS='\t' 'BEGIN { t = ENVIRON["t"] } $1 == t { $2 = $2 + 1 } { print }' "$L/cnt" > "$L/cn2" && mv "$L/cn2" "$L/cnt"; else echo "$t" >> "$L/ex"; fi; done; }
+    if [ -n "$got" ]; then t="$t" awk -F'\t' -v OFS='\t' 'BEGIN { t = ENVIRON["t"] } $1 == t { $2 = $2 + 1 } { print }' "$L/cnt" > "$L/cn2" && mv "$L/cn2" "$L/cnt"; else echo "$t" >> "$L/ex"; fi; done; bofr_; }
+# PD-22: bofr_, at turn_'s end, `beside-offer <N+1> beside <N>: …`, one line, for the owner: a DevAgent live and holding lanes has no open issue, nothing
+# went out for it, and a step of its lanes in the next stage builds on nothing unfinished (plan.sh ahead). None at the open-ticket limit, before the
+# test site has passed once, with a hold after the stage, once stage N has its candidate or the owner's word is on record for it; nor for a DevAgent a
+# step of the stage in work is about to go to (its readiness is ViD's or the dev side's to settle, rst_). Said until asked: once ViD's own
+# question for the stage is on record (queue.sh ask own … --for beside:<N>), no more
+bofr_() { awk -F'\t' 'FILENAME == ARGV[1] { H[$2] = 1; if ($2 == "=") { n = split($3, a, ","); for (i = 1; i <= n; i++) H[a[i]] = 1 } next } $2 + 0 == 0 && !($1 in H) { print $1 }' "$L/hn" "$L/cnt" > "$L/idl"
+  [ -s "$L/idl" ] && [ -f STAGES.md ] && { [ "$C" = 0 ] || [ "$O" -lt "$C" ]; } || return 0
+  _bn=$(sed -n 's/^stage:[[:space:]]*\([0-9][0-9]*\).*/\1/p' .vid/RUN-STATE.md | head -n 1); [ -n "$_bn" ] && ! grep -qE "^(held-after:.*|beside: $_bn)\$" .vid/RUN-STATE.md || return 0
+  ! grep -q "^candidate $_bn " .vid/tw/handed && grep -q -e '^staged ' -e '^setup-hold off ' .vid/tw/handed || return 0
+  ! cut -f5 "$D/queue/own" 2>/dev/null | grep -qx "beside:$_bn" && ! cut -f2,3 "$D/queue/answers" 2>/dev/null | grep -qxE "control:beside.(on|off) $_bn" || return 0
+  sh "$HERE/plan.sh" ahead > "$L/ah" 2>/dev/null && grep -q '^ahead' "$L/ah" || return 0
+  keys; : > "$L/ibz"; for s in $(sed -n "s/^now$TAB//p" "$L/ah"); do grep -qxF "start $s $KY" "$D/refused" 2>/dev/null || continue; _br=0; rst_ "$s" || _br=$?
+    [ "$_br" = 2 ] || awk -F'\t' -v s="$s" '$1 == s { print $2 }' "$L/sh" >> "$L/ibz"; done
+  awk -F'\t' -v n="$_bn" 'FILENAME == ARGV[1] { Z[$1] = 1; next } FILENAME == ARGV[2] { if (!($1 in Z)) I[$1] = 1; next } FILENAME == ARGV[3] { N[$2] = $1; next } FILENAME == ARGV[4] { SH[$1] = $2; next }
+    $1 == "ahead" && (SH[$2] in I) { o = o (o == "" ? "" : " | ") $2 " " $3 ", lane " $4 ", " N[SH[$2]] " free · " ($5 == "-" ? "shares no part with the steps in work" : "shares " $5) ($6 == "-" ? "" : " · built against a stand-in for " $6) }
+    END { if (o != "") print "beside-offer " n + 1 " beside " n ": " o " · if stage " n " finds something in a part it uses, that part is done again" }' "$L/ibz" "$L/idl" "$L/da" "$L/sh" "$L/ah"; }
 # FB-3 A4: outs --ticket <n> --at <commit> | --rows "<ids>": the record (decide.sh outside), a ticket's merge lines as an acceptance writes
 # them; OD, something was recorded. outf: then the queue and the records saved, once, and (FB-3 E2) the engines asked when none is named
 # PH-9: outopen_ <n> <commit>: 0 when the commit holds the work of every pull request naming the ticket or a sub-issue of it (other_'s match): each
@@ -1069,11 +1122,11 @@ cmd_accept() { OS=''; OW=''; RS=''; RW=''; TS=''; TL=''; n=''; c=''; k=0; while 
     echo "missing #$n $h — $mw"; cat "$L/sk"; return 0; fi
   sh "$HERE/results.sh" read --ticket "$n" --at "$C" > /dev/null 2> "$L/e" || fail results "$(tail -n 1 "$L/e")"
   # FB-3 A1.3: a decision that would be accepted but for ViD's own review: nothing decided, nothing posted, the ask still owed
-  askr_; dec decide --ticket "$n" --at "$C" --dry > "$L/dry" 2> "$L/e" || fail decide "$(tail -n 1 "$L/e")"; ! grep -qx review "$L/dry" || { echo "review #$n $h"; return 0; }
-  S0=$(grep -c . "$D/stops" 2>/dev/null || true); dec decide --ticket "$n" --at "$C" > /dev/null 2> "$L/e" || fail decide "$(tail -n 1 "$L/e")"; dec queue > /dev/null 2>&1
+  askr_; dec decide --ticket "$n" --at "$C" --dry > "$L/dry" 2> "$L/e" || fail decide "$(why_)"; ! grep -qx review "$L/dry" || { echo "review #$n $h"; return 0; }
+  S0=$(grep -c . "$D/stops" 2>/dev/null || true); dec decide --ticket "$n" --at "$C" > /dev/null 2> "$L/e" || fail decide "$(why_)"; unr_; dec queue > /dev/null 2>&1
   gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"; if [ -n "$PA" ]; then AP=''; ! grep -qxF "$n$TAB$C$TAB$PA" "$L/ta" || AP=1; else AP=''; [ "$C" != "$AQ" ] || AP=1; fi; [ -z "$AP" ] || rm -f "$D/posted-step-$n-$h"   # an ask always gets its answer
   b=''; [ ! -f "$D/posted-step-$n-$h" ] || b=$(cksum < "$D/posted-step-$n-$h")
-  dec decide --ticket "$n" --at "$C" --post > /dev/null 2> "$L/e" || fail post "$(tail -n 1 "$L/e")"
+  dec decide --ticket "$n" --at "$C" --post > /dev/null 2> "$L/e" || fail post "$(why_)"
   # FB-5 B1.4: the ticket's own ask at the same head has its answer there
   if [ -n "$PA" ]; then pans_ "$PA"; [ "$C" != "$AQ" ] || { AP=1; { cat "$D/posted-step-$n-$h"; [ "$(sed -n 2p "$D/posted-step-$n-$h")" != 'ticket: not yet' ] || ! gclosed "$n" || echo "$CLOSEDL"; } > "$L/mt"; gh_ comment "$n" --body-file "$L/mt" > /dev/null 2> "$L/e" || fail post "$(tail -n 1 "$L/e")"; }; fi
   [ "$(cat "$D/review/none-step-$n" 2>/dev/null)" != "$C" ] || rm -f "$D/review/none-step-$n"   # the review that found no pull request is answered: the next ask looks again
@@ -1085,8 +1138,8 @@ cmd_accept() { OS=''; OW=''; RS=''; RW=''; TS=''; TL=''; n=''; c=''; k=0; while 
   tkclose_
   sh "$HERE/queue.sh" sync > /dev/null 2> "$L/e" || fail queue "$(tail -n 1 "$L/e")"   # K6: a held row a Q line
   gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"
-  if [ "$a" != "$b" ] || [ -n "$AP" ]; then echo "decided #$n $h $TL"; weak_ "$D/posted-step-$n-$h" "#$n" "$h"; stop_ "$S0" "#$n" "$h"; fi
+  if [ "$a" != "$b" ] || [ -n "$AP" ]; then echo "decided #$n $h $TL"; weak_ "$D/posted-step-$n-$h" "#$n" "$h"; told_ "#$n" "$h" "step-$n"; stop_ "$S0" "#$n" "$h"; fi
   if [ "$TL" = 'ticket: accepted' ]; then if [ -z "$PA" ]; then echo "accepted #$n $h"; else cat "$L/rec"; fi; fi; lacks_ "$n" "$C"; DID=1; }
 CMD=${1:-}
-cmd_read() { [ $# -eq 0 ] || { echo 'usage: sh checks/round.sh read' >&2; exit 2; }; prog on 'Reading GitHub'; rd_ || { rneed 'a look at the chat: GitHub could not be read'; sed 's/^/    /' "$L/e" >&2; echo 'ViD round: the read failed (the lines above) — .vid/round/read is as it was' >&2; exit 1; }; hub_; GMR=''; ! manual || { GMR=1; wsay_; bsync_; tell_; }; folder_; [ -z "$GMR" ] || [ -n "${VID_CALLER:-}${VID_READ_TICKETS:-}" ] || chr_; prog on 'Working out what changed'; }   # SPEC-ON-GITHUB part 2: not in a read beneath another script, whose output nobody sees
+cmd_read() { [ $# -eq 0 ] || { echo 'usage: sh checks/round.sh read' >&2; exit 2; }; prog on 'Reading GitHub'; rd_ || { rneed 'a look at the chat: GitHub could not be read'; sed 's/^/    /' "$L/e" >&2; echo 'ViD round: the read failed (the lines above) — .vid/round/read is as it was' >&2; STS_=1; exit 1; }; hub_; GMR=''; ! manual || { GMR=1; wsay_; bsync_; tell_; }; folder_; [ -z "$GMR" ] || [ -n "${VID_CALLER:-}${VID_READ_TICKETS:-}" ] || { look_; chr_; }; prog on 'Working out what changed'; }   # SPEC-ON-GITHUB part 2: not in a read beneath another script, whose output nobody sees
 case $CMD in wait) cmd_wait ;; step) cmd_step; _rc=$?; ownend_; exit "$_rc" ;; next) cmd_next ;; asks) cmd_asks; _rc=$?; ownend_; exit "$_rc" ;; accept) shift; cmd_accept "$@"; _rc=$?; ownend_; exit "$_rc" ;; read) shift; cmd_read "$@" ;; *) echo 'usage: sh checks/round.sh wait|step|next|asks|accept <ticket> [<commit>]|accept <ticket> <commit> --outside "<words>"|accept --rows "<ids>" --outside "<words>"|accept --tickets "<n>[@<commit>] …" --outside "<words>"|read' >&2; exit 2 ;; esac

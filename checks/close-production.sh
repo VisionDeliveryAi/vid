@@ -32,11 +32,17 @@ pdue() { set -- $(lastc); [ $# = 2 ] && [ "$1" != 0 ] || return 1; N=$1; c=$2; F
   X=$(cat "$F/commit"); prodnew "$X" || return 1; [ -f "$F/d1/passed" ] && [ -f "$F/cs/passed" ] && rhcounts "$F" || return 1
   if [ -f "$F/rh/nobackup" ]; then p=$(pnow); [ -z "$p" ] || [ "$p" = none ] || return 1; else [ -f "$F/rh/passed" ] && [ -f "$F/cr/passed" ] || return 1; fi
   yesd || return 1; ! toolheld "$N" "$F" && ! unsigned 'gate 1' 'gate 3' > /dev/null && ! pinhand; }
+# besidew: with the owner's word on record that a stage was built beside stage N or a later one (PD-22, queue.sh control beside), each step of a later stage
+# with work merged in the commit X, by name, as the owner's question says them; nothing without that word, or with none of that work in X
+besidew() { awk -F'\t' -v n="$N" '$2 == "control:beside" && $3 ~ /^on / && substr($3, 4) + 0 >= n + 0 { f = 1 } END { exit !f }' "$D/queue/answers" 2>/dev/null || return 0; o=''
+  for g in $(sstages); do [ "$g" -gt "$N" ] || continue; for s in $(stp "$g"); do for t in $(tix "$s" | cut -d' ' -f1); do m=$(mrg "$t" | cut -d' ' -f2); [ -n "$m" ] || continue; [ "$m" = "$X" ] || anc "$m" "$X" || continue
+      o="$o${o:+, }$s $(plan_block | sed -n "s/^step $s | name: \([^|]*[^| ]\) *|.*/\1/p") (stage $g)"; break; done; done; done
+  [ -z "$o" ] || printf '; it also holds finished work of a later stage, which goes live with it: %s' "$o"; }
 # yesask (R3): the owner's yes item, its words from the rehearsal's change.txt, at <c>/yes
 yesask() { R0=$F/rh/read; [ -f "$R0" ] || return 0; X=$(cat "$F/commit")
-  w=$(awk -F'\t' -v c="$(printf %.12s "$X")" '$1 == "migrates" { m = $2 } $1 == "drops" { d = d "; drops " $2 " — confirm" } $1 == "rewrites" { r = r "; rewrites " $2 " — confirm" } $1 == "services" { s = s (s == "" ? "" : ", ") $2 }
+  w=$(awk -F'\t' -v c="$(printf %.12s "$X")" -v lw="$(besidew)" '$1 == "migrates" { m = $2 } $1 == "drops" { d = d "; drops " $2 " — confirm" } $1 == "rewrites" { r = r "; rewrites " $2 " — confirm" } $1 == "services" { s = s (s == "" ? "" : ", ") $2 }
     $1 == "rh" && $2 == "no-backup" { nb = 1 } $1 == "kept" && $2 !~ /^none( |$)/ { k = k (k == "" ? "" : ", ") $2 }   # 0.26.11.1.1 (R5): the records kept
-    END { printf "Rehearsal of %s: %smigrates %s%s%s; outside services changing: %s; records kept: %s. Deploy to production? yes or no", c, nb ? "no backup yet, the first deploy; " : "", (m == "" ? "no" : m), d, r, (s == "" ? "none" : s), (k == "" ? "none" : k) }' "$R0")
+    END { printf "Rehearsal of %s: %smigrates %s%s%s; outside services changing: %s; records kept: %s%s. Deploy to production? yes or no", c, nb ? "no backup yet, the first deploy; " : "", (m == "" ? "no" : m), d, r, (s == "" ? "none" : s), (k == "" ? "none" : k), lw }' "$R0")
   printf '%s\t%s\n' "$(yeskey)" "$w" > "$SX/ys" || exit 1; put "$F/yes" < "$SX/ys" || exit 1; ev "production-asked stage=$N candidate=$c"; echo "production-yes-asked $N $c"; }
 # okay --rehearsal|--production <N>: posted as 7.2's okay, at the newest closed candidate; staging's rules apply to staging okays alone
 cmd_okay_p() { KN=$1; N=$2; set -- $(lastc); [ "${1:-}" = "$N" ] || die "stage $N has no newest closed candidate"; c=$2; F=$SD/$N/$c; X=$(cat "$F/commit")

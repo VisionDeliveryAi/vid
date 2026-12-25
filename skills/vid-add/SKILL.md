@@ -26,7 +26,9 @@ it prints, or a failure: `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/COPY.md`.
 **Ticket mode (v0.26.10.25.5, R1).** While `.vid/RUN-STATE.md` says `mode:
 tickets`, the add is a draft through the door, the vid-fix skill's
 ticket-mode branch: it records no stage event, so the run's stage stays
-the newest and `plan.sh` stays on, and it commits nothing. Run §1, §2 (the
+the newest and `plan.sh` stays on, and it commits nothing. Each question
+it asks the owner has the vid-answer skill's form ("The form of a
+question"). Run §1, §2 (the
 placement in STAGES.md included) and §2b's derivation and ratification in
 the working tree, uncommitted, the new rows written `owed: spec-only —
 ticket`, with any checklist line in GRADING-CHECKLIST.md, and, in GitHub

@@ -8,6 +8,7 @@ For GitHub auto and GitHub manual, once you know one of them. Your spec lives in
 |---|---|---|
 | A client, an expert or a team to comment on the spec | A GitHub account. No ViD | section 1 |
 | A colleague to change the spec, or yourself from another machine | ViD, and access to the spec's repository | section 2 |
+| The spec, the plan and the building each on a computer of its own | ViD on each, and a sign-in to GitHub | section 3 |
 
 If your project named no repository for the spec, only section 1 works. You can name one at any time: tell ViD, and it makes it at its next start.
 
@@ -70,7 +71,44 @@ Then ViD asks you one question: who wrote the change, why, how many tests it cha
 
 ---
 
-## 3. The two contracts
+## 3. The spec, the planner and DevAgent on three computers
+
+One project can run on three computers that share nothing but GitHub: one where the spec is written, one that plans, answers and keeps the tickets going, and one that builds. It may be you on all three. Any of them can be off for a while. What it would do waits, and the others go on.
+
+### What each needs
+
+| Computer | It needs | It reads and writes on GitHub |
+|---|---|---|
+| The spec | Claude Code with ViD, git, the GitHub command line signed in | the spec's own repository |
+| The planner | the same | the spec's own repository, ViD's records, the code repository, and the repository your developers read the spec in |
+| DevAgent (GitHub auto) | the same, and what your product needs to be built and tested | the code repository, and the repository it reads the spec in. Never the spec's own |
+
+On a computer that never used git, ViD stops at its first command and prints what to type: your name and address for commits, and `gh auth setup-git`, so that git signs in as the GitHub command line does. Type it once, and give the command again.
+
+### What you type, in order
+
+1. **On the spec's computer,** in an empty folder: `/vid:vid-init`. When ViD offers a private copy on GitHub, name one. That copy is the spec's repository from then on. With "no" the other computers have nothing to open.
+2. **On the planner's computer,** in an empty folder: `/vid:vid-plan <owner>/<the spec's repository>`. Answer its questions and approve the plan. From now on the spec is no longer changed in the folder of step 1.
+3. **There, in your words:** "leave the changes to the spec on GitHub, I write them on another computer". ViD writes `spec-writer: home` in its settings.
+4. **Start the delivery.** GitHub auto: `/vid:vid-run` on the planner's computer; it prints one line for each DevAgent, `/vid:vid-devagent <owner/repo> <name>`, which you type on DevAgent's computer, in an empty folder. GitHub manual: `/vid:vid-next` on the planner's computer, each time you want ViD to look; your developers build as they always do.
+5. **On the spec's computer,** in a new empty folder: `/vid:vid-fix <owner>/<the spec's repository>`. Keep that folder. From then on `/vid:vid-fix` there, with no words, shows what the delivery needs changed.
+
+### When the delivery needs the spec changed
+
+A finding, a test that failed for the wrong reason, or an answer of yours can call for a change to the spec. The planner then writes a **request**, an issue in the spec's repository, and goes on with its tickets.
+
+- **On the spec's computer** ViD shows the open requests in product words, and you pick one. ViD asks you what it must, has the change reviewed, and hands it in as in section 2. If the spec says it already, or if you cannot settle a question there, ViD answers that instead.
+- **With none open,** ViD offers to wait there. A request that comes is told to you. ViD begins it when you say so.
+- **On the planner's computer** you are asked for your yes, as for any change. If you are in charge and gave it on the spec's computer, you are not asked again, unless something new has to be judged. Then the change goes in, the request is closed, and your developers or DevAgent get the new spec.
+- **GitHub auto:** all this happens beside the run. **GitHub manual:** the request goes out at one `/vid:vid-next`, and the change comes in at a later one.
+
+You can take a request back on the planner's computer: "write that one here". Closing the issue by hand does not settle it. ViD asks you what you meant.
+
+**Who can read a request.** Everyone you let in to the spec's repository can read it whole, with your own words in it, where an answer of yours called for the change.
+
+---
+
+## 4. The two contracts
 
 ViD's messages on GitHub have fixed forms, so that each side can read the other. They stand in two documents in ViD's own folder. You need neither to use ViD. Read them when you want to connect a tool of your own, or when ViD says that two sides do not know the same number.
 

@@ -38,7 +38,9 @@ tickets`, a re-cut is a draft through the door, the vid-fix skill's
 ticket-mode branch: it records no stage event, so the run's
 stage stays the newest and `plan.sh`'s gate stays on, and it commits
 nothing. The steps, the ladder and the sitting are as below, each rung
-tried in its scratch copy. Then, in the working tree, uncommitted: the
+tried in its scratch copy; each question to the owner has the vid-answer
+skill's form ("The form of a question"), the ladder and the cards shown
+above it. Then, in the working tree, uncommitted: the
 owner's answer as its row in PRD.md's appended `vid-prd-answers` block
 (What it writes, 1), with DECISIONS.md's lines; any PRD append and any
 INVENTORY.md row the cut's doors write (below; a split of a ratified row

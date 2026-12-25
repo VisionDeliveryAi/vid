@@ -3,8 +3,11 @@
 # GitHub auto toy (fixtures/manual.sh): with RUN-STATE's `run: stopped owner asked to pause`, connect.sh start --run leaves that
 # line as it was and records no `run state=active`; with `run: stopped owner asked to hold after stage 1` and stage 1's
 # stage-closed line in .vid/tw/handed, the same; with that hold and no stage-closed line for its stage (the stage not closed
-# yet), the start writes run: active and records `run state=active`. Each start still opens the run's stage. Each run's watcher is
+# yet), the start writes run: active and records `run state=active`. The question that is out, said in a conversation that ended,
+# goes back first among those a wait still names, none twice at a second start. Each start still opens the run's stage. Each run's watcher is
 # stopped after its end, and in the clean-up (FP-P2 CASE-1). Env: CHECKS.
+# In GitHub auto a run state with no `stage:` line gets the stage in work, at any start: the lowest, or past each closed one; one that
+# is there stays, and GitHub manual gets none.
 set -eu
 unset VID_CALLER CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d)
@@ -43,6 +46,18 @@ check() { # <run line> <stage 1 closed: 1 or empty> <kept: 1 or empty> <what>
   fi
   end_run; }
 check 'run: stopped owner asked to pause' '' 1 'a pause the owner asked for'
+# a question said in the conversation before is said in this one, once, before those that wait their turn
+QD=.vid/decide/queue; mkdir -p "$QD"; echo Q12 > "$QD/asking"; echo Q13 > "$QD/unsaid"
+for i in first second; do start_run; [ "$RC" = 0 ] || fail "the $i start with a question out exited $RC"; end_run
+  printf 'Q12\nQ13\n' | cmp -s - "$QD/unsaid" && [ "$(cat "$QD/asking")" = Q12 ] || { cat "$QD/unsaid" > "$T/out"; fail "after the $i start a wait would not name the question that is out, first and once"; }; done
+rm -f "$QD/asking" "$QD/unsaid"; start_run; end_run; [ ! -e "$QD/unsaid" ] || fail 'with no question out the start wrote one to be said'
 check 'run: stopped owner asked to hold after stage 1' 1 1 'a hold after stage 1, stage 1 closed'
 check 'run: stopped owner asked to hold after stage 1' '' '' 'a hold after stage 1, stage 1 not closed'
+# the stage in work: st <closed stages> <the line there, or empty> <the line after the start> <what>
+st() { { printf 'mode: tickets\nplan: required\nrun: active\n'; [ -z "$2" ] || echo "stage: $2"; printf '\n## The plan\n'; } > .vid/RUN-STATE.md; : > .vid/tw/handed; for i in $1; do echo "stage-closed $i | stand-in: RM at $AP candidate 1 at=2026-11-03T11:00:00Z" >> .vid/tw/handed; done
+  CLAUDE_CODE_SESSION_ID=sess-stop sh "$CHECKS/connect.sh" start > "$T/out" 2>&1 || fail "$4: the start was refused"; sed -n '/^## /q;s/^stage: //p' .vid/RUN-STATE.md > "$T/sg"; sh "$CHECKS/connect.sh" end > "$T/end" 2>&1 || { cat "$T/end" > "$T/out"; fail "$4: the end failed"; }
+  [ "$(cat "$T/sg")" = "$3" ] || { cat .vid/RUN-STATE.md > "$T/out"; fail "$4: the stage is '$(cat "$T/sg")', not '$3'"; }; }
+st '' '' 0 'no stage named, none closed'; [ "$(sed -n '/^run:/{n;p;}' .vid/RUN-STATE.md)" = 'stage: 0' ] || fail 'the stage is not named right after run:'
+st '0 1' '' 2 'no stage named, two closed'; st '0 1 2' '' 2 'no stage named, every one closed'; st '0 1' 1 1 'a stage named'
+printf 'setup-answered key=github-mode value="manual" words="by hand" at=2026-11-03T12:00:00Z\n' >> .vid/plan/setup; st '' '' '' 'GitHub manual'
 echo 'connect-run-stops: ok'

@@ -1,7 +1,7 @@
 # A change to the spec, asked of who writes it
 
-Ticket mode, both GitHub modes, and only while `.vid/tw/settings` has a `spec-writer:` line: `helper`, or `command: <a shell line>`, another tool. The planner, /vid run's conversation
-or /vid next's, then writes a request in place of the change; the change is worked out in a folder of its own, which holds the spec and nothing of the plan; and what comes back
+Ticket mode, both GitHub modes, and only while `.vid/tw/settings` has a `spec-writer:` line: `helper`; `command: <a shell line>`, another tool; or `home`, whoever opens the spec from its repository on GitHub, on any computer. The planner, /vid run's conversation
+or /vid next's, then writes a request in place of the change; the change is worked out in a folder of its own (with `home`, one on their computer), which holds the spec and nothing of the plan; and what comes back
 is an ordinary draft of this project, asked, answered and landed as any draft. A person who typed a verb in this folder is not sent here: their change is made with them, there.
 
 **Always done here,** by the text that sent you, all of it:
@@ -43,6 +43,9 @@ nothing to do. An answer to a question a request waits for is no new request eit
 - **`command: …`:** `VID_PLUGIN="${CLAUDE_PLUGIN_ROOT}" sh checks/ask.sh run <K>`, a command of its own with `run_in_background: true`, under no `timeout`, as it may take as long as a change takes. It starts the tool in the
   folder with the same text, and prints `ask-ready <K>` or `ask-failed <K> <times>` at its end. In /vid run go on with the round; in /vid next wait for its end.
 
+- **`home`:** each request goes out at once, however many are out, and `open` prints `ask-sent <K> #<n>`: it is an issue in the spec's repository now. There is nothing to start, to wait for or to take. Tell the owner once, in product
+  words, what is wanted, and where it is answered: `/vid:vid-fix <the spec's repository>` in an empty folder, on any computer; typed with no words later, it shows what waits. What comes back is a change, `change-due`, or one of the lines below.
+
 Write no file of the spec here for the same item meanwhile. When the agent or the command ends, `sh checks/ask.sh take <K>`, whatever it said at its end.
 
 In /vid run tell the owner one line when the request goes out, what is being written, and one when its draft is asked. Nothing of the folder, nor of the lines below.
@@ -55,14 +58,18 @@ the same words. Each comes again until it is done. `take` run again after a stop
 | Line | What you do |
 |---|---|
 | `ask-due <K> — <want>` | Section 2: `open`, then the helper or the command. With `own:<id> is answered: <words>`, first `sh checks/ask.sh again <K> "<those words>"`. With `since <time>`, it is out for over an hour: look whether the agent or the command still works; if it does, leave it |
+| `ask-sent <K> #<n>` | It is out, on GitHub. Nothing to do |
+| `ask-out <K> #<n> since <time> — <want>` | GitHub manual: it waits for whoever writes it. One line to the owner, nothing to do |
 | `ask-ready <K>` | `sh checks/ask.sh take <K>`: its answer is there; or its draft is made and was neither asked nor landed yet, and `take` names it again |
 | `draft <n>`, exit 0 | It is a draft of this project now, with the lines `land.sh draft` prints. Go on with the text that sent you, from its ask: asked, or landed on the answer already given, as the item's `door:` line says. A technical design's: as the vid-tech-design skill's "The answer" says |
 | `ask-place <K> <ids>` | GitHub auto: the change is written, and its place is yours. Its text is under `.vid/tw/asks/<K>/draft/`; the tree stays as it is. For its new tests write the plan block in a file, as `${CLAUDE_PLUGIN_ROOT}/skills/vid-plan/PLACING.md` says; for `unmet:<id>`, a known limit of a problem with no test, or a standing line that needs it, the whole of PLAN.md as it should stand, in a file outside the tree. Then `sh checks/ask.sh take <K> [--plan <block file>] [--plan-md <file>]`, both when both are wanted. With ` — <words>`, what the plan's check or the reader found wrong of the place you gave: mend that. A row of the change that itself is wrong is not yours to mend: `again` |
 | `ask-review <K> <folder>` | One fresh agent (the Agent tool, `claude-opus-5-5`), beside the round in /vid run, one at work not started again. `<folder>/to-read` says what is read: section 4. Its answer goes in `<folder>/answer`, `none` or its `finding <id>[, <id>…] \| <why>` lines; `sh checks/ask.sh reviewed <K> <folder>/answer`, and with nothing printed `take <K>` again |
 | `ask-question <K> — <the question>` | Look in the spec first, as for any question of a team's: what stands there you answer, `sh checks/ask.sh again <K> "<the answer, and the text it rests on>"`. Else it is the owner's: `sh checks/queue.sh ask own "<the question, and what is recommended>" --gates "<what waits>"`, then `sh checks/ask.sh waits <K> own:<id>`. Other requests go on. The answer's `door:` line leads to `again <K>` with their words |
 | `ask-nothing <K> — <the line of the spec>` | Read that line in the spec. **It does not say it:** `again <K> "<why not>"`. **It does,** and ViD ruled the item: `sh checks/queue.sh answer <its Q or key> --by RM no "the spec says it already: <id>"`, one line to the owner. **It does,** and the owner ruled it: tell them, with that line, and settle it by their answer, never by yours. Then `sh checks/ask.sh end <K> "<why>"`. It is refused while the item's newest answer still asks for a change, or when no answer could settle it: then `again`, or `here` |
-| `ask-back <K> — <why>`, `ask-failed <K> <times>` | `sh checks/ask.sh again <K> "<the reason, in product words>"`, then section 2. The second time, propose to the owner once that this change is written here; on their word `sh checks/ask.sh here <K>` |
+| `ask-back <K> — <why>`, `ask-failed <K> <times>` | `sh checks/ask.sh again <K> "<the reason, in product words>"`, then section 2. The second time, propose to the owner once that this change is written here; on their word `sh checks/ask.sh here <K>`. `ask-back <K> — it was closed on GitHub`: ask the owner what it means: still wanted, `again`; written here, `here`; wanted no more, `end <K> "<their words>"` |
 | `ask-stale <K> <n>` | A landing moved the spec under its draft: `take <K>` makes the new one from the text kept. Then as `draft <n>`; a yes given to the draft before it is not used for this one, but where the item's own skill says it holds |
+
+`again`, `here` and `end` are refused with `answer change #<c> first` while a change handed in stands for the request: see that one through, by the vid-answer skill.
 
 **Here after all.** At the owner's word, at any time, `sh checks/ask.sh here <K>`: the request is over, and the change is made in this conversation by the text that sent you. What was drafted so far
 is there to read under `.vid/tw/asks/<K>/draft/`, never to be copied over the spec's files.

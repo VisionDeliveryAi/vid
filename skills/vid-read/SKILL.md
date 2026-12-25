@@ -1,6 +1,6 @@
 ---
 name: vid-read
-description: The reads of a ViD call in ticket mode, in both GitHub modes: GitHub through the one read, `checks/round.sh read` into `.vid/round/read` (the round read; in GitHub manual each published ticket's body, its sub-issues at every depth and the issues assigned to the owner too), then Slack, when set up, for context alone. Invoked by /vid next; the owner's command `/vid:vid-read` shows it at any time. Use when the owner says "vid read" or asks what ViD reads on GitHub now.
+description: The reads of a ViD call in ticket mode, in both GitHub modes: GitHub through the one read, `checks/round.sh read` into `.vid/round/read` (the round read; in GitHub manual each published ticket's body, its sub-issues at every depth and the issues assigned to the owner too), then Slack, when set up, for context alone, and in GitHub manual the look, one fresh agent's reading of all that reached the owner since the last. Invoked by /vid next; the owner's command `/vid:vid-read` shows it at any time. Use when the owner says "vid read" or asks what ViD reads on GitHub now.
 ---
 
 # /vid:vid-read
@@ -27,15 +27,43 @@ the read, `slack-read channels=<k> messages=<m>`; a call that has just connected
 1. For each channel, read its messages since its mark in `.vid/next/slack-read` (`<channel> <the newest message's time>`,
    one line a channel; with no line, since GitHub manual was recorded, the newest `mode name=manual` event's time in
    `.vid/metrics-events`; with neither, since the run first started, the oldest `stage name=run state=start` event's time there,
-   or the last day with none), and the messages in it since that mark that mention the owner, thread replies too.
+   or the last day with none), and the messages in it since that mark that mention the owner, thread replies too. In GitHub manual with
+   `slack-direct: on` in the settings, and never otherwise, read the owner's direct messages the same way, each that someone wrote to them and
+   what they answered, and no private message that did not reach them, its mark the line `direct <time>`. In GitHub auto none is read, whatever the
+   setting says. While it is not on say "direct messages: not read, off in the setup"; the owner turns it
+   on or off in their own words, `sh checks/planner.sh setup slack-direct on --words "<their words>"`.
 2. Match each message to a ticket, a sub-issue or a pull request of the code repository: by a `#<n>` in it, or a link to
    one. A message that names none is unmatched.
 3. Record one line per message in `.vid/next/slack`, tab-separated: the message's link, what it matched (`#<n>`, or
    `unmatched`), and your own one-line reading of it. Never the message's text, and never a person's name beyond what
-   the link holds.
-4. Then advance each channel's mark to the newest message read, so no message is read twice across two calls.
-5. A team ask seen only on Slack, or a message that mentions the owner, is a line for the owner: where it was said, and for
-   a team ask, that it belongs on its ticket.
+   the link holds; a direct message has no line here. In GitHub manual the words of every message read, the owner's own among them, go whole, as
+   they were written, to the end of `.vid/round/look/chat`: `- <time in UTC>, <#channel, or direct message>, <who>, <link>`, then the words, each line
+   indented; and for each place a line at the end of `.vid/round/look/places`, `read — <channel>` or `not read — <channel>: <why>`, the direct
+   messages' place `direct messages`. These two files stay on this machine: no word of a message goes into a record that is saved.
+4. Then advance each channel's mark to the newest message read, so no message is read twice across two calls. In GitHub manual write the mark in
+   `.vid/round/look/marks`, the same lines, and start from there where it has a line: `.vid/next/slack-read` moves when the words were looked at.
+5. In GitHub auto a team ask seen only on Slack, or a message that mentions the owner, is a line for the owner: where it was said, and for
+   a team ask, that it belongs on its ticket. In GitHub manual the look says what is one.
+
+## The words, and the look (GitHub manual)
+
+**The words.** The read writes what people wrote since the last look into `.vid/round/said/<n>.md` (`checks/look.sh`): their own words, each
+with who, when and the link, never a summary, and at its head each place that was not read. The folder stays on this machine, is never saved,
+committed or shared, and is there for whoever needs what was said, not for the look alone. Say its "Not read" lines when they changed.
+
+**The look.** One fresh agent reads those words whole, never you: you have read them in pieces, and this conversation colours them. The read
+prints `look due — <k> on GitHub, <m> in chat: .vid/round/said/<n>.md` when anyone wrote anything; with no such line there is nothing to look at.
+
+1. At that line, spawn one fresh `vid:grader` agent (the Agent tool, no model override, in the background, the call going on) with the
+   repository's path, `${CLAUDE_PLUGIN_ROOT}/skills/vid-read/passes/look.md` and the two paths, `.vid/round/said/<n>.md` and `.vid/round/look/list-<n>`, and nothing else: not what you think waits.
+2. Before the call's sort, once it ends: `sh checks/look.sh done <n>`. Each `waits B<n> — <words>` is a new item of the
+   owner's list, which the sort places as any other; `settled B<n> — <why>`, one closed; `known B<n> — <words>`, a message
+   named before that changed: say it. Refused: the same agent corrects the line it names,
+   once. Still refused, or no answer: say "the look was not made", and go on. The next call makes it again, whole. A later
+   `look due` line with another `<n>` in the same call: another agent for it, the first one's answer left.
+
+`look unread — <why>` is said in one line: GitHub is looked at again at the next call. A chat item is done once a reply to it is sent (the
+vid-slack skill), so an answer given on GitHub to a question asked in chat still owes them that pointer: draft it.
 
 **The watch read** (ENGINEERS-WATCH EW-4.1), while `.vid/tw/settings` names an engineer (`watcher:`) or the team lead: after the round read
 the open watch issues are read whole, one paged GET by the watch label with no search, and each registered engineer's open log's

@@ -14,6 +14,7 @@
 # needs the record's entry: line and a clone under the work folder. R4: red-<n> in the primary engine alone, with its rows:, one
 # cases file, a second gets attempt 2; another engine or no rows: is not run. R5: engines: only in a run of every declared
 # engine, the record's list in the record's order; the sort, for H11's items 2 and 7, below; an engine the record does not declare is not run. A red run with no product is not run. R6: no covers: line in a report whose run printed none. v0.26.10.24.7: J12's safety rules, the analyst and memory admission. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
+# selftest-reads: the files devagent/test-manager/SKILL.md — the text it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 R=$CHECKS/../devagent/test-manager/run.sh
@@ -85,6 +86,14 @@ run --ask "pr-4-$H" --select noreport --engines alpha
 [ "$RC" = 2 ] || fail "no report twice exited $RC"; has "pr-4-$H-1" && fail 'no report twice pushed'
 grep -q 'nothing collected' "$T/out" || fail 'no last lines'
 [ "$(grep -c '^== alpha, pass' "$T/out")" = 2 ] || fail 'not two passes'
+# a report cut short, twice, is told as one, never as none; a whole one whose error quotes a file's bytes, a NUL among them, is a report:
+# pushed less the characters XML does not allow, its error named, in one pass
+run --ask "pr-8-$H" --select cut --engines alpha; [ "$RC" = 2 ] || fail "a report cut short twice exited $RC"; has "pr-8-$H-1" && fail 'a report cut short was pushed'
+grep -q '^no results report: alpha wrote one cut short or with no test in it, twice' "$T/out" || fail 'a report cut short is told as none'
+grep -qF '`wrote one cut short or with no test in it`' "$CHECKS/../devagent/test-manager/SKILL.md" || fail 'the test manager is not told what a report cut short reads as'
+run --ask "pr-9-$H" --select quoted --engines alpha; has "pr-9-$H-1" || fail 'a whole report with a NUL in it was read as none'
+grep -q '^broken: 1 SyntaxError: ._a.spec:  unexpected' "$T/out" || fail "the report's error is not named"
+$O show "vid-results/pr-9-$H-1:pr-9-$H-1/cases-alpha.xml" > "$T/q"; [ "$(LC_ALL=C tr -d '\000-\010' < "$T/q" | wc -c)" = "$(wc -c < "$T/q")" ] || fail 'the pushed report holds control characters'
 # no product: an error, setup:, and the report still pushed
 run --ask "pr-5-$H" --no-product --select ROW-002 --engines alpha; has "pr-5-$H-1" || fail 'no product pushed nothing'
 $O show "vid-results/pr-5-$H-1:pr-5-$H-1/cases-alpha.xml" | grep -q 'message="setup: no product' || fail 'no setup: message'

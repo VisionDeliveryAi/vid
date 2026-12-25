@@ -36,7 +36,7 @@ no plan block, no `--plan`, PLAN.md as HEAD holds it
 the step each goes in, or a new step with its name, modules, lane and builds-on, and its `needs` line, so `sh checks/planner.sh check` passes
 the open ticket never takes it, and the step's follow-up ticket carries it once the ticket merges
 `<row> | moved: STAGE-<M> A-NNN` each
-in a step of that stage, but a low one's where its `door:` line says; a production- or staging-owed row a difference brings, in a step of the next stage
+in a step of that stage, but one chosen at its end where its `door:` line says; a production- or staging-owed row a difference brings, in a step of the next stage
 each row whose stage changed moved out of its step into a step of its new stage
 a block only when a module a step names is renamed or gone
 PLAN.md's standing lines when the change needs them, as a first stored entity needs its standing rehearsal

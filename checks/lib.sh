@@ -52,7 +52,14 @@ homesave() { grep -q '^spec-home:' .vid/tw/settings 2>/dev/null || return 0; sh 
 # line of .vid/tw/log says this number, else 1; CTAT that line's number, empty with none. The shell reads it, so a call with nothing new starts no program
 CONTRACT=2
 # SPECCONTRACT: the number of the contract between the spec side and the planner (contract/spec/CONTRACT.md, line 1)
-SPECCONTRACT=1
+SPECCONTRACT=2
+# askof <issue>, standsfor <issue> (THREE-LAYERS-3): the request of .vid/tw/asks/log whose text went out as that issue of the spec's home; and the change that stands for it by the
+# planner's records, the lowest number: open, and the version it has neither sent back nor refused. 1, or nothing, when there is none
+# askf <K> <field>: a field of the request, its lines as they are
+askf() { awk -v F="$2" 'match($0, /^(want|verb|item|for|words|because|touches|stays|record):/) { k = substr($0, 1, RLENGTH - 1); if (k == F) print substr($0, RLENGTH + 1); next } k == F' ".vid/tw/asks/$1/request" 2>/dev/null; }
+askof() { awk -v i="issue=$1" '$1 == "out" { for (n = 4; n <= NF; n++) if ($n == i) k = $2 } END { if (k == "") exit 1; print k }' .vid/tw/asks/log 2>/dev/null; }
+standsfor() { [ -s .vid/tw/changes/log ] || return 0; for _sf in $(grep -lE "^answers: #$1 [0-9]+\$" .vid/tw/changes/*/body 2>/dev/null); do awk -v i="#$1" '/^[ \t]*$/ { exit } $1 == "answers:" { f = ($2 == i) } END { exit !f }' "$_sf" || continue; _sf=${_sf%/body}; echo "${_sf##*/}"; done |
+  awk 'NR == FNR { if ($1 ~ /^[0-9]+$/ && NF == 1) W["#" $1] = 1; next } $2 in W { S[$2] = $1 } END { for (n in S) if (S[n] ~ /^(seen|checked|review|asked|yes|landed)$/) { x = substr(n, 2) + 0; if (m == "" || x < m) m = x } if (m != "") print m }' - .vid/tw/changes/log; }
 # stclosed (contract/spec, S-2's `stages-closed:`): each stage closed (a stage-closed line of .vid/tw/handed, once is enough) or deployed as land.sh
 # counts it (a candidate whose D1 passed, not withdrawn but for its tooling, or a production line covering it), one number a line, lowest first
 stclosed() { { sed -n 's/^stage-closed \([0-9][0-9]*\) .*/\1/p' .vid/tw/handed 2>/dev/null; for _sc in .vid/decide/stage/*/*/d1/passed; do [ -f "$_sc" ] || continue; _sc=${_sc%/d1/passed}; [ ! -f "$_sc/withdrawn" ] || grep -q '^tooling ' "$_sc/withdrawn" || continue; _sc=${_sc%/*}; echo "${_sc##*/}"; done
@@ -180,10 +187,10 @@ rkey() { { plan_block; cat .vid/tw/handed 2>/dev/null; sed -n 's/^sync main=\([^
 econ() { [ -f .vid/ecosystem ] || grep -q '^```vid-ecosystem[[:space:]]*$' ARCHITECTURE.md 2>/dev/null; }
 ecout() { grep -qE '^[[:space:]]*outside:' STAGES.md 2>/dev/null; }
 # stkey (low-1, R3): the stage key, for a start refused for its stage, which waits for its stage and never for main: the plan block, the handed
-# record's candidate, staged and setup-hold lines without their labels (FB-8 E1), the six files of planner.sh's hash and RUN-STATE's stage: and
-# held-after: lines, all the stage admission reads
+# record's candidate, staged and setup-hold lines without their labels (FB-8 E1), the six files of planner.sh's hash and RUN-STATE's stage:,
+# held-after: and beside: lines, all the stage admission reads
 stkey() { { plan_block; grep -E '^(candidate|staged|setup-hold)[[:space:]]' .vid/tw/handed 2>/dev/null | sed 's/[[:space:]]*|[[:space:]]*stand-in.*$//'; for f in PRD.md INVENTORY.md STAGES.md GRADING-CHECKLIST.md ARCHITECTURE.md PLAN.md; do printf '== %s\n' "$f"; cat "$f" 2>/dev/null; done
-  grep -E '^(stage|held-after):' .vid/RUN-STATE.md 2>/dev/null; } | cksum | tr -d ' '; }
+  grep -E '^(stage|held-after|beside):' .vid/RUN-STATE.md 2>/dev/null; } | cksum | tr -d ' '; }
 # RNG: the awk function rng(<id or range>), its ids space-separated: <P>-<a>..<P>-<b> written out at a's width, as the plan reads it; prepended to an awk program
 RNG='function rng(y,   a, b, p, lo, hi, w, k, r) { if (y !~ /\.\./) return y; a = y; sub(/\.\..*/, "", a); b = y; sub(/.*\.\./, "", b); p = a; sub(/-[0-9]+$/, "", p)
   lo = a; sub(/^.*-/, "", lo); hi = b; sub(/^.*-/, "", hi); w = length(lo); r = ""; for (k = lo + 0; k <= hi + 0; k++) r = r (r == "" ? "" : " ") sprintf("%s-%0" w "d", p, k); return r }'
@@ -229,6 +236,17 @@ ASKF='function askd(h,   c, n, i, y, k) { n = split(h, c, "\001"); AK = ""; AKD 
 # letter; or two capitals, a colon, a space and `question`, in any case. A line beginning `RM: ` (ViD's answer) is never one. Prepended to
 # an awk program; watch.sh reads this line from the lib.sh beside it, so it stays one line with no single quote
 QUESF='function isq(x,   y) { if (x ~ /^RM: /) return 0; y = x; sub(/^[ \t#*_>]+/, "", y); if (y ~ /^RM: /) return 0; if (tolower(y) ~ /^questions?([^a-z]|$)/) return 1; return (y ~ /^[A-Z][A-Z]: / && tolower(substr(y, 5)) ~ /^question/) ? 1 : 0 }'
+# OWNF (DEC-2): the awk function ownf(<a post's first line>), 1 when it is one ViD writes, by the contract's messages (contract/CONTRACT.md, `writer` vid, in an
+# issue or a comment), the one source: ViD posts with the owner's sign-in, so who posted it does not tell. After `RM: ` stands what it answers: a question,
+# a note, or a fixed word. The dev side's `vid: ` lines are the protocol's too. The look-collect case holds it to every example of the contract. Needs isq
+OWNF='function ownf(x) { if (x ~ /^vid: /) return x ~ /^vid: ((amended|replaced|note|withdrawn|reopened|closed|accepted|ticket|fact|decision|again|refused|failed|quiet|move|registry|tell|pull request|this pull request|watch|probe|claimed|started|reported|lost|released|stopped|decide|recovered|notes|devagent|retired)([ .,]|$)|[A-Z]+-[0-9])/
+    if (x ~ /^RM: /) return isq(substr(x, 5)) || x ~ /^RM: ([A-Z][A-Z]: |this question waits on the owner|this DevAgent is retired|(known|ruled|answered|landed|closed) )/
+    return x ~ /^(Ticket #[0-9]+, part [0-9]+ of [0-9]+, (writing|is replaced)|ViD (is writing this ticket|posts here what it has to say to)|request [A-Z]+-[0-9][^ ]* — |close: [A-Za-z0-9-]+$|grade: (stage|ask)-[0-9]+$|okay: (staging|rehearsal|production|down (staging|production))$|Production(\047s deploy of [0-9a-f]+ has not reported| failed at )|Read [a-z0-9]+-[0-9]+: |Read: production runs this okay|No report that can be read has come since ViD asked again|The newest recovery comment here names no commit ViD knows)/ }'
+# WORDF (PD-5): the words of a comment's first line. A list of GitHub's gives a line in its table form (@tsv): a carriage return, a tab and a
+# backslash as two characters each. typed(<a line of a list>): the words typed, the line end off, a tab a space. wkey(<words>): what two lines
+# are compared by, the same for the words and for any table form of them, which an older ViD kept in its records and posted in its answers.
+# Prepended to an awk program; devagent/dev-manager/dm.sh, which ships alone, holds the same line
+WORDF='function typed(x) { gsub(/\\\\/, "\002", x); sub(/(\\r|\r)+$/, "", x); gsub(/\\t|\t/, " ", x); gsub(/\002/, "\\", x); return x } function wkey(x,   y) { while ((y = typed(x)) != x) x = y; return x }'
 # HOLDF: the awk function hold(<an issue's comments' first lines, \001-joined>, <its labels>, <the labels' prefix>, <the registry's tokens, an array's keys>),
 # prepended to an awk program: the DevAgent that holds the issue, a token of the registry, "" none: its earliest mark after the newest `vid: released`,
 # else its holder label, which a label pass may not have moved yet. github.sh's tkholder, tell.sh's post and read
@@ -248,7 +266,7 @@ CRITF='function crit(x) { return index(x, "Question: criterion — ") == 1 } fun
   function dspw(l) { if (!match(l, /(^[^ ]+ |— also: )(unclear — |(unclear|breached (product|test)) — scope: )disputed: [^ ]/)) return ""; l = substr(l, RSTART + RLENGTH - 1); sub(/ — also: .*$/, "", l); return l }'
 # disputes: each disputed criterion on record, `<n> TAB <row> TAB <state> TAB <n>:<k>`: read, for ViD to read first; asked, the owner's; loosen, its new
 # words not landed yet (GitHub auto; its ticket's amendment is landf's, below) or not applied (GitHub manual); stands; sent, sent back. One whose new words are there has no line. A row
-# that gives way in the disputed one's place has a loosen line of its own. Every court that reads a dispute's state reads it here. dgone <n>:<k>: 0 its
+# that gives way in the disputed one's place has a loosen line of its own; its file gone, it stands all the same, and standard error names the file. Every court that reads a dispute's state reads it here. dgone <n>:<k>: 0 its
 # draft's words are in the ticket, 1 not yet, 2 the owner declined it and no other is open
 dgone() { _dw=1; for _df in $(grep -lxF "question:$1" .vid/decide/drafts/*/for 2>/dev/null); do _df=${_df%/for}
     if [ -f "$_df/landed" ]; then if manual; then git merge-base --is-ancestor "$(cat "$_df/landed")" "$(applied)" 2>/dev/null || return 1; fi; return 0; fi
@@ -257,7 +275,7 @@ disputes() { _dq=.vid/decide/queue; grep -q "Question: criterion — " "$_dq/que
   awk -F'\t' -v OFS='\t' -v A="$_dq/answers" "$CRITF"'BEGIN { S["loosen"] = "loosen"; S["stands"] = "stands"; S["sent-back"] = "sent"; while ((getline l < A) > 0) { split(l, x, "\t"); V[x[2]] = x[3] } }
     crit($3) { k = "question:" $1; s = (k in V) ? S[V[k]] : ($4 == "asked") ? "asked" : ($4 == "answered") ? "" : "read"; if (s != "") print $2, crow($3), s, $1 }' "$_dq/questions" | while IFS="$(printf '\t')" read -r _dn _dr _ds _dk; do _dc=1
       case $_ds in loosen) dgone "$_dk" && continue || _dc=$?; [ "$_dc" != 2 ] || _ds=stands ;;
-        stands) _do=$(sed -n 's/^other-id: //p' "$_dq/dispute/${_dk%%:*}-${_dk#*:}" 2>/dev/null); [ -z "$_do" ] || { _dc=0; dgone "$_dk" || _dc=$?; [ "$_dc" != 1 ] || printf '%s\t%s\tloosen\t%s\n' "$_dn" "$_do" "$_dk"; } ;; esac
+        stands) _df=$_dq/dispute/${_dk%%:*}-${_dk#*:}; _do=$(sed -n 's/^other-id: //p' "$_df" 2>/dev/null) || echo "ViD: $_df could not be read: the criterion of $_dr stands, and whether another gives way in its place is not known; decided without it" >&2; [ -z "$_do" ] || { _dc=0; dgone "$_dk" || _dc=$?; [ "$_dc" != 1 ] || printf '%s\t%s\tloosen\t%s\n' "$_dn" "$_do" "$_dk"; } ;; esac
       printf '%s\t%s\t%s\t%s\n' "$_dn" "$_dr" "$_ds" "$_dk"; done; }
 # LANDF (R4): an awk function: landf(n, F, S), each id landed after ticket n was published, by the order of the log F: S[id] `gone`, it leaves the
 # ticket, as a changed promise is a new one and no evidence for the old counts for it; but a disputed criterion the owner loosened, or the one that gave
@@ -320,7 +338,7 @@ stamp() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
 now() { stamp; }
 # prog on|now|stop|parts|done [<words>…] (FB-3 D2): the progress of a long call, beside the chat (checks/face.sh wait …); it prints
 # nothing and never fails the call
-prog() { sh "$HERE/face.sh" wait "$@" > /dev/null 2>&1 || :; }
+prog() { [ "$1" != on ] || PRG_=${2:-}; sh "$HERE/face.sh" wait "$@" > /dev/null 2>&1 || :; }
 # took add <what> <seconds> | last <what> | say <what> <count> [<what> <count>]… (BL-B1 R7): the one reader and writer of .vid/tw/took,
 # `<what>\t<seconds>\t<at>` a line, one per run of a slow command: analysis and own (the re-plan's proposal), amend (one ticket's post,
 # its call's preparation shared out among its tickets), publish (one new ticket). add appends a line; last prints the newest seconds of
@@ -346,6 +364,18 @@ pneed() { ! grep -q "^part$(printf '\t')" .vid/face/wait 2> /dev/null || prog st
 notowner() { { sed 's/^/A	/' .vid/decide/queue/answers 2>/dev/null; sed 's/^/R	/' .vid/decide/rulings 2>/dev/null; } | awk -F'\t' 'BEGIN { OFS = "\t" }
     $1 == "A" && $6 != "" && $6 != "owner" && $3 !~ /^held:/ && $3 != "control:hold" { print $2, $3, $4, $5, $6 }
     $1 == "R" && $6 != "" && $6 !~ /^(owner|decide|SP)$/ { print $2, "held:" $3, $4, ($5 == "" ? $4 : $4 ": " $5), $6 }'; }
+# Automated mode: the owner's own words, `answers: auto <UTC>` in RUN-STATE (queue.sh control auto), let ViD answer in their place, --by delegate, in
+# GitHub auto alone. autono: why such an answer is refused now, in one line, or nothing while the mode is on
+autono() { if manual; then echo "in GitHub manual every question is the owner's: automated mode is GitHub auto's alone"
+  else grep -q '^answers:[[:space:]]*auto ' .vid/RUN-STATE.md 2>/dev/null || echo "automated mode is off, so every question is the owner's: they switch it on in their own words, sh checks/queue.sh control auto on \"<their words>\""; fi; }
+# autodr <a draft's folder>: what in it is the owner's to say yes to while the mode is on, or nothing: whatever adds to or changes the spec, a decision, a
+# test or the plan. What passes: a new row, and its place in the plan, that the owner's answer or a broken promise asked for
+autodr() { _ax=$1; for _af in deleted design map; do [ ! -e "$_ax/$_af" ] || { echo "it $([ "$_af" = deleted ] && echo 'deletes a file' || echo 'changes the design')"; return 0; }; done
+  _ad() { git show "$(cat "$_ax/base"):$1" 2>/dev/null | diff - "$_ax/files/$1" | grep '^[<>]'; }
+  for _af in $(cd "$_ax/files" 2>/dev/null && find . -type f | sed 's/^\.\///'); do case $_af in INVENTORY.md|PLAN.md) ;; *) ! _ad "$_af" | grep -q . || { echo "it changes $_af, and what adds to or changes the spec waits for them"; return 0; } ;; esac; done
+  [ -f "$_ax/files/INVENTORY.md" ] || return 0; ! _ad INVENTORY.md | grep -q '^< *[^ ]' || { echo 'it changes or takes out a row, a weaker or another promise'; return 0; }
+  _ad INVENTORY.md | grep -q '^> *[^ ]' || return 0; [ -s "$_ax/for" ] || { echo 'it adds a row and names no answer that asked for it, a new promise'; return 0; }
+  awk -F'\t' -v A=.vid/decide/queue/answers 'BEGIN { while ((getline l < A) > 0) { split(l, x, "\t"); V[x[2]] = x[3]; B[x[2]] = x[5] } } !NF || /^later:/ { next } !($0 in V) || V[$0] !~ (B[$0] == "owner" ? "^(-|row|fix|e|test|act.*)$" : "^(row|fix)$") { print "it adds a row for " $0 ", which no broken promise asked for, a new promise"; exit }' "$_ax/for"; }
 # lread <file> planner|stages <args…> (0.26.11.1.2, R6): `sh "$HERE/<planner|stages>.sh" <args…>`, the plan's rows or the stage scope,
 # into <file> whole. A failed read is never an empty list: it prints `ViD <script>: refused — the plan's rows cannot be read (checks/planner.sh
 # rows): <its first error line>` (the stage scope's alike) and returns 1. mustread: the same, then the script stops, exit 1, from inside a $(…)
@@ -355,6 +385,15 @@ lread() { _lf=$1; _lx=$2; shift 2; if sh "$HERE/$_lx.sh" "$@" > "$_lf" 2> "$_lf.
   _la=$(printf ' %s' "$@"); echo "ViD $(basename "$0" .sh): refused — $_lw cannot be read (checks/$_lx.sh$_la): ${_le:-it failed with no message}" >&2; rm -f "$_lf" "$_lf.err"; return 1; }
 mustread() { lread "$@" || { kill -s USR1 $$ 2>/dev/null; exit 1; }; }
 trap 'exit 1' USR1
+# sigend: INT and TERM end the script, exit 1, so its EXIT trap runs, and it says so: the one place such an end is said
+sigend() { trap 'STS_=1; echo "ViD $(basename "$0" .sh): stopped — a signal from outside (INT or TERM) ended it" >&2 || :; exit 1' INT TERM; }
+# stopsay <exit> <line>: an entry a skill runs (next-move.sh, round.sh; each exit 1 of connect.sh has its line) that ends on exit 1 with nothing said of why says where it
+# stopped, one line on standard error; first in its EXIT trap, `stopsay $? "${LINENO:-}"`, its own return the exit it was given. STS_, set by
+# what says why itself. The functions and the line are bash's; another shell names the part the call was at (prog on) alone
+STS_=''; PRG_=''
+stopsay() { [ "$1" = 1 ] && [ -z "$STS_" ] || return "$1"; _sw=''
+  [ -z "${BASH_VERSION:-}" ] || eval '_sw=" at line $2"; [ "${FUNCNAME[1]:-main}" = main ] || _sw="$_sw, in ${FUNCNAME[1]}"'
+  echo "ViD $(basename "$0" .sh): stopped$_sw${PRG_:+, at \"$PRG_\"} (exit $1), with nothing said of why" >&2 || :; return "$1"; }
 # ev <event line>: through the event.sh beside this file, at the run's home; a failure of event.sh is reported, never written past (9.3 R1, M1)
 ev() { sh "$HERE/event.sh" "$1" > /dev/null || echo "ViD: the event was not recorded, event.sh failed: $1" >&2; }
 # The lock (9.3 R4, M4): a folder naming its holder in one file, h, written whole and renamed in: `<pid> <start>`, its start as DevAgent's run.sh

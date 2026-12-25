@@ -44,6 +44,8 @@
 #          .known beside it (the personal kinds cannot be checked), 2 on a usage error. Clean, it says the same number of
 #          files left out, from the bundle's MANIFEST.json (nothing of it for a bundle that has no such number).
 #
+# chatwords <.vid>...  read only, for export.sh: what the owner's list holds of what was said in chat, one form a line
+#
 # pack     scans <folder> first and refuses on anything left; then writes <folder>.tar.gz beside it, one archive file
 #          holding the folder under its own name, and prints its path. Exit 0 on success, 1 on a refusal.
 #
@@ -117,7 +119,7 @@ findhome() {
 # Left out by name at any depth: .git, *.git, worktrees, node_modules, __pycache__, clones, blind, trees, checkout,
 # runs/*/c, and any folder holding a .git (a clone or a worktree); in .vid/ also code, code.*, spec.git, spec-out (FB-3 B1), exports,
 # shares and net.* (the plugin's marker), and next/people and next/slack-names (the owner's list of the people and the chat name
-# list: names, never shared), wherever they sit (a restore's backup copy under replaced/ too); in the named logs folder (class log), in the two GitHub modes, also each folder named *-store, cache, .cache or
+# list: names, never shared), and what holds or repeats chat (round/said, look, the look.new a look cut off leaves, and decide, next/slack, looked and slack-send), wherever they sit (a restore's backup copy under replaced/ too); in the named logs folder (class log), in the two GitHub modes, also each folder named *-store, cache, .cache or
 # *-cache, the dev side's package stores and caches (FB-8 E6), and in each DevAgent work folder the walk meets (a folder holding
 # dm-note.txt, the root or any below it: DevAgent's own share, or ViD's --logs naming one or a folder of several) its shares/, the
 # share's own output, and the deployer's data: under its production/, staging/ and rehearsal/, every file or folder named data,
@@ -128,7 +130,8 @@ walk() {
   if [ "$4" = records ]; then
     _pf() { find . \( -path ./code -o -path './code.*' -o -path ./spec.git -o -path ./spec-out -o -path ./exports -o -path ./shares -o -name 'net.*' \
       -o -name .git -o -name '*.git' -o -name worktrees -o -name node_modules -o -name __pycache__ -o -name clones -o -name blind \
-      -o -name trees -o -name checkout -o -path './runs/*/c' -o -path '*/next/people' -o -path '*/next/slack-names' \) "$@"; }
+      -o -name trees -o -name checkout -o -path './runs/*/c' -o -path '*/next/people' -o -path '*/next/slack-names' -o -path '*/round/look' -o -path '*/round/look.new' -o -path '*/round/decide' -o -path '*/round/said' \
+      -o -path '*/next/slack' -o -path '*/next/looked' -o -path '*/next/slack-send' \) "$@"; }
   elif [ "$_c:$_gm" = log:yes ]; then
     _pf() { find . \( -type d \( -name '*-store' -o -name cache -o -name .cache -o -name '*-cache' \) -o -name .git -o -name '*.git' -o -name worktrees -o -name node_modules -o -name __pycache__ -o -name clones -o -name blind \
       -o -name trees -o -name checkout -o -path './runs/*/c' \) "$@"; }
@@ -159,6 +162,8 @@ walk() {
     case "$x" in spec.git) why='the spec repository'"'"'s objects' ;; .git) why='a git folder, code' ;; *.git) why='a git object store, code' ;; code|code.*) why="DevAgent's code (a clone), its commits are in the code repository" ;;
       exports) why='earlier exports' ;; shares) why='the share'"'"'s own output' ;;
       next/people|*/next/people|next/slack-names|*/next/slack-names) why='the people list or the chat name list: names, never shared' ;;
+      round/look|*/round/look|round/look.new|*/round/look.new|round/decide|*/round/decide|round/said|*/round/said) why='people'"'"'s own words, read for the owner: never shared' ;;
+      next/slack|*/next/slack|next/looked|*/next/looked|next/slack-send|*/next/slack-send) why='what was read and written in chat: never shared' ;;
       *) why='a clone, a checkout or a copy of code, or a folder that is not a record' ;; esac
     lo "$_p/$x" "$why"
   done < "$W/pruned"
@@ -249,7 +254,7 @@ gzr() {
 # The redactor (R3): one awk program for redaction and for the scan, so the scan reads exactly the kinds and forms redaction
 # covers. ENVIRON: SHARE_MODE redact (replace, counts to SHARE_COUNTS), plain (replace, no counts) or scan (replace nothing,
 # print `<kind>\t<n>` for every match left); SHARE_KNOWN, a file of `<kind>\t<value>` lines: name (a user name), email,
-# account (an account or organisation id), host, literal-file (the user's file of literals, one a line). Each match becomes
+# account (an account or organisation id), host, literal-file (the user's file of literals, one a line), chat. Each match becomes
 # [REDACTED:<kind>]; an assignment keeps its name and separator. Every form: an unquoted value stops at a quote, a backslash or a space,
 # so it is caught as plain text, inside a JSON string (\"key\": \"value\", a value ending at a literal \n) and doubly escaped
 # (\\\"key\\\": \\\"value\\\"). A kind's match at a word's inside is skipped where a boundary is needed, by one rule for the
@@ -262,6 +267,8 @@ gzr() {
 #   private-key      from any BEGIN … PRIVATE KEY (or PRIVATE KEY BLOCK, PGP's) marker to its END marker, wherever on the line each sits, over lines
 #                    and inside \n-escaped strings; with no END, to the JSON string's end, else to the file's end
 #   literal          each line of the user's file
+#   chat             a message's link, and the words of an item of the owner's list made from one (chatwords, below); in a conversation, what
+#                    chatconv put it in place of
 #   github-token     gh[pousr]_ and 20+ letters or digits; github_pat_ and 20+
 #   anthropic-key    sk-ant- and 20+
 #   openai-key       sk- or sk-proj- and 32+
@@ -740,6 +747,8 @@ function ctx(s, x, k, pre, nx,   out, p, L, b, t) { L = length(x); out = ""
 function line(s,   t, i) { for (i = 0; i < 5; i++) { s = lin1(s); t = tail_(s); if (t == s) return s; s = t } return s }
 function lin1(s,   i, ls, jl) { jl = ISJ || (s ~ JLR); JLN = jl
   for (i = 1; i <= nl; i++) if (index(s, LIT[i])) s = lit(s, LIT[i], "literal")
+  for (i = 1; i <= nc; i++) if (index(s, CHT[i])) s = lit(s, CHT[i], "chat")
+  if (index(s, ".slack.com/archives/")) s = tok(s, "chat", "https?://[A-Za-z0-9.-]+[.]slack[.]com/archives/[A-Za-z0-9/?=&;._%-]+", 0)
   if (index(s, "gh")) s = tok(s, "github-token", GH, 1)
   if (index(s, "github_pat_")) s = tok(s, "github-token", GHP, 1)
   if (index(s, "sk-ant-")) s = tok(s, "anthropic-key", ANT, 1)
@@ -1001,6 +1010,7 @@ BEGIN { MODE = ENVIRON["SHARE_MODE"]; SCAN = (MODE == "scan")
     else if (k == "account" && length(v) >= 8) AC[++na] = v
     else if (k == "host" && length(v) >= 2) HO[++nh] = v
     else if (k == "literal-file") while ((getline x < v) > 0) { sub(/\r$/, "", x); if (length(x) >= 3) LIT[++nl] = x }
+    else if (k == "chat") CHT[++nc] = v
     else if (k == "secret-file") denv(v)
     else if (k == "person" && (x = split(v, X2, " ")) >= 2) { lv = tolower(v); if (!(lv in PNS)) { PNS[lv] = 1
         # the name as written, with - . or _ between its words, and as "last, first" (adversarial 1)
@@ -1014,7 +1024,7 @@ BEGIN { MODE = ENVIRON["SHARE_MODE"]; SCAN = (MODE == "scan")
   # SHARE-SCRUB §4.1: the environment’s secret-named values and every value’s URL password; the known values longest first
   for (k in ENVIRON) { if (k ~ SANW || k ~ SANUW) aks(ENVIRON[k]); if (index(ENVIRON[k], "://")) urlpw(ENVIRON[k]) }
   srt(KS, nk)
-  srt(LIT, nl); srt(OR, no); srt(EM, ne); srt(AC, na); srt(HO, nh)
+  srt(LIT, nl); srt(CHT, nc); srt(OR, no); srt(EM, ne); srt(AC, na); srt(HO, nh)
   for (i = 2; i <= nn; i++) { t = NM[i]; u = NE[i]; for (j = i - 1; j >= 1 && length(NM[j]) < length(t); j--) { NM[j + 1] = NM[j]; NE[j + 1] = NE[j] } NM[j + 1] = t; NE[j + 1] = u } }
 '
 REDONE='FNR == 1 { ISJ = (FILENAME ~ /[.]json$/) }
@@ -1221,6 +1231,74 @@ people() {
     !s[n]++ { print "person\t" n } e != "" && !t[e]++ { print "email\t" e }'
 }
 
+# chatwords <.vid>...: the words the owner's list holds of what was said in chat, one a line, in the forms a record, a page or a conversation
+# holds them (as they are, JSON-escaped once and twice, HTML-escaped): the title, the next action and the note of each item made from a message
+# (its row holds a message's link, or .vid/next/looked says it was), and what the sort wrote of it, in the restore's kept copies too. Two words
+# and 6 characters at least, so no bare word of a record or of JSON itself is taken. export.sh asks it too
+chatwords() { find "$@" \( -name shares -o -name exports -o -name code -o -name 'code.*' \) -prune -o -path '*/decide/queue/backlog' -type f -print 2>/dev/null | sed 's|/decide/queue/backlog$||' | awk '
+    function r_(v, a, b,   o, p) { o = ""; while ((p = index(v, a)) > 0) { o = o substr(v, 1, p - 1) b; v = substr(v, p + length(a)) } return o v }
+    function je(v) { return r_(r_(v, "\\", "\\\\"), "\"", "\\\"") }
+    function p1(v) { if (!(v in S)) { S[v] = 1; print v } }
+    function w(v) { if (length(v) < 6 || v !~ /[^ ] +[^ ]/ || v ~ /^(answer it: |from the look, |answered there$)/) return; p1(v); p1(je(v)); p1(je(je(v))); v = r_(r_(r_(v, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"); p1(v); p1(r_(v, "\"", "&quot;")) }
+    { D = $0; split("", C); on = 0; f = D "/next/looked"; while ((getline l < f) > 0) { split(l, x, "\t"); if (x[1] !~ /^https:\/\/github[.]com\//) C[x[2]] = 1 } close(f)
+      f = D "/decide/queue/backlog"; while ((getline l < f) > 0) { split(l, x, "\t"); if (index(l, ".slack.com/archives/")) C[x[1]] = 1; if (x[1] in C) { w(x[5]); w(x[6]); w(x[7]) } } close(f)
+      f = D "/decide/queue/sorted"; while ((getline l < f) > 0) { if (l ~ /^line /) { split(l, a, " "); on = 0; for (i = 3; i <= 4; i++) { k = split(a[i], b, ","); for (j = 1; j <= k; j++) if (b[j] in C) on = 1 } } else if (l == "") on = 0; else if (on && index(l, " ")) w(substr(l, index(l, " ") + 1)) } close(f) }'; }
+
+# chatconv: what people said in chat, out of the conversations, in the snapshot, before anything is read from it. A chat tool's call,
+# a call that names where ViD keeps what was said (or runs there), what each gave back wherever a line keeps it, a result or an attachment
+# that holds a message's link, and every line of a helper that was handed that folder: the line stays, with its times, its tool and its
+# count of tokens, and each text in it becomes the marker. A result saved to a file of its own becomes the marker alone. A sentence of ViD's own that repeats
+# a message is not told apart. The files are read until no new call or saved result is found, then written; $W/chat.n, how many were changed
+chatconv() { : > "$W/chat.n"; awk -F'\t' '$3 == "conv" && !s[$4]++ { print $4 }' "$W/list.c" | while IFS= read -r c; do [ ! -f "$c" ] || printf '%s\n' "$c"; done > "$W/chat.f"
+  [ -s "$W/chat.f" ] || return 0
+  LC_ALL=C awk -v L="$W/chat.f" -v O="$W/chat.o" -v M='[REDACTED:chat]' '
+    # blank: the JSON line s, each string in it the marker but the keys, and at the line and its message the fields that say who, when and which
+    # (b: s is one block of the message, as spans finds them)
+    function blank(s, b,   a, n, k, o, d, i, c, g, q, v, e, one, K, A) { n = split(s, a, "\""); o = ""; d = 0; e = 0; if (b) { d = 3; K[1] = "message"; K[2] = "content"; A[3] = 1 }
+      for (k = 1; k <= n; k++) { g = a[k]; o = o g
+        for (i = 1; i <= length(g); i++) { c = substr(g, i, 1); if (c == "{") { d++; K[d] = ""; A[d] = 0; e = 1 } else if (c == "[") { d++; K[d] = ""; A[d] = 1; e = 0 } else if (c == "}" || c == "]") { d--; e = 0 } else if (c == ",") e = !A[d]; else if (c == ":") e = 0 }
+        if (k == n) break; v = a[++k]; one = 1; q = v; while (k < n && match(q, /\\+$/) && RLENGTH % 2) { q = a[++k]; one = 0 }
+        if (e) K[d] = v; else if (one && K[d] == "type" && v ~ /^[a-z_]+$/) v = v; else if (!one || !(K[d] in KEEP) || !(d == 1 || (d <= 4 && K[1] == "message" && (d == 2 || K[2] == "content")))) v = M
+        o = o "\"" v ((k < n) ? "\"" : "") }
+      return o }
+    # spans: the blocks of the line s, the objects of its message content, from BS[i] to BE[i]
+    function spans(s,   a, n, k, d, i, c, g, q, e, at, K, A) { n = split(s, a, "\""); d = e = nb = 0; at = 0
+      for (k = 1; k <= n; k++) { g = a[k]
+        for (i = 1; i <= length(g); i++) { c = substr(g, i, 1); if (c == "{") { d++; K[d] = ""; A[d] = 0; e = 1; if (d == 4 && K[1] == "message" && K[2] == "content") BS[++nb] = at + i } else if (c == "[") { d++; K[d] = ""; A[d] = 1; e = 0 } else if (c == "}" || c == "]") { if (d == 4 && c == "}" && nb && K[1] == "message" && K[2] == "content") BE[nb] = at + i; d--; e = 0 } else if (c == ",") e = !A[d]; else if (c == ":") e = 0 }
+        at += length(g) + 1; if (k == n) break; g = q = a[++k]; at += length(q) + 1; while (k < n && match(q, /\\+$/) && RLENGTH % 2) { q = a[++k]; at += length(q) + 1 }
+        if (e) K[d] = g } }
+    function add(x) { if (x != "" && !(x in ID)) { ID[x] = 1; NW++ } }
+    # saved: each result file a line of chat names
+    function saved(s,   x) { while (match(s, /tool-results[\/\\]+[^\/\\" ]+/)) { x = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH); sub(/.*[\/\\]/, "", x); add("file " x) } }
+    # ids: what: call, the ids a line gives its calls; else whether it answers one of them
+    function ids(s, call,   x, h) { h = 0; while (match(s, call ? CALL : ANSW)) { x = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
+        if (call) { sub(/"$/, "", x); sub(/.*"/, "", x); add("call " x) } else { sub(/.*[">]/, "", x); if (("call " x) in ID) h = 1 } } return h }
+    # chat: whether the line or block l holds chat; took: the calls it makes and the files it names, for the results to come
+    function chat(l,   p, f) {
+      if (l ~ USE) { p = (l ~ /"name":[ ]*"mcp__[^"]*[Ss]lack/ || l ~ PLACE || index(l, LINK)); if (!p && index(l, "tool-results")) for (f in ID) if (f ~ /^file / && index(l, substr(f, 6))) p = 1; return p }
+      if (ids(l, 0) || (index(l, "\"tool_result\"") && (index(l, LINK) || l ~ FOUND))) return 1
+      return index(l, "\"attachment\"") && (index(l, LINK) || l ~ ("\"(filename|file_path|path|displayPath)\":[ ]*\"[^\"]*" PLACE)) }
+    function took(l) { if (l ~ USE) ids(l, 1); saved(l) }
+    # judge: the line l with what it holds of chat blanked, HT whether it held any: whole, or block by block where a message holds several
+    function judge(l, all,   i, o, b, x, at) { HT = 0; if (!all && !chat(l) && !(l ~ MANY)) return l
+      nb = 0; if (!all && l ~ MANY) spans(l)
+      if (nb < 2) { if (!all && !chat(l)) return l; HT = 1; took(l); return blank(l, 0) }
+      x = substr(l, 1, BS[1] - 1) substr(l, BE[nb] + 1); if (l ~ USE && x ~ PLACE) { HT = 1; took(l); return blank(l, 0) }
+      o = ""; at = 1; for (i = 1; i <= nb; i++) { b = substr(l, BS[i], BE[i] - BS[i] + 1); o = o substr(l, at, BS[i] - at); at = BE[i] + 1; if (chat(b)) { HT = 1; took(b); b = blank(b, 1) } o = o b }
+      return (HT && index(x, "\"toolUseResult\"")) ? blank(l, 0) : o substr(l, at) }
+    function pass(w,   i, f, l, b, h, hp, all, t) { for (i = 1; i <= nf; i++) { f = F[i]; b = f; sub(/.*\//, "", b); h = 0; hp = all = 0
+        if (f ~ /[.]jsonl$/) { if (w && !(f in HIT)) continue
+          while ((getline l < f) > 0) { if (!hp && index(l, "\"type\":\"user\"")) { hp = 1; if (f ~ /\/subagents\// && l ~ PLACE) all = 1 }
+            t = judge(l, all); if (HT) h = 1; if (w) print t > (O i) }
+          close(f); if (h) HIT[f] = 1; if (w) { close(O i); print i "\t" f } }
+        else if (f ~ /\/tool-results\//) { t = (("file " b) in ID) || b ~ /[Ss]lack/ || (f in HIT); if (!t && !w && !(f in RD)) { RD[f] = 1; while ((getline l < f) > 0) if (index(l, LINK) || l ~ FOUND) { t = 1; break } close(f) }
+          if (t && !w) { HIT[f] = 1; add("file " b) } if (t && w) { print M > (O i); close(O i); print i "\t" f } } } }
+    BEGIN { CALL = "\"id\":[ ]*\"[^\"]+\""; ANSW = "(\"(tool_use_id|toolUseI[dD]|parentToolUseID|sourceToolUseID)\":[ ]*\"|<tool-use-id>)[^\"<]+"; LINK = ".slack.com/archives/"; S_ = "[\\/\\\\]+"; EN = "[/\\\\]*[]\"*\047 ;&|)]"; PLACE = "([.]vid(" S_ "(round|next))?" EN "|[.]vid" S_ "round" S_ "(said|look|decide)|[.]vid" S_ "next" S_ "(slack|looked)|checks" S_ "(look|slack)[.]sh)"
+      USE = "\"type\":[ ]*\"tool_use\""; MANY = "\"type\":[ ]*\"(tool_use|tool_result|text)\".*\"type\":[ ]*\"(tool_use|tool_result)\"|\"type\":[ ]*\"(tool_use|tool_result)\".*\"type\":[ ]*\"text\""; FOUND = "round" S_ "(said|look([.]new)?|decide)" S_ "[^ :\"`<]+:"
+      n = split("type role id tool_use_id name model uuid parentUuid sessionId timestamp cwd version agentId requestId stop_reason", x, " "); for (i = 1; i <= n; i++) KEEP[x[i]] = 1
+      while ((getline l < L) > 0) F[++nf] = l; do { NW = 0; pass(0) } while (NW); pass(1) }' < /dev/null > "$W/chat.n"
+  while IFS="$TAB" read -r i c; do rm -f "$c"; mv "$W/chat.o$i" "$c"; done < "$W/chat.n"; }
+
 # known: the personal values redaction looks for, one `<kind>\t<value>` a line in $W/known. User names: $HOME's, when it
 # sits in a Users or home folder, and each name after a home prefix in the events file (whatever is left out) and every
 # transcript path the events or the user named; emails: git config's, the session context's ("the user's email address
@@ -1244,7 +1322,7 @@ known() {
       # Claude's organisation name (S3): the value runs to the first backslash or quote; its \u escapes are not decoded
       xa grep -ohE 'orgName[\\"]*[[:space:]]*:[[:space:]]*\\*"[^\\"]+' < "$W/convs" 2>/dev/null | sed 's/^orgName[\\"]*[[:space:]]*:[[:space:]]*\\*"[[:space:]]*//; s/[[:space:]]*$//; s/^/org	/' || true
     fi
-    dotenvs; people
+    dotenvs; people; [ "$SIDE" = devagent ] || chatwords "$H/.vid" | sed 's/^/chat	/'
     h=${VID_SHARE_HOST:-$(hostname 2>/dev/null || uname -n)}; if [ -n "$h" ]; then printf 'host\t%s\n' "$h"; [ "${h%%.*}" = "$h" ] || printf 'host\t%s\n' "${h%%.*}"; fi
     [ -z "$LITFILE" ] || printf 'literal-file\t%s\n' "$(cd "$(dirname "$LITFILE")" && pwd -P)/$(basename "$LITFILE")"
   } | awk '!s[$0]++' > "$W/known"
@@ -1300,7 +1378,7 @@ cut_big() {
 # SHARE-SCRUB §5: what is caught for certain, by rule, and not at all, in the summary, the manifest, the review page and the skill
 LC1='every whole-token copy of the secret-named values of the environment and of the dotenv files read (6 characters or more), the URL passwords in them, your own names, user name, emails, ids and host, every Windows short folder name in a user folder'"'"'s place, the committers of two words or more in the repositories, and the words of your file; every private key; every email address; binary files and secrets files left out'
 LC2='secret-named flags, assignments, quoted values, headers and XML elements, URL credentials and Bearer tokens, a password given by the p flag beside a user flag, or to sshpass, the mysql and mariadb clients, redis-cli and docker, podman and helm registry login; the known token shapes and mixed-case tokens with digits; phone numbers, IP addresses, card numbers and IBANs; named personal fields (names, birth dates, addresses, postcodes, ids)'
-LC3='a secret with no secret-named context or known shape (login admin <v>) or after -p elsewhere; a value caught in one place and bare in another; other people'"'"'s names in free text, CSV or SQL rows, one-word names; addresses, birth dates and ids in free text; a Windows short folder name in Claude'"'"'s folder names; GitHub logins; a secret value in quotes written over several real lines is hidden only on its first; with its line breaks written as escapes (a backslash and an n), to its closing quote within 8,192 characters; read the review page, and look before you send'
+LC3='a sentence of ViD'"'"'s own that repeats what somebody said in chat; a secret with no secret-named context or known shape (login admin <v>) or after -p elsewhere; a value caught in one place and bare in another; other people'"'"'s names in free text, CSV or SQL rows, one-word names; addresses, birth dates and ids in free text; a Windows short folder name in Claude'"'"'s folder names; GitHub logins; a secret value in quotes written over several real lines is hidden only on its first; with its line breaks written as escapes (a backslash and an n), to its closing quote within 8,192 characters; read the review page, and look before you send'
 
 # js: a JSON string of $0's text
 JS='function js(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); gsub(/\t/, "\\t", s); gsub(/\r/, "\\r", s); return "\"" s "\"" }'
@@ -1663,11 +1741,13 @@ build() {
   # SHARE-SCRUB §4.5.3: the copies and the known values first, so the project's and the run's names are checked before any page
   # is written with them; the pages made after the snapshot are their own copies (add)
   snapshot
+  chatconv
   known
   namecheck
   [ "$NOCONV" = yes ] || { missing_md; index_md; }
   findings_md; run_md
   put
+  if [ -s "$W/chat.n" ] || grep -q "^chat$TAB" "$W/known" || grep -q "$TAB"'what was read and written in chat' "$W/leftout"; then lo chat 'what people said in chat is left out of the records and the conversations: [REDACTED:chat] stands in its place'; fi
   locount
   cut_big
   # the scan: the bundle read back, then the manifest, which holds the first scan's result, read back too
@@ -1721,5 +1801,5 @@ pack() {
 
 [ $# -ge 1 ] || usage
 cmd=$1; shift
-case "$cmd" in build) build "$@" ;; scan) scan "$@" ;; pack) pack "$@" ;; *) usage ;; esac
+case "$cmd" in chatwords) [ $# -ge 1 ] || usage; chatwords "$@" ;; build) build "$@" ;; scan) scan "$@" ;; pack) pack "$@" ;; *) usage ;; esac
 exit

@@ -9,6 +9,7 @@
 # ch_draft <why> [<review file>]: the tree's change drafted here; DN its number. CH <change.sh's arguments>: its exit in RC, its output in $T/out, what it said to a person in $T/err
 # ch_say <n> <login> <text>: a comment on that pull request; ch_pr <n>: its folder in the fake; ch_last <n>: its newest comment; ch_head <n>: its head
 # ch_state <n>: the newest state of a change in the planner's log. ch_row <old words> <new words>: ROW-007's text in the tree; ch_quick: the planner's tree committed as it is, a DECISIONS.md it did not have with it
+CLAUDECODE=1; export CLAUDECODE   # a change's text says what wrote it by this: never by what runs the self-test
 ch_project() { hm_project "$T/p" "${1:-auto}"; CHP=$T/p; ch_home; }
 ch_home() { hm_home; mkdir -p .vid/tw; echo 'in-charge toy since=2026-11-19T09:00:00Z by=toy words="the delivery"' > .vid/tw/in-charge; G state-save; [ "$RC" = 0 ] || fail 'the one in charge could not be saved'; HOMR=$(rr_at "$HOM"); printf 'none\n' > "$T/rv"; }
 ch_landing() { . "$CHECKS/selftest/fixtures/arch.sh"; ar_toy "$1"; CHP=$PWD; STR=$(sed -n 's/^state-repo:[[:space:]]*//p' .vid/tw/settings | head -n 1); [ -n "$STR" ] || { STR=owner/shop-state; echo "state-repo: $STR" >> .vid/tw/settings; }; gh repo create "$STR" --private > /dev/null 2>&1 || :

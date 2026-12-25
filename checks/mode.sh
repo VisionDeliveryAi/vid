@@ -489,6 +489,8 @@ elif [ "$TG" = auto ]; then ev "mode-retake words=\"$(printf %s "$WD" | tr '"' "
 elif [ -z "$RT" ]; then pl setup github-mode manual --words "$WD" > "$W/su" 2>&1 || { sed 's/^/    /' "$W/su" >&2; ref 'github-mode manual could not be recorded'; }
   oq all || ref ".vid/tw/settings could not be written (owner-questions)"
   ev "mode name=manual from=$FROM words=\"$(printf %s "$WD" | tr '"' "'")\""; echo 'mode: GitHub manual, recorded'
+  # automated mode is GitHub auto's alone: one that is on ends here, and what it decided is said
+  ! grep -q '^answers:[[:space:]]*auto ' .vid/RUN-STATE.md 2>/dev/null || sh "$HERE/queue.sh" control auto off "${WD:-the switch to GitHub manual}" || echo 'ViD mode: automated mode could not be ended: sh checks/queue.sh control auto off "<their words>"' >&2
 else oq all || ref ".vid/tw/settings could not be written (owner-questions)"; ev "mode-retake words=\"$(printf %s "$WD" | tr '"' "'")\"${KR:+ ratified-kept=$KR}"; echo 'mode: GitHub manual, re-taken'; fi
 # FB-3 E2: the engines asked, in GitHub manual, while none is named; it ends nothing
 [ "$TG" = auto ] || ! engnone || echo "$ENGASK"

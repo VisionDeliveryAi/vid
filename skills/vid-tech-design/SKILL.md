@@ -16,6 +16,8 @@ marked by ViD is `passes/reader.md`, read there and never copied. A caller's tex
 | **Working one out** | a mark; or, with no plan yet or none wanted, what is to be worked out, in the owner's words or another skill's with the promise named | a checked design, `proposals/<step>-<k>.md`, or `proposals/<name>.md` with no mark |
 | **Taking one in** | any design as a file or link, and the owner's words | the spec changed: the vid-incorporate skill, the one door, for ViD's design, the team's and the owner's own alike, marked or not |
 
+Each question to the owner, in every part, has the vid-answer skill's form ("The form of a question"); words given below for one are what it asks.
+
 **Called by the owner.** `/vid:vid-tech-design plan` is the look over every step not started. `/vid:vid-tech-design <step>`: where
 `sh checks/plan.sh designs` shows a mark of that step not settled, "Working one out" goes on with it, or "The answer" where one is given;
 else it is "The owner's word" with the part named, its quote "a technical design of <the step's name>". Inside /vid run's own conversation
@@ -195,12 +197,12 @@ skill's §0 says.
 
 ## The answer
 
-It is the owner's, or their delegate's; ViD never says yes to a design by itself, nor does a stand-in.
+It is the owner's alone; ViD never says yes to a design by itself, nor does a stand-in.
 
 - **With a `spec-writer:` line in `.vid/tw/settings`,** taking a design in, the two **Yes** and **I have one** below, is a request, verb `incorporate`, item and key `own:<id>`, its record committed first:
   `${CLAUDE_PLUGIN_ROOT}/skills/vid-answer/ASKING.md` in place of the vid-incorporate skill. The draft it ends in is landed and settled as below.
 - **Yes:** the vid-incorporate skill on the proposal, its draft made with `--for own:<id>`, then the landing on that same yes:
-  `sh checks/queue.sh answer draft:<n> yes "<their words>"` (`--by delegate` before the `yes` where a delegate gave it), in the
+  `sh checks/queue.sh answer draft:<n> yes "<their words>"`, in the
   background as the vid-answer skill's step 3 says. The draft is never asked. Only once it has landed:
   `settle <k> door <n> "shown by <rows> — <words>"`, with the numbers the landed tests have. Until then the answer stays due, so a
   landing cut off, paused or stale is taken up again by the next step. A draft for that question already made

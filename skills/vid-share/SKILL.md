@@ -62,6 +62,9 @@ Before any question about sending, show from the summary, in plain words:
   as `<name>-at-<commit>.ts` when the commit is one of the project's;
 - that **the conversations carry your own CLAUDE.md, your memory files, and anything a tool printed** during the run, and that
   you may leave the conversations out;
+- that **what people said in chat is left out**, when the summary has a `left-out chat` line: `[REDACTED:chat]` stands in its place in the
+  records and the conversations. But **ViD's own sentences to you that repeat a chat message stay**, as do chat words you typed or pasted:
+  no script can tell them apart, so read for them, or leave the conversations out;
 - that **a pattern catches only what it knows**: look at the bundle yourself before you send it;
 - **what is caught for certain, what by rule, and what is not caught**, in plain words from the summary's `caught-certain`,
   `caught-by-rule` and `not-caught` lines: say plainly that a secret or a person's data in a form the rules do not know is sent as it is,

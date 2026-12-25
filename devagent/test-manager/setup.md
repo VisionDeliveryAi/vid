@@ -31,6 +31,8 @@ never only because the cases grew (v0.26.10.28.2, R5).
    the outside services the rows name, and which need a fake in the tests.
 2. **Choose how the tests run:** in containers, or directly on the machine. The harness rules apply either way:
    - nothing is installed or fetched when a run starts;
+   - on a Mac, a copy of the checkout made with `tar` is made with `COPYFILE_DISABLE=1`: without it each file can bring a
+     hidden `._` companion, which a runner may take for a test and fail to read;
    - nothing binds a fixed host port, so two environments can run at once (FP-P4 §3);
    - each service is ready before what uses it, with a readiness check, never a fixed sleep, and nothing waits for a
      service it does not use;
@@ -62,7 +64,8 @@ never only because the cases grew (v0.26.10.28.2, R5).
    - Steps 1, 2, 4 and 5 come before the tests are written; this step amends the record.
 4. **Put what looking could not settle in the return,** one line each with the default you go on with (no other place to ask).
    Short of memory for a second environment, say so there, as a question that gates nothing, and go on with one.
-5. **Record it,** in the work folder, never in ViD's folder or the product code (below).
+5. **Record it,** in the work folder, never in ViD's folder or the product code (below). Every file a command line of the record runs lies in
+   the work folder too, in a folder of its own: that folder goes with DevAgent's notes to its next computer, less secrets, and a file elsewhere does not.
 6. **Journey and process rows** run with the product's own declared processes up, not inline, so `start:` brings those
    processes up with the product, and the record says how.
 7. **Before any product code exists** (the skeleton ticket alone), the environment starts without the product:

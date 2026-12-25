@@ -149,7 +149,8 @@ once, in the chat: "Keep a private copy of this project on GitHub from now
 on? It holds the project's files, and its code too once there is some. I
 would bring it up to date each time you approve the PRD, the test list or
 the plan. Say a name, for example <owner>/<project>-vid-home, or no.
-Without it, the project is on this machine alone." A name: `copy set
+Without it, the project is on this machine alone, and it cannot be planned
+from another computer." A name: `copy set
 <owner/name> --words "<their words>"`, which makes it, private, and
 pushes; say its lines. When it refuses (not signed in, a public
 repository, one that holds things of others), nothing is kept: say why and take another
@@ -625,7 +626,10 @@ Then the next step, by what the owner wants to happen (0.26.10.29.6, S8),
 in these words:
 - "To have ViD's own agents build it on this machine, say `/vid develop`."
 - "To build it through GitHub tickets, by ViD's agents or by your
-  developers, say `/vid plan`."
+  developers, say `/vid plan`." With a private copy (`copy asked` says
+  `yes <the copy>`), add: "To plan it on another computer, type
+  `/vid:vid-plan <the copy>` there, in an empty folder. From then on the
+  spec is changed from an empty folder too, and no longer in this one."
 
 Never "setup done". Then record
 `sh checks/event.sh "stage name=init state=end made=spec session=$CLAUDE_CODE_SESSION_ID"`.

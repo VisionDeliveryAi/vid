@@ -3,6 +3,7 @@
 # whose lines name that commit, the base, the why and the count. Without GitHub, and stopped after the branch is pushed, nothing is lost: the planner reads no
 # change, and the same call makes one, once. The same draft again is refused; --again puts another draft over the same pull request, and is refused on one of
 # somebody else's or a closed one. The yes: from the login in charge alone, on what this folder handed in as it is now. A folder that is no spec folder hands nothing in. Env: CHECKS.
+# selftest-reads: the files checks/lib.sh — the number of the contract between the spec side and the planner
 set -eu
 unset VID_CALLER CLAUDE_CODE_SESSION_ID FAKE_GH_LOGIN 2>/dev/null || true
 T=$(cd "$(mktemp -d)" && pwd -P); trap 'rm -rf "$T"' EXIT
@@ -18,7 +19,7 @@ CH hand-in $D1; [ "$RC" = 1 ] && grep -q 'nothing is lost' "$T/err" && [ "$(hm_l
 cd "$T/w"; FAKE_GH_LOGIN=ben; export FAKE_GH_LOGIN; CH hand-in $D1; [ "$RC" = 0 ] && [ -d "$(ch_pr 1)" ] && [ ! -d "$(ch_pr 2)" ] && [ "$(hm_ls | grep -c ' vid-change/')" = 1 ] || fail "the same call does not go on with one change (exit $RC)"
 C=$(ch_head 1); [ "$(git --git-dir="$HOMR" rev-list --parents -n 1 "$C")" = "$C $B" ] && [ "$(git --git-dir="$HOMR" diff --name-only "$B" "$C" | paste -sd ' ' -)" = 'INVENTORY.md vid-change/review' ] && [ "$(cat "$(ch_pr 1)/base")" = main ] || fail 'the branch is not one commit of the draft'"'"'s files on its base'
 git --git-dir="$HOMR" show "$C:INVENTORY.md" | cmp -s - ".vid/decide/drafts/$D1/files/INVENTORY.md" || fail 'its text is not the draft'"'"'s'; printf '%s' "$(cat "$(ch_pr 1)/head")" | grep -qE '^vid-change/[0-9TZ]+-ben$' || fail 'the branch'"'"'s name is other'
-W='/vid fix: seen: the old words ; right: at once ; stays: the rest'; printf 'vid: change — %s\nspec-contract: 1\ncommit: %s\nbase: %s\nwhy: %s\ncount: 1 changed, 0 added, 0 reached\n\n' "$W" "$C" "$B" "$W" > "$T/w1"; head -n 7 "$(ch_pr 1)/body" | cmp -s - "$T/w1" && [ "$(cat "$(ch_pr 1)/title")" = "vid: change — $W" ] || fail 'the pull request'"'"'s text is other'
+W='/vid fix: seen: the old words ; right: at once ; stays: the rest'; printf 'vid: change — %s\nspec-contract: %s\ncommit: %s\nbase: %s\nwhy: %s\ncount: 1 changed, 0 added, 0 reached\ntool: claude-code\n\n' "$W" "$(sed -n 's/^SPECCONTRACT=//p' "$CHECKS/lib.sh")" "$C" "$B" "$W" > "$T/w1"; head -n 8 "$(ch_pr 1)/body" | cmp -s - "$T/w1" && [ "$(cat "$(ch_pr 1)/title")" = "vid: change — $W" ] || fail 'the pull request'"'"'s text is other'
 CH hand-in $D1; [ "$RC" = 1 ] && grep -q 'handed in already, as change #1' "$T/err" || fail 'the same draft goes out twice'
 # again, over the same one; the yes
 CH yes 1 'yes'; [ "$RC" = 1 ] && grep -q 'toy is in charge' "$T/err" || fail 'ben says the yes'; ch_row 'with no sign-in' 'at once and for good, with no sign-in'; ch_draft "$W"; D2=$DN; CH hand-in $D2 --again 1; [ "$RC" = 0 ] && [ ! -d "$(ch_pr 2)" ] && [ "$(ch_head 1)" != "$C" ] && grep -q "^commit: $(ch_head 1)$" "$(ch_pr 1)/body" || fail "--again (exit $RC)"

@@ -87,7 +87,8 @@ cand 2 'finding: bug low — a comma is missing'; : > .vid/decide/stage/1/2/w1/n
 qs answer "$(qof stage:1:2:lows)" act none 'leave it'; [ "$RC" = 0 ] || fail 'act none was refused'; no '^door: '; conds; [ ! -s "$T/out" ] || fail 'the close waits after act none'
 # a candidate with no grade asked, and one more ticket with a low finding: the item, then the close free; then a candidate with none
 cand 3; rm -f .vid/decide/stage/1/3/s1ask .vid/decide/stage/1/3/s1done .vid/decide/stage/1/3/findings; : > .vid/decide/stage/1/3/w1/limit; tick 11 S02 'bug low — a title is long'; conds; qs sync; line stage:1:3:lows 'stage 1: 1 low finding'
-qs answer "$(qof stage:1:3:lows)" --by delegate act 1 'the title matters'; [ "$RC" = 0 ] || fail "a delegate's act was refused"; ok "^door: .* (ViD, in the owner's place: the title matters) · .*its draft is asked"; no '(the owner: '
+qs answer "$(qof stage:1:3:lows)" --by delegate act 1 'the title matters'; [ "$RC" != 0 ] || fail 'work on a low finding was chosen in the owner'"'"'s place'
+qs answer "$(qof stage:1:3:lows)" act 1 'the title matters'; [ "$RC" = 0 ] || fail 'act 1 was refused'; sed "s/^\([^${TB}]*${TB}stage:1:3:lows${TB}.*${TB}\)owner${TB}/\1delegate${TB}/" "$QD/answers" > "$T/an" && cat "$T/an" > "$QD/answers"   # as an older ViD could leave it
 n=$((n + 1)); X=$DRS/$n; cp -R "$T/d1" "$X"; echo finding:11:1 > "$X/for"; H1=$(git rev-parse HEAD); qs answer "draft:$n" --by RM yes stage:1:3:lows; [ "$RC" != 0 ] && [ -f "$X/asked" ] && [ "$(git rev-parse HEAD)" = "$H1" ] || fail "a draft landed as the owner's on a delegate's choice"; : > "$X/declined"; conds; [ ! -s "$T/out" ] || fail 'the close waits at the third candidate'
 cand 4; : > .vid/decide/stage/1/4/w1/done; conds; [ ! -s "$T/out" ] || fail 'a stage with none is held'; qs sync; [ "$(grep -c ':lows	' "$QD/items")" = 0 ] || fail 'an item with no low finding'
 # the last stage: the owner is told a new build comes; a ticket of a closed stage keeps its line

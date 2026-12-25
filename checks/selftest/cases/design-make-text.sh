@@ -26,7 +26,7 @@ has 'Working one out' 'design-due <step> <k> <what>' '| `write` |' '| `check` |'
   '.vid/pages/DESIGN-<step>-<k>.md' 'ask own "<question>" --gates' 'settle <k> question own:<id>' \
   "How should we do this: <the step's name>? <one sentence: the means>. Yes takes it into the spec, with <t> tests and <d> decisions. Or say what you want otherwise, or \"build it without\"." \
   'Yes also tells the team to go on with ticket #<n>, once the change is in it.' '**Without a mark**' '`proposals/<name>.md`' 'its tests stay sentences' 'no question is asked, and it ends there'
-has 'The answer' "the owner's, or their delegate's" 'nor does a stand-in' '--for own:<id>' 'answer draft:<n> yes "<their words>"' '--by delegate' 'The draft is never asked' \
+has 'The answer' "the owner's alone" 'nor does a stand-in' '--for own:<id>' 'answer draft:<n> yes "<their words>"' 'The draft is never asked' \
   'Only once it has landed: `settle <k> door <n> "shown by <rows> — <words>"`' 'is used, not made again' '--replaces <n>' '**Build it without,**' 'settle <k> none "<their words>"' \
   'it is first recorded as the question' 'A draft of the design still waiting is declined first' '**I have one:**' "the maker's seven points" 'another way, or build it without' \
   '**To a product choice**' 'sh checks/round.sh next'

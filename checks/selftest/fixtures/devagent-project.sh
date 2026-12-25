@@ -3,8 +3,8 @@
 # devagent-run case. `sp_project` makes $T/origin.git, a local bare repository, and pushes to it one commit ($SP_C) of a
 # runner and four cases: ROW-001 passes, ROW-002 reaches for the product, ROW-003 hangs, ROW-004 passes after it. It
 # writes the dev setup record $T/work/dev-setup.txt: engines alpha and beta, a case limit of 3 seconds, the product a
-# background process. v0.26.10.24.4: product.txt, ROW-005 reads it, and ROW-006 stays green whatever it says. The runner honours SELECTION as a pattern over case names, CASE_LIMIT and RESULTS, and four
-# selections of its own: noreport writes no results report; noreport-once writes none the first time; stray leaves a
+# background process. v0.26.10.24.4: product.txt, ROW-005 reads it, and ROW-006 stays green whatever it says. The runner honours SELECTION as a pattern over case names, CASE_LIMIT and RESULTS, and six
+# selections of its own: noreport writes no results report; quoted writes one whole, whose error quotes a file's bytes, a NUL among them; cut writes one with no closing tag; noreport-once writes none the first time; stray leaves a
 # process behind; quiet and dies go silent, dies after marking a service dead. Reads only files under checks/. Env: T.
 # 0.26.11.1.1 (R5): the record's kept: line, which a rehearsal needs; the toy keeps no permanent records.
 SP_T=$T; export SP_T
@@ -18,6 +18,8 @@ echo "runner: $ENGINE, selection ${SELECTION:-all}"
 case ${SELECTION:-} in
   noreport) echo 'nothing collected'; exit 4 ;;
   noreport-once) if [ ! -f "$SP_T/tried" ]; then : > "$SP_T/tried"; echo 'nothing collected'; exit 4; fi; SELECTION=ROW-001 ;;
+  quoted) printf '<testsuite name="toy"><testcase name="collection"><error message="SyntaxError: ._a.spec: \000\005 unexpected">Mac\000</error></testcase></testsuite>\n' > "$RESULTS"; exit 1 ;;
+  cut) echo '<testsuite name="toy"><testcase name="ROW-001-home"/>' > "$RESULTS"; exit 1 ;;
   stray) sleep 300 & echo $! > "$SP_T/stray"; SELECTION=ROW-001 ;;
   quiet) exec sleep 30 ;;
   dies) echo dead > "$SP_T/dead"; exec sleep 30 ;;

@@ -61,6 +61,6 @@ VD=$S/vid-develop/SKILL.md; n=$(at "$VD" 'checks/lib/wsl.sh" notice')
 grep '^| `\.vid/windows`' "$CHECKS/../RECORDS.md" > "$T/row" || fail "RECORDS.md has no .vid/windows row"
 grep -qF 'wsl.sh notice' "$T/row" && ! grep -qF 'record yes' "$T/row" || fail "RECORDS.md's .vid/windows row does not name notice as its writer"
 awk '/^## The loop/ { on = 1; next } on && NF { p = 1; print; next } on && p { exit }' "$VR" | tr '\n' ' ' > "$T/loop"
-grep -qF 'Run `round.sh wait` and `round.sh step` yourself, in the foreground, in this turn; never from a script of your own, nor in the background.' "$T/loop" \
+grep -qF 'Run `round.sh wait` and `round.sh step` yourself, never from a script of your own.' "$T/loop" && grep -qF 'A turn ends beside a wait that runs, a landing in the background ("After any owner message") or at a stop below, never else' "$T/loop" \
   || fail "vid-run's loop paragraph lacks the pinned sentence: $(cat "$T/loop")"
 echo 'windows-wsl-notice: ok'

@@ -16,6 +16,11 @@
 #                   `refused stage <N>: <what is missing>`, nothing posted, exit 1. walk <N>, read-walk <N> and summary <N>: one alone.
 #                   GM-4 E12: in GitHub manual PRD.md, INVENTORY.md, STAGES.md and ARCHITECTURE.md are read at the applied commit;
 #                   D4: a published step is of the stage its ticket's header names
+#   drop <N> "<words>" | drop <N> off   (PD-6, both GitHub modes) the owner calls off the full run of stage N's newest candidate, in their
+#                   own words alone: its run, its grade ask and its staging okay, out, told `vid: withdrawn` and closed, a later report not
+#                   read, `dropped <N> <c>`; the stage stays open, and its next candidate comes at a merge of its rows, or once taken back
+#                   (off, `drop-off <N> <c>`). Else `refused stage <N>: <why>`, exit 1: no words, no candidate, withdrawn already, closed,
+#                   or the test site carries it
 #   deploy staging [<N>] | deploy production "<words>"   (GM-4 K5, /vid:vid-deploy, both GitHub modes) the staging okay posted when
 #                   due, else `refused staging: <what is missing>`; the owner's production yes in their words, the one way to give it,
 #                   `yes production <N> <c>`, else `refused production: <why>`; each refusal exit 1, nothing posted. GM-4 E9 (GM M14,
@@ -67,10 +72,10 @@ gh_() { sh "$HERE/github.sh" "$@"; }
 . "$HERE/close-staging.sh"      # FB-2 C3: staging, D1 and CS
 . "$HERE/close-end.sh"          # FB-2 C3: the stage close
 . "$HERE/close-production.sh"   # FB-2 C3: production, RH, CR, D2 and CP
-# why (R5): each stage with no candidate named and none due, what keeps it, counted by kind
-cmd_why() { for x in $(sstages); do c=$(snc "$x"); [ -z "$c" ] || [ ! -f "$SD/$x/$c/named" ] || continue; ! sdue "$x" || continue; [ -s "$SX/why$x" ] || continue
-    awk -v n="$x" '/^a fix ticket is owed for / { h++; next } / not merged$/ { a++ } / owed a ticket$/ { b++ } / failing$/ { c++ } / held$/ { d++ } / not decided$/ { e++ } / out$/ { f++ } /^tooling task open/ { g++ } /: what the ticket writer owes could not be read/ { u = $0 }
-      END { printf "%s: no candidate yet", n; if (a) printf " · steps not merged %d", a; if (b) printf " · steps owed a ticket %d", b; if (c) printf " · rows failing %d", c; if (d) printf " · rows held %d", d; if (e) printf " · rows not yet decided %d", e; if (f) printf " · closes out %d", f; if (g) printf " · tooling tasks open %d", g; if (h) printf " · fix tickets owed for what no test shows %d", h; if (u != "") printf " · %s", u; print "" }' "$SX/why$x"; done; }
+# why (R5): each stage with no candidate named, or its run dropped (PD-6), and none due, what keeps it, counted by kind
+cmd_why() { bs=''; while read -r _bk _bv _; do case $_bk in beside:) bs=$_bv; break ;; '##') break ;; esac; done 2>/dev/null < .vid/RUN-STATE.md || :; for x in $(sstages); do c=$(snc "$x"); wh='no candidate yet'; if [ -n "$c" ] && [ -f "$SD/$x/$c/named" ]; then dropped "$SD/$x/$c" || continue; wh="its full run dropped on the owner's word, not closed"; fi; ! sdue "$x" || continue; [ -s "$SX/why$x" ] || continue
+    awk -v n="$x" -v wh="$wh" -v bs="$bs" 'bs != "" && $0 == "stage " bs " not closed at its newest candidate" { z = 1; next } /^a fix ticket is owed for / { h++; next } / not merged$/ { a++ } / owed a ticket$/ { b++ } / failing$/ { c++ } / held$/ { d++ } / not decided$/ { e++ } / out$/ { f++ } /^tooling task open/ { g++ } /: what the ticket writer owes could not be read/ { u = $0 }
+      END { printf "%s: %s", n, wh; if (a) printf " · steps not merged %d", a; if (b) printf " · steps owed a ticket %d", b; if (c) printf " · rows failing %d", c; if (d) printf " · rows held %d", d; if (e) printf " · rows not yet decided %d", e; if (f) printf " · closes out %d", f; if (g) printf " · tooling tasks open %d", g; if (h) printf " · fix tickets owed for what no test shows %d", h; if (u != "") printf " · %s", u; if (z) printf " · waits for stage %s, which closes first", bs; print "" }' "$SX/why$x"; done; }   # PD-22: z, the stage started beside another (bs, read with no program started), all in
 # tclose <step> [<commit>] (GM-4 K3, GM M8: a step is decided on its ticket, so its tickets stay open until its close): in GitHub
 # manual, once the step is closed, each open published ticket of it closed on GitHub with one comment, `vid: closed — the step's
 # close passed at <commit12>`. Its record, <step>/tickets: `commit <c12>`, `commented <n>` once a ticket's comment posted, then
@@ -164,6 +169,7 @@ case $CMD in owed) cmd_owed ;; out) cmd_out; cmd_dnout ;; owned) cmd_owned ;; wh
   close-stage) [ "${1:-}" = --stage ] || die 'usage — close-stage --stage <N>'; cmd_close_stage "$@" ;;
   summary) if [ "${1:-}" = --stage ]; then cmd_summary "$@"; else [ $# -eq 1 ] || die 'usage — summary --stage <N> | summary <N>'; cmd_sumfacts "$1"; fi ;;
   stage) [ $# -eq 1 ] || die 'usage — stage <N>'; cmd_stage "$1" ;;   # GM-4 K4
+  drop) cmd_drop "$@" ;;   # PD-6
   deploy) cmd_deploy "$@" ;;   # GM-4 K5
   walk) [ $# -eq 1 ] || die 'usage — walk <N>'; cmd_walk "$1" ;;
   read-walk) [ $# -eq 1 ] || die 'usage — read-walk <N>'; cmd_readwalk "$1" ;;
@@ -176,4 +182,4 @@ case $CMD in owed) cmd_owed ;; out) cmd_out; cmd_dnout ;; owned) cmd_owned ;; wh
     while IFS=$TAB read -r p t H M; do [ -n "$M" ] && [ "$M" != - ] || continue; [ "$M" = "$X" ] || anc "$M" "$X" && continue; trows "$t" | grep -qxF -f "$SX/crw" && exit 0; done < "$D/merges"; exit 1 ;;
   step) [ $# -eq 1 ] || die 'usage — step <step>'; cmd_step "$1" ;;
   decide) [ -n "${1:-}" ] || die 'usage — decide <step> | --stage <N>'; case $1 in --stage) cmd_decide_stage "${2:?}" ;; *) cmd_dec "$1" ;; esac ;;
-  *) echo 'usage: sh checks/close.sh owed|out|owned|round <owed file> <left file>|step <step>|stage <N>|walk <N>|read-walk <N>|summary <N>|deploy staging [<N>]|deploy production "<words>"|deploy down staging "<words>"|deploy down production "<words>"|ask <step>|--stage <N>|--cs <N>|okay --stage <N>|decide <step>|--stage <N>' >&2; exit 2 ;; esac
+  *) echo 'usage: sh checks/close.sh owed|out|owned|round <owed file> <left file>|step <step>|stage <N>|drop <N> "<words>"|drop <N> off|walk <N>|read-walk <N>|summary <N>|deploy staging [<N>]|deploy production "<words>"|deploy down staging "<words>"|deploy down production "<words>"|ask <step>|--stage <N>|--cs <N>|okay --stage <N>|decide <step>|--stage <N>' >&2; exit 2 ;; esac

@@ -40,7 +40,7 @@ When `W` is gone or older than this conversation left it, a call has put newer s
 
    ```sh
    # the versions
-   t=$(mktemp) && git show HEAD:ARCHITECTURE.md > "$t" && sh checks/ecosystem.sh parse block "$t" | awk -F'\t' '$1 == "provides" { P[$2 " " $3] = 1 } $1 == "vc-interface" { H[$2 " " $3] = 1 } END { for (v in P) print v, (v in H ? "written" : "owed") }' | sort; rm -f "$t"
+   t=$(mktemp) && git show HEAD:ARCHITECTURE.md > "$t" && sh checks/ecosystem.sh parse block "$t" | awk -F'\t' '$(1) == "provides" { P[$(2) " " $(3)] = 1 } $(1) == "vc-interface" { H[$(2) " " $(3)] = 1 } END { for (v in P) print v, (v in H ? "written" : "owed") }' | sort; rm -f "$t"
    ```
 
    No line: say "this system provides no interface version to an ecosystem, so it has no contract to write" and stop. With no version named, the set is every
@@ -109,9 +109,9 @@ A round's number `<k>` is the number of the newest `blocks-<k>.md`, the text it 
 
    ```sh
    # the count
-   awk -F' [|] ' -v k="$K" '!NF { next } s { print "out of form: line " NR ", after the end line"; b = 1; next } /^end [0-9]+$/ { e = substr($0, 5) + 0; s = 1; next }
-     NF < 8 || $1 !~ /^M[0-9]+-[0-9]+$/ || $2 !~ /^(critical|high|medium|low)$/ || $3 !~ /^(record|owner|team|open|dropped)$/ { print "out of form: line " NR; b = 1; next }
-     { t++; if ($2 ~ /^(critical|high)$/ && $3 ~ /^(record|owner|team)$/) c++ }
+   awk -F' [|] ' -v k="$K" '!NF { next } s { print "out of form: line " NR ", after the end line"; b = 1; next } /^end [0-9]+$/ { e = substr($(0), 5) + 0; s = 1; next }
+     NF < 8 || $(1) !~ /^M[0-9]+-[0-9]+$/ || $(2) !~ /^(critical|high|medium|low)$/ || $(3) !~ /^(record|owner|team|open|dropped)$/ { print "out of form: line " NR; b = 1; next }
+     { t++; if ($(2) ~ /^(critical|high)$/ && $(3) ~ /^(record|owner|team)$/) c++ }
      END { if (b || !s || e != t + 0) { print "not counted: " t + 0 " findings read, the end line says " (s ? e : "nothing"); exit 1 } print "round " k " " c + 0 }' "$W/round$K/merged.md"
    ```
 
@@ -123,7 +123,7 @@ A round's number `<k>` is the number of the newest `blocks-<k>.md`, the text it 
 
 ```sh
 # the rule
-awk '$1 == "round" { p = c; c = $3 + 0; n++ } END { if (!n) exit 1; print (c == 0 ? "clean" : (n > 1 && c >= p ? "stopped" : "again")) }' "$W/rounds"
+awk '$(1) == "round" { p = c; c = $(3) + 0; n++ } END { if (!n) exit 1; print (c == 0 ? "clean" : (n > 1 && c >= p ? "stopped" : "again")) }' "$W/rounds"
 ```
 
 - `again`: the next round, step 3, on the text the merge made.

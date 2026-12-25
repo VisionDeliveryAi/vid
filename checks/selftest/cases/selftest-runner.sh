@@ -10,7 +10,7 @@
 # round-step, stage-walk and tw-change each name theirs, at least 1440, 1440 and 1140 s (FB-2 C1). Env: CHECKS.
 # selftest-reads: the files checks/selftest/cases/round-step.sh, checks/selftest/cases/stage-walk.sh, checks/selftest/cases/tw-change.sh — the cases it reads by name
 set -eu
-T=$(mktemp -d)
+T=$(mktemp -d); TMPDIR=$T; export TMPDIR
 # the cleanup stops a planted child only while its pid is still that child, a `sleep`: a pid is never killed by number alone
 trap 'set +e; for f in "$T"/kid.*; do [ -f "$f" ] || continue; k=$(cat "$f"); [ "$(ps -o comm= -p "$k" 2>/dev/null)" = sleep ] && kill -KILL "$k" 2>/dev/null; done; rm -rf "$T"; true' EXIT
 fail() { echo "selftest-runner: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }

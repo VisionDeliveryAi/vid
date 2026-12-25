@@ -15,7 +15,7 @@ CP=$!
 set +m
 waitfor "$T/entered" || fail 'the run did not start'
 TK=$(sed -n 's/^next: sh checks\/test.sh wait //p' "$T/out"); TD=".vid/requests/$TK"
-kill -TERM -- "-$CP" 2>/dev/null || true; sleep 1; kill -KILL -- "-$CP" 2>/dev/null || true
+kill -s TERM -- "-$CP" 2>/dev/null || true; sleep 1; kill -s KILL -- "-$CP" 2>/dev/null || true
 wait "$CP" 2>/dev/null || true
 kill -0 "$CP" 2>/dev/null && fail 'the caller is still alive'
 sleep 1

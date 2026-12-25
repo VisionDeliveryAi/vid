@@ -103,6 +103,6 @@ SR=$CHECKS/../devagent/agents/second-reviewer.md; RF=$CHECKS/../contract/CONTRAC
 [ -f "$SR" ] && [ -f "$RF" ] || fail 'no devagent/agents/second-reviewer.md or no contract/CONTRACT.md'
 grep -c '`prove it real`' "$SR" > /dev/null || fail 'SR names no prove it real'
 [ "$(grep -c '^| .* | `prove it real` |$' "$SR")" = 1 ] || fail "SR's table has not one prove it real row: $(grep '^|' "$SR")"
-grep '^| .* | `prove it real` |$' "$SR" | grep -q '^| yes | yes | no' || fail "SR's prove it real row is reachable for a line that does not belong or cannot happen: $(grep 'prove it real` |$' "$SR")"
+grep '^| .* | `prove it real` |$' "$SR" | grep -q '^| yes | yes | yes | no: ' || fail "SR's prove it real row is reachable for a line that does not belong or cannot happen: $(grep 'prove it real` |$' "$SR")"
 grep -q 'prove it real' "$RF" && grep -q 'finding: real' "$RF" && grep -q '`real: #' "$RF" || fail 'the format does not name prove it real, finding: real and the real: lines'
 exit 0

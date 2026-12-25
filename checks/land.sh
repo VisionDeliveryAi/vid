@@ -128,7 +128,7 @@ LBY=''; LYES=''   # --by: the words as given, and whose yes it is when not the o
 # a stand-in's. No commit, plan change or ratification then says the owner's yes, and WORDS says whose they are
 # GM-3 U2: MAN, GitHub manual. GM-4 F2 (I4): the landing opens no stage of its own; the call's is vid-connect's (connect.sh start),
 # so with the gate off a landing is refused as GitHub auto's is, and a draft by plan.sh's refusal in its dry run
-MAN=''; ! manual || { MAN=1; trap 'exit 1' INT TERM; }
+MAN=''; ! manual || { MAN=1; sigend; }
 # pblock <file>: the vid-plan block's body
 pblock() { sed -n '/^```vid-plan[[:space:]]*$/,/^```[[:space:]]*$/p' "$1" | sed '1d;$d'; }
 # stepsof <ids file> <block file>: `<id> <step>` for each id a step's rows hold, ranges expanded
@@ -171,8 +171,16 @@ hollow() { if [ -n "${2:-}" ]; then lread "$T/hr0" planner rows --at "$2" || ret
 curst() { k=''; for n in $(cutn "$1"); do k=$n; sclosed_ "$n" || break; done; echo "${k:-1}"; }
 # stmove <commit>: the landing step's stage move (GM-4 F9): RUN-STATE's stage: moved to the current stage of the cut STAGES.md holds
 # at <commit> (none there: one stage), printing `stage <k>` when it moved; run before the step's plan change, so a re-cut's own
-# change is judged at the stage it lands in
-stmove() { git show "$1:STAGES.md" > "$T/stg" 2>/dev/null || rm -f "$T/stg"; k=$(curst "$T/stg"); grep -q '^stage:' .vid/RUN-STATE.md || return 0
+# change is judged at the stage it lands in. First of all, whatever the re-cut changed, bsend
+# bsend: the owner's yes to two stages at once was given for the cut that ends here: its `beside:` line goes, said in one line; and ViD's own question
+# that offers the next stage, with no answer yet, names that cut's steps: its mark is `beside:cut`, so it leaves the list and takes no answer
+bsend() { _bn=$(sed -n '/^## /q;s/^beside:[[:space:]]*\([0-9][0-9]*\).*/\1/p' .vid/RUN-STATE.md | head -n 1)
+  if [ -n "$_bn" ]; then rs_edit sed '/^beside:/d' || return 1; ev "stage-beside n=$_bn state=off"
+    echo "stage $((_bn + 1)) beside stage $_bn: off · the stages were cut again; to go on with both, the owner says so again"; fi
+  [ -f "$D/queue/own" ] || return 0
+  awk -F'\t' -v OFS='\t' -v A="$D/queue/answers" 'BEGIN { while ((getline l < A) > 0) { split(l, x, "\t"); N[x[2]] = 1 } } $5 ~ /^beside:[0-9]+$/ && !(("own:" $1) in N) { $5 = "beside:cut" } { print }' "$D/queue/own" > "$T/own" || return 1
+  cmp -s "$T/own" "$D/queue/own" || put "$D/queue/own" < "$T/own"; }
+stmove() { bsend || return 1; git show "$1:STAGES.md" > "$T/stg" 2>/dev/null || rm -f "$T/stg"; k=$(curst "$T/stg"); grep -q '^stage:' .vid/RUN-STATE.md || return 0
   ! grep -q "^stage:[[:space:]]*$k\$" .vid/RUN-STATE.md || return 0; rs_edit sed "s/^stage:[[:space:]]*[0-9][0-9]*/stage: $k/" && echo "stage $k"; }
 
 # three <draft> (the testing strategy, part P): which of a correction's three words its why does not say, as `seen, right and stays`, a word
@@ -485,11 +493,13 @@ dryrun() { X=$1; B=$2; WORDS=$3
 
 # FP-P2 OW-5: the landing's roll-back in two parts, one text for the landing's own back() and for recover. rb_records <mark> <stage or
 # empty>: the records put back from the mark's backups (.vid/decide, handed, the log, metrics-events, RUN-STATE's plan block, its stage:
-# when given, .vid/plans, .vid/plan, and .vid/next/withdrawn where the mark holds it); BF names each that could not be. rb_git <base>:
+# when given, its beside: line where the landing took it out, .vid/plans, .vid/plan, and .vid/next/withdrawn where the mark holds it); BF names each that could not be. rb_git <base>:
 # HEAD to the base, each spec file as the base holds it, each git step checked
 rb_records() { BF=''; putd "$D" "$1/bk-decide" || BF="$BF $D"; for f in "$HAND" "$LOG" .vid/metrics-events; do put "$f" < "$1/bk-$(basename "$f")" || BF="$BF $f"; done
   rs_edit awk -v P="$1/bk-planblk" "$PCX" || BF="$BF .vid/RUN-STATE.md"; putd .vid/plans "$1/bk-plans" || BF="$BF .vid/plans"; putd .vid/plan "$1/bk-plan" || BF="$BF .vid/plan"
   [ -z "$2" ] || rs_edit sed "s/^stage:[[:space:]]*[0-9][0-9]*/stage: $2/" || BF="$BF .vid/RUN-STATE.md"
+  _bn=$(sed -n '/^## /q;s/^beside:[[:space:]]*//p' "$1/bk-RUN-STATE.md" | head -n 1)   # the owner's yes a re-cut ended (bsend)
+  [ -z "$_bn" ] || grep -q '^beside:' .vid/RUN-STATE.md || rs_edit awk -v n="$_bn" '{ print } /^run:/ && !d { print "beside: " n; d = 1 }' || BF="$BF .vid/RUN-STATE.md"
   if [ -f "$1/bk-withdrawn" ]; then { mkdir -p .vid/next && put .vid/next/withdrawn < "$1/bk-withdrawn"; } || BF="$BF .vid/next/withdrawn"; elif [ -f "$1/bk-withdrawn-none" ]; then rm -f .vid/next/withdrawn || BF="$BF .vid/next/withdrawn"; fi; }
 # BL-B3 R8: rb_git <base> <draft dir>: and each design file of the draft put back as the base holds it (a new one removed); design/ clean
 rb_git() { git reset -q --soft "$1" || return 1; for f in $SPEC; do git reset -q "$1" -- "$f" 2>/dev/null
@@ -502,6 +512,8 @@ cmd_land() { n=${1:-}; shift; WORDS=''; [ "${1:-}" = --words ] && WORDS=${2:-}; 
     [ "$4" != RM ] || [ -f "$DR/$n/byspec" ] || ref "--by RM: draft $n was not read as ViD's to land by the spec: sh checks/queue.sh answer draft:$n --by RM yes \"<the ids>\" reads it, and lands it or asks it"; }; [ -n "$WORDS" ] || die 'usage — sh checks/land.sh <n> --words "<the owner'"'"'s yes>" | --words "<the words>" --by RM|delegate|stand-in'
   X=$DR/$n; [ -f "$X/base" ] || die "no draft $n"; [ ! -f "$X/landed" ] || ref "draft $n landed already, at $(cat "$X/landed")"
   [ ! -f "$X/replaced" ] || ref "draft $n was replaced by draft $(cat "$X/replaced"): ask that one"
+  # automated mode: a yes in the owner's place; a handed-in change's was judged as change.sh took it
+  [ "${3:-}:${4:-}" != --by:delegate ] || [ -f "$X/change" ] || { w=$(autono); [ -z "$w" ] || ref "$w"; w=$(autodr "$X"); [ -z "$w" ] || ref "draft $n is the owner's to answer: $w"; }
   # GM-3 U2: in GitHub manual a saved draft that places rows or changes PLAN.md (one made in GitHub auto
   # before the switch) is refused at the landing too, as at the draft, before anything is checked or landed
   if [ -n "$MAN" ] && { [ -s "$X/plan" ] || [ -f "$X/files/PLAN.md" ] || gone "$X" PLAN.md; }; then

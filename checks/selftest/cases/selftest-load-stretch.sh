@@ -7,7 +7,7 @@
 # load of 0 the 5 s case times out at 2 s, as before. And a load reading that blocks (a planted sysctl that reports
 # 50 times the cores once, then hangs) holds no case past 4 × its limit: the cap counts wall time. Env: CHECKS.
 set -eu
-T=$(mktemp -d)
+T=$(mktemp -d); TMPDIR=$T; export TMPDIR
 # the cleanup stops a planted child only while its pid is still that child, a `sleep`: a pid is never killed by number alone
 trap 'set +e; for f in "$T"/kid.*; do [ -f "$f" ] || continue; k=$(cat "$f"); [ "$(ps -o comm= -p "$k" 2>/dev/null)" = sleep ] && kill -KILL "$k" 2>/dev/null; done; rm -rf "$T"; true' EXIT
 fail() { echo "selftest-load-stretch: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }

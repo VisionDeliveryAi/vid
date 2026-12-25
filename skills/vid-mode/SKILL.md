@@ -8,6 +8,7 @@ description: GitHub manual and GitHub auto, both ways — `/vid mode manual` swi
 The switch's order, nothing more: every step and check is `checks/mode.sh`'s (GM-1 S2; GM-4 F13), each refusal printed by it.
 `/vid:vid-mode auto|manual`: `manual` switches to GitHub manual, or takes stock again in it; `auto` switches from GitHub manual
 to GitHub auto, or takes stock again in it (GM M2). From any other mode, `auto` is refused. `/vid:vid-mode in-charge <login> "<words>"` is no switch: "Handing the delivery over", below.
+Whatever it asks the owner has the vid-answer skill's form ("The form of a question").
 
 1. **Nothing asked first** (GM-3 S1). The switch finds its own inputs: the register from GitHub and ViD's record, the plan block, PLAN.md
    and the applied commit from ViD's records, each printed `found …` with where it came from. Ask the owner nothing before

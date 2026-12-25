@@ -33,6 +33,13 @@ The run manager re-plans itself, in /vid run (GM M10 holds for GitHub manual alo
 
 **Breadth first** (v0.26.10.26.3) is the owner's choice alone. On their words, and only then: `sh checks/plan.sh strategy breadth-first --by owner --words "<their words>"`; a switch back, `strategy depth-first`, is always allowed. Under it, hardening steps come after every feature step in the plan, so the round reaches one only when no feature step before it is admissible and a slot is free. A deferral is `sh checks/plan.sh change edge` moving a failing edge row out of a feature step's open ticket, which the writer then amends; its decision is the record. A row failing or held on a weak test is never moved: its test is fixed where it stands.
 
+**The next stage beside the one in work** is the owner's choice alone, for the two stages they name, at any time. Nobody answers it for them: not you, not their delegate; in automated mode it waits for them. `sh checks/plan.sh ahead` shows what it would bring, reading only: `ahead <step> …`, a step of the next stage that builds on nothing unfinished, with the parts it shares with the steps in work; `waits <step> …`, one that does, and on what.
+
+- **Offer it** at the round's `beside-offer` line, once a stage: a DevAgent has nothing left to do while the stage goes on. Ask in the vid-answer skill's form ("The form of a question"), step names in full: which DevAgent is free and why the stage is not finished; what can start, and that it needs nothing unfinished; which parts both stages would change; that whatever the stage's end finds in those parts is done again; the yes and the no, your pick marked, and what waits (nothing). `sh checks/queue.sh ask own "<the question>" --gates nothing --for beside:<N>`, N the stage in work. When the owner asks for it themselves, run `ahead`, tell them the same, and take their word.
+- **Their yes**: `sh checks/queue.sh control beside on <N+1> "<their words>"`, then the round's `next`. A step then starts as any step does, readiness, the ticket limit and the lanes included; never one that builds on unfinished work, nor one two stages on. **Their word to stop it**: `control beside off "<their words>"`. What is out goes on.
+- **Each stage keeps its own end.** Stage N closes first, on its own candidate, full run, grade and test site; its build may hold work of stage N+1, and the owner's production question names it. Stage N+1's candidate waits until N is closed: there is one test site. The yes ends with N's close; the next pair is asked for anew. It ends too with a landed re-cut, whatever that changed, since it was given for the stages as they were: the landing prints `stage <N+1> beside stage <N>: off · the stages were cut again; …`; say it to the owner. Where their word on that stage number is on record, ViD does not offer it again; they may say it at any time.
+- **What "the next stage" is, meanwhile:** for a finding on stage N's accepted work it is N+1, though it is in work: the finding goes into one of its steps not started yet, never into a ticket already out. For one on N+1's accepted work it is N+2.
+
 The round's lines that are re-planning's:
 
 | Line | What you do |
@@ -40,6 +47,7 @@ The round's lines that are re-planning's:
 | `plan-stage <N>` | Stage N-1's candidate is named and stage N holds no step yet: plan it in detail as a recorded change, `sh checks/plan.sh change …` with the trigger `initial` and the evidence `step:<a step of stage N-1>`. Never wait for the owner's production decision |
 | `plan-refused <step>: <why>` | The fix's plan change was refused: record it by hand, `sh checks/plan.sh change other …` with the trigger `test-evidence` |
 | `refused <what>: <why>` | Re-plan, or tell the owner, and go on |
+| `beside-offer <N+1> beside <N>: <step> <name>, lane <l>, <DevAgent> free · <the shared parts> …` | The offer above, asked once for stage N |
 
 ## GitHub manual
 
@@ -70,7 +78,7 @@ The order:
 1. **What it covers.** `sh "${CLAUDE_PLUGIN_ROOT}/checks/replan.sh" scope <the move's arguments>`. Its first lines, `needs <what>
    <met|missing> <analysis|apply> <who> <words>` (FB-4 A3), are everything the analysis and its apply need, met or missing: say each in plain words
    at once, before any candidate is written, the missing ones first, each with who supplies it and the command its words give, and
-   ask the owner for those that are the owner's. A missing need of the analysis ends the move here, so all that is missing is
+   ask the owner for those that are the owner's, in the vid-answer skill's form ("The form of a question"). A missing need of the analysis ends the move here, so all that is missing is
    known at once; but `folder` and `accepted` are the owner's to judge, said and gone past. A missing need of the apply does not end
    it: the analysis goes on, and the apply's posts wait for it. `needs engines missing` (FB-3 E2): ask
    which engines the team runs, the primary first; the owner's words are recorded by
@@ -81,8 +89,10 @@ The order:
    refusal is said in plain words and the move stops there.
 2. **The candidate.** Write it in `.vid/next/candidate/`, replaced whole, in the forms `replan.sh`'s header gives (`block`,
    `PLAN.md` only when the candidate needs it, `changes`, `left`), from the plan as ratified (RUN-STATE's plan block) at
-   HEAD's spec, by the rules above, each pending and to-place row placed or left in no step with why. A row drafted for a ticket's
-   finding or a held row's follow-up is placed in that ticket's own step, never a new step.
+   HEAD's spec, by the rules above, each pending and to-place row placed or left in no step with why. A row drafted for a
+   finding ruled `row` is placed in its ticket's own step, never a new step. One for a finding chosen at a stage's end, or for a held row's
+   follow-up, as its `door:` line said, is placed in a step of the next stage (in the last stage, in the ticket's own step, with no line), with the line `<row> | moved: STAGE-<M> A-NNN` in the
+   candidate's `PLAN.md`, the `A-NNN` the owner's answer its draft holds.
 3. **The review.** Invoke the `vid-row-review` skill when step 1 said `review needed`, with the rows `sh checks/planner.sh
    rows --added --at HEAD` prints, its output saved as `.vid/next/candidate/review`. With `review none`, there is nothing to
    review.
@@ -112,7 +122,7 @@ yes — after `analyse`'s exit 0, and when an `implement-replan` makes its own p
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/design-follows.sh" --base <the applied version>`, the commit the first line of `.vid/tw/applied` names
 (step 1's `needs spec` line says the team has it): it reads the spec the proposal sends, HEAD's, against the spec the team has. Say
 each of its lines with the proposal, naming its rows, and offer a design delta (vid-design §6) for them; ViD never edits design/ to
-follow the spec. Declined or deferred, it is ViD's own question, `sh checks/queue.sh ask own "<the screens and rows>"`. When it
+follow the spec. Declined or deferred, it is ViD's own question, `sh checks/queue.sh ask own "<the screens and rows>"`, said in that form. When it
 prints nothing, say nothing of it.
 
 **The proposal made when the owner says so** (FB-3 C5): with nothing pending that adds a test, no call makes the re-plan's own

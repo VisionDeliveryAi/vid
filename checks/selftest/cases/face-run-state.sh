@@ -1,6 +1,6 @@
 #!/bin/sh
 # Purpose: selftest case — usability (P4): whether the session runs is written by the hooks, one small file a
-# session, .vid/face/run.<session id>: `<running|stopped> <since, UTC> <last step, UTC|->`. Convicts unless
+# session, .vid/face/run.<session id>: `<running|waiting|stopped> <since, UTC> <last step, UTC|->`. Convicts unless
 # hooks.json runs hooks/face-standing.sh at UserPromptSubmit (5 s), after Bash, Write and Edit (5 s), at Stop (30 s)
 # and at StopFailure (10 s, beside stop-failure.sh), and the plugin's one module hands the end of a turn to
 # hooks/face/recorder.ts; unless a
@@ -60,7 +60,10 @@ hook Stop S1
 [ "$(f S1 1) $(f S1 3)" = "stopped $l1" ] || fail "Stop wrote '$(run S1)', not stopped keeping $l1"
 [ "$(f S1 2)" != "$b1" ] || fail 'Stop kept the running start'
 grep -q '"stops"' .vid/face/standing.json || fail 'Stop did not recompute the standing'
-sleep 1
+# beside the round's wait that lives the end of a turn is a wait, not a stop; beside one that is gone it is a stop
+mkdir -p .vid/round; sleep 60 & wp=$!; printf 'start=%s\nmax=1800\npid=%s\n' "$(date +%s)" "$wp" > .vid/round/wait; hook UserPromptSubmit S1; hook Stop S1; w=$(f S1 1)
+kill "$wp"; wait "$wp" 2>/dev/null || true; [ "$w" = waiting ] || fail "Stop beside the round's live wait wrote '$w', not waiting"
+hook Stop S1; [ "$(f S1 1)" = stopped ] || fail "Stop beside a wait that is gone wrote '$(run S1)'"; rm -rf .vid/round; sleep 1
 # a step while stopped: running, begun now
 hook PostToolUse S1
 [ "$(f S1 1)" = running ] || fail "a step after Stop left '$(run S1)'"

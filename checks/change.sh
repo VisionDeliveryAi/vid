@@ -11,14 +11,19 @@
 #       Text: git merge-file, a file at a time. What each did to lines of its own stands, side by side too, and two additions at one place both
 #       stay, main's first. A line both touched, or an addition inside what the other rewrote, ends it, exit 3, the folder as it was: a line `<file>:<line> <commit, 12> — <what>` for each place. So does an item both amended, whose
 #       later text would stand over the other in silence
-#   hand-in <draft> [--again <n>]      in a spec folder: the draft of that number handed in as a change, S-4: one commit of its files on its base, its branch
+#   hand-in <draft> [--again <n> | --answers <n>]      in a spec folder: the draft of that number handed in as a change, S-4: one commit of its files on its base, its branch
 #       pushed first, its text after. --again: over the change <n>, open and this writer's. The draft's file `handed` keeps `branch`, `commit` and `change`,
-#       so the same call after a stop goes on with the same change
+#       so the same call after a stop goes on with the same change. --answers: it answers the planner's request #<n>, read here before (`request`); with --again, the
+#       request the change before answered. Refused when that is over, when another change stands for it, or when words were added to it since it was read here
+#   requests [--wait]      in a spec folder: what the planner asks for in the home, S-12 (THREE-LAYERS-3), `request #<n> <time> — <want>` for each that is open, not answered, and that no
+#       change stands for; and once, for a change handed in from here, `answered #<c> <the first line of what was answered>`. --wait: up to 9 minutes, a read a minute, until there is a line
+#   request <n>      its text; exit 1 when it is over, answered, or written from a later spec than the one here
+#   answer <n> question|nothing "<text>"      S-13, for a request that wants no change made here: a question for the owner; or that the spec says it already, `<id>: <its words>`. `said on request #<n>`
 #   yes <n> "<words>"      in a spec folder: S-5 on the change handed in from here, at that commit, by the login in charge alone
 #   read      the planner's, with a home in use (else nothing): one read of GitHub, then a line for each thing that stands or is new. Exit 0 always
 #       Said while it stands: `change-due <n>` to check; `change-review <n> <folder>`; `change-yes <n>`, a yes not landed yet; `change-place <n> <ids or ->[ — <flags>]`, a yes
 #       that waits for the plan, as land says it; `changes unread — <why>`. Said once: `change-back <n> — <why>`; `change-in <n> <commit, 12>`; `change-gone <n>`;
-#       `change-other <n> <title>`. A change under check is not named. What is owed on GitHub is said here: S-6, S-7, S-8
+#       `change-other <n> <title>`. The requests in the home are read with them, kept in .vid/tw/asks/issues for ask.sh, and each one of the planner's own that is over is closed, S-14. A change under check is not named. What is owed on GitHub is said here: S-6, S-7, S-8
 #   check <n>      the change judged on HEAD, in a folder of its own outside .vid/: `asked <n>`, `change-yes <n>`, `change-review <n> <folder>` or `change-back <n> — <why>`;
 #       exit 1: the check itself failed, repeat it. The result is .vid/tw/changes/<n>/<head>/: draft/ (land.sh's own form), at, count, renumbered, decisions, question
 #   reviewed <n> <file> [<folder>]      the fresh review's file, `none` or `finding <ids> | <why>` lines: `asked <n>` or `change-back …`. With the folder of the
@@ -31,7 +36,7 @@
 #   moved <draft folder> <commit>      what changed of the spec from the draft's base to <commit> that is not the planner's own, a file a line, then each
 #       decision new since whose words name an id the draft changes, `decision: <its line>`; nothing where nothing did. The draft is made by land.sh, `sets` with it
 #   .vid/tw/changes/log, `<state> #<n> <head> at=<UTC> …`, the newest of a change counting: seen checked review asked yes landed in back no gone
-# Usage: sh checks/change.sh hand-in <draft> [--again <n>] | yes <n> "<words>" | read | check <n> | reviewed <n> <file> [<folder>] | land <n> --words "<yes>" [--by delegate] [--plan <file>] [--plan-md <file>] | no <n> "<words>" | forward <folder of the change> <commit> | moved <draft folder> <commit>
+# Usage: sh checks/change.sh hand-in <draft> [--again <n> | --answers <n>] | requests [--wait] | request <n> | answer <n> question|nothing "<text>" | yes <n> "<words>" | read | check <n> | reviewed <n> <file> [<folder>] | land <n> --words "<yes>" [--by delegate] [--plan <file>] [--plan-md <file>] | no <n> "<words>" | forward <folder of the change> <commit> | moved <draft folder> <commit>
 # serves: tickets
 set -u
 LC_ALL=C; export LC_ALL
@@ -166,7 +171,7 @@ nothand() { echo "ViD change: not handed in, nothing is lost: run it again — $
 # who: change-who's answer: HI who is in charge, HN the number both sides know
 who() { GH change-who > "$T/who" 2> "$T/we" || return 1; HI=$(sed -n 's/^in-charge //p' "$T/who"); HN=$(sed -n 's/^spec-contract //p' "$T/who"); [ "$HN" -lt "$SPECCONTRACT" ] || HN=$SPECCONTRACT; }
 hx() { sed -n "s/^$2 //p" "$1/handed" 2>/dev/null | head -n 1; }
-cmd_handin() { [ $# -ge 1 ] || usage; d=$1; num "$d"; AG=''; case $#:${2:-} in 1:) ;; 3:--again) AG=$3; num "$AG" ;; *) usage ;; esac; specf
+cmd_handin() { [ $# -ge 1 ] || usage; d=$1; num "$d"; AG=''; RN=''; RB=0; case $#:${2:-} in 1:) ;; 3:--again) AG=$3; num "$AG" ;; 3:--answers) RN=$3; num "$RN" ;; *) usage ;; esac; specf
   X=.vid/decide/drafts/$d; [ -f "$X/base" ] && [ -s "$X/review" ] && [ -f "$X/sets" ] || die "no whole draft $d here (sh checks/land.sh draft)"; [ ! -f "$X/replaced" ] || ref "draft $d was replaced by draft $(cat "$X/replaced"): hand that one in"
   [ ! -f "$X/files/PLAN.md" ] && ! grep -qxF PLAN.md "$X/deleted" 2>/dev/null || ref 'the draft changes PLAN.md, which is the planner'"'"'s own: put it back and draft again'
   [ -n "$AG" ] || [ -z "$(hx "$X" change)" ] || ref "draft $d is handed in already, as change #$(hx "$X" change)"
@@ -180,11 +185,46 @@ cmd_handin() { [ $# -ge 1 ] || usage; d=$1; num "$d"; AG=''; case $#:${2:-} in 1
   W1=$(one < "$X/why"); LN=$(printf '%s\n' "$W1" | awk 'length($0) > 180 { $0 = substr($0, 1, 180); sub(/ [^ ]*$/, " …") } { print }'); C=$(hx "$X" commit); BR=$(hx "$X" branch)
   { [ -n "$C" ] && [ "$(git rev-parse -q --verify "$C^{tree}")" = "$TR" ] && [ "$(git rev-parse "$C^")" = "$B" ]; } || C=$(printf 'vid: change — %s\n' "$LN" | git commit-tree "$TR" -p "$B") || die 'the change could not be made (git commit-tree)'
   if [ -n "$AG" ]; then GH change-list "$AG" > "$T/l" 2> "$T/le" || nothand "$(why "$T/le")"; BR=$(awk -F'\t' -v n="$AG" '$1 == "change" && $2 == n { print $6 }' "$T/l"); [ -n "$BR" ] || ref "#$AG is no change"
+    RN=$(awk -F'\t' -v n="$AG" '$1 != "body" || $2 != n { next } $3 ~ /^[ \t]*$/ { exit } $3 ~ /^answers: #[0-9]+ [0-9]+$/ { sub(/^answers: #/, "", $3); print $3; exit }' "$T/l"); RB=${RN#* }; RN=${RN%% *}
   else [ -n "$BR" ] || BR=vid-change/$(date -u '+%Y%m%dT%H%M%SZ')-$(sed -n 's/^login: //p' .vid/spec-folder | head -n 1); fi
+  if [ -n "$RN" ]; then want_ "$RN" "$BR" || nothand "$(why "$T/le")"; [ "$WS" = open ] || ref "request #$RN is over: a change that answers it goes in no more. If the spec should still say this, hand it in as one of its own: hand-in <the draft>"; [ "$WC" = - ] || ref "change #$WC stands for request #$RN"
+    k=$(readhere "$RN"); [ "$k" -ge "$RB" ] || k=$RB; [ "$k" -gt 0 ] || ref "request #$RN was not read here yet: sh checks/change.sh request $RN"; [ "$WK" -le "$k" ] || ref "words were added to request #$RN since it was read here: sh checks/change.sh request $RN"; fi
   printf 'branch %s\ncommit %s\n' "$BR" "$C" | put "$X/handed" || die "$X/handed could not be written"   # before the push, so the same draft again goes on with the same change
-  { echo "vid: change — $LN"; echo "spec-contract: $HN"; echo "commit: $C"; echo "base: $B"; echo "why: $W1"; echo "count: $(cntsay "$(cnt "$X")")"; echo; sed 's/ Land it?$//' "$X/words"; awk -F'\t' '$3 != "transition" && ($1 == "added" || $1 == "reset") { print "- " ($1 == "reset" ? "changed" : "added") " " $2 }' "$X/sets" | head -n 200; } > "$T/body"
+  { echo "vid: change — $LN"; echo "spec-contract: $HN"; echo "commit: $C"; echo "base: $B"; echo "why: $W1"; echo "count: $(cntsay "$(cnt "$X")")"; echo "tool: $([ -n "${CLAUDECODE:-}" ] && echo claude-code || echo other)"; [ -z "$RN" ] || echo "answers: #$RN $WK"; echo; sed 's/ Land it?$//' "$X/words"; awk -F'\t' '$3 != "transition" && ($1 == "added" || $1 == "reset") { print "- " ($1 == "reset" ? "changed" : "added") " " $2 }' "$X/sets" | head -n 200; } > "$T/body"
   GH change-put "$BR" "$C" "$T/body" ${AG:+"$AG"} > "$T/put" 2> "$T/pe" || nothand "$(why "$T/pe")"; n=$(sed -n 's/^change #//p' "$T/put"); [ -n "$n" ] || nothand 'GitHub named no change'
-  printf 'branch %s\ncommit %s\nchange %s\n' "$BR" "$C" "$n" | put "$X/handed" || die "$X/handed could not be written: the change is #$n"; echo "change #$n handed in: $LN"; echo "in charge: $HI"; }
+  printf 'branch %s\ncommit %s\nchange %s\n' "$BR" "$C" "$n" | put "$X/handed" || die "$X/handed could not be written: the change is #$n"
+  # an earlier draft of the same change is told no more: this one stands in its place
+  for _f in .vid/decide/drafts/*/handed; do if [ "$(hx "${_f%/handed}" commit)" != "$C" ] && grep -qx "change $n" "$_f" && ! grep -q '^told ' "$_f"; then echo "told again" >> "$_f"; fi; done; echo "change #$n handed in: $LN"; echo "in charge: $HI"; }
+# wants_ [<c>…] [i<n>…]: the home read, $T/l; and $T/w, a line for each request of the planner's, opened by a login that is or was in charge: `<n> <open|closed> <sent> <at> <1 when its newest text is answered, S-13>
+# <the change that stands for it, or -> <the time it was made> <want>`. OB: a branch whose change is left out, the one being handed in. want_ <n> [<branch>]: its fields; 1 unread. A change stands for a request
+# while it is open and the version it has was neither sent back nor refused; of two, the lower number
+wants_() { GH change-list "$@" > "$T/l" 2> "$T/le" || return 1; git show refs/spec-home/in-charge:in-charge 2>/dev/null | sed -n 's/^in-charge \([^ ]*\) .*/\1/p' > "$T/wi"
+  awk -F'\t' -v B="${OB:-}" 'FILENAME == ARGV[1] { L[tolower($1)] = 1; next } $1 == "change" { h = 1; C[$2] = ($5 == "open" && (B == "" || $6 != B)); H[$2] = $4 } $1 == "body" { if ($3 ~ /^[ \t]*$/) h = 0; else if (h && $3 ~ /^answers: #[0-9]+ [0-9]+$/) { split($3, a, /[ #]+/); F[$2] = a[2] } }
+    $1 == "say" && (tolower($3) in L) { if (index($6, "vid: back " H[$2] " — ") == 1 || index($6, "vid: no " H[$2] " — ") == 1) C[$2] = 0 }
+    $1 == "wanted" { h = 1; if (tolower($3) in L) O[++n] = $2; S[$2] = $4 } $1 == "wbody" { if (h == 1) { W[$2] = $3; sub(/^vid: wanted — /, "", W[$2]); h = 2 } else if ($3 ~ /^[ \t]*$/) h = 0; else if (h) { split($3, a, " "); if (a[1] == "sent:") K[$2] = a[2]; if (a[1] == "at:") A[$2] = a[2]; if (a[1] == "request:") T[$2] = a[3] } }
+    $1 == "wsay" { m = split($6, l, "\001"); if (l[1] ~ /^vid: answer (question|nothing) — ./) for (i = 2; i <= m; i++) if (l[i] == "to: " K[$2]) D[$2] = 1 }
+    END { for (c in C) if (C[c] && (c in F)) { i = F[c]; if (!(i in X) || c + 0 < X[i]) X[i] = c + 0 } for (i = 1; i <= n; i++) { q = O[i]; if (K[q] ~ /^[0-9]+$/ && A[q] != "" && T[q] != "") print q, S[q], K[q], A[q], D[q] + 0, (q in X ? X[q] : "-"), T[q], W[q] } }' "$T/wi" "$T/l" | sort -n > "$T/w"; }
+want_() { OB=${2:-}; wants_ "i$1" || return 1; WS=''; WK=0; read -r _ WS WK WA WD WC WT WW << EOF
+$(grep "^$1 " "$T/w")
+EOF
+  [ -n "$WS" ] || ref "#$1 is no request of the delivery's"; }
+# readhere <n>: which text of a request was read in this folder last, 0 for none: .vid/asks-read, `<n> <count>` a line
+readhere() { awk -v n="$1" '$1 == n { k = $2 } END { print k + 0 }' .vid/asks-read 2>/dev/null || echo 0; }
+free_() { [ "$WS" = open ] || ref "request #$1 is over"; [ "$WC" = - ] || ref "change #$WC stands for request #$1"; }
+cmd_request() { [ $# -eq 1 ] || usage; num "$1"; specf; who || ref "$(why "$T/we")"; want_ "$1" || ref "$(why "$T/le")"; free_ "$1"; [ "$WD" = 0 ] || ref "request #$1 is answered, and the delivery goes on from there"
+  git merge-base --is-ancestor "$WA" HEAD 2>/dev/null || ref "the spec here is older than request #$1: sh checks/connect.sh start, then this again"
+  awk -F'\t' -v n="$1" '$1 == "wbody" && $2 == n { sub(/^wbody\t[0-9]+\t/, ""); if (b) { L[++m] = $0; if (NF && $0 != "") e = m } else if ($0 == "") b = 1 } END { if (L[e] ~ /^In a folder of the spec, /) e--; while (e > 0 && L[e] == "") e--; for (i = 1; i <= e; i++) print L[i] }' "$T/l"
+  { grep -v "^$1 " .vid/asks-read 2>/dev/null; echo "$1 $WK"; } > "$T/rq"; put .vid/asks-read < "$T/rq" || die '.vid/asks-read could not be written'; }
+cmd_answer() { [ $# -eq 3 ] || usage; num "$1"; x=$(printf %s "$3" | one); [ -n "$x" ] || usage; case $2 in question) ;; nothing) printf '%s\n' "$x" | grep -qE '^[A-Za-z]+-[0-9]+: .' || ref 'that the spec says it already is given as <id>: <its words>' ;; *) usage ;; esac
+  specf; who || ref "nothing was said: $(why "$T/we")"; want_ "$1" || ref "nothing was said: $(why "$T/le")"; free_ "$1"; k=$(readhere "$1"); [ "$k" -gt 0 ] || ref "request #$1 was not read here yet: sh checks/change.sh request $1"; [ "$k" = "$WK" ] || ref "words were added to request #$1 since it was read here: sh checks/change.sh request $1"
+  if [ "$2" = question ]; then echo "vid: answer question — $x"; else echo "vid: answer nothing — $x"; fi > "$T/say"; echo "to: $WK" >> "$T/say"; GH ask-say "$1" "$T/say" 2> "$T/we" || ref "nothing was said: $(why "$T/we")"; echo "said on request #$1"; }
+cmd_requests() { WT=''; case $#:${1:-} in 0:) ;; 1:--wait) WT=1 ;; *) usage ;; esac; specf; who || ref "$(why "$T/we")"; t0=$(date +%s); OB=''
+  while :; do N=''; for f in .vid/decide/drafts/*/handed; do f=${f%/handed}; [ -z "$(hx "$f" change)" ] || [ -n "$(hx "$f" told)" ] || N="$N $(hx "$f" change)"; done; ok=1; : > "$T/rl"
+    if wants_ $(printf '%s\n' $N | sort -nu | tail -n 20); then awk '$2 == "open" && $5 == 0 && $6 == "-" { h = "request #" $1 " " $7 " — "; for (i = 1; i <= 7; i++) sub(/^[^ ]+ /, ""); print h $0 }' "$T/w" > "$T/rl"
+      for f in .vid/decide/drafts/*/handed; do f=${f%/handed}; c=$(hx "$f" change); [ -n "$c" ] && [ -z "$(hx "$f" told)" ] || continue
+        x=$(awk -F'\t' -v n="$c" -v h="$(hx "$f" commit)" 'FILENAME == ARGV[1] { L[tolower($1)] = 1; next } $1 == "say" && $2 == n && (tolower($3) in L) && (index($6, "vid: back " h " — ") == 1 || index($6, "vid: no " h " — ") == 1 || index($6, "vid: in at ") == 1) { split($6, l, "\001"); x = l[1] } END { print x }' "$T/wi" "$T/l")
+        [ -z "$x" ] || { echo "answered #$c $x" >> "$T/rl"; echo "told $(printf '%s' "$x" | cut -d' ' -f2)" >> "$f/handed"; }; done; else ok=''; fi
+    [ ! -s "$T/rl" ] || { cat "$T/rl"; exit 0; }; [ -n "$WT" ] && [ $(($(date +%s) - t0 + ${VID_WAIT_TICK:-60})) -le "${VID_WAIT_MAX:-540}" ] || break; sleep "${VID_WAIT_TICK:-60}"; done; [ -n "$ok" ] || ref "$(why "$T/le")"; }
 cmd_yes() { [ $# -eq 2 ] && [ -n "$2" ] || usage; n=$1; num "$n"; specf; who || ref "nothing was said: $(why "$T/we")"; [ "$(sed -n 's/^login: //p' .vid/spec-folder | head -n 1 | tr A-Z a-z)" = "$(echo "$HI" | tr A-Z a-z)" ] || ref "$HI is in charge of the spec, and the yes is theirs"
   GH change-list "$n" > "$T/l" 2> "$T/le" || ref "nothing was said: $(why "$T/le")"; C=$(awk -F'\t' -v n="$n" '$1 == "change" && $2 == n && $5 == "open" { print $4 }' "$T/l"); [ -n "$C" ] || ref "#$n is no open change"
   X=''; for f in .vid/decide/drafts/*/handed; do f=${f%/handed}; [ "$(hx "$f" change) $(hx "$f" commit)" != "$n $C" ] || X=$f; done; [ -n "$X" ] || ref "change #$n as it is now was not handed in from this folder: the yes is given where the change was shown"
@@ -208,8 +248,20 @@ running() { lheld ".vid/change-$1.lock"; }
 # answer of the planner's. says: `<login> <edited|as-written> <time> <text>`, tabs between
 said() { sed -n 's/^in-charge \([^ ]*\) .*/\1/p' .vid/tw/in-charge > "$T/ic" 2>/dev/null || :; awk -F'\t' -v t="$2" -v h="${3:-}" 'FILENAME == ARGV[1] { L[tolower($1)] = 1; next } (tolower($1) in L) && index($4, t) == 1 && index($4, h) { f = 1 } END { exit !f }' "$T/ic" "$CD/$1/says" 2>/dev/null; }
 isopen() { [ "$(cut -f4 "$CD/$1/change" 2>/dev/null)" = open ]; }
+# ansck <n>: the request its text says it answers may be answered by it: RK the planner's number of it, empty when it names none; else 1 with WHY, and it is sent back. letgo <n>: a change
+# refused lets go what stands behind its request, as a refused draft does: a declined draft with the request's keys, a disputed criterion's ticket decided again. Not where it could not have answered it
+ansck() { RK=''; AN=$(awk '/^[ \t]*$/ { exit } sub(/^answers: /, "") { print; exit }' "$CD/$1/body" 2>/dev/null); [ -n "$AN" ] || return 0; AK=${AN#* }; AN=${AN%% *}; AN=${AN#\#}
+  case $AN:$AK in *[!0-9:]*|:*|*:) WHY='its line answers: is out of form: hand it in again'; return 1 ;; esac; _rk=$(askof "$AN") || { WHY="request #$AN, which it answers, is not one the delivery sent"; return 1; }
+  WHY=$(awk -v k="$_rk" -v n="$AN" -v s="$AK" -v t="$(standsfor "$AN")" -v c="$1" '$2 == k { l = $0; if ($1 == "out") o = $0 " " } END { w = l; sub(/^.* why="/, "", w); sub(/".*$/, "", w)
+    if (l ~ /^done /) print "request #" n " is over: " w; else if (o !~ / writer=home / || index(o, " issue=" n " ") == 0) print "request #" n " is worked on elsewhere now"
+    else if (l ~ /^open / || index(o, " sent=" s " ") == 0) print "words were added to request #" n " since: read it again, and hand in again"; else if (t != "" && t != c) print "change #" t " stands for request #" n " already" }' .vid/tw/asks/log); [ -z "$WHY" ] || return 1; RK=$_rk; }
+keys_() { askf "$1" for | tr -d ' \t' | tr ',' '\n' | grep . || :; }
+letgo() { ansck "$1" && [ -n "$RK" ] || return 0; D=.vid/decide/drafts; for _f in $(grep -lx "$RK" "$D"/*/request 2>/dev/null); do [ ! -f "${_f%/request}/declined" ] || return 0; done
+  mkdir -p "$D"; x=$(nextdraft); X=$D/.making-$x; rm -rf "${X:?}"; mkdir "$X" && keys_ "$RK" > "$X/for" && echo "$RK" > "$X/request" && askf "$RK" want | one > "$X/why" && : > "$X/declined" && mv "$X" "$D/$x" || { rm -rf "${X:?}"; ref "what request #$AN stands for could not be let go: say no again"; }
+  for _c in $(sed -n 's/^question://p' "$D/$x/for"); do ! awk -F'\t' -v i="$_c" "$CRITF"'$1 == i && crit($3) { f = 1; exit } END { exit !f }' .vid/decide/queue/questions 2>/dev/null || echo "$_c" >> .vid/decide/queue/arch; done; }
+nextdraft() { echo $(($(ls .vid/decide/drafts 2>/dev/null | grep -E '^[0-9]+$' | sort -n | tail -n 1 | grep . || echo 0) + 1)); }
 # tell <n> <head> <back|no>: S-6 or S-7, the text kept in $CD/<n>/say, unless it is there already; then the line that says it was said; 1 not said
-tell() { _t=$(head -n 1 "$CD/$1/say" 2>/dev/null); [ -n "$_t" ] || _t="vid: $3 $2 — "; _k=''; [ "$3" != no ] || _k=--close
+tell() { _t=$(head -n 1 "$CD/$1/say" 2>/dev/null); [ -n "$_t" ] || _t="vid: $3 $2 — "; [ "$3" != no ] || ( letgo "$1" ) || return 1; _k=''; [ "$3" != no ] || _k=--close
   if ! said "$1" "$_t"; then GH change-say "$1" "$CD/$1/say" $_k 2> "$T/te" || { echo "ViD change: #$1 is not answered yet: $(why "$T/te")" >&2; return 1; }
   elif [ -n "$_k" ] && isopen "$1"; then GH change-say "$1" - --close 2> "$T/te" || { echo "ViD change: #$1 is not closed yet: $(why "$T/te")" >&2; return 1; }; fi; lg "$3" "$1" "$2" "said=yes words=\"$(words)\""; }
 # sayin <n> <head> <commit>: S-8, once the spec that holds the landing is saved in its home; not said, it stays owed
@@ -227,12 +279,20 @@ sweep() { for f in .vid/decide/drafts/*/change .vid/decide/drafts/.making-*/chan
 
 # --- read -------------------------------------------------------------------------------------------------------------------------------
 unread() { echo "changes unread — $1"; exit 0; }
+# asks_ (THREE-LAYERS-3): the requests in the home, S-12, as this read has them, kept for ask.sh, which goes on from there; then each open one a login that is or was in charge opened, whose
+# request is over, in no record here, or out by another way since, is closed, S-14: here alone, so one that could not be is closed at the next read
+asks_() { [ -s .vid/tw/asks/log ] || grep -q '^wanted	' "$T/l" || return 0; mkdir -p .vid/tw/asks; grep -E '^(wanted|wbody|wsay)	' "$T/l" > "$T/aq" || :; cmp -s "$T/aq" .vid/tw/asks/issues || put .vid/tw/asks/issues < "$T/aq" || unread '.vid/tw/asks/issues could not be written'
+  al=.vid/tw/asks/log; [ -s "$al" ] || al=/dev/null; ! grep -qE '^open | writer=home ' "$al" || sh "$HERE/ask.sh" list --left > /dev/null 2>&1 || :; sed -n 's/^in-charge \([^ ]*\) .*/\1/p' .vid/tw/in-charge > "$T/ic" 2>/dev/null || :
+  awk -F'\t' 'FILENAME == ARGV[1] { L[tolower($1)] = 1; next } FILENAME == ARGV[2] { split($0, a, " "); k = a[2]; S[k] = a[1]; if (a[1] == "open" && !(k in B)) { B[k] = a[3]; sub(/^at=/, "", B[k]) } if (a[1] == "out") { H[k] = -1; if ($0 ~ / writer=home / && match($0, / issue=[0-9]+/)) H[k] = substr($0, RSTART + 7, RLENGTH - 7) } next }
+    $1 == "wanted" { h = ($4 == "open" && (tolower($3) in L)) } $1 == "wbody" && h { if ($3 ~ /^[ \t]*$/) h = 0; else if ($3 ~ /^request: /) { split($3, a, " "); k = a[2]; if (!(k in S) || B[k] != a[3] || S[k] == "done" || ((k in H) && H[k] != $2)) print $2; h = 0 } }' "$T/ic" "$al" "$T/aq" > "$T/ax"
+  while read -r n; do GH ask-say "$n" --close 2> "$T/te" || echo "ViD change: request #$n is over, and not closed yet: $(why "$T/te")" >&2; done < "$T/ax"; }
 cmd_read() { [ $# -eq 0 ] || usage; inuse || exit 0; ( landing_recover ) > "$T/lr" 2>&1 || unread "$(why "$T/lr")"; [ ! -s "$T/lr" ] || cat "$T/lr" >&2; [ ! -d .vid/landing ] || unread 'a landing runs'
   sweep; mkdir -p "$CD" && true >> "$CL" || unread "$CL could not be written"
   # the landings of the history not yet told, `<n> <head> <commit>`; and each change not at its end, asked for by its number, past the lists' ends too
   git log -E --grep='^Change: #[0-9]+ [0-9a-f]{40}$' --format='commit %H%n%B' 2>/dev/null | awk '$1 == "commit" && NF == 2 { c = $2; next } /^Change: #[0-9]+ [0-9a-f]+$/ && !s[$2 $3]++ { print substr($2, 2), $3, c }' > "$T/hist"
   awk 'FILENAME == ARGV[1] { if ($1 == "in") I[$2 " " $3] = 1; next } !(("#" $1 " " $2) in I)' "$CL" "$T/hist" > "$T/owed"
-  A=$({ cut -d' ' -f1 "$T/owed"; awk '{ L[$2] = $1 (/ said=yes/ ? "+" : "") } END { for (n in L) if (L[n] !~ /^(in|gone|no\+)/) print substr(n, 2) }' "$CL"; } | sort -nu | tail -n 40); GH change-list $A > "$T/l" 2> "$T/le" || unread "$(why "$T/le")"
+  A=$({ cut -d' ' -f1 "$T/owed"; awk '{ L[$2] = $1 (/ said=yes/ ? "+" : "") } END { for (n in L) if (L[n] !~ /^(in|gone|no\+)/) print substr(n, 2) }' "$CL"; } | sort -nu | tail -n 40)
+  A="$A $(awk '$1 == "out" { i = ""; if ($0 ~ / writer=home /) for (n = 4; n <= NF; n++) if ($n ~ /^issue=[0-9]+$/) i = substr($n, 7); H[$2] = i } { S[$2] = $1 } END { for (k in H) if (H[k] != "" && S[k] != "done") print "i" H[k] }' .vid/tw/asks/log 2>/dev/null | sort | tail -n 50 | paste -sd ' ' -)"; GH change-list $A > "$T/l" 2> "$T/le" || unread "$(why "$T/le")"
   mkdir "$T/c"; : > "$T/c/all"; awk -F'\t' -v D="$T/c" '$1 == "change" { if (f != "") { close(f ".body"); close(f ".says") } f = D "/" $2; print $2 >> (D "/all"); printf "%s\t%s\t%s\t%s\t%s\n", $2, $3, $4, $5, $6 > (f ".change"); close(f ".change"); printf "" > (f ".body"); printf "" > (f ".says"); printf "" > (f ".edited"); close(f ".edited"); next }
     $1 == "edited" { print $3 > (f ".edited"); close(f ".edited"); next }
     $1 == "body" { sub(/^body\t[0-9]+\t/, ""); print > (f ".body") } $1 == "say" { sub(/^say\t[0-9]+\t/, ""); print > (f ".says") }' "$T/l"
@@ -254,6 +314,7 @@ cmd_read() { [ $# -eq 0 ] || usage; inuse || exit 0; ( landing_recover ) > "$T/l
       asked) if [ ! -d "$CD/$n/$H/draft" ]; then running "$n" || echo "change-due $n"; elif [ "$(fv s5)" = ok ] && yesin "$n" "$H"; then lg yes "$n" "$H" "count=$(fv count) by=$YL words=\"$YW\""; echo "change-yes $n"; fi ;;
       yes) if running "$n"; then :; elif [ -s "$CD/$n/place" ]; then echo "change-place $n $(cat "$CD/$n/place")"; else echo "change-yes $n"; fi ;;
       no) saidyes || tell "$n" "$H" no || : ;; esac; done < "$T/c/all"
+  asks_
   # 3. main at a commit that is not the planner's: put aside by a save now, which looks at the home only without .vid/home-at
   M=$(sed -n 's/^main	//p' "$T/l"); case $M in ''|-) ;; *) git merge-base --is-ancestor "$M" HEAD 2>/dev/null || { rm -f .vid/home-at; homesave > "$T/hs" 2>&1 || echo "ViD change: the home's main is not the planner's, and could not be put right: $(why "$T/hs")" >&2; } ;; esac
   # 4. an open pull request that is no change, named once
@@ -286,7 +347,7 @@ bk() { OUT=back; WHY=$1; PL=${2:-}; }
 docheck() { n=$1; H=$2; OUT=fail; WHY=''; PL=''; rm -rf "${T:?}/g" "${T:?}/x" "${T:?}/s" "${T:?}/s0" "${T:?}/k"; HD=$(git rev-parse HEAD) || { WHY='no commit at HEAD'; return; }; awk '/^[ \t]*$/ { exit } { print }' "$CD/$n/body" > "$T/bh"; b_() { sed -n "s/^$1: //p" "$T/bh" | head -n 1; }
   v=$(b_ spec-contract); case $v in ''|*[!0-9]*|??????*) bk 'its text has no spec-contract: number: hand it in again'; return ;; esac
   [ "$v" -le $((SPECCONTRACT + 1)) ] || { bk "it was made by a newer ViD (contract $v, the delivery's $SPECCONTRACT): the delivery's ViD is updated first"; return; }; [ "$v" -ge $((SPECCONTRACT - 1)) ] || { bk "it was made by an older ViD (contract $v, the delivery's $SPECCONTRACT): update the plugin, and hand it in again"; return; }
-  B=$(b_ base); W=$(b_ why | one); printf '%s\n' "$B" | grep -qxE '[0-9a-f]{40}' && [ -n "$W" ] || { bk 'its text lacks its base or its why: hand it in again'; return; }
+  B=$(b_ base); W=$(b_ why | one); printf '%s\n' "$B" | grep -qxE '[0-9a-f]{40}' && [ -n "$W" ] || { bk 'its text lacks its base or its why: hand it in again'; return; }; ansck "$n" || { bk "$WHY"; return; }
   git merge-base --is-ancestor "$B" "$HD" 2>/dev/null || { bk "its base $(printf %.12s "$B") is no commit of the spec: hand it in again from main"; return; }
   git init -q --bare "$T/g" && echo "$(cd "$(git rev-parse --git-common-dir)" && pwd)/objects" > "$T/g/objects/info/alternates" || { WHY='no scratch repository'; return; }; GH change-fetch "$n" "$H" "$T/g" > /dev/null 2> "$T/fe" || { WHY=$(why "$T/fe"); return; }
   gx() { git --git-dir="$T/g" -c core.quotePath=false "$@"; }; [ "$(gx rev-list --parents -n 1 "$H")" = "$H $B" ] || { bk 'its branch is not one commit on its base: hand it in again'; return; }
@@ -312,17 +373,19 @@ docheck() { n=$1; H=$2; OUT=fail; WHY=''; PL=''; rm -rf "${T:?}/g" "${T:?}/x" "$
   M=''; [ ! -f "$T/x/map" ] || M=$T/x/map; ( cd "$T/s" && unset VID_CALLER && sh "$HERE/land.sh" draft --review "$T/x/review" ${M:+--map "$M"} --why "$W" ) > "$T/do" 2> "$T/de" || { w=$(why "$T/de")
     grep -q '^ViD land: refused — ' "$T/de" && ! grep -qE 'could not be (written|copied|given|made)|the count failed|no scratch copy|No space left' "$T/de" || { WHY="its check stopped: $w"; return; }; sed "s|$T/[^ ]*/||g" "$T/de" > "$T/pl"; bk "it does not pass the spec's checks: $(printf %s "$w" | cut -c1-600)" "$T/pl"; return; }
   K=$T/k; mkdir "$K"; mv "$T/s/.vid/decide/drafts/1" "$K/draft" && echo "$HD" > "$K/at" && cnt "$K/draft" > "$K/count" && cp "$T/x/renumbered" "$K/renumbered" || { WHY='its result could not be kept'; return; }
+  [ -z "$RK" ] || { echo "$RK" > "$K/draft/request" && keys_ "$RK" > "$K/draft/for" && { [ -s "$K/draft/for" ] || rm -f "$K/draft/for"; }; } || { WHY='its result could not be kept'; return; }
   # what else moved, since the base or since a fresh review saw it; the decisions about it since the base; ND: one new since it was last checked
-  O=$CD/$n/$H; RS=$B; [ ! -f "$O/reviewed" ] || { cp "$O/reviewed" "$K/reviewed"; RS=$(cat "$O/reviewed"); }; ID=$(touched "$K/draft"); since "$RS" "$HD" "$ID"; OUT=ask; [ ! -s "$T/since" ] || OUT=review
+  O=$CD/$n/$H; RS=$B; [ ! -f "$O/reviewed" ] || { cp "$O/reviewed" "$K/reviewed"; RS=$(cat "$O/reviewed"); }; ID=$(touched "$K/draft"); since "$RS" "$HD" "$ID"; OUT=ask; [ ! -s "$T/since" ] || OUT=review; [ "$(b_ tool)" != other ] || [ -f "$O/reviewed" ] || OUT=review   # another tool wrote it: read whole, once
   since "$B" "$HD" "$ID"; cp "$T/dec" "$K/decisions"; ND=''; [ ! -f "$O/at" ] || { since "$(cat "$O/at")" "$HD" "$ID"; [ ! -s "$T/dec" ] || ND=1; }
-  { echo "change: #$n by $(cut -f2 "$CD/$n/change")"; echo "why: $W"; echo "count: $(cntsay "$(cat "$K/count")")"; sed 's/^/renumbered: /' "$K/renumbered"; sed 's/^- /decision: /' "$K/decisions"; awk -F'\t' '$4 !~ /^vid: / { gsub(/\001/, " ", $4); print "said by " $1 ": " $4 }' "$CD/$n/says"; } > "$K/question"; }
+  { _y="by $(cut -f2 "$CD/$n/change")"; if [ -n "$RK" ]; then echo "change: #$n for what was asked: $(askf "$RK" want | one)"; echo "$_y"; else echo "change: #$n $_y"; fi; echo "why: $W"; echo "count: $(cntsay "$(cat "$K/count")")"; sed 's/^/renumbered: /' "$K/renumbered"; sed 's/^- /decision: /' "$K/decisions"; awk -F'\t' '$4 !~ /^vid: / { gsub(/\001/, " ", $4); print "said by " $1 ": " $4 }' "$CD/$n/says"; } > "$K/question"; }
 # keep <n> <head>: the result put in place, whole: under a name no save and no dry run copies, then renamed
 keep() { N=.vid/change-$1.new.lock; rm -rf "${N:?}"; cp -R "$T/k" "$N" && rm -rf "${CD:?}/${1:?}/${2:?}" && mv "$N" "$CD/$1/$2" || { rm -rf "${N:?}"; die "the check's result could not be kept"; }; }
 # askit <n> <head> <yes or empty>: asked, or with S-5 good for this head and this count, a yes; with the third, S-5 is not looked at
 askit() { c=$(tr ' ' , < "$CD/$1/$2/count"); s=no; [ -n "$3" ] || [ -f "$CD/$1/$2/reviewed" ] || [ -s "$CD/$1/$2/decisions" ] || [ "$(awk '/^[ \t]*$/ { exit } sub(/^count: /, "") { print; exit }' "$CD/$1/body")" != "$(cntsay "$(cat "$CD/$1/$2/count")")" ] || s=ok
   if [ $s = ok ] && yesin "$1" "$2"; then lg yes "$1" "$2" "count=$c by=$YL words=\"$YW\""; echo "change-yes $1"; else lg asked "$1" "$2" "count=$c s5=$s"; echo "asked $1"; fi; }
-hold() { lock_take ".vid/change-$1.lock" 1 || ref "a check or a landing of change #$1 runs"; HK=.vid/change-$1.lock; trap 'lock_free "$HK"; rm -rf "$T"' EXIT; trap 'exit 1' INT TERM; }
-cmd_check() { [ $# -eq 1 ] || usage; num "$1"; planner; hold "$1"; newest "$1"; case $NS in seen|checked|review|asked) ;; '') ref "no change #$1 is read" ;; *) ref "change #$1 is not to be checked: it is $NS" ;; esac; HH=$NH
+hold() { lock_take ".vid/change-$1.lock" 1 || ref "a check or a landing of change #$1 runs"; HK=.vid/change-$1.lock; CKF=''; trap '[ $? = 0 ] || [ -z "$CKF" ] || : > "$CKF"; lock_free "$HK"; rm -rf "$T"' EXIT; sigend; }
+# CKF, a check's own: the sign of one that failed itself, .vid/change-<n>.failed.lock, by which the round's wait ends (round.sh crsh_); the round's read of the changes takes it
+cmd_check() { [ $# -eq 1 ] || usage; num "$1"; planner; hold "$1"; newest "$1"; case $NS in seen|checked|review|asked) ;; '') ref "no change #$1 is read" ;; *) ref "change #$1 is not to be checked: it is $NS" ;; esac; HH=$NH; CKF=.vid/change-$1.failed.lock; rm -f "$CKF"
   docheck "$1" "$HH"; newest "$1"; [ "$NH" = "$HH" ] && case $NS in seen|checked|review|asked) true ;; *) false ;; esac || ref "change #$1 moved on while it was checked"
   case $OUT in fail) ref "the check of change #$1 is to be repeated: $WHY" ;; back) back "$1" "$HH" "$WHY" "$PL" ;; review) lg review "$1" "$HH" "count=$(tr ' ' , < "$T/k/count")"; keep "$1" "$HH"; echo "change-review $1 $CD/$1/$HH" ;; ask) lg checked "$1" "$HH"; keep "$1" "$HH"; askit "$1" "$HH" '' ;; esac; }
 cmd_reviewed() { { [ $# -eq 2 ] || [ $# -eq 3 ]; } && [ -s "$2" ] || usage; num "$1"; planner; hold "$1"; newest "$1"; [ $# -eq 2 ] || { h=${3%/}; [ "${h##*/}" = "$NH" ]; } || ref "that review is of another version of change #$1: the newest is $NH"; [ "$NS" = review ] || ref "change #$1 waits for no review: it is ${NS:-not read}"; K=$CD/$1/$NH; [ -d "$K/draft" ] || ref "change #$1 has no result to review: check it again"
@@ -336,7 +399,7 @@ cmd_no() { [ $# -eq 2 ] && [ -n "$2" ] || usage; num "$1"; planner; hold "$1"; n
 # told <n> <head>: it is in the history: recorded, its writer told
 told() { c=$(landedat "$1" "$2"); lg landed "$1" "$2" "commit=$c"; sayin "$1" "$2" "$c" || :; }
 cmd_land() { [ $# -ge 1 ] || usage; n=$1; num "$n"; shift; WD=''; BY=''; PF=''; PM=''; while [ $# -ge 2 ]; do case $1 in --words) WD=$(printf %s "$2" | one) ;; --by) BY=$2 ;; --plan) PF=$2 ;; --plan-md) PM=$2 ;; *) usage ;; esac; shift 2; done; [ $# -eq 0 ] || usage
-  case $BY in ''|delegate) ;; *) ref "--by $BY: a change is taken in at the word of the person in charge, or of who stands in their place (--by delegate)" ;; esac; [ -z "$PF" ] || [ -s "$PF" ] || die "no plan block file at $PF"; [ -z "$PM" ] || grep -qs '^```vid-rows' "$PM" || die "no PLAN.md at $PM"
+  case $BY in ''|delegate) ;; *) ref "--by $BY: a change is taken in at the word of the person in charge, or of who stands in their place (--by delegate)" ;; esac; [ "$BY" != delegate ] || { w=$(autono); [ -n "$w" ] || w="the change is the owner's to answer: it changes the spec"; ref "$w"; }; [ -z "$PF" ] || [ -s "$PF" ] || die "no plan block file at $PF"; [ -z "$PM" ] || grep -qs '^```vid-rows' "$PM" || die "no PLAN.md at $PM"
   planner; landing_recover; hold "$n"; sweep; newest "$n"; H=$NH; [ -n "$NL" ] || ref "no change #$n is read"; [ -z "$(landedat "$n" "$H")" ] || { [ "$NS" = in ] || told "$n" "$H"; exit 0; }
   case $NS in asked|yes) ;; *) ref "change #$n waits for no yes: it is $NS" ;; esac; [ "$NS" = yes ] || [ -n "$WD" ] || usage; C=$(fv count); K=$CD/$n/$H
   # 1. the yes, first
@@ -345,15 +408,16 @@ cmd_land() { [ $# -ge 1 ] || usage; n=$1; num "$n"; shift; WD=''; BY=''; PF=''; 
   GH change-list "$n" > "$T/l" 2> "$T/le" || ref "the yes stands, and change #$n could not be read again: $(why "$T/le")"; awk -F'\t' -v n="$n" '$1 == "change" && $2 == n { print $4, $5 }' "$T/l" > "$T/now"; read -r NW ST < "$T/now" || :
   [ "$ST" = open ] || { lg gone "$n" "$H"; drop "$n" "$H"; echo "change-gone $n"; ref "change #$n was closed on GitHub since it was asked: nothing is taken in"; }
   [ "$NW" = "$H" ] || { rm -f "${CD:?}/${n:?}/place"; lg asked "$n" "$H" "count=$C s5=no"; ref "another version of change #$n was handed in since it was asked: this one is not taken in, and the new one is checked and asked" 3; }
+  ansck "$n" || { back "$n" "$H" "$WHY"; exit 1; }   # the request it answers is over, or was added to
   # 3. what a new check asks for is recorded before its result takes the old one's place: a stop between never lands it on the old yes. The spec moved on, or a number of its own is reserved since: checked again; the same count, no review and no new decision about it, or asked again
   RI=''; [ ! -f .vid/decision-ids ] || [ ! -f "$K/draft/files/DECISIONS.md" ] || { git show HEAD:DECISIONS.md > "$T/d1" 2>/dev/null || : > "$T/d1"; defs "$T/d1" DECISIONS.md | sort > "$T/d2"; defs "$K/draft/files/DECISIONS.md" DECISIONS.md | sort | comm -13 "$T/d2" - > "$T/d3"; ! cut -f1 .vid/decision-ids | grep -qxFf "$T/d3" || RI=1; }
   if [ ! -d "$K/draft" ] || [ -n "$RI" ] || [ "$(cat "$K/at")" != "$(git rev-parse HEAD)" ]; then docheck "$n" "$H"; K=$CD/$n/$H; case $OUT in fail) ref "the yes stands, and the check of change #$n is to be repeated: $WHY" ;; back) back "$n" "$H" "$WHY" "$PL"; exit 1 ;;
       review) rm -f "${CD:?}/${n:?}/place"; lg review "$n" "$H" "count=$(tr ' ' , < "$T/k/count")"; keep "$n" "$H"; echo "change-review $n $K"; exit 3 ;; esac
     [ -z "$ND" ] && [ "$(tr ' ' , < "$T/k/count")" = "$C" ] || { lg asked "$n" "$H" "count=$C s5=no"; rm -f "${CD:?}/${n:?}/place"; keep "$n" "$H"; askit "$n" "$H" no; exit 3; }; keep "$n" "$H"; fi
-  # 4. GitHub auto: new tests need their place in the plan
-  ids=$(awk -F'\t' '$1 == "added" && $3 != "transition" { print $2 }' "$K/draft/sets" | paste -sd ' ' -); if [ -z "$PF" ] && ! manual; then [ -z "$ids" ] || { echo "$ids" | put "$CD/$n/place"; echo "change-place $n $ids"; exit 4; }; fi
+  # 4. GitHub auto: new tests need their place in the plan; a known limit its line of PLAN.md, which no check would miss
+  ids=$(awk -F'\t' '$1 == "added" && $3 != "transition" { print $2 }' "$K/draft/sets" | paste -sd ' ' -); if ! manual; then pl=''; [ -n "$PF" ] || pl=$ids; [ -n "$PM" ] || pl="$pl $(sed -n 's/^unmet://p' "$K/draft/for" 2>/dev/null | paste -sd ' ' -)"; pl=$(printf %s "$pl" | one); [ -z "$pl" ] || { echo "$pl" | put "$CD/$n/place"; echo "change-place $n $pl"; exit 4; }; fi
   # 5. the kept draft placed, by one rename
-  D=.vid/decide/drafts; mkdir -p "$D"; x=$(( $(ls "$D" | grep -E '^[0-9]+$' | sort -n | tail -n 1 | grep . || echo 0) + 1 )); X=$D/.making-$x; rm -rf "${X:?}"; cp -R "$K/draft" "$X" && echo "$$ $(pstamp $$)" > "$X/holder" &&
+  D=.vid/decide/drafts; mkdir -p "$D"; x=$(nextdraft); X=$D/.making-$x; rm -rf "${X:?}"; cp -R "$K/draft" "$X" && echo "$$ $(pstamp $$)" > "$X/holder" &&
     { echo "Change: #$n $H"; echo "Proposed-by: $(cut -f2 "$CD/$n/change")"; [ ! -s "$K/renumbered" ] || echo "Renumbered: $(paste -sd , - < "$K/renumbered" | sed 's/,/, /g')"; } > "$X/change" || { rm -rf "${X:?}"; ref 'the yes stands, and the draft could not be placed'; }
   if [ -n "$PF" ]; then sed -n '/^```vid-plan[[:space:]]*$/,/^```[[:space:]]*$/p' "$PF" | sed '1d;$d' > "$X/plan"; [ -s "$X/plan" ] || cp "$PF" "$X/plan"; fi; [ -z "$PM" ] || git show HEAD:PLAN.md 2>/dev/null | cmp -s - "$PM" || { mkdir -p "$X/files" && cp "$PM" "$X/files/PLAN.md"; }; mv "$X" "$D/$x" || { rm -rf "${X:?}"; ref 'the yes stands, and the draft could not be placed'; }; X=$D/$x
   R=0; { [ -z "$PF" ] && [ -z "$PM" ] || sh "$HERE/land.sh" count "$x" > /dev/null 2> "$T/lo"; } && sh "$HERE/land.sh" "$x" --words "$WD" ${BY:+--by "$BY"} > "$T/ls" 2> "$T/lo" || R=$?
@@ -368,6 +432,9 @@ cmd_land() { [ $# -ge 1 ] || usage; n=$1; num "$n"; shift; WD=''; BY=''; PF=''; 
 CMD=${1:-}; [ $# -eq 0 ] || shift
 case $CMD in
   hand-in) cmd_handin "$@" ;;
+  requests) cmd_requests "$@" ;;
+  request) cmd_request "$@" ;;
+  answer) cmd_answer "$@" ;;
   yes) cmd_yes "$@" ;;
   forward) cmd_forward "$@" ;;
   moved) cmd_moved "$@" ;;

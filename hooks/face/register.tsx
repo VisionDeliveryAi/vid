@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Console, Desk, FaceItem, FaceSection, List, ListMarks, ListTodo, Live, LiveSrc, Made, Marks, Round, Run, Said, Sitting, Standing, View } from './types'
-import { aloneLine, answerable, asRecommended, atStart, besides, blankMarks, compose, counts, cut, filterList, footLine, isAlone, keyOf, live, marked, merged, mk, modeOf, needsAnswer, parseRun, parseSitting, parseStanding, presetMarks, restorable, running, sendable, shown, startOf, tally, versionNote, waitLines, stuckOn, active, githubMode } from './model'
+import { waiting, aloneLine, answerable, asRecommended, atStart, besides, blankMarks, compose, counts, cut, filterList, footLine, isAlone, keyOf, live, marked, merged, mk, modeOf, needsAnswer, parseRun, parseSitting, parseStanding, presetMarks, restorable, running, sendable, shown, startOf, tally, versionNote, waitLines, stuckOn, active, githubMode } from './model'
 import { answersOf, blankList, dayTime, lineKey, messageAges, parseList, receipts, sayLine } from './list'
 import { goTo } from './go'
 import { WHOLE, drawList as drawOwners, fits, onProgress } from './listdraw'
@@ -1065,7 +1065,7 @@ export const register: Register = on => {
       const at = st.wait.parts.find(p => p.state === 'stopped')
       // FB-7 B6: a step over 20 minutes old, or a turn ended with the run not finished, in amber
       const still = v.active ? stuckOn(st, v.run, v.now) : null
-      const halted = still ? `Still on ${still.on}, since ${dayTime(still.since)}` : v.active && v.run?.state === 'stopped' ? 'ViD has stopped and its run is not finished. Say continue in the chat.' : ''
+      const halted = still ? `Still on ${still.on}, since ${dayTime(still.since)}` : v.active && v.run !== null && !running(v.run) && !waiting(v.run, v.now) ? 'ViD has stopped and its run is not finished. Say continue in the chat.' : ''
       body = (
         <Box flexDirection="column" gap={2}>
           {st.wait.stop ? (
@@ -1092,6 +1092,14 @@ export const register: Register = on => {
                 ViD is working
               </Text>
               {waitBits(live(st, v.run))}
+            </Box>
+          ) : v.active && waiting(v.run, v.now) ? (
+            <Box flexDirection="column" gap={1} padding={2} borderStyle="round" borderColor={LINE}>
+              {pic(ICON.working, 'Waiting')}
+              <Text size="heading" weight="semibold">
+                ViD is waiting for the development side
+              </Text>
+              <Text color="subtle">It goes on by itself when something is new. You can write in the chat.</Text>
             </Box>
           ) : null}
           {v.listProblem ? <Text color="warning">{v.listProblem}</Text> : null}

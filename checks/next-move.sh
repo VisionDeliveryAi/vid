@@ -104,10 +104,10 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib.sh"
 VID_CALLER=next; export VID_CALLER
 W=$(mktemp -d); MK=''; MS=''; QD=.vid/decide/queue
-trap 'rm -rf "$W"' EXIT; trap 'exit 1' INT TERM
+trap 'stopsay $? "${LINENO:-}"; rm -rf "$W"' EXIT; sigend
 TAB=$(printf '\t')
 usage() { sed -n 's/^# Usage: /usage: /p' "$0" >&2; exit 2; }
-ref() { echo "ViD next-move: refused — $*" >&2; exit 1; }
+ref() { STS_=1; echo "ViD next-move: refused — $*" >&2; exit 1; }
 one() { printf '%s' "$1" | tr '\t\n' '  ' | tr '"' "'"; }   # the owner's words on one line (GM-2 §5)
 
 case ${1:-} in
@@ -141,7 +141,7 @@ esac
 # own, where no parts are named, it writes nothing of the panel's
 PST='a look at the chat, which says why it stopped'
 pend_() { _rc=$?; [ "$_rc" != 1 ] || pneed "$PST"; rm -rf "$W"; }
-trap pend_ EXIT
+trap 'stopsay $? "${LINENO:-}"; pend_' EXIT
 
 # the moves named, one file each, an argument a line (a newline or tab in one written as a space), `--` between two
 mkdir "$W/m"; NM=0; NEW=1; NIR=0
@@ -352,7 +352,7 @@ mv_done() { WD=$(arg 3); DK=${MS%% *}; DS=${MS#* }; [ "$DS" != "$MS" ] || DS=''
 tmove() { case $MK in publish|amend|withdraw|drop|reopen|team-change) return 0 ;; esac; return 1; }   # a ticket move (K19)
 i=0; RAN=''; AMV=''; while [ $i -lt "$NM" ]; do i=$((i + 1)); F=$W/m/$i; na=$(grep -c '' "$F"); MK=$(arg 1); MS=$(arg 2); TK=''; FIRST=''
   case " $AMV " in *" $i "*) continue ;; esac   # BL-B1 R6: an amend move already done in the call's one amendment
-  [ -z "$RAN" ] || lines "$W/L" || { PST='a look at the chat: what changed could not be worked out again, so the moves after it were not done'; echo "not done $MK $MS: the call's lines could not be made again; the moves after it are not done"; exit 1; }
+  [ -z "$RAN" ] || lines "$W/L" || { PST='a look at the chat: what changed could not be worked out again, so the moves after it were not done'; STS_=1; echo "not done $MK $MS: the call's lines could not be made again; the moves after it are not done"; exit 1; }
   case $MK in
     planning-analysis|implement-replan) MS=- ;;
     answer) case $MS in Q*|change:*) ;; *) MS="#${MS#\#}" ;; esac ;; withdraw) case $MS in t*) MK=drop ;; *) MS="#${MS#\#}" ;; esac ;; amend|reopen|tell) MS="#${MS#\#}" ;; team-change) MS="#${MS#\#} $(arg 3)" ;;
@@ -377,14 +377,14 @@ i=0; RAN=''; AMV=''; while [ $i -lt "$NM" ]; do i=$((i + 1)); F=$W/m/$i; na=$(gr
   esac
   # the call's lock renewed before each move that runs after another, so a long call keeps it; CALL-COST §8.1 (K19, part 7): and
   # before a ticket move, the first too, its one renewal (its ticket path borrows it)
-  [ -z "$RAN" ] && ! tmove || sh "$HERE/github.sh" lock-renew > "$W/lr" 2>&1 || { PST="a look at the chat: the call's lock could not be renewed, so the moves after it were not done"; sed 's/^/    /' "$W/lr"; echo "not done $MK $MS: the call's lock could not be renewed; the moves after it are not done"; exit 1; }
+  [ -z "$RAN" ] && ! tmove || sh "$HERE/github.sh" lock-renew > "$W/lr" 2>&1 || { PST="a look at the chat: the call's lock could not be renewed, so the moves after it were not done"; sed 's/^/    /' "$W/lr"; STS_=1; echo "not done $MK $MS: the call's lock could not be renewed; the moves after it are not done"; exit 1; }
   : > "$W/so"; RAN=1; NL0=$(grep -c '' .vid/tw/log 2> /dev/null || echo 0)
   # CALL-COST §8.1 (K19, part 7): a ticket move's ticket path borrows the lock renewed above and leaves the records to the save below
   if tmove; then VID_MOVE_LOCK=1; export VID_MOVE_LOCK; else unset VID_MOVE_LOCK; fi
   case $MK in publish) mv_publish ;; engines) mv_engines ;; own-work) mv_ownwork ;; tell) mv_tell ;; task) mv_task ;; answer) mv_answer ;; decline) mv_decline ;; done) mv_done ;; amend) mv_amends ;; withdraw) mv_tick withdrawn withdrawn ;; drop) mv_drop ;; reopen) mv_tick reopened reopened ;; team-change) mv_team ;;
     implement-replan) mv_apply ;; walk-stage|read-walk|write-summary) mv_stage ;; esac
   unset VID_MOVE_LOCK; rback "$NL0"
-  sh "$HERE/github.sh" state-save > "$W/sv" 2>&1 || { PST='a look at the chat: the records were not saved, so the moves after it were not done'; sed 's/^/    /' "$W/sv"; echo "not saved: the records after $MK $MS could not be saved ($(tail -n 1 "$W/sv")); the moves after it are not done"; exit 1; }
+  sh "$HERE/github.sh" state-save > "$W/sv" 2>&1 || { PST='a look at the chat: the records were not saved, so the moves after it were not done'; sed 's/^/    /' "$W/sv"; STS_=1; echo "not saved: the records after $MK $MS could not be saved ($(tail -n 1 "$W/sv")); the moves after it are not done"; exit 1; }
 done
 
 if [ "$NM" -gt 0 ]; then [ -z "$RAN" ] || lines "$W/L" || ref "the call's lines after the moves could not be made (next.sh triggers)"

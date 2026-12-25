@@ -47,7 +47,7 @@ p github.sh '-vid-home'; p github.sh 'home-open takes an empty folder'
 # whoever approves: each skill that commits it, and one text for what to say
 for s in vid-add vid-create-prd vid-design vid-fix vid-incorporate vid-init vid-plan vid-stage vid-tech-design vid-test-inventory; do f=skills/$s/SKILL.md
   has "$f" "$G copy held"; has "$f" 'copy push'; has "$f" '`${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/COPY.md`'; no "$f" 'Nothing is approved here any more'; done
-q "$Y" github.sh '<login> is in charge of the spec since <date>: ask them to make this change. Nothing is approved here any more'; q "$Y" github.sh 'ViD: approved here and not sent, so not in the spec: <commits>. <login> can make them a change'; q "$Y" github.sh 'held <login>'; has "$Y" 'commit nothing, and stop there'; has "$Y" 'I could not check whether someone else is in charge now.'
+q "$Y" github.sh 'spec is planned from another folder since <date>, <login> in charge. Nothing is approved here any more: make this change in an empty folder, with /vid:vid-fix <the copy>, and <login> is asked for the yes'; q "$Y" github.sh 'ViD: approved here and not sent, so not in the spec: <commits>. <login> can make them a change'; q "$Y" github.sh 'held <login>'; has "$Y" 'commit nothing, and stop there'; has "$Y" 'I could not check whether someone else is in charge now.'
 # Said-by:, by hand only until the hooks are on
 has skills/vid-create-prd/SKILL.md '`Said-by: <that login>`'; has skills/vid-create-prd/SKILL.md "once they are on, ViD's hook writes it"; has skills/vid-init/SKILL.md 'the `Said-by:` line'; p hooks/commit-msg 'Said-by: '
 # a save refused, and the folder's edited files, in the run and the re-plan

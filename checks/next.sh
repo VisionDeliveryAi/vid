@@ -108,7 +108,8 @@
 #     context dispute <n> <k> — <its line>    in GitHub manual, a disputed criterion ViD has not read (queue.sh waiting): ViD reads it at this call
 #     context change <#n> — <words>       (SPEC-ON-GITHUB part 2) in GitHub manual, each change to the spec somebody handed in that waits (queue.sh
 #                                         changes): to be checked, for its review, its question with its answers, or its yes given and not in yet
-#     context ask-<what> <K> …            (THREE-LAYERS-2, R8) in GitHub manual, ask.sh list's lines: what is to be done of each request to who writes the spec
+#     context ask-<what> <K> …            (THREE-LAYERS-2, R8) in GitHub manual, ask.sh list's lines: what is to be done of each request to who writes the spec;
+#                                         `context ask-out <K> #<n> since <time> — <want>` (THREE-LAYERS-3), one that is out in the spec's home, with nothing to do
 #     context assigned <#n> <labels> <title>
 #     context report <id> <words>         (FB-3 A2) in GitHub manual, a report branch left out, its words what to do
 #     context team-reports <why>          (FB-3 A3) in GitHub manual, the text telling the team what its reports hold is not the one handed
@@ -124,7 +125,7 @@
 #     move <kind> <subject> <hash> <what it needs or does>   (GM-2 T10) named by kind and subject: publish <step>, amend #<n> and
 #                                         withdraw #<n> (writer.sh due's lines as it gives them), team-change #<n> <id>,
 #                                         planning-analysis -, implement-replan -; the hash
-#                                         git hash-object of `<kind> TAB <subject> TAB <what>` then its warning lines. GM-3 U6:
+#                                         git hash-object of `<kind> TAB <subject> TAB <what>` then its warning lines (limit's without its counts). GM-3 U6:
 #                                         planning-analysis whenever anything is pending or on .vid/tw/to-place, or a critical or
 #                                         important trigger is raised and not declined; implement-replan as replan.sh ready gives it
 #                                         (`apply analysis`, a fresh proposal; `apply own`, its own, nothing pending adding a test;
@@ -787,10 +788,11 @@ lines_() { dpart lines "noready=${VID_NEXT_NOREADY:-}" '' triggers_; }
 # <key>` in their order, for queue.sh raise
 evkeys_() { [ -f "$1" ] || die "no lines file $1"; awk -F'\t' -v OFS='\t' '$1 == "trigger" || $1 == "quiet" { print $3, $4, $2, $5 }' "$1" > "$T/el"; ekeys_ "$T/el"; }
 # hashmoves <file>: the call's lines, each move's `@` its hash (GM-2 §5): git hash-object of `<kind> TAB <subject> TAB <what>` and a newline,
-# then its warning lines as printed, each with its newline
+# then its warning lines as printed, each with its newline; a limit warning's without its counts of open tickets, which every ticket sent
+# changes: over the limit or not, and the limit, are what the owner's yes was given to
 hashmoves() { rm -rf "$T/mh"; mkdir -p "$T/mh"
-  awk -F'\t' -v D="$T/mh" '$1 == "move" && $4 == "@" { n++; f = sprintf("%s/%06d", D, n); printf "%s\t%s\t%s\n", $2, $3, $5 > f; close(f); K[$2 SUBSEP $3] = f; next }
-    $1 == "warning" && (($2 SUBSEP $3) in K) { f = K[$2 SUBSEP $3]; print >> f; close(f) }' "$1"
+  awk -F'\t' -v OFS='\t' -v D="$T/mh" '$1 == "move" && $4 == "@" { n++; f = sprintf("%s/%06d", D, n); printf "%s\t%s\t%s\n", $2, $3, $5 > f; close(f); K[$2 SUBSEP $3] = f; next }
+    $1 == "warning" && (($2 SUBSEP $3) in K) { f = K[$2 SUBSEP $3]; if ($4 == "limit") sub(/^[0-9]+ open tickets, [0-9]+ with this one, /, "", $5); print >> f; close(f) }' "$1"
   ls "$T/mh" | sed "s#^#$T/mh/#" | git hash-object --stdin-paths > "$T/mhh"
   awk -F'\t' -v OFS='\t' -v H="$T/mhh" '$1 == "move" && $4 == "@" { getline h < H; $4 = h } { print }' "$1"; }
 

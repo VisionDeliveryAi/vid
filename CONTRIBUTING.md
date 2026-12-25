@@ -56,4 +56,22 @@ Describe material AI assistance in your pull request, including the tool used an
 
 Maintainers review contributions for project fit, quality, licensing and provenance. Submission does not guarantee acceptance. Contribution alone does not appoint you as an official maintainer, operator or branded commercial provider.
 
+## How a contribution reaches a release
+
+The public `main` holds finished releases only, one commit for each. Pull requests are therefore not merged on GitHub.
+
+1. Start your branch from the latest `main`. For anything larger than a fix, open an issue first and wait for a maintainer's yes.
+2. Add a self-test case for each change in behaviour, in `checks/selftest/cases/`, and its name to `checks/selftest/shipped`. Leave the version number alone.
+3. Run your cases and those close to your change, and give the results in the pull request. You do not need to run the full suite:
+
+   ```sh
+   sh checks/selftest/run.sh --since origin/main <case> <case>
+   ```
+
+4. A maintainer reviews the pull request and accepts it, sends it back with what must change, or declines it with the reason.
+5. Accepted commits are copied into the next release with your name and sign-off. The founder runs the full suite, merges and publishes.
+6. The release's commit names you as co-author and carries your sign-off. Your pull request is then closed with the number of the release.
+
+If a newer release has changed the same lines, you are asked to rebase your branch on `main`.
+
 Report vulnerabilities using [SECURITY.md](SECURITY.md), rather than a public issue.

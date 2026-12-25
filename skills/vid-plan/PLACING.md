@@ -13,11 +13,11 @@ the placing is there.
 For new rows, the plan block as it will stand, in a file: the step each goes in, or a new step with its name, modules, lane and builds-on, and
 its `needs` line, so `sh checks/planner.sh check` passes. Where a row goes:
 
-- **A ticket's finding, or a held row's follow-up:** in that ticket's own step, never a new step: the open ticket never takes it, and the step's
+- **A ticket's finding ruled `row`:** in that ticket's own step, never a new step: the open ticket never takes it, and the step's
   follow-up ticket carries it once the ticket merges; the `door:` line names the step.
-- **Low findings chosen at a stage's end,** where the `door:` line says `into a step of stage <M>, moved by the owner`: each in a step of that
-  stage, with a PLAN.md line `<row> | moved: STAGE-<M> A-NNN` each, the `A-NNN` the owner's answer that the draft holds.
-- **A stage's finding:** in a step of that stage, but a low one's where its `door:` line says; a production- or staging-owed row a difference
+- **Findings chosen at a stage's end, or a held row's follow-up,** where the `door:` line says `into a step of stage <M>, moved by the owner`: each in a step of that
+  stage (a new one when none of it is planned yet), with a PLAN.md line `<row> | moved: STAGE-<M> A-NNN` each, the `A-NNN` the owner's answer that the draft holds.
+- **A stage's finding:** in a step of that stage, but one chosen at its end where its `door:` line says; a production- or staging-owed row a difference
   brings, in a step of the next stage.
 - **A re-cut of the stages:** each row whose stage changed moved out of its step into a step of its new stage (a new step when none fits).
 - **A correction of the architecture:** a block only when a module a step names is renamed or gone. PLAN.md stays as it is.

@@ -4,7 +4,7 @@
 # then convicts (how=ok), fails every time (how=fail) or fails only its first time (how=once). rt_list <path>: that
 # path listed in checks/selftest/flaky. rt_run: run.sh, its output in $T/out, its status in RT. rt_ran <path>: how
 # many times that case ran.
-rt_suite() { mkdir -p "$1/checks/selftest/cases" "$1/.vid"; cd "$1"
+rt_suite() { mkdir -p "$1/checks/selftest/cases" "$1/.vid"; cd "$1"; TMPDIR=$T; export TMPDIR   # what the toy run keeps goes with the case
   cp "$CHECKS/selftest/run.sh" checks/selftest/run.sh; cp "$CHECKS/event.sh" checks/event.sh
   printf '# Purpose: the flaky cases\n' > checks/selftest/flaky; : > "$T/ran"; }
 rt_case() { mkdir -p "checks/selftest/${1%/*}"

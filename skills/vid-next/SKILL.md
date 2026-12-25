@@ -30,10 +30,12 @@ The call's order, nothing more: every tier, warning, count, check and every move
      - Invoke the `vid-deploy` skill (the Skill tool) only for the okays' and the deploys' lines those printed;
      - Invoke the `vid-grade` skill (the Skill tool) only for the grade asks' lines those printed;
      - `sh "${CLAUDE_PLUGIN_ROOT}/checks/round.sh" asks`: the owed asks, okays and stage close, the step's close among them, each said as its skill says, that skill invoked first when no earlier line was of its kind.
+     Never say that a ticket or a step is complete, or can be decided, from a report or a count: the vid-accept-step skill's trial says it.
      None of those five skills is invoked for a kind with no line: say "nothing owed" for those kinds, in one line. A line whose kind is unclear: invoke the skill it may be of, then say it.
 3. **Read.** The call's read, made at step 2's start: say each line it printed, in plain words; its watch and board lines as step 6 says them.
    The call needs the vid-read skill's entry alone (CALL-COST §9): Invoke the `vid-read` skill (the Skill tool) only when the read
-   exited 1 or printed a line saying that a part could not be read (the folder's, the hub's or the watch's), and say those as it says.
+   exited 1 or printed a line saying that a part could not be read (the folder's, the hub's or the watch's), and say those as it says, or a
+   `look` line: its section "The look", the agent started now, while the call goes on, and its answer taken before step 7.
    On exit 1 `.vid/round/read` is as it was, and the call goes on. One other case loads it, at step 1: a connect that reads Slack channels
    does so by its Slack steps, and GitHub's read is not made there. The read's `unread` lines come with step 4's lines.
    Its lines that begin `change-`, a change to the spec somebody handed in (SPEC-ON-GITHUB part 2): Invoke the `vid-answer` skill (the Skill tool) and do
@@ -59,7 +61,7 @@ The call's order, nothing more: every tier, warning, count, check and every move
    `sh "${CLAUDE_PLUGIN_ROOT}/checks/next-move.sh" call <move> [-- <move>]…`, each move as the owner named it, in the
    owner's order, `--` between two, one argument each, quoted (a bare `#` would open a shell comment), the owner's words the
    last. Each move is named by its kind and its subject, never by a number:
-   - `publish …`: the `vid-tickets` skill's move, named as that skill gives it; in GitHub manual its step is read first, as that skill's Readiness says;
+   - `publish …`: the `vid-tickets` skill's move, named as that skill gives it; in GitHub manual its step is read first, as that skill's Readiness says; a `beside` warning names the parts a step of the next stage shares with work still out: say it with the move;
    - `amend …`: the `vid-tickets` skill's move, named as that skill gives it;
    - `withdraw …`: the `vid-tickets` skill's move, named as that skill gives it: `#<n>`, a ticket, or `t<k>`, a task not sent, which needs no line of
      the listing;
@@ -115,6 +117,7 @@ The call's order, nothing more: every tier, warning, count, check and every move
 
 **After the call,** once vid-connect's end has saved the records and freed the lock: when it made a re-plan proposal, the
 `vid-replan` skill's show of it, its section "The re-plan page". Where there is no panel, `/vid:vid-answer backlog` (`sh checks/queue.sh backlog`) says the list, when the owner asks.
+A question of theirs to answer, asked about in the chat, is said in the vid-answer skill's form ("The form of a question").
 
 **The team's copy.** Say the end's `team-plan` line as vid-connect's end says it, its link with a `made` line. In a call whose
 end said `team-plan made`, `team-plan written` or `team-plan unwritten`, the plan by team changed: name its page,

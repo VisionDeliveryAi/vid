@@ -5,7 +5,7 @@
 # index write), and it computes no measure, prices nothing, uploads and
 # deletes nothing. It writes <out>/<run id>-<UTC>/ (by default under the
 # run's home's .vid/exports/; the run id from .vid/run, `none` without one):
-#   vid/home/              the home's .vid/, exports/ left out
+#   vid/home/              the home's .vid/, exports/ and shares/ left out
 #   vid/worktrees/<name>/  each other worktree's own .vid/ (git worktree list)
 #   repo.bundle            made in a temporary repository the export owns,
 #                          which borrows the project's objects (git
@@ -75,14 +75,15 @@ missing() { printf 'missing\t%s\t-\t-\t%s\t%s\n' "$1" "$2" "$(utc)" >> "$W/missi
 h256() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1; else sha256sum "$1" | cut -d' ' -f1; fi; }
 enc() { printf '%s' "$1" | sed 's/[^A-Za-z0-9]/-/g'; }
 TMODE=no; grep -q '^mode:[[:space:]]*tickets' "$H/.vid/RUN-STATE.md" 2>/dev/null && TMODE=yes
-# copyvid <.vid dir> <bundle dir>: the folder whole, its exports/ (and an --out inside it) left out, and next/people and
-# next/slack-names wherever they sit (the people's names, private), and the team's page, pages/SPEC.*, put out only on the
+# copyvid <.vid dir> <bundle dir>: the folder whole, its exports/ (and an --out inside it) and its shares/, made from it, left out, and next/people and
+# next/slack-names wherever they sit (the people's names, private), round/said/, round/look/, round/look.new/ and round/decide/ (their words, DEC-2, and the answers made from them),
+# next/slack, next/looked and next/slack-send/ (what was read and written in chat), and the team's page, pages/SPEC.*, put out only on the
 # owner's word, a copy inside a share's bundle too; in ticket mode
 # DevAgent's code too, .vid/code and .vid/code.old-*
 copyvid() {
   mkdir -p "$B/$2"
   _x=''; case "$OUT/" in "$1"/*) _r=${OUT#"$1"/}; _x=${_r%%/*} ;; esac
-  ( cd "$1" && if [ "$TMODE" = yes ]; then find . -type f ! -path './exports/*' ! -path './code/*' ! -path './code.old-*' ! -path '*/next/people' ! -path '*/next/slack-names' ! -path '*/pages/SPEC.*'; else find . -type f ! -path './exports/*' ! -path '*/next/people' ! -path '*/next/slack-names' ! -path '*/pages/SPEC.*'; fi | LC_ALL=C sort ) | { if [ -n "$_x" ]; then grep -v "^\./$_x/" || true; else cat; fi; } > "$W/list"
+  ( cd "$1" && if [ "$TMODE" = yes ]; then find . -type f ! -path './exports/*' ! -path './shares/*' ! -path './code/*' ! -path './code.old-*' ! -path '*/next/people' ! -path '*/next/slack-names' ! -path '*/round/look/*' ! -path '*/round/look.new/*' ! -path '*/round/decide/*' ! -path '*/round/said/*' ! -path '*/next/slack' ! -path '*/next/looked' ! -path '*/next/slack-send/*' ! -path '*/pages/SPEC.*'; else find . -type f ! -path './exports/*' ! -path './shares/*' ! -path '*/next/people' ! -path '*/next/slack-names' ! -path '*/round/look/*' ! -path '*/round/look.new/*' ! -path '*/round/decide/*' ! -path '*/round/said/*' ! -path '*/next/slack' ! -path '*/next/looked' ! -path '*/next/slack-send/*' ! -path '*/pages/SPEC.*'; fi | LC_ALL=C sort ) | { if [ -n "$_x" ]; then grep -v "^\./$_x/" || true; else cat; fi; } > "$W/list"
   ( cd "$1" && tar -cf - -T "$W/list" ) | ( cd "$B/$2" && tar -xf - )
   root "$2" "$1"
 }
@@ -99,6 +100,17 @@ for wt in $(cat "$W/worktrees"); do
   printf '%s\n' "$n" >> "$W/wtnames"
   copyvid "$wt/.vid" "vid/worktrees/$n"
 done
+
+# what the owner's list holds of what was said in chat (share.sh chatwords), and a message's link, out of every record copied
+if [ -n "$(find "$B/vid" -path '*/decide/queue/backlog' -type f 2>/dev/null | head -n 1)" ] || grep -rqF '.slack.com/archives/' "$B/vid" 2>/dev/null; then
+  set -- "$H/.vid"; for wt in $(cat "$W/worktrees"); do [ ! -d "$wt/.vid" ] || set -- "$@" "$wt/.vid"; done
+  sh "$(dirname "$0")/share.sh" chatwords "$@" > "$W/chat" || { echo 'ViD export: refused — what was said in chat could not be told apart (checks/share.sh).' >&2; rm -rf "$B"; exit 1; }
+  { cat "$W/chat"; echo .slack.com/archives/; } > "$W/chat.g"
+  { LC_ALL=C grep -rIlF -f "$W/chat.g" "$B/vid" || true; } | while IFS= read -r f; do
+    LC_ALL=C awk -v V="$W/chat" -v M='[REDACTED:chat]' 'BEGIN { while ((getline l < V) > 0) { for (i = ++n; i > 1 && length(X[i - 1]) < length(l); i--) X[i] = X[i - 1]; X[i] = l } }
+      { for (i = 1; i <= n; i++) { o = ""; while ((p = index($0, X[i])) > 0) { o = o substr($0, 1, p - 1) M; $0 = substr($0, p + length(X[i])) } $0 = o $0 }
+        gsub("https?://[A-Za-z0-9.-]+[.]slack[.]com/archives/[A-Za-z0-9/?=&;._%-]+", M); print }' "$f" > "$W/chat.o" && cat "$W/chat.o" > "$f"; done
+fi
 
 # 2. the history: a temporary repository borrowing the project's objects
 TR="$W/repo.git"

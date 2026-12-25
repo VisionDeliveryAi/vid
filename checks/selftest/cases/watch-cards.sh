@@ -102,7 +102,7 @@ grep -qx 'moved: none' "$T/out" || fail 'a pull request with no Decisions sectio
 # the tickets' sub-issues are read in one batched query, no GET a ticket; the cards as above
 mkdir -p "$T/vcf"; g0=$(grep -c . "$T/gh/log"); VID_CALL_DIR=$T/vcf; export VID_CALL_DIR; ws refresh; unset VID_CALL_DIR; [ "$RC" = 0 ] || fail "a counted refresh in GitHub manual exited $RC"
 sed -n "$((g0 + 1)),\$p" "$T/gh/log" > "$T/g"; [ "$(grep -c . "$T/vcf/count")" = "$(grep -c . "$T/g")" ] || fail "the call's count holds $(grep -c . "$T/vcf/count") lines for $(grep -c . "$T/g") gh calls"
-! grep -q '/sub_issues' "$T/g" && [ "$(grep -c '^gh api graphql ' "$T/g")" = 1 ] || fail "the sub-issues were not one batched query: $(grep -c '/sub_issues' "$T/g") GETs, $(grep -c '^gh api graphql ' "$T/g") queries"
+! grep -q '/sub_issues' "$T/g" && [ "$(grep -c '^gh api graphql ' "$T/g")" = 2 ] || fail "the sub-issues and the pull requests' closing links were not one batched query each: $(grep -c '/sub_issues' "$T/g") GETs, $(grep -c '^gh api graphql ' "$T/g") queries"
 ws card 'pr#32.1'; grep -qx 'what: keep shares in one table' "$T/out" || fail 'after a counted refresh, pr#32.1 is not the commit'"'"'s Decisions line'
 ws trace 'pr#32.1'; grep -q '^ticket: #30 S1\.4.* — ticket #30' "$T/out" || fail "the trace of pr#32.1 does not name ticket #30: $(grep '^ticket:' "$T/out")"
 # in GitHub manual ViD decides a ticket, its decision a comment on the ticket: its acceptance and its known limit are cards, and its rows' results

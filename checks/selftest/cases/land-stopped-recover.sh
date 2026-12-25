@@ -4,10 +4,10 @@
 # waits only in the live repository (not in the dry run's scratch copy) at the second commit; the landing is started and stopped with KILL (the
 # landing, its git and the hook) there. Then: github.sh state-save refuses, naming .vid/landing; round.sh read recovers first (`land
 # recovered: …`): HEAD is the base, .vid/decide, .vid/tw/handed, .vid/tw/log, .vid/metrics-events (but the land-recovered line) and
-# RUN-STATE's plan block and stage: as before, no index.lock, no .vid/landing; the same landing then lands. Also, on marks written as a
+# RUN-STATE's plan block, stage: and beside: as before (one a re-cut had taken out put back once), no index.lock, no .vid/landing; the same landing then lands. Also, on marks written as a
 # landing writes them: one whose h is this live shell is left alone; one with no ready is removed with nothing else touched; one made in
-# GitHub manual (bk-withdrawn), with .vid/next/withdrawn changed after it, is recovered with withdrawn as before; queue.sh answer and
-# github.sh tw-hand recover first, before reading anything (and land.sh draft, land.sh <n>, next-move.sh call and connect.sh start,
+# GitHub manual (bk-withdrawn), with .vid/next/withdrawn changed after it, is recovered with withdrawn as before; queue.sh answer, queue.sh
+# control beside and github.sh tw-hand recover first, before reading anything (and land.sh draft, land.sh <n>, next-move.sh call and connect.sh start,
 # each printing the recovery's line first); a queue.sh answer whose landing child alone is stopped recovers before its
 # sync; a commit made by hand after a kill runs its hooks without any recovery, and the next recovery refuses, naming that commit, and
 # keeps .vid/landing. VID_LAND_QUIET=1 (the quiet wait, in seconds). Env: CHECKS.
@@ -43,20 +43,22 @@ draft_() { # <row> <why> <PLAN.md line>
 draft_ ROW-021 'ROW-021 added to S04' 'A note for the reader: the digest keeps its order.' || fail 'draft 1 was refused'; grep -qx 'draft 1' "$T/out" || fail 'no draft 1'
 B=$(git rev-parse HEAD)
 snap() { rm -rf "$T/s"; mkdir -p "$T/s"; cp -R .vid/decide "$T/s/decide"; for f in .vid/tw/handed .vid/tw/log .vid/metrics-events; do cp "$f" "$T/s/$(basename "$f")"; done
-  plan_block > "$T/s/planblk"; grep '^stage:' .vid/RUN-STATE.md > "$T/s/stage" || :; }
+  plan_block > "$T/s/planblk"; grep -e '^stage:' -e '^beside:' .vid/RUN-STATE.md > "$T/s/stage" || :; }
 same() { # <what>: the records as snapped, metrics-events a prefix followed by the land-recovered line
   diff -r "$T/s/decide" .vid/decide > "$T/out" 2>&1 || fail "$1: .vid/decide is not as before"
   for f in handed log; do cmp -s "$T/s/$f" ".vid/tw/$f" || { diff "$T/s/$f" ".vid/tw/$f" > "$T/out" 2>&1 || :; fail "$1: .vid/tw/$f is not as before"; }; done
   k=$(wc -l < "$T/s/metrics-events" | tr -d ' '); head -n "$k" .vid/metrics-events | cmp -s - "$T/s/metrics-events" || fail "$1: .vid/metrics-events is not as before"
   sed -n "$((k + 1))p" .vid/metrics-events | grep -q "^land-recovered draft=$2 base=" || { tail -n 3 .vid/metrics-events > "$T/out"; fail "$1: no land-recovered line right after the events as before"; }
   plan_block | cmp -s - "$T/s/planblk" || fail "$1: RUN-STATE's plan block is not as before"
-  [ "$(grep '^stage:' .vid/RUN-STATE.md || :)" = "$(cat "$T/s/stage")" ] || fail "$1: RUN-STATE's stage: is not as before"; }
+  [ "$(grep -e '^stage:' -e '^beside:' .vid/RUN-STATE.md || :)" = "$(cat "$T/s/stage")" ] || fail "$1: RUN-STATE's stage: or beside: is not as before"; }
 kids() { ps -Ao pid=,ppid= | awk -v r="$1" '{ P[$1] = $2 } END { K[r] = 1; do { c = 0; for (p in P) if (!(p in K) && (P[p] in K)) { K[p] = 1; c = 1 } } while (c); for (p in K) print p }'; }
 waitfor() { # <file> <pid of the background job>: until the hook waits (at most 240 s)
   _w=0; until [ -f "$1" ]; do kill -0 "$2" 2>/dev/null || return 1; _w=$((_w + 1)); [ "$_w" -lt 1200 ] || return 1; sleep 0.2; done; }
 killland() { # the landing (its pid in .vid/landing/h), its git and the hook, with KILL
   lp=$(cut -d' ' -f1 .vid/landing/h 2>/dev/null || true); [ -n "$lp" ] || fail 'the landing wrote no .vid/landing/h before its commits'
   kill -STOP "$lp" 2>/dev/null || :; for p in $(kids "$lp"); do kill -KILL "$p" 2>/dev/null || :; done; }
+sed 's/^run:.*/&\
+beside: 0/' .vid/RUN-STATE.md > "$T/rs"; cat "$T/rs" > .vid/RUN-STATE.md; grep -qx 'beside: 0' .vid/RUN-STATE.md || fail 'the scene is wrong: no beside line'
 snap; rm -f "$T/n"; touch "$T/hold"
 ( sh "$LS" 1 --words 'Yes, land it' > "$T/land1" 2>&1 ) & J=$!
 waitfor "$T/waiting" "$J" || { for p in $(kids "$J"); do kill -KILL "$p" 2>/dev/null || :; done; cp "$T/land1" "$T/out"; fail 'the landing did not reach its second commit'; }
@@ -98,6 +100,11 @@ cmp -s .vid/next/withdrawn "$T/wd0" && [ ! -e .vid/landing ] || fail 'a manual m
 for e in 'queue.sh answer' 'github.sh tw-hand'; do cp .vid/tw/log "$T/log0"; mark "$DP" ready; echo 'a line after the mark' >> .vid/tw/log
   sh "$CHECKS/${e% *}" ${e#* } > "$T/out" 2>&1 || :
   grep -q '^land recovered: the landing of draft 9' "$T/out" && [ ! -e .vid/landing ] && cmp -s .vid/tw/log "$T/log0" || fail "$e did not recover first"; done
+# a re-cut killed past its stage move: the yes it ended and the offer it closed are back, the line once; the owner's word then said recovers first
+printf '1\t2026-11-09T09:00:00Z\tnothing\tThe next stage?\tbeside:0\n' > .vid/decide/queue/own; snap; mark "$DP" ready; sed '/^beside:/d; s/^stage:.*/stage: 1/' .vid/RUN-STATE.md > "$T/rs"; cat "$T/rs" > .vid/RUN-STATE.md; printf '1\t2026-11-09T09:00:00Z\tnothing\tThe next stage?\tbeside:cut\n' > .vid/decide/queue/own
+cp -Rp .vid "$T/vidk"; sh "$LS" recover > "$T/out" 2>&1 || fail 'a re-cut killed past its stage move was not recovered'; same 'a re-cut killed past its stage move' 9; [ "$(grep -n '^beside: 0$' .vid/RUN-STATE.md | cut -d: -f1)" = "$(($(grep -n '^run:' .vid/RUN-STATE.md | cut -d: -f1) + 1))" ] || fail 'the beside line is not back once, after run:'
+rm -rf .vid; cp -Rp "$T/vidk" .vid; sh "$CHECKS/queue.sh" control beside off 'Not now' > "$T/out" 2>&1 || :; head -n 1 "$T/out" | grep -q '^land recovered: ' && [ ! -e .vid/landing ] && ! grep -q '^beside:' .vid/RUN-STATE.md || fail 'the word on two stages at once did not recover first, or was undone'
+rm -rf .vid; cp -Rp "$T/vidk" .vid; sh "$LS" recover > "$T/out" 2>&1 || fail 'the same mark was not recovered again'; rm -f .vid/decide/queue/own
 # a queue.sh answer whose landing child alone is stopped recovers before its sync
 B2=$(git rev-parse HEAD); draft_ ROW-022 'ROW-022 added to S04' 'A second note for the reader.' || fail 'draft 2 was refused'; grep -qx 'draft 2' "$T/out" || fail 'no draft 2'
 sh "$CHECKS/queue.sh" ask draft 2 > "$T/out" 2>&1 || fail 'draft 2 could not be asked on the queue'

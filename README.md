@@ -51,7 +51,7 @@ verb is a slash command of the plugin, `/vid:vid-<verb>`: type `/vid` to see the
   request you can read, nothing merges without ViD's acceptance, and ViD's own DevAgent does the building, on your machine,
   started by you: `/vid:vid-init`, then `/vid:vid-run`, which plans first and asks for the DevAgents: one by default, or
   several, each with its lanes and its engineer. The run prints each one's start line by name: by default, in a new Claude
-  Code conversation in its own work folder, `/vid:vid-devagent <owner/repo> <name>`, where you see each agent's work; or, the
+  Code conversation in its own work folder, on any computer with ViD's plugin, `/vid:vid-devagent <owner/repo> <name>`, where you see each agent's work; or, the
   other choice, the command line, `sh <plugin>/devagent/dev-manager/dm.sh up <owner/repo> <name>` in that folder, which
   needs `agents: command` there first. A project that names no DevAgents starts its one from a job note the run prints:
   `/vid:vid-devagent <job note>`, or `sh <plugin>/devagent/dev-manager/dm.sh up <job note>` (devagent/README.md says more).
@@ -61,6 +61,14 @@ verb is a slash command of the plugin, `/vid:vid-<verb>`: type `/vid` to see the
   of ViD's calls yourself: `/vid:vid-init`, then at each call `/vid:vid-next`, whose first call plans and switches to GitHub manual.
 
 The two GitHub modes are what the verbs below call ticket mode.
+
+In GitHub auto ViD asks you one question at a time, the one that holds up the
+most work first; "show me all" gives the whole list. If you say "automated
+mode", ViD answers in your place until you say "automated mode off". It leaves
+to you going live, publishing, money, accounts, new repositories and deleted
+data, running two stages at once, and whatever adds to or changes the spec, a
+decision, a test or the plan. "What did you decide?" lists its answers by
+number, and "not number 3" takes one back.
 
 What "accepted" stands on in each mode (who builds, who writes the tests, what a requirement is decided from, and what ViD takes
 on trust): [What each mode proves](docs/tutorials/WHAT-EACH-MODE-PROVES.md).
@@ -100,7 +108,7 @@ The three commands in the Install section above.
 An install is checked the way ViD checks anything: the judges prove they
 convict, and one real init completes. Three steps, in order:
 
-1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.15.0**.
+1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.16.0**.
 2. **Court self-test.** Ask Claude: *"Run ViD's court self-test suite —
    `checks/selftest/run.sh` under the installed plugin root — and report
    the verdict line."* Expected: every case that ran convicts, `selftest:
@@ -207,6 +215,12 @@ plugin is `vid`, and each verb is one of its skills.
   any time. A fresh agent writes the design, another checks it, and you
   read it on a page: your yes takes it into the spec with its tests. A
   design you already have is taken in the same way.
+- **vid-decide** (`/vid:vid-decide`): in the GitHub modes, answers a question
+  that needs a judgement. Two agents answer it apart, each starting fresh
+  with everything on record, and a third writes the one answer from both.
+  You get the words to send and the reason; where the two differ, you see
+  both and the one ViD recommends. ViD runs it for the questions it puts
+  in your list, and you can ask for it with any question of your own.
 - **vid-spec-review** (`/vid:vid-spec-review`): lets people without ViD comment on
   the spec on GitHub. ViD makes a few pages for them, shows them to you
   first and puts them in a private repository as one pull request a round.

@@ -3,7 +3,7 @@ import { expect, mock } from 'claude-code/testing'
 import { goTo } from './go'
 import { parseList } from './list'
 import { DRAFT, DRAFT_STANDING, ENDED, INTERVIEW, INTERVIEW_F1, INTERVIEW_STANDING, PAUSE1_47, PAUSE1_STANDING, PAUSE2, PAUSE2_STANDING, DESIGN_STANDING, WORKING_STANDING } from './samples'
-import { ROOT, world, PANE, newLog, start, texts, utc, RUN, RUNNING, STOPPED, test, edited, item, SETUP, withBacklog, allDone, LIST, listed, drawn, keeping, startKept, reread, measure, inBounds, ofPlan, walkWords, seen, type Log } from './world'
+import { ROOT, world, PANE, newLog, start, texts, utc, NOW, RUN, RUNNING, STOPPED, test, edited, item, SETUP, withBacklog, allDone, LIST, listed, drawn, keeping, startKept, reread, measure, inBounds, ofPlan, walkWords, seen, type Log } from './world'
 
 // The owner's panel: the sitting, the run and the owner's list, drawn as the desktop app draws them (world.ts). Every test names the
 // requirement it proves. The two consoles' tests are console.test.tsx.
@@ -594,6 +594,16 @@ test('P4 the recorder: a turn that ends, and one interrupted, write the file sto
   // a helper's turn is not the session's
   await $.turn.complete({ answer: '', durationMs: 5, isAborted: false, turnId: 't3', reason: 'answer', agentId: 'a1' })
   expect(mine()).toHaveLength(2)
+})
+
+test('the recorder: a turn that ends beside the round wait writes waiting, and stopped beside one past its limit', async ($, on) => {
+  const log = await start($, on, { standing: WORKING_STANDING, sitting: ENDED })
+  const now = Math.floor(NOW / 1000)
+  for (const [began, state] of [[now - 60, 'waiting'], [now - 2000, 'stopped']] as const) {
+    log.files[`${ROOT}/.vid/round/wait`] = `start=${began}\nmax=1800\npid=4242\n`
+    await $.turn.complete({ answer: '', durationMs: 5, isAborted: false, turnId: 't1', reason: 'answer' })
+    expect(log.files[`${ROOT}/.vid/face/run.sess-A`]).toMatch(new RegExp(`^${state} `))
+  }
 })
 
 test('P4 the recorder writes nothing where no standing is', async ($, on) => {
@@ -1577,7 +1587,7 @@ test('FB-7 B6 both lines drawn on a list at real size, within what the app draws
   log.files[`${ROOT}/.vid/RUN-STATE.md`] = STATE('active')
   for (const per of [15, 40, 130]) {
     log.files[`${ROOT}/.vid/face/list.json`] = LIST(l => ofPlan(l, 3, per))
-    for (const [run, words] of [[STOPPED, /^ViD has stopped and its run is not finished/], [RUN('running', 60, 40), /^Still on its last step, since /]] as const) {
+    for (const [run, words] of [[STOPPED, /^ViD has stopped and its run is not finished/], [RUN('running', 60, 40), /^Still on its last step, since /], [RUN('waiting', 10, 11), /^ViD is waiting for the development side/], [RUN('waiting', 60, 61), /^ViD has stopped and its run is not finished/]] as const) {
       log.files[`${ROOT}/.vid/face/run.sess-A`] = run
       await reread($)
       for (const cols of [120, 56]) {

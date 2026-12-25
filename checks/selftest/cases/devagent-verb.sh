@@ -32,7 +32,7 @@ printf '%s\n' "$CM" | grep -q 'dm\.sh"* up ' && printf '%s\n' "$CM" | grep -q 'd
 printf '%s\n' "$CM" | grep -q 'loop: alive' || fail 'the skill does not follow a loop already running, with agents: command'
 ! printf '%s\n' "$CV" | grep -qE 'dm\.sh"? (up|follow)' || fail 'the skill starts or follows a loop with agents: conversation'
 for c in here next start done take; do printf '%s\n' "$CV" | grep -qE "dm\\.sh\"? $c" || fail "the skill's agents: conversation part does not run dm.sh $c"; done
-printf '%s\n' "$CV" | grep -q 'devagent/agents/dev-manager\.md' && printf '%s\n' "$CV" | grep -q 'in the foreground' || fail 'with agents: conversation the skill does not read the dev manager file at each pass, or run its helpers in the foreground'
+printf '%s\n' "$CV" | grep -q 'devagent/agents/dev-manager\.md' && printf '%s\n' "$CV" | grep -q 'in the background, and end the turn: its end begins the next' || fail 'with agents: conversation the skill does not read the dev manager file at each pass, or run its helpers beside an ended turn'
 # the one question: asked when the note has no agents: line, never when it has one; the conversation recommended whatever the sign-in (PD §15)
 Q=$(grep -n '\*\*The mode\.\*\*' "$S" | head -n 1 | cut -d: -f1); [ -n "$Q" ] || fail 'the skill has no step for the mode'
 q=$(sed -n "${Q}p" "$S"); for w in 'has `agents: conversation` or `agents: command`: ask nothing' 'has neither' 'ask once' 'recommend `conversation` whatever'; do printf '%s\n' "$q" | grep -qF "$w" || fail "the mode step does not say: $w"; done

@@ -394,7 +394,7 @@ A held row is how something that runs cannot settle reaches a decision: once, wi
 
 When a row is unclear, ask in a comment on the ticket, a pull request of it, or a run's issue. The first line begins `Question:` and names the rows or the step it concerns.
 
-- **If you can go on with a sensible default, do, and say the default in the question.** In GitHub manual every question goes to the lead: the lead's next call brings it, and the lead's answer is posted on GitHub as a comment that begins `RM:`.
+- **If you can go on with a sensible default, do, and say the default in the question.** In GitHub manual every question goes to the lead: the lead's next call brings it, and the lead's answer is posted on GitHub as a comment that begins `RM:`. The work goes on meanwhile; the ticket is accepted once each of its questions is answered or taken back.
 - **If you cannot go on, add the `blocked` label to the issue.** That row waits; the others go on.
 
 Two real questions from this ticket's test author, each with its default (a "test value"):
@@ -530,7 +530,7 @@ What comes to you, and stays until you answer it:
 |---|---|
 | **A held row.** A row that failed more than once. ViD shows what the row promises, what it still needs, and a recommendation | Accept it (only when its tests pass and only evidence is missing); allow more rounds; rule it a known limit; or amend it (section 5) |
 | **A question from your developers.** In GitHub manual every question is yours, named by its place, `#<issue>:<comment>` | Your answer, in your words: `/vid:vid-next answer "#<issue>:<comment>" "<your answer>"`. ViD posts it on the ticket, begun `RM:` |
-| **Findings** from ViD's review of a ticket or its grade of a stage: things its readers saw outside the rows | For each: fix it, make it a row, mark it known, or no |
+| **Findings** from ViD's review of a ticket or its grade of a stage: things its readers saw outside the rows. Once a ticket is accepted, one that harms nobody and breaks no promise waits: ViD tells you in one line, and lists it at the stage's end | For each: fix it, make it a row, mark it known, or no; for one that waits, "do it now", or at the stage's end the numbers to work on in the next stage |
 | **A close that could not finish** | Ask again, or rule a limit |
 | **A drafted change** to the spec | Yes or no |
 | **A change somebody handed in:** a change to the spec that a colleague, or you on another machine, prepared and handed in on GitHub. ViD checks it first | Yes or no: `/vid:vid-next answer change:<n> yes "<your words>"` |

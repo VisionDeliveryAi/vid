@@ -12,7 +12,8 @@
 #   name <handle> <member id> "<the person's name>" --words "<the owner's words>"   adds or replaces a line of the name list
 #   draft --channel <name> <id> [--reply <link> <author> <time> "<first line>" | --react <emoji> <link> <author> <time> "<first line>"]
 #         (--text-file <f> | --from <item>[:<k>]) [--replaces S-<m>]   writes the draft and prints its card; a reaction takes no text
-#   card S-<n>                                   prints the card again
+#   card S-<n>                                   prints the card again, without the first line of the message it answers: `draft` shows that once and
+#                                                writes `first: -`, since the drafts are saved on GitHub and those words are somebody else's
 #   approve S-<n> --words "<the owner's words>"  a drafted draft: records the approval and the draft's hash, prints the confirmation line
 #   send S-<n> --words "<the owner's words>"     the gate, an approved draft unchanged since its approval: records `sending`, writes
 #                                                S-<n>.send and prints it (channel, thread, then react or text), the values to post
@@ -60,11 +61,11 @@ resolve() { tags "$1" > "$X/tags"; dtext "$1" | awk -v TF="$X/tags" -v mode="$2"
   { print ment($0, mode) }'; }
 chan() { _c=$(fld "$1" channel); printf '%s (%s)\n' "${_c% *}" "${_c##* }"; }
 target() { printf "%s's %s message" "$(fld "$1" author)" "$(fld "$1" at)"; }
-card() { _k=$(fld "$1" kind); _r=$(fld "$1" reply); _e=$(fld "$1" react)
+card() { _k=$(fld "$1" kind); _r=$(fld "$1" reply); _e=$(fld "$1" react); _q=${2:+ \"$2\"}
   if [ "$_k" = reaction ]; then set -- "$1" "${_e%% *}" "$(printf '%s' "$_e" | cut -d' ' -f2)"
-    echo "$1 ($(state "$1")): a reaction :$2: in $(chan "$1")"; echo "on: $(target "$1") \"$(fld "$1" first)\" $3"
+    echo "$1 ($(state "$1")): a reaction :$2: in $(chan "$1")"; echo "on: $(target "$1")$_q $3"
   elif [ "$_r" = - ]; then echo "$1 ($(state "$1")): a new message in $(chan "$1")"
-  else echo "$1 ($(state "$1")): a reply in $(chan "$1")"; echo "to: $(target "$1") \"$(fld "$1" first)\" ${_r% *}"; fi
+  else echo "$1 ($(state "$1")): a reply in $(chan "$1")"; echo "to: $(target "$1")$_q ${_r% *}"; fi
   [ "$_k" = reaction ] || echo "tags: $(names "$1")"
   _f=$(fld "$1" from); [ "$_f" = - ] || echo "from: the panel's $_f"; _p=$(fld "$1" replaces); [ "$_p" = - ] || echo "replaces: $_p"
   [ "$_k" = reaction ] || { echo 'text:'; dtext "$1"; }; }
@@ -111,7 +112,7 @@ case $C in
     if [ "$MODE" != new ]; then tok "$RL" '^https://[^[:space:]]+$' && L=$(plink "$RL") || refuse "$RL is not a Slack message's link"
       set -- $L; [ "$1" = "$CI" ] || refuse "the link's channel ($1) is not $CN ($CI)"; [ "$4" = - ] || [ "$4" = "$CI" ] || refuse "the link's channel ($4) is not $CN ($CI)"
       TS=$2; TH=$3; RA=$(one "$RA"); RT=$(one "$RT"); RF=$(one "$RF" | awk '{ print substr($0, 1, 80) }')
-      [ -n "$RA" ] && [ -n "$RT" ] || refuse "the target's author and time are needed"; [ -n "$RF" ] || RF='-'; fi
+      [ -n "$RA" ] && [ -n "$RT" ] || refuse "the target's author and time are needed"; fi
     [ "$MODE" != react ] || tok "$EM" '^[a-z0-9_+-]+$' || refuse "$EM is no emoji name (lower-case letters, digits, _ + -)"
     : > "$X/text"
     if [ -n "$TF" ]; then [ -f "$TF" ] && [ -r "$TF" ] || refuse "$TF cannot be read"; awk '{ print }' "$TF" > "$X/text"
@@ -133,13 +134,13 @@ case $C in
     { printf 'kind: %s\nchannel: %s %s\n' "$([ "$MODE" = react ] && echo reaction || echo message)" "$CN" "$CI"
       if [ "$MODE" = reply ]; then printf 'reply: %s %s\n' "$RL" "$TH"; else echo 'reply: -'; fi
       if [ "$MODE" = react ]; then printf 'react: %s %s %s\n' "$EM" "$RL" "$TS"; else echo 'react: -'; fi
-      printf 'author: %s\nat: %s\nfirst: %s\n' "${RA:--}" "${RT:--}" "${RF:--}"
+      printf 'author: %s\nat: %s\nfirst: -\n' "${RA:--}" "${RT:--}"
       while IFS= read -r h; do awk -F'\t' -v h="$h" '$1 == h { print "tag: " $1 " " $2 " " $3; exit }' "$NL"; done < "$X/handles"
       printf 'from: %s\nreplaces: %s\nmade: %s\ntext:\n' "${IT:--}" "${RP:--}" "$(stamp)"
       [ "$MODE" = react ] || cat "$X/text"; } > "$X/draft"
     put "$D/$I" < "$X/draft"
     { printf '%s\t%s\tdrafted\t-\n' "$(stamp)" "$I"; [ -z "$RP" ] || printf '%s\t%s\treplaced\t%s\n' "$(stamp)" "$RP" "$I"; } >> "$LOG"
-    card "$I" ;;
+    card "$I" "$RF" ;;
   card) [ $# = 1 ] || usage; I=$1; sid "$1"; card "$1" ;;
   approve)
     [ $# = 3 ] || usage; I=$1; shift; getw "$@"; setup; sid "$I"; words approve "$I" "$WD"; must "$I" drafted
@@ -157,7 +158,9 @@ case $C in
     put "$D/$I.send" < "$X/send"; logl "$I" sending "$WD"; cat "$D/$I.send" ;;
   sent)
     [ $# = 2 ] || usage; I=$1; setup; sid "$I"; must "$I" sending
-    tok "$2" '^https://[^[:space:]]+$' || refuse "$(one "$2") is no link"; logl "$I" sent "$2"; echo "$I sent: $2" ;;
+    tok "$2" '^https://[^[:space:]]+$' || refuse "$(one "$2") is no link"; logl "$I" sent "$2"; echo "$I sent: $2"
+    # DEC-2: a reply to a message a look put on the owner's list answers it
+    _r=$(fld "$I" reply); case $_r in ''|-) ;; *) [ ! -f .vid/next/looked ] || sh "$HERE/look.sh" replied "${_r% *}" || : ;; esac ;;
   refused)
     [ $# = 2 ] || usage; I=$1; W=$(one "$2" | sed 's/^ *//; s/ *$//; s/\.$//'); setup; sid "$I"; must "$I" approved sending
     [ -n "$W" ] || refuse 'the why is empty'; logl "$I" refused "$W"

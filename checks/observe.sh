@@ -384,8 +384,9 @@ AA=$(act_age); GA=$(git_age)
 [ "$AA" != none ] && [ $((NOW - AA)) -gt "$ACT" ] && { ACT=$((NOW - AA)); ACTS=heartbeat; }
 [ "$GA" != none ] && [ $((NOW - GA)) -gt "$ACT" ] && { ACT=$((NOW - GA)); ACTS=git; }
 # v0.26.10.28.6 (R6): a round's wait that has started and not ended, within its limit and a margin (VID_WAIT_MARGIN, 120 s), is activity now:
-# checks/round.sh wait writes .vid/round/wait at its start and removes it at its end. One a killed wait left reads as nothing past them
+# checks/round.sh wait writes .vid/round/wait at its start and removes it at its end. One a killed wait left reads as nothing: at once when its pid= is gone, else past them
 if [ -f .vid/round/wait ]; then _ws=$(sed -n 's/^start=//p' .vid/round/wait | head -n 1); _wm=$(sed -n 's/^max=//p' .vid/round/wait | head -n 1)
+  _wp=$(sed -n 's/^pid=//p' .vid/round/wait | head -n 1); [ -z "$_wp" ] || ps -p "$_wp" > /dev/null 2>&1 || { _ws=''; _wm=''; }
   case "$_ws$_wm" in ''|*[!0-9]*) ;; *) [ $((NOW - _ws)) -le $((_wm + ${VID_WAIT_MARGIN:-120})) ] && [ "$NOW" -gt "$ACT" ] && { ACT=$NOW; ACTS='round wait'; } ;; esac; fi
 dfield() { printf '%s\n' "$1" | cut -f"$2"; }
 

@@ -33,7 +33,7 @@ its() { [ "$(cat $K/items)" = "$1" ] || { cp $K/items "$T/out"; fail "the items 
 fixl() { grep '^fix ' .vid/tw/handed || true; }
 steps() { step
   # a report short of a row and of a transition: asked again once, saying which; nothing at the next step; then whole, closed
-  whole p2c1-1 beta; a1 1 ROW-003=pass ROW-004-T1=pass; rd; ok '^close-again S01 p1c1$'; no '^close-red'; no '^failing '; lastsays 'why: the report holds no case of ROW-004-T2, ROW-001; a report holds every row of its chunk'; its ''; [ -z "$(fixl)" ] || fail 'a fix line for a short report'
+  whole p2c1-1 beta; a1 1 ROW-003=pass ROW-004-T1=pass; rd; ok '^close-again S01 p1c1$'; no '^close-red'; no '^failing '; lastsays 'why: the report holds no case of ROW-004-T2, ROW-001; the next report may hold those rows alone'; its ''; [ -z "$(fixl)" ] || fail 'a fix line for a short report'
   rd; no '^close-'; [ "$(agains)" = 1 ] || fail "asked again $(agains) times"; whole p1c1-2 alpha; rd; ok '^closed S01$'
   # short of the same row again: red for it, as before; the transition the second report holds is not
   fresh; whole p2c1-1 beta; a1 1 ROW-003=pass ROW-004-T1=pass; rd; a1 2 ROW-003=pass ROW-004-T1=pass ROW-004-T2=pass; rd; ok '^close-red S01 p1c1 alpha:ROW-001$'; ok '^failing ROW-001$'; its 'red p1c1 alpha:ROW-001'; fixl | grep -q '^fix ROW-001 | ' || fail 'no fix line for the row missing twice'

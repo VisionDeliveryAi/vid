@@ -11,7 +11,7 @@
 # prints the names the same arguments would run, one a line, and runs nothing; a commit git cannot read, or no repository,
 # is refused before anything runs, exit 2. Env: CHECKS.
 set -eu
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d); TMPDIR=$T; export TMPDIR; trap 'rm -rf "$T"' EXIT
 fail() { echo "selftest-step-run: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 S=$T/s/checks/selftest; mkdir -p "$S/cases"; cp "$CHECKS/selftest/run.sh" "$S/run.sh"
 # plant <name> <mark or empty> <exit>: a case that writes its name to $T/ran, then exits so

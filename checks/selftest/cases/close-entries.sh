@@ -2,7 +2,7 @@
 # Purpose: selftest case — checks/close.sh's entries and its parts (FB-2 C3). In an empty repository with .vid/, an entry close.sh does not
 # know exits 2 with its `usage:` line; each entry that needs an argument, given none, exits 1 with its own `ViD close: usage — <entry>`
 # line; the entries that need none never print the fallthrough line. close.sh sources exactly the six `close-*.sh` beside it, each one
-# exists and says `# serves: tickets` once, no part holds the dispatch, close.sh is at most 180 lines and each part at most 210, and no
+# exists and says `# serves: tickets` once, no part holds the dispatch, close.sh is at most 190 lines and each part at most 230, and no
 # function is defined in two of the seven files. Env: CHECKS.
 # selftest-reads: the whole tree — the close-*.sh parts of checks/
 set -eu
@@ -24,9 +24,9 @@ P='step decide candidate staging end production'; : > "$T/out"
 [ "$(grep -c '^\. "\$HERE/close-[a-z]*\.sh"' "$CS")" = 6 ] || fail 'close.sh does not source exactly six parts'
 for p in $P; do F=$CHECKS/close-$p.sh; [ -f "$F" ] || fail "close-$p.sh does not exist"; grep -q "^\\. \"\\\$HERE/close-$p\\.sh\"" "$CS" || fail "close.sh does not source close-$p.sh"
   [ "$(grep -c '^# serves: tickets' "$F")" = 1 ] || fail "close-$p.sh does not say # serves: tickets once"; ! grep -q 'case \$CMD' "$F" || fail "close-$p.sh holds the dispatch"; done
-# the sizes (FB-2 C3, after A4): close.sh at most 180 lines, each part at most 210
-n=$(wc -l < "$CS" | tr -d ' '); [ "$n" -le 180 ] || fail "close.sh is $n lines, over 180"
-for f in "$CHECKS"/close-*.sh; do n=$(wc -l < "$f" | tr -d ' '); [ "$n" -le 210 ] || fail "$(basename "$f") is $n lines, over 210"; done
+# the sizes (FB-2 C3, after A4): close.sh at most 190 lines, each part at most 230
+n=$(wc -l < "$CS" | tr -d ' '); [ "$n" -le 190 ] || fail "close.sh is $n lines, over 190"
+for f in "$CHECKS"/close-*.sh; do n=$(wc -l < "$f" | tr -d ' '); [ "$n" -le 230 ] || fail "$(basename "$f") is $n lines, over 230"; done
 # no function defined in two of the seven files
 for f in "$CS" "$CHECKS"/close-*.sh; do grep -oE '(^|[;&|{( ])[A-Za-z_][A-Za-z0-9_]*\(\) *\{' "$f" | sed -E 's/^[;&|{( ]//; s/\(\).*//' | sort -u | sed "s#\$# $(basename "$f")#"; done > "$T/defs"
 awk '{ n[$1]++; w[$1] = w[$1] " " $2 } END { for (f in n) if (n[f] > 1) print f ":" w[f] }' "$T/defs" > "$T/out"

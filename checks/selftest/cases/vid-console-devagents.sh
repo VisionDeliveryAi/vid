@@ -79,7 +79,7 @@ calm; wt 2 1; n=0; while { kill -0 "$P0" 2>/dev/null || kill -0 "$CH" 2>/dev/nul
 calm; wt 2; [ "$(starts)" -ge $((s1 + 2)) ] || fail "the next wait started no new read after the stop: $(($(starts) - s1)) started"
 runrec; echo "$RP" >> "$T/pids"; [ -n "$RP" ] && [ "$RP" != "$P0" ] || fail 'the run record still names the stopped read'
 n=0; until [ "$(cat "$T/child")" != "$CH" ] || [ "$n" -ge 50 ]; do sleep 0.1; n=$((n + 1)); done
-kill -KILL -- "-$RP" 2>/dev/null || :; n=0; while kill -0 "$RP" 2>/dev/null && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n + 1)); done; rm -f "$DV/run"
+kill -s KILL -- "-$RP" 2>/dev/null || :; n=0; while kill -0 "$RP" 2>/dev/null && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n + 1)); done; rm -f "$DV/run"
 
 # a read that fails at each tick: said once a wait, and the console's why for a DevAgent with no view (one a failed read finds keeps it)
 rm -f "$DV/t.json"; echo fail > "$T/vmode"; s2=$(starts); calm; wt 10

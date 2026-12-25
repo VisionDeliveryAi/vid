@@ -51,7 +51,7 @@ cat > "$X" <<XML
 XML
 sed -i.b 's/^covers:.*/covers: RULE-001 0/; s/^retested:.*//' "$T/r/pr-4-$H-2/results.txt"; rm -f "$T/r/pr-4-$H-2/results.txt.b"; rr_send "pr-4-$H-2"; rd 3 4 "$RR_H"
 has ROW-001 red setup n/a kept 'errored: setup: the door is shut'; has ROW-002-T1 red failed waits kept 'ROW-002: promised <a>, saw b'; has ROW-002-T2 red failed n/a kept 'skipped'; has HOS-001 red failed waits kept 'errored: boom'
-has RULE-001 red failed n/a kept 'covers 0'; has ROW-009 n/a missing n/a n/a 'no case'; grep -q '1 failed.*' "$T/out" || fail 'the counts'
+has RULE-001 red failed n/a kept 'covers 0'; has ROW-009 n/a passed n/a n/a; grep -qx "from${TAB}ROW-009${TAB}pr-4-$H-1" "$T/out" || fail 'a row only the attempt before holds is not read from it'; grep -q '1 failed.*' "$T/out" || fail 'the counts'
 sed -i.b '/^covers:/d' "$T/r/pr-4-$H-2/results.txt"; rm -f "$T/r/pr-4-$H-2/results.txt.b"; rr_send "pr-4-$H-2"; rd 3 4 "$RR_H"; has RULE-001 red missing n/a kept 'no covers: line'
 # red: errored, setup: behind a class name, a passing case, T2 by row, and a refused T2
 rr_put red-3-2 results.txt "$(printf 'by: TM\ncommit: %s\nrows: ROW-001 ROW-002-T1 HOS-001' "$RR_RED")"; rr_put red-3-2 cases-alpha.xml "$(rr_cases ROW-001=err:boom ROW-002-T1=fail:Failed:\ setup:\ no\ door HOS-001=pass)"; rr_send red-3-2

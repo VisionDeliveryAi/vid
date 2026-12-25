@@ -24,8 +24,21 @@ cat >> PRD.md <<'APP'
 
 ```vid-prd
 REQ-002 AMENDED | functional | T1 | P0 | Every digest carries a working one-click unsubscribe that stops all digests for that address within one hour. | fail-if: a digest arrives more than one hour after its address unsubscribed | serves: consent exit — the second amendment | authority: authoritative | source: A-001 | covers: DIM-consent
+NG-001 AMENDED | non_goal | - | - | The product hosts no application; apply always hands off to the source posting. | serves: keeps the product out of applicant-data custody | authority: authoritative | source: A-003
 ```
 APP
+# the open question written over five lines, two of them a list of its options, prose after it; a carrier in a comment, closed on the line after it; and a row with no fail-if, amended once
+sed -i.bak 's/^\(VID-QUESTION: (OQ-1) .*\), and if so \(what is the default hour?\)$/\1,\
+  and if so\
+\2\
+- the hour of the last digest\
+2. one hour for all\
+\
+The owner reads this on Monday./; s/^RESOLVED: (OQ-2) .*$/<!-- settled\
+&\
+-->/; s/^## Open decisions$/&\
+\
+<!-- the open questions -->/' PRD.md && rm -f PRD.md.bak; grep -qx '  and if so' PRD.md && grep -qx -- '-->' PRD.md || exit 1
 sh "$COURT" PRD.md >/dev/null 2>&1 || { echo 'prd-consolidate: the seeded input is not court-green' >&2; exit 1; }
 sh "$SCRIPT" PRD.md --date 2026-09-21 >run1.txt 2>&1 || { cat run1.txt >&2; exit 1; }
 [ -f SEED.md ] && [ -f PRD-HISTORY-2026-09-21.md ] && [ -f .vid/consolidation-arms-2026-09-21.md ] || exit 1
@@ -48,7 +61,11 @@ grep -q '^RESOLVED: (OQ-2) A-005' PRD.md || exit 1                              
 grep -q 'F-05 | audit | advisory | REQ-006 | routed OQ-2' PRD.md || exit 1
 grep -q '^VID-QUESTION: (OQ-1)' PRD.md || exit 1                                            # the open carrier, one line
 [ "$(grep -c 'VID-QUESTION:' PRD.md)" -eq 1 ] || exit 1
+grep -qx 'VID-QUESTION: (OQ-1) Should the send hour be configurable per subscriber, and if so what is the default hour? - the hour of the last digest 2. one hour for all' PRD.md || { echo 'prd-consolidate: the question written over five lines is cut, or its options left out' >&2; exit 1; }
+! grep -q '^RESOLVED: .*-->' PRD.md || { echo 'prd-consolidate: a carrier took in the mark that closes its comment' >&2; exit 1; }
+! grep -q 'reads this on Monday' PRD.md && grep -q 'reads this on Monday' PRD-HISTORY-2026-09-21.md || exit 1      # prose after it goes to history
 grep -qE '^## REQ-002 — 3 rows — arms first=2 consolidated=1 — arm-losing' .vid/consolidation-arms-2026-09-21.md || exit 1
+grep -qE '^## NG-001 — 2 rows — arms first=0 consolidated=0$' .vid/consolidation-arms-2026-09-21.md || { echo 'prd-consolidate: a row with no fail-if is given an arm, or a flag' >&2; exit 1; }
 sed -n '/^## Appends/,$p' PRD.md | grep -q '^### ' && exit 1                                # appends emptied to the comment
 # byte-identical on a second run; no second archive
 cp PRD.md PRD.first.md

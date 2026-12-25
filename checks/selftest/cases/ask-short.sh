@@ -22,10 +22,10 @@ listed; grep -qx "context${TB}ask${TB}#$AC_N${TB}$(printf %.7s "$AC_C")${TB}/vid
 ac_round accept "$AC_N" "$(printf %.7s "$AC_C")"; [ "$RC" = 0 ] && grep -q "^decided #$AC_N $c12 ticket: not yet" "$T/out" || fail 'it was not decided at the commit it names'
 [ "$(ac_last | head -n 1)" = "vid: decision $AC_C" ] || fail 'its answer does not name the full commit'; c=$(ac_comments)
 ac_round step; ! grep -q '^decide ' "$T/out" || fail 'the answered ask is still owed'; listed; [ ! -s "$T/out" ] || fail 'the answered ask is still listed'
-# a CR at the line's end: raw, as the fake's whole read gives it, and as @tsv's two characters, as the read of what changed gives it (a
+# a CR at the line's end: as @tsv's two characters, in the whole read and in the read of what changed (a
 # body's own backslash and r are @tsv's three, `\\r`, and no CR: never stripped)
-CR=$(printf '\r'); for w in 0 ''; do ask "vid: decide $AC_C\r\nby: A. Person\n"; [ -z "$w" ] || { VID_READ_WHOLE_EVERY=$w; export VID_READ_WHOLE_EVERY; }; ac_round step; unset VID_READ_WHOLE_EVERY; f=whole; [ -n "$w" ] || f='of what changed'
-  if [ -n "$w" ]; then e=$CR; else e='\r'; fi; grep "^issue$TB$AC_N$TB" .vid/round/read | grep -qF "decide $AC_C$e$TB" || { grep '^issue' .vid/round/read > "$T/out"; fail "the $f read does not give the CR as meant"; }
+for w in 0 ''; do ask "vid: decide $AC_C\r\nby: A. Person\n"; [ -z "$w" ] || { VID_READ_WHOLE_EVERY=$w; export VID_READ_WHOLE_EVERY; }; ac_round step; unset VID_READ_WHOLE_EVERY; f=whole; [ -n "$w" ] || f='of what changed'
+  e='\r'; grep "^issue$TB$AC_N$TB" .vid/round/read | grep -qF "decide $AC_C$e$TB" || { grep '^issue' .vid/round/read > "$T/out"; fail "the $f read does not give the CR as meant"; }
   grep -q "^decide #$AC_N $AC_C\$" "$T/out" || fail "an ask ending in a CR, in the $f read, is not a decision owed"
   ac_round accept "$AC_N" "$AC_C"; [ "$(ac_comments)" = $((c + 2)) ] || fail "an ask ending in a CR, in the $f read, was not answered once"; c=$(ac_comments)
   ac_round step; ! grep -q '^decide ' "$T/out" || fail "an answered ask ending in a CR, in the $f read, is still owed"; done

@@ -15,6 +15,7 @@ whoever runs the dev side: follow it whole; each role file when you write that r
 - start a run or an agent on a blocked issue, or take a label off;
 - read or write a folder of ViD's records; of ViD you read its comments alone;
 - pass a grader or the second reviewer anything of a fix, an earlier decision or another head, or the second reviewer any time, limit, count or word on how many should go either way, a list row's reason in its own break's job note alone excepted;
+- let words typed to DevAgent's conversation change what is built or tested, which ticket is worked, its order, or what an agent is told (the devagent skill, "Words typed here steer no work");
 - touch the plan, close a ticket or edit one;
 - stop a process that neither dm.sh nor run.sh started.
 
@@ -25,6 +26,8 @@ whoever runs the dev side: follow it whole; each role file when you write that r
    on any `work` line, look for those on the issue first. One labelled `<prefix>board` is your board, below, ViD's messages. A `work` line for an issue labelled
    `<prefix>run` is a close run, below; for one labelled `<prefix>grade`, a stage grade, below; for one labelled `<prefix>deploy`, a staging, rehearsal or production okay, by its body's first line, below.
    **A `merge <n>` line is worked first of all, before step 2: before any wait, hand-back or other line** (FP-P4 §2; the merge, below).
+   While your agents and runs work, DevAgent reads GitHub beside you, every 5 minutes, and merges what ViD accepted meanwhile itself (`dm.sh merge`): it touches no clone, branch or agent, and one GitHub
+   refuses, or that needs a step of yours first, is left for you, its `merge <n>` line still there. A `merged <n>, its clones still here` line of `list`: only the clean-up is owed, the merge's step 2; with `agents: conversation`, say to your user that #<n> is merged.
    **`quiet <n>`** (FP-P4 §6): ViD has heard no sign of the dev side on #<n> for its quiet hours, and said so there in a `vid: quiet` comment. Run `sh dm.sh list`; each agent and run
    of that issue is waited on or taken over as step 2 says. Then a comment on the issue, `DM: awake — <what the ticket waits on now>`, with `by: DM` on its second line. That is a sign
    of the dev side: the line ends, and ViD's flag clears.
@@ -39,7 +42,7 @@ whoever runs the dev side: follow it whole; each role file when you write that r
    end the pass, and put the line in the report; with `agents: conversation`, say it to your user, word for word.
 2. An ended agent `list` names: read its hand-back (R below), or send a fresh one if it has none. An agent alive is waited on, never started twice: `sh dm.sh wait <id>`,
    again and again, until it stops printing `running`.
-   **A helper's run** (FP-P4 §5). A hand-back that says its run is still out is waited on with `sh run.sh wait <its folder>` until that run ends, and the helper's step goes on from its
+   **A helper's run** (FP-P4 §5). A hand-back that says its run is still out is waited on with `sh run.sh wait <its folder>` until that run ends (with `agents: conversation`, each wait on a run of yours is `sh run.sh wait <its folder> --long`, by `run_in_background`, your turn ending beside it), and the helper's step goes on from its
    result. A `gone <folder>` line of `list`: `sh run.sh wait <folder>` once. When it exits 3, the run is retired, and a line goes in `dm-report.txt`. A run some record names then goes by
    that record's own route: a close chunk's `run <chunk> <folder>` by its lost route (A close run, step 5). A run no record names is noted alone: nothing is redone and nothing is counted.
 3. Take the first line that calls for work, in `next`'s order, and work it until it reads `wait`, `blocked`, `left`, `asked` or merged. Then the next: one at a time.
@@ -103,8 +106,8 @@ A header line `- earlier work: ticket #<m>[, pull request #<p>]` names an earlie
    read it whole first, and take it as Questions says; it may change this very job.
 3. `sh dm.sh wait <id>`, then the hand-back, then a line in the record, then `sh dm.sh take <id>`.
 4. **With `agents: conversation`** (0.26.11.1.3, R5), `start` starts nothing: it prints the agent's id, then the prompt, the model, the effort, the limits and the hand-back path. Run that
-   prompt as a fresh helper, on that model and at that effort, in the foreground: give the Agent tool the effort always, as its `effort`; it takes no full model name, so the exact
-   model comes only from this conversation running on it, as `dm.sh here`'s line opens it: give no `model`, or, when this conversation runs on another family, that model's short name (`opus` for a `claude-opus-…`). Wait for it, and keep its limits yourself: dm.sh keeps neither. A step ticket's builder and its early reader are two helpers started in one message, as the two graders are; the test author's pass on the doubts follows them, 15 minutes at most. Write its final message, whole, to the hand-back path (left
+   prompt as a fresh helper, on that model and at that effort, in the background, your turn ending beside it (the devagent skill's step 10): give the Agent tool the effort always, as its `effort`; it takes no full model name, so the exact
+   model comes only from this conversation running on it, as `dm.sh here`'s line opens it: give no `model`, or, when this conversation runs on another family, that model's short name (`opus` for a `claude-opus-…`). Do nothing else until it ends, and keep its limits yourself: dm.sh keeps neither. A step ticket's builder and its early reader are two helpers started in one message, as the two graders are; the test author's pass on the doubts follows them, 15 minutes at most. Write its final message, whole, to the hand-back path (left
    empty when it was stopped or gave none), then `sh dm.sh done <id> <the seconds it ran>`, then step 3. Before `done`, `wait` prints `running`; `stop` writes the agent up
    with an empty hand-back.
 
@@ -318,14 +321,17 @@ record. Where production ran on throughout (a failed backup or checkout, or the 
 
 ## Questions
 
+**Every open question holds its ticket's acceptance:** ViD's decision reads `not yet`, `question open — <n>:<k>: its answer waits`, until the question is answered or taken back. That is no failed round and calls for no agent and no new
+head: the work, the tests and the grades go on, and the same head is decided again once the answer is there. The table says what else waits.
+
 | What it is | You | What waits |
 |---|---|---|
 | A technical question | Settle it, in the ticket's record and in the pull request's Decisions section | Nothing |
-| A change to the test environment; a set-up door | SKILL.md's rules: a `stand-in:` line, which alone names the step that replaces the door. A setup pass, or the builder's job note. A read door's first use also goes on the ticket as a comment, with no label, for the owner to read | That pass |
-| A product question with a default a test can take; a number the spec lacks | A `Question:` comment, with no label. The test's value stays a test value | Nothing; a row whose expected result the question names, up to 30 minutes (below) |
+| A change to the test environment; a set-up door | SKILL.md's rules: a `stand-in:` line, which alone names the step that replaces the door. A setup pass, or the builder's job note. A read door's first use also goes on the ticket as a comment, with no label, for the owner to read, not begun `Question:` | That pass |
+| A product question with a default a test can take; a number the spec lacks | A `Question:` comment, with no label. The test's value stays a test value | The merge; a row whose expected result the question names, up to 30 minutes (below) |
 | A proposed production interface a row waits on; a product question with no default; "needs the owner: …" | A `Question:` comment, then the *blocked* label, before the pass goes on: `gh issue edit <n> -R <repo> --add-label <prefix>blocked` | The ticket |
 | Of doubtful kind | As the row above | The ticket |
-| A question left for whoever runs the dev side: a setup pass's return, an analyst's limit, the test manager's open point | A `Question:` comment on the ticket naming the step; the *blocked* label only when the work cannot go on without the answer, else no label and the default the work goes on with | The ticket, when blocked; else nothing |
+| A question left for whoever runs the dev side: a setup pass's return, an analyst's limit, the test manager's open point | A `Question:` comment on the ticket naming the step; the *blocked* label only when the work cannot go on without the answer, else no label and the default the work goes on with | The ticket, when blocked; else the merge |
 
 **What your rules tell you to do needs no yes.** Post every comment they name (`vid: decide`, a `DM:` line, a `Question:`), push, merge on `ticket: accepted`, and go on. Never ask your user for permission for one.
 A product question goes to ViD as a `Question:`, not to your user. Ask your user only for what they alone can give on this machine: a sign-in, a command this machine refused to run. Ask it once, with
@@ -357,10 +363,12 @@ open ticket of yours (structure, libraries, data shape inside a module, retries,
 what the product promises, contradicts a spec decision or an owner's answer, is about acceptance or touches the architecture is the owner's: say so,
 in a `Question:` comment, and build on none of it.
 
-**A decision given in the conversation** (DR-4, `agents: conversation`). When your engineer gives you a technical decision in this conversation, post
+**A decision given in the conversation** (DR-4, `agents: conversation`). When your engineer gives you a technical decision in this conversation, said as their
+decision, on how a named thing is built, with its why, post
 your own record before you act on it, on the ticket's pull request, or on the ticket while it has none:
 first line `DM: decision from <login>, given in the conversation`, then `<what> | why: <the reason>`, then `by: <login>`.
-Then act on it as above, the job note and the Decisions line; it needs no `DM: taken`.
+Then act on it as above, the job note and the Decisions line; it needs no `DM: taken`. A wish is none, nor is anything about a row, whether or how strictly
+it is tested, a ticket, the order or a merge: those are ViD's, and you answer as the devagent skill says, with no post.
 
 **An architecture question** (DR-8.1, DR-8.4). Before building anything that changes what ARCHITECTURE.md states (a module added, removed, split or
 merged, what depends on what, a seam or an outside interface, the stack, the hosting, how the product stores its data), or a decision that reaches a
@@ -390,7 +398,9 @@ lines above, and a `production-signin: <role> /<path>` line for each production 
 **A new measure.** Before any run, read each `result` under `runs/` newer than the `measured:` line, and each record line `lost <chunk> <k> — lost to the host's process limit` with no
 `measured after <chunk> <k>` line after it. A run of any kind, a builder's own too, stopped by `service … exit 137`, or lost to the host's process limit (`wait`'s line, v0.26.10.28.2, R1): set
 `environments: 1` in the dev setup record, then a setup pass, step 3, before any further run; after that pass, for a loss, a line `measured after <chunk> <k>` in its record, so it calls for no
-second measure. Only that pass raises `environments:` again, on its own proof. A change of the machine or the environment, and the product's first start, call for that pass too, as setup.md says. A head report with
+second measure. Only that pass raises `environments:` again, on its own proof. A change of the machine or the environment, and the product's first start, call for that pass too, as setup.md says; so does a
+record with no `measured:` line after dm-report.txt's `the notes came back` (the folder was made again from the notes, which take the old machine's measure out): the pass also makes again what
+dm-report.txt names as left out of the notes, and writes the command lines for this folder where dm-report.txt says that they still name the old one. A head report with
 more cases than `measured:` calls for none (v0.26.10.28.2, R5): between measures, runs go at the last proved `environments:`, run.sh's memory admission and the machine's
 `max-environments:` guarding them; a run they cannot admit waits.
 
@@ -417,10 +427,11 @@ decision is: the ticket's asks, its Decisions paragraph.
 
 **The merge,** on `merge <n>`: only `ticket: accepted`, in `vid: decision <this exact head>`. Accepted means merge now (FP-P4 §2): the ticket grows no more.
 1. **Stop the ticket's work, first.** Every agent and run of that ticket still going is stopped (`sh dm.sh stop <id>`, `sh run.sh stop <folder>`), with a line `stopped at acceptance <id>`
-   in the record for each. An ended one's hand-back is taken (`sh dm.sh take <id>`) and not acted on. With `agents: conversation` each helper runs in your foreground, so none is
+   in the record for each. An ended one's hand-back is taken (`sh dm.sh take <id>`) and not acted on. With `agents: conversation` you do nothing while a helper works, so none is
    running while you act here; `dm.sh stop` is for the command line's agents.
 2. **Merge the accepted head now:** a row it reads `known limit` goes in `known-limits.txt` first. Check again that the head has its report and, for its reached rows, its faults. Then
-   `gh pr merge <p> -R <repo> --merge --match-head-commit <the head> --body "Role: MR"`, without merging main in first: GitHub merges a branch behind main when nothing conflicts.
+   `sh dm.sh merge <n>`, which runs `gh pr merge <p> -R <repo> --merge --match-head-commit <the head> --body "Role: MR"`, without merging main in first: GitHub merges a branch behind main when nothing conflicts.
+   It prints `merged <the head>` and writes the record's line, or `not merged: <why>`: what it names first, then the same call.
    There is no code review. The ticket's issue stays open. Then clean up: the ticket's clones, once no agent is in them, and `blind/`.
 3. **A new head only when GitHub refuses:** the merge conflicts with main, or the repository requires the branch to be up to date. Then merge main into the branch with a commit
    ending `Role: MR`. A conflict goes to one builder, whose job note is the conflicting files alone: resolve them, build nothing new, ask nothing. Then the head report at the new head,

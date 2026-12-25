@@ -11,6 +11,8 @@ delivery's own folder, and stop.
 
 **A folder the delivery made for a request of its own** (`.vid/spec-folder` begins `asked:`): the last section first, "Asked by the delivery"; it says what of the rest holds.
 
+**A verb typed with no words:** after the start (section 2), `sh checks/change.sh requests`, and the section "Requests of the delivery's". With words, the person's own change goes first.
+
 ## 1. Opened
 
 In an empty folder: `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" change-open <owner/name>`. It writes nothing on GitHub. Say in plain words which spec this is and who is in charge of it.
@@ -85,6 +87,21 @@ pull request holds the new version. One that is closed or merged takes no new ve
 **A design round.** To put it right, correct its work copy, and draft again by the skill's own `sh checks/design-work.sh draft`, which names the draft it replaces by itself and takes no `--replaces`.
 Its work copy stays until somebody puts it aside: once the change is in, refused or taken back, and where the draft stops because the design moved in the spec, run
 `mv .vid/design/work .vid/design/work-<d>`. The next `sh checks/design-work.sh start` opens a fresh one from the spec as it is now; the old one is there to read.
+
+## Requests of the delivery's
+
+What the delivery needs changed in the spec stands in the spec's repository, one issue each. `sh checks/change.sh requests` prints each one that waits for somebody, `request #<n> <time> — <what is wanted>`, and once
+`answered #<c> <first line>` for a change handed in from here: that one is section 5's. Tell the person the requests in product words, and let them pick one, or leave them all. One change answers one request.
+
+1. `sh checks/change.sh request <n>` gives its text, by the fields the next section names. It is for you: tell the person what is wanted and why. Refused because the spec here is older than it: `sh "${CLAUDE_PLUGIN_ROOT}/checks/connect.sh" start`, then
+   once more. Refused otherwise, it is over, answered, or a change stands for it already: say so, and show the others.
+2. Work it out in this folder by the verb its `verb:` names, whichever was typed, by sections 3 and 4: the questions go to the person here, the change brings its own rows, and a fresh agent reviews it. What the request
+   does not ask for stays as it is. Where `item:` is `question:<n>:<k>`, a disputed criterion: exactly the line `want:` gives and the one `A-` row of the owner's answer in PRD.md; where the spec has that line already, that row alone.
+3. In place of section 4's step 1: `sh checks/change.sh hand-in <d> --answers <n>`. Put right after it was sent back, `--again <c>` is enough: it still answers the request. Refused because words were added to the request: step 1 again, and mend the change by them.
+4. No change to hand in: `sh checks/change.sh answer <n> question "<the question, what you recommend and why>"`, a product choice the person here cannot settle; or `sh checks/change.sh answer <n> nothing "<id>: <its words>"`,
+   the spec says it already, there. Never `nothing` for a disputed criterion. The delivery puts the question to the owner; the request is shown here again once there is an answer.
+5. None left: say so, and offer to wait here for the next. On their yes, `sh checks/change.sh requests --wait`, a call of its own: it ends with the first line there is, or after nine minutes with none, and is then
+   run again, until the person stops it. A request that comes is told; it is begun on their word.
 
 ## Asked by the delivery
 

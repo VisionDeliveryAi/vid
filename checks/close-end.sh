@@ -31,22 +31,25 @@ stix() { stp "$1" > "$SX/stp"; _sg=${3:-$SX/sg}; [ -n "${3:-}" ] || case $2 in '
 # when it has no grade, or `3 <q> graded before a merge that touched it` at the first merge kept that touches its rows (their tickets' rows,
 # trows) and that the commit of its grade's candidate does not hold, as cconds and endconds judged it a requirement and a merge at a time:
 # mode c, cconds's (grades: stage N's s1, `<q> TAB <verdict> TAB <candidate>`, the last line of q; rows: its inventory rows whose
-# requirement column holds q as cconds matched it), mode e, endconds's (grades: `<q> TAB <stage> TAB <candidate>` sorted, the last line of
+# requirement column holds q as cconds matched it; PD-3: a merge the build being closed, X, does not hold counts only when its ticket has a row of the stages up to N,
+# $SX/up<N>, as sdue names a new candidate: no other merge brings one), mode e, endconds's (grades: `<q> TAB <stage> TAB <candidate>` sorted, the last line of
 # q; rows: those whose column names q as a word). One awk over the records, the ancestry from <graph> (cgraph)
-qtouch() { awk -v Y="$1" -v GF="$3" -v SDN="$SD/${N:-}" -v SD="$SD" -v IV="$(sf INVENTORY.md)" -v MG="$D/merges" -v LG="$LOG" -v CG="$4" '
+qtouch() { awk -v Y="$1" -v GF="$3" -v SDN="$SD/${N:-}" -v SD="$SD" -v IV="$(sf INVENTORY.md)" -v MG="$D/merges" -v LG="$LOG" -v CG="$4" -v X="${X:-}" -v UP="$SX/up${N:-}" '
   BEGIN { '"$GLOAD"'
+    if (Y == "c") while ((getline l < UP) > 0) U[l] = 1
     while ((getline l < GF) > 0) { split(l, x, "\t"); if (Y == "c") { GH[x[1]] = (x[3] != ""); GD[x[1]] = SDN "/" x[3] } else { GH[x[1]] = 1; GD[x[1]] = SD "/" x[2] "/" x[3] } }
     while ((getline l < LG) > 0) { n = split(l, w); if (w[1] == "published" || w[1] == "amended") for (i = 3; i <= n; i++) if (w[i] ~ /^rows=/) TR[w[2]] = substr(w[i], 6) }
     while ((getline l < MG) > 0) { rdv(l, 4, v); if (v[4] == "" || v[4] == "-") continue; MT[++nm] = v[2]; MM[nm] = v[4] }
     while ((getline l < IV) > 0) { if (!ir && l ~ /^```vid-inventory/) { ir = 1; IL[++ni] = l; continue } if (ir) { IL[++ni] = l; if (l ~ /^```$/) ir = 0 } } }
   function rdv(l, n, v,   i) { sub(/^\t+/, "", l); sub(/\t+$/, "", l); for (i = 1; i < n; i++) if (match(l, /\t+/)) { v[i] = substr(l, 1, RSTART - 1); l = substr(l, RSTART + RLENGTH) } else { v[i] = l; l = "" } v[n] = l }
   function touch(t,   n, z, i) { n = split(TR[t], z, ","); for (i = 1; i <= n; i++) if (z[i] !~ /^-*$/ && (z[i] in QS)) return 1; return 0 }
+  function own(t,   n, z, i) { n = split(TR[t], z, ","); for (i = 1; i <= n; i++) if (z[i] in U) return 1; return 0 }
   { q = $0; gsub(/^[ \t\n]+|[ \t\n]+$/, "", q); if (!GH[q]) { print "3 " q " not graded"; next }
     Xg = ""; k0 = 0; f = GD[q] "/commit"; while ((getline l < f) > 0) Xg = (k0++ ? Xg "\n" : "") l; close(f); sub(/\n+$/, "", Xg)   # as $(cat <file>)
     split("", QS); for (j = 1; j <= ni; j++) { split(IL[j], y, "|"); a = y[1]; gsub(/[ \t]/, "", a); if (a == "") continue
       if (Y == "c") { if (index(" " y[7] " ", " " q) || index(y[7], q ",") || index(y[7], q " ")) QS[a] = 1 }
       else { n = split(y[7], z, /[ ,]+/); for (i = 1; i <= n; i++) if (z[i] == q) { QS[a] = 1; break } } }
-    for (j = 1; j <= nm; j++) { if (!touch(MT[j])) continue; if (MM[j] == Xg || isanc(MM[j], Xg)) continue; print "3 " q " graded before a merge that touched it"; break } }
+    for (j = 1; j <= nm; j++) { if (!touch(MT[j])) continue; if (MM[j] == Xg || isanc(MM[j], Xg)) continue; if (Y == "c" && MM[j] != X && !isanc(MM[j], X) && !own(MT[j])) continue; print "3 " q " graded before a merge that touched it"; break } }
   '"$GFN" "$2"; }
 # unsigned <gate>… (docs/specs/R12-SMALL-SPEC.md, P8-4): each row a named person has not signed yet, of the spec as the team has it (sf), at one of the gates,
 # `<row> waits for <who> to sign <record>` a line; exit 0 when there is one. A gate: `stage <N>`, the close of that stage or an earlier one, `stage`, any
@@ -65,7 +68,7 @@ cconds() { N=$1; c=$(snc "$N"); F=$SD/$N/$c; U=$SX/cc$N; : > "$U"; [ -n "$c" ] &
   ! _hr=$(bheld "$N" "$F") || echo "1 $_hr landed, not decided" >> "$U"   # FB-7 A1
   [ -f "$F/passed" ] || echo "2 C3 not passed" >> "$U"; [ -f "$F/d1/passed" ] || echo "2 D1 not passed" >> "$U"; [ -f "$F/cs/passed" ] || echo "2 CS not passed" >> "$U"
   # call-cost part 8 (K16): every requirement against every merge in one awk (qtouch), the ancestry of stage N's candidates by one git command
-  sreqs "$N" > "$SX/rq.$N"; awk '!/^-*$/ && !/^-/' "$SD/$N"/*/commit 2>/dev/null | cgraph "$SX/cg$N"; qtouch c "$SX/rq.$N" "$SD/$N/s1" "$SX/cg$N" >> "$U"
+  sreqs "$N" > "$SX/rq.$N"; awk '!/^-*$/ && !/^-/' "$SD/$N"/*/commit 2>/dev/null | cgraph "$SX/cg$N"; upto "$N"; qtouch c "$SX/rq.$N" "$SD/$N/s1" "$SX/cg$N" >> "$U"
   [ -f "$F/w1/done" ] || [ -f "$F/w1/none" ] || [ -f "$F/w1/limit" ] || echo "4 W1 not done" >> "$U"   # 0.26.10.28.6 (R1): no walk owed, or the owner's known limit
   stix "$N" "$X" "$SX/cg$N" > "$SX/tk$N"; sh "$HERE/queue.sh" blockers --stage "$N" --tickets "$SX/tk$N" --rows "$SX/sr$N" --steps "$(stp "$N" | tr '\n' ' ')" 2>/dev/null | sed -e 's/^5 later:\([^:]*\):\(.*\)/5 \1 \2 is still to be shown, by a test of a step of this stage/' -e t -e 's/^5 /5 a finding without the owner'"'"'s ruling: /; s/^6 /6 an item for the owner: /' >> "$U"
   unsigned "stage $N" | sed 's/^/6 /' >> "$U"   # P8-4
@@ -200,7 +203,7 @@ cmd_close_stage() { N=${2:?}; cconds "$N" || die "stage $N cannot close: $(paste
     printf '\n## The next stage\n\n'; s2=$(stp "$((N + 1))" | tr '\n' ' '); printf '%s\n' "${s2:-none planned yet, or the final stage}"; } > "$SX/rpt" || exit 1; put "$F/report.md" < "$SX/rpt" || exit 1
   echo "stage-closed $N | stand-in: RM at $X12 candidate $c" >> "$HAND"; ev "stage-closed n=$N sha=$X12 ready rows=$r debt=$dbt"
   cu=$(sed -n 's/^stage:[[:space:]]*\([0-9][0-9]*\).*/\1/p' .vid/RUN-STATE.md | head -n 1)
-  if [ "$N" -lt "$(finals)" ] && [ "${cu:-0}" -le "$N" ]; then rs_edit sed "s/^stage:[[:space:]]*[0-9][0-9]*/stage: $((N + 1))/" || exit 1; fi
+  if [ "$N" -lt "$(finals)" ] && [ "${cu:-0}" -le "$N" ]; then rs_edit sed "s/^stage:[[:space:]]*[0-9][0-9]*/stage: $((N + 1))/; /^beside: $N\$/d" || exit 1; fi   # PD-22: the owner's word for N and N+1 ends with N
   hn=$(sed -n 's/^held-after:[[:space:]]*//p' .vid/RUN-STATE.md | head -n 1)
   if [ "$hn" = "$N" ]; then rs_edit sed "s/^run:.*/run: stopped owner asked to hold after stage $N/" || exit 1; ev "stage-hold n=$N state=on"; echo "held after stage $N: the run stops"; fi
   echo "stage-closed $N at $X12"; }

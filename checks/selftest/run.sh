@@ -54,6 +54,9 @@
 # reading, or at a load at or below the cores, a whole second, as before), so the run's own load does not time a case
 # out; whatever the load, a case is stopped once its wall time reaches 4 times its limit, so a hang still ends. The
 # timed-out line keeps its form; the wall seconds go to the times. VID_SELFTEST_LOAD=<number> replaces the reading.
+# A failed case's whole output is kept past the run, its name, how it ended and its end time on the first line, in a folder made at the first
+# failure alone, outside the run's own scratch: under the summary's failure line, or a rescued run's, `  <name>: ended <UTC time>, its whole
+# output: <file>`, one for each failure, a failed retry's too. The reader removes it; a run with no failure makes none.
 # serves: both (0.26.10.28.4, M9)
 set -eu
 IFS='
@@ -154,7 +157,7 @@ printf '#!/bin/sh\necho $$ > "$1"; shift; exec "$@"\n' > "$W/wrap.sh"
 # parallel one under xargs, and a flaky case's retry.
 cat > "$W/one.sh" <<'ONE_SH'
 #!/bin/sh
-p=$(sed -n "$3p" "$2/list"); rm -rf "$2/$3.tmp" "$2/$3.to" "$2/$3.end"; mkdir "$2/$3.tmp"; s0=$(date +%s)
+p=$(sed -n "$3p" "$2/list"); rm -rf "$2/$3.tmp" "$2/$3.to" "$2/$3.end" "$2/$3.at"; mkdir "$2/$3.tmp"; s0=$(date +%s)
 # a case's own limit: a line `# selftest-limit: <n> s` in the case, which its sleeper applies in place of the default
 _cl=$(sed -n 's/^# selftest-limit: *\([0-9][0-9]*\) s\( .*\)\{0,1\}$/\1/p' "$1/$p" | head -n 1); case "$_cl" in ''|0*) ;; *) LIM=$_cl; export LIM ;; esac
 # the sleeper, sleeper.sh: in a session of its own under perl or setsid, so a HUP or KILL to the runner's
@@ -180,7 +183,7 @@ if [ "$SSM" = perl ]; then
   wait "$CP"; rc=$?; trap - INT TERM HUP
 fi
 : > "$2/$3.end"; wait "$SL" 2>/dev/null
-echo $(( $(date +%s) - s0 )) > "$2/$3.sec"; echo "$rc" > "$2/$3.rc"; rm -f "$2/$3.pid"; rm -rf "$2/$3.tmp" 2>/dev/null; exit 0
+s1=$(date +%s); echo "$s1" > "$2/$3.at"; echo $((s1 - s0)) > "$2/$3.sec"; echo "$rc" > "$2/$3.rc"; rm -f "$2/$3.pid"; rm -rf "$2/$3.tmp" 2>/dev/null; exit 0
 ONE_SH
 # sleeper.sh <scratch> <index> <one.sh's pid>: once a second, until the case's .end: when one.sh is gone (killed) or the
 # scratch folder is (the runner ended), the case's group stopped at once; when the limit passes in fair seconds (f, in
@@ -256,17 +259,25 @@ if [ -n "$LISTONLY" ]; then
 fi
 # tail20 <index>: the case's last 20 lines, indented, under its failure's line
 tail20() { tail -n 20 "$W/$1.out" 2>/dev/null | sed 's/^/    /' >&2; }
+# keep <index> [-retry]: that failure's whole output copied out of the scratch, and its line for the summary, in kept
+KEPT=''
+keep() { p=$(sed -n "$1p" "$W/list"); k_n=${p##*/}; k_n=${k_n%.sh}; k_t=$(cat "$W/$1.at" 2>/dev/null) || k_t=$(date +%s)
+  k_t=$(date -u -r "$k_t" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@$k_t" +%Y-%m-%dT%H:%M:%SZ)
+  k_h="exit status $(cat "$W/$1.rc" 2>/dev/null || echo 'not recorded')"; [ ! -f "$W/$1.to" ] || k_h="timed out after $(cat "$W/$1.to") s"
+  [ -n "$KEPT" ] || { k_d=${TMPDIR:-/tmp}; KEPT=$(mktemp -d "${k_d%/}/vid-selftest-failed.XXXXXX" 2>/dev/null); } || KEPT=''; k_f=$KEPT/$k_n-$1${2:-}.txt
+  if [ -n "$KEPT" ] && { echo "$p${2:+, its retry}: $k_h, ended $k_t"; cat "$W/$1.out" 2>/dev/null || :; } 2>/dev/null > "$k_f"; then echo "  $k_n${2:+, its retry}: ended $k_t, its whole output: $k_f"
+  else echo "  $k_n${2:+, its retry}: ended $k_t, its whole output could not be kept"; fi >> "$W/kept"; }
 verdict() {   # <index>: that case's line, as before; no status recorded is a failure
   p=$(sed -n "$1p" "$W/list"); name=${p##*/}; name=${name%.sh}; rc=$(cat "$W/$1.rc" 2>/dev/null || echo none)
   if [ -f "$W/$1.to" ]; then
-    echo "selftest: $name TIMED OUT after $(cat "$W/$1.to") s" >&2; tail20 "$1"
+    echo "selftest: $name TIMED OUT after $(cat "$W/$1.to") s" >&2; tail20 "$1"; keep "$1"
     FAILED="$FAILED $name"; FAILI="$FAILI $1"
   elif [ "$rc" = 0 ]; then
     echo "selftest: $name convicts"
   elif [ "$rc" = 77 ]; then
     echo "selftest: $name skipped — $(grep -v '^[[:space:]]*$' "$W/$1.out" 2>/dev/null | tail -n 1)"; SKIPPED=$((SKIPPED + 1))
   else
-    echo "selftest: $name FAILED TO CONVICT — the known-bad fixture passed." >&2; tail20 "$1"
+    echo "selftest: $name FAILED TO CONVICT — the known-bad fixture passed." >&2; tail20 "$1"; keep "$1"
     FAILED="$FAILED $name"; FAILI="$FAILI $1"
   fi
 }
@@ -288,7 +299,7 @@ if [ -n "$FAILI" ] && [ -f "$SELF/flaky" ]; then
     else r=failed; FAILED="$FAILED $name"
       if [ -f "$W/$i.to" ]; then echo "selftest: $p TIMED OUT again on its retry, alone, after $(cat "$W/$i.to") s" >&2
       else echo "selftest: $p FAILED TO CONVICT again on its retry, alone" >&2; fi
-      tail20 "$i"
+      tail20 "$i"; keep "$i" -retry
     fi
     if [ -d .vid ] && [ -f "$CHECKS/event.sh" ]; then sh "$CHECKS/event.sh" "selftest-retried case=$p result=$r" 2>/dev/null || true; fi
   done
@@ -312,11 +323,13 @@ fi
 if [ -n "$FAILED" ]; then
   echo "ViD selftest: rejected — court(s) failing open:$FAILED" >&2
   echo 'A court that does not convict its known-bad fixture is manufacturing false assurance. Fix the court before anything else lands.' >&2
+  cat "$W/kept" >&2
   slowest
   exit 1
 fi
 if [ "$RESCUED" = yes ]; then
   echo "selftest: $C/$C courts convict$SK, rescued by a retry (above)"
+  cat "$W/kept"
   slowest
   exit 0
 fi

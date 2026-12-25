@@ -1,10 +1,10 @@
 #!/bin/sh
 # Purpose: selftest case — an architecture question holds its ticket's merge until the owner answers (ENGINEERS-WATCH DR-8). On the ticket
 # writer's toy and the fake gh, GitHub auto: a `Question: architecture —` on the ticket, read in the same step as the ask, makes the head
-# `not yet` with the one line `architecture question open — <key>: its ruling waits` and no other change; it is the owner's item at once
+# `not yet` with the one line `question open — <key>: its answer waits` and no other change; it is the owner's item at once
 # and refuses --by RM and --by stand-in; the held head raises no devagent-quiet; `there` is refused while its comment is read; the team
 # lead's `ruling:` on a watch finding is ViD's recommendation, the same line from another watcher is not; the answer prints the door,
-# re-decides the ticket and, the default kept, accepts the same head; a question arriving after that acceptance turns it `not yet`;
+# re-decides the ticket and, the default kept, accepts the same head; a question arriving after that acceptance turns it `not yet`, as an ordinary one does;
 # deleted before an answer, and an ordinary question shifted into its place, it still holds; `there` closes it once gone. The door's
 # draft is refused without ARCHITECTURE.md and made with both files. In GitHub manual, a question on a pull request already merged holds
 # the ticket's acceptance, and its answer re-decides the ticket. Env: CHECKS.
@@ -31,7 +31,7 @@ AQ='Question: architecture — the digest splits into a module of its own? Defau
 cm issue 1 "$AQ"; K=1:$(ls "$FAKEGH/issues/1/comments" | grep -c .); ask
 # the question and the ask read in the same step: not yet, its one line, every row as it would be
 rd step; [ "$RC" = 0 ] || fail "the step failed: $RC"; ok "^decided $P $h ticket: not yet"
-DF=.vid/decide/pr-$P-$h.txt; grep -qx "architecture question open — $K: its ruling waits" "$DF" || { cp "$DF" "$T/out"; fail 'the decision lacks the architecture line'; }
+DF=.vid/decide/pr-$P-$h.txt; grep -qx "question open — $K: its answer waits" "$DF" || { cp "$DF" "$T/out"; fail 'the decision lacks the architecture line'; }
 ! awk 'NR > 2 && $1 ~ /^ROW-/ && $2 != "accepted"' "$DF" | grep -q . || { cp "$DF" "$T/out"; fail 'the architecture question changed a row'; }
 # the owner's item at once, in GitHub auto; not RM's or a stand-in's
 sh "$QS" list > "$T/ql" 2> "$T/out" || fail 'queue.sh list failed'; Q=$(awk -F'\t' -v k="question:$K" '$2 == k { print $1; exit }' "$T/ql"); [ -n "$Q" ] || { cp "$T/ql" "$T/out"; fail 'the architecture question is no Q line'; }
@@ -56,19 +56,21 @@ rd step; ok "^decided $P $h ticket: accepted"
 # a question arriving after the acceptance, before the merge: not yet
 cm pr "$P" 'Question: architecture — the mail sender becomes a seam? Default: no seam.'; K2=$P:$(ls "$FAKEGH/prs/$P/comments" | grep -c .); cm pr "$P" 'Question: may the footer name the team?'
 rd step; ok "^decided $P $h ticket: not yet"
-grep -qx "architecture question open — $K2: its ruling waits" "$DF" || { cp "$DF" "$T/out"; fail 'the late question does not hold'; }
+grep -qx "question open — $K2: its answer waits" "$DF" || { cp "$DF" "$T/out"; fail 'the late question does not hold'; }
 # deleted before an answer, the ordinary question after it shifted into its place: it still holds
 CD=$FAKEGH/prs/$P/comments; rm "$CD/${K2#*:}"; i=0; for f in $(ls "$CD" | sort -n); do i=$((i + 1)); [ "$f" = "$i" ] || mv "$CD/$f" "$CD/$i"; done
-rd step; [ "$RC" = 0 ] || fail "the step failed: $RC"; grep -qx "architecture question open — $K2: its ruling waits" "$DF" || { cp "$DF" "$T/out"; fail 'a deleted architecture question stopped holding'; }
+rd step; [ "$RC" = 0 ] || fail "the step failed: $RC"; grep -qx "question open — $K2: its answer waits" "$DF" || { cp "$DF" "$T/out"; fail 'a deleted architecture question stopped holding'; }
 sh "$QS" list > "$T/ql" 2> "$T/out" || fail 'queue.sh list failed'; Q2=$(awk -F'\t' -v k="question:$K2" '$2 == k { print $1; exit }' "$T/ql"); [ -n "$Q2" ] || fail 'the deleted architecture question left the list'
 grep -q 'architecture — the mail sender' "$T/ql" || fail 'the deleted architecture question lost its words'
 # there closes it once gone, and the head is accepted again
 sh "$QS" answer "$Q2" there 'No seam, said in the meeting' > "$T/out" 2>&1 || fail 'there was refused once the comment is gone'
-rd step; ok "^decided $P $h ticket: accepted"
-# an ordinary question edited into an architecture question: the owner's at once, and the head not yet
-cm pr "$P" 'Question: may the digest name its sender?'; KE=$(ls "$FAKEGH/prs/$P/comments" | sort -n | tail -n 1); rd step
+# the ordinary question holds it alone now, till it is closed too
+K3=$P:$((${K2#*:} + 1)); rd step; ! grep -q "^question open — $K2: " "$DF" && grep -qx "question open — $K3: its answer waits" "$DF" || { cp "$DF" "$T/out"; fail 'the ordinary question does not hold'; }
+sh "$QS" answer "$K3" there 'It may' > "$T/out" 2>&1 || fail 'the ordinary question was not closed'; rd step; ok "^decided $P $h ticket: accepted"
+# an ordinary question edited into an architecture question: the owner's at once, and the head not yet still
+cm pr "$P" 'Question: may the digest name its sender?'; KE=$(ls "$FAKEGH/prs/$P/comments" | sort -n | tail -n 1); rd step; ok "^decided $P $h ticket: not yet"
 printf 'Question: architecture — the sender becomes a module of its own? Default: it stays in the digest.\n' > "$FAKEGH/prs/$P/comments/$KE"
-rd step; ok "^decided $P $h ticket: not yet"; sh "$QS" list > "$T/ql" 2> "$T/out" || fail 'queue.sh list failed'; grep -q 'architecture — the sender becomes' "$T/ql" || fail 'a question edited into an architecture question is not the owner'"'"'s item'
+rd step; [ "$RC" = 0 ] && grep -qx "question open — $P:$KE: its answer waits" "$DF" || { cp "$DF" "$T/out"; fail 'the edited question does not hold'; }; sh "$QS" list > "$T/ql" 2> "$T/out" || fail 'queue.sh list failed'; grep -q 'architecture — the sender becomes' "$T/ql" || fail 'a question edited into an architecture question is not the owner'"'"'s item'
 sh "$QS" answer "$(grep 'architecture — the sender becomes' "$T/ql" | cut -f1)" 'It stays in the digest' > "$T/out" 2>&1 || fail 'its answer was refused'; rd step; ok "^decided $P $h ticket: accepted"
 # the door's draft: refused without ARCHITECTURE.md, made with both
 printf 'none\n' > "$T/rv"; printf -- '- **D-005** the digest stays in the jobs module | why: the owner, the architecture question | enforced: convention\n' >> DECISIONS.md
@@ -83,13 +85,13 @@ git -C "$T/dev" checkout -q -b unit-1 2>/dev/null; git -C "$T/dev" -c user.name=
 MP=$(gh pr create -R $R --head unit-1 --base main --title unit --body "$(printf 'ticket: #%s\n\nDecisions: none' "$AC_N")" | sed 's/.*\///'); echo "$UH" > "$FAKEGH/prs/$MP/headoid"; echo "$AC_C" > "$FAKEGH/prs/$MP/merge"; echo MERGED > "$FAKEGH/prs/$MP/state"
 printf 'Question: architecture — the store keeps one table per job? Default: one table.\n' > "$T/c"; gh pr comment "$MP" -R $R --body-file "$T/c" > /dev/null; MK=$MP:$(ls "$FAKEGH/prs/$MP/comments" | grep -c .)
 ac_round accept "$AC_N" "$AC_C"; grep -q "^decided #$AC_N $(printf %.12s "$AC_C") ticket: not yet" "$T/out" || fail 'in GitHub manual the merged pull request'"'"'s architecture question did not hold the ticket'
-grep -qx "architecture question open — $MK: its ruling waits" ".vid/decide/step-$AC_N-$(printf %.12s "$AC_C").txt" || fail 'the manual decision lacks the architecture line'
+grep -qx "question open — $MK: its answer waits" ".vid/decide/step-$AC_N-$(printf %.12s "$AC_C").txt" || fail 'the manual decision lacks the architecture line'
 sh "$QS" list > "$T/ql" 2> "$T/out" || fail 'queue.sh list failed'; MQ=$(awk -F'\t' -v k="question:$MK" '$2 == k { print $1; exit }' "$T/ql"); [ -n "$MQ" ] || fail 'the manual architecture question is no Q line'
 sh "$QS" answer "$MQ" 'One table per job' > "$T/out" 2>&1 || fail 'the manual answer was refused'
 ac_round step; grep -q "^decide #$AC_N " "$T/out" || fail 'the answer does not re-decide the ticket in GitHub manual'
 # a question on a sub-issue of the ticket holds it too, and its answer re-decides the ticket
 SB=$(gh_issue 'A piece of S02'); gh_sub "$AC_N" "$SB"; printf 'Question: architecture — the piece keeps its own store? Default: it shares the ticket store.\n' > "$T/c"; gh issue comment "$SB" -R $R --body-file "$T/c" > /dev/null; SK=$SB:1
-ac_round accept "$AC_N" "$AC_C"; grep -qx "architecture question open — $SK: its ruling waits" ".vid/decide/step-$AC_N-$(printf %.12s "$AC_C").txt" || fail "a sub-issue's architecture question does not hold the ticket"
+ac_round accept "$AC_N" "$AC_C"; grep -qx "question open — $SK: its answer waits" ".vid/decide/step-$AC_N-$(printf %.12s "$AC_C").txt" || fail "a sub-issue's architecture question does not hold the ticket"
 sh "$QS" list > "$T/ql" 2> "$T/out" || fail 'queue.sh list failed'; SQ=$(awk -F'\t' -v k="question:$SK" '$2 == k { print $1; exit }' "$T/ql"); [ -n "$SQ" ] || fail "the sub-issue's question is no Q line"
 sh "$QS" answer "$SQ" 'It shares the store' > "$T/out" 2>&1 || fail 'the sub-issue answer was refused'; ac_round step; grep -q "^decide #$AC_N " "$T/out" || fail "the sub-issue's answer does not re-decide the ticket"
 exit 0

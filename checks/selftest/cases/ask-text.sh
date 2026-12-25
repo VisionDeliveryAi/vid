@@ -22,4 +22,9 @@ for k in vid-answer vid-run vid-next vid-tech-design; do grep -qF 'skills/vid-an
 N4=$(awk '/^4\. / { on = 1 } on && /^5\. / { exit } on' "$K/vid-next/SKILL.md" | tr '\n' ' '); printf '%s' "$N4" | grep -qF 'context ask-…' || fail "vid-next's step 4 does not say its lines"
 for f in skills/vid-help/SKILL.md docs/tutorials/TUTORIAL-GITHUB-AUTO.md docs/tutorials/TUTORIAL-GITHUB-MANUAL.md RECORDS.md; do grep -q 'spec-writer' "$R/$f" || fail "$f does not name the setting"; done; grep 'spec-writer' "$K/vid-help/SKILL.md" | grep -qF 'not proven on another tool' || fail 'help does not say it is not proven'
 for w in '.vid/tw/asks/log' '.vid/tw/asks/<K>/' '.vid/ask.lock' 'asked: <K>'; do grep -qF -- "$w" "$R/RECORDS.md" || fail "RECORDS.md does not hold $w"; done
+# a request in the spec's home (THREE-LAYERS-3, R9): the setting, where it goes out, its lines, and that there is nothing to start
+for w in 'or `home`, whoever opens the spec' '**`home`:** each request goes out at once' 'There is nothing to start, to wait for or to take' 'answer change #<c> first' 'it was closed on GitHub'; do grep -qF -- "$w" "$O" || fail "ASKING.md does not say: $w"; done
+for l in ask-sent ask-out; do grep -q "^| \`$l <K> #<n>" "$A" || fail "ASKING.md has no row $l"; grep -qF "$l \$" "$CHECKS/ask.sh" || fail "ask.sh prints no $l"; done; grep -qF 'answer change #$' "$CHECKS/ask.sh" || fail 'ask.sh does not refuse beside a change'
+grep 'spec-writer' "$K/vid-help/SKILL.md" | grep -qF '`home`, whoever opens the spec' || fail 'help does not name home'; for f in AUTO MANUAL; do grep -qF '`spec-writer: home`' "$R/docs/tutorials/TUTORIAL-GITHUB-$f.md" || fail "the $f tutorial does not name home"; done
+for w in '| `.vid/tw/asks/issues`' 'writer=home issue=<n> sent=<k>' '| `.vid/asks-read`'; do grep -qF -- "$w" "$R/RECORDS.md" || fail "RECORDS.md does not hold $w"; done
 echo 'ask-text: ok'

@@ -108,9 +108,9 @@ Product questions are yours, always. The fixed points, in order:
 /vid:vid-devagent <owner/repo> <name>
 ```
 
-It asks once how the dev side's agents run, recommending the default: in that conversation, where you see each agent's work. It checks what the dev side needs, then shows each pass as it ends: which ticket, what was done, which report was pushed. With the default, the conversation is the dev side: closing the conversation stops the dev side until you open it again in the work folder, with the same line. With the command line, the other choice, the conversation starts the dev side's loop and follows it, the loop runs apart from the conversation, and closing the conversation ends only your view. Either way, typing `stop` there stops the dev side.
+The line holds on any computer that has ViD's plugin: the dev side takes what it needs from GitHub, and says what is missing. It asks once how the dev side's agents run, recommending the default: in that conversation, where you see each agent's work. It checks what the dev side needs, then shows each pass as it ends: which ticket, what was done, which report was pushed. With the default, the conversation is the dev side: closing the conversation stops the dev side until you open it again in the work folder, with the same line. With the command line, the other choice, the conversation starts the dev side's loop and follows it, the loop runs apart from the conversation, and closing the conversation ends only your view. Either way, typing `stop` there stops the dev side.
 
-**The second way, the other choice, the command line, for a run you leave alone.** It needs `agents: command` in the work folder's `dm-note.txt`, written there first. One line in a terminal, in that folder, then starts the loop in the background and returns at once:
+**The second way, the other choice, the command line, for a run you leave alone.** It needs `agents: command` in the work folder's `dm-note.txt`, written there first. One line in a terminal, in that folder, then starts the loop in the background and returns at once. The line ViD prints names the folder of ViD on the computer that printed it; on another, type the first way's line, which starts the same loop:
 
 ```
 sh <plugin>/devagent/dev-manager/dm.sh up <owner/repo> <name>
@@ -172,11 +172,12 @@ Everything that waits on you is one numbered line, `Q1`, `Q2`, …, in ViD's ses
 |---|---|---|
 | **A question** | Something the dev side asked that the spec does not answer. When the spec does answer, ViD answers itself, and you are not asked | Your words. ViD posts them on the ticket |
 | **A held row** | A row that failed more than once, with what it promises, what it still needs, and ViD's recommendation | Accept it; allow more rounds; rule it a known limit; or change the requirement |
-| **A ticket's findings** | What the reviewers saw outside the rows | For each: fix, make it a row, known, or no |
+| **A ticket's findings** | What the reviewers saw outside the rows. Once the ticket is accepted, ViD sets aside what harms nobody and breaks no promise, and tells you in one line | For each: fix, make it a row, known, or no; for one set aside, nothing, or "do it now" |
 | **A close that could not finish** | A step's closing run went missing twice, or a row was red again after its fix | Again, or rule a limit |
 | **A drafted change to the spec** | Your own correction or feature, or a change one of your answers needs, counted before anything is written | Your yes or your no |
 | **A change somebody handed in** | A change to the spec that a colleague, or you on another machine, prepared and handed in on GitHub, checked before you are asked | Your yes or your no |
 | **A stage's findings** | From the stage's review and the walk | For each: a new row, known, later (with the stage), or no |
+| **What waited for the stage's end** | One line at the stage's end: its low findings, and those set aside | The numbers to work on in the next stage, or none |
 | **The production question** | What the release changes, and "Deploy to production? yes or no" | Your yes, your no, or first a review of the whole product |
 | **An architecture question** | One the dev side raised, `Question: architecture —`. ViD never answers it; a team lead's ruling, when there is one, shows as ViD's recommendation. Its ticket does not merge until you answer | Your words |
 | **An engineer's finding,** `watch:<n>` | Only with engineers set up: what an engineer watching a DevAgent found | By its kind: fix, a new row, known or no; for a decision, take it, keep the current one, or no; or later |

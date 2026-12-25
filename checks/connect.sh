@@ -11,7 +11,7 @@
 #                   in /vid mode's own call, refused, and in GitHub manual (GM M15) a project
 #                   whose .vid/tw/settings names no state-repo: refused, naming it, so the lock and the saved records never go to the
 #                   spec repository (RECORDS-REPO R1: nor, in GitHub auto, a project nothing of which was ever saved; one saved or approved before, with
-#                   none, goes on, and after access `connect records-place:` says who can open the spec repository its records are in;
+#                   none, goes on (DEC-2: in GitHub manual with Slack set up `connect slack-direct:` is printed once, ever), and after access `connect records-place:` says who can open the spec repository its records are in;
 #                   R2: right after the mode, a move of the records that stopped goes on, `connect records-move:`, github.sh state-move
 #                   --start: its exit 4, one place whole, is said and the start goes on, any other ends it); with --run in GitHub manual refused, naming /vid next (GM-1 S1); the repositories (FB-2 A1): each
 #                   of repo:, spec-repo: (both layouts, GM-4 J5; not with layout: one in GitHub manual, FB-3 B2) and state-repo: the settings name, with no `<key> <name> ` line in
@@ -143,6 +143,13 @@ home_() { HM=$(skey spec-home); [ -n "$HM" ] || return 0   # with no home only v
   if [ "$_hr" != 0 ] && [ -s .vid/home-claim ]; then who_; _hn=''; _hr=0; sh "$HERE/github.sh" home-setup > "$W/o" 2>&1 || _hr=$?; fi
   [ "$_hr" = 0 ] || { sed 's/^/    /' "$W/o" >&2; echo 'connect spec-home: not ready; no lock is held'; exit 1; }; say spec-home
   _hh=0; [ ! -s .vid/tw/in-charge ] || _hh=1; who_; [ -z "$_hn" ] || [ "$_hh" -eq 0 ] || echo "connect in-charge: $_wl"; }
+# stagel_: in GitHub auto a run state with no `stage:` line (one the switch to GitHub manual made) gets it after `run:`: the lowest stage of the cut, or the next
+# while that one is closed and the cut has a next. Without it the stage never moves on at its close, and the third stage never starts
+stagel_() { [ "$CM" = auto ] && grep -q '^run:' .vid/RUN-STATE.md && ! grep -q '^stage:' .vid/RUN-STATE.md || return 0
+  _st=$(sh "$HERE/stages.sh" current 2>/dev/null) && [ -n "$_st" ] || { echo 'connect stage: the stage in work could not be read (checks/stages.sh), so RUN-STATE.md still names none'; return 0; }
+  while grep -q "^stage-closed $_st " .vid/tw/handed 2>/dev/null; do _sn=$(sed -n '/^```vid-stages/,/^```$/p' STAGES.md 2>/dev/null | sed -n 's/^[[:space:]]*STAGE-0*\([0-9][0-9]*\)[[:space:]]*|.*/\1/p' | sort -n | awk -v n="$_st" '$1 + 0 > n + 0 { print; exit }')
+    [ -n "$_sn" ] || break; _st=$_sn; done
+  rs_edit awk -v n="$_st" '{ print } /^run:/ && !d { print "stage: " n; d = 1 }' || echo "connect stage: RUN-STATE.md could not be written, so it still names no stage"; }
 # vidout_: a project whose ignore files leave .vid/ unignored (made before eol.sh wrote the line) gets .vid/ in the repository's own
 # info/exclude, local and never committed, so ViD's local records stay out of a commit made by hand; .gitignore is not touched;
 # an exclude file holding the line already gets no second (a negation in .gitignore outranks it, and stays the team's)
@@ -211,7 +218,7 @@ case ${1:-} in
     [ -z "$MC" ] || prog now 'bringing the records up to date'   # before the lock only /vid mode's own call has parts of its own
     sh "$HERE/github.sh" state-restore > "$W/o" 2>&1 || { sed 's/^/    /' "$W/o" >&2; echo 'connect records: not restored; no lock is held'; exit 1; }; say records
     # from before the take, any end but the ready one frees the lock (lock-free frees this session's lock alone)
-    trap 'pstop; lfree_ /dev/null "$HERE"; [ -z "$LFC" ] || rm -rf "$LFC"; rm -rf "$W"' EXIT; trap 'exit 1' INT TERM
+    trap 'pstop; lfree_ /dev/null "$HERE"; [ -z "$LFC" ] || rm -rf "$LFC"; rm -rf "$W"' EXIT; sigend
     [ -z "$MC" ] || prog now 'taking the turn'
     sh "$HERE/github.sh" lock-take > "$W/o" 2>&1 || { sed 's/^/    /' "$W/o" >&2; echo "connect lock: not taken ($(tail -n 1 "$W/o")); the call ends"; exit 1; }; say lock
     # call-cost part 4: the lock held, the call's folder put in place for every github.sh of the call (with none, the scratch one kept)
@@ -219,6 +226,7 @@ case ${1:-} in
     CM=auto; if manual; then CM=manual; [ -n "$RUN" ] || [ ! -d "$W/call" ] || printf 'start %s\n' "$CST" > "$W/call/start" || :; fi
     HELD=1; if [ -z "$RUN" ] && [ -d "$W/call" ] && vcall start "$W/call"; then unset VID_CALL_DIR; fi
     home_   # SPEC-ON-GITHUB R1, R6: before anything else is done under the lock
+    stagel_
     pcall
     # GM-4 F3 (I2): the read the call before ended with, once, before any read of this call
     if [ -f .vid/round/read ]; then put .vid/round/read.prev < .vid/round/read || { echo 'connect read: .vid/round/read.prev could not be written; the lock freed'; exit 1; }; fi
@@ -239,6 +247,9 @@ case ${1:-} in
     # RECORDS-REPO R1: a project from before, its records still in the spec repository: who can read them, and how to move them
     if [ -z "$(recrepo)" ] && ! mvup > /dev/null; then sh "$HERE/github.sh" records-place > "$W/o" 2>&1 && say records-place || :; fi
     [ -n "$HM" ] || { sh "$HERE/github.sh" home-place > "$W/o" 2> /dev/null && [ -s "$W/o" ] && say home-place; } || :   # SPEC-ON-GITHUB R8
+    # DEC-2: GitHub manual with Slack set up: whether ViD may read the owner's direct messages, asked once, ever; no program started
+    if [ "$CM" = manual ] && [ -f .vid/tw/settings ]; then _sc=''; _sd=''; while read -r _k _v; do case $_k in slack-channels:) _sc=$_v ;; slack-direct:) _sd=$_v ;; esac; done < .vid/tw/settings
+      if [ -z "$_sd" ]; then case $_sc in ''|none) ;; *) echo 'slack-direct: asked' >> .vid/tw/settings; echo "connect slack-direct: ask the owner, this once: may ViD read the direct messages written to them on Slack?" ;; esac; fi; fi
     if [ -z "$RUN" ]; then
       # GM-4 F2 (I4): the call's stage, once, unless a stage holds the gate on; one a call that died left open is ended first
       stend || stop_ 'connect stage: the stage an earlier call left open could not be ended (checks/event.sh); the call ends'
@@ -257,6 +268,8 @@ case ${1:-} in
         /^run:/ { if (k) print; else print "run: active"; d["run"] = 1; next } /^session:/ { put_("session", s); next } /^plan:/ { put_("plan", "required"); next }
         /^## / && !e { if (!("run" in d)) { print "run: active"; d["run"] = 1 } put_("session", s); put_("plan", "required"); e = 1 } { print }
         END { if (!e) { if (!("run" in d)) print "run: active"; put_("session", s); put_("plan", "required") } }' || stop_ 'connect run: RUN-STATE.md could not be written; the run ends'
+      # a question said in a conversation that ended is said in this one: the one that is out goes back, first, among those a wait still names (queue.sh turn)
+      _qd=.vid/decide/queue; if [ -s "$_qd/asking" ]; then { cat "$_qd/asking"; cat "$_qd/unsaid" 2>/dev/null || :; } | awk 'NF && !s[$0]++' > "$W/us" && put "$_qd/unsaid" < "$W/us" || echo "connect questions: the question that is out could not be put back to be said again ($_qd/unsaid)"; fi
       if [ -z "$KEEP" ]; then ev 'run state=active'; fi
       echo "connect run: $(sed -n 's/^run:[[:space:]]*//p' .vid/RUN-STATE.md | head -n 1), session $SN"
       sh checks/observe.sh start > "$W/o" 2>&1; sed 's/^/connect watcher: /' "$W/o"

@@ -3,7 +3,8 @@
 # tw-hand on TW's toy, a copy of it, and the fake gh. The run's folder (A) saves its records; a copy (B) falls behind when A admits S02
 # and S03 and saves. In B: a bare withdrawal is refused, its records not the saved head; a hand-call refuses while B holds a record not
 # yet saved, naming it (a new design record and a new delta record alike, each kept and nothing posted), and leaves no lock; then a hand-call restores, writes, posts and saves S02's ticket and frees the lock it took,
-# and A, restoring, sees the ticket. A takes the run's lock: B's hand-call is refused, naming the holder, nothing posted. A call in the
+# and A, restoring, sees the ticket. A Slack draft of an earlier version, which the saves blank in part, is never such a record.
+# A takes the run's lock: B's hand-call is refused, naming the holder, nothing posted. A call in the
 # run's own session borrows the lock: it posts and saves S03's ticket and leaves the lock the run's, which it can still renew. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
@@ -50,6 +51,12 @@ CLAUDE_CODE_SESSION_ID=owner-b sh "$GS" tw-hand write step S02 > "$T/out" 2>&1 |
 [ -n "$N" ] && grep -q "^published $N kind=step step=S02 " .vid/tw/log || fail 'no S02 ticket published'; saved | grep -q "^published $N kind=step step=S02 " || fail 'the ticket is not in the saved records'
 saved | grep -q '^published 1 kind=skeleton ' || fail 'the saved records lost what the run saved before'; [ -z "$(lock)" ] || fail "the lock is still held by $(lock)"
 cd "$A"; sh "$GS" state-restore > "$T/out" 2>&1 || fail "A's restore failed"; grep -q "^published $N kind=step step=S02 " .vid/tw/log || fail 'the run does not see the hand-called ticket'
+# a Slack draft of an earlier version, its `first:` filled, is no record left unsaved, whether the folder's last save was of before the saves blanked it or after
+cp -R "$CHECKS" "$T/oldc"; sed 's/^nofirst() .*/nofirst() { :; }/' "$T/oldc/github.sh" > "$T/oldg"; cat "$T/oldg" > "$T/oldc/github.sh"; ! grep -q '^nofirst() { for' "$T/oldc/github.sh" || fail 'the scene is wrong: the saves of before are not before'; SDF=.vid/next/slack-send/S-1; mkdir -p "${SDF%/*}"; printf 'kind: message\nfirst: said-by-Ana\ntext:\nfirst: x\n' > "$SDF"
+for v in "$T/oldc" "$CHECKS"; do cd "$A"; echo 'note by=self-test-3' >> .vid/metrics-events; sh "$v/github.sh" state-save > "$T/out" 2>&1 || fail 'the save with a draft failed'; rm -rf "$T/e"; cp -R "$A" "$T/e"
+  echo 'note by=self-test-4' >> .vid/metrics-events; sh "$GS" state-save > "$T/out" 2>&1 || fail 'the second folder could not save'; ! git --git-dir="$SR" show refs/heads/vid-state/records:next/slack-send/S-1 | grep -q said-by-Ana || fail 'the saved draft holds the words of the message it answers'
+  cd "$T/e"; grep -q said-by-Ana "$SDF" || fail 'the scene is wrong: no draft of an earlier version'; CLAUDE_CODE_SESSION_ID=owner-e sh "$GS" tw-hand write amend "$N" > "$T/out" 2>&1 || :; ! grep -q 'records not yet saved' "$T/out" && grep -q 'self-test-4' .vid/metrics-events || fail "a hand-call takes the draft for a record not saved (its last save by ${v##*/})"
+  [ -z "$(lock)" ] || fail 'the hand-call with a draft left the lock'; done; cd "$A"; sh "$GS" state-restore > "$T/out" 2>&1 || fail "A's restore failed"
 # the run's lock held: a hand-call elsewhere refused, naming the holder, nothing posted
 CLAUDE_CODE_SESSION_ID=run-a sh "$GS" lock-take run-a > "$T/out" 2>&1 || fail 'the run could not take its lock'; cd "$B"; I=$(issues)
 RC=0; CLAUDE_CODE_SESSION_ID=owner-b sh "$GS" tw-hand write step S03 > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] && grep -q 'run-a' "$T/out" || fail "a hand-call went ahead under another session's lock"

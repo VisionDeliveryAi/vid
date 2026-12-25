@@ -457,8 +457,9 @@ board() { bsteps || ref 'the plan could not be read'; PXB=$(skey labels-prefix);
       # LIVE-PANELS §8: building is the stage RUN-STATE names, and any other with a step closed or a step with a ticket not withdrawn (ub)
       for (i = 1; i <= nst; i++) { s = SO[i]; n0 = 0; c0 = 0; ub = 0; for (j = 1; j <= ns; j++) if (sg[id[j]] == s) { n0++; if (id[j] in CL) c0++; if ((id[j] in CL) || (id[j] in UP)) ub = 1 }
         st = (s in SC) ? "closed" : (s in CA) || (s in RO) ? "closing" : (s == CS || ub) ? "building" : "later"
-        rg = 0; if (s in SC) rg = 6; else { c = ""; for (j = 1; j <= 99; j++) if (ex(SD "/" s "/" j "/named")) c = j; if (c != "") { rg = 1; F = SD "/" s "/" c; if (ex(F "/passed")) rg = 2; if (ex(F "/d1/passed")) rg = 3; if (ex(F "/cs/passed")) rg = 4; if (ex(F "/s1done") || (rg == 4 && !ex(F "/s1ask"))) rg = 5 } }
-        print "stage: " s " | " cut1(SNM[s] == "" ? "Stage " s : SNM[s]) " | " st " | " rg " | steps " c0 " of " n0 " closed" }
+        rg = 0; dr = 0; if (s in SC) rg = 6; else { c = ""; for (j = 1; j <= 99; j++) if (ex(SD "/" s "/" j "/named")) c = j; if (c != "") { rg = 1; F = SD "/" s "/" c; if (ex(F "/passed")) rg = 2; if (ex(F "/d1/passed")) rg = 3; if (ex(F "/cs/passed")) rg = 4; if (ex(F "/s1done") || (rg == 4 && !ex(F "/s1ask"))) rg = 5
+            nw = rd(F "/withdrawn", WL); if (nw && WL[1] ~ /^dropped /) { dr = 1; for (j = 2; j <= nw; j++) if (WL[j] ~ /^off /) dr = 0 }; if (dr) rg = 0 } }   # PD-6: the owner dropped its run
+        print "stage: " s " | " cut1(SNM[s] == "" ? "Stage " s : SNM[s]) " | " st " | " rg " | steps " c0 " of " n0 " closed" (dr ? "; its full run dropped on the owner'"'"'s word, not closed" : "") }
       for (i = 1; i <= ns; i++) { s = id[i]; w = 1; n2 = split(bo[s], b, /[ ,]+/); for (j = 1; j <= n2; j++) if ((b[j] in WV) && sg[b[j]] == sg[s] && WV[b[j]] + 1 > w) w = WV[b[j]] + 1; WV[s] = w; t = TK[s]
         st = (s in CL) ? "closed" : (t != "" && (t in MG)) ? "merged" : (t != "" && (t in AS)) ? "asking" : (t != "" && !(t in WD)) ? "building" : "after"
         # at its end, its DevAgent (a step not done) and why it waits (a step not started): the steps it builds on not yet closed, its
@@ -474,7 +475,10 @@ board() { bsteps || ref 'the plan could not be read'; PXB=$(skey labels-prefix);
   # question: each line of the owner's queue, by its Q number: what it asked, and the ruling in ViD's words (the answer's result), or waiting
   awk -F'\t' -v QK="$T/qk" -v AN="$T/an" -v QQ="$T/qq" -v OW="$T/ow" 'BEGIN { while ((getline l < QK) > 0) { split(l, x, "\t"); W[x[1]] = x[3] } while ((getline l < AN) > 0) { split(l, x, "\t"); R[x[2]] = x[6] } while ((getline l < QQ) > 0) { split(l, x, "\t"); QW["question:" x[1]] = x[3] } while ((getline l < OW) > 0) { split(l, x, "\t"); QW["own:" x[1]] = x[4] } }
     { k = $1; q = $2; a = (k in W) ? W[k] : (k in QW) ? QW[k] : k; gsub(/[|\r\n]/, " ", a); r = (k in W) ? "waiting" : (k in R) ? R[k] : "closed"; gsub(/[|\r\n]/, " ", r); n = q; sub(/^Q/, "", n); print n "\t" ((k in W) ? 1 : 0) "\tquestion: " q " | " a " | " r }' "$T/ids" | sort -t"$TAB" -k1,1n > "$T/bq"
-  { awk '$1 == "published" || $1 == "withdrawn" { at = ""; st = ""; for (j = 3; j <= NF; j++) { if ($j ~ /^at=/) at = substr($j, 4); if ($j ~ /^step=/) st = substr($j, 6) } print "done: " at " | ticket #" $2 " " $1 (st != "" && $1 == "published" ? " for " st : "") }' "$T/lg"; } > "$T/bd"
+  # done: each publish, withdrawal and (PD-10) acceptance (accepted-at, a line a ticket), oldest first
+  { awk -v AF="$D/accepted-at" 'function put(t, w, i) { for (i = n++; i > 0 && A[i] > t; i--) { A[i + 1] = A[i]; W[i + 1] = W[i] } A[i + 1] = t; W[i + 1] = w }
+    $1 == "published" || $1 == "withdrawn" { at = ""; st = ""; for (j = 3; j <= NF; j++) { if ($j ~ /^at=/) at = substr($j, 4); if ($j ~ /^step=/) st = substr($j, 6) } if (st != "") ST[$2] = st; put(at, "ticket #" $2 " " $1 (st != "" && $1 == "published" ? " for " st : "")) }
+    END { while ((getline l < AF) > 0) { k = split(l, x, " "); if (x[k] ~ /^at=/) put(substr(x[k], 4), "ticket #" x[2] " accepted" ((x[2] in ST) ? " for " ST[x[2]] : "")) } for (i = 1; i <= n; i++) print "done: " A[i] " | " W[i] }' "$T/lg"; } > "$T/bd"
   # the limit: the oldest answered questions go first, then the oldest done lines
   while [ $(( $(cat "$T/b1" "$T/bi" | wc -c) + $(cut -f3- "$T/bq" | wc -c) + $(wc -c < "$T/bd") )) -gt 65536 ]; do
     if grep -q "^[0-9]*${TAB}0${TAB}" "$T/bq"; then awk -F'\t' '$2 == 0 && !d { d = 1; next } { print }' "$T/bq" > "$T/bq2"; mv "$T/bq2" "$T/bq"

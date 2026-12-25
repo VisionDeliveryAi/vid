@@ -59,7 +59,7 @@ grep -q 'backlog' "$T/fm" || fail "vid-answer's description does not name the ba
 for s in vid-next vid-run; do fl "$S/$s/SKILL.md" | grep -qF 'queue.sh backlog' || fail "$s does not point to the backlog"; done
 # TECH-DESIGN §8: a landing is followed by the look; a design's door line is the vid-tech-design skill's, its question never RM's; a question that
 # changes a means others rest on is also a mark, and one on work stopped for a design waits for the design
-for w in "a \`landed\` line is followed, before anything else, by the vid-tech-design skill's look" 'A `door:` line that names `/vid:vid-tech-design` goes to that skill instead, "The answer"' "The question of a technical design is the owner's, or their delegate's, never \`--by RM\` or \`--by stand-in\`"; do
+for w in "a \`landed\` line is followed, before anything else, by the vid-tech-design skill's look" 'A `door:` line that names `/vid:vid-tech-design` goes to that skill instead, "The answer"' "The question of a technical design is the owner's alone, never \`--by RM\` or \`--by stand-in\`"; do
   grep -qF -- "$w" "$T/a" || fail "vid-answer does not say: $w"; done
 grep -F '| `question <n> <k>` |' "$A" > "$T/q"; for w in 'is also a mark: the vid-tech-design skill, "A mark by hand"' 'whether work stopped for a technical design may go on is neither answered nor asked while a mark of its step is not settled' 'then it is answered `--by RM`'; do
   grep -qF -- "$w" "$T/q" || fail "vid-answer's question row does not say: $w"; done

@@ -145,20 +145,25 @@ is neither to find problems nor to clear them, and how many go either way, and
 whether the ticket finishes, is no matter of yours. You add no line of your
 own, change none, and never merge two.
 
-1. Does it belong to what this ticket builds? Read the ticket's rows and
+1. Does the line name something the product itself does wrong, or a row with no
+   test at all? Judge by what it says, not by its word: a test that is there
+   and could miss a fault nobody has seen is neither, and so is a question that
+   names no wrong behaviour.
+2. Does it belong to what this ticket builds? Read the ticket's rows and
    non-goals, not your idea of the product.
-2. Could it really happen in normal use, by someone using the product as it is
+3. Could it really happen in normal use, by someone using the product as it is
    meant to be used?
-3. Can a test show it, a case under a row of this ticket, with no new door,
+4. Can a test show it, a case under a row of this ticket, with no new door,
    number or answer?
 
-| Belongs | Could happen | A test can show it | Word |
-|---|---|---|---|
-| yes | yes | yes | `test it` |
-| yes | yes | no: it happens only outside the test environment | `prove it real` |
-| yes | yes | no, for any other reason | `note it` |
-| no | yes | either | `note it` |
-| either | no | either | `drop it` |
+| Product wrong, or no test | Belongs | Could happen | A test can show it | Word |
+|---|---|---|---|---|
+| yes | yes | yes | yes | `test it` |
+| yes | yes | yes | no: it happens only outside the test environment | `prove it real` |
+| yes | yes | yes | no, for any other reason | `note it` |
+| yes | no | yes | either | `note it` |
+| yes | either | no | either | `drop it` |
+| no | either | either | either | `drop it` |
 
 `prove it real` is for a line no test here can show because the test
 environment is not where it happens: on another operating system, on the

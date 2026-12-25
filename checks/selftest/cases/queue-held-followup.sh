@@ -9,7 +9,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/tickets.sh"
 . "$CHECKS/selftest/fixtures/results-reports.sh"
 fail() { echo "queue-held-followup: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
-RS=$CHECKS/results.sh; DS=$CHECKS/decide.sh; QS=$CHECKS/queue.sh; rr_project; : > .vid/RUN-STATE.md
+RS=$CHECKS/results.sh; DS=$CHECKS/decide.sh; QS=$CHECKS/queue.sh; rr_project; echo 'answers: auto 2026-11-01T00:00:00Z' > .vid/RUN-STATE.md
 printf 'repo: owner/code\nlabels-prefix:\n' > .vid/tw/settings; printf 'published 3 kind=step step=S01 rows=ROW-001 at=2026-11-01T00:00:00Z\n' > .vid/tw/log
 git init -q --bare "$T/code.git"; gh_fake; mv "$T/bin/gh" "$T/bin/gh-fake"
 cat > "$T/bin/gh" <<'G'
@@ -37,7 +37,8 @@ printf '%s\n' "$L" | grep -q ' · severity: low · how far? ' || fail "the held 
 printf '%s\n' "$L" | grep -q '(d) amend (e) a follow-up · recommended: ' || fail "the held line offers no follow-up: $L"
 [ "$(printf '%s\n' "$L" | cut -f3)" = 'a | b <N> | c | d | e "<words>"' ] || fail "list does not give e: $(printf '%s\n' "$L" | cut -f3)"
 # an answer not the owner's says whose it is, in its door line (each tried on a copy of the records)
-cp -R .vid "$T/vid0"; for x in "delegate|ViD, in the owner's place" 'RM|ViD, by the spec' 'stand-in|a stand-in'; do
+cp -R .vid "$T/vid0"; for x in e d; do ! sh "$QS" answer "$Q" --by delegate $x 'carry it' > "$T/out" 2>&1 && grep -q 'changes a test or adds one' "$T/out" || fail "a test was changed or added in the owner's place: $x"; done
+for x in 'RM|ViD, by the spec' 'stand-in|a stand-in'; do
   sh "$QS" answer "$Q" --by "${x%%|*}" e 'carry it' > "$T/out" 2>&1 || fail "e --by ${x%%|*} was refused"
   grep -q "^door: .* known limit of its ticket (${x#*|}: carry it)" "$T/out" || fail "the follow-up's door line does not say who answered: ${x#*|}"; rm -rf .vid; cp -R "$T/vid0" .vid
   sh "$QS" answer "$Q" --by "${x%%|*}" d 'say it so' > "$T/out" 2>&1 || fail "d --by ${x%%|*} was refused"

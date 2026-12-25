@@ -55,7 +55,7 @@ to `spec-home`, in the setup.
    required`, and `stage:` as `sh checks/stages.sh current` gives it before any `stage:` line (0 with a STAGE-0).
    With step 1's start, the plan gate is on (`sh checks/plan.sh gate` prints `on`).
 5. **The setup** (v0.26.10.12.3.1), before any planning, asked once and kept in `.vid/tw/settings` (`key: value`
-   lines; the keys the ticket writer reads too). Ask, in plain words, only the questions no `setup-answered` line of `.vid/plan/setup`
+   lines; the keys the ticket writer reads too). Ask, each in the vid-answer skill's form ("The form of a question"), only the questions no `setup-answered` line of `.vid/plan/setup`
    covers, and record each answer only through `sh checks/planner.sh setup <key> <the answer> --words "<the owner's
    words>"` (v0.26.10.26.7, R11), never by writing the key yourself: a default you write is no answer, and `planner.sh
    check` flags each unanswered key until the first ratify. **A session that cannot ask** (headless, or no owner to

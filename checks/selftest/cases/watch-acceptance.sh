@@ -109,7 +109,7 @@ EK=$(sed -n 's/^posted EN: decision \([^ ]*\) on .*/\1/p' "$T/out"); [ -n "$EK" 
 heads "$P" | grep -qx "EN: decision $EK" || fail "the EN: decision is not on the skeleton's pull request #$P"
 cm pr "$P" "vid: decide $H" 'by: MR'
 rd step; ok "^decided $P $h ticket: not yet"; DF=.vid/decide/pr-$P-$h.txt
-grep -qx "architecture question open — $AK: its ruling waits" "$DF" || { cp "$DF" "$T/out"; fail "the architecture question does not hold the skeleton's head"; }
+grep -qx "question open — $AK: its answer waits" "$DF" || { cp "$DF" "$T/out"; fail "the architecture question does not hold the skeleton's head"; }
 nx a; ! grep -q "^merge $N1\$" "$T/out" || fail 'jd-a merges with the architecture question open'
 # the EN: decision taken, as dev-manager.md says: the Decisions line "decided by", DM: taken quoting its first line
 printf 'ticket: #%s\n\nDecisions:\n- one digest run a morning | why: one run is simpler to watch — decided by e-a\n' "$N1" > "$T/pb"; gh pr edit "$P" -R $R --body-file "$T/pb" > /dev/null

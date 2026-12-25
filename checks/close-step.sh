@@ -83,13 +83,14 @@ cmd_owed() { reclose; for x in $(steps); do [ -f "$C/$x/tickets" ] && closed "$x
   WOWED=$(sh "$HERE/walk.sh" owed 2>/dev/null || true)   # 0.26.10.28.6 (R1 (a)): first, so a walk recorded none frees staging and the close this round
   SDUE=''; for x in $(sstages); do ! sdue "$x" || { echo "stage $x"; SDUE="$SDUE $x"; }; done
   for s in $(steps); do x=$(stof "$s"); if [ -n "$x" ]; then case " $SDUE " in *" $x "*) continue ;; esac; grep -q "^candidate $x " "$HAND" 2>/dev/null && continue; fi; owed1 "$s" && echo "close $s"; done
-  # v0.26.10.26.2 (R1, R4): one okay, the highest stage's due; a CS once its D1 passed
-  o=''; for x in $(ls "$SD" 2>/dev/null | sort -n); do ! okdue "$x" || o=$x; done; [ -z "$o" ] || echo "okay staging $o"
-  for x in $(ls "$SD" 2>/dev/null); do c=$(snc "$x"); [ -n "$c" ] && [ -f "$SD/$x/$c/d1/passed" ] && [ ! -f "$SD/$x/$c/cs/ask" ] && [ ! -f "$SD/$x/$c/cs/done" ] && ! bheld "$x" "$SD/$x/$c" > /dev/null && echo "cs $x"; done
-  [ -z "$WOWED" ] || printf '%s\n' "$WOWED"
-  for x in $(ls "$SD" 2>/dev/null | sort -n); do c=$(snc "$x"); [ -n "$c" ] || continue; set -- $(sclosed "$x"); [ "${2:-}" = "$c" ] && continue; ! cconds "$x" || echo "close-stage $x"; done   # v0.26.10.26.5 (R1)
+  # v0.26.10.26.2 (R1, R4): one okay, the highest stage's due; a CS once its D1 passed. PD-10: of a stage whose new candidate is due nothing more is owed at the one it replaces (newdue)
+  newdue() { case " $SDUE " in *" $1 "*) ;; *) return 1 ;; esac; }
+  o=''; for x in $(ls "$SD" 2>/dev/null | sort -n); do newdue "$x" || ! okdue "$x" || o=$x; done; [ -z "$o" ] || echo "okay staging $o"
+  for x in $(ls "$SD" 2>/dev/null); do ! newdue "$x" || continue; c=$(snc "$x"); [ -n "$c" ] && [ -f "$SD/$x/$c/d1/passed" ] && [ ! -f "$SD/$x/$c/cs/ask" ] && [ ! -f "$SD/$x/$c/cs/done" ] && ! bheld "$x" "$SD/$x/$c" > /dev/null && echo "cs $x"; done
+  [ -z "$WOWED" ] || printf '%s\n' "$WOWED" | while read -r w x; do [ "$w" = walk ] && newdue "$x" || echo "$w $x"; done
+  for x in $(ls "$SD" 2>/dev/null | sort -n); do ! newdue "$x" || continue; c=$(snc "$x"); [ -n "$c" ] || continue; set -- $(sclosed "$x"); [ "${2:-}" = "$c" ] && continue; ! cconds "$x" || echo "close-stage $x"; done   # v0.26.10.26.5 (R1)
   # v0.26.10.27.1 (R1, R2, R4, R5): the rehearsal, CR, the production okay and CP, at the newest closed candidate
-  ! rhdue || echo "okay rehearsal $N"; set -- $(lastc); if [ $# = 2 ]; then N=$1; c=$2; F=$SD/$N/$c
+  set -- $(lastc); if [ $# = 2 ] && ! newdue "$1"; then ! rhdue || echo "okay rehearsal $N"; set -- $(lastc); N=$1; c=$2; F=$SD/$N/$c
     [ -f "$F/rh/passed" ] && [ ! -f "$F/rh/nobackup" ] && rhcounts "$F" && [ ! -f "$F/cr/ask" ] && [ ! -f "$F/cr/done" ] && echo "cr $N"
     ! pdue || echo "okay production $N"; fi
   for O in $(ls -d "$SD"/*/*/d2 2>/dev/null); do G=${O%/d2}; [ -f "$O/passed" ] && [ ! -f "$G/cp/ask" ] && [ ! -f "$G/cp/done" ] && ! psettled "$G" && { G=${G#"$SD"/}; echo "cp ${G%/*}"; }; done | sort -u; return 0; }   # v0.26.10.26.4 (R1): `walk <N>`, for the run manager to brief and start   # R1: no C1 once the stage's candidate is due or named
@@ -115,17 +116,19 @@ reclose() { HSV=''; for W in $(ls "$C"/${1:-*}/*/withdrawn 2>/dev/null); do s=$(
     else hsaved || continue; printf 'vid: withdrawn. The landing %s changed rows of %s; this close is asked again once its new tickets merge. A later report for it is not read.\n' "$w1" "$s" > .vid/round/wc; fi
     gh_ comment "$i" --body-file .vid/round/wc > /dev/null 2>&1 && gh_ close "$i" > /dev/null 2>&1 && echo "issue $i" >> "$W"; done
   # FB-1 C3: and, at a whole owed, each ask a re-cut withdrew at a stage's candidate (land.sh's: its C3 unless passed or done, its S1
-  # when s1withdrawn, its D1 when d1/closed says the landing withdrew it), by the step's rule: the read shows it open, no `issue <i>`
+  # when s1withdrawn, its D1 when d1/closed says the landing withdrew it) or the owner dropped (PD-6, cmd_drop, their words in it), by the step's rule: the read shows it open, no `issue <i>`
   # line records it yet; commented with the landing's text unless the read shows that comment on it already, closed, recorded
   [ -z "${1:-}" ] || return 0
   for W in $(ls "$SD"/*/*/withdrawn 2>/dev/null); do F=${W%/withdrawn}; ! lwait "$W" || continue; L0=$(head -n 1 "$W" | cut -d' ' -f1); c=${F##*/}; N=${F%/*}; N=${N##*/}
     { [ -f "$F/passed" ] || [ -f "$F/done" ] || sed -n "s/^issue$TAB//p" "$F/ask" 2>/dev/null | head -n 1
       [ ! -f "$F/s1withdrawn" ] || sed -n "s/^issue$TAB//p" "$F/s1ask" 2>/dev/null | head -n 1
-      ! grep -q '^withdrawn by the landing ' "$F/d1/closed" 2>/dev/null || sed -n "s/^issue$TAB//p" "$F/d1/ask" 2>/dev/null | head -n 1; } > .vid/round/wi
+      ! grep -q '^withdrawn by the ' "$F/d1/closed" 2>/dev/null || sed -n "s/^issue$TAB//p" "$F/d1/ask" 2>/dev/null | head -n 1; } > .vid/round/wi
     while read -r i; do [ -n "$i" ] && ! grep -qx "issue $i" "$W" || continue
-      h=$(awk -F'\t' -v i="$i" '$1 == "issue" && $2 == i { print $4; f = 1; exit } END { exit !f }' "$RD" 2>/dev/null) || continue; hsaved || continue   # open, as the read shows it
-      printf 'vid: withdrawn. The landing %s re-cut the stages and changed stage %s; its candidate %s is withdrawn, and a new one is named once one is due. A later report for this one is not read.\n' "$L0" "$N" "$c" > .vid/round/wc
-      printf '%s\n' "$h" | tr '\001' '\n' | grep -qF "vid: withdrawn. The landing $L0 " || gh_ comment "$i" --body-file .vid/round/wc > /dev/null 2>&1 || continue
+      h=$(awk -F'\t' -v i="$i" '$1 == "issue" && $2 == i { print $4; f = 1; exit } END { exit !f }' "$RD" 2>/dev/null) || continue   # open, as the read shows it
+      if [ "$L0" = dropped ]; then wm='vid: withdrawn. The owner dropped '; printf '%sthis run of stage %s'"'"'s candidate %s: "%s". Stop it: a later report for it is not read. The stage is not closed; when it is run again, a new ask says so.\n' "$wm" "$N" "$c" "$(sed -n "s/^words$TAB//p" "$W" | head -n 1)" > .vid/round/wc
+      else hsaved || continue; wm="vid: withdrawn. The landing $L0 "
+        printf 'vid: withdrawn. The landing %s re-cut the stages and changed stage %s; its candidate %s is withdrawn, and a new one is named once one is due. A later report for this one is not read.\n' "$L0" "$N" "$c" > .vid/round/wc; fi
+      printf '%s\n' "$h" | tr '\001' '\n' | grep -qF "$wm" || gh_ comment "$i" --body-file .vid/round/wc > /dev/null 2>&1 || continue
       gh_ close "$i" > /dev/null 2>&1 && echo "issue $i" >> "$W"; done < .vid/round/wi; done
   for x in $(ls "$SD" 2>/dev/null); do c=$(snc "$x"); [ -z "$c" ] || [ ! -f "$SD/$x/$c/named" ] || replaced "$x" "$c"; done; oclose; return 0; }   # FB-7 A1, D3
 # oclose (the DevAgent communication design §5.1): a staging or rehearsal okay read to its end whose issue the read still shows open, its close having failed, closed again, once

@@ -304,11 +304,15 @@
 #                      stage-ahead, the step's stage (planner.sh steps) above the lowest active stage (a stage with an open
 #                      published ticket: its stage its recorded writing's header in GitHub manual, else its step's), with that
 #                      stage's tests not accepted (accepted, accepted by ruling, owed or paid; held is not) counted;
+#                      beside (PD-22), in GitHub manual, a step of the stage after that one whose every prerequisite is closed: the
+#                      parts it shares with that stage's published steps not closed, no line when none;
 #                      not-taken, the published tickets open 7 days after their creation with no `vid: claimed` comment,
 #                      assignee or sub-issue, none of it unread. Exit 0, no line when none is due; 1 a step the plan lacks
 #                      or a read that failed, no line. It records and posts nothing. In GitHub auto `start` keeps its own holds.
 #                      ECOSYSTEM (EC-4.3), in GitHub manual alone: outside, the step's stage has an unmet `outside:` line (its
 #                      ecosystem.sh status lines, `; `-joined, as the numbers), asked only when STAGES.md holds such a line
+#   ahead              read only, in GitHub auto (PD-22): the next stage's steps that could start beside the current stage, the
+#                      parts each shares with the steps in work, and those that wait for an unfinished one (ahead_, below)
 #   canon              stdin's plan block in the admission's canonical form (runs of space one space, each step's rows a
 #                      sorted set): planner.sh's ratified compares the block to the newest recorded plan through it.
 # FP-P3 R7.2 — readiness before a step's first ticket, at the top of ViD's repository (the home), in either mode; .vid/plan/ready
@@ -413,7 +417,7 @@
 set -u
 IFS='
 '
-usage() { echo 'ViD plan: usage — sh checks/plan.sh gate | home-of | home --brief <f> | check | change <what> "<why>" --trigger <t>[,<t>…] [--evidence <ref>[,<ref>…]] --expect "<one line>" [--alternatives "<one line>"] [--not-needed-by <id>[,<id>…] "<why>"] | args --block <f> --trigger <t> [--evidence <refs>] --expect "<one line>" | strategy <depth-first|breadth-first> --by owner --words "<the owner'"'"'s words>" | start <id> | admit --brief <f> | map [--all] | charged | base <id> | parse [<file>] | redstamp --staged | skeleton | guard --paths - | run-start | canon | warnings <step>… | admit <step> | rule-a | ready <step> [settled | read <file> | settle <k> <how> [<ref>] "<words>"] | ready due [--states [<step>…]] | ready --states <step>… | designs [plan [--block <file>] | read [--hand] <file> | due | page | --stage <N>] | later <row>:<parts> <to> "<why>" [--block <file>] | later list [--step <s>] [--stage <N>] | later ruled <row>:<parts> --words "<the owner'"'"'s>"' >&2; exit 2; }
+usage() { echo 'ViD plan: usage — sh checks/plan.sh gate | home-of | home --brief <f> | check | change <what> "<why>" --trigger <t>[,<t>…] [--evidence <ref>[,<ref>…]] --expect "<one line>" [--alternatives "<one line>"] [--not-needed-by <id>[,<id>…] "<why>"] | args --block <f> --trigger <t> [--evidence <refs>] --expect "<one line>" | strategy <depth-first|breadth-first> --by owner --words "<the owner'"'"'s words>" | start <id> | admit --brief <f> | map [--all] | charged | base <id> | parse [<file>] | redstamp --staged | skeleton | guard --paths - | run-start | canon | ahead | warnings <step>… | admit <step> | rule-a | ready <step> [settled | read <file> | settle <k> <how> [<ref>] "<words>"] | ready due [--states [<step>…]] | ready --states <step>… | designs [plan [--block <file>] | read [--hand] <file> | due | page | --stage <N>] | later <row>:<parts> <to> "<why>" [--block <file>] | later list [--step <s>] [--stage <N>] | later ruled <row>:<parts> --words "<the owner'"'"'s>"' >&2; exit 2; }
 top() { git rev-parse --show-toplevel 2>/dev/null || pwd -P; }
 # bound_here <home>: this checkout's branch has a live agent or an unfinished Codex job of the run at <home> bound to it
 # (v0.26.10.3 R8, R10: checks/testenv.sh bound, the one liveness rule; without it, nothing is bound)
@@ -855,7 +859,7 @@ amemo() { _mk=$1; shift; if [ -n "${ADMEMO:-}" ] && [ -f "$ADMEMO/$_mk" ]; then 
   "$@" > "$TMPD/am.o" || return $?; [ -z "${ADMEMO:-}" ] || cp "$TMPD/am.o" "$ADMEMO/$_mk"; cat "$TMPD/am.o"; }
 # admit_step <step> <tree-ish>: the admission (start, admit)
 admit_step() {
-  _s=$1; _at=$2; _nh=''
+  _s=$1; _at=$2; _nh=''; _bes=''
   load_plan || return 1
   # GM-2 T2: in GitHub manual the holds are skipped — the stage scope, the graded gate, the open-ticket limit and rules A and B; their
   # facts are the publish's warnings (GM M12). The plan must still be recorded and hold the step, and the start is recorded as today
@@ -878,7 +882,8 @@ admit_step() {
     # v0.26.10.26.5 (R3): with `held-after: <N>` recorded, no step of stage N+1 more is admitted
     _ha=$(sed -n 's/^held-after:[[:space:]]*//p' "$H/.vid/RUN-STATE.md" 2>/dev/null | head -n 1)
     [ -z "$_ha" ] || [ "$_cur" -le "$_ha" ] || _cur=$_ha   # the close moved stage: on, the hold keeps N+1 out
-    if tickets_mode; then { hand candidate || true; } | grep -qx "$_cur" && [ "$_ha" != "$_cur" ] && { { hand staged || true; } | grep -q . || { hand setup-hold || true; } | grep -qx off; } && _cur=$((_cur + 1)); _pl=$(cd "$(dirname "$0")" && pwd)/planner.sh
+    # PD-22: or, with `beside: <N>` recorded on the owner's word (queue.sh control beside), N the current stage; still one stage further
+    if tickets_mode; then _bes=''; { { hand candidate || true; } | grep -qx "$_cur" || { grep -qx "beside: $_cur" "$H/.vid/RUN-STATE.md" && _bes=$_cur; }; } && [ "$_ha" != "$_cur" ] && { { hand staged || true; } | grep -q . || { hand setup-hold || true; } | grep -qx off; } && _cur=$((_cur + 1)); _pl=$(cd "$(dirname "$0")" && pwd)/planner.sh
       # 0.26.11.1.2 (R6): either read failing refuses, as the scope's read above does; never an empty list
       ( cd "$H" && amemo "upto-$_cur" sh checks/stages.sh scope --upto "$_cur" ) > "$TMPD/st0" 2> "$TMPD/st0.err" || { echo "ViD plan: refused — the stage scope cannot be read (checks/stages.sh scope --upto $_cur): $(head -n 1 "$TMPD/st0.err")" >&2; refused_ev stage "$_s"; return 1; }
       ( cd "$H" && amemo rows sh "$_pl" rows ) > "$TMPD/plr" 2> "$TMPD/plr.err" || { echo "ViD plan: refused — the plan's rows cannot be read (checks/planner.sh rows): $(head -n 1 "$TMPD/plr.err")" >&2; refused_ev stage "$_s"; return 1; }
@@ -906,6 +911,8 @@ admit_step() {
   if [ -z "$_nh" ] && tickets_mode; then tlimit "$_s" || return 1; fi   # v0.26.10.12.3 (R6): the open-ticket limit, every new step
   awk -F'\t' -v s="$_s" '$1 == "row" && $3 == s { print $2 }' "$TMPD/parsed" > "$TMPD/steprows"
   awk -F'\t' 'FILENAME == ARGV[1] { C[$1] = 1; next } !($1 in C)' "$TMPD/charged" "$TMPD/steprows" > "$TMPD/newrows"
+  # PD-22: a step of the stage opened beside the one in work, its rows a started step's before a split: rule B all the same
+  if [ -n "${_bes:-}" ] && [ ! -s "$TMPD/newrows" ] && awk -F'\t' -v c="$_bes" 'FILENAME == ARGV[1] { R[$1] = 1; next } ($1 in R) && $5 ~ /^[0-9]+$/ && $5 + 0 > c { f = 1 } END { exit !f }' "$TMPD/steprows" "$TMPD/plr"; then cp "$TMPD/steprows" "$TMPD/newrows"; fi
   # v0.9.7.2 (3.2): a hardening step's admission runs rule A with its parked rows counted as new rows
   if [ "$_bf" = breadth-first ] && [ "$(awk -F'\t' -v s="$_s" '$1 == "step" && $2 == s { print $7 }' "$TMPD/parsed")" = hardening ]; then cp "$TMPD/steprows" "$TMPD/newrows"; fi
   if [ -z "$_nh" ] && [ -s "$TMPD/newrows" ]; then rules "$_s" "$_at" "$TMPD/newrows" yes || return 1; fi
@@ -1153,10 +1160,10 @@ warnings_() { (
     END { for (i = 1; i <= n; i++) if (!(O[i] in W)) print O[i] "\t" (S[O[i]] == "" ? "-" : S[O[i]]) }' | notask > "$WD/pub"
   {
     awk -F'\t' -v OFS='\t' '!/^#/ { print "R", $1, $2, $5, $6 }' "$WD/rows"
-    { awk -F'\t' '{ print $1 "\t" $2 }' .vid/decide/state 2> /dev/null || true; sed -n 's/^row \([^ ]*\) \([^ |]*\).*/\1	\2/p' .vid/tw/handed 2> /dev/null || true; } | sed 's/^/S	/'
-    awk -F'\t' '{ print "PST\t" $1 "\t" $3 }' "$WD/steps"; sed 's/^/PUB	/' "$WD/pub"
+    { awk -F'\t' '{ print $1 "\t" $2 }' .vid/decide/state 2> /dev/null || true; sed -n -e 's/^row \([^ ]*\) \([^ |]*\).*/\1	\2/p' -e 's/^closed \([^ |]*\).*/closed	\1/p' .vid/tw/handed 2> /dev/null || true; } | sed 's/^/S	/'
+    awk -F'\t' '{ print "PST\t" $1 "\t" $3 "\t" $5 "\t" $7 }' "$WD/steps"; sed 's/^/PUB	/' "$WD/pub"
     # GM-3 S2: in GitHub manual a published ticket of kind step or skeleton is of the stage its recorded writing's header names
-    if manual; then hstages "$WD/pub"; fi
+    if manual; then hstages "$WD/pub"; echo MAN; fi
     printf 'LIM\t%s\nNOW\t%s\n' "$(sed -n 's/^open-tickets:[[:space:]]*\([0-9][0-9]*\)[[:space:]]*$/\1/p' .vid/tw/settings 2> /dev/null | head -n 1)" "$(date -u +%s)"
     if [ -f "$RDF" ]; then awk -F'\t' -v OFS='\t' '$1 == "unread" { print "U", $2, $3 } $1 == "issue" { print "ISS", $2, $3, $4 } $1 == "sub" { print "SUB", $2 }' "$RDF"
       awk -F'\t' '$1 == "ticket" { print $2 "\t" $3 "\t" $4 "\t" $5 }' "$RDF" | notask | epochs | awk -F'\t' '{ print "TK\t" $1 "\t" $2 "\t" $3 "\t" $5 }'; fi
@@ -1174,15 +1181,16 @@ warnings_() { (
           else if (w ~ /^own:/) w = "its design waits for your answer, " w; else if (sub(/^task:/, "", w)) w = "its design waits for the result of task " w; else { sub(/^door:/, "", w); w = "its design waits in draft " w " to land" }
           split("", D); n = split($3, a, " "); for (i = 1; i <= n; i++) if ((a[i] in RWS) && !D[RWS[a[i]]]++) print "DSG", RWS[a[i]], w, $9 " built twice" }' "$WD/steps" "$TMPD/dsn"; fi
   } > "$WD/f"
-  awk -F'\t' -v OFS='\t' '
+  awk -F'\t' -v OFS='\t' "$AHM"'
     function num(s) { return s ~ /^[0-9]+$/ }
     function add(a, x) { return a == "" ? x : a "," x }
     # acc: accepted, for the stage-ahead warning: accepted, accepted by ruling, owed or paid (held is not accepted)
     function acc(x) { return x ~ /^(accepted|accepted-by-ruling|owed|paid)$/ }
     $1 == "R" { if (!($2 in RK)) RO[++nr] = $2; RK[$2] = $3; RG[$2] = $4; RC[$2] = $5; next }
+    $1 == "MAN" { MAN = 1; next } $1 == "S" && $2 == "closed" { CLO[$3] = 1; next }
     $1 == "S" { ST[$2] = $3; next }
-    $1 == "PST" { PSTG[$2] = $3; next } $1 == "HS" { HS[$2] = $3; next }
-    $1 == "PUB" { TO[++nt] = $2; TS[$2] = $3; next }
+    $1 == "PST" { PSTG[$2] = $3; PSB[$2] = $4; PSM[$2] = $5; PSO[++np] = $2; next } $1 == "HS" { HS[$2] = $3; next }
+    $1 == "PUB" { TO[++nt] = $2; TS[$2] = $3; PUBS[$3] = 1; next }
     $1 == "LIM" { LIM = $2; next } $1 == "NOW" { NOW = $2; next }
     $1 == "U" { UN[$2, $3] = 1; UP[$2] = 1; next }
     $1 == "ISS" { IH[$2] = $4; ISO[$2] = 1; next } $1 == "SUB" { HASSUB[$2] = 1; next }
@@ -1205,7 +1213,11 @@ warnings_() { (
       for (i = 1; i <= nw; i++) { s = WO[i]
         if (LIM != "" && OPEN + 1 > LIM + 0) print "warning", "publish", s, "limit", (OPEN + 0) " open tickets, " (OPEN + 1) " with this one, over open-tickets: " LIM, "work spread, the plan fixed early"
         g = PSTG[s]
-        if (lo != "" && g != "" && g + 0 > lo + 0) { c = 0; for (r in TEST) if (RG[r] == lo && !acc(ST[r])) c++; print "warning", "publish", s, "stage-ahead", "stage " g ", ahead of stage " lo ", the lowest active stage, whose " c " tests are not yet accepted", "half-built work in a release, lost learning" }
+        if (lo != "" && g != "" && g + 0 > lo + 0) { c = 0; for (r in TEST) if (RG[r] == lo && !acc(ST[r])) c++; print "warning", "publish", s, "stage-ahead", "stage " g ", ahead of stage " lo ", the lowest active stage, whose " c " tests are not yet accepted", "half-built work in a release, lost learning"
+          # PD-22: in GitHub manual, the next stage'"'"'s step whose every prerequisite is closed: what it shares with the steps of the stage in work, published and not closed
+          m = split(PSB[s], b, /[ ,]+/); w = 0; for (j = 1; j <= m; j++) if ((b[j] in PSTG) && !(b[j] in CLO)) w = 1
+          if (MAN && !w && g + 0 == lo + 1) { h = ""; for (j = 1; j <= np; j++) { t = PSO[j]; if (PSTG[t] == lo && (t in PUBS) && !(t in CLO)) { x = both(PSM[s], PSM[t]); if (x != "") h = h (h == "" ? "" : ", ") x " with " t } }
+            if (h != "") print "warning", "publish", s, "beside", "it can be built beside stage " lo ", and shares " h ", still in work", "that part done again if stage " lo " finds something there" } }
         if (nst) print "warning", "publish", s, "not-taken", nst " published tickets not taken 7 days after their creation: " st, "a stale ticket"
         if (s in OUT) print "warning", "publish", s, "outside", OUT[s], "work built before another system has what it needs"
         for (j = 1; j <= dg[s]; j++) print "warning", "publish", s, "design", DG[s, j] } }' "$WD/f"
@@ -1641,6 +1653,23 @@ rd_blk() { ( tickets_mode && ! pman "$H" || exit 0
     $1 == "row" { if (!($2 in CH)) NEW[$3] = 1; if (!ok(S[$2])) NS[$3] = 1; if (S[$2] !~ /^(owed|paid|held|known-limit)$/) NO[$3] = 1 }
     END { for (i = 1; i <= n; i++) { s = O[i]; if ((s in U) || !(s in NEW) || !id(s)) continue; m = split(B[s], b, " ")
       for (j = 1; j <= m; j++) if (id(b[j]) && ((b[j] in C) ? (b[j] in NS) : (b[j] in NO))) { print s; break } } }' "$_hf" "$TMPD/charged" "$TMPD/started" "$TMPD/parsed" ); }
+# PD-22: ahead, read only, in GitHub auto: what the next stage could start beside the current one, tab-separated. `ahead <step> <name> <lane> <the parts it
+# shares with a step of the current stage started and not closed, or -> <the steps it is built against a stand-in for, or ->`, a step of the next stage
+# that rule B lets start (rd_blk's reading, each row read as new); `waits <step> <name> <lane> <the steps it builds on, not closed>`, one it does not; `now <step>`, a step of the
+# current stage or an earlier one not started. Every other hold of its start is asked as ever, once the owner has said yes
+ahead_() { ( H=$(home_of 2> /dev/null) || H=$(top); tickets_mode && ! pman "$H" || { echo 'ViD plan: refused — ahead is GitHub auto'"'"'s: in GitHub manual the publish move'"'"'s warnings say it' >&2; exit 1; }
+  tmpd; ADMEMO=$TMPD/admemo; mkdir -p "$ADMEMO"; load_plan && started && : > "$ADMEMO/started/charged" && rd_blk > "$TMPD/rblk" || { echo 'ViD plan: refused — the plan could not be read' >&2; exit 1; }
+  _c=$( cd "$H" && sh "${LIBF%/lib.sh}/stages.sh" current ) && ( cd "$H" && sh "${LIBF%/lib.sh}/planner.sh" steps ) > "$TMPD/pst" || { echo 'ViD plan: refused — the stages could not be read' >&2; exit 1; }
+  _hf=$H/.vid/tw/handed; [ -e "$_hf" ] || _hf=/dev/null
+  awk -F'\t' -v c="$_c" "$AHM"' FILENAME == ARGV[1] { if ($0 ~ /^closed /) { sub(/^closed +/, ""); sub(/ *[|].*/, ""); CL[$0] = 1 } next } FILENAME == ARGV[2] { X[$0] = 1; next } FILENAME == ARGV[3] { U[$0] = 1; next }
+    FILENAME == ARGV[4] { if ($0 !~ /^[ \t]*step[ \t]/) next; n = split($0, f, "|"); s = f[1]; gsub(/^[ \t]*step[ \t]+|[ \t]+$/, "", s); for (i = 2; i <= n; i++) if (sub(/^[ \t]*fakes:[ \t]*/, "", f[i])) { gsub(/[ \t]+$/, "", f[i]); FK[s] = f[i] } next }
+    { O[++k] = $1; NM[$1] = $2; G[$1] = $3; B[$1] = $5; M[$1] = $7; LN[$1] = ($9 == "" ? "-" : $9) }
+    END { for (i = 1; i <= k; i++) { s = O[i]; if ((s in U) || G[s] !~ /^[0-9]+$/) continue; if (G[s] + 0 <= c + 0) { print "now\t" s; continue } if (G[s] + 0 != c + 1) continue
+        if (s in X) { w = ""; n = split(B[s], b, /[ ,]+/); for (j = 1; j <= n; j++) if ((b[j] in G) && !(b[j] in CL)) w = w (w == "" ? "" : " ") b[j]; print "waits\t" s "\t" NM[s] "\t" LN[s] "\t" (w == "" ? "-" : w); continue }
+        h = ""; for (j = 1; j <= k; j++) { t = O[j]; if (G[t] + 0 <= c + 0 && (t in U) && !(t in CL)) { m = both(M[s], M[t]); if (m != "") h = h (h == "" ? "" : ", ") m " with " t } }
+        print "ahead\t" s "\t" NM[s] "\t" LN[s] "\t" (h == "" ? "-" : h) "\t" ((s in FK) ? FK[s] : "-") } }' "$_hf" "$TMPD/rblk" "$TMPD/started" "$TMPD/block" "$TMPD/pst" ); }
+# AHM: the awk function both(<modules>, <modules>): the parts two steps share, joined by "and"
+AHM='function both(a, b,   n, i, x, r) { n = split(a, x, /[ ,]+/); r = ""; b = " " b " "; gsub(/,/, " ", b); for (i = 1; i <= n; i++) if (x[i] != "" && index(b, " " x[i] " ")) r = r (r == "" ? "" : " and ") x[i]; return r }'
 # rd_allwait <step>: no ticket of it is owed yet, by writer.sh's allwait: each row waits for the owner (its test owed: owner-decision), is a
 # limit, for later or for the record, or is a known limit, and one at least waits. planner.sh's rows are read only for a step with a waiting row
 rd_allwait() { rd_rows "$1" > "$TMPD/awr"; awk -F'\t' 'FILENAME == ARGV[1] { R[$1] = 1; next } ($1 in R) && /[|][ \t]*owed:[ \t]*owner-decision/ { f = 1 } END { exit !f }' "$TMPD/awr" "$TMPD/ri" || return 1
@@ -1862,6 +1891,7 @@ case "${1:-}" in
   ready) shift; [ $# -ge 1 ] || usage; ready_ "$@"; exit $? ;;   # FP-P3 R7.2: readiness before a step's first ticket
   designs) shift; designs_ "$@"; exit $? ;;   # TECH-DESIGN: the parts marked as needing a technical design
   warnings) shift; [ $# -ge 1 ] || usage; warnings_ "$@"; exit $? ;;   # GM-4 K9 (J2): read only, GM M12's publish warnings
+  ahead) [ $# -eq 1 ] || usage; ahead_; exit $? ;;   # PD-22: read only, what the next stage could start now
   canon) canon; exit 0 ;;   # 0.26.10.29.2 (R1): stdin's plan block in the admission's canonical form, for planner.sh's ratified, shared not copied
   parse)
     if [ -n "${2:-}" ]; then parse_block "$2" ''; exit $?; fi

@@ -65,7 +65,8 @@ cat "$T/st0" > .vid/decide/state; cat "$T/hd0" > .vid/tw/handed; cat "$T/al0" > 
 # one read a tick: 4 calls
 : > "$T/gh/log"; sh "$GS" round-read > /dev/null; [ "$(wc -l < "$T/gh/log" | tr -d ' ')" = 4 ] || { cat "$T/gh/log" > "$T/out"; fail 'round-read is not 4 calls'; }
 # wait: timeout; new on a new ask, and ViD's own post ends no wait; a lost lock writes nothing; a pause publishes nothing
-VID_WAIT_TICK=1 VID_WAIT_MAX=1 rd wait; ok '^timeout$'; ask "$P2" "$H2"; VID_WAIT_TICK=1 VID_WAIT_MAX=5 rd wait; ok '^new$'; rd step; VID_WAIT_TICK=1 VID_WAIT_MAX=1 rd wait; ok '^timeout$'
+nu() { rm -f .vid/decide/queue/unsaid; }   # the questions given are said (say-lines, PT-14)
+nu; VID_WAIT_TICK=1 VID_WAIT_MAX=1 rd wait; ok '^timeout$'; ask "$P2" "$H2"; nu; VID_WAIT_TICK=1 VID_WAIT_MAX=5 rd wait; ok '^new$'; rd step; nu; VID_WAIT_TICK=1 VID_WAIT_MAX=1 rd wait; ok '^timeout$'
 # a failed call during a renew is an error that names its step, not a lost lock; the next step clears it
 mv "$SR" "$SR.gone"; rd step; [ "$RC" = 1 ] && ok '^error lock-renew' || fail 'a failed renew was read as a lost lock'; mv "$SR.gone" "$SR"; rd step; [ "$RC" = 0 ] || fail 'a blip did not clear'
 M=$(cat .vid/lock-session); echo other > .vid/lock-session; c=$(git -C "$SR" rev-parse refs/heads/vid-state/records); rd step; [ "$RC" = 3 ] && grep -qx lock-lost "$T/out" || fail 'a lost lock went on'; rd next; [ "$RC" = 3 ] || fail 'next went on with a lost lock'; [ "$(git -C "$SR" rev-parse refs/heads/vid-state/records)" = "$c" ] || fail 'a lost lock wrote'; echo "$M" > .vid/lock-session
