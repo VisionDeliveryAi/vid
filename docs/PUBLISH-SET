@@ -6,6 +6,7 @@
 # pack's pictures, which the page does not use; a path may hold a space, one path a line.
 # docs/tutorials, the tutorials and their labs, ships for readers (0.26.10.28.6, R7).
 .claude-plugin
+.codex-plugin
 .gitattributes
 .github
 README.md

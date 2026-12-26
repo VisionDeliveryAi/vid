@@ -44,6 +44,9 @@ EXPORTP='PRD.md DECISIONS.md BASELINE.md ARCHITECTURE.md design/ GRADING-CHECKLI
 # skey <key>: .vid/tw/settings' value of `<key>:`, its trailing space trimmed; twkey, the same
 skey() { sed -n "s/^$1:[[:space:]]*//p" .vid/tw/settings 2>/dev/null | head -n 1 | sed 's/[[:space:]]*$//'; }
 twkey() { skey "$1"; }
+# slowlim (docs/specs/SLOW-TESTS-SPEC.md, R4): when a test file is slow, the settings' `slow-files:` line, `5 3 2 10` with none: minutes a time; minutes a time, and the hours in all that go with
+# them; the minutes from which a file's test analysis goes to the owner. A line that is not four numbers is said, on standard error, and those four are used
+slowlim() { _sl=$(skey slow-files); [ -n "$_sl" ] || { echo '5 3 2 10'; return 0; }; printf '%s\n' "$_sl" | awk 'NF == 4 { for (i = 1; i <= 4; i++) if ($i !~ /^[0-9]+([.][0-9]+)?$/) exit; print $1, $2, $3, $4; f = 1 } END { exit !f }' || { echo "the settings' line slow-files: $_sl is not four numbers; 5 3 2 10 are used" >&2; echo '5 3 2 10'; }; }
 # homesave (SPEC-ON-GITHUB R5), before a post that tells the dev side of a commit: the spec saved in its home, and the records that name it
 # (github.sh home-save: its lines, the reason last; exit 1 when the save is refused, and the caller posts nothing). No process with no home named
 homesave() { grep -q '^spec-home:' .vid/tw/settings 2>/dev/null || return 0; sh "$HERE/github.sh" home-save; }

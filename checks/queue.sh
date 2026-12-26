@@ -37,8 +37,8 @@
 #                                              --at: the same question in new words. answer Q<n> [--form <n>] yes|no|leave "<words>": to the words of a
 #                                              form, 1 with none named; one to older words recorded nowhere; the owner's or the delegate's, recorded
 #                                              with a seventh column, `form <n>`; a yes lands in the same call (architecture.sh land)
-#   ask own "<question>" [--gates "<rows or all remaining work>"]   (FB-1 B2) ViD's own product question, raised by the session (a
-#                                              /vid fix review, say) before any draft: recorded in .vid/decide/queue/own, synced, `asked
+#   ask own "<question>" [--gates "<rows, all remaining work, or nothing>"]   (FB-1 B2) ViD's own product question, raised by the session (a
+#                                              /vid fix review, say) before any draft; one gating nothing holds no stage, only the project's end: recorded in .vid/decide/queue/own, synced, `asked
 #                                              Q<n> own <id>`; an item `own:<id>` until answered "<words>", which posts nothing and prints
 #                                              `door: /vid fix — the owner answered ViD's question own:<id>: <words> · draft with that answer`;
 #                                              one that a part's technical design was settled to (.vid/plan/ready, the mark's newest settlement
@@ -598,13 +598,15 @@ bl_put() { if [ -s "$1" ] && ! cmp -s "$1" "$BL"; then put "$BL" < "$1" || { loc
 # §4.7, in both modes: each open task ticket is such an item too, tell-task:<n>, closed at its merge with the note `merged`: then one line under
 # Changed until the next sort. taskitems: `tell TAB tell-task:<n> TAB <who> TAB <words>` an open task, `taskmerged TAB <n>` a merged one
 # okitems (§5.3): what a tooling fault leaves for the owner: a task written and not sent in GitHub manual, tell-post:<key>, till it is published,
-# or dropped (P9-12), its okay ruled `again` or not, and so the task of a merged task's changed lines (changed-owed, P9-7); a take-down whose task is merged, tell-again:<target>, till one is asked again
+# or dropped (P9-12), its okay ruled `again` or not, and so the task of a merged task's changed lines (changed-owed, P9-7); the task for slow test files; a take-down whose task is merged, tell-again:<target>, till one is asked again
 # tdrop <key>: the owner dropped that task (github.sh tw-hand withdraw t<k>) and it was not sent since
 tdrop() { awk -v k="$1" '$1 == "task-dropped" && $2 == k { f = 1 } $1 == "published" && $3 == "kind=task" && $4 == "key=" k { f = 0 } END { exit !f }' .vid/tw/log 2>/dev/null; }
+taskn() { awk -v k="key=$1" '$1 == "published" && $3 == "kind=task" && $4 == k { n = $2 } END { print n }' .vid/tw/log 2>/dev/null; }   # that task's ticket, or nothing
 okitems() { [ -d .vid/tw/tasks ] || return 0; ! manual || for _f in "$Q"/own-*/task; do [ -s "$_f" ] || continue; _k=$(cat "$_f"); awk -v k="key=$_k" '$1 == "published" && $3 == "kind=task" && $4 == k { f = 1 } END { exit !f }' .vid/tw/log 2>/dev/null && continue   # ADR-1b: a no's task
     printf 'tell\ttell-post:%s\tyou\tViD wrote task %s for the team, to put back what you said no to; it goes out on your word: the move task %s "<your words>"\n' "$_k" "$_k" "$_k"; done
   [ ! -s "$D/changed-owed" ] || ! manual || awk -F'\t' -v OFS='\t' 'BEGIN { while ((getline l < ".vid/tw/log") > 0) { split(l, x, " "); if (x[1] == "published" && x[3] == "kind=task") S[substr(x[4], 5)] = 1; if (x[1] == "task-dropped") S[x[2]] = 1 } }
     $4 != "" && !($4 in S) { i = $3; gsub(/,/, ", ", i); print "tell", "tell-post:" $4, "you", "ViD wrote task " $4 " for the team: " i ", changed in #" $2 " after its acceptance and not shown done when it was merged; it goes out on your word: the move task " $4 " \"<your words>\", or withdraw " $4 " \"<your words>\" to drop it; the project does not end till it is sent or dropped" }' "$D/changed-owed"
+  ! manual || [ ! -s "$D/slow-files" ] || { _k=$(tail -n 1 "$D/slow-files" | cut -f3); [ -n "$(taskn "$_k")" ] || tdrop "$_k" || printf 'tell\ttell-post:%s\tyou\tViD wrote task %s for the team, to make slow test files faster: %s; it goes out on your word: the move task %s "<your words>", or withdraw %s "<your words>" to drop it\n' "$_k" "$_k" "$(awk -F'\t' -v k="$_k" '$3 == k { printf "%s%s", (n++ ? ", " : ""), $1 }' "$D/slow-files")" "$_k" "$_k"; }   # docs/specs/SLOW-TESTS-SPEC.md, section 4
   for _f in "$D"/stage/*/*/d1*/task "$D"/stage/*/*/rh*/task "$D"/stage/*/*/d2*/task "$D"/stage/*/*/dn-*/task; do [ -s "$_f" ] || continue; _k=$(cut -d' ' -f1 "$_f"); _p=$(awk -v k="key=$_k" '$1 == "published" && $3 == "kind=task" && $4 == k { n = $2 } END { print n }' .vid/tw/log 2>/dev/null); _i=$(sed -n "s/^issue$TAB//p" "${_f%/task}/ask")
     if [ -z "$_p" ]; then ! manual || tdrop "$_k" || printf 'tell\ttell-post:%s\tyou\tViD wrote task %s for the team, from the report on okay #%s; it goes out on your word: the move task %s "<your words>", or withdraw %s "<your words>" to drop it%s\n' "$_k" "$_k" "$_i" "$_k" "$_k" "$(! grep -q '^tooling: *yes' ".vid/tw/tasks/$_k.md" 2>/dev/null || echo '; no okay goes out till its fix is merged or it is dropped')"; continue; fi
     case ${_f%/task} in */dn-*-*) continue ;; */dn-staging) _g=staging; _w='the test site' ;; */dn-production) _g=production; _w='the live copy' ;; *) continue ;; esac
@@ -1651,6 +1653,7 @@ cmd_blockers() { N=''; TF=/dev/null; RF=/dev/null; ST=''; while [ $# -ge 2 ]; do
       unmet:*) [ "$g" != "stage $N" ] || echo "5 $k" ;;   # part O
       # FB-1 B2: ViD's own question, unless what it gates is rows alone, none of them the stage's (a transition by its journey)
       own:*) ! odec "$k" > /dev/null || continue   # ADR-1b: one on the architecture stops no stage
+        [ "$g" != nothing ] || continue   # one that gates nothing holds no stage; the project's end waits for it, as for each open question
         printf '%s\n' "$g" | tr ', ' '\n\n' | grep . | sed 's/-T[0-9][0-9]*$//' > "$Q/og"; if grep -qvE '^[A-Z][A-Z0-9]*-[0-9]+(-T[0-9]+)?$' "$Q/og" || grep -qxF -f "$Q/og" "$RF"; then echo "6 $k"; fi ;;
       close:*) sc=${k#close:}; sc=${sc%%/*}; sc=${sc%%:*}; case " $ST " in *" $sc "*) echo "6 $k" ;; esac ;;
       draft:*) x=${k#draft:}; X=$D/drafts/$x; { awk '{ print $2 }' "$X/sets" 2>/dev/null | grep -qxF -f "$RF" || awk -v st=" $ST " "$RNG"' $1 == "step" && index(st, " " $2 " ") { n = split($0, w, /[ ,|]+/); for (i = 1; i <= n; i++) { q = split(rng(w[i]), e, " "); for (k = 1; k <= q; k++) print e[k] } }' "$X/plan" 2>/dev/null | grep -qxF -f "$(awk '$1 == "added" { print $2 }' "$X/sets" > "$Q/da"; echo "$Q/da")"; } && echo "6 $k" ;;   # its rows the stage's, or a row it adds placed in the stage's steps

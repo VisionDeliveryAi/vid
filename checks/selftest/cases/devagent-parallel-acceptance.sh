@@ -100,9 +100,9 @@ for w in b:$N3 a:$N2; do x=${w%%:*}; n=${w#*:}; nx "$x"; grep -qx "claim $n" "$T
 nx a; grep -qx "work $N2" "$T/out" && ! grep -q " $N3$" "$T/out" || fail "jd-a: $(cat "$T/out")"; nx b; grep -qx "work $N3" "$T/out" && ! grep -q " $N2$" "$T/out" || fail "jd-b: $(cat "$T/out")"
 open_ "$N2" 'both lanes busy'; open_ "$N3" 'both lanes busy'; nx s; ! grep -qE " ($N2|$N3)$" "$T/out" || fail "the stage holder lists stage 1's tickets: $(cat "$T/out")"
 # an old install's bare mark after the switch, flagged once; jd-b stopped, flagged by its name
-cm "$N2" 'vid: started'; dv b stopped "the engineer's stop"; [ "$RC" = 0 ] || fail "jd-b's stop failed ($RC)"
+cm "$N2" 'vid: started'; dv b stopped "the user's stop"; [ "$RC" = 0 ] || fail "jd-b's stop failed ($RC)"
 refs | grep -qx refs/heads/vid-results/stopped-jd-b-1 || fail "jd-b's stopped report is not stopped-jd-b-1: $(refs | tr '\n' ' ')"
-rd step; ok "^flag bare-mark $N2"; ok "^flag devagent-stopped jd-b stopped-jd-b-1: the engineer's stop"; [ "$(grep -c '^flag devagent-stopped' "$T/out")" = 1 ] || fail 'another DevAgent read as stopped'
+rd step; ok "^flag bare-mark $N2"; ok "^flag devagent-stopped jd-b stopped-jd-b-1: the user's stop"; [ "$(grep -c '^flag devagent-stopped' "$T/out")" = 1 ] || fail 'another DevAgent read as stopped'
 rd step; no '^flag bare-mark'; no '^flag devagent-stopped'
 dv b here owner/code jd-b; nx b; grep -qx "work $N3" "$T/out" || fail "jd-b, restarted, does not work #$N3"
 # jd-a's folder lost: a new empty folder, its notes brought back from vid-dev/notes-jd-a

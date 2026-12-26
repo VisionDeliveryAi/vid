@@ -70,7 +70,9 @@ mkdir -p .vid/results; T=$(mktemp -d "$PWD/.vid/results/tmp.XXXXXX"); trap '_x=$
 TAB=$(printf '\t'); MAN=''; ! manual || MAN=1   # FB-3 A1: GitHub manual, its own form and reading
 # the XML reader: split on <, as a stream of tags, so that text is never read as a tag. Only failure, error and skipped directly
 # inside a testcase count; system-out and any other child are passed over whole, CDATA and comments are honoured. One line a case,
-# c TAB name TAB status TAB first line TAB forbidden-effect row ids (with TM set, t TAB its seconds TAB name after it); then whole TAB 1 when the file closes what it first opened
+# c TAB name TAB status TAB first line TAB forbidden-effect row ids (with TM set, t TAB its seconds, or none TAB name TAB status TAB its test file after it: the case's
+# `file`, else its `classname`, the folders cut off, else its name); then whole TAB 1 when the file closes what it first opened. With MK set, a stream of files, each
+# after a line of MK and its own words: f TAB those words, then its lines
 CA='function chr(n) { return (n > 8 && n < 127) ? sprintf("%c", n) : "?" }
   function hex(s,   i, v) { v = 0; for (i = 1; i <= length(s); i++) v = v * 16 + index("0123456789abcdef", tolower(substr(s, i, 1))) - 1; return v }
   function dec(s) { gsub(/&lt;/, "<", s); gsub(/&gt;/, ">", s); gsub(/&quot;/, "\"", s); gsub(/&apos;/, "\047", s)
@@ -87,8 +89,11 @@ CA='function chr(n) { return (n > 8 && n < 127) ? sprintf("%c", n) : "?" }
     n = split(s, l, "\n"); for (i = 1; i <= n; i++) { x = l[i]; gsub(/^[ \t\r]+|[ \t\r]+$/, "", x); if (x ~ /^vid-forbidden-effect: [^ \t]+$/) fb = fb " " substr(x, 23) }
     child = "" }
   function endcase(   s) { s = (rank == 3) ? "errored" : (rank == 2) ? "failed" : (rank == 1) ? "skipped" : "passed"; gsub(/[\t\r\n]/, " ", first); gsub(/[\t\r\n]/, " ", cname)
-    printf "c\t%s\t%s\t%s\t%s\n", cname, s, first, fb; if (TM && ctime != "") printf "t\t%s\t%s\n", ctime + 0, cname; incase = 0; rank = 0; first = ""; fb = "" }
-  BEGIN { RS = "<"; outer = ""; closed = 0; rank = 0; first = ""; fb = ""; child = ""; skip = ""; mode = ""; txt = "" }
+    printf "c\t%s\t%s\t%s\t%s\n", cname, s, first, fb; if (TM) { sub(/^.*[\/\\]/, "", cfile); gsub(/[\t\r\n]/, " ", cfile); printf "t\t%s\t%s\t%s\t%s\n", (ctime == "" ? "" : ctime + 0), cname, s, (cfile == "" ? cname : cfile) } incase = 0; rank = 0; first = ""; fb = "" }
+  function fresh() { outer = ""; closed = 0; rank = 0; first = ""; fb = ""; child = ""; skip = ""; mode = ""; txt = ""; incase = 0 }
+  function ended() { if (incase && closed) endcase(); printf "whole\t%d\n", closed }
+  BEGIN { RS = "<"; fresh() }
+  MK != "" { if (nxt != "") { if (now != "") ended(); fresh(); now = nxt; nxt = ""; print "f\t" now } if ((p = index($0, MK))) { nxt = substr($0, p + length(MK)); sub(/\n.*/, "", nxt); $0 = substr($0, 1, p - 1) } }
   NR == 1 { next }
   { r = $0
     if (mode == "cdata") { p = index(r, "]]>"); if (!p) { if (child != "") txt = txt "<" r; next } if (child != "") txt = txt "<" substr(r, 1, p - 1) dec(substr(r, p + 3)); mode = ""; next }
@@ -102,11 +107,11 @@ CA='function chr(n) { return (n > 8 && n < 127) ? sprintf("%c", n) : "?" }
     tag = substr(r, 1, e - 1); rest = substr(r, e + 1); slf = (substr(tag, length(tag), 1) == "/"); nm = tag; sub(/^\//, "", nm); sub(/[ \t\r\n\/].*/, "", nm)
     if (substr(tag, 1, 1) == "/") { if (child != "" && nm == child) endchild(); else if (nm == "testcase" && incase) { if (child != "") endchild(); endcase() } else if (nm == outer) closed = 1; next }
     if (nm == "testsuites" || nm == "testsuite") { if (outer == "") outer = nm; if (nm == outer) closed = slf; next }
-    if (nm == "testcase") { if (incase) endcase(); cname = attr(" " tag, "name"); if (TM) ctime = attr(" " tag, "time"); incase = 1; if (slf) endcase(); next }
+    if (nm == "testcase") { if (incase) endcase(); cname = attr(" " tag, "name"); if (TM) { ctime = attr(" " tag, "time"); cfile = attr(" " tag, "file"); if (cfile == "") cfile = attr(" " tag, "classname") } incase = 1; if (slf) endcase(); next }
     if (!incase || child != "") { if (child != "") txt = txt dec(rest); next }
     if (nm == "failure" || nm == "error" || nm == "skipped") { child = nm; msg = attr(" " tag, "message"); txt = dec(rest); if (slf) endchild(); next }
     if (!slf) skip = nm }
-  END { if (incase && closed) endcase(); printf "whole\t%d\n", closed }'
+  END { ended() }'
 cases() { G show "$1" 2>/dev/null | awk "$CA"; }
 iswhole() { cases "$1" | grep -q "^whole${TAB}1\$"; }
 # newest <base>: the highest attempt number of the reports <base>-<k>. older <id> <commit>: the ids of the well-formed attempts at that commit before
@@ -618,7 +623,7 @@ cmd_read() { N=''; P=''; HD=''; AT=''; RTO=''; : > "$T/pids"; while [ $# -ge 2 ]
     printf 'line\treport head %s read:' "$i" >> "$T/in"; for e in $E $X; do printf ' %s %s;' "$e" "$(tally "$R:$i/cases-$e.xml")" >> "$T/in"; done; echo >> "$T/in"
     printf 'nid\t%s\n' "$i" >> "$T/in"; headin
     amends "$i"; sed "s/^/old$TAB/" "$T/oldr" >> "$T/in"
-    { for w in engines environments; do x=$(sl "$i" "$w" | tr '\n' ' ' | sed 's/ *$//'); [ -z "$x" ] || printf 'tail\t%s: %s\n' "$w" "$x"; done; x=$(printf '%s\n' "$RET" | sed 's/ *$//'); [ -z "$x" ] || printf 'tail\tretested: %s\ntail\tretested-why: %s\n' "$x" "$(retw "$i")"; } >> "$T/in"; olderin "$i"; fi; fi; RET="$RET $RTO"
+    { for w in engines environments; do x=$(sl "$i" "$w" | tr '\n' ' ' | sed 's/ *$//'); [ -z "$x" ] || printf 'tail\t%s: %s\n' "$w" "$x"; done; x=$(printf '%s\n' "$RET" | sed 's/ *$//'); [ -z "$x" ] || printf 'tail\tretested: %s\ntail\tretested-why: %s\n' "$x" "$(retw "$i")"; for o in $i $(older "$i" "$HD"); do R=refs/heads/vid-results/$o; for w in again kept; do sl "$o" "$w" | sed "s/^/tail$TAB$w: /"; done; done | awk '!s[$0]++'; R=refs/heads/vid-results/$i; } >> "$T/in"; olderin "$i"; fi; fi; RET="$RET $RTO"
   arm_; awk -F'\t' '$1 == "flt" || $1 == "unrun"' "$T/tk" > "$T/in.rows"
   case $KIND in reached|task) ;; *) awk -F'\t' '$1 == "row" { if ($5 + 0 > 0) { for (i = 1; i <= $5; i++) printf "row\t%s-T%d\ttransition\tt\t%s\t%s\n", $2, i, $4, $2 } else printf "row\t%s\t%s\tt\t%s\t%s\n", $2, $3, $4, $2 }' "$T/tk" >> "$T/in.rows" ;; esac
   { sed -n "s/^reg$TAB//p" "$T/tk"; case $KIND in reached|task) cut -f1,2 "$T/tk" | sed -n "s/^row$TAB//p" ;; esac; } > "$T/more"; for r in $(cat "$T/more"); do more "$r" regression r; done
@@ -898,10 +903,6 @@ quotes() { G show "$R:$1/report.txt" 2>/dev/null | tr -d '\r' | tr '\t' ' ' | gr
 # v0.26.10.27.1 (R1, R4): --kind rh, the rehearsal, and d2, the production deploy, read from <c>/rh/ and <c>/d2/, the stage's newest
 # closed candidate's folder (--candidate <c>); prodnow: production's commit, the newest line of .vid/decide/production (none: none yet)
 prodnow() { [ -f .vid/decide/production ] || return 0; awk -F'\t' 'NF { c = $1 } END { print c }' .vid/decide/production; }
-# slow --stage <N> [--candidate <c>] (the testing strategy, N): the candidate's full run, C3: each test's time summed by its name over every chunk and engine of the
-# newest reports. Where the ten slowest take half of the whole or more, and at least SLOW_FLOOR seconds together, `slow <per cent> of <seconds> s, <n> tests`, then `<seconds> TAB <name>` ten times, the slowest
-# first; nothing otherwise, nor with fewer than eleven timed tests. slow --stage <N> --total (part P): `<seconds> <tests>` of the same run, nothing when none is timed
-SLOW_FLOOR=300
 # over (docs/specs/STEP-TESTS-SPEC.md §2): of the rows on stdin, a line each, those whose cases took more than QUICK seconds in all in the newest report a ticket's decision on
 # the row read, `<row> TAB <seconds>`: the primary engine's cases, by the names of the decision's evidence (.vid/results), an attempt before the newest where that one holds no case of
 # the row, never one that names another commit; in GitHub manual, with no file of that name, the longest file. A row with no report, or a case with no time, is not known and prints nothing. All of them by one git process
@@ -921,12 +922,50 @@ cmd_over() { cat > "$T/or"; [ -s "$T/or" ] && [ -s .vid/decide/log ] && [ -d .vi
     END { for (x in C) { split(x, a, SUBSEP); k = a[1] SUBSEP a[2]; if (!(k in T) || a[3] + 0 > T[k]) T[k] = a[3] + 0 }
       for (x in C) { split(x, a, SUBSEP); k = a[1] SUBSEP a[2]; if (a[3] + 0 != T[k]) continue; if (x in U) N[a[2]] = 1; if (S[x] > M[a[2]]) M[a[2]] = S[x] }
       for (r in M) if (!(r in N) && M[r] > Q) printf "%s\t%.3f\n", r, M[r] }' | sort; }
-cmd_slow() { ST=''; CCA=''; TOT=''; while [ $# -ge 1 ]; do case $1 in --total) TOT=1; shift; continue ;; --stage) ST=${2:-} ;; --candidate) CCA=${2:-} ;; *) die "unknown $1" ;; esac; [ $# -ge 2 ] || die "$1 needs a value"; shift 2; done; [ -n "$ST" ] || die 'usage — sh checks/results.sh slow --stage <N> [--candidate <c>] [--total]'
-  CD=$(stdir "$ST"); [ -z "$CCA" ] || CD=.vid/decide/stage/$ST/$CCA; [ -f "$CD/ask" ] || die "no full run asked at $CD/ask"; I=$(awk -F'\t' '$1 == "issue" { print $2; exit }' "$CD/ask"); awk -F'\t' '$1 == "chunk" { print $2 }' "$CD/ask" > "$T/sch"; : > "$T/stt"
-  while read -r ch <&3; do k=$(newest "req-$I-$ch"); [ -n "$k" ] || continue; i=req-$I-$ch-$k; G -c core.quotePath=off ls-tree --name-only "refs/heads/vid-results/$i:$i" 2>/dev/null | grep -i '[.]xml$' > "$T/sfx" || true
-    while IFS= read -r f <&4; do G show "refs/heads/vid-results/$i:$i/$f" 2>/dev/null | awk -v TM=1 "$CA" | sed -n "s/^t$TAB//p" >> "$T/stt"; done 4< "$T/sfx"; done 3< "$T/sch"
-  [ -z "$TOT" ] || { awk -F'\t' '{ a += $1; if (!($2 in s)) { s[$2] = 1; n++ } } END { if (n) printf "%.0f %d\n", a, n }' "$T/stt"; return 0; }
-  awk -F'\t' '{ s[$2] += $1 } END { for (n in s) printf "%.3f\t%s\n", s[n], n }' "$T/stt" | sort -t "$TAB" -k1,1rn -k2,2 | awk -F'\t' -v fl="$SLOW_FLOOR" '{ n++; a += $1; if (n <= 10) { b += $1; L = L $0 "\n" } } END { if (n > 10 && b >= fl && b * 2 >= a) printf "slow %d of %.0f s, %d tests\n%s", b * 100 / a, a, n, L }'; }
+# slow --step <S> | --stage <N> [--candidate <c>] (docs/specs/SLOW-TESTS-SPEC.md, R2): the slow test files of that close's run, a line each, the slowest first: `<file> TAB <minutes now> TAB
+# <hours in all> TAB <runs> TAB <its criteria>`; nothing when none is. A file's time is the seconds of its cases in one engine: over every chunk of this close, at its commit, each criterion
+# from the newest attempt that holds it, as the close reads them; or in one cases file of any other report whose commit is the one its id names. It counts as a time only where no case of the file failed or errored, and never
+# under faults/. Its hours are its seconds in every report, a cases file that stands unchanged in a later attempt once, and of a head report with a `kept:` line the files it ran itself alone.
+# Slow: over the first of slowlim's numbers (lib.sh) in minutes, or over the second with the third in hours, at this close and in another passing run. A file
+# raised before (.vid/decide/slow-files) is slow again only at twice its time then. The other reports are read only when a file is over the smaller limit here.
+# slow --stage <N> --total (part P): `<seconds> <tests>` of the full run's newest reports, nothing when none is timed
+SOV='function over(v, lim, f) { return v > lim * 60 && (!(f in R) || v >= 2 * R[f]) }'
+cmd_slow() { S=''; ST=''; CCA=''; TOT=''; while [ $# -ge 1 ]; do case $1 in --total) TOT=1; shift; continue ;; --step) S=${2:-} ;; --stage) ST=${2:-} ;; --candidate) CCA=${2:-} ;; *) die "unknown $1" ;; esac; [ $# -ge 2 ] || die "$1 needs a value"; shift 2; done
+  [ -n "$ST" ] || { [ -n "$S" ] && [ -z "$TOT" ]; } || die 'usage — sh checks/results.sh slow --step <step> | --stage <N> [--candidate <c>] [--total]'
+  if [ -n "$ST" ]; then CD=$(stdir "$ST"); [ -z "$CCA" ] || CD=.vid/decide/stage/$ST/$CCA; else CD=.vid/decide/close/$S; for d in $(ls "$CD" 2>/dev/null | grep -E '^[0-9]+$' | sort -n); do [ -f ".vid/decide/close/$S/$d/ask" ] && CD=.vid/decide/close/$S/$d; done; fi
+  [ -f "$CD/ask" ] || die "no run asked at $CD/ask"; I=$(awk -F'\t' '$1 == "issue" { print $2; exit }' "$CD/ask"); C=$(awk -F'\t' '$1 == "commit" { print $2; exit }' "$CD/ask"); awk -F'\t' '$1 == "chunk"' "$CD/ask" > "$T/sch"; : > "$T/stt"; KIND=''
+  if [ -n "$TOT" ]; then while IFS=$TAB read -r _w ch _r <&3; do k=$(newest "req-$I-$ch"); [ -n "$k" ] || continue; i=req-$I-$ch-$k; G -c core.quotePath=off ls-tree --name-only "refs/heads/vid-results/$i:$i" 2>/dev/null | grep -i '[.]xml$' > "$T/sfx" || true
+      while IFS= read -r f <&4; do G show "refs/heads/vid-results/$i:$i/$f" 2>/dev/null | awk -v TM=1 "$CA" | sed -n "s/^t$TAB//p" >> "$T/stt"; done 4< "$T/sfx"; done 3< "$T/sch"
+    awk -F'\t' '$1 != "" { a += $1; if (!($2 in s)) { s[$2] = 1; n++ } } END { if (n) printf "%.0f %d\n", a, n }' "$T/stt"; return 0; fi
+  : > "$T/sob"; LIM=$(slowlim); invids > "$T/ids"; [ ! -f .vid/decide/slow-files ] || cat .vid/decide/slow-files > "$T/srs"; touch "$T/srs"
+  while IFS=$TAB read -r _w CH CE _r <&3; do k=$(newest "req-$I-$CH"); [ -n "$k" ] && form "req-$I-$CH-$k" "$C" || continue; A=req-$I-$CH-$k; [ "$CH" = p1cx ] || A="$A $(older "$A" "$C")"
+    for i in $A; do if [ -n "$MAN" ]; then awk -F'\t' '$2 == 1 { print $4 }' "$T/cx/$i/names"; else printf 'cases-%s.xml\n' $CE; fi > "$T/sfx"
+      while IFS= read -r f <&4; do ob=$(G rev-parse -q --verify "refs/heads/vid-results/$i:$i/$f" 2>/dev/null) || continue; ! awk -v o="$ob" -v c="$CH" '$1 == o && $2 != c { f = 1 } END { exit !f }' "$T/sob" || continue; echo "$ob $CH" >> "$T/sob"   # one file a team sent for two chunks is one run
+        G show "refs/heads/vid-results/$i:$i/$f" 2>/dev/null | awk -v TM=1 "$CA" | sed -n "s/^t$TAB/$CH$TAB${i##*-}$TAB/p" | awk -F'\t' -v OFS='\t' -v f="$f" '{ $1 = $1 " " f } 1' >> "$T/stt"; done 4< "$T/sfx"; done; done 3< "$T/sch"
+  # crit: the first criterion a case names, its transition with it, else the case's own name; LS every one it names
+  awk -F'\t' -v ID="$T/ids" -v RF="$T/srs" -v L="$LIM" -v MAN="$MAN" "$SOV"'
+    function crit(n,   w, y, i, j, k, m, x, t, c) { c = ""; LS = ""; t = n; gsub(/[-_.]/, "-", t); k = split(t, w, /[^A-Za-z0-9-]+/); for (i = 1; i <= k; i++) { m = split(w[i], y, "-"); for (j = 1; j <= m; j++) { x = ""
+        if (j < m && ((y[j] "-" y[j + 1]) in W)) { x = y[j] "-" y[j + 1]; j++ } else if (MAN != "" && (y[j] in ND)) x = ND[y[j]]; if (x == "") continue; LS = LS " " x; if (c == "") c = x ((j < m && y[j + 1] ~ /^T[0-9]+$/) ? "-" y[j + 1] : "") } } return c == "" ? n : c }
+    BEGIN { split(L, lm, " "); while ((getline l < ID) > 0) { W[l] = 1; d = l; sub(/-/, "", d); ND[d] = l } while ((getline l < RF) > 0) { split(l, x, "\t"); R[x[1]] = x[2] } }
+    { n = ++N; a[n] = $2 + 0; g[n] = $1 SUBSEP crit($4); ls[n] = LS; if (a[n] > M[g[n]]) M[g[n]] = a[n]; e[n] = $1; sub(/^[^ ]* /, "", e[n]); s[n] = $3; b[n] = ($5 == "failed" || $5 == "errored"); f[n] = $6 }
+    END { for (i = 1; i <= N; i++) { if (a[i] != M[g[i]]) continue; k = f[i] SUBSEP e[i]; F[k] = f[i]; S[k] += s[i]; if (b[i]) B[k] = 1; m = split(ls[i], x, " "); for (j = 1; j <= m; j++) if (!((f[i], x[j]) in Y)) { Y[f[i], x[j]] = 1; CR[f[i]] = CR[f[i]] (CR[f[i]] == "" ? "" : ", ") x[j] } }
+      for (k in S) if (!(k in B) && S[k] > V[F[k]]) V[F[k]] = S[k]; for (k in V) if (over(V[k], lm[2] < lm[1] ? lm[2] : lm[1], k)) print k "\t" V[k] "\t" CR[k] }' "$T/stt" > "$T/scd"
+  [ -s "$T/scd" ] || return 0
+  # every report's cases files: sfl `<object> TAB <the report> <1 this close> <1 a fault> <1 another commit than its id names>`, each object once; skp, a report's kept: line, the files it ran itself
+  G for-each-ref --format='%(refname)' refs/heads/vid-results/ 2>/dev/null | grep -v '^refs/heads/vid-results/deploy-' | tr '\n' '\0' > "$T/srf"
+  xargs -0 -n 200 sh -c '[ $# -eq 0 ] || git --git-dir=.vid/code -c core.quotePath=off grep -a -l -F --no-color --no-recurse-submodules -e "<testcase" "$@" -- ":(icase)*.xml" || :' x < "$T/srf" 2>/dev/null | awk -v MAN="$MAN" '{ x = $0; sub(/^.*\//, "", x) } MAN != "" || x ~ /^cases-.*[.]xml$/' > "$T/sfp"
+  xargs -0 -n 200 sh -c '[ $# -eq 0 ] || git --git-dir=.vid/code grep -a -E --no-color --no-recurse-submodules --no-line-number --no-column --no-heading --no-break -H -e "^kept: " "$@" -- "*/results.txt" || :' x < "$T/srf" 2>/dev/null | sed -n 's|^refs/heads/vid-results/\([^:]*\):[^:]*:kept: .*; run here: *|\1	|p' | tr -d '\r' > "$T/skp"
+  { grep "^refs/heads/vid-results/req-$I-" "$T/sfp" || true; grep -v "^refs/heads/vid-results/req-$I-" "$T/sfp" || true; } > "$T/sfq"; mv "$T/sfq" "$T/sfp"   # an object under several names is this close's when one of them is
+  # sbc: a report whose id names a head and whose commit: is another, no time of that head's
+  xargs -0 -n 200 sh -c '[ $# -eq 0 ] || git --git-dir=.vid/code grep -a -E --no-color --no-recurse-submodules --no-line-number --no-column --no-heading --no-break -H -e "^commit: " "$@" -- "*/results.txt" || :' x < "$T/srf" 2>/dev/null | tr -d '\r' | sed -n 's|^refs/heads/vid-results/\([^:]*\):[^:]*:commit: *\([0-9a-f]*\).*|\1 \2|p' | awk '{ h = $1; sub(/-[0-9]+$/, "", h); sub(/^.*-/, "", h) } length(h) == 12 && h !~ /[^0-9a-f]/ && index($2, h) != 1 { print $1 }' > "$T/sbc"
+  G cat-file --batch-check='%(objectname)' < "$T/sfp" 2>/dev/null | paste - "$T/sfp" | awk -F'\t' -v I="req-$I-" -v BC="$T/sbc" 'BEGIN { while ((getline l < BC) > 0) B[l] = 1 } length($1) >= 40 && !s[$1]++ { r = $2; sub(/^refs\/heads\/vid-results\//, "", r); sub(/:.*/, "", r); print $1 "\t" r " " (index(r, I) == 1) " " ($2 ~ /:[^:]*\/faults\//) " " (r in B) }' > "$T/sfl"
+  MK=VID-FILE-$$-; G cat-file --batch="$MK%(rest)" < "$T/sfl" 2>/dev/null | awk -v TM=1 -v MK="$MK" "$CA" | awk -F'\t' -v CF="$T/scd" -v RF="$T/srs" -v KF="$T/skp" -v L="$LIM" "$SOV"'
+    BEGIN { split(L, lm, " "); while ((getline l < CF) > 0) { split(l, x, "\t"); V[x[1]] = x[2]; CR[x[1]] = x[3] } while ((getline l < RF) > 0) { split(l, x, "\t"); R[x[1]] = x[2] }
+      while ((getline l < KF) > 0) { split(l, x, "\t"); KP[x[1]] = 1; m = split(x[2], y, /, */); for (j = 1; j <= m; j++) { sub(/^.*[\/\\]/, "", y[j]); sub(/[ \t]+$/, "", y[j]); KR[x[1], y[j]] = 1 } } }
+    $1 == "f" { split($2, w, " "); split("", s); split("", b); next }
+    $1 == "t" { f = $5; if (!(f in V) || (!w[3] && (w[1] in KP) && !((w[1], f) in KR))) next; s[f] += $2; if ($4 == "failed" || $4 == "errored") b[f] = 1; next }
+    $1 == "whole" { for (f in s) { H[f] += s[f]; n[f]++; if ($2 != 1 || w[2] || w[3] || w[4] || (f in b)) continue; if (over(s[f], lm[1], f)) E1[f] = 1; if (over(s[f], lm[2], f)) E2[f] = 1 } }
+    END { for (f in V) if ((over(V[f], lm[1], f) && (f in E1)) || (H[f] >= lm[3] * 3600 && over(V[f], lm[2], f) && (f in E2))) printf "%s\t%.2f\t%.1f\t%d\t%s\n", f, V[f] / 60, H[f] / 3600, n[f], (CR[f] == "" ? "none named" : CR[f]) }' | sort -t "$TAB" -k2,2rn -k1,1; }
 cmd_deploy() { ST=''; KD=d1; DCA=''; DT=''; while [ $# -ge 2 ]; do case $1 in --stage) ST=$2 ;; --kind) KD=$2 ;; --candidate) DCA=$2 ;; --target) DT=$2 ;; *) die "unknown $1" ;; esac; shift 2; done; [ -n "$ST" ] || die 'usage — sh checks/results.sh deploy --stage <N> [--kind d1|rh|d2|dn] [--target staging|production] [--candidate <c>]'
   case $KD in d1|rh|d2) ;; dn) case $DT in staging|production) ;; *) die 'a take-down is read with --target staging|production' ;; esac ;; *) die "no kind $KD" ;; esac; CD=$(stdir "$ST"); [ -z "$DCA" ] || CD=.vid/decide/stage/$ST/$DCA; CD=$CD/$KD; [ "$KD" != dn ] || CD=$CD-$DT
   [ -f "$CD/ask" ] || die "no okay at $CD/ask"; I=$(sed -n "s/^issue$TAB//p" "$CD/ask" | head -n 1); C=$(sed -n "s/^commit$TAB//p" "$CD/ask" | head -n 1); k=$(newest "deploy-$I")

@@ -30,7 +30,7 @@ ac_round accept "$N2" "$AC_M"; [ "$RC" = 0 ] && grep -q "^decided #$N2 $m12 tick
 ac_last > "$T/out"; for i in "red-$N2-1" "red-$K-1" "pr-$AC_P-aaaaaaaaaaaa-1"; do [ "$(grep -cx "report left out — vid-results/$i: it has no folder $i" "$T/out")" = 1 ] || fail "the not yet does not name $i once"; done
 [ "$(grep -c '^report left out' "$T/out")" = 3 ] || fail "the not yet names another ticket's branch"
 # GitHub auto: the same for the ticket's red and its pull request's own
-printf 'setup-answered key=github-mode value="auto" words="back to auto" at=2026-11-20T09:00:00Z\n' >> .vid/plan/setup
+printf 'setup-answered key=github-mode value="auto" words="back to auto" at=2026-11-20T09:00:00Z\n' >> .vid/plan/setup; ac_own S03 ROW-006; ac_plan > /dev/null || fail 'the plan could not be recorded'; ac_true "$N2" || fail 'the ticket could not be put on record as published'
 ( cd "$T/dev" && git checkout -q -B "ticket-$N2" main && g commit -q --allow-empty -m 'the pull request' && git push -q -f origin "ticket-$N2" 2>/dev/null && git checkout -q main ); H=$(git -C "$T/dev" rev-parse "ticket-$N2"); h=$(printf %s "$H" | cut -c1-12)
 P=$(gh pr create -R owner/code --head "ticket-$N2" --base main --title t --body "$(printf 'ticket: #%s\n\nDecisions: none' "$N2")" | sed 's#.*/##'); bad "pr-$P-$h-1"
 ac_round accept "$N2"; [ "$RC" = 0 ] && grep -q "^decided $P $h ticket: not yet" "$T/out" || fail "in GitHub auto: exit $RC"

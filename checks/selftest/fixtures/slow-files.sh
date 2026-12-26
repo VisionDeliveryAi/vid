@@ -1,0 +1,10 @@
+# Purpose: selftest fixture — reports with test files and times (docs/specs/SLOW-TESTS-SPEC.md), sourced after closes.sh or okay.sh, in the toy's folder, $X the close's commit.
+# A case is `<its classname, or none>|<its name>|<seconds, or none>[|fail|skip]`.
+# sf <id> <engine> <case>…: the report vid-results/<id>, its commit $SFC (else the one a pr-<n>-aaaaaaaaaaaa- id names, else $X), with cases-<engine>.xml of them, straight into .vid/code, and with SFP into the fake
+#   GitHub's code repository too; SFK a line more of its results.txt. The report's other files stay. sff <id> <row> <engine> <case>…: the same, a fault's cases of that row
+# sf_wipe: the reports made since the last one taken away again, from .vid/code alone
+sf_xml() { echo '<?xml version="1.0"?><testsuites><testsuite name="toy">'; for _c; do printf '%s\n' "$_c" | awk -F'|' '{ printf "<testcase%s name=\"%s\"%s", ($1 == "" ? "" : " classname=\"" $1 "\""), $2, ($3 == "" ? "" : " time=\"" $3 "\""); if ($4 == "fail") print "><failure message=\"no\">a &lt; b</failure></testcase>"; else if ($4 == "skip") print "><skipped/></testcase>"; else print "/>" }'; done; echo '</testsuite></testsuites>'; }
+sf_send() { rm -rf "$T/sx"; mkdir -p "$T/sx"; cp -R "$T/r/$1" "$T/sx/"; git -C "$T/sx" init -q; git -C "$T/sx" add -A; git -C "$T/sx" -c user.name=a -c user.email=a@b commit -qm "$1"; git -C "$T/sx" push -q -f "$PWD/.vid/code" "HEAD:refs/heads/vid-results/$1"; [ -z "${SFP:-}" ] || git -C "$T/sx" push -q -f "$T/code.git" "HEAD:refs/heads/vid-results/$1"; echo "$1" >> "$T/sfs"; }
+sf() { _i=$1; _e=$2; shift 2; case ${SFC:-}$_i in pr-*-aaaaaaaaaaaa-*) _h=aaaaaaaaaaaa0000000000000000000000000000 ;; *) _h=${SFC:-$X} ;; esac; rr_put "$_i" results.txt "$(printf 'by: TM\ncommit: %s\n%s' "$_h" "${SFK:-}")"; rr_put "$_i" "cases-$_e.xml" "$(sf_xml "$@")"; sf_send "$_i"; }
+sff() { _i=$1; _w=$2; _e=$3; shift 3; rr_put "$_i" "faults/$_w/cases-$_e.xml" "$(sf_xml "$@")"; sf_send "$_i"; }
+sf_wipe() { [ -f "$T/sfs" ] || return 0; sort -u "$T/sfs" | while read -r _i; do rm -rf "$T/r/$_i"; git --git-dir=.vid/code update-ref -d "refs/heads/vid-results/$_i"; done; rm -f "$T/sfs"; }

@@ -48,7 +48,7 @@ printf '{"type":"system","subtype":"init","model":"%s"}\n' "$FC_M"
 printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":1000,"num_turns":1,"result":"grades/stage-1/grade-1.txt"}\n'
 X
 chmod +x "$T/bin/claude"; FC_LOG=$T/fc; FC_M=$(sed -n 's/^MODEL0=\([^ ]*\).*/\1/p' "$DM"); export FC_LOG FC_M; : > "$FC_LOG"; [ -n "$FC_M" ] || fail "dm.sh has no default model"
-printf 'ticket: %s\nthe job\n' "$GN" > "$W/job"; A=$(DM_AGENT_CLAUDE="$T/bin/claude" sh "$DM" start stage-grader "$W/job" "$W/c1") || fail 'the stage grader did not start'
+printf 'ticket: %s\nrows: none\nthe job\n' "$GN" > "$W/job"; A=$(DM_AGENT_CLAUDE="$T/bin/claude" sh "$DM" start stage-grader "$W/job" "$W/c1") || fail 'the stage grader did not start'
 sh "$DM" wait "$A" > "$T/out" 2>&1 || fail 'wait on the stage grader'
 grep -qF "$RT/devagent/agents/stage-grader.md" "$FC_LOG" && grep -q -- "--model $FC_M " "$FC_LOG" && grep -q -- '--allowedTools Bash Read Write Grep Glob$' "$FC_LOG" || fail "the stage grader's start: $(cat "$FC_LOG")"
 [ "$(cat "$W/agents/$A/role")" = GR ] || fail "the stage grader's label: $(cat "$W/agents/$A/role")"

@@ -63,7 +63,7 @@ wait 1
 blocked 2
 work 3'
 # the loop: the words written once while the ask stands, said again for a later ask; a pass running or not
-g issue close 3 -R owner/code; g issue close 7 -R owner/code; DM_TICK=1; DM_IDLE=600; DM_IDLE_TICK=2; DM_FIRST=5; DM_FOLLOW_TICK=1; export DM_TICK DM_IDLE DM_IDLE_TICK DM_FIRST DM_FOLLOW_TICK
+g issue close 3 -R owner/code; g issue close 7 -R owner/code; DM_TICK=1; DM_IDLE=600; DM_IDLE_TICK=2; DM_BESIDE_TICK=2; DM_FIRST=5; DM_FOLLOW_TICK=1; export DM_TICK DM_IDLE DM_IDLE_TICK DM_BESIDE_TICK DM_FIRST DM_FOLLOW_TICK
 ask "$P1" "vid: decision $(h 1)
 ticket: not yet
 ROW-001 held, a limit" 28; ask "$P1" "vid: decide $(h 1)" 35

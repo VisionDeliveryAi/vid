@@ -189,6 +189,8 @@ design-pins.sh
 design-round.sh
 design-tool-words.sh
 design-work-copy.sh
+devagent-backup.sh
+devagent-backup-loop.sh
 devagent-conversation.sh
 devagent-fixer-scope.sh
 devagent-grader-rule.sh
@@ -343,6 +345,7 @@ guard-step.sh
 harness-one-image.sh
 harness-rules.sh
 harness-upgrade-due.sh
+head-conflicts-main.sh
 held.sh
 hold-claim.sh
 hold-limit.sh
@@ -359,6 +362,15 @@ home-plugin-helper.sh
 home-precedence.sh
 home.sh
 manual-stage-run-dropped.sh
+next-stops-to-decide.sh
+run-again.sh
+run-gone-cleared.sh
+run-kept.sh
+run-own-record.sh
+run-split.sh
+run-split-faults.sh
+run-split-places.sh
+slow-files-close.sh
 spec-home-text.sh
 hook-env.sh
 hook-parallel.sh
@@ -423,6 +435,7 @@ said-by.sh
 stage-later-merge-grade.sh
 stage-okay-replaced.sh
 stage-run-dropped.sh
+step-waits-update.sh
 waiting-question.sh
 lock-free-default.sh
 lock-free-says-why.sh
@@ -1925,3 +1938,6 @@ skill-dollar-digit.sh
 devagent-typed-words.sh
 look-own-posts.sh
 kill-group-form.sh
+devagent-codex.sh
+devagent-no-terminal.sh
+devagent-tool-names.sh

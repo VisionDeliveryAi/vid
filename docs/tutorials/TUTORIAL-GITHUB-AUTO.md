@@ -384,7 +384,7 @@ The DevAgent conversation tells you each pass as it ends. GitHub shows the same 
 | A draft pull request whose description begins `ticket: #<the ticket's number>` | Where the work will be |
 | Comments that begin `Question:` | The dev side asks what the spec does not say, and names the value it will go on with |
 | Comments that begin `RM:` | ViD answers a question from the spec |
-| Branches named `vid-results/…` | Reports: one branch for each test run and each review |
+| Branches named `vid-results/…` | Reports: one branch for each test run and each review. A decision may end with lines of the report: `again:`, a test that failed beside other test environments and was run once more by itself, and `kept:`, results taken from the report before, after a change to test files alone |
 | A comment `vid: decide <a commit>`, with `by: MR` | The dev side asks ViD for its decision |
 | A comment `vid: decision <that commit>`, then `ticket: accepted` or `ticket: not yet`, then a line for each row | ViD's decision |
 | The pull request merged | Only after `ticket: accepted` for that exact commit |
@@ -483,7 +483,7 @@ dev manager: dev-manager-<number>, alive, for <minutes> min
 alive <role>-<number> ticket <n> clone <a folder>
 ```
 
-Its first line reads `loop: not running` when the loop has ended. After the manager, there is a line `alive …` for each agent at work, a line `run …` for each test run, and a line `ended …` for an agent that has finished and whose result the manager has not yet taken. `used` prints two lines:
+Its first line reads `loop: not running` when the loop has ended. After the manager, there is a line `alive …` for each agent at work, a line `run …` for each test run (a long run spread over several test environments has two or three, their folders ending `+2` and `+3`), and a line `ended …` for an agent that has finished and whose result the manager has not yet taken. `used` prints two lines:
 
 ```
 loop: <seconds so far> s of <the time limit> s

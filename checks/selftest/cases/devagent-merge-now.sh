@@ -18,11 +18,16 @@ for w in 'if origin/main is not in the head, bring the branch up to date' 'to on
   ! printf '%s' "$M" | grep -qiF -- "$w" || fail "the merge still holds: $w"; done
 for w in '**Stop the ticket'"'"'s work, first.**' '`stopped at acceptance <id>`' 'is taken (`sh dm.sh take <id>`) and not acted on' \
   '**Merge the accepted head now:**' 'gh pr merge <p> -R <repo> --merge --match-head-commit <the head> --body "Role: MR"' 'without merging main in first' \
-  '**A new head only when GitHub refuses:**' 'the conflicting files alone: resolve them, build nothing new, ask nothing' 'the head report at the new head, and the ask' \
+  '**A new head only when GitHub refuses:**' 'Then "A head that conflicts with main", above' 'the head report at the new head, and the ask' \
   "one fixer, whose job note says so, and nothing else" \
   '**The `test it` lines no test author has taken,**' 'are not built after acceptance' 'nothing is said of them on the ticket' 'ViD makes a fix ticket of each' 'or took and added no test for' "ViD's first decision waited on them once" \
   'still taken and built'; do
   printf '%s' "$M" | grep -qF -- "$w" || fail "the merge lacks: $w"; done
+# a head that conflicts with main (WAITS-SPEC, R4): what is done, when, and the texts that name it
+Q=$(awk '/^\*\*A head that conflicts with main\.\*\*/ { on = 1 } on && /^\*\*The merge,\*\*/ { exit } on' "$DMA" | tr '\n' ' ' | tr -s ' ')
+for w in 'Merge main into the branch with a commit ending `Role: MR`.' 'the conflicting files alone: resolve them, build nothing new, ask nothing' 'Only on a clash' 'before any break, grade or sort at that head' 'Before this ask at a head that has no grade, once in its round' 'At the graded head: the ask goes out as it is'; do
+  printf '%s' "$Q" | grep -qF -- "$w" || fail "a head that conflicts with main lacks: $w"; done
+[ "$(grep -cF 'the dev manager'"'"'s "A head that conflicts with main"' "$R/devagent/test-manager/SKILL.md")" = 3 ] || fail 'the test manager does not name it at the run and at ready'
 # the four steps in their order
 o=0; for w in '1. **Stop' '2. **Merge' '3. **A new head' '4. **The `test it`'; do i=$(printf '%s' "$M" | awk -v w="$w" '{ print index($0, w) }'); [ "$i" -gt "$o" ] || fail "the merge's steps are out of order at: $w"; o=$i; done
 # a pass works a merge line first, before step 2

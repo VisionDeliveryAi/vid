@@ -41,6 +41,9 @@ fa ROW-001 HOS-001; fa RULE-001 HOS-001 pass; rr_send "$A"; dc "$RR_H"; is ROW-0
 rm -rf "$T/r/$A/faults/RULE-001"; rr_send "$A"
 # the posted comment, once a head and again on a change
 dc "$RR_H" 3 4 --post; dc "$RR_H" 3 4 --post; [ "$(ls "$T/gh/prs/4/comments" | wc -l | tr -d ' ')" = 1 ] || fail 'not one comment'; head -n 1 "$T/gh/prs/4/comments/1" | grep -qx "vid: decision $RR_H" || fail 'the comment has no first line'
+# the head report's own lines on how its tests ran end the comment, word for word, and nothing else in it changes
+dc "$RR_H"; cp "$T/out" "$T/bare"; cp "$T/r/$A/results.txt" "$T/rs"; printf '%s\n' 'again: alpha tests/orders.spec — 1 failed beside other environments, 0 by itself' 'kept: pr-4-0a7be1c94d53-1 — 41 cases of 6 test files that did not change; run here: tests/stock.spec' > "$T/ln"; cat "$T/ln" >> "$T/r/$A/results.txt"; rr_send "$A"; dc "$RR_H"
+cat "$T/bare" "$T/ln" | cmp -s - "$T/out" || fail 'the lines on how the tests ran do not end the decision, or changed it'; cp "$T/rs" "$T/r/$A/results.txt"; rr_send "$A"
 # a later head: failing, a weak test and its siblings by several items, scope:, a blocked issue, no path in a comment, the reason in no comment
 printf '```vid-inventory\nROW-001 | b | c | d | e | f | REQ-001, INV-002 | x\nROW-002 | b | c | d | e | f | REQ-001 | x\nROW-006 | b | c | d | e | f | INV-002 | x\nROW-007 | b | c | d | e | f | REQ-009 | x\n```\n' > INVENTORY.md
 Q=pr-4-$H2-1; S2=sort-pr-4-$H2-1; rr_put "$Q" results.txt "$(printf 'by: TM\ncommit: %s\ncovers: RULE-001 2' "$RR_H2")"; rr_put "$Q" cases-alpha.xml "$(rr_cases 'ROW-001=pass' ROW-002-T1=fail:see\ apps/web/views.py ROW-002-T2=pass HOS-001=pass RULE-001=pass ROW-009=pass)"; rr_put "$Q" faults/ROW-001/control.txt ROW-009; rr_put "$Q" faults/ROW-001/cases-alpha.xml "$(rr_cases ROW-001=pass ROW-009=pass)"; rr_send "$Q"

@@ -55,7 +55,7 @@
 #   (the DevAgent communication design §5) every reading that leaves an okay open is said on it, once; one the dev side's own tooling stopped makes one task: `<d1|rh|d2>-tooling <N>
 #                   <step> #<m>` or `held`, `dn-tooling <N> down …`; a staging or rehearsal okay closed, its candidate withdrawn, none named nor okayed till the task merges (tooltasks)
 #   held <N>        (FB-7 A1) `held <row>` when stage N's newest candidate is held (close-candidate.sh's bheld), else `free`; walk.sh asks it
-# Settings: close-chunk-minutes: (20), close-wait-minutes: (180). Records: .vid/decide/close/<step>/<k>/ (ask, again, items, read, chunks, failed,
+# Settings: close-chunk-minutes: (20), close-wait-minutes: (180), slow-files: (5 3 2 10; lib.sh slowlim). Records: .vid/decide/close/<step>/<k>/ (ask, again, items, read, chunks, failed,
 # acted, lined, fixes, result, numbers, done), k the ask's number, the newest read.
 # serves: tickets (0.26.10.28.4, M9)
 set -u

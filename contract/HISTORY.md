@@ -2,6 +2,29 @@
 
 The newest first. An entry gives the date, the release, whether the number rose, and why. An addition that keeps the number has its entry too.
 
+## 2026-12-25, a case's test file
+
+Number: 2, kept
+
+A `testcase` of `cases-<engine>.xml` may give `file` or `classname`, its test file. Most runners write one of them already. ViD adds up a file's times
+by it, at its closes, and names the slow ones in a task ticket; without either it goes by the case's own name. A report that gives none is as good as before.
+
+## 2026-12-25, results kept after a change to test files alone
+
+Number: 2, kept
+
+A head report (M-77) may hold one `kept:` line: after a change to test files alone, the cases of the test files that did not change are the earlier report's, which it names. Until now every case
+of a report ran at the commit the report names. The report is whole, so a ViD that does not know the line reads it as any other, and does not show it. The decision (M-17) ends with
+the line, word for word. A dev side that runs everything writes none.
+
+## 2026-12-25, a test that failed beside other test environments
+
+Number: 2, kept
+
+A head report (M-77) and a chunk's (M-72) may hold `again:` lines, and beside them `first-<engine>.xml`: a test file that failed while other test environments were up ran once
+more by itself, and its second results stand when every case passed. The decision (M-17) ends with those lines, word for word. A ViD that does not know the line
+reads the report as any other, whole, and does not show it; a dev side that never spreads a run writes none.
+
 ## 2026-12-25, 0.26.12.16.1, a ticket's older rows in two lists
 
 Number: 2, kept

@@ -30,7 +30,7 @@ printf '{"type":"system","subtype":"init","model":"%s"}\n' "$FC_MODEL"
 printf '{"type":"result","subtype":"success","is_error":false,"duration_ms":1000,"num_turns":1,"result":"done"}\n'
 C
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/gh"; chmod +x "$T/bin/gh"; PATH=$T/bin:$PATH; export PATH   # a GitHub with no comment there: start reads the ticket's (PT-20)
-chmod +x "$T/bin/claude"; FC_LOG=$T/fc; DM_AGENT_CLAUDE=$T/bin/claude; export FC_LOG DM_AGENT_CLAUDE; : > "$FC_LOG"; printf 'ticket: 3\nthe job\n' > "$W/job"
+chmod +x "$T/bin/claude"; FC_LOG=$T/fc; DM_AGENT_CLAUDE=$T/bin/claude; export FC_LOG DM_AGENT_CLAUDE; : > "$FC_LOG"; printf 'ticket: 3\nrows: none\nthe job\n' > "$W/job"
 A=$(FC_MODEL=$O sh "$DM" start builder "$W/job" "$W/c1" 2> "$T/out") || fail "an agent on the note's model did not start"
 grep -q -- "--model $O " "$FC_LOG" || { cp "$FC_LOG" "$T/out"; fail "the start did not pass the note's model"; }
 sh "$DM" wait "$A" > "$T/out" 2>&1 || fail "wait on an agent on the note's model"; [ "$(cut -f3 "$W/agents.txt")" = "$O" ] || fail "agents.txt: $(cat "$W/agents.txt")"; sh "$DM" take "$A" > /dev/null

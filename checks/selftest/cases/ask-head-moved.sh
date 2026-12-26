@@ -9,7 +9,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; HOME=$T/home; export HOME; mkdir -p "$H
 . "$CHECKS/selftest/fixtures/ask-pull.sh"
 fail() { echo "ask-head-moved: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
 D=.vid/decide
-ac_project "$T/p" || fail 'the toy could not be made'; ac_plan || fail 'the plan could not be recorded'
+ac_project "$T/p" || fail 'the toy could not be made'; ac_own S03 ROW-001 ROW-012; ac_plan || fail 'the plan could not be recorded'
 # the round's own fetch of the reports, after its read, is where the commit lands: $T/push names the branch, once
 mkdir "$T/chk"; cp -R "$CHECKS/." "$T/chk/"; mv "$T/chk/github.sh" "$T/chk/github-real.sh"
 cat > "$T/chk/github.sh" <<G
@@ -27,7 +27,7 @@ git -C "$T/dev" rev-parse own > "$T/h"; [ "$(cat "$T/h")" != "$H" ] || fail 'man
 H=$(cat "$T/h"); h=$(printf %.12s "$H"); ap_rep "$P" "$H"; ap_ask "$P" "$H"; round accept "$AC_N" "$h"; grep -q "^decided #$AC_N $h ticket: " "$T/out" && [ "$(ap_replies "$P")" = 1 ] || fail 'manual: the new head is not decided'
 # GitHub auto: the step's own asks
 printf 'setup-answered key=github-mode value="auto" words="auto" at=2026-11-20T09:00:00Z\n' >> .vid/plan/setup; printf 'engines alpha | stand-in: results reader\n' >> .vid/tw/handed
-N=$(gh_issue 'Step S03'); { mn_ticket "$N" S03 step ROW-001 ROW-012; printf '\n## Engines\n\n- primary: alpha\n\n## Faulted rows\n\nnone\n'; } > ".vid/tw/out/issue-$N.md"; printf 'published %s kind=step step=S03 rows=ROW-001,ROW-012 at=2026-11-18T09:00:00Z\n' "$N" >> .vid/tw/log
+N=$(gh_issue 'Step S03'); { mn_ticket "$N" S03 step ROW-001 ROW-012; printf '\n## Engines\n\n- primary: alpha\n\n## Faulted rows\n\nnone\n'; } > ".vid/tw/out/issue-$N.md"; printf 'published %s kind=step step=S03 rows=ROW-001,ROW-012 at=2026-11-18T09:00:00Z\n' "$N" >> .vid/tw/log; ac_true "$N" || fail 'the ticket could not be put on record as published'
 ap_pull t3 "$(printf 'ticket: #%s\n\nDecisions: none' "$N")"; P=$AP_P; H=$AP_H; h=$AP_h; ap_ask "$P" "$H"
 # as GitHub has it, the pull request's own ref beside the branches: another branch still at the old head keeps no decision alive
 git -C "$T/code.git" branch -q keep "$H"; mkdir -p "$T/code.git/hooks"; printf '#!/bin/sh\nwhile read -r o n r; do [ "$r" != refs/heads/t3 ] || git update-ref refs/pull/%s/head "$n"; done\n' "$P" > "$T/code.git/hooks/post-receive"; chmod +x "$T/code.git/hooks/post-receive"; git -C "$T/code.git" update-ref "refs/pull/$P/head" "$H"

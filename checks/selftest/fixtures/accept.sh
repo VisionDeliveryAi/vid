@@ -55,3 +55,22 @@ ac_plan() { { cat .vid/RUN-STATE.md; printf '\n## The plan\n\n```vid-plan\n'; ca
   sh "$CHECKS/event.sh" 'stage name=replan state=start session=ac-plan records=29' > /dev/null 2>&1   # the call's stage, as vid-connect's start opens it
   sh "$CHECKS/plan.sh" change create 'the plan' --trigger initial --expect 'the skeleton first' > "$T/pc" 2>&1; _r=$?
   sh "$CHECKS/event.sh" 'stage name=replan state=end session=ac-plan' > /dev/null 2>&1; [ "$_r" = 0 ] || { cat "$T/pc" >&2; return 1; }; }
+# ac_own <step> <row>…: before ac_plan, the plan's step holds those rows alone; the others it held go to one more step, built on it, as no row is dropped
+ac_own() { _s=$1; shift; awk -v s="$_s" -v w=" $* " 'function pr(h, r) { sub(/rows: [^|]*/, "rows: " r " ", h); sub(/ +$/, "", h); print h }
+    /^step / { r = $0; sub(/.*rows: /, "", r); sub(/ *[|].*/, "", r); n = split(r, a, " "); k = ""; ids++
+      for (i = 1; i <= n; i++) { p = a[i]; e = 0; b = 0; if (index(p, "..")) { e = p; sub(/.*-/, "", e); sub(/[.][.].*/, "", p); b = p; sub(/.*-/, "", b); sub(/[0-9]*$/, "", p) }
+        for (x = b + 0; x <= e + 0; x++) { q = e ? p sprintf("%03d", x) : p; if (!index(w, " " q " ")) k = k (k == "" ? "" : " ") q } }
+      if ($2 == s) { rest = k; rl = $0; k = w; gsub(/^ | $/, "", k) } if (k != "") pr($0, k); next }
+    /^needs / && !d { d = 1; if (rest != "") { sub(/^step [^ ]*/, "step S0" (ids + 1), rl); sub(/builds-on: [^|]*/, "builds-on: " s " ", rl); pr(rl, rest) } } { print }' "$T/plan.blk" > "$T/pb" && cat "$T/pb" > "$T/plan.blk"; }
+# ac_true <ticket>: after ac_plan and the switch to GitHub auto, the ticket on record as the ticket writer logs one it publishes now: the plan ratified, the spec exported, the
+#   repository synced, then its log line and its `sent` lines from the writer's own rewriting of it, so `writer.sh due` owes it nothing. Its rows in the log must be the
+#   plan's (ac_own). Its writing in .vid/tw/out stays the case's own
+ac_true() { grep -q '^engines ' .vid/tw/handed 2>/dev/null || printf 'engines alpha | stand-in: results reader\n' >> .vid/tw/handed
+  if ! sh "$CHECKS/planner.sh" ratified > /dev/null 2>&1; then printf 'none\n' > "$T/none"; { sh "$CHECKS/planner.sh" review --in "$T/none" && sh "$CHECKS/planner.sh" page && sh "$CHECKS/planner.sh" ratify --words 'Yes, publish it'; } > "$T/tr" 2>&1 || { cat "$T/tr" >&2; return 1; }
+    printf 'publish-approved words="Yes, publish it" at=2026-11-18T08:00:00Z\n' >> .vid/metrics-events; fi
+  { sh "$CHECKS/github.sh" spec-export && sh "$CHECKS/github.sh" tw-sync; } > "$T/tr" 2>&1 || { cat "$T/tr" >&2; return 1; }
+  _r=$(sed -n "s/^published $1 .*rows=\([^ ]*\).*/\1/p" .vid/tw/log | tail -n 1); awk -v n="$1" -v m="$(git --git-dir="$T/code.git" rev-parse main)" '$1 == "published" && $2 == n { $0 = $0 " base=" m } { print }' .vid/tw/log > "$T/tl"; cat "$T/tl" > .vid/tw/log
+  _f=$(sh "$CHECKS/writer.sh" write amend "$1" 2> "$T/tr") || { cat "$T/tr" >&2; return 1; }; _f=${_f%.md}.meta
+  awk -v n="$1" -v m="$(sed -n 1p "$_f")" '$1 == "published" && $2 == n { print "published " n " " m " at=2026-11-18T09:00:00Z"; next } { print }' .vid/tw/log > "$T/tl"; cat "$T/tl" > .vid/tw/log
+  awk -v n="$1" '$1 == "sent" { print "sent " $2 " ticket=" n " hash=" $3 " at=2026-11-18T09:00:00Z" }' "$_f" >> .vid/tw/log; rm -f "${_f%.meta}.md" "$_f"
+  [ "$(sed -n "s/^published $1 .*rows=\([^ ]*\).*/\1/p" .vid/tw/log)" = "$_r" ] || { echo "ac_true: the plan gives #$1 other rows than $_r" >&2; return 1; }; }

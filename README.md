@@ -44,6 +44,11 @@ both.) Then, inside Claude Code:
 Then start Claude Code in an empty directory and type `/vid:vid-init`. Every
 verb is a slash command of the plugin, `/vid:vid-<verb>`: type `/vid` to see them.
 
+ViD's DevAgent can also work in a Codex conversation. For that, install the
+plugin in Codex too, in a terminal: `codex plugin marketplace add VisionDeliveryAi/vid`,
+then `codex plugin add vid@vid`. ViD itself stays in Claude Code
+(`devagent/README.md` says how to start it and what to trust).
+
 ## Three ways to work
 
 - **local auto** — ViD builds the whole product itself, on your machine, with no dev team: `/vid:vid-init`, then `/vid:vid-develop`.
@@ -108,7 +113,7 @@ The three commands in the Install section above.
 An install is checked the way ViD checks anything: the judges prove they
 convict, and one real init completes. Three steps, in order:
 
-1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.16.2**.
+1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.17.0**.
 2. **Court self-test.** Ask Claude: *"Run ViD's court self-test suite —
    `checks/selftest/run.sh` under the installed plugin root — and report
    the verdict line."* Expected: every case that ran convicts, `selftest:
@@ -133,8 +138,9 @@ fails, please report it.
 
 ### Updates
 
-To update: `/plugin marketplace update vid`, then `/plugin update vid@vid`,
-and confirm the version with `/vid:vid-help`. Versions are numbered
+To update, in a terminal: `claude plugin marketplace update vid`, then
+`claude plugin update vid@vid`. The new version is used from your next
+conversation; confirm it with `/vid:vid-help`. Versions are numbered
 major.year.month.release (0.26.10.1 is the first release of October 2026).
 
 ### Reporting issues — one GitHub issue per finding

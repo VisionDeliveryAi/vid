@@ -1,6 +1,6 @@
 #!/bin/sh
 # Purpose: selftest case — every agent role is a ViD agent type (v0.9.7.1 spec 3.1, R1). Convicts unless agents/
-# holds exactly adviser, builder, fixer, test-author, grader and test-analyst; each file's frontmatter names itself; the
+# holds exactly adviser, builder, fixer, test-author, grader, test-analyst and DevAgent's two backups (devagent-backup holds those); each file's frontmatter names itself; the
 # tools are builder and fixer `Bash, Read, Edit, Write`, test-author the same, grader and test-analyst `Bash, Read,
 # Write` — each with the host's hand-back tool and nothing else, never the Skill tool; builder and fixer, and only
 # they, preload `vid:vid-build` (skills:) and run in their own worktree (isolation: worktree); every file sets model
@@ -12,7 +12,7 @@ A="$CHECKS/../agents"
 [ -d "$CHECKS/../skills/vid-build" ] || { echo 'needs skills/vid-build/'; exit 77; }
 fail() { echo "agent-files: $*" >&2; exit 1; }
 [ -d "$A" ] || fail 'no agents/ folder'
-[ "$(ls "$A" | sort | tr '\n' ' ')" = 'adviser.md builder.md fixer.md grader.md test-analyst.md test-author.md ' ] || fail "agents/ holds: $(ls "$A" | tr '\n' ' ')"
+[ "$(ls "$A" | sort | tr '\n' ' ')" = 'adviser.md builder.md devagent-backup-1.md devagent-backup-2.md fixer.md grader.md test-analyst.md test-author.md ' ] || fail "agents/ holds: $(ls "$A" | tr '\n' ' ')"
 fm() { awk 'NR == 1 && $0 == "---" { on = 1; next } on && $0 == "---" { exit } on' "$A/$1.md"; }
 key() { fm "$1" | sed -n "s/^$2:[[:space:]]*//p" | head -n 1; }
 for r in builder fixer test-author grader test-analyst; do

@@ -51,6 +51,7 @@ accepts or refuses, with neither behind it: neither is built. Other technical co
 **Your own runs** count for nothing but your own work; only the test manager's are reported. One at a time, with `run.sh` of
 `devagent/test-manager/`: `sh run.sh start --setup <the record> --here <your clone> --select "<runner words>"` prints the run folder;
 `sh run.sh wait <run folder>`, at most 200 seconds a call, until it stops printing `running`; then read the result's `cases:` line
-and the cases file it names. It runs your clone as it stands, in the primary engine, in the test manager's environment; it pushes nothing.
+and the cases file it names. It runs your clone as it stands, in the primary engine, in the test manager's environment; it pushes nothing. `--engines "<engine> …"` names other engines of the record's.
+Nobody makes a copy of the record: a run keeps its own, and one of yours, tidied away, was once another run's.
 Hand back only once every run you started has ended, waited on with `run.sh wait`; a run you give up on, stop with `run.sh stop`.
 Your hand-back never says you wait on work of your own (FP-P4 §5).

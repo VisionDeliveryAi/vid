@@ -12,7 +12,8 @@ Independence is a mechanism here, not a property.
 <!-- v0.9.7.0.3 spec 3.3 (R4). Spawned by the conductor (vid-develop's
      orchestrating session, or vid-fix) when a request's result says
      `analyst due`: its watcher stopped the request, 5 or more of its cases failed
-     each after more than 60 s, or a case took more than 240 s. It reads
+     each after more than 60 s, or a case took more than 240 s; or, in the
+     GitHub modes, when a task ticket names slow test files. It reads
      and reports; the conductor acts on the return
      (skills/vid-test-manager, the test analyst). -->
 
@@ -66,6 +67,16 @@ must not receive:
    A setting only the test has — its own wait, poll or retry, nothing
    the product reads — has no production value: `prod: n/a`, with no
    paying step and no question (v0.9.7.0.11).
+6. **Slow files** (the reason `slow-files`: a task ticket names whole test files, never local develop's reason; no result, no timeline and no receipt is
+   needed, the newest that exist are read): read each file named, with its criteria, and give it one line, as "Return" says:
+   - `faster`: something waits or repeats that no criterion asks for. What may go: starting the product once for each case, a fixed sleep where an
+     event can be waited for, the same proof made twice in one file, a slow way to a state the test does not check. Say what, and what to change.
+     When what waits is a setting the product reads, it is a limit (step 5) with its question, and the file is `faster — waits for that question`.
+   - `split`: the time is the promise's own, and parts of one criterion can be changed and reached apart. Whole criteria are picked for a run, so
+     only then does a run get shorter. Name the criterion and its parts. That a file holds many criteria is no reason.
+   - `keep`: the time is the promise's own, or you found no cause.
+   Never propose fewer cases, places, values or engines, a stand-in for a part the test met for real, a shorter wait where the time is what is
+   promised, or running the file only at the closes.
 
 ## Return
 
@@ -86,5 +97,6 @@ limit: <ROW-id> | cases: <triggering case ids> | setting: <name> | test: <value>
 - `outcome=limit`: one `limit:` line per proposed setting; `cases:` names
   the triggering case ids, comma-separated.
 - `prod: n/a` — the setting exists only in the test, its own wait or poll: `paying-step: none` and `question: none`; it goes to the test author, not the owner.
+- `outcome=files`, for the reason `slow-files` alone: one line a file, `<file> — faster — <what waits or repeats, and what to change>`, `<file> — split — <the criterion, and along which of its parts>` or `<file> — keep — <why the time is the promise's own>`, and a `limit:` line for each file that waits for its question.
 - `outcome=none`: the `finding:` line alone — when no cause was found it
   says `cause: not found` and what it would need.

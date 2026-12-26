@@ -3,7 +3,7 @@
 # repository as origin. run.sh's own mvr, taken from run.sh: refused twice, the third try goes in; refused every time, it returns
 # non-zero after 5 tries, the source and the target as they were. Its renames, each refused once by a stub mv and each run still
 # pushing its report whole: the start's lstart, a rest chunk's left-out cases file and covers, a planted chunk's cases file, the
-# sorted file in a plain run and in a fault run, a head run's setup-errors tally, and a fault run's new attempt folder; the stub
+# sorted file in a fault run, a head run's setup-errors tally, and a fault run's new attempt folder; the stub
 # names each rename it refused, so a rename it never met fails the case. A start whose rename is refused every time is not run and
 # pushes nothing. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
 # selftest-reads: the files devagent/test-manager/run.sh — the script it reads by name
@@ -44,17 +44,17 @@ run() { k=''; while [ "$1" != -- ]; do k="$k $1"; shift; done; shift; rm -f "$T/
   PATH="$T/stub:$OP" sh "$R" run --setup "$S" --commit "$SP_C" "$@" > "$T/out" 2>&1 || RC=$?
   [ "$RC" = 0 ] || fail "a run with each rename refused once exited $RC: $*"
   for x in $k; do grep -qx "$x" "$T/st/refused" 2>/dev/null || fail "the $x rename was never refused in: $* (refused: $(paste -sd ' ' "$T/st/refused" 2>/dev/null))"; done; }
-# a rest chunk: the start, its left-out cases file and covers, the sorted file
+# a rest chunk: the start, its left-out cases file and covers
 SP_COVER=1; export SP_COVER
-run lstart cases covers sorted -- --ask req-9-p1cx --leave-out ROW-003; has req-9-p1cx-1 || fail 'the rest chunk pushed nothing'
+run lstart cases covers -- --ask req-9-p1cx --leave-out ROW-003; has req-9-p1cx-1 || fail 'the rest chunk pushed nothing'
 [ "$(names req-9-p1cx-1)" = 'ROW-001-home ROW-002-product ROW-004-after ROW-005-value ROW-006-weak ' ] || fail "the rest chunk's cases: $(names req-9-p1cx-1)"
 ! $O show vid-results/req-9-p1cx-1:req-9-p1cx-1/results.txt | grep -q '^covers: ROW-003' || fail "the left-out row's covers: line stayed"
 unset SP_COVER
 # a planted chunk: its cases file
-run lstart cases sorted -- --ask req-40-p1c1 --select 'ROW-00[14]' --engines alpha --plant-red ROW-001; has req-40-p1c1-1 || fail 'the planted chunk pushed nothing'
+run lstart cases -- --ask req-40-p1c1 --select 'ROW-00[14]' --engines alpha --plant-red ROW-001; has req-40-p1c1-1 || fail 'the planted chunk pushed nothing'
 $O show vid-results/req-40-p1c1-1:req-40-p1c1-1/cases-alpha.xml | grep -q '<testcase name="ROW-001-home" time="[0-9]*"><failure message="a labelled plant' || fail 'the planted case does not read failed'
 # a head run: its setup-errors tally
-run lstart sorted setup-errors -- --ask "$A" --select 'ROW-001'; has "$A-1" && [ -f work/setup-errors ] && grep -q "^pr-1 " work/setup-errors || fail "the head run's tally: $(cat work/setup-errors 2>/dev/null)"
+run lstart setup-errors -- --ask "$A" --select 'ROW-001'; has "$A-1" && [ -f work/setup-errors ] && grep -q "^pr-1 " work/setup-errors || fail "the head run's tally: $(cat work/setup-errors 2>/dev/null)"
 # a fault run: the sorted file in its branch, and its new attempt folder from the head's
 printf 'ROW-001\tno.patch\tnone\tROW-001\n' > work/f.txt; printf 'diff --git a/nothing.txt b/nothing.txt\n--- a/nothing.txt\n+++ b/nothing.txt\n@@ -1 +1 @@\n-a\n+b\n' > work/no.patch
 run lstart sorted attempt -- --ask "$A" --faults work/f.txt; has "$A-2" || fail 'the fault run made no new attempt'

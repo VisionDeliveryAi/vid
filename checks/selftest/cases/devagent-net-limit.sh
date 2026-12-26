@@ -54,7 +54,7 @@ ok() { grep -qF -- "$1" "$T/err" || fail "stderr lacks: $1"; }
 step() { RC=0; sh "$DM" "$@" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "dm.sh $* ($RC)"; }
 nbh() { git -C "$CG" rev-parse -q --verify refs/heads/vid-dev/notes 2>/dev/null || echo none; }
 ncm() { n=0; for k in $(ls "$FAKEGH/issues/1/comments" 2>/dev/null); do head -n 1 "$FAKEGH/issues/1/comments/$k" | grep -q "^$1" && n=$((n + 1)); done; echo "$n"; }
-agent() { mkdir -p "$W/clones/c$1"; printf 'ticket: 1\nthe job\n' > "$W/job"; step start test-author "$W/job" "$W/clones/c$1"; AID=$(sed -n 1p "$T/out"); step done "$AID" 5; echo "the hand-back $1" > "$W/agents/$AID/handback"; }
+agent() { mkdir -p "$W/clones/c$1"; printf 'ticket: 1\nrows: none\nthe job\n' > "$W/job"; step start test-author "$W/job" "$W/clones/c$1"; AID=$(sed -n 1p "$T/out"); echo "the hand-back $1" > "$W/agents/$AID/handback"; step done "$AID" 5; }
 # a conversation, its open ticket #1, the notes saved once
 printf 'repo: owner/code\nlabels-prefix: \nwork: %s\ntime-limit: 3600\nagent-time-limit: 600\nagent-turn-limit: 40\nagents: conversation\n' "$W" > "$T/note"
 RC=0; sh "$DM" here "$T/note" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "here ($RC)"; DM_WORK=$W; export DM_WORK
@@ -79,10 +79,10 @@ tm 80 sh "$DM" take "$AID"; rm -f "$T/partial"
 [ "$(cnt 'git ls-remote')" = 2 ] || fail "(c) $(cnt 'git ls-remote') tries, not 2"
 # (d) every call stalled: start ends within the save's and the posts' budgets
 for k in git-ls-remote git-fetch git-push gh-issue-view gh-issue-comment; do echo always > "$T/stall.$k"; done; echo more >> "$W/known-limits.txt"
-mkdir -p "$W/clones/c4"; printf 'ticket: 1\nthe job\n' > "$W/job"
+mkdir -p "$W/clones/c4"; printf 'ticket: 1\nrows: none\nthe job\n' > "$W/job"
 tm 80 env DM_NET=10 DM_SAVE=3 DM_POST=2 sh "$DM" start test-author "$W/job" "$W/clones/c4"
 [ "$RC" = 0 ] && [ "$EL" -le 25 ] || fail "(d) start ($RC) in $EL s"; sed -n 1p "$T/out" | grep -q '^test-author-' || fail "(d) start's id is not on stdout: $(sed -n 1p "$T/out")"
-ok 'ran out'; AID=$(sed -n 1p "$T/out"); rm -f "$T"/stall.*; step done "$AID" 1
+ok 'ran out'; AID=$(sed -n 1p "$T/out"); rm -f "$T"/stall.*; echo 'the hand-back 4' > "$W/agents/$AID/handback"; step done "$AID" 1
 # (e) a stalled gh read fails next, saying so
 echo always > "$T/stall.gh-pr-list"; tm 80 sh "$DM" next; rm -f "$T/stall.gh-pr-list"
 [ "$RC" != 0 ] && [ "$EL" -le 40 ] || fail "(e) next ($RC) in $EL s"; ok 'gh pr list gave no answer in 6 s, twice: given up'
@@ -146,10 +146,10 @@ tm 80 sh "$DM" take "$AID"; rm -f "$T/stall.git-push" "$T/match.git-push"
 # (p) check, gh auth status stalled: the stops on its stderr; (o) stopped, a read stalled once: the stop is said
 echo always > "$T/stall.gh-auth-status"; tm 80 sh "$DM" check "$T/note"; rm -f "$T/stall.gh-auth-status"; ok 'gh auth status gave no answer in 6 s, twice: given up'
 [ -z "$(ls "$W"/.net.* 2>/dev/null)" ] || fail '(p) a stop file was left in the work folder'
-echo once > "$T/stall.gh-issue-list"; tm 80 sh "$DM" stopped 'the case ends'; rm -f "$T/stall.gh-issue-list"
+echo once > "$T/stall.gh-issue-list"; tm 80 sh "$DM" stopped "the user's stop"; rm -f "$T/stall.gh-issue-list"
 [ "$RC" = 0 ] && grep -q 'the stop is said' "$T/out" || fail "(o) stopped with a read answered on its second try ($RC)"
 # (u) stopped, the main read failing: the stopped report not pushed, said, and stopped fails
-rm -f "$W/clones/dm/.git/dm-main"; echo fail > "$T/stall.git-ls-remote"; tm 80 sh "$DM" stopped 'the main read'; rm -f "$T/stall.git-ls-remote"
+rm -f "$W/clones/dm/.git/dm-main"; echo fail > "$T/stall.git-ls-remote"; tm 80 sh "$DM" stopped 'the time limit: 3600s'; rm -f "$T/stall.git-ls-remote"
 [ "$RC" != 0 ] || fail '(u) stopped passed with the main read failing'; ok 'the stopped report was not pushed: the code repository could not be read'
 grep -q 'the stopped report was not pushed: the code repository could not be read' "$W/dm-report.txt" || fail '(u) dm-report.txt lacks it'
 # (m) a named start's claim, its push stalled: one pair of tries, then refused

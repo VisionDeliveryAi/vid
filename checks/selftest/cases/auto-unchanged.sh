@@ -11,10 +11,11 @@ unset VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/accept.sh"
 fail() { echo "auto-unchanged: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 1; }
-ac_project "$T/p" || fail 'the toy could not be made'; ac_plan || fail 'the plan could not be recorded'
+ac_project "$T/p" || fail 'the toy could not be made'; ac_own S02 ROW-001 ROW-012 RULE-001; ac_plan || fail 'the plan could not be recorded'
 printf 'setup-answered key=github-mode value="auto" words="auto" at=2026-11-20T09:00:00Z\n' >> .vid/plan/setup
 { mn_ticket "$AC_N" S02 step ROW-001 ROW-012 RULE-001 | sed 's/^- RULE-001 marks: none$/- RULE-001 marks: rule/'; printf '\n## Engines\n\n- primary: alpha\n- also: beta\n\n## Regression rows\n\n- ROW-003\n\n## Faulted rows\n\n- ROW-012: make it fail\n'; } > ".vid/tw/out/issue-$AC_N.md"
 printf 'engines alpha beta | stand-in: results reader\n' >> .vid/tw/handed
+sed "s/^published $AC_N .*rows=ROW-001,ROW-012/&,RULE-001/" .vid/tw/log > "$T/tl"; cat "$T/tl" > .vid/tw/log; ac_true "$AC_N" || fail 'the ticket could not be put on record as published'
 head_() { ( cd "$T/dev" && git checkout -q -B "ticket-$AC_N" "${2:-main}" && echo "$1" > "$1.txt" && git add "$1.txt" && g commit -q -m "$1" && git push -q -f origin "ticket-$AC_N" 2>/dev/null && git checkout -q main ); H=$(git -C "$T/dev" rev-parse "ticket-$AC_N"); h=$(printf %s "$H" | cut -c1-12); }
 head_ one; H1=$H; h1=$h; P=$(gh pr create -R owner/code --head "ticket-$AC_N" --base main --title t --body "$(printf 'ticket: #%s\n\nDecisions: none' "$AC_N")" | sed 's#.*/##')
 put() { rr_put "$1" "$2" "$3"; }

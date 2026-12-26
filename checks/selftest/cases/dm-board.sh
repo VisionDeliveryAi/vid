@@ -32,7 +32,7 @@ dm 2 'done' 'vid: tell 2 — do'; is a 'work 2' 'done, the answer not taken'; dm
 g issue create -R owner/code --title t4 --body x --label vid:ticket; is a 'wait 2
 unlabelled 1' 'a ticket of no DevAgent'"'"'s'; g issue close 4 -R owner/code
 # a stop says nothing on the board, and nothing was marked there
-(cd "$T/b" && DM_WORK=$T/b sh "$DM" stopped 'the user said stop') > "$T/out" 2>&1 || fail 'the stop was not said'; [ -z "$(heads 3)" ] || fail "a stop said something on the board: $(heads 3)"
+(cd "$T/b" && DM_WORK=$T/b sh "$DM" stopped "the user's stop") > "$T/out" 2>&1 || fail 'the stop was not said'; [ -z "$(heads 3)" ] || fail "a stop said something on the board: $(heads 3)"
 ! heads 2 | grep -qE '^vid: (claimed|started|stopped)' || fail 'the board was marked'
 # retiring: its board is read, and the sign-off waits until nothing there is to take
 reg 'toy-a | token: toy-a | engineer: ann | retiring' 'toy-b | token: toy-b | engineer: bo'; g issue edit 1 -R owner/code --body-file "$T/reg"

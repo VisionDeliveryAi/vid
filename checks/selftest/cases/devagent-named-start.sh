@@ -78,7 +78,7 @@ reg 1 "toy-a | token: toy-a | engineer: ann | $lim: 300" "$LS" "toy-c | token: t
 nx a; [ "$(kv a agent-turn-limit)" = 300 ] || fail 'a limit changed in the body did not reach the kept note at the next next'
 # a model changed in the body while a builder runs leaves that builder running
 mkdir -p "$T/wm/clones/builder-5-1"; echo 'agents: command' > "$T/wm/dm-note.txt"; (cd "$T/wm" && sh "$DM" check owner/code toy-m) > "$T/out" 2>&1 || fail "check owner/code toy-m: $(cat "$T/out")"; nx m
-printf 'ticket: 5\nthe job\n' > "$T/wm/job"; RC=0; (cd "$T/wm" && DM_WORK=$T/wm DM_AGENT_CLAUDE=$T/bin/claude FC_MODEL=claude-toy-1 FC_MODE=hang sh "$DM" start builder "$T/wm/job" "$T/wm/clones/builder-5-1") > "$T/out" 2>&1 || RC=$?
+printf 'ticket: 5\nrows: none\nthe job\n' > "$T/wm/job"; RC=0; (cd "$T/wm" && DM_WORK=$T/wm DM_AGENT_CLAUDE=$T/bin/claude FC_MODEL=claude-toy-1 FC_MODE=hang sh "$DM" start builder "$T/wm/job" "$T/wm/clones/builder-5-1") > "$T/out" 2>&1 || RC=$?
 [ "$RC" = 0 ] || fail "the builder did not start ($RC)"; B=$(grep "^builder-" "$T/out")
 sed 's/model: claude-toy-1/model: claude-toy-2/' "$T/reg" > "$T/reg2"; g issue edit 2 -R owner/code --body-file "$T/reg2"; nx m; [ "$(kv m model)" = claude-toy-2 ] || fail 'the model changed in the body did not reach the kept note'
 RC=0; (cd "$T/wm" && DM_WORK=$T/wm sh "$DM" wait "$B") > "$T/out" 2>&1 || RC=$?; [ "$RC" = 75 ] && [ "$(cat "$T/out")" = running ] || fail "a model changed in the body stopped the builder that runs ($RC)"
@@ -96,7 +96,7 @@ sed 's/^devagent: toy-a | token: toy-a | engineer: ann |/devagent: toy-a | token
 nx a; [ "$(cat "$T/out")" = 'work 4' ] || fail "a retiring DevAgent's next: $(cat "$T/out")"
 RC=0; (cd "$T/wa" && DM_WORK=$T/wa sh "$DM" mark 3 claimed) > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] && grep -q retiring "$T/out" && [ -z "$(heads 3)" ] || fail "a retiring DevAgent's claim was not refused ($RC)"
 [ "$(cnt 2 'vid: retired toy-a')" = 0 ] || fail 'a retiring DevAgent holding a claimed ticket signed off'
-g issue close 4 -R owner/code; mkdir -p "$T/wa/clones/test-author-9-1"; printf 'ticket: 9\nthe job\n' > "$T/wa/job"
+g issue close 4 -R owner/code; mkdir -p "$T/wa/clones/test-author-9-1"; printf 'ticket: 9\nrows: none\nthe job\n' > "$T/wa/job"
 (cd "$T/wa" && DM_WORK=$T/wa sh "$DM" start test-author "$T/wa/job" "$T/wa/clones/test-author-9-1") > "$T/out" 2>&1 || fail 'a helper did not start'; H=$(head -n 1 "$T/out")
 nx a; [ "$(cnt 2 'vid: retired toy-a')" = 0 ] || fail 'a retiring DevAgent signed off while a helper of its pass runs'
 (cd "$T/wa" && DM_WORK=$T/wa sh "$DM" done "$H" 3) > /dev/null 2>&1 || fail 'done failed'

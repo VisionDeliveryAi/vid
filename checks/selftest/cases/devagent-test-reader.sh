@@ -37,7 +37,7 @@ chmod +x "$T/bin/claude"; DM_AGENT_CLAUDE=$T/bin/claude; export DM_AGENT_CLAUDE
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/gh"; chmod +x "$T/bin/gh"; PATH=$T/bin:$PATH; export PATH   # a GitHub with no comment there: start reads the ticket's (PT-20)
 echo 'done' > "$T/say-builder"
 # st <role> <n> [<more of the job note>]: ID, the agent started on ticket n in a clone of its own; its branch is checked out there
-st() { _k=$(ls "$W/clones" | wc -l | tr -d ' '); C1=$W/clones/$1-$2-$_k; git clone -q -b "ticket-$2" "$T/code.git" "$C1" 2>/dev/null || fail "no clone for $1"; printf 'ticket: %s\n%s\n' "$2" "${3:-the job}" > "$W/job"; ID=$(sh "$DM" start "$1" "$W/job" "$C1" 2> "$T/out") || return 1; }
+st() { _k=$(ls "$W/clones" | wc -l | tr -d ' '); C1=$W/clones/$1-$2-$_k; git clone -q -b "ticket-$2" "$T/code.git" "$C1" 2>/dev/null || fail "no clone for $1"; printf 'ticket: %s\nrows: none\n%s\n' "$2" "${3:-the job}" > "$W/job"; ID=$(sh "$DM" start "$1" "$W/job" "$C1" 2> "$T/out") || return 1; }
 d() { RC=0; sh "$DM" doubts "$@" > "$T/out" 2>&1 || RC=$?; }
 is() { [ "$RC" = "$1" ] && [ "$(cat "$T/out")" = "$2" ] || fail "$3: exit $RC, wanted $1 and: $2"; }
 head_() { git -C "$T/code.git" rev-parse "refs/heads/ticket-$1"; }
@@ -52,7 +52,7 @@ sh "$DM" stop "$B" > /dev/null; s=$(date +%s); mv "$T/code.git" "$T/gone.git"; d
 [ $(($(date +%s) - s)) -le 5 ] && [ ! -e "$W/doubts-7.txt" ] || fail 'a ticket without doubts waited, or left a file'
 # no graders, no early reader: a follow-up, a task's one grader, or a ticket not read yet
 printf -- '- kind: step\n- follows: #7\n\n- T3 (TM): run every row\n' > "$W/tickets/13-plain.md"; printf -- '- kind: task\n\n- T5 (GR, SR): GR grades each line\n' > "$W/tickets/14-plain.md"
-mkdir "$T/c13"; git init -q "$T/c13"; for n in 13 14 15; do printf 'ticket: %s\nthe job\n' "$n" > "$W/job"; ! sh "$DM" start test-reader "$W/job" "$T/c13" > "$T/out" 2>&1 && grep -q "ticket #$n asks no grade by two readers" "$T/out" || fail "an early reader on ticket $n, which has no two graders"; done
+mkdir "$T/c13"; git init -q "$T/c13"; for n in 13 14 15; do printf 'ticket: %s\nrows: none\nthe job\n' "$n" > "$W/job"; ! sh "$DM" start test-reader "$W/job" "$T/c13" > "$T/out" 2>&1 && grep -q "ticket #$n asks no grade by two readers" "$T/out" || fail "an early reader on ticket $n, which has no two graders"; done
 # doubts, judged while the builder works; a reader still reading says so
 D1='doubt ROW-001 [1] | wrong: a product that never writes the file | look for the file'; D2='doubt ROW-002 (2) | right: one that answers in another order | compare as a set'
 D3='doubt ROW-003 [1] | wrong: a product that keeps the old value | read it again'; D4='doubt ROW-003 [+2] | wrong: one that tells nobody | read the outbox'; D5='doubt ROW-004 [1] | wrong: one that says "saved" too soon | read the store'

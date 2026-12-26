@@ -15,7 +15,7 @@ gh_fake; g() { gh "$@" > /dev/null; }
 W=$T/w; mkdir -p "$W/tickets" "$W/c"; printf 'repo: owner/code\nlabels-prefix: vid:\nwork: %s\ntime-limit: 600\nagent-time-limit: 600\nagent-turn-limit: 40\nagents: conversation\n' "$W" > "$W/dm-note.txt"
 cm() { _k=$1; _n=$2; shift 2; printf '%s\n' "$@" > "$T/b"; g "$_k" comment "$_n" -R owner/code --body-file "$T/b"; }
 # go <role> <n> [<more of the job note>]: start; no <role> <n> <what> [<more>]: refused, naming the answer A, no agent left
-go() { printf 'ticket: %s\n%s\n' "$2" "${3:-the job}" > "$T/j"; RC=0; DM_WORK=$W sh "$DM" start "$1" "$T/j" "$W/c" > "$T/out" 2>&1 || RC=$?; }
+go() { printf 'ticket: %s\nrows: none\n%s\n' "$2" "${3:-the job}" > "$T/j"; RC=0; DM_WORK=$W sh "$DM" start "$1" "$T/j" "$W/c" > "$T/out" 2>&1 || RC=$?; }
 yes_() { go "$1" "$2" "${4:-}"; [ "$RC" = 0 ] || fail "$3: refused ($RC)"; DM_WORK=$W sh "$DM" stop "$(sed -n 1p "$T/out")" > /dev/null 2>&1 || :; }
 no() { _b=$(ls "$W/agents" 2>/dev/null | wc -l); go "$1" "$2" "${4:-}"; [ "$RC" != 0 ] && grep -qF "$A" "$T/out" || fail "$3: started, or the answer is not named ($RC)"; [ "$(ls "$W/agents" 2>/dev/null | wc -l)" = "$_b" ] || fail "$3: an agent's folder was left"; }
 for n in 1 2; do g issue create -R owner/code --title "t$n" --body x --label vid:ticket; done; g pr create -R owner/code --head t-1 --base main --title x --body 'ticket: #1'   # 3

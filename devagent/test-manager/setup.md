@@ -61,6 +61,7 @@ never only because the cases grew (v0.26.10.28.2, R5).
      write, a fixture that is not per run.
    - **Record it** (v0.26.10.24.7 R8): the head's `measured: <cases> <peak MiB> <UTC>`, for the measured selection, and any `environments:` this pass proved. run.sh's memory admission
      reads its peak; a head report with more cases than it calls for no new measure (v0.26.10.28.2, R5).
+   - The measuring run and the two proving ones carry `--whole`, and so does the red run the measure rides on: each is one environment's.
    - Steps 1, 2, 4 and 5 come before the tests are written; this step amends the record.
 4. **Put what looking could not settle in the return,** one line each with the default you go on with (no other place to ask).
    Short of memory for a second environment, say so there, as a question that gates nothing, and go on with one.
@@ -91,6 +92,15 @@ never only because the cases grew (v0.26.10.28.2, R5).
     A form that leaves out one case too many is never written: those tests would go unrun and the report read as whole. When no words
     pass, write `leave-form: none — <why>`: the whole suite runs, as before.
 
+11. **Running named test files only,** when the record has no `split:` line, before the next long run, with one environment too, and again when `run:` or the runner changes. `run.sh` gives
+    `run:` one more variable beside SELECTION: ONLY_FILES, test files of the checkout, one a line, which run alone, or NOT_FILES, those which do not run. At most one is
+    set, and it narrows SELECTION, never widens it. Make `run:` keep to both, and each case of its report name its test file, as `file` or `classname`, by its path in the checkout.
+    Prove it once, in a throwaway clone, never pushed, whose tests are these alone, named as this project names its own: a file whose name holds another's (`a`, `data`), and
+    one name in two folders. For each file, ONLY_FILES with it runs it alone, and NOT_FILES with it runs all the others; then the same with two files in the list; then once
+    with a SELECTION too; and with nothing left to run, `run:` still writes its results report, with no case.
+    All of it held: write `split: files`. Else `split: none — <why>`: each run stays in one piece and repeats whole. A test file that loads the machine on purpose goes on an `alone:` line:
+    it runs last, once the run's other environments are down. When the project has scripts of its own that split a run, note in the record that they are no longer used.
+
 ## The record
 
 `dev-setup.txt` in the work folder; run.sh's runs live beside it. Its head is one `key: value` a line, read by run.sh,
@@ -115,6 +125,9 @@ run: <command>                             runs ENGINE and, in the runner's own 
 select-form: <the runner's words>          how to name cases, with <words> where the names go, quoted as the runner needs: a dev manager gives the names alone
 leave-form: <the runner's words>           how to leave cases out, with <words:JOIN> where the names go, JOIN what stands between two of them, so <words:|>
                                            gives ROW-1|ROW-2; or `none — <why>` when the runner has no such words (step 10)
+split: files                               or `none — <why>` (step 11): `run:` keeps to ONLY_FILES and NOT_FILES, and each case names its test file; so
+                                           run.sh may spread one run over up to 3 of `environments:`, and after a change to test files alone run those alone
+alone: <test file> …                       optional: files that load the machine on purpose, run last, beside no other environment of the run
 entry: <file or command>                   the product's entry (step 8); the builder's own runs need it
 services: <command>                        optional: prints a line for each service that died, with its exit code, as
                                            `<name> died … exit <code>`, nothing while all live. 137 means memory
@@ -159,6 +172,6 @@ measure, pick and prove figures, or the reason for one environment; the question
 
 ## Return
 
-The record's path and at most 10 lines: the choice, the engines, the environments, the leave-form, or why none, and anything left to ask, a line each with its default.
+The record's path and at most 10 lines: the choice, the engines, the environments, the leave-form, or why none, the split, or why none, and anything left to ask, a line each with its default.
 Hand back only once every run you started has ended, waited on with `run.sh wait`; a run you give up on, stop with `run.sh stop`.
 Your hand-back never says you wait on work of your own (FP-P4 §5).

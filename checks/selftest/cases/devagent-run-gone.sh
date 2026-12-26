@@ -1,8 +1,8 @@
 #!/bin/sh
 # Purpose: selftest case — a run that died with no result is named (FP-P4 §5). In a work folder with three run folders, each made as run.sh's
-# start makes one (a pid and its start stamp): one whose process lives, one whose process has ended with no `exit` file, and one ended with its
+# start of an older version made one (a pid and its start stamp, no copy of the record): one whose process lives, one whose process has ended with no `exit` file, and one ended with its
 # `exit` and `result`. dm.sh list names the live one `run <folder>`, then the dead one `gone <folder>`, after the live ones, and the ended one
-# not at all. run.sh wait on the gone folder says it is gone, with no result, exit 3, and writes that line as the run's `result` and 3 as its
+# not at all. run.sh wait on the gone folder says it is gone, with no result, exit 3, that its environment was not looked at, and writes those lines as the run's `result` and 3 as its
 # `exit`: list then no longer names it, a second wait gives the same line from the record, and with the live run gone too list reads `none`.
 # A run folder with no start stamp lists `run <folder>` while its pid lives, and `gone <folder>` once its pid is dead.
 # The dev manager's step 2 waits on a helper's run still out and retires a gone one, routing it only by a record that names it.
@@ -21,7 +21,8 @@ sh "$DM" list > "$T/out" 2>&1 || fail 'list failed'
 [ "$(grep -v '^loop: ' "$T/out")" = "run $W/runs/a-live
 gone $W/runs/b-gone" ] || fail 'list did not name the live run, then the gone one, and nothing of the ended one'
 RC=0; sh "$RUN" wait "$W/runs/b-gone" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 3 ] && grep -qx "stopped: the run at $W/runs/b-gone is gone, with no result" "$T/out" || fail "wait on the gone run ($RC)"
-[ "$(cat "$W/runs/b-gone/exit")" = 3 ] && [ "$(cat "$W/runs/b-gone/result")" = "stopped: the run at $W/runs/b-gone is gone, with no result" ] || fail 'wait did not retire the gone run: no exit 3 and result'
+[ "$(cat "$W/runs/b-gone/exit")" = 3 ] && [ "$(cat "$W/runs/b-gone/result")" = "stopped: the run at $W/runs/b-gone is gone, with no result
+its environment was not looked at: the run is an older version's, with no record of its own" ] || fail 'wait did not retire the gone run: no exit 3 and result'
 sh "$DM" list > "$T/out" 2>&1 || fail 'list failed after the wait'; [ "$(grep -v '^loop: ' "$T/out")" = "run $W/runs/a-live" ] || fail 'list still names the retired run'
 RC=0; sh "$RUN" wait "$W/runs/b-gone" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 3 ] && grep -qx "stopped: the run at $W/runs/b-gone is gone, with no result" "$T/out" || fail "a second wait on the retired run ($RC)"
 kill "$P1"; wait "$P1" 2>/dev/null || true; P1=''; rm -rf "$W/runs/a-live"

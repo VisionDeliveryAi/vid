@@ -58,11 +58,11 @@ L=$(grep '^DM_WORK=' "$T/out" | head -n 1); [ -n "$L" ] || fail 'here printed no
 RC=0; (cd "$T" && DM_WORK=$W sh "$DM" next) > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] && [ "$(cat "$T/out")" = none ] || fail "next after here ($RC)"
 DM_WORK=$W; export DM_WORK
 # start: the job made, nothing started
-mkdir -p "$W/clones/test-author-5-1"; printf 'ticket: 5\nthe job\n' > "$W/job"
+mkdir -p "$W/clones/test-author-5-1"; printf 'ticket: 5\nrows: none\nthe job\n' > "$W/job"
 s=$(date +%s); RC=0; sh "$DM" start test-author "$W/job" "$W/clones/test-author-5-1" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "start in conversation mode ($RC)"
 [ $(($(date +%s) - s)) -le 5 ] || fail 'start waited, as for a process'
 ID=$(sed -n 1p "$T/out"); A=$W/agents/$ID; [ -d "$A" ] || fail "start's first line names no agent folder: $ID"
-[ -f "$A/note" ] && cmp -s "$W/job" "$A/note" && [ "$(cat "$A/mode")" = conversation ] || fail 'start made no job note or no mode file'
+[ -f "$A/note" ] && [ "$(head -n 3 "$A/note")" = "$(cat "$W/job")" ] && [ "$(cat "$A/mode")" = conversation ] || fail 'start made no job note or no mode file'
 [ ! -e "$A/pid" ] && [ ! -s "$T/claude-runs" ] || fail 'start in conversation mode started a process'
 grep -q "^prompt: .*$RT/devagent/agents/test-author.md.*$A/note" "$T/out" || fail "start printed no prompt naming the role file and the job note: $(cat "$T/out")"
 grep -qx "model: $(sed -n 's/^MODEL0=\([^ ]*\).*/\1/p' "$DM")" "$T/out" || fail 'start printed no model'

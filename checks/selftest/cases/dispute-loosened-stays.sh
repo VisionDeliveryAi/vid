@@ -4,7 +4,7 @@
 # no row dropped; after the amendment only what was made after it does, its red run and its break too, the journey's transitions so as well; a row landed by
 # any other way leaves the ticket, and so does a loosened one landed again by another way. Then the whole way on the ticket writer's toy: the
 # owner's `loosen` lands, the landing's log line names the row in stays=, the decision between reads `question open — … its new words are not in the
-# ticket yet`, the round owes `amend`, never a ticket of its own, the notice says the row changed and that its earlier results do not
+# ticket yet`, the round owes `amend` and decides nothing on the ticket before it is posted, never a ticket of its own, the notice says the row changed and that its earlier results do not
 # count, an ask at the old head finds no result of it and counts nothing, a new head accepts it, and no ticket is owed for it. Its ticket merged before the amendment:
 # its step owes the row a ticket. Env: CHECKS.
 # selftest-limit: 1500 s — a draft, its landing and four rounds
@@ -53,7 +53,9 @@ awk -v id="$R1" -v l="$NW" 'index($0, id " |") == 1 { print l; next } { print }'
 printf '\n### 2026-11-15 (the self-test)\n\n```vid-prd-answers\nA-401 | human | 2026-11-15 | Q: is the criterion loosened? | A: %s | settles: REQ-001\n```\n\nreview: delta, round 1, 0 findings\n' "$OW" >> PRD.md; printf 'none\n' > "$T/rv"
 sh "$CHECKS/land.sh" draft --review "$T/rv" --why 'a disputed criterion; seen: its criterion refuses a right product ; right: the words the owner saw ; stays: the rest of the row' --for "question:$K" > "$T/out" 2>&1 || fail 'the draft was refused'
 D=$(sed -n 's/^draft \([0-9]*\)$/\1/p' "$T/out"); qs answer "draft:$D" --by RM yes "question:$K"; grep '^landed ' .vid/tw/log > "$T/out"; grep -q "^landed $D ids=$R1 stays=$R1 at=" "$T/out" || fail 'the landing does not say the row stays'
-sh "$CHECKS/round.sh" step > "$T/out" 2>&1 || fail 'the step failed'; row "$R1" "question open — its criterion is disputed, $K: its new words are not in the ticket yet"; [ "$(spent "$R1")" = 0 ] || fail 'counted before the new words are there'
+# the round decides nothing on the ticket while it owes the amendment; what a decision between would say is asked of decide.sh itself
+sh "$CHECKS/round.sh" step > "$T/out" 2>&1 || fail 'the step failed'; grep -qx "waits for its update: #$N" "$T/out" || fail 'the step does not wait for the amendment'
+sh "$CHECKS/decide.sh" decide --ticket "$N" --pr "$P" --head "$H" > "$T/out" 2>&1 || fail 'the decision failed'; row "$R1" "question open — its criterion is disputed, $K: its new words are not in the ticket yet"; [ "$(spent "$R1")" = 0 ] || fail 'counted before the new words are there'
 # its ticket merged before the amendment: its step owes it, as any landed row
 cp .vid/tw/log "$T/lg"; printf 'sync main=%s open=- at=2026-12-31T00:00:00Z\n' "$H" >> .vid/tw/log; due; grep -q '^new step S01$' "$T/out" || fail 'merged, its step does not owe the row a ticket'; cp "$T/lg" .vid/tw/log
 due; grep -q "^amend $N\$" "$T/out" || fail 'no amendment is owed'; ! grep -q '^new ' "$T/out" || fail 'a ticket of its own is owed'

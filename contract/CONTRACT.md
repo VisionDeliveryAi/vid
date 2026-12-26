@@ -198,6 +198,7 @@ M-72	auto	results.txt	may	^environments: [0-9]+$
 M-72	auto	results.txt	may	^covers: [A-Z]+-[0-9][A-Za-z0-9-]* [0-9]+$
 M-72	auto	results.txt	may	^plant: .+ — .+$
 M-72	auto	results.txt	may	^none left$
+M-72	auto	results.txt	may	^again: [^ ]+ .+ — [0-9]+ failed beside other environments, [0-9]+ by itself$
 M-76	auto	results.txt	must	^by: TM$
 M-76	auto	results.txt	must	^commit: [0-9a-f]{40}$
 M-76	auto	results.txt	may	^engines: .+$
@@ -213,6 +214,8 @@ M-77	auto	results.txt	may	^covers: [A-Z]+-[0-9][A-Za-z0-9-]* [0-9]+$
 M-77	auto	results.txt	may	^plant: .+ — .+$
 M-77	auto	results.txt	may	^retested: [A-Z]+-[0-9][A-Za-z0-9-]*( [A-Z]+-[0-9][A-Za-z0-9-]*)*( \| why: (weak|wrong|changed))?$
 M-77	auto	results.txt	may	^stand-in: .+ — .* — .+$
+M-77	auto	results.txt	may	^again: [^ ]+ .+ — [0-9]+ failed beside other environments, [0-9]+ by itself$
+M-77	auto	results.txt	may	^kept: pr-[0-9]+-[0-9a-f]{12}-[0-9]+ — [0-9]+ cases of [0-9]+ test files that did not change; run here: .+$
 M-75	auto	results.txt	must	^by: DM$
 M-75	auto	results.txt	must	^stopped: .+$
 M-75	auto	results.txt	must	^at: [0-9TZ:-]+$
@@ -353,7 +356,7 @@ put the report's files in a folder named `<id>` on it and push it again. `<id>` 
 characters of the head's commit id, `<commit12>` the same of a commit of the code repository's main; `<chunk>` is a close chunk's name, `p<phase>c<n>`. Of a head report, a close chunk's report and an attempt of a team's own results, each row is read, in each engine, from the
 newest attempt at that commit that holds a case of it, a journey by its transitions, a rule row's `covers:` and a `retested:` line's rows with it.
 So a second attempt may hold only the rows that lacked: a row it leaves out reads as the attempt before it says, passed or failed. A row in no attempt has no case.
-An attempt at another commit, one that cannot be read, or one made before the row was amended gives no row its result, and while the newest attempt is
+An attempt at another commit, but for the cases a head report's `kept:` line names, one that cannot be read, or one made before the row was amended gives no row its result, and while the newest attempt is
 itself one that cannot be read, nothing is read until the next. Each attempt still holds a whole cases file for every engine asked, empty where nothing ran
 again. A close chunk's row that could not run in its newest attempt and passed in an earlier one at the same commit reads passed. Of T2, each report lists
 the rows it covers, and for each row the newest T2 report that lists it counts. Of a grade, a sort, a deploy and the rest chunk `p1cx`, which holds no row, the newest attempt alone counts. A new attempt may carry the
@@ -374,7 +377,7 @@ stand-in: <what> — <test value> — <production value>
 rows: <row id> [<row id> …]
 ```
 
-- `by:` is the first line. `commit:` is the commit the tests ran on, in a clean checkout of it.
+- `by:` is the first line. `commit:` is the commit the tests ran on, in a clean checkout of it, but for the cases a `kept:` line names.
 - `engines:`, the declaration, primary first, and `environments:`, how many test environments the team runs: every
   head report of the skeleton ticket has both. Later reports need them only for a change.
 - `covers:`, one line per rule row run: the number of places its test covered. Zero means the row fails.
@@ -386,13 +389,20 @@ rows: <row id> [<row id> …]
   else. ViD counts the words at the stage's end and decides nothing by them; a line without it is read as before, its rows `unsaid`.
 - `stand-in:`, in a head report, one line per test difference first used at this head.
 - `rows:`, in a T2 report: the rows it covers.
+- `again:`, in a head report or a chunk's, DevAgent's alone: `again: <engine> <test file> — <k> failed beside other environments, <m> by itself`. The run spread over several
+  test environments, `<k>` of that file's cases failed, and the file ran once more by itself. Its second results stand here when every case passed; else its first do, whole. The folder
+  then holds `first-<engine>.xml` too, the first results, which decide nothing. ViD repeats the line at the end of its decision, and no verdict changes by it.
+- `kept:`, in a head report, DevAgent's alone: `kept: <earlier report id> — <n> cases of <m> test files that did not change; run here: <test file>, …`. Between that report's commit and this one test
+  files alone changed. The files named ran at this commit; the other cases, with their `covers:` lines, are that report's, all of them passed. The report is whole. ViD repeats
+  the line at the end of its decision, and no verdict changes by it. A close's and a stage's runs never keep a result.
 
 A T2 report and a head report may also hold `cases.txt`, the test author's end for each numbered failure and case of the ticket's rows, a line each:
 `<row> [<n>] | tried: <case id>`, `same: [<m>] — <why>`, `later: <step or row>` or `question: <its first words>`, and `<row> (<n>) | fails: <case id>`.
 People and graders read it; no decision rests on it, and a report without one is whole.
 
 `cases-<engine>.xml` is an XML test report, the layout most test runners write: one `testsuite` of `testcase`
-elements, each with a `name`, and a `time` in seconds where the runner gives one. A `testsuites` wrapper is allowed. A failure's
+elements, each with a `name`, and a `time` in seconds where the runner gives one. A `testcase` may give `file` or
+`classname`, its test file: ViD adds up a file's times by it. A `testsuites` wrapper is allowed. A failure's
 `message` begins with the assertion's own line, what was promised and what was seen; the traceback goes in the element's text.
 A runner's own class name before that line, one word ending `Error:`, `Exception:`, `Failed:` or `Failure:`, is allowed and read past.
 

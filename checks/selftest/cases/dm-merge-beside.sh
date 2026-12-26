@@ -4,7 +4,8 @@
 # its reason, while an agent or a run of the ticket works, over an engineer's decision not taken, for a head asked again, and for a known limit not in known-limits.txt yet. In a conversation, a helper at work on
 # ticket 1 and none reading GitHub: ticket 2, accepted meanwhile, is merged at its accepted head before the helper ends, the helper, its clone and its
 # branch as they were, nothing posted; ticket 3, whose merge GitHub refuses, is tried once and stays next's `merge` line; the reading ends with the helper, so
-# ticket 4, accepted after, waits for next. By the loop, the same while a dev manager's pass runs. Skips where devagent/ is absent. Env: CHECKS.
+# ticket 4, accepted after, waits for next. By the loop, the same while a dev manager's pass runs. A pull request still a draft is taken out of it by the merge itself,
+# beside a helper (2), beside a pass (6) and by the call (5); when GitHub refuses that, the merge is refused, with its reason. Skips where devagent/ is absent. Env: CHECKS.
 # selftest-reads: the files devagent/dev-manager/dm.sh — the script it reads by name
 set -eu
 unset CLAUDE_CODE_SESSION_ID CLAUDE_PID 2>/dev/null || true
@@ -23,13 +24,13 @@ cat > "$T/bin/claude" <<'C'
 printf '{"type":"system","subtype":"init","model":"%s"}\n' "$FC_MODEL0"; exec sleep 120
 C
 chmod +x "$T/bin/claude"
-DM_TICK=1; DM_IDLE_TICK=2; export DM_TICK DM_IDLE_TICK
+DM_TICK=1; DM_BESIDE_TICK=2; export DM_TICK DM_BESIDE_TICK   # the idle loop's own tick stays at its five minutes: neither merge below waits for it
 note() { W=$T/$1; mkdir -p "$W/tickets" "$W/clones"; DM_WORK=$W; export DM_WORK; printf 'repo: owner/code\nlabels-prefix: \nwork: %s\ntime-limit: 600\nagent-time-limit: 600\nagent-turn-limit: 40\nagents: %s\n' "$W" "$2" > "$W/dm-note.txt"; }
 # tk <n> [<file's content>]: ticket n claimed, its branch pushed, one file or a change of f, and its pull request, numbered n + 10
 tk() { g issue create -R owner/code --title "t$1" --body x --label ticket; [ "$(cat "$T/gh/next")" = "$1" ] || fail "ticket $1 is numbered $(cat "$T/gh/next")"; g issue comment "$1" -R owner/code --body 'vid: claimed'
   c checkout -q -B "ticket-$1" origin/main; if [ -n "${2:-}" ]; then echo "$2" > "$T/s/f"; else echo "$1" > "$T/s/f$1"; fi; c add -A; c commit -qm "t$1"; c push -q origin "ticket-$1"; }
 h() { c rev-parse "ticket-$1"; }
-pr() { g pr create -R owner/code --head "ticket-$1" --base main --title x --body "ticket: #$1"; eval "P$1=$(cat "$T/gh/next")"; }
+pr() { g pr create -R owner/code --head "ticket-$1" --base main --title x --body "ticket: #$1" $(case $1 in (2|5|6) echo --draft ;; esac); eval "P$1=$(cat "$T/gh/next")"; }
 # ok <n> [<line>]: asked and accepted at its head
 ok() { eval "p=\$P$1"; printf 'vid: decide %s\n' "$(h "$1")" > "$T/b"; g pr comment "$p" -R owner/code --body-file "$T/b"; printf 'vid: decision %s\nticket: accepted\n%s\n' "$(h "$1")" "${2:-ROW-1 accepted}" > "$T/b"; g pr comment "$p" -R owner/code --body-file "$T/b"; }
 st() { eval "p=\$P$1"; cat "$T/gh/prs/$p/state"; }
@@ -40,7 +41,7 @@ c checkout -q -B up origin/main; echo theirs > "$T/s/f"; c commit -qam 'main mov
 note conv conversation; echo 'engineer: ana' >> "$W/dm-note.txt"
 # a helper on ticket 1, and an ended agent of ticket 2 whose clone stands
 mkdir -p "$W/agents/builder-1/done" "$W/clones/builder-2-1"; echo 2 > "$W/agents/builder-1/ticket"; echo BU > "$W/agents/builder-1/role"; echo conversation > "$W/agents/builder-1/mode"; echo "$W/clones/builder-2-1" > "$W/agents/builder-1/clone"; cp -R "$W/agents/builder-1" "$W/agents/builder-3"; : > "$W/agents/builder-1/taken"; date +%s > "$W/agents/builder-1/start"
-git clone -q -b ticket-1 "$T/code.git" "$W/clones/builder-1-1"; echo 'half a line' > "$W/clones/builder-1-1/wip"; printf 'ticket: 1\nthe job\n' > "$W/job"
+git clone -q -b ticket-1 "$T/code.git" "$W/clones/builder-1-1"; echo 'half a line' > "$W/clones/builder-1-1/wip"; printf 'ticket: 1\nrows: none\nthe job\n' > "$W/job"
 sh "$DM" start fixer "$W/job" "$W/clones/builder-1-1" > "$T/out" 2>&1 || fail 'start'; A=$(head -n 1 "$T/out"); B0=$(git -C "$T/code.git" rev-parse refs/heads/ticket-1)
 ok 2; ok 3; k=$(cat "$T/gh/issues/2/comments"/* "$T/gh/prs"/*/comments/* | cksum)
 till '[ "$(st 2)" = MERGED ]' 'a ticket accepted while a helper works on another is not merged before the helper ends'
@@ -59,17 +60,20 @@ mg 6; [ "$RC" = 1 ] && grep -q '^not merged: no open pull request of #6 is accep
 # with no work going on, nothing merges but next's own call: merge, again, an agent of the ticket at work, a known limit
 ok 4; sleep 4; [ "$(st 4)" = OPEN ] || fail 'a ticket was merged with no work to stand beside'
 rm -rf "$W/clones/builder-2-1"; sh "$DM" list > "$T/out" 2>&1; ! grep -q '^merged ' "$T/out" || fail 'list names a ticket already cleaned up'
-printf 'ticket: 4\nthe job\n' > "$W/job"; sh "$DM" start fixer "$W/job" "$W/clones/builder-1-1" > "$T/out" 2>&1; A=$(head -n 1 "$T/out"); mg 4; [ "$RC" = 1 ] && grep -q "^not merged: $A still works on #4" "$T/out" || fail "a merge while an agent of the ticket works ($RC)"
+printf 'ticket: 4\nrows: none\nthe job\n' > "$W/job"; sh "$DM" start fixer "$W/job" "$W/clones/builder-1-1" > "$T/out" 2>&1; A=$(head -n 1 "$T/out"); mg 4; [ "$RC" = 1 ] && grep -q "^not merged: $A still works on #4" "$T/out" || fail "a merge while an agent of the ticket works ($RC)"
 sh "$DM" stop "$A" > /dev/null 2>&1
 # a run of the ticket going on; an engineer's decision not taken; the head asked again, both past the list's first 100 comments
 mkdir -p "$W/runs/r1"; printf 'ask pr-%s-abc\nstarted 2026-01-01T00:00:00Z\n' "$P4" > "$W/runs/r1/run.txt"; echo $$ > "$W/runs/r1/pid"; mg 4; [ "$RC" = 1 ] && grep -q 'runs/r1 of #4 still goes on' "$T/out" || fail "a merge while a run of the ticket goes on ($RC)"; rm -r "$W/runs/r1"
 d=$T/gh/prs/$P4/comments; k=$(ls "$d" | wc -l | tr -d ' '); while [ "$k" -lt 101 ]; do k=$((k + 1)); echo 'DM: note' > "$d/$k"; done
 printf 'EN: decision blue\nby: ana\n' > "$d/102"; mg 4; [ "$RC" = 1 ] && grep -q 'is not taken yet' "$T/out" || fail "a merge over an engineer's decision ($RC)"
 printf 'DM: taken "EN: decision blue"\n' > "$d/103"; printf 'vid: decide %s\n' "$(h 4)" > "$d/104"; mg 4; [ "$RC" = 1 ] && grep -q 'asked again' "$T/out" && [ "$(st 4)" = OPEN ] || fail "a merge of a head asked again ($RC)"; printf 'vid: decision %s\nticket: accepted\n' "$(h 4)" > "$d/105"
-mg 4; [ "$RC" = 0 ] && [ "$(cat "$T/out")" = "merged $(h 4)" ] && [ "$(st 4)" = MERGED ] && [ "$(cat "$W/tickets/4.txt")" = "merged $(h 4)" ] || fail "merge ($RC)"
-mg 4; [ "$RC" = 0 ] && grep -q '^merged already' "$T/out" && [ "$(wc -l < "$W/tickets/4.txt" | tr -d ' ')" = 1 ] || fail "merge, once merged ($RC)"
+mg 4; [ "$RC" = 0 ] && [ "$(cat "$T/out")" = "merged $(h 4)" ] && [ "$(st 4)" = MERGED ] && [ "$(grep -v '^model: ' "$W/tickets/4.txt")" = "merged $(h 4)" ] || fail "merge ($RC)"
+mg 4; [ "$RC" = 0 ] && grep -q '^merged already' "$T/out" && [ "$(grep -vc '^model: ' "$W/tickets/4.txt")" = 1 ] || fail "merge, once merged ($RC)"
 ok 5 'ROW-7 known limit, ruled'; mg 5; [ "$RC" = 1 ] && grep -q 'known-limits.txt yet: ROW-7$' "$T/out" && [ "$(st 5)" = OPEN ] || fail "a known limit not in the list ($RC)"
-echo 'ROW-7 ruled' > "$W/known-limits.txt"; mg 5; [ "$RC" = 0 ] && [ "$(st 5)" = MERGED ] || fail "merge with its known limit listed ($RC)"
+echo 'ROW-7 ruled' > "$W/known-limits.txt"; [ "$(cat "$T/gh/prs/$P5/draft")" = true ] || fail 'a refused merge took the pull request out of draft'
+mkdir "$T/nr"; printf '#!/bin/sh\n[ "$1 $2" != "pr ready" ] || { echo "no right to do that" >&2; exit 1; }\nexec "%s" "$@"\n' "$(command -v gh)" > "$T/nr/gh"; chmod +x "$T/nr/gh"
+RC=0; PATH="$T/nr:$PATH" sh "$DM" merge 5 > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] && grep -q '^not merged: .*draft' "$T/out" && grep -q "^not merged $(h 5): .*draft" "$W/tickets/5.txt" || fail "a draft GitHub does not let out ($RC)"
+mg 5; [ "$RC" = 0 ] && [ "$(st 5)" = MERGED ] || fail "merge with its known limit listed ($RC)"
 # the loop: a pass at work, its dev manager alive
 g issue edit 3 -R owner/code --add-label blocked; note cmd command; DM_AGENT_CLAUDE=$T/bin/claude; export DM_AGENT_CLAUDE; cp "$W/dm-note.txt" "$T/nl"
 sh "$DM" loop "$T/nl" > "$T/loop" 2>&1 < /dev/null & LP=$!

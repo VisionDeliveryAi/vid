@@ -2,7 +2,7 @@
 # Purpose: selftest case — a fix ticket whose rows all became known limits while a pull request names it (0.26.10.28.6 R2, kept),
 # checks/round.sh, writer.sh, decide.sh and github.sh tw-close on TW's toy and the fake gh. The skeleton merged, S01 not closed, stage 0's
 # candidate named; the round publishes the fix ticket of ROW-003, and the dev side opens its pull request, ROW-003 failing at its head. The
-# owner rules ROW-003 a known limit (decide.sh rule): the head is decided again, accepted; `writer.sh due` owes nothing for the ticket and
+# owner rules ROW-003 a known limit (decide.sh rule): what the ruling owes the ticket goes out first (WAITS-SPEC, R5), then the head is decided again, accepted; `writer.sh due` owes nothing for the ticket and
 # tw-close refuses it, its issue open; the pull request merges, the round records the merge and closes the issue, never withdrawn, and the
 # step prints `nothing-left`. Env: CHECKS.
 set -eu
@@ -28,7 +28,8 @@ rr_put "grade-pr-$P-$h-1" grade.txt "$(printf 'by: GR\ncommit: %s\nROW-003 kept 
 printf 'vid: decide %s\nby: MR\n' "$H" > "$T/c"; gh pr comment "$P" -R $R --body-file "$T/c" > /dev/null; rd step; ok "^decided $P $h ticket: not yet"
 # the owner's ruling: the head decided again, accepted; nothing owed for the ticket, and tw-close refuses it
 sh "$CHECKS/decide.sh" rule ROW-003 limit > "$T/out" 2>&1 || fail 'the ruling failed'; grep -q '^row ROW-003 known-limit ' .vid/tw/handed || fail 'the ruling is not handed'
-rd step; ok "^decided $P $h ticket: accepted"; sh "$W" due > "$T/out" 2>&1 || fail 'due failed'; no "^withdraw $F"; no "^amend $F"
+rd step; ok "^waits for its update: #$F\$"; no "^decided $P "; [ "$(cat .vid/decide/waiting)" = "$F $P $H" ] || fail 'the decision to make again is not kept'
+rd next; ok "^to decide now: #$F\$"; no "^withdrawn $F"; rd step; ok "^decided $P $h ticket: accepted"; sh "$W" due > "$T/out" 2>&1 || fail 'due failed'; no "^withdraw $F"; no "^amend $F"
 rd next; no "^withdrawn $F"; if sh "$GS" tw-close "$F" > "$T/out" 2>&1; then fail "tw-close withdrew #$F, its pull request open"; fi; ok "the round owes no withdrawal of #$F"
 [ "$(cat "$T/gh/issues/$F/state")" = OPEN ] && ! grep -q "^withdrawn $F " .vid/tw/log || fail "#$F was withdrawn"
 # it merges: the merge recorded, its issue closed by the round, never withdrawn; nothing left

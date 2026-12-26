@@ -6,7 +6,8 @@
 # agent and a live run are listed, an ended one is not; a run with a pid and stamp, a dead process and no end is not listed as going and is appended
 # as `gone`; run.sh wait retiring a run gone with no exit posts it ended at once; dm.sh live waits for the notes lock a live process holds,
 # then reads the run folders afresh, and a stop written while it waits stands; a conversation step's save waits for it the same way; run.sh wait
-# retiring a gone run under the lock writes no exit file before its end is posted; a lock left by a dead process is taken over; run.sh start,
+# retiring a gone run under the lock writes no exit file before its end is posted; a lock left by a dead process is taken over, and so is one over a
+# minute old that names nobody (no pid, or an empty one), while a young one, and an old one whose holder lives, are kept; run.sh start,
 # a foreground run's start and the run's end each post the run (going, then in runs.txt); at `dm.sh stopped` live.txt is stopped with its words and
 # lists nothing going, and a run ending after it is appended at the next step; runs.txt past 2,000 runs folds the oldest into `before`, the total
 # kept, under 1 MB. In the loop (agents: command): `working` in a pass, `waiting` at the tick that finds it ended; an idle tick with an agent ending
@@ -56,7 +57,7 @@ nb runs.txt | grep -Eqx "${D3##*/}${TAB}here${TAB}-${TAB}.*${TAB}0" || fail "run
 ! nb runs.txt | grep -Eq "^(old-1|grade-9)$TAB" && ! nb live.txt | grep -Eq "(old-1|grade-9)" || fail 'a folder with no run.txt was posted'
 C0=$(ncount); step next; [ "$(ncount)" = "$C0" ] || fail 'a step with nothing changed made a commit'; [ "$(nb runs.txt | wc -l | tr -d ' ')" = 3 ] || fail "an ended run was appended twice: $(nb runs.txt)"
 # an agent of the conversation: working, on the notes branch before done; waiting after done
-mkdir -p "$W/clones/c1"; printf 'ticket: 7\nthe job\n' > "$W/job"; step start test-author "$W/job" "$W/clones/c1"; ID=$(sed -n 1p "$T/out")
+mkdir -p "$W/clones/c1"; printf 'ticket: 7\nrows: none\nthe job\n' > "$W/job"; step start test-author "$W/job" "$W/clones/c1"; ID=$(sed -n 1p "$T/out")
 [ "$(st)" = working ] && nb live.txt | grep -Eqx "agent${TAB}TA${TAB}7${TAB}${ISO}" || fail "after start, the notes do not say working with the agent: $(nb live.txt)"
 step done "$ID" 5; [ "$(st)" = waiting ] && ! nb live.txt | grep -q '^agent' || fail "after done, the notes do not say waiting with no agent: $(nb live.txt)"
 # an agent by its pid, a live run, a run whose process died with no end, a run ended: the live ones listed, the dead one gone, the ended one once
@@ -117,6 +118,19 @@ R9=$W/runs/r-dead2; mkdir -p "$R9"; printf 'ask req-9-p9c1\nstarted 2026-12-04T1
 sh -c 'echo $$ > "$1"' sh "$T/deadpid"; mkdir "$W/.notes.lock"; cp "$T/deadpid" "$W/.notes.lock/pid"; sh "$RUN" stamp "$(cat "$T/deadpid")" > "$W/.notes.lock/at" 2>/dev/null || true
 step next; nb runs.txt | grep -qx "r-dead2${TAB}req-9-p9c1${TAB}-${TAB}2026-12-04T10:00:00Z${TAB}2026-12-04T10:04:00Z${TAB}240${TAB}0" || fail "a save did not take over a lock left by a dead process: $(nb runs.txt | tail -n 3)"
 [ ! -d "$W/.notes.lock" ] || fail 'the save left the lock it took over'
+# a lock that names nobody, over a minute old, is taken over by the next save, whole at its first try. aged: the lock's folder set back three
+# minutes, after its files are written, as each renews it; endrun <name> <ask>: an ended run for that save to post
+aged() { touch -t "$(date -v-3M '+%Y%m%d%H%M.%S' 2>/dev/null || date -d '3 minutes ago' '+%Y%m%d%H%M.%S')" "$W/.notes.lock"; }
+endrun() { mkdir -p "$W/runs/$1"; printf 'ask %s\nstarted 2026-12-04T10:00:00Z\nended 2026-12-04T10:04:00Z\nexit 0\nreport -\n' "$2" > "$W/runs/$1/run.txt"; echo 0 > "$W/runs/$1/exit"; }
+skipped() { grep -q 'the notes save was skipped' "$T/out"; }
+for k in none empty; do endrun "r-$k" "req-9-$k"; mkdir "$W/.notes.lock"; sh "$RUN" stamp "$(cat "$T/deadpid")" > "$W/.notes.lock/at" 2>/dev/null || true
+  [ "$k" = none ] || : > "$W/.notes.lock/pid"; aged; step next; nb runs.txt | grep -q "^r-$k${TAB}req-9-$k${TAB}" && ! skipped || fail "a save did not take over an old lock that names nobody (pid: $k)"
+  [ ! -d "$W/.notes.lock" ] || fail "the save left the lock it took over (pid: $k)"; done
+# kept: a young one with no pid, and an old one whose holder lives; a save at a short limit is left out, and says so
+kept() { RC=0; DM_SAVE=3 sh "$DM" next > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "next beside $1 ($RC)"; [ -d "$W/.notes.lock" ] || fail "$1 was taken over"; skipped || fail "the save left out beside $1 is not said"; ! nb runs.txt | grep -q '^r-kept' || fail "a save was made beside $1"; }
+endrun r-kept req-9-kept; mkdir "$W/.notes.lock"; : > "$W/.notes.lock/at"; kept 'a young lock with no pid'; rm -rf "$W/.notes.lock"
+hold; aged; kept 'an old lock whose holder lives'; [ "$(cat "$W/.notes.lock/pid")" = "$q" ] || fail "a living holder's lock was taken over"; unhold
+step next; nb runs.txt | grep -q '^r-kept' || fail 'the save after a kept lock is not whole'
 # run.sh start and the run's end each post the run, in a conversation
 D4=$(sh "$RUN" start --setup "$S" --ask "pr-3-$H" --commit "$SP_C" --select ROW-003 --engines alpha)
 n=0; until nb live.txt | grep -Eqx "run${TAB}${D4##*/}${TAB}pr-3-$H${TAB}${ISO}"; do n=$((n + 1)); [ "$n" -lt 50 ] || fail "run.sh start did not post the run going: $(nb live.txt)"; sleep 0.2; done

@@ -33,7 +33,7 @@ $OPEN"
 $OPEN
 trend — 4 of 4 decisions: 1 of 2 rows accepted
 stopped — the budget is spent, 4 of 4: each row not accepted waits on the owner's ruling" ) || exit 1; fi
-ac_project "$T/p" || fail 'the toy could not be made'; ac_plan || fail 'the plan could not be recorded'
+ac_project "$T/p" || fail 'the toy could not be made'; ac_own S03 ROW-001 ROW-012; ac_plan || fail 'the plan could not be recorded'
 # GitHub manual first: the requested row red at the next commit, no stop; unmet tells the line at the request's own commit
 ac_report m1 'A. Person' "$AC_C" 'u.xml=ROW-001=pass ROW-012=pass'; ac_ask "$AC_C"; ac_grade "$AC_C" "$G" 'ROW-012 kept — seen'; ac_sort "$AC_C" "ROW-001 test it — $W — $G"
 ac_round accept "$AC_N"; ac_last | grep -qxF "$RQ" || fail 'manual: the request is not asked'; m12=$(printf %.12s "$AC_C")
@@ -45,6 +45,7 @@ rm -rf $D/counts $D/halted $D/state $D/rulings   # the rows start anew for the s
 printf 'setup-answered key=github-mode value="auto" words="auto" at=2026-11-20T09:00:00Z\n' >> .vid/plan/setup; printf 'engines alpha | stand-in: results reader\n' >> .vid/tw/handed
 # sc <scene>: a ticket of its own and its pull request. hd <case>…: the head's report. nh: a new head. srt <line>…: the one grade, and its sort
 sc() { S=$1; N=$(gh_issue "Step S03 $S"); { mn_ticket "$N" S03 step ROW-001 ROW-012; printf '\n## Engines\n\n- primary: alpha\n\n## Faulted rows\n\nnone\n'; } > ".vid/tw/out/issue-$N.md"; printf 'published %s kind=step step=S03 rows=ROW-001,ROW-012 at=2026-11-18T09:00:00Z\n' "$N" >> .vid/tw/log
+  case $S in green|again|red|stays|outside) ac_true "$N" || fail "$S: the ticket could not be put on record as published" ;; esac   # those a round decides
   ap_pull "t-$S" "$(printf 'ticket: #%s\n\nDecisions: none' "$N")"; P=$AP_P; H=$AP_H; h=$AP_h
   rr_put "red-$N-1" results.txt "$(printf 'by: TM\ncommit: %s\nrows: ROW-001 ROW-012' "$AC_RED")"; rr_put "red-$N-1" cases-alpha.xml "$(rr_cases ROW-001=fail:a ROW-012=fail:b)"; ac_send "red-$N-1"; }
 hd() { rr_put "pr-$P-$h-1" results.txt "$(printf 'by: TM\ncommit: %s' "$H")"; rr_put "pr-$P-$h-1" cases-alpha.xml "$(rr_cases "$@")"; ac_send "pr-$P-$h-1"; }

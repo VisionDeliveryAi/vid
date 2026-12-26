@@ -90,7 +90,7 @@ HW=$(head_); step b next; [ "$(head_)" = "$HW" ] || fail "the copy started over 
 step b next; grep -q '^end ' "$T/out" || fail "the copy started over did not end: $(cat "$T/out")"; step b next; [ "$(head_)" = "$HW" ] || fail 'the copy started over pushed to the notes'
 [ "$(grep -c 'not saved: .*your own words' "$T/wb/dm-report.txt")" = 1 ] || fail "a refused save's reason is not written once: $(grep 'not saved: ' "$T/wb/dm-report.txt")"
 # two starts at the same moment: a rival's claim lands between this start's read and its push
-step a stopped 'a second stop'; HS=$(head_)
+step a stopped 'the time limit: 600s'; HS=$(head_)
 GIT_INDEX_FILE=$T/ix git -C "$CG" read-tree "$HS"; b=$(printf 'state\twaiting\t2026-12-08T09:00:00Z\t-\tabcdef0123456789\n' | git -C "$CG" hash-object -w --stdin)
 GIT_INDEX_FILE=$T/ix git -C "$CG" update-index --add --cacheinfo "100644,$b,live.txt"; tr=$(GIT_INDEX_FILE=$T/ix git -C "$CG" write-tree)
 git -C "$CG" -c user.name=r -c user.email=r@r commit-tree "$tr" -p "$HS" -m 'dev notes' > "$T/rival"; : > "$T/race"

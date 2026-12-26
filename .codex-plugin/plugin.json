@@ -1,0 +1,15 @@
+{
+  "name": "vid",
+  "version": "0.26.12.17.0",
+  "description": "ViD's DevAgent on Codex: the dev side of a ViD project, which builds, tests and reports its tickets on GitHub.",
+  "author": { "name": "AI Value Link", "url": "https://aivaluelink.com" },
+  "homepage": "https://visiondelivery.ai",
+  "repository": "https://github.com/VisionDeliveryAi/vid",
+  "license": "Apache-2.0",
+  "skills": ["./skills/vid-devagent/"],
+  "hooks": {
+    "hooks": {
+      "Stop": [{ "hooks": [{ "type": "command", "command": "DM_HARNESS=codex sh \"${PLUGIN_ROOT}/hooks/devagent-stop.sh\"", "timeout": 10 }] }]
+    }
+  }
+}

@@ -130,7 +130,7 @@ claim $S10"
 for n in $RN $O; do g issue close "$n" -R owner/code; done; is none
 grep -q "^3\. Take the first line that calls for work, in \`next\`'s order, and work it until it reads" "$DMA" || fail "dev-manager.md does not take the first line that calls for work, in next's order"
 # start, wait, take, list, stop, the limit
-printf 'ticket: 9\nyour job\n' > "$W/job"; A=$(sh "$DM" start builder "$W/job" "$W/c1"); grep -qF 'devagent/agents/builder.md' "$FC_LOG" && grep -q -- "--model $FC_MODEL0 " "$FC_LOG" && grep -q -- '--max-turns 40 ' "$FC_LOG" && ! grep -q -- '--max-budget' "$FC_LOG" && grep -qF '"vid@vid":false' "$FC_LOG" && grep -qF "$W/agents/$A/note" "$FC_LOG" || fail "the agent's start: $(cat "$FC_LOG")"
+printf 'ticket: 9\nrows: none\nyour job\n' > "$W/job"; A=$(sh "$DM" start builder "$W/job" "$W/c1"); grep -qF 'devagent/agents/builder.md' "$FC_LOG" && grep -q -- "--model $FC_MODEL0 " "$FC_LOG" && grep -q -- '--max-turns 40 ' "$FC_LOG" && ! grep -q -- '--max-budget' "$FC_LOG" && grep -qF '"vid@vid":false' "$FC_LOG" && grep -qF "$W/agents/$A/note" "$FC_LOG" || fail "the agent's start: $(cat "$FC_LOG")"
 sh "$DM" wait "$A" > "$T/out" 2>&1 || fail 'wait on an ended agent'; [ "$(sed -n 2p "$T/out")" = 'the "second" line' ] || fail 'the hand-back'
 [ "$(cat "$W/agents.txt")" = "BU	9	$FC_MODEL0	7	3" ] || fail "agents.txt: $(cat "$W/agents.txt")"; sh "$DM" list | grep -q "^ended $A ticket 9 hand-back" || fail 'an untaken hand-back is not listed'; sh "$DM" take "$A" > /dev/null; [ "$(sh "$DM" list | grep -v "^loop: ")" = none ] || fail 'a taken hand-back is listed'
 # an agent that ends twice: its seconds and turns add up

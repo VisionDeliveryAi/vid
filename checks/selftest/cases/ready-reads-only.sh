@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: selftest case — DevAgent's `run.sh ready` reads only (the testing strategy, amendment 1, R): on a ticket with gaps and on a complete
 # one, it starts no run, no agent and no gh call, pushes nothing (origin's branches as they were), writes nothing in the work folder, and
-# leaves nothing in the temporary space. Skips where devagent/ is absent. Env: CHECKS.
+# leaves nothing in the temporary space; main and the head are fetched into that space, and the merge tried there. Skips where devagent/ is absent. Env: CHECKS.
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 RUN=$CHECKS/../devagent/test-manager/run.sh
@@ -23,4 +23,5 @@ rr_good; rd 1; grep -q "^gap " "$T/out" || fail "no gap line with exit 1"
 H=$RR_H12; A=pr-4-$H-2; mkdir -p "$T/r/$A"; cp "$T/r/pr-4-$H-1/results.txt" "$T/r/pr-4-$H-1/cases-alpha.xml" "$T/r/$A/"
 for r in ROW-002-T1 HOS-001; do rr_put "$A" "faults/$r/control.txt" ROW-001; rr_put "$A" "faults/$r/cases-alpha.xml" "$(rr_cases "$r=fail:x&#10;vid-forbidden-effect: $r" ROW-001=pass)"; done; rr_send "$A"
 rd 0; [ "$(cat "$T/out")" = ready ] || fail 'the complete set is not ready'
+grep -Eq "^git .*fetch .*refs/heads/main:refs/heads/main $RR_H" "$T/calls" && grep -Eq '^git .*merge-tree' "$T/calls" || fail 'the merge with main was not tried'
 echo 'ready-reads-only: ok'

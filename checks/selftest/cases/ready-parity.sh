@@ -8,7 +8,7 @@
 # fault not proven`), and so is one left inconclusive by its control, and a test the grade calls weak with no break of it planted since. What ViD reads otherwise ready reads so: a failure in an engine the ticket does not ask,
 # a comment after the closing tag, a name in character references; a branch holding more than its report is the ticket's gap alone; a
 # refused grade gives no line on the grade or the sort. A complete set is `ready` and the ticket accepted. Skips where devagent/ is
-# absent. On a reached ticket a retested journey owes a proof of each transition, which one break of another does not give. Env: CHECKS.
+# absent. One gap is DevAgent's own, no reason of ViD's: a head that conflicts with main (WAITS-SPEC, R3). On a reached ticket a retested journey owes a proof of each transition, which one break of another does not give. Env: CHECKS.
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 RUN=$CHECKS/../devagent/test-manager/run.sh
@@ -62,6 +62,10 @@ both "$RR_H" ready; grep -q '^sort evidence missing — grade report refused' "$
 # no grade report; no sort report
 del "grade-pr-4-$H-1"; both "$RR_H" 'gap ticket — no grade report'; rr_send "grade-pr-4-$H-1"
 del "sort-pr-4-$H-1"; both "$RR_H" 'gap ticket — no sort report'; rr_send "sort-pr-4-$H-1"
+# main moved into a clash: ready's own gap, the one the decision does not give, and the ticket is accepted all the same
+M=$($O rev-parse refs/heads/main); git -C "$T/w" checkout -q "$RR_tests"; echo other > "$T/w/head.txt"; git -C "$T/w" add -A; rr_git -C "$T/w" commit -qm other; git -C "$T/w" push -q -f "$T/p/.vid/code" HEAD:refs/heads/main; git -C "$T/w" checkout -q main
+RC=0; sh "$RUN" ready --setup "$W/dev-setup.txt" --ticket 3 --pr 4 --head "$RR_H" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] && [ "$(cat "$T/out")" = 'gap ticket — conflicts with main: head.txt' ] || fail "the clash with main ($RC)"
+rm -f .vid/decide/trend .vid/decide/stops; sh "$RS" read --ticket 3 --pr 4 --head "$RR_H" > /dev/null 2>&1; sh "$DS" decide --ticket 3 --pr 4 --head "$RR_H" > "$T/dec" 2>&1; grep -qx 'ticket: accepted' "$T/dec" && ! grep -q 'conflicts with main' "$T/dec" || fail 'the decision looks at the clash with main'; $O update-ref refs/heads/main "$M"
 # no head report
 del "pr-4-$H-1"; del "$A"; both "$RR_H" 'gap ticket — no head report'; rr_send "pr-4-$H-1"; rr_send "$A"; both "$RR_H" ready
 # a later head: the faulted rows proven at the first stand; a retested row with no folder at this head is a gap

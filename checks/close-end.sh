@@ -179,20 +179,33 @@ sumcheck() { S=$F/summary.md; [ -s "$S" ] || { echo "no summary at $S"; return 1
       x = 0; for (k = 1; k <= m; k++) for (d = 1; d + n - 1 <= length(J[k]); d++) if (q >= d && substr(J[k], d, n) == i && substr($0, q - d + 1, length(J[k])) == J[k]) x = 1
       if (!x) { f = 1; exit } } } END { exit !f }' "$SX/dids" "$S" || printf '%s\n' "$i"; done < "$SX/dids")
   [ -z "$_dm" ] || { echo "the summary misses the decision$([ "$(printf '%s\n' "$_dm" | grep -c .)" = 1 ] || echo s) $(printf '%s\n' "$_dm" | paste -sd ',' - | sed 's/,/, /g')"; return 1; }; return 0; }
-# slowtask (the testing strategy, N; GitHub auto), before stage N's close is recorded, once a stage, kept in its candidate's `slow`: where the ten slowest tests take half
-# of its full run or more, and 300 seconds at least (results.sh slow, its SLOW_FLOOR), one task ticket into stage N + 1, the tests and their seconds in its why; `none` otherwise, and nothing in
-# the last stage. A ticket the writer refuses is said and holds no close; one that could not be posted stops this call, and the next makes it
-slowtask() { if manual || [ "$N" -ge "$(finals)" ] || [ -s "$F/slow" ] || cat "$SD/$N"/*/slow 2> /dev/null | grep -q '^t'; then return 0; fi
-  sh "$HERE/results.sh" slow --stage "$N" --candidate "$c" > "$SX/slw" 2> "$SX/sle" || die "the full run's times could not be read: $(tail -n 1 "$SX/sle")"; [ -s "$SX/slw" ] || { echo none | put "$F/slow" || exit 1; return 0; }
-  _sp=$(sed -n '1s/^slow \([0-9]*\) of.*/\1/p' "$SX/slw"); { echo "The ten slowest tests take $_sp of every 100 seconds of stage $N's full run, $(sed -n '1s/^slow [0-9]* of \(.*\)/\1/p' "$SX/slw"). Each with its seconds, over every engine:"; sed 1d "$SX/slw" | awk -F'\t' '{ print $2 ": " $1 " s" }'; } > "$SX/slk"
-  echo "Each test named above runs in less time than it did, with its criterion's whole promise as it was, and it fails again under a break of that criterion." > "$SX/sld"; _sr=0
-  gh_ tw-task --task "Make the slowest tests faster, each criterion's promise unchanged" --serves "stage $((N + 1))" --why "$SX/slk" --done "$SX/sld" > "$SX/slo" 2> "$SX/sle" || _sr=$?
-  case $_sr in 0) _st=$(tail -n 1 "$SX/slo" | sed -n 's/^task //p') ;; 4) _st=refused; echo "slow-tests $N refused: $(tail -n 1 "$SX/sle")" ;; *) die "the task for the slowest tests could not be issued: $(tail -n 1 "$SX/sle")" ;; esac
-  echo "$_st" | put "$F/slow" || exit 1; ev "slow-tests stage=$N share=$_sp task=$(printf %s "$_st" | tr ' ' ':')"; [ "$_st" = refused ] || { sed -n 's/.*published ticket #\([0-9]*\).*/published \1/p' "$SX/slo"; echo "slow-tests $N $_sp ${_st#* }"; }; }
+# slowtask step <S> | stage <N> [<c>] (docs/specs/SLOW-TESTS-SPEC.md, R3 to R6; both GitHub modes), at each green close: the slowest of the slow test files its run shows (results.sh
+# slow), three at most, are one task ticket into the next stage, and on record in .vid/decide/slow-files (`<file> TAB <seconds then> TAB <task key> TAB <time>`); in the last stage
+# into that stage itself, only while a step of it has no ticket yet. While an earlier such task is open none is made (slowopen; one written and not sent is, till it goes out or is
+# dropped; one GitHub manual held goes out here after a switch to auto). In GitHub manual the task is written and held for the owner's word. It runs apart, and holds no close: what
+# fails is said, nothing is on record, and the next close finds the same files again
+STL="Make the slowest tests faster, each criterion's promise unchanged"
+slowopen() { onrec > "$SX/slr"; cat "$D/merges" "$D/merged-tickets" 2>/dev/null | awk -F'\t' 'NF >= 4 { print $2; next } NF == 2 { print $1 }' > "$SX/slm"; for _sf in $(grep -lxF "task: $STL" .vid/tw/tasks/t*.md 2>/dev/null); do _sk=${_sf##*/}; _sk=${_sk%.md}
+    _sp=$(awk -v k="key=$_sk" '$1 == "published" && $3 == "kind=task" && $4 == k { n = $2 } END { print n }' "$LOG" 2>/dev/null); if [ -n "$_sp" ]; then grep -qx "$_sp" "$SX/slr" && ! grep -qx "$_sp" "$SX/slm" || continue; return 0; fi
+    cut -f3 "$D/slow-files" 2>/dev/null | grep -qx "$_sk" && ! grep -q "^task-dropped $_sk " "$LOG" 2>/dev/null || continue
+    manual || grep -q "^held $_sk " .vid/tell/log 2>/dev/null || { gh_ tw-task "$_sk" > "$SX/slo" 2> "$SX/sle" || { echo "slow-tests $_sw not sent: $(tail -n 1 "$SX/sle")"; return 0; }; slowsaid "$(grep -c "$TAB$_sk$TAB" "$D/slow-files")"; }; return 0; done; return 1; }
+slowev() { case $_sw in "$_sn") ev "slow-tests stage=$_sn files=$1 task=$2" ;; *) ev "slow-tests step=$_sw files=$1 task=$2" ;; esac; }
+slowsaid() { _st=$(sed -n 's/^task //p' "$SX/slo" | tail -n 1); slowev "$1" "$(printf %s "$_st" | tr ' ' ':')"; sed -n 's/.*published ticket #\([0-9]*\).*/published \1/p' "$SX/slo"; echo "slow-tests $_sw $1 files ${_st#* }"; }
+slowtask() ( _sw=$2; case $1 in step) _sn=$(stof "$2"); set -- --step "$2" ;; *) _sn=$2; set -- --stage "$2" ${3:+--candidate "$3"} ;; esac; [ -n "$_sn" ] || exit 0; _st=$((_sn + 1))
+  if [ "$_sn" -ge "$(finals)" ]; then _st=''; for _x in $(stp "$_sn"); do [ -n "$(tix "$_x")" ] || _st=$_sn; done; [ -n "$_st" ] || exit 0; fi; _sv=$_st; ! slowopen || exit 0
+  sh "$HERE/results.sh" slow "$@" > "$SX/slw" 2> "$SX/sle" || { echo "slow-tests $_sw not read: $(tail -n 1 "$SX/sle")"; exit 0; }; [ ! -s "$SX/sle" ] || echo "slow-tests $_sw: $(tail -n 1 "$SX/sle")"; [ -s "$SX/slw" ] || exit 0
+  head -n 3 "$SX/slw" > "$SX/sl3"; case $1 in --step) _sd=$C/$2; for _x in $(ls "$_sd" | grep -E '^[0-9]+$' | sort -n); do [ -f "$C/$2/$_x/ask" ] && _sd=$C/$2/$_x; done ;; *) _sd=$SD/$2/${4:-$(snc "$2")} ;; esac
+  { slowlim 2>/dev/null | awk -v s="$_sw" -v w="${1#--}" -v n="$(sed -n "s/^issue$TAB//p" "$_sd/ask" | head -n 1)" -v c="$(sed -n "s/^commit$TAB//p" "$_sd/ask" | head -n 1)" '{ print "These test files are slow by this project\047s limits: over " $1 " minutes a time, or over " $2 " once a file has used " $3 " hours in all. The times are those of the run asked in #" n " at " substr(c, 1, 12) ", the close of " w " " s ", the slowest first:" }'
+    awk -F'\t' '{ print $1 ": " $2 " minutes now, " $3 " hours in all, " $4 " runs, criteria: " $5 }' "$SX/sl3"; } > "$SX/slk"
+  echo "Each test changed for this ticket still proves its criterion's whole promise, and fails again under a break of it." > "$SX/sld"; _sr=0
+  gh_ tw-task --task "$STL" --serves "stage $_sv" --why "$SX/slk" --done "$SX/sld" > "$SX/slo" 2> "$SX/sle" || _sr=$?
+  case $_sr in 0) ;; 4) echo "slow-tests $_sw refused: $(tail -n 1 "$SX/sle")"; slowev "$(grep -c . "$SX/sl3")" refused; exit 0 ;; *) echo "slow-tests $_sw not sent: $(tail -n 1 "$SX/sle")"; exit 0 ;; esac
+  _sk=$(sed -n 's/^task \([^ ]*\) .*/\1/p' "$SX/slo" | tail -n 1); { cat "$D/slow-files" 2>/dev/null; awk -F'\t' -v OFS='\t' -v k="$_sk" -v t="$(stamp)" '{ print $1, sprintf("%.0f", $2 * 60), k, t }' "$SX/sl3"; } > "$SX/sln" && put "$D/slow-files" < "$SX/sln" || exit 0
+  slowsaid "$(grep -c . "$SX/sl3")"; exit 0 )
 cmd_close_stage() { N=${2:?}; cconds "$N" || die "stage $N cannot close: $(paste -sd ';' "$SX/cc$N")"; c=$(snc "$N"); F=$SD/$N/$c; X=$(cat "$F/commit"); X12=$(printf %.12s "$X")
   set -- $(sclosed "$N"); [ "${2:-}" != "$c" ] || { echo "stage $N closed already at $X12"; return 0; }
   cmd_summary x "$N" > /dev/null; why=$(sumcheck) || { [ ! -f "$F/summary.md" ] || mv "$F/summary.md" "$F/summary.refused.$(date +%s)"; echo "summary-refused $N $why"; ev "stage-summary-refused n=$N"; return 0; }
-  slowtask
+  slowtask stage "$N" "$c"
   r=$(grep -c . "$SX/sr$N"); dbt=$(while read -r q; do [ "$(hstate "$q")" = owed ] && echo "$q"; done < "$SX/sr$N" | grep -c .)
   { printf '# Stage %s, closed at %s (candidate %s)\n\n## What it holds\n\n' "$N" "$X12" "$c"; for s in $(stp "$N"); do printf -- '- %s: %s rows\n' "$s" "$(awk -F'\t' -v s="$s" '$1 == s' "$SX/ps" | grep -c .)"; done
     printf '\n## C3\n\n%s\n\n## The deploy debt\n\n' "$(cat "$F/numbers" 2>/dev/null || echo 'its first candidate: no earlier close to count against')"

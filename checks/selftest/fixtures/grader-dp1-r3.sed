@@ -7,6 +7,8 @@
 # the dev side's default model, named in the role's first lines
 s/a fresh agent on claude-opus-5-6,/a fresh agent on claude-opus-5-5,/
 s# Where a row numbers its failures, that is the one that would do the most harm; where your job note gives what must come true for a row, that\. One fault a test\.##
+# the slow-tests exception, a paragraph of its own (SLOW-TESTS-SPEC.md R11)
+/^\*\*One exception to that:\*\*/,/^$/d
 /^\*\*`doubts:`\*\*/,/^$/d
 s#; and, at a head, this pull request.s Decisions section, each line up to ` | why:` (0\.26\.10\.29\.5, DP-1 R3)\. The blind copy#. The blind copy#
 s#the exported decisions, each up to ` | why:` and never past it, and the Decisions section your job note carries, alone: a choice that section names is recorded (0\.26\.10\.29\.5, DP-1 R3)\.#the exported decisions alone.#

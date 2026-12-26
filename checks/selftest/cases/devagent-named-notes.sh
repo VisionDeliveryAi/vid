@@ -40,7 +40,7 @@ nx b stopped "the user's stop"; [ "$RC" = 0 ] || fail "stopped failed ($RC)"
 refs | grep -qx 'refs/heads/vid-results/stopped-toy-a-1' || fail "the stopped report is not stopped-toy-a-1: $(refs | tr '\n' ' ')"
 git -C "$T/code.git" show refs/heads/vid-results/stopped-toy-a-1:stopped-toy-a-1/results.txt | grep -qx "stopped: the user's stop" || fail "the stopped report's words"
 ! refs | grep -qx 'refs/heads/vid-results/stopped-2' || fail 'a named stop wrote a bare stopped report'
-nx b stopped 'a second stop'; refs | grep -qx 'refs/heads/vid-results/stopped-toy-a-2' || fail 'the second stopped report is not stopped-toy-a-2'
+nx b stopped 'the time limit: 600s'; refs | grep -qx 'refs/heads/vid-results/stopped-toy-a-2' || fail 'the second stopped report is not stopped-toy-a-2'
 [ "$(heads 2 | grep -c '^vid: stopped ' || true)" = 2 ] || fail "its own marked issue got $(heads 2 | grep -c '^vid: stopped ' || true) stop comments, not 2"
 ! heads 3 | grep -q '^vid: stopped' || fail "a stop was said on an issue another's mark took first"
 ! heads 4 | grep -q '^vid: stopped' || fail 'a stop was said on an issue with a bare mark that is no one'"'"'s'

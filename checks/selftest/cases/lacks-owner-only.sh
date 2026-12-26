@@ -40,6 +40,7 @@ sh "$CHECKS/planner.sh" setup team-rules none --words 'ours now' > "$T/out" 2>&1
 N4=$(gh_issue 'Step S05'); AC_N=$N4; tkt "$N4" S05 ROW-001 ROW-007 ROW-012; ac_unit four "$(printf 'ticket: #%s\n\nNo section.\n' "$N4")"; ac_head "$AC_M" 1 ROW-001=pass ROW-007=pass ROW-012=pass; ac_grade "$AC_M" 'ROW-001 kept — seen' 'ROW-007 kept — seen' 'ROW-012 kept — seen'; ac_ask "$AC_M"; ac_round accept "$N4" "$AC_M"; grep -q "^decided #$N4 .* ticket: not yet" "$T/out" || fail 'with none on record the section no longer holds the ticket'
 # GitHub auto: none
 printf 'setup-answered key=github-mode value="auto" words="back to auto" at=2026-11-20T09:00:00Z\n' >> .vid/plan/setup; sh "$CHECKS/planner.sh" setup team-rules team/rules.md --words 'x' > /dev/null 2>&1 || true
+ac_own S05 ROW-001 ROW-007 ROW-012; ac_plan > "$T/out" 2>&1 || fail 'the plan could not be recorded'; ac_true "$N4" || fail 'the ticket could not be put on record as published'
 ( cd "$T/dev" && git checkout -q -B "ticket-$N4" main && g commit -q --allow-empty -m 'the pull request' && git push -q -f origin "ticket-$N4" 2>/dev/null && git checkout -q main ); gh pr create -R owner/code --head "ticket-$N4" --base main --title t --body "ticket: #$N4" > /dev/null
 ac_round accept "$N4"; [ "$RC" = 0 ] && ! grep -q '^lacks ' "$T/out" || fail 'GitHub auto says what a form lacks'
 echo 'lacks-owner-only: ok'

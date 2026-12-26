@@ -34,8 +34,8 @@ tk_dev again; C=$(git -C "$T/dev" rev-parse HEAD); ac_report m3 'A. Person' "$C"
 grep -q "^accepted #$N " "$T/out" && ! grep -q '^told ' "$T/out" || fail 'manual: told again at a later commit, or held'
 # GitHub auto
 printf 'setup-answered key=github-mode value="auto" words="auto" at=2026-11-20T09:00:00Z\n' >> .vid/plan/setup; printf 'engines alpha | stand-in: results reader\n' >> .vid/tw/handed
-rm -rf .vid/decide/counts .vid/decide/halted .vid/decide/state .vid/decide/rulings; ac_plan || fail 'the plan could not be recorded'
-tk auto; ap_pull t-auto "$(printf 'ticket: #%s\n\nDecisions: none' "$N")"; P=$AP_P; H=$AP_H; h=$AP_h
+rm -rf .vid/decide/counts .vid/decide/halted .vid/decide/state .vid/decide/rulings; ac_own S03 ROW-001 ROW-012; ac_plan || fail 'the plan could not be recorded'
+tk auto; ac_true "$N" || fail 'the ticket could not be put on record as published'; ap_pull t-auto "$(printf 'ticket: #%s\n\nDecisions: none' "$N")"; P=$AP_P; H=$AP_H; h=$AP_h
 rr_put "red-$N-1" results.txt "$(printf 'by: TM\ncommit: %s\nrows: ROW-001 ROW-012' "$AC_RED")"; rr_put "red-$N-1" cases-alpha.xml "$(rr_cases ROW-001=fail:a ROW-012=fail:b)"; ac_send "red-$N-1"
 rr_put "pr-$P-$h-1" results.txt "$(printf 'by: TM\ncommit: %s' "$H")"; rr_put "pr-$P-$h-1" cases-alpha.xml "$(rr_cases ROW-001=pass ROW-012=pass)"; ac_send "pr-$P-$h-1"
 rr_put "grade-pr-$P-$h-1" grade.txt "$(printf 'by: GR\ncommit: %s\nROW-001 kept — seen\n%s' "$H" "$G2")"; ac_send "grade-pr-$P-$h-1"; rr_put "sort-pr-$P-$h-1" sorted.txt "$(printf 'by: SR\ncommit: %s\n%s' "$H" "$S2")"; ac_send "sort-pr-$P-$h-1"

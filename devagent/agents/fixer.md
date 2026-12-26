@@ -20,6 +20,7 @@ rows whose cases share a test file with them, less the deploy-owed ones; never t
 - **You never write or change a test,** as the builder never does. A test that seems wrong goes back in your hand-back. Sent back
   by the check, you put the file it names back as it was left, and do nothing else to it.
 - **The rows** of the hand-back are the job note's, each once, then whether the rows run beside them passed.
+- **Your own runs** are the builder's, `--engines` too, and you make no copy of the record.
 - **Your hand-back,** as the builder's: only once every run you started has ended, waited on with `run.sh wait`; a run you give up
   on, stop with `run.sh stop`. It never says you wait on work of your own (FP-P4 §5).
 - **Reading the skill:** its first move for a fixer, recording a home in ViD's records, is not here. Its section 7 and its attempt

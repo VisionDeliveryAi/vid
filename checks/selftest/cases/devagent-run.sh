@@ -8,7 +8,7 @@
 # is still pushed; a commit not on origin is not pushed; nothing the run started is left running, a stray process
 # stopped and named; the watcher stops a silent run and a dying service stops a run, both pushing nothing and the first
 # saying the analyst is due; covers: lines reach results.txt one per row, the lowest, from the pass that wrote the report alone;
-# a product logging to its stdout does not turn the silence stop off; a report cut off mid-write counts as none; start, wait and stop work a detached run; the setup and slow triggers fire; a missing record
+# a product logging to its stdout does not turn the silence stop off; a report cut off mid-write counts as none; start, wait and stop work a detached run; the setup trigger fires, a slow case asks for no analyst; a missing record
 # and a work folder under ViD's records run nothing. v0.26.10.24.2 R2: the builder's own run takes the clone as it stands, an
 # uncommitted case included, in the primary engine, fetches and pushes nothing, writes no report and leaves nothing running; it
 # needs the record's entry: line and a clone under the work folder. R4: red-<n> in the primary engine alone, with its rows:, one
@@ -141,14 +141,14 @@ RC=0; sh "$R" wait "$D" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] && has "pr-9-$H-
 D=$(sh "$R" start --setup "$S" --commit "$SP_C" --ask "pr-10-$H" --select quiet --engines alpha); i=0
 until grep -q '^runner:' "$D/log" 2>/dev/null || [ "$i" -ge 30 ]; do sleep 1; i=$((i + 1)); done; sh "$R" stop "$D"
 RC=0; sh "$R" wait "$D" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 3 ] || fail "a stopped run: wait exited $RC"; has "pr-10-$H-1" && fail 'a stopped run pushed'
-# the setup and slow triggers, read from a report's times, a runner's classname before each name
+# the setup trigger, read from a report's times, a runner's classname before each name
 { echo '<testsuite name="toy">'; for i in 1 2 3 4 5; do printf '<testcase classname="c" name="ROW-%s" time="61">\n<failure message="no mail">x</failure>\n</testcase>\n' "$i"; done
   echo '<testcase classname="c" name="ROW-6" time="300"/></testsuite>'; } > slow.xml
 sed 's|^run: .*|run: cp "$SP_T/slow.xml" "$RESULTS"|' "$S" > work/s.txt; S=$T/work/s.txt; run --ask slow --engines alpha; S=$T/work/dev-setup.txt
-for l in 'analyst due: setup cases=5' 'analyst due: slow cases=ROW-6' 'broken: 5 no mail' 'cases: 1 passed, 5 failed, 0 errored, 0 skipped'; do
+for l in 'analyst due: setup cases=5' 'broken: 5 no mail' 'cases: 1 passed, 5 failed, 0 errored, 0 skipped'; do
   grep -qxF "$l" "$T/out" || fail "the sort lacks: $l"; done
-# v0.26.10.24.7 (J12): broken: names its cases; a slow case already asked about fires no more; no fault run asks for the analyst
-grep -qxF 'broken cases: ROW-1, ROW-2, ROW-3, ROW-4, ROW-5 — no mail' "$T/out" || fail 'broken: names no cases'; S=$T/work/s.txt; run --ask slow --engines alpha; grep -q '^analyst due: slow' "$T/out" && fail 'a slow case fired twice'; grep -qxF 'analyst due: setup cases=5' "$T/out" || fail 'the setup trigger went with it'
+# v0.26.10.24.7 (J12): broken: names its cases; a slow case asks for no analyst here (SLOW-TESTS-SPEC.md R9: ViD counts files, at its closes); no fault run asks for the analyst
+grep -qxF 'broken cases: ROW-1, ROW-2, ROW-3, ROW-4, ROW-5 — no mail' "$T/out" || fail 'broken: names no cases'; ! grep -q '^analyst due: slow' "$T/out" || fail 'a slow case asked for the analyst'
 (cd dev && echo bad > product.txt && git diff > "$T/work/p.patch" && git checkout -q product.txt); printf 'ROW-6\tp.patch\tnone\tx\n' > work/list; run --ask "pr-20-$H" --engines alpha; run --ask "pr-20-$H" --faults "$T/work/list"; [ "$RC" = 0 ] || fail "the fault run exited $RC"; grep -q '^analyst due' "$T/out" && fail 'a fault run asked for the analyst'; S=$T/work/dev-setup.txt
 # J12: a log past its cap keeps its end; a failed stop: keeps the environment and stops later runs; stop acts on the recorded start alone; memory admission
 sed -e 's|^run: .*|run: i=0; while [ $i -lt 400 ]; do echo line$i; i=$((i + 1)); done; sleep 3; cp "$SP_T/slow.xml" "$RESULTS"|' -e '$a\

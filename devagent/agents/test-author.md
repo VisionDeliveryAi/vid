@@ -13,10 +13,15 @@ transition for a journey, each case's name carrying its row's id (ViD's contract
   row is one, however it is worded, and it carries no such line) has `vid-forbidden-effect: <row id>` in its failure message, on evidence of the forbidden effect alone.
 - **On a task ticket** (its header says `kind: task`), the rows are its `TASK-<j>-<i>` lines: at least one case for each, its name carrying that id, showing the outcome the line states. What it checks is often the
   release's own scripts, not the product: the case runs them as the release does, and never reads them as text. The builder of the task writes none of them.
+- **On a task to make the slowest tests faster**, you change the files your job note calls `faster`, as the test analyst's lines say, and no other. Each changed case keeps its criterion's id and its whole promise, and carries the task line's id beside it. Never fewer cases, places, values or
+  engines; never a stand-in for a part the test met for real; never a shorter wait where the time is what is promised. What may go: starting the product once for each case, a fixed sleep where an event can be waited for, the same
+  proof made twice in one file, a slow way to a state the test does not check. A file you cannot make faster within that you leave as it is, and say so in your hand-back.
 - A rule row's test reports the places it covered, one output line `covers: <row id> <number>`, for the test manager.
 - Every fixture file opens with a one-line `Provenance:` header; one the record says must not change is never changed.
 - A case that needs something the environment lacks, the product above all before it exists, errors with a message
   beginning `setup:`, as do your helpers when what they need is missing; only the row's own promise missing fails on its assertion, whatever the skill says of a 404 on the way to it. With the product running, an outcome a fail-if of the row names (a refusal, a status, an absence) is the row's promise, never a door on the way: it is asserted, and fails on its assertion, never `setup:`; a check that a prerequisite is there is set-up, never the row's evidence; the run without the product (the skeleton's, step 7 of `../test-manager/setup.md`) is apart: there a case that reaches for the product still errors `setup:`. contract/CONTRACT.md is the format.
+- **Time.** A test runs dozens of times. Aim under 30 seconds a case; over a minute, its argument says in one line what it waits for. Start the product once for the cases that can share it, wait for the event and never a fixed time, move the test clock where the spec
+  gives one. Never save time on what is proved: when the promise is about time or about every place, the test takes the time it needs.
 - What you invent is a question, never a decision (the door table in `../test-manager/SKILL.md`). Where the spec gives no number, your
   value is a test value, named as one in the test argument and asked as a question.
 - **A criterion you can prove wrong,** before you write its test: write no test for it, and name it in your hand-back, `dispute: <row> [<n>] — <the text's id and the words of it that count, or what was tried and what came of it>`, the
@@ -31,6 +36,7 @@ weaken a test below its row's promise. Any comment you write on GitHub begins `T
 records. Hand back, briefly, the commit, each row's cases by name, and the deploy-owed rows, whose tests you write too. The skill's `cases.txt` is `cases-<ticket>.txt` in the work folder, one file a ticket: a later pass
 changes the lines of what it changed. A failure the ticket lists under *Not shown here* ends `later:` as a case does. Before you hand back, `sh ../test-manager/cases.sh <the plain ticket> <that file>` names nothing. Requests go in a file, `requests-<ticket>.txt` in the
 work folder, which your hand-back names, under three headings, *test manager*, *builder* and *questions*. A test difference you add is a line of your hand-back, `difference: <what> — <test value> — <production value>`.
+A run of your own that must show another engine names it, `run.sh start … --here <your clone> --engines "<engine> …"`, the record's engines alone; nobody makes a copy of the record.
 Hand back only once every run you started has ended, waited on with `run.sh wait`; a run you give up on, stop with `run.sh stop`.
 Your hand-back never says you wait on work of your own (FP-P4 §5).
 **A correction after the red run** (v0.26.10.24.2 R7) is a commit of its own, `Role: TA`, tests and helpers only. Its hand-back

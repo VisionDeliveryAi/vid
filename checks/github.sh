@@ -347,7 +347,7 @@ fi
 # 128); any other exit is the command's answer, kept. Each try's output in its own file, so a cut-off first answer is never printed twice
 # nofirst <a copy of the records>: `first: -` in the head of each Slack draft in it, whose earlier form held the first line of the message it answers:
 # somebody else's words, which never go to GitHub. The draft on this machine is not touched, so one approved there can still be sent there
-nofirst() { for _nf in "$1"/next/slack-send/S-*; do case ${_nf##*/S-} in ''|*[!0-9]*) continue ;; esac; awk '$0 == "text:" { t = 1 } !t && index($0, "first: ") == 1 { $0 = "first: -" } { print }' "$_nf" > "$W/nfd" || return 1; cmp -s "$W/nfd" "$_nf" || cat "$W/nfd" > "$_nf" || return 1; done; }
+nofirst() { for _nf in "$1"/next/slack-send/S-*; do case ${_nf##*/S-} in ''|*[!0-9]*) continue ;; esac; awk '$0 == "text:" { t = 1 } !t && index($0, "first: ") == 1 { $0 = "first: -" } { print }' "$_nf" > "$W/nfd" || return 1; cmp -s "$W/nfd" "$_nf" || put "$_nf" < "$W/nfd" || return 1; done; }
 gn() { _gf=$(mktemp "$W/gn.XXXXXX") || return 1; _gr=0; gnct "$@"; "$@" > "$_gf" || _gr=$?; if [ "$_gr" = 128 ]; then sleep "${VID_NET_WAIT:-5}"; _gr=0; gnct "$@"; "$@" > "$_gf" || _gr=$?; fi; cat "$_gf"; rm -f "$_gf"; [ "$_gr" = 0 ] || : > "$W/netfail"; return "$_gr"; }
 # gnct <gn's command…> (call-cost part 4): its line of the call's count, `git <ls-remote|fetch|clone>`, none for a fetch from a bundle or the spec mirror (no network)
 gnct() { [ -n "$VCF" ] || return 0; for _gnc in "$@"; do case $_gnc in *.bundle|.vid/spec.git) return 0 ;; esac; done; for _gnc in "$@"; do case $_gnc in ls-remote|fetch|clone) gct "git $_gnc"; return 0 ;; esac; done; gct git; }

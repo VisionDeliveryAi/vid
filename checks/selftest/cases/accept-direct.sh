@@ -45,8 +45,8 @@ grep -q "^decided #$N3 $(printf %s "$AC_C" | cut -c1-12) " "$T/out" || fail "wit
 [ "$(ac_comments)" = $((c3 + 1)) ] && [ "$(ac_last | head -n 1)" = "vid: decision $AC_C" ] || fail 'the decision at the newest reported commit was not posted once on the third ticket'
 AC_N=$A0
 # GitHub auto: the pull request's head
-printf 'setup-answered key=github-mode value="auto" words="back to auto" at=2026-11-20T09:00:00Z\n' >> .vid/plan/setup
-sh "$CHECKS/github.sh" lock-take ac > /dev/null 2>&1 || fail 'no lock in auto'
+printf 'setup-answered key=github-mode value="auto" words="back to auto" at=2026-11-20T09:00:00Z\n' >> .vid/plan/setup; ac_own S02 ROW-001 ROW-012; ac_plan > /dev/null || fail 'the plan could not be recorded'; printf 'engines alpha | stand-in: results reader\n' >> .vid/tw/handed
+sh "$CHECKS/github.sh" lock-take ac > /dev/null 2>&1 || fail 'no lock in auto'; sh "$CHECKS/github.sh" tw-sync > "$T/out" 2>&1 || fail 'no sync'   # accepted, so closed: it is owed nothing
 ( cd "$T/dev" && git checkout -q -B "ticket-$AC_N" main && g commit -q --allow-empty -m 'the pull request' && git push -q -f origin "ticket-$AC_N" 2>/dev/null && git checkout -q main ); H=$(git -C "$T/dev" rev-parse "ticket-$AC_N"); h=$(printf %s "$H" | cut -c1-12)
 P=$(gh pr create -R owner/code --head "ticket-$AC_N" --base main --title t --body "$(printf 'ticket: #%s\n\nDecisions: none' "$AC_N")" | sed 's#.*/##')
 _i=pr-$P-$h-1; rr_put "$_i" results.txt "$(printf 'by: TM\ncommit: %s\nengines: alpha' "$H")"; rr_put "$_i" cases-alpha.xml "$(rr_cases ROW-001=pass ROW-012=pass)"; ac_send "$_i"

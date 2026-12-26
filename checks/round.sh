@@ -23,7 +23,9 @@
 #          each thing that waits: `decided`, `merged`, `held <row>`, `question <n>`, `note #<n> <k> <first line>` (FB-7 B7), `flag <word>`, `nothing-left` (no ticket open, no task held
 #          for its DevAgent and no step can start) or `idle`, and `progress:`. FB-1 B5: in GitHub auto, `retry spec-publish <12>` in place of both while
 #          .vid/tw/spec-owed holds a folder publish left unfinished. FB-7 D2: so too `retry tickets`, while .vid/round/retry-tickets
-#          stands (a ticket was refused for a file being written; next clears it) and the writer's gate is open.
+#          stands (a ticket was refused for a file being written, or next stopped for a decision; next clears it) and the writer's gate is open.
+#          In GitHub auto a ticket that `writer.sh due` owes an update is not decided, here and by accept: `waits for its update: #<n>`, new work for next;
+#          `waits for its update, after "continue": #<n>` in a pause and `waits for its update: #<n>, refused: <why>`, or `…, what it is owed could not be read: <why>`, are not. updue_, below.
 #          ECOSYSTEM (EC-3.1, EC-3.7, EC-4.4), in a project in an ecosystem: the hub's read (checks/ecosystem.sh read) right after the code
 #          repository's, then the signature, the fetch and the watch's lines; its lines kept in .vid/round/eco; `hub-changed <main>` and
 #          `hub-proposal #<n> <head12>` printed as main-changed is, at every step while unjudged, `hub-baseline <main12>` as the read gives it,
@@ -34,7 +36,8 @@
 #          then with layout: one its publish into the code repository's folder (GM-4 K13, github.sh spec-publish; FB-1 B5: a failed
 #          GitHub call there `failed spec-publish <12>: …`, recorded under no key; SPEC-ON-GITHUB R9: its line `ViD github: replaces
 #          files edited in <folder>: <paths>` printed as it is);
-#          the closes' owed asks; the sync; each line `writer.sh due` owes, in order;
+#          the closes' owed asks; the sync; each line `writer.sh due` owes, in order; in GitHub auto it ends between two of them, `to decide now: #<n>, <k>
+#          tickets still to update`, once a decision can be made (due_), and says `to decide now: #<n>` at its end when one can be made then: a step comes next;
 #          then each step in plan order `plan.sh start` passes, up to the open-ticket limit, published through github.sh tw-publish (GM-4 K1:
 #          the steps every publish takes, the admission first). A save follows each post. `published <n>`; a refusal is
 #          a line once, tried again only after the plan or the handed record changed. FP-P3 R7.5: in both its loops (in turn too) a step not
@@ -391,11 +394,38 @@ askr_() { rm -rf "$L/ar"; VID_ASK_READS=$L/ar; export VID_ASK_READS; }
 moved_() { _u=$(sed -n "s|^$(skey repo) ||p" "$L/code-url" 2>/dev/null | head -n 1); [ -n "$_u" ] || return 1
   ( NETN='ViD round'; . "$HERE/net.sh"; NET_L=60; git ls-remote "$_u" ) > "$L/lsr" 2> /dev/null && [ -s "$L/lsr" ] &&
     awk -v p="refs/pull/$1/head" -v h="$2" '{ k = (index($1, h) == 1) } $2 == p { f = 1; s = k } k { a = 1 } END { exit (f ? s : a) }' "$L/lsr"; }
+# A ticket whose own update is owed is not decided (GitHub auto): the dev side gets the newest words first, then the decision on them. updue_: what
+# `writer.sh due` owes a published ticket now, refused or not, in $L/owed, `<n> <the owed line>`; updof_ <n>: n is one of them. waitsay_ <n>: its line, once a step: new
+# work for next, but in a pause, where next posts nothing, and for a refused update, which is ViD's session's to settle; in accept (ACP), accept's own. $L/hd: this step's held lines, as $L/a's.
+# .vid/decide/waiting: the held re-decides alone, `<ticket> <pull request> <head>`: a ruling is marked read once (ruled_), while an ask stays on GitHub; wkeep_ <lines as $L/a's> writes it
+# When `due` itself fails, UF is its words: what is owed is not known then, so each ticket ViD published is held, said with those words, and looked at again at the next step
+updue_() { UF=''; GT=''; KR=''; KS=''; wr due > "$L/odue" 2> "$L/e" || { UF=$(tail -n 1 "$L/e"); UF=${UF:-it stopped, and said nothing of why}; onrec | sed 's/$/ unread/' > "$L/owed"; return 0; }; awk '$1 ~ /^(amend|note|tell|withdraw)$/ { print $2, $0 }' "$L/odue" > "$L/owed" || exit 1
+  [ ! -s "$L/owed" ] || [ ! -f "$L/retry-tickets" ] || wr gate > "$L/gt" 2>&1 || { GT=$(sed -n '1s/^writer: gate — //p' "$L/gt"); GT=${GT:-the gate is closed}; }; }   # FB-7 D2: nothing to try until the gate opens; asked once, not once a ticket
+updof_() { awk -v n="$1" '$1 == n { f = 1 } END { exit !f }' "$L/owed"; }
+paused_() { case $(sed -n 's/^run:[[:space:]]*//p' .vid/RUN-STATE.md 2>/dev/null | head -n 1) in 'stopped owner asked to hold after stage '*) return 1 ;; stopped*) return 0 ;; esac; return 1; }   # v0.26.10.26.5 (R3): a hold stops the next stage alone
+waitsay_() { _ww=$(awk -v n="$1" '$1 == n { sub(/^[^ ]* /, ""); print; exit }' "$L/owed"); _wy=''
+  if [ -n "$UF" ]; then _wy="what it is owed could not be read: $UF"; elif paused_; then _wy='after "continue"'; elif refused "$_ww"; then _wy="refused: $(awk -v w="what=$(printf %s "$_ww" | tr ' ' '-')" '$1 == "round-refused" && $2 == w { y = $3 } END { sub(/^why=/, "", y); gsub(/-/, " ", y); print y }' .vid/metrics-events 2>/dev/null)"
+  elif [ -n "$GT" ]; then _wy="refused: $GT"
+  elif [ -n "$ACP" ]; then _wy='sh checks/round.sh next first'; else DID=1; fi
+  if [ -n "$ACP" ]; then echo "not decided: #$1 waits for its update, $_wy"; else case $_wy in after*) echo "waits for its update, $_wy: #$1" ;; *) echo "waits for its update: #$1${_wy:+, $_wy}" ;; esac; fi; }
+wkeep_() { [ -s "$1" ] || [ -s "$D/waiting" ] || return 0; awk -F'\t' '$4 == "re" { print $1, $2, $3 }' "$1" > "$L/wk"; [ -s "$L/wk" ] || [ -s "$D/waiting" ] || return 0; put "$D/waiting" < "$L/wk" || exit 1; }
+# hold_, in the step, before any decision: the re-decides kept from before joined to $L/a while their pull request is open at that head and their ticket not
+# withdrawn (one whose head is asked again goes by its ask), then the owed tickets' lines taken off it. Every re-decide stands in `waiting` until ruled_ is past.
+# .vid/round/tried: `<pull request> <head>` of each line this step tries to decide, so next stops for none of them again
+hold_() { [ -s "$L/a" ] || [ -s "$D/waiting" ] || { : > "$L/tried"; return 0; }
+  awk -F'\t' -v A="$L/a" -v WF="$D/waiting" -v LF="$LOG" 'BEGIN { while ((getline l < LF) > 0) if (l ~ /^withdrawn /) { split(l, x, " "); W[x[2]] = 1 } while ((getline l < A) > 0) { print l; split(l, x, "\t"); S[x[2]] = 1 } while ((getline l < WF) > 0) { split(l, x, " "); K[x[1], x[2], x[3]] = 1 } }
+    $1 == "open" && (($3, $2, $4) in K) && !($2 in S) && !($3 in W) { print $3 "\t" $2 "\t" $4 "\tre" }' "$L/read" > "$L/a1" && mv "$L/a1" "$L/a" || exit 1
+  if [ -s "$L/a" ]; then updue_; awk -F'\t' -v O="$L/owed" -v H="$L/hd" 'BEGIN { while ((getline l < O) > 0) { split(l, x, " "); N[x[1]] = 1 } } $1 in N { print > H; next } { print }' "$L/a" > "$L/a1" || exit 1
+    wkeep_ "$L/a"; mv "$L/a1" "$L/a" || exit 1; for _hn in $(cut -f1 "$L/hd" | sort -un); do waitsay_ "$_hn"; done; else wkeep_ "$L/a"; fi; tried_; }
+tried_() { awk -F'\t' -v H="$L/hd" 'BEGIN { while ((getline l < H) > 0) { split(l, x, "\t"); N[x[2]] = 1 } } !($2 in N) { print $2, $3 }' "$L/a" > "$L/tr" && put "$L/tried" < "$L/tr" || exit 1; }
+ACP=''
 ask() { t=$1; p=$2; H=$3; h=$(printf %s "$H" | cut -c1-12); m=${4:-ask}; MV=''; ! moved_ "$p" "$H" || { MV=1; echo "not decided: pull request #$p has a newer head than $h"; return 0; }; S0=$(grep -c . "$D/stops" 2>/dev/null || true); askr_
   sh "$HERE/results.sh" read --ticket "$t" --pr "$p" --head "$H" > /dev/null 2> "$L/e" || fail results "$(tail -n 1 "$L/e")"
   dec decide --ticket "$t" --pr "$p" --head "$H" > /dev/null 2> "$L/e" || fail decide "$(why_)"; unr_; dec queue > /dev/null 2>&1
-  if [ "$(skey stand-in)" = on ]; then table "$p" "$h"; dec decide --ticket "$t" --pr "$p" --head "$H" > /dev/null 2> "$L/e" || fail decide "$(why_)"; unr_; dec queue > /dev/null 2>&1; fi
-  gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"; [ "$m" = re ] || rm -f "$D/posted-pr-$p-$h"   # an ask always gets its answer
+  if [ "$(skey stand-in)" = on ]; then table "$p" "$h"; dec decide --ticket "$t" --pr "$p" --head "$H" > /dev/null 2> "$L/e" || fail decide "$(why_)"; unr_; dec queue > /dev/null 2>&1
+    # a ruling just made can owe the ticket an update: asked once more, so nothing is posted before it
+    updue_; if updof_ "$t"; then MV=1; printf '%s\t%s\t%s\t%s\n' "$t" "$p" "$H" "$m" >> "$L/hd"; [ "$m" = ask ] || echo "$t $p $H" >> "$D/waiting"; fi; fi
+  gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"; [ -z "$MV" ] || { waitsay_ "$t"; return 0; }; [ "$m" = re ] || rm -f "$D/posted-pr-$p-$h"   # an ask always gets its answer
   b=''; [ ! -f "$D/posted-pr-$p-$h" ] || b=$(cksum < "$D/posted-pr-$p-$h")
   dec decide --ticket "$t" --pr "$p" --head "$H" --post > /dev/null 2> "$L/e" || fail post "$(why_)"
   a=''; [ ! -f "$D/posted-pr-$p-$h" ] || a=$(cksum < "$D/posted-pr-$p-$h")
@@ -811,7 +841,8 @@ tick_() { _pr=0; HMN=''; gh_ probe > "$L/pb" 2> /dev/null || _pr=$?; while IFS= 
 wrenew_() { rc=0; gh_ lock-renew --wait > "$L/e" 2>&1 || rc=$?; [ "$rc" = 0 ] || rm -f "$L/state-url"; [ "$rc" != 3 ] || { echo 'lock-lost'; exit 3; }; [ "$rc" = 0 ] || fail lock-renew "$(tail -n 1 "$L/e")"; }
 fetch_() { gh_ results-fetch > /dev/null 2> "$L/e" || fail results-fetch "$(tail -n 1 "$L/e")"; FT=1; }
 # seen_ (FB-7 B7), at a step's end, once its save is made: what is new now kept as seen, and the notes of that same list the last one lacks printed, each once
-seen_() { sig_ | grep -v '^ask ' > "$L/sn" || true; grep '^note ' "$L/sn" | while IFS= read -r l; do grep -qxF -- "$l" "$L/seen" 2>/dev/null || printf '%s\n' "$l"; done > "$L/nt"; [ ! -s "$L/nt" ] || { cat "$L/nt"; DID=1; }
+# but an ask held for its ticket's update is seen: only the update frees it (next's `to decide now`), so it wakes no wait
+seen_() { sig_ | awk -v H="$L/hd" 'BEGIN { while ((getline l < H) > 0) { split(l, x, "\t"); if (x[4] == "ask") K["ask " x[2] " " x[3]] = 1 } } !/^ask / || ($0 in K)' > "$L/sn" || true; grep '^note ' "$L/sn" | while IFS= read -r l; do grep -qxF -- "$l" "$L/seen" 2>/dev/null || printf '%s\n' "$l"; done > "$L/nt"; [ ! -s "$L/nt" ] || { cat "$L/nt"; DID=1; }
   put "$L/seen" < "$L/sn" || exit 1; }
 # EC-3.1 (ECOSYSTEM, §13): the step's order — the read, the hub's read, the signature, the fetch, wsay_; csig_, the signature but its hub line
 # against the last step's, so a hub move alone fetches no results
@@ -831,7 +862,7 @@ dsgn_() { hdsn_ || return 0
   sh "$HERE/plan.sh" designs due > "$L/dsd" 2> "$L/e" || { echo "error designs: $(tail -n 1 "$L/e")"; left=1; return 0; }
   ! grep '^design-due ' "$L/dsd" || { DID=1; left=1; }
   [ -n "$left" ] || ! sh "$HERE/plan.sh" designs 2> /dev/null | grep -qE '^design [^ ]+ [0-9]+ (waiting )?task:' || left=1; }
-cmd_step() { manual || vround start || :; TK0=$(tkn_); prog on "ViD's own work"; FT=''; renew; own_ --watch; hub_; sig_ > "$L/now"; csig_ || fetch_; wsay_
+cmd_step() { manual || vround start || :; TK0=$(tkn_); : > "$L/hd"; prog on "ViD's own work"; FT=''; renew; own_ --watch; hub_; sig_ > "$L/now"; csig_ || fetch_; wsay_
   manual || stray   # GM-4 E5: it guards the round's own publishing, which GitHub manual's call does not do
   regsync_; lpass_   # PD §2.2, §2.3: the registry issue first, then the label pass
   manual || bsync_   # EW-4.7: the watch board, after the registry's sync, in GitHub auto (in GitHub manual at the call's read)
@@ -851,7 +882,7 @@ cmd_step() { manual || vround start || :; TK0=$(tkn_); prog on "ViD's own work";
       # the head evidence too: a row a landing reset out of the rows file can still stand in its grade lines
       f = ".vid/results/pr-" p "-" h ".txt"; while ((getline l < f) > 0) { gsub(/[^A-Za-z0-9-]+/, " ", l); n = split(l, y, " "); for (i = 1; i <= n; i++) if (y[i] in R) { close(f); return 1 } } close(f); return 0 }
     $1 == "open" && $3 != "-" && index(W, " " $3 " ") == 0 { if ($7 + 0 > $8 + 0) print $3, $2, $4, "ask"; else if ($8 + 0 > 0 && hit($2, $3, substr($4, 1, 12))) print $3, $2, $4, "re" }' "$L/read" > "$L/a"
-  ! grep -q '	re$' "$L/a" || [ -n "$FT" ] || fetch_; while IFS=$TAB read -r t p H m <&3; do ! noticket_ "$t" || { adopt_ "$t" "$p" "$H"; continue; }; pnow_ "deciding #$t's pull request $p"; ask "$t" "$p" "$H" "$m"; done 3< "$L/a"; ruled_; fi
+  hold_; [ ! -s "$L/a" ] || [ -n "$FT" ] || fetch_; while IFS=$TAB read -r t p H m <&3; do ! noticket_ "$t" || { adopt_ "$t" "$p" "$H"; continue; }; pnow_ "deciding #$t's pull request $p"; ask "$t" "$p" "$H" "$m"; done 3< "$L/a"; ruled_; wkeep_ "$L/hd"; [ ! -s "$L/hd" ] || tried_; fi
   tell_; tasks1_
   for r in $(held_ | sort -u); do echo "held $r"; done; sig_ | grep '^question '
   grep '^publish ' "$L/now" | while IFS= read -r l; do grep -qxF -- "$l" "$L/seen" 2>/dev/null || echo "$l"; done   # FB-5 C2: once a change
@@ -906,16 +937,29 @@ cmd_step() { manual || vround start || :; TK0=$(tkn_); prog on "ViD's own work";
 # 0.26.10.29.2 (R3): the handovers of what is owed are logged before any ticket is written, so their order never matters. GM-4 K1:
 # each owed line goes out by tw-hand's own steps, github.sh tw-act (the write, a fix or reached ticket's warnings, the post), under
 # the round's lock, after its export, sync and read
-due_() { KR=''; KS=''; wr due > "$L/due" 2> "$L/e" || fail due "$(tail -n 1 "$L/e")"; ! grep -qE '^(withdraw|amend) ' "$L/due" || gh_ tw-handovers > /dev/null 2> "$L/e" || fail handovers "$(tail -n 1 "$L/e")"; while IFS= read -r w <&3; do refused "$w" && continue; pnow_ "the ticket owed: $w"; set -- $w
+# With `stop`, next's first pass in GitHub auto: after each line posted with two or more still to go, GitHub read again, once (a read that fails stops nothing), and with a
+# decision free to make (free_), `to decide now: #<n>, <k> tickets still to update`, .vid/round/retry-tickets, and next ends there (DST): the step
+# decides and says `retry tickets`. Every such next posted a line first, so it ends; with one line left or none it goes on, and nowsay_ says it at next's end
+due_() { _du=${1:-}; ! manual || _du=''; DUE=1; _di=0; : > "$L/dpost"; KR=''; KS=''; wr due > "$L/due" 2> "$L/e" || fail due "$(tail -n 1 "$L/e")"; ! grep -qE '^(withdraw|amend) ' "$L/due" || gh_ tw-handovers > /dev/null 2> "$L/e" || fail handovers "$(tail -n 1 "$L/e")"; while IFS= read -r w <&3; do _di=$((_di + 1)); refused "$w" && continue; pnow_ "the ticket owed: $w"; AOK=''; set -- $w
     case $1 in withdraw|tell|amend|note) act_ "$w" "$1" "$2" ;;   # 0.26.10.29.2 (R11): tell; FP-P3 R3: note
-      new) shift; act_ "$w" new "$@" ;; esac; done 3< "$L/due"; }
+      new) shift; act_ "$w" new "$@" ;; esac
+    [ -n "$AOK" ] || continue; echo "$_di" >> "$L/dpost"; [ -n "$_du" ] || continue
+    _dk=0; sed "1,${_di}d" "$L/due" > "$L/dl"; while IFS= read -r _dw; do refused "$_dw" || _dk=$((_dk + 1)); done < "$L/dl"; [ "$_dk" -ge 2 ] && rd_ || continue; free_; [ -s "$L/free" ] || continue
+    : > "$L/retry-tickets"; echo "$(nowsay_), $_dk tickets still to update"; DST=1; break; done 3< "$L/due"; }
+# free_, in $L/free, each ticket whose decision could be made now: an ask no step tried (.vid/round/tried), or a kept re-decide (.vid/decide/waiting), its pull request
+# open at that head, the ticket not withdrawn, and no line of the last due still owed it, refused or to come. nowsay_: `to decide now: #<n> …`, when there is one
+free_() { : > "$L/free"; _fo=''; [ -z "$DUE" ] || while IFS=$TAB read -r _fk _fx <&4; do [ "$_fk" != open ] || { _fo=1; break; }; done 4< "$L/read"; [ -n "$_fo" ] || return 0   # no program started for a read that has no open pull request
+  awk -F'\t' -v LF="$LOG" -v TF="$L/tried" -v WF="$D/waiting" -v DF="$L/due" -v PF="$L/dpost" 'BEGIN { while ((getline l < LF) > 0) if (l ~ /^withdrawn /) { split(l, x, " "); W[x[2]] = 1 } while ((getline l < TF) > 0) T[l] = 1; while ((getline l < WF) > 0) Q[l] = 1; while ((getline l < PF) > 0) P[l + 0] = 1
+      while ((getline l < DF) > 0) { i++; split(l, x, " "); if (!(i in P) && x[1] ~ /^(amend|note|tell|withdraw)$/) O[x[2]] = 1 } }
+    $1 == "open" && $3 != "-" && !($3 in W) && !($3 in O) && (($7 + 0 > $8 + 0 && !(($2 " " $4) in T)) || (($3 " " $2 " " $4) in Q)) && !s[$3]++ { print $3 }' "$L/read" > "$L/free"; }
+nowsay_() { ! manual || return 0; free_; [ ! -s "$L/free" ] || echo "to decide now: $(sed 's/^/#/' "$L/free" | paste -sd ' ' -)"; }
 # pubk_: a reached-rows ticket's `published <n>` says what the ticket is, by its line in the log; any other line as it came
 pubk_() { while IFS= read -r _pl; do _pk=''; case $_pl in 'published '*) _pk=$(awk -v n="${_pl#published }" '$1 == "published" && $2 == n && $3 == "kind=reached" { s = $4; r = $5 } END { if (s != "") { sub(/^step=/, "", s); sub(/^rows=/, "", r); k = split(r, x, ","); print s ": " k " row" (k == 1 ? "" : "s") } }' "$LOG") ;; esac
     echo "$_pl${_pk:+ — the reached-rows ticket of ${_pk} to run again, as a change reached them; it builds no new step}"; done; }
 # act_ <the owed line> <tw-act's arguments>: posted, its lines and a save; a write tw-act refuses (4) the round's refusal, retried on
 # change; any other failure the round's error
 act_() { _w=$1; shift; KR=''; KS=''; ac=0; gh_ tw-act "$@" > "$L/o" 2> "$L/e" || ac=$?
-  case $ac in 0) sed -n -e 's/.*published ticket #\([0-9]*\).*/published \1/p' -e 's/.*amended ticket #\([0-9]*\).*/amended \1/p' -e 's/.*withdrew ticket #\([0-9]*\).*/withdrawn \1/p' -e 's/.*told ticket #\([0-9]*\).*/told \1/p' -e 's/.*noted ticket #\([0-9]*\).*/noted \1/p' "$L/o" | pubk_; gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")" ;;
+  case $ac in 0) AOK=1; sed -n -e 's/.*published ticket #\([0-9]*\).*/published \1/p' -e 's/.*amended ticket #\([0-9]*\).*/amended \1/p' -e 's/.*withdrew ticket #\([0-9]*\).*/withdrawn \1/p' -e 's/.*told ticket #\([0-9]*\).*/told \1/p' -e 's/.*noted ticket #\([0-9]*\).*/noted \1/p' "$L/o" | pubk_; gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")" ;;
     4) refuse "$_w" "$(tail -n 1 "$L/e")" ;;
     *) fail post "$(tail -n 1 "$L/e")" ;; esac; }
 # GM-4 E5: asks_, next's first part: the export, then the owed asks, okays and stage close; 1 when a stage close ended it (next's
@@ -940,11 +984,11 @@ cmd_asks() { renew; own_ -; asks_ || true; }
 # call-cost part 8 (§4.4): GitHub auto's round's folder (lib.sh vround), made new at step's start, taken over by the next of the same
 # session (else made new) and removed at its end, every exit; the scripts both run keep the sign-in, the addresses and the parts there
 pwn_() { grep -cE '^(published|withdrawn) ' "$LOG" 2>/dev/null || :; }
-cmd_next() { vround use || :; trap 'stopsay $? "${LINENO:-}"; vround end; lock_free "$L/lock"' EXIT; next_; rnr_; routing_ || return 0; [ "$(wc -l < "$LOG" | tr -d ' ')" = "${NL0:-}" ] || read_; lpass_; }
-next_() { renew; read_; stray; regsync_; NL0=$(wc -l < "$LOG" | tr -d ' '); case $(sed -n 's/^run:[[:space:]]*//p' .vid/RUN-STATE.md | head -n 1) in 'stopped owner asked to hold after stage '*) ;; stopped*) echo 'stopped: nothing is published'; return 0 ;; esac   # v0.26.10.26.5 (R3): a hold stops the next stage alone
+cmd_next() { DST=''; DUE=''; vround use || :; trap 'stopsay $? "${LINENO:-}"; vround end; lock_free "$L/lock"' EXIT; next_; [ -n "$DST" ] || nowsay_; rnr_; routing_ || return 0; [ "$(wc -l < "$LOG" | tr -d ' ')" = "${NL0:-}" ] || read_; lpass_; }
+next_() { renew; read_; stray; regsync_; NL0=$(wc -l < "$LOG" | tr -d ' '); ! paused_ || { echo 'stopped: nothing is published'; return 0; }
   asks_ || return 0
   # CALL-COST §5.3 (part 8): the second sync only when due_ logged a publish or a withdrawal since the first; else the first's open tickets stand
-  gh_ tw-sync > "$L/o" 2> "$L/e" || fail tw-sync "$(tail -n 1 "$L/e")"; cp "$L/o" "$L/o1" || exit 1; rm -f .vid/round/retry-tickets; P0=$(pwn_); due_
+  gh_ tw-sync > "$L/o" 2> "$L/e" || fail tw-sync "$(tail -n 1 "$L/e")"; cp "$L/o" "$L/o1" || exit 1; rm -f .vid/round/retry-tickets; P0=$(pwn_); due_ stop; [ -z "$DST" ] || return 0
   if [ "$(pwn_)" != "$P0" ]; then gh_ tw-sync > "$L/o" 2> "$L/e" || fail tw-sync "$(tail -n 1 "$L/e")"; else cp "$L/o1" "$L/o" || exit 1; fi; O=$(sed -n 's/.*open tickets //p' "$L/o" | tr ',' '\n' | notask | grep -c '^[0-9]'); C=$(skey open-tickets); C=${C:-0}
   if routing_; then turn_; return 0; fi   # PD §5: while routing, in turn
   KR=''; KS=''; rdn_; for s in $(plan_steps); do started "$s" && continue; refused "start $s" && continue; [ "$C" = 0 ] || [ "$O" -lt "$C" ] || break
@@ -1070,6 +1114,7 @@ cmd_accept() { OS=''; OW=''; RS=''; RW=''; TS=''; TL=''; n=''; c=''; k=0; while 
   if ! manual; then   # GitHub auto: the open pull request naming the ticket, at its head, as step decides it
     awk -F'\t' -v n="$n" '$1 == "open" && $3 == n { print $2 "\t" $4 "\t" (($7 + 0 > $8 + 0) ? "ask" : "re"); exit }' "$L/read" > "$L/ap"; [ -s "$L/ap" ] || { echo "refused #$n no open pull request names it"; return 0; }
     IFS=$TAB read -r p H am < "$L/ap"; [ -z "$c" ] || case $H in "$c"*) ;; *) echo "refused #$n $c is not the head of pull request $p, $(printf %s "$H" | cut -c1-12)"; return 0 ;; esac
+    ACP=1; : > "$L/hd"; updue_; ! updof_ "$n" || { waitsay_ "$n"; return 0; }
     # an unanswered ask at the head is always answered; else the decision is posted only when it changed
     ask "$n" "$p" "$H" "$am"; [ -n "$DID$MV" ] || { h=$(printf %s "$H" | cut -c1-12); echo "decided $p $h $(sed -n 2p "$D/posted-pr-$p-$h")"; weak_ "$D/posted-pr-$p-$h" "$p" "$h"; }; return 0; fi
   G() { git --git-dir=.vid/code "$@"; }; G rev-list --first-parent refs/heads/main > "$L/fp" 2>/dev/null || : > "$L/fp"

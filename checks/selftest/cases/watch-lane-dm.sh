@@ -37,7 +37,7 @@ grep -F 'issue list' "$FAKEGH/log" | grep -qF -- '--search -label:"vid:watch"' |
 # the stop, back on the nameless one's GitHub: its marked ticket behind 1,100 newer watch issues
 FAKEGH=$G1; export FAKEGH; cm 1 "$(printf 'vid: claimed\nby: DM')"; mkw 252 1101 watch
 mkdir -p "$W/clones"; git clone -q "$T/code.git" "$W/clones/dm"
-RC=0; DM_WORK=$W sh "$DM" stopped 'the stop of the case' > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "stopped failed ($RC)"
+RC=0; DM_WORK=$W sh "$DM" stopped "the user's stop" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "stopped failed ($RC)"
 [ "$(heads 1 | grep -c '^vid: stopped ' || true)" = 1 ] || fail "the marked ticket behind 1,100 newer watch issues got $(heads 1 | grep -c '^vid: stopped ' || true) stop comments, not 1"
 for n in 2 600 1101; do ! heads "$n" | grep -q '^vid: stopped' || fail "a stop was said on the watch issue #$n"; done
 exit 0

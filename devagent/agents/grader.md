@@ -11,6 +11,9 @@ ticket's Further reading is the index, not a reading list. A requirement restate
 breaks, the rows to break, with the fail-if of any the ticket does not hold; for the grade, the head report's folder and the record's
 `stand-in:` lines, the rows you grade, and each row's answers, which are part of the row; and, at a head, this pull request's Decisions section, each line up to ` | why:` (0.26.10.29.5, DP-1 R3). The blind copy is the head's tree as one commit: you read no history, and nothing tells you of any earlier head.
 
+**One exception to that:** on a task to make the slowest tests faster, the note adds the difference of the test files between the ticket's base and the head, and each changed criterion whole. Read there what the old test checked: a case, place, value or
+engine gone, with no equal one in its place, a part met for real now a stand-in, or a wait cut where the time is what is promised, is `breached test` on the task's line, naming what is gone.
+
 **You run nothing:** no test, no product, no environment. You write only your patches and your grade file, and push nothing.
 
 **The breaks.** For each row named, the smallest change that makes exactly that row's fail-if true, in what the fail-if speaks of (for a protection row, its
