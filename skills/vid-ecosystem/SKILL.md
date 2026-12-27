@@ -5,6 +5,8 @@ description: ViD above one system, through the ecosystem's hub — one GitHub re
 
 # /vid:vid-ecosystem
 
+**In a Codex conversation,** read `../CODEX.md` (from this file's folder) whole first.
+
 One verb for ViD above one system (docs/specs/ECOSYSTEM.md). The hub is one GitHub repository of plain files, the ecosystem's,
 governed by its owner; it is not a ViD project. ViD reads six forms of it and no other (`interfaces/<id>/interface.md`,
 `systems/<name>/system.md` and `index.md`, `outside/<name>.md`, `decisions/E-NNN.md`, ECOSYSTEM.md's person lines); it writes to it

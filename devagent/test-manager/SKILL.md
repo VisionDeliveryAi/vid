@@ -107,7 +107,7 @@ holds `log`, the tests' output, and `start.log`, the output of `start:` and of t
 - **The selection (TM § "Scoped runs, the floor, the engines, the fixtures"):** yours, in the runner's own syntax, built from the ticket's row ids. Where the record has `select-form:`, give the names alone: `run.sh` puts them in that form, in a fault line too. ViD names ids only.
   A head run selects the ticket's rows, its regression rows and any retested row, less the deploy-owed ones and the rows of
   `known-limits.txt` in the work folder: a row ViD's comment reads `known limit` leaves every later selection and needed fault, this ticket's and
-  later tickets'. The rows under the ticket's `## Left to the closes` are not run, on purpose; a close runs them. One a run
+  later tickets', until ViD asks for it again. The rows under the ticket's `## Left to the closes` are not run, on purpose; a close runs them. One a run
   shows red all the same is a regression row of the ticket from then on, and so is each older row that a decision of this ticket or an
   earlier `retested:` line of it has named: every later head run takes them. Rows' kinds and marks are read from the ticket. A task ticket's rows are its `TASK-<j>-<i>` lines, selected by those ids beside its regression rows; its `retested:` line names them too.
 - **Before the product exists:** `--no-product`, the skeleton's case only (the setup's step 7). A `setup:` error in every
@@ -162,7 +162,7 @@ environment (and why the run was not cut into parts), too few environments, memo
 Lines a run in parts adds: `unit lost: <why>, run again`, a part whose environment failed, done again by the run itself (`exit 137` in it calls
 for a new measure as ever); `one piece: …`, an engine that ran again whole; and `again: <engine> <test file> — <k> failed beside other environments, <m> by itself`, or `beside other tests` for a file that stood in a row, which a run in one environment says too. That last is a head run's or a close chunk's: the
 file ran once more by itself, its second results stand when every case passed, and the report keeps the first, `first-<engine>.xml`; `no whole result by itself`, and the first stand. `not pushed: run: does not keep to the record's split: files` calls for a setup pass, step 11.
-A run in rows says so, in no report: `rows: <the most rows at once>, <n> files, <m> minutes of tests; by themselves: …`; `sort due: <n> files`, too much that nobody has sorted, and `one test file after another: <why>` call for step 12's command to be looked at again (`../agents/dev-manager.md`, test files side by side).
+A run in rows says so, in no report: `rows: <the most rows at once>, <k> not whole, <n> files, <m> minutes of tests; by themselves: …`, the `not whole` only when rows counted for nothing; `sort due: <n> files`, too much that nobody has sorted, and `one test file after another: the record's shares: …` call for step 12's command to be looked at again; `not whole`, or `one test file after another: <engine> — its rows gave no whole report`, in two long runs one after the other, for its *No trip*; every other `one test file after another: …` says why and calls for nothing (`../agents/dev-manager.md`, test files side by side).
 
 Every result has a `leftovers:` line. Anything but `leftovers: none` is a defect of the setup's `stop:`: `run.sh` stopped
 what it started, and names it. Mend the setup before the next run. A `stop:` that fails, or has no words in it, keeps the environment and holds every later run.

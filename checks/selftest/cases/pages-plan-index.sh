@@ -70,8 +70,10 @@ P=$K/vid-plan/SKILL.md
 # PD-21: the setup's questions asked in the vid-answer skill's form, on the same line, changed on purpose
 # SPEC-DETAIL R9: a limit on a serious case only by an answer of its own, added on purpose, so the sentence moved down one line, its own words
 # the same
-[ "$(sed -n '1,395p' "$P" | cksum)" = '443920826 40085' ] && [ "$(sed -n '401,$p' "$P" | cksum)" = '223790339 2333' ] || fail "vid-plan changed outside its sentence on the page"
-sed -n '394,398p' "$P" | tr '\n' ' ' > "$T/s"
+# SPEC-ON-CODEX R9: the one reading of a spec made on another tool, added on purpose, so the sentence moved down nine lines, its own words the same
+# CODEX-TRY-FIXES R2: that reading comes before step 4, changed on purpose on the same lines
+[ "$(sed -n '1,404p' "$P" | cksum)" = '296685726 41101' ] && [ "$(sed -n '410,$p' "$P" | cksum)" = '223790339 2333' ] || fail "vid-plan changed outside its sentence on the page"
+sed -n '403,407p' "$P" | tr '\n' ' ' > "$T/s"
 grep -qF 'sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh" plan' "$T/s" && grep -qF 'do what its lines say' "$T/s" || fail "vid-plan's sentence does not send the page through pages.sh plan"
 grep -qiE 'publish it|private artifact' "$T/s" && fail 'vid-plan still tells the session to publish by itself'
 V=$K/vid-view/SKILL.md

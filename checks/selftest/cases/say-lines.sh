@@ -5,7 +5,9 @@
 # the queue (`queue.sh ask <n>:<k>`), one of ViD's own (`ask own`), and one a step raises itself, at that step; not at the next one,
 # nor for a question that closed before; a sync of another command swallows none. The step's `update` and each `flag` line have one
 # too, once. One question is out at a time (question-one-out). The next `round.sh wait` names it once more while it is open, `say first: Q<n>`, at once and in place of a wait,
-# and the wait after it waits (PT-14). GitHub manual prints none of them. Env: CHECKS.
+# and the wait after it waits (PT-14). GitHub manual prints none of them. Where skills/ is here, vid-connect has such a line said in the message
+# that ends the turn, and vid-run points there (UPDATE-QUESTION-SPEC §8, R5). Env: CHECKS.
+# selftest-reads: the files skills/vid-connect/SKILL.md, skills/vid-run/SKILL.md — the texts that say where such a line is said
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -41,4 +43,7 @@ rd step; grep -q '^flag devagent-quiet ' "$T/out" || fail 'no flag'; grep -qF --
 # GitHub manual: none
 printf 'setup-answered key=github-mode value="manual" words="the toy" at=2026-11-25T09:00:00Z\n' >> .vid/plan/setup
 q ask own 'In manual, which holidays?' --gates ROW-002; says 0 'GitHub manual, ask own'; printf 'z3\t2026-11-25T10:00:00Z\tROW-002\tIn manual too?\n' >> .vid/decide/queue/own; RC=0; sh "$CHECKS/round.sh" step > "$T/out" 2>&1 || RC=$?; says 0 'GitHub manual, a step'
+# where such a line is said
+SK=$CHECKS/../skills; if [ -d "$SK/vid-connect" ]; then grep -F '**What the owner must read stands in the message that ends your turn:**' "$SK/vid-connect/SKILL.md" | grep -qF 'each line a command has you `say to the owner now`' || fail 'vid-connect does not have such a line said in the message that ends the turn'
+  grep -qF 'a line `say to the owner now, as text: …`, any command'"'"'s, stand in the message that ends your turn instead' "$SK/vid-run/SKILL.md" || fail 'vid-run has such a line said between two commands'; fi
 echo 'say-lines: ok'

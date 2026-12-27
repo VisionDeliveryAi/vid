@@ -6,8 +6,9 @@
 # another reason, runs the setup's step 3 as before. And the `evidence missing` route reports again for a `fault inconclusive` line, with no
 # route of its own. And the other DevAgents' doors (SHARED-LISTS R4 to R6): read before a setup pass and before four job notes, never in a head
 # report, a failed read noted; the door a step replaces, in two job notes and two role files, the tests moved first; at the claim of a ticket
-# that moved begun, the known limits of ViD's decision on its closed pull request. Skips where devagent/ is absent. Env: CHECKS.
-# selftest-reads: the files devagent/agents/dev-manager.md, devagent/agents/test-author.md, devagent/agents/builder.md — the documents it reads by name
+# that moved begun, the known limits of ViD's decision on its closed pull request. And a known limit ends when ViD asks its test again (TRUST-FIXES B):
+# its line goes out of known-limits.txt at the claim or the amendment, else at the decision that lacks its evidence; the selection rule says so. Skips where devagent/ is absent. Env: CHECKS.
+# selftest-reads: the files devagent/agents/dev-manager.md, devagent/agents/test-author.md, devagent/agents/builder.md, devagent/test-manager/SKILL.md — the documents it reads by name
 set -eu
 DMA=$CHECKS/../devagent/agents/dev-manager.md
 [ -f "$DMA" ] || { echo 'needs devagent/'; exit 77; }
@@ -27,4 +28,8 @@ has "$DMA" '- **The step that replaces a door:**' "this ticket's own rows build 
 has "$DMA" '**A ticket that moved to you begun,**' 'holds a `vid: released`' 'at its claim' 'add each row it reads `known limit` to' "ViD's newest decision on the ticket's closed pull request" 'your own `known-limits.txt`' '`vid: amended` comment has changed since' 'or no decision there, add nothing'
 has "${DMA%/*}/test-author.md" "- **Other DevAgents' doors:**" 'ask for no second one'; has "${DMA%/*}/test-author.md" '- **A door under *doors to take out***' 'first of all move every test that uses it' 'onto the real path'
 has "${DMA%/*}/builder.md" '- **Doors:**' 'under *other DevAgents*' 'you take out of the product once the real path works'
+has "$DMA" '**A row ViD asks anew is no known limit any more.**' 'Before any job note' 'and its transitions'"'"', out of `known-limits.txt`' 'the `rows:` of a ticket you claim, but not of one that moved to you begun' 'a `vid: amended` comment you had not read adds or changes'
+has "$DMA" 'reads `evidence missing` and that `known-limits.txt` keeps out' "by its own line, its journey's or one of its transitions'" 'take those lines out first, then its route' 'with no test of it on the branch, a test author'
+[ "$(grep -n 'keeps out, by its own line' "$DMA" | cut -d: -f1)" -lt "$(grep -n '^- `sort evidence missing`: ' "$DMA" | cut -d: -f1)" ] || fail 'the limit asked again does not come before the routes'
+tr '\n' ' ' < "${DMA%/*}/../test-manager/SKILL.md" | tr -s ' ' | grep -qF 'leaves every later selection and needed fault, this ticket'"'"'s and later tickets'"'"', until ViD asks for it again' || fail 'the selection rule keeps a known limit out for good'
 echo 'devagent-dm-routes: ok'

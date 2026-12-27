@@ -45,6 +45,7 @@ ref() { echo "ViD design-work: refused — $*" >&2; exit 1; }
 cmd=${1:-}; [ $# -eq 0 ] || shift
 case $cmd in
 conversation)
+  _t=$HERE/lib/tool.sh; [ ! -f "$_t" ] || . "$_t"   # which tool this is, and in Codex the conversation's name (SPEC-ON-CODEX R1)
   id=${CLAUDE_CODE_SESSION_ID:-}; [ -n "$id" ] || ref 'no session id (CLAUDE_CODE_SESSION_ID): this conversation cannot be told apart; nothing written'
   mkdir -p .vid/design; grep -qxF "session $id" .vid/design/conversation 2> /dev/null || echo "session $id" >> .vid/design/conversation
   echo "a conversation of its own: session $id"; exit 0 ;;

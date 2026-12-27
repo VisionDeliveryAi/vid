@@ -44,10 +44,29 @@ both.) Then, inside Claude Code:
 Then start Claude Code in an empty directory and type `/vid:vid-init`. Every
 verb is a slash command of the plugin, `/vid:vid-<verb>`: type `/vid` to see them.
 
-ViD's DevAgent can also work in a Codex conversation. For that, install the
-plugin in Codex too, in a terminal: `codex plugin marketplace add VisionDeliveryAi/vid`,
-then `codex plugin add vid@vid`. ViD itself stays in Claude Code
-(`devagent/README.md` says how to start it and what to trust).
+Two parts of ViD also work in a Codex conversation: making and changing a spec
+(below), and ViD's DevAgent (`devagent/README.md` says how to start it and what
+to trust). For either, install the plugin in Codex too, in a terminal:
+`codex plugin marketplace add VisionDeliveryAi/vid`, then `codex plugin add vid@vid`.
+Planning and building are done in Claude Code.
+
+### Making a spec in Codex
+
+Open a new Codex conversation in an empty folder, choose its model, and type
+`$vid:vid-init`. It asks what it asks in Claude Code, in the chat: the
+interview, your three approvals, the design as files you open, the test list
+and the stages. At its end it names the folder and what to type in Claude Code:
+`/vid:vid-plan` or `/vid:vid-develop`. There Claude reads the spec once, whole,
+before it plans. A change to a spec that is on GitHub works too, in an empty
+folder: `$vid:vid-add <owner/name>`, and the same with `vid-fix`, `vid-stage`,
+`vid-incorporate` and `vid-design`.
+
+- **Two permissions.** Codex refuses the network, and writing in the project's
+  `.git` folder, until you allow them: when it asks, or for good in its
+  `config.toml`, under `[sandbox_workspace_write]`, with `network_access = true`
+  and the project's `.git` among `writable_roots`. ViD never changes that file.
+- **The hook** the plugin brings is DevAgent's alone. For a spec you need not
+  trust it.
 
 ## Three ways to work
 
@@ -113,7 +132,7 @@ The three commands in the Install section above.
 An install is checked the way ViD checks anything: the judges prove they
 convict, and one real init completes. Three steps, in order:
 
-1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.18.0**.
+1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.19.0**.
 2. **Court self-test.** Ask Claude: *"Run ViD's court self-test suite —
    `checks/selftest/run.sh` under the installed plugin root — and report
    the verdict line."* Expected: every case that ran convicts, `selftest:
@@ -153,7 +172,7 @@ claude plugin marketplace update vid
 claude plugin update vid@vid
 ```
 
-Versions are numbered 0.year.month.stable.hotfix: 0.26.12.18.0 is a stable
+Versions are numbered 0.year.month.stable.hotfix: 0.26.12.19.0 is a stable
 version, 0.26.12.18.1 a hotfix of it. A hotfix is never installed by itself:
 ViD says that it is out, and you decide. `/vid:vid-update` gives the commands
 to take one, to go back to an older version, and to return to the stable

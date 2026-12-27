@@ -109,6 +109,8 @@ S-13	both	comment	any	-
 - **The spec** *(S-1)*, the home's branch `main`. The planner plans from it. Only a spec whose PRD.md holds `detail:` in its header has the forms that came with number 3:
   `users:` beside it, an item's own `detail:`, the `score:` of a line of NOTES.md and the ends HISTORY.md names, and the marks of a case in INVENTORY.md, `[n] control:`, `-> own result`, `disable:` and `proved-red:`.
   Without that line a spec is as with number 2, whichever side writes it.
+  PRD.md's header may also hold the line `tool: other`: the spec was made, all or partly, outside Claude Code. Neither side must act on it: ViD reads such a spec
+  whole once before it plans it, and a side that does not know the line skips it.
 - **Who is in charge** *(S-2)*, the file `in-charge` on the branch `vid/in-charge`, written by the planner: a line `in-charge <login> since=<UTC time> by=<login>` for
   each time it changed, the last one counting; `state-repo: <owner/name>` when there is one; `spec-contract: <n>`; and `stages-closed:`, each stage closed
   or deployed, or `-`. The writer learns from it who is in charge, which number to write, and which stages stand: a new cut of the stages may not change those.

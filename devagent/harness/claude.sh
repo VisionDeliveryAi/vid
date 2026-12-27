@@ -6,6 +6,9 @@ WAKES=yes   # a wait left in the background begins the conversation's next turn 
 h_model() { case $1 in *[!a-z0-9.-]*) return 1 ;; claude-[a-z0-9]*) ;; *) return 1 ;; esac; }
 h_open() { echo "claude --model $1 --effort $2"; }
 h_loop() { return 0; }
+h_runs() {
+  echo "DevAgent's conversation and its helpers run on $(mdl), effort $EFFORT0; one opened on anything else is closed, then opened again with: cd $(sq "$W") && $(h_open "$(mdl)" "$EFFORT0")"
+  h_b=$(order | sed 1d | paste -sd ',' - | sed 's/,/, then /'); [ -z "$h_b" ] || echo "if that model will not do a step of this conversation's own, or is cut off: the next is $h_b. A helper goes there by itself; this conversation does not: tell your user. It runs on $(mfix "${h_b%%,*}"); then it is opened again as above, with that name"; }
 # what a helper is told and how it is run are in the shared files, which are written for this tool. A backup is told its model, which its role file does not name, and,
 # in a conversation, is a helper type of the plugin's, as the Agent tool takes no full model name; the order's first model is the conversation's own
 h_brief() { [ "$MD" = "$(mdl)" ] || printf '\nYou run on %s, whatever model your role file names.\n' "$MD" >> "$1/note"; }

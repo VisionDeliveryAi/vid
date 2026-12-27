@@ -7,6 +7,10 @@ MP=''; [ -z "${CODEX_THREAD_ID:-}" ] || MP=codex; MS=${CODEX_THREAD_ID:--}   # C
 WAKES=''   # nothing begins a turn here: a wait is polled to its end inside one
 h_model() { case $1 in *[!a-z0-9.-]*) return 1 ;; gpt-[a-z0-9]*) ;; *) return 1 ;; esac; }
 h_open() { echo "codex -m $1 -c model_reasoning_effort=$2 -s danger-full-access"; }
+# h_runs: a manager's own model is changed by opening the conversation on the next name alone: model: would move every helper too
+h_runs() {
+  echo "DevAgent's conversation and its helpers run on $(mdl), effort $EFFORT0; one opened on anything else, but for that, is closed, then opened again with: cd $(sq "$W") && $(h_open "$(mdl)" "$EFFORT0")"
+  h_b=$(order | sed -n 2p); h_c=$(order | sed -n 3p); [ -z "$h_b" ] || echo "if that model will not do a step, or start a helper for one, or is cut off: close this conversation and open it on $h_b, with: cd $(sq "$W") && $(h_open "$h_b" "$EFFORT0"), and change nothing else: its helpers still begin on $(mdl).${h_c:+ If that one will not either: $h_c, the same way.} A ticket that was left is reopened in ViD after that"; }
 h_ready() { case $1 in conversation) ;; *) miss "agents: conversation: on Codex, DevAgent runs in its conversation alone. Write the line agents: conversation in the job note, or, for a named start, in the work folder's dm-note.txt (made with that line alone when there is none)" ;; esac
   [ -z "${CODEX_SANDBOX:-}${CODEX_SANDBOX_NETWORK_DISABLED:-}" ] || miss 'full access for this Codex conversation: its sandbox stops git commits, GitHub and Docker'
   h_t=$(trust_); h_w="in the Codex app, Settings, Hooks, Vid; in a terminal, /hooks"; case $h_t in

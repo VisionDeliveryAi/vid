@@ -5,6 +5,8 @@ description: Start a ViD project in an empty directory — delegate product elic
 
 # /vid init
 
+**In a Codex conversation,** read `../CODEX.md` (from this file's folder) whole first.
+
 You are setting up a ViD project for an owner who is a world-class product
 expert and may know nothing about code. Run once, in an empty (or nearly
 empty) directory. If the directory already contains a ViD project whose init has
@@ -92,7 +94,10 @@ after it, an earlier init stopped before its end (/vid fix sends the owner
 here then), and this one continues it rather than starting again: it
 records no second start. It takes the PRD as it stands by the adoption
 (step 1: a PRD.md ratified `final` is adopted and never re-interviewed;
-one not yet ratified goes on in the vid-create-prd skill, as at step 1);
+one not yet ratified goes on in the vid-create-prd skill, as at step 1;
+a `SEED.md` with a PRD.md that holds no draft yet: read the owner's words
+there, say them back in one line, and ask only what the ledger does not
+answer);
 reads what steps 1b to 4 left (BASELINE.md, ARCHITECTURE.md,
 DECISIONS.md, CLAUDE.md, the design, INVENTORY.md) and asks only what
 they leave open; lands the owner's correction that brought them here as
@@ -385,6 +390,10 @@ ratification into design/.
   screen rows, the strength pass (vid-test-inventory §3) and the sitting
   until the pack is imported and `sh checks/design-join.sh` exits clean.
   The sitting waits for the design.
+- **`checks/` is copied at step 6 only.** Until then each `sh checks/…` of
+  the design round, here and in the design conversation, is the plugin's own
+  copy, `sh "${CLAUDE_PLUGIN_ROOT}/checks/…"`, run from the project's folder;
+  and with no harness yet, no tests are run.
 - **A clean join comes first.** A pack's first consistency pass starts
   only once `sh checks/design-join.sh` exits 0, the court run on its own,
   never piped (vid-create-prd, "While a pass runs"). The re-run that lands
@@ -563,7 +572,7 @@ the hook's label rule sees a fully labelled file.
 **The spec commit** is the former initial commit without code: the
 technical foundation's artifacts, INVENTORY.md and GRADING-CHECKLIST.md,
 the design when there is one, PRD.md with step 6b's final review (its
-findings heading and its repair append), NOTES.md, `checks/`, and `.gitattributes` when no
+findings heading and its repair append), `SEED.md` when PRD.md's header points at it, NOTES.md, `checks/`, and `.gitattributes` when no
 earlier commit carries it (0.26.10.28.1, R4), under `VID_ROLE=fix` and the
 template message:
 

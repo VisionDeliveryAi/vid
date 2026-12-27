@@ -28,6 +28,9 @@ L=${1:-}
 case "$L" in *'
 '*) echo 'ViD event: refused — an event is one line; this one spans several.' >&2; exit 2 ;; esac
 _sd=$(dirname "$0")
+_t=$_sd/lib/tool.sh; [ ! -f "$_t" ] || . "$_t"   # which tool this is, and in Codex the conversation's name (SPEC-ON-CODEX R1)
+# in Codex a `session=` the skills' own line left empty, wherever it stands in the event, gets that name
+if [ "${vid_tool:-}" = codex ]; then case " $L " in *' session= '*) L=$(printf '%s\n' "$L" | S=$CLAUDE_CODE_SESSION_ID awk '{ s = $0 " "; o = ""; while (i = index(s, " session= ")) { o = o substr(s, 1, i) "session=" ENVIRON["S"]; s = substr(s, i + 9) } s = o s; print substr(s, 1, length(s) - 1) }') ;; esac; fi
 # top: the repository's top level, else this folder; nothing when neither can be read (one shell's pwd then says so with success)
 top() { _t=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P 2>/dev/null) && [ -d "$_t" ] && printf '%s\n' "$_t"; }
 lost() { echo "event.sh: not recorded: the project's folder could not be read" >&2; exit 1; }

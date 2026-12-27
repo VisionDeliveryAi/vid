@@ -1,6 +1,6 @@
 #!/bin/sh
 # Purpose: selftest case — the words for a change to the spec made in a folder of one's own (SPEC-ON-GITHUB part 2, R19, R20). Each of the five verbs sends a spec
-# folder to one text, in one same line, before its own first rule, and says no more of it. That text opens, starts and ends the folder, hands the draft in where the verb
+# folder to one text, in one same line, before its own first rule (the line for a Codex conversation apart), and says no more of it. That text opens, starts and ends the folder, hands the draft in where the verb
 # asks, gives the yes to the login in charge alone, has a row for each answer of the delivery's, and names no landing, no ask, no lock and no
 # ticket but to forbid them; each command it gives is one its script takes, each line it quotes one a script prints. vid-connect sends every other verb away.
 # RECORDS.md has each file and line of part 2; help and both GitHub guides point to one page, which alone names both contracts. Skipped outside the plugin. Env: CHECKS.
@@ -14,7 +14,7 @@ says() { grep -v '^[[:space:]]*#' "$R/checks/$1" | grep -qF -- "$2" || fail "$1 
 F=skills/vid-connect/SPEC-FOLDER.md; [ -f "$R/$F" ] || fail "no $F"
 L='With `.vid/spec-folder` here, or typed with the spec'"'"'s repository `<owner/name>` in an empty folder: `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/SPEC-FOLDER.md` first; it says what differs there.'
 for v in add fix stage incorporate design; do f=$R/skills/vid-$v/SKILL.md; [ "$(grep -cF "$L" "$f")" = 1 ] && [ "$(grep -ciE 'spec-folder|hand-in' "$f")" = 1 ] || fail "vid-$v does not have the one line, or says more"
-  [ "$(awk '/^# / { h = 1; next } h && NF { print; exit }' "$f" | grep -cF "$L")" = 1 ] || fail "vid-$v's line does not stand first"; has "$F" "/vid:vid-$v"; done
+  [ "$(awk '/^# / { h = 1; next } h && NF && !/^[*][*]In a Codex conversation,[*][*]/ { print; exit }' "$f" | grep -cF "$L")" = 1 ] || fail "vid-$v's line does not stand first"; has "$F" "/vid:vid-$v"; done
 for f in "$R"/skills/*/SKILL.md; do ! grep -qF 'SPEC-FOLDER.md' "$f" || case $f in */vid-add/*|*/vid-fix/*|*/vid-stage/*|*/vid-incorporate/*|*/vid-design/*|*/vid-connect/*) ;; *) fail "$f takes a spec folder" ;; esac; done
 has skills/vid-connect/SKILL.md '`SPEC-FOLDER.md` beside this file is the whole of the start and the end'; has skills/vid-connect/SKILL.md 'called by any other, start nothing'
 # what is never done there is in the one paragraph that forbids it, and nowhere else

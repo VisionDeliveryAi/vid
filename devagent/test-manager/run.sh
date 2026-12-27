@@ -424,7 +424,7 @@ JOINX="$XF"'
 # rowsgo <unit folder>: the tests step of a part that goes in rows, up to five calls of run: at one moment in one environment, each with its own list of test files
 # (rows/<i>.files, by divide), results file and LANE. When the last has ended, one call more runs the rest, by itself: the part's own list less every file that gave a case in
 # a row's whole report, or, for a part that is all but a list, NOT_FILES, that list and those files. Then one report of all. A row whose report is not whole, or holds a file that is
-# not its own, counts for nothing, its covers: lines neither. The rest's report not whole, or with a file already done: no report, and the pass is made again, one after another
+# not its own, counts for nothing, its covers: lines neither, and leaves rows/<i>.not. The rest's report not whole, or with a file already done: no report, and the pass is made again, one after another
 rowsgo() { U=$1; RU=$U/rows; RF=$U/../..; K=${U##*/}; REC=$(cat "$RF/setup.txt"); ASK=''; NC=1; RUNC=$(key run); LB=$(key log-bytes); LB=${LB:-104857600}; TO=$RESULTS; : > "$RU/done.t"; ps_=''
   N=$(cat "$RU/n"); i=1; while [ "$i" -le "$N" ]; do echo "row $i: $(paste -sd , - < "$RU/$i.files" | sed 's/,/, /g')"
     ( ONLY_FILES=$(cat "$RU/$i.files"); NOT_FILES=''; RESULTS=$RU/$i.xml; LANE=$i; exec sh -c "$RUNC" ) >> "$RU/$i.log" 2>&1 & ps_="$ps_ $!"; i=$((i + 1)); done
@@ -437,7 +437,7 @@ rowsgo() { U=$1; RU=$U/rows; RF=$U/../..; K=${U##*/}; REC=$(cat "$RF/setup.txt")
   set --; i=1; while [ "$i" -le "$N" ]; do x=$RU/$i.xml; echo "== row $i"; clean "$x"; w=''
     if ! whole "$x"; then w='no whole report'; else LC_ALL=C awk -v F=1 -v P=c "$CASEX" "$x" | cut -f4 | LC_ALL=C sort -u > "$RU/$i.ran"
       o=$(LC_ALL=C grep -vxF -f "$RU/$i.files" "$RU/$i.ran" | sed 's/^$/a case that names no file/' | head -n 1); [ -z "$o" ] || w="$o is not of it"; fi
-    if [ -z "$w" ]; then cat "$RU/$i.log"; cat "$RU/$i.ran" >> "$RU/done.t"; set -- "$@" "$x"; else sed 's/^covers: /not counted: &/' "$RU/$i.log"; echo "row $i counts for nothing, its test files run by themselves: $w"; fi; i=$((i + 1)); done
+    if [ -z "$w" ]; then cat "$RU/$i.log"; cat "$RU/$i.ran" >> "$RU/done.t"; set -- "$@" "$x"; else : > "$RU/$i.not"; sed 's/^covers: /not counted: &/' "$RU/$i.log"; echo "row $i counts for nothing, its test files run by themselves: $w"; fi; i=$((i + 1)); done
   IFS=$TAB read -r _ M < "$RF/plan/$K"; ONLY_FILES=''; NOT_FILES=''; g=1; LANE=1; RESULTS=$RU/rest.xml
   if [ "$M" = only ]; then ONLY_FILES=$(LC_ALL=C grep -vxF -f "$RU/done.t" "$RF/plan/$K.files" || true); [ -n "$ONLY_FILES" ] || g=''; else NOT_FILES=$(cat "$RF/plan/$K.files" "$RU/done.t" 2>/dev/null || true); fi
   if [ -n "$g" ]; then echo '== the rest, by itself'; sh -c "$RUNC" || true; clean "$RESULTS"; whole "$RESULTS" || { echo 'the rest wrote no whole report'; return 0; }
@@ -661,9 +661,9 @@ admit() { [ -n "$AGAINST$SLOT" ] || { SLOT=$SLN; _w=''
 # one_run <engine> <results>: a clean tree with $PATCH on it, environment up, selection, down, once more if no report; GONE says why none, EC its exit
 # TRY: how often a missing report is tried. CV and TL: where that pass's covers: lines and the environment's log go
 TRY=2; one_run() { [ -n "$OF" ] || admit; _or=$(date +%s); one_ "$@"; tm run "$_or" "$UN"; }
-# RW: this part goes in rows, by the script's own word `rows`, on its first pass alone
+# RW: this part goes in rows, by the script's own word `rows`, once: rows/done.t is there from the moment they began
 RW=''; sq() { printf "'%s'" "$(printf %s "$1" | sed "s/'/'\\\\''/g")"; }
-tests_() { _ts=$(date +%s); _tc=$(key run); if [ -n "$RW" ]; then if [ "$n" = 1 ]; then _tc="exec sh $(sq "$RD/run.sh") rows $(sq "$U")"; else : > "$U/rows/done"; fi; fi; step tests "$_tc"; tm tests "$_ts" "$UN"; }
+tests_() { _ts=$(date +%s); _tc=$(key run); if [ -n "$RW" ]; then if [ ! -f "$U/rows/done.t" ]; then _tc="exec sh $(sq "$RD/run.sh") rows $(sq "$U")"; else : > "$U/rows/done"; echo 'its rows gave no whole report' > "$U/rows/why"; fi; fi; step tests "$_tc"; tm tests "$_ts" "$UN"; }
 one_() { ENGINE=$1; RESULTS=$2; n=0; GONE=''
   while :; do n=$((n + 1)); rm -f "$RESULTS"
     [ -n "$AS" ] || { git -C "$CO" reset -q --hard; git -C "$CO" clean -qxffd; [ -z "$PATCH" ] || git -C "$CO" apply "$PATCH" >> "$LOG" 2>&1; }
@@ -692,11 +692,14 @@ EN=$(key environments); case $EN in ''|*[!0-9]*|0*) EN=1 ;; esac; [ "$EN" -le 3 
 CUT=''; NOC=''; if [ -n "$AGAINST" ]; then NOC=--against; elif [ "$EN" = 1 ]; then NOC='environments: 1'; elif [ -n "$WHOLE" ]; then NOC=--whole; elif [ -n "$NO_PRODUCT" ]; then NOC=--no-product; elif [ -z "$SPF" ]; then NOC='no split:'; fi
 [ -n "$SPF" ] && [ -z "$WHOLE" ] || EN=1
 # secs <engine>: `<engine> TAB <test file> TAB <seconds> TAB <1 when alone>`, of each test file of the checkout with a known case the selection takes, longest first: the newest
-# known seconds of each case, from the newest 60 cases files under runs/. Nothing when the selection is not row ids: IDS, the ids; LV, they are left out
-secs() { ls -d "$W"/runs/*/cases-"$1".xml 2>/dev/null | tail -n 60 | while IFS= read -r _f; do LC_ALL=C awk -v F=1 -v P=c "$CASEX" "$_f"; done | LC_ALL=C awk -F'\t' -v L="$IDS" -v LV="$LV" "$XF"'
+# known seconds of each case, a file with none left out: from the reports of the newest 60 vid-results/ branches the checkout holds, by commit time, then from the newest 60 cases files under runs/, so
+# that a new work folder knows them too and its own runs win. A branch with no such file, or none that can be read, gives nothing. Nothing when the selection is not row ids: IDS, the ids; LV, they are left out
+secs() { { gc for-each-ref --sort=-committerdate --count=60 --format='%(refname:lstrip=4)' refs/remotes/origin/vid-results/ | awk '{ r[NR] = $0 } END { for (i = NR; i; i--) print r[i] }' |
+      while IFS= read -r _f; do gc show "origin/vid-results/$_f:$_f/cases-$1.xml" | LC_ALL=C awk -v F=1 -v P=c "$CASEX" || :; done
+    ls -d "$W"/runs/*/cases-"$1".xml 2>/dev/null | tail -n 60 | while IFS= read -r _f; do LC_ALL=C awk -v F=1 -v P=c "$CASEX" "$_f"; done; } | LC_ALL=C awk -F'\t' -v L="$IDS" -v LV="$LV" "$XF"'
     BEGIN { n = split(L, q, " "); for (i = 1; i <= n; i++) q[i] = norm(q[i]) }
     { if (!($2 in H)) { m = norm($2); H[$2] = 0; for (i = 1; i <= n; i++) if (hit(m, q[i])) { H[$2] = 1; break } } if ($4 != "" && H[$2] != LV + 0) T[$4 "\t" $2] = $5 }
-    END { for (k in T) { f = k; sub(/\t.*/, "", f); S[f] += T[k] } for (f in S) print f "\t" S[f] }' | while IFS=$TAB read -r _f _s; do [ ! -f "$CO/$_f" ] || { case " $(key alone) " in *" $_f "*) _a=1 ;; *) _a=0 ;; esac
+    END { for (k in T) { f = k; sub(/\t.*/, "", f); S[f] += T[k] } for (f in S) if (S[f] > 0) print f "\t" S[f] }' | while IFS=$TAB read -r _f _s; do [ ! -f "$CO/$_f" ] || { case " $(key alone) " in *" $_f "*) _a=1 ;; *) _a=0 ;; esac
       printf '%s\t%s\t%s\t%s\n' "$1" "$_f" "$_s" "$_a"; }; done | LC_ALL=C sort -t "$TAB" -k3,3rn -k2,2; }
 # known <engine>: secs, and each file of the record's alone: with no known time, 0 and 2 beside it
 known() { { [ "$IDS" = - ] || secs "$1"; } > "$D/secs-$1"; cat "$D/secs-$1"; for _f in $(key alone); do [ ! -f "$CO/$_f" ] || cut -f2 "$D/secs-$1" | grep -qxF "$_f" || printf '%s\t%s\t0\t2\n' "$1" "$_f"; done; }
@@ -722,7 +725,7 @@ claim() { while left "${1:-}"; do ! mkdir "$RF/units/$C" 2>/dev/null || { echo "
 # up to together: rows (five at most), one call of run: each. Files that use the same thing are in the same row, also when a third ties two things together, so no two that clash meet.
 # A file stands in a row only when shares:, run in the checkout at the start of each run, says what it uses, and not `everything`, when its time is known, and when it is neither on alone: nor in
 # again-seen. All others run by themselves, once the rows have ended (rowsgo, above). As one after another as ever: a red, a fault and an own run, --whole, --against, --no-product, the
-# short run after a change to test files alone, a part with under 5 minutes for its rows or with fewer than two, a record with no measured:. --together <n> takes the record's
+# short run after a change to test files alone, a part with under 2 minutes for its rows or with fewer than two, one whose rows gave no whole report, a record with no measured:; of these last the result says it, and why. --together <n> takes the record's
 # number's place: 1 is none; over 1 it makes rows with --whole and in an own run too, whatever the time and with no measured:. The run folder holds together, the number, shares, what
 # the command said, and rowable, `<engine> TAB <test file> TAB <seconds> TAB <names>` of each file that may stand in a row
 SHX='FILENAME == ARGV[1] { sub(/\r$/, ""); i = index($0, "\t"); if (!i) next; f = substr($0, 1, i - 1); sub(/^\.\//, "", f); n = split(substr($0, i + 1), a, /[ \t]+/)
@@ -736,20 +739,22 @@ shared() { SHW=''; _c=$(key shares); [ -n "$_c" ] || { SHW='the record has no sh
   _x=0; wait "$P" 2>/dev/null || _x=$?; [ "$_x" = 0 ] || { SHW="the record's shares: failed, exit $_x"; return 1; }; }
 # rowable: whether this run may go in rows, and which files may stand in one
 rowable() { _t=${TOG:-$(key together)}; case ${_t%%[!0-9]*} in ''|0*|1) return 0 ;; [2-5]) _t=${_t%%[!0-9]*} ;; *) _t=5 ;; esac
-  case $ASK in red-*) return 0 ;; esac; [ -z "$KEEP$AGAINST$NO_PRODUCT" ] || return 0; [ -n "$TOG" ] || { [ -z "$HERE$WHOLE" ] && [ -n "$SPF" ] && [ -n "$(key measured)" ] || return 0; }
-  if [ -z "$SPF" ]; then SHW='the record has no split: files'; elif [ "$IDS" = - ]; then SHW='the selection is not row ids'; elif shared; then
+  case $ASK in red-*) return 0 ;; esac; [ -z "$KEEP$AGAINST$NO_PRODUCT" ] || return 0; [ -n "$TOG" ] || { [ -z "$HERE$WHOLE" ] && [ -n "$SPF" ] || return 0; }
+  if [ -z "$TOG$(key measured)" ]; then SHW='the record has no measured:'; elif [ -z "$SPF" ]; then SHW='the record has no split: files'; elif [ "$IDS" = - ]; then SHW='the selection is not row ids'; elif shared; then
     for E in $UL; do [ -f "$D/secs-$E" ] || secs "$E" > "$D/secs-$E"; cat "$D/secs-$E"; done > "$D/secs"; _s=$W/again-seen; [ -f "$_s" ] || _s=/dev/null
     LC_ALL=C awk -F'\t' "$SHX" "$D/shares" "$_s" "$D/secs" > "$D/rowable"; echo "$_t${TOG:+ asked}" > "$D/together"; return 0; fi
   [ -n "$HALT" ] || echo "one test file after another: $SHW" | tee -a "$LOG" >> "$D/notes"; }
-# divide: the unit C's rows, in its folder: rows/<i>.files, and rows/n, how many, only when there are two. Files tied by a name are one piece; those pieces
+# divide: the unit C's rows, in its folder: rows/<i>.files, and rows/n, how many, only when there are two; else rows/why, the reason. Files tied by a name are one piece; those pieces
 # go first, the longest first, each to the shortest row; then the files that share nothing, the same way
-DIVX='function root(x) { while (G[x] != x) x = G[x]; return x }
+DIVX='BEGIN { LM = 120 }   # seconds: under it at most about a minute and a half can be won, not worth a test that may pass only because of its neighbour
+  function root(x) { while (G[x] != x) x = G[x]; return x }
   function put(r,   b, j) { b = 1; for (j = 2; j <= N; j++) if (Q[j] + 0 < Q[b] + 0) b = j; for (j = 1; j <= n; j++) if (R[j] == r) { print f[j] > (DR "/" b ".files"); C[b] = 1 } Q[b] += T[r] }
   FILENAME == ARGV[1] { L[$0] = 1; next } $1 != E || (M == "only" && !($2 in L)) || (M == "not" && ($2 in L)) { next }
   { f[++n] = $2; s[n] = $3; t += $3; G[n] = n; k = split($4, a, " "); for (i = 1; i <= k; i++) { h[n] = 1; if (a[i] in O) G[root(O[a[i]])] = n; else O[a[i]] = n } }
-  END { if (!A && t < 300) exit; for (i = 1; i <= n; i++) { R[i] = root(i); T[R[i]] += s[i]; if (h[i]) H[R[i]] = 1 }
+  END { WF = DR "/why"; if (!n) { print "no test file that may stand beside another has a known time" > WF; exit }
+    if (!A && t < LM) { printf "%d s of tests that may stand side by side, under %d\n", int(t), LM > WF; exit } for (i = 1; i <= n; i++) { R[i] = root(i); T[R[i]] += s[i]; if (h[i]) H[R[i]] = 1 }
     for (p = 1; p >= 0; p--) while (1) { b = 0; for (i = 1; i <= n; i++) if (R[i] == i && !D[i] && (i in H) == p && (!b || T[i] > T[b])) b = i; if (!b) break; D[b] = 1; put(b) }
-    for (j = 1; j <= N; j++) if (C[j]) m++; if (m > 1) print m > (DR "/n") }'
+    for (j = 1; j <= N; j++) if (C[j]) m++; if (m > 1) print m > (DR "/n"); else print "all that may stand side by side use the same thing, or it is one file" > WF }'
 divide() { RW=''; [ -f "$RF/together" ] || return 0; mkdir -p "$U/rows"; read -r _t _a < "$RF/together" || true; _f=$RF/plan/$C.files; [ -f "$_f" ] || _f=/dev/null
   LC_ALL=C awk -F'\t' -v E="$UE" -v M="$UM" -v N="$_t" -v A="$_a" -v DR="$U/rows" "$DIVX" "$_f" "$RF/rowable"; [ ! -f "$U/rows/n" ] || RW=1; }
 # work: the unit C, here; GONE says why it gave nothing, none for a fault whose patch did not apply
@@ -874,15 +879,16 @@ measure() { m_e=1; [ -z "$AGAINST" ] || m_e=0; m_w=$NOC; [ -n "$CUT$m_w" ] || { 
     for h in "$D" "$D"+[23] "$D"/keep/helper[23]; do case $h in "$D") m_n=0 ;; *) m_n=${h#"${h%?}"} ;; esac; [ ! -f "$h/times" ] || sed "s/^/t$TAB$m_n$TAB/" "$h/times"; done
     for k in $MINE; do [ ! -f "$D/units/$k/cases.xml" ] || LC_ALL=C awk -v F=1 -v P="c$TAB$k$TAB$(cut -f1 "$D/plan/$k")" "$CASEX" "$D/units/$k/cases.xml"; done
   } | LC_ALL=C awk -v T0="$T0" -v EV="$m_e" -v WHY="$m_w" -v FA="$FAULTS" -v MF="$D/measure" "$MEASX"; }
-# rowsaid: a run in rows says what went in them and what by itself, in minutes of tests, first results alone; of the second, what no line of shares: and no alone: names. When these hold more than
+# rowsaid: a run that may go in rows says of each part that did not why (rows/why), then what went in rows, how many of them counted for nothing (not whole), and what went by itself, in minutes of tests, first results alone; of the second, what no line of shares: and no alone: names. When these hold more than
 # 10 minutes and a quarter of the tests' time, `sort due:`, for the set-up's shares: to be looked at; the run folder's `unsorted` names them. It decides nothing and is in no report
 RWX='FILENAME == ARGV[1] { I[$0] = 1; next } FILENAME == ARGV[2] { i = index($0, "\t"); f = substr($0, 1, i - 1); sub(/^\.\//, "", f); if (i && substr($0, i + 1) ~ /[^ \t\r]/) K[f] = 1; next }
   BEGIN { n = split(AL, a, " "); for (i = 1; i <= n; i++) K[a[i]] = 1 }
   { t = $5 + 0; A += t; if (($1 "\t" $4) in I) { R += t; if (!r[$4]++) nr++; next } if ($4 != "" && !b[$4]++) nb++; if ($4 == "" || ($4 in K)) next; U += t; if (!u[$4]++) { nu++; print $4 > UF } }
-  END { if (N) printf "rows: %d, %d files, %.1f minutes of tests; by themselves: %d files, %.1f minutes, of them %d that nobody has sorted, %.1f\n", N, nr, R / 60, nb, (A - R) / 60, nu, U / 60
+  END { if (N) printf "rows: %d, %s%d files, %.1f minutes of tests; by themselves: %d files, %.1f minutes, of them %d that nobody has sorted, %.1f\n", N, (NW ? NW " not whole, " : ""), nr, R / 60, nb, (A - R) / 60, nu, U / 60
     if (U > 600 && U > A / 4) printf "sort due: %d files\n", nu }'
-rowsaid() { [ -f "$D/together" ] || return 0; for k in $MINE; do [ ! -s "$D/units/$k/rows/done" ] || cat "$D/units/$k/rows/n"; done | sort -n | tail -n 1 > "$D/rows.n"
-  for k in $MINE; do [ ! -f "$D/units/$k/cases.xml" ] || LC_ALL=C awk -v F=1 -v P="$(cut -f1 "$D/plan/$k")" "$CASEX" "$D/units/$k/cases.xml"; done | LC_ALL=C awk -F'\t' -v N="$(cat "$D/rows.n")" -v AL="$(key alone)" -v UF="$D/unsorted" "$RWX" "$D/inrows" "$D/shares" -; }
+rowsaid() { [ -f "$D/together" ] || return 0; _nw=0; : > "$D/rows.n"; for k in $MINE; do _r=$D/units/$k/rows; if [ -s "$_r/why" ]; then echo "one test file after another: $(cut -f1 "$D/plan/$k") — $(cat "$_r/why")"; elif [ -f "$_r/n" ]; then
+      cat "$_r/n" >> "$D/rows.n"; for _x in "$_r"/[1-5].not; do [ ! -f "$_x" ] || _nw=$((_nw + 1)); done; fi; done; sort -n "$D/rows.n" | tail -n 1 > "$D/rows.t"; mv -f "$D/rows.t" "$D/rows.n"
+  for k in $MINE; do [ ! -f "$D/units/$k/cases.xml" ] || LC_ALL=C awk -v F=1 -v P="$(cut -f1 "$D/plan/$k")" "$CASEX" "$D/units/$k/cases.xml"; done | LC_ALL=C awk -F'\t' -v N="$(cat "$D/rows.n")" -v NW="$_nw" -v AL="$(key alone)" -v UF="$D/unsorted" "$RWX" "$D/inrows" "$D/shares" -; }
 # --- after a change to test files alone, only those run. In a head run told its ticket, with split: files, the results of the test files that did not change are taken
 # from this pull request's newest report at an earlier commit this one contains, itself with nothing kept, when all of this holds; else the whole selection runs and the log says why:
 # every changed file is a test file, changed, with cases there, or new, none deleted and no merge between; no other file names one; the run that made those

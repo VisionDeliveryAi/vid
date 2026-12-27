@@ -5,6 +5,8 @@ description: Author a ViD PRD — the enriched, court-grammared PRD.md — throu
 
 # /vid create-prd
 
+**In a Codex conversation,** read `../CODEX.md` (from this file's folder) whole first.
+
 The PRD verb. Two ways in: **vid-init runs it inline as its first act**
 (the two-channel split — product elicitation here, technical foundation
 there), or **the owner invokes it standalone** — in a ViD project, any
@@ -105,7 +107,13 @@ item under the id you present it by, or `empty <section> | <why>`. The
 script reads the rest from `--pause` and the scorecard. A refused line
 is rewritten and the call made again; the presentation itself is as
 above, whether or not a panel is there. After step (5)'s commit:
-`sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end pause-N`. Then
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end pause-N`. **What it and a
+sitting's first `write` print of ViD's skills is the next part of the
+work, read whole:** where a printed part names the command for the next
+one, run it before you go on. In a folder with no `.vid/`, after the
+interview's answers are in the ledger and after each pause's commit:
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" steps interview`, or
+`steps pause-N`. Then
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy push` (RECORDS-REPO R3; at
 pause 3, after its record commit): the project's private copy on GitHub,
 when init's owner asked for one. Without one it says nothing. This skill
@@ -481,6 +489,22 @@ gaps as the audit returns them (`draft pause-2`, `section gaps`).
 
 ### 1. Interview — materiality-filtered, batched, recommendation-led
 
+**What the owner said is saved first.** Once they have said what they want,
+before the first question or draft, write their own words, whole and
+unchanged, to a file outside the project and run
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/prd.sh" PRD.md --seed <file>`: it keeps
+them in `SEED.md` and begins PRD.md with its title and the header line
+that points there. More such words before the final ratification: the same
+call again. The drafts then go into that PRD.md: its header lines stay,
+the title gets the product's name, and it holds no `## Seed` section.
+**Every commit of PRD.md stages `SEED.md` beside it while the header
+points at it,** and the hand-back names both files.
+Each message in which the owner answers, as typed: `--words <file>` of the
+same script, in place of `--seed`. It keeps them in the git folder,
+private, never committed, so that a conversation that goes on later can
+quote the `Owner:` trailer; after the commit that quotes them,
+`--words --done` deletes them.
+
 Absorb whatever the owner gave (a paragraph, a document through the
 import door, a rant). Draft candidate questions, then apply the
 materiality test to each:
@@ -494,7 +518,8 @@ materiality test to each:
 What survives is asked only when two reasonable products would differ for the user, and gives one example on which the answers differ.
 
 Ask ONE batched set at decision critical mass, a recommendation attached
-wherever the evidence supports one. Every answer lands in the ledger,
+wherever the evidence supports one. Every answer lands in the ledger at
+once, before any lens or draft,
 tiered `human`; every skipped question or "you pick" lands as a
 `model_proposed` row — routed, never narrated.
 
@@ -678,8 +703,8 @@ and the case-by-case in/out rulings land as one ledger answer (`human`),
 so ten struck dimensions are an owner decision the record can point to,
 not a comment's claim. Write the rulings as an edits file and apply it with `sh "${CLAUDE_PLUGIN_ROOT}/checks/prd-apply.sh" PRD.md <file>`; never edit the machine blocks by hand or with a script of your own. Write the sitting's findings rows with their
 dispositions into `## Findings`, the labels, re-run `--pause` green,
-write the Ratifications line, commit — staging `.gitattributes` with
-PRD.md when the file is present (0.26.10.28.1: vid-init writes its line-ending
+write the Ratifications line, commit — staging `SEED.md` with PRD.md (§1),
+and `.gitattributes` when the file is present (0.26.10.28.1: vid-init writes its line-ending
 pins first, so this first commit carries them).
 
 > A lock that can be taken while the red team still objects is a
@@ -1432,13 +1457,16 @@ here.
 Any textual document the owner hands over enters in one of two
 **owner-declared roles** — ask which:
 
-- **seed** — "this is my demand." The document lands verbatim in
-  `## Seed` under a dated sub-heading, at seed authority: it grounds
-  `authoritative` items. A seed document with its own `## ` headings goes
-  to `SEED.md` beside the PRD instead, verbatim, with the header line
-  `Seed: SEED.md (sha256 <its hash>)` from its first commit, which the
-  court reads: a `## Seed` section ends at the next `## ` line, so such a
-  seed would be cut short there (0.26.10.29.3, R9).
+- **seed** — "this is my demand." The document goes into `SEED.md` beside
+  the PRD, verbatim, its own `## ` headings and all, by the call that
+  saves the owner's words (§1, `prd.sh --seed`), at seed authority: it
+  grounds `authoritative` items.
+  The header line `Seed: SEED.md (sha256 <its hash>)` stands from its
+  first commit, and the court reads it. When the document is this folder's
+  own `PRD.md`, move it first, unchanged, to a file outside the project,
+  and give the call that file: it writes over no PRD.md. A PRD begun
+  earlier with a `## Seed` section keeps it: new words go there, verbatim,
+  under a dated sub-heading.
 - **source** — "this is evidence." The document lands verbatim in
   `## Sources` under a named, dated sub-heading, at supporting
   authority — below the seed and human answers, above model proposals:

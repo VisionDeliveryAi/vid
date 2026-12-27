@@ -75,7 +75,7 @@ plugin's real folder. Make the work folder, and save the note where it says. The
   picking up where it stopped.
 - A word you type while the conversation waits is read at once, and so is a message from another session: the wait runs in the background. It is answered and steers no work: what is built comes from ViD's tickets alone, so a wish belongs in ViD's own conversation.
 - A permission prompt for the wait pauses only the view.
-- With the command line, the conversation's own turns run on your session's model; they only follow. With `agents: conversation`, `dm.sh here` prints the model and the effort the conversation and its helpers run on, and the line that opens it on them; a new work folder's `.claude/settings.json` sets both. Opened on another model, its helpers run on that one too; and a `CLAUDE_CODE_EFFORT_LEVEL` you export yourself outranks the effort there.
+- With the command line, the conversation's own turns run on your session's model; they only follow. With `agents: conversation`, `dm.sh here` prints the model and the effort the conversation and its helpers run on, and the line that opens it on them; a new work folder's `.claude/settings.json` sets both. In Claude Code, opened on another model, its helpers run on that one too; and a `CLAUDE_CODE_EFFORT_LEVEL` you export yourself outranks the effort there.
 
 **The other choice, the command line, for a run with no conversation to watch it,** in the background. It needs `agents: command` in the job note: write that line at the note's end before `up`. From any terminal:
 

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Purpose: selftest case — the texts of ViD's own update (SELF-UPDATE-SPEC R2, R7, R8, R10, section 5): each caller runs the plugin's own look and names the
-# vid-update skill; the skill holds the question's words, the three commands in their order for Claude Code and Codex, and their warnings, and says never to run
+# vid-update skill; the skill fetches the question's words from update.sh, where alone they stand, and holds the three commands in their order for Claude Code and Codex, and their warnings, and says never to run
 # them; help and the README name it; the waiting run looks before its wait, and its command, run as the skill writes it, on stand-ins, ends without the wait when the look has
 # a line, and waits when it has none or fails, with `queue.sh said Q<n>;` in front too; connect's start and DevAgent's do. Skips where skills/ is absent. Env: CHECKS.
 # selftest-reads: the whole tree — the skills, README.md, docs/tutorials/START-HERE.md and devagent/, the texts it reads by name
@@ -20,16 +20,19 @@ L='sh "${CLAUDE_PLUGIN_ROOT}/checks/update.sh" look'; U=$S/vid-update/SKILL.md; 
 for k in vid-develop vid-fix vid-deploy vid-init vid-devagent vid-run; do has "$S/$k/SKILL.md" "$L" '`update: ask`' '`vid-update` skill'; done
 has "$S/vid-run/SKILL.md" "$L | grep . || sh checks/round.sh wait --long"; has "$S/vid-connect/SKILL.md" '`update:`' '`update: ask`' '`vid-update` skill' 'newer checks/ from <v>: this conversation runs <own>'; has "$S/vid-connect/SPEC-FOLDER.md" '`update:` line'
 grep -qF 'sh "$HERE/update.sh" look' "$CHECKS/connect.sh" || fail "connect.sh's start does not look"
-has "$U" 'May it update itself on this computer? Once a day, from 10:00 Central European time, it looks for a new stable version and installs it; you use it from your next conversation on. This covers DevAgent on this computer too. `/vid:vid-update` changes your answer at any time.' \
-  'never in a box' 'Nobody answers it for the person' '**Never run them.**' 'Close every ViD conversation and stop every DevAgent' 'there is no ViD until' '--scope local' 'put the file back with git' 'An older version is not promised to work' 'git ls-remote --tags' 'checks/records-version' 'Stop DevAgent first' "ViD's hook is trusted again"
+has "$U" '`sh "${CLAUDE_PLUGIN_ROOT}/checks/update.sh" question` alone, not in one command with others' 'Only when this turn is about to end, run' 'as the last command before the wait the turn ends beside, or before the pause or stop where a person reads you' 'put them once, as they stand, never in a box, in the message that ends the turn' 'On Codex, where a turn does not end beside a wait, run it and say them at once' 'No answer is no yes' 'never in a box' 'Nobody answers it for the person' '**Never run them.**' 'Close every ViD conversation and stop every DevAgent' 'there is no ViD until' '--scope local' 'put the file back with git' 'An older version is not promised to work' 'git ls-remote --tags' 'checks/records-version' 'Stop DevAgent first' "ViD's hook is trusted again"
 [ "$(grep -E '^(claude|codex) plugin ' "$U")" = 'claude plugin marketplace remove vid
 claude plugin marketplace add VisionDeliveryAi/vid#v<version>
 claude plugin install vid@vid
 codex plugin marketplace remove vid
 codex plugin marketplace add VisionDeliveryAi/vid --ref v<version>
 codex plugin add vid@vid' ] || fail 'the commands are not the ones proved, in their order'
+# the question's words stand in update.sh alone (UPDATE-QUESTION-SPEC R1)
+[ "$(grep -cF 'May it update itself on this computer? Once a day' "$CHECKS/update.sh")" = 1 ] || fail "update.sh does not hold the question's words once"
+for f in "$S" "$R/devagent" "$R/README.md" "$R/docs/tutorials"; do [ ! -e "$f" ] || ! grep -rqF 'May it update itself on this computer' "$f" || fail "the question's words stand in ${f#"$R"/} too"; done
+! flat "$U" | grep -qF 'before the next command' || fail 'vid-update still orders the question said before the next command'
 has "$S/vid-help/SKILL.md" '**/vid:vid-update**' 'checks/update.sh" status'; has "$S/LAYERS.md" 'vid-update'
 [ ! -f "$R/README.md" ] || has "$R/README.md" 'claude plugin marketplace update vid' 'claude plugin update vid@vid' '10:00 Central European time' 'A hotfix is never installed by itself'
 [ ! -f "$R/docs/tutorials/START-HERE.md" ] || has "$R/docs/tutorials/START-HERE.md" '/vid:vid-update'
-[ ! -d "$R/devagent" ] || { has "$R/devagent/README.md" 'codex plugin marketplace upgrade vid'; has "$R/devagent/harness/codex.md" 'skills/vid-update/SKILL.md' 'At `update: ask` put its question'; }
+[ ! -d "$R/devagent" ] || { has "$R/devagent/README.md" 'codex plugin marketplace upgrade vid'; has "$R/devagent/harness/codex.md" 'skills/vid-update/SKILL.md' 'At `update: ask` run that text'"'"'s `question` and say its words at once'; }
 echo 'update-texts: ok'

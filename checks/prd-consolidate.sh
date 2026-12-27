@@ -108,11 +108,13 @@ TITLE=$(printf '%s\n' "$HEADER" | sed -n '1p')
 HEADER_REST=$(printf '%s\n' "$HEADER" | sed '1d')
 
 # --- the verbatim middle: after the seed section (or the header) up to ## Items
+# One of the five sections written below that stands up here, with none of its name after ## Items, is left out: it is written from sect.
 MIDDLE=$(awk '
-  BEGIN { started = 0; inseed = 0 }
+  BEGIN { started = 0; inseed = 0; n = split("Answer ledger|Open decisions|Findings|Ratifications|Appends", a, "|"); for (i = 1; i <= n; i++) up["## " a[i]] = 1 }
+  NR == FNR { if ($0 == "## Items") past = 1; if (past) delete up[$0]; next }
   /^## Seed$/ { inseed = 1; next }
-  /^## / { if ($0 == "## Items") stop = 1; if (!started) started = 1; inseed = 0 }
-  started && !inseed && !stop { print }' "$PRD")
+  /^## / { if ($0 == "## Items") stop = 1; if (!started) started = 1; inseed = ($0 in up) }
+  started && !inseed && !stop { print }' "$PRD" "$PRD")
 
 # --- mechanisms (0.26.10.29.3, R1): the effective rows replace the base block's ---
 # The appends hold the owner's `MECH-NN AMENDED` rows, and the appends are emptied below: `## Mechanisms` is written as

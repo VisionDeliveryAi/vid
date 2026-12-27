@@ -127,7 +127,7 @@ MODEL0=claude-opus-5-6   # the dev side's one model name, for a job note with no
 EFFORT0=medium   # the dev side's one effort, for every agent, whatever its model
 # HN, the harness: the tool whose session runs this, codex in a Codex one, else claude; DM_HARNESS names it outright. All that is one tool's own is in
 # devagent/harness/<HN>.sh: BACKUP1 and BACKUP2 (the two models a job goes to, after MODEL0 or the note's model:), h_model <name> (a model name of its), h_ready <agents: value> (says what is missing), h_open (the line that opens a
-# conversation), h_here (a work folder's settings), h_loop (says why there is no loop, and fails), and for agents: command h_start, h_end <agent folder>,
+# conversation), h_runs (the two lines `here` prints: the model, and what to do when it will not go on), h_here (a work folder's settings), h_loop (says why there is no loop, and fails), and for agents: command h_start, h_end <agent folder>,
 # h_turns <agent folder> and modelof <agent folder>. Of an agent that ended early: h_words <agent folder> (the tool's own words of it, from its log),
 # h_turned <agent folder> (true at its turn limit) and h_waits <words> (true for the whole account's limit, no network, an overload or a sign-out, never for
 # one model's own limit). h_brief <agent folder> <role> (what a helper must know, added to its note); h_how <agent folder> (how a conversation's is run). MP and MS: this conversation's process, or the tool's
@@ -808,29 +808,29 @@ ngit() { rm -f "$W/.notes.git/index" "$W/.notes.git/save-list"; [ -d "$W/.notes.
 # nlist never names, so it is never saved to the notes nor restored from them
 fid() { [ -s "$W/dm-folder-id" ] || { f_i=$(od -An -N8 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n'); case $f_i in ????????????????) ;; *) f_i=$(awk -v p=$$ 'BEGIN { srand(); printf "%08x%08x", int(rand() * 4294967295), (p * 2654435761) % 4294967295 }') ;; esac
     printf '%s\n' "$f_i" > "$W/dm-folder-id.$$" && mv -f "$W/dm-folder-id.$$" "$W/dm-folder-id"; } || return 1; sed -n 1p "$W/dm-folder-id"; }
-# claim: one name, one live copy. The notes' live.txt read as GitHub holds it: working or waiting under another folder's id refuses (1,
+# claim [start|save]: one name, one live copy. The notes' live.txt read as GitHub holds it: working or waiting under another folder's id refuses (1,
 # CW the reason), unless OV holds the engineer's own words, which the claim records in dm-report.txt; working or waiting under this folder's id
-# goes on; the words start over the copy the first read found alone, never one that claimed since. Otherwise this folder's id is saved to the notes in a commit whose parent is the very head checked, pushed only while that is still
-# the head (never rebuilt on a newer one); a head that moved is read again and judged again. dm-claimed marks a claim made. 2: the notes could
+# goes on, a start's (here, up) with a commit of its own; the words start over the copy the first read found alone, never one that claimed since. Otherwise this folder's id is saved to the notes in a commit whose parent is the very head checked, pushed only while that is still
+# the head (never rebuilt on a newer one); a head that moved is read again and judged again. dm-claimed marks a claim made. ViD reads a start from the commit's words (contract M-116), so a save's says that it is one. 2: the notes could
 # not be read or claimed; 3: the code repository has no main, so no notes are pushed and the start goes on as before
-claim() { CW=''; c_n=0; c_k=''; NB=$(nbr); c_u=$(gh repo view "$(key repo)" --json url --jq .url 2>/dev/null) || return 2; c_me=$(fid) || return 2; ngit || return 2; c_g() { git --git-dir="$W/.notes.git" "$@"; }
+claim() { CW=''; c_w0='dev notes — the name claimed'; [ "${1:-}" != save ] || c_w0="$c_w0 by a save"; c_n=0; c_k=''; NB=$(nbr); c_u=$(gh repo view "$(key repo)" --json url --jq .url 2>/dev/null) || return 2; c_me=$(fid) || return 2; ngit || return 2; c_g() { git --git-dir="$W/.notes.git" "$@"; }
   while :; do c_x=$(git ls-remote "$c_u" refs/heads/main "refs/heads/$NB" 2>/dev/null) || return 2; printf '%s\n' "$c_x" | grep -q '[[:space:]]refs/heads/main$' || return 3
     c_h=''; c_l=''; if printf '%s\n' "$c_x" | grep -q "[[:space:]]refs/heads/$NB\$"; then c_g fetch -q "$c_u" "+refs/heads/$NB:refs/remotes/claim" 2>/dev/null || return 2
       c_h=$(c_g rev-parse -q --verify refs/remotes/claim) || return 2; c_l=$(c_g show "$c_h:live.txt" 2>/dev/null | sed -n 1p | tr -d '\r'); fi
     c_s=$(printf '%s\n' "$c_l" | cut -f2); c_i=$(printf '%s\n' "$c_l" | cut -f5); c_o=''; [ "$c_n" -gt 0 ] || case $c_s in working|waiting) c_k=$c_i ;; *) c_k=- ;; esac
-    case $c_s in working|waiting) if [ "$c_i" = "$c_me" ]; then cmine; return 0; fi
-      if [ -n "$c_i" ]; then c_w=$(TZ=UTC c_g log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ "$c_h" 2>/dev/null || echo '?')
+    case $c_s in working|waiting) if [ "$c_i" = "$c_me" ] && [ "${1:-}" != start ]; then cmine; return 0; fi
+      if [ -n "$c_i" ] && [ "$c_i" != "$c_me" ]; then c_w=$(TZ=UTC c_g log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ "$c_h" 2>/dev/null || echo '?')
         if [ -z "$(printf '%s' "${OV:-}" | tr -d '[:space:]')" ] || [ "$c_k" != "$c_i" ]; then CW="$(key name) runs in another work folder: its notes say $c_s there, last saved at $c_w. Stop it there first; once it is stopped, or its machine is gone, start it again here with your own words: dm.sh here (or up) $(sq "$(key repo)") $(sq "$(key name)") \"<your own words>\""; return 1; fi
         c_o="$(now) started over the copy of another work folder (folder $c_i, its notes $c_s, last saved at $c_w), on the engineer's words: $(printf '%s' "$OV" | tr '\t\r\n' '   ')"; fi ;; esac
     c_t=$W/.notes.git/claim-index; rm -f "$c_t"; if [ -n "$c_h" ]; then GIT_INDEX_FILE=$c_t c_g read-tree "$c_h" || return 2; else GIT_INDEX_FILE=$c_t c_g read-tree --empty || return 2; fi
     if [ -n "$c_h" ] && c_g cat-file -e "$c_h:dev-setup.txt" 2>/dev/null; then c_b=$(c_g show "$c_h:dev-setup.txt" | { grep -vE "$NPRIV" || true; } | c_g hash-object -w --stdin) && GIT_INDEX_FILE=$c_t c_g update-index --add --cacheinfo "100644,$c_b,dev-setup.txt" || return 2; fi
     c_b=$(printf 'state\twaiting\t%s\t-\t%s\n' "$(now)" "$c_me" | c_g hash-object -w --stdin) && GIT_INDEX_FILE=$c_t c_g update-index --add --cacheinfo "100644,$c_b,live.txt" || return 2
     if [ -n "$c_o" ]; then c_b=$({ [ -z "$c_h" ] || c_g show "$c_h:dm-report.txt" 2>/dev/null || true; printf '%s\n' "$c_o"; } | c_g hash-object -w --stdin) && GIT_INDEX_FILE=$c_t c_g update-index --add --cacheinfo "100644,$c_b,dm-report.txt" || return 2; fi
-    c_r=$(GIT_INDEX_FILE=$c_t c_g write-tree) && c_c=$(c_g -c user.name='DevAgent DM' -c user.email=dev@devagent.invalid commit-tree "$c_r" ${c_h:+-p "$c_h"} -m 'dev notes — the name claimed' -m 'Role: DM') || { rm -f "$c_t"; return 2; }; rm -f "$c_t"
+    c_r=$(GIT_INDEX_FILE=$c_t c_g write-tree) && c_c=$(c_g -c user.name='DevAgent DM' -c user.email=dev@devagent.invalid commit-tree "$c_r" ${c_h:+-p "$c_h"} -m "$c_w0" -m 'Role: DM') || { rm -f "$c_t"; return 2; }; rm -f "$c_t"
     if c_g push -q "$c_u" "$c_c:refs/heads/$NB" 2>/dev/null; then c_g update-ref refs/heads/notes "$c_c" 2>/dev/null || true; [ -z "$c_o" ] || printf '%s\n' "$c_o" >> "$W/dm-report.txt"; cmine; return 0; fi
     c_n=$((c_n + 1)); [ "$c_n" -lt 5 ] && [ -z "$NETW" ] || return 2; done; }
 # sclaim: a named start's claim (here, up): made afresh at each start; refused, the start stops and says why; before main it goes on, as before
-sclaim() { [ -n "$TK" ] || return 0; rm -f "$W/dm-claimed"; c_e=0; claim || c_e=$?; case $c_e in 1) outc end; die "not started: $CW" ;; 2) die 'not started: the notes on GitHub could not be read to claim the name; try again' ;; esac; }
+sclaim() { [ -n "$TK" ] || return 0; rm -f "$W/dm-claimed"; c_e=0; claim start || c_e=$?; case $c_e in 1) outc end; die "not started: $CW" ;; 2) die 'not started: the notes on GitHub could not be read to claim the name; try again' ;; esac; }
 # conversation: dm-claimed names the conversation that made the claim, as Claude Code gives it (CLAUDE_PID, CLAUDE_CODE_SESSION_ID): its process, its
 # session, its process's start stamp; empty where Claude Code gives none, or with agents: command, whose loop is guarded by its own pid. cother, before
 # here changes anything: true when that is another conversation than this one and its process lives. A tool that gives no process of a conversation
@@ -865,7 +865,7 @@ nwhy() { n_w=$(grep -v '^warning: ' "$n_d/err" | head -n 1 | sed "s|'[^']*[/\\\\
 nsave() { U=$(git -C "$W/clones/dm" remote get-url origin 2>/dev/null) || return 0; n_hm=0; hasmain "$U" || n_hm=$?; [ "$n_hm" != 2 ] || ntell 'the code repository could not be read'; [ "$n_hm" = 0 ] || return 0; NB=$(nbr); NG=$W/.notes.git; ng() { git --git-dir="$NG" --work-tree="$W" "$@"; }
   ngit || { ntell 'the local notes repository could not be made'; return 0; }
   # a named DevAgent's first save after main claims the name, by claim's rule; refused, it saves nothing
-  if [ -n "$(key token)" ] && [ ! -f "$W/dm-claimed" ]; then n_c=0; claim || n_c=$?; case $n_c in 1) cwords; return 0 ;; 2) ntell 'the notes head could not be read'; return 0 ;; esac; NB=$(nbr); fi
+  if [ -n "$(key token)" ] && [ ! -f "$W/dm-claimed" ]; then n_c=0; claim save || n_c=$?; case $n_c in 1) cwords; return 0 ;; 2) ntell 'the notes head could not be read'; return 0 ;; esac; NB=$(nbr); fi
   n_h=$(git ls-remote "$U" "refs/heads/$NB" 2>/dev/null) || { ntell 'the notes head could not be read'; return 0; }; n_h=$(printf '%s\n' "$n_h" | cut -f1 | head -n 1)
   if [ -n "$n_h" ]; then ng fetch -q "$U" "+refs/heads/$NB:refs/remotes/notes" 2> /dev/null || { ntell 'the notes head could not be fetched'; return 0; }; fi
   # a named copy another folder started over with the engineer's words saves nothing more: its claim is dropped, so its next step claims, and ends
@@ -1065,8 +1065,7 @@ cmd_here() { if named "$@"; then W=$(cd "$W" && pwd -P); N=$W/dm-note.txt; v=$(i
   # stands; the note given stands over an older one the notes hold
   if [ -n "$TK" ]; then [ -d "$W/.notes.git" ] || { notes_back; [ "$(key agents)" != command ] || die "$HC"; kfix conversation; }
   else [ -d "$W/.notes.git" ] || { q=$(mktemp); cp "$N" "$q"; notes_back; cat "$q" > "$N"; rm -f "$q"; }; fi; clone_dm; sclaim   # one name, one live copy
-  echo "DevAgent's conversation and its helpers run on $(mdl), effort $EFFORT0; one opened on anything else is closed, then opened again with: cd $(sq "$W") && $(h_open "$(mdl)" "$EFFORT0")"
-  h_b=$(order | sed 1d | paste -sd ',' - | sed 's/,/, then /'); [ -z "$h_b" ] || echo "if that model will not do a step of this conversation's own, or is cut off: the next is $h_b. A helper goes there by itself; this conversation does not: tell your user. It runs on $(mfix "${h_b%%,*}"); then it is opened again as above, with that name"
+  h_runs
   echo "DM_WORK=$(sq "$W"); export DM_WORK"; echo "the work folder is set up: the line above goes before every later dm.sh call"; }
 # done <id> <seconds> (0.26.11.1.3, R5): a conversation's agent ended, its hand-back written
 cmd_done() { A=$(folder "${1:-}"); u='usage: dm.sh done <id> <seconds, a whole number> ["<the tool'"'"'s error words>"|stopped]'; [ -f "$A/mode" ] || die "${1:-} runs through the claude command: its end is read from its process"; case ${2:-} in ''|*[!0-9]*) die "$u" ;; esac; [ $# -le 3 ] || die "$u"

@@ -5,6 +5,8 @@ description: Apply specific corrections to a ViD project, targeted only — each
 
 # /vid fix
 
+**In a Codex conversation,** read `../CODEX.md` (from this file's folder) whole first.
+
 **A spec folder (SPEC-ON-GITHUB part 2).** With `.vid/spec-folder` here, or typed with the spec's repository `<owner/name>` in an empty folder: `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/SPEC-FOLDER.md` first; it says what differs there.
 
 TARGETED APPLY ONLY. fix never sweeps and never grades the whole project —

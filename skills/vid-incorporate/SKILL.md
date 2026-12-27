@@ -5,6 +5,8 @@ description: Incorporate a decision record or a proposal into a ViD project's sp
 
 # /vid:vid-incorporate
 
+**In a Codex conversation,** read `../CODEX.md` (from this file's folder) whole first.
+
 **A spec folder (SPEC-ON-GITHUB part 2).** With `.vid/spec-folder` here, or typed with the spec's repository `<owner/name>` in an empty folder: `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/SPEC-FOLDER.md` first; it says what differs there.
 
 One verb for a record someone already wrote: a decision record (a choice made) or a proposal (a change put forward).

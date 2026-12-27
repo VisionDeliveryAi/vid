@@ -5,6 +5,8 @@ description: Turn an owner-approved design into the ratified visual half of a Vi
 
 # /vid design
 
+**In a Codex conversation,** read `../CODEX.md` (from this file's folder) whole first.
+
 **A spec folder (SPEC-ON-GITHUB part 2).** With `.vid/spec-folder` here, or typed with the spec's repository `<owner/name>` in an empty folder: `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/SPEC-FOLDER.md` first; it says what differs there.
 
 The owner decides; this verb ratifies. It exists to take a design the
@@ -171,6 +173,9 @@ itself so the design conversation sees them:
    EVERY property the canvas declares on it — layout, spacing, type,
    colour, radius — in one evaluate, through the measure module the
    rendered census and the graders share (seed/extractors/README.md).
+   An element's looks stand in its own `style` attribute, never in a style
+   block: what a block declares cannot be compared, and the join says in a
+   note which screens have only that.
    An element drawn without an identifier is invisible to the instrument
    and visible only to the fidelity grader, which is why
    `sh checks/design-join.sh` reports it as the delta `no identifier`
@@ -259,6 +264,11 @@ session can start a conversation beside itself, ViD starts it with that
 entry; else it gives the owner the one line to type, and says so once. One
 design conversation per project, used again.
 
+**Inside init the project has no `checks/` yet** (init copies it at its step
+6): each `sh checks/…` of this skill is then the plugin's own copy, `sh
+"${CLAUDE_PLUGIN_ROOT}/checks/…"`, run from the project's folder, in both
+conversations.
+
 **The round files and the hand-over.** Only files and the canvas pass
 between the two, in `.vid/design/rounds/`, one folder per hand-over,
 numbered from 1. `.vid/design/rounds/<n>/request.md` is ViD's: round 1's is
@@ -317,7 +327,11 @@ standing ask, so the Design type's "never verify unless asked" does not
 apply. When the session cannot render and see, say so once; the round still runs, and every message about a drawing says it has not been seen.
 With no canvas (no Artifact tool, or publish refused), say so once and run
 the round from draft/, opening each file for the owner; when nothing can
-be shown, ViD hands over the brief. Rejection on taste is a normal outcome.
+be shown, ViD hands over the brief. The files in draft/ are then the design
+until "done": give the owner each one's full path, and after each change one
+line per screen changed. With no canvas a file may have been changed by the
+person's own hand: read it again before each change; what differs from your
+last writing is theirs and stays. Rejection on taste is a normal outcome.
 
 **In ViD's conversation, on the reply:**
 
@@ -686,7 +700,8 @@ has run:
   (`.vid/close/<slice>.rows`), so that close runs them. The checkpoints
   and the final full run cover the rest. Otherwise (no develop run), `sh
   checks/test.sh` run (red inventory rows are expected pre-develop;
-  nothing previously green may turn red). Then commit A with the template
+  nothing previously green may turn red); with no harness yet, as inside
+  init, there is no test to run. Then commit A with the template
   message and `VID_ROLE=fix` — design/ is protected, and this write is
   owner-sanctioned by the approval itself — followed immediately by
   commit B (the PRD appends + DECISIONS dual-write +

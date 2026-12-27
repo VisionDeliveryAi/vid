@@ -62,9 +62,11 @@ it. `guess` says that a good builder
 would do it anyway: it saves words in normal, never a test. **The second reader
 scores the harm again,** blind, from `sh
 "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" notes --blind`, which shows no
-score; its brief is `skills/vid-create-prd/passes/harm-reader.md`. The higher of
-the two counts; where that makes a line annoying, add how often. Lines a later
-review adds go to the same reader, once, those lines alone.
+score; its brief is `skills/vid-create-prd/passes/harm-reader.md`. Where there
+is no second model, a second fresh agent that does not see the first one's
+answer, and the owner is told so in one line. The higher of the two counts;
+where that makes a line annoying, add how often. Lines a later review adds go
+to the same reader, once, those lines alone.
 
 | Mode | Words in the requirement | Test |
 |---|---|---|

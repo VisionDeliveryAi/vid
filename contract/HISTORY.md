@@ -2,6 +2,15 @@
 
 The newest first. An entry gives the date, the release, whether the number rose, and why. An addition that keeps the number has its entry too.
 
+## 2026-12-27, DevAgent's start is read
+
+Number: 2, kept
+
+One line more, *DevAgent's start* (M-116): the commit `dev notes — the name claimed` on the notes branch of a DevAgent with a name. ViD takes a start later than the
+stopped report (M-75) for the end of that stop, and counts the DevAgent's silence from it. The number stays: DevAgent wrote this commit before, and an older ViD does not look
+at it. What is new on DevAgent's side: a save that claims the name after a stop says `by a save`, and every start makes the commit. A DevAgent that
+does not do so yet is read too, but its late save after a stop can pass for a start. Update DevAgent with ViD.
+
 ## 2026-12-26, a break for each named case
 
 Number: 2, kept

@@ -5,6 +5,8 @@ description: Show the installed ViD version and a one-line description of every 
 
 # /vid:vid-help
 
+**In a Codex conversation,** read `../CODEX.md` (from this file's folder) whole first.
+
 The help card. Read-only: it changes nothing, commits nothing, asks the
 owner nothing.
 
@@ -30,6 +32,7 @@ What "accepted" stands on in each mode, and what each takes on trust: `${CLAUDE_
 ## The verbs — present this table
 
 Each verb is typed as Claude Code shows it, `/vid:vid-<verb>` (v0.26.10.26.7): the plugin is `vid`, and each verb is one of its skills.
+In a Codex conversation these work, typed `$vid:vid-<verb>`: init, create-prd, test-inventory, design, add, fix, stage, incorporate, ecosystem, update, help and devagent; every other verb is typed in Claude Code.
 
 | Verb | One line |
 |---|---|

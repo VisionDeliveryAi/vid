@@ -46,6 +46,10 @@ sh "$S" prd > "$T/out" 2>&1 || fail 'prd after the folder was emptied failed'
 grep -qxF "page: JobDigest: the product | $H/.vid/pages/PRD.html | https://claude.ai/artifact/abc123" "$T/out" || fail 'the link is lost with the pages folder'
 grep -qxF "$PUB" "$T/out" || fail 'the yes is lost with the pages folder'
 [ "$(grep '^prd	' .vid/pages/index | cut -f4)" = https://claude.ai/artifact/abc123 ] || fail 'the index made again lacks the link'
+# in Codex (SPEC-ON-CODEX R1), whatever was answered: the path, no link shown as current, nothing about publishing; the answer and the link stay
+env -u CLAUDECODE CODEX_THREAD_ID=th1 sh "$S" prd > "$T/out" 2>&1 || fail 'prd in Codex failed'
+grep -qxF "page: JobDigest: the product | $H/.vid/pages/PRD.html | -" "$T/out" && grep -qxF "Give the owner each file's full path." "$T/out" && ! grep -qi 'publish' "$T/out" || fail 'in Codex a link or publishing is said'
+sh "$S" prd > "$T/out" 2>&1; grep -qxF "$PUB" "$T/out" && [ "$(grep '^prd	' .vid/pages/index | cut -f4)" = https://claude.ai/artifact/abc123 ] || fail 'a page made in Codex lost the answer or the link'
 # no: only the paths
 sh "$S" publish no --words 'no, local files' > "$T/out" 2>&1 || fail 'publish no failed'
 [ "$(grep -c '^publish	' .vid/pagelinks)" = 1 ] && grep -q '^publish	no	no, local files	' .vid/pagelinks || fail 'the no does not replace the yes'

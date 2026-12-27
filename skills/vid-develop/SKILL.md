@@ -201,6 +201,10 @@ Right after the watcher:
 - run `sh checks/job.sh tool` and say its line (`builders: claude`,
   `codex` or `paused`).
 
+**A spec made on Codex** (SPEC-ON-CODEX R9). Before the skeleton and the first
+plan, `sh checks/planner.sh reading`. It prints nothing: go on. `owed`: the
+vid-plan skill's "Claude's one reading of a spec made on Codex", here, once.
+
 **The code skeleton first (v0.26.10.9 R4, R5).** After the start checks
 above and before the test environments are measured, with checks/ at 29 or
 later, run `sh checks/plan.sh skeleton`. On `done` or `not needed`, go on.

@@ -34,6 +34,7 @@
 # root has a child as its first element after the marker; that child is exempted.
 # Text inside a comment (`<!-- … -->`, over lines too) is never an element: neither
 # the root nor a counted one.
+# A screen with named elements of which none has a style of its own (SPEC-ON-CODEX R10; their looks in a style block) gets a note, no delta.
 # One canvas per screen (v0.9.8.1 R20): a pack whose design/screens/index.json declares `"layout": "per-screen"`
 # — `"files"`, every file of the pack, and `"components"`, per screen, the component group files it uses
 # (`{"P03": ["C00-forms.dc.html"]}`) — is judged further: each manifest screen other than the component groups
@@ -208,7 +209,7 @@ fi
 
 # element identifiers (v0.9.2 3.4): every styled element inside a marked section names its role, but the section root (BL-B3 R9)
 # A tag broken across lines by CR LF reads as one: CR is whitespace inside a tag (BL-B3 R9).
-STYLED=0; NOID=0; DUPID=0
+STYLED=0; NOID=0; DUPID=0; BARE=''; LOOKS=' '
 for f in "$PACK"/*.html; do
   [ -f "$f" ] || continue
   base=${f##*/}
@@ -226,7 +227,7 @@ for f in "$PACK"/*.html; do
       if (rec !~ /^[A-Za-z][A-Za-z0-9-]*([ \t\r\n]|>|$)/) next
       root = first; first = 0
       head = rec; if (index(head, ">") > 0) head = substr(head, 1, index(head, ">") - 1)
-      if (head !~ /(^|[ \t\r\n])style[ \t\r\n]*=/) next
+      if (head !~ /(^|[ \t\r\n])style[ \t\r\n]*=/) { if (head ~ /(^|[ \t\r\n])data-element[ \t\r\n]*=/) print "bare\t" marker "\t-\t" at; next }
       tag = head; sub(/[ \t\r\n].*/, "", tag)
       if (head !~ /(^|[ \t\r\n])data-element[ \t\r\n]*=/) { print (root ? "root" : "noid") "\t" marker "\t" tag "\t" at; next }
       ident = head; sub(/.*data-element[ \t\r\n]*=[ \t\r\n]*/, "", ident); q = substr(ident, 1, 1)
@@ -235,6 +236,7 @@ for f in "$PACK"/*.html; do
       seen[ident] = 1; print "ok\t" marker "\t" ident "\t" at
     }' "$f"); do
     kind=${l%%	*}; rest=${l#*	}; mk=${rest%%	*}; rest=${rest#*	}; what=${rest%%	*}; at=${rest#*	}
+    case "$kind" in bare) BARE="$BARE ${mk%%/*}"; continue ;; ok|dup) LOOKS="$LOOKS${mk%%/*} " ;; esac
     STYLED=$((STYLED + 1))
     case "$kind" in
       root) ;;   # BL-B3 R9: the section root, mapped by its marker
@@ -248,6 +250,9 @@ done
 if [ $((NOID + DUPID)) -gt 0 ]; then
   case "$GRAMMAR" in legacy|0.9.1) echo "note: $NOID styled element(s) without data-element and $DUPID duplicate(s) across the pack's sections (pre-0.9.2 brief, reported — v0.9.2 3.4)" ;; esac
 fi
+# SPEC-ON-CODEX R10: a screen whose named elements hold no style of their own has nothing the instrument could compare: a note, never a delta
+BARE=$(printf '%s' "$BARE" | tr ' ' '\n' | awk -v l="$LOOKS" 'NF && !s[$0]++ && !index(l, " " $0 " ") { o = o (o == "" ? "" : ", ") $0 } END { print o }')
+[ -z "$BARE" ] || echo "note: no named element of $BARE has a style of its own: its looks stand elsewhere (a style block), where no test can compare them. Move each element's looks into its own style attribute."
 
 echo ''
 echo "manifest rows: $ROWS (resolved: $RESOLVED, without pins: $NOPINS)   pack markers: $MCOUNT   unresolved deltas: $DELTAS   grammar: $GRAMMAR"

@@ -140,6 +140,7 @@
 #             of form, a token another line has or an earlier answer gave another name, a lane no lane of the setup (lanealias), a lane
 #             held twice, a lane of the teams held by none, no stage holder or two, and stage moved once a deploy okay has been asked;
 #             a name an earlier answer held and this one does not is added to .vid/tw/devagents-dropped, `<name> TAB <token>`
+#   reading   (SPEC-ON-CODEX R9) `owed`, or nothing: a spec made outside Claude Code is read whole once before it is planned; read-only
 #   prereq    (v0.26.10.12.3.2, R10) what the skeleton ticket quotes, no PLAN.md needed: one line per gap, exit 0; the page's notes repeat each
 #   placements write <dir> [--again] [--all] [--since <plan hash>] [--block <f> --at <c> --plan-md <f>]   (FB-4 A1) the placements two
 #             independent readers judge (the vid-placement-review skill); a placement is a planned test and the step it stands in, or
@@ -161,7 +162,7 @@
 #   placements show <dir> [--block <f> …]   <dir>/result as the pages show it
 #   prd-form  (0.26.10.28.1, stage 9 R6, CK-R-006) refuses a PRD.md in the legacy block form (no ```vid-prd block) in one line,
 #             exit 1, naming /vid create-prd's import door; silent, exit 0, on an enriched PRD or none
-# Usage: sh checks/planner.sh check | prereq | prd-form | rows [--short|--added|--newest] | teams | steps | setsup | placements … | review --in <file> | page | counts |
+# Usage: sh checks/planner.sh check | prereq | reading | prd-form | rows [--short|--added|--newest] | teams | steps | setsup | placements … | review --in <file> | page | counts |
 #        answer <n> keep --words "<…>" | ratify --words "<…>" [--had <file>] | reratify … | ratified | hash | reviewed
 # Call-cost part 6 (§4.3): one part of the call (lib.sh dpart), beneath a read entry (next.sh, replan.sh ready, plan.sh warnings):
 #   planner   rows (but --added), steps and teams, the model's tables, whatever their arguments: subject the arguments
@@ -277,6 +278,8 @@ ownspage() { awk -F'\t' -v OFS='\t' 'function fv(c, k,   p, x) { c = " · " c; p
   [ -s "$T/own" ] || return 0
   printf '\n### What the owner must provide\n\nEach account, access or real data a planned test needs and nobody holds yet, with the first step that needs it. A step waits\nfor none of it: what only a test site or the live product shows is shown at its deploy.\n\n| What | First step | For |\n|---|---|---|\n'
   awk -F'\t' '{ print "| " $4 " | " $3 " | " $2 ": " $5 " |" }' "$T/own"; }
+# unread (SPEC-ON-CODEX R9): PRD.md's header says another tool made the spec, and no `### <date> — final review, read by Claude` stands in it
+unread() { [ -f PRD.md ] && awk '/^## / { h = 1 } !h && /^tool:[ \t]*other[ \t]*$/ { t = 1 } /^### [0-9-]+ — final review, read by Claude[ \t]*$/ { r = 1 } END { exit !(t && !r) }' PRD.md; }
 # gaps (R10): what the skeleton ticket quotes and does not find, read as writer.sh's stack() reads it, one line each
 gaps() { awk '/^## Stack[ \t]*$/ { on = 1; next } on && /^## / { exit } on' BASELINE.md > "$T/sk" 2>/dev/null || :; sed -n '/^```vid-hosting[[:space:]]*$/,/^```[[:space:]]*$/p' ARCHITECTURE.md 2>/dev/null | grep -v '^```' > "$T/ho" || :
   grep -q '[^[:space:]]' "$T/sk" || echo "the stack: BASELINE.md's \`## Stack\` section is missing or empty; the skeleton ticket quotes it"
@@ -1175,6 +1178,9 @@ case "$CMD" in
   hash) hash ;;
   reviewed) reviewed "$(hash)" "$(rvhash)" ;;   # yes when a review of the rows ViD added is this plan's (its key, or a keyless one's hash)
   prereq) gaps ;;
+  reading)   # SPEC-ON-CODEX R9: `owed` while a spec made outside Claude Code (PRD.md's header, tool: other) has not been read whole by Claude and nothing is planned or begun
+    if unread; then _rs=.vid/RUN-STATE.md; [ -f "$_rs" ] || _rs=/dev/null
+      awk '/^mode:[ \t]*tickets[ \t]*$/ || /^plan:[ \t]*skeleton[ \t]*$/ { p = 1 } /^```vid-plan/ { b = 1; next } /^```/ { b = 0 } b && /^[ \t]*step[ \t]+[^{ \t]/ { p = 1 } END { exit p }' "$_rs" && echo owed || :; fi ;;
   prd-form) [ ! -f PRD.md ] || grep -q '^```vid-prd' PRD.md || { echo "ViD plan: refused — PRD.md is in the legacy block form, with no \`\`\`vid-prd block: ticket mode reads only the enriched PRD. Bring it in through /vid create-prd's import door." >&2; exit 1; } ;;
   counts) plmodel; counts ;;
   page)
@@ -1188,6 +1194,7 @@ case "$CMD" in
     {
       printf '# %s — the plan\n\nThe plan for the owner to ratify. Its hash: `%s`.%s\n\n## Flags\n\n' "$NAME" "$H" "$([ -z "$MAN" ] || printf ' GitHub manual: the spec as the applied commit `%.12s` holds it, PLAN.md as HEAD does.' "$(applied)")"   # GM M3
       if [ -s "$T/fl" ]; then cat "$T/fl"; else echo '- none'; fi
+      if unread; then printf '\nClaude has not read this spec, which was made on Codex.\n'; fi
       if [ -n "$MAN" ]; then   # GM-1 S3, GM M2: the rows the owner accepted as to place, no flag
         printf '\n## The rows to place\n\nRows the owner accepted as to place (.vid/tw/to-place): each is shown here, and is no flag.\n\n'
         if [ -s "$T/toplace" ]; then awk -F'\t' '{ printf "- %s, %s: to place, in the owner'"'"'s words: %s\n", $1, $3, $4 }' "$T/toplace"; else echo '- none'; fi; fi
@@ -1411,6 +1418,6 @@ case "$CMD" in
     [ ! -s "$T/fla" ] || { echo "planner: not ratified — planner.sh check flags the plan ($(head -n 1 "$T/fla"))" >&2; exit 1; }
     echo "planner: ratified, hash $H, plan $(phash)"
     [ ! -s "$T/flags" ] || echo "flagged before: $(grep -c . "$T/flags") flag(s) the ratification let through: $(head -n 3 "$T/flags" | awk '{ printf "%s%s", (NR > 1 ? " · " : ""), $0 }')" ;;
-  *) die "unknown subcommand $CMD — check, prereq, rows, review, page, counts, answer, ratify, reratify, ratified, hash, reviewed, setup" ;;
+  *) die "unknown subcommand $CMD — check, prereq, reading, rows, review, page, counts, answer, ratify, reratify, ratified, hash, reviewed, setup" ;;
 esac
 exit

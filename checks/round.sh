@@ -667,7 +667,8 @@ NUMF='function num(x,   p, k, i) { k = split(x, p, "-"); for (i = 1; i <= k; i++
 # pull request its ticket's. ticket-hours: each open ticket from the later of its publish and its newest holder line, `ticket-hours <n>
 # <token>`; devagent-quiet <token> <items>: what each registered or retiring DevAgent owes (owes_, by holder) and its own sign
 # (.vid/round/dev-<token>, dev_); devagent-stopped <token> <id>: its newest report among its own stops (stok) and the reports on its work,
-# when that is a stop, so a later report on its work clears it and nobody else's does
+# when that is a stop, so a later report on its work clears it and nobody else's does. Its newest start, $L/sa `<token> TAB <epoch>`, the claim commit
+# on its notes branch (contract M-116; the last fetch's, no call), clears a stop older than it, and is its sign when later than the last one
 named_() { [ -s "$L/hn" ] || holders_
   awk -F'\t' -v OFS='\t' -v HF="$D/holders" -v MG="$D/merges" 'BEGIN { while ((getline l < HF) > 0) { split(l, x, " "); if (x[1] == "holder") { if (x[3] == "-") delete K[x[2]]; else K[x[2]] = x[3] } } }
     FILENAME == ARGV[1] { if ($2 != "-" && $2 != "=") K[$1] = $2; else if ($2 == "=" && $3 != "-" && $3 !~ /,/) K[$1] = $3; else delete K[$1]; next }
@@ -677,14 +678,16 @@ named_() { [ -s "$L/hn" ] || holders_
     m=$(awk -v n="$n" '$1 == "holder" && $2 == n { a = $4 } END { sub(/^at=/, "", a); print a }' "$D/holders" 2>/dev/null); [ -z "$m" ] || { em=$(epoch "$m"); [ "$em" -le "$e" ] || e=$em; }
     [ $((N - e)) -gt "$H1" ] || continue; t=$(awk -F'\t' -v n="$n" '$1 == n { print $2; exit }' "$L/nt"); flag ticket-hours "$n${t:+ $t}"; done
   owes_ | sort -n > "$L/ow0"; awk -F'\t' '$2 == "live" || $2 == "waiting" || $2 == "retiring" { print $1 }' "$L/devagents" 2>/dev/null > "$L/tk"
-  while read -r t <&6; do q=$(t="$t" awk -F'\t' 'BEGIN { t = ENVIRON["t"] } FILENAME == ARGV[1] { K[$1] = $2; next } K[$1] == t { print "#" $1 }' "$L/nt" "$L/ow0" | paste -sd, -)
+  : > "$L/sa"; while read -r t <&6; do q=$(t="$t" awk -F'\t' 'BEGIN { t = ENVIRON["t"] } FILENAME == ARGV[1] { K[$1] = $2; next } K[$1] == t { print "#" $1 }' "$L/nt" "$L/ow0" | paste -sd, -)
     dev_ "$q" "$t" || exit 1; s=$(cut -f1 "$L/dev-$t" | head -n 1)
+    a=$(TZ=UTC git --git-dir=.vid/code log -1 --format='%ct %cd' --date=format-local:%Y-%m-%dT%H:%M:%SZ --basic-regexp --grep='^dev notes — the name claimed$' "refs/heads/vid-dev/notes-$t" -- 2>/dev/null) || a=''
+    if [ -n "$a" ]; then printf '%s\t%s\n' "$t" "${a% *}" >> "$L/sa"; [ "${a% *}" -le "$(epoch "$s")" ] || { s=${a#* }; sed "1s/^[^$TAB]*/$s/" "$L/dev-$t" > "$L/f" && put "$L/dev-$t" < "$L/f" || exit 1; }; fi
     [ -z "$q" ] || [ $((N - $(epoch "$s"))) -le "$Q1" ] || { qpost_ "devagent-quiet $t" "$q" "$s"; t="$t" awk -v q="$q" 'BEGIN { t = ENVIRON["t"] } !($1 == "devagent-quiet" && $2 == t) { print; next } !d++ { print "devagent-quiet", t, q }' "$D/flags" > "$L/f" && put "$D/flags" < "$L/f" || exit 1; flag devagent-quiet "$t $q" "no sign since $s"; }; done 6< "$L/tk"
   # a bare stopped-<k> committed at or before routing's at= is the nameless DevAgent's, said by the flag before routing: no one's here
   git --git-dir=.vid/code for-each-ref --sort=-refname --sort=-committerdate --format='%(refname:lstrip=3)%09%(committerdate:unix)' 'refs/heads/vid-results/' > "$L/rr" 2>/dev/null || : > "$L/rr"
-  BK="${RTK:-}" awk -F'\t' -v RA="${RTA:-0}" "$NUMF"'BEGIN { BK = ENVIRON["BK"] } FILENAME == ARGV[1] { K[$1] = $2; next } FILENAME == ARGV[2] { W[$1] = 1; next }
+  BK="${RTK:-}" awk -F'\t' -v RA="${RTA:-0}" -v SA="$L/sa" "$NUMF"'BEGIN { BK = ENVIRON["BK"]; while ((getline l < SA) > 0) { split(l, x, "\t"); A[x[1]] = x[2] } } FILENAME == ARGV[1] { K[$1] = $2; next } FILENAME == ARGV[2] { W[$1] = 1; next }
     $1 ~ /^stopped-[0-9]+$/ && $2 + 0 <= RA + 0 { next }
-    $1 ~ /^stopped-/ { t = stok($1, BK); if (t != "" && (t in W) && !(t in S)) { S[t] = 1; print t "\t" $1 } next } { t = K[num($1)]; if (t != "") S[t] = 1 }' "$L/nt" "$L/tk" "$L/rr" > "$L/stp"
+    $1 ~ /^stopped-/ { t = stok($1, BK); if (t != "" && (t in W) && !(t in S)) { S[t] = 1; if (A[t] + 0 <= $2 + 0) print t "\t" $1 } next } { t = K[num($1)]; if (t != "") S[t] = 1 }' "$L/nt" "$L/tk" "$L/rr" > "$L/stp"
   while IFS=$TAB read -r t i <&6; do w=$(git --git-dir=.vid/code show "refs/heads/vid-results/$i:$i/results.txt" 2>/dev/null | sed -n 's/^stopped: *//p' | head -n 1); flag devagent-stopped "$t $i" "${w:-no reason given}"; done 6< "$L/stp"; }
 # dev_ <what it owes>: the dev side's sign in .vid/round/dev, `<UTC> TAB <what it owes>` and a `<what> TAB <value>` line for each thing only it makes
 # (a pull request's head and draft state, a merge, a report's commit, its comments' first lines on an issue or a pull request). The time is when a
@@ -845,7 +848,7 @@ fetch_() { gh_ results-fetch > /dev/null 2> "$L/e" || fail results-fetch "$(tail
 seen_() { sig_ | awk -v H="$L/hd" 'BEGIN { while ((getline l < H) > 0) { split(l, x, "\t"); if (x[4] == "ask") K["ask " x[2] " " x[3]] = 1 } } !/^ask / || ($0 in K)' > "$L/sn" || true; grep '^note ' "$L/sn" | while IFS= read -r l; do grep -qxF -- "$l" "$L/seen" 2>/dev/null || printf '%s\n' "$l"; done > "$L/nt"; [ ! -s "$L/nt" ] || { cat "$L/nt"; DID=1; }
   put "$L/seen" < "$L/sn" || exit 1; }
 # EC-3.1 (ECOSYSTEM, §13): the step's order — the read, the hub's read, the signature, the fetch, wsay_; csig_, the signature but its hub line
-# against the last step's, so a hub move alone fetches no results
+# against the last step's, so a hub move alone fetches no results. While a stop or a silence of a DevAgent with a name is flagged the step fetches all the same: its new start is in no read
 csig_() { [ -f "$L/seen" ] || return 1; grep -v '^hub ' "$L/now" > "$L/n1" || :; grep -v '^hub ' "$L/seen" > "$L/s1" || :; cmp -s "$L/n1" "$L/s1"; }
 # tkleft_ (the DevAgent communication design §6.4, §10 part 6), GitHub auto: a task ticket still held for its DevAgent's form, or issued in this step and so
 # not in its read: work left, so the step never says nothing-left and /vid run goes on
@@ -862,7 +865,7 @@ dsgn_() { hdsn_ || return 0
   sh "$HERE/plan.sh" designs due > "$L/dsd" 2> "$L/e" || { echo "error designs: $(tail -n 1 "$L/e")"; left=1; return 0; }
   ! grep '^design-due ' "$L/dsd" || { DID=1; left=1; }
   [ -n "$left" ] || ! sh "$HERE/plan.sh" designs 2> /dev/null | grep -qE '^design [^ ]+ [0-9]+ (waiting )?task:' || left=1; }
-cmd_step() { manual || vround start || :; TK0=$(tkn_); : > "$L/hd"; prog on "ViD's own work"; FT=''; renew; own_ --watch; hub_; sig_ > "$L/now"; csig_ || fetch_; wsay_
+cmd_step() { manual || vround start || :; TK0=$(tkn_); : > "$L/hd"; prog on "ViD's own work"; FT=''; renew; own_ --watch; hub_; sig_ > "$L/now"; { csig_ && ! grep -qE '^devagent-(stopped|quiet) [^ ]+ ' "$D/flags" 2> /dev/null; } || fetch_; wsay_
   manual || stray   # GM-4 E5: it guards the round's own publishing, which GitHub manual's call does not do
   regsync_; lpass_   # PD §2.2, §2.3: the registry issue first, then the label pass
   manual || bsync_   # EW-4.7: the watch board, after the registry's sync, in GitHub auto (in GitHub manual at the call's read)

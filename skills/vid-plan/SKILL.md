@@ -51,6 +51,15 @@ to `spec-home`, in the setup.
    checks/stages.sh check` passing (no STAGES.md is one stage). Then `sh checks/planner.sh prereq` (no such subcommand: the
    refresh): each line is a gap in what the skeleton ticket quotes, naming where it belongs. Tell the owner in one line
    and go on; PL does not fill it in, and the page repeats it.
+
+   **Claude's one reading of a spec made on Codex** (SPEC-ON-CODEX R9). `sh checks/planner.sh reading` prints nothing: go on. It
+   prints `owed`: read the spec once, whole, now, before step 4 and the setup's questions: step 4 ends this check. The reading
+   is the vid-init skill's "6b. The final review", `mode: whole`, by one fresh agent of this conversation: its rounds, its one
+   list for the owner and its record, whose heading here is `### <date> — final review, read by Claude`; the repairs are
+   committed as the vid-stage skill's "After init's cut, the final review" has them. Then say: "This spec was made on Codex, so
+   I read it once whole before planning. <n> points; here are those that need you." Nothing found: "This spec was made on Codex,
+   so I read it once whole before planning. I found nothing that needs you." **It goes wrong** (no answer, a limit, a refusal):
+   no second try. Say once, "Claude has not read this spec, which was made on Codex.", and go on; the plan page repeats it.
 4. **RUN-STATE** (`.vid/RUN-STATE.md`): `run: active`, `session: $CLAUDE_CODE_SESSION_ID`, `mode: tickets`, `plan:
    required`, and `stage:` as `sh checks/stages.sh current` gives it before any `stage:` line (0 with a STAGE-0).
    With step 1's start, the plan gate is on (`sh checks/plan.sh gate` prints `on`).

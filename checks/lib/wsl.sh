@@ -53,7 +53,7 @@
 #                                                no answer is in .vid/reviewers (beside .vid/windows); else nothing.
 #   sh checks/lib/wsl.sh reviewers record yes|no writes `codex: yes|no` there and says where. Exit 2 on another word.
 #   sh checks/lib/wsl.sh reviewers               prints `yes` (recorded yes and `codex` on the PATH), `no`, or
-#                                                nothing (codex here, no answer yet).
+#                                                nothing (codex here, no answer yet). In a Codex conversation, no, and ask asks nothing.
 # A court sources it with one line, `_vidwsl=${0%/*}/lib/wsl.sh; [ ! -f "$_vidwsl" ] || . "$_vidwsl"`, so a court
 # copied without lib/ (a case's scratch copy) runs natively as before.
 # serves: both (0.26.10.29.3, R6)
@@ -124,8 +124,8 @@ vid_wsl_route() { # the court's arguments
     [ "$_vw_g" = "$_vw_a
 $_vw_e" ] || { vid_wsl_failed "WSL's git does not take this side's settings"; return 0; }
   else set -- sh "$_vw_s" "$@"; fi
-  # ViD's own settings (VID_*) cross with the court; WSL passes only the variables WSLENV names
-  for _vw_v in $(env | sed -n 's/^\(VID_[A-Za-z0-9_]*\)=.*/\1/p'); do WSLENV="${WSLENV:+$WSLENV:}$_vw_v"; done
+  # ViD's own settings (VID_*) and the two names lib/tool.sh asks cross with the court; WSL passes only the variables WSLENV names
+  for _vw_v in $(env | sed -n -e 's/^\(VID_[A-Za-z0-9_]*\)=.*/\1/p' -e 's/^\(CLAUDECODE\)=.*/\1/p' -e 's/^\(CODEX_THREAD_ID\)=.*/\1/p'); do WSLENV="${WSLENV:+$WSLENV:}$_vw_v"; done
   [ -z "${WSLENV:-}" ] || export WSLENV
   # from here the court is WSL's: a failure in the short time between the probe above and this start (WSL stopping,
   # the drive going away) is not caught, and the court's exit code is then wsl.exe's
@@ -159,7 +159,8 @@ case ${0##*/} in
         rm -f "$_vw_cl"; exit 0 ;;
       reviewers) # 0.26.10.29.3 (phase 2 R5): the Codex answer, kept and read as the WSL answer is, in .vid/reviewers
         _vw_f=$(vid_wsl_file); _vw_f=${_vw_f%/windows}/reviewers
-        _vw_c=no; command -v codex > /dev/null 2>&1 && _vw_c=yes
+        _t=${0%/*}/tool.sh; [ ! -f "$_t" ] || . "$_t"   # which tool this is, and in Codex the conversation's name (SPEC-ON-CODEX R1)
+        _vw_c=no; [ "${vid_tool:-}" = codex ] || ! command -v codex > /dev/null 2>&1 || _vw_c=yes   # R8: in a Codex conversation it would call itself
         case ${2:-} in
           ask) [ "$_vw_c" = yes ] && [ -z "$(vid_wsl_answer "$_vw_f" codex)" ] && printf '%s\n' "$VID_CODEX_Q"; exit 0 ;;
           record) case ${3:-} in yes|no) ;; *) echo "ViD reviewers: record takes yes or no, got '${3:-}'." >&2; exit 2 ;; esac

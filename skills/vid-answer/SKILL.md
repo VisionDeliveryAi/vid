@@ -54,7 +54,7 @@ Every question to the owner has this form, in the chat (about 130 words) and in 
 
 **When it is trivial** (it can be undone, it costs little, and one answer is plainly sensible): two or three sentences, 45 words at most: the reason, the question, my pick. No list.
 
-1. One question at a time, the one holding up the most work first; the last line says how many more there are. In /vid run whatever you ask is a `Q<n>` first (`sh checks/queue.sh ask own`), a `B<n>` line's question and one about something they just raised too: only so does it take its turn, and two wishes in one message are two questions. Only two about the same thing go together, or all of them (`sh checks/queue.sh list`) when the owner asks: once said, `sh checks/queue.sh said Q<n> …`, or `said all`, in GitHub auto.
+1. One question at a time, the one holding up the most work first; the last line says how many more there are. In /vid run whatever you ask is a `Q<n>` first (`sh checks/queue.sh ask own`), a `B<n>` line's question and one about something they just raised too: only so does it take its turn, and two wishes in one message are two questions. Only two about the same thing go together, or all of them (`sh checks/queue.sh list`) when the owner asks: in GitHub auto, `sh checks/queue.sh said Q<n> …`, or `said all`, is run in the turn whose last message holds them (the vid-connect skill, "In every call").
 2. The owner can answer in one word, but for the acts that need their full words, such as going live.
 3. What you haven't looked up, look up first. What can't be known, say so in the question.
 4. When the owner asks back, answer only what they asked, then repeat the question in one line.

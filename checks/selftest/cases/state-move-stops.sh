@@ -12,6 +12,7 @@
 # place (LIVE-PANELS §4) is gone at each end, the new place holding one; its removal refused, the move is not ended and the next start
 # goes on. The old place not as the move left
 # it (its lock unread or removed, its head no ancestor of the new place's) is state-move-states'. Env: CHECKS.
+# selftest-limit: 2700 s — 607 to 1372 s in earlier runs, 979 s alone; past 900 s in the suite
 set -eu
 unset VID_CALLER CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

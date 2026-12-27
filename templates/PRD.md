@@ -6,7 +6,9 @@ users: 1000
 <!-- detail: what gets words here and a test in INVENTORY.md — `normal`, or
      `cautious` for everything (the vid-criteria skill, "The list, the score
      and the mode"). users: the users expected within a year. Both are asked
-     once, at the first interview. A file without them reads as it did. -->
+     once, at the first interview. A file without them reads as it did.
+     A further header line, `tool: other`, is written by checks/prd.sh when the
+     spec is made, all or partly, outside Claude Code; never by hand. -->
 
 > **Precedence rule:** the base of this file (everything above `## Appends`)
 > is immutable after final ratification. All change is appended under

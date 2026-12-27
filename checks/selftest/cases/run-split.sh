@@ -45,16 +45,24 @@ one() { run --ask "$1" --select "$2" --engines alpha; [ "$RC" = 0 ] && [ "$(ups)
 one "pr-3-$(H)" 'ROW-02[1234]' 'a selection that is no row ids'; { grep -v '^split:' work/split.txt; } > work/m.txt; S=$T/work/m.txt; one "pr-4-$(H)" "$Q" 'no split: line'
 sed 's/^environments: .*/environments: 1/' work/split.txt > work/m.txt; one "pr-5-$(H)" "$Q" 'one environment'; S=$T/work/split.txt
 rm -rf work/runs/*; one "pr-6-$(H)" "$Q" 'times nobody knows'; rm -rf work/runs/*; sp_times ROW-021-one=100 ROW-021-two=100 ROW-022-one=100 ROW-023-one=100; one "pr-7-$(H)" "$Q" 'a short run'
+# files that took no time make no part of their own
+rm -rf work/runs/*; sp_times ROW-021-one=900 ROW-022-one=0 ROW-023-one=0; one "pr-20-$(H)" 'ROW-021|ROW-022|ROW-023' 'files that took no time'; [ "$(cases "pr-20-$(H)-1" alpha | wc -l | tr -d ' ')" = 4 ] || fail 'files that took no time: not each case'
 # three engines, with no time known, three parts of one report
 comp 3; run --ask "pr-8-$(H)" --select 'ROW-021|ROW-022'; [ "$RC" = 0 ] && [ "$(ids)" = 3 ] || fail "three engines: exit $RC, $(ids) environments"; once 'three engines'
 for e in alpha beta gamma; do [ "$(cases "pr-8-$(H)-1" $e | wc -l | tr -d ' ')" = 3 ] || fail "three engines: $e"; done; $O show "vid-results/pr-8-$(H)-1:pr-8-$(H)-1/results.txt" | grep -qx 'engines: alpha beta gamma' || fail 'three engines: no engines: line'; comp
 # a runner that does not keep to the lists
 rm -rf work/runs/*; sp_times ROW-021-one=300 ROW-021-two=300 ROW-022-one=500 ROW-023-one=400; sed 's/^run: /run: SP_DEAF=1 /' work/split.txt > work/d.txt; S=$T/work/d.txt; run --ask "pr-9-$(H)" --select "$Q" --engines alpha
 [ "$RC" = 1 ] && ! has "pr-9-$(H)-1" && grep -q "^not pushed: run: does not keep to the record's split: files" out || fail "a runner that ignores the lists ($RC)"; calm 'the deaf runner'; S=$T/work/split.txt
-# alone: last, by the run itself, no other environment up
-echo 'alone: tests/files/data.sh tests/files/new.sh' >> work/split.txt; do_ ROW-022-one 'cp "$SP_T/envs" "$SP_T/then"'; cp do-ROW-022-one do-ROW-024-one; comp 2; run --ask "pr-10-$(H)" --select "$Q" --engines alpha; [ "$RC" = 0 ] || fail "alone: exit $RC"; once alone
-cases "pr-10-$(H)-1" alpha | cmp -s - whole || fail 'alone: the cases differ'; [ "$(ids)" = 2 ] && [ "$(($(grep -c '^up ' then) - $(grep -c '^down ' then)))" = 1 ] && [ "$(grep -v ' ROW-023-one ' ran | tail -n 4 | cut -d' ' -f4 | sort -u | tr '\n' ' ')" = 'ROW-022-one ROW-024-one ' ] || fail 'the file that is alone ran beside another environment'
-sed '$d' work/split.txt > x; cp x work/split.txt; rm -f do-ROW-024-one; comp
+# alone: last, by the run itself, no other environment up, however many the parts before took. First with the reports' times: small files nobody had timed make a third part, so three
+# environments come up. Then with no report and no run: one file alone took no time, and nobody has timed the other
+echo 'alone: tests/files/data.sh tests/files/new.sh' >> work/split.txt; do_ ROW-022-one '[ -f "$SP_T/then" ] || cp "$SP_T/envs" "$SP_T/then"'; cp do-ROW-022-one do-ROW-024-one
+# the neighbour stays at work up to 10 seconds, or until a file that is alone starts, so that one that did not wait is seen
+do_ ROW-023-one 'i=0; until grep -q " ROW-02[24]-one start " "$SP_T/ran" || [ $i -ge 10 ]; do sleep 1; i=$((i + 1)); done; echo "saw 2 > 1"; r=1'
+lone() { comp "$2"; rm -f then; run --ask "$1-$(H)" --select "$Q" --engines alpha; [ "$RC" = 0 ] || fail "alone, $3: exit $RC"; once "alone, $3"; cases "$1-$(H)-1" alpha | cmp -s - whole || fail "alone, $3: the cases differ"; [ "$(ids)" = "$2" ] || fail "alone, $3: $(ids) environments, not $2"
+  [ "$(($(grep -c '^up ' then) - $(grep -c '^down ' then)))" = 1 ] && [ "$(grep -v ' ROW-023-one ' ran | tail -n 4 | cut -d' ' -f4 | sort -u | tr '\n' ' ')" = 'ROW-022-one ROW-024-one ' ] || fail "alone, $3: a file that is alone ran beside another environment"; }
+lone pr-10 3 'times known'; for b in $($O for-each-ref --format='%(refname)' refs/heads/vid-results/); do $O update-ref -d "$b"; done; rm -rf work/runs/*; sp_times ROW-021-one=300 ROW-021-two=300 ROW-022-one=0 ROW-023-one=400
+lone pr-21 2 'no time, and none known'; sp_times ROW-021-one=300 ROW-021-two=300 ROW-022-one=500 ROW-023-one=400
+sed '$d' work/split.txt > x; cp x work/split.txt; rm -f do-ROW-024-one; comp; do_ ROW-023-one 'echo "saw 2 > 1"; r=1'
 # an own run in parts
 git clone -q origin.git work/bu; ( cd work/bu && echo '*.log' > .gitignore && git add .gitignore && sp_git commit -qm ig && echo secret > it.log && echo changed > product.txt && sed 's/^# case .*/# case ROW-025-one/' tests/files/data.sh > tests/files/mine.sh )
 echo 'cat product.txt > "$SP_T/saw"; [ ! -f it.log ] || r=1' > do-ROW-025-one; do_ ROW-022-one 'echo later > "$SP_T/work/bu/product.txt"'; comp 3; git -C work/bu status --porcelain > st0; rm -f ran envs; RC=0; sh "$R" run --setup "$S" --here work/bu --select "$Q|ROW-025" > out 2>&1 || RC=$?

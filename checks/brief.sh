@@ -1447,6 +1447,8 @@ if [ "${1:-}" = cost ]; then
   exit 0
 fi
 if [ "${1:-}" = plugins ]; then
+  _t=$(dirname "$0")/lib/tool.sh; [ ! -f "$_t" ] || . "$_t"   # which tool this is, and in Codex the conversation's name (SPEC-ON-CODEX R1)
+  [ "${vid_tool:-}" != codex ] || { echo "plugins: not asked about in Codex: they, and the compaction point, are Claude Code's own settings"; exit 0; }
   # each settings file's enabledPlugins entries, `<id> <true|false>`; the later scope wins (user, project, local)
   ep() { [ -f "$1" ] || return 0; tr '\n' ' ' < "$1" | awk '{ p = index($0, "\"enabledPlugins\""); if (!p) exit; s = substr($0, p); b = index(s, "{"); e = index(s, "}"); if (!b || !e) exit; s = substr(s, b + 1, e - b - 1)
       while (match(s, /"[^"]+"[ \t]*:[ \t]*(true|false)/)) { kv = substr(s, RSTART, RLENGTH); k = kv; sub(/^"/, "", k); sub(/".*/, "", k); v = (kv ~ /true$/) ? "true" : "false"; print k " " v; s = substr(s, RSTART + RLENGTH) } }'; }

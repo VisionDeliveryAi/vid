@@ -1,13 +1,27 @@
 {
   "name": "vid",
-  "version": "0.26.12.18.0",
-  "description": "ViD's DevAgent on Codex: the dev side of a ViD project, which builds, tests and reports its tickets on GitHub.",
+  "version": "0.26.12.19.0",
+  "description": "ViD on Codex: the spec part, which makes and changes a product's spec with you, and ViD's DevAgent, the dev side of a ViD project, which builds, tests and reports its tickets on GitHub.",
   "author": { "name": "AI Value Link", "url": "https://aivaluelink.com" },
   "homepage": "https://visiondelivery.ai",
   "repository": "https://github.com/VisionDeliveryAi/vid",
   "license": "Apache-2.0",
-  "skills": ["./skills/vid-devagent/"],
+  "skills": [
+    "./skills/vid-init/",
+    "./skills/vid-create-prd/",
+    "./skills/vid-test-inventory/",
+    "./skills/vid-design/",
+    "./skills/vid-add/",
+    "./skills/vid-fix/",
+    "./skills/vid-stage/",
+    "./skills/vid-incorporate/",
+    "./skills/vid-ecosystem/",
+    "./skills/vid-help/",
+    "./skills/vid-update/",
+    "./skills/vid-devagent/"
+  ],
   "hooks": {
+    "description": "DevAgent only: it keeps DevAgent's conversation going, and ends at once in any other folder.",
     "hooks": {
       "Stop": [{ "hooks": [{ "type": "command", "command": "DM_HARNESS=codex sh \"${PLUGIN_ROOT}/hooks/devagent-stop.sh\"", "timeout": 10 }] }]
     }

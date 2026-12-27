@@ -5,6 +5,8 @@ description: Own a ViD project's Test Inventory — the whole test contract, eve
 
 # /vid test-inventory
 
+**In a Codex conversation,** read `../CODEX.md` (from this file's folder) whole first.
+
 The inventory verb. One skill owns the **entire test contract** — every
 test the project will ever have; what differs between them is only the
 executor. It never owns an executor and never runs a verification: the

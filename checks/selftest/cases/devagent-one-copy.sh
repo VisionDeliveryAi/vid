@@ -8,7 +8,8 @@
 # and goes on with the engineer's own words, which the notes record; the copy started over then saves nothing and ends. Two starts that read the notes at the same moment: a stub git lands a
 # rival's claim just before one start's own, which is then refused, never rebuilt on the newer head; with the engineer's words too, which
 # start over the copy read first alone, and none when it read stopped. Before the code repository has main, two folders start and nothing is pushed; the first save after
-# main claims the name, and the other folder's next ends, its save pushing nothing. Skips where devagent/ is absent. Env: CHECKS.
+# main claims the name, and the other folder's next ends, its save pushing nothing. Each start makes its claim commit, and a save after a stop claims in
+# other words, so that ViD reads a start alone as one. Skips where devagent/ is absent. Env: CHECKS.
 # selftest-reads: the files devagent/dev-manager/dm.sh — the script it runs by name
 set -eu
 unset CLAUDE_PID CLAUDE_CODE_SESSION_ID
@@ -62,6 +63,13 @@ c0=$(mk "$(head_)" dev-setup.txt 'host: local\ndeploy: hostco deploy --app toy\n
 start b here; [ "$RC" = 0 ] || fail "the second folder was refused once the first was stopped ($RC)"
 IB=$(nl | cut -f5); [ "$(nl | cut -f2)" = waiting ] && [ -n "$IB" ] && [ "$IB" != "$IA" ] || fail "the second folder's start did not claim the name: $(nl)"
 [ "$(git -C "$CG" show "$NB:dev-setup.txt" 2>/dev/null)" = 'host: local' ] || fail "the claim pushed the host's command lines: $(git -C "$CG" show "$NB:dev-setup.txt" 2>/dev/null)"
+# each start makes its claim commit, in a start's words, also where the notes name this folder already; after a stop, a save's claim says so (TRUST-FIXES A1)
+sub() { git -C "$CG" log -1 --format=%s "$NB"; }; CL='dev notes — the name claimed'
+HB=$(head_); start b here; [ "$RC" = 0 ] && [ "$(head_)" != "$HB" ] && [ "$(sub)" = "$CL" ] || fail "a start in a folder the notes name live made no claim commit ($RC): $(sub)"
+step b stopped 'the user'"'"'s stop'; [ ! -e "$T/wb/dm-claimed" ] || fail 'the stop kept the claim'; HB=$(head_)
+mkdir -p "$T/wb/agents/late-1/done"; echo grader > "$T/wb/agents/late-1/role"; echo said > "$T/wb/agents/late-1/handback"
+step b take late-1; [ "$(git -C "$CG" log --format=%s "$NB" "^$HB" | tail -n 1)" = "$CL by a save" ] || fail "a save after the stop claimed in other words ($RC): $(git -C "$CG" log --format=%s "$NB" "^$HB")"
+[ "$(nl | cut -f2)" != stopped ] || fail 'the save after the stop left no live copy'; HB=$(head_); start b here; [ "$RC" = 0 ] && [ "$(head_)" != "$HB" ] && [ "$(sub)" = "$CL" ] || fail "a start after a save's claim made none of its own ($RC): $(sub)"
 # the stopped first folder's next: it claims again, and is refused, pushing nothing
 HB=$(head_); step a next; grep -q '^end ' "$T/out" && grep -q 'your own words' "$T/out" || fail "the stopped first folder's next went on: $(cat "$T/out")"
 [ "$(head_)" = "$HB" ] || fail "the stopped first folder's next pushed to the notes: $(nl)"

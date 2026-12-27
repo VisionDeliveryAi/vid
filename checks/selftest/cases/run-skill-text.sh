@@ -28,8 +28,8 @@
 # table's `flag ticket-left <n>: <why>` row tells the owner the left ticket and /vid:vid-tickets reopen, the way back.
 # FB-7 B3: the loop's first paragraph says that a round.sh call runs with the long timeout, that a command past its time is no
 # reason to stop, and that a question is text in the chat, what its line does not gate going on at once; its step
-# line says that what a row has the run tell, say or print, and each new question whole, is text in the chat before anything more is
-# run, the owner seeing no command's output, and vid-sort's "nothing more of the list" leaves that out (the toy run).
+# line says that what a row has the run tell, say or print is text in the chat before anything more is run, and each new question whole
+# in the message that ends the turn (UPDATE-QUESTION-SPEC §8, R5: the rule in full in vid-connect alone, the other places pointing to it), the owner seeing no command's output, and vid-sort's "nothing more of the list" leaves that out (the toy run).
 # FB-2 A2: "Before any work" holds the plan first, before the run's start: without --state, when .vid/plan/ratified holds no
 # ratified line, the vid-plan skill's sitting, its turn ended at the page for the owner's words, nothing published and no lock held,
 # a team of people sent to /vid:vid-next through the vid-mode skill; vid-plan's hand back sends either caller on at its own start.
@@ -248,7 +248,18 @@ for w in "Every \`round.sh\` call runs with the Bash tool's timeout at 600000." 
   "A question to the owner is text in the chat beside its \`Q<n>\` line, never a box or any call that waits for the answer, and the round goes on at once: only what that question's line gates waits."; do
   printf '%s\n' "$L3" | grep -qF "$w" || fail "the run skill's loop does not say: $w"; done
 # the toy run (26.11.1.12): its questions, its alarm and an hourly update reached command output alone
-grep '^2\. `sh checks/round.sh step`' "$R" | grep -qF '**Say them before the next command** (FB-7 B3): the owner sees your text alone, never what a command prints. What a row has you tell, say or print, and the question a line gives you to say, in the vid-answer skill'"'"'s form ("The form of a question"), is your text in the chat before anything more is run, so `step` ends its Bash call' || fail "the run skill's step line does not say its lines in the chat before the next command"
+# UPDATE-QUESTION §8, R5: a question, and what only the owner can do, stands in the message that ends the turn; the rule in full once, in vid-connect, and the run and vid-answer point to it
+l2=$(grep '^2\. `sh checks/round.sh step`' "$R"); for w in '**Say them before the next command** (FB-7 B3): the owner sees your text alone, never what a command prints. What a row has you tell, say or print is your text in the chat before anything more is run, so `step` ends its Bash call.' 'A question, in the vid-answer skill'"'"'s form ("The form of a question"), what only the owner can do, and a line `say to the owner now, as text: …`, any command'"'"'s, stand in the message that ends your turn instead (the vid-connect skill, "In every call").'; do
+  printf '%s\n' "$l2" | grep -qF -- "$w" || fail "the run skill's step line does not say: $w"; done
+RU='What you say between two commands can reach them shortened, or not at all, so keep these for that message'
+awk '/^## / { on = ($0 == "## In every call") } on' "$S/vid-connect/SKILL.md" > "$T0"; for w in '**What the owner must read stands in the message that ends your turn:** each question to them, in its full form, each thing only they can do, and each line a command has you `say to the owner now`.' "$RU, and say there only once what this turn has for them. Only a line the call itself puts last comes after them." 'In a run nobody can write to (`claude -p`), which has one turn, say them at once instead.'; do
+  grep -qF -- "$w" "$T0" || fail "vid-connect, \"In every call\", does not say: $w"; done
+[ "$(cat "$S"/*/*.md | grep -cF -- "$RU")" = 1 ] || fail 'the rule on what the owner must read stands in full in more than one place'
+grep -qF 'unchanged, in the message that ends this turn ("In every call")' "$S/vid-connect/SKILL.md" || fail "the start block of DevAgent is not shown in the message that ends the turn"
+grep '^1\. ' "$R" | grep -qF 'run the wait again, and say that question in the message that ends this turn (the vid-connect skill, "In every call")' || fail 'a question the wait names is not said in the message that ends the turn'
+grep '^- \*\*Everything left waits on the owner' "$R" | grep -qF 'run `sh checks/queue.sh said Q<n>` and say it in the message that ends this turn (the vid-connect skill, "In every call")' || fail 'the stop where everything waits does not say its question in the message that ends the turn'
+grep -qF 'is run in the turn whose last message holds them (the vid-connect skill, "In every call")' "$S/vid-answer/SKILL.md" || fail 'vid-answer does not run `said` in the turn whose last message holds the questions'
+! grep -qE 'say it now, in the form|, is said so at once\.|the question a line gives you to say.*before anything more is run' "$R" || fail 'the run skill still orders a question said between two commands'
 tr '\n' ' ' < "$S/vid-sort/SKILL.md" | tr -s ' ' | grep -qF 'Say its last line, and nothing more of the list in the chat; in /vid run a question is said in its turn (the vid-run skill, 2).' || fail 'vid-sort does not leave a question to be said in its turn'
 # TECH-DESIGN §8: a design ViD owes is the vid-tech-design skill's piece, then the round again; its question's answer the same skill's; the first time
 # a mark is said the owner is told, with the way to skip it; the owner's word, in any message, is that skill's. And the round's moved-head line
@@ -257,5 +268,5 @@ D8=$(grep -F '| `design-due <step> <k> <what>` |' "$R" || true); for w in "The v
 grep -F '| `door: /vid:vid-tech-design <step> <k> — …` |' "$R" | grep -qF 'The vid-tech-design skill, "The answer"' || fail "the run skill does not send a design's answer to the vid-tech-design skill"
 awk '/^\*\*After any owner message/ { on = 1 } on && !NF { exit } on' "$R" | tr '\n' ' ' | grep -qF "that a part needs a technical design, is to be worked out before it is built or is not working out, or takes one back: the vid-tech-design skill, \"The owner's word\"" || fail "the run skill does not send the owner's word on a design to the vid-tech-design skill"
 grep -qF '| `not decided: pull request #<p> has a newer head than <c12>` | Nothing: the next read decides the new head' "$R" || fail "the run skill's table has no row for a head replaced since the read"
-grep '^1\. `.*sh checks/round.sh wait --long`' "$R" | grep -qF 'When your text has just said the question that is out, begin that same command with `sh checks/queue.sh said Q<n>;`' || fail 'the run skill does not record a question its text has said before the wait, which then names it again'
+grep '^1\. `.*sh checks/round.sh wait --long`' "$R" | grep -qF 'When the message that ends this turn will hold the question that is out, begin that same command with `sh checks/queue.sh said Q<n>;`' || fail 'the run skill does not record a question its text has said before the wait, which then names it again'
 echo 'run-skill-text: ok'

@@ -281,7 +281,8 @@
 #                      the gate's order) has after it no `stage name=add state=end` and no `stage name=init|develop|fix|
 #                      deploy state=start` of that session. (IR I5) `stage name=incorporate` is read as `name=add` is: its
 #                      start opens the hold, its end closes it, and the refusal names the verb whose start is open.
-#                      (R4) Also exit 1 when the gate is on at this checkout, the home, and no `step-start` or `step-resumed` comes after the gate's newest `stage name=develop
+#                      SPEC-ON-CODEX R12: in Codex the
+#                      session is the conversation's name (lib/tool.sh); a start with no session holds a commit with none. (R4) Also exit 1 when the gate is on at this checkout, the home, and no `step-start` or `step-resumed` comes after the gate's newest `stage name=develop
 #                      state=start`, in the gate's order. `start <id>` on a started step records `step-resumed step=<id>
 #                      plan=<hash>`, outside ticket mode; admission is otherwise unchanged.
 #   run-start          (R5) the place, `<at> <line>` tab-separated, of the first develop start after the newest start of
@@ -1136,7 +1137,10 @@ guard() {
   _ge=$H/.vid/metrics-events; [ -f "$_ge" ] || return 0
   _g1=$(printf '%s\n' "$_gp" | head -n 1); _gn=$(( $(printf '%s\n' "$_gp" | grep -c .) - 1 ))
   # IR I5: an incorporation is held as an add is, by its own stage name; the refusal names the open one
-  if [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] && _gv=$(stage_order "$_ge" | awk -F'\t' -v s="$CLAUDE_CODE_SESSION_ID" '$3 == "stage" && $6 == s { if ($4 ~ /^(add|incorporate)$/ && $5 == "start") { o = 1; v = $4 } else if (($4 ~ /^(add|incorporate)$/ && $5 == "end") || ($5 == "start" && $4 ~ /^(init|develop|fix|deploy)$/)) o = 0 } END { if (o) print v; exit !o }'); then
+  # SPEC-ON-CODEX R12: by the name lib/tool.sh gives; an event with no name and a commit with none are one conversation, and a commit
+  # in the person's own terminal, which has none, is free of an add begun under a name
+  _t=$(dirname "$0")/lib/tool.sh; [ ! -f "$_t" ] || . "$_t"   # which tool this is, and in Codex the conversation's name (SPEC-ON-CODEX R1)
+  if _gv=$(stage_order "$_ge" | awk -F'\t' -v s="${CLAUDE_CODE_SESSION_ID:-}" '$3 == "stage" && $6 == s { if ($4 ~ /^(add|incorporate)$/ && $5 == "start") { o = 1; v = $4 } else if (($4 ~ /^(add|incorporate)$/ && $5 == "end") || ($5 == "start" && $4 ~ /^(init|develop|fix|deploy)$/)) o = 0 } END { if (o) print v; exit !o }'); then
     if [ "$_gv" = incorporate ]; then
       echo "ViD pre-commit: rejected — product code staged during /vid incorporate: $_g1 (and $_gn more): an incorporation writes the spec and its tests; develop builds it as a plan step once the incorporation hands over (vid-incorporate)." >&2; return 1
     fi

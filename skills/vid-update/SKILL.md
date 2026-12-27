@@ -5,12 +5,14 @@ description: ViD's updates of itself — whether it may update itself on this co
 
 # /vid:vid-update
 
+**In a Codex conversation,** read `../CODEX.md` (from this file's folder) whole first.
+
 One job: ViD's own version on this computer. The script does the work, `sh "${CLAUDE_PLUGIN_ROOT}/checks/update.sh" <what>`, always the plugin's own copy, with the Bash
 tool's timeout at 600000. It prints lines that begin `update:`; say each in plain words. It never fails a call, and nothing here stops the work that is under way.
 
 | Typed | Run |
 |---|---|
-| nothing | `status`: say what it prints. When the question is open, ask it (below) |
+| nothing | `status`: say what it prints. When the question is open, fetch it with `question` and say it (below) |
 | `on`, `off`, or an answer to the question | `on "<their words>"` or `off "<their words>"` |
 | `now` | `now`. In automated mode only when a person typed it |
 | a hotfix, an older version, back to the stable versions | the last two sections |
@@ -19,11 +21,9 @@ tool's timeout at 600000. It prints lines that begin `update:`; say each in plai
 
 ## `update: ask`: the question
 
-Say it once in the chat, as it stands, never in a box, and go on with the work at once: nothing waits for the answer. Nobody answers it for the person, in automated mode neither.
+Go on with the work: nothing waits for the answer. Only when this turn is about to end, run `sh "${CLAUDE_PLUGIN_ROOT}/checks/update.sh" question` alone, not in one command with others: as the last command before the wait the turn ends beside, or before the pause or stop where a person reads you. It prints the question's words and marks the question as put, so nothing reminds you of it again: put them once, as they stand, never in a box, in the message that ends the turn, whatever a wait begun after it prints. On Codex, where a turn does not end beside a wait, run it and say them at once. With `update: answered already: …` there is nothing to ask. Nobody answers it for the person, in automated mode neither.
 
-> ViD gets frequent updates, often several a week. May it update itself on this computer? Once a day, from 10:00 Central European time, it looks for a new stable version and installs it; you use it from your next conversation on. This covers DevAgent on this computer too. `/vid:vid-update` changes your answer at any time.
-
-In Codex add: "In Codex it only tells you that a new version is out, and what to type." When they answer, now or later, write it with `on` or `off` and their own words. No answer is no yes: ViD does not look, and does not ask again; `/vid:vid-help` and `status` say that the question is open.
+When they answer, now or later, write it with `on` or `off` and their own words. No answer is no yes: ViD does not look, and once the question was put it does not ask again; `/vid:vid-help` and `status` say that the question is open.
 
 ## What the look says
 

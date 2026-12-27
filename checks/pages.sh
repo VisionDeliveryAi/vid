@@ -45,6 +45,7 @@ set -eu
 LC_ALL=C; export LC_ALL
 GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS
 HERE=$(cd "$(dirname "$0")" && pwd -P); ME=$HERE/pages.sh
+_t=$HERE/lib/tool.sh; [ ! -f "$_t" ] || . "$_t"   # which tool this is, and in Codex the conversation's name (SPEC-ON-CODEX R1)
 # effp <file>: prd.sh --effective of the file, through lib.sh's model (call-cost part 5: kept by content) when lib.sh is beside this file
 effp() { if [ -f "$HERE/lib.sh" ]; then sh "$HERE/lib.sh" model prd "$1"; else sh "$HERE/prd.sh" --effective "$1"; fi; }
 TAB=$(printf '\t')
@@ -78,7 +79,8 @@ NAME=$( { sed -n 's/^# //p' PRD.md 2>/dev/null || true; } | head -n 1 | sed -e '
 
 # --- the index and the links (B1, B9) -----------------------------------------------------------------------------
 stops_of() { case $1 in prd) echo 3,4,5,6,7,8 ;; findings) echo 5 ;; foundation) echo 6,7 ;; tests) echo 8,9 ;; cuts|stages) echo 9 ;; *) echo - ;; esac; }
-link_of() { if [ -f "$LINKS" ]; then awk -F'\t' -v p="$1" '$1 == "link" && $2 == p { l = $3 } END { if (l != "") print l }' "$LINKS"; fi; }
+# in Codex a page is its file: a link Claude Code recorded is not shown as current, and nothing is asked about publishing (SPEC-ON-CODEX R1)
+link_of() { if [ "${vid_tool:-}" != codex ] && [ -f "$LINKS" ]; then awk -F'\t' -v p="$1" '$1 == "link" && $2 == p { l = $3 } END { if (l != "") print l }' "$LINKS"; fi; }
 # index_put [<id> <title> <html>]: the index rewritten whole — each line whose html is still there, the given page's
 # line put in, each link read again from .vid/pagelinks, in the fixed order
 index_put() {
@@ -105,7 +107,7 @@ mk() { if [ -n "${BOOKING:-}" ]; then cp "$T/$2.md" "$T/ch-$1.md"; return 0; fi
   sh "$HERE/page.sh" "$P/$2.md" > /dev/null; index_put "$1" "$3" "$TOP/$P/$2.html"; line "$3" "$TOP/$P/$2.html" "$1"; }
 # advice: what the session does about publishing, by the owner's answer (B9)
 advice() {
-  a=''; if [ -f "$LINKS" ]; then a=$(awk -F'\t' '$1 == "publish" { a = $2 } END { print a }' "$LINKS"); fi
+  a=''; if [ "${vid_tool:-}" = codex ]; then a=no; elif [ -f "$LINKS" ]; then a=$(awk -F'\t' '$1 == "publish" { a = $2 } END { print a }' "$LINKS"); fi
   case $a in
     # review fix 4: a page too large to publish is never told to be published
     yes) big=$(grep -c ' | too large to publish: ' "$T/lines" || true); all=$(grep -c . "$T/lines")

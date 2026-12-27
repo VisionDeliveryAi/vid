@@ -1,9 +1,10 @@
 #!/bin/sh
 # Purpose: ViD's look for a new stable version of itself, and its install, once a day at most and only on the person's yes (docs/specs/SELF-UPDATE-SPEC.md).
 # Run as the plugin's own copy, sh "${CLAUDE_PLUGIN_ROOT}/checks/update.sh"; a project's copy refuses. It prints lines that begin `update:`, or nothing (newest: a
-# folder), and never fails its caller: exit 0 whatever happens, but for wrong use, 2.
-#   look            with no answer, `update: ask`, once for a computer and only in a conversation, which puts the question; with a yes, from 10:00 Central European time, once a day for a project, the look: the tags
+# folder; question: its words), and never fails its caller: exit 0 whatever happens, but for wrong use, 2.
+#   look            with no answer, `update: ask`, once in each clock hour until `question` was run, and only in a conversation, which then puts the question; with a yes, from 10:00 Central European time, once a day for a project, the look: the tags
 #                   published at plugin.json's repository:, a new stable version (its last number 0) installed by the tool's own commands, a hotfix said once
+#   question        the question's words, as they are said, and the mark that they were fetched, put/ (docs/specs/UPDATE-QUESTION-SPEC.md); with an answer on record, that
 #   on|off "<words>"   the person's answer, for this computer, with their words
 #   now             the look and the install at once, whatever the hour or the answer
 #   status          this conversation's version, the installed ones, the answer, the last look
@@ -11,13 +12,13 @@
 # The installs that apply here: the person's, and this project's own (local, project), all from this script's marketplace; the lowest is the installed version. A
 # conversation loads one of them by an order Claude Code documents nowhere, so all are brought to the new version, and only its list, read again, says that they are.
 # Held, so nothing is installed by itself: a marketplace at a branch, tag or commit, or an install at a hotfix. In Codex and from a local folder nothing is installed.
-# The answer and what was said are kept in ${XDG_CONFIG_HOME:-$HOME/.config}/vid/update: answer, asked/, day/<date>/<project>/, said/, last.
+# The answer and what was said are kept in ${XDG_CONFIG_HOME:-$HOME/.config}/vid/update: answer, asked/<date>-<hour>/, put/, day/<date>/<project>/, said/, last.
 # Under the self-test (CHECKS set) it does nothing, unless the case brings its own stand-ins: VID_UPDATE_TEST.
-# Usage: sh update.sh look | now | status | newest | on "<words>" | off "<words>"
+# Usage: sh update.sh look | question | now | status | newest | on "<words>" | off "<words>"
 # serves: both
 set -u
 usage() { sed -n 's/^# Usage: /usage: /p' "$0" >&2; exit 2; }
-CMD=${1:-}; case $CMD in look|now|status|newest) [ $# = 1 ] || usage ;; on|off) [ $# = 2 ] && [ -n "$(printf %s "$2" | tr -d '[:space:]')" ] || usage ;; *) usage ;; esac
+CMD=${1:-}; case $CMD in look|question|now|status|newest) [ $# = 1 ] || usage ;; on|off) [ $# = 2 ] && [ -n "$(printf %s "$2" | tr -d '[:space:]')" ] || usage ;; *) usage ;; esac
 HERE=$(cd "$(dirname "$0")" && pwd -P); ROOT=${HERE%/*}; TAB=$(printf '\t')
 [ -f "$ROOT/.claude-plugin/plugin.json" ] || { echo "update: this is a project's copy: run the plugin's own, sh \"\${CLAUDE_PLUGIN_ROOT}/checks/update.sh\"" >&2; exit 2; }
 [ -z "${CHECKS:-}" ] || [ -n "${VID_UPDATE_TEST:-}" ] || exit 0
@@ -26,10 +27,13 @@ U=${XDG_CONFIG_HOME:-${HOME:-}/.config}/vid/update; ANS=$(head -n 1 "$U/answer" 
 # the project: the nearest folder at or above this one that holds .git, else this one; found with no process, so a look that is not due costs a file test and a date
 P=$PWD; while [ ! -e "$P/.git" ] && [ -n "$P" ]; do P=${P%/*}; done; [ -n "$P" ] || P=$PWD
 if [ "$CMD" = look ]; then
+  N=$(TZ=CET-1CEST,M3.5.0,M10.5.0/3 date '+%Y-%m-%d %H'); D=${N% *}
   if [ -z "$A" ]; then [ -n "${CLAUDECODE:-}${CODEX_THREAD_ID:-}" ] || exit 0   # typed in a terminal, no conversation is there to put the question: it stays open
-    if [ ! -d "$U/asked" ] && mkdir -p "$U" 2>/dev/null && mkdir "$U/asked" 2>/dev/null; then say ask; fi; exit 0; fi
+    C=$U/asked/$D-${N#* }; [ ! -d "$U/put" ] && [ ! -d "$C" ] && mkdir -p "$U/asked" 2>/dev/null && mkdir "$C" 2>/dev/null || exit 0   # the hour claimed: of several here, one says it
+    for d in "$U"/asked/*; do [ "$d" = "$C" ] || rmdir "$d" 2>/dev/null || :; done
+    say 'ask — run the vid-update skill now: ViD has not yet asked whether it may update itself on this computer'; exit 0; fi
   [ "$A" = on ] || exit 0
-  N=$(TZ=CET-1CEST,M3.5.0,M10.5.0/3 date '+%Y-%m-%d %H'); D=${N% *}; case ${N#* } in 0*) exit 0 ;; esac
+  case ${N#* } in 0*) exit 0 ;; esac
   C=$U/day/$D${ROOT%/*}$P; [ ! -d "$C/looked" ] || exit 0
   mkdir -p "$C" 2>/dev/null && mkdir "$C/looked" 2>/dev/null || exit 0   # claimed: of several here, one looks
   for d in "$U"/day/*; do [ "$d" = "$U/day/$D" ] || rm -rf "$d"; done
@@ -43,6 +47,10 @@ REPO=$(sed -n 's/^[[:space:]]*"repository":[[:space:]]*"\([^"]*\)".*/\1/p' "$ROO
 # KIND: claude, an install of Claude Code's; codex; folder, a local one. MP: the marketplace, from this script's path, cache/<marketplace>/vid/<version>/
 R1=${ROOT%/*}; R2=${R1%/*}; R3=${R2%/*}; KIND=folder; MP=vid; if [ "${R3##*/}" = cache ] && [ "${R1##*/}" = vid ]; then KIND=claude; MP=${R2##*/}; fi
 case $ROOT/ in "$(cd "${CODEX_HOME:-${HOME:-}/.codex}" 2>/dev/null && pwd -P || echo /-)"/*) KIND=codex ;; *) [ -n "${CLAUDECODE:-}" ] || [ -z "${CODEX_THREAD_ID:-}" ] || KIND=codex ;; esac
+if [ "$CMD" = question ]; then case $A in on|off) say "answered already: $A"; exit 0 ;; esac
+  # the words stand here alone; the mark only once they are printed, asked/ with it for a version that knows no put/
+  c='`/vid:vid-update` changes'; [ "$KIND" != codex ] || c='In Codex it only tells you that a new version is out, and what to type. `$vid:vid-update`, or a word to this conversation, changes'
+  echo "ViD gets frequent updates, often several a week. May it update itself on this computer? Once a day, from 10:00 Central European time, it looks for a new stable version and installs it; you use it from your next conversation on. This covers DevAgent on this computer too. $c your answer at any time." && mkdir -p "$U/put" "$U/asked" 2>/dev/null; exit 0; fi
 # js: a JSON list of objects on standard input as `<object> TAB <key> TAB <value>` lines, a list or an object in one that is not empty as the value `{}`
 js() { tr '\n' ' ' | awk '{ s = s $0 } END { n = length(s); for (i = 1; i <= n; i++) { c = substr(s, i, 1)
     if (c == "\"") { v = ""; for (i++; i <= n; i++) { c = substr(s, i, 1); if (c == "\\") { i++; c = substr(s, i, 1); v = v (c == "t" || c == "n" ? " " : c) } else if (c == "\"") break; else v = v c }

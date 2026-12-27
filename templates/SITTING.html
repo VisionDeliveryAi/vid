@@ -1,0 +1,115 @@
+<!doctype html>
+<!-- One sitting as a page a person opens from disk (docs/specs/SPEC-ON-CODEX-SPEC.md, R11). checks/face.sh fills the two data lines and writes it to
+     .vid/face/page.html, on Codex only. Nothing is fetched and nothing is sent: the answer is copied, and counts once it is in the chat. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>ViD</title>
+<style>
+:root { color-scheme: light dark; --line: #8886; --on: #2457c5 }
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 0 auto; padding: 1.5rem 1rem 4rem }
+h1 { font-size: 1.5rem; margin: 1rem 0 .25rem } h2 { font-size: 1.1rem; margin: 2rem 0 .5rem }
+ol.map { list-style: none; display: flex; flex-wrap: wrap; gap: .25rem 1rem; padding: 0; font-size: .85rem }
+ol.map li.todo { opacity: .6 } ol.map li.here { font-weight: 600 }
+.item { border-top: 1px solid var(--line); padding: .75rem 0 } .item p { margin: 0 0 .35rem }
+.small { font-size: .85rem; opacity: .8 }
+button { font: inherit; padding: .3rem .8rem; margin: .15rem .35rem .15rem 0; border: 1px solid var(--line); border-radius: .4rem; background: transparent; color: inherit; cursor: pointer }
+button[aria-pressed=true] { background: var(--on); border-color: var(--on); color: #fff }
+textarea { font: inherit; width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: .4rem; padding: .5rem }
+#out { min-height: 14rem; font-size: .9rem }
+</style>
+</head>
+<body>
+<ol class="map" id="map" aria-label="Where we are"></ol>
+<main id="main"></main>
+<script type="application/json" id="sitting">
+@SITTING@
+</script>
+<script type="application/json" id="standing">
+@STANDING@
+</script>
+<script>
+'use strict'
+const read = id => { try { return JSON.parse(document.getElementById(id).textContent) } catch { return null } }
+const S = read('sitting'), M = read('standing'), main = document.getElementById('main')
+// every word goes in as text, never as markup
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e }
+const add = (to, ...es) => { to.append(...es); return to }
+for (const s of (M && M.stops) || []) add(document.getElementById('map'), el('li', (s.state === 'done' ? '✓ ' : s.state === 'here' ? '→ ' : '') + s.name, s.state))
+
+const rows = []   // one for each item that takes an answer: { item, section, act, choice, words, by }
+function buttons(row, box) {
+  const field = el('textarea'), all = []
+  field.rows = 2; field.hidden = true; field.setAttribute('aria-label', 'Your words for ' + row.item.id)
+  const show = () => {
+    for (const b of all) b.setAttribute('aria-pressed', String(b.act === row.act && b.choice === row.choice))
+    field.hidden = !row.act || !row.act.words
+    compose()
+  }
+  const button = (act, choice) => {
+    const b = el('button', choice || act.label); b.type = 'button'; b.act = act; b.choice = choice
+    b.onclick = () => { const off = row.act === act && row.choice === choice; row.act = off ? null : act; row.choice = off ? '' : choice; row.by = ''; show(); if (!field.hidden) field.focus() }
+    all.push(b); box.append(b)
+  }
+  for (const act of row.section.acts) {
+    if (act.id === 'choose') for (const c of row.item.choices) button(act, c)
+    else button(act, '')
+  }
+  field.oninput = () => { row.words = field.value.trim(); row.by = ''; compose() }
+  // ViD's recommendation is marked; an item asked on its own never is
+  const at = row.item.alone ? '' : row.item.preset, cut = at.indexOf(':'), id = cut < 0 ? at : at.slice(0, cut), rest = cut < 0 ? '' : at.slice(cut + 1)
+  const act = row.section.acts.find(a => a.id === id)
+  if (act) { row.act = act; row.by = row.item.presetBy === 'vid' ? ' (as ViD recommends)' : ' (as it stood)'; if (id === 'choose') row.choice = rest; else field.value = row.words = rest }
+  box.append(field); show()
+}
+
+let out
+function compose() {
+  if (!out) return
+  const lines = [S.title], open = [], kept = []
+  for (const r of rows) {
+    const done = r.act && (!r.act.words || r.words)
+    if (!r.act && r.section.kind === 'decided') { kept.push(r.item.id); continue }
+    if (!done) { open.push(r.item.id + ' — ' + r.item.text); continue }
+    lines.push(r.item.id + ' — ' + r.item.text + '\n  ' + (r.choice || r.act.label) + (r.act.words ? ': ' + r.words : '') + r.by)
+  }
+  if (kept.length) lines.push('Left as decided: ' + kept.join(', '))
+  if (open.length) lines.push('Not answered:\n' + open.map(l => '  ' + l).join('\n'))
+  else if (S.closing) lines.push(S.closing)
+  out.value = lines.join('\n')
+}
+
+if (!S || S.state !== 'waiting') {
+  document.title = 'ViD — nothing is asked now'
+  add(main, el('h1', 'Nothing is asked now'), el('p', S ? S.title + (S.ended ? ', ended ' + S.ended : '') : '', 'small'))
+} else {
+  document.title = 'ViD — ' + S.title
+  add(main, el('h1', S.title), el('p', 'Written ' + S.written + '. The same questions are in the chat, and only what is in the chat counts. This page does not renew itself.', 'small'))
+  for (const s of S.sections) {
+    if (s.empty && s.source === 'vid') continue
+    add(main, el('h2', s.title)); if (s.empty) add(main, el('p', s.why, 'small'))
+    for (const i of s.items) {
+      const box = add(el('div', '', 'item'), el('p', i.text + (i.value ? ': ' + i.value : '')))
+      for (const d of i.detail) box.append(el('p', d, 'small'))
+      if (i.look) box.append(el('p', 'Look here: ' + i.look, 'small'))
+      if (i.alone) box.append(el('p', 'Asked on its own: nothing is marked for you.' + (i.recommend ? ' ViD recommends: ' + i.recommend : ''), 'small'))
+      else if (i.norecommend) box.append(el('p', 'ViD has no recommendation.', 'small'))
+      else if (i.recommend) box.append(el('p', 'ViD recommends: ' + i.recommend, 'small'))
+      main.append(box)
+      if (s.acts.length) { const row = { item: i, section: s, act: null, choice: '', words: '', by: '' }; rows.push(row); buttons(row, box) }
+    }
+  }
+  const box = el('section'), copy = el('button', 'Copy'), said = el('p', '', 'small')
+  out = el('textarea'); out.id = 'out'; out.readOnly = true; out.setAttribute('aria-label', 'Your answer, as text')
+  copy.type = 'button'; said.setAttribute('role', 'status')
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(out.value); said.textContent = 'Copied. Paste it into the chat.' }
+    catch { out.focus(); out.select(); said.textContent = 'The browser did not copy it. The text is selected: copy it by hand, then paste it into the chat.' }
+  }
+  main.append(add(box, el('h2', 'Your answer'), out, copy, said)); compose()
+}
+</script>
+</body>
+</html>

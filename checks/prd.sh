@@ -109,21 +109,65 @@
 # left out of a requirement stands in the question the owner answered. Under the header line too: a failure `moved <id>` lands in no lower tier and no
 # later phase (R4, one home), and an item's table: counts as part of its statement in joins 19 and 21, the near-duplicates and the pause. --pause prints the setting, the items that differ and
 # those that stepped down. A file without the header line reads as it did.
+# The person's words first, and the tool (docs/specs/SPEC-ON-CODEX-SPEC.md, R5, R9): three calls that write, and judge nothing.
+# --seed <file>: the person's own words as they gave them, verbatim (LF line endings), to SEED.md, and PRD.md begun with its title and
+# `Seed: SEED.md (sha256 …)`. Again before the PRD is ratified final: the new words added under `### <date>`, the hash renewed; the same
+# words again: nothing. Refused, nothing changed: after the final ratification, over a PRD.md whose header does not point at SEED.md with
+# its hash, over a SEED.md with no such PRD.md. --words <file>: a message of the person's as typed, added to `vid-words` in the git folder,
+# private, never committed: a later conversation quotes the `Owner:` trailer from it; --words --done deletes it, after that commit.
+# --mark: in Codex the header line `tool: other`, where it is missing: the spec was made, all or partly, outside Claude Code. Nothing in
+# another tool, in a spec opened from GitHub to change it (its change says its own tool) or in the delivery's folder. --seed marks too, and
+# --pause in Codex names a missing mark as a gap.
+# Usage: sh checks/prd.sh [PRD.md] --seed <file> | --words <file> | --words --done | --mark
 # Usage: sh checks/prd.sh [PRD.md] [--report] [--pause] [--before <file>] · sh checks/prd.sh --effective|--failifs|--arms|--arms-accepted [PRD.md]
 # serves: both (0.26.10.28.4, M9)
 set -eu
 _vidwsl=${0%/*}/lib/wsl.sh; [ ! -f "$_vidwsl" ] || . "$_vidwsl"   # 0.26.10.29.3 (R6): on native Windows, with the owner's yes, this court re-runs under WSL
 IFS='
 '
-PRD=./PRD.md; MODE=default; ACC=no; PAUSE=no; BEFORE=''; _nb=no
+PRD=./PRD.md; MODE=default; ACC=no; PAUSE=no; BEFORE=''; _nb=no; TEXT=''
 for a in "$@"; do
+  case $_nb$a in text--done) TEXT=--done; _nb=no; continue ;; text--*) break ;; text*) TEXT=$a; _nb=no; continue ;; esac
   if [ "$_nb" = yes ]; then BEFORE=$a; _nb=no; continue; fi
   case "$a" in
-  --report) MODE=report ;; --effective) MODE=effective ;; --failifs) MODE=failifs ;; --arms) MODE=arms ;; --arms-accepted) MODE=arms; ACC=yes ;; --pause) PAUSE=yes ;; --before) _nb=yes ;;
-  --*) echo "ViD prd: unknown flag '$a' — the flags are --report, --pause, --before <file>, --effective, --failifs, --arms, --arms-accepted; refusing rather than reading it as a file." >&2; exit 1 ;;
+  --report) MODE=report ;; --effective) MODE=effective ;; --failifs) MODE=failifs ;; --arms) MODE=arms ;; --arms-accepted) MODE=arms; ACC=yes ;; --pause) PAUSE=yes ;; --before) _nb=yes ;; --seed) MODE=seed; _nb=text ;; --words) MODE=words; _nb=text ;; --mark) MODE=mark ;;
+  --*) echo "ViD prd: unknown flag '$a' — the flags are --report, --pause, --before <file>, --effective, --failifs, --arms, --arms-accepted, --seed <file>, --words <file>, --mark; refusing rather than reading it as a file." >&2; exit 1 ;;
   *) PRD=$a ;; esac; done
+[ "$_nb" != text ] || { echo "ViD prd: --$MODE names no file with the person's words." >&2; exit 1; }
 [ "$_nb" = no ] || { echo 'ViD prd: --before names no file — the pre-consolidation PRD follows it.' >&2; exit 1; }
 [ -z "$BEFORE" ] || [ -f "$BEFORE" ] || { echo "ViD prd: --before '$BEFORE' does not exist — refusing rather than comparing with nothing." >&2; exit 1; }
+_t=${0%/*}/lib/tool.sh; [ ! -f "$_t" ] || . "$_t"   # which tool this is (SPEC-ON-CODEX R1)
+sha256() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1; else sha256sum "$1" | cut -d' ' -f1; fi; }
+toolmark() { awk '/^## /{exit} /^tool:[ \t]*[^ \t]/{f=1} END{exit !f}' "$PRD"; }
+case $MODE in seed|words|mark)
+  no() { echo "ViD prd: refused — $*" >&2; exit 1; }
+  _d=$(dirname "$PRD"); S=$_d/SEED.md
+  mark() { [ "${vid_tool:-}" = codex ] && [ -f "$PRD" ] && ! toolmark && [ ! -f "$_d/.vid/spec-folder" ] && ! grep -q '^mode:[[:space:]]*tickets[[:space:]]*$' "$_d/.vid/RUN-STATE.md" 2>/dev/null || return 0
+    # after the last of ViD's header lines, else under the title
+    awk 'NR == FNR { if (/^## /) z = 1; if (!z && (FNR == 1 || /^(grammar|detail|users|Seed):/)) at = FNR; next } { print } FNR == at { print "tool: other" }' "$PRD" "$PRD" > "$PRD.$$" && cat "$PRD.$$" > "$PRD"; rm -f "$PRD.$$"; }
+  [ "$MODE" != mark ] || { mark; exit 0; }
+  [ "$TEXT" = --done ] || [ -f "$TEXT" ] || no "'$TEXT' is no file."
+  if [ "$MODE" = words ]; then G=$(git -C "$_d" rev-parse --absolute-git-dir 2>/dev/null) || no 'no git repository here: git init first, then the words.'
+    if [ "$TEXT" = --done ]; then rm -f "$G/vid-words"; exit 0; fi
+    ( umask 077; { printf 'said %s:\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"; cat "$TEXT"; echo; } >> "$G/vid-words" ) || no "$G cannot be written."
+    echo "words: kept in $G/vid-words, for the Owner: trailer; after its commit, --words --done"; exit 0; fi
+  [ "$TEXT" != --done ] && grep -q '[^[:space:]]' "$TEXT" || no 'there are no words in it.'
+  if [ -f "$PRD" ]; then
+    _h=$(awk '/^## /{exit} /^Seed: SEED\.md \(sha256 [0-9a-f]+\)/{sub(/^.*sha256 /, ""); sub(/\).*/, ""); print; exit}' "$PRD")
+    [ -n "$_h" ] && [ -f "$S" ] && [ "$(sha256 "$S")" = "$_h" ] || no "$PRD is there and its header does not point at SEED.md with its hash: this call did not write it, and changes nothing."
+    ! awk '/^## Ratifications/{on=1;next} on&&/^## /{exit} on&&/^- [0-9].* — final — /&&!/[{][{]/{f=1} END{exit !f}' "$PRD" || no 'the PRD is ratified final: what is new is an addition, /vid add or /vid fix.'
+    tr -d '\r' < "$TEXT" > "$S.$$"   # the same words again: the whole of the first, or of the newest addition, never a part of a line
+    if ! awk 'NR == FNR { t = t $0 "\n"; next } { s = s $0 "\n" } END { p = length(s) - length(t); exit !(p >= 0 && substr(s, p + 1) == t && (p == 0 || substr(s, 1, p) ~ /\n### [0-9-]+\n\n$/)) }' "$S.$$" "$S"; then
+      { cat "$S"; [ -z "$(tail -c 1 "$S")" ] || echo; printf '\n### %s\n\n' "$(date -u +%Y-%m-%d)"; cat "$S.$$"; } > "$S.$$.n"; cat "$S.$$.n" > "$S"; rm -f "$S.$$.n"
+      awk -v h="$(sha256 "$S")" '/^## /{z=1} !z&&/^Seed: SEED\.md /{sub(/sha256 [0-9a-f]+/, "sha256 " h)} {print}' "$PRD" > "$PRD.$$"; cat "$PRD.$$" > "$PRD"; rm -f "$PRD.$$"; fi
+    rm -f "$S.$$"
+  else
+    [ ! -e "$S" ] || no "$S is there with no PRD.md that points at it: this call did not write it, and changes nothing."
+    tr -d '\r' < "$TEXT" > "$S"; _n=$(cd "$_d" && pwd -P)
+    printf '# %s — PRD\nSeed: SEED.md (sha256 %s)\n' "${_n##*/}" "$(sha256 "$S")" > "$PRD"
+  fi
+  mark; echo "seed: the person's words are in $S, and $PRD points at them; every commit of PRD.md stages both"; exit 0 ;;
+esac
 [ -f "$PRD" ] || exit 0
 # 0.26.10.29.3 (R9, F53): eol.sh's test on the input first, in every mode — a CR LF file is refused with its line, never
 # misread and never stripped
@@ -190,7 +234,6 @@ if [ "$GRAMMAR" = legacy ]; then NPOS=5; else NPOS=4; fi
 DETAIL=''; USERS=''; DHEAD=$(awk '/^## /{exit} /^(detail|users):/{sub(/[ \t]+$/, ""); print}' "$PRD")
 for _l in $DHEAD; do case $_l in detail:*) DETAIL=$DETAIL${DETAIL:+ }${_l#detail:} ;; users:*) USERS=$USERS${USERS:+ }${_l#users:} ;; esac; done
 DETAIL=${DETAIL# }; USERS=${USERS# }
-sha256() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1; else sha256sum "$1" | cut -d' ' -f1; fi; }
 
 # 0.26.10.29.3 (R6): the three block readers (blk here, --effective above, --before's file below) drop comment and
 # blank lines in the C locale, so a line holding only white space outside ASCII is a row, in every locale
@@ -495,6 +538,8 @@ AEFF=''
   if (!(id in seen)) { order[++n]=id; seen[id]=1 }
 } END { for (i=1;i<=n;i++) print row[order[i]] }')
 
+# SPEC-ON-CODEX R9: a spec presented in Codex says so in its header, or Claude Code's one reading before the plan is never owed
+if [ "$PAUSE" = yes ] && [ "${vid_tool:-}" = codex ] && ! toolmark; then gap "the header has no line \`tool: other\`: sh checks/prd.sh PRD.md --mark writes it."; fi
 # --- join 23: the spec's detail, its header lines (R3); an item's own field is read in the loop below -------
 case $DETAIL in ''|normal|cautious) ;; *) gap "join 23: the header's detail: is '$DETAIL' — normal | cautious, on one line." ;; esac
 [ -n "$DETAIL" ] || USERS=''   # users: alone is no setting: a file as before

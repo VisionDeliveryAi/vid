@@ -2,6 +2,14 @@
 
 The newest first. An entry gives the date, the release, whether the number rose, and why. An addition that keeps the number has its entry too.
 
+## 2026-12-26, a spec that says which tool made it
+
+Number: 3, not raised
+
+The spec (S-1) may hold one more line in PRD.md's header, `tool: other`: the spec was made, all or partly, outside Claude Code. It is the word a change already
+says (S-4, `tool:`). A planner that knows it reads such a spec whole once before it plans it; one that does not skips the line and plans as before. Neither side
+must change to go on, and no message changed.
+
 ## 2026-12-26, a spec that says how detailed it is
 
 Number: 3, raised

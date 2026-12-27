@@ -67,7 +67,7 @@ One line a message, its fields separated by tabs, the first line naming them.
 | `since`, `until` | the number it came in with, and the one it was retired at, or `-` |
 
 Four messages are general, M-54, M-62, M-66 and M-80: a first line is one of those only when it is no other. The numbers M-105 to M-109 are taken, by what
-passes between other repositories or is GitHub's own state; the next free one is M-116.
+passes between other repositories or is GitHub's own state; the next free one is M-117.
 
 ```contract-messages
 id	writer	reader	modes	place	first line	found by	words	team	since	until
@@ -181,6 +181,7 @@ M-112	vid	team	manual	comment	^No report that can be read has come since ViD ask
 M-113	vid	team	manual	comment	^Read: production runs this okay's commit, [0-9a-f]{7,40}, by your recovery; 	words	Read: production runs this okay	reads	2	-
 M-114	vid	team	manual	comment	^The newest recovery comment here names no commit ViD knows, 	words	The newest recovery comment here names no commit ViD knows	reads	2	-
 M-115	dev	vid	both	comment	^DM: withdrawn "Question: .*"$	words	DM: withdrawn 	may	2	-
+M-116	dev	vid	auto	commit	=M-91	words	dev notes — the name claimed	-	2	-
 ```
 
 ## The lines
@@ -779,6 +780,11 @@ When the team's own loop stops, for whatever reason, it says so where ViD reads,
 
 ViD reads a stopped report that is newer than every other report as the team stopped, and says so once. A later report
 of any kind clears it. Starting the team again is the team's own act; ViD starts nothing.
+
+**DevAgent's start** *(M-116, GitHub auto)*: a DevAgent with a name makes a commit on its notes branch, `vid-dev/notes-<token>` (M-100), each time it is started,
+before any work: `dev notes — the name claimed`, its last line `Role: DM`. Only while the code repository has no
+main does it make none. A start later than its stopped report clears the stop as a later report does, and its silence counts from that start when
+nothing of it is newer. Notes saved after a stop that claim the name again say `dev notes — the name claimed by a save`: that is no start.
 
 ## What makes a report complete
 

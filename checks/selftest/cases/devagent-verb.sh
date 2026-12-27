@@ -8,8 +8,8 @@
 # the hand-back's first three lines (not its fourth) and the report branch it pushed; with nothing new it returns at its bound, under 10
 # minutes by default; a signal to it leaves the loop alive; a planted stop file shows at once with its words; with the loop gone it says so;
 # it leaves the work folder byte-identical; a second up while the loop runs is refused. What the skill has said is text in the
-# chat before the next command, its user seeing no command's output. Skips where devagent/ is absent. Env: CHECKS.
-# selftest-reads: the files devagent/dev-manager/dm.sh, skills/vid-devagent/SKILL.md — the skill text and the script it reads by name
+# chat before the next command, a question in the message that ends the turn, its user seeing no command's output. Skips where devagent/ is absent. Env: CHECKS.
+# selftest-reads: the files devagent/dev-manager/dm.sh, skills/vid-devagent/SKILL.md, devagent/agents/dev-manager.md, devagent/harness/codex.md — the texts and the script it reads by name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
 R=$(cd "$CHECKS/.." && pwd -P); DM=$R/devagent/dev-manager/dm.sh; S=$R/skills/vid-devagent/SKILL.md
@@ -22,7 +22,11 @@ fail() { echo "devagent-verb: $*" >&2; cat "$T/out" >&2 2>/dev/null; tail -n 3 "
 # the skill's text
 [ -f "$S" ] || fail 'no skills/vid-devagent/SKILL.md: no verb starts the dev side in a conversation'
 # the toy run (26.11.1.12): what a command printed was taken for said
-grep -qF 'The user sees your text alone, never what a command prints: what this file or the dev manager file has you say or show is your text in the chat before the next command.' "$S" || fail 'the skill does not have what it says written in the chat before the next command'
+grep -qF 'The user sees your text alone, never what a command prints: what this file or the dev manager file has you say or show is your text in the chat before the next command. But a sign-in, a command they must run or another question stands in the message that ends your turn, beside a wait, beside a helper or at a stop: between two commands it can reach them shortened, or not at all.' "$S" || fail 'the skill does not have what it says written in the chat before the next command, and what its user must read in the message that ends the turn'
+# UPDATE-QUESTION §8, R6: the dev manager's question the same way; on Codex, where no turn ends beside a wait, a message of its own
+grep -qF 'asked <n> "<the question>"`, goes on with the rest, and asks once, in the message that ends that turn.' "$S" || fail 'the skill has its user asked between two commands'
+tr '\n' ' ' < "$R/devagent/agents/dev-manager.md" | grep -qF 'run `sh dm.sh asked <n> "<the question>"`, go on with the rest, and put the question, whole, in the message that ends that turn, beside a wait, beside a helper or at a stop:' || fail 'the dev manager does not put its question in the message that ends the turn'
+grep -qF 'no turn ends beside a wait here, so it is a message of its own, whole, before the next command, and once more in your last message if the turn ends with it unanswered.' "$R/devagent/harness/codex.md" || fail 'the text for Codex does not say where a question stands'
 x=$(grep -oE '[A-Za-z0-9_.-]+\.sh' "$S" | sort -u | grep -vx -e 'dm.sh' -e 'update.sh' || true); [ -z "$x" ] || fail "the skill names a script but dm.sh and update.sh, ViD's look for its own updates: $x"
 # 0.26.11.1.3 (R5): conversation mode's own commands too (here, next, start, done, take; FB-7 B5: stopped); the loop's start and follow in the agents: command part alone
 x=$(grep -oE 'dm\.sh"? [a-z]+' "$S" | awk '{ print $2 }' | sort -u | grep -vxE 'check|up|follow|list|down|here|next|asked|answered|start|done|stopped|take' || true); [ -z "$x" ] || fail "the skill runs a subcommand of dm.sh it may not: $x"

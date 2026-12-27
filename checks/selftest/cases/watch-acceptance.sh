@@ -62,7 +62,9 @@ jd-b | lanes: y | engineer: e-b' --words 'two DevAgents' > "$T/out" 2>&1 || fail
 sh "$GS" spec-setup > "$T/out" 2>&1 || fail 'spec-setup failed'; sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=29'; sh "$GS" lock-take t > "$T/out" 2>&1 || fail 'no lock'
 # --- the run with no watcher: line: the registry issue, both DevAgents declared, the skeleton, stage 1's two tickets ---
 rd step; RN=$(sed -n 's/^registry \([0-9][0-9]*\) at=.*/\1/p' .vid/tw/log); [ -n "$RN" ] || fail 'no registry issue'
-mkdir -p "$T/wa" "$T/wb"; dv a here owner/code jd-a; [ "$RC" = 0 ] || fail "jd-a's here failed ($RC)"; nx a; dv b here owner/code jd-b; [ "$RC" = 0 ] || fail "jd-b's here failed ($RC)"; nx b
+mkdir -p "$T/wa" "$T/wb"; dv a here owner/code jd-a; [ "$RC" = 0 ] || fail "jd-a's here failed ($RC)"; nx a
+# jd-b's start is an old one, by its claim's own time, so that its silence below counts from no fresh start
+GIT_COMMITTER_DATE=2020-01-01T00:00:00Z; export GIT_COMMITTER_DATE; dv b here owner/code jd-b; unset GIT_COMMITTER_DATE; [ "$RC" = 0 ] || fail "jd-b's here failed ($RC)"; nx b
 rd step; grep -q '^routing stage=jd-a ' .vid/tw/log || fail "routing did not begin: $(grep '^routing' .vid/tw/log)"
 tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; N1=$(pubn S01); [ -n "$N1" ] || fail 'the skeleton was not published'; [ "$(labs "$N1")" = dev-jd-a ] || fail "the skeleton is labelled '$(labs "$N1")'"

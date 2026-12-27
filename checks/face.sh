@@ -20,6 +20,10 @@
 #   sh checks/face.sh end <sitting>     the sitting ended (a pause at its
 #       commit, the interview when its answers are taken); usability (P11):
 #       its line of what was agreed is kept in .vid/face/agreed
+#   sh checks/face.sh steps <sitting> [<part>]   (SPEC-ON-CODEX R6) the skills' own
+#       text of what follows that sitting's approval, up to the next one; own:<sitting>,
+#       how it is presented. At most 200 lines a call, the next part's command at the end.
+#       end prints the first part itself, the first write of a sitting its own: part. No .vid/ needed
 #   sh checks/face.sh draft <sitting> [<lines file>|-]   usability (P13):
 #       what ViD has drafted so far, the same lines as write for any of the
 #       sitting's own sections (those not given are left out), written whole
@@ -39,6 +43,7 @@
 #   sh checks/face.sh waiting           usability (P9): the sitting that waits, for
 #       the book: `<name><TAB><stop><TAB><title>`, then `<item id><TAB><its words>`
 #       a line; nothing when none waits. A read: it writes and removes nothing
+#   write and end also write, in Codex alone, .vid/face/page.html, the sitting as a page, and print its path (SPEC-ON-CODEX R11)
 #   write and end also run `pages.sh for <the sitting's stop>` where pages.sh
 #       is beside this script, and the standing carries the pages' index
 #   sh checks/face.sh standing          recompute the standing, print it
@@ -91,6 +96,7 @@
 set -eu
 LC_ALL=C; export LC_ALL   # bytes, so no multi-byte letter is cut or trimmed
 D=$(cd "$(dirname "$0")" && pwd -P)
+_t=$D/lib/tool.sh; [ ! -f "$_t" ] || . "$_t"   # which tool this is, and in Codex the conversation's name (SPEC-ON-CODEX R1)
 TOP=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
 F=$TOP/.vid/face
 PRD=$TOP/PRD.md
@@ -99,7 +105,7 @@ say() { echo "ViD face: $*" >&2; }
 die() { say "refused — $*"; exit 1; }
 now() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
 sittings() { table | awk -F'\t' '$1 == "sitting" { s = s (s ? ", " : "") $2 } END { print s }'; }
-usage() { echo "ViD face: usage — sh checks/face.sh write <$(sittings | sed 's/, /|/g')> [<lines file>|-] | draft <sitting> [<lines file>|-] | end <sitting> | wait parts <name>… | wait at <n> [<words>] | wait on <part> | wait now <words> | wait stop <words> | wait done | waiting | standing" >&2; exit 2; }
+usage() { echo "ViD face: usage — sh checks/face.sh write <$(sittings | sed 's/, /|/g')> [<lines file>|-] | draft <sitting> [<lines file>|-] | end <sitting> | steps <sitting> [<part>] | wait parts <name>… | wait at <n> [<words>] | wait on <part> | wait now <words> | wait stop <words> | wait done | waiting | standing" >&2; exit 2; }
 
 # The sittings: id, the stop it is, its title, the send button's words, the
 # closing line the person's message ends with (from the panel's design),
@@ -192,6 +198,82 @@ sitting	stages-own	9	Asked on its own	Send to ViD	-	no	A question asked on its o
 section	alone	alone	session	Asked on its own	choose=Choose	-	choices=Yes|No;one
 EOF
 }
+
+# The skills' own words, printed where they are needed (docs/specs/SPEC-ON-CODEX-SPEC.md, R6): a conversation that was shortened no longer
+# holds the skill it read at its start, and no script can know that, so they are printed always, in both tools. A row: when (after, once
+# the sitting is approved, what leads to the next one; own, at its first writing), the sitting, where (init, an init not at its end; else,
+# anywhere else; any), the skill, and a heading by its first words, up to the next heading, or `*`: a skill to read whole.
+stepstable() {
+  awk -F'\t' '{ n = split($5, h, "|"); for (i = 1; i <= n; i++) print $1 "\t" $2 "\t" $3 "\t" $4 "\t" h[i] }' <<'EOF'
+after	interview	any	vid-create-prd	### 2. |### 3. |### 4. |### 5. 
+after	pause-1	any	vid-create-prd	### 6. |### 7. |### 8. 
+after	pause-2	any	vid-create-prd	### 9. |### 9b. |### 10. |### 11. |### Reviews converge|### 12. 
+after	pause-3	init	vid-init	## 1b. 
+after	pause-3	else	vid-create-prd	## Standalone
+after	technical	init	vid-init	## 2. |## 3. |## 4. 
+after	technical	init	vid-design	*
+after	technical	init	vid-test-inventory	*
+after	design-gaps	any	vid-design	## 3. 
+after	design-lines	any	vid-design	## 4. 
+after	design-approval	any	vid-design	## 5. 
+after	design-approval	init	vid-init	## 4. 
+after	design-approval	init	vid-test-inventory	*
+after	tests	any	vid-test-inventory	## 5. |## 8. 
+after	tests	init	vid-create-prd	## Consolidation
+after	tests-review	any	vid-test-inventory	## 8. 
+after	tests-review	init	vid-create-prd	## Consolidation
+after	consolidation	init	vid-init	## 6. |## 6b. 
+after	settings	init	vid-init	## 6b. |## 7. |## 7b. 
+after	settings	init	vid-create-prd	### Reviews converge
+after	settings	init	vid-stage	*
+after	stages	any	vid-stage	## What it writes|## The doors the cut uses
+after	stages	init	vid-stage	## After init's cut
+after	stages	any	vid-stage	## Hand back
+after	stages	init	vid-init	## 8. 
+after	stages-own	init	vid-stage	## After init's cut
+after	stages-own	any	vid-stage	## Hand back
+after	stages-own	init	vid-init	## 8. 
+own	interview	any	vid-create-prd	### 1. 
+own	pause-1	any	vid-create-prd	### 5. 
+own	pause-2	any	vid-create-prd	### 8. 
+own	pause-3	any	vid-create-prd	### 12. 
+own	technical	any	vid-init	## 1b. 
+own	design-gaps	any	vid-design	## 3. 
+own	design-lines	any	vid-design	## 3. 
+own	design-approval	any	vid-design	## 4. 
+own	tests	any	vid-test-inventory	## 5. 
+own	tests-review	any	vid-test-inventory	## 5. 
+own	consolidation	any	vid-create-prd	## Consolidation
+own	settings	any	vid-init	## 6. 
+own	stages	any	vid-stage	## The sitting
+own	stages-own	any	vid-stage	## The sitting
+EOF
+}
+# steps <sitting>|own:<sitting> [part]: at most 200 lines a call; ViD's own lines begin `steps: `, the rest is the skills' text
+steps() {
+  _k=after; _s=$1; case $1 in own:*) _k=own; _s=${1#own:} ;; esac; _p=${2:-1}
+  [ -n "$(stop_of "$_s")" ] || die "'$_s' is not a sitting ($(sittings))"
+  case $_p in ''|*[!0-9]*|0*) die "'$_p' is not a part's number" ;; esac
+  _r=$(cd "$D/.." && pwd -P); [ -f "$_r/skills/vid-create-prd/SKILL.md" ] || { [ "${3:-}" = quiet ] || say "the skills are not beside this script: run the plugin's own copy"; return 0; }
+  _m=else; awk '/^stage name=init .*state=start( |$)/ { o = 1 } /^stage name=init .*state=end( |$)/ { o = 0 } END { exit !o }' "$TOP/.vid/metrics-events" 2>/dev/null && _m=init
+  [ "${vid_tool:-}" != codex ] || echo "steps: read $_r/skills/CODEX.md whole first, if you do not have it in full"
+  if [ "$_k" = after ] && [ "$_p" = 1 ] && git -C "$TOP" cat-file -e HEAD:PRD.md 2>/dev/null && awk '/^## /{exit} /^Seed: SEED\.md /{f=1} END{exit !f}' "$PRD" 2>/dev/null && [ -n "$(git -C "$TOP" status --porcelain --ignored -- SEED.md)" ]; then
+    echo "steps: SEED.md, the owner's own words, is not in the commit: commit it now, or the spec opens on no other computer"; fi
+  _w=$(mktemp -d); : > "$_w/b"; : > "$_w/r"
+  [ "$_k" = after ] || printf 'own\t%s\tany\tvid-create-prd\t**Every pause, \n' "$_s" > "$_w/t"
+  stepstable | awk -F'\t' -v k="$_k" -v s="$_s" -v m="$_m" '$1 == k && $2 == s && ($3 == "any" || $3 == m)' >> "$_w/t"
+  while IFS="$(printf '\t')" read -r _ _ _ _q _h; do
+    if [ "$_h" = '*' ]; then echo "steps: then read $_r/skills/$_q/SKILL.md whole$([ "$_q" != vid-design ] || echo ', when the product has a face')" >> "$_w/r"
+    else H=$_h awk 'index($0, ENVIRON["H"]) == 1 && !on { on = 1; print; next } on && /^###? / { exit } on' "$_r/skills/$_q/SKILL.md" >> "$_w/b"; fi; done < "$_w/t"
+  _n=$(awk 'END { print int((NR + 189) / 190) }' "$_w/b")
+  if [ "$_n" = 0 ] && [ ! -s "$_w/r" ]; then echo "steps: nothing is printed after $_s here: go on in the skill in use"
+  elif [ "$_p" -gt 1 ] && [ "$_p" -gt "$_n" ]; then rm -rf "$_w"; die "there is no part $_p (1 to $_n)"
+  else
+    if [ "$_k" = own ]; then echo "steps: how $_s is presented, from ViD's skills; \${CLAUDE_PLUGIN_ROOT} is $_r"; else echo "steps: what follows $_s, up to the next sitting, from ViD's skills; \${CLAUDE_PLUGIN_ROOT} is $_r"; fi
+    awk -v p="$_p" 'NR > (p - 1) * 190 && NR <= p * 190' "$_w/b"
+    if [ "$_p" -lt "$_n" ]; then echo "steps: end of part $_p of $_n. The next part, run it before you go on: sh \"$D/face.sh\" steps $1 $((_p + 1))"
+    else cat "$_w/r"; [ "$_n" = 0 ] || echo "steps: end of part $_p of $_n"; fi; fi
+  rm -rf "$_w"; }
 
 STOPS='Describe the product|The interview|Agree the summary|Answer the gaps|The final wording|Technical hints, and where it runs|The design|The test list|The releases'
 
@@ -390,6 +472,8 @@ DRAFT=0
 write_sitting() {
   S=$1; IN=${2:--}
   STOP=$(stop_of "$S"); [ -n "$STOP" ] || die "'$S' is not a sitting ($(sittings))"
+  # SPEC-ON-CODEX R9: in Codex every sitting up to the tests' marks the spec, also one whose stop the map has passed
+  [ "$DRAFT" = 1 ] || [ "$STOP" -gt 8 ] || sh "$D/prd.sh" "$PRD" --mark || :
   # 0.26.10.29.6 (S1): a stop the map has passed gets no sitting — nothing written, the one on disk left as it is. The
   # map as the standing shows it, the sitting on disk counted; a re-write at the map's own stop is taken
   pcur=$(standing_json 2>/dev/null | sed -n 's/.*"current":\([0-9]*\).*/\1/p' | head -1)
@@ -397,6 +481,8 @@ write_sitting() {
     say "$S is for stop $STOP, which the map has passed: no sitting is written and the one on disk stays; ask in the chat"
     exit 0
   fi
+  # SPEC-ON-CODEX R6: the first writing of this sitting, a draft apart, prints how it is presented
+  FIRST=yes; [ "$DRAFT" = 0 ] || FIRST=''; ! grep -q "\"sitting\":\"$S\"" "$F/sitting.json" 2>/dev/null || grep -q '"state":"drafting"' "$F/sitting.json" || FIRST=''
   W=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$W"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "face.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
   if [ "$IN" = - ]; then cat > "$W/lines"; else [ -f "$IN" ] || die "no lines file '$IN'"; cp "$IN" "$W/lines"; fi
   : > "$W/pause"; : > "$W/score"
@@ -415,7 +501,7 @@ write_sitting() {
   : > "$W/changed"
   if [ "$DRAFT" = 0 ] && sources_of "$S" | grep -qx changed; then changed_since > "$W/changed"; fi
   table > "$W/table"
-  sess=${CLAUDE_CODE_SESSION_ID:-}
+  sess=${CLAUDE_CODE_SESSION_ID:-}   # in Codex, lib/tool.sh's
   [ -n "$sess" ] || die 'no CLAUDE_CODE_SESSION_ID: a sitting carries the session that wrote it'
   awk -F'\t' -v draft="$DRAFT" -v S="$S" -v STOP="$STOP" -v sess="$sess" -v fmt="$FORMAT" -v at="$(now)" -v W="$W" "$JS"'
   function bad(m) { printf "ViD face: refused — line %d: %s (no sitting written)\n", FNR, m > "/dev/stderr"; err = 1; exit 1 }
@@ -739,7 +825,8 @@ write_sitting() {
   [ ! -s "$W/notice" ] || say "plain words — $(cat "$W/notice") hold an id or one of ViD's own words: rewrite them in plain words before you ask (the sitting is written)"
   [ "$DRAFT" = 1 ] || rm -f "$F/wait"   # usability (P6): a sitting written ends the wait; a draft does not
   standing
-  [ "$DRAFT" = 1 ] || pages_for "$STOP"
+  [ "$DRAFT" = 1 ] || { pages_for "$STOP"; sitting_page; }
+  [ -z "$FIRST" ] || steps "own:$S" 1 quiet
 }
 
 # usability (P9): with the sitting in place and the standing recomputed, the pages due at its stop, where pages.sh is
@@ -752,6 +839,14 @@ pages_for() {
   standing
   return 0
 }
+
+# SPEC-ON-CODEX R11: in Codex, which has no panel, the sitting and the map as one page, .vid/face/page.html, from the plugin's
+# templates/SITTING.html. A `<` in the data is written \u003c, so no words of anybody's can end the data and become markup
+sitting_page() {
+  _h=$D/../templates/SITTING.html; [ "${vid_tool:-}" = codex ] && [ -f "$_h" ] && [ -f "$F/sitting.json" ] && [ -f "$F/standing.json" ] || return 0
+  awk -v a="$F/sitting.json" -v b="$F/standing.json" 'function put(f,   l) { while ((getline l < f) > 0) { gsub(/</, "\\u003c", l); print l } close(f) }
+    $0 == "@SITTING@" { put(a); next } $0 == "@STANDING@" { put(b); next } { print }' "$_h" > "$F/.page.$$" && mv -f "$F/.page.$$" "$F/page.html" || { rm -f "$F/.page.$$"; return 0; }
+  echo "the sitting's page: $F/page.html"; }
 
 # usability (P9): the sitting that waits (P4's rule: at the current stop or a later one), for the book: its name, stop
 # and title, then one line an item, its id and its words; nothing when none waits
@@ -775,13 +870,13 @@ end_sitting() {
   # 0.26.10.29.6 (S1): a sitting not written (its stop passed, or another on disk) has nothing to end: said, nothing changed
   if [ ! -f "$F/sitting.json" ] || ! grep -q "\"sitting\":\"$S\"" "$F/sitting.json"; then
     say "$S was not written (no sitting, or another one, is on disk): nothing to end, nothing changed"
-    exit 0
+    return 0
   fi
   # 0.26.10.29.6 (S1): at a stop the map has left (a later stop done) an end changes nothing: the sitting, the agreed
   # lines and the marks stay. A pause's own ratification marks only its own stop, so its end still ends it
   if standing_json 2>/dev/null | awk -v st="$(stop_of "$S")" '{ while (match($0, /"n":[0-9]+,"name":"[^"]*","state":"done"/)) { x = substr($0, RSTART + 4, RLENGTH); sub(/,.*/, "", x); if (x + 0 > st + 0) f = 1; $0 = substr($0, RSTART + RLENGTH) } } END { exit !f }'; then
     say "$S is for stop $(stop_of "$S"), which the map has passed: nothing ended, nothing changed"
-    exit 0
+    return 0
   fi
   if grep -q '"state":"waiting"' "$F/sitting.json"; then
     sed "s/\"state\":\"waiting\",\"ended\":\"\"/\"state\":\"ended\",\"ended\":\"$(now)\"/" "$F/sitting.json" > "$F/.sitting.$$"
@@ -795,16 +890,18 @@ end_sitting() {
   rm -f "$F/wait"   # usability (P6): a sitting ended ends the wait
   standing
   pages_for "$(stop_of "$S")"   # usability (P9): no page keeps saying the sitting waits
+  sitting_page
 }
 
 [ $# -ge 1 ] || usage
+if [ "$1" = steps ]; then [ $# -ge 2 ] && [ $# -le 3 ] || usage; steps "$2" "${3:-1}"; exit 0; fi   # needs no .vid/ and no sitting
 if [ ! -d "$TOP/.vid" ]; then say "no .vid/ in $TOP: not a ViD project, so no sitting is written (the chat goes on as before)"; exit 0; fi
 # usability (P9): waiting is a read; FB-3 D2: on, now and stop make the folder only when they write
 case "$1 ${2:-}" in 'waiting '*|'wait on'|'wait now'|'wait stop') ;; *) mkdir -p "$F" ;; esac
 case $1 in
   write) [ $# -ge 2 ] && [ $# -le 3 ] || usage; write_sitting "$2" "${3:--}" ;;
   draft) [ $# -ge 2 ] && [ $# -le 3 ] || usage; DRAFT=1; write_sitting "$2" "${3:--}" ;;
-  end) [ $# -eq 2 ] || usage; end_sitting "$2" ;;
+  end) [ $# -eq 2 ] || usage; end_sitting "$2"; steps "$2" 1 quiet ;;   # SPEC-ON-CODEX R6: also where nothing was ended
   wait) shift; wait_parts "$@" ;;
   waiting) [ $# -eq 1 ] || usage; waiting ;;
   standing) [ $# -eq 1 ] || usage; standing; cat "$F/standing.json" ;;

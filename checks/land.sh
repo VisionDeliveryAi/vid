@@ -4,7 +4,7 @@
 # the run's stage stays the newest and plan.sh stays on. It commits ViD's spec files alone and reads no code. Run at the top
 # of ViD's repository.
 #   draft --review <file> [--why "<one line>"] [--plan <file>] [--for <item key>[,…]] [--replaces <n>]   (--for, v0.26.10.26.5: the findings it answers, for the stage close) the working tree's uncommitted changes to the spec files become draft <n>,
-#       .vid/decide/drafts/<n>/ (base, files/, plan: the whole new vid-plan block when the change places rows, why, count,
+#       .vid/decide/drafts/<n>/ (base, files/, tool: claude-code or other, what wrote it; plan: the whole new vid-plan block when the change places rows, why, count,
 #       sets), and the tree is put back as HEAD holds it: the draft commits nothing. Prints `draft <n>`, then its count.
 #       The testing strategy, part P: one that resets a row or amends an item says, in its why, `seen: … ; right: … ; stays: …`, or it is refused, the tree kept (three, below)
 #       v0.26.10.26.7 (R4): the landing's dry run first; refused, no draft is made and the tree stays; FP-P2 F-46: every other line
@@ -224,7 +224,11 @@ cmd_draft() { WHY=''; PL=''; FOR=''; RPL=''; RV=''; MP=''; while [ $# -ge 2 ]; d
   # made under a name no reader takes for a draft, and given its number once it is whole: a call stopped midway leaves no half draft that
   # the readers wait for; what one left goes here
   rm -rf "$DR"/.making-*; X=$DR/.making-$n; mkdir -p "$X/files"
-  git rev-parse HEAD > "$X/base"; printf '%s\n' "${WHY:-a change to the spec}" > "$X/why"; [ -z "$MP" ] || cp "$MP" "$X/map"; [ -z "$FOR" ] || printf '%s\n' "$FOR" | tr ',' '\n' | grep . > "$X/for"; [ -z "$PL" ] || pblock "$PL" > "$X/plan" 2>/dev/null; [ -z "$PL" ] || [ -s "$X/plan" ] || cp "$PL" "$X/plan"
+  git rev-parse HEAD > "$X/base"; printf '%s\n' "${WHY:-a change to the spec}" > "$X/why"; [ -z "$MP" ] || cp "$MP" "$X/map"
+  # SPEC-ON-CODEX R1: the tool that wrote it stays with the draft, whichever tool hands it in; one that replaces another tool's is that tool's still
+  _t=$HERE/lib/tool.sh; [ ! -f "$_t" ] || . "$_t"   # which tool this is, and in Codex the conversation's name (SPEC-ON-CODEX R1)
+  [ -z "$RPL" ] || [ "$(cat "$O/tool" 2>/dev/null)" != other ] || vid_wrote=other; [ -z "${vid_wrote:-}" ] || echo "$vid_wrote" > "$X/tool"
+  [ -z "$FOR" ] || printf '%s\n' "$FOR" | tr ',' '\n' | grep . > "$X/for"; [ -z "$PL" ] || pblock "$PL" > "$X/plan" 2>/dev/null; [ -z "$PL" ] || [ -s "$X/plan" ] || cp "$PL" "$X/plan"
   # 0.26.10.29.2 (R2): a spec file the tree deletes (STAGES.md, a re-cut back to one stage) is carried as a line of <n>/deleted
   for f in $CH; do if [ -f "$f" ]; then cp "$f" "$X/files/$f"; else echo "$f" >> "$X/deleted"; fi; done
   # BL-B3 R8: each changed or new file under design/, at its path under the draft

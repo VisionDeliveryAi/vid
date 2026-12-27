@@ -660,6 +660,7 @@ prd-arms-lists-reworded.sh
 prd-arms-open-after-settling-answer.sh
 prd-arms-same-sitting-ruling.sh
 prd-arms.sh
+prd-consolidate-above.sh
 prd-consolidate.sh
 prd-convicts.sh
 prd-court-forks-constant.sh
@@ -1962,3 +1963,11 @@ ticket-holder-label.sh
 run-rows.sh
 run-rows-not.sh
 ready-cases.sh
+design-looks-note.sh
+face-steps.sh
+guard-no-name.sh
+prd-seed.sh
+sitting-page.sh
+spec-codex-names.sh
+spec-tool-mark.sh
+tool-pick.sh

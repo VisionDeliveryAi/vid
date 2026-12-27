@@ -127,6 +127,9 @@ f() { cut -f"$1" "$T/m"; }; ge() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0
 # all adds up to the clock: the least, and the four causes
 adds() { awk -F'\t' '{ d = $2 - $7 - $8 - $10 - $11 - $12; exit !(d < 0.5 && d > -0.5) }' m || fail "$1: the causes do not add up to the clock"; }
 until_() { i=0; until eval "$1"; do i=$((i + 1)); [ "$i" -le 90 ] || fail "$2"; sleep 1; done; }
+# an own run told to go in rows, in a work folder and a repository with no times yet: its result says so
+{ cat work/split.txt; printf 'shares: for f in a data sub/a; do printf "tests/files/%%s.sh\\tnothing\\n" "$f"; done\n'; } > work/shares.txt; git clone -q origin.git work/bu
+RC=0; sh "$R" run --setup "$T/work/shares.txt" --here work/bu --select 'ROW-021|ROW-022|ROW-023' --engines alpha --whole --together 5 > out 2>&1 || RC=$?; [ "$RC" = 0 ] && grep -qx 'one test file after another: alpha — no test file that may stand beside another has a known time' out || fail "an own run in rows with no known times ($RC)"; rm -rf work/runs/2*
 # two waits: for an environment, another run holding the machine's one, then for memory, a run of this work folder being up; the results say nothing of them
 sleep 600 & HP=$!; PS="$PS $HP"; mkdir -p else/runs/r; echo "$HP" > else/runs/r/pid; printf 'run\n%s\n\n' "$T/else/runs/r" > slots/run-else; echo "$HP" > work/runs/other/pid; : > work/runs/other/admitted; echo 0 > free
 { sed 's/^environments: .*/environments: 1/' work/split.txt; echo 'max-environments: 1'; echo 'measured: here 1000'; echo 'free-memory: cat "$SP_T/free"'; } > work/one.txt; S=$T/work/one.txt
