@@ -68,8 +68,10 @@ P=$K/vid-plan/SKILL.md
 # purpose, so the sentence moved down twenty lines; it names the parts marked for a technical design too
 # THREE-LAYERS step 1: the pointer to PLACING.md, added on purpose, so the sentence moved down one line, its own words the same
 # PD-21: the setup's questions asked in the vid-answer skill's form, on the same line, changed on purpose
-[ "$(sed -n '1,394p' "$P" | cksum)" = '1771791859 39942' ] && [ "$(sed -n '400,$p' "$P" | cksum)" = '223790339 2333' ] || fail "vid-plan changed outside its sentence on the page"
-sed -n '393,397p' "$P" | tr '\n' ' ' > "$T/s"
+# SPEC-DETAIL R9: a limit on a serious case only by an answer of its own, added on purpose, so the sentence moved down one line, its own words
+# the same
+[ "$(sed -n '1,395p' "$P" | cksum)" = '443920826 40085' ] && [ "$(sed -n '401,$p' "$P" | cksum)" = '223790339 2333' ] || fail "vid-plan changed outside its sentence on the page"
+sed -n '394,398p' "$P" | tr '\n' ' ' > "$T/s"
 grep -qF 'sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh" plan' "$T/s" && grep -qF 'do what its lines say' "$T/s" || fail "vid-plan's sentence does not send the page through pages.sh plan"
 grep -qiE 'publish it|private artifact' "$T/s" && fail 'vid-plan still tells the session to publish by itself'
 V=$K/vid-view/SKILL.md

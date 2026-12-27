@@ -148,7 +148,11 @@ Every row may carry optional trailing labeled fields, in any order:
 - `| cases: [1] <another input or moment for the same failure>; [2] <…>` —
   on a `ROW-` row of any kind but `journey`, a `hostility` and a `rule`
   row: the row's cases, numbered from [1] with none skipped. They are part
-  of its words: a case added or changed resets the row.
+  of its words: a case added or changed resets the row. In a merged row
+  (vid-criteria, "Merging the tests") a case is a variant: another way in or
+  value. One whose result differs from the row's says it, `[2] <variant> ->
+  <its own result>`, and the row's control is one of them, `[3] control:
+  <the allowed case> -> <its own result>`.
 - `| added: <the harm it prevents>` — on the same rows: the row, or a case
   of it, goes beyond the owner's words, and this is why it is there.
 - `| paid-at: gate-N <date> <deploy log row>` — on a deploy-owed row, the
@@ -352,13 +356,17 @@ is visible to the vacuity extractor.
   Tier-0 rule row, a Tier-0 requirement, or a Tier-0 ROW (a ratified genus
   protection — the court resolves a ROW target to its REQ). Absent,
   the row is a sibling of nothing and is rejected.
-- `disable:` — the named, reversible way that protection is turned OFF so
-  the probe can be watched failing. Required; `none` and `n/a` are not
+- `disable:` — with cases, one fault for each former test that needs one,
+  each naming the case it must turn red: `disable: [1] <toggle>; [2]
+  <toggle>`. A toggle is the named, reversible way that protection is turned
+  OFF so the probe can be watched failing. Required; `none` and `n/a` are not
   values. It is a LOCAL mutation performed at materialisation and reverted
   in the same sitting (remove the guard clause, build without it) — never a
   runtime switch that ships. A guard with a production kill-switch is not a
   guard; the toggle is written down so the ritual can be re-run, not so the
-  product can be unlocked.
+  product can be unlocked. Under PRD.md's `detail:`, a probe whose `cases:`
+  were several tests names a toggle for each of those tests, by the number of
+  the case it breaks.
 - `test` — path under tests/invariants/, or `owed: <reason>`, as for any row.
 - `proved-red:` is **mandatory** here, not optional as it is for a ROW row:
   a cited probe test with no proved-red is a GAP, not debt. A probe never
@@ -418,6 +426,11 @@ the guard at all. At materialisation, in one sitting, per probe:
    wrong reason is the same false assurance in the other direction.
 3. **Restore** the protection and run the probe. It MUST pass.
 4. **Stamp** `proved-red: <sha>` — the commit at which step 2 was observed.
+
+Where `disable:` names a toggle for each case, `[1] <toggle>; [2] <toggle>`,
+steps 2 and 3 run once for each, that case's own test failing, and the stamp
+names each: `proved-red: [1] <sha>; [2] <sha>`. Until every one is there the
+probe is not proven.
 
 A probe with no verified failing state is REJECTED at materialisation: the
 row stays `owed:` until the ritual is performed. checks/inventory.sh

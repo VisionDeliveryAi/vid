@@ -82,7 +82,7 @@ lwait() { manual || return 1; LW=$(head -n 1 "$1" 2>/dev/null | cut -d' ' -f1); 
 cmd_owed() { reclose; for x in $(steps); do [ -f "$C/$x/tickets" ] && closed "$x" && tclose "$x" > /dev/null; done   # GM-4 K3: a closed step's tickets left open, tried again, silent
   WOWED=$(sh "$HERE/walk.sh" owed 2>/dev/null || true)   # 0.26.10.28.6 (R1 (a)): first, so a walk recorded none frees staging and the close this round
   SDUE=''; for x in $(sstages); do ! sdue "$x" || { echo "stage $x"; SDUE="$SDUE $x"; }; done
-  for s in $(steps); do x=$(stof "$s"); if [ -n "$x" ]; then case " $SDUE " in *" $x "*) continue ;; esac; grep -q "^candidate $x " "$HAND" 2>/dev/null && continue; fi; owed1 "$s" && echo "close $s"; done
+  for s in $(ownsteps "$SDUE"); do owed1 "$s" && echo "close $s"; done
   # v0.26.10.26.2 (R1, R4): one okay, the highest stage's due; a CS once its D1 passed. PD-10: of a stage whose new candidate is due nothing more is owed at the one it replaces (newdue)
   newdue() { case " $SDUE " in *" $1 "*) ;; *) return 1 ;; esac; }
   o=''; for x in $(ls "$SD" 2>/dev/null | sort -n); do newdue "$x" || ! okdue "$x" || o=$x; done; [ -z "$o" ] || echo "okay staging $o"
@@ -93,7 +93,7 @@ cmd_owed() { reclose; for x in $(steps); do [ -f "$C/$x/tickets" ] && closed "$x
   set -- $(lastc); if [ $# = 2 ] && ! newdue "$1"; then ! rhdue || echo "okay rehearsal $N"; set -- $(lastc); N=$1; c=$2; F=$SD/$N/$c
     [ -f "$F/rh/passed" ] && [ ! -f "$F/rh/nobackup" ] && rhcounts "$F" && [ ! -f "$F/cr/ask" ] && [ ! -f "$F/cr/done" ] && echo "cr $N"
     ! pdue || echo "okay production $N"; fi
-  for O in $(ls -d "$SD"/*/*/d2 2>/dev/null); do G=${O%/d2}; [ -f "$O/passed" ] && [ ! -f "$G/cp/ask" ] && [ ! -f "$G/cp/done" ] && ! psettled "$G" && { G=${G#"$SD"/}; echo "cp ${G%/*}"; }; done | sort -u; return 0; }   # v0.26.10.26.4 (R1): `walk <N>`, for the run manager to brief and start   # R1: no C1 once the stage's candidate is due or named
+  for O in $(ls -d "$SD"/*/*/d2 2>/dev/null); do G=${O%/d2}; [ -f "$O/passed" ] && [ ! -f "$G/cp/ask" ] && [ ! -f "$G/cp/done" ] && ! psettled "$G" && { G=${G#"$SD"/}; echo "cp ${G%/*}"; }; done | sort -u; return 0; }   # v0.26.10.26.4 (R1): `walk <N>`, for the run manager to brief and start   # R1: no C1 while the stage's candidate is due, or its full run is to close the step (fullrun)
 cmd_out() { for s in $(ls "$C" 2>/dev/null); do k=$(nk "$s"); [ -n "$k" ] && [ ! -f "$C/$s/$k/withdrawn" ] && ! closed "$s" && echo "out $s"; done
   for x in $(ls "$SD" 2>/dev/null); do c=$(snc "$x"); F=$SD/$x/$c; [ -n "$c" ] && [ -f "$F/named" ] && { [ ! -f "$F/withdrawn" ] || twd "$F"; } || continue; { [ ! -f "$F/passed" ] || { [ -f "$F/s1ask" ] && [ ! -f "$F/s1done" ] && [ ! -f "$F/s1withdrawn" ]; } || dout "$F" || { [ -f "$F/cs/ask" ] && [ ! -f "$F/cs/passed" ] && [ ! -f "$F/cs/withdrawn" ]; } || wout "$F" || [ -f "$F/cs/stand-in-again" ] || pout "$F" || for o in $(ls "$SD/$x" | grep -E '^[0-9]+$'); do [ "$o" != "$c" ] && pprod "$SD/$x/$o" && break; done; } && echo "out stage-$x"; done; return 0; }   # 0.26.10.29.2 (R2): a withdrawn candidate is out no more
 # pout <folder> (v0.26.10.27.1): its rehearsal, CR, production okay or CP out

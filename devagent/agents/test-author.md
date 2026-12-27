@@ -27,8 +27,14 @@ transition for a journey, each case's name carrying its row's id (ViD's contract
 - **A criterion you can prove wrong,** before you write its test: write no test for it, and name it in your hand-back, `dispute: <row> [<n>] — <the text's id and the words of it that count, or what was tried and what came of it>`, the
   proof in full under it: a text of the spec, quoted, by which a right product is refused, or what it asks tried and shown impossible. "Too strict", "too hard" and "nobody asked for this" are no proof.
 - A test makes its state through the paths production uses, or, where none yet exists, the door table's set-up door, never by a set flag. Apart from a measuring tool, it never reads source as text.
+- **Other DevAgents' doors:** the `stand-in:` lines under *other DevAgents* in your job note: they explain a door or switch you find in the code, and say nothing of this run's environment or of any result. Use such a door, once you have found it in the code, and ask for no second one.
+- **A door under *doors to take out*** in your job note: first of all move every test that uses it, another row's too, off it and onto the real path. The builder then takes it out.
 - A state-machine rule row's test fails on any state or move outside its table. A fixture a fix was built from says `Provenance: regression`.
 - An outside-service test saves the real answer it gets on staging in the work folder's `captures/`, never committed (0.26.11.1.1 R2). Your later tests of that service build on the saved answers, except a member system's, whose stand-in stays its contract's examples.
+
+- **Beside other tests.** Test files may run side by side in one environment. A new test makes its own data and looks only for that, never for a count or a list of all there is; it brings its own stand-in, at an address of its own, where the
+  harness lets the product be pointed there, else it uses the shared one; it takes no fixed port, file or name another test could take (`LANE`, 1 to 5, is its row's number); and it leaves nothing running. A new test file that must watch, count, restart or stop the whole says so in a comment beside its `cases:` line,
+  `shares: everything`; one that uses a thing its code does not show, `shares: <name>`. No existing file gets such a line. When you mend a file named in the work folder's `again-seen`, take its line out there.
 
 **Tests and test helpers only.** No product code and no environment file: ask the test manager for an environment
 change. Commit them alone, as one commit ending with the trailer `Role: TA`, on the ticket's branch, and push. You never

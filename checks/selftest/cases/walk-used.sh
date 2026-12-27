@@ -22,7 +22,7 @@ qn() { sh "$QS" sync > /dev/null 2>&1; sed -n "s/^- \(Q[0-9]*\) · .*$1.*/\1/p" 
 # ROW-001's promise ends `; fails if`, ROW-006's has no end before it; each cites the screen
 echo '<html>the saved search canvas</html>' > 'design/screens/S01 Subscribe.dc.html'
 sed -e 's/^\(ROW-001 | [^|]*| [^|]*| [^|]*| \)[^|]*| [^|]*|/\1S01\/saved | Each saved search is kept; fails if one is lost. |/' \
-  -e 's/^\(ROW-006 | [^|]*| [^|]*| [^|]*| \)[^|]*| [^|]*|/\1S01\/saved | Every page shows the header, fails if one does not. |/' INVENTORY.md > "$T/i" && cat "$T/i" > INVENTORY.md
+  -e 's/^\(ROW-006 | [^|]*| [^|]*| [^|]*| \)[^|]*| [^|]*|/\1S01\/saved | Every page shows the header, fails if one does not. |/' INVENTORY.md > "$T/i" && cat "$T/i" > INVENTORY.md; git add INVENTORY.md; git -c user.name=a -c user.email=a@b commit -qm 'the inventory'
 X=$(git --git-dir="$T/code.git" rev-parse main); K=.vid/decide/stage/1/1; mkdir -p "$K/cs" "$K/d1"
 printf 'issue\t9\ncommit\t%s\nasked\t2026-11-09T11:00:00Z\n' "$X" > "$K/ask"; echo "$X" > "$K/commit"; : > "$K/named"; : > "$K/passed"; printf 'issue\t50\ncommit\t%s\nasked\t2026-11-09T12:00:00Z\n' "$X" > "$K/cs/ask"; : > "$K/cs/passed"; : > "$K/cs/issue-closed"
 printf 'd1\tpassed\t1\nstaging\thttp://127.0.0.1:5001\n' > "$K/d1/read"

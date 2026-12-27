@@ -9,7 +9,7 @@
 # same, in the step that was to show it, in the case's own words, with the part also shown there, where a test named for it makes the item
 # read shown; given up, the item reads ruled, a door line asks for the limit of that part alone, and the stage waits for its draft. Accepted outside
 # ViD: an open part gets the line at once, a `test it` line none, and the ticket made of one leaves it settled, never met. In GitHub manual an ask at the requests' own commit says them not met.
-# A ticket with no request, as every one of today: no line and no record. Env: CHECKS.
+# A ticket with no request, as every one of today: no line and no record. A draft of the row that lies uncommitted in the tree at the acceptance is in no line. Env: CHECKS.
 # selftest-limit: 1800 s — a case of many tickets, in both GitHub modes
 set -eu
 unset VID_CALLER 2>/dev/null || true
@@ -48,7 +48,9 @@ scenes() {
   tk S02 ROW-001 ROW-012; nc; rep ROW-001=pass ROW-012=pass; red ROW-001 ROW-012; rev 'ROW-001 kept — seen' 'ROW-012 kept — seen'; ask; is accepted 'today'; none today; [ "$(fixes ROW-012)" = 0 ] && [ ! -f $D/unmet ] || fail 'today: a line of it'
   # a test it line not met
   tk S02 ROW-001 ROW-012; N0=$N; nc; rep ROW-001=pass ROW-012=pass; red ROW-001 ROW-012; rev 'ROW-001 kept — seen' 'ROW-012 breached product — a page is short'; srt 'ROW-012 test it — add to src/list.ts a page cut short — ROW-012 breached product — a page is short'; SR0=$SR; ask; is 'not yet' 'the first head'; [ "$(fixes ROW-012)" = 0 ] || fail 'a fix line before the acceptance'
-  [ "$MODE" = manual ] || nc; [ "$MODE" = manual ] || rep ROW-001=pass ROW-012=pass; ask; is accepted 'none added'; grep -q '^request not met — ROW-012: no test was added since ' "$T/out" || fail 'it is not said not met'
+  # a draft of the spec lies in the tree, not committed: the decision reads the inventory at the applied commit, HEAD in GitHub auto (docs/specs/FLOW-WAITS-SPEC.md, C2)
+  sed 's/is missing a job or out of order/is DRAFTED anew/' INVENTORY.md > "$T/i"; ! cmp -s "$T/i" INVENTORY.md || fail 'the draft changes nothing'; cat "$T/i" > INVENTORY.md
+  [ "$MODE" = manual ] || nc; [ "$MODE" = manual ] || rep ROW-001=pass ROW-012=pass; ask; is accepted 'none added'; git checkout -q -- INVENTORY.md; ! grep -q DRAFTED $HF || fail 'the draft is in the fix line'; grep -q '^request not met — ROW-012: no test was added since ' "$T/out" || fail 'it is not said not met'
   L="fix ROW-012 | no test shows a page of the listings at 10,000 jobs is missing a job or out of order | unmet #$N0 of S02, $SR0"; K=$(key "$L"); grep -qxF "$L | stand-in: decision" $HF || fail 'no fix line of it'; row ROW-012 'not met'; st "$K" fix 'not met'
   if [ "$MODE" = manual ]; then sh "$DS" merged --ticket "$N" > /dev/null; else sh "$DS" merged --pr "$P" > /dev/null; fi; [ "$(fixes ROW-012)" = 1 ] || fail 'recorded again, a second line'
   sh "$W" due > "$T/out" 2>&1; grep -qx "new fix $K" "$T/out" || fail 'the writer owes no ticket of it'

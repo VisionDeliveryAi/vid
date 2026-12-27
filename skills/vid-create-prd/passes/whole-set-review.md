@@ -12,7 +12,7 @@ Independence is a mechanism here, not a property.
 <!-- Moved verbatim from vid-create-prd SKILL.md §10 — v0.9.1 spec 3.1. -->
 
 mode: whole | delta
-receives: mode whole — the entire effective set with seed, sources, ledger, contract (at consolidation, 7b: the consolidated file plus the arm ledger `.vid/consolidation-arms-<date>.md`); mode delta — the effective set, the DELTA (the rows and answers of one append, verbatim), the seed, the contract, and the open entries `sh checks/prd.sh --arms` lists for the delta's own rows (each kept arm in other words: `<id> arm <n> <disposition> | was: <old arm> | now: <the item's fail-if>`; none when it lists none); and, once ARCHITECTURE.md and INVENTORY.md exist at HEAD (a project past init; a delta reread while the PRD is being created has neither and receives neither), ARCHITECTURE.md and the inventory's seam rows, as the change leaves them; and the inventory rows the change adds or rewrites, verbatim, and with them, for a correction or an answer: ARCHITECTURE.md, BASELINE.md and DECISIONS.md, whole, `skills/vid-test-inventory/passes/counterexample-lens.md`, `seed/mistakes.md` and, when the change places fewer than ten rows in steps, the plan block's line of each step that holds one, and, to search, INVENTORY.md whole and the open tickets' writings; in both modes, `templates/PATTERNS.md`.
+receives: mode whole — the entire effective set with seed, sources, ledger, contract (at consolidation, 7b: the consolidated file plus the arm ledger `.vid/consolidation-arms-<date>.md`); mode delta — the effective set, the DELTA (the rows and answers of one append, verbatim), the seed, the contract, and the open entries `sh checks/prd.sh --arms` lists for the delta's own rows (each kept arm in other words: `<id> arm <n> <disposition> | was: <old arm> | now: <the item's fail-if>`; none when it lists none); and, once ARCHITECTURE.md and INVENTORY.md exist at HEAD (a project past init; a delta reread while the PRD is being created has neither and receives neither), ARCHITECTURE.md and the inventory's seam rows, as the change leaves them; and the inventory rows the change adds or rewrites, verbatim, and with them, for a correction or an answer: ARCHITECTURE.md, BASELINE.md and DECISIONS.md, whole, `skills/vid-test-inventory/passes/counterexample-lens.md`, `seed/mistakes.md` and, when the change places fewer than ten rows in steps, the plan block's line of each step that holds one, and, to search, INVENTORY.md whole and the open tickets' writings; in both modes, `templates/PATTERNS.md`, and, where PRD.md's header holds `detail:`, the cases without words, situation and result only, as `sh checks/inventory.sh notes --no-words` prints them; and of a rewritten requirement, its old text and the account of its old sentences.
 must not receive: the authoring session's reasoning, NOTES.md among it; any previous verdict.
 
 A fresh pass over the entire effective set. Three lenses: **coherence**
@@ -134,7 +134,8 @@ build the old ones failed draws no finding (the finiteness mandate).
 
 **The narrowest landing, and its count (v0.26.10.3 R5).** A repair or a
 recommended answer that restates an item keeps every clause it does not
-change word for word. A `needs_owner` finding whose recommended answer
+change word for word, except in a rewriting ("A rewritten requirement",
+below). A `needs_owner` finding whose recommended answer
 would change a fail-if or a row's obligation carries that answer as text
 the caller can draft; the caller runs `sh checks/inventory.sh impact` on
 the draft and quotes, in the owner's question, the rows it would reset and
@@ -144,7 +145,13 @@ put to confirm (vid-develop's two-channel rule).
 and for no requirement: *Is this one promise or several? A row holding
 two failures of which one can be repaired while the other stays broken is
 a finding, naming the split. So is a `together:` whose reason does not
-hold. Rows the change does not touch are not asked.* Such a finding may
+hold. Rows the change does not touch are not asked.* Where PRD.md's
+header holds `detail:`, ask this instead: *is the merging right? A finding
+is a row that sets two conditions at once while none tries each alone; that
+joins actors or protections of which one failing hides the other; whose
+control, or a variant with another result, does not say its own result; or
+that merges a ratified row. That two failures can be repaired apart is no
+finding there.* Such a finding may
 target the row itself: `ROW-n` in the door's review file,
 `INVENTORY.md:ROW-n` in a PRD.md findings block. An add's rows are
 written later, and the strength pass asks this of them there.
@@ -159,6 +166,38 @@ all of its rows?), and the known mistakes of `seed/mistakes.md` last. When
 you are handed the steps, say also of each row whether it can be shown in
 its step, with what that step and the ones it builds on bring: one that
 cannot is a finding. Ten or more rows in steps go to the placement review.
+
+## One subject, one home, and the cases without words
+
+Where PRD.md's header holds `detail:`, in both modes:
+
+- **One subject?** Of each requirement you read with over ten numbered
+  failures, or that a new answer extended: would two of its parts be changed
+  by different decisions, *and* does each keep a failure of its own that
+  never needs the other part? Then it is two, and the finding names the
+  split. Where over ten failures stay together, your finding writes the
+  field: `together: <the closest split, and why it is none>`. No author
+  writes that field.
+- **One home?** A rule told in several requirements is a finding: one demand
+  requirement holds it, the others point to it, and each failure that moves
+  keeps its tier or a stricter one, its phase or an earlier one, its ways in,
+  its attack tests and their faults. An exception told twice is one too.
+- **Which line wins?** In a table the first line that fits counts. Two lines
+  that fit one situation in the wrong order, or conditions that must all hold
+  together written as a table, are findings.
+- **A new answer on a new subject** inside another requirement is a finding:
+  it is a requirement of its own, or goes to its one home.
+- **The cases without words** you received are known, and left without words on
+  purpose. None of them is a finding for being absent from the text; one that
+  the text contradicts is.
+
+**A rewritten requirement.** You receive its old text, its new text and the
+account of its old sentences. For each sentence and each condition of the old
+text ("only where allowed", "right after it ran out", "unless"), find it in
+the new one, in the place the account names, or in the answer it names, and
+read that place. Gone, weaker, or explained by nothing: a finding,
+`blocking`, `fix_from_record`, quoting the old words. What exactly an answer
+changed is no loss.
 
 ## Three questions more
 

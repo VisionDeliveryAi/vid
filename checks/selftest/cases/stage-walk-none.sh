@@ -29,7 +29,7 @@ qn() { sh "$QS" sync > /dev/null 2>&1; sed -n "s/^- \(Q[0-9]*\) · .*$1.*/\1/p" 
 gh issue create -R $R --title t0 --body b > /dev/null; tw_close 1
 tk 2 skeleton S01 ROW-003,ROW-004 ''; mg 20 2; tk 3 step S02 ROW-001 ''; mg 21 3; tk 4 step S03 ROW-006,SEAM-001,RULE-001 'SEAM-001=seam RULE-001=rule'; mg 22 4; tk 5 step S04 ROW-002 ''; mg 23 5
 for r in ROW-003 ROW-004 ROW-001 ROW-006 ROW-002 RULE-001; do tw_hand "row $r accepted"; done; tw_hand 'row SEAM-001 owed'; tw_hand 'closed S01'
-sed 's/^\(ROW-003 | [^|]*| [^|]*| [^|]*| \)S01\/saved |/\1n\/a |/; s/^ROW-005 | journey | ingest |/ROW-005 | behavior | REQ-001 |/' INVENTORY.md > "$T/inv" && cat "$T/inv" > INVENTORY.md
+sed 's/^\(ROW-003 | [^|]*| [^|]*| [^|]*| \)S01\/saved |/\1n\/a |/; s/^ROW-005 | journey | ingest |/ROW-005 | behavior | REQ-001 |/' INVENTORY.md > "$T/inv" && cat "$T/inv" > INVENTORY.md; git add INVENTORY.md; git -c user.name=a -c user.email=a@b commit -qm 'no screens, no journey'
 grep -q '^ROW-003 | surface | S01 | anonymous | n/a |' INVENTORY.md && grep -q '^ROW-005 | behavior |' INVENTORY.md || fail 'the inventory was not changed'
 sh "$GS" tw-sync > /dev/null 2>&1; [ ! -d design/screens ] || fail 'the toy has screens'
 # R4: a row landed before the first candidate: the okay waits for S1 read and its findings ruled

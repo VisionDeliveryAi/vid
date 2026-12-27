@@ -14,7 +14,7 @@ its labelling pass and once more after init's stage cut. -->
 
 mode: whole | delta
 when: at init — after step 6's budget lines, before step 7's labelling pass; after init's stage cut — once, after STAGES.md is committed; the door run — only in a project whose INVENTORY.md, as the change leaves it, holds a seam row carrying `shared:`, the promise-against-mechanism lens alone in `mode: delta`, at every add, fix and incorporation (vid-create-prd, "Reviews converge"; "The door run" below); a project with no such row has no door run
-receives: mode whole — the PRD without its `## Findings` section, without its append sections' `vid-prd-findings` blocks and without its `review:` lines; the design when there is one (`DESIGN-BRIEF.md`, `design/screens/` with its `index.json`, `design/tokens.css`); ARCHITECTURE.md, DECISIONS.md, BASELINE.md, INVENTORY.md, GRADING-CHECKLIST.md; after the cut, also STAGES.md and the output of `sh checks/stages.sh check` and `sh checks/stages.sh counts`, run on the committed STAGES.md. mode delta — the same documents, the rows the last repair changed, their affected set, and ViD's recommended answer to every open `needs_owner` finding. the door run — the documents above as the change leaves them, and the difference since the last final review: each spec file's difference from the newest commit that added or changed a `review: final` line in PRD.md to the tree as the change leaves it, verbatim, less every `## Findings` section, every `vid-prd-findings` block and every `review:` line, as mode whole's PRD is stripped; with no such commit in PRD.md's history, the difference is each spec file whole, from the empty tree, and the run is judged as on a first mark (below); a re-read round of the door run receives what mode delta's does.
+receives: mode whole — the PRD without its `## Findings` section, without its append sections' `vid-prd-findings` blocks and without its `review:` lines; the design when there is one (`DESIGN-BRIEF.md`, `design/screens/` with its `index.json`, `design/tokens.css`); ARCHITECTURE.md, DECISIONS.md, BASELINE.md, INVENTORY.md, GRADING-CHECKLIST.md; where the PRD's header holds `detail:`, what `sh checks/inventory.sh notes --risks` prints; after the cut, also STAGES.md and the output of `sh checks/stages.sh check` and `sh checks/stages.sh counts`, run on the committed STAGES.md. mode delta — the same documents, the rows the last repair changed, their affected set, and ViD's recommended answer to every open `needs_owner` finding. the door run — the documents above as the change leaves them, and the difference since the last final review: each spec file's difference from the newest commit that added or changed a `review: final` line in PRD.md to the tree as the change leaves it, verbatim, less every `## Findings` section, every `vid-prd-findings` block and every `review:` line, as mode whole's PRD is stripped; with no such commit in PRD.md's history, the difference is each spec file whole, from the empty tree, and the run is judged as on a first mark (below); a re-read round of the door run receives what mode delta's does.
 must not receive: the session's reasoning; any earlier verdict — the PRD's findings, the append reviews' records, a previous round's findings; at the door run, the whole-set review's output for the same change.
 
 A fresh pass over the whole spec: every document the project's build
@@ -38,7 +38,14 @@ finiteness mandate applies verbatim:
   and the design, the PRD and ARCHITECTURE.md or DECISIONS.md, BASELINE.md
   and either, a test row and the item it derives from, the grading
   checklist and the PRD. A contradiction names every side: its `target`
-  lists every row in conflict.
+  lists every row in conflict. (At a consolidation after init this lens runs
+  alone: vid-create-prd, "Consolidation".)
+- **Accepted risks,** where the PRD's header holds `detail:`. You receive the
+  serious risks the owner accepted, as `sh checks/inventory.sh notes --risks`
+  prints them, each with its answer. Read the answer's `Q:` and `A:`: does it
+  say what can happen and to whom, is it about this one risk alone, and is the
+  `A:` a decision on it, not a yes to everything recommended? One that is not is
+  a finding, `needs_owner`. That a risk was accepted is none.
 - **Soundness.** Would building an item exactly as written harm the user
   or defeat its own purpose? For example: a retry that repeats a real
   action already completed; a permission that shows what it should hide;

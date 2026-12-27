@@ -1836,6 +1836,13 @@ ts_block() {
       e = n; for (i = b + 1; i <= n; i++) if (!mine(L[i]) && other(L[i])) { e = i - 1; break }
       for (i = b; i <= e; i++) if (i in CH) exit 0; exit 1 }' "$TMP93/tsd" "$TMP93/tsf"
 }
+# ts_needs [<row> …] (SPEC-DETAIL-SPEC.md, R8): `<row> TAB [<n>]`, each case of a merged row that needs a fault of its own; nothing without PRD.md's `detail:`
+ts_needs() { [ -f NOTES.md ] && [ -f PRD.md ] && [ -f checks/inventory.sh ] || return 0
+  sh checks/inventory.sh notes --faults "$@" 2> /dev/null | awk -F' [|] ' '$3 ~ /^(serious|protected)/ { sub(/ /, "\t", $1); if (!s[$1]++) print $1 }'; }
+# casename <a case id> <row> <[n]>: the id, less its file, names the row and that case of it, as checks/results.sh's hit and partre read them
+casename() { awk -v s="$1" -v id="$2" -v n="$3" 'BEGIN { if (n0 = index(s, "::")) s = substr(s, n0 + 2); s = tolower(s); id = tolower(id); gsub(/[^0-9]/, "", n); gsub(/[-_.]/, "[-_.]?", id)
+  if (s !~ ("(^|[^a-z0-9])" id "([^0-9]|$)") && s !~ ("_" id "([^0-9]|$)")) exit 1
+  exit !(s ~ ("(^|[^a-z])case[^a-z0-9]*0*" n "([^0-9]|$)") || s ~ ("(^|[^a-z0-9])" id "[ \t]*([[][0-9]+[]][ \t]*)*[[]" n "[]]")) }'; }
 if [ "${1:-}" = test-state ]; then
   shift; TSR=''
   while [ $# -gt 0 ]; do case "$1" in --rows) TSR=${2:-}; shift 2 ;; *) echo 'metrics test-state: usage — sh checks/metrics.sh test-state [--rows <ROW-id,…>]' >&2; exit 2 ;; esac; done
@@ -1844,8 +1851,8 @@ if [ "${1:-}" = test-state ]; then
   if [ -n "$TSR" ]; then printf '%s\n' "$TSR" | tr ', ' '\n\n' | grep -v '^$' > "$TMP93/tswant"; awk -F'\t' 'NR == FNR { W[$1] = 1; next } ($1 in W)' "$TMP93/tswant" "$TMP93/tsrows" > "$TMP93/x" && mv "$TMP93/x" "$TMP93/tsrows"; fi
   # the latest attestation of each kind per row, with its order in the events
   { [ -f "$EV" ] && awk 'function kv(k,   i) { for (i = 2; i <= NF; i++) if (index($i, k "=") == 1) return substr($i, length(k) + 2); return "" }
-      $1 == "test-proven" && kv("row") != "" { V[kv("row")] = NR "\t" $0 }
-      $1 == "verdict" && kv("proof") != "" && kv("row") != "" { F[kv("row")] = NR }
+      $1 == "test-proven" && kv("row") != "" { V[kv("row")] = NR "\t" $0; if (kv("variant") != "") V[kv("row") kv("variant")] = NR "\t" $0 }
+      $1 == "verdict" && kv("proof") != "" && kv("row") != "" { F[kv("row")] = NR; if (kv("variant") != "") F[kv("row") kv("variant")] = NR }
       END { for (k in V) print "V\t" k "\t" V[k]; for (k in F) print "F\t" k "\t" F[k] }' "$EV"; } > "$TMP93/tsatt" || : > "$TMP93/tsatt"
   # passing: the evidence reader over the plan's map, else the rows with no paths
   if [ -f checks/plan.sh ] && sh checks/plan.sh map --all > "$TMP93/tsmap" 2>/dev/null && [ -s "$TMP93/tsmap" ]; then :; else cut -f1 "$TMP93/tsrows" | awk '{ print $0 "\t-\t" }' > "$TMP93/tsmap"; fi
@@ -1855,9 +1862,10 @@ if [ "${1:-}" = test-state ]; then
   # each proof to judge: `<kind>\t<row>\t<commit>\t<file>\t<blob>\t<helpers>\t<obligation>`
   awk -F'\t' 'function kv(s, k,   n, a, i) { n = split(s, a, " "); for (i = 2; i <= n; i++) if (index(a[i], k "=") == 1) return substr(a[i], length(k) + 2); return "" }
     $1 == "V" && kv($4, "result") == "proven" { print $1 "\t" $2 "\t" kv($4, "commit") "\t" kv($4, "file") "\t" kv($4, "blob") "\t" kv($4, "helpers") "\t" kv($4, "obligation") }' "$TMP93/tsatt" > "$TMP93/tsjudge"
-  : > "$TMP93/tsstale"; : > "$TMP93/tsbase"
+  : > "$TMP93/tsstale"; : > "$TMP93/tsbase"; ts_needs > "$TMP93/tsneeds"
+  # a case's proof (`ROW-7[3]`) is judged as its row's: its kind K is V[3], the row alone in the columns below
   while IFS='	' read -r _k _r _c _f _b _h _o; do
-    _why=''
+    _why=''; case $_r in *'['*) _k="$_k[${_r#*[}"; _r=${_r%%[[]*} ;; esac
     _ob=$(awk -F'\t' -v r="$_r" '$1 == r { print $2 }' "$TMP93/tsrows" | cksum | cut -d' ' -f1)
     [ "$_ob" = "$_o" ] || _why=obligation
     if [ -z "$_why" ] && [ -n "$_h" ] && [ "$_h" != - ]; then
@@ -1867,26 +1875,31 @@ if [ "${1:-}" = test-state ]; then
     if [ -n "$_why" ]; then printf '%s\t%s\t%s\n' "$_k" "$_r" "$_why" >> "$TMP93/tsstale"; else printf '%s\t%s\n' "$_r" "$_c" >> "$TMP93/tsbase.$_k"; fi
   done < "$TMP93/tsjudge"
   # authority, for the rest: one reading per kind (each row against its own attestation's commit)
-  for _k in V; do
-    [ -s "$TMP93/tsbase.$_k" ] || continue
+  for _k in "$TMP93"/tsbase.*; do
+    _k=${_k##*/tsbase.}; [ -s "$TMP93/tsbase.$_k" ] || continue
     sh checks/brief.sh authority --changed --base "$TMP93/tsbase.$_k" 2>/dev/null | sed -n 's/^authority-changed row=\([^ ]*\) .* what=\(.*\)$/\1\t\2/p' | awk -F'\t' -v k="$_k" '{ print k "\t" $1 "\tauthority " $2 }' >> "$TMP93/tsstale"
   done
-  awk -F'\t' -v af="$TMP93/tsatt" -v pf="$TMP93/tspass" -v sf="$TMP93/tsstale" '
+  awk -F'\t' -v af="$TMP93/tsatt" -v pf="$TMP93/tspass" -v sf="$TMP93/tsstale" -v nf="$TMP93/tsneeds" '
     function kv(s, k,   n, a, i) { n = split(s, a, " "); for (i = 2; i <= n; i++) if (index(a[i], k "=") == 1) return substr(a[i], length(k) + 2); return "" }
     BEGIN { while ((getline l < af) > 0) { split(l, a, "\t"); if (a[1] == "V") { O[a[1], a[2]] = a[3] + 0; A[a[1], a[2]] = a[4] } else O[a[1], a[2]] = a[3] + 0 }
       while ((getline l < pf) > 0) { split(l, a, "\t"); PS[a[1]] = a[2] }
-      while ((getline l < sf) > 0) { split(l, a, "\t"); if (!((a[1], a[2]) in ST)) ST[a[1], a[2]] = a[3] } }
-    { r = $1; w = ($3 ~ /^tests\//) ? "yes" : "no"
-      if (!(("V", r) in A)) pv = "no"; else { res = kv(A["V", r], "result"); if (res == "proven") pv = (("V", r) in ST) ? "stale" : "yes"; else pv = res }
-      if ((("F", r) in O) && (!(("V", r) in O) || O["F", r] > O["V", r])) pv = "failed"
+      while ((getline l < sf) > 0) { split(l, a, "\t"); a[2] = a[2] substr(a[1], 2); if (!(("V", a[2]) in ST)) ST["V", a[2]] = a[3] }
+      while ((getline l < nf) > 0) { split(l, a, "\t"); ND[a[1]] = ND[a[1]] " " a[2] }
+      split("yes no inconclusive stale failed", a, " "); for (i = 1; i <= 5; i++) RK[a[i]] = i }
+    function proven(r,   res, p) { if (!(("V", r) in A)) p = "no"; else { res = kv(A["V", r], "result"); if (res == "proven") p = (("V", r) in ST) ? "stale" : "yes"; else p = res }
+      if ((("F", r) in O) && (!(("V", r) in O) || O["F", r] > O["V", r])) p = "failed"; return p }
+    { r = $1; w = ($3 ~ /^tests\//) ? "yes" : "no"; sr = r
+      if (!(r in ND)) pv = proven(r); else { pv = "yes"; nq = split(ND[r], q, " "); for (i = 1; i <= nq; i++) { x = proven(r q[i]); if (RK[x] > RK[pv]) { pv = x; sr = r q[i] } } }   # the case least proven speaks for its row (R8)
       ps = (r in PS) ? PS[r] : "never"; if (ps == "pass") ps = "yes"
-      why = ""; if (("V", r) in ST) why = " proof-stale=\"" ST["V", r] "\""
+      why = ""; if (("V", sr) in ST) why = " proof-stale=\"" ST["V", sr] "\""
       printf "test-state row=%s written=%s passing=%s proven=%s%s\n", r, w, ps, pv, why
       n++; if (w == "yes") nw++; if (ps == "yes") np++; if (pv == "yes") nv++ }
     END { printf "test-state rows=%d written=%d passing=%d proven=%d\n", n, nw, np, nv }' "$TMP93/tsrows"
   exit 0
 fi
 # --- v0.9.8 (3.4, R4): the fault proof, judged and recorded — measured, never a gate on done or completion --------
+# SPEC-DETAIL-SPEC.md (R8): a merged row (inventory.sh notes --faults) is proven case by case, `--row "<id> [<n>]"`, each by its own patch, its target a
+# test of that very case; the record says `variant=[<n>]` after the row, and test-state calls the row proven when each case that needs a fault is
 # `proof --row <id> --brief <grader brief> --fault <patch> --target <case> --control <case> --clean <receipt|none>
 # --red <receipt|none>`: the grader named the fault as a patch against the commit its brief quotes (Q); the run manager
 # ran, in a proof worktree at Q, a clean baseline and then the faulted run, each a --purpose proof request. A receipt
@@ -1904,10 +1917,11 @@ fi
 # the authority digest at Q, so metrics.sh test-state reads it current or stale.
 if [ "${1:-}" = proof ]; then
   shift; PRR=''; PRB=''; PRF=''; PRT=''; PRC=''; PRCL=''; PRRD=''
-  pusage() { echo 'ViD metrics: usage — sh checks/metrics.sh proof --row <ROW-id> --brief <grader brief> --fault <patch> --target <case> --control <case> --clean <receipt|none> --red <receipt|none>' >&2; exit 2; }
+  pusage() { echo 'ViD metrics: usage — sh checks/metrics.sh proof --row "<ROW-id>[ [<n>]]" --brief <grader brief> --fault <patch> --target <case> --control <case> --clean <receipt|none> --red <receipt|none>' >&2; exit 2; }
   prefuse() { echo "ViD metrics: proof refused — $* (nothing recorded)" >&2; exit 1; }
   while [ $# -gt 0 ]; do [ $# -ge 2 ] || pusage; case "$1" in --row) PRR=$2 ;; --brief) PRB=$2 ;; --fault) PRF=$2 ;; --target) PRT=$2 ;; --control) PRC=$2 ;; --clean) PRCL=$2 ;; --red) PRRD=$2 ;; *) pusage ;; esac; shift 2; done
   [ -n "$PRR" ] && [ -n "$PRB" ] && [ -n "$PRF" ] && [ -n "$PRT" ] && [ -n "$PRC" ] && [ -n "$PRCL" ] && [ -n "$PRRD" ] || pusage
+  PRV=''; case $PRR in *' ['*']') PRV=${PRR##* }; PRR=${PRR%% *}; case $PRV in "["*[!0-9]*"]"|'[]') pusage ;; esac ;; esac
   [ -f "$PRB" ] || prefuse "no brief $PRB"
   PQ=$(sed -n '1,14s/^quoted-at:[[:space:]]*//p' "$PRB" | head -n 1 | awk '{ print $1 }'); PSL=$(sed -n '1,14s/^.*slice:[[:space:]]*\([^ ]*\).*/\1/p' "$PRB" | head -n 1)
   [ "$(sed -n '1,14s/^role:[[:space:]]*\([a-z-]*\).*/\1/p' "$PRB" | head -n 1)" = grader ] || prefuse "$PRB is no grader brief: the fault is the grader's"
@@ -1922,11 +1936,13 @@ if [ "${1:-}" = proof ]; then
   tmp93
   PFILE=$(printf '%s\n' "$IBLOCK" | awk -F'|' -v r="$PRR" '{ x = $1; gsub(/^[ \t]+|[ \t]+$/, "", x) } x == r && !f++ { t = $8; gsub(/^[ \t]+|[ \t]+$/, "", t); sub(/[ \t].*/, "", t); print t }')
   [ -n "$PFILE" ] || prefuse "no row $PRR in INVENTORY.md"
+  _pn=$(ts_needs "$PRR" | cut -f2 | tr '\n' ' '); [ -n "$PRV" ] || [ -z "$_pn" ] || prefuse "$PRR was several tests before the merge, and each needs its own fault: name the case, --row \"$PRR [<n>]\", of ${_pn% }"
+  [ -z "$PRV" ] || casename "$PRT" "$PRR" "$PRV" || prefuse "the target $PRT is no test of $PRR $PRV: another case that fails proves nothing of it"
   pfrec() { # <result> <why>
     _ob=$(git show "$PQ:INVENTORY.md" 2>/dev/null | sed -n '/^```vid-inventory/,/^```$/p' | awk -F'|' -v r="$PRR" '{ x = $1; gsub(/^[ \t]+|[ \t]+$/, "", x) } x == r { o = $6; gsub(/^[ \t]+|[ \t]+$/, "", o); for (i = 9; i <= NF; i++) { c = $i; gsub(/^[ \t]+|[ \t]+$/, "", c); if (index(c, "cases:") == 1) o = o " | " c } print o; exit }' | cksum | cut -d' ' -f1)
     _dg=$( [ -f checks/brief.sh ] && sh checks/brief.sh authority --row "$PRR" --at "$PQ" 2>/dev/null | sed -n 's/^digest //p'); _bl=$(git rev-parse -q --verify "$PQ:$PFILE" 2>/dev/null || echo none)
-    printf 'test-proven row=%s result=%s why=%s fault=%s clean=%s red=%s target=%s control=%s commit=%.12s file=%s blob=%s helpers=- obligation=%s authority=%s brief=%s at=%s\n' "$PRR" "$1" "$2" "$PRF" "${PRCL##*/}" "${PRRD##*/}" "$PRT" "$PRC" "$PQF" "$PFILE" "$_bl" "$_ob" "${_dg:-unknown}" "$PRB" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >> "$EV"
-    echo "ViD metrics: test-proven row=$PRR result=$1 why=$2"; exit 0; }
+    printf 'test-proven row=%s%s result=%s why=%s fault=%s clean=%s red=%s target=%s control=%s commit=%.12s file=%s blob=%s helpers=- obligation=%s authority=%s brief=%s at=%s\n' "$PRR" "${PRV:+ variant=$PRV}" "$1" "$2" "$PRF" "${PRCL##*/}" "${PRRD##*/}" "$PRT" "$PRC" "$PQF" "$PFILE" "$_bl" "$_ob" "${_dg:-unknown}" "$PRB" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >> "$EV"
+    echo "ViD metrics: test-proven row=$PRR${PRV:+ $PRV} result=$1 why=$2"; exit 0; }
   # the fault applies at Q, and the tree it makes
   GIT_INDEX_FILE=$TMP93/pidx git read-tree "$PQF" 2>/dev/null || prefuse 'the quoted commit could not be read'
   GIT_INDEX_FILE=$TMP93/pidx git apply --cached --check "$PRF" > /dev/null 2>&1 || pfrec inconclusive unappliable
@@ -1947,8 +1963,8 @@ if [ "${1:-}" = proof ]; then
   [ "$RC" = passed ] || pfrec inconclusive "control-$RC"
   case "$RT" in
     failed) pfrec proven - ;;
-    passed) printf 'verdict slice=%s row=%s result=BREACHED class=test proof=%s brief=%s quoted-at=%s at=%s\n' "${PSL:--}" "$PRR" "${PRRD##*/}" "$PRB" "$PQ" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >> "$EV"
-      echo "ViD metrics: BREACHED class=test row=$PRR proof=${PRRD##*/} — the target passed on the fault: the test is weak; route it as a test breach (vid-verify)"; exit 0 ;;
+    passed) printf 'verdict slice=%s row=%s result=BREACHED class=test proof=%s brief=%s quoted-at=%s%s at=%s\n' "${PSL:--}" "$PRR" "${PRRD##*/}" "$PRB" "$PQ" "${PRV:+ variant=$PRV}" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >> "$EV"
+      echo "ViD metrics: BREACHED class=test row=$PRR${PRV:+ $PRV} proof=${PRRD##*/} — the target passed on the fault: the test is weak; route it as a test breach (vid-verify)"; exit 0 ;;
     *) pfrec inconclusive "target-$RT" ;;
   esac
 fi

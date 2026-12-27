@@ -64,6 +64,11 @@ its lines naming the row id:
   run's receipt names them. The grader and the run manager read this
   line for the fault proof; a row without it can't be proven.
 
+  A row whose own `cases:` numbers its cases takes a test for each, its name
+  holding the row's id and the number (`case_3` or `[3]`), so that all run
+  even when one fails; the line above is then one a case, `cases: ROW-<id>
+  [3] target=<case id> control=<case id>`.
+
 ### The anti-cheating rules
 
 - **Before and after:** the result is absent before the action and

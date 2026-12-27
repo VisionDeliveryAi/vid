@@ -52,7 +52,8 @@
 #                   line (`key <HEAD> <cksum of git status --porcelain, git diff HEAD, git diff --cached and each untracked, not ignored file's
 #                   cksum, .vid left out>`) then its lines; while
 #                   the key is the same the kept lines are printed and no court runs; a pass removes the file
-#   refresh-no "<the owner's words>"   the owner's no to the refresh, recorded in .vid/next/refresh-no: the one record of it
+#   refresh-no "<the owner's words>"   the owner's no to the refresh, recorded in .vid/next/refresh-no: the one record of it; not recorded where checks/ came
+#                   from a newer ViD (refresh.sh --newer), as this conversation is then the older one
 #   FB-3 D2, the call's progress beside the chat (lib.sh prog): once the lock is held, start names the call's parts, but /vid run's
 #                   start, which clears an earlier call's, and /vid mode's own call, whose parts mode.sh names; a start that ends after
 #                   it leaves the part stopped, with what it needs; end clears them, a stop apart
@@ -175,6 +176,8 @@ case ${1:-} in
   start) shift; Y=''; RUN=''; SR=''
     while [ $# -gt 0 ]; do case $1 in --yes) Y=--yes ;; --run) RUN=1 ;; --state) [ $# -ge 2 ] || { sed -n 's/^# Usage: /usage: /p' "$0" >&2; exit 2; }; SR=$2; shift ;;
       --take-over) [ -n "$(printf %s "${2:-}" | tr -d '[:space:]')" ] || { sed -n 's/^# Usage: /usage: /p' "$0" >&2; exit 2; }; TO=$2; shift ;; *) sed -n 's/^# Usage: /usage: /p' "$0" >&2; exit 2 ;; esac; shift; done
+    # SELF-UPDATE R7: the look for a new version of ViD, by the plugin's own copy alone, before anything else; it ends nothing
+    [ ! -f "$HERE/../.claude-plugin/plugin.json" ] || sh "$HERE/update.sh" look 2> /dev/null || :
     [ ! -f .vid/spec-folder ] || specf_
     # FIX-BATCH-T2 (B-13): git on Windows refuses ViD's deep paths unless core.longpaths is true; set first, silently, before the restore
     # (its fast-forward writes the project's files) and the refresh (its add stages checks/); an unknown key to git elsewhere
@@ -234,7 +237,7 @@ case ${1:-} in
     if [ -z "$Y" ] && [ -f .vid/next/refresh-no ]; then echo "connect refresh: the owner said no to the refresh ($(cat .vid/next/refresh-no)): checks/ needs it, so every call ends here until the owner's yes; the lock freed"; pstop "your yes to update the project's checks"; exit 3; fi
     prog now "checking the project's rules"
     rc=0; sh "$HERE/refresh.sh" $Y > "$W/o" 2>&1 || rc=$?
-    if [ "$rc" = 3 ]; then sed 's/^/    /' "$W/o"; echo "connect refresh: waits for the owner's yes to the local edits listed above; the lock freed"; pstop "your yes to update the project's checks"; exit 3; fi
+    if [ "$rc" = 3 ]; then sed 's/^/    /' "$W/o"; _nw=$(grep '^newer checks/' "$W/o" | head -n 1); echo "connect refresh: waits for the owner's yes to ${_nw:-the local edits listed above}; the lock freed"; pstop "your yes to update the project's checks"; exit 3; fi
     [ "$rc" = 0 ] || { sed 's/^/    /' "$W/o" >&2; echo "connect refresh: failed (exit $rc); the lock freed"; exit 1; }
     rm -f .vid/next/refresh-no; say refresh
     [ ! -f "$HERE/lib/wsl.sh" ] || sh "$HERE/lib/wsl.sh" notice 2>&1 || :
@@ -281,6 +284,8 @@ case ${1:-} in
     trap 'rm -rf "$W"' EXIT; trap - INT TERM; echo 'connect: ready'; exit 0 ;;
   hooks) hooks_; exit 0 ;;
   refresh-no) [ -n "${2:-}" ] || { echo 'usage: sh connect.sh refresh-no "<the owner'"'"'s words>"' >&2; exit 2; }
+    # SELF-UPDATE R8: a no while checks/ came from a newer ViD ends this call alone: recorded, it would stop the newer conversations too
+    _nw=$(sh "$HERE/refresh.sh" --newer 2> /dev/null) || _nw=''; [ -z "$_nw" ] || { echo "connect refresh: the owner said no; not recorded, as it is this conversation that is older ($_nw): open a new one"; exit 0; }
     mkdir -p .vid/next; printf '%s at=%s\n' "$2" "$(now)" > "$W/n"; put .vid/next/refresh-no < "$W/n"; echo 'connect refresh: the owner said no; recorded'; exit 0 ;;
   end) [ ! -f .vid/spec-folder ] || exit 0   # R18: nothing was taken, so nothing is saved or freed
     rc=0; HELD=1; [ -n "$MC" ] || prog on 'Saving the records'

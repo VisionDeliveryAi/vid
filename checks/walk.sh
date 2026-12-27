@@ -79,12 +79,15 @@ screened() { inv; awk -F'\t' '$3 ~ /^[A-Z]+[0-9]*\// { print $1 }' "$SX/inv"; } 
 # touched <commit>: the rows of every ticket merged since that commit
 touched() { while IFS=$TAB read -r p t h m; do [ -n "$m" ] && [ "$m" != - ] || continue; anc "$m" "$1" && continue
     awk -v n="$t" '($1 == "published" || $1 == "amended") && $2 == n { for (i = 3; i <= NF; i++) if ($i ~ /^rows=/) r = substr($i, 6) } END { print r }' "$LOG" | tr , '\n'; done < "$D/merges" 2>/dev/null | grep . | sort -u; }
+# drafted (docs/specs/FLOW-WAITS-SPEC.md, C1'): in GitHub auto, a file the walk is judged and briefed by differs from HEAD, a draft being read, say: nothing is
+# settled for good from it. With no commit yet the files stand as they lie; GitHub manual reads its applied commit
+drafted() { ! manual && git rev-parse -q --verify HEAD > /dev/null 2>&1 && [ -n "$(git status --porcelain -- PRD.md INVENTORY.md STAGES.md ARCHITECTURE.md GRADING-CHECKLIST.md PLAN.md 2>/dev/null)" ]; }
 # wnone <N> (0.26.10.28.6, R1 (a)): no screens, no walk. The newest candidate's CS passed, W1 has no outcome and no start, no row of the
 # stages up to N cites a screen (FB-7 C1: the rows its brief would hold, never a later stage's; with no row of the inventory citing one
 # at all, no canvas is under design/screens/) and no row of the stage is a journey: W1 is recorded
 # `none`, its words the summary's, and the CS issue kept open for the walk closes. A screen walk is the kind not owed; another kind of
 # walk, for a product with no screens, would slot in here
-wnone() { N=$1; c=$(snc "$N"); [ -n "$c" ] || return 1; F=$SD/$N/$c; W=$F/w1; [ -f "$F/cs/passed" ] || return 1; ! wfin "$W" || return 1; [ -z "$(ns "$W")" ] || return 1
+wnone() { N=$1; c=$(snc "$N"); [ -n "$c" ] || return 1; F=$SD/$N/$c; W=$F/w1; [ -f "$F/cs/passed" ] || return 1; ! wfin "$W" || return 1; [ -z "$(ns "$W")" ] || return 1; ! drafted || return 1
   upto "$N"; screened > "$SX/scn"; if [ -s "$SX/scn" ]; then ! grep -qxF -f "$SX/up$N" "$SX/scn" || return 1; else for f in design/screens/*.html; do [ ! -f "$f" ] || return 1; done; fi
   if [ "$N" -lt 1 ]; then : > "$SX/upp"; else upto "$((N - 1))"; cp "$SX/up$((N - 1))" "$SX/upp"; fi
   ! journeys | grep -xF -f "$SX/up$N" | grep -qvxF -f "$SX/upp" || return 1
@@ -92,7 +95,7 @@ wnone() { N=$1; c=$(snc "$N"); [ -n "$c" ] || return 1; F=$SD/$N/$c; W=$F/w1; [ 
   csclose "$F" > /dev/null; ev "walk-none stage=$N candidate=$c"; return 0; }
 canvas() { id=${1%%/*}; for f in design/screens/*.dc.html design/screens/*.html; do [ -f "$f" ] || continue; b=$(basename "$f"); case $b in "$id "*|"$id.dc.html"|"$id.html") echo "$f"; return 0 ;; esac; done
   l=$(printf %s "$id" | sed 's/[0-9].*//'); for f in design/screens/*.dc.html; do [ -f "$f" ] || continue; case $(basename "$f") in "$l "*) echo "$f"; return 0 ;; esac; done; return 1; }
-cmd_brief() { [ "${1:-}" = --stage ] && [ -n "${2:-}" ] || die 'usage — brief --stage <N>'; wnone "$2" || true; wdue "$2" || die "no walk is due for stage $2"   # GM-4 K4: the no-walk check first, for every caller
+cmd_brief() { [ "${1:-}" = --stage ] && [ -n "${2:-}" ] || die 'usage — brief --stage <N>'; ! drafted || die 'the spec has a change not committed: the walk is briefed once that is in, or put back'; wnone "$2" || true; wdue "$2" || die "no walk is due for stage $2"   # GM-4 K4: the no-walk check first, for every caller
   A=$(sed -n "s/^staging$TAB//p" "$F/d1/read" | head -n 1); [ -n "$A" ] || die "stage $N's D1 names no staging address"; X=$(cat "$F/commit")
   s=$(( $(ns "$W" | grep . || echo 0) + 1 )); B=$(mktemp -d "${VID_WALK_TMP:-${TMPDIR:-/tmp}}/vid-walk.XXXXXX") || die 'no folder for the brief'; B=$(cd "$B" && pwd -P)
   case $B/ in "$(pwd -P)"/*) rmdir "$B"; die "the brief's folder would sit inside the project ($B): set VID_WALK_TMP outside it" ;; esac; mkdir -p "$W/$s"   # the walker never sits beside the records

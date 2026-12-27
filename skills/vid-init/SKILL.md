@@ -56,6 +56,8 @@ for the genuinely impossible (no git, no network for toolchain install;
 v0.26.10.9: no Docker is no longer init's blocker — it is the code skeleton's) — say plainly what is missing and finish
 everything that is still possible.
 
+**ViD's own version, before the interview.** `sh "${CLAUDE_PLUGIN_ROOT}/checks/update.sh" look`: say each `update:` line it prints in one plain line, and for `update: ask`, a hotfix or a held version invoke the `vid-update` skill; then go on.
+
 **Init's stage event comes first (v0.9.5 3.11, R11; RECORDS.md).** Before
 step 1 record
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/event.sh" "stage name=init state=start session=$CLAUDE_CODE_SESSION_ID records=29"`

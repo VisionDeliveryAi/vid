@@ -53,7 +53,13 @@ questions of each:
    the split. So is a `together:` whose reason does not hold. Rows the
    change does not touch are not asked. A row ending `origin: plan pin` or
    `origin: plan provides` is not asked either: its form is fixed, one row
-   for all of a contract's examples.
+   for all of a contract's examples. Where PRD.md's
+   header holds `detail:`, ask this instead: *is the merging right? A finding
+   is a row that sets two conditions at once while none tries each alone; that
+   joins actors or protections of which one failing hides the other; whose
+   control, or a variant with another result, does not say its own result; or
+   that merges a ratified row. That two failures can be repaired apart is no
+   finding there.*
 
 **Then the strength questions, in the same sitting,** from the text you are
 handed, `skills/vid-test-inventory/passes/counterexample-lens.md`:

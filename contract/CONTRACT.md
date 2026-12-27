@@ -198,7 +198,7 @@ M-72	auto	results.txt	may	^environments: [0-9]+$
 M-72	auto	results.txt	may	^covers: [A-Z]+-[0-9][A-Za-z0-9-]* [0-9]+$
 M-72	auto	results.txt	may	^plant: .+ — .+$
 M-72	auto	results.txt	may	^none left$
-M-72	auto	results.txt	may	^again: [^ ]+ .+ — [0-9]+ failed beside other environments, [0-9]+ by itself$
+M-72	auto	results.txt	may	^again: [^ ]+ .+ — [0-9]+ failed beside other (environments|tests), ([0-9]+|no whole result) by itself$
 M-76	auto	results.txt	must	^by: TM$
 M-76	auto	results.txt	must	^commit: [0-9a-f]{40}$
 M-76	auto	results.txt	may	^engines: .+$
@@ -214,7 +214,7 @@ M-77	auto	results.txt	may	^covers: [A-Z]+-[0-9][A-Za-z0-9-]* [0-9]+$
 M-77	auto	results.txt	may	^plant: .+ — .+$
 M-77	auto	results.txt	may	^retested: [A-Z]+-[0-9][A-Za-z0-9-]*( [A-Z]+-[0-9][A-Za-z0-9-]*)*( \| why: (weak|wrong|changed))?$
 M-77	auto	results.txt	may	^stand-in: .+ — .* — .+$
-M-77	auto	results.txt	may	^again: [^ ]+ .+ — [0-9]+ failed beside other environments, [0-9]+ by itself$
+M-77	auto	results.txt	may	^again: [^ ]+ .+ — [0-9]+ failed beside other (environments|tests), ([0-9]+|no whole result) by itself$
 M-77	auto	results.txt	may	^kept: pr-[0-9]+-[0-9a-f]{12}-[0-9]+ — [0-9]+ cases of [0-9]+ test files that did not change; run here: .+$
 M-75	auto	results.txt	must	^by: DM$
 M-75	auto	results.txt	must	^stopped: .+$
@@ -390,7 +390,8 @@ rows: <row id> [<row id> …]
 - `stand-in:`, in a head report, one line per test difference first used at this head.
 - `rows:`, in a T2 report: the rows it covers.
 - `again:`, in a head report or a chunk's, DevAgent's alone: `again: <engine> <test file> — <k> failed beside other environments, <m> by itself`. The run spread over several
-  test environments, `<k>` of that file's cases failed, and the file ran once more by itself. Its second results stand here when every case passed; else its first do, whole. The folder
+  test environments, `<k>` of that file's cases failed, and the file ran once more by itself; `beside other tests`, when it ran beside other test files in one environment. Its second results stand here when every case passed; else its first do, whole, and
+  so when there are no second ones to go by, `no whole result by itself` in place of `<m> by itself`. The folder
   then holds `first-<engine>.xml` too, the first results, which decide nothing. ViD repeats the line at the end of its decision, and no verdict changes by it.
 - `kept:`, in a head report, DevAgent's alone: `kept: <earlier report id> — <n> cases of <m> test files that did not change; run here: <test file>, …`. Between that report's commit and this one test
   files alone changed. The files named ran at this commit; the other cases, with their `covers:` lines, are that report's, all of them passed. The report is whole. ViD repeats
@@ -473,6 +474,15 @@ a row of the inventory the ticket does not list is read as a regression row, its
 fail. A folder that names no such row (`faults/harness/`, say) adds no row, is asked for no cases file, holds no decision, and is only
 said, as `fault folder for no row`.
 
+In GitHub auto, a Faulted rows line that says `a break for each of its cases [1] [3]` asks a break of each case it names, all in one report, each in
+`faults/<row id>-case-<n>/`. It is read against that case's own tests alone (a name that holds the row's id and `case_<n>` or `[<n>]`), and
+the row's fault is proven only when each is. One that is missing leaves the row `evidence missing — no break of its case [<n>]`, whatever the
+others prove, and one that could not be planted leaves the fault inconclusive. A case that is a control needs no `vid-forbidden-effect` line.
+A case that did not pass at the head has no break that counts. A break left inconclusive is excused only by a red of that very case, for one of the ticket's own rows and for an
+earlier row whose case the ticket lists under *Also shown here*; an inconclusive break of an earlier row that is retested is read as that of any retested row. A retested row of an earlier ticket owes a break
+for each case its own ticket's line names, as a later note restates it, or, where this ticket's own line names cases of it, for those. A reached ticket carries these lines under *Rows a ruling reached*. A case that another ticket shows owes no break here: the ticket that lists it under
+*Also shown here* asks it, on a Faulted rows line of its own. A note that changes such lines says them whole, under *Faulted rows, as they now stand*, and they replace the ticket's. In GitHub manual no break is owed, and one that is sent is read.
+
 A fault is proven when, under the fault, the faulted row's test fails on its assertion, the control's test passes, and
 both passed at this head's T3. A control may name the faulted row or its journey: then the row's cases fail on their assertion, none errors, and at least one other case of the row passes under the fault, or the fault is inconclusive, `no case of its own passed under the fault`. The skeleton's fault has no control. A protection row's failure carries the line
 `vid-forbidden-effect: <row id>`, on a line of its own, white space around it ignored; it marks evidence of the forbidden effect itself, never a mismatched error word. A faulted row's test that still passes cannot see its row, and the row fails. A fault
@@ -502,7 +512,8 @@ regression row is read the same way. A rule row's `covers:` line of 0 fails it; 
 
 **Read when the team gives it, never asked:** a red run, `red-<ticket or a sub-issue of it>-<k>`; a deliberate break, the report's
 `faults/<row id>/` folder, or `faults/<row id>-<words>/` for another break of that row, each read as a fault is, by
-itself, in each report that holds it (a test that still passes under one of them fails its row as a weak test).
+itself, in each report that holds it (a test that still passes under one of them fails its row as a weak test); where the ticket's line names
+cases, the row's break reads proven only when each has its own.
 
 **The review, the stage's grade and any other grade** are ViD's own: no `grade-` or `sort-` report is asked of the team or read. A
 `request <row> — …` line of a decision asks one added test, and holds that decision alone.

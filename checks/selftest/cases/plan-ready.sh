@@ -9,7 +9,7 @@
 # (none then accepted), is settled by a landed draft, after which the step is `unread spec`. A requirement changed alone makes it `unread spec`, and so does another step's settlement replacing a
 # decision S03 quotes in full. A row's line changed makes it `unread <row>`; a modules-only plan change `unread step-line`. A seam
 # finding settled by a plan whose prior step holds only the deploy-owed seam row is refused, and accepted once that row is placed
-# `place: dev`. All settled and read again: `ready S03`; a contradiction of two lines of the architecture holds it until a decision settles it; `ready due` names the steps not started and not ready that may start, then the first 3 others. Env: CHECKS.
+# `place: dev`. All settled and read again: `ready S03`; a contradiction of two lines of the architecture holds it until a decision settles it; `ready due` names the step not started and not ready that may start, alone. Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 . "$CHECKS/selftest/fixtures/tw-toy.sh"
@@ -113,7 +113,7 @@ rdy S03 read "$T/r3"; [ "$RC" = 0 ] || fail "a read naming two lines of the arch
 KA=$(awk '$1 == "finding" { k = $3 } END { print k }' "$RF"); rdy S03; [ "$RC" = 3 ] || fail "S03 with an open architecture contradiction exited $RC, not 3"; has "open $KA contradiction ARCHITECTURE ARCHITECTURE ROW-019"
 DA=$(add S03 'the mail worker alone sends the digest mail' 'one sender' ROW-019); rdy S03 settle "$KA" decision "$DA" 'one sender'; [ "$RC" = 0 ] || fail "settle $KA decision $DA exited $RC"
 rdy S03; [ "$RC" = 0 ] || fail 'S03 is not ready once the architecture contradiction is settled'; has 'ready S03'
-# 15. ready due: the steps not started and not ready that may start (S01), then the first 3 others
+# 15. ready due: S01, which may start and is not read, alone
 rdy due; [ "$RC" = 0 ] || fail "ready due exited $RC"
-[ "$(cat "$T/out")" = "$(printf 'ready-due S01\nready-due S02\nready-due S04\nready-due S05')" ] || fail "ready due printed: $(cat "$T/out")"
+[ "$(cat "$T/out")" = "$(printf 'ready-due S01')" ] || fail "ready due printed: $(cat "$T/out")"
 exit 0

@@ -1210,13 +1210,14 @@ hsaid() { _hl=$(hkey "$1" | tail -n 1); HCL=$(kv "${_hl#in-charge }" since); HCD
   else HCW="$HCL opened the spec since ${HCD%%T*} to plan it. Do you take it over? What they planned and did not send stays on their machine."; fi; }
 # A change to the spec by others (SPEC-ON-GITHUB part 2). chome: HM, the home this folder works with, and SPC, so its calls reach it alone: a spec
 # folder's own (.vid/spec-folder: `home:`, `address:`, `login:` and `spec-contract:`, S-2's number, then S-2's newest `in-charge` line), else the delivery's, in use. chaddr: HU, its address
-# chs2 <an in-charge file>: a spec folder may work with it: HCL who is in charge, SN its number, SS its closed stages; else refused. Each side knows its
-# number and the one before. chput: the folder's own records from them
+# chs2 <an in-charge file> <that main's PRD.md>: a spec folder may work with it: HCL who is in charge, SN its number, SS its closed stages; else refused. Each side knows its
+# number and the one before, but for a spec whose header holds `detail:`: with that, the same number alone (SPEC-DETAIL-SPEC.md, R13). chput: the folder's own records from them
 chome() { if [ -f .vid/spec-folder ]; then HM=$(sed -n 's/^home: //p' .vid/spec-folder | head -n 1); else homeof || HM=''; fi; [ -n "$HM" ] || gref 'no home of the spec on GitHub is in use here'; SPC=$HM; auth; }
 chaddr() { if [ -f .vid/spec-folder ]; then HU=$(sed -n 's/^address: //p' .vid/spec-folder | head -n 1); else hread "$HM" || gref "the spec's home $HM could not be read: $(ghwhy "$W/hve")"; fi; [ -n "$HU" ] || gref "the address of $HM is not known"; }
 chs2() { hsaid "$1"; [ -n "$HCL" ] || gref "nobody is in charge of the spec in $HM yet, so nobody could take a change in: ask whoever wrote it, or open it to plan it"
   SN=$(sed -n 's/^spec-contract: \([0-9][0-9]*\)$/\1/p' "$1" | head -n 1); [ -n "$SN" ] || gref "the delivery's ViD cannot take changes yet; it is updated first ($HCL is in charge)"
-  [ "$SN" -le $((SPECCONTRACT + 1)) ] || gref "$HM is worked with by a newer ViD (contract $SN, this one $SPECCONTRACT): update the plugin"; [ "$SN" -ge $((SPECCONTRACT - 1)) ] || gref "the delivery's ViD is updated first: it knows contract $SN, this one $SPECCONTRACT ($HCL is in charge)"
+  _sd=1; [ "$SN" = "$SPECCONTRACT" ] || ! awk '/^## /{exit} /^detail:/{f = 1} END{exit !f}' "$2" || _sd=0
+  [ "$SN" -le $((SPECCONTRACT + _sd)) ] || gref "$HM is worked with by a newer ViD (contract $SN, this one $SPECCONTRACT): update the plugin"; [ "$SN" -ge $((SPECCONTRACT - _sd)) ] || gref "the delivery's ViD is updated first: it knows contract $SN, this one $SPECCONTRACT ($HCL is in charge)"
   SS=$(sed -n 's/^stages-closed: \([0-9][0-9 ]*\)$/\1/p' "$1" | head -n 1); }
 chput() { mkdir -p .vid/tw && printf 'home: %s\naddress: %s\nlogin: %s\nspec-contract: %s\n%s\n' "$HM" "$HU" "$ME" "$SN" "$(hkey "$W/hc" | tail -n 1)" | put .vid/spec-folder || gref 'the folder'"'"'s records could not be written'
   { grep -v ' | told by the home$' .vid/tw/handed 2>/dev/null; for _cs in $(printf %s "$SS" | tr ' ' '\n'); do echo "stage-closed $_cs | told by the home"; done; } > "$W/chh" || :; put .vid/tw/handed < "$W/chh" || gref 'the closed stages could not be written'; }
@@ -1765,9 +1766,11 @@ case "$CMD" in
     # GM-2 T3; GM-4 F6: a first post goes out in the project's own form when issue-form: is set, in either mode, else part 1 is its body;
     # in GitHub manual on the owner's words (GM M16); checked before anything is read or posted
     # a task (the DevAgent communication design §4.3) has no rows for a form to list: never the project's form, and its gate the settings alone; HTK,
-    # the DevAgent its meta's to= names, or, with -, the stage holder while routing: its label is on it as the post returns
+    # the DevAgent its meta's to= names, or, with -, the stage holder while routing; any other first post's its step's lane's holder, none for a step
+    # the plan does not hold. The holder's label goes on last, once the ticket is whole and on record (docs/specs/FLOW-WAITS-SPEC.md, B'): dm.sh next claims by it
     MK=$(kv "$(sed -n 1p "${F%.md}.meta")" kind); [ "$MK" = task ] || MK=''; HTK=''
-    if [ -n "$MK" ] && [ -z "$A" ]; then HTK=$(kv "$(sed -n 1p "${F%.md}.meta")" to); if [ "$HTK" = - ]; then askhold; else mkdir -p .vid/decide; touch .vid/decide/holder-labels; holdlab; fi; fi
+    if [ -n "$MK" ] && [ -z "$A" ]; then HTK=$(kv "$(sed -n 1p "${F%.md}.meta")" to); if [ "$HTK" = - ]; then askhold; else mkdir -p .vid/decide; touch .vid/decide/holder-labels; holdlab; fi
+    elif [ -z "$A" ]; then _hs=$(kv "$(sed -n 1p "${F%.md}.meta")" step); ! plan_block | awk -v s="$_hs" '$1 == "step" && $2 == s { f = 1 } END { exit !f }' || askhold "$_hs"; fi
     FP=''; if [ -z "$A" ]; then
       ! manual || { [ -n "$WS" ] && [ -n "$(printf '%s' "$WO" | tr -d '[:space:]')" ]; } || gref "in GitHub manual a ticket goes out only on the owner's words (tw-post --words \"<their words>\") — nothing posted"
       if [ -z "$MK" ] && [ -n "$(skey issue-form)" ]; then FP=1; formfill "$F"; [ -z "$TI" ] || FT=$(printf '%s' "$TI" | tr '\t\n' '  '); fi; fi
@@ -1832,7 +1835,7 @@ case "$CMD" in
     if [ -n "$FP" ]; then   # GM-2 T3: the issue made with the filled form as its body
       N=$(PKIND=ticket ghc issue create -R "$REPO" --title "$FT" --body-file "$W/fb" --label "${PFX}ticket" | num_of_url) && [ -n "$N" ] || gref "the issue for $F could not be made"
     elif [ -n "$A" ]; then N=$A; else printf 'ViD is writing this ticket; its body follows in a moment.\n' > "$W/ph"
-      N=$(PKIND=ticket ghc issue create -R "$REPO" --title "$TT" --body-file "$W/ph" --label "${PFX}ticket${HTK:+,${PFX}dev-$HTK}" | num_of_url) && [ -n "$N" ] || gref "the issue for $F could not be made"; fi
+      N=$(PKIND=ticket ghc issue create -R "$REPO" --title "$TT" --body-file "$W/ph" --label "${PFX}ticket" | num_of_url) && [ -n "$N" ] || gref "the issue for $F could not be made"; fi
     sed "s/^- number: .*/- number: $N/" "$F" > "$W/t.md"; sh "$HERE/writer.sh" parts "$W/t.md" "$N" "$W/p" > "$W/pl" || gref "the parts of $F could not be made"
     # GM-2 T3: in the form every part is a comment, part 1 among them; else part 1 is the body, as today
     if [ -n "$FP" ] || [ -n "$FA" ]; then cp "$W/pl" "$W/pc"; else ghc issue edit "$N" -R "$REPO" --title "$TT" --body-file "$(sed -n 1p "$W/pl")" > /dev/null || gref "the body of #$N could not be written"; sed 1d "$W/pl" > "$W/pc"; fi
@@ -1888,7 +1891,7 @@ case "$CMD" in
     # a task's done-when lines added, changed or taken out, in both modes: no landing resets one, so its amendment does (decide.sh amended); those
     # added or changed, its restated=, need a run after it (results.sh amends)
     case $(sed -n 1p "${F%.md}.meta") in 'kind=task '*) _ti=$(sed -En 's/^tell - [a-z ]+: (TASK-[^ ,]*).*/\1/p' "${F%.md}.meta" | paste -sd , -); [ -z "$A" ] || [ -z "$_ti" ] || sh "$HERE/decide.sh" amended "$N" "$_ti" > /dev/null || exit 1 ;; esac
-    twlog "$K1 $N $(sed -n 1p "${F%.md}.meta") parts=$(grep -c . "$W/pl") at=$(now)${FP:+ form=$FH}$MW$MA"; askheld "$N"
+    twlog "$K1 $N $(sed -n 1p "${F%.md}.meta") parts=$(grep -c . "$W/pl") at=$(now)${FP:+ form=$FH}$MW$MA"
     awk -v n="$N" -v t="$(now)" '$1 == "sent" { print "sent " $2 " ticket=" n " hash=" $3 " at=" t }' "${F%.md}.meta" >> .vid/tw/log; [ -z "$HO" ] || twlog "$HO at=$(now)"
     mkdir -p .vid/tw/out; put ".vid/tw/out/issue-$N.md" < "$W/t.md" || exit 1
     if [ -n "$FA" ]; then   # GM-2 T5 (§5): the refilled form record, the body's ids added to, and a `moved` line for each test taken out
@@ -1913,6 +1916,8 @@ case "$CMD" in
         for e in $(cat "$W/fla"); do FORMPOST=yes ghc api -X POST "repos/$REPO/issues/$e/dependencies/blocked_by" -F "issue_id=$ID" > /dev/null || lk "#$e could not be made blocked by #$N"; done; fi; fi
     # BL2-3 §6: a first post's parent and list by the team's rules; a ticket the form linked to issue-parent: already is linked once
     [ -n "$A" ] || prparent ticket "$N" "$([ -z "$FP" ] || printf '%s' "$FIP")"
+    # B': one edit, the last act on a new ticket; one that fails is said, the ticket on record and never posted twice, and round.sh's label pass sets it
+    [ -z "$HTK" ] || if ghc issue edit "$N" -R "$REPO" --add-label "${PFX}dev-$HTK" > /dev/null; then askheld "$N"; else echo "ViD github: ticket #$N is posted, but its label ${PFX}dev-$HTK could not be put on; the next round step does"; fi
     [ -z "${LK:-}" ] || gref "ticket #$N is posted and recorded, but $LK: make each such link by hand on GitHub"
     echo "ViD github: $K1 ticket #$N ($(grep -c . "$W/pl") parts)"; exit 0 ;;
 
@@ -3173,7 +3178,7 @@ $1"; shift ;; esac; done
     HR=$W/hr; git init -q --bare "$HR"; gn git --git-dir="$HR" fetch -q --no-tags "$HU" '+refs/heads/main:refs/home/main' '+refs/heads/vid/in-charge*:refs/home/vid/in-charge*' 2> "$W/hfe" ||
       { chpw "$W/hfe"; _hf=$(gn git ls-remote "$HU" refs/heads/main 2> /dev/null) && [ -z "$_hf" ]; } || gref "$HM could not be read: $(ghwhy "$W/hfe")"   # a home with no main yet was read
     _hf=$(git --git-dir="$HR" rev-parse -q --verify refs/home/main); [ -n "$_hf" ] && git --git-dir="$HR" cat-file -e "$_hf:PRD.md" 2>/dev/null || gref "$HM holds no spec: its main has no PRD.md"
-    git --git-dir="$HR" show refs/home/vid/in-charge:in-charge > "$W/hc" 2>/dev/null || : > "$W/hc"; chs2 "$W/hc"; [ -z "$(ls -A)" ] || gref 'change-open takes an empty folder'
+    git --git-dir="$HR" show refs/home/vid/in-charge:in-charge > "$W/hc" 2>/dev/null || : > "$W/hc"; git --git-dir="$HR" show "$_hf:PRD.md" > "$W/hp"; chs2 "$W/hc" "$W/hp"; [ -z "$(ls -A)" ] || gref 'change-open takes an empty folder'
     trap 'find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +; rm -rf "$W"' EXIT; sigend   # from here to its last line the folder's content is this call's
     git init -q . && git config core.longpaths true && gn git fetch -q --no-tags "$HR" refs/home/main 2> "$W/hge" && git -c core.longpaths=true checkout -q -B main "$_hf" 2>> "$W/hge" || gref "the spec could not be laid out: $(ghwhy "$W/hge")"
     git config vid.login "$ME" && mkdir -p .vid/plan && printf 'mode: tickets\n' > .vid/RUN-STATE.md && printf 'setup-answered key=github-mode value="manual" words="a spec folder" at=%s\n' "$(now)" > .vid/plan/setup || gref 'the folder'"'"'s records could not be written'; chput
@@ -3182,7 +3187,7 @@ $1"; shift ;; esac; done
   change-who)   # R9: in a spec folder, the home read again: its main fetched as refs/spec-home/main, S-2's number and closed stages kept, or refused when the
     # two sides' numbers are too far apart. Prints `in-charge <login>`, `spec-contract <n>` and `main <commit>`
     [ -f .vid/spec-folder ] || gref 'this is no spec folder'; chome; chaddr; ME=$(ghme); [ -n "$ME" ] || gref 'GitHub did not say which login is signed in'; gn git -c core.hooksPath=/dev/null fetch -q --no-tags "$HU" '+refs/heads/main:refs/spec-home/main' '+refs/heads/vid/in-charge:refs/spec-home/in-charge' 2> "$W/hfe" || gref "$HM could not be read: $(ghwhy "$W/hfe")"
-    git show refs/spec-home/in-charge:in-charge > "$W/hc" 2>/dev/null || : > "$W/hc"; chs2 "$W/hc"; chput; echo "in-charge $HCL"; echo "spec-contract $SN"; echo "main $(git rev-parse refs/spec-home/main)"; exit 0 ;;
+    git show refs/spec-home/in-charge:in-charge > "$W/hc" 2>/dev/null || : > "$W/hc"; git show refs/spec-home/main:PRD.md > "$W/hp" 2>/dev/null || : > "$W/hp"; chs2 "$W/hc" "$W/hp"; chput; echo "in-charge $HCL"; echo "spec-contract $SN"; echo "main $(git rev-parse refs/spec-home/main)"; exit 0 ;;
 
   change-list)   # R12: change-list [<n>…]: the home's changes, its oldest 30 open pull requests, the 20 closed or merged last and each one named, by one
     # read. Tab-separated: `main <commit>`; `more <how many are open>`, past 30; `change <n> <login> <head> <open|closed|merged> <branch>`; `edited <n> <time>`, its text's last edit; `body <n>

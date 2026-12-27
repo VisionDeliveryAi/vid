@@ -9,6 +9,8 @@
 # mvr <from> <to> (0.26.11.1.4, R6): the rename tried up to 5 times, 1 s apart, since a synced folder may refuse one for a moment; if every try fails,
 # non-zero, with the source and the target as they were. No copy fallback: a record copied over would be seen half written
 mvr() { _mn=1; until mv -f "$1" "$2"; do [ "$_mn" -lt 5 ] || return 1; _mn=$((_mn + 1)); sleep 1; done; }
+# vgt <a> <b>: version <a> is higher than <b>, compared part by part as numbers
+vgt() { awk -v a="$1" -v b="$2" 'BEGIN { n = split(a, x, "."); m = split(b, y, "."); for (i = 1; i <= n || i <= m; i++) if (x[i] + 0 != y[i] + 0) exit !(x[i] + 0 > y[i] + 0); exit 1 }'; }
 # put <file>: stdin into a dot file beside it, then renamed in through mvr, so a record is replaced whole and never emptied first (0.26.10.28.1, F3)
 put() { _p=$(dirname "$1")/.put.$$.$(basename "$1"); cat > "$_p" && mvr "$_p" "$1"; }
 # vid_scratch <dest> [<one more name pattern>] (FP-P2 F-052): .vid/ copied into <dest>/.vid for a dry run's or a re-plan check's scratch repository,
@@ -55,7 +57,7 @@ homesave() { grep -q '^spec-home:' .vid/tw/settings 2>/dev/null || return 0; sh 
 # line of .vid/tw/log says this number, else 1; CTAT that line's number, empty with none. The shell reads it, so a call with nothing new starts no program
 CONTRACT=2
 # SPECCONTRACT: the number of the contract between the spec side and the planner (contract/spec/CONTRACT.md, line 1)
-SPECCONTRACT=2
+SPECCONTRACT=3
 # askof <issue>, standsfor <issue> (THREE-LAYERS-3): the request of .vid/tw/asks/log whose text went out as that issue of the spec's home; and the change that stands for it by the
 # planner's records, the lowest number: open, and the version it has neither sent back nor refused. 1, or nothing, when there is none
 # askf <K> <field>: a field of the request, its lines as they are
@@ -740,13 +742,18 @@ radef() { awk '/^```vid-inventory/ { b = 1; next } /^```/ { b = 0 } b && /^[ \t]
 # tkw <n> (the testing strategy, part K): ticket n's text for a reader of its rows: the ticket as published or last amended and, while a note is its
 # newest writing (GitHub auto), its regression rows as that note tells them: a row a line of *Also shown here* brought in, or left with. One the note leaves to
 # the closes and the ticket ran alone (red since) stands there. Every
-# other change of that list the team is told at the next amendment alone, so it waits for it
+# other change of that list the team is told at the next amendment alone, so it waits for it. So too the Faulted rows lines that name cases (SPEC-DETAIL-SPEC.md, R8),
+# which the note tells (faultnews)
 tkw() { _tw=.vid/tw/out/issue-$1.md; _tn=.vid/tw/out/noted-$1.md
   if [ ! -f "$_tn" ] || [ "$(awk -v n="$1" '($1 == "published" || $1 == "amended" || $1 == "noted") && $2 == n { k = $1 } END { print k }' .vid/tw/log 2>/dev/null)" != noted ]; then cat "$_tw"; return; fi
-  awk 'function add(   i) { for (i = 1; i <= n; i++) if ((O[i] in R) && !(O[i] in S)) { S[O[i]] = 1; print "- " O[i] } }
+  faultnews "$_tw" "$_tn" | awk 'function addf(   i) { for (i = 1; i <= m; i++) if (!(E[i] in Q)) { Q[E[i]] = 1; print NF1[E[i]] } }
+    function add(   i) { for (i = 1; i <= n; i++) if ((O[i] in R) && !(O[i] in S)) { S[O[i]] = 1; print "- " O[i] } }
     function addl(   i) { for (i = 1; i <= d; i++) if (!(D[i] in P)) print "- " D[i]; if (d) print ""; d = 0 }
-    FNR == 1 { f++; s = p = "" } /^## / { if (f == 2 && s == "Regression rows") { add(); print "" } if (f == 2 && s == "Left to the closes") addl(); s = substr($0, 4); p = "" } s == "Read this first" && /^\*[A-Z].*\*$/ { p = $0 } { a = (p == "*Also shown here*" && /^- [A-Z]+-[0-9]+ /); g = (s == "Regression rows" && /^- [A-Z]+-[0-9]/); c = (s == "Left to the closes" && /^- [A-Z]+-[0-9]/) }
-    f == 1 { if (a) O[++n] = $2; if (g) R[$2] = 1; if (c) C[$2] = 1; next } a { B[$2] = 1 } c { P[$2] = 1 } g { if (($2 in B) && !($2 in R)) { if ($2 in C) D[++d] = $2; next } S[$2] = 1 } { print } END { if (f == 2 && s == "Regression rows") add(); if (f == 2 && s == "Left to the closes") addl() }' "$_tn" "$_tw"; }
+    FILENAME == "-" { E[++m] = substr($2, 1, length($2) - 1); NF1[E[m]] = $0; next }
+    FNR == 1 { f++; s = p = "" } /^## / { if (f == 2 && s == "Faulted rows" && m) { addf(); print "" } if (f == 2 && s == "Regression rows") { add(); print "" } if (f == 2 && s == "Left to the closes") addl(); s = substr($0, 4); p = "" } s == "Read this first" && /^\*[A-Z].*\*$/ { p = $0 } { a = (p == "*Also shown here*" && /^- [A-Z]+-[0-9]+ /); g = (s == "Regression rows" && /^- [A-Z]+-[0-9]/); c = (s == "Left to the closes" && /^- [A-Z]+-[0-9]/) }
+    f == 1 { if (a) O[++n] = $2; if (g) R[$2] = 1; if (c) C[$2] = 1; next } a { B[$2] = 1 } c { P[$2] = 1 } g { if (($2 in B) && !($2 in R)) { if ($2 in C) D[++d] = $2; next } S[$2] = 1 } f == 2 && s == "Faulted rows" && /^- [A-Z]+-[0-9]/ { i = substr($2, 1, length($2) - 1); if (i in NF1) { if (!(i in Q)) print NF1[i]; Q[i] = 1; next } } { print } END { if (f == 2 && s == "Faulted rows") addf(); if (f == 2 && s == "Regression rows") add(); if (f == 2 && s == "Left to the closes") addl() }' - "$_tn" "$_tw"; }
+# faultnews <a ticket's writing> <a newer one>: the newer one's Faulted rows lines that name cases, or whose row's did before, and are not the same words there
+faultnews() { awk '/^## / { s = ($0 == "## Faulted rows") } FNR == 1 { f++ } !s || !/^- [A-Z]+-[0-9]+: / { next } { c = ($0 ~ /: a break for each of its cases [[]/) } f == 1 { O[$2] = $0; C[$2] = c; next } (c || C[$2]) && O[$2] != $0' "$1" "$2"; }
 # tkrows [<file>]: every row a ticket's text (tkw's, on stdin) names for a run, a line each: its own, its regression rows and the older tests it
 # leaves to the closes. The one reader of the three closes (the step's, the stage's full run, a deployed site's), so that none misses a section alone
 tkrows() { awk '/^## / { x = substr($0, 4); next } x == "Rows" && /^> / { split(substr($0, 3), a, "|"); i = a[1]; gsub(/[ \t]/, "", i); if (i !~ /^[A-Z]+-[0-9]/) { i = a[2]; gsub(/[ \t]/, "", i) } print i }

@@ -13,7 +13,9 @@ owner nothing.
 Report the version from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`
 at the moment of asking — that is the installed plugin's version, which is
 the one that matters (a repo checkout elsewhere may be newer). Never state
-a version from memory.
+a version from memory. When `sh "${CLAUDE_PLUGIN_ROOT}/checks/update.sh" status`
+says that the question whether ViD may update itself is open, say so in one line,
+and that `/vid:vid-update` answers it.
 
 ## The three ways to work — present these first
 
@@ -67,6 +69,7 @@ Each verb is typed as Claude Code shows it, `/vid:vid-<verb>` (v0.26.10.26.7): t
 | **/vid:vid-tech-design** | The GitHub modes: a technical design for a part nobody has said how to build, before it is built. `/vid:vid-tech-design <step>` asks for one, `/vid:vid-tech-design plan` looks at the whole plan now; saying in any words that a part needs a design does the same. ViD writes it, has it checked and shows it on a page; your yes takes it into the spec, and a design you already have is taken in the same way. |
 | **/vid:vid-contract** | The GitHub modes, for a system in an ecosystem: the contract of an interface version it provides, `/vid:vid-contract [<id> v<n> …]` typed in a new conversation in the project's folder — its questions asked before writing, the block written from one checklist and one set of house conventions, then read by fresh readers until their count of serious problems is zero or stops falling; what is left is yours to rule on one page, with a recommendation, and nothing lands before you do. |
 | **/vid:vid-share** | Send one run's logs to someone you choose without making them public: a redacted bundle shown to you first, then, on your yes, a private repository in your own account (or an organisation you own) with the person you name invited, or no one; or one file you send by hand. |
+| **/vid:vid-update** | ViD's own updates on this computer: `on` or `off` (may it update itself, once a day), `now` (the newest stable version at once), nothing (what is installed, the answer, the last look), and the commands for a hotfix, an older version or the return to stable versions. |
 | **/vid:vid-help** | This card. |
 
 **The spec with other people — present this under the table,** for the GitHub modes, where the spec has a repository of its own:

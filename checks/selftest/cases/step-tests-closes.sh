@@ -37,7 +37,7 @@ asks() { cp -R "$T/toy" "$T/toy0"; cp -R "$T/gh" "$T/gh0"; mkdir -p "$1"
 latetask() { nt task none none; TK=.vid/tw/out/issue-$TN.md; { printf '# t\n\n## Header\n\n- number: %s\n- kind: task\n- stage: 1\n\n## Regression rows\n\nnone\n\n## Left to the closes\n\nNot run.\n\n- ROW-006\n' "$TN"; } > "$TK"
   sed "s/^published $TN .*/published $TN kind=task key=t1 serves=stage-1 to=- at=2026-11-09T10:00:00Z/" .vid/tw/log > "$T/l"; cat "$T/l" > .vid/tw/log; fetch; cs owed; no '^stage 1$'; cs conds 1; no '^2 task'
   cp "$TK" "$T/tk1"; sed 's/^- ROW-006$/none/' "$T/tk1" > "$TK"; mg 40 "$TN"; fetch; cs owed; no '^stage 1$'; cs conds 1; no '^2 task'
-  cat "$T/tk1" > "$TK"; cs owed; ok '^stage 1$'; cs conds 1; ok "^2 task #$TN merged after its full run"; }
+  cat "$T/tk1" > "$TK"; cs owed; ok '^stage 1$'; cs conds 1; ok "^2 ticket #$TN merged after its full run"; }
 asks "$T/two"; ONE=1 asks "$T/one"; ONE=''
 for w in step stage staging; do cmp -s "$T/two/$w" "$T/one/$w" || fail "the $w's rows from two lists: $(cat "$T/two/$w"); from one whole list: $(cat "$T/one/$w")"; done
 has() { w=$1; shift; for r; do grep -qw -- "$r" "$T/one/$w" || fail "the $w's rows lack $r: $(cat "$T/one/$w")"; done; }

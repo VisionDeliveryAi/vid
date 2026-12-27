@@ -123,11 +123,15 @@ cmd_prepare() { pass_
       model prd "$F/spec/PRD.md" > "$X/prd" 2>/dev/null || :; cat "$F/reqs" | while read -r r; do grep -E "^$r[ |]" "$X/prd" | head -n 1 | sed 's/^/> /' | grep . || echo "> $r |"
         awk -F'\t' -v r="$r" 'FILENAME == ARGV[1] { if ($1 == r) T[$2] = 1; next } ($2 in T) { o = o " #" $1 ($4 == "vs" ? " (at vs: alone)" : $4 == "both" ? " (at both)" : "") } END { print "  pull requests:" (o == "" ? " none" : o) }' "$X/qt" "$X/pl"
         awk -F'\t' -v r="$r" '$1 == r { print $2 }' "$X/rr" > "$X/ri"; sed -n '/^```vid-inventory/,/^```$/p' "$F/spec/INVENTORY.md" | awk -F'|' -v I="$X/ri" 'BEGIN { while ((getline l < I) > 0) W[l] = 1 } { a = $1; b = $2; gsub(/[ \t]/, "", a); gsub(/[ \t]/, "", b) } (a in W) || (b in W) { print "  > " $0 }'; done
-      [ ! -s "$F/unread" ] || printf '\nNot yours, no pull request of their tickets could be found (ViD writes their lines): %s\n' "$(paste -sd ' ' "$F/unread")"; spec__; } > "$F/brief.md"; fi
+      [ ! -s "$F/unread" ] || printf '\nNot yours, no pull request of their tickets could be found (ViD writes their lines): %s\n' "$(paste -sd ' ' "$F/unread")"; left__ "$F/reqs"; spec__; } > "$F/brief.md"; fi
   mv "$F" "$RW/$ID" || exit 1
   if [ "$KIND" = ask ] && [ ! -s "$RW/$ID/reqs" ] && [ -s "$RW/$ID/unread" ]; then : > "$RW/$ID/grade.txt"; cmd_record "$ID" "$RW/$ID/grade.txt"; return 0; fi
   echo "brief $ID $RW/$ID/brief.md"; }
 head_() { printf 'The repository: `%s`. Your lines go in `%s`, and nowhere else.\n\n- `sh checks/review.sh show %s` lists the pull requests and their changed files; a long list, `sh checks/review.sh show %s list <part>`\n- `sh checks/review.sh show %s <pull request> <path>` shows that file'"'"'s change; a long one, a part number after it\n\n' "$PWD" "$RW/$ID/${1:-grade.txt}" "$ID" "$ID" "$ID"; }
+# left__ <file of requirements>: under PRD.md's `detail:`, what the spec at the applied commit leaves out of them on purpose (docs/specs/SPEC-DETAIL-SPEC.md, R7)
+left__() { _iv=$(cd "$HERE" && pwd)/inventory.sh; [ -s "$1" ] && [ -f "$_iv" ] && mkdir -p "$X/lo" || return 0
+  for _f in PRD.md NOTES.md INVENTORY.md; do git show "$_a:./$_f" > "$X/lo/$_f" 2> /dev/null || rm -f "$X/lo/$_f"; done
+  _lo=$(cd "$X/lo" && sh "$_iv" notes --left-out $(cat "$1") 2> /dev/null || :); [ -z "$_lo" ] || printf '\n## Left out on purpose\n\nCases the spec leaves out: no grade is lowered for one of them alone, unless the requirement or a decision in force says how it must be.\n\n%s\n' "$_lo"; }
 spec__() { printf '\n## The spec\n\nViD'"'"'s own copy, as the team has it: `%s/spec/`. Read the items the rows and requirements above cite by id, GRADING-CHECKLIST.md whole where it is there, and search the rest when a row needs it.\n' "$RW/$ID"; }
 
 # parts <part> <head>: stdin in parts of whole lines, each at most MAX characters, its heading, number and line ends counted (40 for the

@@ -2,6 +2,30 @@
 
 The newest first. An entry gives the date, the release, whether the number rose, and why. An addition that keeps the number has its entry too.
 
+## 2026-12-26, a break for each named case
+
+Number: 2, kept
+
+A Faulted rows line of a ticket (M-1) may name cases of its row, `- ROW-12: a break for each of its cases [1] [3], one at a time: …`; in a reached ticket such a line stands under *Rows a ruling reached*. A note (M-9) may give such lines anew,
+under *Faulted rows, as they now stand*. A head report (M-77) then holds a folder for each, `faults/<row>-case-<n>/`, and the decision (M-17) reads `evidence missing — no break of its case [<n>]` where one lacks. Only a spec that says how detailed it is
+has such lines. The number stays: the ticket and the decision both say in words what is asked, and the folder names are those of any other break of a row. A dev side that does not know the form makes one break, is told which are missing and loses a round;
+nothing is accepted that should not be, and a second miss is held for the owner. Update DevAgent with ViD.
+
+## 2026-12-26, four things that mean a little more
+
+Number: 2, kept
+
+No form changed. *Left to the closes* (M-1): a ticket that is written after its stage's full run was asked leaves older rows there too, and a row of a later stage stands there only while it is red or held. A step's close (M-20) may be asked after its
+stage's full run, for a step whose ticket merged too late for that run. The holder's label is put on a ticket last, once its whole text is posted. *Not shown here*, at a ticket's top, also lists the cases the spec leaves out on purpose.
+
+## 2026-12-26, a test that failed beside other tests
+
+Number: 2, kept
+
+An `again:` line (M-72, M-77) may say `beside other tests`: a dev side may run test files side by side in one environment, and a file that failed there ran once more by itself. It may end
+`no whole result by itself`, and then the first results stand. The rest is as for a file that failed beside other environments. A ViD that does not know the words reads the report as whole, and its decision (M-17) repeats the line
+as it stands. A dev side that runs one test file after another writes neither.
+
 ## 2026-12-25, a case's test file
 
 Number: 2, kept

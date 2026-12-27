@@ -179,11 +179,16 @@ tooltasks() { ls .vid/tw/tasks/t*.md > "$SX/tf" 2>/dev/null || return 0; ls -d "
       while ((getline l < MT) > 0) { split(l, x, "\t"); M[x[1]] = "-" } while ((getline l < MG) > 0) { split(l, x, "\t"); if (x[4] != "" && x[4] != "-") M[x[2]] = x[4]; else if (!(x[2] in M)) M[x[2]] = "-" } }
     FNR == 1 { fl(); k = FILENAME; sub(/^.*\//, "", k); sub(/\.md$/, "", k); s = ""; t = 0; h = 1 } /^why:/ { h = 0 } h && /^serves: *stage [0-9]/ { s = $NF + 0 } h && /^tooling: *yes/ { t = 1 } END { fl() }' $(cat "$SX/tf"); }
 toolnew() { tooltasks "$1" | sed -n 's/^merged [0-9]* \([0-9a-f][0-9a-f]*\)$/\1/p' > "$SX/tm"; [ -s "$SX/tm" ] || return 1; _tx=$(cat "$2/commit" 2>/dev/null); while read -r _tm; do [ "$_tm" = "$_tx" ] || anc "$_tm" "$_tx" || return 0; done < "$SX/tm"; return 1; }
-# taskleft <N> <folder> (docs/specs/STEP-TESTS-SPEC.md, R5): each task of stage N, or of an earlier one, merged at a commit the candidate there does not hold, that leaves
-# to the closes a row such a full run asks, `#<n>` a line; exit 0 when there is one: no run covers those rows before a new candidate's
+# taskleft <N> <folder> (docs/specs/STEP-TESTS-SPEC.md, R5; FLOW-WAITS-SPEC.md, A3): each ticket of stage N, or of an earlier one, merged at a commit the candidate there does not hold, that leaves
+# to the closes a row such a full run asks, `#<n>` a line; exit 0 when there is one: no run covers those rows before a new candidate's. A ticket of a step, of any kind but a task, not once its step
+# is closed at a commit that holds its merge (the closed line's `at <commit>`; one that names none counts)
 taskleft() { grep -lx '## Left to the closes' .vid/tw/out/issue-*.md 2>/dev/null > "$SX/tl" || return 1; upto "$1"; _lx=$(cat "$2/commit" 2>/dev/null); _lr=1
-  for _lf in $(xargs grep -lx -e '- kind: task' < "$SX/tl"); do _ls=$(sed -n 's/^- stage: *\([0-9][0-9]*\).*/\1/p' "$_lf" | head -n 1); [ -n "$_ls" ] && [ "$_ls" -le "$1" ] || continue
-    _ln=${_lf##*/issue-}; _ln=${_ln%.md}; _lm=$(mrg "$_ln" | cut -d' ' -f2); [ -n "$_lm" ] && [ "$_lm" != "$_lx" ] && ! anc "$_lm" "$_lx" || continue; awk '/^## / { o = ($0 == "## Left to the closes"); next } o && /^- [A-Z]+-[0-9]/ { print $2 }' "$_lf" | grep -qxF -f "$SX/up$1" || continue; echo "#$_ln"; _lr=0; done; return "$_lr"; }
+  xargs awk -v N="$1" -v UP="$SX/up$1" 'function fl() { if (f && g != "" && g + 0 <= N + 0) print n, (k == "task" || s == "" ? "-" : s) } BEGIN { while ((getline l < UP) > 0) U[l] = 1 }
+    FNR == 1 { fl(); n = FILENAME; sub(/^.*\/issue-/, "", n); sub(/\.md$/, "", n); f = 0; g = k = s = h = "" } /^## / { h = $0; next }
+    h == "## Header" && $1 == "-" { if ($2 == "stage:") g = ($3 ~ /^[0-9]/ ? $3 : ""); else if ($2 == "kind:") k = $3; else if ($2 == "step:") s = ($3 == "none" ? "" : $3) } h == "## Left to the closes" && $1 == "-" && ($2 in U) { f = 1 } END { fl() }' < "$SX/tl" > "$SX/tn"
+  while read -r _ln _ls; do _lm=$(mrg "$_ln" | cut -d' ' -f2); [ -n "$_lm" ] && [ "$_lm" != "$_lx" ] && ! anc "$_lm" "$_lx" || continue
+    if [ "$_ls" != - ] && closed "$_ls"; then _lc=$(sed -n "s/^closed $_ls .* at \([0-9a-f][0-9a-f]*\)\$/\1/p" "$HAND" | tail -n 1); [ -n "$_lc" ] && ! anc "$_lm" "$_lc" || continue; fi
+    echo "#$_ln"; _lr=0; done < "$SX/tn"; return "$_lr"; }
 toolheld() { tooltasks "$1" | grep -q '^open ' || toolnew "$1" "$2"; }
 twd() { grep -q '^tooling ' "$1/withdrawn" 2>/dev/null; }
 # PD-6: wasdrop <folder>: the owner dropped this candidate's run (cmd_drop); dropped <folder>: and has not taken that back (`off`)

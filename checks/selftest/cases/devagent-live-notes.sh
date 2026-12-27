@@ -51,9 +51,9 @@ step() { RC=0; sh "$DM" "$@" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "dm
 step next; git -C "$CG" ls-tree --name-only refs/heads/vid-dev/notes | grep -qx live.txt && git -C "$CG" ls-tree --name-only refs/heads/vid-dev/notes | grep -qx runs.txt || fail 'the notes hold no live.txt or no runs.txt'
 nb live.txt | sed -n 1p | grep -Eqx "state${TAB}waiting${TAB}${ISO}${TAB}-${TAB}[0-9a-f]{16}" || fail "a conversation with no agent is not waiting: $(nb live.txt)"
 [ "$(nb live.txt | wc -l | tr -d ' ')" = 1 ] || fail "live.txt lists something going: $(nb live.txt)"
-nb runs.txt | grep -Eqx "${D1##*/}${TAB}pr-1-$H${TAB}pr-1-$H-1${TAB}${ISO}${TAB}${ISO}${TAB}[0-9]+${TAB}0" || fail "runs.txt lacks the pushed run: $(nb runs.txt)"
-nb runs.txt | grep -Eqx "${D2##*/}${TAB}req-5-p1c1${TAB}-${TAB}${ISO}${TAB}${ISO}${TAB}[0-9]+${TAB}1" || fail "runs.txt lacks the failed run: $(nb runs.txt)"
-nb runs.txt | grep -Eqx "${D3##*/}${TAB}here${TAB}-${TAB}.*${TAB}0" || fail "runs.txt lacks the --here run: $(nb runs.txt)"
+nb runs.txt | grep -Eqx "${D1##*/}${TAB}pr-1-$H${TAB}pr-1-$H-1${TAB}${ISO}${TAB}${ISO}${TAB}[0-9]+${TAB}0${TAB}$(cat "$D1/measure")" && [ "$(nb runs.txt | grep "^${D1##*/}$TAB" | awk -F'\t' '{ print NF }')" = 22 ] || fail "runs.txt lacks the pushed run: $(nb runs.txt)"
+nb runs.txt | grep -Eqx "${D2##*/}${TAB}req-5-p1c1${TAB}-${TAB}${ISO}${TAB}${ISO}${TAB}[0-9]+${TAB}1(${TAB}-){13}${TAB}0${TAB}0" || fail "runs.txt lacks the failed run: $(nb runs.txt)"
+nb runs.txt | grep -Eqx "${D3##*/}${TAB}here${TAB}-${TAB}.*${TAB}0${TAB}$(cat "$D3/measure")" || fail "runs.txt lacks the --here run: $(nb runs.txt)"
 ! nb runs.txt | grep -Eq "^(old-1|grade-9)$TAB" && ! nb live.txt | grep -Eq "(old-1|grade-9)" || fail 'a folder with no run.txt was posted'
 C0=$(ncount); step next; [ "$(ncount)" = "$C0" ] || fail 'a step with nothing changed made a commit'; [ "$(nb runs.txt | wc -l | tr -d ' ')" = 3 ] || fail "an ended run was appended twice: $(nb runs.txt)"
 # an agent of the conversation: working, on the notes branch before done; waiting after done
@@ -69,8 +69,8 @@ R3=$W/runs/r-ended; mkdir -p "$R3"; printf 'ask req-9-p3c1\nstarted 2026-12-04T1
 step next; nb live.txt | grep -Eqx "agent${TAB}BU${TAB}3${TAB}${ISO}" || fail "a live agent is not listed: $(nb live.txt)"
 nb live.txt | grep -qx "run${TAB}r-live${TAB}req-9-p1c1${TAB}2026-12-04T10:00:00Z" || fail "a live run is not listed: $(nb live.txt)"
 ! nb live.txt | grep -Eq 'r-dead|r-ended' || fail "a dead or ended run is listed going: $(nb live.txt)"
-nb runs.txt | grep -Eqx "r-dead${TAB}req-9-p2c1${TAB}-${TAB}2026-12-04T10:00:00Z${TAB}${ISO}${TAB}[0-9]+${TAB}gone" || fail "a run dead with no end is not appended gone: $(nb runs.txt)"
-nb runs.txt | grep -qx "r-ended${TAB}req-9-p3c1${TAB}req-9-p3c1-1${TAB}2026-12-04T10:00:00Z${TAB}2026-12-04T10:01:30Z${TAB}90${TAB}0" || fail "an ended run is not appended with its seconds: $(nb runs.txt)"
+nb runs.txt | grep -Eqx "r-dead${TAB}req-9-p2c1${TAB}-${TAB}2026-12-04T10:00:00Z${TAB}${ISO}${TAB}[0-9]+${TAB}gone${TAB}-" || fail "a run dead with no end is not appended gone: $(nb runs.txt)"
+nb runs.txt | grep -qx "r-ended${TAB}req-9-p3c1${TAB}req-9-p3c1-1${TAB}2026-12-04T10:00:00Z${TAB}2026-12-04T10:01:30Z${TAB}90${TAB}0${TAB}-" || fail "an ended run is not appended with its seconds: $(nb runs.txt)"
 kill "$AP" "$RP"; wait "$AP" "$RP" 2>/dev/null || true; step next
 ! nb live.txt | grep -Eq '^(agent|run)' || fail "an ended agent or run is still listed: $(nb live.txt)"
 [ "$(nb runs.txt | grep -c "^r-ended$TAB")" = 1 ] && [ "$(nb runs.txt | grep -c "^r-dead$TAB")" = 1 ] || fail "a run was appended twice: $(nb runs.txt)"
@@ -79,7 +79,7 @@ R4=$W/runs/r-gone; mkdir -p "$R4"; printf 'ask req-9-p4c1\nstarted 2026-12-04T10
 step next; nb live.txt | grep -q "^run${TAB}r-gone${TAB}" || fail "a live run is not listed: $(nb live.txt)"
 kill "$GP"; wait "$GP" 2>/dev/null || true; RC=0; sh "$RUN" wait "$R4" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 3 ] || fail "run.sh wait on a run gone with no exit ($RC)"
 ! nb live.txt | grep -q "r-gone" || fail "a run retired by run.sh wait is still posted going: $(nb live.txt)"
-nb runs.txt | grep -Eqx "r-gone${TAB}req-9-p4c1${TAB}-${TAB}2026-12-04T10:00:00Z${TAB}${ISO}${TAB}[0-9]+${TAB}3" || fail "a run retired by run.sh wait is not posted in runs.txt: $(nb runs.txt)"
+nb runs.txt | grep -Eqx "r-gone${TAB}req-9-p4c1${TAB}-${TAB}2026-12-04T10:00:00Z${TAB}${ISO}${TAB}[0-9]+${TAB}3${TAB}-" || fail "a run retired by run.sh wait is not posted in runs.txt: $(nb runs.txt)"
 # the notes lock held by a live process: dm.sh live waits for it, then reads the run folders afresh (a run that ended meanwhile is posted
 # ended, not going); a stop written while it waits stands once the lock is freed, nothing going
 hold() { sleep 120 & q=$!; PS="$PS $q"; mkdir "$W/.notes.lock"; echo "$q" > "$W/.notes.lock/pid"; sh "$RUN" stamp "$q" > "$W/.notes.lock/at"; }
@@ -111,12 +111,12 @@ hold; sh "$RUN" wait "$R8" > "$T/out" 2>&1 & LV=$!; PS="$PS $LV"
 n=0; until grep -q '^ended ' "$R8/run.txt"; do n=$((n + 1)); [ "$n" -lt 150 ] || fail "run.sh wait did not write a gone run's end"; sleep 0.2; done
 sleep 1; [ ! -f "$R8/exit" ] || fail "run.sh wait wrote a gone run's exit file before its end was posted"
 unhold; n=0; until [ -f "$R8/exit" ]; do n=$((n + 1)); [ "$n" -lt 600 ] || fail 'run.sh wait wrote no exit file once the lock was freed'; sleep 0.2; done
-nb runs.txt | grep -Eqx "r-gone2${TAB}req-9-p8c1${TAB}-${TAB}2026-12-04T10:00:00Z${TAB}${ISO}${TAB}[0-9]+${TAB}3" || fail "a gone run's exit file came before its end was on the notes branch: $(nb runs.txt)"
+nb runs.txt | grep -Eqx "r-gone2${TAB}req-9-p8c1${TAB}-${TAB}2026-12-04T10:00:00Z${TAB}${ISO}${TAB}[0-9]+${TAB}3${TAB}-" || fail "a gone run's exit file came before its end was on the notes branch: $(nb runs.txt)"
 RC=0; wait "$LV" || RC=$?; [ "$RC" = 3 ] || fail "run.sh wait on a gone run under the lock ($RC)"
 # a lock left by a dead process: the next save takes it over and posts the records
 R9=$W/runs/r-dead2; mkdir -p "$R9"; printf 'ask req-9-p9c1\nstarted 2026-12-04T10:00:00Z\nended 2026-12-04T10:04:00Z\nexit 0\nreport -\n' > "$R9/run.txt"; echo 0 > "$R9/exit"
 sh -c 'echo $$ > "$1"' sh "$T/deadpid"; mkdir "$W/.notes.lock"; cp "$T/deadpid" "$W/.notes.lock/pid"; sh "$RUN" stamp "$(cat "$T/deadpid")" > "$W/.notes.lock/at" 2>/dev/null || true
-step next; nb runs.txt | grep -qx "r-dead2${TAB}req-9-p9c1${TAB}-${TAB}2026-12-04T10:00:00Z${TAB}2026-12-04T10:04:00Z${TAB}240${TAB}0" || fail "a save did not take over a lock left by a dead process: $(nb runs.txt | tail -n 3)"
+step next; nb runs.txt | grep -qx "r-dead2${TAB}req-9-p9c1${TAB}-${TAB}2026-12-04T10:00:00Z${TAB}2026-12-04T10:04:00Z${TAB}240${TAB}0${TAB}-" || fail "a save did not take over a lock left by a dead process: $(nb runs.txt | tail -n 3)"
 [ ! -d "$W/.notes.lock" ] || fail 'the save left the lock it took over'
 # a lock that names nobody, over a minute old, is taken over by the next save, whole at its first try. aged: the lock's folder set back three
 # minutes, after its files are written, as each renews it; endrun <name> <ask>: an ended run for that save to post
@@ -135,7 +135,7 @@ step next; nb runs.txt | grep -q '^r-kept' || fail 'the save after a kept lock i
 D4=$(sh "$RUN" start --setup "$S" --ask "pr-3-$H" --commit "$SP_C" --select ROW-003 --engines alpha)
 n=0; until nb live.txt | grep -Eqx "run${TAB}${D4##*/}${TAB}pr-3-$H${TAB}${ISO}"; do n=$((n + 1)); [ "$n" -lt 50 ] || fail "run.sh start did not post the run going: $(nb live.txt)"; sleep 0.2; done
 RC=0; sh "$RUN" wait "$D4" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "the started run ($RC)"
-nb runs.txt | grep -Eqx "${D4##*/}${TAB}pr-3-$H${TAB}pr-3-$H-1${TAB}${ISO}${TAB}${ISO}${TAB}[0-9]+${TAB}0" || fail "the run's end did not post it in runs.txt: $(nb runs.txt)"
+nb runs.txt | grep -Eqx "${D4##*/}${TAB}pr-3-$H${TAB}pr-3-$H-1${TAB}${ISO}${TAB}${ISO}${TAB}[0-9]+${TAB}0${TAB}[0-9].*" || fail "the run's end did not post it in runs.txt: $(nb runs.txt)"
 ! nb live.txt | grep -q '^run' || fail "the ended run is still posted going: $(nb live.txt)"
 # a foreground run in a conversation posts itself going at its start, before it ends, with no step in between
 sh "$RUN" run --setup "$S" --ask "pr-5-$H" --commit "$SP_C" --select quiet --engines alpha > "$T/fg" 2>&1 & FP=$!; PS="$PS $FP"; n=0; D6=''
@@ -189,5 +189,5 @@ kill -9 "$p"; wait "$p" 2>/dev/null || true; printf 'ended 2026-12-04T10:05:00Z\
 g issue create -R owner/code --title registry --body 'vid: registry'; RC=0; sh "$DM" loop "$W/note" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "the loop's end ($RC)"
 grep -q 'the loop stopped: this project has a DevAgent registry' "$W/dm-report.txt" || fail 'the loop did not end on the registry'
 nb live.txt | sed -n 1p | grep -Eqx "state${TAB}stopped${TAB}${ISO}${TAB}this project has a DevAgent registry: start with owner/code <name>${TAB}[0-9a-f]{16}" && [ "$(nb live.txt | wc -l | tr -d ' ')" = 1 ] || fail "at haltq, live.txt: $(nb live.txt)"
-nb runs.txt | grep -qx "r-halt${TAB}req-6-p1c1${TAB}-${TAB}2026-12-04T10:00:00Z${TAB}2026-12-04T10:05:00Z${TAB}300${TAB}3" || fail "the run that ended after the halt was not appended at the next start: $(nb runs.txt)"
+nb runs.txt | grep -qx "r-halt${TAB}req-6-p1c1${TAB}-${TAB}2026-12-04T10:00:00Z${TAB}2026-12-04T10:05:00Z${TAB}300${TAB}3${TAB}-" || fail "the run that ended after the halt was not appended at the next start: $(nb runs.txt)"
 echo 'devagent-live-notes: ok'

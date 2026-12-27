@@ -359,7 +359,8 @@
 #                      the step is not counted. A finding reads by its newest settlement.
 #   ready due          `ready-due <step>` for the steps of the recorded plan not started and not ready: first, always, each the
 #                      admission would let start now (as `admit` judges it, the readiness aside), then at most the first 3 others,
-#                      each in the plan's order. A step with no ticket to come, every row of it waiting for the owner's answer or out of
+#                      each in the plan's order; the others only when none of the first still owes a read or a settlement of ViD's (one
+#                      that waits for the owner alone, or lacks only a technical design, holds none back). A step with no ticket to come, every row of it waiting for the owner's answer or out of
 #                      tests (writer.sh allwait), is not named.
 #   ready due --states [<step>…]   BL-B2 R5: one load; for each step that walk reads, then each step named it did not reach (in the
 #                      recorded plan, not started), `state<TAB><step><TAB><exit><TAB><line>` a line of what `ready <step>` prints, with
@@ -1692,16 +1693,18 @@ ready_() {
   # AC-4: --states <step>…, the state lines of the steps named alone (in the recorded plan, not started), with no walk: one rd_load
   # for round.sh next's every read
   if [ "$1" = --states ]; then shift; for _s in "$@"; do if grep -qxF -- "$_s" "$TMPD/rst" || ! rd_has "$_s"; then rd_kin "$_s" out; else rd_sl "$_s" || :; fi; done; return 0; fi
-  if [ "$1" = due ]; then shift; _st=''; [ "${1:-}" != --states ] || { _st=1; shift; }; [ -n "$_st" ] || [ $# -eq 0 ] || usage; _n=0; : > "$TMPD/rdue"; : > "$TMPD/rdf"; : > "$TMPD/rwk"
+  if [ "$1" = due ]; then shift; _st=''; [ "${1:-}" != --states ] || { _st=1; shift; }; [ -n "$_st" ] || [ $# -eq 0 ] || usage; _n=0; _h=''; : > "$TMPD/rdue"; : > "$TMPD/rdf"; : > "$TMPD/rwk"
     ADMEMO=$TMPD/admemo; mkdir -p "$ADMEMO"; rd_blk > "$TMPD/rblk" 2> /dev/null || : > "$TMPD/rblk"
     rd_can() { ! grep -qxF -- "$1" "$TMPD/rblk" || return 1; ( TMPD=$(mktemp -d); trap 'rm -rf "$TMPD"' EXIT; DRY=yes; GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS; admit_step "$1" HEAD ) > /dev/null 2>&1; }
-    rd_walk() { if [ -n "$_st" ]; then rd_sl "$1"; else rd_kin "$1" in; rd_kst "$1" > /dev/null; fi; }
+    rd_walk() { if [ -n "$_st" ]; then rd_sl "$1"; else rd_kin "$1" in; rd_kst "$1" > "$TMPD/rso"; fi; }
+    # FLOW-WAITS-SPEC.md (D1): _h, a step that could start now still owes a read or a settlement of ViD's, by round.sh's test of its lines: the others wait
+    rd_first() { echo "ready-due $1" >> "$TMPD/rdf"; ! grep -qvE '^(waiting |open [^ ]+:[0-9]+ design( |$))' "$TMPD/rso" || _h=1; }
     for _s in $(awk -F'\t' '$1 == "step" { print $2 }' "$TMPD/rp"); do grep -qxF "$_s" "$TMPD/rst" && continue
       ! rd_allwait "$_s" || continue
-      if [ "$_n" -lt 3 ]; then rd_walk "$_s" && continue; if rd_can "$_s"; then echo "ready-due $_s" >> "$TMPD/rdf"; else echo "ready-due $_s" >> "$TMPD/rdue"; _n=$((_n + 1)); fi
-      else rd_can "$_s" || continue; rd_walk "$_s" || echo "ready-due $_s" >> "$TMPD/rdf"; fi; done
+      if [ "$_n" -lt 3 ]; then rd_walk "$_s" && continue; if rd_can "$_s"; then rd_first "$_s"; else echo "ready-due $_s" >> "$TMPD/rdue"; _n=$((_n + 1)); fi
+      else rd_can "$_s" || continue; rd_walk "$_s" || rd_first "$_s"; fi; done
     [ -z "$_st" ] || for _s in "$@"; do grep -qxF -- "$_s" "$TMPD/rwk" && continue; if grep -qxF -- "$_s" "$TMPD/rst" || ! rd_has "$_s"; then rd_kin "$_s" out; else rd_sl "$_s" || :; fi; done
-    cat "$TMPD/rdf" "$TMPD/rdue"; return 0; fi
+    cat "$TMPD/rdf"; [ -n "$_h" ] || cat "$TMPD/rdue"; return 0; fi
   rd_has "$1" || { [ "${2:-}" = settle ] && rd_isd "$1" "${3:-}"; } || { echo "ViD plan: refused — no step $1 in the recorded plan $RPH" >&2; return 1; }   # a mark outlives its step
   case "${2:-}" in
     '') [ $# -eq 1 ] || usage; rd_kst "$1"; return $? ;;

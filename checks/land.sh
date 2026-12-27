@@ -619,7 +619,10 @@ cmd_recover() { M=.vid/landing; [ -d "$M" ] || return 0
 CMD=${1:-}; [ $# -eq 0 ] || shift
 # GM-3 U2: in GitHub manual the door drafts and lands again (GM-1 S1's refusal gives way), as a pending change: see the header
 case $CMD in
-  draft) landing_recover; cmd_draft "$@" ;;   # FP-P2 OW-5: a stopped landing rolled back first
+  draft) landing_recover   # FP-P2 OW-5: a stopped landing rolled back first
+    # SPEC-DETAIL-SPEC.md, R13: a spec folder runs the home's copy of this script, its texts are the installed plugin's, which may be a release behind
+    [ ! -f .vid/spec-folder ] || ! git show HEAD:PRD.md 2>/dev/null | awk '/^## /{exit} /^detail:/{f = 1} END{exit !f}' || trap '_dx=$?; rm -rf "$T"; [ "$_dx" = 0 ] || echo "ViD land: if the ViD here is older than the delivery'"'"'s, update the plugin" >&2' EXIT
+    cmd_draft "$@" ;;
   recover) cmd_recover ;;
   count) X=$DR/${1:-}; [ -f "$X/base" ] || die "no draft ${1:-}"; count "$X"; cat "$X/count" ;;
   [0-9]*) landing_recover; cmd_land "$CMD" "$@" ;;

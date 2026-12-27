@@ -27,9 +27,8 @@
 #   run.sh run|start … --whole     in one environment and one piece, whatever the record's split: says: the setup's measuring and proving runs, and the red run they ride on
 #                    With split: files in the record and environments: over 1, a long run is cut into parts, whole test files or a fault each, and up to two helpers, this
 #                    script again in the folders <run folder>+2 and +3, take parts while the machine has places to spare; it stays one run, with one report (the units, below)
-#   run.sh run|start … --whole     in one environment and one piece, whatever the record's split: says: the setup's measuring and proving runs, and the red run they ride on
-#                    With split: files in the record and environments: over 1, a long run is cut into parts, whole test files or a fault each, and up to two helpers, this
-#                    script again in the folders <run folder>+2 and +3, take parts while the machine has places to spare; it stays one run, with one report (the units, below)
+#   run.sh run|start … --together <n>     1 to 5: rows of test files side by side in each environment, by the record's shares:, in place of the record's together: (the rows, below). 1 is
+#                    one test file after another, as on every chunk of a stage's full run; over 1, with --whole, the setup's step 12, its own runs too. A red and a fault run never go in rows
 #   run.sh run|start … --ticket <n>, on red-<ticket> and pr-<n>-<head12> alone: the ticket's plain text is kept in the run folder. A red run's result then names each
 #                    transition no case name holds, as it does each row. After a change to test files alone a head run runs those files alone (kept:, below)
 #   run.sh blind --setup <record> --commit <full id>     prints a fresh folder under the work folder, that tree as one new commit; needs only repo:
@@ -42,6 +41,7 @@
 #   run.sh sort --setup <record> --ask sort-pr-<n>-<head12> --lines <to-sort.txt> --file <sorted.txt>     pushes it alone, by: SR first, its commit on origin, its lines those of to-sort.txt one for one
 #   run.sh ready --setup <record> --ticket <n> --pr <p> --head <full id>     before each ask (the testing strategy, amendment 1, R), read only, from origin: `ready`,
 #                    exit 0; a `gap <row, or ticket> — <what is missing>` line each, exit 1; not checked, exit 2. Its rules: ready_, below
+#   run.sh rows <a part's folder>     a run's own: the tests of a part in rows (rowsgo, below)
 #   run.sh wait <run folder> [--long]   at most 200 seconds, or 1800 with --long, for a conversation's wait in the background, beside which its turn ends; prints the result, or `running` and the log's last line; a run gone with no result whose supervisor
 #                    file holds a fork failure says it was lost to the host's process limit (v0.26.10.28.2, R1). A run gone with no result is
 #                    retired by the wait or the stop that finds it (FP-P4 §5): cleared from its own copy of the record, its groups ended, its stop: run when its
@@ -50,6 +50,8 @@
 #   run.sh stop <run folder>     stops that run, by its pid and its start stamp alone; one that is gone with no result is retired, as wait does
 #   run.sh fresh <run folder>    0 when its beat, `beat` in the run folder, the seconds a run writes there every 2 s from its start to its end, is
 #                    under 60 s old: a run whose pid this side cannot see is alive while it beats (list, the save, wait, the slot); a beat permits no signal
+# The measure: a run that ran tests says in its result, `ran: …`, how many tests ran at once, how many could have with no limit on environments, what cost the rest, and how long it
+# waited before it began, in minutes; the run folder's `measure` holds the same in seconds (MEASX, below). It is never in a report and decides nothing; dm.sh measure adds the runs up
 # `start` is `run`, detached: it prints the run folder. Exit, and wait's exit: 0 pushed (a head's first run whose head clashes with main by then says so in a second line), or an own run ended; 1 not run (such a head that clashes with main before it: no environment was taken), or `not pushed: vid-results/<id>: <the step>`:
 # its report, built in the machine's temporary space, could not be pushed; 2 no results report twice, nothing pushed; 3 stopped by its watcher, a service's death or stop, nothing pushed; 75 still running.
 # v0.26.10.24.7: a failed stop: keeps the environment, writes stop-failed in the work folder and stops every later run until a setup pass removes it; a process that cannot be signalled is not gone; stop and wait act on the recorded start alone; a log past log-bytes: (100 MB) keeps its end; memory admission, by the record's measured: and free-memory:.
@@ -71,7 +73,7 @@ mvr() { _mn=1; until mv -f "$1" "$2"; do [ "$_mn" -lt 5 ] || return 1; _mn=$((_m
 # BL2-1 D1: utc, the record's time; rended <run folder> <exit> <report>: the end's three lines, once; dmlive: dm.sh live, in a conversation's work folder alone
 RD=$(cd "$(dirname "$0")" && pwd -P); . "$RD/../own-session.sh"; utc() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
 # every git ls-remote, fetch, push, pull and clone with a time limit and one more try, a stop said on standard error and kept in NETW (devagent/net.sh)
-NETN=run.sh; . "$RD/../net.sh"
+TAB=$(printf '\t'); NETN=run.sh; . "$RD/../net.sh"
 rended() { [ -f "$1/run.txt" ] && ! grep -q '^ended ' "$1/run.txt" || return 0; printf 'ended %s\nexit %s\nreport %s\n' "$(utc)" "$2" "$3" >> "$1/run.txt"; }
 # dmlive bg: detached, at start, which so never waits on the notes save (phase 8 part 8)
 dmlive() { [ "$(sed -n 's/^agents: *//p' "$W/dm-note.txt" 2>/dev/null | head -n 1 | sed 's/[[:space:]]*$//')" = conversation ] || return 0
@@ -143,7 +145,7 @@ sfree() { [ -f "$SL/$1" ] || return 0; slock || return 0; { [ "$(sed -n 2p "$SL/
 # smax <record>: its max-environments:, 3 when it has none
 smax() { v=$(sed -n 's/^max-environments: *//p' "$1" | head -n 1 | tr -d ' \r'); case $v in '') echo 3 ;; *[!0-9]*|0*) return 1 ;; *) echo "$v" ;; esac; }
 # CASEX: a cases file's cases, a line each: P, the case's name and passed|failed|setup|errored|skipped (setup: a failure or an error whose message begins so), as ViD reads them;
-# with F, its test file too, by the case's file, or with none its classname, and its seconds
+# with F, its test file too, by the case's file, or with none its classname, and its seconds, nothing when the runner gave no time
 DECF='function chr(n) { return (n > 8 && n < 127) ? sprintf("%c", n) : "?" }
   function hex(s,   i, v) { v = 0; for (i = 1; i <= length(s); i++) v = v * 16 + index("0123456789abcdef", tolower(substr(s, i, 1))) - 1; return v }
   function dec(s) { gsub(/&lt;/, "<", s); gsub(/&gt;/, ">", s); gsub(/&quot;/, "\"", s); gsub(/&apos;/, "\047", s)
@@ -155,7 +157,7 @@ CASEX="$DECF"'function attr(t, a,   v, q, p) { if (!match(t, "[ \t\n\r]" a "[ \t
   function setup(m) { if (m !~ /[^ \t\n\r]/) { m = $0; sub(/^[^>]*>/, "", m) } sub(/^[ \t\n\r]+/, "", m); sub(/^[^ \t]*(Error|Exception|Failed|Failure):[ \t]*/, "", m); return m ~ /^setup:/ }
   function end() { if (c) print P "\t" n "\t" (k == 4 ? "errored" : k == 3 ? "setup" : k == 2 ? "failed" : k == 1 ? "skipped" : "passed") (F ? "\t" fl "\t" sc : ""); c = 0 } BEGIN { RS = "<" } NR == 1 { next }
   /^testcase([ \t\n\r\/>]|$)/ { end(); n = attr(" " $0, "name"); gsub(/[\t\r\n]/, " ", n); k = 0; c = 1
-    if (F) { fl = attr(" " $0, "file"); if (fl == "") fl = attr(" " $0, "classname"); sub(/^\.\//, "", fl); gsub(/[\t\r\n]/, " ", fl); sc = attr(" " $0, "time") + 0 }; if ($0 ~ /^[^>]*\/>/) end(); next }
+    if (F) { fl = attr(" " $0, "file"); if (fl == "") fl = attr(" " $0, "classname"); sub(/^\.\//, "", fl); gsub(/[\t\r\n]/, " ", fl); sc = attr(" " $0, "time"); if (sc != "") sc += 0 }; if ($0 ~ /^[^>]*\/>/) end(); next }
   /^\/testcase/ { end(); next } c && /^(failure|error|skipped)([ \t\n\r\/>]|$)/ { x = /^skipped/ ? 1 : setup(attr(" " $0, "message")) ? 3 : /^error/ ? 4 : 2; if (x > k) k = x } END { end() }'
 # fits <repository> <main> <head>: git's own merge of the head and main, in objects alone: 0 when it is clean, 1 when it is not, the clashing paths printed in
 # a line. A commit that is not there (no main yet), a git too old to try it and any other end: nothing said, 0, and the work goes on; GitHub has the last word, at the merge
@@ -172,17 +174,31 @@ fits() { for _fc in "$2" "$3"; do git -C "$1" cat-file -e "$_fc^{commit}" 2>/dev
 # the grade a ticket asking T5 or a task owes (not a reached ticket, not a follow-up); of that grade's lines, while no sort report is there, a weak test
 # (`breached test`) with no break of it at the grade's own head, and the sort, once a line is `breached product`, `unclear`, or of a deploy-owed row,
 # each of a row not a known limit and not disputed. It never says whether a red is a good one, nor reads a covers: count beyond 0
-# tk_ <plain ticket>: what it holds, a line each: kind, follows:, T5, engines, rows (marks, transitions), faulted rows, rows that could not run there
+# Of a row whose line names cases, `a break for each of its cases [1] [3]`, it asks one thing first: whether a break was made for each, all in this head's newest report or in one
+# earlier report that still stands, each in its own folder, `<row>-case-<n>`: else `no break of its case [<n>]`, the ones this head's newest report lacks. What a break is worth is read
+# as above, by that case's own tests, as ViD does; a control's needs no forbidden-effect line. Two limits: it looks up no earlier ticket, and it asks more than ViD of a row proven
+# before a note named one case more, or before a named case was shown elsewhere
+# tk_ <plain ticket>: what it holds, a line each: kind, follows:, T5, engines, rows (marks, transitions), faulted rows, rows that could not run there; `cas`, the cases a row's line
+# names, with `reached` for a line under Rows a ruling reached, which asks them once the row is retested; `ctl`, a row's control cases; `far`, a row so named that is none of the
+# ticket's own. A note's lines under `Faulted rows, as they now stand:` replace the row's, the newest last
 tk_() { LC_ALL=C awk -F'|' 'function tr(s) { gsub(/^[ \t]+|[ \t\r]+$/, "", s); return s }
-    { sub(/\r$/, "") } /^- T5 / { print "t5" } /^## / { s = substr($0, 4); next }
+    function casl(l) { if (!match(l, /: a break for each of its cases( [[][0-9]+[]])+,/)) return ""; l = substr(l, RSTART, RLENGTH - 1); sub(/^[^[]*/, "", l); return l }
+    function ctls(l,   o) { o = ""; while (match(l, /[[][0-9]+[]][ \t]*control:/)) { o = o " " substr(l, RSTART, index(substr(l, RSTART), "]")); l = substr(l, RSTART + RLENGTH) } return o }
+    function say(l, how,   w) { split(l, w, " "); sub(/:$/, "", w[2]); if (!(w[2] in CS)) co[++nc] = w[2]; CS[w[2]] = casl(l); CH[w[2]] = how; return w[2] }
+    { sub(/\r$/, "") } $0 == "Faulted rows, as they now stand:" { nw = 1; next }
+    nw && /^- [A-Z]+-[0-9]+:/ { print "flt\t" say($0, "-"); next } nw && !/^[ \t]*$/ && !/^[->]/ { nw = 0 }
+    /^> .*[|] *cases:/ { a = tr(substr($1, 3)); b = tr($2); if (a !~ /^[A-Z]+-[0-9]/) a = b; if (!(a in CO) || s == "Rows") CO[a] = ctls($0) }
+    /^- T5 / { print "t5" } /^## / { s = substr($0, 4); next }
     s == "Header" && /^- kind: / { print "kind\t" tr(substr($0, 9)); next } s == "Header" && /^- follows: / { print "follows"; next }
     s == "Engines" && /^- (primary|also): / { sub(/^- [a-z]+: /, ""); print "eng\t" tr($0); next }
     s == "Rows" && /^> / { a = tr(substr($1, 3)); b = tr($2); id = (a ~ /^[A-Z]+-[0-9]/) ? a : b; o[++n] = id; t = 0; p = index($0, "transitions:")
       if (p) { r = " " substr($0, p + 12); while ((q = index(r, " " (t + 1) ". ")) > 0) { r = substr(r, q + 1); t++ } } N[id] = t; next }
     s == "Rows" && match($0, /^- [^ ]+ marks: /) { split($0, w, " "); m = substr($0, RLENGTH + 1); gsub(/\t/, " ", m); M[w[2]] = m; next }
     s == "Rows" && /^- [A-Z]+-[0-9]+ could not run there: / { split($0, w, " "); print "unrun\t" w[2]; next }
-    s == "Faulted rows" && /^- [A-Z]+-[0-9]/ { split($0, w, " "); sub(/:$/, "", w[2]); print "flt\t" w[2]; next }
-    END { for (i = 1; i <= n; i++) printf "row\t%s\t%s\t%d\n", o[i], (M[o[i]] == "" ? "-" : M[o[i]]), N[o[i]] }' "$1"; }
+    s == "Faulted rows" && /^- [A-Z]+-[0-9]/ { print "flt\t" say($0, "-"); next }
+    s == "Rows a ruling reached" && /^- [A-Z]+-[0-9]/ && casl($0) != "" { say($0, "reached"); next }
+    END { for (i = 1; i <= nc; i++) if (CS[co[i]] != "") { print "cas\t" co[i] "\t" CS[co[i]] "\t" CH[co[i]]; if (CO[co[i]] != "") print "ctl\t" co[i] "\t" CO[co[i]]; if (!(co[i] in N)) print "far\t" co[i] }
+      for (i = 1; i <= n; i++) printf "row\t%s\t%s\t%d\n", o[i], (M[o[i]] == "" ? "-" : M[o[i]]), N[o[i]] }' "$1"; }
 ready_() { _s=''; _n=''; _p=''; _h=''; RU='usage: run.sh ready --setup <record> --ticket <n> --pr <p> --head <full id>'
   rno() { echo "run.sh: ready: $*; not checked" >&2; exit 2; }
   while [ $# -gt 0 ]; do [ $# -ge 2 ] || rno "$RU"; case $1 in --setup) _s=$2 ;; --ticket) _n=$2 ;; --pr) _p=$2 ;; --head) _h=$2 ;; *) rno "$RU" ;; esac; shift 2; done
@@ -209,6 +225,7 @@ ready_() { _s=''; _n=''; _p=''; _h=''; RU='usage: run.sh ready --setup <record> 
   # head, those so taken, stand beside it (_a, 0 the newest): each row is read, in each engine, from the newest that holds a case of it, as ViD reads it
   HS=none; k=$(sed -n "s/^vid-results\/pr-$_p-$H-\([0-9][0-9]*\)\$/\1/p" "$X/refs" | sort -n | tail -n 1)
   closes() { t=$(grep -Eo '<testsuites?[ \t>/]' "$1" | head -n 1 | sed 's/[^a-z]*$//') && [ -n "$t" ] && grep -q "</${t#<}>" "$1"; }
+  each() { for e in $E; do rg show "$R:$i/cases-$e.xml" > "$X/c" 2>/dev/null && closes "$X/c" || return 1; done; }
   taken() { i=$1; R=refs/heads/vid-results/$i; HR=none; EA=$E
     if [ -z "$(rg ls-tree -r --name-only "$R" | grep -v "^$i/" | head -n 1)" ] && rg show "$R:$i/results.txt" 2>/dev/null | tr -d '\r' > "$X/res" && [ "$(head -n 1 "$X/res")" = 'by: TM' ] && [ "$(sed -n 's/^commit: *//p' "$X/res" | head -n 1)" = "$_h" ] &&
       ! sed -n 's/^retested: *//p' "$X/res" | sed -E 's/[[:space:]]*[|][[:space:]]*why:.*$//' | tr ' ' '\n' | grep -v '^$' | grep -Evq '^[A-Z]+-[0-9][A-Za-z0-9-]*$'; then
@@ -223,11 +240,13 @@ ready_() { _s=''; _n=''; _p=''; _h=''; RU='usage: run.sh ready --setup <record> 
     sed -n 's/^retested: *//p' "$X/res" | sed 's/[|].*//' | tr ' ' '\n' | awk -v a="$_a" 'NF { print "ret\t" a "\t" $1 }' >> "$X/in"; _a=$((_a + 1)); done
   # the breaks: the reports of the pull request that hold any, or a retested: line, this head's newest attempt first (0), then its earlier ones, then each
   # earlier head's, newest first, its retested: lines after its last attempt; of an attempt, only the folders a later one of its head does not hold unchanged. A
-  # line each, by report: `rep`, its cases file's cases (`o`), each folder's control (`fd`), inconclusive.txt (`fi`), cases (`fc`) and forbidden-effect lines (`fx`)
-  if [ "$HS" = read ]; then P1=${E%% *}; _k=0; _ph=''; mkdir "$X/a"; : > "$X/rt"; red_() { [ ! -s "$X/rt" ] || awk -v k="$_k" '{ print "or\t" k "\t" $1 }' "$X/rt" >> "$X/in"; : > "$X/rt"; }
+  # line each, by report: `rep`, its cases file's cases (`o`), each folder's control (`fd`), inconclusive.txt (`fi`), cases (`fc`) and forbidden-effect lines (`fx`). And each of those reports with a whole cases file for each engine, those whose folders a later one holds too: `all`,
+  # its place, the newest 0, and whether it is at this head; `had`, each of its folders; `ad`, a row retested since the reports after it
+  if [ "$HS" = read ]; then P1=${E%% *}; _k=0; _q=-1; _ph=''; mkdir "$X/a"; : > "$X/rt"; red_() { [ ! -s "$X/rt" ] || awk -v k="$_k" -v q="$_q" '{ print "or\t" k "\t" $1; print "ad\t" q "\t" $1 }' "$X/rt" >> "$X/in"; : > "$X/rt"; }
     for i in "pr-$_p-$H-$k" $(rg for-each-ref --sort=-committerdate --format='%(refname:lstrip=3)' "refs/heads/vid-results/pr-$_p-*" | awk -v c="pr-$_p-$H-$k" -v h="pr-$_p-$H-" '$0 != c { b = $0; sub(/-[^-]*$/, "", b); n = $0; sub(/.*-/, "", n); if (!(b in s)) { s[b] = ++m; B[m] = b } L[s[b], ++N[s[b]]] = $0; V[s[b], N[s[b]]] = n + 0 }
         END { for (p = 1; p <= 2; p++) for (i = 1; i <= m; i++) if ((B[i] "-" == h) == (p == 1)) while (1) { x = 0; for (j = 1; j <= N[i]; j++) if (!D[i, j] && (!x || V[i, j] > V[i, x])) x = j; if (!x) break; D[i, x] = 1; print L[i, x] } }'); do
       R=refs/heads/vid-results/$i; _hh=${i%-*}; [ "$_hh" = "$_ph" ] || { red_; : > "$X/seen"; _ph=$_hh; }; rg ls-tree "$R:$i/faults" 2>/dev/null | cut -d' ' -f3 > "$X/fl" || : > "$X/fl"
+      ! each || { _q=$((_q + 1)); awk -F'\t' -v q="$_q" -v h="$([ "$_hh" = "pr-$_p-$H" ] && echo h || echo a)" 'BEGIN { print "all\t" q "\t" h } { print "had\t" q "\t" $2 }' "$X/fl" >> "$X/in"; }
       [ "$_hh" = "pr-$_p-$H" ] || rg show "$R:$i/results.txt" 2>/dev/null | tr -d '\r' | sed -n 's/^retested: *//p' | sed 's/[|].*//' | tr ' ' '\n' | grep . >> "$X/rt" || :
       grep -vxFf "$X/seen" "$X/fl" > "$X/new" || :; [ -s "$X/new" ] || continue; cat "$X/new" >> "$X/seen"; [ "$i" = "pr-$_p-$H-$k" ] || _k=$((_k + 1))
       rg archive "$R" "$i" 2>/dev/null | tar -xf - -C "$X/a" 2>/dev/null || rno "the report $i could not be read"; A=$X/a/$i; echo "rep	$_k	$([ "$_hh" = "pr-$_p-$H" ] && echo h || echo a)" >> "$X/in"
@@ -255,18 +274,27 @@ ready_() { _s=''; _n=''; _p=''; _h=''; RU='usage: run.sh ready --setup <record> 
     # t3(k, r): the row passed in the report k, every case of it in every engine the ticket asks, none failed in another
     function t3(k, r,   j, q, g) { if ((k, r) in T3) return T3[k, r]; for (j = 1; j <= ne; j++) { g = 0; for (q = 1; q <= oc[k]; q++) if (oe[k, q] == en[j] && hit(on[k, q], r) && (k || oa[q] == at(en[j], r))) { if (os[k, q] == "passed") g = 1; else return T3[k, r] = 0 } if (!g) return T3[k, r] = 0 }
       for (q = 1; q <= oc[k]; q++) if (!index(" " E " ", " " oe[k, q] " ") && os[k, q] ~ /^(failed|errored)$/ && hit(on[k, q], r) && (k || oa[q] == at(oe[k, q], r))) return T3[k, r] = 0; return T3[k, r] = 1 }
-    function scan(k, d, r,   q) { sn = sf = sb = 0; for (q = 1; q <= fc[k, d]; q++) if (hit(fn[k, d, q], r)) { sn++; if (fs[k, d, q] == "failed") sf++; else if (fs[k, d, q] != "passed") sb++ } }
+    # own1(d, r): what the name of a test holds that is of the very case the folder d names, for a row whose line names cases
+    function own1(d, r,   n) { if (!(r in cas) || (n = fcase(d)) == "-") return ""; gsub(/[^0-9]/, "", n); return "(^|[^a-z])case[^a-z0-9]*0*" n "([^0-9]|$)|(^|[^a-z0-9])" tolower(r) "[ \t]+([[][0-9]+[]][ \t]*)*[[]" n "[]]" }
+    function scan(k, d, r, V,   q) { sn = sf = sb = 0; for (q = 1; q <= fc[k, d]; q++) if (hit(fn[k, d, q], r) && (V == "" || tolower(fn[k, d, q]) ~ V)) { sn++; if (fs[k, d, q] == "failed") sf++; else if (fs[k, d, q] != "passed") sb++ } }
     # break1(k, d, r, b): the break d of the report k on the row r of the journey b, as ViD reads it: missed, proven, inc, or nothing; CW, the control that did not pass in its report
-    function break1(k, d, r, b,   c, t, n, f) { CW = ""; if ((k, d) in fi) return "inc"; c = fctl[k, d]; scan(k, d, r); if (r != b && !sf) { for (t = 1; t <= nt[b]; t++) if (b "-T" t != r) { scan(k, d, b "-T" t); if (sf) return "" } scan(k, d, r) }
-      if (!sn || sb) return "inc"; if (!sf) return "missed"; n = sn; f = sf; if (mk[b] ~ /[ ;]protection[ ;]/ && !((k, d, r) in fx) && !((k, d, b) in fx)) return "inc"
+    function break1(k, d, r, b,   c, t, n, f, V) { CW = ""; if ((k, d) in fi) return "inc"; c = fctl[k, d]; V = own1(d, r); scan(k, d, r, V); if (r != b && !sf) { for (t = 1; t <= nt[b]; t++) if (b "-T" t != r) { scan(k, d, b "-T" t); if (sf) return "" } scan(k, d, r, V) }
+      if (!sn || sb) return "inc"; if (!sf) return "missed"; n = sn; f = sf; if (mk[b] ~ /[ ;]protection[ ;]/ && !index(" " ctl[b] " ", " " fcase(d) " ") && !((k, d, r) in fx) && !((k, d, b) in fx)) return "inc"
       if (c == "") return (KD == "skeleton") ? "proven" : "inc"; if (!t3(k, c)) { CW = c; return "inc" } if (c == r || c == b) { scan(k, d, c); return (sb || sn <= sf) ? "inc" : "proven" } scan(k, d, c); return (!sn || sf || sb) ? "inc" : "proven" }
     # breaks(k, r, b): of every break of the row in the report k, one its test misses first, then one it caught; BD, the folder; none, nothing, and HB whether it has any
     function breaks(k, r, b,   j, d, v, w, m, x) { w = ""; m = 0; BD = BC = ""; HB = 0; for (j = 1; j <= nd[k]; j++) { d = fd[k, j]; if (own(d) != r && own(d) != b) continue; HB = 1; v = break1(k, d, r, b); x = (v == "missed") ? 3 : (v == "proven") ? 2 : (v == "inc") ? 1 : 0; if (x > m) { m = x; w = v; BD = d; BC = CW } } return w }
     function own(d,   p) { if (d in OW) return OW[d]; for (p = length(d); p > 1; p--) if ((p == length(d) || substr(d, p + 1, 1) == "-") && (substr(d, 1, p) in ID)) return OW[d] = substr(d, 1, p); return OW[d] = "" }
     # stands(r, b): 1 when a break the row caught in an earlier report stands: none after it missed, and the row not retested since; 2 when only one left inconclusive does
     function stands(r, b,   k, v, i) { i = 0; if (((0, r) in ot) || ((0, b) in ot)) return 0; for (k = 1; k <= nk; k++) { if (!here[k] && ((r in rt) || (b in rt))) return 0; v = t3(k, r) ? breaks(k, r, b) : ""; if (v == "proven") return 1; if (v == "missed" || ((k, r) in ot) || ((k, b) in ot)) return i; if (v == "inc") i = 2 } return i }
+    # fcase(d): the case a folder names, `[3]` of <row>-case-3, or nothing that a list of cases holds; unmade(r): the cases of the row its line names of which no break was made,
+    # by the newest report, or nothing when one report still standing has a folder for each: none from before the row was retested
+    function fcase(d) { d = tolower(d); return match(d, /-case[-_ ]*0*[0-9]+/) ? "[" num(substr(d, RSTART, RLENGTH)) "]" : "-" }
+    function num(x) { gsub(/[^0-9]/, "", x); return x + 0 }
+    function unmade(r,   q, j, n, a, m, m0) { n = split(cas[r], a, " "); for (q = 0; q <= nq; q++) { if (q && !hq[q] && (r in rt)) break; m = ""; for (j = 1; j <= n; j++) if (!((q, r, a[j]) in made)) m = m " " a[j]; if (m == "") return ""; if (!q) m0 = m; if ((q, r) in ad) break } return m0 }
     function red(r,   q, f, e) { if (KD == "skeleton") return 0; for (q = 1; q <= nrc; q++) { if (ri[q] != ri[q - 1]) { if (f && !e) return 1; f = e = 0 } if (hit(rn[q], r)) { if (rs[q] == "failed") f = 1; if (rs[q] == "errored" || rs[q] == "setup") e = 1 } } return f && !e }
     $1 == "kind" { KD = $2 } $1 == "follows" { FU = 1 } $1 == "t5" { T5 = 1 } $1 == "row" { o[++nr] = $2; mk[$2] = " " $3 " "; nt[$2] = $4; ID[$2] = 1; for (t = 1; t <= $4; t++) ID[$2 "-T" t] = 1 }
+    $1 == "cas" { cas[$2] = $3; crc[$2] = ($4 == "reached") } $1 == "ctl" { ctl[$2] = $3 } $1 == "far" { o[++nr] = $2; mk[$2] = " - "; ID[$2] = far[$2] = 1 }
+    $1 == "all" { nq = $2; hq[$2] = ($3 == "h") } $1 == "had" { made[$2, own($3), fcase($3)] = 1 } $1 == "ad" { ad[$2, $3] = 1 }
     $1 == "flt" { fl[$2] = 1 } $1 == "unrun" { un[$2] = 1 } $1 == "kl" { kl[$2] = 1 } $1 == "c" { q = ++oc[0]; oa[q] = $2; oe[0, q] = $3; on[0, q] = norm($4); os[0, q] = $5 }
     $1 == "o" { q = ++oc[$2]; oe[$2, q] = $3; on[$2, q] = norm($4); os[$2, q] = $5 } $1 == "rep" { nk = $2; here[$2] = ($3 == "h") } $1 == "or" { ot[$2, $3] = 1 } $1 == "rbad" { RB = 1 } $1 == "rc" { rn[++nrc] = norm($3); ri[nrc] = $2; rs[nrc] = $4 }
     $1 == "fd" { fd[$2, ++nd[$2]] = $3; fctl[$2, $3] = $4 } $1 == "fi" { fi[$2, $3] = 1 } $1 == "fx" { fx[$2, $3, $4] = 1 } $1 == "fc" { q = ++fc[$2, $3]; fn[$2, $3, q] = norm($4); fs[$2, $3, q] = $5 }
@@ -277,10 +305,11 @@ ready_() { _s=''; _n=''; _p=''; _h=''; RU='usage: run.sh ready --setup <record> 
       else if (HS == "read") for (i = 1; i <= nr; i++) { b = o[i]; m = mk[b]; if (m ~ /[ ;](owed-[a-z-]*|seam)[ ;]/ || m ~ /^ retired;/ || (b in kl) || (b in un)) continue
         rule = (m ~ /[ ;]rule[ ;]/); cv = rule && covered(b); n = nt[b] + 0
         for (t = (n ? 1 : 0); t <= n; t++) { r = t ? b "-T" t : b; if (r in kl) continue; any = 0; for (q = 1; q <= oc[0]; q++) if (hit(on[0, q], r)) { any = 1; break }
-          if (!any) { if (!rule || cv) print "gap " r " — no case of it in the results"; continue }
+          if (!any) { if ((!rule || cv) && !(b in far)) print "gap " r " — no case of it in the results"; continue }
           if (!t3(0, r) || (rule && !cv)) continue
           v = breaks(0, r, b); w = BC; hb = HB; if (v == "missed") { print "gap " r " — its fault not proven" (BD == r ? "" : ", faults/" BD) ": its test still passes with the break in"; continue }
-          re = ((r in rt) || (b in rt)); if (v == "proven" || SK || ((KD == "reached" || KD == "task") && !re)) continue   # retested, each transition owes its own proof: a break proves those it failed alone
+          re = ((r in rt) || (b in rt)); if ((r in cas) && (re || !crc[r]) && (x = unmade(r)) != "") { print "gap " r " — no break of its case" x; continue } if (b in far) continue
+          if (v == "proven" || SK || ((KD == "reached" || KD == "task") && !re)) continue   # retested, each transition owes its own proof: a break proves those it failed alone
           if (!re && KD != "skeleton" && !(r in fl) && !(b in fl) && (RB || red(r))) continue   # a row with no red owes its fault too
           x = stands(r, b); if (x == 1 || (v == "" && hb && !re) || ((v == "inc" || x == 2) && red(r))) continue
           print "gap " r " — " (v == "inc" ? "fault inconclusive" (w == "" ? "" : ": its control " w " did not pass in this head\047s report, or has no case there") : "no fault folder" (hb ? ": its journey\047s break fails another transition, and retested each needs its own proof" : "")) } }
@@ -365,7 +394,57 @@ its environment was not looked at: the run is an older version's, with no record
     # BL2-1 D1: its end in run.txt, posted at once in a conversation (W, its work folder), and only then its exit file, so a waiter returns after the post
     printf '%s\n' "$m" > "$1/result"; rended "$1" 3 - || true; W=$(cd "$1/../.." && pwd -P); dmlive; echo 3 > "$1/exit"; fi
   rm -rf "$1/clearing"; return "$_x"; }
+# whole <report>: a report counts when it holds a case and ends with the closing tag of what it first opened: a killed
+# runner's does not
+# clean <report>: less the control characters XML does not allow. A runner that quotes a file it could not read puts them in, and a NUL among
+# them makes grep take the report for a binary file, so a whole report read as none
+clean() { [ ! -s "$1" ] || { LC_ALL=C tr -d '\000-\010\013\014\016-\037' < "$1" > "$1.t" && mvr "$1.t" "$1"; }; }
+# v0.26.10.26.7 (R7): a rest chunk's report, and a part's (NC), may hold no case, when every case is a row's: its outer tag still closes (or closes itself)
+whole() { case ${NC:+req-0-p1cx}$ASK in req-*-p1cx*) [ -s "$1" ] || return 1 ;; *) LC_ALL=C grep -aq "<testcase" "$1" 2>/dev/null || return 1 ;; esac; t=$(LC_ALL=C grep -aEo "<testsuites?" "$1" | head -n 1); [ -n "$t" ] || return 1
+  tail -c 40 "$1" | tr -d " \n\r\t" | grep -q "</${t#<}>$" || { ! LC_ALL=C grep -aq "<testcase" "$1" && [ "$(LC_ALL=C grep -aEo '<testsuites?[ >/]' "$1" | grep -c .)" = 1 ] && tail -c 40 "$1" | tr -d " \n\r\t" | grep -q '/>$'; }; }   # self-closing: the outer tag alone
+# XF: what the readers of a cases file share
+XF='function norm(s) { gsub(/[-_.]/, "-", s); return s }
+  function hit(n, id,   o, p, a, b, c) { o = 1; while ((p = index(substr(n, o), id)) > 0) { a = o + p - 1; b = (a > 1) ? substr(n, a - 1, 1) : ""; c = substr(n, a + length(id), 1); if (b !~ /[A-Za-z0-9]/ && c !~ /[A-Za-z0-9]/) return 1; o = a + 1 } return 0 }
+  function chr(n) { return (n > 8 && n < 127) ? sprintf("%c", n) : "?" }
+  function hex(s,   i, v) { v = 0; for (i = 1; i <= length(s); i++) v = v * 16 + index("0123456789abcdef", tolower(substr(s, i, 1))) - 1; return v }
+  function dec(s) { gsub(/&lt;/, "<", s); gsub(/&gt;/, ">", s); gsub(/&quot;/, "\"", s); gsub(/&apos;/, "\047", s)
+    while (match(s, /&#[0-9]+;/)) s = substr(s, 1, RSTART - 1) chr(substr(s, RSTART + 2, RLENGTH - 3) + 0) substr(s, RSTART + RLENGTH)
+    while (match(s, /&#[xX][0-9a-fA-F]+;/)) s = substr(s, 1, RSTART - 1) chr(hex(substr(s, RSTART + 3, RLENGTH - 4))) substr(s, RSTART + RLENGTH)
+    gsub(/&amp;/, "\\&", s); return s }
+  function tagend(r,   i, c, q) { q = ""; for (i = 1; i <= length(r); i++) { c = substr(r, i, 1); if (q != "") { if (c == q) q = "" } else if (c == "\"" || c == "\047") q = c; else if (c == ">") return i } return 0 }
+  function at(t, a,   v, q, p) { if (!match(t, "[ \t\r\n]" a "[ \t\r\n]*=[ \t\r\n]*[\"\047]")) return ""; q = substr(t, RSTART + RLENGTH - 1, 1); v = substr(t, RSTART + RLENGTH); p = index(v, q); return dec(substr(v, 1, p - 1)) }
+  function name(t) { return at(t, "name") }'
+# JOINX: a cases file's cases alone, each as the runner wrote it, for one outer tag; with SF, a list of test files, those of its files (KP 1) or the others (KP 0)
+JOINX="$XF"'
+  function fl(t,   f) { f = at(t, "file"); if (f == "") f = at(t, "classname"); sub(/^\.\//, "", f); gsub(/[\t\r\n]/, " ", f); return f }
+  BEGIN { if (SF != "") while ((getline l < SF) > 0) S[l] = 1; RS = "<" } NR == 1 { next }
+  !c && /^testcase[ \t\r\n\/>]/ { c = 1; cd = 0; e = tagend($0); t = substr($0, 1, e); p = (SF == "" || (fl(t) in S) == (KP + 0)); if (substr($0, e - 1, 1) == "/") { if (p) print "<" t; c = 0 } else if (p) printf "<%s", $0; next }
+  !c { next } cd || /^!\[CDATA\[/ { if (p) printf "<%s", $0; cd = !index($0, "]]>"); next }
+  /^\/testcase[ \t\r\n]*>/ { if (p) print "</testcase>"; c = 0; next } { if (p) printf "<%s", $0 }'
+# rowsgo <unit folder>: the tests step of a part that goes in rows, up to five calls of run: at one moment in one environment, each with its own list of test files
+# (rows/<i>.files, by divide), results file and LANE. When the last has ended, one call more runs the rest, by itself: the part's own list less every file that gave a case in
+# a row's whole report, or, for a part that is all but a list, NOT_FILES, that list and those files. Then one report of all. A row whose report is not whole, or holds a file that is
+# not its own, counts for nothing, its covers: lines neither. The rest's report not whole, or with a file already done: no report, and the pass is made again, one after another
+rowsgo() { U=$1; RU=$U/rows; RF=$U/../..; K=${U##*/}; REC=$(cat "$RF/setup.txt"); ASK=''; NC=1; RUNC=$(key run); LB=$(key log-bytes); LB=${LB:-104857600}; TO=$RESULTS; : > "$RU/done.t"; ps_=''
+  N=$(cat "$RU/n"); i=1; while [ "$i" -le "$N" ]; do echo "row $i: $(paste -sd , - < "$RU/$i.files" | sed 's/,/, /g')"
+    ( ONLY_FILES=$(cat "$RU/$i.files"); NOT_FILES=''; RESULTS=$RU/$i.xml; LANE=$i; exec sh -c "$RUNC" ) >> "$RU/$i.log" 2>&1 & ps_="$ps_ $!"; i=$((i + 1)); done
+  # what the watcher sees of the rows: a line a minute, or twice within a shorter silent-seconds:, while one of them still writes
+  I=$(key silent-seconds); I=$((${I:-1200} / 2)); [ "$I" -le 60 ] || I=60; t=0; z=0; while :; do a=''; for p in $ps_; do ! kill -0 "$p" 2>/dev/null || a=1; done; [ -n "$a" ] || break; sleep 1; t=$((t + 1)); [ "$t" -ge "$I" ] || continue; t=0
+    b=$(cat "$RU"/[1-5].log | wc -c | tr -d ' '); [ "$b" = "$z" ] || echo "the rows are at work, at $(utc)"; z=$b
+    for l in "$RU"/[1-5].log; do [ "$(wc -c < "$l")" -le "$LB" ] || { tail -c "$LB" "$l" > "$RU/end"; cat "$RU/end" > "$l"; }; done; done
+  # what a dead row's runner left at work is ended, or it would go on beside the rest: all of this step's process group, which this script leads, but itself
+  for s in TERM KILL; do p=$(ps -A -o pid= -o pgid= 2>/dev/null | awk -v g=$$ '$2 == g && $1 != g { print $1 }'); w=''; for p in $p; do ! kill -s "$s" "$p" 2>/dev/null || w=1; done; [ -n "$w" ] || break; sleep 1; done
+  set --; i=1; while [ "$i" -le "$N" ]; do x=$RU/$i.xml; echo "== row $i"; clean "$x"; w=''
+    if ! whole "$x"; then w='no whole report'; else LC_ALL=C awk -v F=1 -v P=c "$CASEX" "$x" | cut -f4 | LC_ALL=C sort -u > "$RU/$i.ran"
+      o=$(LC_ALL=C grep -vxF -f "$RU/$i.files" "$RU/$i.ran" | sed 's/^$/a case that names no file/' | head -n 1); [ -z "$o" ] || w="$o is not of it"; fi
+    if [ -z "$w" ]; then cat "$RU/$i.log"; cat "$RU/$i.ran" >> "$RU/done.t"; set -- "$@" "$x"; else sed 's/^covers: /not counted: &/' "$RU/$i.log"; echo "row $i counts for nothing, its test files run by themselves: $w"; fi; i=$((i + 1)); done
+  IFS=$TAB read -r _ M < "$RF/plan/$K"; ONLY_FILES=''; NOT_FILES=''; g=1; LANE=1; RESULTS=$RU/rest.xml
+  if [ "$M" = only ]; then ONLY_FILES=$(LC_ALL=C grep -vxF -f "$RU/done.t" "$RF/plan/$K.files" || true); [ -n "$ONLY_FILES" ] || g=''; else NOT_FILES=$(cat "$RF/plan/$K.files" "$RU/done.t" 2>/dev/null || true); fi
+  if [ -n "$g" ]; then echo '== the rest, by itself'; sh -c "$RUNC" || true; clean "$RESULTS"; whole "$RESULTS" || { echo 'the rest wrote no whole report'; return 0; }
+    o=$(LC_ALL=C awk -v F=1 -v P=c "$CASEX" "$RESULTS" | cut -f4 | LC_ALL=C grep -xF -f "$RU/done.t" | head -n 1); [ -z "$o" ] || { echo "the rest ran $o, which a row had run"; return 0; }; set -- "$@" "$RESULTS"; fi
+  { echo '<testsuites>'; for x in "$@"; do LC_ALL=C awk "$JOINX" "$x"; done; echo '</testsuites>'; } > "$RU/all.xml"; mv -f "$RU/done.t" "$RU/done"; mv -f "$RU/all.xml" "$TO"; }
 case $CMD in
+  rows) rowsgo "$1"; exit 0 ;;   # a run's own, for a part of it
   ready) ready_ "$@" ;; stamp) stamp "$1"; exit 0 ;; is) is "$1" "$2" && exit 0; exit 1 ;; fresh) fresh "$1" && exit 0; exit 1 ;;
   slot) case ${1:-} in take) [ $# -eq 5 ] || [ $# -eq 6 ] && [ -f "$2" ] && { [ "$4" = run ] || [ "$4" = instance ]; } || die 'usage: run.sh slot take <record> <name> run|instance <folder> [<predecessor>]'
         M=$(smax "$2") || die "the record's max-environments: could not be read as a whole number, 1 or more, in $2"; rc=0; stake "$M" "$3" "$4" "$5" "${6:-}" || rc=$?; exit "$rc" ;;
@@ -386,13 +465,13 @@ case $CMD in
   run|start|blind|grade|sort) ;; *) die 'usage: run.sh run|start|blind|grade|sort|ready|wait|stop|slot …, see its head' ;;
 esac
 HALT=''; trap 'HALT=stop' TERM INT
-SETUP=''; ASK=''; COMMIT=''; SELECTION=''; ENGINES=''; NO_PRODUCT=''; LINES=''; D=''; HERE=''; FAULTS=''; FILE=''; PATCH=''; SECOND=''; LEAVE=''; REQS=''; AGAINST=''; SIGNIN=''; PLANT=''; ENDS=''; DBT=''; OF=''; WHOLE=''; TICK=''; FIRST=''
+SETUP=''; ASK=''; COMMIT=''; SELECTION=''; ENGINES=''; NO_PRODUCT=''; LINES=''; D=''; HERE=''; FAULTS=''; FILE=''; PATCH=''; SECOND=''; LEAVE=''; REQS=''; AGAINST=''; SIGNIN=''; PLANT=''; ENDS=''; DBT=''; OF=''; WHOLE=''; TICK=''; FIRST=''; TOG=''
 parse() { while [ $# -gt 0 ]; do [ "$1" = --no-product ] && { NO_PRODUCT=1; shift; continue; }; [ "$1" = --whole ] && { WHOLE=1; shift; continue; }
     [ $# -ge 2 ] || die "$1 needs a value"
     case $1 in --setup) SETUP=$2 ;; --ask) ASK=$2 ;; --commit) COMMIT=$2 ;; --select) SELECTION=$2 ;; --engines) ENGINES=$2 ;; --here) HERE=$2 ;; --faults) FAULTS=$2 ;; --file) FILE=$2 ;; --second) SECOND=$2 ;; --lines) SUGG=$2 ;; --leave-out) LEAVE=$2 ;; --reqs) REQS=$2 ;; --cases) ENDS=$2 ;; --doubts) DBT=$2 ;; --against) AGAINST=$2 ;; --plant-red) PLANT="${PLANT:+$PLANT }$2" ;;
       --signin) printf '%s\n' "$2" | grep -Eqx '[A-Za-z][A-Za-z0-9_-]* https?://[^[:space:]]+' || die "--signin is \"<role> <address>\", not '$2'"; SIGNIN="${SIGNIN:+$SIGNIN
 }$2" ;;
-      --dir) D=$2 ;; --of) OF=$2 ;; --ticket) TICK=$2 ;; --line) _li=${2#*:}; case $2 in retested:*) _li=$(printf "%s\n" "$_li" | sed -E "s/[[:space:]]*[|][[:space:]]*why:[[:space:]]*(weak|wrong|changed)[[:space:]]*\$//") ;; esac; case $2 in retested:*|rows:*) ! printf "%s\n" $_li | LC_ALL=C grep -qv "^[A-Z][A-Z]*-[0-9][A-Za-z0-9-]*\$" || die "row ids alone on this line: $2" ;; stand-in:*) ;; *) die "not a report line: $2" ;; esac
+      --dir) D=$2 ;; --of) OF=$2 ;; --ticket) TICK=$2 ;; --together) case $2 in [1-5]) TOG=$2 ;; *) die "--together is 1 to 5: $2" ;; esac ;; --line) _li=${2#*:}; case $2 in retested:*) _li=$(printf "%s\n" "$_li" | sed -E "s/[[:space:]]*[|][[:space:]]*why:[[:space:]]*(weak|wrong|changed)[[:space:]]*\$//") ;; esac; case $2 in retested:*|rows:*) ! printf "%s\n" $_li | LC_ALL=C grep -qv "^[A-Z][A-Z]*-[0-9][A-Za-z0-9-]*\$" || die "row ids alone on this line: $2" ;; stand-in:*) ;; *) die "not a report line: $2" ;; esac
         LINES="$LINES$2
 " ;;
       *) die "unknown $1" ;; esac; shift 2; done; }
@@ -516,7 +595,7 @@ beat; RP=$$; ( trap - TERM INT; while kill -0 "$RP" 2>/dev/null && [ ! -f "$D/ex
 [ -f "$D/run.txt" ] || [ -n "$OF" ] || { printf 'ask %s\nstarted %s\n' "${ASK:-here}" "$(utc)" > "$D/run.txt"; dmlive; }   # BL2-1 D1: start wrote it, and posted it, for a detached run
 [ -z "$TICK" ] || [ -n "$OF" ] || cp "$W/tickets/$TICK-plain.md" "$D/ticket.md" || die "the plain ticket $TICK could not be copied"
 [ -z "$ENDS" ] || cp "$ENDS" "$D/cases.txt" || die "the cases file $ENDS could not be copied"   # as it stands now, whatever a later correction makes of it
-LOG=$D/log; : > "$LOG"; : > "$D/groups"; : > "$D/covers"; CO=$D/checkout
+LOG=$D/log; : > "$LOG"; : > "$D/times"; : > "$D/groups"; : > "$D/covers"; CO=$D/checkout
 RUN_ID=run$(date +%s)$$; printf '%s\n' "$RUN_ID" "${HERE:-$CO}" > "$D/id"; NC=''; RF=${OF:-$D}; CASE_LIMIT=$(key case-limit); ALL=$(key engines); [ -n "$ENGINES" ] || ENGINES=$ALL
 # the selection's form: bare names go into the record's select-form:, at <words>; runner words, a path, or a record with no form stand
 form() { F=$(key select-form); case $F in *'<words>'*) case $1 in ''|-*|*/*|*::*) ;; *) printf '%s' "${F%%<words>*}$1${F#*<words>}"; return ;; esac ;; esac; printf '%s' "$1"; }
@@ -525,18 +604,16 @@ leave() { F=$(key leave-form); case $F in *'<words:'*'>'*) ;; *) return 1 ;; esa
   _a=${F%%'<words:'*}; _b=${F#*'<words:'}; _j=${_b%%'>'*}; _o=''; for _i in $LEAVE; do _o=${_o:+$_o$_j}$_i; done; printf '%s' "$_a$_o${_b#*'>'}"; }
 RAW=$SELECTION; case $ASK in req-*-p1cx) [ -n "$SELECTION" ] || [ "$LEAVE" = none ] || SELECTION=$(leave) || { LEAVEALL=1; echo "the whole suite runs, the rows' cases dropped from the report: the record's leave-form: names no words" >> "$LOG"; } ;;
   *) SELECTION=$(form "$SELECTION") ;; esac
-ONLY_FILES=''; NOT_FILES=''; export ENGINE RESULTS SELECTION CASE_LIMIT NO_PRODUCT RUN_ID ONLY_FILES NOT_FILES
+ONLY_FILES=''; NOT_FILES=''; LANE=1; export ENGINE RESULTS SELECTION CASE_LIMIT NO_PRODUCT RUN_ID ONLY_FILES NOT_FILES LANE
 lims
-finish() { if [ -z "$OF" ]; then hend; rm -rf "$D/frozen"; elif [ ! -f "$D/kept" ]; then rm -rf "$D/checkout"; fi; { printf '%s\n' "$2" "${LEFT:-leftovers: none}"; [ ! -f "$D/notes" ] || cat "$D/notes"; if [ -n "$OF" ]; then :; elif [ "$1" -eq 0 ]; then cat "$D/sorted"; else tail -n 20 "$LOG"; fi; } > "$D/result"
+# tm <kind> <from> [<unit>]: a line of the run folder's times, `<kind> TAB <from> TAB <now> TAB <unit or ->`, seconds since 1970. In a run's own folder: place and memory, its waits
+# before its environment; mem, a later wait for memory; start; tests, a pass of a unit's tests; pass, the unit's newest one counts; run, all of one_run. In a helper's the
+# same but the first two. T0: the run was first given its environment; WT, a wait not over yet, its kind and start; UN, the unit, or again
+T0=''; WT=''; UN=-; tm() { printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$(date +%s)" "${3:--}" >> "$D/times"; }
+waited() { [ -z "$WT" ] || tm $WT; WT=''; }
+finish() { waited; [ -n "$OF" ] || [ -f "$D/measure" ] || awk -F'\t' '$1 == "place" { p += $3 - $2 } $1 == "memory" { m += $3 - $2 } END { for (i = 1; i <= 13; i++) printf "-\t"; printf "%d\t%d\n", p, m }' "$D/times" > "$D/measure"
+  if [ -z "$OF" ]; then hend; rm -rf "$D/frozen"; elif [ ! -f "$D/kept" ]; then rm -rf "$D/checkout"; fi; { printf '%s\n' "$2" "${LEFT:-leftovers: none}"; [ ! -f "$D/notes" ] || cat "$D/notes"; if [ -n "$OF" ]; then :; elif [ "$1" -eq 0 ]; then cat "$D/sorted"; else tail -n 20 "$LOG"; fi; } > "$D/result"
   _rp=-; [ "$1" != 0 ] || [ -n "$HERE" ] || _rp=${ID:--}; rended "$D" "$1" "$_rp"; [ -n "$OF" ] || dmlive; echo "$1" > "$D/exit"; cat "$D/result"; exit "$1"; }   # BL2-1 D1: the report, a pushed one's alone; posted before its exit, so a wait ends after the post
-# whole <report>: a report counts when it holds a case and ends with the closing tag of what it first opened: a killed
-# runner's does not
-# clean <report>: less the control characters XML does not allow. A runner that quotes a file it could not read puts them in, and a NUL among
-# them makes grep take the report for a binary file, so a whole report read as none
-clean() { [ ! -s "$1" ] || { LC_ALL=C tr -d '\000-\010\013\014\016-\037' < "$1" > "$1.t" && mvr "$1.t" "$1"; }; }
-# v0.26.10.26.7 (R7): a rest chunk's report, and a part's (NC), may hold no case, when every case is a row's: its outer tag still closes (or closes itself)
-whole() { case ${NC:+req-0-p1cx}$ASK in req-*-p1cx*) [ -s "$1" ] || return 1 ;; *) LC_ALL=C grep -aq "<testcase" "$1" 2>/dev/null || return 1 ;; esac; t=$(LC_ALL=C grep -aEo "<testsuites?" "$1" | head -n 1); [ -n "$t" ] || return 1
-  tail -c 40 "$1" | tr -d " \n\r\t" | grep -q "</${t#<}>$" || { ! LC_ALL=C grep -aq "<testcase" "$1" && [ "$(LC_ALL=C grep -aEo '<testsuites?[ >/]' "$1" | grep -c .)" = 1 ] && tail -c 40 "$1" | tr -d " \n\r\t" | grep -q '/>$'; }; }   # self-closing: the outer tag alone
 AS=$HERE; if [ -n "$HERE" ]; then CO=$HERE; else
   # a helper's clone takes what the run's own holds from there; an own run's is its frozen copy
   if [ "$ASK" = own ] && [ -n "$OF" ]; then REPO=$OF/frozen; fi
@@ -548,24 +625,6 @@ AS=$HERE; if [ -n "$HERE" ]; then CO=$HERE; else
   case $ASK in pr-*-*) if [ -z "$OF" ] && [ -z "$FAULTS" ] && K=$(attempts) && [ -z "$K" ]; then FIRST=1; x=$(fits "$CO" origin/main "$COMMIT") || finish 1 "not run: the head conflicts with main: $x"; fi ;; esac
 fi
 # DROP: a cases file less every testcase whose name matches an id of L: the id within it, - _ and . the same, no letter or digit next to it
-XF='function norm(s) { gsub(/[-_.]/, "-", s); return s }
-  function hit(n, id,   o, p, a, b, c) { o = 1; while ((p = index(substr(n, o), id)) > 0) { a = o + p - 1; b = (a > 1) ? substr(n, a - 1, 1) : ""; c = substr(n, a + length(id), 1); if (b !~ /[A-Za-z0-9]/ && c !~ /[A-Za-z0-9]/) return 1; o = a + 1 } return 0 }
-  function chr(n) { return (n > 8 && n < 127) ? sprintf("%c", n) : "?" }
-  function hex(s,   i, v) { v = 0; for (i = 1; i <= length(s); i++) v = v * 16 + index("0123456789abcdef", tolower(substr(s, i, 1))) - 1; return v }
-  function dec(s) { gsub(/&lt;/, "<", s); gsub(/&gt;/, ">", s); gsub(/&quot;/, "\"", s); gsub(/&apos;/, "\047", s)
-    while (match(s, /&#[0-9]+;/)) s = substr(s, 1, RSTART - 1) chr(substr(s, RSTART + 2, RLENGTH - 3) + 0) substr(s, RSTART + RLENGTH)
-    while (match(s, /&#[xX][0-9a-fA-F]+;/)) s = substr(s, 1, RSTART - 1) chr(hex(substr(s, RSTART + 3, RLENGTH - 4))) substr(s, RSTART + RLENGTH)
-    gsub(/&amp;/, "\\&", s); return s }
-  function tagend(r,   i, c, q) { q = ""; for (i = 1; i <= length(r); i++) { c = substr(r, i, 1); if (q != "") { if (c == q) q = "" } else if (c == "\"" || c == "\047") q = c; else if (c == ">") return i } return 0 }
-  function at(t, a,   v, q, p) { if (!match(t, "[ \t\r\n]" a "[ \t\r\n]*=[ \t\r\n]*[\"\047]")) return ""; q = substr(t, RSTART + RLENGTH - 1, 1); v = substr(t, RSTART + RLENGTH); p = index(v, q); return dec(substr(v, 1, p - 1)) }
-  function name(t) { return at(t, "name") }'
-# JOINX: a cases file's cases alone, each as the runner wrote it, for one outer tag; with SF, a list of test files, those of its files (KP 1) or the others (KP 0)
-JOINX="$XF"'
-  function fl(t,   f) { f = at(t, "file"); if (f == "") f = at(t, "classname"); sub(/^\.\//, "", f); gsub(/[\t\r\n]/, " ", f); return f }
-  BEGIN { if (SF != "") while ((getline l < SF) > 0) S[l] = 1; RS = "<" } NR == 1 { next }
-  !c && /^testcase[ \t\r\n\/>]/ { c = 1; cd = 0; e = tagend($0); t = substr($0, 1, e); p = (SF == "" || (fl(t) in S) == (KP + 0)); if (substr($0, e - 1, 1) == "/") { if (p) print "<" t; c = 0 } else if (p) printf "<%s", $0; next }
-  !c { next } cd || /^!\[CDATA\[/ { if (p) printf "<%s", $0; cd = !index($0, "]]>"); next }
-  /^\/testcase[ \t\r\n]*>/ { if (p) print "</testcase>"; c = 0; next } { if (p) printf "<%s", $0 }'
 DROP="$XF"'
   { s = s $0 "\n" }
   END { n = split(L, q, " "); for (i = 1; i <= n; i++) q[i] = norm(q[i]); o = ""
@@ -595,35 +654,43 @@ admit() { [ -n "$AGAINST$SLOT" ] || { SLOT=$SLN; _w=''
     while :; do capm
       _rc=0; stake "$MAXE" "$SLOT" run "$D" || _rc=$?; [ "$_rc" != 0 ] || break; [ "$_rc" = 1 ] || finish 1 "not run: the machine's environments could not be counted in $SL"
       [ ! -f "$W/stop-failed" ] || finish 1 "not run: $(cat "$W/stop-failed")"; [ -z "$HALT" ] || finish 3 'stopped: by stop, while it waited for a test environment'
-      [ "$_w" = "$MAXE" ] || { echo "waiting for a test environment: $MAXE are up on this machine (max-environments: $MAXE), $WA ahead of this one" >> "$LOG"; _w=$MAXE; }; sleep 5; done; }
+      [ "$_w" = "$MAXE" ] || { echo "waiting for a test environment: $MAXE are up on this machine (max-environments: $MAXE), $WA ahead of this one" >> "$LOG"; _w=$MAXE; }; [ -n "$WT" ] || WT="place $(date +%s)"; sleep 5; done; waited; }
   f=''; while ! room; do o=''; for r in "$W"/runs/*/; do [ "${r%/}" != "$D" ] && [ -f "$r/admitted" ] && [ ! -f "$r/exit" ] && rgo "$r" && o=1; done
-      [ ! -f "$W/stop-failed" ] || finish 1 "not run: $(cat "$W/stop-failed")"; [ -n "$o" ] && [ -z "$HALT" ] || break; [ -n "$f" ] || { echo 'waiting for memory' >> "$LOG"; f=1; }; sleep 5; done; : > "$D/admitted"; }
+      [ ! -f "$W/stop-failed" ] || finish 1 "not run: $(cat "$W/stop-failed")"; [ -n "$o" ] && [ -z "$HALT" ] || break; [ -n "$f" ] || { echo 'waiting for memory' >> "$LOG"; f=1; WT=mem; [ -n "$T0" ] || WT=memory; WT="$WT $(date +%s)"; }; sleep 5; done
+  waited; T0=${T0:-$(date +%s)}; : > "$D/admitted"; }
 # one_run <engine> <results>: a clean tree with $PATCH on it, environment up, selection, down, once more if no report; GONE says why none, EC its exit
 # TRY: how often a missing report is tried. CV and TL: where that pass's covers: lines and the environment's log go
-TRY=2; one_run() { ENGINE=$1; RESULTS=$2; n=0; GONE=''; [ -n "$OF" ] || admit
+TRY=2; one_run() { [ -n "$OF" ] || admit; _or=$(date +%s); one_ "$@"; tm run "$_or" "$UN"; }
+# RW: this part goes in rows, by the script's own word `rows`, on its first pass alone
+RW=''; sq() { printf "'%s'" "$(printf %s "$1" | sed "s/'/'\\\\''/g")"; }
+tests_() { _ts=$(date +%s); _tc=$(key run); if [ -n "$RW" ]; then if [ "$n" = 1 ]; then _tc="exec sh $(sq "$RD/run.sh") rows $(sq "$U")"; else : > "$U/rows/done"; fi; fi; step tests "$_tc"; tm tests "$_ts" "$UN"; }
+one_() { ENGINE=$1; RESULTS=$2; n=0; GONE=''
   while :; do n=$((n + 1)); rm -f "$RESULTS"
     [ -n "$AS" ] || { git -C "$CO" reset -q --hard; git -C "$CO" clean -qxffd; [ -z "$PATCH" ] || git -C "$CO" apply "$PATCH" >> "$LOG" 2>&1; }
     echo "== $ENGINE, pass $n, selection ${SELECTION:-all}, at $(date -u '+%Y-%m-%dT%H:%M:%SZ')" | tee -a "$D/start.log" >> "$LOG"
     OFF=$(wc -c < "$LOG"); SO=$(wc -c < "$D/start.log")
-    if [ -n "$AGAINST" ]; then echo "against $AGAINST: nothing started" >> "$LOG"; step tests "$(key run)"
-    else printf '%s\n' "$ENGINE" "$NO_PRODUCT" "$RESULTS" > "$D/up"; : > "$D/starting"; step start "$(key start)"; rm -f "$D/starting"
+    if [ -n "$AGAINST" ]; then echo "against $AGAINST: nothing started" >> "$LOG"; tests_
+    else printf '%s\n' "$ENGINE" "$NO_PRODUCT" "$RESULTS" > "$D/up"; : > "$D/starting"; _ts=$(date +%s); step start "$(key start)"; tm start "$_ts"; rm -f "$D/starting"
       if [ "$RC" -ne 0 ] || [ -n "$WHY" ]; then { tail -c +"$((SO + 1))" "$D/start.log" | tail -n 19; [ -n "$WHY" ] || echo "the environment did not start: exit $RC"; } >> "$LOG"
-      else step tests "$(key run)"; fi
+      else tests_; fi
       [ -z "$(key logs)" ] || (echo "== pass $n"; cd "$CO" && sh -c "$(key logs)") >> "$TL" 2>&1 || true; fi
     w=$WHY; WHY=''
     [ -n "$AGAINST" ] || down || return 0; sweep
     [ -z "$w" ] || { GONE=$w; EC=3; return 0; }
-    clean "$RESULTS"; if whole "$RESULTS"; then tail -c +"$((OFF + 1))" "$LOG" | grep -a '^covers: [^ ]* [0-9]*$' >> "$CV" || true; return 0; fi
+    clean "$RESULTS"; if whole "$RESULTS"; then tm pass "$_ts" "$UN"; tail -c +"$((OFF + 1))" "$LOG" | grep -a '^covers: [^ ]* [0-9]*$' >> "$CV" || true; return 0; fi
     [ "$n" -lt "$TRY" ] || { _g=none; [ ! -s "$RESULTS" ] || _g='one cut short or with no test in it'; GONE="no results report: $ENGINE wrote $_g, twice; nothing pushed; its last lines:"; EC=2; return 0; }
     echo "$ENGINE wrote no results report; once more" >> "$LOG"
   done; }
 # --- the units of a run: each one engine, one part of an engine's test files, or one fault, done whole by one environment. The run does them one after the other,
 # the longest first; with `split: files` in the record, up to two helpers, run.sh itself in the folders +2 and +3 beside the run's, take those nobody has begun.
 # plan/<k>: `<engine> TAB all|only|not|alone|fault:<line>`, its test files in plan/<k>.files; plan/order, the order; plan/<k>.void, one whose engine runs again in
-# one piece. units/<k>, made by whoever takes it (by): cases.xml and covers, and ok once it ended whole, or lost and why
-TAB=$(printf '\t'); NU=0; IDS=''; LV=0; HU=0; UL=$(printf '%s\n' $ENGINES | awk '!s[$0]++'); mkdir -p "$RF/plan" "$RF/units"
+# one piece; plan/<k>.at, when a part planned after the run began was. units/<k>, made by whoever takes it (by, at): cases.xml and covers, and ok once it ended whole, or lost and why
+NU=0; IDS=''; LV=0; HU=0; UL=$(printf '%s\n' $ENGINES | awk '!s[$0]++'); mkdir -p "$RF/plan" "$RF/units"
 SPF=''; [ "$(key split)" != files ] || [ -n "$AGAINST$NO_PRODUCT" ] || SPF=1
-EN=$(key environments); case $EN in ''|*[!0-9]*|0*) EN=1 ;; esac; [ "$EN" -le 3 ] || EN=3; [ -n "$SPF" ] && [ -z "$WHOLE" ] || EN=1
+EN=$(key environments); case $EN in ''|*[!0-9]*|0*) EN=1 ;; esac; [ "$EN" -le 3 ] || EN=3
+# NOC: why the run is not cut into parts for several environments, for its measure; CUT, that it is
+CUT=''; NOC=''; if [ -n "$AGAINST" ]; then NOC=--against; elif [ "$EN" = 1 ]; then NOC='environments: 1'; elif [ -n "$WHOLE" ]; then NOC=--whole; elif [ -n "$NO_PRODUCT" ]; then NOC=--no-product; elif [ -z "$SPF" ]; then NOC='no split:'; fi
+[ -n "$SPF" ] && [ -z "$WHOLE" ] || EN=1
 # secs <engine>: `<engine> TAB <test file> TAB <seconds> TAB <1 when alone>`, of each test file of the checkout with a known case the selection takes, longest first: the newest
 # known seconds of each case, from the newest 60 cases files under runs/. Nothing when the selection is not row ids: IDS, the ids; LV, they are left out
 secs() { ls -d "$W"/runs/*/cases-"$1".xml 2>/dev/null | tail -n 60 | while IFS= read -r _f; do LC_ALL=C awk -v F=1 -v P=c "$CASEX" "$_f"; done | LC_ALL=C awk -F'\t' -v L="$IDS" -v LV="$LV" "$XF"'
@@ -632,7 +699,7 @@ secs() { ls -d "$W"/runs/*/cases-"$1".xml 2>/dev/null | tail -n 60 | while IFS= 
     END { for (k in T) { f = k; sub(/\t.*/, "", f); S[f] += T[k] } for (f in S) print f "\t" S[f] }' | while IFS=$TAB read -r _f _s; do [ ! -f "$CO/$_f" ] || { case " $(key alone) " in *" $_f "*) _a=1 ;; *) _a=0 ;; esac
       printf '%s\t%s\t%s\t%s\n' "$1" "$_f" "$_s" "$_a"; }; done | LC_ALL=C sort -t "$TAB" -k3,3rn -k2,2; }
 # known <engine>: secs, and each file of the record's alone: with no known time, 0 and 2 beside it
-known() { { [ "$IDS" = - ] || secs "$1"; } > "$D/secs"; cat "$D/secs"; for _f in $(key alone); do [ ! -f "$CO/$_f" ] || cut -f2 "$D/secs" | grep -qxF "$_f" || printf '%s\t%s\t0\t2\n' "$1" "$_f"; done; }
+known() { { [ "$IDS" = - ] || secs "$1"; } > "$D/secs-$1"; cat "$D/secs-$1"; for _f in $(key alone); do [ ! -f "$CO/$_f" ] || cut -f2 "$D/secs-$1" | grep -qxF "$_f" || printf '%s\t%s\t0\t2\n' "$1" "$_f"; done; }
 # PLANX: the parts. T, the seconds of all engines together: a part is worth the larger of 5 minutes and T/3, and an engine has its own divided by that, rounded, 1 to 3. The
 # longest file goes to the engine's last part, each other to the lightest. The last part is never a list, but all but the others' files, so a file nobody knows runs, once.
 # The alone: files make a part of their own, for the run alone, when there is another part to run beside; one of them with no known time (.new) may give no case
@@ -650,21 +717,57 @@ PLANX='function wr(e, m) { print e "\t" m > (DR "/" u); close(DR "/" u) } functi
 addu() { NU=$((NU + 1)); printf '%s\t%s\n' "$1" "$2" > "$D/plan/$NU"; echo "$NU" >> "$D/plan/order"; }
 # left [alone]: a unit nobody has begun; alone, those of the files that load the machine on purpose too, which the run alone does, last. claim [alone] takes it, in C
 left() { while read -r _c; do [ -d "$RF/units/$_c" ] || [ -f "$RF/plan/$_c.void" ] || { [ -z "${1:-}" ] && grep -q "${TAB}alone\$" "$RF/plan/$_c"; } || { C=$_c; return 0; }; done < "$RF/plan/order"; return 1; }
-claim() { while left "${1:-}"; do ! mkdir "$RF/units/$C" 2>/dev/null || { echo "$D" > "$RF/units/$C/by"; return 0; }; done; return 1; }
+claim() { while left "${1:-}"; do ! mkdir "$RF/units/$C" 2>/dev/null || { echo "$D" > "$RF/units/$C/by"; date +%s > "$RF/units/$C/at"; return 0; }; done; return 1; }
+# --- rows: test files side by side in one environment. In a head run and a close's chunk, with together: and shares: in the record, each part's test files are divided before it starts into
+# up to together: rows (five at most), one call of run: each. Files that use the same thing are in the same row, also when a third ties two things together, so no two that clash meet.
+# A file stands in a row only when shares:, run in the checkout at the start of each run, says what it uses, and not `everything`, when its time is known, and when it is neither on alone: nor in
+# again-seen. All others run by themselves, once the rows have ended (rowsgo, above). As one after another as ever: a red, a fault and an own run, --whole, --against, --no-product, the
+# short run after a change to test files alone, a part with under 5 minutes for its rows or with fewer than two, a record with no measured:. --together <n> takes the record's
+# number's place: 1 is none; over 1 it makes rows with --whole and in an own run too, whatever the time and with no measured:. The run folder holds together, the number, shares, what
+# the command said, and rowable, `<engine> TAB <test file> TAB <seconds> TAB <names>` of each file that may stand in a row
+SHX='FILENAME == ARGV[1] { sub(/\r$/, ""); i = index($0, "\t"); if (!i) next; f = substr($0, 1, i - 1); sub(/^\.\//, "", f); n = split(substr($0, i + 1), a, /[ \t]+/)
+    for (i = 1; i <= n; i++) if (a[i] != "") { K[f] = 1; if (a[i] == "everything") X[f] = 1; else if (a[i] != "nothing") N[f] = N[f] " " a[i] } next }
+  FILENAME == ARGV[2] { X[$0] = 1; next } !$4 && $3 > 0 && ($2 in K) && !($2 in X) { print $1 "\t" $2 "\t" $3 "\t" N[$2] }'
+# shared: the shares: command, at most two minutes, in the checkout; 1, SHW saying why, when it gives nothing to go by
+shared() { SHW=''; _c=$(key shares); [ -n "$_c" ] || { SHW='the record has no shares:'; return 1; }
+  own sh -c 'cd "$1" && exec sh -c "$2"' sh "$CO" "$_c" > "$D/shares" 2>> "$LOG" < /dev/null 9>&-; echo "$P" >> "$D/groups"; stamp "$P" > "$D/g.$P" || true
+  _i=0; while kill -0 "$P" 2>/dev/null && [ "$_i" -lt "${VID_SHARES_SECONDS:-120}" ] && [ -z "$HALT" ]; do sleep 1; _i=$((_i + 1)); done
+  if kill -0 "$P" 2>/dev/null; then endg "$P" || true; wait "$P" 2>/dev/null || true; SHW="the record's shares: ran past its limit, ${VID_SHARES_SECONDS:-120}s"; return 1; fi
+  _x=0; wait "$P" 2>/dev/null || _x=$?; [ "$_x" = 0 ] || { SHW="the record's shares: failed, exit $_x"; return 1; }; }
+# rowable: whether this run may go in rows, and which files may stand in one
+rowable() { _t=${TOG:-$(key together)}; case ${_t%%[!0-9]*} in ''|0*|1) return 0 ;; [2-5]) _t=${_t%%[!0-9]*} ;; *) _t=5 ;; esac
+  case $ASK in red-*) return 0 ;; esac; [ -z "$KEEP$AGAINST$NO_PRODUCT" ] || return 0; [ -n "$TOG" ] || { [ -z "$HERE$WHOLE" ] && [ -n "$SPF" ] && [ -n "$(key measured)" ] || return 0; }
+  if [ -z "$SPF" ]; then SHW='the record has no split: files'; elif [ "$IDS" = - ]; then SHW='the selection is not row ids'; elif shared; then
+    for E in $UL; do [ -f "$D/secs-$E" ] || secs "$E" > "$D/secs-$E"; cat "$D/secs-$E"; done > "$D/secs"; _s=$W/again-seen; [ -f "$_s" ] || _s=/dev/null
+    LC_ALL=C awk -F'\t' "$SHX" "$D/shares" "$_s" "$D/secs" > "$D/rowable"; echo "$_t${TOG:+ asked}" > "$D/together"; return 0; fi
+  [ -n "$HALT" ] || echo "one test file after another: $SHW" | tee -a "$LOG" >> "$D/notes"; }
+# divide: the unit C's rows, in its folder: rows/<i>.files, and rows/n, how many, only when there are two. Files tied by a name are one piece; those pieces
+# go first, the longest first, each to the shortest row; then the files that share nothing, the same way
+DIVX='function root(x) { while (G[x] != x) x = G[x]; return x }
+  function put(r,   b, j) { b = 1; for (j = 2; j <= N; j++) if (Q[j] + 0 < Q[b] + 0) b = j; for (j = 1; j <= n; j++) if (R[j] == r) { print f[j] > (DR "/" b ".files"); C[b] = 1 } Q[b] += T[r] }
+  FILENAME == ARGV[1] { L[$0] = 1; next } $1 != E || (M == "only" && !($2 in L)) || (M == "not" && ($2 in L)) { next }
+  { f[++n] = $2; s[n] = $3; t += $3; G[n] = n; k = split($4, a, " "); for (i = 1; i <= k; i++) { h[n] = 1; if (a[i] in O) G[root(O[a[i]])] = n; else O[a[i]] = n } }
+  END { if (!A && t < 300) exit; for (i = 1; i <= n; i++) { R[i] = root(i); T[R[i]] += s[i]; if (h[i]) H[R[i]] = 1 }
+    for (p = 1; p >= 0; p--) while (1) { b = 0; for (i = 1; i <= n; i++) if (R[i] == i && !D[i] && (i in H) == p && (!b || T[i] > T[b])) b = i; if (!b) break; D[b] = 1; put(b) }
+    for (j = 1; j <= N; j++) if (C[j]) m++; if (m > 1) print m > (DR "/n") }'
+divide() { RW=''; [ -f "$RF/together" ] || return 0; mkdir -p "$U/rows"; read -r _t _a < "$RF/together" || true; _f=$RF/plan/$C.files; [ -f "$_f" ] || _f=/dev/null
+  LC_ALL=C awk -F'\t' -v E="$UE" -v M="$UM" -v N="$_t" -v A="$_a" -v DR="$U/rows" "$DIVX" "$_f" "$RF/rowable"; [ ! -f "$U/rows/n" ] || RW=1; }
 # work: the unit C, here; GONE says why it gave nothing, none for a fault whose patch did not apply
-work() { U=$RF/units/$C; IFS=$TAB read -r UE UM < "$RF/plan/$C"; NC=''; ONLY_FILES=''; NOT_FILES=''; CV=$U/covers; : > "$CV"; TL=$D/timeline-$UE.log; [ -z "$OF" ] || TL=$U/timeline
+work() { U=$RF/units/$C; UN=$C; IFS=$TAB read -r UE UM < "$RF/plan/$C"; NC=''; ONLY_FILES=''; NOT_FILES=''; CV=$U/covers; : > "$CV"; TL=$D/timeline-$UE.log; [ -z "$OF" ] || TL=$U/timeline
   case $UM in fault:*) sed -n "${UM#fault:}p" "$RF/list" > "$U/line"; IFS=$TAB read -r ROW PATCH CTRL SELECTION < "$U/line" || true; SELECTION=$(form "$SELECTION")
       git -C "$CO" reset -q --hard; git -C "$CO" clean -qxffd; GONE=''; AW=0
       if ! git -C "$CO" apply --check "$PATCH" >> "$LOG" 2>&1; then echo 'the patch did not apply' > "$U/inconclusive.txt"; return 0; fi ;;
     only|alone) NC=1; ONLY_FILES=$(cat "$RF/plan/$C.files") ;; not) NC=1; NOT_FILES=$(cat "$RF/plan/$C.files") ;; esac
-  one_run "$UE" "$U/cases.xml"; NC=''; ONLY_FILES=''; NOT_FILES=''; }
+  case $UM in only|not|all) divide ;; esac; one_run "$UE" "$U/cases.xml"; RW=''; NC=''; ONLY_FILES=''; NOT_FILES=''; }
 if [ -n "$OF" ]; then   # a helper: a place on the machine for one unit at a time, given back after each, looked for every 10 seconds and never queued for
   : > "$D/sorted"; EN=$(key environments); [ "$EN" -le 3 ] || EN=3
   go_() { [ -z "$HALT" ] && par && [ ! -f "$OF/nomore" ] && [ ! -f "$W/stop-failed" ] && left; }
+  # free_: fewer environments are up than the machine allows, so memory alone holds this one back
+  free_() { _u=0; for _s in "$SL"/*; do [ ! -f "$_s" ] || ! slive "$_s" || _u=$((_u + 1)); done; [ "$_u" -lt "$MAXE" ]; }
   while go_; do capm; _rc=1; if [ -f "$OF/admitted" ] && [ ! -f "$OF/starting" ]; then
-      if room; then HLP=$EN; _rc=0; stake "$MAXE" "$SLN" run "$D" || _rc=$?; HLP=''; else NOH='too little memory was free'; fi
+      if room; then HLP=$EN; _rc=0; stake "$MAXE" "$SLN" run "$D" || _rc=$?; HLP=''; else NOH='too little memory was free'; if free_; then WT="mem $(date +%s)"; fi; fi
       case $_rc:$NOH in 0:*|*:|*:-) ;; *) echo "$NOH" > "$OF/noh" ;; esac; fi
-    if [ "$_rc" != 0 ]; then n=0; while [ "$n" -lt 10 ] && go_; do sleep 1; n=$((n + 1)); done; continue; fi
+    if [ "$_rc" != 0 ]; then n=0; while [ "$n" -lt 10 ] && go_; do sleep 1; n=$((n + 1)); done; waited; continue; fi
     GONE=''; : > "$D/admitted"; if claim; then : > "$OF/placed"; LOG=$RF/units/$C/log; : > "$LOG"; work; LOG=$D/log
       if [ -z "$GONE" ]; then : > "$U/ok"; elif [ -z "$HALT" ]; then printf '%s\n' "$GONE" | sed -e '1!d' -e 's/; nothing pushed.*//' > "$U/lost.t"; : > "$OF/nomore"; mv -f "$U/lost.t" "$U/lost"; fi; fi
     [ -f "$D/kept" ] || { rm -f "$D/admitted" "$D/starting"; sfree "$SLN" "$D"; }
@@ -681,7 +784,7 @@ judge() { IFS=$TAB read -r j_e j_m < "$D/plan/$1"; case $j_m in only|alone|not) 
   j_x=$(LC_ALL=C awk -v M="$j_m" 'FILENAME == ARGV[1] { L[$0] = 1; next } $0 == "" || ($0 in L) == (M == "not") { print ($0 == "" ? "a case that names no file" : $0); exit }' "$D/plan/$1.files" "$D/units/$1/files")
   [ -z "$j_x" ] || finish 1 "not pushed: run: does not keep to the record's split: files, in $j_e: $j_x ran in a part it is not of; have the setup look at it (step 11)"
   [ "$j_m" = not ] || [ -n "$KEEP" ] || { j_x=$(cat "$D/units/$1/files" "$D/plan/$1.new" 2>/dev/null | LC_ALL=C grep -vxF -f - "$D/plan/$1.files" | head -n 1 || true); [ -z "$j_x" ] || { for j_u in $(cat "$D/plan/order"); do [ "$(cut -f1 "$D/plan/$j_u")" != "$j_e" ] || : > "$D/plan/$j_u.void"; done
-    echo "one piece: $j_e runs again whole: $j_x gave no case in its part" | tee -a "$LOG" >> "$D/notes"; addu "$j_e" all; }; }; }
+    echo "one piece: $j_e runs again whole: $j_x gave no case in its part" | tee -a "$LOG" >> "$D/notes"; addu "$j_e" all; date +%s > "$D/plan/$NU.at"; }; }; }
 # gather: what has ended since the last look, between two units of the run's own: a helper's log joins the run's; a unit it lost, or that it held when it went, is done here
 gather() { for h in "$D"+[23]; do [ ! -f "$h/kept" ] || finish 3 "$(cat "$W/stop-failed" 2>/dev/null || echo "stopped: a helper's stop: failed")"; done
   for g_u in $(cat "$D/plan/order"); do g_d=$D/units/$g_u; [ -d "$g_d" ] && [ ! -f "$g_d/seen" ] || continue; g_w=$(cat "$g_d/by" 2>/dev/null || true)
@@ -689,7 +792,7 @@ gather() { for h in "$D"+[23]; do [ ! -f "$h/kept" ] || finish 3 "$(cat "$W/stop
       if [ ! -f "$g_d/ok" ] && [ ! -f "$g_d/lost" ]; then g_l=''; for h in "$D"+[23]; do [ -z "$g_w" ] || [ "$g_w" = "$h" ] || continue; [ -d "$h" ] && [ ! -f "$h/exit" ] || continue; same "$h" && g_l=1 || retire "$h" || g_l=1; done
         [ -z "$g_l" ] || continue; [ -f "$g_d/ok" ] || [ -f "$g_d/lost" ] || echo 'its helper is gone' > "$g_d/lost"; fi
       [ ! -f "$g_d/log" ] || cat "$g_d/log" >> "$LOG"; [ ! -f "$g_d/timeline" ] || cat "$g_d/timeline" >> "$D/timeline-$(cut -f1 "$D/plan/$g_u").log"
-      if [ -f "$g_d/lost" ]; then : > "$D/nomore"; if [ ! -f "$D/plan/$g_u.void" ]; then echo "unit lost: $(cat "$g_d/lost"), run again" >> "$D/notes"; mv "$g_d" "$g_d.lost"; mkdir "$g_d"; echo "$D" > "$g_d/by"; C=$g_u; own_; fi; fi; fi
+      if [ -f "$g_d/lost" ]; then : > "$D/nomore"; if [ ! -f "$D/plan/$g_u.void" ]; then echo "unit lost: $(cat "$g_d/lost"), run again" >> "$D/notes"; mv "$g_d" "$g_d.lost"; mkdir "$g_d"; echo "$D" > "$g_d/by"; cp "$g_d.lost/at" "$g_d/at" 2>/dev/null || true; C=$g_u; own_; fi; fi; fi
     [ -f "$D/plan/$g_u.void" ] || judge "$g_u"; : > "$g_d/seen"; done; }
 # pend [alone]: a unit not seen whole yet
 pend() { for p_u in $(cat "$D/plan/order"); do [ -f "$D/units/$p_u/seen" ] || [ -f "$D/plan/$p_u.void" ] || { [ -z "${1:-}" ] && grep -q "${TAB}alone\$" "$D/plan/$p_u"; } || return 0; done; return 1; }
@@ -711,26 +814,75 @@ joined() { _q=''; for _u in $(sort -n "$D/plan/order"); do [ -f "$D/plan/$_u.voi
   set -- "$2" $_q; if [ $# = 2 ]; then cp "$D/units/$2/cases.xml" "$1"; return; fi
   _t=$1; shift; { echo '<testsuites>'; for _u in "$@"; do LC_ALL=C awk "$JOINX" "$D/units/$_u/cases.xml"; done; echo '</testsuites>'; } > "$_t"; }
 lessrows() { [ -z "$LEAVE" ] || [ "$LEAVE" = none ] || { LC_ALL=C awk -v L="$LEAVE" "$DROP" "$1" > "$1.t" && mvr "$1.t" "$1"; }; }
-# again: a test that failed while other environments were up. In a head run or a close's chunk that used a helper, with failed cases in at most three test files, the run does
-# those files once more by itself. A file's second results stand only when every case the first run held and did not skip passes in the second; else its first stay, whole.
-# The first are kept, first-<engine>.xml, and the report says it: again: <engine> <test file> — <k> failed beside other environments, <m> by itself. One that
-# stood so before on this project (again-seen, in the work folder) is due an analyst: a test that cannot stand company is a defect
+# again: a test that failed in company. In a head run or a close's chunk, the run does once more, by itself, each test file that failed in a row, however many, with one environment too,
+# and, when a helper was used, those that failed beside other environments alone, when they are at most three. A file's second results stand only when every case the first run held and did not skip passes in the second; else its first stay, whole.
+# The first are kept, first-<engine>.xml, and the report says it: again: <engine> <test file> — <k> failed beside other environments, <m> by itself,
+# or, of a file in a row, beside other tests, and there also: no whole result by itself, its first standing. One that
+# stood so before on this project (again-seen, in the work folder) is due an analyst: a test that cannot stand company is a defect.
+# A file in again-seen is kept out of the rows from then on
 AGX='FILENAME == ARGV[1] { if ($4 != f || $3 == "skipped") next; a[$2]++; if ($3 != "passed") k++; next } $4 != f { next } { if ($3 != "skipped") b[$2]++; if ($3 == "passed") p[$2]++; else if ($3 != "skipped") { x[$2] = 1; m++ } }
   END { r = "stands"; for (n in a) { if (b[n] < a[n]) { r = "missing"; break } if (p[n] < a[n] || (n in x)) r = "fails" } print r, k + 0, m + 0 }'
-again() { [ "$HU" -gt 0 ] || return 0; case $ASK in pr-*|req-*) ;; *) return 0 ;; esac
+# COVX: covers less what the second run of an engine takes the place of. Files: that engine's test files whose second results stand, its cases in both runs, the second run's
+# covers: lines, its parts' first ones, covers. A rule row with cases in those files alone has the second count in place of the first; one with none there keeps the first
+# alone; of one with cases in others too, or none by its name, both stay and the lowest is reported
+COVX="$XF"'FILENAME == ARGV[1] { S[$0] = 1; next } FILENAME == ARGV[2] { n[++m] = norm($2); q[m] = ($4 in S); next }
+  FILENAME == ARGV[5] { if (X[$0] > 0) X[$0]--; else print; next }
+  { split($0, w, " "); r = w[2]; if (!(r in K)) { a = b = 0; for (i = 1; i <= m; i++) if (hit(n[i], norm(r))) { if (q[i]) a = 1; else b = 1 } K[r] = (a == b) ? 1 : a ? 2 : 0 } }
+  FILENAME == ARGV[3] { if (K[r]) { N[r] = 1; o = o $0 "\n" } next } K[r] == 2 && (r in N) { X[$0]++ } END { printf "%s", o }'
+again() { for k in $MINE; do [ ! -s "$D/units/$k/rows/done" ] || sed "s/^/$(cut -f1 "$D/plan/$k")$TAB/" "$D/units/$k/rows/done"; done > "$D/inrows"
+  [ "$HU" -gt 0 ] || [ -s "$D/inrows" ] || return 0; case $ASK in pr-*|req-*) ;; *) return 0 ;; esac
   for E in $UL; do LC_ALL=C awk -v F=1 -v P="$E" "$CASEX" "$D/cases-$E.xml"; done > "$D/first"; LC_ALL=C awk -F'\t' '$3 ~ /^(failed|errored|setup)$/ { print $1 "\t" $4 }' "$D/first" | LC_ALL=C sort -u > "$D/failed"
   # a file of the record's alone: ran with the helpers ended, so its first result is its own
   for k in $(cat "$D/plan/order"); do [ -f "$D/plan/$k.void" ] || ! grep -q "${TAB}alone\$" "$D/plan/$k" || sed "s/^/$(cut -f1 "$D/plan/$k")$TAB/" "$D/plan/$k.files"; done > "$D/lone"; LC_ALL=C grep -vxF -f "$D/lone" "$D/failed" > "$D/failed.t" || true; mv -f "$D/failed.t" "$D/failed"
-  _n=$(cut -f2 "$D/failed" | sort -u | wc -l | tr -d ' '); [ "$_n" -gt 0 ] && [ "$_n" -le 3 ] && ! cut -f2 "$D/failed" | grep -qx '' || return 0; NC=1
-  for E in $UL; do awk -F'\t' -v e="$E" '$1 == e { print $2 }' "$D/failed" > "$D/again.files"; [ -s "$D/again.files" ] || continue; ONLY_FILES=$(cat "$D/again.files"); X=$D/again-$E.xml; CV=$D/covers.again; : > "$CV"; TL=$D/timeline-$E.log; TRY=1; one_run "$E" "$X"; TRY=2
-    [ ! -f "$D/kept" ] || finish 3 "$GONE"; [ -z "$HALT" ] || finish 3 'stopped: by stop'; [ -z "$GONE" ] || { echo "the second run by itself, $E: $GONE" >> "$LOG"; continue; }
+  LC_ALL=C grep -vxF -f "$D/inrows" "$D/failed" > "$D/failed.e" || true; _n=$(cut -f2 "$D/failed.e" | sort -u | wc -l | tr -d ' '); if [ "$HU" = 0 ] || [ "$_n" -gt 3 ] || cut -f2 "$D/failed.e" | grep -qx ''; then : > "$D/failed.e"; fi
+  { cat "$D/failed.e"; LC_ALL=C grep -xF -f "$D/inrows" "$D/failed" || true; } | LC_ALL=C sort > "$D/failed.t"; mv -f "$D/failed.t" "$D/failed"; [ -s "$D/failed" ] || return 0; NC=1
+  for E in $UL; do awk -F'\t' -v e="$E" '$1 == e { print $2 }' "$D/failed" > "$D/again.files"; [ -s "$D/again.files" ] || continue; ONLY_FILES=$(cat "$D/again.files"); X=$D/again-$E.xml; CV=$D/covers.again; : > "$CV"; TL=$D/timeline-$E.log; TRY=1; UN=again; one_run "$E" "$X"; TRY=2
+    [ ! -f "$D/kept" ] || finish 3 "$GONE"; [ -z "$HALT" ] || finish 3 'stopped: by stop'; [ -z "$GONE" ] || { echo "the second run by itself, $E: $GONE" >> "$LOG"; : > "$X"; }
     lessrows "$X"; awk -F'\t' -v e="$E" '$1 == e' "$D/first" > "$D/f1"; LC_ALL=C awk -v F=1 -v P="$E" "$CASEX" "$X" > "$D/f2"; : > "$D/stands"; cp "$D/cases-$E.xml" "$D/first-$E.xml"
-    while IFS= read -r f; do r=$(LC_ALL=C awk -F'\t' -v f="$f" "$AGX" "$D/f1" "$D/f2"); set -- $r; [ "$1" != missing ] || { echo "the second run by itself, $E: a case of $f is missing; its first results stay" >> "$LOG"; continue; }
-      echo "again: $E $f — $2 failed beside other environments, $3 by itself" >> "$D/again"; [ "$1" != stands ] || echo "$f" >> "$D/stands"; done < "$D/again.files"
-    if [ -s "$D/stands" ]; then { echo '<testsuites>'; LC_ALL=C awk -v SF="$D/stands" -v KP=0 "$JOINX" "$D/first-$E.xml"; LC_ALL=C awk -v SF="$D/stands" -v KP=1 "$JOINX" "$X"; echo '</testsuites>'; } > "$D/cases-$E.xml"; cat "$CV" >> "$D/covers"; cat "$D/stands" >> "$D/stood"; fi
+    while IFS= read -r f; do r=$(LC_ALL=C awk -F'\t' -v f="$f" "$AGX" "$D/f1" "$D/f2"); set -- $r; _w=environments; ! LC_ALL=C grep -qxF "$E$TAB$f" "$D/inrows" || _w=tests
+      [ "$1" != missing ] || { echo "the second run by itself, $E: a case of $f is missing; its first results stay" >> "$LOG"; [ "$_w" = environments ] || echo "again: $E $f — $2 failed beside other tests, no whole result by itself" >> "$D/again"; continue; }
+      echo "again: $E $f — $2 failed beside other $_w, $3 by itself" >> "$D/again"; [ "$1" != stands ] || echo "$f" >> "$D/stands"; done < "$D/again.files"
+    if [ -s "$D/stands" ]; then { echo '<testsuites>'; LC_ALL=C awk -v SF="$D/stands" -v KP=0 "$JOINX" "$D/first-$E.xml"; LC_ALL=C awk -v SF="$D/stands" -v KP=1 "$JOINX" "$X"; echo '</testsuites>'; } > "$D/cases-$E.xml"; 
+      for k in $(cat "$D/plan/order"); do [ -f "$D/plan/$k.void" ] || [ "$(cut -f1 "$D/plan/$k")" != "$E" ] || cat "$D/units/$k/covers"; done > "$D/covers.first"; cat "$D/f1" "$D/f2" > "$D/f3"
+      LC_ALL=C awk -F'\t' "$COVX" "$D/stands" "$D/f3" "$CV" "$D/covers.first" "$D/covers" > "$D/covers.t" && mvr "$D/covers.t" "$D/covers"; cat "$D/stands" >> "$D/stood"; fi
     grep -q "^again: $E " "$D/again" 2>/dev/null || rm -f "$D/first-$E.xml"; done; NC=''; ONLY_FILES=''
   [ ! -s "$D/stood" ] || { touch "$W/again-seen"; sort -u "$D/stood" | while IFS= read -r f; do ! grep -qxF "$f" "$W/again-seen" || echo "analyst due: again $f"; done >> "$D/notes"; sort -u "$D/stood" "$W/again-seen" > "$D/seen.t"; mvr "$D/seen.t" "$W/again-seen"; }
   [ ! -s "$D/again" ] || cat "$D/again" >> "$D/notes"; }
+# measure: where the run's time went (VID-98), one line in plain words, and in the run folder's `measure`, tab between, `-` where it cannot be known, seconds: the tests, the clock, the
+# environments, the first start, the longest test file in one engine (a fault run's longest fault) and its name, the least the run could take (one start and that file), then what lies between
+# that and the clock, each cause no more than is left: files one behind another, why the run was not cut (`-` when it was), too few environments, memory, starts, stops and second tries; then idle,
+# and the waits before for an environment and for memory. EV is 0 for a run against an address, which has no environment. MEASX's lines: `u <unit> <mode> <planned> <taken> <1 when it counts> <its fault>`; `t <0, or the helper's number> <a line of times>`; `c <unit> <engine> <CASEX's>`
+MEASX='function r(x) { return x == "-" ? x : sprintf("%.1f", x) } function mn(x) { return x == "-" ? x : sprintf("%.1f", x / 60) } function per(a, b) { return (a == "-" || b == "-" || b <= 0) ? "-" : sprintf("%.1f", a / b) }
+  function take(x) { if (L == "-") return "-"; if (x > L) x = L; if (x < 0) x = 0; L -= x; return x }
+  BEGIN { FS = "\t"; LE = T0 + 0 }
+  $1 == "u" { M[$2] = $6; FN[$2] = $7; if ($3 != "alone" && $5 != "") { a = $4 + 0; if (a < LE) a = LE; if ($5 > a) { FEW += $5 - a; LE = $5 + 0 } } next }
+  $1 == "t" { h = $2; x = $3; a = $4 + 0; d = $5 - a; if (x == "place") WP += d; if (x == "memory") WM += d; if (x == "mem") { ma[++nm] = a; mb[nm] = $5 + 0; mh[nm] = h }
+    if (x == "start") { if (!sa || a < sa) { sa = a; ST = d } if (!h && !os++) OWN = d } if (x == "tests") { LT[h, $6] = d; if ($5 + 0 > E) E = $5 + 0 } if (x == "pass" && !h && M[$6]) OWN += LT[h, $6]
+    if (x == "run") { if ($6 != "again" && $5 + 0 > PE[h]) PE[h] = $5 + 0; if (!h) { ra[++nr] = a; rb[nr] = $5 + 0 } } next }
+  { T += $7; if ($5 == "skipped") next; if ($7 == "") nt = 1; if (FA == "" && $6 == "") nf = 1; S[FA == "" ? $3 " " $6 : "fault " FN[$2]] += $7 }
+  END { LG = 0; LN = "-"; for (k in S) if (LN == "-" || S[k] > LG || (S[k] == LG && k < LN)) { LG = S[k]; LN = k } if (nt || nf) { LG = LN = "-"; if (nt) T = "-" }
+    C = E - T0; if (EV) { EV = 0; for (h in PE) EV++ }
+    for (i = 1; i <= nm; i++) { if (mb[i] > E) mb[i] = E; if (mb[i] > ma[i] && (MM[mh[i]] += mb[i] - ma[i]) > MEM) MEM = MM[mh[i]] }
+    for (i = 1; i <= nr; i++) { if (rb[i] > E) rb[i] = E; if (rb[i] > ra[i]) ON += rb[i] - ra[i] } for (h in PE) if (PE[h] > PL) PL = PE[h]; for (h in PE) ID += PL - PE[h]
+    LS = (LG == "-") ? "-" : ST + LG; if (LS != "-" && LS > C) LS = C; L = (LS == "-") ? "-" : C - LS; m = take(MEM + 0); s = take(ON - OWN); f = take(FEW + 0)
+    printf "%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%d\n", r(T), r(C), EV, r(ST), r(LG), LN, r(LS), r(L), (WHY == "" ? "-" : WHY), r(f), r(m), r(s), r(ID), WP, WM > MF
+    printf "ran: %s minutes of tests in %s, %s at once, %s; with no limit on environments %s, %s at once (longest: %s%s). Lost: %s one behind another%s, %s too few environments, %s memory, %s starts, stops and second tries; idle %s. Waited before: %s for an environment, %s for memory\n", mn(T), mn(C), per(T, C),
+      (EV ? EV " environment" (EV > 1 ? "s" : "") : "no environment"), mn(LS), per(T, LS), LN, (LN == "-" ? "" : ", " mn(LG)), mn(L), (WHY == "" ? "" : " (not cut: " WHY ")"), mn(f), mn(m), mn(s), mn(ID), mn(WP), mn(WM) }'
+measure() { m_e=1; [ -z "$AGAINST" ] || m_e=0; m_w=$NOC; [ -n "$CUT$m_w" ] || { if [ -n "$FAULTS" ]; then m_w='one fault'; elif [ "$IDS" = - ]; then m_w='no row ids'; else m_w='one part'; fi; }
+  { for k in $(sort -n "$D/plan/order"); do m_f=''; [ -z "$FAULTS" ] || m_f=$(cut -f1 "$D/units/$k/line"); m_c=''; [ -f "$D/plan/$k.void" ] || m_c=1
+      printf 'u\t%s\t%s\t%s\t%s\t%s\t%s\n' "$k" "$(cut -f2 "$D/plan/$k")" "$(cat "$D/plan/$k.at" 2>/dev/null || true)" "$(cat "$D/units/$k/at" 2>/dev/null || true)" "$m_c" "$m_f"; done
+    for h in "$D" "$D"+[23] "$D"/keep/helper[23]; do case $h in "$D") m_n=0 ;; *) m_n=${h#"${h%?}"} ;; esac; [ ! -f "$h/times" ] || sed "s/^/t$TAB$m_n$TAB/" "$h/times"; done
+    for k in $MINE; do [ ! -f "$D/units/$k/cases.xml" ] || LC_ALL=C awk -v F=1 -v P="c$TAB$k$TAB$(cut -f1 "$D/plan/$k")" "$CASEX" "$D/units/$k/cases.xml"; done
+  } | LC_ALL=C awk -v T0="$T0" -v EV="$m_e" -v WHY="$m_w" -v FA="$FAULTS" -v MF="$D/measure" "$MEASX"; }
+# rowsaid: a run in rows says what went in them and what by itself, in minutes of tests, first results alone; of the second, what no line of shares: and no alone: names. When these hold more than
+# 10 minutes and a quarter of the tests' time, `sort due:`, for the set-up's shares: to be looked at; the run folder's `unsorted` names them. It decides nothing and is in no report
+RWX='FILENAME == ARGV[1] { I[$0] = 1; next } FILENAME == ARGV[2] { i = index($0, "\t"); f = substr($0, 1, i - 1); sub(/^\.\//, "", f); if (i && substr($0, i + 1) ~ /[^ \t\r]/) K[f] = 1; next }
+  BEGIN { n = split(AL, a, " "); for (i = 1; i <= n; i++) K[a[i]] = 1 }
+  { t = $5 + 0; A += t; if (($1 "\t" $4) in I) { R += t; if (!r[$4]++) nr++; next } if ($4 != "" && !b[$4]++) nb++; if ($4 == "" || ($4 in K)) next; U += t; if (!u[$4]++) { nu++; print $4 > UF } }
+  END { if (N) printf "rows: %d, %d files, %.1f minutes of tests; by themselves: %d files, %.1f minutes, of them %d that nobody has sorted, %.1f\n", N, nr, R / 60, nb, (A - R) / 60, nu, U / 60
+    if (U > 600 && U > A / 4) printf "sort due: %d files\n", nu }'
+rowsaid() { [ -f "$D/together" ] || return 0; for k in $MINE; do [ ! -s "$D/units/$k/rows/done" ] || cat "$D/units/$k/rows/n"; done | sort -n | tail -n 1 > "$D/rows.n"
+  for k in $MINE; do [ ! -f "$D/units/$k/cases.xml" ] || LC_ALL=C awk -v F=1 -v P="$(cut -f1 "$D/plan/$k")" "$CASEX" "$D/units/$k/cases.xml"; done | LC_ALL=C awk -F'\t' -v N="$(cat "$D/rows.n")" -v AL="$(key alone)" -v UF="$D/unsorted" "$RWX" "$D/inrows" "$D/shares" -; }
 # --- after a change to test files alone, only those run. In a head run told its ticket, with split: files, the results of the test files that did not change are taken
 # from this pull request's newest report at an earlier commit this one contains, itself with nothing kept, when all of this holds; else the whole selection runs and the log says why:
 # every changed file is a test file, changed, with cases there, or new, none deleted and no merge between; no other file names one; the run that made those
@@ -739,7 +891,7 @@ again() { [ "$HU" -gt 0 ] || return 0; case $ASK in pr-*|req-*) ;; *) return 0 ;
 # not pass there, whole. The report says it: kept: <report id> — <n> cases of <m> test files that did not change; run here: <test file>, …
 # scripts: the checksum of each file in the work folder's folders the record's commands name; `cannot` when one cannot be told: the work folder
 # named alone, a step up, or a variable the command sets itself
-SCR='{ s = $0; o = ""; while (match(s, /[$][{]?[A-Za-z_][A-Za-z0-9_]*[}]?/)) { n = substr(s, RSTART, RLENGTH); gsub(/[${}]/, "", n); if (!(n in ENVIRON) && !(n ~ /^(ENGINE|RESULTS|SELECTION|CASE_LIMIT|NO_PRODUCT|RUN_ID|ONLY_FILES|NOT_FILES)$/)) print "cannot"; o = o substr(s, 1, RSTART - 1) ((n in ENVIRON) ? ENVIRON[n] : ""); s = substr(s, RSTART + RLENGTH) } s = o s
+SCR='{ s = $0; o = ""; while (match(s, /[$][{]?[A-Za-z_][A-Za-z0-9_]*[}]?/)) { n = substr(s, RSTART, RLENGTH); gsub(/[${}]/, "", n); if (!(n in ENVIRON) && !(n ~ /^(ENGINE|RESULTS|SELECTION|CASE_LIMIT|NO_PRODUCT|RUN_ID|ONLY_FILES|NOT_FILES|LANE)$/)) print "cannot"; o = o substr(s, 1, RSTART - 1) ((n in ENVIRON) ? ENVIRON[n] : ""); s = substr(s, RSTART + RLENGTH) } s = o s
     gsub(/["\047]/, "", s); if (s ~ /(^|[^A-Za-z0-9_.])[.][.]($|[^A-Za-z0-9_.])/) print "cannot"
     while ((p = index(s, "/" B)) > 0) { s = substr(s, p + length(B) + 1); c = substr(s, 1, 1); if (c ~ /[A-Za-z0-9_.-]/) continue; if (c != "/") { print "cannot"; continue } c = substr(s, 2); sub(/[\/ \t;:,()&|<>].*/, "", c); print (c == "" ? "cannot" : c) } }'
 scripts() { _l=$(for _k in start stop run services logs leftovers; do key "$_k"; done | sed "s|~/|\$HOME/|g" | LC_ALL=C awk -v B="${W##*/}" "$SCR" | LC_ALL=C sort -u)
@@ -796,15 +948,14 @@ if [ -n "$FAULTS" ]; then K=$(attempts) || finish 1 "not run: $K"; [ -n "$K" ] |
 else   # by test files only when the selection is row ids and there may be more than one environment
   IDS=$(printf %s "$RAW" | tr '|,' '  ' | sed 's/ or / /g'); case $ASK in req-*-p1cx) LV=1; IDS=''; [ -n "$RAW" ] && IDS=- || [ -n "${LEAVEALL:-}" ] || [ "$LEAVE" = none ] || IDS=$LEAVE ;; *) ids "$IDS" || IDS=- ;; esac
   case $ASK in pr-*) asked > "$D/asked"; scripts > "$D/scripts" ;; esac
-  if keep_; then KEEP=1; else [ -z "$KW" ] || echo "nothing kept, the whole selection runs: $KW" >> "$LOG"; plan_; fi
+  if keep_; then KEEP=1; else [ -z "$KW" ] || echo "nothing kept, the whole selection runs: $KW" >> "$LOG"; plan_; fi; rowable
 fi
-CLK=$(date +%s)
 while :; do   # once; again, whole, when a run that kept results could not make a whole report
-  if todo; then [ -z "$HERE" ] || freeze >> "$LOG" 2>&1 || finish 1 "not run: the clone $HERE could not be copied for a run in parts"; admit; [ -f "$D/nomore" ] || helpers "$@"; fi
+  CUT=''; if todo; then CUT=1; [ -z "$HERE" ] || freeze >> "$LOG" 2>&1 || finish 1 "not run: the clone $HERE could not be copied for a run in parts"; admit; [ -f "$D/nomore" ] || helpers "$@"; fi
   while :; do [ -z "$HALT" ] || finish 3 'stopped: by stop'; gather; if claim; then own_; continue; fi
     if pend; then sleep 1; continue; fi; hwait; gather; if claim alone; then own_; continue; fi; pend alone || break; done
   [ -z "$FAULTS" ] || break; for E in $UL; do joined "$E" "$D/cases-$E.xml"; done; [ -n "$KEEP" ] && ! kept_ || break
-  echo "nothing kept, the whole selection runs: $KW" | tee -a "$LOG" >> "$D/notes"; KEEP=''; : > "$D/covers"; for k in $(cat "$D/plan/order"); do : > "$D/plan/$k.void"; done; for h in "$D"+[23]; do [ ! -d "$h" ] || mv "$h" "$KD_/helper${h##*+}"; done; plan_; done
+  echo "nothing kept, the whole selection runs: $KW" | tee -a "$LOG" >> "$D/notes"; KEEP=''; : > "$D/covers"; for k in $(cat "$D/plan/order"); do : > "$D/plan/$k.void"; done; for h in "$D"+[23]; do [ ! -d "$h" ] || mv "$h" "$KD_/helper${h##*+}"; done; plan_; rowable; for k in $(cat "$D/plan/order"); do [ -f "$D/plan/$k.void" ] || date +%s > "$D/plan/$k.at"; done; done
 MINE=''; for k in $(cat "$D/plan/order"); do [ -f "$D/plan/$k.void" ] || MINE="$MINE $k"; done; HU=$(for k in $MINE; do cat "$D/units/$k/by"; done | grep -vxF "$D" | sort -u | wc -l | tr -d ' ')
 # no helper did a part, for want of a place through the whole run: said once, with the last reason
 for h in "$D"+[23]; do [ ! -f "$h/exit" ] || [ -f "$D/noh" ] || [ "$(cat "$h/exit")" = 0 ] || head -n 1 "$h/result" > "$D/noh"; done   # one that ended before it asked
@@ -848,7 +999,8 @@ case $ASK in red-*) for E in $UL; do LC_ALL=C awk -v P="$E" "$CASEX" "$D/cases-$
 [ -z "$FAULTS" ] || for F in "$D"/faults/*; do r=${F##*/}; if [ -f "$F/inconclusive.txt" ]; then echo "fault $r inconclusive: $(cat "$F/inconclusive.txt")"
   else echo "fault $r: $(sortc < "$F/cases-$PE.xml" | sed -n 's/^cases: //p')"; fi; done >> "$D/sorted"
 [ -z "$HALT" ] || finish 3 'stopped: by stop'
-[ "$HU" = 0 ] || for k in $MINE; do cat "$D/units/$k/cases.xml" 2>/dev/null || true; done | LC_ALL=C awk -v F=1 -v P=c "$CASEX" | awk -F'\t' -v n="$((HU + 1))" -v c="$(($(date +%s) - CLK))" '{ s += $5 } END { printf "ran in %d environments: %.1f minutes on the clock, %.1f of tests\n", n, c / 60, s / 60 }' >> "$D/sorted"
+! grep -q "^tests$TAB" "$D"/times "$D"+[23]/times 2>/dev/null || measure >> "$D/sorted"
+[ -n "$FAULTS" ] || rowsaid >> "$D/sorted"
 [ -z "$HERE" ] || finish 0 "own run, reported to nobody, nothing pushed:$(printf " $D/cases-%s.xml" $ENGINES)"
 K=$(attempts) || finish 1 "not pushed: $K"; ID=$ASK-$((${K:-0} + 1)); mkrep || finish 1 "not pushed: vid-results/$ID: $PW"
 # a step of the report's writing that fails is said in the result, as pushrep's are

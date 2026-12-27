@@ -297,7 +297,8 @@ fi
 # headings dropped and the named edits undone (step 1's run-manager sentence removed, step 1b's
 # "the run manager's to RUN" read back as "yours to RUN", v0.9.8.1 R3: step 5's dirty-law exception read back
 # as its old three lines; v0.26.10.2 R17: step 6's three lines on module labels removed; v0.9.8.1 R18: the design law's "a ledger test file per screen" and "surface test" read
-# back as "one ledger test for every screen" and "per-screen test"), equal it line for line; the edits, the
+# back as "one ledger test for every screen" and "per-screen test"; SPEC-DETAIL-SPEC.md R8: the ritual once for each
+# numbered case, taken out), equal it line for line; the edits, the
 # builder's frame and the hand-back (v0.9.7.1 R4: the agent writes no `agent:` line) are present; the
 # hand-back's heading may carry its version; vid-build is internal. No line of the base longer
 # than 30 characters is left in develop or fix; develop carries the two pointers; fix names vid-build's
@@ -341,6 +342,7 @@ buildtext() { # $1=vid-build $2=vid-develop $3=vid-fix
         -e 's/^instrument is the fidelity evidence\*\* (v0\.9\.2 3\.4, R7, R20): a ledger$/instrument is the fidelity evidence** (v0.9.2 3.4, R7, R20): one ledger/' \
         -e 's/^test file per screen (v0\.9\.8\.1 R18), the surface test-author pass'"'"'s product, mapping$/test for every screen, the surface test-author pass'"'"'s product, mapping/' \
         -e 's/^surface test or a pins hook\*\* — a screen'"'"'s case is red until the$/per-screen test or a pins hook** — a screen'"'"'s case is red until the/' \
+        -e '/^   `proved-red: <sha>` in the row.s own law commit; once for each case that$/{N;s/; once for each case that\n   `disable:` numbers, stamped `\[1\] <sha>; \[2\] <sha>`\. Reading/. Reading/;}' \
     | awk -v nf="$TB/e3n" -v of="$TB/e3o" 'BEGIN { while ((getline l < nf) > 0) N[++k] = l; while ((getline l < of) > 0) O[++ko] = l } { L[NR] = $0 }
         END { for (i = 1; i <= NR; i++) { m = 1; for (j = 2; j <= k; j++) if (L[i + j - 2] != N[j]) { m = 0; break }
             if (m) { print O[2]; print O[3]; i += k - 2; continue } print L[i] } }' > "$TB/undone"

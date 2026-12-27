@@ -10,6 +10,10 @@ regression rows and those they left to the closes. A row is run also when anothe
 red there, no second fix ticket is made, the step stays open, and its close is asked again once that ticket has merged or was withdrawn.
 Known limits and rows that only a deploy can show are not asked.
 
+**When a step gets a close of its own.** Not while its stage's full run is due, or is the run that will close it. A step added after that
+run was named, or whose own ticket merged after the commit it ran at, gets its own, and so does a step the run left open once it has passed, was called off, or
+has ended with a step of the stage still to come. The plan is never changed to get past a close.
+
 The order of a step's close and how each line is said, nothing more: when a close is owed, what it asks, how its run is read,
 what closes a step and every refusal are `checks/close.sh`'s (its header says each). The fix ticket a red close owes is the
 vid-tickets skill's; a close is asked or read by `close.sh` alone.

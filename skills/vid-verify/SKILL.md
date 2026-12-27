@@ -106,6 +106,10 @@ A grader brief's `### Fault proof` names the rows in scope: protected
 rows and journeys, rows repaired after a weak test, and one other graded
 row in ten. The grader returns a
 `fault:` line and a patch for each (`passes/grader.md`); it runs nothing.
+A line that names a case, `ROW-<id> [<n>]` (PRD.md's `detail:`), is a fault of
+that case alone, with its own worktree, patch and proof, `--row "ROW-<id>
+[<n>]"` below: the row is proven when each of its lines is, and another case's
+failure proves nothing of this one.
 The run manager proves each, one at a time:
 1. a proof worktree at the brief's quoted-at: `git worktree add --detach
    .vid/proofs/<ROW-id> <quoted-at>`, and in it, before its first request,

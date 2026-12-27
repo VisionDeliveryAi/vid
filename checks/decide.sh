@@ -114,8 +114,9 @@ word() { sed -n "s/^row $1 \([^ |]*\).*/\1/p" .vid/tw/handed 2>/dev/null | tail 
 hdrop() { { grep -v "^row $1 " .vid/tw/handed || true; } > "$T/h" || exit 1; put .vid/tw/handed < "$T/h" || exit 1; }
 onrec() { case $1 in TASK-*) return 0 ;; esac; grep -qxF "$1" "$D/record"; }
 # the items of the seventh column, row TAB item: from the inventory, or where none is from the ticket
-# GM-4 E12: in GitHub manual the inventory at the applied commit (lib.sh applied), so no decision carries a pending change
-invat_() { if manual; then _a=$(applied); [ -n "$_a" ] && git show "$_a:INVENTORY.md" 2>/dev/null; else cat INVENTORY.md; fi; }
+# GM-4 E12: the inventory at the applied commit (lib.sh applied; in GitHub auto HEAD, docs/specs/FLOW-WAITS-SPEC.md, C2), so no decision carries a pending change or
+# reads a draft in the tree; the tree only where there is no commit yet
+invat_() { _a=$(applied) || _a=''; if [ -n "$_a" ]; then git show "$_a:INVENTORY.md" 2>/dev/null; elif ! manual; then cat INVENTORY.md; fi; }
 items() { { if [ -f INVENTORY.md ]; then invat_ | sed -n 's/^\(ROW-[0-9]\)/> \1/p'; else cat "$1"; fi; } | awk -F'|' '/^> ROW-[0-9]/ { a = $1; sub(/^> */, "", a); gsub(/[ \t]/, "", a); n = split($7, w, /[ ,\t]+/); for (i = 1; i <= n; i++) if (w[i] != "") print a "\t" w[i] }'; }
 # the decision: a table, read off the evidence lines. Inputs by -v; writes the comment to CO, the rows to RO, the counts back to CF
 # notmet(), for the decision and `unmet`: the `request not met — …` lines, a requested row (RQL) of the ticket (r) once when none of its cases
@@ -191,7 +192,7 @@ DE=$NM'
       # FB-3 A1.2, FB-7 C6: a row with no case in the results at the commit is not tested yet: no count is spent on it (GitHub manual, each row its results lack; GitHub auto, not one with no covers: line beside it)
       if (nc[i] && (MAN != "" || !index("; " re[i] ";", "; no covers: line;"))) { w0 = (MAN != "" && hs != "read") ? "no results at this commit" : index(re[i], "since its amendment") ? "no case in results sent since its amendment" : index(re[i], "no case ran") ? "no case of it ran at this commit" : "no case of it in the results at this commit"; mr = why(mr, w0 ((R in NE) ? "; passed at " NE[R] ", not at this commit" : "") (w0 ~ /^no case of it in/ ? " (a test is found by the row\047s id in its name)" : "")) }
       else if (t[i] == "missing") { w0 = index(re[i], "no covers:") ? "no covers: line, " : (hs == "refused") ? "report refused, " : "no head report, "; mr = why(mr, w0 hid); K = K " " hid }
-      if (!fe && fv == "missing" && !(KD == "skeleton" && anyp)) { mr = why(mr, "no fault folder, " hid); if (!index(K, " " hid)) K = K " " hid }
+      if (!fe && fv == "missing" && !(KD == "skeleton" && anyp)) { mr = why(mr, (match(re[i], /no break of its case( [[][0-9]+[]])+(, which did not pass at the head)?/) ? substr(re[i], RSTART, RLENGTH) : "no fault folder") ", " hid); if (!index(K, " " hid)) K = K " " hid }
       S = ""; undo = 0; XA = ""
       if (rul[R] == "limit") S = "known limit"; else if (rul[R] == "accept") { if (t[i] == "failed" || t[i] == "setup") undo = 1; else if (MAN != "" || !nc[i]) S = "accepted by ruling" }
       if (S == "" && ki[i] == "regression" && (B in cfl) && (t[i] == "failed" || t[i] == "setup" || nc[i])) { S = "its state stands"; prod = 0; weak = 0 }

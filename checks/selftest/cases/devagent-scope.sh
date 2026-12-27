@@ -27,18 +27,19 @@ inside() { prose "$1" | grep -nE '[0-9]+\.[0-9]+|\.sh\b|\.vid/|[Rr]efus|[Oo]wner
 H=$(inside "$F"); [ -z "$H" ] || fail "a version number or an internal word: $H"
 for s in 'The owner says yes.' 'since 1.12.3' 'see `checks/lib.sh`' 'it is refused'; do { cat "$F"; printf '%s\n' "$s"; } > "$T/pf"; [ -n "$(inside "$T/pf")" ] || fail "planted in the contract and not found: $s"; done
 # named <devagent folder>: each line of it that names ViD's checks or records, or a script of ViD's by name; run.sh and net.sh are DevAgent's own names too, net.sh
-# one file in two places (byte for byte). In dm.sh alone the three texts of its view's read are no such name: the script is there, its one call, its one message
+# one file in two places (byte for byte). In dm.sh alone the look for a newer version (update.sh look and newest, SELF-UPDATE) is no such name, and the three texts of its view's read are no such name: the script is there, its one call, its one message
 named() { rm -rf "$T/d"; cp -R "$1" "$T/d"; sed -e 's#\[ -f "\$ROOT/checks/watch\.sh" \]#-#g' -e 's#sh "\$ROOT/checks/watch\.sh" views --only "\$v_tk" \$v_o#-#g' \
-    -e 's#{v_w:-watch\.sh ended early}#-#g' "$1/dev-manager/dm.sh" > "$T/d/dev-manager/dm.sh"
+    -e 's#{v_w:-watch\.sh ended early}#-#g' \
+    -e 's#(checks/update\.sh look, once a day at most)#-#' -e 's#\[ \(! \)*-f "\$ROOT/checks/update\.sh" \]#-#g' -e 's#sh "\$ROOT/checks/update\.sh" look 2> /dev/null#-#g' -e 's#sh "\$ROOT/checks/update\.sh" newest 2> /dev/null#-#g' "$1/dev-manager/dm.sh" > "$T/d/dev-manager/dm.sh"
   for c in "$CHECKS"/*.sh; do n=${c##*/}; case $n in run.sh) continue ;; net.sh) ! cmp -s "$c" "$T/d/net.sh" || continue ;; esac; echo "$n"; done > "$T/names"
   (cd "$T/d"; grep -rnE 'checks/|\.vid/' . --exclude=README.md || true; grep -rnF -f "$T/names" . --exclude=README.md || true); }
 H=$(named "$R/devagent"); [ -z "$H" ] || fail "DevAgent names ViD's checks or records: $H"
 # planted, each in a copy: another script, the allowed one with another verb or another token, the allowed call in another file, a record
 pl() { rm -rf "$T/p"; cp -R "$R/devagent" "$T/p"; printf '%s\n' "$2" >> "$T/p/$1"; [ -n "$(named "$T/p")" ] || fail "a planted line in $1 is not found: $2"; }
 pl dev-manager/dm.sh 'sh "$ROOT/checks/queue.sh" sync'; pl dev-manager/dm.sh 'sh "$C/queue.sh" sync'; pl dev-manager/dm.sh 'sh "$ROOT/checks/watch.sh" refresh'; pl dev-manager/dm.sh 'sh "$C/watch.sh" views'
-pl dev-manager/dm.sh 'sh "$ROOT/checks/watch.sh" views --only "$other"'; pl test-manager/run.sh 'sh "$ROOT/checks/watch.sh" views --only "$v_tk" $v_o'; pl dev-manager/dm.sh 'cat .vid/RUN-STATE.md'; pl dev-manager/dm.sh '. "$ROOT/checks/net.sh"'
+pl dev-manager/dm.sh 'sh "$ROOT/checks/watch.sh" views --only "$other"'; pl test-manager/run.sh 'sh "$ROOT/checks/watch.sh" views --only "$v_tk" $v_o'; pl dev-manager/dm.sh 'sh "$ROOT/checks/update.sh" install 2> /dev/null'; pl test-manager/run.sh 'sh "$ROOT/checks/update.sh" look 2> /dev/null'; pl dev-manager/dm.sh 'cat .vid/RUN-STATE.md'; pl dev-manager/dm.sh '. "$ROOT/checks/net.sh"'
 # 0.26.10.28.8 (R12): the dev side's verb is DevAgent's too, though it lives under skills/; missing, it fails
-V=$R/skills/vid-devagent/SKILL.md; [ ! -d "$R/skills" ] || { [ -f "$V" ] || fail 'no skills/vid-devagent/SKILL.md'; H=$(grep -nE 'checks/|\.vid/' "$V" || true); [ -z "$H" ] || fail "the dev side's verb names ViD's checks or records: $H"; }
+V=$R/skills/vid-devagent/SKILL.md; [ ! -d "$R/skills" ] || { [ -f "$V" ] || fail 'no skills/vid-devagent/SKILL.md'; H=$(sed 's#`sh "${CLAUDE_PLUGIN_ROOT}/checks/update\.sh" look`#-#' "$V" | grep -nE 'checks/|\.vid/' || true); [ -z "$H" ] || fail "the dev side's verb names ViD's checks or records: $H"; }
 H=$(grep -nE '(^|[ `(])(app|src|lib|product|server)/' "$R/devagent/agents/test-author.md" || true); [ -z "$H" ] || fail "a product-code path: $H"
 grep -qF 'on the second, `by: <label>`' "$R/devagent/test-manager/SKILL.md" || fail 'a comment in a form of the format has no way to name its role'
 grep -q 'beginning `setup:`' "$R/devagent/agents/test-author.md" && grep -qF contract/CONTRACT.md "$R/devagent/agents/test-author.md" || fail 'the test author is not told the setup: word'

@@ -409,7 +409,8 @@ rowsec() {
 # requirement reached it (a reached ticket's own rows too), or as a quick check of a product-wide rule: marked rule, or protection with its
 # fault proven, and not over the limit results.sh over knows; one whose time is not known runs. A row accepted once (.vid/decide/record) that is
 # failing or held now goes to $T/lef whatever it is, so that no ticket written while it is red loses it for the closes.
-# R9: once a step of its own rows is closed, or a full run of their lowest stage is named (tleave), no close is sure to run what it leaves: every row but a red one runs at it. A ticket whose file lacks the section went out with one list: it keeps one, whole
+# R9, as docs/specs/FLOW-WAITS-SPEC.md (A4) has it: once a step of its own rows is closed, no close is sure to run what it leaves: every row but a red one runs at it. A row of a later
+# stage than the ticket's runs at it too: its own stage's full run asks no such row. A ticket whose file lacks the section went out with one list: it keeps one, whole
 two() { [ "$NUM" = pending ] || [ ! -f "$OUT/issue-$NUM.md" ] || grep -qx '## Left to the closes' "$OUT/issue-$NUM.md" 2>/dev/null; }
 # slows: $T/over, the accepted rule and protection rows whose tests took longer, once a process; none when they cannot be read, so each runs
 slows() { [ ! -f "$T/over" ] || return 0; awk -F'\t' -v ST="$T/st" 'BEGIN { while ((getline l < ST) > 0) { split(l, a, "\t"); if (a[1] == "rs") S[a[2]] = a[3] } } $2 == "row" && S[$1] ~ /^accepted(-by-ruling)?$/ && $7 ~ /(^| )(rule|protection)( |$)/ { print $1 }' "$T/rows" > "$T/ov0"
@@ -417,16 +418,16 @@ slows() { [ ! -f "$T/over" ] || return 0; awk -F'\t' -v ST="$T/st" 'BEGIN { whil
 # leftsec: the section as the ticket holds it, one sentence for every kind
 leftsec() { printf '\n## Left to the closes\n\n'; if [ -s "$T/lef" ]; then printf 'Not run on this ticket, and not passed here. The next close that covers this ticket, its step'"'"'s or its stage'"'"'s, runs each of them, and does not end while one is red.\n\n'; cat "$T/lef"; else echo none; fi; }
 lists() {
-  : > "$T/lef"; _tw=''; _all=''; ! two || { _tw=1; tleave "$(awk -F'\t' -v TD="$T" 'BEGIN { while ((getline l < (TD "/ids")) > 0) W[l] = 1; while ((getline l < (TD "/st")) > 0) { split(l, a, "\t"); if (a[1] == "closed") C[a[2]] = 1 }
-      while ((getline l < (TD "/steps")) > 0) { split(l, a, "\t"); if (a[1] in C) for (n = split(a[5], b, " "); n; n--) if (b[n] in W) x = 1 } } ($1 in W) && $2 == "row" && $5 ~ /^[0-9]+$/ && (m == "" || $5 + 0 < m) { m = $5 + 0 } END { if (!x) print m }' "$T/rows")" || _all=1; [ -n "$_all" ] || slows; }
+  : > "$T/lef"; _tw=''; _all=''; ! two || { _tw=1; ! awk -F'\t' -v TD="$T" 'BEGIN { while ((getline l < (TD "/ids")) > 0) W[l] = 1; while ((getline l < (TD "/st")) > 0) { split(l, a, "\t"); if (a[1] == "closed") C[a[2]] = 1 }
+      while ((getline l < (TD "/steps")) > 0) { split(l, a, "\t"); if (a[1] in C) for (n = split(a[5], b, " "); n; n--) if (b[n] in W) x = 1 } exit !x }' || _all=1; [ -n "$_all" ] || slows; }
   G=$(awk -F'\t' '$6 == "skeleton" { print $5; exit }' "$T/steps")   # GM M8: GitHub manual decides on the team's own results; MN keeps its faulted rows as before
-  awk -F'\t' -v IDS="$T/ids" -v ST="$T/st" -v G=" $G " -v RC=" $REACH " -v RG="$T/reg" -v FL="$T/flt" -v K="$K" -v CW="${WHY:-}" -v MN="$(! manual || echo 1)" -v LF="${_tw:+$T/lef}" -v OV="$T/over" -v AL="$_all" '
-    function now(r, m) { return AL != "" || has(RC, r) || (K == "reached" && (r in W)) || ((has(m, "rule") || (has(m, "protection") && F[r] == "fp")) && !(r in SL)) }
+  awk -F'\t' -v IDS="$T/ids" -v ST="$T/st" -v G=" $G " -v RC=" $REACH " -v RG="$T/reg" -v FL="$T/flt" -v K="$K" -v CW="${WHY:-}" -v MN="$(! manual || echo 1)" -v LF="${_tw:+$T/lef}" -v OV="$T/over" -v AL="$_all" -v GS="${STG:-}" '
+    function now(r, m) { return AL != "" || (GS ~ /^[0-9]+$/ && sg[r] ~ /^[0-9]+$/ && sg[r] + 0 > GS + 0) || has(RC, r) || (K == "reached" && (r in W)) || ((has(m, "rule") || (has(m, "protection") && F[r] == "fp")) && !(r in SL)) }
     BEGIN { while (LF != "" && (getline l < OV) > 0) { split(l, a, "\t"); SL[a[1]] = 1 } while (LF != "" && (getline l < ".vid/decide/record") > 0) REC[l] = 1
       while ((getline l < IDS) > 0) W[l] = 1; while ((getline l < ST) > 0) { split(l, a, "\t"); if (a[1] == "rs") { S[a[2]] = a[3]; F[a[2]] = a[4] } } }
     function has(m, x) { return index(" " m " ", " " x " ") }
     $2 == "tr" { k = $1; sub(/.*-T/, "", k); if (!($3 in lo) || k + 0 < lo[$3]) { lo[$3] = k + 0; ft[$3] = $1 } next }
-    $2 == "row" { o[++n] = $1; mk[$1] = $7; cl[$1] = $6; d = $11; dis[$1] = ""; p = index(d, "disable: "); if (p) { x = substr(d, p); q = index(x, " · "); dis[$1] = q ? substr(x, 1, q - 1) : x } bug[$1] = (d ~ /(^| · )origin: finding([ -]|$)/) }
+    $2 == "row" { o[++n] = $1; mk[$1] = $7; cl[$1] = $6; sg[$1] = $5; d = $11; dis[$1] = ""; p = index(d, "disable: "); if (p) { x = substr(d, p); q = index(x, " · "); dis[$1] = q ? substr(x, 1, q - 1) : x } bug[$1] = (d ~ /(^| · )origin: finding([ -]|$)/) }
     END { for (i = 1; i <= n; i++) { r = o[i]; m = mk[r]; ow = (m ~ /(^| )(owed-[a-z]+|seam)( |$)/)
         if ((r in W) && K != "reached") { if (ow || index("; " CW, "; " r ": could not run there: ")) continue; k = r; sub(/^[A-Z]+-/, "", k)
           if (has(m, "protection")) { print "- " r ": make this row'"'"'s fail-if true, and nothing else; its disable: note, quoted:" > FL; d = dis[r]; sub(/[ \t]+$/, "", d); print "> " (d == "" ? "disable: none" : d) > FL }
@@ -435,6 +436,28 @@ lists() {
         rd = ((S[r] == "failing" || S[r] == "held") && (r in REC) && !(r in W))
         if ((S[r] == "accepted" || S[r] == "accepted-by-ruling" || rd) && !ow && cl[r] != "limit" && (has(G, r) || has(m, "journey") || (has(m, "protection") && F[r] == "fp") || has(m, "shell") || has(m, "reachability") || has(m, "rule") || bug[r] || has(RC, r))) { if (!rd && (LF == "" || now(r, m))) print "- " r > RG; else print "- " r > LF } } }' "$T/rows"   # v0.26.10.26.4 (R5): an accepted rule row, kept armed
   touch "$T/reg" "$T/flt"; }
+# lod: $T/lod, the spec's list as it stands at $AT, for inventory.sh's readings of it (IVN); 1 without PRD.md's `detail:`
+lod() { awk '/^## /{exit} /^detail:/{f = 1} END{exit !f}' "$T/prd" || return 1; IVN=$(cd "$(dirname "$0")" && pwd)/inventory.sh; [ ! -d "$T/lod" ] || return 0
+  mkdir "$T/lod"; for _f in PRD.md INVENTORY.md NOTES.md PLAN.md; do git show "$AT:$_f" > "$T/lod/$_f" 2> /dev/null || rm -f "$T/lod/$_f"; done; }
+# fcases (SPEC-DETAIL-SPEC.md, R8): a faulted row that was several tests before the merge owes a break for each of them that is serious or protects a must-never-break
+# item (inventory.sh notes --faults), named on its line, `a break for each of its cases [1] [3], one at a time: …`, as checks/results.sh reads it. In GitHub manual the
+# choice of an ordinary row by its number is made on those tests' own numbers: a row none of whose tests is a multiple of ten leaves the list, one with such a test enters it
+# A case another step or a deploy shows, or the owner gave up ($T/fex, top's), owes none here, and where no ticket will show it ($T/fgo) another of its test does; the ticket that shows one of an earlier row ($T/fsh) asks its break
+# A reached ticket faults no row by its list, but a row it retests needs its breaks again: its lines that name cases go under Rows a ruling reached ($T/fcr)
+fcases() { : > "$T/fcr"; lod || return 0; _fl=$T/flt; [ "$K" != reached ] || { _fl=$T/fl0; : > "$_fl"; }; ( cd "$T/lod" && sh "$IVN" notes --faults $({ cat "$T/ids"; cut -f1 "$T/fsh"; } | sort -u) $(sort -u "$T/fgo") ) > "$T/fcs" 2> /dev/null || :; [ -s "$T/fcs" ] || return 0   # GM M8: MN, in GitHub manual the breaks asked are the protection rows, a journey's lowest transition and a sample, the choice by number
+  awk -F'\t' -v IDS="$T/ids" -v EXF="$T/fex" -v SHF="$T/fsh" -v FC="$T/fcs" -v RW="$T/rows" -v MN="$(! manual || echo 1)" -v CW="${WHY:-}" '
+    function has(m, x) { return index(" " m " ", " " x " ") }
+    BEGIN { while ((getline l < IDS) > 0) W[l] = 1; while ((getline l < EXF) > 0) EX[l] = 1; while ((getline l < SHF) > 0) SH[l] = 1
+      while ((getline l < RW) > 0) { split(l, a, "\t"); if (a[2] != "row") continue; mk[a[1]] = a[7]; bug[a[1]] = (a[11] ~ /(^| · )origin: finding([ -]|$)/) }
+      while ((getline l < FC) > 0) { split(l, p, " [|] "); split(p[1], a, " "); r = a[1]; k = p[2]; sub(/^N-/, "", k); if (!(r in mk) || mk[r] ~ /(^| )(owed-[a-z]+|seam)( |$)/ || index("; " CW, "; " r ": could not run there: ")) continue
+        if (!(r in W) && !((r "\t" a[2]) in SH)) continue; if (!(r in ON)) { ON[r] = ""; O[++n] = r; by[r] = MN != "" && !has(mk[r], "protection") && !bug[r] }
+        if (by[r] && ((k % 10) || ((r "\t" a[2]) in EX))) continue; IN[r] = 1; if ((r "\t" a[2]) in EX) continue; if (p[3] !~ /^other/ && !index(ON[r] " ", " " a[2] " ")) ON[r] = ON[r] " " a[2] } }
+    { r = $0; sub(/^- /, "", r); sub(/:.*/, "", r); if (/^- / && (r in ON)) { if (!IN[r]) next; done[r] = 1; if (ON[r] != "") { x = $0; sub(/^- [^:]*: make this row.s fail-if true/, "", x); $0 = "- " r ": a break for each of its cases" ON[r] ", one at a time: make that case\047s result false" x } } print }
+    END { for (i = 1; i <= n; i++) { r = O[i]; if (IN[r] && !(r in done) && !has(mk[r], "service") && (ON[r] != "" || (r in W))) print "- " r ": " (ON[r] != "" ? "a break for each of its cases" ON[r] ", one at a time: make that case\047s result false" : "make this row\047s fail-if true") ", and nothing else" } }' "$_fl" > "$T/flt2" || exit 1
+  if [ "$K" = reached ]; then grep ': a break for each of its cases \[' "$T/flt2" > "$T/fcr" || :; else mv "$T/flt2" "$T/flt"; fi; }
+# fcsay <file>: what a line that names cases asks, said once
+fcsay() { _fc=$(sed -n 's/^- \([A-Z]*-[0-9]*\): a break for each of its cases \[\([0-9]*\)\].*/\1-case-\2/p' "$1" | head -n 1)
+  [ -z "$_fc" ] || printf '\nA line that names cases asks a break of each, by itself, all in one report, the results under each in a folder of its own, named by the row and the case, as %s. It counts when a test of that very case fails under it. While one is missing, or could not be planted, the row is not proven.\n' "$_fc"; }
 q_() { if [ -s "$1" ]; then q "$1"; else echo none; fi; }
 # FP-P3 R1: decsec, the Decisions section: the decisions in full, then, when there are any, one unquoted lead line and the index lines
 decsec() { [ -s "$T/decs" ] || [ -s "$T/decx" ] || { echo none; return 0; }; [ ! -s "$T/decs" ] || q "$T/decs"; [ -s "$T/decx" ] || return 0
@@ -460,7 +483,7 @@ engines() { set -- $(sv eng); [ $# -gt 0 ] || noeng; printf '\n## Engines\n\n- p
 reached() { if [ -n "$REACH" ]; then for r in $REACH; do i=$(awk -F'\t' -v r="$r" '$1 == "reached" && $2 == r { v = $3 } END { print v }' "$T/st")
       case $i in REQ-*|INV-*) w="its requirement $i" ;; *) w="the line $i it rests on" ;; esac
       printf -- '- %s, %s changed%s:\n' "$r" "$w" "$(! owed "$r" || echo '; deploy-owed, so no regression row: kept, its state stands; rewritten, it is retested and owed again')"
-      case $i in REQ-*|INV-*) awk -F'|' -v r="$i" '{ id = $1; gsub(/^[ \t]+|[ \t]+$/, "", id) } id == r { print "> " $0; exit }' "$T/eff" ;; *) rline "$i" | sed 's/^/> /' ;; esac; done
+      case $i in REQ-*|INV-*) awk -F'|' -v r="$i" '{ id = $1; gsub(/^[ \t]+|[ \t]+$/, "", id) } id == r { print "> " $0; exit }' "$T/eff" ;; *) rline "$i" | sed 's/^/> /' ;; esac; grep "^- $r: a break for each" "$T/fcr" || :; done; fcsay "$T/fcr"
   else echo none; fi; }
 hist() { for r in $(cat "$T/ids"); do
     t=$(awk "$KV"' $1 == "published" && $2 != n && index("," kv("rows") ",", "," r ",") { printf "%s#%s", (c++ ? ", " : ""), $2 }' r="$r" n="$NUM" "$T/lg")
@@ -621,9 +644,12 @@ regtell() { [ -n "$AMW" ] && ! manual || return 0
 # rows), with the answer that gave it up, said once. Facts: DECISIONS.md's lines labelled fact that name a row of the ticket, or in applies-to: a module of
 # its step, and ARCHITECTURE.md's Service: and Old data: lines a note of one of those rows (NOTES.md) names (the skeleton's ticket quotes
 # them all already). Words of ViD's records go through plainw, so one that holds a path or a command never refuses a ticket
-top() { : > "$T/top"; : > "$T/tp"; _rf=.vid/plan/ready; [ -s "$_rf" ] || _rf=/dev/null; _lf=.vid/plan/later; [ -s "$_lf" ] || _lf=/dev/null
+top() { : > "$T/top"; : > "$T/tp"; : > "$T/fex"; : > "$T/fsh"; : > "$T/fgo"; _rf=.vid/plan/ready; [ -s "$_rf" ] || _rf=/dev/null; _lf=.vid/plan/later; [ -s "$_lf" ] || _lf=/dev/null
   awk -F'\t' 'FILENAME == ARGV[1] { W[$1] = 1; next } ($1 in W) && match($11, /(^| · )waived: [^ ]+ A-[0-9]+/) { x = substr($11, RSTART, RLENGTH); sub(/^.*waived: /, "", x); split(x, a, " "); while (match(a[1], /^[[(][0-9]+[])]/)) { print $1 " " substr(a[1], 1, RLENGTH) "\t" a[2]; a[1] = substr(a[1], RLENGTH + 1) } }' "$T/ids" "$T/rows" > "$T/wv"
-  if [ "$_rf$_lf" = /dev/null/dev/null ] && [ ! -s "$T/wv" ] && ! grep -q '| *label: *fact' "$T/dec" && ! grep -qE '^- (Service|Old data): ' "$T/arch"; then return 0; fi
+  # under PRD.md's `detail:` (SPEC-DETAIL-SPEC.md, R7), the cases of the ticket's items that the spec leaves out on purpose: under Not shown here
+  : > "$T/lo"; if lod; then
+    _is=$(sed -n 's/^\([A-Z][A-Z]*-[0-9][0-9]*\)[[:space:]]*\(AMENDED[[:space:]]*\)\{0,1\}|.*/\1/p' "$T/items" | sort -u); [ -z "$_is" ] || ( cd "$T/lod" && sh "$IVN" notes --left-out $_is ) > "$T/lo" 2> /dev/null || :; fi
+  if [ ! -s "$T/lo" ] && [ "$_rf$_lf" = /dev/null/dev/null ] && [ ! -s "$T/wv" ] && ! grep -q '| *label: *fact' "$T/dec" && ! grep -qE '^- (Service|Old data): ' "$T/arch"; then return 0; fi
   [ -f "$T/kid" ] || { awk -F'|' "$TR"' { k = tr($1); if (k ~ /^(rule|difference|exception|suppression|hostility|seam)$/) k = tr($2); print k }' "$T/inv"; sed -n 's/^\([A-Z][A-Z]*-[0-9][0-9]*\)[[:space:]]*\(AMENDED[[:space:]]*\)\{0,1\}|.*/\1/p' "$T/prd"; sed -n 's/^- \*\*\(D-[0-9]*\)\*\*.*/\1/p' "$T/dec"
     awk '/^```vid-contract/ { b = 1; next } /^```/ { b = 0 } b && sub(/^interface:[ \t]*/, "") { sub(/[ \t\r]+$/, ""); gsub(/[ \t]+/, " "); print }' "$T/arch"; echo ARCHITECTURE; } > "$T/kid"
   for r in $(cat "$T/ids"); do if [ "$K" = step ] || [ "$K" = skeleton ]; then echo "$r $S"; else echo "$r $(stepof "$r")"; fi; done > "$T/rst"
@@ -653,7 +679,7 @@ top() { : > "$T/top"; : > "$T/tp"; _rf=.vid/plan/ready; [ -s "$_rf" ] || _rf=/de
         else if (h == "none") o = o " No change was needed: " end(HW[k]); else if (h == "later") o = o " It is shown elsewhere, as said below: " end(HW[k]); else if (h == "asked") o = o " Asked of the product owner: no answer yet."; else if (o !~ /The product owner answered: /) o = o " Still open."
         print "2\t" o } }' "$_rf" >> "$T/tp"
   _um=''; [ "$K" != fix ] || _um=$(awk -F'\t' -v k="${FIXL:--}" '$1 == "fix" && $2 == k { if ($5 ~ /^unmet /) { gsub(/[,;]/, " ", $5); print " " $5 " " }; exit }' "$T/st")   # the steps whose ticket did not meet it: `unmet #<n> of <step>, …`
-  : > "$T/rsp"; { [ "$_lf" = /dev/null ] && [ ! -s "$T/wv" ]; } || awk -F'\t' -v WV="$T/wv" -v INV="$T/inv" -v IDS="$T/ids" -v K="$K" -v S="$S" -v UM="$_um" -v SF="$T/steps" -v HO="$(rtf "${HB:-$([ "$NUM" = pending ] || bw "$NUM")}" | awk '/^\*/ { on = ($0 == "*Also shown here*") } on && /^- / { print $2 " " $3 }' | tr -d ',' | paste -sd '|' -)" -v RG="$T/rsp" "$TR"'
+  : > "$T/rsp"; { [ "$_lf" = /dev/null ] && [ ! -s "$T/wv" ]; } || awk -F'\t' -v WV="$T/wv" -v INV="$T/inv" -v IDS="$T/ids" -v K="$K" -v S="$S" -v UM="$_um" -v SF="$T/steps" -v HO="$(rtf "${HB:-$([ "$NUM" = pending ] || bw "$NUM")}" | awk '/^\*/ { on = ($0 == "*Also shown here*") } on && /^- / { print $2 " " $3 }' | tr -d ',' | paste -sd '|' -)" -v RG="$T/rsp" -v EXF="$T/fex" -v SHF="$T/fsh" -v GOF="$T/fgo" "$TR"'
     function end(x) { gsub(/^[ \t]+|[ \t.]+$/, "", x); return x "." }
     function words(r, p,   n, f, i, x, q, y) { n = split(L[r], f, "|"); if (p ~ /^\[/) { for (i = 2; i <= n; i++) { x = tr(f[i]); if (index(x, "cases:") == 1 && (q = index(x, p))) { x = substr(x, q + length(p)); sub(/;[ \t]*\[[0-9]+\].*/, "", x); return tr(x) } } return "" }
       for (i = 2; i <= n; i++) if ((q = index(tolower(f[i]), "fails if")) && (y = index(substr(f[i], q), p))) { x = substr(f[i], q + y - 1 + length(p)); sub(/[;,]?[ \t]*(or |and )?\([0-9]+\).*/, "", x); sub(/[ \t;,.]+$/, "", x); return tr(x) } return "" }
@@ -661,10 +687,13 @@ top() { : > "$T/top"; : > "$T/tp"; _rf=.vid/plan/ready; [ -s "$_rf" ] || _rf=/de
     NF >= 4 { r = tr($1); if (!(r in L)) next; x = $2; while (match(x, /\[[0-9]+\]|\([0-9]+\)/)) { p = substr(x, RSTART, RLENGTH); x = substr(x, RSTART + RLENGTH); k = r " " p; if (!(k in T)) O[++n] = k; T[k] = tr($3); SS[k] = tr($4); Y[k] = tr($5) } }
     END { for (i = 1; i <= n; i++) { k = O[i]; split(k, a, " "); r = a[1]; p = a[2]; c = words(r, p); t = "- " r " " p (c == "" ? "" : ", " c) ": " end(Y[k] == "" ? "it cannot be shown in its own step" : Y[k]); st = (T[k] in P) || T[k] !~ /^[A-Z]+-[0-9]+$/
         if ((st && T[k] == S && K ~ /^(step|skeleton)$/ && !(r in W)) || (index(UM, " of " T[k] " ") && (r in W) && SS[k] == "open")) { if (SS[k] != "open" && !(SS[k] == "shown" && (k in HELD))) continue
-            num = substr(p, 2, length(p) - 2); printf "4\t%s The name of its test holds %s and %s %s%s.\n4r\t%s\n", t, r, (p ~ /^\[/ ? "case" : "failure"), num, (r in W ? "" : "; " r " is one of this ticket" "\047" "s regression rows"), L[r]; if (!(r in W) && K != "skeleton" && !G[r]++) print r > RG; continue }
+            print r "\t" p > SHF; num = substr(p, 2, length(p) - 2); printf "4\t%s The name of its test holds %s and %s %s%s.\n4r\t%s\n", t, r, (p ~ /^\[/ ? "case" : "failure"), num, (r in W ? "" : "; " r " is one of this ticket" "\047" "s regression rows"), L[r]; if (!(r in W) && K != "skeleton" && !G[r]++) print r > RG; continue }
+        if ((r in W) && SS[k] != "shown") print r "\t" p > EXF
+        if (p ~ /^\[/ && SS[k] != "shown" && (SS[k] == "ruled" || !st)) print "-" r p > GOF
         if ((r in W) && !(k in GV)) print "3\t" t (SS[k] == "ruled" ? " The product owner gave it up; it was to be shown " : " Shown ") (st ? "at step " : "by ") T[k] "." }
-      for (i = 1; i <= nv; i++) { split(VO[i], a, " "); c = words(a[1], a[2]); print "3\t- " VO[i] (c == "" ? "" : ", " c) ": given up by the product owner, in the answer " GV[VO[i]] "; no test of it is asked." } }' "$_lf" >> "$T/tp"
+      for (i = 1; i <= nv; i++) { split(VO[i], a, " "); print a[1] "\t" a[2] > EXF; c = words(a[1], a[2]); print "3\t- " VO[i] (c == "" ? "" : ", " c) ": given up by the product owner, in the answer " GV[VO[i]] "; no test of it is asked." } }' "$_lf" >> "$T/tp"
   if [ -s "$T/rsp" ]; then while IFS= read -r r; do lim "$r" || grep -qxF -- "- $r" "$T/reg" || echo "- $r"; done < "$T/rsp" > "$T/rga"; cat "$T/rga" >> "$T/reg"; fi   # one left to the closes stays there too (STEP-TESTS-SPEC.md, R2): when the item goes, the closes still run it
+  awk -F' [|] ' '{ x = $0; sub(/^[^|]*[|][^|]*[|] /, "", x); sub(/[ \t.]+$/, "", x); print "3\t- " $2 ", " x ": left out of the spec on purpose; no test of it is asked." }' "$T/lo" >> "$T/tp"
   # facts, quoted
   awk -F'|' -v IDS="$T/ids" -v MO="$T/stepmods" "$WHOLE"' function nm(s) { gsub(/`/, "", s); gsub(/\./, "/", s); sub(/\/+$/, "", s); return s } BEGIN { while ((getline l < IDS) > 0) W[l] = 1; while ((getline l < MO) > 0) M[l] = 1 }
     { f0 = t = 0; for (i = 2; i <= NF; i++) { x = $i; gsub(/^[ \t]+|[ \t]+$/, "", x); if (x ~ /^label:[ \t]*fact$/) f0 = 1; if (x ~ /^replaced-by:/) next; if (x ~ /^applies-to:/) { sub(/^applies-to:[ \t]*/, "", x); n = split(x, a, /[ ,]+/); for (j = 1; j <= n; j++) if (nm(a[j]) in M) t = 1 } } if (!f0) next
@@ -692,7 +721,7 @@ ticket() {
   SN=$(awk -F'\t' -v s="$S" '$1 == s { print $2 }' "$T/steps"); [ -n "$SN" ] || SN=$(sed -n 1p "$T/sl" | sed -n 's/.*|[[:space:]]*name:[[:space:]]*\([^|]*[^|[:space:]]\).*/\1/p'); STG=$(awk -F'\t' -v r="$(head -n 1 "$T/ids")" '$1 == r { print $5; exit }' "$T/rows")
   STN=$(git show "$AT:STAGES.md" 2>/dev/null | sed -n "s/^[[:space:]]*STAGE-0*${STG:-x}[[:space:]]*|[[:space:]]*\([^|]*[^|[:space:]]\)[[:space:]]*|.*/\1/p" | head -n 1)
   AO=yes; for r in $(cat "$T/ids"); do owed "$r" || AO=no; done; [ -s "$T/ids" ] || AO=no
-  : > "$T/reg"; : > "$T/flt"; : > "$T/lef"; [ "$K" = skeleton ] || lists; top
+  : > "$T/reg"; : > "$T/flt"; : > "$T/lef"; [ "$K" = skeleton ] || lists; top; [ "$K" = skeleton ] || fcases
   case $K in skeleton) TT=Skeleton ;; step) TT=Step; [ -z "$FU" ] || TT=Follow-up ;; fix) TT=Fix ;; *) TT=Reached-rows ;; esac
   {
     printf '# %s ticket %s: %s\n\n## Header\n\n- number: %s\n- kind: %s\n- step: %s\n- stage: %s%s\n- plan: %s\n- base: %s\n- export: %s\n- rows: %s\n' "$TT" "$S" "$SN" "$NUM" "$K" "$S" "${STG:-?}" "${STN:+, $STN}" "$PH" "$BASE" "$EXP" "$(paste -sd ' ' "$T/ids")"
@@ -707,6 +736,7 @@ ticket() {
     awk -F'|' '{ k = $2; gsub(/^[ \t]+|[ \t]+$/, "", k); if (k == "non_goal") print }' "$T/eff" > "$T/ng"; printf '\n## Non-goals\n\n'; q_ "$T/ng"
     if [ "$K" = skeleton ]; then printf '\n## The stack and hosting\n\n'; stack
     else engines; printf '\n## Regression rows\n\n'; if [ -s "$T/reg" ]; then cat "$T/reg"; else echo none; fi; ! two || leftsec; printf '\n## Faulted rows\n\n'; if [ -s "$T/flt" ]; then cat "$T/flt"; else echo none; fi
+      fcsay "$T/flt"
       printf '\n## Rows a ruling reached\n\n'; reached; fi
     { git show "$AT:GRADING-CHECKLIST.md" 2>/dev/null || true; } > "$T/gc"; printf '\n## Grading checklist and records\n\n'; q_ "$T/gc"
     awk -F'\t' '$2 == "record" { print $1 }' "$T/rows" | while IFS= read -r r; do rline "$r"; done > "$T/rec"; printf '\nThe records, deliberately not tested:\n\n'; q_ "$T/rec"
@@ -852,7 +882,7 @@ tparse() { case $1 in t[1-9]*) ;; *) die "a task's key is t<j>, j its number: ${
 tstage() { case $TSV in 'stage '*) echo "${TSV#stage }"; return 0 ;; none) echo none; return 0 ;; esac; _tn=${TSV#\#}
   _tx=$(awk -v n="$_tn" "$KV"' $1 == "asked" && $2 == n { v = kv("stage"); if (v == "") v = kv("step") } END { print v }' "$T/lg"); _tx=${_tx#stage-}
   case $_tx in '') _tx=$(sed -n 's/^- stage: \([0-9][0-9]*\).*/\1/p' "$OUT/issue-$_tn.md" 2>/dev/null | head -n 1) ;; *[!0-9]*) _tr=$(srows "$_tx" | head -n 1); _tx=$(awk -F'\t' -v r="$_tr" '$1 == r { print $5; exit }' "$T/rows") ;; esac; echo "${_tx:-none}"; }
-# tleave <stage>: exit 0 when a full run is still to come that reads the rows a task or a ticket (lists) leaves: <stage> is one, and no candidate of it or a later one is named,
+# tleave <stage>: exit 0 when a full run is still to come that reads the rows a task leaves: <stage> is one, and no candidate of it or a later one is named,
 # in the handed record, which the closes go by, or by its file.
 # A task merged after one is named all the same is close-decide.sh taskleft's
 tleave() { case $1 in ''|*[!0-9]*) return 1 ;; esac; { sed -n 's/^candidate \([0-9][0-9]*\) .*/\1/p' "$HF"; for _tf in .vid/decide/stage/*/*/named; do [ ! -f "$_tf" ] || { _ts=${_tf%/*/named}; echo "${_ts##*/}"; }; done; } | awk -v n="$1" '$1 >= n + 0 { f = 1 } END { exit f }'; }
@@ -1337,10 +1367,12 @@ note_() { N=$1; case $N in ''|*[!0-9]*) die 'usage — sh checks/writer.sh write
   rtu "$BW" > "$T/r0"; rtu "$T/nw.md" > "$T/r1"
   { grep -vxF -f "$T/r0" "$T/r1" | sed 's/^\([^	]*\)	/- \1, added: /'; grep -vxF -f "$T/r1" "$T/r0" | sed 's/^\([^	]*\)	\([^	]*\).*/- \1, no longer there: \2/'; } | tr '\t' '\n' > "$T/rd" || :
   [ ! -s "$T/rd" ] || _c=$((_c + 1))
+  faultnews "$BW" "$T/nw.md" > "$T/fn"; [ ! -s "$T/fn" ] || _c=$((_c + 1))
   { printf 'vid: note. At the spec export %s, what this ticket quotes beside its rows changed. No row of it changed: earlier results stand.\n' "$EXP"
     [ ! -s "$T/nd" ] || { echo; awk "$A1"' { print profx(unq(unptr($0))) }' "$T/nd"; }
     [ -z "$_o" ] || printf '\nAlso changed: %s.\n' "$_o"
     [ ! -s "$T/rd" ] || { printf '\nRead this first, at the top of the ticket, changed:\n\n'; cat "$T/rd"; }
+    [ ! -s "$T/fn" ] || { printf '\nFaulted rows, as they now stand:\n\n'; cat "$T/fn"; fcsay "$T/fn"; }
     { [ -s "$T/rd" ] && [ ! -s "$T/nd" ] && [ -z "$_o" ]; } || printf '\nEach %sis in full in the spec repository at that export.\n' "$([ ! -s "$T/rd" ] || echo 'of the others ')"; } > "$T/nt" || exit 1
   awk "$A1"' (x = ptr($0)) != "" { print "line " NR ": a pointer into ViD" "\047" "s records — " x } (x = prof($0)) != "" { print "line " NR ": profanity — " x }
     unq($0) != $0 { print "line " NR ": an owner quote — " substr($0, 1, 40) }' "$T/nt" > "$T/ref"

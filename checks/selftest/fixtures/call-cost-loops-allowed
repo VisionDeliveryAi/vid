@@ -19,7 +19,7 @@ checks/close-candidate.sh	sdue	for s in $(stp "$N"); do t=$(tix "$s")	the steps 
 checks/close-candidate.sh	sdue	for e in $(sstages); do [ "$e" -lt "$N" ] || continue; [ -n "$(stp "$e")" ] || continue; set -- $(sclosed "$e"); [ -n "$	the earlier stages; the steps' stages are read once a process (sst)
 checks/close-candidate.sh	replaced	for _ro in $(ls "$SD/$1" 2>/dev/null | grep -E '^[0-9]+$'); do [ "$_ro" -lt "$2" ] || continue; rpl1 "$1" "$2" "$SD/$1/$	the older candidates of one stage, a comment and a close each still out, once (withdrawn, done)
 checks/close-candidate.sh	cmd_ask_stage	for o in $(ls "$SD/$N" | grep -E '^[0-9]+$'); do O=$SD/$N/$o; [ "$o" -lt "$c" ] && [ -f "$O/s1ask" ] && [ ! -f "$O/s1don	the older candidates of one stage whose grade is still out, withdrawn once each
-checks/close-candidate.sh	stage_green	for x in $(stp "$STG"); do closed "$x" && continue; tix "$x" | while read -r t y; do [ -n "$(mrg "$t")" ] || exit 1; don	the steps of one stage whose full run passed, an event each step closed by it, once
+checks/close-candidate.sh	stage_green	while IFS= read -r x <&5; do echo "closed $x | stand-in: C3 #$n at $c3" >> "$HAND"; ev "close-closed step=$x issue=$n co	the steps one passed full run closes, an event each, once (the closed line on record); which they are is one awk and one git command, whatever the count of steps
 checks/close-candidate.sh	cmd_decide_stage	for o in $(ls "$SD/$N" | grep -E '^[0-9]+$'); do [ -f "$SD/$N/$o/d2/ask" ] && d2_decide "$N" "$o"; done; K=$SD/$N/$CN; F	the candidates of one stage, each with a production okay out: one at a time as a rule
 checks/close-candidate.sh	cmd_decide_stage	for o in $(ls "$SD/$N" | grep -E '^[0-9]+$'); do K=$SD/$N/$o; c=$o	the candidates of one stage, each with a production run out: one at a time as a rule
 checks/close-decide.sh	decide_k	while IFS=$TAB read -r r e; do ! limited "$r" || continue; grep -q "^engine-split $r " "$HAND" 2>/dev/null || { echo "en	the engine splits one close found, an event each, once (engine-split on record)
@@ -40,7 +40,7 @@ checks/close-staging.sh	kdecide	for W in $(grep -l "^$(echo "$KN" | tr a-z A-Z) 
 checks/close-staging.sh	cs_paid	while read -r r; do [ "$(hstate "$r")" = paid ] && continue; ! limited "$r" || continue	the rows one staging or production run pays, an event each, once (paid on record)
 checks/close-step.sh	cmd_owed	for x in $(steps); do [ -f "$C/$x/tickets" ] && closed "$x" && tclose "$x" > /dev/null; done	the closed steps; a comment and a close for each ticket still open alone, once (`closed <n>` on record)
 checks/close-step.sh	cmd_owed	for x in $(sstages); do ! sdue "$x" || { echo "stage $x"; SDUE="$SDUE $x"; }; done	the stages; the plan's rows, the stage table and writer.sh due are read once a process (plr, stab, WDUE)
-checks/close-step.sh	cmd_owed	for s in $(steps); do x=$(stof "$s"); if [ -n "$x" ]; then case " $SDUE " in *" $x "*) continue ;; esac; grep -q "^candi	every step is walked and writer.sh is started once at most: wdue keeps its due in WDUE for the process
+checks/close-step.sh	cmd_owed	for s in $(ownsteps "$SDUE"); do owed1 "$s" && echo "close $s"; done	the steps with a ticket, not closed and left to no full run (ownsteps, one awk); writer.sh pending and due are started once a process at most, whatever their count (PEND, WDUE)
 checks/close-step.sh	cmd_owed	for x in $(ls "$SD" 2>/dev/null | sort -n); do newdue "$x" || ! okdue "$x" || o=$x; done; [ -z "$o" ] || echo "okay stag	the stages with a candidate; the plan's rows and the stage table are read once a process (plr, stab)
 checks/close-step.sh	cmd_owed	for x in $(ls "$SD" 2>/dev/null); do ! newdue "$x" || continue; c=$(snc "$x"); [ -n "$c" ] && [ -f "$SD/$x/$c/d1/passed"	the stages with a candidate; the plan's rows and the stage table are read once a process (plr, stab)
 checks/close-step.sh	cmd_owed	for x in $(ls "$SD" 2>/dev/null | sort -n); do ! newdue "$x" || continue; c=$(snc "$x"); [ -n "$c" ] || continue; set --	the stages whose newest candidate is not closed, one as a rule (stages close in order): queue.sh and grade.sh once each
@@ -132,7 +132,7 @@ checks/look.sh	-	while IFS= read -r b; do sh "$HERE/queue.sh" backlog set "$b" -
 checks/metrics.sh	-	for _s in $(cat "$TMP93/closing"); do sh checks/plan.sh base "$_s" || _bad=yes; done	the steps one develop run is closing, one or two
 checks/metrics.sh	-	for _n in $(cut -f1 "$BT/layout"); do	the chunks of one test batch, in develop
 checks/metrics.sh	ss_compute	while IFS=' ' read -r _s _r _b _p; do	the earlier closes of the steps being closed, each kept plan read once, in develop
-checks/metrics.sh	-	for _k in V; do	one word, V
+checks/metrics.sh	-	for _k in "$TMP93"/tsbase.*; do	one reading for V, and with detail: one for each case number: at most the most cases one row has, in develop
 checks/metrics.sh	-	for _r in "$PRCL" "$PRRD"; do _s=$(ptk shape "$_r"); [ "${_s:-inline}" = "$PSH" ] || pfrec inconclusive shape; done	the two receipts of one proof, in develop
 checks/metrics.sh	-	for _x in "$CT" "$CC" "$RT" "$RC"; do [ "$_x" = absent ] && pfrec inconclusive missing-case; done	the four cases of one proof, in develop
 checks/mode.sh	-	for w in "$DW" "$TW" "$WD" "$TO"; do case "$w" in *'	the owner's four sayings in the line; its start is ref's, the refusal, which ends the process

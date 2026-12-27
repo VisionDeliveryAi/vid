@@ -2,6 +2,15 @@
 
 The newest first. An entry gives the date, the release, whether the number rose, and why. An addition that keeps the number has its entry too.
 
+## 2026-12-26, a spec that says how detailed it is
+
+Number: 3, raised
+
+The spec (S-1) has forms that a side at 2 calls a gap: in PRD.md's header the lines `detail:` and `users:`, and an item's own `detail:`; in NOTES.md a line's `score:`
+and the ends *it has words there* (the requirement's own id), `none: left out, <why>`, `none: repeats [n]` and `none: superseded by <answer>`; in INVENTORY.md the marks of a case, `[n] control:`, `-> own result`, `disable:` and `proved-red:`. Only a spec whose header holds `detail:` has them. Without
+that line each side goes on working with one at 2, in both directions. With it a spec folder one number apart does not open, and says which side is updated; a plugin at 2 does not know that yet and opens it, and a draft refused
+there ends with the words to update it. No message changed.
+
 ## 2026-12-25, 0.26.12.16.0, the planner's requests
 
 Number: 2, raised

@@ -427,7 +427,9 @@ It reads every row, and it runs **last, before every ratification, in all
 three modes**: after the genus lenses (§2), after the governance rows
 (§4, the control siblings included) and after the design rows (the surface
 rows of the resolved join, when a design exists); the sitting (§5) follows
-it. While the owner designs elsewhere at init, it waits with the screen
+it. Where PRD.md's header holds `detail:`, the rows are merged by then, and the
+second reader has compared them (`passes/merge-review.md`; the `vid-criteria`
+skill, "Merging the tests"). While the owner designs elsewhere at init, it waits with the screen
 rows and the sitting until the pack is imported and `design-join.sh` exits
 clean (vid-init §3).
 
@@ -442,7 +444,8 @@ among them), never `templates/PATTERNS.md` or NOTES.md,
 and, for the table pass, `${CLAUDE_PLUGIN_ROOT}/seed/mistakes.md` and the
 open entries `sh "${CLAUDE_PLUGIN_ROOT}/checks/prd.sh" --arms` lists (in
 append mode, those for the delta's own rows), run on its own,
-never piped. All of a round's readers start together (vid-create-prd,
+never piped. Where PRD.md's header holds `detail:`, each also gets, as a file, what
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" notes --left-out <the items of its rows>` prints. All of a round's readers start together (vid-create-prd,
 "While a pass runs"). The pass is `mode: whole` in init and re-derivation
 modes; in append mode it is `mode: delta`, and its round 1 reads the
 delta's rows and the rows sharing a subject with them.
@@ -471,8 +474,11 @@ continue the id sequence; a ratified row is never deleted or weakened):
 it strengthens a row, adds the missing row, rewrites unmeasurable words,
 corrects a census, and loosens the fewest words of a row that would refuse
 a right product, the harm kept. Each finding becomes a row, a case, a
-question or `none: <why>`, with a note in NOTES.md where the project has one. **A duplicate pair:** ViD drops the unratified row
-of the pair and keeps the ratified one untouched; the dropped row's
+question or `none: <why>`, with a note in NOTES.md where the project has one; under PRD.md's
+`detail:` it is first a line of that list with its two harms, and a test only where `notes --needs` asks for one. **A duplicate pair:** ViD drops the unratified row
+of the pair and keeps the ratified one untouched (under `detail:` first
+every variant that the kept row does not try goes to a new row, or to its
+merged row while that is unratified: only a true repetition goes); the dropped row's
 provenance goes in the finding's evidence, never on the kept row's line,
 since editing that line would reset the row. A pair of two ratified rows
 is the owner's question, and retiring one is a law change by §5's rule.
@@ -804,7 +810,9 @@ rows that wait for it are not asked one by one.
 **Append and re-derivation modes present a row-set DIFF, never the whole
 block.** Match each derived row to the existing block by kind + subject
 + derived-from (exact), comparing obligations after whitespace
-normalisation. Four buckets, in this order, one table:
+normalisation; where PRD.md's header holds `detail:`, compare also their
+failures, their `cases:` with each result, and their `disable:`: two rows that
+differ in one of these are not the same. Four buckets, in this order, one table:
 
 | Bucket | Presented as | Owner act |
 |---|---|---|
@@ -837,7 +845,7 @@ Its findings are ruled in this sitting, one line each: a
 `fix_from_record` finding is an amendment in the same append, a question
 is the owner's — and every finding that narrows or withdraws a fail-if
 arm (v0.9.8.1 R29) is one owner question for the review, listing each
-row, its arm and the answer it follows; the answer settles every row it
+row, its arm and the answer it follows (where PRD.md's header holds `detail:`, never a serious case: that is a question of its own, vid-create-prd, "Accepting a serious risk"); the answer settles every row it
 names. What the repairs and the rulings land is read again by the same
 pass (vid-create-prd, "Reviews converge", in Pass mechanics: every repaired round is read again by the same pass, up to three rounds, and what remains goes to the owner as one list; 0.26.10.29.3 phase 2, R1). Record `sh "${CLAUDE_PLUGIN_ROOT}/checks/event.sh" 'tokens slice=N phase=review n=T'`
 (`slice=0` before develop's first slice). No
@@ -1065,7 +1073,9 @@ the protection by the row's own `disable:` toggle and watch the probe fail
 **on its assertion about the forbidden effect** (a red from a connection
 error, a 404 or a fixture fault is the same false assurance in the other
 direction), restore and watch it pass, then stamp the sha where step two
-was observed. A probe with no verified failing state stays `owed:` —
+was observed. A `disable:` that names a toggle for each case is worked once a
+case, that case's own test failing, and stamped `proved-red: [1] <sha>; [2]
+<sha>`. A probe with no verified failing state stays `owed:` —
 checks/inventory.sh rejects the commit that cites it unstamped.
 
 In append and re-derivation modes the gate is the same with the new rows
@@ -1108,6 +1118,7 @@ Each brief names what the sub-session receives — and what it must not:
 |---|---|---|---|
 | Genus lens (§2) | `passes/genus-lens.md` | the effective PRD; the derived rows as ids and obligations; the universal floor; the seed proposals; the one-question brief; when a seam row carries `shared:` or the sitting proposes it (§4.2), the seam rows carrying `shared:` or proposed to carry it at this sitting (at init, before the rows are written, the seams the sitting proposes to mark), and the shared-store shapes; a later round additionally the accepted candidate list so far | the other lenses' output (blind to them); the rejected candidates; the verdicts; this session's reasoning; any previous verdict |
 | Counterexample lens, the strength pass (§3, §6's round) | `passes/counterexample-lens.md` | a row batch's rows verbatim with the items they derive from, or (the table pass) the whole derived table — in mode delta the delta's rows and the rows sharing a subject with them, a later round the rows that changed; the effective PRD; ARCHITECTURE.md, BASELINE.md and DECISIONS.md whole (BASELINE.md's test environment, ARCHITECTURE.md's seam rows and its `## What the tests need` among them); the table pass, `seed/mistakes.md` and the open entries of `prd.sh --arms`; the two-question brief | the build or tuning context — which is also why it, and never this session, proposes golden queries; `templates/PATTERNS.md`; NOTES.md; this session's reasoning; any previous verdict |
+| Merge review, by the second reader (§3, under PRD.md's `detail:`) | `passes/merge-review.md` | the merged rows verbatim, those they stand beside of the same items, ratified ones marked; those items' effective text; their lines of NOTES.md, and what `inventory.sh notes --needs` prints for them | this session's reasoning; any previous verdict |
 | Delta coherence review (§5) | `skills/vid-create-prd/passes/whole-set-review.md` in `mode: delta` | the effective PRD; the sitting's append verbatim; the seed; the contract; the open entries `sh checks/prd.sh --arms` lists for the append's own rows (0.26.10.29.4, phase 3 R4) | this session's reasoning; any previous verdict |
 | Test author — behavior, journeys, shell/reachability batches (§6; v0.9.2 3.1, 3.5) | `passes/test-author.md` | the batch's rows verbatim (for journeys the `transitions:` list); the effective items they derive from; the harness client contract (its public surface, the actor kinds, the fixture law, the Provenance rule); every existing file under tests/; the route table; the boundary rule | any application source, template, stylesheet or migration; the build session's plan, slice decomposition or reasoning; another batch's output; a previous author's verdict |
 | Test author, surface batch (§6; v0.9.2 3.4) | `passes/test-author.md` | the surface rows with their `pins:`; the effective items they derive from; the harness client contract; every existing file under tests/; the route table; the canvases and the manifest; the shell rows' markers; the measure module's contract; the boundary rule | any application source, template, stylesheet or migration; the build session's plan or reasoning; another batch's output; a previous author's verdict |

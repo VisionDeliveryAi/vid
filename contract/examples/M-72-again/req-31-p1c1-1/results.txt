@@ -1,0 +1,5 @@
+by: TM
+commit: 4f1c0b7d2a9e6835c1d07be4f2a86939d5e01c7b
+covers: RULE-3 7
+again: chromium tests/orders.spec — 1 failed beside other tests, 0 by itself
+again: chromium tests/stock.spec — 2 failed beside other tests, no whole result by itself

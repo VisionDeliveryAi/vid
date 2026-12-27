@@ -56,6 +56,12 @@ rv show 0900001001 "$P3" app/digest.txt; grep -q 'zcodezz digest' "$T/out" || fa
 RQ=$(sed -n 's/^reqs	//p' $K/s1ask); U=$(cat .vid/round/review/0900001001/unread | paste -sd ' ' -); case " $U " in *' REQ-001 '*) fail 'REQ-001, with a pull request, is unread' ;; esac
 [ -n "$U" ] || fail 'no requirement is unread in this toy'; for r in $RQ; do case " $U " in *" $r "*) ;; *) RD="${RD:-}$r "; grep -q "^- $r\b\|^> $r \|$r |" "$B" || fail "the brief does not quote $r" ;; esac; done
 case " $RD" in *' REQ-001 '*) ;; *) fail 'REQ-001 is not to be read' ;; esac; for w in 'Report it as' 'vid: reported' 'vid: started'; do ! grep -q "$w" "$B" && ! grep -q "$w" $K/s1body || fail "the grade's brief or its ask says: $w"; done; ! grep -q zcodezz "$B" || fail 'the brief holds code'; grep -q 'facade' "$B" || fail 'the brief has no words of the grade'
+# under PRD.md's `detail:` the brief names what the spec at the applied commit leaves out of these requirements (docs/specs/SPEC-DETAIL-SPEC.md, R7), and nothing without it
+A0=$(cat .vid/tw/applied); printf 'N-1 | REQ-001 | opened twice in one second -> one count | score: small/small | end: none: left out, rare\n' > NOTES.md; git add NOTES.md; git -c user.name=a -c user.email=a@b commit -q --no-verify -m notes; git rev-parse HEAD > .vid/tw/applied
+rv prepare stage-1; [ "$RC" = 0 ] && ! grep -q 'opened twice' "$B" || fail 'without detail: the brief names what is left out'
+awk '/^grammar:/ && !d { print; print "detail: normal"; d = 1; next } { print }' PRD.md > "$T/prd" && cat "$T/prd" > PRD.md; git add PRD.md; git -c user.name=a -c user.email=a@b commit -q --no-verify -m detail; git rev-parse HEAD > .vid/tw/applied
+rv prepare stage-1; [ "$RC" = 0 ] && grep -qxF 'N-1 | REQ-001 | opened twice in one second -> one count' "$B" && grep -qx '## Left out on purpose' "$B" || fail 'the brief does not name what is left out'
+echo "$A0" > .vid/tw/applied; rv prepare stage-1; [ "$RC" = 0 ] || fail 'the brief as before'
 # refused, kept nowhere; then recorded and read
 G=.vid/round/review/0900001001/grade.txt; for r in $RD; do echo "$r pass — seen"; done | sed 's/ pass/ fine/' > $G; rv record 0900001001 $G; [ "$RC" != 0 ] && [ ! -d .vid/decide/review/grade-0900001001-1 ] || fail 'a fifth word was recorded'
 for r in $RD; do echo "$r pass — seen"; done | sed 1d > $G; rv record 0900001001 $G; [ "$RC" != 0 ] && [ ! -d .vid/decide/review/grade-0900001001-1 ] || fail 'a requirement missing was recorded'

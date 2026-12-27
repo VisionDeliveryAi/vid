@@ -23,3 +23,5 @@ d
 N
 d
 }
+# the other DevAgents' doors, beside the record's own (SHARED-LISTS R4)
+s#the record.s `stand-in:` lines, and those of \*other DevAgents\* (they explain a door or switch you find in the code, and say nothing of this run.s environment or of any result); `to-sort#the record's `stand-in:` lines; `to-sort#

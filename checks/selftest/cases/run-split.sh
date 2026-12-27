@@ -36,7 +36,7 @@ run --ask "pr-1-$(H)" --select "$Q" --engines alpha --whole; [ "$RC" = 0 ] && [ 
 # three environments, then two
 for n in 3 2; do sed "s/^environments: .*/environments: $n/" "$T/work/split.txt" > work/n.txt; S=$T/work/n.txt; comp "$n"; run --ask "pr-1$n-$(H)" --select "$Q" --engines alpha; [ "$RC" = 0 ] || fail "over $n environments: exit $RC"
   [ "$(ids)" = "$n" ] || fail "over $n environments: $(ids) came up"; once "over $n"; calm "over $n"; cases "pr-1$n-$(H)-1" alpha | cmp -s - whole || fail "over $n environments the cases differ: $(cases "pr-1$n-$(H)-1" alpha)"
-  $O show "vid-results/pr-1$n-$(H)-1:pr-1$n-$(H)-1/results.txt" | grep -qx 'covers: ROW-022 4' || fail 'the covers: line is lost'; grep -q "^ran in $n environments: [0-9.]* minutes on the clock, [0-9.]* of tests\$" out || fail 'the result does not say how it ran'
+  $O show "vid-results/pr-1$n-$(H)-1:pr-1$n-$(H)-1/results.txt" | grep -qx 'covers: ROW-022 4' || fail 'the covers: line is lost'; grep -q "^ran: [0-9.]* minutes of tests in [0-9.]*, [0-9.]* at once, $n environments; .* one behind another, " out || fail 'the result does not say how it ran'
   $O show "vid-results/pr-1$n-$(H)-1:pr-1$n-$(H)-1/cases-alpha.xml" | grep -q 'name="ROW-023-one" time="[0-9]*"><failure message="saw 2 > 1"/></testcase>' || fail 'a failed case lost its failure'
   L=$(ls -d work/runs/2*/ | grep -v '+' | tail -n 1); [ "$(grep -c '^== alpha, pass 1' "$L/log")" -ge 3 ] || fail "the run's log holds not every part's"; done; S=$T/work/split.txt
 comp

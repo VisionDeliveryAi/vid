@@ -17,6 +17,7 @@ own tests. Before you hand back, one full build, and one run of the ticket's row
   you go on with another row. Repaired, the test is merged before the head run. Where it says what its criterion says, change the product, unless you hold a proof that the two cannot both
   stand: a text, quoted with its id, by which the product is right, or a fact, tried and shown. Then `dispute: <row> [<n>] — <the text's id and the words of it that count, or what was tried and what came
   of it>`, and the proof in full under it. "Too strict", "too hard" and "nobody asked for this" are no proof.
+- **Doors:** the lines under *other DevAgents* in your job note: they explain a door or switch you find in the code, and say nothing of this run's environment or of any result. A door under *doors to take out* you take out of the product once the real path works; the tests are off it already, and one that still uses it goes back in your hand-back.
 - **A new fact,** a clock that jumps, an answer of a service nobody described: at once, as a note, and again in the hand-back, `fact: <what> | touches: <rows or modules>`.
 - **A note** is one line added to the file `up` beside your job note (`echo '…' >> <its folder>/up`). It waits for nothing. An answer to one comes in `answers`, beside it: read that
   file, when it is there, before your full run.

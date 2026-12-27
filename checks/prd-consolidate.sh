@@ -172,16 +172,18 @@ FEATS=$(blk vid-prd-features | awk -F'|' '
   END { for (i = 1; i <= n; i++) print row[order[i]] }')
 
 # --- answers: the effective rulings without Q: -----------------------------
+# the answer to a serious risk keeps its Q:, which names the one risk it is about (docs/specs/SPEC-DETAIL-SPEC.md, R9): inventory.sh and the final review read it
+_iv=$(cd "$(dirname "$0")" && pwd)/inventory.sh; KEEPQ=$( [ -f "$_iv" ] && cd "$(dirname "$PRD")" && [ -f NOTES.md ] && { sh "$_iv" notes --risks 2> /dev/null || :; } | sed -n 's/.*| \(A-[0-9][0-9]*\) ([a-z]*)$/\1/p' | tr '\n' ' ' || :)
 ANSWERS_RAW=$(blk vid-prd-answers)
 AEFF=$(printf '%s\n' "$ANSWERS_RAW" | awk -F'|' '{
   id=$1; gsub(/^[ \t]+|[ \t]+$/,"",id); sub(/[ \t]+AMENDED$/,"",id);
   rest=$0; sub(/^[^|]*\|/,"",rest); row[id]=id " |" rest;
   if (!(id in seen)) { order[++n]=id; seen[id]=1 }
 } END { for (i=1;i<=n;i++) print row[order[i]] }')
-NEWANSWERS=$(printf '%s\n' "$AEFF" | awk -F'|' '
+NEWANSWERS=$(printf '%s\n' "$AEFF" | awk -F'|' -v keep=" $KEEPQ" '
   function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
-  { out = ""; for (i = 1; i <= NF; i++) { f = trim($i); if (i > 3 && f ~ /^Q:/) continue; out = (out == "" ? f : out " | " f) } print out }')
-NQ=$(printf '%s\n' "$ANSWERS_RAW" | grep -c '| *Q:' || true)
+  { out = ""; for (i = 1; i <= NF; i++) { f = trim($i); if (i > 3 && f ~ /^Q:/ && !index(keep, " " trim($1) " ")) continue; out = (out == "" ? f : out " | " f) } print out }')
+NQ=$(printf '%s\n' "$ANSWERS_RAW" | awk -F'|' -v keep=" $KEEPQ" '/[|] *Q:/ { a = $1; gsub(/^[ \t]+|[ \t]+$/, "", a); if (!index(keep, " " a " ")) n++ } END { print n + 0 }')   # a kept one is not archived
 ANS_SECT=$(sect 'Answer ledger')
 ANS_PRE=$(printf '%s\n' "$ANS_SECT" | awk '/^```vid-prd-answers$/ { stop = 1 } !stop { print }')
 ANS_POST=$(printf '%s\n' "$ANS_SECT" | awk 'BEGIN{inb=0; done=0} done { print; next } /^```vid-prd-answers$/ { inb = 1; next } inb && /^```$/ { done = 1; next }')

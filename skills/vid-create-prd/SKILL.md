@@ -376,6 +376,32 @@ written); either way the owner's words go in the `Owner:` trailer. No
 later amendment of the item clears the gap while the answer is still
 ViD's draft.
 
+**Accepting a serious risk** (where the header holds `detail:`). A case scored
+serious goes without a test, or without protection, only by the owner's
+explicit decision:
+
+- **ViD says first,** in plain words, what can happen, to whom, how often, and
+  what the protection or the test would cost.
+- **One question for one risk,** alone, never in a list and never beside a
+  withdrawal, a limit or a finding of another kind: its `Q:` names the line of
+  NOTES.md it is about, `(N-12)`, and no other. The owner answers it in their
+  own words. A delegation, a default, silence, or a yes to all recommendations
+  is no answer to it: without one the case keeps its test.
+- **Where a law may ask for it,** ViD says that it gives no legal advice, and
+  never recommends accepting the risk.
+- **The record:** a `human` answer without `delegated: yes`; the line gets,
+  beside its other ends, `risk accepted A-NNN (test | protection | both)`.
+  `inventory.sh notes` refuses one that rests on a draft, a delegated answer or
+  an answer that serves two risks; whether the words were the owner's own
+  decision a reviewer reads (`passes/final-review.md`).
+- **The same answer is needed** wherever else a serious case would lose its
+  test: a finding `accepted A-NNN`, a failure `withdrawn A-NNN` (its line then
+  ends `none: superseded by A-NNN, risk accepted A-NNN (both)`), a row with
+  `limit: A-NNN` or one the owner gives up. So no question that groups several
+  of these, here, at the inventory's sitting or at a door, may hold a serious
+  case: take it out and ask it alone.
+- **It stays in sight:** every later pause lists it, and the final review.
+
 **A question an agent raises is recorded at once.** A question a pass's
 or an agent's report raises, which ViD cannot settle from the record — a
 ruling, the seed, or an owner answer it can cite — becomes an open carrier
@@ -499,6 +525,23 @@ asked ViD to find out", or ask the owner one question: how far to go.
 Until one of the two has happened it is an open question
 (`VID-QUESTION: (OQ-n)`, § The owner's words, and the questions raised):
 never a finding with a default exit, and no blanket yes closes it.
+
+**How careful, and how many** (the `vid-criteria` skill, "The list, the
+score and the mode"). The first interview asks both once, in one question
+each: *normal*, where only what is serious, frequent or the owner's own gets
+words and a test, or *cautious*, where everything does; and how many users
+the owner expects within a year, not asked where the brief shows a small
+product. Recommend normal. They become the header lines `detail: normal |
+cautious` and `users: <n>` under the grammar line; unanswered, `normal` and
+1,000 are ViD's decision, a `model_proposed` row like any default. One
+requirement may differ, by its field `detail: <mode> — <why>`; a
+must-never-break one may be normal too. **A step down from cautious to
+normal is shown to the owner:** on a ratified requirement it is *one*
+question listing each failure left out as `<id> (<n>)`, each then `withdrawn
+A-NNN` under that answer (`prd.sh`, join 23). A serious one never stands on
+that list. The requirement keeps its last failure and that failure's test,
+unless the owner explicitly retires it. A project that has no `detail:` line
+stays as it is until its owner asks for one.
 
 **The scope challenge — a distinct question class, not a loosened
 filter.** The materiality test structurally never challenges scope on a
@@ -664,7 +707,10 @@ In this order:
 >    does the owner really decide here, one behaviour a line? How could a
 >    product break it and still look right, over days, while something else
 >    happens, by mistake or on purpose? Walk each use that changes data
->    once: what if it fails, is interrupted, or stops half-way?
+>    once: what if it fails, is interrupted, or stops half-way? Where the
+>    header holds `detail:`, each line then gets its score, the harm twice
+>    (the second reader's blind), and `notes --needs` says which cases get
+>    words.
 > 2. **Then `templates/PATTERNS.md`.** Each part of a requirement takes the
 >    pattern that says it more clearly, with nothing of the owner's words
 >    lost or added. If none does, the plain sentence stays, and needs no
@@ -680,8 +726,10 @@ In this order:
 >    load and uptime only where the owner wishes them, with what counts and
 >    how it is measured. What the product cannot control is written down as a
 >    limit.
-> 5. What ViD decides itself goes into the item, with its own numbered
->    failure, and stays provisional as today.
+> 5. What ViD decides itself first gets its place ("Where a new answer
+>    goes", below). What ViD decides itself goes into the item, with its own
+>    numbered failure, only where that place is the item; it stays
+>    provisional as today.
 
 The patterns file is `${CLAUDE_PLUGIN_ROOT}/templates/PATTERNS.md`, the one
 home of its table.
@@ -694,13 +742,70 @@ reused:
 An end is `ROW-12 (2)` (its failure 2), `ROW-12 [3]` (its case 3), `HOS-4`,
 `RULE-7`, `A-031` (an answer), `OQ-5` or `Q12` (an open question), a
 checklist line's id, or `none: <why>`; several are separated by commas.
-`owed` is a note with no end yet. Each `model_proposed` answer row has a
+`owed` is a note with no end yet. Where the header holds `detail:` a line
+also says situation and result, or a way to break, and its score, and has
+four more ends (the `vid-criteria` skill, "The list, the score and the
+mode"). Each `model_proposed` answer row has a
 note, and so has each line the architecture step writes of an outside
 service, of old data and of what keeps a must-never-break item (vid-init).
 
 **A small table** is one field on the item's own line: `| table:
 <condition>, <condition> -> <result>; … ; <condition> -> ?`. A `?` is refused
 while no open question names the item.
+
+The first line that fits counts: put the exception that wins above the rule
+it beats, and tell no exception twice. **A table only where exceptions
+meet,** when two reasons can apply at once and one must win; conditions that
+must all hold together stay sentences. Under the header's `detail:` the
+table counts as part of the statement in every check and at the pause.
+
+**One subject, one home.** A requirement holds one subject. Split it only
+where the two parts would be changed by different decisions *and* each keeps
+a failure of its own that never needs the other part. Over ten numbered
+failures, the item ends with `together: <the closest split, and why not>`
+where they stay together; under the header's `detail:` the whole-set review
+asks this, and only the review writes `together: <the closest split, and why not>`. A rule
+that several requirements hold gets one home: one demand requirement (never
+an invariant, which can hold no fail-if and gets one attack test only), and
+the others point to it. Their failures move there, `moved <id>`, each with
+its ways in, its attack tests and their planted faults; the home takes the
+strictest tier and the earliest phase among them (`prd.sh`, join 23, and
+`inventory.sh` refuse a lower tier, a later phase and a lost attack). A
+requirement already ratified is rewritten only when it has over ten failures
+*and* its owner wishes it.
+
+**Where a new answer goes.** Wherever a requirement changes, here or through
+any door, the first of these that fits:
+
+1. the text gives this result already: nothing is added;
+2. it is a new subject, by "One subject, one home": a new requirement;
+3. it holds in several requirements: their one home;
+4. the builder may choose: it is not in the spec ("What the record does not
+   decide", below);
+5. otherwise it is a line in this requirement, where the mode gives it words
+   (without `detail:`, always).
+
+New behaviour gets its own numbered failure, unless it is left out. An answer
+on a new subject never lands inside another requirement.
+
+**A rewritten text loses nothing.** Rewriting is restating a requirement in
+new words, beyond the clause an answer changes; an ordinary amendment keeps
+every other clause word for word. Before a rewriting is committed:
+
+- **Every old sentence is accounted for,** in a file beside the review's
+  brief, one line each: kept, moved, or now a case without words, each naming
+  where; or superseded by `A-NNN`.
+- **A case reader,** a fresh agent on `passes/case-reader.md`, gets the new
+  text and `sh "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" notes --cases
+  <id> …`, the situations without results, and writes the result the text
+  gives. You compare them with the list. "Does not say" stands only for a
+  case without words; every other difference is repaired in the text, never
+  in the list.
+- **Old against new** is read by a fresh agent and the second reader, both,
+  on the whole-set review's "A rewritten requirement" (where no second model
+  answers, by a second fresh agent, blind to the first, and the owner is told
+  in one line). ViD restores each loss itself, except exactly what an answer
+  changed.
 
 The field mandates ride the grammar (`templates/PRD.md`): the file starts
 from that template, whose header line `grammar: 0.26.11.1.2` puts it under the
@@ -857,6 +962,11 @@ you agreed it"); after the commit, `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" en
 3. the new ViD decisions, ranked, one line each;
 4. the sensitive list — T1 and T2 rules on security, privacy,
    authorization, consent or data integrity that rest on ViD decisions;
+   where the header holds `detail:`, also each answer given under the owner's
+   delegation (`--pause` lists them) on what the product may do unasked,
+   spend, send, delete or touch; then the counts of `--pause`, how many cases
+   have no words and how many are left out, and each serious risk the owner
+   accepted;
 5. the near-duplicate pairs still unruled;
 6. the plain sentences, each beside its rule (`--pause`'s `plain
    sentences`), which the owner approves with the items.
@@ -968,7 +1078,8 @@ repairs, in two groups (§11); the size sentence (§8, item 2), with the
 counts this pause's `--pause` prints, and the owner's choice again; the new ViD decisions, ranked; the lens
 rewordings, one findings row each (§9b); the remaining findings; the new
 near-duplicate pairs (merged, or kept with a findings row, as at pause
-2); the scorecard (§ The scorecard), whole. The owner adjudicates what remains: `needs_owner` findings answered
+2); where the header holds `detail:`, the delegated answers, the counts and
+the accepted risks, as at pause 2; the scorecard (§ The scorecard), whole. The owner adjudicates what remains: `needs_owner` findings answered
 (or explicitly accepted, the acceptance recorded as a ledger answer with the
 bound stated and the finding row dispositioned `accepted A-NNN`),
 advisory findings read (dispositioned `noted`). Applying the owner's
@@ -1007,7 +1118,7 @@ report line carries the counts (`provisional=N (owner-decision=M)`,
 
 Fresh-context passes are spawned exactly where the chain marks them
 (the contract lenses, the thesis red-team, the completeness judgment,
-the wording lens, the whole-set review, the scorecard reader) and
+the wording lens, the case reader, the whole-set review, the scorecard reader) and
 where vid-init marks its final review, under the chain's rule, repeated
 here:
 
@@ -1039,7 +1150,9 @@ not:
 | Thesis red-team (§4) | `passes/thesis-red-team.md` | seed, sources, ledger, the drafted thesis | the authoring session's reasoning — it judges the artifact, not the intent; any previous verdict |
 | Completeness judgment (§7) | `passes/completeness-audit.md` | the ratified thesis, the effective item set, the ledger, the ratified contract with the catalog prompts | the authoring session's reasoning; any previous verdict |
 | Wording lens (§9b) | `passes/wording-lens.md` | every demand item's id, statement and fail-if (the effective set), the seed, the ratified thesis | the authoring session's reasoning; any previous verdict; the derived inventory; other passes' findings |
-| Whole-set review (§10) | `passes/whole-set-review.md` | `mode: whole` — the entire effective set with seed, sources, ledger, contract (at consolidation, 7b: the consolidated file plus the arm ledger); `mode: delta` (the append doors, and every re-read round of § "Reviews converge") — the effective set, the one append's rows and answers verbatim (a re-read: the rows the repair changed, their affected set, ViD's recommended answer to every open `needs_owner` finding), the open entries `sh checks/prd.sh --arms` lists for the delta's own rows, the seed, the contract; in both, `${CLAUDE_PLUGIN_ROOT}/templates/PATTERNS.md` | the authoring session's reasoning, NOTES.md among it; any previous verdict |
+| Harm reader, the second reader (§6, under `detail:`) | `passes/harm-reader.md` | the lines as `inventory.sh notes --blind` prints them; one sentence on the product | any score; NOTES.md; the mode |
+| Case reader (§6, a rewriting; 7a) | `passes/case-reader.md` | the requirements read, whole, with what they point to; the situations of their cases, `sh checks/inventory.sh notes --cases <id> …` | any result of a case; NOTES.md; INVENTORY.md; the text before the rewriting; the authoring session's reasoning; any previous verdict |
+| Whole-set review (§10) | `passes/whole-set-review.md` | `mode: whole` — the entire effective set with seed, sources, ledger, contract (at consolidation, 7b: the consolidated file plus the arm ledger); `mode: delta` (the append doors, and every re-read round of § "Reviews converge") — the effective set, the one append's rows and answers verbatim (a re-read: the rows the repair changed, their affected set, ViD's recommended answer to every open `needs_owner` finding), the open entries `sh checks/prd.sh --arms` lists for the delta's own rows, the seed, the contract; in both, `${CLAUDE_PLUGIN_ROOT}/templates/PATTERNS.md` and, where the header holds `detail:`, what `sh checks/inventory.sh notes --no-words` prints; of a rewritten requirement, its old text and the account of its sentences | the authoring session's reasoning, NOTES.md itself among it; any previous verdict |
 | Final review (vid-init; and the door run, § "Reviews converge") | `final-review.md`, in this skill's passes folder | the PRD without its `## Findings` section, its append sections' `vid-prd-findings` blocks and its `review:` lines; the design when there is one (`DESIGN-BRIEF.md`, `design/screens/` with its `index.json`, `design/tokens.css`); ARCHITECTURE.md, DECISIONS.md, BASELINE.md, INVENTORY.md, GRADING-CHECKLIST.md; after the cut, STAGES.md and the output of `sh checks/stages.sh check` and `counts`; at the door run, those documents as the change leaves them and each spec file's difference from the newest commit that added or changed a `review: final` line in PRD.md, less every `## Findings` section, `vid-prd-findings` block and `review:` line | the session's reasoning; any previous verdict; at the door run, the whole-set review's output for the same change |
 
 Every pass file opens with the same fixed header — the independence
@@ -1212,7 +1325,8 @@ appends, latest per id) before the effective rows (four positional
 fields, `phase: pilot` when absent), `## Mechanisms` as the effective
 mechanism rows (base and appends, latest per id, the `AMENDED` marker
 stripped, in first-appearance order — every owner-amended mechanism in
-its amended wording; 0.26.10.29.3, R1), the effective rulings (no `Q:` text;
+its amended wording; 0.26.10.29.3, R1), the effective rulings (no `Q:` text
+but that of an answer to a serious risk;
 the labels ride their rows), every open
 carrier and every RESOLVED one-liner kept, Findings and Ratifications
 untouched, Appends emptied to its comment; `PRD-HISTORY-<date>.md` keeps
@@ -1239,6 +1353,25 @@ sub-heading of their own (`### <date> — consolidation review`) with the line `
 findings`; its append holds no rows and carries `review: whole, round
 <r>, 0 findings, see <that heading>`. Write the rulings as an edits file and apply it with `sh "${CLAUDE_PLUGIN_ROOT}/checks/prd-apply.sh" PRD.md <file>`; never edit the machine blocks by hand or with a script of your own. Record `sh "${CLAUDE_PLUGIN_ROOT}/checks/event.sh" 'tokens slice=N
 phase=review n=T'` (in a ViD project only, as the stage events).
+
+**The last pass, where the header holds `detail:`.** All requirements and
+tests exist now; four things are looked for, each by the reader named, and
+each one found is named in 7b's record:
+
+1. a case without words that the text gets wrong: the case reader
+   (`passes/case-reader.md`) over every requirement with lines in NOTES.md, on
+   7a's output; "does not say" is right only for a case without words;
+2. a rule with two homes: 7b's review, "One subject, one home";
+3. a decision without a test: `sh "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh"
+   notes --whole`, which ends clean and also asks for a requirement that has
+   no test at all;
+4. a text and a test that disagree: at init the final review (vid-init); at a
+   later consolidation its lens "Across documents" alone, by a fresh agent on
+   `passes/final-review.md`, `mode: whole`.
+
+What the record settles is repaired in 7b's append. A requirement that would be
+split, or a rule that would get a new home, after the final ratification is the
+owner's question, never a repair.
 
 **The sitting.** The owner ratifies 7a and 7b as two commits after one
 diff sitting in the row-set-diff shape: per effective item, NEW /

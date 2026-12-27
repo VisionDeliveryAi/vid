@@ -69,6 +69,12 @@ waits for the owner's yes to them (exit 3; on that yes run it again with
 `refresh: current`, tell the owner in plain words that the project's
 checks/ is older than the installed plugin, and offer the refresh; on
 their yes run it, and on their no go on.
+With a line `newer checks/ from <v>` say this instead: a newer ViD brought
+the project's checks up to date, a new conversation has it, and a yes here
+is only for going back to the older one on purpose (then `--yes`); on their
+no go on.
+**ViD's own version.** `sh "${CLAUDE_PLUGIN_ROOT}/checks/update.sh" look`, at this start and at
+each stage's close: say each `update:` line it prints in one plain line, and for `update: ask`, a hotfix or a held version invoke the `vid-update` skill; then go on.
 **The WSL notice (0.26.11.1.3, R2).** Then, before any court runs, `sh
 "${CLAUDE_PLUGIN_ROOT}/checks/lib/wsl.sh" notice`. It prints nothing except
 once on a native Windows shell with no answer recorded for this PC: there
@@ -1015,8 +1021,8 @@ accordingly.
   rows without it) — its findings are the next questions or `fix_from_record`
   amendments in the same sitting (v0.9.8.1 R29: every `needs_owner`
   finding that narrows or withdraws a fail-if arm goes to the owner as one
-  question per review, listing each row, its arm and the answer it
-  follows; the answer settles every row it names); what the repairs and
+  question per review, listing each row, its arm (`REQ-n (2)`) and the answer it
+  follows (where PRD.md's header holds `detail:`, never a serious case: that is a question of its own, vid-create-prd, "Accepting a serious risk"); the answer settles every row it names); what the repairs and
   the rulings land is read again by the same pass (vid-create-prd, "Reviews converge", in Pass mechanics: every repaired round is read again by the same pass, up to three rounds, and what remains goes to the owner as one list; 0.26.10.29.3 phase 2, R1), and the run records `sh checks/event.sh 'tokens slice=N
   phase=review n=T'`; add a ledger test if testable, continue.
 - **A question an agent raises (0.26.10.29.3 R4)** — a builder's, a
@@ -1029,7 +1035,9 @@ accordingly.
   in the question, in plain words, "this answer resets N rows (M now
   passing) and puts K rows to confirm". Land the narrowest change: an
   AMENDED restatement keeps every clause the answer does not change word
-  for word. When the owner approves several answers in one message,
+  for word (a rewriting apart: vid-create-prd §6, "A rewritten text loses
+  nothing"), and the answer goes where "Where a new answer goes" there puts
+  it. When the owner approves several answers in one message,
   draft them all and run `impact` once on the combined drafts: if no row
   would be reset, land them and report the counts; if any would be, state
   the total ("these N answers reset R rows, P of them passing, and put K

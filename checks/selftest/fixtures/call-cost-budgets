@@ -32,6 +32,7 @@
 # changed (0.26.12.12.1) alone, each within its budget; 1432 with both joined.
 # SPEC-ON-GITHUB 1: a start of a project whose spec has no home of its own says so in one line (connect.sh, github.sh home-place): one
 # script more. N of the three connect-start lines, 340 to 390 (381 counted), and gm-call X, 80 to 90 (81), and N, 2590 to 2640 (2636).
+# 0.26.12.18.0, all its parts joined: gm-call N, 2660 to 2680 (2661).
 # All pieces of the release joined: gm-call N, 2640 to 2660 (2657): its :lines count 1229 programs, 24 more than 0.26.12.13.0's, inside their own budget.
 ga:close-owed G 0 0
 ga:close-owed W 0 0
@@ -138,7 +139,7 @@ gm-call:connect-end H 0 0
 gm-call G 20 0
 gm-call W 10 0
 gm-call X 90 0
-gm-call N 2660 140
+gm-call N 2680 140
 gm-call D 0 0
 gm-call H 10 0
 gm-amend:mode G 0 0

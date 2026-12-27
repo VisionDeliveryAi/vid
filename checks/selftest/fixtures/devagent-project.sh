@@ -8,9 +8,11 @@
 # process behind; quiet and dies go silent, dies after marking a service dead. Reads only files under checks/. Env: T.
 # sp_split: three test files more, of cases of their own (their `# case` lines), pushed to main ($SP_C): tests/files/a.sh, data.sh, whose name holds the first's,
 # and sub/a.sh. The runner keeps to ONLY_FILES and NOT_FILES, but with SP_DEAF set; each report's case names its test file. A case logs its start and end in
-# $T/ran, `<RUN_ID> <ENGINE> <test file> <case> <start|end> <seconds>`, and does what $T/do-<case> says; $T/drop-<case> leaves it out. $T/work/split.txt is that project's record: up to three
+# $T/ran, `<RUN_ID> <ENGINE> <test file> <case> <start|end> <seconds>`, and does what $T/do-<case> says; $T/drop-<case> leaves it out, $T/time-<case> is the seconds its report gives. $T/work/split.txt is that project's record: up to three
 # environments, each product its own ($T/up/<RUN_ID>, its pid), split: files, names chosen by <words>. sp_times <case>=<seconds> …:
 # the newest cases files there are, in alpha and beta
+# sp_rows <test file, less its folder and ending>=<case> …: those files more, pushed ($SP_C, $H its first 12), and $T/work/rows.txt, split.txt with one environment, rows of up to five and
+# shares:, which prints $T/shares, `<test file> <names>` a line. The runner stands being called twice at once: all it writes is beside RESULTS
 # 0.26.11.1.1 (R5): the record's kept: line, which a rehearsal needs; the toy keeps no permanent records.
 SP_T=$T; export SP_T
 # the case's runs count their places in a folder of the case's own, however the case was started, never in the user's ~/.devagent
@@ -41,7 +43,7 @@ exec 3>&1; { echo '<testsuite name="toy">'
     while kill -0 "$p" 2>/dev/null && [ "$s" -lt "$CASE_LIMIT" ]; do sleep 1; s=$((s + 1)); done
     if kill -0 "$p" 2>/dev/null; then kill -9 "$p"; wait "$p" 2>/dev/null
       echo "<testcase$a name=\"$n\" time=\"$s\"><failure message=\"stopped at the case limit\"/></testcase>"; continue; fi
-    rc=0; wait "$p" || rc=$?; grep '^covers: ' "$RESULTS.out" >&3 || true
+    rc=0; wait "$p" || rc=$?; [ ! -f "$SP_T/time-$n" ] || s=$(cat "$SP_T/time-$n"); grep '^covers: ' "$RESULTS.out" >&3 || true
     if [ "$rc" = 0 ]; then echo "<testcase$a name=\"$n\" time=\"$s\"/>"
     else echo "<testcase$a name=\"$n\" time=\"$s\"><failure message=\"$(head -n 1 "$RESULTS.out")\"/></testcase>"; fi
    done; done
@@ -87,3 +89,8 @@ entry: the product line of start:
 R
 }
 sp_times() { mkdir -p "$T/work/runs/99990101T000000Z-1"; for e in alpha beta; do { echo '<testsuites>'; for x in "$@"; do case $x in *=*) n=${x%%=*}; f=$(cd "$T/dev" && grep -l "^# case $n\$" tests/files/*.sh tests/files/*/*.sh); echo "<testcase file=\"$f\" name=\"$n\" time=\"${x#*=}\"/>" ;; esac; done; echo '</testsuites>'; } > "$T/work/runs/99990101T000000Z-1/cases-$e.xml"; done; }
+sp_rows() {
+  for x in "$@"; do sed -e '/^# case /d' "$T/dev/tests/files/data.sh" > "$T/x"; { echo "# case ${x#*=}"; cat "$T/x"; } > "$T/dev/tests/files/${x%%=*}.sh"; done
+  ( cd "$T/dev" && git add -A && sp_git commit -qm 'more test files' && git push -q origin main ); SP_C=$(git -C "$T/dev" rev-parse HEAD); H=$(printf %.12s "$SP_C")
+  printf 'while read -r f n; do printf "tests/files/%%s.sh\\t%%s\\n" "$f" "$n"; done < "$SP_T/shares"\n' > "$T/work/shares.sh"
+  { sed 's/^environments: .*/environments: 1/' "$T/work/split.txt"; printf 'measured: 9 100 x\ntogether: 5\nshares: sh "$SP_T/work/shares.sh"\n'; } > "$T/work/rows.txt"; }

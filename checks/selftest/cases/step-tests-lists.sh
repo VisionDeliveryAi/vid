@@ -5,7 +5,7 @@
 # 30 s, with no time known and with cases of 0 s, is left at 31 s, and at 31 s runs all the same once a ruling reaches it; an old ticket amended
 # keeps one list, and so does a task written once its stage's candidate is named, or serving no stage; a row accepted once and red now is left to the
 # closes, in a step's ticket and in a task's, one never accepted is on no list, and an old ticket takes in neither. A ticket of any
-# kind keeps one whole list, but for a row red now, once its stage's or a later stage's full run is named or a step of its rows is closed; its amendment names the rows that came to it. On the results toy: a left row that a
+# kind keeps one whole list, but for a row red now, once a step of its rows is closed, and two while they are open, whatever full run is named (docs/specs/FLOW-WAITS-SPEC.md, A4); a test of a later stage is never left; its amendment names the rows that came to it. On the results toy: a left row that a
 # report shows red, or names on retested:, is on the ticket's list for good: missing at the next head, through a second pull request too, it holds
 # the ticket, and shown green it lets it go; the decision's last line counts the rows left. A left row's record survives a save and a restore. Env: CHECKS.
 # selftest-reads: the files checks/selftest/fixtures/task.sh — a task's file and its helpers
@@ -62,16 +62,17 @@ red() { for r in ROW-005 ROW-006; do case " $(part "$1" "$L") " in *" $r "*) ;; 
 reds() { cp .vid/tw/handed "$T/hs"; printf 'ROW-005\nROW-006\n' > .vid/decide/record; tw_hand 'row ROW-005 failing'; tw_hand 'row ROW-006 held'; tw_hand 'row ROW-007 failing'; }; unreds() { cat "$T/hs" > .vid/tw/handed; rm -f .vid/decide/record; }
 reds; FR=$(sh "$W" write amend "$N4" 2> "$T/werr") || fail "S04's ticket was not written while rows are red"; red "$FR" "S04's ticket"
 one "$N4" "$T/o1"; ! grep -q '^- ROW-00[567]$' "$T/o1" || fail 'an old ticket takes in a row that is red now'; unreds
-# R9. whole <file> <n> <what>: ticket n as written now leaves no row, and its regression rows are the one whole list
+# R9, as docs/specs/FLOW-WAITS-SPEC.md (A4) has it. whole <file> <n> <what>: ticket n as written now leaves no row, and its regression rows are the one whole list
 whole() { cp "$1" "$T/w0"; is "$T/w0" "$L" '' "$3"; one "$2" "$T/w1"; both "$T/w0" "$T/w1" "$3"; }   # a copy: the old form is written at the same path
 # told <file> <n> <what>: the amendment's comment names each row that was left on ticket n as it stands and runs now
 told() { _w=$(part ".vid/tw/out/issue-$2.md" "$L" | tr ' ' '\n' | grep -vxF -f "$(part ".vid/tw/out/issue-$2.md" 'Regression rows' | tr ' ' '\n' > "$T/rr"; echo "$T/rr")" | sort | paste -sd ' ' -); _g=$(sed -n 's/^tell Rows to run again: \(.*\) added; none left out\.$/\1/p' "${1%.md}.meta" | tr ' ' '\n' | sort | paste -sd ' ' -)
   [ -n "$_w" ] && [ "$_g" = "$_w" ] || { cat "${1%.md}.meta" > "$T/out"; fail "$3: the comment names $_g, not $_w"; }; }
 am() { FM=$(sh "$W" write amend "$1" 2> "$T/werr") || fail "#$1 was not written again: $2"; }
-# S04's ticket, out with left rows: its stage's full run named, by the candidate line alone, by a later stage's, or by the file alone; a row red now stays left
+# S04's ticket, its step open: it leaves the same rows whatever full run is named, by its stage's candidate line, a later stage's, or the file alone; a row red now stays left
+am "$N4" 'none named'; L4=$(part "$FM" "$L"); [ -n "$L4" ] || fail "S04's ticket leaves nothing"
 for c in 'candidate 1' 'candidate 2' file; do cp .vid/tw/handed "$T/hc"; if [ "$c" = file ]; then mkdir -p .vid/decide/stage/1/1; : > .vid/decide/stage/1/1/named; else tw_hand "$c"; fi
-  am "$N4" "$c"; whole "$FM" "$N4" "S04's ticket, $c"; am "$N4" "$c"; told "$FM" "$N4" "S04's ticket, $c"
-  reds; am "$N4" "$c, rows red"; is "$FM" "$L" 'ROW-005 ROW-006' "S04's ticket, $c, rows red"; red "$FM" "S04's ticket, $c"; unreds; rm -rf .vid/decide/stage/1; cat "$T/hc" > .vid/tw/handed; done
+  am "$N4" "$c"; is "$FM" "$L" "$L4" "S04's ticket, $c"; one "$N4" "$T/one"; both "$FM" "$T/one" "S04's ticket, $c"
+  reds; am "$N4" "$c, rows red"; red "$FM" "S04's ticket, $c"; unreds; rm -rf .vid/decide/stage/1; cat "$T/hc" > .vid/tw/handed; done
 am "$N4" 'as before'; [ -n "$(part "$FM" "$L")" ] || fail "S04's ticket leaves nothing with no full run named"
 # opened: S02 and S03 not closed, as at a red close of theirs; reclosed: closed again
 opened() { cp .vid/tw/handed "$T/ho"; grep -v '^closed S0[23] ' "$T/ho" > .vid/tw/handed; }; reclosed() { tw_hand 'closed S02'; tw_hand 'closed S03'; }
@@ -81,7 +82,7 @@ FL='fix ROW-001 | ROW-001: x in chromium | close #90 of S02: none'; tw_hand 'row
 [ -n "$(part "$TW_F" "$L")" ] && [ -n "$(part "$TW_F" 'Regression rows')" ] || fail 'the fix ticket has not both lists'; one "$TW_N" "$T/one"; both "$TW_F" "$T/one" 'the fix ticket'; NF=$TW_N
 tw_hand 'reached RULE-002 REQ-001'; tw_hand 'reached ROW-008 REQ-001'; tw_post reached || fail 'the reached ticket was refused'; case " $(part "$TW_F" 'Regression rows') " in *' RULE-002 '*) ;; *) fail 'a slow check a ruling reached does not run at its ticket' ;; esac
 case " $(part "$TW_F" 'Regression rows') " in *' ROW-008 '*) ;; *) fail 'a reached plain row does not run at its ticket' ;; esac; one "$TW_N" "$T/one"; both "$TW_F" "$T/one" 'the reached ticket'; NR=$TW_N; [ -n "$(part "$TW_F" "$L")" ] || fail 'the reached ticket leaves nothing while its steps are open'
-cp .vid/tw/handed "$T/hc"; tw_hand 'candidate 1'; for n in "$NF" "$NR"; do am "$n" 'its full run named'; whole "$FM" "$n" "#$n, its stage's full run named"; done; cat "$T/hc" > .vid/tw/handed
+cp .vid/tw/handed "$T/hc"; tw_hand 'candidate 1'; for n in "$NF" "$NR"; do am "$n" 'its full run named'; [ -n "$(part "$FM" "$L")" ] || fail "#$n, its step open, leaves nothing once its stage's full run is named"; done; cat "$T/hc" > .vid/tw/handed
 reclosed; for n in "$NF" "$NR"; do am "$n" 'its step closed'; whole "$FM" "$n" "#$n, its step closed"; am "$n" 'its step closed'; told "$FM" "$n" "#$n, its step closed"; done
 # a task ticket: two lists before its stage's candidate is named; one whole list, and none left, once it is, or when it serves no stage
 . "$CHECKS/selftest/fixtures/task.sh"; tsk() { F=$(sh "$W" write task "$1" 2> "$T/werr" | tail -n 1); [ -n "$F" ] || fail "the task $1 was not written"; cp "$F" "$2"; sh "$W" check "$2" > "$T/out" 2>&1 || :; }
@@ -97,10 +98,12 @@ hd h1; rep "pr-30-$H12-1" "$H" RULE-001=pass ROW-005=fail:gone; sh "$RS" read --
 sh "$GS" state-save > "$T/out" 2>&1 || fail 'the save failed'; mkdir "$T/b"; cd "$T/b"; sh "$GS" state-restore owner/code-spec > "$T/out" 2>&1 || fail 'the restore failed'; sh "$GS" results-fetch > /dev/null 2>&1
 cp "$T/toy/.vid/tw/out/issue-$N4.md" .vid/tw/out/ 2>/dev/null || :; hd2() { cd "$T/toy"; hd "$1"; cd "$T/b"; }; hd2 h2; rep "pr-31-$H12-1" "$H" RULE-001=pass
 sh "$RS" read --ticket "$N4" --pr 31 --head "$H" > "$T/out" 2>&1 || fail 'the restored folder read no report'; grep -q "^ROW-005${TAB}regression${TAB}n/a${TAB}missing" "$T/out" || fail 'after a save and a restore, through a second pull request, the row the ticket broke is no longer asked'
-# a follow-up of S04 with its stage's full run named, then a step of the next stage, which leaves its rows
-cd "$T/toy"; tw_close "$N4"; for n in "$NF" "$NR"; do tw_close "$n"; done; sh "$GS" tw-sync > /dev/null 2>&1; sed '/^ROW-002 /s/$/ | cases: [1] one; [2] two/' INVENTORY.md > "$T/i"; cat "$T/i" > INVENTORY.md; g commit -qam more; tw_ratify 'Yes, publish it' || fail 'no second ratification'
+# a follow-up of S04, its step open and its stage's full run named, two lists; an accepted row of a later stage on the first, never left; closed, the whole list; then a step of the next stage, which leaves its rows
+cd "$T/toy"; tw_close "$N4"; for n in "$NF" "$NR"; do tw_close "$n"; done; sh "$GS" tw-sync > /dev/null 2>&1; sed '/^ROW-002 /s/$/ | cases: [1] one; [2] two/' INVENTORY.md > "$T/i"; cat "$T/i" > INVENTORY.md; awk '{ print } /^row: ROW-004 -> / { print "row: RULE-002 -> STAGE-2" }' STAGES.md > "$T/i"; cat "$T/i" > STAGES.md; g commit -qam more; pt_rs 's/^\(step S03 .*\) RULE-001\.\.RULE-003 /\1 RULE-001 RULE-003 /; s/^\(step S05 .*rows: ROW-017\) /\1 RULE-002 /'; sh "$CHECKS/plan.sh" change other 'RULE-002 waits for stage 2' --trigger initial --expect 'S05 holds it' > "$T/out" 2>&1 || fail 'the plan change was refused'; tw_ratify 'Yes, publish it' || fail 'no second ratification'
 sh "$GS" spec-export > /dev/null 2>&1; FU=$(sh "$W" write step S04 2> "$T/werr") || fail 'the follow-up was not written'; [ -n "$(part "$FU" "$L")" ] || fail 'the follow-up leaves nothing with no full run named'
-tw_hand 'candidate 1'; FU=$(sh "$W" write step S04 2> "$T/werr") || fail 'the follow-up was not written'; is "$FU" "$L" '' 'the follow-up'; case " $(part "$FU" 'Regression rows') " in *' ROW-003 ROW-004 '*) ;; *) fail 'the follow-up runs not the whole list' ;; esac
+tw_hand 'candidate 1'; FU=$(sh "$W" write step S04 2> "$T/werr") || fail 'the follow-up was not written'; [ -n "$(part "$FU" "$L")" ] || fail 'the follow-up leaves nothing once a full run is named'
+case " $(part "$FU" 'Regression rows') " in *' RULE-002 '*) ;; *) fail "a slow test of a later stage does not run at the ticket" ;; esac; case " $(part "$FU" "$L") " in *' RULE-002 '*) fail 'a test of a later stage is left' ;; esac
+cp .vid/tw/handed "$T/hc"; tw_closed S04; FU=$(sh "$W" write step S04 2> "$T/werr") || fail 'the follow-up was not written'; cat "$T/hc" > .vid/tw/handed; is "$FU" "$L" '' 'the follow-up'; case " $(part "$FU" 'Regression rows') " in *' ROW-003 ROW-004 '*) ;; *) fail 'the follow-up runs not the whole list' ;; esac
 tw_closed S04; tw_hand 'row ROW-001 accepted'; tw_hand 'staged 1'; tw_start S05 || { cat "$T/start" > "$T/out"; fail 'S05 was refused'; }; FU=$(sh "$W" write step S05 2> "$T/werr") || fail "S05's ticket was not written"; [ -n "$(part "$FU" "$L")" ] || fail "a step of the next stage leaves nothing"
 # the results toy, decided head by head: #3 leaves ROW-009, a golden-path row, and ROW-008 and ROW-007
 T=$T0/c; mkdir -p "$T"; cd "$T0"; . "$CHECKS/selftest/fixtures/tickets.sh"; rr_hold; rr_good

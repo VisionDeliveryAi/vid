@@ -77,6 +77,7 @@ what each mode takes on trust.
 - **Patience in the middle.** That same product took two and a quarter hours to build. A product of ten requirements took more than four hours to reach its first clickable page. The size is yours to set, in one sentence, early on.
 - **Your judgement at the end.** You try the product and rule on what the reviewers found.
 - **Your own hands for hosting.** Building happens on your machine, and the product then goes to a test site and to live. Choosing the host, creating the accounts and saying yes to each go-live are yours; the local auto overview has the path. In GitHub auto, ViD's DevAgent deploys the test site and the live product to the host you choose, the live one after your yes; you log in to the host's own command-line tool yourself.
+- **A yes or a no to updates.** ViD asks once whether it may update itself on your computer, once a day and to stable versions only. `/vid:vid-update` changes your answer and shows what is installed.
 - **A machine that stays on.** Claude Code, and Docker for the tests. Nothing notifies you when the build has a question: you look.
 
 ---

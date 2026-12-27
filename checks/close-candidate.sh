@@ -62,11 +62,37 @@ lopen() { [ -s "$D/landed" ] || return 0; upto "$1"; plr; awk '{ r = $1; sub(/-T
 # FB-7 A3: packs <folder> <limits file>: its rows (`<row> <secs>`) into packed, chunks of at most $M minutes; a known limit is still run, in the shortest chunk of the others', never in a chunk of limits alone (the pass ignores a limit's result, so such a chunk would read green unrun); with limits alone the run asks no row
 packs() { awk -v m=$((M * 60)) -v LF="$2" 'BEGIN { while ((getline l < LF) > 0) L[l] = 1 } ($1 in L) { q[++nq] = $1; qs[nq] = $2; next } { if (n && t + $2 > m) { n++; t = 0 } else if (!n) n = 1; t += $2; T[n] = t; c[n] = c[n] (c[n] == "" ? "" : " ") $1 }
     END { for (i = 1; n && i <= nq; i++) { b = 1; for (j = 2; j <= n; j++) if (T[j] < T[b]) b = j; c[b] = c[b] " " q[i]; T[b] += qs[i] } for (i = 1; i <= n; i++) print i "\t" c[i] }' "$1/rows" > "$1/packed"; [ -s "$1/packed" ] || : > "$1/rows"; }
+# unsents: the steps that need a ticket: a row of them is no limit, later or record row, no known limit and not accepted (FB-3 A4: outside ViD). An owed row, a seam's too, is sent in a ticket. Every step in one awk, never one a step
+unsents() { plr; psteps; awk -F'\t' -v PL="$SX/plr" -v HD="$HAND" 'BEGIN { '"$HLOAD"'; while ((getline l < PL) > 0) { split(l, a, "\t"); if (a[6] ~ /^(limit|later|record)$/) L[a[1]] = 1 } }
+    !($1 in S) && !($2 in L) && H[$2] !~ /^(known-limit|accepted|accepted-by-ruling)$/ { S[$1] = 1; print $1 }' "$SX/ps"; }
+# tkm, the head of an awk program over the log (the files of MLOAD): TS[<step>], its published tickets, not withdrawn, `<n>:<kind>` each with a space after it, as tix names them
+TKM='function tkadd(st, n, k) { if (!((n, st) in TK)) TL[n] = TL[n] st SUBSEP; TK[n, st] = k } $1 == "published" { k = ""; st = ""; for (i = 3; i <= NF; i++) { if ($i ~ /^step=/) st = substr($i, 6); if ($i ~ /^kind=/) k = substr($i, 6) } if (st != "") tkadd(st, $2, k) }
+  $1 == "withdrawn" { m = split(TL[$2], q, SUBSEP); for (i = 1; i < m; i++) delete TK[$2, q[i]]; TL[$2] = "" }
+  function tkend(   z, w) { for (z in TK) { split(z, w, SUBSEP); TS[w[2]] = TS[w[2]] w[1] ":" TK[z] " " } }'
+# fullruns (docs/specs/FLOW-WAITS-SPEC.md, A1, C3): the steps that their stage's full run, its newest candidate named, is to close; every other step gets a close
+# of its own: no run stands (none named, or called off or withdrawn, taken back or not), or it has passed, and closed what it held then; a later stage's candidate is
+# named, so this stage's run is asked no more; the step is late, a step or skeleton ticket of it merged at a commit the run's does not hold; or the run has ended, or is
+# green and held by a landed test, while a step of the stage has its ticket still to come, which the next run waits for and which may build on this one.
+# The steps, their tickets and merges in one awk, the runs' commits in one git command, whatever the count of steps; fullrun <step>, one step's answer
+fullruns() { sst; : > "$SX/frs"; for _fx in $(ls "$SD" 2>/dev/null); do _fc=''; for _fd in $(ls "$SD/$_fx" | grep -E '^[0-9]+$' | sort -n); do [ ! -f "$SD/$_fx/$_fd/named" ] || _fc=$_fd; done
+    _ff=$SD/$_fx/$_fc; [ -n "$_fc" ] && [ ! -f "$_ff/withdrawn" ] && [ ! -f "$_ff/passed" ] || continue; _fe=0; [ ! -f "$_ff/done" ] && [ ! -s "$_ff/held" ] || _fe=1
+    printf '%s\t%s\t%s\n' "$_fx" "$(cat "$_ff/commit" 2>/dev/null)" "$_fe" >> "$SX/frs"; done; [ -s "$SX/frs" ] || return 0
+  cut -f2 "$SX/frs" | grep . | cgraph "$SX/frg"; unsents > "$SX/fru"
+  awk -v FS_="$SX/frs" -v ST="$SX/sst" -v US="$SX/fru" -v HD="$HAND" -v MP="$D/merged-prs" -v MG="$D/merges" -v RD="$RD" -v CG="$SX/frg" 'BEGIN { '"$MLOAD"'; '"$GLOAD"'
+      while ((getline l < HD) > 0) if (l ~ /^candidate [0-9]+ /) { split(l, a, " "); if (a[2] + 0 > mx) mx = a[2] + 0 } while ((getline l < US) > 0) U[l] = 1
+      while ((getline l < FS_) > 0) { split(l, a, "\t"); if (mx <= a[1] + 0) { X[a[1]] = a[2]; E[a[1]] = a[3]; R[a[1]] = 1 } } while ((getline l < ST) > 0) { split(l, a, "\t"); G[a[1]] = a[2] } }
+    '"$GFN$TKM"' END { tkend(); for (s in G) if ((G[s] in R) && E[G[s]] && TS[s] == "" && (s in U)) O[G[s]] = 1
+      for (s in G) { g = G[s]; if (!(g in R) || (g in O)) continue; late = 0; n = split(TS[s], t, " "); for (j = 1; j <= n; j++) { split(t[j], v, ":"); if (v[2] !~ /^(step|skeleton)$/ || !(v[1] in MV)) continue
+          split(MV[v[1]], w, " "); if (w[2] != X[g] && !isanc(w[2], X[g])) { late = 1; break } } if (!late) print s } }' "$LOG" 2>/dev/null; }
+fullrun() { fullruns | grep -qxF -- "$1"; }
+# ownsteps "<stages due>": the steps with a ticket that may be owed a close of their own, not closed, their stage not due and no full run to close them, in one awk
+ownsteps() { sst; fullruns > "$SX/frl"; steps | awk -v DU=" $1 " -v ST="$SX/sst" -v FR="$SX/frl" -v HD="$HAND" 'BEGIN { while ((getline l < ST) > 0) { split(l, a, "\t"); if (index(DU, " " a[2] " ")) N[a[1]] = 1 }
+    while ((getline l < FR) > 0) N[l] = 1; while ((getline l < HD) > 0) if (l ~ /^closed [^ ]+ /) { split(l, a, " "); N[a[2]] = 1 } } !($0 in N)'; }
 # sdue <N> (R1): exit 0 when stage N's candidate is due; else what keeps it, by kind, in $SX/why<N>
 sdue() { N=$1; W=$SX/why$N; : > "$W"; plr
   ! manual || [ -n "$(sed -n 's/^engines \(.*\) | stand-in.*/\1/p' "$HAND" 2>/dev/null | tail -n 1)" ] || echo 'the handed record names no engines yet' >> "$W"   # FB-3 A1.5: not due, so the round's asks never stop on it
-  for s in $(stp "$N"); do t=$(tix "$s")
-    if [ -z "$t" ]; then awk -F'\t' -v s="$s" '$1 == s { print $2 }' "$SX/ps" | while read -r r; do awk -F'\t' -v r="$r" '$1 == r && $6 ~ /^(limit|later|record)$/ { f = 1 } END { exit !f }' "$SX/plr" || case $(hstate "$r") in known-limit|accepted|accepted-by-ruling) ;; *) false ;; esac || { echo "step $s not merged"; break; }; done >> "$W"; continue; fi   # an owed row, a seam's too, is sent in a ticket; FB-3 A4: a row accepted outside ViD is in
+  unsents > "$SX/us"; for s in $(stp "$N"); do t=$(tix "$s")
+    if [ -z "$t" ]; then ! grep -qxF -- "$s" "$SX/us" || echo "step $s not merged" >> "$W"; continue; fi
     printf '%s\n' "$t" | while read -r x y; do [ -n "$(mrg "$x")" ] || { echo "step $s not merged"; break; }; done >> "$W"
     ! wdue "$s" || { if [ -n "${WUN:-}" ]; then echo "step $s: $WUN"; else echo "step $s owed a ticket"; fi; } >> "$W"
     k=$(nk "$s"); [ -z "$k" ] || [ -f "$C/$s/$k/withdrawn" ] || closed "$s" || [ -f "$C/$s/$k/done" ] || echo "close $s out" >> "$W"
@@ -174,12 +200,13 @@ cmd_ask_stage() { N=$1; sdue "$N" || die "no candidate is due for stage $N: $(pa
   s1own; }
 # s1own (FB-3 A1.6): ViD's own grade at this candidate not recorded yet, its line, said at each read until it is (review.sh due)
 s1own() { i=$(sed -n "s/^issue$TAB//p" "$K/s1ask" 2>/dev/null); ownask "${i:-}" && [ ! -f "$K/s1done" ] && [ ! -f "$K/s1withdrawn" ] && [ ! -d "$D/review/grade-$i-1" ] || return 0; echo "review stage-$N $(sed -n "s/^commit$TAB//p" "$K/s1ask" | cut -c1-12)"; }
-# stage_green: C3 passed; each of the stage's steps with no closed line closed, but one holding an id landed after the C3 was asked; the passed and done marks after the closed lines, so a stop between them leaves no step unclosed for good
-stage_green() { a=$(akey asked); c3=$(printf %.12s "$(akey commit)"); psteps
-  for x in $(stp "$STG"); do closed "$x" && continue; tix "$x" | while read -r t y; do [ -n "$(mrg "$t")" ] || exit 1; done || continue   # a step with a ticket not merged stays open
-    awk -F'\t' -v s="$x" '$1 == s { print $2 }' "$SX/ps" > "$SX/xr"
-    awk -v a="$a" 'FILENAME == ARGV[1] { W[$1] = 1; next } { b = $1; sub(/-T[0-9]+$/, "", b) } ($1 in W || b in W) && $3 >= a { f = 1 } END { exit !f }' "$SX/xr" "$D/landed" 2>/dev/null && continue
-    echo "closed $x | stand-in: C3 #$n at $c3" >> "$HAND"; ev "close-closed step=$x issue=$n commit=$(akey commit)"; echo "closed $x"; done
+# stage_green: C3 passed; each of the stage's steps with no closed line closed, but one holding an id landed after the C3 was asked, or with a ticket of any kind whose merge the run's commit does not hold (FLOW-WAITS-SPEC.md, A2); the passed and done marks after the closed lines, so a stop between them leaves no step unclosed for good
+stage_green() { a=$(akey asked); _gx=$(akey commit); c3=$(printf %.12s "$_gx"); psteps; ( stp "$STG" ) > "$SX/gst"; printf '%s\n' "$_gx" | cgraph "$SX/gcg"
+  awk -v A="$a" -v X="$_gx" -v ST="$SX/gst" -v PS="$SX/ps" -v LD="$D/landed" -v HD="$HAND" -v MP="$D/merged-prs" -v MG="$D/merges" -v RD="$RD" -v CG="$SX/gcg" 'BEGIN { '"$MLOAD"'; '"$GLOAD"'
+      while ((getline l < HD) > 0) if (l ~ /^closed [^ ]+ /) { split(l, a, " "); N[a[2]] = 1 } while ((getline l < LD) > 0) { split(l, a, " "); if (a[3] >= A) { LN[a[1]] = 1; sub(/-T[0-9]+$/, "", a[1]); LN[a[1]] = 1 } }
+      while ((getline l < PS) > 0) { split(l, a, "\t"); if (a[2] in LN) N[a[1]] = 1 } while ((getline l < ST) > 0) O[++no] = l }
+    '"$GFN$TKM"' END { tkend(); for (o = 1; o <= no; o++) { s = O[o]; if (s in N) continue; f = 0; n = split(TS[s], t, " "); for (j = 1; j <= n; j++) { split(t[j], v, ":"); m = ""; if (v[1] in MV) { split(MV[v[1]], w, " "); m = w[2] } if (m == "" || (m != X && !isanc(m, X))) { f = 1; break } } if (!f) print s } }' "$LOG" > "$SX/gcl" 2>/dev/null
+  while IFS= read -r x <&5; do echo "closed $x | stand-in: C3 #$n at $c3" >> "$HAND"; ev "close-closed step=$x issue=$n commit=$_gx"; echo "closed $x"; done 5< "$SX/gcl"
   : > "$K/passed"; : > "$K/done"; gh_ close "$n" > /dev/null 2>&1 || true; ev "stage-c3 stage=$STG ask=$k result=passed"; echo "stage-c3 $STG passed"; }
 # decide --stage <N>: C3 as a step close; S1, its form and its grades; the findings (R4)
 cmd_decide_stage() { N=$1; s=stage-$N; CN=$(snc "$N"); [ -n "$CN" ] || die "no candidate for stage $N"; K=$SD/$N/$CN; [ -f "$K/named" ] || return 0

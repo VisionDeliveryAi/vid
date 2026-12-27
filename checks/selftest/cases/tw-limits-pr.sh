@@ -4,7 +4,7 @@
 # candidate named; the round publishes the fix ticket of ROW-003, and the dev side opens its pull request, ROW-003 failing at its head. The
 # owner rules ROW-003 a known limit (decide.sh rule): what the ruling owes the ticket goes out first (WAITS-SPEC, R5), then the head is decided again, accepted; `writer.sh due` owes nothing for the ticket and
 # tw-close refuses it, its issue open; the pull request merges, the round records the merge and closes the issue, never withdrawn, and the
-# step prints `nothing-left`. Env: CHECKS.
+# one ask then open is S01's own close; once it is in nothing is open or owed and S02 gets its ticket. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -19,6 +19,8 @@ grep -v '^closed S01 ' .vid/tw/handed > "$T/h"; cat "$T/h" > .vid/tw/handed; tw_
 tw_hand 'fix ROW-003 | ROW-003: ROW-003 in chromium | close #9 of S01: req-9-p1c1-1'
 tw_ready || fail 'the steps were not made ready for the round (FP-P3 R7.5)'
 rd next; F=$(sed -n 's/^published \([0-9]*\)$/\1/p' "$T/out"); [ -n "$F" ] && grep -q "^published $F kind=fix step=S01 rows=ROW-003 " .vid/tw/log || fail 'the fix ticket was not published'
+sc() { Q=req-$C-p$1-1; rm -rf "$T/r/$Q" "$T/x"; rr_put "$Q" results.txt "$(printf 'by: TM\ncommit: %s' "$2")"; rr_put "$Q" "cases-$3.xml" "$(rr_cases ROW-003=pass ROW-004-T1=pass ROW-004-T2=pass ROW-004-T3=pass)"
+  mkdir -p "$T/x"; cp -R "$T/r/$Q" "$T/x/"; git -C "$T/x" init -q; git -C "$T/x" add -A; git -C "$T/x" -c user.name=a -c user.email=a@b commit -qm "$Q"; git -C "$T/x" push -q -f "$T/code.git" "HEAD:refs/heads/vid-results/$Q"; }
 # the dev side's pull request naming it, ROW-003 failing at its head, the regression row ROW-004 passing
 Wd=$T/w; git clone -q "$T/code.git" "$Wd" 2>/dev/null; git -C "$Wd" checkout -q -B fix-a origin/main 2>/dev/null; git -C "$Wd" -c user.name=a -c user.email=a@b commit -q --allow-empty -m fix-a; git -C "$Wd" push -q -f origin fix-a; H=$(git -C "$Wd" rev-parse HEAD); h=$(printf %s "$H" | cut -c1-12)
 P=$(gh pr create -R $R --head fix-a --base main --title t --body "$(printf 'ticket: #%s\n\nDecisions: none' "$F")" | sed 's/.*\///')
@@ -32,8 +34,14 @@ rd step; ok "^waits for its update: #$F\$"; no "^decided $P "; [ "$(cat .vid/dec
 rd next; ok "^to decide now: #$F\$"; no "^withdrawn $F"; rd step; ok "^decided $P $h ticket: accepted"; sh "$W" due > "$T/out" 2>&1 || fail 'due failed'; no "^withdraw $F"; no "^amend $F"
 rd next; no "^withdrawn $F"; if sh "$GS" tw-close "$F" > "$T/out" 2>&1; then fail "tw-close withdrew #$F, its pull request open"; fi; ok "the round owes no withdrawal of #$F"
 [ "$(cat "$T/gh/issues/$F/state")" = OPEN ] && ! grep -q "^withdrawn $F " .vid/tw/log || fail "#$F was withdrawn"
-# it merges: the merge recorded, its issue closed by the round, never withdrawn; nothing left
+# it merges: the merge recorded, its issue closed by the round, never withdrawn
 gh pr ready "$P" -R $R; gh pr merge "$P" -R $R --merge --match-head-commit "$H" --body 'Role: MR' > /dev/null; rd step; ok "^merged $P\$"
 [ "$(cat "$T/gh/issues/$F/state")" = CLOSED ] && grep -q "^$P	$F	" .vid/decide/merges && ! grep -q "^withdrawn $F " .vid/tw/log || fail "#$F did not merge as a merge"
-rd next; rd step; ok '^nothing-left$'
+rd next
+# S01's own close, asked in the round's first next (FLOW-WAITS-SPEC.md, A1: its ticket merged, and no full run named to close it), is the one ask still open;
+# once it is in nothing is open or owed, and the round goes on: S02, which waited for that close, gets its ticket
+C=$(sed -n 's/^asked \([0-9]*\) close step=S01 .*/\1/p' .vid/tw/log); [ -n "$C" ] && [ "$(grep -l OPEN "$T"/gh/issues/*/state)" = "$T/gh/issues/$C/state" ] || fail "S01's close is not the one open ask"
+X=$(sed -n 's/^commit\t//p' .vid/decide/close/S01/1/ask); sc 1c1 "$X" chromium; sc 2c1 "$X" firefox; printf 'vid: reported p2c1-1\nby: TM\n' > "$T/c"; gh issue comment "$C" -R owner/code --body-file "$T/c" > /dev/null
+rd step; grep -q '^closed S01 ' .vid/tw/handed || fail 'S01 did not close'; rd step; ok '^progress: accepted=[0-9]* open=0 '; sh "$W" due > "$T/out" 2>&1; [ ! -s "$T/out" ] || fail "due still owes: $(cat "$T/out")"
+rd next; no "^withdrawn $F"; grep -q '^published [0-9]* kind=step step=S02 ' .vid/tw/log || fail 'S02 got no ticket once S01 closed'
 exit 0

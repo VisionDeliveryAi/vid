@@ -14,7 +14,7 @@ Independence is a mechanism here, not a property.
 
 mode: whole | delta | plan
 batch: rows <REQ domain> × <axis> | table
-receives: the derived table — in a rows batch, that batch's rows verbatim with the effective items they derive from; in the table pass, the whole table (rows, rules, hostility rows, checklist lines) — the effective PRD; ARCHITECTURE.md, BASELINE.md and DECISIONS.md, whole, in every mode: what they settled is no finding, and they hold BASELINE.md's test environment, ARCHITECTURE.md's seam rows (the stand-in question) and its `## What the tests need` (the design question); in the table pass, `seed/mistakes.md` and the open entries `sh checks/prd.sh --arms` lists (in mode delta, those for the delta's own rows); the two-question brief. Mode delta (append mode): the delta's rows and the rows sharing a subject with them, in place of the whole table; a later round: the rows the last round's repairs and every later write changed, in place of the whole table. Mode plan: a rows batch alone, each row, rule, hostility row and checklist line with its step from the plan block, or the plan's reason it has none.
+receives: the derived table — in a rows batch, that batch's rows verbatim with the effective items they derive from; in the table pass, the whole table (rows, rules, hostility rows, checklist lines) — the effective PRD; ARCHITECTURE.md, BASELINE.md and DECISIONS.md, whole, in every mode: what they settled is no finding, and they hold BASELINE.md's test environment, ARCHITECTURE.md's seam rows (the stand-in question) and its `## What the tests need` (the design question); in the table pass, `seed/mistakes.md` and the open entries `sh checks/prd.sh --arms` lists (in mode delta, those for the delta's own rows); the two-question brief; where PRD.md's header holds `detail:`, what `sh checks/inventory.sh notes --left-out <their items>` prints. Mode delta (append mode): the delta's rows and the rows sharing a subject with them, in place of the whole table; a later round: the rows the last round's repairs and every later write changed, in place of the whole table. Mode plan: a rows batch alone, each row, rule, hostility row and checklist line with its step from the plan block, or the plan's reason it has none.
 must not receive: the build or tuning context (which is also why it — and never the calling session — proposes golden queries); `templates/PATTERNS.md` and NOTES.md (so the pass can find what they miss); the calling session's reasoning; any previous verdict.
 
 The strength pass (0.26.10.29.4, phase 3 R1): one more fresh-context
@@ -51,7 +51,7 @@ wrong product it lets pass:
    after the work completes, and not only in the product's own record
    of it.
 4. **A control.** A row that guards or forbids has its control sibling
-   (vid-test-inventory §4.4).
+   (vid-test-inventory §4.4), or a case of its own, `[n] control: … -> …`.
 5. **Time.** A row with a time word names the test clock or a real-time
    bound.
 6. **The item as it reads now.** The row says what the promise, arm or
@@ -128,6 +128,12 @@ smallest row or observation that would catch it. A row that passes all
 the closed questions, refuses no right product and already fails every
 believable wrong product draws no finding.
 
+**Where PRD.md's header holds `detail:`,** you receive the cases it leaves out
+on purpose, situation and result. That one of them has no words in its
+requirement or no test is no finding. Whatever else you find, an example at a
+boundary included, report as ever: the caller scores its harm first, and it
+becomes a test only where the project's mode asks for one.
+
 **Over the whole table, in one pass** (batch `table`, run beside the
 batches), these questions:
 
@@ -139,7 +145,13 @@ batches), these questions:
 - **One promise or several.** *Is this one promise or several? A row
   holding two failures of which one can be repaired while the other
   stays broken is a finding, naming the split. So is a `together:` whose
-  reason does not hold. Rows the change does not touch are not asked.*
+  reason does not hold. Rows the change does not touch are not asked.* Where PRD.md's
+  header holds `detail:`, ask this instead: *is the merging right? A finding
+  is a row that sets two conditions at once while none tries each alone; that
+  joins actors or protections of which one failing hides the other; whose
+  control, or a variant with another result, does not say its own result; or
+  that merges a ratified row. That two failures can be repaired apart is no
+  finding there.*
 - **Rows the stand-in cannot test.** A row whose dependency is a seam
   the tests replace, so it can never fail. Count every seam of the seam
   rows as replaced in the test ledger until a `difference` row says how.

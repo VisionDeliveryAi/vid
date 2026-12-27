@@ -53,7 +53,7 @@ gone $W/runs/old" ] || fail "a run with a stale beat or none, its pid not seen, 
 RC=0; sh "$RUN" slot take "$T/rec" s-old run "$W/runs/old" || RC=$?; [ "$RC" = 0 ] || fail "a slot for the stale run ($RC)"
 mkdir -p "$W/runs/other"; RC=0; sh "$RUN" slot take "$T/rec" s-other run "$W/runs/other" || RC=$?; [ "$RC" = 0 ] || fail "a run with a stale beat kept its slot ($RC)"
 sh "$DM" live > "$T/out" 2>&1 || fail 'dm.sh live'
-grep -q "^old${TAB}req-old-p1c1${TAB}-${TAB}.*${TAB}gone$" "$W/runs.txt" && grep -q "^nob${TAB}req-nob-p1c1${TAB}-${TAB}.*${TAB}gone$" "$W/runs.txt" || fail "a run with a stale beat or none was not appended gone: $(cat "$W/runs.txt" 2>/dev/null)"
+grep -q "^old${TAB}req-old-p1c1${TAB}-${TAB}.*${TAB}gone${TAB}-$" "$W/runs.txt" && grep -q "^nob${TAB}req-nob-p1c1${TAB}-${TAB}.*${TAB}gone${TAB}-$" "$W/runs.txt" || fail "a run with a stale beat or none was not appended gone: $(cat "$W/runs.txt" 2>/dev/null)"
 RC=0; sh "$RUN" wait "$W/runs/old" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 3 ] && [ "$(cat "$W/runs/old/exit")" = 3 ] || fail "wait did not retire a run with a stale beat ($RC)"
 # a real run's beat, on the fixture project: written before start returns, under 10 seconds old to its end
 . "$CHECKS/selftest/fixtures/devagent-project.sh"; sp_project; S=$T/work/dev-setup.txt; H=$(printf %s "$SP_C" | cut -c1-12)

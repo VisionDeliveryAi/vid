@@ -1,6 +1,6 @@
 #!/bin/sh
 # Purpose: selftest case — the dev side in a conversation of its own (0.26.10.28.8, R12), devagent/dev-manager/dm.sh on the fake
-# gh and a fake claude, on short times, and skills/vid-devagent/SKILL.md's text. The skill runs only dm.sh's subcommands (check, up, follow,
+# gh and a fake claude, on short times, and skills/vid-devagent/SKILL.md's text. The skill runs only ViD's look for its own updates and dm.sh's subcommands (check, up, follow,
 # list, down; 0.26.11.1.3 R5: here, next, asked, answered, start, done, take for agents: conversation), and, in its agents: command part alone, starts the loop
 # through up and follows a loop already running; its agents: conversation part reads the dev manager file at each pass and runs no loop; it
 # asks the mode only when the note has none, and says what closing the conversation does in each way; dm.sh starts a dev manager in one place, cmd_loop. With a loop
@@ -23,7 +23,7 @@ fail() { echo "devagent-verb: $*" >&2; cat "$T/out" >&2 2>/dev/null; tail -n 3 "
 [ -f "$S" ] || fail 'no skills/vid-devagent/SKILL.md: no verb starts the dev side in a conversation'
 # the toy run (26.11.1.12): what a command printed was taken for said
 grep -qF 'The user sees your text alone, never what a command prints: what this file or the dev manager file has you say or show is your text in the chat before the next command.' "$S" || fail 'the skill does not have what it says written in the chat before the next command'
-x=$(grep -oE '[A-Za-z0-9_.-]+\.sh' "$S" | sort -u | grep -vx 'dm.sh' || true); [ -z "$x" ] || fail "the skill names a script but dm.sh: $x"
+x=$(grep -oE '[A-Za-z0-9_.-]+\.sh' "$S" | sort -u | grep -vx -e 'dm.sh' -e 'update.sh' || true); [ -z "$x" ] || fail "the skill names a script but dm.sh and update.sh, ViD's look for its own updates: $x"
 # 0.26.11.1.3 (R5): conversation mode's own commands too (here, next, start, done, take; FB-7 B5: stopped); the loop's start and follow in the agents: command part alone
 x=$(grep -oE 'dm\.sh"? [a-z]+' "$S" | awk '{ print $2 }' | sort -u | grep -vxE 'check|up|follow|list|down|here|next|asked|answered|start|done|stopped|take' || true); [ -z "$x" ] || fail "the skill runs a subcommand of dm.sh it may not: $x"
 CM=$(awk '/^## With `agents: command`/ { f = 1; next } /^## With `agents: conversation`/ { f = 0 } f' "$S"); CV=$(awk '/^## With `agents: conversation`/ { f = 1; next } /^## / { f = 0 } f' "$S")

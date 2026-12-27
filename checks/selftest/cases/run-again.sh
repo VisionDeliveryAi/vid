@@ -2,7 +2,7 @@
 # Purpose: selftest case — a test that failed while other test environments were up (devagent/test-manager/run.sh), on the fixture project with split: files. In a head
 # run that used a helper, its test file runs once more by the run itself, after the helpers. Every case of the first run passes then: the file's second
 # results stand, the report's again: line and first-<engine>.xml keep the first. One fails again, another case fails, or one is missing the second time: the
-# file's first results stay, whole. The second such file on this project makes the analyst due. More than three failed files, a red run, a fault run, an own run and a file of the
+# file's first results stay, whole. A rule row's covers: count is the one of the results that stand. The second such file on this project makes the analyst due. More than three failed files, a red run, a fault run, an own run and a file of the
 # record's alone: line: nothing is run again; nor a third time when the second run gave no report. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
 # selftest-reads: the files devagent/test-manager/run.sh — the script it runs
 set -eu
@@ -33,6 +33,10 @@ run --ask "pr-2-$H" --select "$Q"; [ "$(st "pr-2-$H-1" ROW-021-two)" = passed ] 
 # it fails again
 nth ROW-021-two 9; run --ask "pr-3-$H" --select "$Q"; I=pr-3-$H-1; [ "$RC" = 0 ] && [ "$(st "$I" ROW-021-two)" = failed ] && [ "$(again "$I")" = "again: alpha $A — 1 failed beside other environments, 1 by itself" ] || fail "fails twice: $(again "$I")"
 ! grep -q '^analyst due: again' out || fail 'a test that fails by itself too was called one that cannot stand company'
+# a rule row's covers: count goes with the results that stand: the second one's where the file's second results stand, though the first was 0, the first where they do not
+two() { echo "if [ \"\$(grep -c ' $1 start ' \"\$SP_T/ran\")\" -gt 1 ]; then echo 'covers: $2 $4'; else echo 'covers: $2 $3'; r=1; fi; $5" > "do-$1"; }
+two ROW-021-two ROW-021 0 3 ''; two ROW-022-one ROW-022 4 0 'r=1'; run --ask "pr-10-$H" --select "$Q"; I=pr-10-$H-1; [ "$RC" = 0 ] && [ "$(st "$I" ROW-021-two)" = passed ] && [ "$(st "$I" ROW-022-one)" = failed ] || fail "the covers: scene ($RC)"
+[ "$(show "$I" results.txt | grep '^covers: ' | sort | tr '\n' ' ')" = 'covers: ROW-021 3 covers: ROW-022 4 ' ] || fail "the covers: counts do not go with the results that stand: $(show "$I" results.txt | grep '^covers: ')"; rm -f do-ROW-022-one
 # another case fails the second time
 nth ROW-021-two 1; echo "$comp; [ \"\$(grep -c ' ROW-021-one start ' \"\$SP_T/ran\")\" -lt 2 ] || { echo later; r=1; }" > do-ROW-021-one; run --ask "pr-4-$H" --select "$Q"; I=pr-4-$H-1
 [ "$(st "$I" ROW-021-two)" = failed ] && [ "$(st "$I" ROW-021-one)" = passed ] || fail 'another case failed the second time, and the first results did not stay whole'
@@ -49,7 +53,7 @@ cp y "$S"; rm -f do-ROW-022-one do-ROW-023-one; echo "$comp" > do-ROW-021-one
 nth ROW-021-two 1; nth ROW-022-one 1; nth ROW-023-one 1; echo 'exit 1' > dev/tests/cases/ROW-007-bad.sh; ( cd dev && git add -A && sp_git commit -qm bad && git push -q origin main ); SP_C=$(git -C dev rev-parse HEAD); H=$(printf %.12s "$SP_C")
 run --ask "pr-6-$H" --select "$Q|ROW-007"; [ "$(ran_ ROW-021-two)" = 1 ] && [ "$(st "pr-6-$H-1" ROW-022-one)" = failed ] || fail 'four failed files ran again'; rm -f do-ROW-022-one do-ROW-023-one
 run --ask red-7 --select "$Q" --line 'rows: ROW-021 ROW-022 ROW-023'; [ "$(ran_ ROW-021-two)" = 1 ] && [ "$(st red-7-1 ROW-021-two)" = failed ] && [ -z "$(again red-7-1)" ] || fail 'a red run ran a failed test again'
-git clone -q origin.git work/bu; rm -f ran envs; RC=0; sh "$R" run --setup "$S" --here work/bu --select "$Q" > out 2>&1 || RC=$?; [ "$RC" = 0 ] && [ "$(ran_ ROW-021-two)" = 1 ] && grep -q '^ran in 2 environments' out && ! grep -q '^again' out || fail 'an own run ran a failed test again'
+git clone -q origin.git work/bu; rm -f ran envs; RC=0; sh "$R" run --setup "$S" --here work/bu --select "$Q" > out 2>&1 || RC=$?; [ "$RC" = 0 ] && [ "$(ran_ ROW-021-two)" = 1 ] && grep -q '^ran: .* at once, 2 environments; ' out && ! grep -q '^again' out || fail 'an own run ran a failed test again'
 rm -f do-ROW-021-two; run --ask "pr-7-$H" --select "$Q"; (cd dev && echo bad > product.txt && git diff > "$T/work/p.patch" && git checkout -q product.txt); echo "$comp; r=1" > do-ROW-021-one
 printf 'ROW-021\tp.patch\tROW-022\tROW-021|ROW-022\nROW-023\tp.patch\tROW-022\tROW-023|ROW-022\n' > work/list; rm -f ran envs; RC=0; sh "$R" run --setup "$S" --commit "$SP_C" --ask "pr-7-$H" --faults work/list > out 2>&1 || RC=$?
 [ "$RC" = 0 ] && [ "$(ran_ ROW-021-one)" = 1 ] && [ -z "$(again "pr-7-$H-2")" ] && show "pr-7-$H-2" faults/ROW-021/cases-alpha.xml | grep -q '<failure' || fail "a fault run ran a failed test again ($RC)"

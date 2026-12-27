@@ -101,6 +101,14 @@
 # cell that is `?` with no open question naming the item (its text names the id, or the item's confirms_via: names an
 # open OQ) is a gap (join 22). --failifs prints a table after the fail-if, ` | table: …`: a changed table is a changed
 # requirement.
+# The spec's detail (docs/specs/SPEC-DETAIL-SPEC.md, R3). The header lines `detail: normal | cautious` and `users: <n>` say what gets
+# words and a test (skills/vid-criteria, "The list, the score and the mode"); an item that differs carries `detail: <mode> — <why>`.
+# Join 23 refuses another word, beside it a `users:` that is no whole number, an item's field with no reason or with no header line to
+# differ from, and, under the header line, an arm withdrawn under an answer whose question does not name it as `<id> (<n>)`, and fewer
+# failures than arms: keeps, in a row HEAD does not hold yet: what is
+# left out of a requirement stands in the question the owner answered. Under the header line too: a failure `moved <id>` lands in no lower tier and no
+# later phase (R4, one home), and an item's table: counts as part of its statement in joins 19 and 21, the near-duplicates and the pause. --pause prints the setting, the items that differ and
+# those that stepped down. A file without the header line reads as it did.
 # Usage: sh checks/prd.sh [PRD.md] [--report] [--pause] [--before <file>] · sh checks/prd.sh --effective|--failifs|--arms|--arms-accepted [PRD.md]
 # serves: both (0.26.10.28.4, M9)
 set -eu
@@ -178,6 +186,10 @@ GNUM=no
 # priority | statement); under `grammar: 0.9.1` the priority column is gone
 # and rows carry four (ID | type | tier | statement). Labeled fields follow.
 if [ "$GRAMMAR" = legacy ]; then NPOS=5; else NPOS=4; fi
+# the spec's detail (R3): the header's mode and number of users, each read above the first `## `; none, a file as before
+DETAIL=''; USERS=''; DHEAD=$(awk '/^## /{exit} /^(detail|users):/{sub(/[ \t]+$/, ""); print}' "$PRD")
+for _l in $DHEAD; do case $_l in detail:*) DETAIL=$DETAIL${DETAIL:+ }${_l#detail:} ;; users:*) USERS=$USERS${USERS:+ }${_l#users:} ;; esac; done
+DETAIL=${DETAIL# }; USERS=${USERS# }
 sha256() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1; else sha256sum "$1" | cut -d' ' -f1; fi; }
 
 # 0.26.10.29.3 (R6): the three block readers (blk here, --effective above, --before's file below) drop comment and
@@ -483,6 +495,12 @@ AEFF=''
   if (!(id in seen)) { order[++n]=id; seen[id]=1 }
 } END { for (i=1;i<=n;i++) print row[order[i]] }')
 
+# --- join 23: the spec's detail, its header lines (R3); an item's own field is read in the loop below -------
+case $DETAIL in ''|normal|cautious) ;; *) gap "join 23: the header's detail: is '$DETAIL' — normal | cautious, on one line." ;; esac
+[ -n "$DETAIL" ] || USERS=''   # users: alone is no setting: a file as before
+case $USERS in '') ;; 0*|*[!0123456789,]*|,*|*,) gap "join 23: the header's users: is '$USERS' — the users expected within a year, one whole number." ;; esac
+DIFFER=''; NDIFF=0
+
 # --- items: joins 1-6, 10, collection for 7-9 and 12b ----------------------
 IDS=''; PENDING=''; PENDOQ=''; COVERS=''; SPANS=''; NG=0; NDEMAND=0; NFRAME=0; NP0=0; NPILOT=0; NLATER=0
 NAUTH=0; NPROV=0; NPEND=0; NBLOCK=0; NODPROV=0; STMTS=''
@@ -492,7 +510,7 @@ for r in $EFF; do
   if [ "$nf" -lt "$NPOS" ]; then gap "join 1 ($id): row under-parses ($nf fields; $NPOS positional fields required)."; continue; fi
   i=$((NPOS + 1)); while [ "$i" -le "$nf" ]; do
     field "$r" "$i"; f=$FV
-    case "$f" in fail-if:*|serves:*|authority:*|confirms_via:*|source:*|covers:*|derives:*|spans:*|cross-cutting:*|phase:*|arms:*|feature:*|plain:*|together:*|table:*) ;;
+    case "$f" in fail-if:*|serves:*|authority:*|confirms_via:*|source:*|covers:*|derives:*|spans:*|cross-cutting:*|phase:*|arms:*|feature:*|plain:*|together:*|table:*|detail:*) ;;
       *) gap "join 1 ($id): unlabeled field '$f' — a stray | inside a field, or an unknown label." ;; esac
     i=$((i + 1))
   done
@@ -568,6 +586,13 @@ $id"
   if [ "$LF" = yes ]; then
     [ -n "$LV" ] || gap "join 2 ($id): cross-cutting: names no surface — a marker nothing reads is decoration."
   fi
+  labeled "$r" detail
+  if [ "$LF" = yes ]; then
+    case $LV in 'normal — '*[!"$WS"]*|'cautious — '*[!"$WS"]*) NDIFF=$((NDIFF + 1)); DIFFER="$DIFFER$NL  $id | $LV" ;;
+      *) gap "join 23 ($id): detail: '$LV' — a requirement that differs says how and why: detail: <normal|cautious> — <why>." ;; esac
+    [ -n "$DETAIL" ] || gap "join 23 ($id): it carries detail: and the header names no mode to differ from — write detail: and users: under the grammar line."
+    [ "$demand" = yes ] || [ "$type" = invariant ] || gap "join 23 ($id): detail: stands on a demand item or an invariant alone."
+  fi
   if [ -n "$cov" ]; then
     if [ "$au" = pending ]; then gap "join 6 ($id): a pending item claims covers — an item awaiting a decision cannot also be decided."
     else _list "$cov"; for c in $LS; do
@@ -608,6 +633,18 @@ done
 # (the same count, an arm's text no longer found) — counts, never scores.
 # arms_of, _depth and _arm_push are defined above, beside the field helpers (0.26.10.29.4, phase 3 R4: --arms reads
 # with them before any join runs).
+# stepped <the row before> <the row>: under the header's mode, the row leaves cautious for normal (R3), listed at the pause
+_mode() { labeled "$1" detail; case $LV in normal*) MV=normal ;; cautious*) MV=cautious ;; *) MV=$DETAIL ;; esac; }
+# home <the row a failure leaves> <the row it moves to>: the one home of a rule takes the strictest tier and the earliest phase (R4)
+# read once every row is, so that the home's own later row counts too; HOMED keeps, for each move of this change, the row, the failure, the home and what it left
+HOMED=''
+homed() { field "$1" 3; _ht=$FV; labeled "$1" phase; HOMED="$HOMED$NL$id|$bid|$ord|$ref|$_ht|${LV:-pilot}"; }
+home() { _ht=$1; field "$3" 3
+  case "$_ht$FV" in T0T[12]|T1T2) gap "join 23 ($id): arm $ord moved to $ref, a $FV item, and $bid is $_ht — the home of a rule takes the strictest tier of those it comes from." ;; esac
+  _ht=$2; labeled "$3" phase
+  [ "$LV" != later ] || [ "$_ht" = later ] || gap "join 23 ($id): arm $ord moved to $ref, which comes later, and $bid is $_ht — the home of a rule takes the earliest phase of those it comes from."; }
+STEPPED=''; NSTEP=0
+stepped() { _mode "$1"; [ "$MV" = cautious ] || return 0; _mode "$2"; [ "$MV" = normal ] || return 0; STEPPED="$STEPPED$NL  $bid"; NSTEP=$((NSTEP + 1)); return 0; }
 # The rows read so far, by id (AMENDED or not), the latest kept; the effective answers by id, the first kept. An id
 # beyond letters, digits, _ and - is looked up by the old grep.
 _rstore() { case $1 in *'|'*) ;; *) return 0 ;; esac
@@ -624,6 +661,8 @@ _settles_has() { # $1 an answer row, $2 an id: its settles: names the id
   labeled "$1" settles; _key "$2"
   if [ -n "$KV" ]; then _list "$LV"; _in "$LS" "$2"; return; fi
   printf '%s\n' "$LV" | tr ',' '\n' | LC_ALL=C sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -qx "$2"; }
+# under the header's detail: join 23 reads the rows this change adds, those HEAD's file does not hold: what was decided before stays as it was
+OLDR=''; [ -z "$DETAIL" ] || OLDR=$({ git -C "$(dirname "$PRD")" show "HEAD:./$(basename "$PRD")" 2>/dev/null || true; } | LC_ALL=C grep -E '^[[:space:]]*[A-Z]+-[0-9]+[[:space:]]+AMENDED[[:space:]]*[|]' || true)
 ARMLOSING=0; ARMCHANGED=0; RN=0; PREVR=''; DRAFTW=''
 for r in $ITEMS_RAW; do
   [ "$RN" -eq 0 ] || _rstore "$PREVR"
@@ -633,6 +672,7 @@ for r in $ITEMS_RAW; do
   _amid "$id"; bid=$FV
   _prior "$bid" "$RN"; pred=$PV
   [ -n "$pred" ] || continue                                   # join 12 names the missing ancestor
+  NEW23=no; [ -z "$DETAIL" ] || _in "$OLDR" "$r" || { NEW23=yes; stepped "$pred" "$r"; }
   labeled "$pred" fail-if; pfi=$LV; [ -n "$pfi" ] || continue  # a frame row has no arms
   arms_of "$pfi"; PARMS=$ARMS; NP=$NARMS
   labeled "$r" fail-if; cfi=$LV; arms_of "$cfi"; CARMS=$ARMS; NC=$NARMS
@@ -652,7 +692,7 @@ for r in $ITEMS_RAW; do
   if [ "$NE" -ne "$NP" ]; then   # FB-4 C2: the predecessor's arms listed, as the court splits them
     _al=''; _i=0; set -f; for a in $PARMS; do _i=$((_i + 1)); _al="$_al $_i \"$a\""; done; set +f
     strict "join 14 ($id): arms: carries $NE entr(y/ies) for a predecessor with $NP arm(s) — one entry per arm, by ordinal:$_al."; fi
-  k=0
+  k=0; KEPT=0
   _list "$ac"
   for e in $LS; do
     k=$((k + 1))
@@ -661,15 +701,19 @@ for r in $ITEMS_RAW; do
     if [ "$ord" -lt 1 ] || [ "$ord" -gt "$NP" ] || [ "$ord" -ne "$k" ]; then strict "join 14 ($id): arms: entry '$e' is out of order — ordinals run 1..$NP in the predecessor's order."; continue; fi
     _nth "$PARMS" "$ord"; arm=$NTH
     case "$disp" in
-      retained|strengthened) ;;
+      retained|strengthened) KEPT=$((KEPT + 1)) ;;
       moved)
         _prior "$ref" "$RN"; tgt=$PV
         if [ -z "$tgt" ]; then strict "join 14 ($id): arm $ord moved to $ref, which has no row before this one — the receiving revision precedes the move."
-        else labeled "$tgt" fail-if; normws "$LV"; tn=$NW; case "$tn" in *"$arm"*) ;; *) strict "join 14 ($id): arm $ord moved to $ref, but $ref's revision before this row does not carry it (\"$arm\")." ;; esac; fi ;;
+        else labeled "$tgt" fail-if; normws "$LV"; tn=$NW; case "$tn" in *"$arm"*) ;; *) strict "join 14 ($id): arm $ord moved to $ref, but $ref's revision before this row does not carry it (\"$arm\")." ;; esac
+          [ "$NEW23" = no ] || { homed "$pred"; homed "$r"; }; fi ;;   # the row itself too: raised in this change, what it hands on is held to that
       withdrawn)
         _arow "$ref"; arow=$PV
         if [ -z "$arow" ]; then strict "join 14 ($id): arm $ord withdrawn under $ref, which is no effective answer."
-        else _settles_has "$arow" "$bid" || strict "join 14 ($id): arm $ord withdrawn under $ref, whose settles: does not name $bid."; fi
+        else _settles_has "$arow" "$bid" || strict "join 14 ($id): arm $ord withdrawn under $ref, whose settles: does not name $bid."
+          if [ "$NEW23" = yes ]; then labeled "$arow" Q
+            case $LV in *"$bid ($ord)"*) ;; *) gap "join 23 ($id): arm $ord withdrawn under $ref, which does not name it — the question lists each failure left out as '$bid ($ord)'." ;; esac; fi
+        fi
         # 0.26.10.29.3 (R2): a ViD draft never takes a failure clause away on its own — the owner is asked at the pause
         FV=''; LV=''; if [ -n "$arow" ]; then labeled "$arow" delegated; field "$arow" 2; fi   # FV its tier, LV its delegated:
         if [ "$FV" = model_proposed ]; then
@@ -685,7 +729,10 @@ for r in $ITEMS_RAW; do
       *) strict "join 14 ($id): arms: disposition '$disp' is not retained · strengthened · moved <id> · withdrawn <A-NNN>." ;;
     esac
   done
+  [ "$NEW23" = no ] || [ "$NC" -ge "$KEPT" ] || gap "join 23 ($id): arms: keeps $KEPT failure(s) and the row holds $NC — a failure is left out that no question listed: write it, or withdraw it under the answer that names it."
 done
+_hd=''; [ -z "$HOMED" ] || { [ "$RN" -eq 0 ] || _rstore "$PREVR"
+  for _h in $HOMED; do id=${_h%%"|"*}; _h=${_h#*"|"}; bid=${_h%%"|"*}; _h=${_h#*"|"}; ord=${_h%%"|"*}; _h=${_h#*"|"}; ref=${_h%%"|"*}; _h=${_h#*"|"}; _prior "$ref" 999999; _hg=$GAPS; [ -z "$PV" ] || [ "$_hd" = "$id|$ord" ] || home "${_h%"|"*}" "${_h#*"|"}" "$PV"; [ "$GAPS" = "$_hg" ] || _hd="$id|$ord"; done; }
 
 # --- contract: join 9 ------------------------------------------------------
 # 0.26.10.29.3 (R6): a covers line ending ` <dim>[/<facet>]`, and a contract row by its dimension (the first kept),
@@ -989,6 +1036,8 @@ if [ "$GNUM" = yes ] && grep -q '; (11) ' "$PRD" && awk '/^## / { on = ($0 ~ /^#
     /^## / { app = ($0 ~ /^## Appends[ \t]*$/) }')
 fi
 J094='function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+# full: the statement of an item with its table, which is part of it under the header detail: (docs/specs/SPEC-DETAIL-SPEC.md, R4); without one, the statement
+function full(id) { return ISTMT[id] (detail != "" && IL[id, "table"] != "" ? " | table: " IL[id, "table"] : "") }
 function gap(m) { print "GAP  " m; ngap++ }
 function note(m) { print "NOTE  " m; nnote++ }
 function num(id,    s) { s = id; sub(/^[A-Z]+-/, "", s); return s + 0 }
@@ -1151,14 +1200,14 @@ END {
         nw = split(pl, PW, /[ \t]+/); if (nw > 30) gap("join 21 (" id "): plain: runs to " nw " words — at most 30.")
         if (match(" " pl, /[^A-Za-z0-9_](REQ|INV|NG|A|OQ|FEAT|MECH|ROW|D)-[0-9]+/)) gap("join 21 (" id "): plain: names the id \047" substr(" " pl, RSTART + 1, RLENGTH - 1) "\047 — say the rule in words.")
         else if (match(" " pl, /[^A-Za-z0-9_](DIM|SRC)-[A-Za-z]/)) gap("join 21 (" id "): plain: names an id (\047" substr(" " pl, RSTART + 1, RLENGTH - 1) "…\047) — say the rule in words.")
-        npv = vals(pl, PV); split("", SV); fv21 = IL[id, "fail-if"]; if (gnum == "yes") { sub(/^\([0-9]+\) /, "", fv21); gsub(/; \([0-9]+\) /, "; ", fv21) } valset(ISTMT[id] " " fv21, SV)
+        npv = vals(pl, PV); split("", SV); fv21 = IL[id, "fail-if"]; if (gnum == "yes") { sub(/^\([0-9]+\) /, "", fv21); gsub(/; \([0-9]+\) /, "; ", fv21) } valset(full(id) " " fv21, SV)
         for (k = 1; k <= npv; k++) if (!(PV[k] in SV)) gap("join 21 (" id "): plain: holds the number \047" PV[k] "\047, which neither its statement nor its fail-if holds — the sentence says its own rule and adds nothing.")
       }
     }
     # --- the size note and join 22, the small table (testing strategy, G).
     if (gnum == "yes" && (dem || ty == "invariant") && (sizeall == "yes" || (id in SIZE)) && IL[id, "together"] == "") {
       np22 = nparts(dem ? IL[id, "fail-if"] : ISTMT[id])
-      if (np22 > 10) note(id " — " np22 " numbered failures, over 10: split it where the owner could decide the parts differently, or end it `| together: <why it is one decision>`") }
+      if (np22 > 10) note(id " — " np22 " numbered failures, over 10: " (detail == "" ? "split it where the owner could decide the parts differently, or end it `| together: <why it is one decision>`" : "the whole-set review asks whether it is one subject; it splits it, or itself writes `| together: <the closest split, and why not>`")) }
     if (undecided(IL[id, "table"]) && !asked(id, cv)) gap("join 22 (" id "): table: holds a `?`, a cell nobody decided, and no open question names the item — ask it, VID-QUESTION: (OQ-n) <the question, naming " id ">, or fill the cell with what was decided.")
     # --- source entries, matched by prefix (3.4): `A-NNN…`, `seed…`,
     # `thesis…`, `SRC-…`, the door sittings `fix `/`grade `/`design `.
@@ -1224,7 +1273,7 @@ END {
     if (au == "authoritative" || (au == "provisional" && kind == "owner-decision")) {
       if (door != "") { UNCH++; if (G && P) gap("join 19 (" id "): cites the door sitting \047" door "\047 at a pause — create-prd rows cite no door sitting; cite the decision that states each value.") }
       else if (G) {
-        n = vals(unnum(ISTMT[id]), VV)
+        n = vals(unnum(full(id)), VV)
         for (k = 1; k <= n; k++) {
           v = VV[k]; if (v == "0" || v == "1") continue
           ok = (cseed && (v in SEEDV)) || (cth && (v in THV)) || (nsrc && (v in SRCV))
@@ -1243,7 +1292,7 @@ END {
     if ((kind == "measurement" && IL[id, "derives"] != "golden-set") || kind == "external-dependency")
       ML[++NML] = id " | " au " | confirms_via: " cv (kind == "measurement" ? " | no derives: golden-set" : "")
     if (dem || ty == "non_goal" || ty == "invariant") {
-      C[++NC] = id; ntoks(ISTMT[id], id, "S"); ntoks(ISTMT[id] " " IL[id, "fail-if"], id, "T")
+      C[++NC] = id; ntoks(full(id), id, "S"); ntoks(full(id) " " IL[id, "fail-if"], id, "T")
     }
   }
   # --- join 18, the carriers: a must-never-break question (one a T0 item on a
@@ -1332,7 +1381,7 @@ END {
     c = 0; for (j = 1; j <= NI; j++) { id = IID[j]; if ((IT[id] in DEM) || IT[id] == "invariant") c++ }
     print "plain sentences (every demand item and invariant, each beside its rule; the owner approves both): " c
     for (j = 1; j <= NI; j++) { id = IID[j]; if (!((IT[id] in DEM) || IT[id] == "invariant")) continue
-      print "  " id " | plain: " (IPN[id] ? IPLAIN[id] : "(none)") " | rule: " ISTMT[id] }
+      print "  " id " | plain: " (IPN[id] ? IPLAIN[id] : "(none)") " | rule: " full(id) }
   }
   printf "\001 %d %d %d %d %d %d %d\n", ngap, nnote, nf, NPRI, NSHOWN, NMP, UNCH
 }'
@@ -1349,7 +1398,7 @@ JOUT=$( {
   printf '\001SOURCES\n'; [ -z "$SOURCES" ] || printf '%s\n' "$SOURCES"
   printf '\001SUMS\n'; [ -z "$SUMS" ] || printf '%s\n' "$SUMS"
   printf '\001SIZE\n'; [ -z "$SIZEIDS" ] || printf '%s\n' "$SIZEIDS"
-} | LC_ALL=C awk -v g094="$G094" -v g095="$G095" -v g0981="$G0981" -v gnum="$GNUM" -v sizeall="$SIZEALL" -v pause="$PAUSE" -v npos="$NPOS" -v sect="$SECT" -v grammar="$GRAMMAR" "$CITE17$J094") \
+} | LC_ALL=C awk -v g094="$G094" -v g095="$G095" -v g0981="$G0981" -v gnum="$GNUM" -v sizeall="$SIZEALL" -v pause="$PAUSE" -v npos="$NPOS" -v detail="$DETAIL" -v sect="$SECT" -v grammar="$GRAMMAR" "$CITE17$J094") \
   || { echo 'ViD prd: the 0.9.4 pass (joins 16-20) did not run — failing closed.' >&2; exit 1; }
 JCOUNTS=$(printf '%s\n' "$JOUT" | sed -n '$p')
 JBODY=$(printf '%s\n' "$JOUT" | sed '$d')
@@ -1358,6 +1407,20 @@ JBODY=$(printf '%s\n' "$JOUT" | sed '$d')
 if [ "$PAUSE" = yes ]; then
   echo "owner questions (an arm withdrawn under ViD's draft, or under a delegated answer not yet confirmed — asked here, a gap at commit until the owner's ruling restates the answer human): $(printf '%s' "$DRAFTW" | grep -c . || true)"
   [ -z "$DRAFTW" ] || printf '%s\n' "$DRAFTW" | grep .
+  # the spec's detail (R3): the setting, each requirement that differs with its reason, each that stepped down
+  if [ -n "$DETAIL" ]; then
+    echo "detail: $DETAIL, users ${USERS:-1000}; requirements that differ: $NDIFF"; [ -z "$DIFFER" ] || printf '%s\n' "${DIFFER#"$NL"}"
+    [ "$DETAIL" != normal ] || ! { git -C "$(dirname "$PRD")" show "HEAD:./$(basename "$PRD")" 2>/dev/null || true; } | awk '/^## /{exit} /^detail:[ \t]*cautious[ \t]*$/{f=1} END{exit !f}' || echo 'the whole spec stepped down: the last commit says detail: cautious, this file normal'
+    # R9 and R11: what the list leaves without words and out, by the scores, and each serious risk the owner accepted (inventory.sh notes, --risks); the
+    # answers given under a delegation, of which those on what the product may do unasked, spend, send, delete or touch belong to the sensitive list
+    _nt=$(cd "$(dirname "$0")" && pwd)/inventory.sh; if [ -f "$_nt" ] && [ -f "$(dirname "$PRD")/NOTES.md" ]; then
+      ( cd "$(dirname "$PRD")" && { sh "$_nt" notes 2> /dev/null || :; } | sed -n 's/^notes: \([0-9]*\) read.* no-words=\([0-9]*\) left-out=\([0-9]*\)$/the list: \1 lines, \2 cases without words, \3 left out/p'
+        _rk=$(sh "$_nt" notes --risks 2> /dev/null || :); echo "serious risks the owner accepted: $(printf '%s' "$_rk" | grep -c . || :)"; [ -z "$_rk" ] || printf '%s\n' "$_rk" | sed 's/^/  /' )
+    else echo 'the list: none (NOTES.md)'; fi
+    _dg=$(printf '%s\n' "$AEFF" | awk -F'|' '/[|][ \t]*delegated:[ \t]*yes/ { a = $1; gsub(/^[ \t]+|[ \t]+$/, "", a); x = ""; for (i = 2; i <= NF; i++) if ($i ~ /^[ \t]*A:/) x = $i; gsub(/^[ \t]+|[ \t]+$/, "", x); print "  " a " | " x }')
+    echo "answers under the owner's delegation: $(printf '%s' "$_dg" | grep -c . || :)"; [ -z "$_dg" ] || printf '%s\n' "$_dg"
+    echo "stepped down from cautious to normal (each shown to the owner, with the failures it leaves out): $NSTEP"; [ -z "$STEPPED" ] || printf '%s\n' "${STEPPED#"$NL"}"
+  fi
 fi
 IFS=' ' read -r _ JG JN JF JP JS JM JU <<EOF
 $JCOUNTS
@@ -1372,7 +1435,7 @@ NOQ=$(grep -c '^VID-QUESTION: (OQ-' "$PRD" || true)
 NROQ=$(grep -c '^RESOLVED: (OQ-' "$PRD" || true)
 echo ''
 if [ "$NPOS" -eq 5 ]; then P0REPORT="P0=$NP0/$NDEMAND "; else P0REPORT=''; fi
-echo "prd: items=$NITEMS demand=$NDEMAND frame=$NFRAME non-goals=$NG ${P0REPORT}pilot=$NPILOT later=$NLATER authoritative=$NAUTH provisional=$NPROV (owner-decision=$NODPROV) pending=$NPEND blocking-confirms=$NBLOCK open-OQs=$NOQ resolved-OQs=$NROQ dims=$NDIMS (mechanism=$NMECHD nfr=$NNFRD proof=$NPROOFD) covered=$NCOV na=$NNA facets=$NFACETS answers=$((NHUM + NMOD)) (human=$NHUM model=$NMOD) findings=$NFIND arm-losing=$ARMLOSING arm-changed=$ARMCHANGED gaps=$GAPS grammar=$GRAMMAR notes=$NOTES features=$JF priority=$JP shown=$JS/$JM values-unchecked=$JU"
+echo "prd: items=$NITEMS demand=$NDEMAND frame=$NFRAME non-goals=$NG ${P0REPORT}pilot=$NPILOT later=$NLATER authoritative=$NAUTH provisional=$NPROV (owner-decision=$NODPROV) pending=$NPEND blocking-confirms=$NBLOCK open-OQs=$NOQ resolved-OQs=$NROQ dims=$NDIMS (mechanism=$NMECHD nfr=$NNFRD proof=$NPROOFD) covered=$NCOV na=$NNA facets=$NFACETS answers=$((NHUM + NMOD)) (human=$NHUM model=$NMOD) findings=$NFIND arm-losing=$ARMLOSING arm-changed=$ARMCHANGED gaps=$GAPS grammar=$GRAMMAR notes=$NOTES features=$JF priority=$JP shown=$JS/$JM values-unchecked=$JU${DETAIL:+ detail=$DETAIL users=${USERS:-1000}}"
 [ "$MODE" = report ] && exit 0
 if [ "$GAPS" -gt 0 ]; then
   echo 'ViD prd: rejected — repair the named gaps; the court refuses to let a convicted artifact be presented as ratifiable.' >&2

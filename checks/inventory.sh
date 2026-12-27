@@ -96,7 +96,7 @@
 # `notes` says which note of NOTES.md has no end, or an end that is not there (its own comment, below); read-only, silent with no NOTES.md.
 # `lens` says which rows the strength pass has still to read in the plan, and keeps them once read (its own comment, below).
 # docs/specs/R12-SMALL-SPEC.md (P8-4): `signoffs [<file>]` prints each row a named person signs, its gate and whether it is signed; read-only.
-# Usage: sh checks/inventory.sh [--strict|--report|protected] | sh checks/inventory.sh impact [--base <commit>] [--prd <file>] [--inventory <file>] [--detail] | sh checks/inventory.sh lens [--read [<id> …]] | sh checks/inventory.sh cites <id> … | sh checks/inventory.sh signoffs [<file>] | sh checks/inventory.sh notes
+# Usage: sh checks/inventory.sh [--strict|--report|protected] | sh checks/inventory.sh impact [--base <commit>] [--prd <file>] [--inventory <file>] [--detail] | sh checks/inventory.sh lens [--read [<id> …]] | sh checks/inventory.sh cites <id> … | sh checks/inventory.sh signoffs [<file>] | sh checks/inventory.sh notes [--needs|--blind|--cases|--no-words|--left-out [<id> …]]
 # serves: both (0.26.10.28.4, M9)
 set -eu
 _vidwsl=${0%/*}/lib/wsl.sh; [ ! -f "$_vidwsl" ] || . "$_vidwsl"   # 0.26.10.29.3 (R6): on native Windows, with the owner's yes, this court re-runs under WSL
@@ -402,10 +402,35 @@ fi
 #   NOTE  ROW-7 — …        never a GAP: a `cases:` list that skips a number; a fail-if cut off (its last word or, and, a comma, or a number)
 #   notes: <n> read, gaps=<g> owed=<o>
 # A note whose item has no row yet, or that has no item, is asked for no end, only that the ends it names are there. Exit 1 on a GAP, else 0
+# Under PRD.md's `detail:` (docs/specs/SPEC-DETAIL-SPEC.md, R1 to R3; none, all is as above) a line is `N-<n> | <REQ-/INV- id> | <situation> ->
+# <result>, or <way to break> | score: <harm>/<the second reader's harm>[, owner][, <n> a year | once][, guess] | end: …`: a harm is serious, annoying or
+# small, the higher of the two counts, and an annoying one says how often. What its item's mode asks of it is worked out here: a test in cautious always,
+# in normal when it is serious, the owner's, or annoying and frequent (once a year, `once`, or 1,000 times a week over all `users:`); words, for a
+# case, where it asks for a test, in normal not where a good builder does it anyway (`guess`). Its ends then also are the item's own id (it has words
+# there), `none: left out, <why>`, `<ROW>, none: repeats [n]` (normal alone) and `none: superseded by A-NNN`; an idea that is no case of this product has no
+# score and ends `none: <why>` (a NOTE). GAP besides: no score, one harm alone, words or a test the mode asks for that no end names, a line left out that
+# the mode asks for, a line of HEAD's NOTES.md that is gone. The last line gains `no-words=<w> left-out=<l>`, by the scores.
+# A serious line goes without a test only with `risk accepted A-NNN (test | protection | both)` beside its other ends (R9): a GAP unless that answer is the
+# owner's own (`human`, no `delegated: yes`), its Q: names this line's id and no other, and no second line and no second withdrawn failure rests on it.
+# A row that is a known limit (`limit: A-NNN`, its own field or PLAN.md's class line) is no test of a serious line, and `none: superseded by` one needs the owner's own answer.
+# `notes --whole` judges, where the inventory is finished, the lines of an item with no row there too (one of phase: later aside). `notes --risks` prints each such acceptance, `N-<n> | <id> | <case> | A-NNN (<what>)`; none
+# of them is one of `--left-out`. A serious line that an answer replaces by withdrawing a failure is such a risk and says so, `none: superseded by A-NNN, risk accepted A-NNN (both)`. `notes --needs | --blind | --cases | --no-words | --left-out | --risks [<REQ-/INV- id> …]` prints lines alone, exit 0: what each needs; each without score and end
+# (the second reader); each case's situation without its result (the case reader); each case without words, and each left out, with its result and no end
+# `notes --faults [<ROW-/HOS- id> …]` (R8): what each case of a merged row was before the merge, a test of its own, `<row> [<n>] | N-<n> | serious | protected | other`,
+# with `, control` for the row's control: a planted fault is chosen on these lines, one for each serious or protected (its item or one its row derives from is T0, or its row is an attack or named by one), then
+# grouped by row. Only a line that ends at a numbered case is one, never a known limit; without `detail:` nothing is printed
+# A line is a test as it was thought of; `with N-<n>` among its ends says that it was a case of the test of that line. One case stands for each former test in a row,
+# the first serious one that is no control, else the first protected, else a control; its others read `other`, and each says the line that began the test. In an attack row each way in was a test of its own. `-<row>[<n>]` among the ids: a case
+# nobody will show (given up, or left to a deploy), so another of its test stands for it
 if [ "${1:-}" = notes ]; then
-  [ -f NOTES.md ] || exit 0
-  if [ -f "$(dirname "$0")/eol.sh" ]; then sh "$(dirname "$0")/eol.sh" file NOTES.md INVENTORY.md PRD.md || exit 1; fi
-  { git show HEAD:./INVENTORY.md 2> /dev/null || true; } | awk '
+  VIEW=''; ALL=''; case ${2:-} in '') ;; --whole) ALL=1 ;; --needs|--blind|--cases|--no-words|--left-out|--risks|--faults) VIEW=${2#--} ;; *) echo "ViD notes: unknown word '$2' — --whole | --needs | --blind | --cases | --no-words | --left-out | --risks | --faults." >&2; exit 2 ;; esac
+  VIDS=''; if [ -n "$VIEW" ]; then shift 2; for _a in "$@"; do VIDS="$VIDS $_a"; done; fi
+  # under detail: no line of the list disappears: HEAD's lines (=N=), and, committed away since, every line that ever had a score (=S=)
+  NWAS=''; if [ -z "$VIEW" ] && [ -f PRD.md ] && awk '/^## /{exit} /^detail:/{f = 1} END{exit !f}' PRD.md; then
+    NWAS=$( { git show HEAD:./NOTES.md 2> /dev/null || true; } | sed 's/^[ \t]*/=N= /'; { git log --format= -p -- NOTES.md 2> /dev/null || true; } | sed -n '/^+[ \t]*N-[0-9].*|[ \t]*score:/s/^+/=S= /p'); fi
+  [ -f NOTES.md ] || case $NWAS in *'= N-'*) ;; *) exit 0 ;; esac
+  if [ -f "$(dirname "$0")/eol.sh" ]; then sh "$(dirname "$0")/eol.sh" file $([ ! -f NOTES.md ] || echo NOTES.md) INVENTORY.md PRD.md || exit 1; fi
+  { git show HEAD:./INVENTORY.md 2> /dev/null || true; printf '%s\n' "$NWAS"; } | awk -v VIEW="$VIEW" -v VIDS="$VIDS" -v ALL="$ALL" '
     function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
     # id, its items: of one line of the rows block, as cites() above reads them, the items alone
     function rid(l,   a, k) { split(l, a, "|"); k = tr(a[1]); return (k ~ /^(rule|difference|exception|suppression|hostility|seam)$/) ? tr(a[2]) : k }
@@ -416,8 +441,78 @@ if [ "${1:-}" = notes ]; then
     # fi: the fail-if of a row, what follows its "fails if"; a line of another kind, the whole line
     function fi(l,   a, n, o) { n = split(l, a, "|"); if (tr(a[1]) !~ /^ROW-/) return " " l; o = tr(a[6]); return match(tolower(o), /fails if /) ? substr(o, RSTART + 8) : "" }
     function gap(m) { print "GAP  " w " — " m; ng++ }
+    # score <text>: HARM the higher of the two, OWN, FREQ, GUESS; "" when it is one, else what is wrong with it
+    function score(s,   a, n, i, x, h, o) { HARM = ""; OWN = FREQ = GUESS = often = 0; n = split(s, a, ","); x = tr(a[1])
+      if (split(x, h, "/") != 2 || !(tr(h[1]) in RANK) || !(tr(h[2]) in RANK)) return (x in RANK) ? "its harm is scored once: the second reader scores it too, <harm>/<harm>" : "its score begins with no harm: serious, annoying or small, twice, <harm>/<the second reader" "\047" "s>"
+      HARM = RANK[tr(h[1])] > RANK[tr(h[2])] ? tr(h[1]) : tr(h[2])
+      for (i = 2; i <= n; i++) { x = tr(a[i]); if (x == "owner") OWN = 1; else if (x == "guess") GUESS = 1; else if (x == "once") often = FREQ = 1
+        else if (x ~ /^[0-9]+([.][0-9]+)? a year$/) { often = 1; o = x + 0; if (o >= 1 || o * USERS / 52 >= 1000) FREQ = 1 } else return "its score holds \"" x "\": owner, <n> a year, once or guess" }
+      return HARM == "annoying" && !often ? "it is annoying and does not say how often: <n> a year for a typical user, or once" : "" }
+    function mode(it) { return (it in DM) ? DM[it] : DET }
+    # needs: NT a test, NW words, by the score read last
+    function needs(it, c) { NT = mode(it) == "cautious" || HARM == "serious" || OWN || (HARM == "annoying" && FREQ); NW = c && NT && (mode(it) == "cautious" || !GUESS) }
+    function why() { return HARM == "serious" ? "it is serious" : OWN ? "it is the owner" "\047" "s" : mode(it) == "cautious" ? "cautious leaves nothing out" : "it is annoying and frequent" }
+    # line <l>: IT its item, TX its words, SC its score, E its ends, HE whether it has them
+    function line(l,   a, r, i, f, p) { split(l, a, "|"); IT = tr(a[2]); SC = E = TX = ""; HE = p = 0
+      for (r = l; (i = index(r, "|")) > 0; ) { r = substr(r, i + 1); f = tr(r); p++; if (f ~ /^end:/) { E = tr(substr(f, 5)); HE = 1 } else if (f ~ /^score:/) { SC = f; sub(/[ \t]*[|].*/, "", SC); SC = tr(substr(SC, 7)) } else if (p == 2) TX = f }
+      sub(/[ \t]*[|][ \t]*(score|end):.*/, "", TX); if (TX ~ /^(score|end):/) TX = ""
+      RA = RW = WI = ""; if (DET != "" && E ~ /with[ \t]+N-[0-9]/) E = pair(E); if (DET != "" && match(E, /[ \t,]*risk accepted[ \t]+A-[0-9]+[ \t]*\((test|protection|both)\)/)) { RA = substr(E, RSTART, RLENGTH); E = substr(E, 1, RSTART - 1) substr(E, RSTART + RLENGTH); sub(/^[ \t]*,[ \t]*/, "", E)
+        RW = RA; sub(/^.*\(/, "", RW); sub(/\)$/, "", RW); sub(/^.*accepted[ \t]+/, "", RA); sub(/[ \t(].*/, "", RA) } }
+    # pair <ends>: WI, the line whose test this one was a case of (`with N-<n>`), the other ends given back
+    function pair(e,   i, x, o) { o = ""; while (e != "") { if (e ~ /^(none|owed)([ \t:.,;]|$)/) return o (o == "" ? "" : ", ") e; i = index(e, ","); x = i ? tr(substr(e, 1, i - 1)) : e; e = i ? tr(substr(e, i + 1)) : ""
+        if (x ~ /^with[ \t]+N-[0-9]+$/) { WI = x; sub(/^with[ \t]+/, "", WI) } else if (x != "") o = o (o == "" ? "" : ", ") x } return o }
+    # own <answer>: "" when it is an own answer of the owner, else what it is
+    function own(a) { return !(a in AK) ? "is no answer of PRD.md" : AK[a] != "human" ? "is " AK[a] ", not the owner" "\047" "s" : AD[a] != "" ? "was given under a delegation" : "" }
+    # risk: the acceptance of this line, once its score is read
+    function risk(   q, x, me, m) { me = w; sub(/ .*/, "", me); if (HARM != "serious") { print "NOTE  " w " — it is not serious: the owner need not accept a risk"; return }
+      if ((m = own(RA)) != "") { gap("risk accepted " RA ": it " m ": a serious risk is accepted by the owner" "\047" "s own answer alone"); return }
+      q = AQ[RA]; x = 0; m = 0; while (match(q, /N-[0-9]+/)) { if (substr(q, RSTART, RLENGTH) == me) x = 1; else m = 1; q = substr(q, RSTART + RLENGTH) }
+      if (!x || m) gap("risk accepted " RA ": its Q: " (x ? "names another line too" : "does not name " me) " — one question for one risk, in its Q: (" me ")")
+      if (RU[RA]++) gap("risk accepted " RA ": another line rests on the same answer — one answer never accepts two risks"); if (SU[RA]) gap("risk accepted " RA ": another serious line is replaced by the same answer — one answer never settles two risks"); if (WC[RA] > 1) gap("risk accepted " RA ": the same answer withdraws " WC[RA] " failures — a serious risk is a question of its own") }
+    # marks: what the ends say, by the mode: OWNID words in its item, TEST a row or a checklist line, WAIT an open question, MARK the kind of `none:`, MW its words, LROW the row before it
+    function marks(e,   i, x, id, z) { OWNID = TEST = WAIT = LIMIT = 0; MARK = MW = LROW = ""
+      while (e != "") { if (e ~ /^none([ \t:.]|$)/) { sub(/^none[ \t]*:?[ \t.]*/, "", e); MW = e
+          MARK = e ~ /^left out([ \t,.;:]|$)/ ? "left" : e ~ /^repeats([ \t]|$)/ ? "repeats" : e ~ /^superseded([ \t]|$)/ ? "superseded" : "other"; return }
+        i = index(e, ","); x = i ? tr(substr(e, 1, i - 1)) : e; e = i ? tr(substr(e, i + 1)) : ""; if (x == "") continue; id = x; sub(/[ \t(\[].*/, "", id)
+        if (x == IT) OWNID = 1; else if (id in L) { if (tr(substr(L[id], 1, index(L[id], "|") - 1)) !~ /^(difference|exception|suppression|seam)$/) { if (HARM == "serious" && limited(id, substr(x, length(id) + 1))) LIMIT = 1; else TEST = 1 } LROW = id } else if (x in OPEN) WAIT = 1; else if (x !~ /^(A|REQ|INV|O?Q)-?[0-9]+$/ && index(CK, x)) TEST = 1 } }
+    # judged: one line under a mode, once its ends are read
+    function judged(ask,   m, c, x, owed) { c = index(TX, " -> ") > 0; owed = E == "" || E ~ /^owed([ \t,.;]|$)/; HARM = ""; if (SC != "") score(SC); marks(owed ? "" : E); if (E ~ /risk accepted/) gap("risk accepted: risk accepted A-<n> (test | protection | both)")
+      if (SC == "") { if (MARK == "other") print "NOTE  " w " — no score: it says that this is no case of this product (" MW ")"; else if (MARK != "superseded" && (ask || !owed)) gap("it has no score: score: <harm>/<the second reader" "\047" "s harm>, …"); if (MARK != "superseded") return }
+      else if ((m = score(SC)) != "") { if (ask || !owed) gap(m); return }
+      if (SC != "") { needs(IT, c); if (c && !NW) nw++; if (!NT) lo++; if (RA != "") { risk(); if (HARM == "serious" && RW != "protection") NT = 0 } }
+      if (owed) return
+      if (MARK == "superseded") { x = MW; sub(/^superseded[ \t]*(by)?[ \t]*/, "", x); sub(/[ \t.,;(].*/, "", x); if (!(x in ANS)) gap("none: superseded by names no answer of PRD.md: none: superseded by A-<n>"); else if (HARM == "serious" && (m = own(x)) != "") gap("none: superseded by " x ", which " m ": a serious case goes only by the owner" "\047" "s own answer"); else if (HARM == "serious" && RA != x && ++SU[x] && RU[x]) gap("none: superseded by " x ", which accepts the risk of another line: one answer never settles two risks"); else if (HARM == "serious" && WC[x] && RA != x) gap("none: superseded by " x ", which withdraws a failure: a serious case goes so only as a risk accepted, none: superseded by " x ", risk accepted " x " (both), by a question of its own"); return }
+      if (MARK == "repeats") { x = MW; sub(/^repeats[ \t]*/, "", x); if (!match(x, /^\[[0-9]+\]/)) x = ""; else x = substr(x, 1, RLENGTH)
+        if (mode(IT) == "cautious") gap("none: repeats, and its item is cautious: every variant stays"); else if (HARM == "serious" || OWN) gap("none: repeats, and " why() ": such a variant stays")
+        else if (x == "" || LROW == "") gap("none: repeats names no case: <ROW>, none: repeats [<n>]"); else if (!index(" " lab(L[LROW], "cases"), " " x " ")) gap("dangling: " LROW " has no case " x); return }
+      if (MARK == "left") { x = MW; sub(/^left out[ \t,.;:]*/, "", x); if (x == "") gap("left out without its reason: none: left out, <why>"); else if (NT) gap("left out, and its mode asks for its test: " why()); return }
+      if (MARK == "other") { gap(NT ? "it ends none: and its mode asks for its test: " why() : "what the mode leaves out ends none: left out, <why>"); return }
+      if (WAIT) return
+      if (NT && ask && !TEST && LIMIT) { gap("its row is a known limit, so nothing tests it, and it is serious: risk accepted A-<n> (test), by an answer to a question of its own"); return }
+      if (!NT && ask && !TEST && !(c && OWNID) && RA == "") gap("what the mode leaves out ends none: left out, <why>")
+      if (NT && ask && !TEST) gap("no end is a test, and its mode asks for one: " why())
+      if (NW && !OWNID) gap("its mode gives it words, and no end is " IT ", its requirement" "\047" "s own id: it has words there") }
+    # view: one line of a reading that prints and judges nothing
+    function view(l,   k, t, c, i) { t = TX; k = l; sub(/[|].*/, "", k); k = tr(k) " | " IT; i = index(t, " -> "); c = i > 0; if (VIEW == "blind") { print k " | " t; return } HARM = ""; if (SC != "") score(SC); if (VIEW == "risks") { if (RA != "") print k " | " t " | " RA " (" RW ")"; return } marks(E ~ /^owed([ \t,.;]|$)/ ? "" : E)
+      if (VIEW == "needs") { if (SC == "") print k " | no score"; else if ((i = score(SC)) != "") print k " | " i; else { needs(IT, c); print k " | " HARM " | " (NW ? "words, test" : NT ? "test" : "nothing") } return }
+      if (MARK == "superseded") return; if (VIEW == "cases") { if (c) print k " | " tr(substr(t, 1, i - 1)) } else if (VIEW == "left-out") { if (DET != "" && MARK == "left" && RA == "") print k " | " t } else if (c && !OWNID && MARK != "repeats") { NW = 0; if (SC != "" && score(SC) == "") needs(IT, c); if (!NW) print k " | " t } }
+    # faults: the numbered cases this line ends at, each with what asks a fault of its own for it, kept (FL) with its former test (FG), the best of it so far (FB)
+    function faults(k,   e, i, x, id, z, c, t, h, g, v, q) { if (DET == "") return; e = E; h = ""; if (SC != "" && score(SC) == "") h = HARM
+      while (e != "" && e !~ /^(none|owed)([ \t:,.;]|$)/) { i = index(e, ","); x = i ? tr(substr(e, 1, i - 1)) : e; e = i ? tr(substr(e, i + 1)) : ""; id = x; sub(/[ \t(\[].*/, "", id); if (!(id in L) || (NV && !(id in ONLY))) continue
+        z = substr(x, length(id) + 1); while (match(z, /\[[0-9]+\]/)) { c = substr(z, RSTART, RLENGTH); z = substr(z, RSTART + RLENGTH); if (limited(id, c)) continue; t = lab(L[id], "cases"); i = index(" " t, " " c " "); t = i ? tr(substr(t, i + length(c))) : ""
+          g = id SUBSEP (WI != "" ? WI : k); if (WI == "" && (g SUBSEP k) in FA && L[id] ~ /^[ \t]*hostility[ \t]*[|]/) g = g SUBSEP c; else FA[g SUBSEP k] = 1
+          v = h == "serious" ? "serious" : ((IT in TZ) || guards(id)) ? "protected" : "other"; t = (t ~ /^control:/); FL[++nf] = id " " c " | " (WI != "" ? WI : k); FK[nf] = v; FC[nf] = t; FG[nf] = g
+          q = v == "other" ? 0 : (t ? 0 : 2) + (v == "serious" ? 2 : 1); if (q > FQ[g] + 0) { FQ[g] = q; FB[g] = nf } } } }
+    function faulted(  i) { for (i = 1; i <= nf; i++) print FL[i] " | " (FB[FG[i]] == i ? FK[i] : "other") (FC[i] ? ", control" : "") }
+    # guards <row>: it is protected as `protected` above reads it: an attack row, a row an attack row names, or one that derives from a T0 item
+    function guards(id,   a, n, i, l) { l = L[id]; if (l ~ /^[ \t]*hostility[ \t]*[|]/) return 1; if (!PWR) { PWR = 1; for (i in L) if (L[i] ~ /^[ \t]*hostility[ \t]*[|]/) PW = PW " " lab(L[i], "protects") " "; gsub(/,/, " ", PW) }
+      if (index(PW, " " id " ")) return 1; split(l, a, "|"); l = a[7]; n = split(l, a, /[ ,\t]+/); for (i = 1; i <= n; i++) if (a[i] in TZ) return 1; return 0 }
+    # limited <row> <what follows its id in an end>: the row, or that failure or that case of it, is a known limit
+    function limited(id, z) { if (id in LM) return 1; while (match(z, /[(\[][0-9]+[)\]]/)) { if ((id substr(z, RSTART, RLENGTH)) in LM) return 1; z = substr(z, RSTART + RLENGTH) } return 0 }
+    # lim <row> <its limit: A-NNN, with (n) or [n] a failure or case alone>
+    function lim(k, x) { sub(/^A-[0-9]+[ \t]*/, "", x); gsub(/[ \t]/, "", x); if (x !~ /^[(\[]/) LM[k] = 1; while (match(x, /^[(\[][0-9]+[)\]]/)) { LM[k substr(x, 1, RLENGTH)] = 1; x = substr(x, RLENGTH + 1) } }
     # there <end>: "" when it is there, else what is missing
-    function there(e,   id, r, x, k) { id = e; sub(/[ \t(\[].*/, "", id); r = substr(e, length(id) + 1)
+    function there(e,   id, r, x, k) { id = e; if (DET != "" && e ~ /^(REQ|INV)-[0-9A-Za-z]+$/) return e != IT ? e " is another requirement" "\047" "s id: a case is a line of the requirement that holds its words" : (e in ITEM) ? "" : e " is no item of PRD.md"; sub(/[ \t(\[].*/, "", id); r = substr(e, length(id) + 1)
       if (id in L) { while (match(r, /^[ \t]*[(\[][0-9]+[)\]]/)) { x = tr(substr(r, 1, RLENGTH)); r = substr(r, RLENGTH + 1)
             if (substr(x, 1, 1) == "(") { if (!index(fi(L[id]), " " x " ")) return id " has no failure " x }
             else if (!index(" " lab(L[id], "cases"), " " x " ")) return id " has no case " x }
@@ -431,28 +526,39 @@ if [ "${1:-}" = notes ]; then
     BEGIN {
       while ((getline l < "INVENTORY.md") > 0) { if (l ~ /^```vid-inventory/) { b = 1; continue } if (b && l ~ /^```/) b = 0
         if (!b || l !~ /\|/) continue; k = rid(l); if (k == "") continue; if (!(k in L)) { L[k] = l; O[++no] = k } mark(l, TREE) }
-      while ((getline l < "PRD.md") > 0) { if (match(l, /^[ \t]*A-[0-9]+([ \t]+AMENDED)?[ \t]*\|/)) { x = tr(l); sub(/[ \t|].*/, "", x); ANS[x] = 1 }
+      RANK["small"] = 1; RANK["annoying"] = 2; RANK["serious"] = 3; USERS = 1000
+      while ((getline l < "PRD.md") > 0) { if (l ~ /^```/) led = l ~ /^```vid-prd-answers[ \t]*$/; if (l ~ /^## /) hd = 1; if (!hd && l ~ /^detail:/) { DET = tr(substr(l, 8)); continue } if (!hd && l ~ /^users:/) { x = tr(substr(l, 7)); gsub(/,/, "", x); if (x + 0 > 0) USERS = x + 0; continue }
+        if (match(l, /^[ \t]*(REQ|INV)-[0-9A-Za-z]+([ \t]+AMENDED)?[ \t]*\|/)) { x = tr(l); sub(/[ \t|].*/, "", x); ITEM[x] = 1; split(l, a, "|"); if (tr(a[3]) == "T0") TZ[x] = 1; else delete TZ[x]; if (lab(l, "phase") ~ /^later/) LATER[x] = 1; else delete LATER[x]; k = lab(l, "detail"); sub(/[ \t].*/, "", k); if (k == "normal" || k == "cautious") DM[x] = k; else delete DM[x]; k = lab(l, "arms"); while (match(k, /withdrawn[ \t]+A-[0-9]+/)) { x = substr(k, RSTART, RLENGTH); sub(/^withdrawn[ \t]+/, "", x); WC[x]++; k = substr(k, RSTART + RLENGTH) } continue }
+        if (match(l, /^[ \t]*A-[0-9]+([ \t]+AMENDED)?[ \t]*\|/)) { x = tr(l); sub(/[ \t|].*/, "", x); ANS[x] = 1; if (led) { split(l, a, "|"); AK[x] = tr(a[2]); AQ[x] = lab(l, "Q"); AD[x] = lab(l, "delegated") } }
         else if (l ~ /^VID-QUESTION: \(OQ-[0-9]+\)/) { x = substr(l, 16); sub(/\).*/, "", x); OPEN[x] = 1 }
         else if (l ~ /^RESOLVED: \(OQ-[0-9]+\)/) { x = substr(l, 12); sub(/\).*/, "", x); DONE[x] = 1 } }
       # asked before: every number under the next one the run record names, and those of the queue
       while ((getline l < ".vid/decide/queue/ids") > 0) { split(l, a, "\t"); DONE[a[2]] = 1 }
       while ((getline l < ".vid/RUN-STATE.md") > 0) { if (match(l, /^- Q[0-9]+[ \t]/)) OPEN[tr(substr(l, 3, RLENGTH - 2))] = 1; else if (l ~ /^questions:.* next Q[0-9]+/) { x = l; sub(/.* next Q/, "", x); NQ = x + 0 } }
+      for (k in L) { x = lab(L[k], "limit"); if (x ~ /^A-[0-9]+/) lim(k, x) }
+      while ((getline l < "PLAN.md") > 0) if (match(l, /^[ \t]*(ROW|HOS|RULE)-[0-9A-Za-z]+[ \t]*[|](.*[|])?[ \t]*limit:/)) { x = tr(l); sub(/[ \t|].*/, "", x); if (lab("|" l, "limit") ~ /^A-[0-9]+/) lim(x, lab("|" l, "limit")) }
       while ((getline l < "GRADING-CHECKLIST.md") > 0) CK = CK " " tr(l) }
+    /^=[NS]= / { if ($0 ~ /^=[NS]= [ \t]*N-[0-9]+[ \t]*\|/) { l = k = tr(substr($0, 5)); sub(/[ \t|].*/, "", l); if (!(l in GONE)) { GONE[l] = 1; WAS[++nwas] = l } if (/^=N=/) { line(k); if (SC != "") WTX[l] = TX } } next }
     /^```vid-inventory/ { hb = 1; next } hb && /^```/ { hb = 0 } hb && /\|/ { mark($0, HEAD) }
     END {
-      while ((getline l < "NOTES.md") > 0) { if (l !~ /^[ \t]*N-[0-9]+[ \t]*\|/) continue; nn++
+      if (VIEW != "") { m = split(VIDS, a, " "); NV = 0; for (i = 1; i <= m; i++) if (a[i] ~ /^-/) LM[substr(a[i], 2)] = 1; else { ONLY[a[i]] = 1; NV++ }
+        while ((getline l < "NOTES.md") > 0) if (l ~ /^[ \t]*N-[0-9]+[ \t]*\|/) { line(l); if (VIEW == "faults") { k = l; sub(/[|].*/, "", k); faults(tr(k)) } else if (!m || (IT in ONLY)) view(l) } faulted(); exit 0 }
+      while ((getline l < "NOTES.md") > 0) { if (l !~ /^[ \t]*N-[0-9]+[ \t]*\|/) continue; nn++; line(l)
         split(l, a, "|"); it = tr(a[2]); w = tr(a[1]) " (" it ")"; e = ""; has = 0
         for (r = l; (i = index(r, "|")) > 0; ) { r = substr(r, i + 1); if (tr(r) ~ /^end:/) { e = tr(r); e = tr(substr(e, 5)); has = 1 } }
-        asked = (it in TREE) || (it in HEAD); if (!has || e == "") { if (asked) gap("it has no end: name the row, the case, the answer or the question that holds it, or none: <why>"); continue }
+        k = l; sub(/[|].*/, "", k); k = tr(k); IS[k] = 1; if (DET != "" && (k in WTX) && WTX[k] != TX) print "NOTE  " w " — its words are others than at HEAD: a number is never used again for another idea"; if (RA != "" || WI != "") e = E; if (WI != "") { WT[k] = WI; WN[++nwt] = k; WW[k] = w } asked = (it in TREE) || (it in HEAD) || (ALL != "" && (it in ITEM) && !(it in LATER)); if (DET != "" && it != "-") judged(asked); if (!has || e == "") { if (asked) gap("it has no end: name the row, the case, the answer or the question that holds it, or none: <why>"); continue }
         if (e ~ /^owed([ \t,.;]|$)/) { if (it in HEAD) gap("its end is owed, and INVENTORY.md is ratified for " it)
+          else if (ALL != "" && asked) gap("its end is owed, and the inventory is finished")
           else if (it in TREE) { print "OWED  " w " — its end is owed: give it before the sitting"; od++ } continue }
         while (e != "") { if (e ~ /^none([ \t:.]|$)/) { sub(/^none[ \t]*:?[ \t.]*/, "", e); if (e == "") gap("none: has no words: say why"); break }
           i = index(e, ","); x = i ? tr(substr(e, 1, i - 1)) : e; e = i ? tr(substr(e, i + 1)) : ""; if (x != "" && (m = there(x)) != "") gap("dangling: " m) } }
+      for (i = 1; i <= nwt; i++) { w = WW[WN[i]]; x = WT[WN[i]]; if (!(x in IS) || (x in WT)) gap("with " x ": " ((x in IS) ? "that line was a case of another" "\047" "s test itself" : "no line of the list") " — name the first line of the test it was a case of") }
+      if (DET != "") for (i = 1; i <= nwas; i++) if (!(WAS[i] in IS)) { w = WAS[i]; gap("it is gone: NOTES.md held it, and no line of the list disappears") }
       for (k = 1; k <= no; k++) { l = L[O[k]]; c = " " lab(l, "cases"); n = 0; t = c; while (match(t, / \[[0-9]+\] /)) { q = substr(t, RSTART + 2, RLENGTH - 4) + 0; t = substr(t, RSTART + RLENGTH - 1)
             if (q != n + 1) { print "NOTE  " O[k] " — its cases skip a number: [" (n + 1) "] is missing"; break } n = q }
         split(l, a, "|"); if (tr(a[1]) !~ /^ROW-/ || tr(a[2]) == "journey") continue; x = fi(l); sub(/[ \t.;]+$/, "", x)
         if (x != "" && (tolower(x) ~ /[ \t](or|and)$/ || x ~ /,$/ || x ~ /\([0-9]+\)$/)) print "NOTE  " O[k] " — its fail-if is cut off: it ends \"" substr(x, length(x) > 40 ? length(x) - 39 : 1) "\"" }
-      printf "notes: %d read, gaps=%d owed=%d\n", nn, ng, od; exit ng ? 1 : 0 }' && exit 0 || exit 1
+      printf "notes: %d read, gaps=%d owed=%d%s\n", nn, ng, od, (DET != "" ? " no-words=" (nw + 0) " left-out=" (lo + 0) : ""); exit ng ? 1 : 0 }' && exit 0 || exit 1
 fi
 
 # Presence-gated: silent when inactive — courts speak only to reject or report.
@@ -565,6 +671,17 @@ t0invs() {
     if (id ~ /^INV-[0-9]+$/) { row[id] = (tier == "T0" && ph == "pilot") ? "y" : "n"; if (!(id in seen)) { order[++n] = id; seen[id] = 1 } }
   } END { for (i = 1; i <= n; i++) if (row[order[i]] == "y") print order[i] }'
 }
+# SPEC-DETAIL-SPEC.md (R8), the attack row of several former tests: numbered, `<n> <words>` of each part of a `[1] …; [2] …` field, nothing of any other;
+# unseen, the cases whose fault was never seen red: each `[n]` of its disable:, and each that owes a toggle and has none, with no `[n] <sha>` in its proved-red:; of a row with one toggle, `-` with no stamp
+# Both without PRD.md's `detail:` say what they did before: an old project's numbers in these fields are words. HFAULTS, the cases of the attack rows that each owe one; owing
+# <row> <its toggles, numbered>: those of a row, none where it was one test and numbers no toggle
+DETAIL=''; [ ! -f PRD.md ] || DETAIL=$(awk '/^## /{exit} /^detail:/{print 1; exit}' PRD.md)
+HFAULTS=''; case "$DETAIL:$HOSTS" in 1:*cases:*) [ ! -f NOTES.md ] || HFAULTS=$(sh "$0" notes --faults 2> /dev/null | awk '/^HOS-[0-9]+ \[/ && !/ other/ { print $1 " " $2 }' | sort -u) ;; esac
+owing() { _ow=$(printf '%s\n' "$HFAULTS" | sed -n "s/^$1 \[\([0-9]*\)\]\$/\1/p"); if [ -n "$2" ] || [ "$(printf '%s\n' "$_ow" | grep -c .)" -gt 1 ]; then printf '%s\n' "$_ow" | grep . || :; fi; }
+numbered() { [ -n "$DETAIL" ] || return 0; printf '%s\n' "$1" | awk '{ s = $0; while (match(s, /^[ \t]*\[[0-9]+\][ \t]*/)) { n = substr(s, 1, RLENGTH); gsub(/[^0-9]/, "", n); s = substr(s, RLENGTH + 1); e = match(s, /;[ \t]*\[[0-9]+\]/); v = e ? substr(s, 1, RSTART - 1) : s; s = e ? substr(s, RSTART + 1) : ""; sub(/[ \t;]+$/, "", v); print n " " v } }'; }
+unseen() { case "$1" in *proved-red:*) ;; *) echo -; return 0 ;; esac
+  _un=$(numbered "$(labeled "$1" disable)"); _uo=$(owing "$(field "$1" 2)" "$_un"); [ -n "$_un" ] || _uo=''; [ -n "$_un$_uo" ] || return 0; _us=$(numbered "$(labeled "$1" proved-red)")
+  for _ul in $({ printf '%s\n' "$_un" | sed 's/ .*//'; printf '%s\n' "$_uo"; } | grep . | sort -un); do printf '%s\n' "$_un" | grep -q "^$_ul " && printf '%s\n' "$_us" | grep -q "^${_ul%% *} [^ ]" || printf '[%s] ' "${_ul%% *}"; done | sed 's/ $//'; }
 # --- v0.9.7.2 (3.3, R4), narrowed by v0.9.7.3 (3.11, R11): the protected rows and their unpaid hostility obligations ---
 if [ "$MODE" = protected ]; then
   PT=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$PT"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "inventory.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
@@ -572,7 +689,7 @@ if [ "$MODE" = protected ]; then
   { t0reqs; t0invs; } > "$PT/t0req"
   : > "$PT/hos"; : > "$PT/hreq"; for h in $HOSTS; do
     t=$(lastfield "$h"); paid=no; hid=$(field "$h" 2)
-    case "$t" in tests/*) case "$h" in *proved-red:*) paid=yes ;; esac ;; esac
+    case "$t" in tests/*) [ -n "$(unseen "$h")" ] || paid=yes ;; esac
     printf '%s\t%s\t%s\n' "$hid" "$(labeled "$h" protects)" "$paid" >> "$PT/hos"
     # the items this probe protects in 2d's meaning: named, or carried by a named rule row's origin: or a named row's derived-from
     prot_reqs "$(labeled "$h" protects | tr ' ,' '\n\n' | grep -v '^$' || true)" | grep -v '^$' | sort -u | while read -r q; do printf '%s\t%s\n' "$hid" "$q"; done >> "$PT/hreq"
@@ -645,7 +762,10 @@ owed_row() { # $1=id $2=subject $3=test field $4=row|other — the OWED line, cl
   fi
   return 0
 }
-proved_join() { # $1=id $2=path $3=sha $4=names the file must carry (space-separated) $5=whole row
+# kids: every id INVENTORY.md and PRD.md hold, in one line
+kids() { { printf '%s\n' "$BLOCK" | sed -n 's/^[[:space:]]*\([A-Z][A-Z]*-[0-9][0-9]*\)[[:space:]]*|.*/\1/p; s/^[[:space:]]*[a-z][a-z]*[[:space:]]*|[[:space:]]*\([A-Z][A-Z]*-[0-9][0-9]*\)[[:space:]]*|.*/\1/p'
+    [ ! -f PRD.md ] || sed -n 's/^[[:space:]]*\([A-Z][A-Z]*-[0-9][0-9]*\)[[:space:]]*\(AMENDED[[:space:]]*\)\{0,1\}|.*/\1/p' PRD.md; } | tr '\n' ' '; }
+proved_join() { # $1=id $2=path $3=sha $4=names the file must carry (space-separated) $5=whole row $6=its case, when the stamp is of one (R8)
   [ "$INGIT" = yes ] || return 0
   if [ "$MODE" = default ]; then hasline "$STAGEDROWS" "$5" || return 0; fi
   if ! git cat-file -e "$3^{commit}" 2>/dev/null; then
@@ -659,6 +779,16 @@ proved_join() { # $1=id $2=path $3=sha $4=names the file must carry (space-separ
   pat=$(printf '%s\n' "$4" | tr ' ,' '\n\n' | grep -v '^$' | paste -sd '|' -)
   if [ "$(git show "$3:$2" 2>/dev/null | grep -cE "$pat" || true)" = 0 ]; then
     echo "GAP  $1 — '$2' at proved-red $3 never names the row ($4); the observed red was some other row's."
+    MISSING_TESTS=$((MISSING_TESTS + 1)); return 0
+  fi
+  # the case is this row's when its line holds the row's id, or no other id that INVENTORY.md or PRD.md holds, and the last such one before it was this row's (a block
+  # around its cases); the ids of what the row protects are its own, but a protected row's that begins the name of a group or a case, which is that row's own test. A
+  # comment line says nothing
+  if [ -n "${6:-}" ] && ! git show "$3:$2" 2>/dev/null | awk -v id="${1%% *}" -v n="$6" -v KN="$(kids)" -v OWN="$(_pj=$(labeled "$5" protects); { printf '%s\n' "$_pj"; prot_reqs "$(printf '%s\n' "$_pj" | tr ' ,' '\n\n' | grep -v '^$' || true)"; } | tr '\n,' '  ')" 'BEGIN { k = split(tolower(KN), a, " "); for (i = 1; i <= k; i++) K[a[i]] = 1; k = split(tolower(OWN), a, " "); for (i = 1; i <= k; i++) { if ((a[i] in K) && a[i] !~ /^(req|inv)-/) PR[a[i]] = 1; delete K[a[i]] } delete K[tolower(id)]; id = tolower(id); gsub(/-/, "[-_.]?", id); me = "(^|[^a-z0-9])" id "([^0-9]|$)"; cs = "(^|[^a-z])case[^a-z0-9]*0*" n "([^0-9]|$)"; br = id "[ \t]*([[][0-9]+[]][ \t]*)*[[]" n "[]]" }
+      function other(l,   t, h) { h = ""; while (match(l, /[a-z]+[-_.]?[0-9]+/)) { t = substr(l, RSTART, RLENGTH); h = h substr(l, 1, RSTART - 1); l = substr(l, RSTART + RLENGTH); sub(/[-_.]/, "", t); match(t, /[0-9]/); t = substr(t, 1, RSTART - 1) "-" substr(t, RSTART); if (t in K) return 1
+          if ((t in PR) && h ~ /(["\047`]|(^|[^a-z])test[-_ ]*)$/ && l ~ /(^|[^a-z])case[^a-z0-9]*[0-9]|([{(:]|[^a-z]do)[ \t]*$/) return 1; h = h t } return 0 }
+      /^[ \t]*(#|\/\/|\/\*|\*|<!--|--)/ { next } { l = tolower($0); if (l ~ me) on = 1; else if (other(l)) on = 0; if (on && (l ~ cs || l ~ br)) { f = 1; exit } } END { exit !f }'; then
+    echo "GAP  $1 — '$2' at proved-red $3 has no test of its case [$6] ('case $6' beside or under ${1%% *}, or '${1%% *} [$6]'); the observed red was another case's."
     MISSING_TESTS=$((MISSING_TESTS + 1)); return 0
   fi
 }
@@ -789,6 +919,9 @@ done
 # once-active — a probe never watched failing is evidence with the polarity
 # that reassures, since "refused" is equally green when the attempt never
 # reached the guard.
+# sameattack <row> <its toggle> <its cases>: HEAD holds the attack row with these two
+sameattack() { _sa=$(git show HEAD:./INVENTORY.md 2>/dev/null | grep -E "^[[:space:]]*hostility[[:space:]]*[|][[:space:]]*$1[[:space:]]*[|]" | head -n 1 || true); [ -n "$_sa" ] && [ "$(labeled "$_sa" disable)" = "$2" ] && [ "$(labeled "$_sa" cases)" = "$3" ]; }
+# R8: under PRD.md's `detail:` each former test of a merged attack row has its own toggle, and the row is proven when each was seen red by its own case
 for h in $HOSTS; do
   id=$(field "$h" 2)
   prot=$(labeled "$h" protects)
@@ -803,6 +936,13 @@ for h in $HOSTS; do
       echo "GAP  $id ($prot) — no usable 'disable:' toggle (got '${dis:-<absent>}'). Name the reversible way the protection is turned off, or the probe can never be watched failing (§4.2)."
       HGAPS=$((HGAPS + 1)) ;;
   esac
+  dn=$(numbered "$dis")
+  for _d in $dn; do case "${_d#* }" in ''|"$_d"|none|None|NONE|n/a|N/A|N/a) echo "GAP  $id ($prot) — its case [${_d%% *}] has no usable toggle in 'disable:'. Name the reversible way that protection is turned off for it (§4.2)."; HGAPS=$((HGAPS + 1)) ;; esac
+    case " $(labeled "$h" cases)" in *" [${_d%% *}] "*) ;; *) echo "GAP  $id ($prot) — 'disable:' names a case [${_d%% *}] that its 'cases:' does not have."; HGAPS=$((HGAPS + 1)) ;; esac; done
+  hf=$(owing "$id" "$dn")
+  hm=$(for _d in $hf; do printf '%s\n' "$dn" | grep -q "^$_d " || printf '[%s] ' "$_d"; done); # an attack row that numbers no toggle may be one that was never merged (a project that took a mode later): it is refused only in the commit that writes it, its toggle or its cases
+  if [ -n "$hm" ] && [ -z "$dn" ] && ! { [ "$MODE" = default ] && [ "$INGIT" = yes ] && hasline "$STAGEDROWS" "$h" && ! sameattack "$id" "$dis" "$(labeled "$h" cases)"; }; then echo "NOTE  $id ($prot) — several tests of the list end here and 'disable:' has one toggle for all: it proves one of them"; hm=''; fi
+  [ -z "$hm" ] || { echo "GAP  $id ($prot) — no toggle of its own in 'disable:' for ${hm% }: each was a test of its own before the merge, and one toggle proves one of them: disable: [1] <toggle>; [2] <toggle>."; HGAPS=$((HGAPS + 1)); }
   case "$t" in
     owed*|OWED*)
       owed_row "$id" "$prot" "$t" other ;;
@@ -814,6 +954,9 @@ for h in $HOSTS; do
       elif [ "${h#*proved-red:}" = "$h" ]; then
         echo "GAP  $id ($prot) — rejected at materialisation: probe cited but never observed red (no proved-red; §4.2). Disable the protection by its own toggle, watch the probe fail on its assertion, restore, watch it pass, then stamp the sha."
         HGAPS=$((HGAPS + 1))
+      elif [ -n "$dn" ]; then
+        _um=$(unseen "$h"); [ -z "$_um" ] || { echo "GAP  $id ($prot) — not proven: no red was seen of its case $_um by its own fault: proved-red: [1] <sha>; [2] <sha>, one for each toggle of 'disable:' (§4.2)."; HGAPS=$((HGAPS + 1)); }
+        for _d in $(numbered "$(labeled "$h" proved-red)"); do proved_join "$id [${_d%% *}]" "$tpath" "${_d#* }" "$id $prot" "$h" "${_d%% *}"; done
       else
         proved_join "$id" "$tpath" "$(labeled "$h" proved-red)" "$id $prot" "$h"
       fi ;;
@@ -895,6 +1038,8 @@ fi
 # checks/prd.sh's arms_of splits them (a top-level " or ", "; or ", ", or "; an "or" inside parentheses is no split);
 # the probes are counted per hostility row by 2d's reading (prot_reqs). An item no probe protects is 2d's OWED line, not
 # a NOTE. The join cannot pair a probe with an arm (a probe's target is often a REQ or a rule), so it counts only.
+# Under PRD.md's `detail:` a merged attack row counts once for each case of its `cases:` that is no control (the ways in are its variants).
+DETHDR=no; if [ -f PRD.md ] && awk '/^## /{exit} /^detail:/{f = 1} END{exit !f}' PRD.md; then DETHDR=yes; fi
 NARM=0
 if [ -n "${T0REQS:-}" ] && [ -n "$HOSTS" ]; then
   PRDSH=$(dirname "$0")/prd.sh; [ -f "$PRDSH" ] || PRDSH=checks/prd.sh
@@ -905,7 +1050,7 @@ if [ -n "${T0REQS:-}" ] && [ -n "$HOSTS" ]; then
   ARMNOTES=$( { printf '%s\n' "$T0REQS" | awk '$0 != "" { print "T\t" $0 }'
     { sh "$PRDSH" --failifs PRD.md 2> /dev/null || true; } | awk '{ sub(/ \| table: .*$/, ""); print "F\t" $0 }'   # an item's table is no arm
     for h in $HOSTS; do
-      prot_reqs "$(labeled "$h" protects | tr ' ,' '\n\n' | grep -v '^$' || true)" | grep -v '^$' | sort -u | awk -v h="$(field "$h" 2)" '{ print "H\t" h "\t" $0 }'
+      prot_reqs "$(labeled "$h" protects | tr ' ,' '\n\n' | grep -v '^$' || true)" | grep -v '^$' | sort -u | awk -v h="$(field "$h" 2)" -v n="$([ "$DETHDR" = no ] || labeled "$h" cases | awk '{ n = gsub(/\[[0-9]+\]/, "&"); print n - gsub(/\[[0-9]+\][ \t]*control:/, "&") }')" '{ print "H\t" h "\t" $0 "\t" (n > 1 ? n : 1) }'
     done; } | awk -F'\t' -v gnum="$PRDGNUM" '
     # narms: arms_of in checks/prd.sh, as awk — the depth of the parentheses read in order, a trailing ";" or "," dropped;
     # under the numbered grammar (PRDGNUM, 0.26.11.1.2, R13) the parts (1), then each "; (<n+1>) " in turn
@@ -918,18 +1063,59 @@ if [ -n "${T0REQS:-}" ] && [ -n "$HOSTS" ]; then
       cur = cur s; gsub(/[ \t]+/, " ", cur); gsub(/^ | $/, "", cur); if (cur != "") n++; return n }
     $1 == "T" { T[++nt] = $2; next }
     $1 == "F" { r = $0; sub(/^[^\t]*\t[^\t]*\t/, "", r); if (!($2 in A)) A[$2] = narms(r); next }   # the fail-if is the whole rest: a tab in it is no field break
-    $1 == "H" { if (!(($2, $3) in seen)) { seen[$2, $3] = 1; P[$3]++ } }
+    $1 == "H" { if (!(($2, $3) in seen)) { seen[$2, $3] = 1; P[$3] += $4 } }
     END { for (i = 1; i <= nt; i++) { q = T[i]; if (!(q in P) || !(q in A) || P[q] >= A[q]) continue
         printf "NOTE  %s — %d arms, %d probe%s (§4.3: one hostility row per fail-if arm and way in)\n", q, A[q], P[q], (P[q] == 1 ? "" : "s") } }')
   if [ -n "$ARMNOTES" ]; then printf '%s\n' "$ARMNOTES"; NARM=$(printf '%s\n' "$ARMNOTES" | grep -c . || true); fi
+fi
+
+# 2d3. A failure moved to its one home (docs/specs/SPEC-DETAIL-SPEC.md, R4), under PRD.md's `detail:` alone: every hostility row that at HEAD attacks the item
+# it left (named by protects:, or through a ROW derived from it) is still there, for that item or its home, and with the home it keeps its
+# attempt, its cases: (the ways in) and its disable: (the fault). Else a GAP: a moved failure is attacked no less than before. A NOTE where it cannot be told which
+# failure the row attacks: gone while the same change withdrew another failure, or changed while it names the old item alone. A move the spec already held when INVENTORY.md was last
+# committed is an earlier one: a row that names its home then stands for the home.
+if [ "$DETHDR" = yes ]; then
+  _ic=$(git log -1 --format=%H -- INVENTORY.md 2> /dev/null || true); MOVEDGAPS=$( { { [ -z "$_ic" ] || git show "$_ic:./PRD.md" 2> /dev/null || true; } | sed 's/^/O/'; sed 's/^/P/' PRD.md; { git show HEAD:./INVENTORY.md 2> /dev/null || true; } | sed 's/^/H/'; sed 's/^/W/' INVENTORY.md; } | awk '
+    function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    function lab(l, nm,   a, n, i, x) { n = split(l, a, "|"); for (i = 3; i <= n; i++) { x = tr(a[i]); if (index(x, nm ":") == 1) return tr(substr(x, length(nm) + 2)) } return "" }
+    # ids: what a protects: names, and the items of each ROW it names, as that side (H, W) holds the row
+    function ids(s, k,   a, n, i, o) { n = split(s, a, /[ ,]+/); o = " "; for (i = 1; i <= n; i++) o = o a[i] " " D[k, a[i]] " "; return o }
+    { k = substr($0, 1, 1); l = substr($0, 2) }
+    k == "O" { WAS[tr(l)] = 1; next }
+    k == "P" && l ~ /^[ \t]*REQ-[0-9A-Za-z]+[ \t]+AMENDED[ \t]*\|/ { q = tr(l); sub(/[ \t].*/, "", q); x = lab(l, "arms"); old = (tr(l) in WAS); if (!old && x ~ /withdrawn/) WD[q] = 1
+      n = split(x, a, ","); for (i = 1; i <= n; i++) if (match(a[i], /moved[ \t]+[A-Z]+-[0-9A-Za-z]+/)) { y = substr(a[i], RSTART, RLENGTH); sub(/^moved[ \t]+/, "", y); if (!index(HM[q] " ", " " y " ")) HM[q] = HM[q] " " y; if (!old) NM[q] = 1 }
+      if (!(q in O)) { O[q] = 1; oq[++nq] = q } next }
+    (k == "H" || k == "W") && l ~ /^[ \t]*ROW-[0-9A-Za-z]+[ \t]*\|/ { split(l, a, "|"); x = a[7]; gsub(/,/, " ", x); D[k, tr(a[1])] = tr(x); next }
+    (k == "H" || k == "W") && l ~ /^[ \t]*hostility[ \t]*\|/ { split(l, a, "|"); h = tr(a[2]); if (k == "H") { HD[h] = l; oh[++nh] = h } else WK[h] = l }
+    function home(p, q,   a, n, m) { n = split(tr(HM[q]), a, " "); for (m = 1; m <= n; m++) if (index(p, " " a[m] " ")) return 1; return 0 }
+    END { for (i = 1; i <= nq; i++) { q = oq[i]; if (HM[q] == "") continue
+        for (j = 1; j <= nh; j++) { h = oh[j]; p = ids(lab(HD[h], "protects"), "H"); if (!index(p, " " q " ") || (!(q in NM) && home(p, q))) continue
+          if (!(h in WK)) { print ((q in WD) ? "NOTE" : "GAP") "  " h " — it attacked " q ", whose failure moved to" HM[q] ", and is gone: the home keeps each attack of a moved failure"; continue }
+          p = ids(lab(WK[h], "protects"), "W"); ok = home(p, q); if (!ok && !index(p, " " q " ")) { print "GAP  " h " — it attacked " q ", whose failure moved to" HM[q] ", and protects neither now"; continue }
+          split(HD[h], a, "|"); split(WK[h], b, "|"); if (tr(a[3]) != tr(b[3]) || lab(HD[h], "cases") != lab(WK[h], "cases") || lab(HD[h], "disable") != lab(WK[h], "disable"))
+            print (ok ? "GAP" : "NOTE") "  " h " — it moved with a failure of " q ", and its attempt, its cases: or its disable: is another: a moved failure keeps its ways in and its faults" } } }')
+  [ -z "$MOVEDGAPS" ] || printf '%s\n' "$MOVEDGAPS"; GAPS=$((GAPS + $(printf '%s\n' "$MOVEDGAPS" | grep -c '^GAP' || true)))
 fi
 
 # 2e. 0.26.10.29.3 (R5): a guard's "must still work" partner (§4.4). A ROW that a hostility row's protects: names by its
 # ROW id, with no row whose obligation opens "control of <that ROW>", is a NOTE: counted, never OWED, so --strict and
 # vid-fix are unchanged. A protects: target that is a REQ or a rule is not resolved to rows; the skill text is the
 # mechanism for every other guard.
+# Under PRD.md's `detail:` (SPEC-DETAIL-SPEC.md, R7) the control may be a case, `[n] control: <the allowed case> -> <its result>`, of that ROW or of a
+# hostility row that protects it; a control case with no result of its own is a GAP.
 NCTL=0
 CTLOF=''
+if [ "$DETHDR" = yes ]; then
+  CTLCASES=$(awk -F'|' 'function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    /^```vid-inventory/ { b = 1; next } b && /^```/ { b = 0 } !b { next }
+    { id = tr($1); if (id == "hostility") id = tr($2); if (id == "rule") id = tr($2); if (id !~ /^(ROW|HOS|RULE)-/) next; c = p = ""; for (i = 3; i <= NF; i++) { x = tr($i); if (index(x, "cases:") == 1) c = x; if (index(x, "protects:") == 1) p = tr(substr(x, 10)) }
+      ok = 0; while (match(c, /\[[0-9]+\][ \t]*control:/)) { k = substr(c, RSTART, RLENGTH); sub(/[ \t]*control:/, "", k); c = substr(c, RSTART + RLENGTH); y = c; if (match(y, /;[ \t]*\[[0-9]+\]/)) y = substr(y, 1, RSTART - 1)
+        i = index(y, " -> "); if (i && tr(substr(y, i + 4)) != "") ok = 1; else print "GAP  " id " — its case " k " is a control with no result of its own: write `" k " control: <the allowed case> -> <what then happens>`" }
+      if (ok) { print "C " id; n = split(p, a, /[ ,]+/); for (i = 1; i <= n; i++) if (a[i] ~ /^ROW-/) print "C " a[i] } }' INVENTORY.md)
+  CTLOF=$(printf '%s\n' "$CTLCASES" | sed -n 's/^C //p')"
+"
+  CTLGAPS=$(printf '%s\n' "$CTLCASES" | grep '^GAP' || true); [ -z "$CTLGAPS" ] || { printf '%s\n' "$CTLGAPS"; GAPS=$((GAPS + $(printf '%s\n' "$CTLGAPS" | grep -c .))); }
+fi
 for r in $ROWS; do
   o=$(field "$r" 6)
   case "$o" in 'control of ROW-'*) o=${o#control of }; CTLOF="$CTLOF${o%%[!A-Za-z0-9-]*}

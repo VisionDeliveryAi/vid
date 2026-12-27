@@ -32,6 +32,12 @@ run `sh "${CLAUDE_PLUGIN_ROOT}/checks/refresh.sh" --check`: when it does
 not print `refresh: current`, tell the owner in plain words that the
 project's checks/ is older than the installed plugin, and offer the
 refresh; on their yes run it, and on their no go on.
+With a line `newer checks/ from <v>` say this instead: a newer ViD brought
+the project's checks up to date, a new conversation has it, and a yes here
+is only for going back to the older one on purpose (then `--yes`); on their
+no go on.
+
+**ViD's own version.** At the start, `sh "${CLAUDE_PLUGIN_ROOT}/checks/update.sh" look`: say each `update:` line it prints in one plain line, and for `update: ask`, a hotfix or a held version invoke the `vid-update` skill; then go on.
 
 **The progress record (v0.9.5 3.10).** A gate that pays a deploy-owed row
 changes row states outside any slice, so the verb's report — whenever it

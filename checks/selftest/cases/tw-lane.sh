@@ -23,7 +23,7 @@ SK=$CHECKS/../skills/vid-tickets/SKILL.md
 if [ -d "$CHECKS/../skills" ]; then
   sk() { grep -nw 'gh' "$1" || true; grep -n -e 'ticket\.sh' -e '\.vid/code' "$1" || true; grep -nE '(^|[^a-z])tests?/|test_[a-z]|[._]test\.' "$1" || true; }
   [ -f "$SK" ] && [ -z "$(sk "$SK")" ] || fail 'vid-tickets is missing, or names gh, ticket.sh, the code or a test path'
-  [ "$(wc -l < "$SK")" -le 120 ] || fail 'vid-tickets is over 120 lines'
+  [ "$(wc -l < "$SK")" -le 125 ] || fail 'vid-tickets is over 125 lines'
   for c in 'github.sh spec-export' 'github.sh tw-sync' 'writer.sh due' 'writer.sh write' 'github.sh tw-post' 'github.sh tw-close' 'writer.sh gate'; do grep -q "$c" "$SK" || fail "vid-tickets does not run $c"; done
   for p in 'then gh issue create' 'git -C .vid/code log' 'a test under tests/acceptance'; do { cat "$SK"; echo "$p"; } > "$T/s.md"; [ -n "$(sk "$T/s.md")" ] || fail "a planted \"$p\" in the skill is not convicted"; done
 fi

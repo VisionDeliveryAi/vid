@@ -189,7 +189,8 @@ class, `| origin: plan <item id>` last (templates/PLAN.md's comment has each for
   work". PL changes only its own `origin: plan` rows, never another.
 - **Classes are read, never written.** A class line, `<id> | limit: A-NNN`
   (a known limit; `limit: A-NNN (2)`, or `[3]`, makes that failure or case alone one) or `<id> | moved: STAGE-<k> A-NNN` (a later stage), only
-  by the owner's answer.
+  by the owner's answer; a limit on a serious case, where PRD.md's header holds `detail:`, only by an answer
+  of its own (vid-create-prd, "Accepting a serious risk").
 
 ## The stages
 

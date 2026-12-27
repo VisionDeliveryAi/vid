@@ -64,6 +64,13 @@ word for the other.
   per-case status is information, never a class. The fix re-grade's
   adjacent-path line (element 8) and the law-change log above are inputs
   as they always were; this rule governs the rows the grader verdicts.
+- **What the spec leaves out on purpose.** Where PRD.md's header holds
+  `detail:`, every brief also carries, for the batch's REQs, what `sh
+  checks/inventory.sh notes --left-out <REQ ids>` prints, under the words
+  *"Cases the spec leaves out: no breach rests on one of them alone, unless
+  the requirement or a decision in force says how it must be."* It
+  answers the boundary question below too: a wrong behaviour that is only
+  such a case, with that same exception, is no BREACHED.
 - **A journey row is verdicted per transition (v0.9.2 3.5, R8).** Where a
   brief carries a journey row, it lists the row's `transitions:` and the
   grader returns one KEPT / BREACHED per transition, each with its

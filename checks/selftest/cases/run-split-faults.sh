@@ -29,6 +29,6 @@ grep -q '^stand-in: mail' r3 || fail 'the report pushed meanwhile is lost'; [ "$
 for x in 'ROW-021 ROW-021-two ROW-001 ROW-001-home' 'ROW-022 ROW-022-one ROW-023 ROW-023-one' 'ROW-005 ROW-005-value ROW-001 ROW-001-home'; do set -- $x; show "$I" "faults/$1/cases-alpha.xml" > c; grep -q "name=\"$2\" time=\"[0-9]*\"><failure" c && grep -q "name=\"$4\" time=\"[0-9]*\"/>" c && [ "$(show "$I" "faults/$1/control.txt")" = "$3" ] || fail "the fault $1"; done
 show "$I" faults/ROW-004/inconclusive.txt | grep -q 'did not apply' && show "$I" faults/ROW-006/inconclusive.txt | grep -q '^no results report: alpha wrote none, twice$' || fail 'what could not run is not inconclusive'
 ! show "$I" faults/ROW-006/cases-alpha.xml > /dev/null || fail 'an inconclusive fault has cases'
-grep -q '^ran in 3 environments: ' out && [ "$(grep -c '^fault ROW-' out)" = 5 ] && grep -qx 'leftovers: none' out || fail 'the result'; [ -z "$(ls up | grep -v '\.was$' || true)" ] || fail 'a product is left up'
+grep -q '^ran: .* at once, 3 environments; .*(longest: fault ROW-' out && [ "$(grep -c '^fault ROW-' out)" = 5 ] && grep -qx 'leftovers: none' out || fail 'the result'; [ -z "$(ls up | grep -v '\.was$' || true)" ] || fail 'a product is left up'
 rm -f envs; RC=0; sh "$R" run --setup "$S" --commit "$SP_C" --ask "pr-1-$H" --faults "$T/work/list" --whole > out 2>&1 || RC=$?; [ "$RC" = 0 ] && [ "$(ids)" = 1 ] || fail "--whole, faults: exit $RC, $(ids) environments"
 echo 'run-split-faults: ok'

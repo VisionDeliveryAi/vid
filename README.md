@@ -113,7 +113,7 @@ The three commands in the Install section above.
 An install is checked the way ViD checks anything: the judges prove they
 convict, and one real init completes. Three steps, in order:
 
-1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.17.0**.
+1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.18.0**.
 2. **Court self-test.** Ask Claude: *"Run ViD's court self-test suite —
    `checks/selftest/run.sh` under the installed plugin root — and report
    the verdict line."* Expected: every case that ran convicts, `selftest:
@@ -138,10 +138,31 @@ fails, please report it.
 
 ### Updates
 
-To update, in a terminal: `claude plugin marketplace update vid`, then
-`claude plugin update vid@vid`. The new version is used from your next
-conversation; confirm it with `/vid:vid-help`. Versions are numbered
-major.year.month.release (0.26.10.1 is the first release of October 2026).
+ViD asks once whether it may update itself on this computer. With your yes
+it looks once a day, from 10:00 Central European time, for a new stable
+version and installs it; you use it from your next conversation on, or in an
+open one after `/reload-plugins`. `/vid:vid-update` shows what is installed
+and the last look; `on` or `off` after it changes your answer, and `now`
+updates at once.
+
+By hand, in a terminal, and once more with `--scope local` or `--scope
+project` in the folder of a project that has its own install:
+
+```bash
+claude plugin marketplace update vid
+claude plugin update vid@vid
+```
+
+Versions are numbered 0.year.month.stable.hotfix: 0.26.12.18.0 is a stable
+version, 0.26.12.18.1 a hotfix of it. A hotfix is never installed by itself:
+ViD says that it is out, and you decide. `/vid:vid-update` gives the commands
+to take one, to go back to an older version, and to return to the stable
+versions after either; until you return, that computer stays where it is. An
+older version is not promised to read the records a newer one has written.
+
+In Codex ViD does not update itself; it says that a new version is out. Stop
+DevAgent first, then `codex plugin marketplace upgrade vid` and `codex plugin
+add vid@vid`, and trust ViD's hook again.
 
 ### Reporting issues — one GitHub issue per finding
 

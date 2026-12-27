@@ -8,6 +8,7 @@ with no other session's reasoning.
 receives:
   - the dev side's work folder, which is outside any folder of ViD's records
   - the code repository's clone address
+  - the other DevAgents' notes, `others/` in the work folder, where there are any (SHARED-LISTS)
   - the ticket: its stack and hosting, its rows and marks, its test differences
 must not receive:
   - any other session's reasoning, plans or verdicts
@@ -21,7 +22,7 @@ And no `leave-form:` that names words is written before step 10's proof has pass
 ## When it runs
 
 Before the first run of a project, ahead of the test author, whose harness contract the record is. Again when the
-environment or the machine changes, after a run killed for memory or lost to the host's process limit, and when the product first starts (step 3);
+environment or the machine changes, when a run's `setup:` errors name a part the environment lacks (SHARED-LISTS), after a run killed for memory or lost to the host's process limit, and when the product first starts (step 3);
 never only because the cases grew (v0.26.10.28.2, R5).
 
 ## The steps
@@ -29,6 +30,9 @@ never only because the cases grew (v0.26.10.28.2, R5).
 1. **Find the local dev environment**, by looking, not by asking where looking will do: whether a container engine is
    there and running, and its memory; the runtimes and tools the machine has; what the ticket's stack and hosting need;
    the outside services the rows name, and which need a fake in the tests.
+   **With no record yet, or for a part it lacks, look first in `others/`** (SHARED-LISTS): a folder for each other DevAgent, its notes, `.saved-at` their time. From the newest record that has the part, copy
+   the command lines, `select-form:` and the files they name into the work folder, written for this folder, with the `stand-in:` lines true of what you took; from then on they are this machine's own. Never take
+   `measured:`, `environments:`, `max-environments:`, `together:`, an address, or a host, sign-in or production line. What steps 3, 10, 11 and 12 measure or prove is measured and proved here. What does not fit this machine you build yourself.
 2. **Choose how the tests run:** in containers, or directly on the machine. The harness rules apply either way:
    - nothing is installed or fetched when a run starts;
    - on a Mac, a copy of the checkout made with `tar` is made with `COPYFILE_DISABLE=1`: without it each file can bring a
@@ -46,6 +50,8 @@ never only because the cases grew (v0.26.10.28.2, R5).
      row whose marks say `service` runs with the credentials the developers have, never with a fake (FB-4 A2).
 3. **Measure, pick and prove** the number of test environments, once the test author's tests exist to measure with, and
    again when the product first starts, when the environment can run more than one. Otherwise one environment.
+   - **One engine:** the measuring run and the proving ones go in the primary engine alone, whatever engines the ticket's report covers: never `--engines` with the others.
+     After a run killed for memory or lost, the engine it was in (the last `== ` line of its `start.log`) takes the primary's place in the whole pass, by `--engines <it>`. The record's text says which engine was measured, and a later measure goes in the same one, on the red run only when that is the primary.
    - **Measure:** the heaviest selection there is, once, in one environment: peak memory, the engine's total memory,
      what other work uses now, the median case seconds.
    - **On the red run** (FP-P4 §3): when your job note gives a red report's command, word for word, because its selection is
@@ -62,6 +68,7 @@ never only because the cases grew (v0.26.10.28.2, R5).
    - **Record it** (v0.26.10.24.7 R8): the head's `measured: <cases> <peak MiB> <UTC>`, for the measured selection, and any `environments:` this pass proved. run.sh's memory admission
      reads its peak; a head report with more cases than it calls for no new measure (v0.26.10.28.2, R5).
    - The measuring run and the two proving ones carry `--whole`, and so does the red run the measure rides on: each is one environment's.
+   - With a number in the record's `together:`, all of them are own runs with `--whole --together <that number>`, the measure never rides on the red run, which goes one test file after another, and this pass picks the number again, as step 12 does.
    - Steps 1, 2, 4 and 5 come before the tests are written; this step amends the record.
 4. **Put what looking could not settle in the return,** one line each with the default you go on with (no other place to ask).
    Short of memory for a second environment, say so there, as a question that gates nothing, and go on with one.
@@ -101,6 +108,25 @@ never only because the cases grew (v0.26.10.28.2, R5).
     All of it held: write `split: files`. Else `split: none — <why>`: each run stays in one piece and repeats whole. A test file that loads the machine on purpose goes on an `alone:` line:
     it runs last, once the run's other environments are down. When the project has scripts of its own that split a run, note in the record that they are no longer used.
 
+12. **Test files side by side,** when the record has `split: files` and no `together:` line, before the next long run, as step 11, and again when `run:` changes. In a head run and a close's chunk `run.sh` calls `run:` up to five times at the same
+    moment in one environment, each with test files of its own (ONLY_FILES), a results file of its own and LANE, 1 to 5, the row's number, and each call runs its files one after another. A project whose own tool already runs several files at once keeps that:
+    `together: none — its own tool runs <n>`, and nothing more of this step.
+    - **What a file uses.** Write the `shares:` command. It runs in the checkout and prints a line for each test file it can tell: `<test file>`, a tab, then `nothing`, or the names of what it uses with a space between, or `everything`. It
+      follows a test file into every helper it uses, and names each thing that two tests at the same moment would fight over: a fixed address, port, file or name, one store or queue, one account. The names are yours. Easily
+      missed: a folder of sign-ins that several files write, and a key stored in the product that all share. `everything` is a file that lists or counts all processes, ports or stored records, restarts or stops the product, sets the clock,
+      loads the machine on purpose, or changes a setting all share.
+      **`nothing` only when the command knows everything the file uses:** it holds a list of the helpers, packages and programs you have looked at, and a file that uses one not on it, or in a way it cannot follow, gets no line. **No line means that
+      the file runs by itself.** Where you are in doubt, no line: a shared thing that nobody names lets a test pass that should fail, and nothing in that run shows it. A test's own note, `shares: everything` or `shares: <name>`, adds; it never takes away what
+      the code shows. Then read 20 files by hand against its answers, those marked `nothing` first, and put right what you find. It ends within two minutes.
+    - **No trip.** Two calls of `run:` at once must not trip over each other: each keeps its reports, caches and temporary files in a folder of its own, by LANE. See to it in your own files, which `run:` calls, and hand LANE to the tests. Prove it before anything else: two
+      calls at once in one environment, with two lists of files, each leave a whole report with their own files' cases and nobody else's, twice over; and a call to which nothing is left still writes its report, with no case (step 11). Where only a file of the product's repository could change
+      it, write `together: none — <that file>` and name it in your return, for a task of the dev side; you never edit the repository. A helper that can hand two tests the same port is named in the return, for the next test author's pass, to take it from a range of its LANE; until then its files share the name `port`.
+    - **Measure.** Every run of this step, Pick's proof too, goes in step 3's one engine alone. The measured selection (step 3) once more as an own run, `run.sh start --setup <the record> --here <a clone at the commit of the last report that has this engine, or of the last report when none has> --select "<…>" --whole --together 5`: the flag makes rows whatever the time and with no `measured:` line. Where the
+      run folders hold no times yet, as on a new machine, or no report has this engine, one such run with `--whole --together 1` comes first: it gives them, and, when no report has this engine, the results to compare with; `measured:` is written from the run in rows. The result must say `rows: 5`, as many as you asked: a number that
+      never ran proves nothing. Each case must end as it did in this engine there. For one that does not, its file gets a name or `everything`, and the run is made once more; a second difference, `together: none — <what differed>`.
+    - **Pick.** The number of environments stays. The highest number, 5 down to 2, whose peak memory fits in all of them with 2 GB free; with `environments:` over 1, step 3's proof again, overlapping, at that number. Write `together: <n>`, and the new peak in `measured:`. When none fits, `together: none — <why>`.
+    - **Looked at again** for a result's `sort due:` or a `shares:` that failed: answer for each file the run folder's `unsorted` names, `everything` when you cannot tell, so the same files never call twice. A file you mend that the work folder's `again-seen` names has its line taken out there.
+
 ## The record
 
 `dev-setup.txt` in the work folder; run.sh's runs live beside it. Its head is one `key: value` a line, read by run.sh,
@@ -121,13 +147,16 @@ stop: <command>                            takes down all that start: started
 run: <command>                             runs ENGINE and, in the runner's own syntax, SELECTION (empty for all), each
                                            case stopped at CASE_LIMIT, and writes its results report to RESULTS, each
                                            failure's message beginning with the assertion's own line, its traceback in the text,
-                                           and lets a case's own `covers:` lines through to its output
+                                           and lets a case's own `covers:` lines through to its output. LANE, 1 to 5, tells calls at one moment
+                                           in one environment apart (step 12)
 select-form: <the runner's words>          how to name cases, with <words> where the names go, quoted as the runner needs: a dev manager gives the names alone
 leave-form: <the runner's words>           how to leave cases out, with <words:JOIN> where the names go, JOIN what stands between two of them, so <words:|>
                                            gives ROW-1|ROW-2; or `none — <why>` when the runner has no such words (step 10)
 split: files                               or `none — <why>` (step 11): `run:` keeps to ONLY_FILES and NOT_FILES, and each case names its test file; so
                                            run.sh may spread one run over up to 3 of `environments:`, and after a change to test files alone run those alone
 alone: <test file> …                       optional: files that load the machine on purpose, run last, beside no other environment of the run
+together: <n>                              or `none — <why>` (step 12): 2 to 5 rows of test files side by side in one environment, in head runs and close chunks
+shares: <command>                          with together:, what each test file uses: `<test file>`, a tab, then `nothing`, names, or `everything`; a file with no line runs by itself
 entry: <file or command>                   the product's entry (step 8); the builder's own runs need it
 services: <command>                        optional: prints a line for each service that died, with its exit code, as
                                            `<name> died … exit <code>`, nothing while all live. 137 means memory
@@ -172,6 +201,6 @@ measure, pick and prove figures, or the reason for one environment; the question
 
 ## Return
 
-The record's path and at most 10 lines: the choice, the engines, the environments, the leave-form, or why none, the split, or why none, and anything left to ask, a line each with its default.
+The record's path and at most 10 lines: the choice, the engines, the environments, the leave-form, or why none, the split, or why none, the rows (`together:`), or why none, and anything left to ask, a line each with its default.
 Hand back only once every run you started has ended, waited on with `run.sh wait`; a run you give up on, stop with `run.sh stop`.
 Your hand-back never says you wait on work of your own (FP-P4 §5).

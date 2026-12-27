@@ -126,6 +126,10 @@ the ask is a robustify ask (it names areas and no requirement), write finding
 lines alone: each protection an area lacks, `finding: rule — <the invariant,
 in plain words>`, naming every place it must hold, and never a command.
 
+- A case the brief lists under *Left out on purpose* was left out of the
+  spec knowingly: that no test shows it, or the product does otherwise,
+  never alone lowers a requirement below `pass`, unless the requirement's text
+  or a decision in force says how it must be.
 - Under each requirement stand its rows and the pull requests of their
   tickets: read those first, then any other on the list it needs. You read
   changes, not the whole product: a requirement part of which you could not

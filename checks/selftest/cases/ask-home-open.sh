@@ -3,6 +3,7 @@
 # names and the saved records hold the request; then one issue, S-12, by its number, its count and the commit; then its line. Refused by the save, or GitHub away at the post, nothing is
 # lost and it stays due. Stopped after the post, here or with the records restored in another folder, the same call writes that issue and makes no second, and a read of the home alone knows it is out. Two go out at once, beside each other; another
 # session, or an hour, sends none again. Words added go out as the same issue, one count higher, opened again when it was closed; a stranger's issue with its line is not taken for it. One too long for GitHub is refused. Env: CHECKS.
+# selftest-reads: the files checks/lib.sh — the spec contract's number
 set -eu
 unset VID_CALLER CLAUDE_CODE_SESSION_ID FAKE_GH_LOGIN 2>/dev/null || true
 T0=$(cd "$(mktemp -d)" && pwd -P); T=$T0; trap 'rm -rf "$T0"' EXIT
@@ -21,7 +22,7 @@ X
   hm_no "$STR"; echo x > .vid/VID-FINDINGS.md; AS open 1; [ "$RC" = 1 ] && [ -z "$(ah_open)" ] || fail "$m: posted with the records not saved (exit $RC)"; hm_yes "$STR"
   # sent
   ah_send; T1=$(sed -n 's/^open 1 at=//p' .vid/tw/asks/log); [ "$(ah_open)" = "$I" ] && [ "$(cat "$HH/issues/$I/title")" = 'vid: wanted — fix what the item says' ] || fail "$m: no one issue"
-  printf 'vid: wanted — fix what the item says\nspec-contract: 2\nrequest: 1 %s\nsent: 1\nat: %s\n\n' "$T1" "$HD" | cat - "$T/rq" > "$T/w1"; ah_body "$I" | head -n "$(grep -c '' "$T/w1")" | cmp -s - "$T/w1" && ah_body "$I" | tail -n 1 | grep -q 'update it' || fail "$m: its text: $(ah_body "$I")"
+  printf 'vid: wanted — fix what the item says\nspec-contract: %s\nrequest: 1 %s\nsent: 1\nat: %s\n\n' "$(sed -n 's/^SPECCONTRACT=//p' "$CHECKS/lib.sh")" "$T1" "$HD" | cat - "$T/rq" > "$T/w1"; ah_body "$I" | head -n "$(grep -c '' "$T/w1")" | cmp -s - "$T/w1" && ah_body "$I" | tail -n 1 | grep -q 'update it' || fail "$m: its text: $(ah_body "$I")"
   tail -n 1 .vid/tw/asks/log | grep -qE "^out 1 at=[^ ]+ session=s1 writer=home issue=$I sent=1$" || fail "$m: the log: $(tail -n 1 .vid/tw/asks/log)"
   # stopped after the post: the same issue, and with the saved records alone, elsewhere
   grep -v '^out ' .vid/tw/asks/log > "$T/l"; cat "$T/l" > .vid/tw/asks/log; J=$I; ah_send; [ "$I" = "$J" ] && [ "$(ah_open)" = "$J" ] && ah_body "$I" | grep -qx 'sent: 1' || fail "$m: a second issue after a stop"

@@ -98,7 +98,9 @@ the owner's yes. **Raised questions (0.26.10.29.3 R4):** a question an agent's r
   with the mini-interview's answers (`A-NNN` continuing the sequence,
   `human` or `model_proposed`, `settles:` naming the new items), then a
   ```vid-prd block with the new items — `REQ-NNN` rows continuing the
-  sequence, each a demand type with tier, statement, `fail-if:`
+  sequence, each placed by vid-create-prd §6's "Where a new answer goes"
+  (a rule told already gets its one home, never a second telling), each a
+  demand type with tier, statement, `fail-if:`
   (the failing case named), `serves:`, `phase:` (`pilot | later` — the
   mini-interview asks it where the thesis sections cannot decide it;
   v0.9.1 3.6), `authority:` (`authoritative` when
@@ -184,7 +186,7 @@ the owner's yes. **Raised questions (0.26.10.29.3 R4):** a question an agent's r
   each: a `fix_from_record` finding is an amendment in the same append, a
   question goes back to the mini-interview (v0.9.8.1 R29: every finding
   that narrows or withdraws a fail-if arm, one question for the review,
-  listing each row, its arm and the answer it follows; the answer settles
+  listing each row, its arm (`REQ-n (2)`) and the answer it follows (where PRD.md's header holds `detail:`, never a serious case: that is a question of its own, vid-create-prd, "Accepting a serious risk"); the answer settles
   every row it names), and what the repairs and the rulings land is read
   again by the same pass (vid-create-prd, "Reviews converge", in Pass mechanics: every repaired round is read again by the same pass, up to three rounds, and what remains goes to the owner as one list; 0.26.10.29.3 phase 2, R1); the run records `sh checks/event.sh 'tokens slice=0 phase=review n=T'`.
   Write its record in the append — its findings, ruled, as rows of the

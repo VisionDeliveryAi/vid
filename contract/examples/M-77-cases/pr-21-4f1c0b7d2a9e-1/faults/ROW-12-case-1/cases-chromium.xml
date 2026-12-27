@@ -1,0 +1,1 @@
+<testsuite name="chromium"><testcase name="test_ROW_12_case_1_one_word" time="0.4"><failure message="promised 1 item, saw 0">x</failure></testcase><testcase name="test_ROW_12_case_2_accent" time="0.4"/><testcase name="test_ROW_12_case_3_no_such_name" time="0.4"/><testcase name="test_ROW_1_opens" time="0.2"/></testsuite>

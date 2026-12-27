@@ -103,7 +103,7 @@ echo vid-results/pr-2 > "$T/match.git-push"; echo once > "$T/stall.git-push"; tm
 [ "$RC" != 0 ] && grep -q '^not pushed: .*gave no answer in 6 s, twice: given up' "$T/out" || fail "(r) run.sh run with its push stalled ($RC): $(head -n 1 "$T/out")"
 [ "$(grep -c '^git push .*vid-results/pr-4' "$T/glog")" = 2 ] || fail "(r) $(grep -c '^git push .*vid-results/pr-4' "$T/glog") pushes of the report, not 2"
 # (h) by reading: each script loads net.sh, which limits the four; no call goes round it; a local call is not limited
-for f in dev-manager/dm.sh test-manager/run.sh deployer/deploy.sh; do grep -q '^NETN=[a-z.]*; \. "\$[A-Z]*/\.\./net\.sh"$' "$RT/devagent/$f" || fail "(h) $f does not load net.sh"; done
+for f in dev-manager/dm.sh test-manager/run.sh deployer/deploy.sh; do grep -q '^\(TAB=[^;]*; \)*NETN=[a-z.]*; \. "\$[A-Z]*/\.\./net\.sh"$' "$RT/devagent/$f" || fail "(h) $f does not load net.sh"; done
 B=$(grep -n '/dev/null *& *\($\|[^&]\)' "$RT/devagent/net.sh" "$RT/devagent/dev-manager/dm.sh" "$RT/devagent/test-manager/run.sh" "$RT/devagent/deployer/deploy.sh" || true)
 [ -z "$B" ] || fail "(h) a process left running holds the caller's stderr (no 9>&-): $B"
 for w in ls-remote fetch push clone; do grep -q "$w" "$RT/devagent/net.sh" || fail "(h) net.sh does not name $w"; done

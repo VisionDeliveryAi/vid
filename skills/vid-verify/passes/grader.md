@@ -25,7 +25,8 @@ with their class and detail (v0.9.2 3.8: a grader may cite one as the
 reason a row is not KEPT), the flagged tests for those rows (the strength
 and vacuity reports), the receipt's per-case status as information, which
 claimed rows are provisional (their cases have not yet run whole),
-GRADING-CHECKLIST.md, and the three sentences:
+GRADING-CHECKLIST.md, where PRD.md's header holds `detail:` the cases the
+spec leaves out on purpose, and the three sentences:
 *"Name the plausible wrong behaviour at this test's boundary that the
 test would not catch; if you can, return BREACHED class=test."* —
 *"An assertion that was already true before the action is not evidence
@@ -51,6 +52,12 @@ row is KEPT only when every transition is):
   the grader may also raise it, but the tag is the primary trigger.
   Queued for the owner alongside the end grade; never blocks.
 
+**What the spec leaves out on purpose** is no breach: a breach never rests
+only on a case your brief lists as left out, situation and result, unless
+the requirement's text or a decision in force says how the product must
+behave there. A decision that was replaced and a variant dropped as a
+repetition excuse nothing.
+
 Anything outside these rows goes in a separate list; it cannot change a
 verdict — checklists terminate, investigations do not.
 
@@ -72,6 +79,10 @@ one line to your return:
 ```
 fault: ROW-<id> | target=<case id> | control=<case id> | patch=<its path>
 ```
+
+A row the section lists as `ROW-<id> [<n>]` owes one for each such line:
+the fault breaks that case of its `cases:`, its line begins
+`fault: ROW-<id> [<n>]`, and its target is a test of that case.
 
 The target and control are the row's test argument's (its `cases:`
 line). You still run nothing: the run manager applies your patch and

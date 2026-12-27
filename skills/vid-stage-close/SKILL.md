@@ -15,7 +15,8 @@ stage's findings, the vid-answer skill's.
 - `/vid:vid-stage-close <stage>`: `sh checks/close.sh stage <N>` (GM-4 K4), the stage's end's one entry in both modes. It does
   whichever is next by the close's conditions: it asks the stage's full run and grade when they are due, starts the walk when it is
   due or reads it once its walker ended, writes the summary's facts, or closes the stage. Otherwise it posts and writes nothing,
-  and says what is missing.
+  and says what is missing. The full run closes the steps whose tickets it holds; one added or merged after it was named gets a
+  close of its own (the vid-step-close skill), and the stage waits while a ticket merged after it left older tests no run has covered.
 - `/vid:vid-stage-close walk <stage>`: `sh checks/close.sh walk <N>`; `/vid:vid-stage-close read-walk <stage>`:
   `sh checks/close.sh read-walk <N>`; `/vid:vid-stage-close summary <stage>`: `sh checks/close.sh summary <N>`. Each does that one
   alone, or says why it is not due.

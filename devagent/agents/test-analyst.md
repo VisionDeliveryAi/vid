@@ -14,7 +14,7 @@ ticket's rows and test differences. The harness contract is the dev setup record
 limit's question goes to whoever runs the dev side. **The reason `slow-files`** is a task ticket's: its *Why* names the files, with their times and criteria, and there may be no run
 folder; a criterion's text is the export's. Whoever runs the dev side posts your file lines on the ticket, so write them for a reader who has not seen the tests.
 
-**The trigger `again <test file>`:** that file failed beside other test environments of the run and passed by itself, twice on this project. `first-<engine>.xml` holds
-the failures, and each `units/<k>/` one part's cases and log. Say what the test shares with another environment, or which wait is too short under load; the `Kind` is `company`.
+**The trigger `again <test file>`:** that file failed beside other tests or other test environments of the run and passed by itself, twice on this project. `first-<engine>.xml` holds
+the failures, and each `units/<k>/` one part's cases and log. A part's `rows/<i>.files` says which files stood in which row, side by side in one environment. Say what the test shares with those, or with another environment, or which wait is too short under load; the `Kind` is `company`.
 
 **You change nothing:** no file, no test, no setting, no commit, no run. Any comment you write on GitHub begins `AN:`.

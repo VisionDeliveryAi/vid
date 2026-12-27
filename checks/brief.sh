@@ -879,6 +879,8 @@ if [ "${1:-}" = write ]; then
     _i=0; while IFS= read -r f; do _i=$((_i + 1)); rcases "$f" > "$W/cs.$_i" < /dev/null; bcredit "$f" > "$W/cr.$_i"; done < "$W/cons"
   fi
   # rowcases <rows file>: the cases of each row, as metrics.sh joins them (row_cases: under its test path, naming the row, else one of its derived-from ids)
+  # lohead: $W/lo, the spec at HEAD, as all a brief quotes, for inventory.sh's readings of its list ($_iv)
+  lohead() { _iv=$(cd "$(dirname "$0")" && pwd)/inventory.sh; [ ! -d "$W/lo" ] || return 0; mkdir "$W/lo"; for _f in PRD.md NOTES.md INVENTORY.md; do git show "HEAD:./$_f" > "$W/lo/$_f" 2> /dev/null || rm -f "$W/lo/$_f"; done; }
   rowcases() {
     awk -F'|' 'function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s } { t = tr($8); sub(/ .*/, "", t); print tr($1) "\t" t "\t" tr($7) }' "$1" | while IFS=$TAB read -r id p df; do
       [ -n "$p" ] || continue
@@ -1118,8 +1120,20 @@ if [ "${1:-}" = write ]; then
     [ -f checks/inventory.sh ] && { sh checks/inventory.sh protected 2>/dev/null | awk '$1 == "protected" && $2 ~ /^ROW-/ { print $2 }' >> "$W/pprot"; } || true
     [ -f checks/plan.sh ] && { sh checks/plan.sh parse 2>/dev/null | awk -F'\t' '$1 == "prot" { print $2 }' >> "$W/pprot"; } || true
     { [ -f .vid/metrics-events ] && awk 'function kv(k,   i) { for (i = 2; i <= NF; i++) if (index($i, k "=") == 1) return substr($i, length(k) + 2); return "" }
-        $1 == "verdict" && kv("result") == "BREACHED" && kv("class") == "test" { print "W\t" kv("row") }' .vid/metrics-events; } > "$W/pev" || : > "$W/pev"
+        $1 == "verdict" && kv("result") == "BREACHED" && kv("class") == "test" { print "W\t" kv("row") "\t" kv("variant") }' .vid/metrics-events; } > "$W/pev" || : > "$W/pev"
+    # SPEC-DETAIL-SPEC.md (R8): a merged row is scoped by the tests it was before the merge (inventory.sh notes --faults, at HEAD): a line for each of its cases that is
+    # serious or protects a must-never-break item, where the row is in scope, and at most one with no case for any other; of a row in scope by the draw alone, the draw is
+    # made on those tests' own numbers. A row repaired after a weak test found by a case's fault takes that case
+    lohead; ( cd "$W/lo" && sh "$_iv" notes --faults $(cat "$W/rowids") 2> /dev/null ) | awk -F' [|] ' '{ split($1, a, " "); split($3, b, ","); print a[1] "\t" a[2] "\t" $2 "\t" b[1] }' > "$W/pfm" || : > "$W/pfm"
+    pcases() { awk -F'\t' -v r="$1" -v w="$2" -v only="${3:-}" '$1 == r { if (only == "" ? $4 == "other" : !index(only, " " $2 " ")) o = 1; else if (!s[$2]++) { print r " " $2 " " w; n++ } } END { if (!n && o) print r " " w }' "$W/pfm"; }
     awk -F'|' '{ id = $1; k = $2; gsub(/^[ \t]+|[ \t]+$/, "", id); gsub(/^[ \t]+|[ \t]+$/, "", k); print id "\t" k }' "$W/rows" | while IFS=$TAB read -r _r _k; do
+      if awk -F'\t' -v r="$_r" '$1 == r { f = 1 } END { exit !f }' "$W/pfm"; then _pv=''; _pa=''
+        if grep -qxF -- "$_r" "$W/pprot"; then pcases "$_r" protected; _pa=1
+        elif _pv=$(awk -F'\t' -v r="$_r" '$1 == "W" && $2 == r { f = 1; if ($3 == "") a = 1; else v = v " " $3 } END { if (!f) exit 1; print (a ? "" : v " ") }' "$W/pev"); then pcases "$_r" repaired "$_pv"; [ -n "$_pv" ] || _pa=1
+        fi
+        if [ -z "$_pa" ]; then : > "$W/pdr"; awk -F'\t' -v r="$_r" '$1 == r' "$W/pfm" | while IFS=$TAB read -r _ _c _n _w; do [ $(( $(printf '%s %s' "$_n" "$QH" | cksum | cut -d' ' -f1) % 10 )) -ne 0 ] || printf '%s\t%s\n' "$_w" "$_c" >> "$W/pdr"; done
+          # a row with one serious or protecting case is proven by those alone, so its other cases draw nothing; a case found weak is asked already
+          awk -F'\t' -v r="$_r" -v pv="${_pv:-}" -v F="$W/pfm" 'BEGIN { while ((getline l < F) > 0) { split(l, a, "\t"); if (a[1] == r && a[4] != "other") need = 1 } } $1 != "other" { if (!s[$2]++ && !index(pv, " " $2 " ")) print r " " $2 " sample"; next } { o = 1 } END { if (!need && o && pv == "") print r " sample" }' "$W/pdr"; fi; continue; fi
       if grep -qxF -- "$_r" "$W/pprot"; then echo "$_r protected"
       elif [ "$_k" = journey ]; then echo "$_r journey"
       elif awk -F'\t' -v r="$_r" '$1 == "W" && $2 == r { f = 1 } END { exit f ? 0 : 1 }' "$W/pev"; then echo "$_r repaired"
@@ -1258,6 +1272,9 @@ if [ "${1:-}" = write ]; then
         printf '### Flagged tests\n\n'; [ -s "$W/flagged" ] && cat "$W/flagged" || echo none; printf '\n'
         printf "### The receipt%s per-case status\n\n" "$([ -n "$RB" ] && echo "s'" || echo "'s")"; [ -s "$W/rowcases" ] && cat "$W/rowcases" || echo none; printf '\n'
         printf '### GRADING-CHECKLIST.md\n\n'; git show "HEAD:GRADING-CHECKLIST.md" 2>/dev/null || echo "absent at $QH"; printf '\n'
+        # SPEC-DETAIL-SPEC.md (R7): under PRD.md's `detail:`, what the spec leaves out on purpose of the briefed rows' items, situation and result
+        lohead
+        _lo=$(cd "$W/lo" && sh "$_iv" notes --left-out $(cat "$W/dfids") 2> /dev/null || true); [ -z "$_lo" ] || printf '### Left out on purpose\n\nCases the spec leaves out: no breach rests on one of them alone, unless the requirement or a decision in force says how it must be.\n\n%s\n\n' "$_lo"
         # v0.9.8 (3.5, R9): the regression cases — never grading evidence; fresh cases asked for instead
         printf '### Regression cases\n\n'
         if [ -s "$W/regr" ]; then printf 'These fixtures hold cases a grader found and the product was fixed against (their Provenance: says regression). They stay as regression tests; they are no evidence for your verdict. For the rows each names, grade on fresh cases you construct:\n\n'; cat "$W/regr"
@@ -1268,6 +1285,7 @@ if [ "${1:-}" = write ]; then
         printf '### Fault proof\n\n'
         if [ -s "$W/pscope" ]; then
           printf 'For each row below, also name its fault: the smallest change to the product, against the commit this brief quotes, that makes exactly that row'"'"'s Fail-if true, written as a patch (git diff, paths from the repository root) at %s/<ROW-id>.patch — the one file you write under .vid/ — and one return line:\n\n    fault: ROW-<id> | target=<case id> | control=<case id> | patch=%s/<ROW-id>.patch\n\ntarget and control as the row'"'"'s test argument names them (its cases: line). You run nothing: the run manager proves it.\n\n' "$FD" "$FD"
+          ! grep -q '^[^ ]* \[' "$W/pscope" || printf 'A line that names a case, `ROW-<id> [<n>]`, asks a fault of its own for that case: the change that makes that very case'"'"'s result wrong and leaves the others as they are as far as it can, its target a test of that case. Each is a patch and a return line of its own:\n\n    fault: ROW-<id> [<n>] | target=<case id> | control=<case id> | patch=%s/<ROW-id>.<n>.patch\n\n' "$FD"
           cat "$W/pscope"; mkdir -p "$FD"
         else echo 'none in scope'; fi
         printf '\n' ;;

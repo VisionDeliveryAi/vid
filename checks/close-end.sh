@@ -66,7 +66,9 @@ cconds() { N=$1; c=$(snc "$N"); F=$SD/$N/$c; U=$SX/cc$N; : > "$U"; [ -n "$c" ] &
     { r = $0; gsub(/^[ \t]+|[ \t]+$/, "", r); w = H[r] } w == "paid" || w == "known-limit" { next } w == "accepted" || w == "accepted-by-ruling" { if (mk(r, "(^| )(seam|owed-staging)( |$)")) print "1 " r " " w ", not paid at staging"; next }
     w == "owed" { if (!mk(r, "(^| )owed-(rehearsal|production)( |$)")) print "1 " r " owed, not paid"; next } w == "" { print "1 " r " not yet decided"; next } { print "1 " r " " w }' "$SX/sr$N" >> "$U"
   ! _hr=$(bheld "$N" "$F") || echo "1 $_hr landed, not decided" >> "$U"   # FB-7 A1
-  _tl=$(taskleft "$N" "$F") && echo "2 task $(echo $_tl) merged after its full run, whose older tests that run did not cover" >> "$U"   # docs/specs/STEP-TESTS-SPEC.md, R5
+  _tl=$(taskleft "$N" "$F") && echo "2 ticket $(echo $_tl) merged after its full run, whose older tests no run has covered" >> "$U"   # docs/specs/STEP-TESTS-SPEC.md, R5; FLOW-WAITS-SPEC.md, A3
+  # FLOW-WAITS-SPEC.md (A1): a late step's own close still out keeps the new candidate from being due (sdue), so it holds the stage here
+  for _cs in $(stp "$N"); do _ck=$(nk "$_cs"); [ -z "$_ck" ] || [ -f "$C/$_cs/$_ck/withdrawn" ] || closed "$_cs" || [ -f "$C/$_cs/$_ck/done" ] || echo "2 close $_cs out" >> "$U"; done
   [ -f "$F/passed" ] || echo "2 C3 not passed" >> "$U"; [ -f "$F/d1/passed" ] || echo "2 D1 not passed" >> "$U"; [ -f "$F/cs/passed" ] || echo "2 CS not passed" >> "$U"
   # call-cost part 8 (K16): every requirement against every merge in one awk (qtouch), the ancestry of stage N's candidates by one git command
   sreqs "$N" > "$SX/rq.$N"; awk '!/^-*$/ && !/^-/' "$SD/$N"/*/commit 2>/dev/null | cgraph "$SX/cg$N"; upto "$N"; qtouch c "$SX/rq.$N" "$SD/$N/s1" "$SX/cg$N" >> "$U"

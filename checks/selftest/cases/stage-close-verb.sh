@@ -68,6 +68,7 @@ verb() { proj "$T/$1" "$1"; n0=$(nis); K=.vid/decide/stage/1/1; VID_WALKER=$T/wa
   n1=$(nis); cs stage 1; [ "$RC" = 1 ] || fail "$MO: a stage with its runs out exited $RC"; ok '^refused stage 1: .*C3 not passed'; [ "$(nis)" = "$n1" ] || fail "$MO: a refused stage close posted"
   # its runs passed, its grade read, the seam row paid: the walk next
   mkdir -p "$K/d1" "$K/cs"; : > "$K/passed"; : > "$K/done"; : > "$K/d1/passed"; printf 'staging\thttp://127.0.0.1:5001\n' > "$K/d1/read"; : > "$K/cs/passed"; : > "$K/cs/ask"; tw_hand 'row SEAM-001 paid'
+  for s in S02 S03 S04; do tw_hand "closed $s"; done   # as a full run that passes leaves its steps
   for q in $(sed -n 's/^reqs\t//p' "$K/s1ask"); do printf '%s\tpass\t1\n' "$q"; done > .vid/decide/stage/1/s1; : > "$K/s1done"
   others
   sh "$GS" results-fetch > /dev/null 2>&1 || fail "$MO: results-fetch failed"   # ViD's copy of the code repository, so the candidate holds its merges
@@ -125,7 +126,7 @@ sh "$CHECKS/connect.sh" end > "$T/out" 2>&1 || fail 'the connect did not end'
 
 # --- the direct walk action keeps the no-walk rule: a stage with no screens and no journey starts no walker
 T=$T0/none-t; mkdir -p "$T"; MO=auto; tw_toy "$T/toy"; mkdir -p .vid/round .vid/decide "$T/wk"; mkwalker "$T/walker"; unset WALK_GO; VID_WALKER=$T/walker VID_WALK_TMP=$T/wk; export VID_WALKER VID_WALK_TMP
-sed 's/^\(ROW-003 | [^|]*| [^|]*| [^|]*| \)S01\/saved |/\1n\/a |/; s/^ROW-005 | journey | ingest |/ROW-005 | behavior | REQ-001 |/' INVENTORY.md > "$T/inv" && cat "$T/inv" > INVENTORY.md
+sed 's/^\(ROW-003 | [^|]*| [^|]*| [^|]*| \)S01\/saved |/\1n\/a |/; s/^ROW-005 | journey | ingest |/ROW-005 | behavior | REQ-001 |/' INVENTORY.md > "$T/inv" && cat "$T/inv" > INVENTORY.md; git add INVENTORY.md; git -c user.name=a -c user.email=a@b commit -qm 'no screens, no journey'
 X=$(git --git-dir="$T/code.git" rev-parse main); F=.vid/decide/stage/1/1; mkdir -p "$F/d1" "$F/cs"; printf 'issue\t90\ncommit\t%s\n' "$X" > "$F/ask"; echo "$X" > "$F/commit"
 : > "$F/named"; : > "$F/passed"; : > "$F/d1/passed"; printf 'staging\thttp://127.0.0.1:5001\n' > "$F/d1/read"; : > "$F/cs/passed"; : > "$F/cs/ask"
 cs walk 1; [ "$RC" = 1 ] || fail "the direct walk of a stage with no screens exited $RC"; ok '^refused stage 1: no walk is due: no walk is owed: no walk: this stage has no screens and no journey$'

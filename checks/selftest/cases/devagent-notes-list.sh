@@ -86,7 +86,7 @@ git -C "$T/code.git" show "$NB:dm-report.txt" | sed -n 1p | grep -qE '^report li
 # a lost folder: the list back, with the deployer's state (a hosted production's live and prev), nothing off it
 echo small > "$W/known-limits.txt"; P=$W/production; mkdir -p "$P/p2-1/checkout" "$P/data" "$P/backups"; echo p2-1 > "$P/live"; echo p2-1 > "$P/hosted"
 echo 1111111 > "$P/p2-1/commit"; echo 0000000 > "$P/p2-1/prev"; echo none > "$P/p2-1/backup"; echo https://app.example.invalid > "$P/p2-1/addr"
-echo code > "$P/p2-1/checkout/main.c"; echo rows > "$P/data/store"; echo dump > "$P/backups/b.sql"; echo log > "$P/p2-1/log"; nx
+echo code > "$P/p2-1/checkout/main.c"; echo rows > "$P/data/store"; echo dump > "$P/backups/b.sql"; echo log > "$P/p2-1/log"; echo tests/a.spec > "$W/again-seen"; nx; on again-seen || fail 'the test files seen to fail in company are not in the notes'
 on production/live && on production/hosted && on production/p2-1/prev && on production/p2-1/commit || fail "the deployer's state is not in the notes"
 ! on production/p2-1/checkout/main.c && ! on production/data/store && ! on production/backups/b.sql && ! on production/p2-1/log || fail "a checkout, data, a backup or a log reached the notes branch"
 W2=$T/w2; mkdir -p "$W2"; note "$W2" 2; RC=0; sh "$DM" here "$T/note.2" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "here in a new folder failed ($RC)"

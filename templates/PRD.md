@@ -1,5 +1,12 @@
 # {{PROJECT_NAME}} — PRD
 grammar: 0.26.11.1.2
+detail: normal
+users: 1000
+
+<!-- detail: what gets words here and a test in INVENTORY.md — `normal`, or
+     `cautious` for everything (the vid-criteria skill, "The list, the score
+     and the mode"). users: the users expected within a year. Both are asked
+     once, at the first interview. A file without them reads as it did. -->
 
 > **Precedence rule:** the base of this file (everything above `## Appends`)
 > is immutable after final ratification. All change is appended under
@@ -178,9 +185,16 @@ FEAT-01 | G1 | {{FEATURE_THE_OWNER_WOULD_NAME}}
      numbers that skip and an empty part.
      together: optional — why an item of more than 10 numbered failures is
      one decision; without it the court prints a note, never a refusal.
+     Under the header's `detail:` the whole-set review writes it, with the
+     closest split, and no author does.
+     detail: optional — a demand item or invariant that differs from the
+     header's mode: `detail: <normal|cautious> — <why>`, the reason never
+     empty. A step down from cautious is shown to the owner; each failure it
+     leaves out stands in one question as `<id> (<n>)` and is `withdrawn
+     A-NNN` under that answer.
      table: optional — several conditions as a small table, on the item's
      own line: `table: <condition>, <condition> -> <result>; … ;
-     <condition> -> ?`. A `?` is a cell nobody decided: the court refuses
+     <condition> -> ?`. The first line that fits counts. A `?` is a cell nobody decided: the court refuses
      it while no open question names the item.
      serves: mandatory on demand items — what the item is FOR.
      feature: mandatory on every demand item and invariant — exactly one

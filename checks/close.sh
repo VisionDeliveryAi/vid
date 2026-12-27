@@ -2,7 +2,9 @@
 # Purpose: ViD's step close in ticket mode (v0.26.10.25.3, R8, R10; v0.26.10.25.4, R1, R3, R4). It reads ViD's records, the round's read and the
 # results reader's close read; it reads no code and runs nothing: DevAgent runs every chunk, on the ask's words. Run at the top of ViD's repository.
 #   owed            each step owing a close, one line `close <step>`: every ticket merged, with no `closed <step>` line and no ask; or its newest
-#                   ask red, done, with a fix line, every fix line's ticket merged or every row of it a known limit, and nothing waiting on the owner
+#                   ask red, done, with a fix line, every fix line's ticket merged or every row of it a known limit, and nothing waiting on the owner.
+#                   docs/specs/FLOW-WAITS-SPEC.md (A): none while its stage's candidate is due, or its full run is to close the step; a step added
+#                   after that run was named gets its own (close-candidate.sh's fullrun says when)
 #   out             each step with an ask and no `closed <step>` line
 #   step <step>     (GM-4 K3, /vid:vid-step-close) the step's close, its one entry in both modes: its withdrawn asks told; out, the reports
 #                   fetched and the one read made, then read as decide reads it (its lines, `closed <step>` when it closed, else
@@ -90,7 +92,7 @@ tclose() { manual || return 0; TF=$C/$1/tickets; mkdir -p "$C/$1"; [ -z "${2:-}"
     if { grep -qx "commented $n" "$TF" || { gh_ comment "$n" --body-file .vid/round/tc > /dev/null 2>&1 && echo "commented $n" >> "$TF"; }; } && gh_ close "$n" > /dev/null 2>&1; then echo "closed $n" >> "$TF"; ev "close-ticket-closed step=$1 issue=$n"; echo "ticket-closed #$n"; else echo "ticket-open #$n"; fi; done; return 0; }
 # step <step> (GM-4 K3, /vid:vid-step-close): the step's close, its one entry in both modes. The step's withdrawn asks told first
 # (reclose); out: the reports fetched (github.sh results-fetch) and the one read (round.sh read), then read as decide reads it, its
-# lines as decide prints them; then, owed (owed1, its stage's candidate neither due nor named), asked as ask asks it. Neither:
+# lines as decide prints them; then, owed (owed1, its stage's candidate not due and no full run to close it, fullrun), asked as ask asks it. Neither:
 # `refused <step>: <what is missing>`, nothing posted, exit 1. A closed step: its tickets' close finished (tclose), then refused
 cmd_step() { reclose "$1"; s=$1; D0=''
   if closed "$s"; then tclose "$s"; echo "refused $s: closed already"; exit 1; fi
@@ -98,7 +100,7 @@ cmd_step() { reclose "$1"; s=$1; D0=''
     sh "$HERE/round.sh" read 2> .vid/round/se || { echo "refused $s: the read failed: $(grep -v '^[[:space:]]*$' .vid/round/se | head -n 1)"; exit 1; }
     cmd_decide "$s"; D0=1; closed "$s" && return 0; fi
   if owed1 "$s"; then x=$(stof "$s")
-    if [ -n "$x" ] && { sdue "$x" || grep -q "^candidate $x " "$HAND" 2>/dev/null; }; then WHY="stage $x's candidate is due or named: its close runs the step's rows"
+    if [ -n "$x" ] && { sdue "$x" || fullrun "$1"; }; then WHY="stage $x's candidate is due or named: its close runs the step's rows"
     elif [ -z "$(sed -n 's/^engines \(.*\) | stand-in.*/\1/p' "$HAND" | tail -n 1)" ]; then WHY='the handed record names no engines yet'
     else cmd_ask "$1"; return 0; fi; fi   # $1: sdue sets s
   [ -z "$D0" ] || { echo "out $1 #$(akey issue)"; return 0; }

@@ -1,4 +1,4 @@
-# ViD spec contract 2
+# ViD spec contract 3
 
 Every message between those who change a product's spec and the planner that builds from it, and between ViD and the people outside who review the
 spec. It stands beside `contract/CONTRACT.md`, the contract between ViD and the side that builds, and has a number of its own: a new number here stops no
@@ -32,6 +32,9 @@ on being read, a retired one too.
 
 The spec side compares at each start and at each hand-in. The planner compares the number of S-4 when it reads the change, for one opened before an
 update, and sends it back (S-6) when the two are two or more apart.
+
+One number apart works for a spec whose header holds no `detail:` (S-1). With that line the two numbers must be the same: the spec folder does not open, in the words of the
+table for two apart, "update the plugin" or "the delivery's ViD is updated first". A plugin at 2 does not know this and opens the folder: a draft refused there ends with the words to update it.
 
 Requests (S-12 to S-14) came with number 2: a spec side at 1 is shown none, and a planner at 1 sends none. The changes go both ways all the same.
 
@@ -103,7 +106,9 @@ S-13	both	comment	any	-
 
 ### Between the spec side and the planner, in the home
 
-- **The spec** *(S-1)*, the home's branch `main`. The planner plans from it.
+- **The spec** *(S-1)*, the home's branch `main`. The planner plans from it. Only a spec whose PRD.md holds `detail:` in its header has the forms that came with number 3:
+  `users:` beside it, an item's own `detail:`, the `score:` of a line of NOTES.md and the ends HISTORY.md names, and the marks of a case in INVENTORY.md, `[n] control:`, `-> own result`, `disable:` and `proved-red:`.
+  Without that line a spec is as with number 2, whichever side writes it.
 - **Who is in charge** *(S-2)*, the file `in-charge` on the branch `vid/in-charge`, written by the planner: a line `in-charge <login> since=<UTC time> by=<login>` for
   each time it changed, the last one counting; `state-repo: <owner/name>` when there is one; `spec-contract: <n>`; and `stages-closed:`, each stage closed
   or deployed, or `-`. The writer learns from it who is in charge, which number to write, and which stages stand: a new cut of the stages may not change those.

@@ -25,6 +25,77 @@ root, names each note with no end, or with an end that is not there;
 repair each. A note whose question was answered since is a NOTE, which
 stops nothing: give it its end with the next change of its item.
 
+## The list, the score and the mode
+
+Where PRD.md's header holds `detail: normal` or `detail: cautious`, NOTES.md is
+the list of what could happen and what could break, and the mode decides what
+of it gets words in a requirement and what gets a test. Without that line a
+project keeps its notes as above, and this section asks nothing.
+
+    N-<n> | <REQ-/INV- id> | <situation> -> <result>, or <way to break> | score: <harm>/<the second reader's harm>[, owner][, <n> a year | once][, guess] | end: <ends>
+
+A *case* is one situation and the result the product must give (` -> `); a *way
+to break* is an imagined wrong product. What the product must do in a situation
+is a case, however it was thought of; a way to break only says how a case that
+has its line, or its words, could go wrong. A line stands for every serious case,
+every way to break and every case without words; for every case at all where the
+requirement has a table, over ten failures or a change of mode ahead. Ways in
+with the same result and the same harm are one line, which names them all and
+ends at each. A failure that only denies a listed case needs no line. A case
+whose words stand in another requirement is a line of that one.
+
+**Harm** is judged for each case and each variant of a test, by what ordinarily
+follows if the product is wrong in exactly that case, in the way it would most
+likely be wrong: never by the worst answer it could give, nor by a chain of
+unlucky events. Between two in real doubt, the higher.
+
+- *serious:* a wrong answer is trusted, or data, money, a secret, a system or a
+  person is harmed;
+- *annoying:* it costs time or misleads. It then says how often a typical user
+  meets it, `<n> a year`, or `once` when most users meet it at least once
+  (installing, the first start);
+- *small:* hardly noticed.
+
+`owner` stands beside the harm, never in its place, on what rests on the owner's
+brief or own answer, not on a delegated one, nor on a detail ViD worked out from
+it. `guess` says that a good builder
+would do it anyway: it saves words in normal, never a test. **The second reader
+scores the harm again,** blind, from `sh
+"${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" notes --blind`, which shows no
+score; its brief is `skills/vid-create-prd/passes/harm-reader.md`. The higher of
+the two counts; where that makes a line annoying, add how often. Lines a later
+review adds go to the same reader, once, those lines alone.
+
+| Mode | Words in the requirement | Test |
+|---|---|---|
+| **normal** | a case that is serious, the owner's, or annoying and frequent, and is no `guess` | every line that is serious, the owner's, or annoying and frequent; a mere repetition apart (below) |
+| **cautious** | every case | every case and every way to break |
+
+*Frequent* is at least once a year, `once`, or 1,000 times a week over all the
+`users:` of the header. Nobody works this out by hand: `notes --needs` prints
+what each line needs, and after a change of mode the same scores answer again.
+A requirement may differ from the header by its own `detail: <mode> — <why>`.
+
+The ends are those above, and five more:
+
+- **its own requirement's id:** the case has words there;
+- **`none: left out, <why>`:** the mode asks for neither words nor a test;
+- **`<ROW>, none: repeats [n]`,** in normal alone: a variant that only repeats
+  case `[n]` of that row, neither serious nor the owner's;
+- **`with N-<n>`,** beside the row's: this line was a case of the test that line
+  `N-<n>` began, not a test of its own ("Merging the tests");
+- **`none: superseded by A-NNN`:** a changed decision's old line; for a serious
+  one the answer is the owner's own.
+
+And beside the others, for a serious case that goes without a test or without
+protection, `risk accepted A-NNN (test | protection | both)`: only by the
+owner's own answer to a question about this one risk (vid-create-prd,
+"Accepting a serious risk").
+
+No line disappears. An idea that proves to be no case of this product gets no
+score and ends `none: <why>`. `checks/inventory.sh notes` names each line that
+lacks its score, or the words or the test its mode asks for.
+
 ## The order of work
 
 1. For **every** item of this sitting or change, first: read it, its notes, and the lessons on the
@@ -34,7 +105,8 @@ stops nothing: give it its end with the next change of its item.
    uses. A recipe is a checklist, never a quota: each line becomes a row, a case of one, or a note
    that ends `none: <why>`.
 3. **One row for each thing that can break alone.** Another input or moment for the same failure is
-   a case, written down and numbered, never left out to keep the list short.
+   a case, written down and numbered, never left out to keep the list short. Under PRD.md's
+   `detail:` the rows are merged instead, by "Merging the tests" below.
 4. A recipe's line is tried at one way in. A must-never-break item is tried at every way in, as
    today.
 5. Each row says where it starts, what happens and what can be seen; one edition and one stage. A
@@ -140,6 +212,70 @@ falls together. Over 6, `inventory.sh` says so: split the row, or end it with
 `| together: <why one repair mends them all>`. The form is `Fails if (1) <a
 failure>; (2) <a failure>` (`templates/INVENTORY.md`, `obligation`).
 
+## Merging the tests
+
+Where PRD.md's header holds `detail:`, the rows are written from the list, in
+four steps, all before the owner sees them. Without that line this section asks
+nothing, and one row stands for each thing that can break alone.
+
+1. **Invent, in both modes the same.** "How could this still be broken?" is
+   asked of every item, whatever its text says, by the order of work above.
+   Each idea is a line of the list with its score; only then does the mode
+   decide. An invented rule that the owner would notice is their question, and
+   its answer goes into the requirement.
+2. **Merge.** One row for one situation with one expected result. The other
+   ways in, values and moments of it are its variants, numbered in `cases:`,
+   and each line of the list ends at its own: `end: ROW-12 [3]`. The list keeps
+   the test as it was thought of, its circumstance included; a variant says all
+   that its line says ("right after it ran out", never only "after it").
+   Which test a line belonged to stays on record: the lines that "How many
+   rows", or a row that stands now, would hold in one test are one former
+   test, and each but its first says so, `end: ROW-12 [4], with N-31`.
+   - *May be merged:* lines with the same set-up and the same rule, even
+     where one of their failures could be repaired and another not ("How many
+     rows" is then no reason to split; more than about six failures is); and a
+     control into the row it belongs to, as a variant with its own result,
+     `[3] control: <the allowed case> -> <what then happens>`. A variant whose
+     result is not the row's says its own the same way.
+   - *Never merged:* two conditions into one set-up, since a product that
+     misses one of them passes when the other holds it back: each is tried
+     alone; actors or protections where one that fails hides the other; more
+     than about six failures; journeys; a ratified row. A variant that a
+     ratified row needs but cannot take becomes a new row.
+   - An attack's ways in are variants of one hostility row, and its `disable:`
+     names the fault of each, `[1] <toggle>; [2] <toggle>`. A way in is written
+     once: the row it protects holds the promise and the control, never the
+     same ways in again.
+   - Each former test that is serious, or guards a must-never-break item, keeps a
+     fault of its own, one for all the lines it had, and the row is proven only
+     when each is (`sh "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" notes --faults
+     <ids>` names the case each one breaks).
+     An attack row names them in `disable:`; any other row's are written by the
+     grader, or the team. Any other merged row takes one at most. A control's
+     fault is the allowed case refused.
+3. **Keep the variants by harm.** *Cautious* keeps all. In *normal* these
+   stay: each serious one and each of the owner's, however rare; of the
+   others, only among the annoying and frequent, the plain example and each in
+   which the product must do something different. A repetition goes, its line
+   ending `<ROW>, none: repeats [n]`, except where the rule itself says "the
+   same everywhere" (systems, browsers, ways in, and parts built apart that do
+   the same, such as two engines or two providers). Whatever their harm, two
+   more stay: a variant that a planted fault names, and a control as long as
+   its row, since without it a product that refuses everything would pass.
+4. **The second reader compares** the merged rows with what the mode asks for:
+   `skills/vid-test-inventory/passes/merge-review.md`, by vid-create-prd's
+   "The second reader"; where there is no second model, a second fresh agent,
+   blind to this session, and the owner is told so in one line. A loss comes
+   back, a wrong demand goes. The strength pass reads the result.
+
+**Nothing left out comes back unscored.** The strength pass and the grader are
+handed what `sh "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" notes --left-out
+<ids>` prints for their rows' items, situation and result only. That such a
+case has no words or no test is no finding; that the product does it otherwise
+is no breach, unless the requirement or a decision in force says how it must
+be. Whatever else they find, an example at a boundary included, is a line of
+the list with its two harms first, and a test only where the mode asks for one.
+
 ## Who acts
 
 **The actor — a role only where the behaviour depends on who acts**
@@ -163,6 +299,9 @@ test. A re-cut places such a row by a `row:` line, as for any row.
 ## The classes
 
 ### 4.3 Hostility rows — the must-never-happen list
+
+(Under PRD.md's `detail:`, the ways in to one failure may be the variants of
+one row, each with its fault: "Merging the tests".)
 
 **Hostility rows ratify here too (§4.1)** — one sibling row per ratified
 Tier-0 protection, each attempting the forbidden thing against the running
@@ -205,6 +344,9 @@ could not fail for the failure that would actually happen); and the
 operation, `disable:` the serialisation guard.
 
 ### 4.4 Positive-control siblings
+
+(Under PRD.md's `detail:`, the control may be a variant of the row it belongs
+to, with its own result: "Merging the tests".)
 
 Every guard/never row derives its **control sibling**: the allowed case
 demonstrably works, with the effect observed — "consent on → exactly one

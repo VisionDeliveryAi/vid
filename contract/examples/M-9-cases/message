@@ -1,0 +1,9 @@
+vid: note. At the spec export 4f1c0b7d2a9e6835c1d07be4f2a86939d5e01c7b, what this ticket quotes beside its rows changed. No row of it changed: earlier results stand.
+
+Faulted rows, as they now stand:
+
+- ROW-12: a break for each of its cases [2] [3], one at a time: make that case's result false, and nothing else
+
+A line that names cases asks a break of each, by itself, all in one report, the results under each in a folder of its own, named by the row and the case, as ROW-12-case-2. It counts when a test of that very case fails under it. While one is missing, or could not be planted, the row is not proven.
+
+Each is in full in the spec repository at that export.

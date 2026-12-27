@@ -23,15 +23,25 @@
 # --check, the read-only form local mode's develop, fix and deploy run after their floor check: `refresh: current` and exit
 # 0, or the `stale <path>` lines and a last line saying the project's checks/ differs from the installed plugin's, exit 5;
 # it copies, stages and commits nothing.
-# Usage: sh refresh.sh [--yes | --check]
+# A newer checks/ (SELF-UPDATE R8): when the project's checks/ came from a newer ViD (the version in its last `Refresh checks/ to VID <v>` commit, or its
+# records-version, above this plugin's), the line `newer checks/ from <v>: this conversation runs <own>` is one more thing that waits for the yes, exit 3;
+# --check prints it too, and --newer prints it alone, or nothing, exit 0
+# Usage: sh refresh.sh [--yes | --check | --newer]
 # serves: both (0.26.10.28.4, M9; BL-B6: local mode's --check)
 set -eu
 case $0 in */*) HERE=${0%/*} ;; *) HERE=. ;; esac; HERE=$(cd "$HERE" && pwd)   # no dirname: the process starts stay a constant (call-cost §6.2)
 . "$HERE/lib.sh"   # 0.26.10.28.4 (9.3 R3): the shared helpers, lib.sh beside this file
-YES=no; CHK=no; case "${1:-}" in --yes) YES=yes ;; --check) CHK=yes ;; esac
+YES=no; CHK=no; case "${1:-}" in --yes) YES=yes ;; --check) CHK=yes ;; esac; [ "${1:-}" = --newer ] && NWO=1 || NWO=
 TOP=$(git rev-parse --show-toplevel 2>/dev/null) || { git rev-parse --git-dir > /dev/null 2>&1 || { echo 'ViD refresh: not inside a repository' >&2; exit 2; }; TOP=.; }
 cd "$TOP"
-[ "$(cd checks 2>/dev/null && pwd -P || true)" != "$(cd "$HERE" && pwd -P)" ] || { echo 'refresh: current'; exit 0; }
+[ "$(cd checks 2>/dev/null && pwd -P || true)" != "$(cd "$HERE" && pwd -P)" ] || { [ -n "$NWO" ] || echo 'refresh: current'; exit 0; }
+# own: this plugin's version, V, and its records number, VR, read only once they are needed. newer: R8's line, when the project's checks/ came from a newer ViD
+own() { V=$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' "$HERE/../.claude-plugin/plugin.json" 2>/dev/null | head -n 1); VR=$(sed -n 's/^records: //p' "$HERE/records-version" | head -n 1)
+  [ -n "$V" ] || V="records $VR"; }
+newer() { _v=$(git log -n 1 --format=%s --grep='^Refresh checks/ to VID [0-9]' 2>/dev/null | sed 's/^Refresh checks\/ to VID //') || _v=''; _r=$(sed -n 's/^records: //p' checks/records-version 2>/dev/null | head -n 1)
+  case $V in records*) _v='' ;; esac
+  if [ -n "$_v" ] && vgt "$_v" "$V"; then echo "newer checks/ from $_v: this conversation runs $V"; elif [ -n "$_r" ] && vgt "$_r" "$VR"; then echo "newer checks/ from a ViD of records $_r: this conversation runs $V, records $VR"; fi; }
+[ -z "$NWO" ] || { own; newer; exit 0; }
 # §6.1 (the owner's answer to §13 Q1): SH reads the names selftest/shipped lists; own(r) is true for ViD's own cases, the files
 # of selftest/cases/ it names, and pl(r), a file a project carries, for every other. The runner, the shipped list and the
 # fixtures are carried.
@@ -91,14 +101,14 @@ case "$NL$ST" in *"$NL"gone\ *|*"$NL"ask\ *)
 esac
 [ -n "$ST" ] || { echo 'refresh: current'; exit 0; }
 printf '%s\n' "$ST" | LC_ALL=C sort -k1,1r -k2
-V=$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' "$HERE/../.claude-plugin/plugin.json" 2>/dev/null | head -n 1)
-[ -n "$V" ] || V=$(sed -n 's/^records: //p' "$HERE/records-version" | head -n 1 | sed 's/^/records /')
+own; NW=$(newer); [ -z "$NW" ] || echo "$NW"
 if [ "$CHK" = yes ]; then echo "refresh: the project's checks/ differs from the installed plugin's ($V) — the files above; nothing changed"; exit 5; fi
 LC=$(sh "$HERE/local-changes.sh")
 printf '%s\n' "$LC"
 N=$(printf '%s\n' "$LC" | grep -c -E '^(commit|uncommitted) ' || true)
 # an edited one whose edit is older than the last refresh is in no line of local-changes.sh's: listed here
 [ -z "$ED" ] || { printf '%s\n' "$ED" | sed 's|^|edited checks/selftest/cases/|'; N=$((N + $(printf '%s\n' "$ED" | grep -c .))); }
+if [ -n "$NW" ] && [ "$YES" != yes ]; then echo "refresh: waits for the owner's yes — $NW$([ "$N" = 0 ] || echo "; and $N local change(s) under checks/ listed above are overwritten")"; exit 3; fi
 if [ "$N" -gt 0 ] && [ "$YES" != yes ]; then echo "refresh: waits for the owner's yes — $N local change(s) under checks/ listed above are overwritten"; exit 3; fi
 # a commit made in the middle of a merge ends it, and here without what it brought in: git's own refusal, `git commit -- checks`, before a file changes
 for x in MERGE_HEAD CHERRY_PICK_HEAD; do ! git rev-parse -q --verify "$x" > /dev/null 2>&1 || { echo "refresh: a merge or a cherry-pick is not finished in this folder: finish it or undo it, then refresh again; nothing is changed"; exit 4; }; done

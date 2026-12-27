@@ -497,6 +497,10 @@ write_sitting() {
     if ($0 ~ /^plain sentences /) { psec = "plain"; next }
     # usability (P7): each failure clause ViD'"'"'s draft would remove (0.26.10.29.3 prints them last)
     if ($0 ~ /^owner questions/) { psec = "withdrawn"; next }
+    # docs/specs/SPEC-DETAIL-SPEC.md (R9, R11): the serious risks accepted, the delegated answers, and what has no words or is left out
+    if ($0 ~ /^serious risks the owner accepted: /) { psec = "risks"; next }
+    if ($0 ~ /^answers under the owner.s delegation: /) { psec = "delegated"; next }
+    if ($0 ~ /^the list: [0-9]+ lines, /) { split($0, f, ", "); lnw = f[2] + 0; llo = f[3] + 0; hlist = 1 }
     if ($0 !~ /^  /) { psec = ""; next }
     if (psec == "") next
     pl[psec, ++pn[psec]] = substr($0, 3)
@@ -627,7 +631,10 @@ write_sitting() {
         for (k = 1; k <= pn["features"]; k++) { split(pl["features", k], f, " \\| "); fname[trim(f[1])] = trim(f[3]) }
         for (k = 1; k <= nk; k++) { q = szk[k]; v = szv[q]; if (q == "largest") for (fx in fname) gsub(fx, fname[fx], v); additem(s, q, (q in szname) ? szname[q] : q); ival[s, ni[s]] = v }
       }
-      if (src == "scorecard") { for (k = 1; k <= nsc; k++) { q = scq[k]; additem(s, q, q); ival[s, ni[s]] = (q in jq) ? jq[q] : scv[q] } }
+      if (src == "scorecard") { for (k = 1; k <= nsc; k++) { q = scq[k]; additem(s, q, q); ival[s, ni[s]] = (q in jq) ? jq[q] : scv[q] }
+        if (hlist) { additem(s, "no-words", "Cases without words in a requirement"); ival[s, ni[s]] = lnw; additem(s, "left-out", "Cases left out on purpose"); ival[s, ni[s]] = llo } }
+      # where a pause has a sensitive section they stand there, else under Decided for you
+      if (src == "sensitive" || (src == "decisions" && !("sensitive" in skind))) late = 1; else late = 0
       if (src == "questions") for (k = 1; k <= pn["questions"]; k++) {
         x = pl["questions", k]; p = index(x, " — "); hd = substr(x, 1, p - 1); x = substr(x, p + length(" — "))
         split(hd, h, " "); n3 = split(x, f, " \\| ")
@@ -642,6 +649,10 @@ write_sitting() {
       if (src == "sensitive") for (k = 1; k <= pn["sensitive"]; k++) {
         split(pl["sensitive", k], f, " \\| "); id = trim(f[1]); t = (id in plainof) ? plainof[id] : id
         additem(s, id, t); c = ni[s]; det[s, c, ++nd[s, c]] = trim(f[4]); det[s, c, ++nd[s, c]] = trim(f[2]) " · " trim(f[3])
+      }
+      if (late) {   # q: additem sets k
+        for (q = 1; q <= pn["risks"]; q++) { n3 = split(pl["risks", q], f, " \\| "); additem(s, trim(f[1]), trim(f[3])); c = ni[s]; det[s, c, ++nd[s, c]] = "A serious risk you accepted, " trim(f[n3]) " · " trim(f[2]) }
+        for (q = 1; q <= pn["delegated"]; q++) { x = pl["delegated", q]; p = index(x, " | "); r = substr(x, p + 3); sub(/^A: /, "", r); additem(s, trim(substr(x, 1, p - 1)), r); c = ni[s]; det[s, c, ++nd[s, c]] = "Answered for you, under your delegation" }
       }
       # 0.26.10.29.6 (S2, S10): the pairs the session named first, in its order, with its recommendation and look; then any
       # it did not name, in the order prd.sh prints them (refused below for want of a recommendation)

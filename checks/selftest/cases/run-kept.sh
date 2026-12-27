@@ -4,7 +4,7 @@
 # now fails is reported failed. A report that itself kept something is never the base, and a fault run's copy leads to the head run it was made from. The whole
 # selection runs, the log saying why, after a product file's, a helper's, or a merge's change, a deleted test, a changed file another names, a changed record,
 # environment script or ticket, for another selection or engine, with no --ticket, with --whole, with no split: line; and again after a row with no case, or a
-# new file that gives none. Numbers of environments and what ViD said since change nothing. A red run names each row, and each transition, no
+# new file that gives none. Numbers of environments and what ViD said since change nothing, nor does LANE in a command. A red run names each row, and each transition, no
 # case name holds. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
 # selftest-reads: the files devagent/test-manager/run.sh — the script it runs
 set -eu
@@ -16,7 +16,7 @@ DEVAGENT_ENVIRONMENTS=$T/slots; export DEVAGENT_ENVIRONMENTS
 . "$CHECKS/selftest/fixtures/devagent-project.sh"
 fail() { echo "run-kept: $*" >&2; cat "$T/out" "$T/ran" >&2 2>/dev/null || true; grep 'nothing kept' "$L/log" >&2 2>/dev/null || true; exit 1; }
 sp_project; sp_split; cd "$T"; S=$T/work/split.txt; O="git -C $T/origin.git"; mkdir -p work/env work/tickets
-echo 'exec sh -c "$1"' > work/env/go.sh; sed -e 's/^environments: .*/environments: 1/' -e "s|^run: .*|run: sh \"$T/work/env/go.sh\" \"sh tests/runner.sh\"|" "$S" > x; cp x "$S"
+echo 'exec sh -c "$1"' > work/env/go.sh; sed -e 's/^environments: .*/environments: 1/' -e "s|^run: .*|run: SP_LANE=\$LANE; sh \"$T/work/env/go.sh\" \"sh tests/runner.sh\"|" "$S" > x; cp x "$S"
 printf '## Header\n- kind: step\n## Rows\n> ROW-031 | orders\n> ROW-032 | stock\n> ROW-033 | parts\n> ROW-034 | invoices\n> ROW-035 | none\n> ROW-036 | a journey, transitions: 1. in 2. out\n' > work/tickets/5-plain.md
 new() { sed "s/^# case .*/# case $2/" tpl > "dev/tests/files/$1.sh"; }; cp dev/tests/files/data.sh tpl; new orders ROW-031-one; new stock ROW-032-one; new parts ROW-033-one; ( cd dev && git checkout -q -b step )
 push() { ( cd dev && git add -A && sp_git commit -qm "$1" && git push -q origin HEAD:step ); C=$(git -C dev rev-parse HEAD); H=$(printf %.12s "$C"); }

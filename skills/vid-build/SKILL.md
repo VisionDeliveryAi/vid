@@ -237,7 +237,8 @@ question, not a license to invent one.
    forbidden thing through the real public surface, disable the guard by
    the row's own `disable:` toggle, watch the probe fail on its assertion
    about the forbidden effect, restore, watch it pass, stamp
-   `proved-red: <sha>` in the row's own law commit. Reading the guard and
+   `proved-red: <sha>` in the row's own law commit; once for each case that
+   `disable:` numbers, stamped `[1] <sha>; [2] <sha>`. Reading the guard and
    finding it correct is not the ritual: the measured defeats were all of
    guards that were correct and were bypassed by a path nobody read. The
    probe's file is the author pass's to WRITE; the ritual is the run manager's to RUN.

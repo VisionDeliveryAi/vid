@@ -46,7 +46,7 @@ The round's lines that are re-planning's:
 |---|---|
 | `plan-stage <N>` | Stage N-1's candidate is named and stage N holds no step yet: plan it in detail as a recorded change, `sh checks/plan.sh change …` with the trigger `initial` and the evidence `step:<a step of stage N-1>`. Never wait for the owner's production decision |
 | `plan-refused <step>: <why>` | The fix's plan change was refused: record it by hand, `sh checks/plan.sh change other …` with the trigger `test-evidence` |
-| `refused <what>: <why>` | Re-plan, or tell the owner, and go on |
+| `refused <what>: <why>` | Re-plan, or tell the owner, and go on. A step refused because the one it builds on is not closed waits for that close: `builds-on:` says what is built on what, and is changed only when that changed, never to get past a close |
 | `beside-offer <N+1> beside <N>: <step> <name>, lane <l>, <DevAgent> free · <the shared parts> …` | The offer above, asked once for stage N |
 
 ## GitHub manual
