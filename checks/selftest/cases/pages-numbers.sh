@@ -40,18 +40,23 @@ while IFS= read -r l; do grep -qxF -- "$l" "$T/PRD.md" || fail "a feature's coun
 c() { awk -v h="## $2" '$0 == h { on = 1; next } on && /^## / { exit } on' "$P/$1.md" | grep -c "$3" || true; }
 h="Still open: $(c FINDINGS 'Still open' '{id: F-') · Fixed: $(c FINDINGS Fixed '{id: F-') · Your rulings: $(c FINDINGS 'Your rulings' '{id: F-') · Noted: $(c FINDINGS Noted '{id: F-')"
 grep -qxF "$h" "$T/FINDINGS.md" || fail "the findings' head is not its groups' counts"; drop FINDINGS "$h"
-N=$(awk '/^## By feature$/ { on = 1 } /^## What is deliberately not tested$/ { on = 0 } on && /^\{at: /' "$P/TESTS.md" | grep -c .)
+N=$(awk '/^## By feature$/ { on = 1 } /^## What is deliberately not tested$/ { on = 0 } /^::: fold / { off = 0 } /^::: fold (Outside services|Put off until later) — [0-9]+$/ { off = 1 } on && !off && /^\{at: /' "$P/TESTS.md" | grep -c .)
 h="This list has $N tests. You are asked to approve it, not to read every line."; grep -qxF "$h" "$T/TESTS.md" || fail 'N is not the entries of parts 4 and 5'; drop TESTS "$h"
 k=$(grep '^Behaviours: ' "$T/TESTS.md"); s=0; for x in $(printf '%s\n' "$k" | grep -oE '[0-9]+'); do s=$((s + x)); done; [ "$s" = "$N" ] || fail 'the counts by kind are not the entries'; drop TESTS "$k"
 awk '/^::: fold .* — [0-9]+ tests?$/ { h = $0; d = 1; n = 0; next } h != "" && /^::: fold / { d++ } h != "" && /^:::$/ { d--; if (!d) { x = h; sub(/.* — /, "", x); sub(/ tests?$/, "", x); if (x + 0 != n) print "bad " h; else print h; h = "" } next } h != "" && /^\{at: / { n++ }' "$P/TESTS.md" > "$T/folds"
 grep -q '^bad ' "$T/folds" && fail "a fold's count is not its entries: $(grep '^bad ' "$T/folds" | head -n 1)"
 while IFS= read -r l; do drop TESTS "$l"; done < "$T/folds"
+# the outside services and the put-off tests: each fold says its entries, and the head's sentence says the two folds (INIT-TRY-FIXES T1)
+apart() { awk -v h="::: fold $1 — " 'index($0, h) == 1 { on = 1; x = substr($0, length(h) + 1); next } on && /^:::$/ { exit } on && /^\{at: / { n++ } END { if (x != n) exit 1; print n + 0 }' "$P/TESTS.md"; }
+sv=$(apart 'Outside services') && pf=$(apart 'Put off until later') && [ "$sv $pf" = '2 1' ] || fail "a fold of what is no test here does not say its entries: ${sv:-} ${pf:-}"
+drop TESTS "::: fold Outside services — $sv"; drop TESTS "::: fold Put off until later — $pf"
+l="It also names $sv outside services whose answers ViD checks. $pf more test is put off until later, with its requirements."; grep -qxF "$l" "$T/TESTS.md" || fail 'the head does not say the services and the put-off test'; drop TESTS "$l"
 # the stage tables: stages.sh counts in the folder, the sums, the largest stage, the ladder
 tab() { # tab <page> <section> <folder>
   ( cd "$3" && sh "${4:-checks/stages.sh}" counts ) | grep '^stage ' > "$T/cn"
   awk -v h="## $2" '$0 == h { on = 1; next } on && /^## / { exit } on' "$P/$1.md" > "$T/sec"
   q=0; w=0; bx=-1; bn=''
-  while IFS= read -r l; do st=$(printf '%s' "$l" | sed 's/^stage \([0-9]*\) requirements=\([0-9]*\) rows=\([0-9]*\)\( journeys=[0-9]*\)\{0,1\} | \(.*\)$/\1|\2|\3|\5/'); IFS='|' read -r a b cc d <<EOF
+  while IFS= read -r l; do st=$(printf '%s' "$l" | sed 's/^stage \([0-9]*\) requirements=\([0-9]*\) rows=[0-9]* journeys=[0-9]* tests=\([0-9]*\) | \(.*\)$/\1|\2|\3|\4/'); IFS='|' read -r a b cc d <<EOF
 $st
 EOF
     [ "$d" = - ] && d='One stage'; r="| $a | $d | $b | $cc |"; grep -qxF -- "$r" "$T/sec" || fail "$1 $2: no row $r"; drop "$1" "$r"

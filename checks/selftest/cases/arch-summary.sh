@@ -25,7 +25,7 @@ for M in auto manual; do ar_toy "$M"; X=$(git rev-parse HEAD); F=.vid/decide/sta
   ar_move mail web; ar_ask "$4"; ar q answer "$(askd)" leave 'not there'
   ar_move mail web; ar_ask "$5"; Q5=$(askd)
   ar_move mail search; ar_ask "$6"; Q6=$(askd); mkdir -p .vid/decide/drafts/90; git rev-parse HEAD > .vid/decide/drafts/90/base; ar q answer "$Q6" yes 'go'; rm -rf .vid/decide/drafts/90
-  facts; is "$1" 'a name the document says nothing of'; is "$2" "in the architecture since $(date +%Y-%m-%d)"; is "$4" 'left out of the architecture, your answer'; is "$5" "waits for your answer, $Q5"; is "$6" 'your yes is not in yet'; is D-008 -
+  facts; is "$1" 'a name the document says nothing of'; is "$2" "in the architecture since $(date -u +%Y-%m-%d)"; is "$4" 'left out of the architecture, your answer'; is "$5" "waits for your answer, $Q5"; is "$6" 'your yes is not in yet'; is D-008 -
   E=$(git show HEAD:DECISIONS.md | sed -n 's/^- \*\*\(D-[0-9]*\)\*\* .* | enforced: own:2 | .*/\1/p'); is "$E" -
   printf '15\t%s\tx\ty\n' "$N" >> .vid/decide/merges; facts; is "$3" "put back, task #$N"
 done

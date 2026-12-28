@@ -1,6 +1,6 @@
 ---
 name: vid-stage
-description: Cut a ViD project into stages the owner ratifies in one sitting — through five lenses (outcome, technical order, constraints, risk, complexity) it builds the finest cut whose every stage is usable, safe to release, buildable, protected and whole, then coarser rungs by merging neighbours, shown as one ladder with counts, the recommended rung's plain-language cards and the open product choices; the ratified cut is STAGES.md, a law file, or no file at all when the owner keeps a single stage; at init's cut it also offers a technical stage 0 (the walking skeleton, deployed to staging, never released) and asks once for the standing staging authorization. vid-init runs it at its end, after the inventory is ratified and the spec committed; it also runs on request for a re-cut. Use when the owner says "vid stage", wants the product delivered in stages, or wants the cut changed.
+description: Cut a ViD project into stages the owner ratifies in one sitting — through five lenses (outcome, technical order, constraints, risk, complexity) it builds the finest cut whose every stage is usable, safe to release, buildable, protected and whole, then coarser rungs by merging neighbours and one other order, each counted, and shows the recommended plan in plain language, why it comes in this order, the plans not chosen, each by itself, and the open product choices; the ratified cut is STAGES.md, a law file, or no file at all when the owner keeps a single stage; at init's cut it also offers a technical stage 0 (the walking skeleton, deployed to staging, never released) and asks once for the standing staging authorization. vid-init runs it at its end, after the inventory is ratified and the spec committed; it also runs on request for a re-cut. Use when the owner says "vid stage", wants the product delivered in stages, or wants the cut changed.
 ---
 
 # /vid stage
@@ -41,7 +41,7 @@ ticket-mode branch: it records no stage event, so the run's
 stage stays the newest and `plan.sh`'s gate stays on, and it commits
 nothing. The steps, the ladder and the sitting are as below, each rung
 tried in its scratch copy; each question to the owner has the vid-answer
-skill's form ("The form of a question"), the ladder and the cards shown
+skill's form ("The form of a question"), the plan and the others shown
 above it. Then, in the working tree, uncommitted: the
 owner's answer as its row in PRD.md's appended `vid-prd-answers` block
 (What it writes, 1), with DECISIONS.md's lines; any PRD append and any
@@ -64,7 +64,11 @@ the record of the answer's append in the append, as "What it writes" says
 (0.26.10.29.3 R3: the landing commits through the hooks); then
 `sh checks/land.sh draft --review <that file> --why "/vid stage: <the
 re-cut, in a line>"`, with what its place adds (the why's `/vid stage: `
-marks a re-cut; refused, it names the check and keeps the tree); the
+marks a re-cut; refused, it names the check and keeps the tree). Where
+the sitting wrote into OVERVIEW.md, copy that file into the draft's
+folder, `.vid/decide/drafts/<n>/OVERVIEW.md`, and put the project's back
+as HEAD holds it: the landing's texts are taken from the copy, and a no
+leaves nothing behind. The
 door's ask and landing take it from there. No staging question here:
 staging stays the dev team's. On the owner's yes the law commit cites the
 answer, the plan change is a `scope-change`, the landing re-ratifies in
@@ -141,9 +145,9 @@ adds the next simplest journey the earlier ones make possible.
    when it is a Tier-0 rule, which covers all the code from the first
    stage. A `row:` line overrides any of these.)
    What would make this cut wrong?
-6. **Present the ladder (amendment 1, R1a):** the finest cut, the
-   coarser rungs made from it, the recommended rung, and the product
-   choices left open (below).
+6. **Present the plan:** the recommended rung, the decisions about its
+   order, the plans not chosen, each by itself, and the product choices
+   left open (below).
 
 Whole features by default; a feature is split only when an outcome needs
 it, or when its journeys differ in complexity and splitting along them
@@ -181,6 +185,11 @@ lines whose separation buys the least; and a single stage. A merge
 renumbers the stages in `row:`, `split:` and `screen:` lines and drops the `row:`
 lines and `split:` entries it makes redundant. On a re-cut a merge never takes in a stage already
 closed or deployed.
+
+**One other order** is weighed beside them, where the needs between the
+stages allow one: something else comes first. It is tried and counted
+like every rung. Where none is possible, say "No other order works,
+because …", and make none up.
 
 **The wait's parts (0.26.10.29.6, S11).** Where `.vid/` exists, before
 the first rung is tried, name the wait: `sh
@@ -229,14 +238,16 @@ owner's pick stands:** once the owner picks or adjusts a rung, ViD makes
 no further split or merge on its own; a change ViD thinks better is shown
 as one more rung, tried and counted the same way, for the owner to pick.
 
-**One table, one decision.** The sitting's main question is the ladder,
-shown as one table: each rung, its stages, the counts per stage (its
-rows provable only at a later stage among them, and on a re-cut its
-moved rows), its placed-row count, and what actually differs from the finest — fewer
-stage closes and deploys, a later or bigger first release, a risk tested
-later — or "unchanged" where nothing differs; claim no difference it
-doesn't have. Cards are drawn for the recommended rung only, and again
-for the rung the owner picks.
+**The plan first, then the others, each by itself.** The page and the chat
+show the recommended rung: for each stage what one can do after it, what
+is not there yet and why it comes now, with the counts per stage (its rows
+provable only at a later stage among them, and on a re-cut its moved
+rows). Then
+the decisions about the order. Then each plan not chosen by itself: what
+one would gain, what one would lose, why it is not the plan. No table
+compares them, and none claims a difference it doesn't have. Cards are
+drawn for the recommended rung only, and again for the rung the owner
+picks.
 
 **Too small, too large** (0.26.10.29.4 phase 4 R3). A stage is too small
 when it is not worth its own close and deploy. It is too large when its
@@ -263,7 +274,7 @@ stage 0.
 
 ## Stage 0 — the technical stage (v0.26.10.8 R1, R2)
 
-**At init's cut only,** below the ladder's table, one more line offers a
+**At init's cut only,** below the plans, one more line offers a
 **technical stage 0** for the rung the owner picks, with its card; the
 owner says yes or no to it right after the pick, on its own (The sitting,
 `stages-own`, below). A re-cut never adds or
@@ -315,9 +326,13 @@ or production.
 
 ## The sitting — one, at the end
 
-The owner sees the ladder and the recommended rung's cards and, in one
-sitting, picks a rung, adjusts one, or keeps a single stage (the top
-rung). The picked rung's cards are drawn and shown.
+The owner sees the recommended plan and those not chosen and, in one
+sitting, picks one, adjusts one, or keeps a single stage. Where the
+recommended rung has a STAGES.md, its cards are written into the scratch
+copy's before `pages.sh cuts` is called: the page shows them before the
+pick. After it they stay as far as they still describe the rung: a card
+that stage 0's answer, an adjusted plan or another pick touches is written
+again.
 The owner says that a part needs a technical design: the
 `vid-tech-design` skill, "The owner's word".
 
@@ -331,29 +346,40 @@ large, above).
 
 **The `stages` sitting (0.26.10.29.6, S1, S2).** Where `.vid/` exists,
 before you ask:
-1. make the page of the cuts to choose from, one folder a rung, each the
-   rung's scratch copy: `sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh" cuts
-   <folder> [<folder> …]`;
+1. where the project has an OVERVIEW.md and this is no spec folder, in
+   init and after it, write its entries, by the form in the head of
+   `checks/overview.sh`, in place of an earlier cut's: one `order` for each plan not recommended,
+   named by what makes it different from the others, never by "now", "current" or "recommended", its
+   `stage:` lines copied unchanged from `stages.sh counts`; a
+   `stage-decision` for each decision about the order; a `stage-group`
+   where neighbouring stages share a name. Then make the page, one folder
+   a rung, each the rung's scratch copy, the recommended one first: `sh
+   "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh" cuts <folder> [<folder> …]`;
+   its `owed` lines give the `of:` lines: copy them, and make it again.
+   Without an OVERVIEW.md the call makes a page of the cuts by itself.
+   Commit no entry before the answer;
 2. write the sitting: `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" write stages <file>`,
    the file in `face.sh`'s line form (its head); a refused line is
    rewritten and the call made again, and a line the script names as
    holding an id or one of ViD's own words is rewritten in plain words and
    written again before you ask;
-3. give the owner what the scripts printed about pages first: the link,
-   or the file's path;
+3. give the owner the one page the script hands over first: its link, or
+   its path;
 4. present the same sections in the chat, in the same order, whether or
    not a panel is there.
 
 Its sections:
-- `section cuts`, figures: one `item` a rung, its `value` line its
-  stages' requirements and tests as `counts` printed them (the rows
-  `counts` gives a stage are every test of that stage, of every kind,
-  called "tests"), then the size sentence as an `item` of its own, its
+- `section cuts`, figures: the recommended rung, one `item` a stage, its
+  `value` line its requirements and tests as `counts` printed them
+  (`requirements=` and `tests=`), then the size sentence as an `item` of its own, its
   `value` the count of stages it gives;
-- `section which`, which cut: one item, a `choice` line a rung, and your
-  recommended rung as its `recommend` line;
-- `section stages`, the text of the recommended rung's stages: one item a
-  stage, its card in `detail` lines;
+- `section stages`, text: one item a stage, its `detail` lines what one can
+  do after it, what is not there yet and why it comes now, then the rest of
+  its card; then one item for each decision about the order;
+- `section which`, which plan: one item, a `choice` line a rung, your
+  recommended one as its `recommend` line, and for each other one a
+  `detail` line of its own: its stages with their counts, its gain, its
+  loss and why it is not the plan;
 - `section open`, the product choices left open, each a question with its
   `choice` and `recommend` lines (`recommend | none` where you have none);
 - `section findings`, the findings of the review of the changes the cut
@@ -368,7 +394,9 @@ recommendations covers only the items shown with one, and no item asked
 on its own: say what it covered, as counts by section, and ask what it
 did not; never offer one yes for items of different kinds. One question
 settles one thing. Once the pick and the rulings are written: `sh
-"${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end stages`.
+"${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end stages`. Where the owner picked
+another plan, its `order` entry goes, and the plan you recommended gets
+one.
 
 **The `stages-own` sitting, right after the pick.** Before anything is
 committed, each question that applies is asked on its own, in this
@@ -377,7 +405,7 @@ authorization, where the cut has two or more stages once stage 0 is
 answered. For each in turn: write it, `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh"
 write stages-own <file>`, the file holding `section alone` with that one
 item and no `choice` line (its answers are Yes and No, fixed; a
-`recommend` line, where you give one, is Yes or No), give the page lines
+`recommend` line, where you give one, is Yes or No), give the page
 first, ask it in the chat in a
 message of its own, and once its answer is recorded, `sh
 "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end stages-own`. When neither
@@ -386,15 +414,17 @@ applies, `stages-own` is not written.
 **The page of the cut picked.** Once the owner's pick is recorded (What
 it writes, below: after STAGES.md's law commit, or for one stage after
 the answer's commit and its `stage-cut` event; in ticket mode once the
-draft is in the working tree), run `sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh"
+draft is made and OVERVIEW.md is back as HEAD holds it), run `sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh"
 stages`, whichever cut the owner picked, the one they already have and a
-cut back to one stage included: called by name, it takes the cuts' page
-off the index.
+cut back to one stage included: called by name, it takes the plans not
+picked off the page.
 
 Where the map has passed this stop (a re-cut after init), the script
 writes no sitting and says so in one line: ask in the chat all the same,
 item by item, with the pages; the two calls to `pages.sh` are made as
-above.
+above. Until the second, the overview shows the stages as waiting for that
+answer. A re-cut the owner drops ends with that call too, after
+OVERVIEW.md is put back as HEAD holds it.
 
 
 Each card has:
@@ -403,7 +433,8 @@ Each card has:
 - what is in and what is out;
 - the features — whole by default; a split feature shows its exact
   requirements;
-- the prerequisites, with their sources;
+- the prerequisites, each with its source in plain words, no id and no
+  file name;
 - the constraints;
 - the risks and their probes;
 - why this order;
@@ -478,6 +509,11 @@ A re-cut writes the same way: a new answer, the STAGES.md change (with
 INVENTORY.md when rows changed) as one law commit citing it, a new
 `stage-cut`. Deleting STAGES.md (back to one stage) is a membership
 change too.
+
+**The overview's texts.** After the approval's last commit, or once the
+landing has reported `landed`, where the project has an OVERVIEW.md and
+this is no spec folder: `${CLAUDE_PLUGIN_ROOT}/skills/vid-view/TEXTS.md`.
+After a re-cut the entries of the sitting's step 1 go with them.
 
 ## The doors the cut uses (0.26.10.29.4 phase 4 R5)
 

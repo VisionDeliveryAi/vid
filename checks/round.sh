@@ -904,7 +904,7 @@ cmd_step() { manual || vround start || :; TK0=$(tkn_); : > "$L/hd"; prog on "ViD
   sh "$HERE/queue.sh" sync --say > "$L/q" 2> "$L/e" || fail queue "$(tail -n 1 "$L/e")"; grep -v '^unreleased ' "$L/q"
   U=$(cat "$D/queue/update-at" 2>/dev/null); c=$(plan_block | cksum | tr -d ' '); case "$U" in '') u=1 ;; *) [ $(($(date +%s) - ${U%% *})) -ge 3600 ] || [ "${U#* }" != "$c" ] && u=1 || u='' ;; esac
   manual || [ -z "$u" ] || { echo "$(date +%s) $c" > "$L/ua" || exit 1; put "$D/queue/update-at" < "$L/ua" || exit 1; echo update; echo 'say to the owner now, as text: the status, whole (`sh checks/queue.sh status`, then the `next:` line of `sh checks/queue.sh backlog`)'; }   # GM-4 E5: the call shows its own lines
-  pnow_ 'the alarms and the records'; alarms; state_; gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"; seen_; rm -f .vid/round-errors
+  pnow_ 'the alarms and the records'; alarms; state_; gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"; if [ -f OVERVIEW.md ] || [ -d .vid/pages/overview ]; then sh "$HERE/overview.sh" page --if-changed 2> /dev/null || :; fi; seen_; rm -f .vid/round-errors
   pnow_ "each step's readiness"
   # PD §5: while routing, a step of a lane no DevAgent holds is work left, refused or not
   left=''; KR=''; KS=''; NH=''; ! routing_ || { [ -s "$L/sh" ] || holders_; NH=1; }

@@ -14,12 +14,13 @@ ELEVEN='vid-add vid-create-prd vid-design vid-ecosystem vid-fix vid-help vid-inc
 NAMES='(Bash|Agent|Task|Read|Write|Edit|MultiEdit|Grep|Glob|Skill|Shell|WebFetch|WebSearch|Artifact) tool([^a-z-]|$)|run_in_background|subagent_type|TaskOutput|TodoWrite|AskUserQuestion|NotebookEdit|KillShell|BashOutput|SendMessage|ExitPlanMode|apply_patch|spawn_agent|wait_agent|close_agent|write_stdin|exec_command|update_plan|request_user_input|claude -p|codex (exec|app-server)|CLAUDE_[A-Z_]+|CODEX_[A-Z_]+|600000'
 # found <root>: `<skill> <name> <how often>`, a line each, a skill's own text and its passes together; CLAUDE_PLUGIN_ROOT is CODEX.md's first line
 found() { ( cd "$1/skills" && for s in $ELEVEN vid-criteria; do find "$s" -name '*.md' -exec cat {} + | grep -oE "$NAMES" | sed 's/[^A-Za-z0-9_]*$//; s/ /-/g' | grep -v '^CLAUDE_PLUGIN_ROOT$' | LC_ALL=C sort | uniq -c | awk -v s="$s" '{ print s, $2, $1 }'; done ) || true; }
+# vid-create-prd's twelfth is the fixed head every pass file opens with, in passes/choice-reader.md (INIT-PHASES R10)
 cat > "$T/known" <<'K'
 vid-add Agent-tool 1
 vid-add CLAUDE_CODE_SESSION_ID 3
 vid-add Skill-tool 2
 vid-add run_in_background 1
-vid-create-prd Agent-tool 11
+vid-create-prd Agent-tool 12
 vid-create-prd CLAUDE_CODE_SESSION_ID 2
 vid-create-prd codex-exec 1
 vid-create-prd run_in_background 2
@@ -60,4 +61,5 @@ for s in $ELEVEN; do [ "$(awk '/^# / { getline; getline; print; exit }' "$R/skil
 H=$(grep '^In a Codex conversation these work' "$R/skills/vid-help/SKILL.md") || fail 'vid-help does not say which verbs work on Codex'; for s in $ELEVEN vid-devagent; do case $H in *[\ ]"${s#vid-}"[,\ \;]*) ;; *) fail "vid-help does not name $s for Codex" ;; esac; done
 tr '\n' ' ' < "$R/skills/vid-criteria/SKILL.md" | grep -qF "Where there is no second model, a second fresh agent that does not see the first one's answer" || fail 'the second score of a harm has no way without a second model (R8)'
 grep '^- \*\*Questions\*\*' "$R/skills/CODEX.md" | grep -qF "Each question that is still open stands whole in the message that ends your turn, one you put in a question box or in the middle of the turn too." || fail "CODEX.md does not say that an open question stands in the message that ends the turn (CODEX-TRY-FIXES R1)"
+grep '^- \*\*Questions\*\*' "$R/skills/CODEX.md" | grep -qF "What a text says to show at an approval stands whole in that message too, however long it is: a page beside it is no substitute." || fail 'CODEX.md lets an approval be asked without what it is about (INIT-LOOK-FIXES L1)'
 echo 'spec-codex-names: ok'

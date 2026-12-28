@@ -399,8 +399,8 @@ exists:
    rewritten and the call made again, and a line the script names as
    holding an id or one of ViD's own words is rewritten in plain words
    and written again before you ask;
-2. give the owner what the script printed about pages first: the link,
-   or the file's path;
+2. give the owner the one page the script hands over first: its link, or
+   its path;
 3. ask in the chat as this skill says, in the sitting's order, whether or
    not a panel is there. An answer typed in the chat answers the items it
    names, one by one, as a send from the panel does. A yes to the
@@ -608,6 +608,17 @@ ticket mode §2's ticket-mode part takes the place of the two commits.
 **Who is in charge of the spec (SPEC-ON-GITHUB R4).** When this sitting starts, a design delta's (§6) too, and again right before commit A, `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy held`; after the last of
 those commits, the same with `copy push`. Anything either prints, or a failure: `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/COPY.md`.
 
+**The page first,** inside init and with an OVERVIEW.md: now that the
+drawings are reconciled, and not after each round, write its `walk`
+entries, the way through the product from beginning to end (screen,
+state, one sentence, what is pressed), and each feature's `screen` and
+`note` (the form: the head of `checks/overview.sh`; `overview.sh owed`
+gives each `of:` line). Run `sh
+"${CLAUDE_PLUGIN_ROOT}/checks/overview.sh" page`, make each `picture` it
+names (the vid-view skill, "The overview", 2), and give the owner that
+page. After init it shows only what is committed: do this with the texts
+after the approval.
+
 **The `design-approval` sitting (0.26.10.29.6, S1, S2).** The approval is
 asked as this sitting, `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" write
 design-approval <file>`, after the review of the prepared append (below)
@@ -706,6 +717,10 @@ has run:
   owner-sanctioned by the approval itself — followed immediately by
   commit B (the PRD appends + DECISIONS dual-write +
   DESIGN-AMENDMENT-BRIEF.md).
+- **The overview's texts.** After the approval's last commit, or once
+  the landing has reported `landed`, where the project has an
+  OVERVIEW.md and this is no spec folder:
+  `${CLAUDE_PLUGIN_ROOT}/skills/vid-view/TEXTS.md`.
 
 ## 5. Afterlife — how the ratified design stays true
 

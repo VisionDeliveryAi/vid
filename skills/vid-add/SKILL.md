@@ -195,7 +195,12 @@ the owner's yes. **Raised questions (0.26.10.29.3 R4):** a question an agent's r
   section's own ```vid-prd-findings block (pass `review`), and the line
   `review: delta, round <r>, <n> findings` (`<r>` the round the review ended on, `<n>` the rows of the section's findings block, every round's; one round and no findings: `round 1, 0 findings`; vid-create-prd, "The findings record"); pre-commit
   refuses a new append section holding rows without it. Write the rulings as an edits file and apply it with `sh "${CLAUDE_PLUGIN_ROOT}/checks/prd-apply.sh" PRD.md <file>`; never edit the machine blocks by hand or with a script of your own. Then the append
-  commit, its placement (above), and §2b. After the add's last commit of the
+  commit, its placement (above), and §2b.
+  **The overview's texts.** After the approval's last commit, or once
+  the landing has reported `landed`, where the project has an
+  OVERVIEW.md and this is no spec folder:
+  `${CLAUDE_PLUGIN_ROOT}/skills/vid-view/TEXTS.md`.
+  After the add's last commit of the
   spec, `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy push` (RECORDS-REPO
   R3): the project's private copy on GitHub, when the owner asked for one at
   init; say the line it prints, as the text above says. Without one, or once ViD's records are saved

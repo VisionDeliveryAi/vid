@@ -38,6 +38,8 @@ and no data file shadows the markdown. It is **portable** — seed,
 ledger, contract, and ratification record travel in the one file.
 Beside it stands **NOTES.md**, ViD's own working notes (§6): committed
 with PRD.md at each pause, or alone, and never given to the team.
+And **OVERVIEW.md**, the texts for people behind the overview, the one
+page of the whole plan (§ The court gate, "The overview").
 
 Where it runs: a ViD project, any repository, or a bare directory
 (standalone mode, below). Scope is **creation only** — the append paths
@@ -88,9 +90,9 @@ enforcement.
 **The sequence at every pause:** (1) run `--pause` — it convicts on join
 20 for the ViD decisions not yet shown and prints each beside the
 checksum its label needs; (2) present its material, in the pause's order
-below, and — once items exist — the `plain sentences` it lists, each
-sentence beside its rule, for every item written or changed since the last
-pause (v0.9.5 3.13: the owner approves both together), and the owner questions `--pause` lists last (an arm withdrawn
+below, and — once items exist — the features at pause 2 (§8, item 6) and at
+pause 3 the `plain sentences` of the items written or changed since, each
+beside its rule, and the owner questions `--pause` lists last (an arm withdrawn
 under ViD's draft, § The owner's words, and the questions raised); (3) write the owner's rulings and a `shown: pause-N <sum>` label
 on every ViD decision presented; (4) re-run it green; (5) commit, with the `Owner:` trailer(s) quoting the
 owner's words (§ The owner's words, and the questions raised).
@@ -130,8 +132,8 @@ pause's commit and each of consolidation's two,
 S4, S7, S10).** This holds for the interview, the three pauses and
 consolidation's sitting.
 - **The page first.** Write the sitting before you ask, then give the
-  owner what `face.sh write` printed about pages before anything else:
-  the link, or the file's full path. Where those lines ask the question
+  owner the one page `face.sh write` hands over, before anything else: its
+  link, or its full path. Where its lines ask the question
   on publishing pages, ask it in the chat, on its own, after the page
   lines and before the pause's own material; the sitting stays as
   written. Then present the pause in the chat, in the sitting's order,
@@ -189,6 +191,18 @@ consolidation's sitting.
   thesis and the mechanisms that differs since, with the line as it was.
   Present the same list in the chat, each line one item the owner may
   change.
+- **The overview** is that page. It shows the spec, and the texts of
+  OVERVIEW.md, beside PRD.md. An entry is written where the work gives it
+  (§1, §7; init's later steps say theirs); its form is in the head of
+  `checks/overview.sh`. After you write, run
+  `sh "${CLAUDE_PLUGIN_ROOT}/checks/overview.sh" owed`: it names each text
+  missing or out of date, with the `of:` line it needs; copy that line,
+  never make one up. Then `check`, for
+  the form. A text says what a choice means for the person, in short
+  sentences and product words, and repeats no requirement and no count.
+  **OVERVIEW.md is never in an approval's commit.** Inside init it waits,
+  uncommitted, until the spec commit is made (vid-init, step 7); a run on
+  its own commits it alone after pause 3 (§12).
 
 ## The scorecard (v0.9.5 part B) — at pauses 2 and 3
 
@@ -478,7 +492,7 @@ order, and as each step starts call `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" w
 |---|---|
 | the interview | Reading what you wrote (absorbing the seed) · Choosing the questions (the materiality test) |
 | the summary | The qualities (§2) · The summary and the features (§3) · The critic (§4) |
-| the gaps | Writing the requirements (§6) · Checking them (§7) · The scorecard (§ The scorecard, computed here, shown with the pause) |
+| the gaps | Writing the requirements (§6) · Checking them (§7) · The features and their choices (§7) · The scorecard (§ The scorecard, computed here, shown with the pause) |
 | the final wording | Folding in your answers (§9) · The wording check (§9b) · The review (§10) · Repairs (§11) · The final pass (§11's reading again, and the scorecard) |
 
 Show what you have so far with `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" draft <sitting> <file>`,
@@ -517,6 +531,19 @@ materiality test to each:
 
 What survives is asked only when two reasonable products would differ for the user, and gives one example on which the answers differ.
 
+**The big decisions come first,** each asked by itself. Think of the
+opposite answer. It is a big decision when a feature would appear or
+vanish, three or more features would change, or people would lose what they
+made or paid for. There are five to nine. With more than nine the first
+version is too large: ask about its size first. Each shows what is planned,
+what that gives up and another way. One that the owner's own words already
+answer is not asked. Before you ask, begin OVERVIEW.md with its `product`
+entry and a `decision` entry for each one answered that way (`from:
+description`); after the answers, one for each big decision asked.
+**An answer that changes a big decision later,** at any step, is said at
+once, by the decision's name; its entry keeps what it was (`was`,
+`was-by`).
+
 Ask ONE batched set at decision critical mass, a recommendation attached
 wherever the evidence supports one. Every answer lands in the ledger at
 once, before any lens or draft,
@@ -526,7 +553,8 @@ tiered `human`; every skipped question or "you pick" lands as a
 **Whose decision each row records.** An answer to a question ViD asked
 is the owner's — `human` — whether given in the owner's words, as one
 accepted recommendation, or in a blanket "all recommended" (which covers
-the items shown with a recommendation, and no item asked on its own;
+the items shown with a recommendation, and no item asked on its own, so
+never a big decision;
 § The court gate, "Every pause"): one ledger
 row per question, its `A:` restating the value decided ("accepted as
 recommended: 30 days"), because values are traced against `A:` texts and
@@ -591,8 +619,10 @@ counted at pause 2 (§8, the size sentence).
 **The face (0.26.10.29): the interview, as data.** Where `.vid/` exists,
 before you ask the batch, write it for the panel:
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" write interview <file>`, the
-file holding, in `face.sh`'s line form (its head), `section questions`
-with each question as you ask it (`item`, its `recommend` and `choice`
+file holding, in `face.sh`'s line form (its head), `section big` with
+each big decision (`item`, `detail` lines for what is planned, what it
+gives up and another way, `choice` lines and its `recommend`), `section questions`
+with each other question as you ask it (`item`, its `recommend` and `choice`
 lines) and `section challenge` with each capability of the boundary
 challenge. Once the answers are in the ledger:
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end interview`.
@@ -891,8 +921,8 @@ rulings. The authoring mandates:
   each demand item and invariant carries `plain:` — exactly one sentence,
   at most 30 words, in the owner's words, with no ids, and every number in
   it taken from the item's own statement or fail-if (write "for example",
-  not "e.g."). The court's join 21 checks the form; the owner approves the
-  sentence beside its rule at every pause.
+  not "e.g."). The court's join 21 checks the form; the overview shows the
+  sentence, and a click opens its rule.
 - **Importance as it cites** (v0.9.5 3.17):
 
   > A human answer that a T0 item rests on — one the item cites, one whose
@@ -949,6 +979,27 @@ rulings. The authoring mandates:
 The court runs first — the countable half. Then the judgment half, a
 fresh pass under the audit mandate: spawn `passes/completeness-audit.md`.
 
+**The features, and the choices in them.** Then write in OVERVIEW.md:
+
+- **`feature`, at most ten.** The `FEAT-` groups are joined, never split or
+  changed; ten or fewer stand as they are.
+- **`choice`, one for each requirement in force.** *A trade-off:* somebody
+  could sensibly have chosen otherwise, and each way gives something up.
+  *A clear decision:* nobody would. A requirement with two trade-offs has
+  two entries.
+- **How critical a trade-off is:** `harm`, what a wrong choice does to this
+  product's people, in the sense of the harm scores (the `vid-criteria`
+  skill): `serious` is critical. Then how hard it is to undo, and how often
+  it comes up. A clear decision takes the highest harm among its cases in
+  NOTES.md; without scores, none is written.
+
+**One fresh agent reads them,** `passes/choice-reader.md`. First it gets the
+requirements and the answers alone, and sorts and scores blind. What either
+of you calls critical is critical, `readers: one` where only one did. Then
+the same agent gets the finished texts and names every claim the spec does
+not hold. Correct each; it reads the corrected ones again, once. Where that
+agent cannot be asked again, a second fresh one takes the second part.
+
 ### 8. Pause 2 — gap answers
 
 Run `--pause`. Before the sitting, merge the near-duplicate pairs it
@@ -993,8 +1044,14 @@ you agreed it"); after the commit, `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" en
    have no words and how many are left out, and each serious risk the owner
    accepted;
 5. the near-duplicate pairs still unruled;
-6. the plain sentences, each beside its rule (`--pause`'s `plain
-   sentences`), which the owner approves with the items.
+6. the features, exactly as the sitting's section `plain` holds them
+   (`.vid/face/sitting.json`; the script fills it from the overview): by
+   feature the critical trade-offs in full, each with what is planned, what
+   it gives up, the other way and what that is better at, and each
+   requirement with no current choice, then how many more are on the page.
+   The message ends with the sitting's `closing`, word for word, as the
+   answer to give. Where the script says that no overview was
+   made, or there is no `.vid/`: every plain sentence, beside its rule;
 7. the scorecard (§ The scorecard), whole.
 
 The owner answers the gap questions and rules the proposed NAs — the
@@ -1084,7 +1141,8 @@ by round, by § "Reviews converge" (Pass mechanics); every round's rows, and
 both readers', go in this one sitting block under its line
 `review: whole, round <r>, <n> findings` (§ "The findings record").
 What the rounds could not close, and every `needs_owner`, go to pause 3
-as the one list, each with ViD's recommended answer.
+as the one list, each with ViD's recommended answer. Then `overview.sh owed`:
+write what changed in OVERVIEW.md, and the reader of §7 reads it.
 
 **Reporting repairs (0.26.10.29.6, S4).** Wherever you report repairs to
 the owner, list them in two groups: first each repair that follows an
@@ -1113,7 +1171,10 @@ changed (§ "Reviews converge"), and only new product decisions and what it
 could not close come back, in the same one list. The court must pass —
 and it holds this mechanically: a blocking finding row without a
 resolving disposition refuses the commit. Write the rulings as an edits file and apply it with `sh "${CLAUDE_PLUGIN_ROOT}/checks/prd-apply.sh" PRD.md <file>`; never edit the machine blocks by hand or with a script of your own. Write the
-final Ratifications line and commit, then
+final Ratifications line and commit.
+**The overview's texts.** After the approval's last commit, or once the
+landing has reported `landed`, where the project has an OVERVIEW.md and
+this is no spec folder: `${CLAUDE_PLUGIN_ROOT}/skills/vid-view/TEXTS.md`. Then
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end pause-3`. A commit cannot contain its own
 sha: each pause's Ratifications line is written immediately after its
 commit and rides into the next one, and the final line lands in a
@@ -1143,7 +1204,7 @@ report line carries the counts (`provisional=N (owner-decision=M)`,
 
 Fresh-context passes are spawned exactly where the chain marks them
 (the contract lenses, the thesis red-team, the completeness judgment,
-the wording lens, the case reader, the whole-set review, the scorecard reader) and
+the choice reader, the wording lens, the case reader, the whole-set review, the scorecard reader) and
 where vid-init marks its final review, under the chain's rule, repeated
 here:
 
@@ -1176,6 +1237,7 @@ not:
 | Completeness judgment (§7) | `passes/completeness-audit.md` | the ratified thesis, the effective item set, the ledger, the ratified contract with the catalog prompts | the authoring session's reasoning; any previous verdict |
 | Wording lens (§9b) | `passes/wording-lens.md` | every demand item's id, statement and fail-if (the effective set), the seed, the ratified thesis | the authoring session's reasoning; any previous verdict; the derived inventory; other passes' findings |
 | Harm reader, the second reader (§6, under `detail:`) | `passes/harm-reader.md` | the lines as `inventory.sh notes --blind` prints them; one sentence on the product | any score; NOTES.md; the mode |
+| Choice reader (§7, §11) | `passes/choice-reader.md` | first the effective requirements and the answers; then, in the same conversation, OVERVIEW.md | the writer's sorting or scores before its own; NOTES.md; the authoring session's reasoning |
 | Case reader (§6, a rewriting; 7a) | `passes/case-reader.md` | the requirements read, whole, with what they point to; the situations of their cases, `sh checks/inventory.sh notes --cases <id> …` | any result of a case; NOTES.md; INVENTORY.md; the text before the rewriting; the authoring session's reasoning; any previous verdict |
 | Whole-set review (§10) | `passes/whole-set-review.md` | `mode: whole` — the entire effective set with seed, sources, ledger, contract (at consolidation, 7b: the consolidated file plus the arm ledger); `mode: delta` (the append doors, and every re-read round of § "Reviews converge") — the effective set, the one append's rows and answers verbatim (a re-read: the rows the repair changed, their affected set, ViD's recommended answer to every open `needs_owner` finding), the open entries `sh checks/prd.sh --arms` lists for the delta's own rows, the seed, the contract; in both, `${CLAUDE_PLUGIN_ROOT}/templates/PATTERNS.md` and, where the header holds `detail:`, what `sh checks/inventory.sh notes --no-words` prints; of a rewritten requirement, its old text and the account of its sentences | the authoring session's reasoning, NOTES.md itself among it; any previous verdict |
 | Final review (vid-init; and the door run, § "Reviews converge") | `final-review.md`, in this skill's passes folder | the PRD without its `## Findings` section, its append sections' `vid-prd-findings` blocks and its `review:` lines; the design when there is one (`DESIGN-BRIEF.md`, `design/screens/` with its `index.json`, `design/tokens.css`); ARCHITECTURE.md, DECISIONS.md, BASELINE.md, INVENTORY.md, GRADING-CHECKLIST.md; after the cut, STAGES.md and the output of `sh checks/stages.sh check` and `counts`; at the door run, those documents as the change leaves them and each spec file's difference from the newest commit that added or changed a `review: final` line in PRD.md, less every `## Findings` section, `vid-prd-findings` block and `review:` line | the session's reasoning; any previous verdict; at the door run, the whole-set review's output for the same change |
@@ -1353,16 +1415,21 @@ stripped, in first-appearance order — every owner-amended mechanism in
 its amended wording; 0.26.10.29.3, R1), the effective rulings (no `Q:` text
 but that of an answer to a serious risk;
 the labels ride their rows), every open
-carrier and every RESOLVED one-liner kept, Findings and Ratifications
+carrier and every RESOLVED one-liner kept, once — under `## Open decisions`
+when it stood there, in the seed or in a `### ` part of Appends, else where
+it is — Findings and Ratifications
 untouched, Appends emptied to its comment; `PRD-HISTORY-<date>.md` keeps
-verbatim and in order every append, every superseded row, every question
+verbatim and in order every append, every superseded row, an amended
+mechanism's first words, every question
 text and every sitting narrative; `.vid/consolidation-arms-<date>.md` is
 the arm ledger — per amended item, its fail-if arms at first ratified
 text and at consolidated text, side by side. It refuses to write unless
 its output's effective mechanism rows are its input's, row for row, and
 checks/prd.sh passes on its output given the input as `--before` (the
 court compares the effective mechanism rows of the two files); a second
-run is byte-identical.
+run is byte-identical. When it stops because a section stands below the
+requirements and would be lost, do what its line says, no word changed,
+and run it again.
 
 **7b — semantic repairs, proposed separately.** Spawn
 `passes/whole-set-review.md` in `mode: whole` over the consolidated file
@@ -1444,7 +1511,7 @@ to turn WSL off.
 The hand-back names the portability fact: **the PRD and its SEED.md
 carry the whole record** (the PRD alone when the seed sits in its
 `## Seed` section; 0.26.10.29.3, R9) — seed, ledger, contract, findings,
-ratification lines. Moving both into a project later carries everything,
+ratification lines — and that OVERVIEW.md goes with them. Moving them into a project later carries everything,
 and the receiving repo's first commit of the file re-anchors the law — vid-init adopts
 such a file in place of delegation and re-interviews nothing it settles.
 

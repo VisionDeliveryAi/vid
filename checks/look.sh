@@ -1,15 +1,19 @@
 #!/bin/sh
 # Purpose: the look (DEC-2, docs/specs/DEC-2-SPEC.md; GitHub manual), in two parts that stand alone: `collect` writes down whole, in people's own
-# words, what was written since the last look that can reach the owner; `done` takes what one fresh agent (skills/vid-read/passes/look.md) says of it
+# words, what was written since the last look that can reach the owner; `done` takes what fresh agents (skills/vid-read/passes/look.md), one a file, say of it
 # and puts it on the owner's list. The script judges nothing.
 # Usage: sh checks/look.sh <command>, one of
 #   collect <GitHub's newest update, or ->   from round.sh read, when that is newer than the last look or chat was read: the words into
 #                   .vid/round/said/<n>.md, a new <n> when there is more than in the one waiting, and
 #                   `look due — <k> on GitHub, <m> in chat: .vid/round/said/<n>.md` printed. With nothing in it by anyone but the owner or ViD, the mark
-#                   moves and nothing is printed. GitHub unread: `look unread — <why>`, the mark as it was, what chat holds still looked at
+#                   moves and nothing is printed. GitHub unread: `look unread — <why>`, the mark as it was, what chat holds still looked at.
+#                   (docs/specs/FIRST-LOOK-SPEC.md) Over 240,000 bytes, more than one agent can read: several files, <n>.md, <n>-2.md, …, an issue or pull request
+#                   whole in one, `look due — … in chat, in <f> files: .vid/round/said/<n>.md to <n>-<f>.md`. While they wait nothing is read or written, and that
+#                   line is said again with the files that still need an agent; what came since is for the next look
 #   done <n>        the agent's answer to <n>.md, the newest alone, .vid/round/look/answer-<n>, a line each: `waits — <link> — <words>`, a link of
 #                   the words, one item of the owner's list, once ever; `settled — <B<n>> — <why>`, an open item an earlier look added, done; or
-#                   `nothing`. Then the mark moves
+#                   `nothing`. With several files an answer each, answer-<n>, answer-<n>-2, …: all are taken or none, each one missing or refused named. On the
+#                   owner's word alone, a file no agent could read: the one line `unread — <why>`, its path said. Then the mark moves, once
 #   replied <link>  (slack.sh sent) a reply to that chat message went out: its item is done
 # Records: .vid/next/look, `<UTC> <UTC>`, the mark, never within two minutes of the read, so that what came while it ran is read next time, and
 # GitHub's newest update looked at, past which there is something to read; then `<link> <time>`
@@ -29,14 +33,29 @@ die() { echo "ViD look: $*" >&2; exit 1; }
 moved() { mkdir -p .vid/next; put "$MK" < "$L/to"; rm -rf "$L.new"; mkdir "$L.new"; tail -n "+$(($(cat "$L/cn") + 1))" "$L/chat" 2>/dev/null > "$L.new/chat" || :; if [ -s "$L.new/chat" ]; then cp "$L/places" "$L/marks" "$L.new/" 2>/dev/null || :
     elif [ -s "$L/marks" ]; then { cat "$L/marks"; [ ! -f .vid/next/slack-read ] || cat .vid/next/slack-read; } | awk 'NF { k = $0; sub(/ [^ ]*$/, "", k) } NF && !s[k]++' > "$L.new/sr"; put .vid/next/slack-read < "$L.new/sr"; fi
   rm -rf "$L"; if [ -s "$L.new/chat" ]; then mv "$L.new" "$L"; else rm -rf "$L.new"; fi; }
+# parts: the names of the files of the look that waits, their number from its line (look/say); chk <name>: why `done` would not take its answer,
+# in a line, or nothing: the one check, for `done` and for the line `collect` says again
+parts() { echo "$X"; sed -n 's/^look due — .* in \([0-9][0-9]*\) files: .*/\1/p' "$L/say" 2>/dev/null | awk -v x="$X" '{ for (i = 2; i <= $1; i++) print x "-" i }'; }
+chk() { A=$L/answer-$1; [ -f "$A" ] || { echo "there is no $A"; return 0; }
+  awk -v T="$S/$1.md" -v LD="$LD" 'function no(w) { print w ": " substr($0, 1, 120); bad = 1; exit } { sub(/\r$/, "") } /^[ \t]*$/ { next } { n++ }
+    BEGIN { while ((getline l < T) > 0) X = X l "\n"; while ((getline l < LD) > 0) { split(l, x, "\t"); LK[x[2]] = 1 } }
+    $0 == "nothing" { next } /^unread — [^ ]/ { u = 1; next } { split($0, p, " — "); if (p[3] == "" || p[1] !~ /^(waits|settled)$/) no("a line of neither form") }
+    p[1] == "waits" && (p[2] !~ /^https:\/\/[^ ]+$/ || !index(X, p[2])) { no("a link that is not in the words") }
+    p[1] == "settled" && !(p[2] in LK) { no("no item of an earlier look") }
+    END { if (u && n > 1 && !bad) print "`unread` stands alone: a file is read, or it is not"; if (!n && !bad) print "an empty answer: `nothing` says that nothing waits" }' "$A" | head -n 1; }
 case ${1:-} in
-  collect) [ $# -eq 2 ] || die 'usage — sh checks/look.sh collect <newest update, or ->'; mkdir -p "$L" "$S"; echo 0 > "$L/cn"; [ ! -f "$L/chat" ] || wc -l < "$L/chat" | tr -d ' ' > "$L/cn"
+  collect) [ $# -eq 2 ] || die 'usage — sh checks/look.sh collect <newest update, or ->'
+    # a look in several files is finished before another begins: while they are there nothing is read or written, chat's count (cn) neither, and
+    # its line is said again with the files that need an agent. One of them gone: the look is made anew
+    if [ -n "$X" ] && [ -f "$S/$X-2.md" ] && [ -f "$L/list-$X" ] && [ -f "$L/to" ]; then W=''; for s in $(parts); do [ -f "$S/$s.md" ] || { W=-; break; }; [ -z "$(chk "$s")" ] || W="$W${W:+, }$s.md"; done
+      [ "$W" = - ] || { echo "$(cat "$L/say") — still to read: ${W:-none, sh checks/look.sh done $X takes the answers}; what came since is for the next look"; exit 0; }; fi
+    mkdir -p "$L" "$S"; echo 0 > "$L/cn"; [ ! -f "$L/chat" ] || wc -l < "$L/chat" | tr -d ' ' > "$L/cn"
     N=$(($(ls "$S" | sed -n 's/^\([0-9][0-9]*\)\.md$/\1/p' | sort -n | tail -n 1) + 1)); UN=''; FIRST=''
     read -r SN HA 2>/dev/null < "$MK" || SN=''; HA=${HA:-$SN}; [ -n "$SN" ] || { FIRST=1; SN=$(date -u -r $(($(date +%s) - 1209600)) '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date -u -d '14 days ago' '+%Y-%m-%dT%H:%M:%SZ'); }
     BE=$(($(date +%s) - 120)); BE=$(date -u -r "$BE" '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date -u -d "@$BE" '+%Y-%m-%dT%H:%M:%SZ')
     : > "$L/raw"; if [ "$2" = - ] || [ "$2" \> "$HA" ]; then if ! VID_CALLER=look sh "$HERE/github.sh" look-read "$SN" > "$L/raw" 2> "$L/e"; then UN=$(tail -n 1 "$L/e"); echo "look unread — $UN"; : > "$L/raw"; [ -s "$L/chat" ] || exit 0; fi; fi
     ME=$(sed -n "s/^me$TAB//p" "$L/raw"); grep -v "^me$TAB" "$L/raw" | sort -t "$TAB" -s -k1,1 -k5,5 > "$L/r1" || :   # each item before what is said on it, that by its time
-    awk -F'\t' -v ME="$ME" -v SN="$SN" -v BE="$BE" -v HA="$HA" -v AN="$2" -v UN="$UN" -v FIRST="$FIRST" -v CN="$(skey slack-channels)" -v DM="$(skey slack-direct)" -v MK="$MK" -v LD="$LD" -v BL="$BL" -v CH="$L/chat" -v PL="$L/places" -v TO="$L/to" -v TX="$S/$N.md" -v LS="$L/list-$N" -v RD=.vid/round/read -v SG=.vid/next/slack-send/log "$QUESF $OWNF"'
+    LC_ALL=C awk -F'\t' -v ME="$ME" -v SN="$SN" -v BE="$BE" -v HA="$HA" -v AN="$2" -v UN="$UN" -v FIRST="$FIRST" -v CN="$(skey slack-channels)" -v DM="$(skey slack-direct)" -v MK="$MK" -v LD="$LD" -v BL="$BL" -v CH="$L/chat" -v PL="$L/places" -v TO="$L/to" -v TX="$S/$N.md" -v SD="$S" -v ST="$N" -v LIM=240000 -v LS="$L/list-$N" -v RD=.vid/round/read -v SG=.vid/next/slack-send/log "$QUESF $OWNF"'
       function un(s) { gsub(/\\\\/, "\001", s); gsub(/\\r/, "", s); gsub(/\\t/, " ", s); gsub(/\\n/, "\n", s); gsub(/\001/, "\\", s); sub(/[ \n]+$/, "", s); return s }
       function words(s) { s = un(s); gsub(/\n/, "\n    ", s); return s }
       # own: a post of ViD with the owner\047s sign-in (ownf), or a line of the protocol alone, which the scripts read
@@ -54,6 +73,14 @@ case ${1:-} in
         R[$2] = $3 == "pr" || ($2 in V) || a || $5 == ME; if ($6 != "Bot" && $5 != ME && $7 >= SN && !own($5, $11) && (R[$2] || names($11))) put_($2, $5, $7, $9, "(opened it) " $11); next }
       $1 == "said" && $3 == ME && own($3, $7) { ans($2, $5, $6, $7); next }
       $1 == "said" && $4 != "Bot" && !own($3, $7) && (R[$2] || ($2 in V) || names($7)) { put_($2, $3, $5, $6, $7) }
+      # several files: LIM bytes each, the head counted. part_: the next one; what_: what the one open holds, for the others\047 heads; unit_: an item, or
+      # chat, whole in one file; over the limit by itself it alone is split, before a line that begins an entry, and says so on both sides
+      function fn(i) { return ST (i == 1 ? "" : "-" i) ".md" }
+      function part_() { f++; P_[f] = "" }
+      function what_(w) { W_[f] = W_[f] (W_[f] == "" ? "" : ", ") w }
+      function unit_(h, b, w,   n, i, a, e, p, m) { if (P_[f] != "" && length(P_[f]) + length(h) + length(b) > ROOM) part_(); what_(w); if (length(h) + length(b) <= ROOM) { P_[f] = P_[f] h b; return }
+        sub(/\n$/, "", b); n = split(b, a, "\n"); p = h; e = a[1] "\n"; m = 0; for (i = 2; i <= n + 1; i++) { if (i <= n && a[i] !~ /^- /) { e = e a[i] "\n"; continue }
+          if (m && length(p) + length(e) > ROOM - 200) { P_[f] = p "\n(It goes on in " fn(f + 1) ".)\n"; part_(); what_(w); p = h "(It began in " fn(f - 1) ".)\n\n"; m = 0 } p = p e; m = 1; e = a[i] "\n" } P_[f] = p }
       END { while ((getline l < CH) > 0) { if (l ~ /^- /) { k = l; sub(/^.*, /, "", k); sub(/\?.*/, "", k); mv = (k in SL); if (mv) sub(/$/, " (ViD\047s draft, sent on the owner\047s word)", l); else chat++ } if (!mv) CP = 1; C = C l "\n" } while ((getline l < BL) > 0) { split(l, x, "\t"); if (x[3] == "done") continue
             I = I "- " x[1] ", " x[3] ": " x[5] ((x[1] in LK) ? " (an earlier look put it here, from " LK[x[1]] ")" : "") "\n"; if (x[1] in LK) open_++ }
         if (UN != "") NW = SN; if (NW > BE) NW = BE; if (NW < SN) NW = SN; if (UN == "" && AN > HA) HA = AN; print NW " " (HA == "" ? NW : HA) > TO; for (i = 1; i <= nt; i++) if (T[i] >= NW) print TL[i] " " T[i] > TO
@@ -68,26 +95,28 @@ case ${1:-} in
         else { while ((getline l < PL) > 0) { p = l; sub(/^(not )?read — /, "", p); if (l ~ /^not read — /) { w = p; sub(/:.*/, "", p); if (index(w, ":")) sub(/^[^:]*:[ ]*/, "", w); else w = "no reason given"; NR_[p] = w } else delete NR_[p]; P[p] = 1 }
           k = split(CN, c, ","); if (DM == "on") c[++k] = "direct messages"; for (i = 1; i <= k; i++) { p = c[i]; sub(/^#/, "", p); q = (p in P) ? p : "#" p; if (!(q in P)) NR_[p] = "not read since the last look" }
           for (p in NR_) U = U "- Slack, " p ": " NR_[p] "\n"; if (DM != "on") U = U "- Slack, direct messages to the owner: not read, they are off in the setup\n" }
-        printf "# What people wrote, since %s\n\nNot read:\n%s\n# GitHub\n%s", SN, (U == "" ? "- nothing: every place of the setup was read\n" : U), (UN != "" ? "\nNot read this time.\n" : no ? "" : "\nNothing new.\n") > TX
-        for (i = 1; i <= no; i++) printf "\n## %s\n\n%s", ((O[i] in H) ? H[O[i]] : "#" O[i]), B[O[i]] > TX
-        if (C != "") printf "\n# Chat\n\n%s", C > TX
+        U = "Not read:\n" (U == "" ? "- nothing: every place of the setup was read\n" : U); HD = "# What people wrote, since " SN "\n\n"; GH = "\n# GitHub\n" (UN != "" ? "\nNot read this time.\n" : no ? "" : "\nNothing new.\n")
+        sz = length(HD U GH); nm = 0; for (i = 1; i <= no; i++) { HI[i] = "\n## " ((O[i] in H) ? H[O[i]] : "#" O[i]) "\n\n"; sz += length(HI[i]) + length(B[O[i]]); nm += length(O[i]) + 3 } if (C != "") sz += length(C) + 9
+        f = 1; if (sz <= LIM) { printf "%s", HD U GH > TX; for (i = 1; i <= no; i++) printf "%s", HI[i] B[O[i]] > TX; if (C != "") printf "%s", "\n# Chat\n\n" C > TX }
+        else { # room for the head, whose list of the others is known only after the cut: each item once, and for each file a line and the item it shares with the next
+          ROOM = LIM - length(HD U GH) - nm - 300 - 100 * (int(3 * sz / LIM) + 2); P_[1] = ""; for (i = 1; i <= no; i++) unit_(HI[i], B[O[i]], "#" O[i]); if (no) GL = f; if (C != "") unit_("\n# Chat\n\n", C, "chat")
+          for (i = 1; i <= f; i++) { t = (f == 1) ? "" : "Part " i " of " f ". Each part is read by itself, so what is asked here may be answered in another. The others hold:\n"; for (k = 1; k <= f; k++) if (k != i) t = t "- " fn(k) ": " W_[k] "\n"
+            t = HD t (f == 1 ? "" : "\n") U ((i <= GL || (i == 1 && !no)) ? GH : "") P_[i]; k = SD "/" fn(i); printf "%s", t > k; close(k) } }
         if (!others && !CP && !open_) exit
         printf "# The owner\047s list as it stands\n\n%s", (I == "" ? "Nothing is on it.\n" : I) > LS
-        print "look due — " (nt + 0) " on GitHub, " (chat + 0) " in chat: " TX }' "$L/r1" > "$L/say"; rm -f "$L/raw" "$L/r1"
+        print "look due — " (nt + 0) " on GitHub, " (chat + 0) " in chat" (f > 1 ? ", in " f " files" : "") ": " TX (f > 1 ? " to " fn(f) : "") }' "$L/r1" > "$L/say"; rm -f "$L/raw" "$L/r1"
     # nothing waits to be looked at: the mark moves. The words of the look that waits, unchanged: the same file; more: a new one in its place
-    if [ ! -s "$L/say" ]; then rm -f "$L/say"; [ -z "$X" ] || rm -f "$S/$X.md"; moved
+    if [ ! -s "$L/say" ]; then rm -f "$L/say"; [ -z "$X" ] || rm -f "$S/$X.md" "$S/$X"-*.md; moved
     elif [ -n "$X" ] && cmp -s "$S/$X.md" "$S/$N.md" && cmp -s "$L/list-$X" "$L/list-$N"; then rm -f "$S/$N.md" "$L/list-$N"; sed "s#$S/$N\.md\$#$S/$X.md#" "$L/say"
-    else [ -z "$X" ] || rm -f "$S/$X.md" "$L/list-$X" "$L/answer-$X"; echo "$N" > "$L/due"; cat "$L/say"; fi ;;
+    else [ -z "$X" ] || rm -f "$S/$X.md" "$S/$X"-*.md "$L/list-$X" "$L/answer-$X" "$L/answer-$X"-*; echo "$N" > "$L/due"; cat "$L/say"; fi ;;
   done) [ $# -eq 2 ] || die 'usage — sh checks/look.sh done <n>'; [ -n "$X" ] || die 'no look is due (round.sh read says when one is)'; [ "$2" = "$X" ] || die "not taken — $S/$X.md is what waits to be looked at now, not $2"
-    A=$L/answer-$X; [ -f "$A" ] || die "not taken — there is no $A"
-    awk -v T="$S/$X.md" -v LD="$LD" -v BL="$BL" 'function no(w) { print w ": " substr($0, 1, 120); exit } { sub(/\r$/, "") } /^[ \t]*$/ { next } { n++ }
-      BEGIN { while ((getline l < T) > 0) X = X l "\n"; while ((getline l < LD) > 0) { split(l, x, "\t"); LK[x[2]] = 1 } while ((getline l < BL) > 0) { split(l, x, "\t"); if (x[3] != "done") OP[x[1]] = 1 } }
-      $0 == "nothing" { next } { split($0, p, " — "); if (p[3] == "" || p[1] !~ /^(waits|settled)$/) no("a line of neither form") }
-      p[1] == "waits" && (p[2] !~ /^https:\/\/[^ ]+$/ || !index(X, p[2])) { no("a link that is not in the words") }
-      p[1] == "settled" && !((p[2] in LK) && (p[2] in OP)) { no("no open item of an earlier look") }
-      END { if (!n) print "an empty answer: `nothing` says that nothing waits" }' "$A" > "$L/bad"; [ ! -s "$L/bad" ] || die "not taken — $(head -n 1 "$L/bad")"
-    mkdir -p .vid/next; touch "$LD"; tr -d '\r' < "$A" | grep -E '^(waits|settled) — ' > "$L/an" || :
+    # every answer first, each one missing or refused named; only then are they written, all of them, and the mark moves once
+    PS=$(parts); B=''; for s in $PS; do w=$(chk "$s"); [ -n "$w" ] || continue; B=1; [ "$PS" = "$X" ] || w="$S/$s.md: $w"; echo "ViD look: not taken — $w" >&2; done; [ -z "$B" ] || exit 1
+    mkdir -p .vid/next; touch "$LD"; : > "$L/an"; for s in $PS; do tr -d '\r' < "$L/answer-$s" | sed "s#^unread — #unread — $S/$s.md — #" | grep -E '^(waits|settled|unread) — ' >> "$L/an" || :; done
     while IFS= read -r l <&3; do k=${l%% — *}; r=${l#* — }; x=${r%% — *}; w=${r#* — }
+      if [ "$k" = unread ]; then echo "unread $x — $w"; continue; fi
+      # an item closed already, by another of these answers or by this one before a stop: said, and left as it is
+      if [ "$k" = settled ] && ! awk -F'\t' -v b="$x" '$1 == b && $3 != "done" { f = 1 } END { exit !f }' "$BL"; then echo "known $x — $w"; continue; fi
       if [ "$k" = settled ]; then sh "$HERE/queue.sh" backlog set "$x" --state 'done' --note "$w" > "$L/o" || die "$x could not be closed"; echo "settled $x — $w"; continue; fi
       b=$(awk -F'\t' -v u="$x" '$1 == u { print $2; exit }' "$LD"); [ -z "$b" ] || { echo "known $b — $w"; continue; }   # an item once ever: a message changed since is said, the item left as it is
       b=$(sh "$HERE/queue.sh" backlog add "$w" --next "answer it: $x" --note "from the look, $x" | sed -n 's/^added //p'); [ -n "$b" ] || die 'the list was not written'

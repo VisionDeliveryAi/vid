@@ -19,10 +19,17 @@
 # in `## Items` are removed, so the base block is never copied twice; `## Answer
 # ledger` holding the effective rulings without their `Q:` text; `## Open
 # decisions` holding every open carrier and every RESOLVED one-liner (a
-# resolved carrier is law, not history — R12-ii); Findings and Ratifications
-# untouched; Appends emptied to its comment. PRD-HISTORY-<date>.md keeps,
+# resolved carrier is law, not history — R12-ii) whose text leaves PRD.md:
+# its own, the seed's, those of a `### ` part of Appends; any other stays
+# where it is, once; with none here and none open elsewhere, the remark
+# `No open decisions`, never carried over; Findings and Ratifications
+# untouched; Appends emptied to its comment. These five are read below
+# `## Items` where they stand there, else above; any other section below
+# `## Items` but the seed ends the run by name, nothing written
+# (TIDY-UP-LOSES). PRD-HISTORY-<date>.md keeps,
 # verbatim and in order, the base's rows and rulings as first written, the
-# open-decisions prose and every append section; .vid/consolidation-arms-
+# open-decisions prose, the blocks of `## Mechanisms` when a `### ` part of
+# Appends amended one, and every append section; .vid/consolidation-arms-
 # <date>.md lists, per amended item, its fail-if arms at first ratified text
 # and at consolidated text side by side, flagged arm-losing (fewer arms) or
 # arm-changed (an arm of the first text no longer found) — 7b reads it. Byte-level
@@ -51,8 +58,13 @@ HERE=$(cd "$(dirname "$0")" && pwd); COURT="$HERE/prd.sh"
 DIR=$(cd "$(dirname "$PRD")" && pwd); BASE=$(basename "$PRD")
 sha256() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1; else sha256sum "$1" | cut -d' ' -f1; fi; }
 
+# SECF, over the PRD read twice: sec is the ## heading a line stands under. One of ViD's five that stands after ## Items is read there
+# alone: the same heading above it is a source's own, sec "-" (TIDY-UP-LOSES R3; prd-apply.sh finds them by the same rule).
+SECF='BEGIN { n5 = split("Answer ledger|Open decisions|Findings|Ratifications|Appends", a5, "|"); for (i = 1; i <= n5; i++) five["## " a5[i]] = 1 }
+  NR == FNR { if ($0 == "## Items") past = 1; if (past && ($0 in five)) low[$0] = 1; next }
+  FNR == 1 { past = 0 } /^## / { if ($0 == "## Items") past = 1; sec = (($0 in low) && !past) ? "-" : $0 }'
 # sect NAME: the section's lines from its heading to the line before the next ## heading.
-sect() { awk -v h="## $1" '$0 == h { on = 1; print; next } on && /^## / { on = 0 } on { print }' "$PRD"; }
+sect() { awk -v h="## $1" "$SECF"' sec == h { print }' "$PRD" "$PRD"; }
 has_sect() { grep -qx "## $1" "$PRD"; }
 blk() { sed -n "/^\`\`\`$1\$/,/^\`\`\`\$/p" "$PRD" | grep -v '^```' | grep -v '^[[:space:]]*#' | grep -v '^[[:space:]]*$' || true; }
 trim() { printf '%s\n' "$1" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
@@ -67,6 +79,10 @@ mblk() { sed -n '/^```vid-prd-mechanisms$/,/^```$/p' "$1" | grep -v '^```' | gre
 for s in Items 'Answer ledger' 'Open decisions' Findings Ratifications Appends; do
   has_sect "$s" || { echo "ViD consolidate: no '## $s' section — the enriched layout is required." >&2; exit 1; }
 done
+# TIDY-UP-LOSES R1: a section below ## Items that this script does not write would be dropped — it stops, and names each.
+LOST=$(awk "$SECF"' /^## / && past && $0 != "## Seed" && !($0 in five) && below++ {   # the first is ## Items itself
+  print "ViD consolidate: `" $0 "` stands below the requirements and would be lost. A section that holds rows, or is an append, goes under `## Appends` as a `### ` part; any other goes above `## Items`; when an append only quotes the heading, put four spaces before the line. Then run this again." }' "$PRD" "$PRD")
+[ -z "$LOST" ] || { printf '%s\n' "$LOST" >&2; exit 1; }
 
 GRAMMAR=$(awk '/^## /{exit} /^grammar:[ \t]*[0-9.]+[ \t]*$/{sub(/^grammar:[ \t]*/,""); sub(/[ \t]*$/,""); print; exit}' "$PRD")
 [ -n "$GRAMMAR" ] || GRAMMAR=legacy
@@ -192,11 +208,18 @@ ANS_POST=$(printf '%s\n' "$ANS_SECT" | awk 'BEGIN{inb=0; done=0} done { print; n
 
 # --- open decisions: the carriers, one line each; prose to history ---------
 OQ_SECT=$(sect 'Open decisions')
-OQ_COMMENT=$(printf '%s\n' "$OQ_SECT" | awk 'NR==1{next} /^<!--/ && !done {on=1} on {print} /-->/ && on {on=0; done=1}')
+# kept: a line of the section's first comment, which stays; the remark this script writes itself is none (TIDY-UP-LOSES R4)
+REMARK='<!-- No open decisions. -->'
+KEPTF='function kept(l) { if (!kc && l ~ /^<!--/ && l != "'"$REMARK"'") kc = 1; if (kc != 1) return 0; if (l ~ /-->/) kc = 2; return 1 }'
+OQ_COMMENT=$(printf '%s\n' "$OQ_SECT" | awk "$KEPTF"' kept($0) { print }')
 # a carrier written over several lines is one paragraph: its further lines, up to a blank line or a line that begins something else, join it, a list of its options too
 CARF='function car(l) { return l ~ /^(VID-QUESTION:|RESOLVED: \(OQ-[0-9]+\))/ }
   function more(l) { return l !~ /^[ \t]*$/ && l !~ /^(#|```|<!--|[ \t]*-->|\|)/ }'
-CARRIERS=$(awk "$CARF"'{ sub(/\r$/, "") } car($0) { if (on) print c; c = $0; on = 1; next } on && more($0) { x = $0; gsub(/^[ \t]+|[ \t]+$/, "", x); sub(/[ \t]+$/, "", c); c = c " " x; next } on { print c; on = 0 } END { if (on) print c }' "$PRD")
+# "+" before one whose text leaves PRD.md: in ## Open decisions but for the kept comment, in the seed, in a ### part of the
+# appends. It is written under ## Open decisions; every other, "-", stays where it is (TIDY-UP-LOSES R2).
+CARRIERS=$(awk "$KEPTF $CARF $SECF"' { gone = sec == "## Seed" || (sec == "## Open decisions" && !kept($0)); if (sec == "## Appends") { if (/^### /) part = 1; gone = part } sub(/\r$/, "") }
+  car($0) { if (on) print c; c = (gone ? "+" : "-") $0; on = 1; next } on && more($0) { x = $0; gsub(/^[ \t]+|[ \t]+$/, "", x); sub(/[ \t]+$/, "", c); c = c " " x; next } on { print c; on = 0 } END { if (on) print c }' "$PRD" "$PRD")
+MOVED=$(printf '%s\n' "$CARRIERS" | sed -n 's/^+//p')
 OQ_PROSE=$(printf '%s\n' "$OQ_SECT" | sed '1d' | awk '/<!--/ {inc=1} !inc {print} /-->/ {inc=0}' | awk "$CARF"'car($0) { on = 1; next } on && more($0) { next } { on = 0 } !/^[ \t]*$/ { print }')
 
 # --- findings, ratifications verbatim; appends emptied to the comment -------
@@ -205,6 +228,11 @@ APP_SECT=$(sect Appends)
 APP_HEAD=$(printf '%s\n' "$APP_SECT" | awk 'NR==1 { print; next } /^### / { stop = 1 } !stop { print }' | awk '{ lines[NR] = $0 } END { last = NR; while (last > 1 && lines[last] ~ /^[ \t]*$/) last--; for (i = 1; i <= last; i++) print lines[i] }')
 APP_BODY=$(printf '%s\n' "$APP_SECT" | sed '1d')
 APP_CONTENT=$(printf '%s\n' "$APP_SECT" | awk 'NR==1{next} /^### /{on=1} on{print}')
+# TIDY-UP-LOSES R5: a ### part that amends a row of ## Mechanisms — the history keeps the blocks there as they stood
+mfence() { sed -n '/^```vid-prd-mechanisms$/,/^```$/p'; }
+mids() { mfence | grep '|' | grep -v '^[[:space:]]*#' | meff | sed 's/ |.*//'; }
+MECH_BASE=$(sect Mechanisms | mfence)
+[ -n "$(printf '%s\n' "$APP_CONTENT" | mids | grep -xF "$(printf '%s\n' "$MECH_BASE" | mids)")" ] || MECH_BASE=''
 
 # --- assemble ---------------------------------------------------------------
 OUT="$T/PRD.md"
@@ -223,7 +251,8 @@ OUT="$T/PRD.md"
   [ -n "$ANS_POST" ] && printf '%s\n' "$ANS_POST"
   printf '## Open decisions\n\n'
   [ -n "$OQ_COMMENT" ] && printf '%s\n\n' "$OQ_COMMENT"
-  if [ -n "$CARRIERS" ]; then printf '%s\n' "$CARRIERS" | awk '{ print; print "" }'; else printf '<!-- No open decisions. -->\n\n'; fi
+  if [ -n "$MOVED" ]; then printf '%s\n' "$MOVED" | awk '{ print; print "" }'
+  elif ! printf '%s\n' "$CARRIERS" | grep -q '^-VID-QUESTION:'; then printf '%s\n\n' "$REMARK"; fi
   printf '%s\n' "$FINDINGS_SECT"
   printf '%s\n' "$RAT_SECT"
   printf '%s\n\n' "$APP_HEAD"
@@ -261,6 +290,7 @@ if [ "$ARCHIVE" = yes ]; then
     printf '## Base — Items as ratified\n\n'; printf '%s\n\n' "$(printf '%s\n' "$ITEMS_SECT" | sed '1d')"
     printf '## Base — Answer ledger as ratified\n\n'; printf '%s\n\n' "$(printf '%s\n' "$ANS_SECT" | sed '1d')"
     printf '## Base — Open decisions as ratified\n\n'; printf '%s\n\n' "$(printf '%s\n' "$OQ_SECT" | sed '1d')"
+    [ -z "$MECH_BASE" ] || printf '## Base — Mechanisms as ratified\n\n%s\n\n' "$MECH_BASE"
     printf '## Appends\n\n'; printf '%s\n' "$APP_BODY"
   } | awk '{ lines[NR] = $0 } END { last = NR; while (last > 1 && lines[last] ~ /^[ \t]*$/) last--; for (i = 1; i <= last; i++) print lines[i] }' > "$T/HISTORY.md"
 fi
@@ -330,6 +360,6 @@ cp "$OUT" "$DIR/$BASE"
 [ "$WRITE_SEED" = yes ] && cp "$T/SEED.md" "$DIR/SEED.md"
 [ "$ARCHIVE" = yes ] && [ "$HSAME" = no ] && cp "$T/HISTORY.md" "$HIST"
 if [ "$NAMENDED" -gt 0 ]; then mkdir -p "$DIR/.vid"; cp "$T/LEDGER.md" "$LEDGER"; fi
-NOPEN=$(printf '%s\n' "$CARRIERS" | grep -c '^VID-QUESTION:' || true); NRES=$(printf '%s\n' "$CARRIERS" | grep -c '^RESOLVED:' || true)
+NOPEN=$(printf '%s\n' "$CARRIERS" | grep -c '^.VID-QUESTION:' || true); NRES=$(printf '%s\n' "$CARRIERS" | grep -c '^.RESOLVED:' || true)
 echo "consolidate: items=$NEFF (amended-rows-folded=$NAMENDED) answers=$(printf '%s\n' "$AEFF" | grep -c . || true) (questions-archived=$NQ) carriers open=$NOPEN resolved=$NRES seed=$( [ "$WRITE_SEED" = yes ] && echo written || echo verified ) history=$( [ "$ARCHIVE" = yes ] && basename "$HIST" || echo none ) arm-ledger=$( [ "$NAMENDED" -gt 0 ] && echo "$NLEDGER items ($NLOSING arm-losing)" || echo none ) court=green"
 exit 0

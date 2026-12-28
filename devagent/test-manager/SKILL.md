@@ -124,7 +124,7 @@ holds `log`, the tests' output, and `start.log`, the output of `start:` and of t
   than that: reading a red is ViD's. A correction before the builder's
   first commit is a new tests-only commit and a red report of the rows whose test the correction changed, as its hand-back names them, and no others: `--line "rows: <those ids>"`, its selection their cases alone (FP-P4 §3). The earlier red report still counts for the rest: for each row the newest report that lists it counts. After
   that first commit it takes no red report: its next head report carries `retested:` for each row the test author names.
-- **The builder's own runs** (`--here`, R2) are one run on an environment like any other, in the primary engine or those `--engines` names; they are reported to nobody.
+- **The builder's own runs** (`--here`, R2) are one run on an environment like any other, in the primary engine or those `--engines` names; they are reported to nobody. A long one goes in parts and in rows as a head run does (below), from a copy of the clone made at its start.
 - **The record is read once,** at a run's start, and kept in its folder, `setup.txt`: a record changed or removed later changes nothing of that run. Nobody makes a copy of it for a run.
 - **The ticket:** `--ticket <n>` on every red run and head run. A red run's result then names each row, and each transition of a journey, that no case name holds, `no case named <row id>`: before the builder starts,
   the test author goes back once with those lines, word for word.
@@ -133,8 +133,8 @@ holds `log`, the tests' output, and `start.log`, the output of `start:` and of t
   merge, the ticket, the record or its scripts, or something cannot be told, everything runs, and the run's log says why. A changed test always runs again; its rows go on `retested:` and take their breaks as ever.
 - **One run over several environments.** With `split: files` in the record and `environments:` over 1, a long run is cut into parts, whole test files or a fault each, and up to two helpers of `run.sh`'s own take
   parts while the machine has places to spare: nobody waiting, and the last one left when another work folder asked in the past 12 hours. It is still one run: one folder to wait on or stop, one report, pushed once every part has ended whole.
-  `--whole` keeps a run in one piece: the setup's measuring and proving runs, and the red run they ride on.
-- **Test files side by side.** With `together:` and `shares:` in the record (the setup's step 12), a head run and a close's chunk run up to five rows of test files at the same moment in each environment. Files that use the same thing
+  `--whole` keeps a run in one piece: the setup's measuring and proving runs, the red run they ride on, and the check an agent makes of one test file by itself.
+- **Test files side by side.** With `together:` and `shares:` in the record (the setup's step 12), a head run, a close's chunk and an agent's own run have up to five rows of test files at work at the same moment in each environment. Files that use the same thing
   stand in the same row, one behind the other; what uses everything, what nobody has sorted, what has no known time and what failed in company before run by themselves, once the rows have ended. Every other run goes one test file after another.
   `--together 1` says so for one run: every chunk of a stage's full run carries it. `--whole --together <n>` is the setup's, for its measure.
 - **One run per environment.** With every environment busy, wait for one (TM § "Every test run tests a frozen copy"); never refuse, never run a second
@@ -160,8 +160,9 @@ environment (and why the run was not cut into parts), too few environments, memo
 `sh ../dev-manager/dm.sh measure` adds up all the runs, for whoever weighs a queue or another machine.
 
 Lines a run in parts adds: `unit lost: <why>, run again`, a part whose environment failed, done again by the run itself (`exit 137` in it calls
-for a new measure as ever); `one piece: …`, an engine that ran again whole; and `again: <engine> <test file> — <k> failed beside other environments, <m> by itself`, or `beside other tests` for a file that stood in a row, which a run in one environment says too. That last is a head run's or a close chunk's: the
-file ran once more by itself, its second results stand when every case passed, and the report keeps the first, `first-<engine>.xml`; `no whole result by itself`, and the first stand. `not pushed: run: does not keep to the record's split: files` calls for a setup pass, step 11.
+for a new measure as ever); `one piece: …`, an engine that ran again whole; and `again: <engine> <test file> — <k> failed beside other environments, <m> by itself`, or `beside other tests` for a file that stood in a row, which a run in one environment says too. That last is a head run's, a close chunk's or an own run's: the
+file ran once more by itself, its second results stand when every case passed, and the report, or an own run's folder, keeps the first, `first-<engine>.xml`; `no whole result by itself`, and the first stand.
+An own run does so only when the files that failed in company hold at most half of its test time, and never with `--whole`; else its result says `seen beside others only: <n> test files failed and were not run again (<run folder>/failed)`, and whoever made it runs the one it turns to first with `--whole`, in the engine it failed in. `not pushed: run: does not keep to the record's split: files` calls for a setup pass, step 11.
 A run in rows says so, in no report: `rows: <the most rows at once>, <k> not whole, <n> files, <m> minutes of tests; by themselves: …`, the `not whole` only when rows counted for nothing; `sort due: <n> files`, too much that nobody has sorted, and `one test file after another: the record's shares: …` call for step 12's command to be looked at again; `not whole`, or `one test file after another: <engine> — its rows gave no whole report`, in two long runs one after the other, for its *No trip*; every other `one test file after another: …` says why and calls for nothing (`../agents/dev-manager.md`, test files side by side).
 
 Every result has a `leftovers:` line. Anything but `leftovers: none` is a defect of the setup's `stop:`: `run.sh` stopped

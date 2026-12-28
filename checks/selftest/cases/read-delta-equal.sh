@@ -5,7 +5,8 @@
 # ticket with a tree two deep, an open ticket, one closed as completed and not accepted, one closed and accepted with a sub-issue, one at 98
 # comments, an issue assigned to the owner, a watch issue, an open and a merged pull request. Through a series of changes — none, a new
 # comment, an edited body, a label, a ticket closed then reopened, a new pull request and one merged, a new sub-issue (its parent's date
-# untouched), an issue passing 100 comments, a push to an open pull request's branch dating nothing, an issue moved in from another
+# untouched), an issue passing 100 comments, a push to an open pull request's branch dating nothing, a sub-issue the read before
+# could not read (GitHub manual), an issue moved in from another
 # repository (made before the read before), a ticket withdrawn (GitHub manual), an issue deleted and a ticket moved away — each read is
 # compared with a whole read made at the same point (the kept read set aside): the same lines. Each read up to the push lists no open
 # issues or pull requests and reads again no issue or pull request but those GitHub says changed (inside the overlap, the newest update
@@ -70,12 +71,14 @@ for FLAV in auto manual; do
   awk -F'\t' '$1 == "issue" && $2 == 8 { n = split($4, c, "\001"); print n }' "$T/d" | grep -qx 101 || fail "$FLAV: the issue's 101 comments are not all in its line"
   ( cd "$T/dev" && git checkout -q br-13 && g commit -q --allow-empty -m 'more work' && git push -q origin br-13 && git checkout -q main ) || fail 'no push'
   chk 'a push dating nothing' delta '8 13'; grep -qx q13 "$T/d.al" || fail "$FLAV: the pull request whose branch moved was not read again"
+  if [ "$FLAV" = manual ]; then awk '{ print } $1 == "sub" && $4 == 7 { print "unread\tsub\t2\tno answer" }' .vid/round/kept/read > "$T/m" && grep -q '^unread' "$T/m" && cp "$T/m" .vid/round/kept/read || fail 'no unread sub-issue planted'
+    chk 'a sub-issue unread before' delta '8 13'; fi
   mk 30 'Moved in'; echo 2026-10-01T09:00:00Z > "$FAKEGH/issues/30/created"; at 30 2026-12-10T10:00:00Z; chk 'an issue moved in' whole
   if [ "$FLAV" = manual ]; then printf 'withdrawn 8 decision=none at=2026-12-10T11:00:00Z\n' >> .vid/tw/log; chk 'a ticket withdrawn' whole; fi
   rm -rf "$FAKEGH/issues/9"; chk 'an issue deleted' whole
   rm -rf "$FAKEGH/issues/5"; chk 'a ticket moved away' whole
   # the kept read: of another form, past its age, lost — each makes the next read whole; the read after a whole one is not
-  sed 's/^key d1 /key d0 /' .vid/round/kept/meta > "$T/m" && cp "$T/m" .vid/round/kept/meta; rd "$T/x"; whole "$T/x" || fail "$FLAV: a kept read of another form was used"
+  sed 's/^key [^ ]* /key d0 /' .vid/round/kept/meta > "$T/m" && cp "$T/m" .vid/round/kept/meta; rd "$T/x"; whole "$T/x" || fail "$FLAV: a kept read of another form was used"
   VID_READ_WHOLE_EVERY=0; export VID_READ_WHOLE_EVERY; rd "$T/x"; unset VID_READ_WHOLE_EVERY; whole "$T/x" || fail "$FLAV: a kept read past its age was used"
   rm -rf .vid/round/kept; rd "$T/x"; whole "$T/x" || fail "$FLAV: a lost kept read did not make the read whole"
   rd "$T/x"; ! whole "$T/x" || fail "$FLAV: the read after a whole one was whole again"

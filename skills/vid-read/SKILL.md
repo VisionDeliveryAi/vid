@@ -53,14 +53,22 @@ committed or shared, and is there for whoever needs what was said, not for the l
 
 **The look.** One fresh agent reads those words whole, never you: you have read them in pieces, and this conversation colours them. The read
 prints `look due — <k> on GitHub, <m> in chat: .vid/round/said/<n>.md` when anyone wrote anything; with no such line there is nothing to look at.
+More than one agent can read is in several files, `…, in <f> files: .vid/round/said/<n>.md to <n>-<f>.md`: one look, its files read side by side.
 
 1. At that line, spawn one fresh `vid:grader` agent (the Agent tool, no model override, in the background, the call going on) with the
    repository's path, `${CLAUDE_PLUGIN_ROOT}/skills/vid-read/passes/look.md` and the two paths, `.vid/round/said/<n>.md` and `.vid/round/look/list-<n>`, and nothing else: not what you think waits.
+   With several files, one agent for each, up to four side by side, each given its own file and that one list; before each group
+   `sh checks/github.sh lock-renew`, since a lock goes cold in 900 seconds. A line that ends `still to read: <files>` is a look an earlier read began: agents for those alone.
 2. Before the call's sort, once it ends: `sh checks/look.sh done <n>`. Each `waits B<n> — <words>` is a new item of the
    owner's list, which the sort places as any other; `settled B<n> — <why>`, one closed; `known B<n> — <words>`, a message
-   named before that changed: say it. Refused: the same agent corrects the line it names,
+   named before that changed, or an item closed already: say it. Refused: the same agent corrects the line it names,
    once. Still refused, or no answer: say "the look was not made", and go on. The next call makes it again, whole. A later
    `look due` line with another `<n>` in the same call: another agent for it, the first one's answer left.
+   With several files, `done` takes all answers or none, and names each file whose answer is missing or refused. Ask for those once more, each for its
+   own file alone (a missing one by a fresh agent), then `done` again. Still not all: say "the look was not made" and which files are missing, and go on:
+   the answers that are there stay, and the next call asks for the others alone.
+3. A file that was asked for again in a later call too and still has no right answer: tell the owner which one, its path, and that the rest of the
+   look waits for it. Only on their word write the one line `unread — <why>` as its answer; `done` then takes the look and says `unread <the file's path> — <why>`: say that too. Never on your own.
 
 `look unread — <why>` is said in one line: GitHub is looked at again at the next call. A chat item is done once a reply to it is sent (the
 vid-slack skill), so an answer given on GitHub to a question asked in chat still owes them that pointer: draft it.

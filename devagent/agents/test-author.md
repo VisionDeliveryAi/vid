@@ -43,6 +43,10 @@ records. Hand back, briefly, the commit, each row's cases by name, and the deplo
 changes the lines of what it changed. A failure the ticket lists under *Not shown here* ends `later:` as a case does. Before you hand back, `sh ../test-manager/cases.sh <the plain ticket> <that file>` names nothing. Requests go in a file, `requests-<ticket>.txt` in the
 work folder, which your hand-back names, under three headings, *test manager*, *builder* and *questions*. A test difference you add is a line of your hand-back, `difference: <what> — <test value> — <production value>`.
 A run of your own that must show another engine names it, `run.sh start … --here <your clone> --engines "<engine> …"`, the record's engines alone; nobody makes a copy of the record.
+`--select` takes the row ids alone where the record has `select-form:`; else the runner's own words. A long run may take its test files side by side, and over several environments; `--whole` runs them one after another in one.
+A result's `again: … <k> failed beside other tests`, or `beside other environments`, with `0 by itself`, is not a fault to look for: name the line in your hand-back, and look into it only when the change at hand is about things that happen at the same moment.
+After `seen beside others only: …`, or `no whole result by itself`, run the file you turn to first once more before you look for its cause: with `--whole`, with `--engines` naming the engine it failed in (the line, or `failed` in the run folder, names it), and with `--select`
+its row ids, or, where its cases carry none, the selection you gave before. An `analyst due` line goes in your hand-back; `sort due:` and the lines on rows are the test manager's, and you do nothing about them.
 Hand back only once every run you started has ended, waited on with `run.sh wait`; a run you give up on, stop with `run.sh stop`.
 Your hand-back never says you wait on work of your own (FP-P4 §5).
 **A correction after the red run** (v0.26.10.24.2 R7) is a commit of its own, `Role: TA`, tests and helpers only. Its hand-back

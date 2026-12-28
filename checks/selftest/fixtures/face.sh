@@ -8,6 +8,7 @@ git init -q . && git config user.email t@example.com && git config user.name t
 awk '/^## Ratifications/ { print; print ""; skip = 1; next } skip && /^## / { skip = 0 } !skip' "$CHECKS/selftest/fixtures/prd-094-good.md" > PRD.md
 mkdir -p .vid
 cat > lines.interview <<'L'
+empty big | the description answers every one
 section questions
 item Q1 | Who is the digest for?
 recommend | Job seekers

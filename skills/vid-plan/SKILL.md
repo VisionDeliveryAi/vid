@@ -423,12 +423,14 @@ owner says yes to a page whose flags say none:
    A line this sitting put in BASELINE.md's Owner hints goes in the first of them, beside INVENTORY.md, or alone where the plan
    added no row, with the file it names. A design such a line names (`- Has a technical design:`) is then taken in, before the
    hand-back: the `vid-incorporate` skill.
+   **The overview's texts.** After the approval's last commit, or once the landing has reported `landed`, where the
+   project has an OVERVIEW.md and this is no spec folder: `${CLAUDE_PLUGIN_ROOT}/skills/vid-view/TEXTS.md`.
 4. `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy push`: the early copy on GitHub, when the owner asked for one at init (RECORDS-REPO
    R3). Say the line it prints, as `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/COPY.md` says; it says nothing without a copy.
 
 For a team of people (FB-1 C1: `github-mode` left unanswered, so `check` flags it and `ratify` refuses), steps 1 and 2 are
 the switch's: make step 3's commits, then on the owner's yes run `/vid mode manual --applied <the plan's commit> --words
-"<the owner's yes>"`. It reads the plan block and PLAN.md it finds, takes that commit as the applied version, asks GitHub
+"<the owner's yes>"`; the overview's texts wait for that ratification. It reads the plan block and PLAN.md it finds, takes that commit as the applied version, asks GitHub
 manual's setup (`state-repo` among it), ratifies in the owner's words and records the mode.
 
 A "no" or a change: change the rows or the plan (through `plan.sh change`, `--trigger initial`), then check, review

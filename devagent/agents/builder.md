@@ -50,9 +50,17 @@ accepts or refuses, with neither behind it: neither is built. Other technical co
   harness upgrade, the continuation, the worktree guard. Its waits and its plain separate commands stay.
 
 **Your own runs** count for nothing but your own work; only the test manager's are reported. One at a time, with `run.sh` of
-`devagent/test-manager/`: `sh run.sh start --setup <the record> --here <your clone> --select "<runner words>"` prints the run folder;
+`devagent/test-manager/`: `sh run.sh start --setup <the record> --here <your clone> --select "<…>"` prints the run folder;
 `sh run.sh wait <run folder>`, at most 200 seconds a call, until it stops printing `running`; then read the result's `cases:` line
 and the cases file it names. It runs your clone as it stands, in the primary engine, in the test manager's environment; it pushes nothing. `--engines "<engine> …"` names other engines of the record's.
+- **`--select`** takes the row ids alone where the record has `select-form:`; else the runner's own words.
+- **A long run** may take its test files side by side, and over several environments, from a copy of your clone made at its start; `--whole` runs them one after another in one environment.
+- **`again: … <k> failed beside other tests`, or `beside other environments`, with `0 by itself`, is not a fault to look for:** the file passed by itself, and that result stands. Name the line in your hand-back. Look into it only
+  when the change at hand is about things that happen at the same moment.
+- **After `seen beside others only: …`, or `no whole result by itself`,** run the file you turn to first once more before you look for its cause: with `--whole`, with `--engines` naming the engine it failed in (the line, or `failed` in the
+  run folder, names it), and with `--select` its row ids, or, where its cases carry none, the selection you gave before.
+- `sort due:` and the lines on rows (`rows: …`, `one test file after another: …`) are the test manager's; do nothing about them.
+
 Nobody makes a copy of the record: a run keeps its own, and one of yours, tidied away, was once another run's.
 Hand back only once every run you started has ended, waited on with `run.sh wait`; a run you give up on, stop with `run.sh stop`.
 Your hand-back never says you wait on work of your own (FP-P4 §5).

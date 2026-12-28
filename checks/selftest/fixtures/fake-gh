@@ -261,7 +261,8 @@ cjson() { _cd=$1; _cn=${_cd##*/}; _cc=$2; _cf=$3; set --; _ck=0
   for _j in $(ls "$_cd/comments" 2>/dev/null | sort -n); do _ck=$((_ck + 1)); [ "$_cc" = 0 ] || [ "$_ck" -le "$_cc" ] || { _ck=$((_ck - 1)); break; }
     set -- "$@" --rawfile "b$_ck" "$_cd/comments/$_j" --arg "a$_ck" "$(cat "$_cd/cby/$_j" 2>/dev/null || echo toy)" --arg "t$_ck" "$(cat "$_cd/cat/$_j" 2>/dev/null || echo 2026-11-20T09:00:00Z)" --arg "i$_ck" "$((_cn * 1000 + _j))"; done
   jq -n -c --arg k "$_ck" --arg f "$_cf" --arg me "$ME" --arg u "https://github.com/$REPO/issues/$_cn#issuecomment-" "$@" "$CJQ"; }
-# ijson <issue dir> <cut> <gql|rest>, pjson <pull request dir> <cut> <gql|rest>: one object, on one line
+# ijson <issue dir> <cut> <gql|rest>, pjson <pull request dir> <cut> <gql|rest>: one object, on one line. The comments go in by its input: Linux takes
+# no argument over 128 KB
 IJQ='def ls(s): if s == "" then [] else (s | split(",")) end; ("https://github.com/" + $repo + "/issues/" + $n) as $url |
   if $f == "rest" then {id: (100000 + ($n | tonumber)), number: ($n | tonumber), title: $title, body: $body, state: ($state | ascii_downcase),
     state_reason: (if $state == "OPEN" then null else ($why | ascii_downcase) end), labels: [ls($labels)[] | {name: .}], user: {login: $au},
@@ -269,10 +270,10 @@ IJQ='def ls(s): if s == "" then [] else (s | split(",")) end; ("https://github.c
   else {number: ($n | tonumber), title: $title, body: $body, state: $state, stateReason: (if $state == "OPEN" then "" else $why end),
     closed: ($state != "OPEN"), labels: [ls($labels)[] | {name: .}], author: {login: $au}, assignees: [ls($as)[] | {login: .}], comments: $cs,
     createdAt: $cr, updatedAt: $upd, url: $url} end'
-ijson() { _d=$1; jq -n -c --arg f "$3" --arg n "${_d##*/}" --arg repo "$REPO" --rawfile title "$(rf "$_d/title")" --rawfile body "$(rf "$_d/body")" \
+ijson() { _d=$1; cjson "$_d" "$2" "$3" | jq -c --arg f "$3" --arg n "${_d##*/}" --arg repo "$REPO" --rawfile title "$(rf "$_d/title")" --rawfile body "$(rf "$_d/body")" \
   --arg state "$(cat "$_d/state")" --arg why "$(cat "$_d/reason" 2>/dev/null || echo COMPLETED)" --arg labels "$(labels_of "$_d")" --arg as "$(asg "$_d")" \
   --arg upd "$(upd "$_d")" --arg cr "$(cat "$_d/created" 2>/dev/null || echo 2026-11-01T09:00:00Z)" --arg au "$(cat "$_d/author" 2>/dev/null || echo toy)" \
-  --argjson cs "$(cjson "$_d" "$2" "$3")" "$IJQ"; }
+  ". as \$cs | $IJQ"; }
 cir() { grep -oiE '(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?):? +#[0-9]+([^0-9]|$)' "$1/body" 2>/dev/null | grep -oE '#[0-9]+' | tr -d '#' | awk '!s[$0]++' |
   while read -r _i; do [ ! -d "$F/issues/$_i" ] || echo "$_i"; done | paste -sd ',' -; }
 PJQ='def ls(s): if s == "" then [] else (s | split(",")) end; ("https://github.com/" + $repo + "/pull/" + $n) as $url |
@@ -287,10 +288,10 @@ PJQ='def ls(s): if s == "" then [] else (s | split(",")) end; ("https://github.c
 pjson() { _d=$1; _h=$(cat "$_d/headoid" 2>/dev/null || headsha "$(cat "$_d/head")"); _b=$(headsha "$(cat "$_d/base" 2>/dev/null || echo main)")
   [ ! -f "$_d/merge" ] || _b=$(git -C "$REMOTE" rev-parse "$(cat "$_d/merge")^1" 2>/dev/null || echo "$_b")
   if [ -n "$_h" ] && [ -n "$_b" ]; then git -C "$REMOTE" log --reverse --format='%H%x1f%cI%x1f%B%x1e' "$_b..$_h" 2>/dev/null; fi > "$F/pj.$$"
-  jq -n -c --arg f "$3" --arg n "${_d##*/}" --arg repo "$REPO" --rawfile title "$(rf "$_d/title")" --rawfile body "$(rf "$_d/body")" --arg state "$(cat "$_d/state")" \
+  cjson "$_d" "$2" "$3" | jq -c --arg f "$3" --arg n "${_d##*/}" --arg repo "$REPO" --rawfile title "$(rf "$_d/title")" --rawfile body "$(rf "$_d/body")" --arg state "$(cat "$_d/state")" \
   --arg head "$(cat "$_d/head" 2>/dev/null)" --arg oid "$_h" --arg base "$(cat "$_d/base" 2>/dev/null || echo main)" --arg draft "$(cat "$_d/draft" 2>/dev/null || echo false)" \
   --arg merge "$(cat "$_d/merge" 2>/dev/null)" --arg labels "$(labels_of "$_d")" --arg au "$(cat "$_d/author" 2>/dev/null || echo dev)" --arg ci "$(cir "$_d")" \
-  --arg upd "$(upd "$_d")" --arg cr "$(cat "$_d/created" 2>/dev/null || echo 2026-11-01T09:00:00Z)" --rawfile cm "$F/pj.$$" --argjson cs "$(cjson "$_d" "$2" "$3")" "$PJQ"; _r=$?; rm -f "$F/pj.$$"; return $_r; }
+  --arg upd "$(upd "$_d")" --arg cr "$(cat "$_d/created" 2>/dev/null || echo 2026-11-01T09:00:00Z)" --rawfile cm "$F/pj.$$" ". as \$cs | $PJQ"; _r=$?; rm -f "$F/pj.$$"; return $_r; }
 # gsel <fields> <jq>: the objects on stdin, one a line, as `--json <fields> --jq <jq>` prints them: a list; gone <fields> <jq>: one
 gsel() { jq -s -c --arg F "$1" 'map(with_entries(select(.key as $k | $F | split(",") | index($k))))' | jout "$2"; }
 gone() { jq -c --arg F "$1" 'with_entries(select(.key as $k | $F | split(",") | index($k)))' | jout "$2"; }

@@ -4,6 +4,8 @@
 # .vid/pages/<NAME>.md and rendered by the page.sh beside this script to .vid/pages/<NAME>.html; the call prints one
 # line a page, `page: <title> | <the html file's full path> | <its link, or ->`, then the words that tell the session
 # what to do about publishing (B9). The script publishes nothing itself; only the session can.
+#   overview     the whole product in six phases (docs/specs/INIT-PHASES-SPEC.md, R17), where the project has an OVERVIEW.md: checks/overview.sh
+#                makes it, .vid/pages/overview/index.html and the files beside it; at every stop, first
 #   prd          the PRD (B2): the head's counts from prd.sh --report, the summary, the qualities, the features with
 #                every requirement in its latest wording, the decisions (the owner's and ViD's apart), the open
 #                questions, the appends as history, when it was agreed
@@ -19,7 +21,8 @@
 #                needs the owner first (tests waiting on the owner's decision, owed ones with no class, the strength
 #                check's open findings), the ways the product could be wrong, each test once in full by feature, the
 #                rules, attacks and outside services, what is deliberately not tested, the grading checklist
-#   cuts <folder>…   the cuts to choose from (B6): in each rung's scratch copy, what `stages.sh counts` prints, a
+#   cuts <folder>…   the plans to choose from, the recommended one first: on the overview, where the project has one (INIT-PHASES R13; not in a spec folder),
+#                until `stages` is called by name; else the page of the cuts (B6): in each rung's scratch copy, what `stages.sh counts` prints, a
 #                table a rung with "All stages" its sum, the largest stage in words, the ladder, the cards
 #   stages       the committed cut (B6), the same table from the project's STAGES.md; the cuts leave the index
 #   plan         the plan's page, made by `planner.sh page`, put into the index; rendered again from
@@ -39,7 +42,7 @@
 # .vid/pagelinks, changes no document it reads, and runs prd.sh, which writes nothing. A page whose document does not
 # exist yet is not made: the call says so in one line and exits 0. Only where .vid/ exists. VID_PAGES_LIMIT (bytes,
 # default 15 MB) is the size above which a page's line says it is too large to publish.
-# Usage: sh <plugin>/checks/pages.sh prd|spec|foundation|findings|tests|stages|plan|book|all | cuts <folder>… | for <stop> | link <page> <address> | publish yes|no --words "<words>"
+# Usage: sh <plugin>/checks/pages.sh overview|prd|spec|foundation|findings|tests|stages|plan|book|all | cuts <folder>… | for <stop> | link <page> <address> | publish yes|no --words "<words>"
 # serves: both (usability)
 set -eu
 LC_ALL=C; export LC_ALL
@@ -49,13 +52,13 @@ _t=$HERE/lib/tool.sh; [ ! -f "$_t" ] || . "$_t"   # which tool this is, and in C
 # effp <file>: prd.sh --effective of the file, through lib.sh's model (call-cost part 5: kept by content) when lib.sh is beside this file
 effp() { if [ -f "$HERE/lib.sh" ]; then sh "$HERE/lib.sh" model prd "$1"; else sh "$HERE/prd.sh" --effective "$1"; fi; }
 TAB=$(printf '\t')
-ORDER='prd spec foundation findings tests cuts stages plan book'
+ORDER='overview prd spec foundation findings tests cuts stages plan book'
 say() { echo "ViD pages: $*"; }
 refuse() { echo "ViD pages: refused — $*" >&2; exit 2; }
-USAGE="sh $ME prd|spec|foundation|findings|tests|stages|plan|book|all | cuts <folder>… | for <stop> | link <page> <address> | publish yes|no --words \"<words>\""
+USAGE="sh $ME overview|prd|spec|foundation|findings|tests|stages|plan|book|all | cuts <folder>… | for <stop> | link <page> <address> | publish yes|no --words \"<words>\""
 CMD=${1:-}
 case $CMD in
-  prd|spec|foundation|findings|plan|all|tests|stages|book) ;;
+  overview|prd|spec|foundation|findings|plan|all|tests|stages|book) ;;
   cuts) [ $# -gt 1 ] || refuse "the cuts need their folders: $USAGE" ;;
   for) case ${2:-} in [2-9]) ;; *) refuse "the stops are 2 to 9: $USAGE" ;; esac ;;
   link) case " $ORDER " in *" ${2:-none} "*) ;; *) refuse "no page '${2:-}': the pages are $ORDER" ;; esac
@@ -73,12 +76,12 @@ TOP=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)
 cd "$TOP"
 P=.vid/pages; IDX=$P/index; LINKS=.vid/pagelinks; LIMIT=${VID_PAGES_LIMIT:-15728640}
 T=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$T"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "pages.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
-: > "$T/lines"; : > "$T/made"
+: > "$T/lines"; : > "$T/made"; : > "$T/after"
 NAME=$( { sed -n 's/^# //p' PRD.md 2>/dev/null || true; } | head -n 1 | sed -e 's/ — PRD$//' -e 's/ - PRD$//' | tr -d '\t')
 [ -n "$NAME" ] || NAME=$(basename "$TOP")
 
 # --- the index and the links (B1, B9) -----------------------------------------------------------------------------
-stops_of() { case $1 in prd) echo 3,4,5,6,7,8 ;; findings) echo 5 ;; foundation) echo 6,7 ;; tests) echo 8,9 ;; cuts|stages) echo 9 ;; *) echo - ;; esac; }
+stops_of() { case $1 in overview) echo 2,3,4,5,6,7,8,9 ;; prd) echo 3,4,5,6,7,8 ;; findings) echo 5 ;; foundation) echo 6,7 ;; tests) echo 8,9 ;; cuts|stages) echo 9 ;; *) echo - ;; esac; }
 # in Codex a page is its file: a link Claude Code recorded is not shown as current, and nothing is asked about publishing (SPEC-ON-CODEX R1)
 link_of() { if [ "${vid_tool:-}" != codex ] && [ -f "$LINKS" ]; then awk -F'\t' -v p="$1" '$1 == "link" && $2 == p { l = $3 } END { if (l != "") print l }' "$LINKS"; fi; }
 # index_put [<id> <title> <html>]: the index rewritten whole — each line whose html is still there, the given page's
@@ -97,7 +100,7 @@ index_put() {
       l=$(link_of "$id"); printf '%s\t%s\t%s\t%s\t%s\n' "$id" "$ti" "$ht" "${l:--}" "$(stops_of "$id")"; done >> "$P/.index.$$"; done
   mv "$P/.index.$$" "$IDX"; }
 # line <title> <html> <id>: the page's line, kept until the end of the call
-line() { l=$(link_of "$3"); sz=$(wc -c < "$2" | tr -d ' ')
+line() { l=$(link_of "$3"); sz=$(if [ "$3" = overview ]; then find "${2%/*}" -type f ! -path '*/cuts/*' -exec cat {} + ; else cat "$2"; fi | wc -c | tr -d ' ')
   if [ "$sz" -gt "$LIMIT" ]; then echo "page: $1 | $2 | ${l:--} | too large to publish: give the owner the path"
   else echo "page: $1 | $2 | ${l:--}"; fi >> "$T/lines"; }
 # mk <id> <NAME> <title>: $T/<NAME>.md becomes .vid/pages/<NAME>.md, rendered, indexed, its line kept
@@ -386,7 +389,7 @@ function ref(x) { return "\001" x "\002" }   # read when the entry is shown, eve
 function refnow(x,   n, a, i, o) { n = split(trim(x), a, /[, ]+/); for (i = 1; i <= n; i++) if (a[i] !~ /^[A-Z]+-[0-9]+$/) { n = 1; a[1] = x; break }   # ids by commas or spaces, as inventory.sh reads them; else the words whole
   o = ""; for (i = 1; i <= n; i++) { x = trim(a[i]); o = o (o == "" ? "" : ", ")
     o = o ((x in K) ? "[" TX[x] "](#" low(x) ")" : (x ~ /^(REQ|INV)-[0-9]+$/) ? "the requirement {id: " x "}" : (x ~ /^[A-Z]+-[0-9]+$/) ? "an entry no longer here {id: " x "}" : x) } return o }
-FILENAME == EF { id = fid($0); if (id != "") FE[id] = lab($0, "feature"); next }
+FILENAME == EF { id = fid($0); if (id != "") { FE[id] = lab($0, "feature"); LT[id] = (lab($0, "phase") == "later") } next }
 FILENAME == PR {
   if (inb == "" && $0 ~ /^```vid-prd[a-z-]*[ \t]*$/) { inb = trim(substr($0, 4)); next }
   if (inb != "") { if ($0 ~ /^```/) { inb = ""; next } if ($0 ~ /^[ \t]*#/ || $0 ~ /^[ \t]*$/) next; id = fid($0)
@@ -406,7 +409,7 @@ FILENAME == IV {
     if (k == "rule") { e = n; while (e > 3 && islab(a[e])) e--; TS[id] = a[e]; c = a[4]; for (i = 5; i <= e - 2; i++) c = c " | " a[i]
       TX[id] = a[3]; X[id] = "Checked over: " c "\n\n"; P[id] = 5 }
     else if (k == "hostility") { TX[id] = a[3]; for (i = 4; i <= n; i++) if (!islab(a[i])) { TS[id] = a[i]; break }
-      X[id] = "It protects: " ref(lab($0, "protects")) "\n\nTo try it, take away: " lab($0, "disable") "\n\n"; P[id] = 5 }
+      PO[id] = lab($0, "protects"); sub(/[ \t].*/, "", PO[id]); X[id] = "It protects: " ref(lab($0, "protects")) "\n\nTo try it, take away: " lab($0, "disable") "\n\n"; P[id] = 5 }
     else if (k == "seam") { TX[id] = a[3] " — " a[4]; X[id] = "Probe: " lab($0, "probe") "\n\nEvidence: " lab($0, "evidence") "\n\n"
       if (lab($0, "probe") == "owed") TS[id] = "owed: probe: owed"; P[id] = 5 }
     else if (k == "difference") { TX[id] = a[3]; X[id] = "In the tests: " a[4] "\n\nIn the product: " a[5] "\n\nWhy it is safe: " a[6] "\n\n"
@@ -415,16 +418,23 @@ FILENAME == IV {
     else if (k == "suppression") { TX[id] = a[3]; X[id] = "Not yet checked by: " ref(a[4]) "\n\nWhy: " a[5] "\n\nUntil: " a[6] "\n\n"; P[id] = 6 }
     else { TX[id] = $0; P[id] = 6 } }
   IO[++NI] = id; next }
-FILENAME == GC { if ($0 ~ /^# /) next; if ($0 ~ /^#{2,3} /) $0 = "#" $0; GCT = GCT $0 "\n"; next }
+FILENAME == GC { if ($0 ~ /^# /) next; if ($0 ~ /^###? /) $0 = "#" $0; GCT = GCT $0 "\n"; next }
 END {
   # where each test of part 4 goes: the feature of the first requirement it names
   for (i = 1; i <= NI; i++) { id = IO[i]; if (P[id] != 4) continue; F[id] = ""
     n = split(DR[id], dd, ","); for (j = 1; j <= n; j++) { x = trim(dd[j]); if (x ~ /^(REQ|INV)-/) { if ((x in FE) && (FE[x] in FN)) F[id] = FE[x]; break } } }
-  N = 0; for (i = 1; i <= NI; i++) if (P[IO[i]] == 4 || P[IO[i]] == 5) { N++; KC[K[IO[i]]]++ }
+  # INIT-TRY-FIXES T1: put off until later as stages.sh has it, a row whose every requirement is, an attack on one of them or on such a row
+  for (i = 1; i <= NI; i++) { id = IO[i]; if (P[id] != 4) continue; n = split(DR[id], dd, /[ ,]+/); m = la = 0; for (j = 1; j <= n; j++) if (dd[j] in LT) { m++; la += LT[dd[j]] } if (m && la == m) P[id] = 7 }
+  for (i = 1; i <= NI; i++) { id = IO[i]; if (K[id] == "hostility" && P[id] == 5) { x = PO[id]; if ((x in P) ? P[x] == 7 : LT[x]) P[id] = 7 } }
+  # a test is a row, a rule or an attack: the number `stages.sh counts` gives in tests=. An outside service is none, and is said apart
+  N = SV = PF = 0; for (i = 1; i <= NI; i++) { id = IO[i]; if (P[id] == 7) PF++; else if (K[id] == "seam") SV++; else if (P[id] == 4 || P[id] == 5) { N++; KC[K[id]]++ } }
   print "This list has " N " tests. You are asked to approve it, not to read every line.\n"
-  o = "Behaviours: " KC["behavior"] + 0 " · Screens as drawn: " KC["surface"] + 0 " · Journeys: " KC["journey"] + 0 " · The parts on every page: " KC["shell"] + 0 " · Ways to reach a screen: " KC["reachability"] + 0 " · Rules: " KC["rule"] + 0 " · Attacks tried: " KC["hostility"] + 0 " · Outside services: " KC["seam"] + 0
-  ot = N - KC["behavior"] - KC["surface"] - KC["journey"] - KC["shell"] - KC["reachability"] - KC["rule"] - KC["hostility"] - KC["seam"]
+  o = "Behaviours: " KC["behavior"] + 0 " · Screens as drawn: " KC["surface"] + 0 " · Journeys: " KC["journey"] + 0 " · The parts on every page: " KC["shell"] + 0 " · Ways to reach a screen: " KC["reachability"] + 0 " · Rules: " KC["rule"] + 0 " · Attacks tried: " KC["hostility"] + 0
+  ot = N - KC["behavior"] - KC["surface"] - KC["journey"] - KC["shell"] - KC["reachability"] - KC["rule"] - KC["hostility"]
   print o (ot > 0 ? " · Other kinds: " ot : "") "\n"
+  o = SV ? "It also names " SV " outside " (SV == 1 ? "service" : "services") " whose answers ViD checks." : ""
+  if (PF) o = o (o == "" ? "" : " ") PF " more " (PF == 1 ? "test is" : "tests are") " put off until later, with " (PF == 1 ? "its" : "their") " requirements."
+  if (o != "") print o "\n"
   print "[[contents]]\n"
   print "## Look here first\n"; nl = 0
   for (i = 1; i <= NI; i++) { id = IO[i]; if (P[id] == 6 || K[id] == "seam" || TS[id] !~ /^owed:/) continue; c = cls(TS[id], id); if (c != "owner-decision" && c != "" && !(c == "sign-off" && !signed(TS[id]))) continue
@@ -456,7 +466,9 @@ END {
   print "## Rules checked across the product, and the attacks tried\n"
   split("rule|hostility|seam", KS, "|"); split("Rules checked across the product|Attacks tried|Outside services", KH, "|")
   for (k = 1; k <= 3; k++) { o = ""; n = 0; for (i = 1; i <= NI; i++) { id = IO[i]; if (P[id] == 5 && K[id] == KS[k]) { o = o full(id); n++ } }
-    if (n) printf "::: fold %s — %d %s\n\n%s:::\n\n", KH[k], n, (n == 1 ? "test" : "tests"), o }
+    if (n) printf "::: fold %s — %d%s\n\n%s:::\n\n", KH[k], n, (k == 3 ? "" : n == 1 ? " test" : " tests"), o }
+  o = ""; for (i = 1; i <= NI; i++) if (P[IO[i]] == 7) o = o full(IO[i])
+  if (PF) printf "::: fold Put off until later — %d\n\n%s:::\n\n", PF, o
   print "## What is deliberately not tested\n"; m = 0
   split("exception|suppression|difference", KS, "|"); split("Where a rule does not apply|What a check cannot see yet|Where the tests stand in for the real thing", KH, "|")
   for (k = 1; k <= 3; k++) { o = ""; for (i = 1; i <= NI; i++) { id = IO[i]; if (P[id] == 6 && K[id] == KS[k]) o = o full(id) }
@@ -481,7 +493,7 @@ counts_in() { ( cd "$1" && if [ -f checks/stages.sh ]; then sh checks/stages.sh 
 rung() { counts_in "$2" > "$T/cn"
   awk -F'|' -v sec="$1" -v lad="$T/ladder" '
     { s = $1; nm = $0; sub(/^[^|]*\| /, "", nm); if (nm == "-") nm = "One stage"
-      k = s; sub(/^stage /, "", k); sub(/ .*/, "", k); q = s; sub(/.* requirements=/, "", q); sub(/ .*/, "", q); w = s; sub(/.* rows=/, "", w); sub(/ .*/, "", w)
+      k = s; sub(/^stage /, "", k); sub(/ .*/, "", k); q = s; sub(/.* requirements=/, "", q); sub(/ .*/, "", q); w = s; if (!sub(/.* tests=/, "", w)) sub(/.* rows=/, "", w); sub(/ .*/, "", w)
       R[++n] = "| " k " | " nm " | " q " | " w " |"; sq += q; sw += w; if (n == 1 || w + 0 > bx) { bx = w + 0; bn = nm } }
     END { print "## " sec "\n"
       if (!n) { print "No stage could be counted here.\n"; exit }
@@ -490,7 +502,8 @@ rung() { counts_in "$2" > "$T/cn"
       printf "| %s | %d | %s | %d of %d |\n", sec, n, bn, bx, sw >> lad }' "$T/cn"
   if [ -f "$2/STAGES.md" ]; then awk '/^## Stage / { if (on) print ":::\n"; on = 1; print "::: fold " substr($0, 4) "\n"; next }
     /^## / { if (on) print ":::\n"; on = 0; next } on { print } END { if (on) print ":::\n" }' "$2/STAGES.md"; fi; }
-page_cuts() {
+page_cuts() {   # INIT-PHASES R13: shown on the overview, in init and after it; a page of their own where the project has none, where it cannot be made, and in a spec folder, which writes no texts
+  [ -f .vid/spec-folder ] || page_overview quiet "$@"; if grep -qx overview "$T/made"; then DROP=cuts; index_put; DROP=''; return 0; fi
   for d; do [ -d "$d" ] || refuse "no folder $d, so no page of the cuts"; done
   : > "$T/ladder"; : > "$T/rungs"
   for d; do rung "$(basename "$d")" "$d" >> "$T/rungs"; done
@@ -503,6 +516,8 @@ page_cuts() {
 # take it out
 cuts_open() { [ -f "$IDX" ] && awk -F"\t" '$1 == "cuts"' "$IDX" | grep -q . && [ -f "$P/CUTS.md" ]; }
 page_stages() {   # page_stages [byname]
+  # the pick is made: the overview shows the plan of STAGES.md again
+  if [ "${1:-}" = byname ]; then [ -L "$P" ] || [ -L "$P/overview" ] || rm -rf "${P:?}/overview/cuts"; page_overview quiet; fi
   if [ ! -f STAGES.md ]; then
     if [ "${1:-}" = byname ]; then say 'no STAGES.md: the project keeps one stage, so the cuts to choose from are closed'; DROP=cuts; index_put; DROP=''
     else say "no STAGES.md yet, so no page of the stages"; fi; return 0; fi
@@ -534,7 +549,7 @@ chapter() { CHF=$T/ch-$1.md; rm -f "$CHF"
         if [ -f DESIGN-AMENDMENT-BRIEF.md ] && amends | grep -q .; then
           amends | sed 's/^/- /'
         else echo 'No ruling is recorded.'; fi; } > "$CHF"; fi ;;
-    6) if cuts_open; then cp "$P/CUTS.md" "$CHF"; elif [ -f STAGES.md ]; then chapter_of stages STAGES; mvch stages; fi ;;
+    6) if cuts_open; then cp "$P/CUTS.md" "$CHF"; elif [ -d "$P/overview/cuts" ]; then printf '# %s\n\nThe recommended plan and the plans not chosen are on the overview.\n' "$NAME: the stages" > "$CHF"; elif [ -f STAGES.md ]; then chapter_of stages STAGES; mvch stages; fi ;;
     7) [ ! -f .vid/plan/PLAN-PAGE.md ] || cp .vid/plan/PLAN-PAGE.md "$CHF" ;;
     2) chapter_of prd PRD; mvch prd ;; 3) chapter_of foundation FOUNDATION; mvch foundation ;; 5) chapter_of tests TESTS; mvch tests ;; 8) chapter_of findings FINDINGS; mvch findings ;;
   esac
@@ -575,7 +590,13 @@ page_book() {
         else echo "Not written yet: it comes at $w."; fi
         if [ "$n" = "$WCH" ]; then echo; echo "!!! Waiting on you: $WTI, $WN items. Answer in the panel or in the chat."; fi; fi; done; } > "$T/BOOK.md"
   mk book BOOK "$NAME: the product book"; }
-make_one() { case $1 in prd) page_prd ;; spec) page_spec ;; foundation) page_foundation ;; findings) page_findings ;; plan) page_plan ;; tests) page_tests ;; stages) page_stages ;; book) page_book ;; esac; }
+# the overview (INIT-PHASES R17): the one page handed over at a stop, before the others; overview.sh makes it, a folder of files. Its other
+# lines (a picture to make, a text owed, why there is no page) are printed after the pages'
+page_overview() { [ -f OVERVIEW.md ] || git cat-file -e HEAD:OVERVIEW.md 2>/dev/null || { [ -n "${1:-}" ] || say 'no page of the overview: there is no OVERVIEW.md yet'; return 0; }
+  [ $# -eq 0 ] || shift; sh "$HERE/overview.sh" page "$@" > "$T/ov" 2>&1 || { cat "$T/ov" >> "$T/after"; return 0; }
+  _oh=$TOP/$P/overview/index.html; [ -f "$_oh" ] || return 0
+  echo overview >> "$T/made"; index_put overview "$NAME: the overview" "$_oh"; line "$NAME: the overview" "$_oh" overview; grep -v '^overview: .* | version [0-9]*$' "$T/ov" >> "$T/after" || :; }
+make_one() { case $1 in overview) page_overview "${2:-}" ;; prd) page_prd ;; spec) page_spec ;; foundation) page_foundation ;; findings) page_findings ;; plan) page_plan ;; tests) page_tests ;; stages) page_stages ;; book) page_book ;; esac; }
 # from_index <id>: a page this call cannot make again, printed from its index line
 from_index() { if [ -f "$IDX" ]; then awk -F'\t' -v p="$1" '$1 == p' "$IDX" | while IFS="$TAB" read -r id ti ht _l _s; do line "$ti" "$ht" "$id"; done; fi; }
 
@@ -588,9 +609,9 @@ case $CMD in
     w=$(printf '%s' "$4" | tr '\t\n' '  ')
     mkdir -p "$P"; { if [ -f "$LINKS" ]; then awk -F'\t' '$1 != "publish"' "$LINKS"; fi; printf 'publish\t%s\t%s\t%s\n' "$2" "$w" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"; } > "$P/.links.$$"
     mv "$P/.links.$$" "$LINKS"; say "the owner's answer on publishing is recorded: $2"; exit 0 ;;
-  all) for p in prd foundation findings tests stages plan; do make_one "$p" quiet; done; page_book ;;
+  all) for p in overview prd foundation findings tests stages plan; do make_one "$p" quiet; done; page_book ;;
   for)
-    case $2 in 2) ids='' ;; 3|4) ids=prd ;; 5) ids='prd findings' ;; 6|7) ids='prd foundation' ;; 8) ids='tests prd' ;; 9) ids='cuts tests' ;; esac
+    case $2 in 2) ids='' ;; 3|4) ids=prd ;; 5) ids='prd findings' ;; 6|7) ids='prd foundation' ;; 8) ids='tests prd' ;; 9) ids='cuts tests' ;; esac; ids="overview $ids"
     for p in $ids; do
       if [ "$p" = cuts ]; then if cuts_open; then from_index cuts; fi; [ ! -f STAGES.md ] || make_one stages quiet
       else make_one "$p" quiet; fi; done
@@ -599,5 +620,7 @@ case $CMD in
   stages) page_stages byname ;;
   *) make_one "$CMD" ;;
 esac
-if [ -s "$T/lines" ]; then cat "$T/lines"; advice; fi
+if [ -s "$T/lines" ]; then cat "$T/lines"; advice
+  if grep -q '^overview$' "$T/made"; then echo "Hand the owner the overview; the other pages only when they ask for one, or where it says so."; [ "$a" != yes ] || echo "The overview is a folder of files beside its index.html (data.js, stamp.js, app.js, app.css, img/): they go to one link together, every time."; fi; fi
+cat "$T/after"
 exit 0

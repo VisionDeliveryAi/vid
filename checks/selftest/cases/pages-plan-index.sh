@@ -72,13 +72,16 @@ P=$K/vid-plan/SKILL.md
 # the same
 # SPEC-ON-CODEX R9: the one reading of a spec made on another tool, added on purpose, so the sentence moved down nine lines, its own words the same
 # CODEX-TRY-FIXES R2: that reading comes before step 4, changed on purpose on the same lines
-[ "$(sed -n '1,404p' "$P" | cksum)" = '296685726 41101' ] && [ "$(sed -n '410,$p' "$P" | cksum)" = '223790339 2333' ] || fail "vid-plan changed outside its sentence on the page"
+# INIT-PHASES R16: the overview's texts after the ratification's commits, added after it on purpose, the sentence where it was;
+# for a team of people they wait for the switch's ratification
+[ "$(sed -n '1,404p' "$P" | cksum)" = '296685726 41101' ] && [ "$(sed -n '410,$p' "$P" | cksum)" = '1798417667 2606' ] || fail "vid-plan changed outside its sentence on the page"
 sed -n '403,407p' "$P" | tr '\n' ' ' > "$T/s"
 grep -qF 'sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh" plan' "$T/s" && grep -qF 'do what its lines say' "$T/s" || fail "vid-plan's sentence does not send the page through pages.sh plan"
 grep -qiE 'publish it|private artifact' "$T/s" && fail 'vid-plan still tells the session to publish by itself'
 V=$K/vid-view/SKILL.md
 # PACE-TAB §7: the line on the panel's Progress tab, under `What to tell the owner`, added on purpose
-[ "$(awk '/^## One document as a page$/ { on = 1; next } on && /^## / { on = 0 } !on' "$V" | cksum)" = '746049326 2996' ] || fail "vid-view changed outside its new section"
+# INIT-PHASES R18: the section on the overview, before that one, added on purpose
+[ "$(awk '/^## One document as a page$/ { on = 1; next } on && /^## / { on = 0 } !on' "$V" | cksum)" = '1176246762 5029' ] || fail "vid-view changed outside its new section"
 awk '/^## One document as a page$/ { on = 1; next } on && /^## / { exit } on' "$V" | tr '\n' ' ' > "$T/v"
 [ -s "$T/v" ] || fail 'vid-view has no section "One document as a page"'
 grep -qF 'sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh"' "$T/v" && grep -qF 'do what its printed lines say' "$T/v" || fail 'the section does not run pages.sh and do what it says'

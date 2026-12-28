@@ -79,10 +79,11 @@
 #                  checks/ folder holding some scripts alone) each works it out itself, as before.
 #   stage-of <id>  prints the id's stage, or `later`; exit 2 for an unknown id.
 #   current        the current stage: RUN-STATE's `stage:` (when absent the lowest stage: 0 with STAGE-0, else 1).
-#   counts         amendment 1 (R1a): per stage `stage <k> requirements=<REQ ids> rows=<obligations> journeys=<n> | <name>`
+#   counts         amendment 1 (R1a): per stage `stage <k> requirements=<REQ ids> rows=<obligations> journeys=<n> tests=<n> | <name>`
 #                  — rows= as `scope --upto k` minus `--upto k-1`, requirements= the REQ ids alone of `--reqs`'s
 #                  difference (its INV ids are not counted); journeys= (0.26.10.29.4, phase 4 R3) the stage's ROW rows
-#                  of kind journey — then `row-lines=<n>`, the block's row: lines (rows placed by hand). The ladder's
+#                  of kind journey; tests= (INIT-TRY-FIXES T1) its tests: the rows, rules and attacks among rows=, never a
+#                  difference, an exception or a suppression — then `row-lines=<n>`, the block's row: lines (rows placed by hand). The ladder's
 #                  counts, run in each rung's scratch copy. A cut the court refuses gives no figures: exit 1,
 #                  `counts: refused — the stage cut does not hold: <its first refusal>` on stderr, as `debt`.
 #   deploy [--target staging|production] [--platform none|present] [--tree <dir>]   R11–R15, deploy's
@@ -395,8 +396,8 @@ case "$CMD" in
     if grep -q "^err " "$T/table"; then echo "counts: refused — the stage cut does not hold: $(sed -n "s/^err //p" "$T/table" | sed -n 1p)" >&2; exit 1; fi
     # the block is read in BEGIN: an empty block (no STAGES.md — the single-stage rung) must not swallow the table
     awk -v sf="$T/stages" 'BEGIN { while ((getline l < sf) > 0) { if (l ~ /^[ \t]*STAGE-[0-9]+[ \t]*\|/) { n = split(l, f, "|"); id = f[1]; gsub(/^[ \t]+|[ \t]+$/, "", id); sub(/^STAGE-/, "", id); nm = f[2]; gsub(/^[ \t]+|[ \t]+$/, "", nm); NM[id + 0] = nm } if (l ~ /^[ \t]*row:/) rl++ } }
-      $1 == "nstages" { K = $2 + 0 } $1 == "item" && $2 ~ /^REQ-/ && $3 ~ /^[0-9]+$/ { R[$3 + 0]++ } $1 == "obl" && $3 ~ /^[0-9]+$/ { O[$3 + 0]++; if ($4 == "ROW" && $6 == "journey") J[$3 + 0]++ }
-      END { if (K == 0) K = 1; for (k = ((0 in NM) ? 0 : 1); k <= K; k++) printf "stage %d requirements=%d rows=%d journeys=%d | %s\n", k, R[k], O[k], J[k], (k in NM ? NM[k] : "-"); printf "row-lines=%d\n", rl + 0 }' "$T/table"
+      $1 == "nstages" { K = $2 + 0 } $1 == "item" && $2 ~ /^REQ-/ && $3 ~ /^[0-9]+$/ { R[$3 + 0]++ } $1 == "obl" && $3 ~ /^[0-9]+$/ { O[$3 + 0]++; if ($4 ~ /^(ROW|RULE|HOS)$/) E[$3 + 0]++; if ($4 == "ROW" && $6 == "journey") J[$3 + 0]++ }
+      END { if (K == 0) K = 1; for (k = ((0 in NM) ? 0 : 1); k <= K; k++) printf "stage %d requirements=%d rows=%d journeys=%d tests=%d | %s\n", k, R[k], O[k], J[k], E[k], (k in NM ? NM[k] : "-"); printf "row-lines=%d\n", rl + 0 }' "$T/table"
     fin ;;
   deploy|candidate|debt|hold|staging-auth) ;;   # below
   *) echo 'ViD stages: usage — sh checks/stages.sh [check] | msg <file> | scope [--upto N | --each "<N>…"] [--reqs] | table | stage-of <id> | current | counts | deploy [--target staging|production] [--by develop] [--platform none|present] [--tree <dir>] | candidate --target staging|production [--by develop] | debt --target production | hold --after N --words "<the owner'"'"'s words>" | hold --off [--setup] | staging-auth on|off --words "<the owner'"'"'s words>"' >&2; exit 2 ;;
@@ -506,7 +507,7 @@ cand() {
   if [ "$CK" = tag ]; then
     [ "$GS" = "$CSHA" ] || { CK=refused; CWHY="candidate: refused — staging's newest gate-2 pass is on $GS, not on the candidate $CTAG ($CSHA): deploy to staging first"; return 0; }
   else
-    _ch=$( { git merge-base --is-ancestor "$GC" HEAD 2>/dev/null && git diff --name-only "$GC" HEAD -- . ':(exclude).vid' ':(exclude)DEPLOYMENT.md' ':(exclude)tests/probes/captured'; } 2>/dev/null || echo '(HEAD does not descend from it)')
+    _ch=$( { git merge-base --is-ancestor "$GC" HEAD 2>/dev/null && git diff --name-only "$GC" HEAD -- . ':(exclude).vid' ':(exclude)OVERVIEW.md' ':(exclude)DEPLOYMENT.md' ':(exclude)tests/probes/captured'; } 2>/dev/null || echo '(HEAD does not descend from it)')
     if [ -n "$_ch" ]; then CK=refused; CWHY="candidate: refused — the commit staging runs ($GS) is not HEAD's tree: $(printf '%s\n' "$_ch" | head -n 5 | paste -sd ',' - | sed 's/,/, /g') changed since; deploy to staging once more first"; return 0; fi
     CSHA=$GS
   fi
@@ -649,7 +650,7 @@ case "$CK" in
     elif [ "$CK" = tag ]; then W="stage $CN $CTAG"; else W='HEAD'; fi
     echo "candidate: $W $CSHA — ship this commit's tree (git archive $CSHA), never the working tree"
     if [ "$CK" = tag ]; then
-      git log --format='%h %s' "$CSHA..HEAD" -- . ':(exclude).vid' ':(exclude)DEPLOYMENT.md' ':(exclude)tests/probes/captured' 2>/dev/null > "$T/since" || : > "$T/since"
+      git log --format='%h %s' "$CSHA..HEAD" -- . ':(exclude).vid' ':(exclude)OVERVIEW.md' ':(exclude)DEPLOYMENT.md' ':(exclude)tests/probes/captured' 2>/dev/null > "$T/since" || : > "$T/since"
       NS=$(grep -c . "$T/since" || true)
       SL="stage $CN's close"; [ "$CTAG" = "vid/stage-$CN" ] || SL=$CTAG
       if [ "$NS" -gt 0 ]; then echo "since: $NS commits since $SL — the live candidate lacks them; they ship with the next stage's close"; head -n 20 "$T/since" | sed 's/^/  /'; [ "$NS" -gt 20 ] && echo "  (+$((NS - 20)) more)"

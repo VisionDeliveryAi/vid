@@ -13,7 +13,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"
 fail() { echo "face-r1-complete: $*" >&2; exit 1; }
 . "$CHECKS/selftest/fixtures/face.sh"
 want() { case $1 in
-  interview) echo 'questions challenge' ;; pause-1) echo 'thesis contract features findings decisions withdrawn' ;;
+  interview) echo 'big questions challenge' ;; pause-1) echo 'thesis contract features findings decisions withdrawn' ;;
   pause-2) echo 'gaps never size decisions changed sensitive duplicates plain scorecard withdrawn' ;;
   pause-3) echo 'decisions changed rewordings findings duplicates plain scorecard withdrawn' ;; esac; }
 # 0.26.10.29.6 (S1): a sitting of a later stop on disk makes an earlier stop a passed one; each step back starts fresh

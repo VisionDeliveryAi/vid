@@ -758,14 +758,16 @@ before you ask (the script makes the test list's page as it writes):
    rewritten and the call made again, and a line the script names as
    holding an id or one of ViD's own words is rewritten in plain words and
    written again before you ask;
-2. give the owner what the script printed about pages first: the link,
-   or the file's path;
+2. give the owner the one page the script hands over first: its link, or
+   its path;
 3. present the same sections in the chat, in the same order, whether or
    not a panel is there.
 
 Its sections:
 - `section counted`, figures: the counts the page's head gives, each an
-  `item` with its `value` line, copied from the page, and nothing else;
+  `item` with its `value` line, copied from the page, the outside services
+  and the tests put off until later among them where the head names them,
+  and nothing else;
 - `section look`, "Look here first": what the page's part of the same
   name holds — every row whose test waits on a decision of the owner's,
   every owed row with no class, and every open finding of the strength

@@ -17,8 +17,8 @@ started and did not end is continued instead (below, "An init that stopped
 before its end").
 
 Init is the AUTHORITY PHASE. Everything the owner ratifies here is frozen
-baseline; everything after is "make the ledger green". Three ratifications,
-in order:
+baseline; everything after is "make the ledger green". The approvals, in
+order, each shown on one page, the overview:
 
     product elicitation → /vid create-prd, run inline
       (its interview batch, three pauses, three
@@ -28,9 +28,11 @@ in order:
       BASELINE / ARCHITECTURE / DECISIONS / CLAUDE.md
     design brief (+ manifest) → the design round →
       import reconciliation (fail-closed) → design/  ← ratification 2 (when the product has a face)
+    the system, shown as one picture (3b)            ← the system's approval
     Test Inventory rows (incl. genus rows and the
       census row classes) → owner ratifies; the
       writable rows `owed: spec-only — first stage`  ← ratification 3
+    the whole product, after the final review (6c)   ← one yes, then the spec commit
     the stage cut → /vid stage, run inline; one
       sitting: the owner ratifies the cards, changes
       them, or keeps a single stage (v0.26.10.5)      ← the stage sitting
@@ -99,7 +101,7 @@ a `SEED.md` with a PRD.md that holds no draft yet: read the owner's words
 there, say them back in one line, and ask only what the ledger does not
 answer);
 reads what steps 1b to 4 left (BASELINE.md, ARCHITECTURE.md,
-DECISIONS.md, CLAUDE.md, the design, INVENTORY.md) and asks only what
+DECISIONS.md, CLAUDE.md, the design, INVENTORY.md, OVERVIEW.md) and asks only what
 they leave open; lands the owner's correction that brought them here as
 the typed append it already makes (step 2, through `prd-apply.sh`), with
 its rows as step 4 derives them; and goes on from the first step whose
@@ -109,7 +111,7 @@ output is missing, to the end event at step 8.
 steps 1 to 4, with the inventory at call point 1 only, its consolidation included; from step 6 only the
 copy of `checks/` (the shipped courts, helpers and the self-test's runner and fixtures, less ViD's own cases), `git config
 core.longpaths true`, `git config core.hooksPath checks/hooks`, `.vid/budget` and the two host-settings
-questions; the final review (step 6b); the labelling pass; the spec
+questions; the final review (step 6b); the yes to the whole product (step 6c); the labelling pass; the spec
 commit (step 7); step 7b, the stage cut, with its final review; the
 hand-back. Nothing is rewritten: the code
 skeleton's text moved to the internal `vid-skeleton` skill, which /vid
@@ -194,6 +196,13 @@ findings, and ratification shas — adopt it instead of delegating:
   re-anchors the law); a file already committed here (the standalone run
   happened in place) needs no new commit; then the question of the private copy,
   above;
+- an OVERVIEW.md beside the PRD comes with it, unchanged and in no commit
+  of the PRD's (step 7 commits it, unless it is committed here already).
+  With none, say what the overview is and what it takes, one writing and
+  one reading of the whole spec, and write it after a yes
+  (vid-create-prd §7, "The features, and the choices in them"). After a
+  no, steps 3b and 6c show the files themselves, and nothing below writes
+  OVERVIEW.md;
 - skip delegation entirely, and **never re-interview what the document
   settles**: its ledger, thesis, contract, and items are ratified.
   Product questions init hits later go to the owner freely as always and
@@ -256,8 +265,8 @@ questions are one pause. Where `.vid/` exists, before you ask:
    line: their buttons are fixed), then Part 1's two sections, `section
    where` and `section access` (vid-staging-setup, Part 1, "The sitting's
    lines");
-2. give the owner what the script printed about pages first: the link, or
-   the file's path;
+2. give the owner the one page the script hands over first: its link, or
+   its path;
 3. ask in the chat as above, in the sitting's order, whether or not a
    panel is there.
 
@@ -388,8 +397,8 @@ ratification into design/.
   not need the design (vid-test-inventory §§1, 2 and 4), so the wait is
   not idle; say once, plainly, what you are waiting for; and hold the
   screen rows, the strength pass (vid-test-inventory §3) and the sitting
-  until the pack is imported and `sh checks/design-join.sh` exits clean.
-  The sitting waits for the design.
+  until the pack is imported, `sh checks/design-join.sh` exits clean and
+  the system is approved (3b).
 - **`checks/` is copied at step 6 only.** Until then each `sh checks/…` of
   the design round, here and in the design conversation, is the plugin's own
   copy, `sh "${CLAUDE_PLUGIN_ROOT}/checks/…"`, run from the project's folder;
@@ -407,6 +416,46 @@ ratification into design/.
 No visual surface, or the owner defers design → skip; the inventory derives
 from the PRD and routes alone, and /vid design can run later (its import
 reconciliation will then extend the inventory).
+
+## 3b. The system — shown, changed in words, approved
+
+Start this when the design is approved, or at once when there is no design
+round. Until the system is approved, do only what §3 allows of §4.
+
+**Write it for the person,** in OVERVIEW.md, from ARCHITECTURE.md and
+DECISIONS.md (the form: the head of `checks/overview.sh`):
+- `system`, the picture: three to five layers of two to four boxes, what
+  each does in product words, what flows down, what stands outside. Each
+  box names its rows of ARCHITECTURE.md. Each module of its table stands
+  in a box, a small helper in the one it serves, and the box's sentence
+  says what each does for the person. Each `Service:` line has an
+  `outside:`. Show no flow that file does not have.
+- `technical T<n>`, only what is costly to undo, or what the person would
+  notice in price, speed, privacy or dependence on somebody else. Four to
+  seven, fewer when there are fewer. Mark each in its box. The rest is
+  yours, and is not asked.
+
+Then `sh "${CLAUDE_PLUGIN_ROOT}/checks/overview.sh" owed` and `… check`:
+repair until both print nothing, before the sitting is written. Then
+`… page`.
+
+**The `architecture` sitting.** Write it: `sh
+"${CLAUDE_PLUGIN_ROOT}/checks/face.sh" write architecture <file>`, with
+`section choices`, one item a trade-off (`detail` lines for what is
+planned, another way and why; its `choice` lines; `recommend`), and
+`section findings`, the findings on a change of the product made here,
+else `empty findings | <why>`. Give the page first, then ask in the chat.
+It closes on "I approve the system."
+
+**When the owner asks for a change:** change ARCHITECTURE.md, DECISIONS.md
+and OVERVIEW.md together, in the working tree, make the page again and
+write the sitting again. A wish that changes what the product does goes
+through the append of vid-design §4 first.
+
+**After the approval:** write a `version` entry in OVERVIEW.md. Find in
+INVENTORY.md each row that names a module, a service or a decision that
+changed here, and rewrite it; the strength pass reads it. Then `sh
+"${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end architecture`.
 
 ## 4. The Test Inventory — ratification 3, then materialisation (delegated to /vid test-inventory)
 
@@ -444,6 +493,11 @@ boundary without a seam row cannot be ratified). Route rows the derivation
 cannot see before code exists arrive with the routes extractor the code
 skeleton generates. Report honestly: the writable rows are `spec-only`,
 their tests not written yet — that is the correct state at the end of init.
+
+With the list, before its sitting, write OVERVIEW.md's `gap` entries: one
+plain sentence each on what the tests will not prove, such as "A real
+screen reader is tried by hand", from the difference rows and the
+decisions behind it.
 
 ## 5. The code skeleton — moved (v0.26.10.9 R2)
 
@@ -504,8 +558,8 @@ ticket mode the skeleton is the dev team's first ticket (/vid plan).
   what they carry once they hold 300,000 tokens, so the build stays
   lean?") and the other plugins (their names as `detail` lines), with no
   `choice` line: their answers are Yes and No, fixed, and every item of
-  the section is asked on its own; give the owner what the script printed about
-  pages first; then ask the two in the chat, in that order, one message
+  the section is asked on its own; give the owner the page it hands over
+  first; then ask the two in the chat, in that order, one message
   each. Once both answers are recorded: `sh
   "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end settings`.
 
@@ -557,6 +611,28 @@ adds INVENTORY.md beside an enriched PRD (one holding a
 pass then labels every decision line, the repaired ones included; labels
 classify a line and change no content, so they are not read again.
 
+## 6c. The whole product — one yes
+
+`sh checks/overview.sh owed`: write what it names in OVERVIEW.md, and what
+it cannot judge, a drawing that lacks a later change among it
+(`${CLAUDE_PLUGIN_ROOT}/skills/vid-view/TEXTS.md`, step 2). Then
+`sh checks/overview.sh check`, and `… page`: it shows the whole product.
+
+Write the `product` sitting: `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh"
+write product <file>`, `section product` with the one item "This is the
+product. Shall ViD record it?", `detail` lines for what is still open and
+which serious risks were accepted, `recommend | Yes`, and no `choice`
+line. Give the page first, then ask in the chat.
+
+A change goes through the door it belongs to, is read by the final
+review's next round, and comes back here once. Where the person's words
+hold both the change and the yes, and nothing but that change was made,
+make the page again, record the yes without a second question, and say in
+the message what was changed; where the review or that door brings
+anything else, it comes back. After the yes, write a
+`version` entry; then `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end
+product`. The spec commit follows this yes, and only it.
+
 ## 7. The labelling pass and the spec commit (v0.26.10.9 R1)
 
 The labelling pass (v0.9.7.3 3.3, R3) over every decision line — step 2's
@@ -578,12 +654,15 @@ template message:
 
     VID_ROLE=fix git commit -m "..."
 
+OVERVIEW.md is not in it. It is committed alone right after, the message
+ending `Decisions: none — texts for people`.
+
 The spec commit's message gives no counts: the hand-back gives them, from the scripts.
 The spec commit installs `checks/`, so the hook's exemption (it skips the standalone
 rule while HEAD carries no `checks/`) applies to it exactly as it applied to
 the initial commit, and to no later commit; the presence-gated courts,
 prd.sh included, run on it. No red gate and no proved-red stamp here: no
-test is written yet. After it, `sh
+test is written yet. After both commits, `sh
 "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy push` (§1).
 
 ## 7b. The stage cut (v0.26.10.5 R1, R2)
@@ -595,8 +674,8 @@ build. A part the owner asks a design for here is kept as at hint 2.
 
 After the spec commit and before the hand-back, run the vid-stage
 skill (`${CLAUDE_PLUGIN_ROOT}/skills/vid-stage/SKILL.md`) inline: it reads
-the whole baseline, proposes a cut through its five lenses and presents
-one card per stage in one sitting — the owner's last pause at init. The
+the whole baseline, proposes a plan through its five lenses and presents
+it in one sitting — the owner's last pause at init. The
 owner ratifies the cut, changes it, or keeps a single stage (no
 STAGES.md). With two or more stages, init's run of vid-stage then runs
 the final review once more, after STAGES.md is committed (vid-stage,
@@ -643,4 +722,5 @@ in these words:
   spec is changed from an empty folder too, and no longer in this one."
 
 Never "setup done". Then record
-`sh checks/event.sh "stage name=init state=end made=spec session=$CLAUDE_CODE_SESSION_ID"`.
+`sh checks/event.sh "stage name=init state=end made=spec session=$CLAUDE_CODE_SESSION_ID"`,
+run `sh checks/pages.sh overview`, and give the owner that page.

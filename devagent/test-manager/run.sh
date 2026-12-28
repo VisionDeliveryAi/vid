@@ -19,8 +19,8 @@
 #   run.sh run|start … --ask req-<issue>-p<k>c<k> … --plant-red <row id>…     the labelled plant, for a test alone (v0.26.10.27.1 R8): each case of that row
 #                    reads failed in the pushed report, nothing else changed, and results.txt names it, plant: <row id> — …; refused when the row has no case
 #   run.sh run|start --setup <record> --here <clone> [--select <runner words>] [--engines "<engine> …"]
-#                    the builder's own run: the clone as it stands, the primary engine or the ones named, the same environment, limits, watcher
-#                    and leftovers check. It fetches nothing, pushes nothing, writes no report; its cases files are named in the result
+#                    the builder's own run: the clone as it stands, or, in parts or in rows, a copy of it made at the start; the primary engine or the ones
+#                    named, the same environment, limits, watcher and leftovers check. It fetches nothing, pushes nothing, writes no report; its cases files are named in the result
 #   run.sh run|start --setup <record> --ask pr-<n>-<head12> --commit <full id> --faults <list>     list: <row> TAB <patch, from the list's
 #                    folder> TAB <control row, or none> TAB <runner words>. One fault at a time, primary engine, a clean checkout; the report is a new attempt
 #                    with the newest one's files and faults/<row>/; what could not run has inconclusive.txt, and the next still runs
@@ -28,7 +28,7 @@
 #                    With split: files in the record and environments: over 1, a long run is cut into parts, whole test files or a fault each, and up to two helpers, this
 #                    script again in the folders <run folder>+2 and +3, take parts while the machine has places to spare; it stays one run, with one report (the units, below)
 #   run.sh run|start … --together <n>     1 to 5: rows of test files side by side in each environment, by the record's shares:, in place of the record's together: (the rows, below). 1 is
-#                    one test file after another, as on every chunk of a stage's full run; over 1, with --whole, the setup's step 12, its own runs too. A red and a fault run never go in rows
+#                    one test file after another, as on every chunk of a stage's full run; over 1, with --whole, the setup's step 12. A red and a fault run never go in rows
 #   run.sh run|start … --ticket <n>, on red-<ticket> and pr-<n>-<head12> alone: the ticket's plain text is kept in the run folder. A red run's result then names each
 #                    transition no case name holds, as it does each row. After a change to test files alone a head run runs those files alone (kept:, below)
 #   run.sh blind --setup <record> --commit <full id>     prints a fresh folder under the work folder, that tree as one new commit; needs only repo:
@@ -599,11 +599,14 @@ LOG=$D/log; : > "$LOG"; : > "$D/times"; : > "$D/groups"; : > "$D/covers"; CO=$D/
 RUN_ID=run$(date +%s)$$; printf '%s\n' "$RUN_ID" "${HERE:-$CO}" > "$D/id"; NC=''; RF=${OF:-$D}; CASE_LIMIT=$(key case-limit); ALL=$(key engines); [ -n "$ENGINES" ] || ENGINES=$ALL
 # the selection's form: bare names go into the record's select-form:, at <words>; runner words, a path, or a record with no form stand
 form() { F=$(key select-form); case $F in *'<words>'*) case $1 in ''|-*|*/*|*::*) ;; *) printf '%s' "${F%%<words>*}$1${F#*<words>}"; return ;; esac ;; esac; printf '%s' "$1"; }
+# bare: a selection given in the record's own select-form: is the row ids it holds, so it can be cut and go in rows, and form puts them in once; only a list of row ids, else as given
+bare() { F=$(key select-form); case $F in *'<words>'*) ;; *) return 0 ;; esac; _a=${F%%'<words>'*}; _b=${F#*'<words>'}; case $SELECTION in "$_a"*"$_b") ;; *) return 0 ;; esac
+  _i=${SELECTION#"$_a"}; _i=${_i%"$_b"}; ! ids "$(printf %s "$_i" | tr '|,' '  ' | sed 's/ or / /g')" || { SELECTION=$_i; RAW=$_i; }; }
 # the rest chunk's own words: the ids left out, joined, go into the record's leave-form:, at <words:JOIN>; no such words, exit 1
 leave() { F=$(key leave-form); case $F in *'<words:'*'>'*) ;; *) return 1 ;; esac
   _a=${F%%'<words:'*}; _b=${F#*'<words:'}; _j=${_b%%'>'*}; _o=''; for _i in $LEAVE; do _o=${_o:+$_o$_j}$_i; done; printf '%s' "$_a$_o${_b#*'>'}"; }
 RAW=$SELECTION; case $ASK in req-*-p1cx) [ -n "$SELECTION" ] || [ "$LEAVE" = none ] || SELECTION=$(leave) || { LEAVEALL=1; echo "the whole suite runs, the rows' cases dropped from the report: the record's leave-form: names no words" >> "$LOG"; } ;;
-  *) SELECTION=$(form "$SELECTION") ;; esac
+  *) bare; SELECTION=$(form "$SELECTION") ;; esac
 ONLY_FILES=''; NOT_FILES=''; LANE=1; export ENGINE RESULTS SELECTION CASE_LIMIT NO_PRODUCT RUN_ID ONLY_FILES NOT_FILES LANE
 lims
 # tm <kind> <from> [<unit>]: a line of the run folder's times, `<kind> TAB <from> TAB <now> TAB <unit or ->`, seconds since 1970. In a run's own folder: place and memory, its waits
@@ -721,12 +724,12 @@ addu() { NU=$((NU + 1)); printf '%s\t%s\n' "$1" "$2" > "$D/plan/$NU"; echo "$NU"
 # left [alone]: a unit nobody has begun; alone, those of the files that load the machine on purpose too, which the run alone does, last. claim [alone] takes it, in C
 left() { while read -r _c; do [ -d "$RF/units/$_c" ] || [ -f "$RF/plan/$_c.void" ] || { [ -z "${1:-}" ] && grep -q "${TAB}alone\$" "$RF/plan/$_c"; } || { C=$_c; return 0; }; done < "$RF/plan/order"; return 1; }
 claim() { while left "${1:-}"; do ! mkdir "$RF/units/$C" 2>/dev/null || { echo "$D" > "$RF/units/$C/by"; date +%s > "$RF/units/$C/at"; return 0; }; done; return 1; }
-# --- rows: test files side by side in one environment. In a head run and a close's chunk, with together: and shares: in the record, each part's test files are divided before it starts into
+# --- rows: test files side by side in one environment. In a head run, a close's chunk and an own run, with together: and shares: in the record, each part's test files are divided before it starts into
 # up to together: rows (five at most), one call of run: each. Files that use the same thing are in the same row, also when a third ties two things together, so no two that clash meet.
 # A file stands in a row only when shares:, run in the checkout at the start of each run, says what it uses, and not `everything`, when its time is known, and when it is neither on alone: nor in
-# again-seen. All others run by themselves, once the rows have ended (rowsgo, above). As one after another as ever: a red, a fault and an own run, --whole, --against, --no-product, the
+# again-seen. All others run by themselves, once the rows have ended (rowsgo, above). As one after another as ever: a red and a fault run, --whole, --against, --no-product, the
 # short run after a change to test files alone, a part with under 2 minutes for its rows or with fewer than two, one whose rows gave no whole report, a record with no measured:; of these last the result says it, and why. --together <n> takes the record's
-# number's place: 1 is none; over 1 it makes rows with --whole and in an own run too, whatever the time and with no measured:. The run folder holds together, the number, shares, what
+# number's place: 1 is none; over 1 it makes rows with --whole too, whatever the time and with no measured:. The run folder holds together, the number, shares, what
 # the command said, and rowable, `<engine> TAB <test file> TAB <seconds> TAB <names>` of each file that may stand in a row
 SHX='FILENAME == ARGV[1] { sub(/\r$/, ""); i = index($0, "\t"); if (!i) next; f = substr($0, 1, i - 1); sub(/^\.\//, "", f); n = split(substr($0, i + 1), a, /[ \t]+/)
     for (i = 1; i <= n; i++) if (a[i] != "") { K[f] = 1; if (a[i] == "everything") X[f] = 1; else if (a[i] != "nothing") N[f] = N[f] " " a[i] } next }
@@ -739,14 +742,14 @@ shared() { SHW=''; _c=$(key shares); [ -n "$_c" ] || { SHW='the record has no sh
   _x=0; wait "$P" 2>/dev/null || _x=$?; [ "$_x" = 0 ] || { SHW="the record's shares: failed, exit $_x"; return 1; }; }
 # rowable: whether this run may go in rows, and which files may stand in one
 rowable() { _t=${TOG:-$(key together)}; case ${_t%%[!0-9]*} in ''|0*|1) return 0 ;; [2-5]) _t=${_t%%[!0-9]*} ;; *) _t=5 ;; esac
-  case $ASK in red-*) return 0 ;; esac; [ -z "$KEEP$AGAINST$NO_PRODUCT" ] || return 0; [ -n "$TOG" ] || { [ -z "$HERE$WHOLE" ] && [ -n "$SPF" ] || return 0; }
+  case $ASK in red-*) return 0 ;; esac; [ -z "$KEEP$AGAINST$NO_PRODUCT" ] || return 0; [ -n "$TOG" ] || { [ -z "$WHOLE" ] && [ -n "$SPF" ] || return 0; }
   if [ -z "$TOG$(key measured)" ]; then SHW='the record has no measured:'; elif [ -z "$SPF" ]; then SHW='the record has no split: files'; elif [ "$IDS" = - ]; then SHW='the selection is not row ids'; elif shared; then
     for E in $UL; do [ -f "$D/secs-$E" ] || secs "$E" > "$D/secs-$E"; cat "$D/secs-$E"; done > "$D/secs"; _s=$W/again-seen; [ -f "$_s" ] || _s=/dev/null
     LC_ALL=C awk -F'\t' "$SHX" "$D/shares" "$_s" "$D/secs" > "$D/rowable"; echo "$_t${TOG:+ asked}" > "$D/together"; return 0; fi
   [ -n "$HALT" ] || echo "one test file after another: $SHW" | tee -a "$LOG" >> "$D/notes"; }
 # divide: the unit C's rows, in its folder: rows/<i>.files, and rows/n, how many, only when there are two; else rows/why, the reason. Files tied by a name are one piece; those pieces
 # go first, the longest first, each to the shortest row; then the files that share nothing, the same way
-DIVX='BEGIN { LM = 120 }   # seconds: under it at most about a minute and a half can be won, not worth a test that may pass only because of its neighbour
+DIVX='BEGIN { LM = 120 }   # seconds, the same number as in sided: under it at most about a minute and a half can be won, not worth a test that may pass only because of its neighbour
   function root(x) { while (G[x] != x) x = G[x]; return x }
   function put(r,   b, j) { b = 1; for (j = 2; j <= N; j++) if (Q[j] + 0 < Q[b] + 0) b = j; for (j = 1; j <= n; j++) if (R[j] == r) { print f[j] > (DR "/" b ".files"); C[b] = 1 } Q[b] += T[r] }
   FILENAME == ARGV[1] { L[$0] = 1; next } $1 != E || (M == "only" && !($2 in L)) || (M == "not" && ($2 in L)) { next }
@@ -808,7 +811,11 @@ todo() { n=0; for _u in $(cat "$D/plan/order"); do [ -f "$D/plan/$_u.void" ] || 
 helpers() { _i=2
   while [ "$_i" -le "$EN" ] && [ "$_i" -le "$n" ]; do _h=$D+$_i; mkdir "$_h"; cp "$D/setup.txt" "$_h/setup.txt"; date +%s > "$_h/beat"
     own nohup sh "$0" run "$@" --dir "$_h" --of "$D" > "$_h/supervisor" 2>&1 < /dev/null 9>&-; echo "$P" > "$_h/pid"; _i=$((_i + 1)); done; }
-# freeze: an own run in parts runs from a copy of the clone: its tracked files as they stand, and the new ones not ignored
+# sided: an own run that may go in rows: an engine with two files or more that may stand side by side, and as many seconds as divide asks, or a --together over 1. Not with --whole, whose
+# results the setup compares: it is neither copied nor run again
+sided() { [ -z "$WHOLE" ] && [ -f "$D/together" ] || return 1; read -r _t _a < "$D/together" || true
+  LC_ALL=C awk -F'\t' -v A="$_a" '{ n[$1]++; t[$1] += $3 } END { for (e in n) if (n[e] > 1 && (A || t[e] >= 120)) x = 1; exit !x }' "$D/rowable"; }
+# freeze: an own run in parts, or in rows, runs from a copy of the clone, so that an edit meanwhile reaches neither it nor its second run: its tracked files as they stand, and the new ones not ignored
 freeze() { git clone -q "$HERE" "$D/frozen" && git -C "$HERE" -c diff.noprefix=false -c diff.mnemonicPrefix=false diff --no-color --no-ext-diff --no-textconv --binary HEAD > "$D/frozen.patch" &&
     { [ ! -s "$D/frozen.patch" ] || git -C "$D/frozen" apply --index --whitespace=nowarn "$D/frozen.patch"; } && git -C "$HERE" ls-files -z -o --exclude-standard > "$D/frozen.new" &&
     { [ ! -s "$D/frozen.new" ] || { COPYFILE_DISABLE=1 tar -C "$HERE" -cf "$D/frozen.tar" --null -T "$D/frozen.new" && tar -C "$D/frozen" -xf "$D/frozen.tar"; }; } && git -C "$D/frozen" add -A -f . &&
@@ -819,12 +826,15 @@ joined() { _q=''; for _u in $(sort -n "$D/plan/order"); do [ -f "$D/plan/$_u.voi
   set -- "$2" $_q; if [ $# = 2 ]; then cp "$D/units/$2/cases.xml" "$1"; return; fi
   _t=$1; shift; { echo '<testsuites>'; for _u in "$@"; do LC_ALL=C awk "$JOINX" "$D/units/$_u/cases.xml"; done; echo '</testsuites>'; } > "$_t"; }
 lessrows() { [ -z "$LEAVE" ] || [ "$LEAVE" = none ] || { LC_ALL=C awk -v L="$LEAVE" "$DROP" "$1" > "$1.t" && mvr "$1.t" "$1"; }; }
-# again: a test that failed in company. In a head run or a close's chunk, the run does once more, by itself, each test file that failed in a row, however many, with one environment too,
+# again: a test that failed in company. In a head run or a close's chunk (an own run: below), the run does once more, by itself, each test file that failed in a row, however many, with one environment too,
 # and, when a helper was used, those that failed beside other environments alone, when they are at most three. A file's second results stand only when every case the first run held and did not skip passes in the second; else its first stay, whole.
 # The first are kept, first-<engine>.xml, and the report says it: again: <engine> <test file> — <k> failed beside other environments, <m> by itself,
-# or, of a file in a row, beside other tests, and there also: no whole result by itself, its first standing. One that
+# or, of a file in a row, beside other tests, and there, and in an own run, also: no whole result by itself, its first standing. One that
 # stood so before on this project (again-seen, in the work folder) is due an analyst: a test that cannot stand company is a defect.
-# A file in again-seen is kept out of the rows from then on
+# A file in again-seen is kept out of the rows from then on.
+# In an own run without --whole too, with one rule in place of the three: they run again when they hold at most half of the seconds of the first run, all engines together (HALFX, just half told apart from a rounding). Else, or
+# when a case that ran has no time, or one that failed no file, none does, the first results stand, and the result says so; `failed` in the run folder names them, `<engine> TAB <test file>`
+HALFX='FILENAME == ARGV[1] { X[$0] = 1; if ($2 == "") u = 1; next } $3 != "skipped" && $5 == "" { u = 1 } { A += $5; if (($1 "\t" $4) in X) B += $5 } END { exit !(!u && 2 * B <= A + 0.000001) }'
 AGX='FILENAME == ARGV[1] { if ($4 != f || $3 == "skipped") next; a[$2]++; if ($3 != "passed") k++; next } $4 != f { next } { if ($3 != "skipped") b[$2]++; if ($3 == "passed") p[$2]++; else if ($3 != "skipped") { x[$2] = 1; m++ } }
   END { r = "stands"; for (n in a) { if (b[n] < a[n]) { r = "missing"; break } if (p[n] < a[n] || (n in x)) r = "fails" } print r, k + 0, m + 0 }'
 # COVX: covers less what the second run of an engine takes the place of. Files: that engine's test files whose second results stand, its cases in both runs, the second run's
@@ -835,17 +845,19 @@ COVX="$XF"'FILENAME == ARGV[1] { S[$0] = 1; next } FILENAME == ARGV[2] { n[++m] 
   { split($0, w, " "); r = w[2]; if (!(r in K)) { a = b = 0; for (i = 1; i <= m; i++) if (hit(n[i], norm(r))) { if (q[i]) a = 1; else b = 1 } K[r] = (a == b) ? 1 : a ? 2 : 0 } }
   FILENAME == ARGV[3] { if (K[r]) { N[r] = 1; o = o $0 "\n" } next } K[r] == 2 && (r in N) { X[$0]++ } END { printf "%s", o }'
 again() { for k in $MINE; do [ ! -s "$D/units/$k/rows/done" ] || sed "s/^/$(cut -f1 "$D/plan/$k")$TAB/" "$D/units/$k/rows/done"; done > "$D/inrows"
-  [ "$HU" -gt 0 ] || [ -s "$D/inrows" ] || return 0; case $ASK in pr-*|req-*) ;; *) return 0 ;; esac
+  [ "$HU" -gt 0 ] || [ -s "$D/inrows" ] || return 0; case $ASK in pr-*|req-*) ;; *) [ -n "$HERE" ] && [ -z "$WHOLE" ] || return 0 ;; esac
   for E in $UL; do LC_ALL=C awk -v F=1 -v P="$E" "$CASEX" "$D/cases-$E.xml"; done > "$D/first"; LC_ALL=C awk -F'\t' '$3 ~ /^(failed|errored|setup)$/ { print $1 "\t" $4 }' "$D/first" | LC_ALL=C sort -u > "$D/failed"
   # a file of the record's alone: ran with the helpers ended, so its first result is its own
   for k in $(cat "$D/plan/order"); do [ -f "$D/plan/$k.void" ] || ! grep -q "${TAB}alone\$" "$D/plan/$k" || sed "s/^/$(cut -f1 "$D/plan/$k")$TAB/" "$D/plan/$k.files"; done > "$D/lone"; LC_ALL=C grep -vxF -f "$D/lone" "$D/failed" > "$D/failed.t" || true; mv -f "$D/failed.t" "$D/failed"
-  LC_ALL=C grep -vxF -f "$D/inrows" "$D/failed" > "$D/failed.e" || true; _n=$(cut -f2 "$D/failed.e" | sort -u | wc -l | tr -d ' '); if [ "$HU" = 0 ] || [ "$_n" -gt 3 ] || cut -f2 "$D/failed.e" | grep -qx ''; then : > "$D/failed.e"; fi
-  { cat "$D/failed.e"; LC_ALL=C grep -xF -f "$D/inrows" "$D/failed" || true; } | LC_ALL=C sort > "$D/failed.t"; mv -f "$D/failed.t" "$D/failed"; [ -s "$D/failed" ] || return 0; NC=1
+  LC_ALL=C grep -vxF -f "$D/inrows" "$D/failed" > "$D/failed.e" || true; _n=$(cut -f2 "$D/failed.e" | sort -u | wc -l | tr -d ' '); if [ "$HU" = 0 ] || { [ -z "$HERE" ] && { [ "$_n" -gt 3 ] || cut -f2 "$D/failed.e" | grep -qx ''; }; }; then : > "$D/failed.e"; fi
+  { cat "$D/failed.e"; LC_ALL=C grep -xF -f "$D/inrows" "$D/failed" || true; } | LC_ALL=C sort > "$D/failed.t"; mv -f "$D/failed.t" "$D/failed"; [ -s "$D/failed" ] || return 0
+  if [ -n "$HERE" ] && ! LC_ALL=C awk -F'\t' "$HALFX" "$D/failed" "$D/first"; then
+    echo "seen beside others only: $(cut -f2 "$D/failed" | LC_ALL=C sort -u | wc -l | tr -d ' ') test files failed and were not run again ($D/failed); run the one you turn to first with --whole, in the engine it failed in (--engines), before you look for its cause" >> "$D/notes"; return 0; fi; NC=1
   for E in $UL; do awk -F'\t' -v e="$E" '$1 == e { print $2 }' "$D/failed" > "$D/again.files"; [ -s "$D/again.files" ] || continue; ONLY_FILES=$(cat "$D/again.files"); X=$D/again-$E.xml; CV=$D/covers.again; : > "$CV"; TL=$D/timeline-$E.log; TRY=1; UN=again; one_run "$E" "$X"; TRY=2
     [ ! -f "$D/kept" ] || finish 3 "$GONE"; [ -z "$HALT" ] || finish 3 'stopped: by stop'; [ -z "$GONE" ] || { echo "the second run by itself, $E: $GONE" >> "$LOG"; : > "$X"; }
     lessrows "$X"; awk -F'\t' -v e="$E" '$1 == e' "$D/first" > "$D/f1"; LC_ALL=C awk -v F=1 -v P="$E" "$CASEX" "$X" > "$D/f2"; : > "$D/stands"; cp "$D/cases-$E.xml" "$D/first-$E.xml"
     while IFS= read -r f; do r=$(LC_ALL=C awk -F'\t' -v f="$f" "$AGX" "$D/f1" "$D/f2"); set -- $r; _w=environments; ! LC_ALL=C grep -qxF "$E$TAB$f" "$D/inrows" || _w=tests
-      [ "$1" != missing ] || { echo "the second run by itself, $E: a case of $f is missing; its first results stay" >> "$LOG"; [ "$_w" = environments ] || echo "again: $E $f — $2 failed beside other tests, no whole result by itself" >> "$D/again"; continue; }
+      [ "$1" != missing ] || { echo "the second run by itself, $E: a case of $f is missing; its first results stay" >> "$LOG"; [ "$_w$HERE" = environments ] || echo "again: $E $f — $2 failed beside other $_w, no whole result by itself" >> "$D/again"; continue; }
       echo "again: $E $f — $2 failed beside other $_w, $3 by itself" >> "$D/again"; [ "$1" != stands ] || echo "$f" >> "$D/stands"; done < "$D/again.files"
     if [ -s "$D/stands" ]; then { echo '<testsuites>'; LC_ALL=C awk -v SF="$D/stands" -v KP=0 "$JOINX" "$D/first-$E.xml"; LC_ALL=C awk -v SF="$D/stands" -v KP=1 "$JOINX" "$X"; echo '</testsuites>'; } > "$D/cases-$E.xml"; 
       for k in $(cat "$D/plan/order"); do [ -f "$D/plan/$k.void" ] || [ "$(cut -f1 "$D/plan/$k")" != "$E" ] || cat "$D/units/$k/covers"; done > "$D/covers.first"; cat "$D/f1" "$D/f2" > "$D/f3"
@@ -957,7 +969,8 @@ else   # by test files only when the selection is row ids and there may be more 
   if keep_; then KEEP=1; else [ -z "$KW" ] || echo "nothing kept, the whole selection runs: $KW" >> "$LOG"; plan_; fi; rowable
 fi
 while :; do   # once; again, whole, when a run that kept results could not make a whole report
-  CUT=''; if todo; then CUT=1; [ -z "$HERE" ] || freeze >> "$LOG" 2>&1 || finish 1 "not run: the clone $HERE could not be copied for a run in parts"; admit; [ -f "$D/nomore" ] || helpers "$@"; fi
+  CUT=''; ! todo || CUT=1; if [ -n "$HERE" ] && { [ -n "$CUT" ] || sided; }; then freeze >> "$LOG" 2>&1 || finish 1 "not run: the clone $HERE could not be copied for a run in parts or in rows"; fi
+  if [ -n "$CUT" ]; then admit; [ -f "$D/nomore" ] || helpers "$@"; fi
   while :; do [ -z "$HALT" ] || finish 3 'stopped: by stop'; gather; if claim; then own_; continue; fi
     if pend; then sleep 1; continue; fi; hwait; gather; if claim alone; then own_; continue; fi; pend alone || break; done
   [ -z "$FAULTS" ] || break; for E in $UL; do joined "$E" "$D/cases-$E.xml"; done; [ -n "$KEEP" ] && ! kept_ || break

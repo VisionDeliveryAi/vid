@@ -273,7 +273,7 @@ receipt93() { # sets RECEIPT (current full report or '') and DREPORT (its deploy
     _s=${_f##*/}; _s=${_s%.full.xml}
     case "$_s" in *.*) continue ;; esac
     git rev-parse -q --verify "$_s^{commit}" >/dev/null 2>&1 || continue
-    [ -z "$(git diff --name-only "$_s" HEAD -- . ':(exclude).vid' 2>/dev/null)" ] || continue
+    [ -z "$(git diff --name-only "$_s" HEAD -- . ':(exclude).vid' ':(exclude)OVERVIEW.md' 2>/dev/null)" ] || continue
     _n=$(git rev-list --count "$_s..HEAD" 2>/dev/null || echo 999999)
     if [ -z "$_bn" ] || [ "$_n" -lt "$_bn" ]; then _bn=$_n; RECEIPT=$_f; fi
   done
@@ -988,7 +988,7 @@ srcpt93() {
   while IFS='	' read -r _r _q; do
     [ -f ".vid/ledger-results/$_r" ] || continue
     _s=${_r%%.*}; _c=$(git rev-parse -q --verify "$_s^{commit}" 2>/dev/null) || continue
-    [ -z "$(git diff --name-only "$_c" "$1" -- . ':(exclude).vid' 2>/dev/null)" ] || continue
+    [ -z "$(git diff --name-only "$_c" "$1" -- . ':(exclude).vid' ':(exclude)OVERVIEW.md' 2>/dev/null)" ] || continue
     _n=$(git rev-list --count "$_c..$1" 2>/dev/null || echo 999999)
     if [ -z "$_bn" ] || [ "$_n" -le "$_bn" ]; then _bn=$_n; SRCPT=$_r
       SDREP=$(awk -v q="$_q" 'function kv(k,  i) { for (i = 2; i <= NF; i++) if (index($i, k "=") == 1) return substr($i, length(k) + 2); return "" }
@@ -2629,7 +2629,7 @@ fi
 if [ -f STAGES.md ] && [ -f "$EV" ]; then
   SCL=$(awk '$1 == "stage-closed" && / ready( |$)/ { for (i = 2; i <= NF; i++) if (index($i, "n=") == 1) n = substr($i, 3) } END { print n }' "$EV")
   if [ -n "$SCL" ] && git rev-parse -q --verify "refs/tags/vid/stage-$SCL" >/dev/null 2>&1; then
-    SNC=$(git log --format='%h %s' "vid/stage-$SCL..HEAD" -- . ':(exclude).vid' ':(exclude)DEPLOYMENT.md' ':(exclude)tests/probes/captured' 2>/dev/null || true)
+    SNC=$(git log --format='%h %s' "vid/stage-$SCL..HEAD" -- . ':(exclude).vid' ':(exclude)OVERVIEW.md' ':(exclude)DEPLOYMENT.md' ':(exclude)tests/probes/captured' 2>/dev/null || true)
     echo "since stage $SCL's close: $(printf '%s\n' "$SNC" | grep -c . || true) commits"
     printf '%s\n' "$SNC" | grep -v '^$' | head -n 20 | sed 's/^/  /'
   fi

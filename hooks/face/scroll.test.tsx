@@ -402,7 +402,8 @@ test('LIVE-PANELS §8 the DevAgent console’s new name opens nothing either, un
   expect(h.opens).toEqual(['DevAgent s', 'DevAgent core-b'])
 })
 
-// local develop's panel, drawn as before LIVE-PANELS part 5: each view's whole tree, hashed (but for a press's handle), taken from fe155840
+// local develop's panel, drawn as before LIVE-PANELS part 5: each view's whole tree, hashed (but for a press's handle), taken from fe155840; taken again
+// where the map's stops got the names that begin with their phase, nothing of the panel's own changed
 const hashOf = (s: string): string => {
   let h1 = 0xdeadbeef, h2 = 0x41c6ce57
   for (let i = 0; i < s.length; i++) {
@@ -414,18 +415,18 @@ const hashOf = (s: string): string => {
 const AT_BASE: Record<string, string> = {
   'none-120': '1094-6d178bba-929a33e2',
   'none-56': '1094-6d178bba-929a33e2',
-  'interview-120': '17467-105e401c-e0d99594',
-  'interview-56': '15962-3e45b54d-e376d7ed',
-  'draft-120': '11721-4cb9518c-8296f794',
-  'draft-56': '10216-52751931-8ca40035',
-  'pause 1-120': '11457-c649cb88-c6d9f10',
-  'pause 1-56': '9952-5ad2759d-4a99d631',
-  'pause 2-120': '37833-305bb122-235320aa',
-  'pause 2-56': '36328-7e5c831c-36acea7c',
-  'design-120': '11443-9ecb1706-ba1f632a',
-  'design-56': '9938-92cdcf01-5bd2333d',
-  'working-120': '11663-a64d261c-fdd44ed8',
-  'working-56': '10158-736f2f57-9bc0a1ff',
+  'interview-120': '17578-b2f62cb6-ca22b9c6',
+  'interview-56': '16073-6be17417-ebed8ebf',
+  'draft-120': '11828-7a59a465-287ef94d',
+  'draft-56': '10323-34341d18-eff3c8c',
+  'pause 1-120': '11573-40716a3c-830216b8',
+  'pause 1-56': '10068-2731c8bd-9739e6e9',
+  'pause 2-120': '37943-6da25768-4838f068',
+  'pause 2-56': '36438-bc740452-1eb4edee',
+  'design-120': '11562-b0cef903-a55abdeb',
+  'design-56': '10057-78573554-73940cdc',
+  'working-120': '11759-af3c83b2-4caadd6',
+  'working-56': '10254-aea6f1bd-b7823601',
   writes: 'view,view',
   opens: 'Your questions are ready / ViD / The gaps are ready for you / ViD',
 }

@@ -4,7 +4,7 @@
 # with no class (ROW-012), and six strength findings: one open, one repaired, one repaired and one open about entries
 # the list no longer holds, one overruled, one noted about a requirement), `pages.sh tests` writes .vid/pages/TESTS.md:
 # the head ("This list has N tests. You are asked to approve it, not to read every line.", N and each count by kind
-# equal to the entries of parts 4 and 5); every entry of INVENTORY.md has exactly one full entry, in part 4, 5 or 6; a
+# equal to the entries of parts 4 and 5 but the outside services and what is put off until later, INIT-TRY-FIXES T1); every entry of INVENTORY.md has exactly one full entry, in part 4, 5 or 6; a
 # test under a feature is under the feature of the first requirement it names, the rest "Across the whole product";
 # "Look here first" links the two entries that need the owner and lists the two open strength findings, the gone one
 # by its id, hidden as every id is, and "No current entry"; "Ways the product could be wrong" holds all six, the open
@@ -31,14 +31,14 @@ while IFS= read -r i; do l=$(printf '%s' "$i" | tr 'A-Z' 'a-z')
   [ "$(printf '%s\n' "$full" | grep -cxF "{at: $l}")" = 1 ] || fail "$i has not exactly one full entry"
   [ "$(printf '%s\n' "$full" | grep -cF "{id: $i}")" = 1 ] || fail "$i is shown in full more than once"; done < "$T/ids"
 [ "$(printf '%s\n' "$full" | grep -c '^{at: ')" = 38 ] || fail 'a full entry is for no entry of the list'
-# N and the counts by kind: the entries of parts 4 and 5
-p45=$(awk '/^## By feature$/ { on = 1 } /^## What is deliberately not tested$/ { on = 0 } on' "$M")
+# N and the counts by kind: the entries of parts 4 and 5, but the outside services and what is put off until later (each in a fold of its own)
+p45=$(awk '/^## By feature$/ { on = 1 } /^## What is deliberately not tested$/ { on = 0 } /^::: fold / { off = 0 } /^::: fold (Outside services|Put off until later) — [0-9]+$/ { off = 1 } on && !off' "$M")
 n=$(printf '%s\n' "$p45" | grep -c '^{at: ')
 grep -qxF "This list has $n tests. You are asked to approve it, not to read every line." "$M" || fail "the head does not say $n tests"
-[ "$n" = 32 ] || fail "parts 4 and 5 hold $n entries, not the toy's 32"
+[ "$n" = 29 ] || fail "parts 4 and 5 hold $n tests, not the toy's 29"; grep -qxF 'It also names 2 outside services whose answers ViD checks. 1 more test is put off until later, with its requirements.' "$M" || fail 'the services and the put-off test are not said'
 kinds=$(awk '/^## /{exit} /^Behaviours: /' "$M")
 kc() { printf '%s\n' "$p45" | grep -cxF "Kind: $1"; }
-[ "$kinds" = "Behaviours: $(kc 'a behaviour') · Screens as drawn: $(kc 'a screen as drawn') · Journeys: $(kc 'a journey') · The parts on every page: $(kc 'the parts on every page') · Ways to reach a screen: $(kc 'a way to reach a screen') · Rules: $(kc 'a rule checked across the product') · Attacks tried: $(kc 'an attack tried') · Outside services: $(kc "an outside service's contract")" ] || fail "the counts by kind: $kinds"
+[ "$kinds" = "Behaviours: $(kc 'a behaviour') · Screens as drawn: $(kc 'a screen as drawn') · Journeys: $(kc 'a journey') · The parts on every page: $(kc 'the parts on every page') · Ways to reach a screen: $(kc 'a way to reach a screen') · Rules: $(kc 'a rule checked across the product') · Attacks tried: $(kc 'an attack tried')" ] || fail "the counts by kind: $kinds"
 s=0; for x in $(printf '%s\n' "$kinds" | grep -oE '[0-9]+'); do s=$((s + x)); done; [ "$s" = "$n" ] || fail 'the counts by kind do not add up to N'
 # each test under the feature of the first requirement it names
 sh "$CHECKS/prd.sh" --effective PRD.md | awk -F'|' '{ i = $1; gsub(/ /, "", i); f = ""; for (k = 2; k <= NF; k++) if ($k ~ /^ *feature:/) { f = $k; sub(/^ *feature: */, "", f); sub(/ *$/, "", f) } print i, f }' > "$T/feat"

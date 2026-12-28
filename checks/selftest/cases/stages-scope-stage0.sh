@@ -28,8 +28,8 @@ mkdir -p .vid; printf 'run: active\nstage: 1\n' > .vid/RUN-STATE.md
 [ "$(sh checks/stages.sh current)" = 1 ] || fail 'current does not read stage: 1'
 rm .vid/RUN-STATE.md
 sh checks/stages.sh counts > "$T/n"
-grep -qx 'stage 0 requirements=0 rows=3 journeys=0 | the skeleton' "$T/n" || fail "counts does not print stage 0: $(cat "$T/n")"
-grep -qx 'stage 1 requirements=2 rows=2 journeys=0 | the basics' "$T/n" || fail "counts' stage 1 is not 2 requirements, 2 rows and no journey: $(cat "$T/n")"
+grep -qx 'stage 0 requirements=0 rows=3 journeys=0 tests=3 | the skeleton' "$T/n" || fail "counts does not print stage 0: $(cat "$T/n")"
+grep -qx 'stage 1 requirements=2 rows=2 journeys=0 tests=2 | the basics' "$T/n" || fail "counts' stage 1 is not 2 requirements, 2 rows and no journey: $(cat "$T/n")"
 # without STAGE-0, current is 1 again
 st_stages 'STAGE-1 | the basics | features: FEAT-01 FEAT-02' 'STAGE-2 | sharing | features: FEAT-03' 'split: REQ-003 -> STAGE-2' 'row: ROW-006 -> STAGE-2'
 [ "$(sh checks/stages.sh current)" = 1 ] || fail 'current is not 1 without STAGE-0'

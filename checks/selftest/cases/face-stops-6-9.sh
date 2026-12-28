@@ -1,5 +1,5 @@
 #!/bin/sh
-# Purpose: selftest case — usability 3 (0.26.10.29.6, S1, S2): the ten sittings of stops 6 to 9. Each is written
+# Purpose: selftest case — usability 3 (0.26.10.29.6, S1, S2): the twelve sittings of stops 6 to 9 (INIT-PHASES R11, R12: with `architecture` and `product`; R13: the plan first, then its stages, then which). Each is written
 # from fixture lines, in the order of its stop, with no PRD needed; convicts unless each holds exactly the spec's
 # sections (id, kind, title), their buttons in order, its stop and the last line of the message (none where the spec
 # gives none), and its end closes no stop; unless what is asked on its own is so in the sitting written (every item
@@ -22,11 +22,13 @@ want() { case $1 in
   design-gaps) echo "7|With these rulings, the design's gaps are settled.|brief-only:list:In the brief, not in the design:Draw it,Leave it out,Owe it|design-only:list:In the design, not in the brief:Adopt it,Drop it,Fence it off|unknown:list:ViD cannot tell what this is:ViD's guess is right,Name it" ;;
   design-lines) echo '7|I have ruled every line.|lines:objections:Where the design and the PRD disagree:Design wins,PRD wins,Both change,Not a disagreement' ;;
   design-approval) echo '7|I approve the design.|decides:text:What the design decides:|findings:objections:Findings on the changes:Fix it,Leave it|alone:alone:Asked on their own:Choose,In my own words' ;;
+  architecture) echo '8|I approve the system.|choices:questions:The technical trade-offs:Choose,In my own words,You pick|findings:objections:Findings on the changes:Fix it,Leave it' ;;
+  product) echo '9|-|product:alone:The whole product:Choose,What to change' ;;
   tests) echo '8|I approve the test list. I have not read it line by line.|counted:figures:The test list, counted:|look:list:Look here first:Keep it,Remove it,Change it|kinds:list:Kinds of failure ViD proposes to test for:Keep it,Drop it|alone:alone:Asked on their own:Choose,In my own words' ;;
   tests-review) echo '8|With these rulings, I approve the changes to the test list.|findings:objections:Findings on the changes:Fix it,Leave it|alone:alone:Asked on their own:Choose,In my own words' ;;
   consolidation) echo '8|I approve these changes.|changes:list:What consolidation changed in the PRD:Fine,Change|alone:alone:Asked on their own:Choose,In my own words' ;;
   settings) echo '9|-|settings:alone:Two settings on this machine:Choose' ;;
-  stages) echo '9|With these answers, I approve the stage cut.|cuts:figures:The cuts, counted:|which:questions:Which cut:Choose|stages:text:The stages of the recommended cut:|open:questions:Product choices left open:Choose,In my own words|findings:objections:Findings on the changes the cut needs:Fix it,Leave it' ;;
+  stages) echo '9|With these answers, I approve the stages.|cuts:figures:The recommended plan, counted:|stages:text:Its stages, and why in this order:|which:questions:Which plan:Choose|open:questions:Product choices left open:Choose,In my own words|findings:objections:Findings on the changes the cut needs:Fix it,Leave it' ;;
   stages-own) echo '9|-|alone:alone:Asked on its own:Choose' ;;
 esac; }
 L() { printf '%s\n' "$@" > "lines.$S"; }
@@ -34,13 +36,15 @@ S=technical; L 'section hints' 'item H1 | Any hint on how it should look?' 'sect
 S=design-gaps; L 'section brief-only' 'item S-04 | The empty inbox screen' 'recommend | Leave it out' 'item S-05 | The error banner' 'recommend | Draw it' 'section design-only' 'item E-01 | A help corner' 'recommend | Fence it off' 'section unknown' 'item U-01 | A grey box on the settings screen' 'recommend | none'
 S=design-lines; L 'section lines' 'item L1 | Button spacing: 8 in the design, 12 in the PRD' 'detail | The design is newer.' 'recommend | Design wins'
 S=design-approval; L 'section decides' 'item P1 | The design decides' 'detail | Two screens and their states.' 'section findings' 'item F-01 | The empty state has no words' 'recommend | Fix it' 'section alone' 'item A1 | Fence off the help corner?' 'choice | Yes' 'choice | No'
+S=architecture; L 'section choices' 'item T1 | Where are the pages made?' 'detail | On the server, so they open fast.' 'choice | On the server' 'choice | In the browser' 'recommend | On the server' 'empty findings | nothing changed'
+S=product; L 'section product' 'item P1 | This is the product. Shall ViD record it?' 'recommend | Yes'
 S=tests; L 'section counted' 'item rows | Tests in the list' 'value | 214' 'section look' 'item ROW-0007 | The unsubscribe test waits on your decision' 'recommend | Keep it' 'item ROW-0009 | An owed test with no class' 'recommend | Remove it: the rule it tested is gone' 'section kinds' 'item K1 | A digest sent twice' 'section alone' 'item W1 | Two failure clauses are narrowed' 'detail | REQ-003, clause 2: narrowed'
 S=tests-review; L 'section findings' 'item F-02 | A row has no fail-if' 'recommend | Fix it' 'empty alone | none this time'
 S=consolidation; L 'section changes' 'item C1 | Two requirements merged' 'section alone' 'item C2 | A clause dropped' 'detail | It was the second clause of the rule on digests'
 S=settings; L 'section settings' 'item set-1 | Let ViD run its checks without asking each time?' 'item set-2 | Keep the panel open at start?'
 S=stages; L 'section cuts' 'item rung-1 | Three stages' 'value | 3 stages, 41 tests in the first' 'section which' 'item which | Which cut?' 'choice | Three stages' 'choice | One stage' 'recommend | Three stages' 'section stages' 'item s1 | Stage 1' 'detail | Subscribe and get the digest.' 'empty open | none' 'empty findings | none'
 S=stages-own; L 'section alone' 'item stage-0 | Build stage 0, the walking skeleton, first?' 'recommend | Yes'
-for S in technical design-gaps design-lines design-approval tests tests-review consolidation settings stages stages-own; do
+for S in technical design-gaps design-lines design-approval architecture tests tests-review consolidation settings product stages stages-own; do
   fc_run write "$S" "lines.$S"; [ "$RC" = 0 ] || fail "$S refused its lines: $OUT"
   w=$(want "$S"); stop=${w%%|*}; rest=${w#*|}; close=${rest%%|*}; secs=${rest#*|}
   [ "$(fc_json "d['sitting'], d['stop'], d['state']" | tr -d "(),'")" = "$S $stop waiting" ] || fail "$S: $(fc_json "d['sitting'], d['stop'], d['state']")"
@@ -81,7 +85,11 @@ done
 [ "$(j design-approval "$(it alone A1)['choices']")" = "['Yes', 'No']" ] || fail 'a choice under an alone item was not kept'
 printf 'section cuts\nitem r | One\nvalue | 1\nsection which\nitem w | Which?\nchoice | One\nsection stages\nitem s1 | Stage 1\nvalue | 12\nempty open | none\nempty findings | none\n' > V
 fc_run write stages V; [ "$RC" != 0 ] || fail 'a value outside a figures section was taken'
+# the panel draws the words of an item asked on its own under the act `own` alone
+! grep '^section	[^	]*	alone	' "$CHECKS/face.sh" | cut -f6 | tr ',' '\n' | grep '+' | grep -v '^own=' || fail 'an item asked on its own takes words under an act the panel does not draw'
 # one item at a writing
+[ "$(j product "$(it product P1)['choices']")" = "['Yes']" ] || fail 'the whole product is not answered Yes, or what to change'
+printf 'section product\nitem a | One?\nitem b | Two?\n' > O; fc_run write product O; [ "$RC" != 0 ] || fail 'product took two items in one writing'
 printf 'section alone\nitem stage-0 | Build stage 0 first?\nitem perm | May ViD deploy to the test site?\n' > O
 fc_run write stages-own O; [ "$RC" != 0 ] || fail 'stages-own took two items in one writing'
 # no sitting asks who makes the design

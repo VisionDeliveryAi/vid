@@ -31,6 +31,8 @@ and in every mode (GM-4 K6); no other path records one.
    In GitHub auto a `landed` line is followed, before anything else, by the vid-tech-design skill's look, for the steps not started
    with a new or changed test that holds a hard promise, or where `sh checks/plan.sh designs plan` prints an `owner:` line, as that skill's
    "When it looks" says; with neither, no look.
+   **The overview's texts.** After the approval's last commit, or once the landing has reported `landed`, where the project has an
+   OVERVIEW.md and this is no spec folder: `${CLAUDE_PLUGIN_ROOT}/skills/vid-view/TEXTS.md`.
 4. **A `door:` line.** The answer changes rows: the change goes through the door, the vid-fix skill's ticket-mode branch, run here
    on the words the line gives. It drafts and asks; it lands nothing. A `door:` line that names `/vid:vid-tech-design` goes to that
    skill instead, "The answer", and never to the vid-fix skill. With a `spec-writer:` line in `.vid/tw/settings` the door, by its first

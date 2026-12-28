@@ -151,7 +151,7 @@ checks/observe.sh	-	for op in $OPS; do	the operations a develop run declares, a 
 checks/pages.sh	stagemap	for k in $_ks; do	unbounded: one stages.sh scope a stage each time the pages are made; stages.sh gives every stage in one load
 checks/pages.sh	page_cuts	for d; do rung "$(basename "$d")" "$d" >> "$T/rungs"; done	the cuts offered at one sitting, two to four folders
 checks/pages.sh	page_book	for n in 1 2 3 4 5 6 7 8; do chapter "$n"; f=$T/ch-$n.md; if [ -s "$f" ] && [ -n "$(tail -c 1 "$f")" ]; then echo >> "$f	the eight chapters of one book, each page made once
-checks/pages.sh	-	for p in prd foundation findings tests stages plan; do make_one "$p" quiet; done; page_book ;;	the six pages named in the line
+checks/pages.sh	-	for p in overview prd foundation findings tests stages plan; do make_one "$p" quiet; done; page_book ;;	the seven pages named in the line
 checks/pages.sh	-	for p in $ids; do	the pages one sitting touches, at most the seven there are
 checks/plan.sh	home_of	for _w in $(git worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p'); do	this repository's worktrees, looked through only where the folder is no run's home: one a builder in flight
 checks/plan.sh	change_body	for st in $(cat "$TMPD/started"); do	the started steps a change adds rows to, at one plan change

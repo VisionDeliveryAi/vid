@@ -4,7 +4,7 @@
 # where each is derived (IR I4); an incorporation's delta: rows from REQs, never a decision id, `origin: incorporation <date>
 # D-NNN` (a rule row's REQ after it), a line that brings no row named `left: DECISIONS.md`, the replaced lines carried and the
 # rows on their REQs checked against the replacing rule, a CHANGED row amended or named `left: INVENTORY.md`, and the buckets
-# ratified on their own. vid-stage's one table: the counts per stage hold the rows provable only at a later stage and a
+# ratified on their own. vid-stage's recommended plan: the counts per stage hold the rows provable only at a later stage and a
 # re-cut's moved rows (0.26.11.1.4, R9). vid-help's /vid:vid-next row: it does the moves the owner names and sorts what is open into the panel (FB-5 A1)
 # (GM-2 T10). The DECISIONS.md template: labels and replaced-by marks the one edit allowed, the mark's form and place, the
 # named lines win, the mark keeps its ids (IR I2). The INVENTORY.md template: the `origin: incorporation` form (IR I4). Skips

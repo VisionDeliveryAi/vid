@@ -56,6 +56,44 @@ them) and `now.html` (the latest). Nothing pops up.
   from the delegated marks vid-develop records (`metrics.sh delegated`).
 - Counts only, never percentages.
 
+## The overview
+
+When the owner asks for the overview, or for the whole product or the
+plan at a glance (`/vid:vid-view overview`), run in the project:
+
+```
+sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh" overview
+```
+
+It makes one page of the spec in six phases, with its versions, from the
+spec and from `OVERVIEW.md`, the texts for people. Then:
+
+1. **`there is no OVERVIEW.md yet`:** say so in plain words, and what it
+   takes: one writing of its texts and one reading of the whole spec, by
+   an agent that did not write them. Count the requirements first
+   (`sh "${CLAUDE_PLUGIN_ROOT}/checks/overview.sh" owed` names each once
+   the file has a `## product` entry) and say how many need a text. Start
+   only after a yes. The form is in the head of `checks/overview.sh`;
+   `owed` names each text still missing, with the `of:` line it needs,
+   and `check` each fault of form. Write no text that repeats a
+   requirement's wording or a count. The reader checks each text against
+   the spec, "gives" and "wrong" first. When both calls print nothing,
+   commit `OVERVIEW.md` alone, with no other file, its message ending
+   `Decisions: none — texts for people`, and run the call above again.
+2. **A `picture` line** names a screen's state, its drawing and where its
+   picture goes. Open the drawing in the browser this session looks at
+   drawings with, at that state, take one picture 1280 pixels wide, and
+   save it at that path. Where a walk's entry has `press:`, write beside
+   it, under the same name with `.at`, the four numbers of that control:
+   left, top, width and height, in hundredths of the picture. Then run
+   the call again. Where no picture can be made, leave it: the page shows
+   the screen's name and its file.
+3. **An `owed` line** names a text that is missing or out of date. The
+   page already shows the requirement's own sentence in its place. Say
+   how many are owed; write them when the owner says so.
+4. Do what the printed lines say about publishing, and publish nothing
+   they do not say to.
+
 ## One document as a page
 
 When the owner asks to read one document rather than see the project —

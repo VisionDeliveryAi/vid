@@ -75,7 +75,8 @@ END {
   for (i = 1; i <= n; i++) { l = L[i]
     if (fen != "") { if (l == "```") { FC[i] = fen; fen = "" } else K[i] = fen; continue }
     if (l ~ /^```/) { fen = substr(l, 4); FO[i] = (fen == "" ? "-" : fen); continue }
-    if (l ~ /^## /) { sec = l; if (l == "## Appends" && !APP) APP = i; if (!(l in SH)) SH[l] = i }
+    # a section is the first of its name after ## Items, else the first above, as in prd-consolidate.sh (TIDY-UP-LOSES R3)
+    if (l ~ /^## /) { sec = l; if (l == "## Items" && !IT) IT = i; if (!(l in SH) || (IT && SH[l] < IT)) { SH[l] = i; if (l == "## Appends") { APP = i; A1 = 0 } } }
     if (APP && i > APP && l ~ /^### /) A1 = i
     if (sec == "## Ratifications" && l ~ /^- / && split(l, P, " — ") >= 3 && trim(P[2]) == "final") FINAL = 1 }
   A2 = 0; if (A1) { A2 = secend(A1); for (i = A1 + 1; i <= A2; i++) if (L[i] ~ /^### / && out(i)) { A2 = i - 1; break } }

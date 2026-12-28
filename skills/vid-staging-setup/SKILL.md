@@ -68,7 +68,7 @@ Inside init, vid-init §1b writes and ends the sitting, its hints first.
 Invoked by vid-deploy or vid-develop, write it yourself where `.vid/`
 exists, `empty hints | asked at init` in place of the hints, with only
 the questions still to ask: `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh"
-write technical <file>`; give the owner what it printed about pages
+write technical <file>`; give the owner the one page it hands over
 first; ask in the chat as above; and once the answers are recorded, `sh
 "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end technical`. By then the map
 has passed this stop, so the script writes nothing and says so in one

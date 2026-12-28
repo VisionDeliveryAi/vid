@@ -32,8 +32,9 @@ A2S='Write the rulings as an edits file and apply it with `sh "${CLAUDE_PLUGIN_R
 awk -v s="$A2S" 'BEGIN { c = 0 } { l = $0; out = ""; while ((i = index(l, s)) > 0) { out = out substr(l, 1, i - 1); l = substr(l, i + length(s)); c++ } print out l } END { print c > "/dev/stderr" }' "$T/base" > "$T/base2" 2> "$T/a2n"
 [ "$(cat "$T/a2n")" = 5 ] || fail "the PRD writer's sentence is not in the skill five times (FB-1 A2)"
 # BL-B6 (B-21): the helper sentence's new words, twice, changed on purpose; then the promise-against-mechanism door run in the
-# pass table, "Reviews converge" and "The second reader"; the testing strategy's part G: NOTES.md, the notes first, the patterns, every finding judged; SPEC-ON-GITHUB: who is in charge of the spec, Said-by:; SPEC-DETAIL-SPEC: the mode, the list and its score; SPEC-ON-CODEX: the line for Codex, the words saved first, the import door's seed
-[ "$(cksum < "$T/base2" | awk '{ print $1, $2 }')" = '2219592405 88617' ] || fail 'the skill changed beyond its face paragraphs'
+# pass table, "Reviews converge" and "The second reader"; the testing strategy's part G: NOTES.md, the notes first, the patterns, every finding judged; SPEC-ON-GITHUB: who is in charge of the spec, Said-by:; SPEC-DETAIL-SPEC: the mode, the list and its score; SPEC-ON-CODEX: the line for Codex, the words saved first, the import door's seed;
+# TIDY-UP-LOSES: 7a's questions, once, an amended mechanism's first words, and what to do at its stop; INIT-PHASES R9, R10, R16, R17: the big decisions first, the features and their choices with their reader, pause 2 from the overview, its texts and their commit, one page handed over; then their commit said in vid-view's TEXTS.md; INIT-TRY-FIXES T5: each critical trade-off with its four parts, and the closing at the message's end
+[ "$(cksum < "$T/base2" | awk '{ print $1, $2 }')" = '4001655719 92929' ] || { cksum < "$T/base2" >&2; fail 'the skill changed beyond its face paragraphs'; }
 awk '/^\*\*The face \(0\.26\.10\.29\)/ { on = 1 } on && /^$/ { on = 0 } on' "$F" > "$T/face"
 [ "$(grep -c '^\*\*The face (0\.26\.10\.29)' "$F")" = 2 ] || fail 'the face paragraphs are not two'
 for c in 'face.sh" write interview' 'face.sh" end interview' 'face.sh" write pause-N' 'face.sh" end pause-N'; do
@@ -43,7 +44,7 @@ grep -q 'whether or not a panel is there' "$T/face" || fail 'the face instructio
 # 0.26.10.29.6 (S1): the skills that carry a call for the sittings of stops 6 to 9, and the sections they name
 S=$CHECKS/../skills
 ids() { awk -F'\t' -v s="$1" '$1 == "sitting" { on = ($2 == s); next } on && $1 == "section" && $4 == "session" { print $2 }' "$CHECKS/face.sh"; }
-for pair in vid-create-prd:consolidation vid-init:technical vid-init:settings vid-staging-setup:technical \
+for pair in vid-create-prd:consolidation vid-init:technical vid-init:settings vid-init:architecture vid-init:product vid-staging-setup:technical \
     vid-design:design-gaps vid-design:design-lines vid-design:design-approval vid-test-inventory:tests \
     vid-test-inventory:tests-review vid-stage:stages vid-stage:stages-own; do
   k=${pair%%:*}; st=${pair#*:}; K=$S/$k/SKILL.md

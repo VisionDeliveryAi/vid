@@ -111,7 +111,7 @@ never only because the cases grew (v0.26.10.28.2, R5).
     All of it held: write `split: files`. Else `split: none — <why>`: each run stays in one piece and repeats whole. A test file that loads the machine on purpose goes on an `alone:` line:
     it runs last, once the run's other environments are down. When the project has scripts of its own that split a run, note in the record that they are no longer used.
 
-12. **Test files side by side,** when the record has `split: files` and no `together:` line, before the next long run, as step 11, and again when `run:` changes. In a head run and a close's chunk `run.sh` calls `run:` up to five times at the same
+12. **Test files side by side,** when the record has `split: files` and no `together:` line, before the next long run, as step 11, and again when `run:` changes. In a head run, a close's chunk and an agent's own run `run.sh` calls `run:` up to five times at the same
     moment in one environment, each with test files of its own (ONLY_FILES), a results file of its own and LANE, 1 to 5, the row's number, and each call runs its files one after another. A project whose own tool already runs several files at once keeps that:
     `together: none — its own tool runs <n>`, and nothing more of this step.
     - **What a file uses.** Write the `shares:` command. It runs in the checkout and prints a line for each test file it can tell: `<test file>`, a tab, then `nothing`, or the names of what it uses with a space between, or `everything`. It
@@ -161,7 +161,7 @@ leave-form: <the runner's words>           how to leave cases out, with <words:J
 split: files                               or `none — <why>` (step 11): `run:` keeps to ONLY_FILES and NOT_FILES, and each case names its test file; so
                                            run.sh may spread one run over up to 3 of `environments:`, and after a change to test files alone run those alone
 alone: <test file> …                       optional: files that load the machine on purpose, run last, beside no other environment of the run
-together: <n>                              or `none — <why>` (step 12): 2 to 5 rows of test files side by side in one environment, in head runs and close chunks
+together: <n>                              or `none — <why>` (step 12): 2 to 5 rows of test files side by side in one environment, in head runs, close chunks and own runs
 shares: <command>                          with together:, what each test file uses: `<test file>`, a tab, then `nothing`, names, or `everything`; a file with no line runs by itself
 entry: <file or command>                   the product's entry (step 8); the builder's own runs need it
 services: <command>                        optional: prints a line for each service that died, with its exit code, as

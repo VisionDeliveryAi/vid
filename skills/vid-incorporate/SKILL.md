@@ -32,6 +32,9 @@ needs none of them: §0's intake is a copy and a line.
 **Who is in charge of the spec (SPEC-ON-GITHUB R4).** In develop, when this starts, and again right before each commit of §5's, `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy held`; after the last of
 those commits, the same with `copy push`. Anything either prints, or a failure: `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/COPY.md`.
 
+**The overview's texts.** After the approval's last commit, or once the landing has reported `landed`, where the project
+has an OVERVIEW.md and this is no spec folder: `${CLAUDE_PLUGIN_ROOT}/skills/vid-view/TEXTS.md`.
+
 **Asked by the delivery itself (THREE-LAYERS, step 2).** When a `door:` line, a finding or an answer of the run's or the call's brings you here, nobody having typed the verb in this folder, and `.vid/tw/settings` has a `spec-writer:` line: `${CLAUDE_PLUGIN_ROOT}/skills/vid-answer/ASKING.md`, in place of all that follows; when a person typed it here, go on here.
 
 **Work kept before** (GitHub auto, GitHub manual). First, `sh checks/incorporate.sh work`. When it prints, an incorporation

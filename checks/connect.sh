@@ -156,6 +156,9 @@ stagel_() { [ "$CM" = auto ] && grep -q '^run:' .vid/RUN-STATE.md && ! grep -q '
 # an exclude file holding the line already gets no second (a negation in .gitignore outranks it, and stays the team's)
 vidout_() { if ! git check-ignore -q --no-index .vid/ 2> /dev/null && _ex=$(git rev-parse --git-path info/exclude 2> /dev/null) && [ -n "$_ex" ]; then
     grep -qx '\.vid/' "$_ex" 2> /dev/null || { mkdir -p "$(dirname "$_ex")" && { [ ! -s "$_ex" ] || [ -z "$(tail -c 1 "$_ex")" ] || echo >> "$_ex"; } && printf '.vid/\n' >> "$_ex"; } || :; fi; }
+# INIT-PHASES R8. view_: the overview page made again where something it shows changed; nothing said unless it could not be, and nothing stops for it
+# A project that has no OVERVIEW.md, and no page made from one, costs no script start
+view_() { [ -f OVERVIEW.md ] || [ -d .vid/pages/overview ] || return 0; sh "$HERE/overview.sh" page --if-changed 2> /dev/null || :; }
 # SPEC-ON-GITHUB part 2, R18. specf_: a spec folder's whole start. The folder is moved only from a commit of the home's own: one its main
 # holds, or the one this start put it on (refs/spec-home/at), which the planner may have put aside since. spwork: work not handed in, a line each
 spwork() { git --no-optional-locks status --porcelain -uno -- . ':(exclude).vid'; git ls-files --others --exclude-standard -- ':(glob)*.md' design; }
@@ -169,7 +172,7 @@ specf_() { [ -z "$RUN$SR$TO$MC" ] || { echo 'connect spec-folder: this folder is
   else _sw=$(tail -n 1 "$W/e" | sed 's/^ViD github: refused — //')
     case $_sw in *'update the plugin'*|*'it is updated first'*|*"ViD is updated first"*|'nobody is in charge'*) echo "connect spec-folder: $_sw; nothing was done here"; exit 1 ;; esac
     echo "connect spec-folder: GitHub could not be read, so the folder stays at $(_at HEAD) and nothing can be handed in yet: $_sw"; fi
-  hooks_; _sl=$(sed -n 's/^in-charge \([^ ]*\) .*/\1/p' .vid/spec-folder | tail -n 1); echo "connect spec-folder: $_sh at $(_at HEAD); in charge: $_sl"; echo 'connect: ready'; exit 0; }
+  hooks_; _sl=$(sed -n 's/^in-charge \([^ ]*\) .*/\1/p' .vid/spec-folder | tail -n 1); echo "connect spec-folder: $_sh at $(_at HEAD); in charge: $_sl"; view_; echo 'connect: ready'; exit 0; }
 # a folder the delivery made for one request of its own (ask.sh open; its .vid/spec-folder begins `asked:`) takes no start and no end: nothing here, no call to GitHub
 case ${1:-} in start|end) [ ! -f .vid/spec-folder ] || ! grep -q '^asked: ' .vid/spec-folder || exit 0 ;; esac
 case ${1:-} in
@@ -281,13 +284,13 @@ case ${1:-} in
       sh checks/brief.sh context 2>&1 || :; sh checks/brief.sh plugins 2>&1 || :
       sh "$HERE/devagent-start.sh" 2>&1 || :
     fi
-    trap 'rm -rf "$W"' EXIT; trap - INT TERM; echo 'connect: ready'; exit 0 ;;
+    view_; trap 'rm -rf "$W"' EXIT; trap - INT TERM; echo 'connect: ready'; exit 0 ;;
   hooks) hooks_; exit 0 ;;
   refresh-no) [ -n "${2:-}" ] || { echo 'usage: sh connect.sh refresh-no "<the owner'"'"'s words>"' >&2; exit 2; }
     # SELF-UPDATE R8: a no while checks/ came from a newer ViD ends this call alone: recorded, it would stop the newer conversations too
     _nw=$(sh "$HERE/refresh.sh" --newer 2> /dev/null) || _nw=''; [ -z "$_nw" ] || { echo "connect refresh: the owner said no; not recorded, as it is this conversation that is older ($_nw): open a new one"; exit 0; }
     mkdir -p .vid/next; printf '%s at=%s\n' "$2" "$(now)" > "$W/n"; put .vid/next/refresh-no < "$W/n"; echo 'connect refresh: the owner said no; recorded'; exit 0 ;;
-  end) [ ! -f .vid/spec-folder ] || exit 0   # R18: nothing was taken, so nothing is saved or freed
+  end) view_; [ ! -f .vid/spec-folder ] || exit 0   # R18: nothing was taken, so nothing is saved or freed
     rc=0; HELD=1; [ -n "$MC" ] || prog on 'Saving the records'
     # FP-P1 F-45 (§14 design 3): in GitHub manual, the plan by team written to the code repository's branch vid-plan before the save
     # (github.sh team-plan), its one line said; a failure stops nothing. Call-cost part 6 (K20): written before the stage's end is

@@ -15,6 +15,7 @@ cx() { CODEX_THREAD_ID=th1 sh "$CHECKS/face.sh" "$@" > out 2>&1 || fail "$1 $2 f
 P=.vid/face/page.html
 fc_run write interview lines.interview; [ ! -e $P ] || fail 'a page with no tool'; ( CLAUDECODE=1; CODEX_THREAD_ID=th1; export CLAUDECODE CODEX_THREAD_ID; fc_run write interview lines.interview ); CLAUDECODE=1 CLAUDE_CODE_SESSION_ID=s sh "$CHECKS/face.sh" write interview lines.interview > out 2>&1; [ ! -e $P ] || fail 'a page in Claude Code'
 cat > l <<'L'
+empty big | the description answers every one
 section questions
 item Q1 | Who is </script><img src=x onerror=alert(1)> it for?
 recommend | Job seekers

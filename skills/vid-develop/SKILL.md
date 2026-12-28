@@ -278,6 +278,11 @@ its `rows:`, its `lane:` — and one `shared:` line
 naming what every step depends on (the harness, the fakes, the compose
 file, migrations). Say in the prose below it which steps run side by side
 and why they won't collide.
+**The overview's texts.** After the approval's last commit, or once the
+landing has reported `landed`, where the project has an OVERVIEW.md and
+this is no spec folder:
+`${CLAUDE_PLUGIN_ROOT}/skills/vid-view/TEXTS.md`.
+Here the first plan's record is the approval.
 For each row ask where it can be shown: on the stand-ins, with a real
 account, on the test site, on another kind of computer? Its step is the
 first that can show all of it; a case only a deploy gate can show gets a

@@ -107,6 +107,8 @@ your turn with nothing else run, the lock kept, no stop and nothing saved or fre
 turn; say its output and go on at 2 (FIX-BATCH-T2 OW-5). The owner's yes to moving the records is the vid-connect skill's
 "Moving the records", run between two steps and waited for the same way. Asking the owner is no stop: the round goes on beside the question. When everything left waits on the owner, the hold's Q line included, that is the waiting stop: the `vid-sort` skill first, then write `run: waiting`, save, free the lock, and end. The owner's answer, a bare "continue" too, then starts the run again. The same holds when the vid-fix or vid-add skill's ticket-mode branch hands back: back to the loop at 2.
 
+**The overview's texts.** After the approval's last commit, or once the landing has reported `landed`, where the project has an OVERVIEW.md and this is no spec folder: `${CLAUDE_PLUGIN_ROOT}/skills/vid-view/TEXTS.md`.
+
 **While a reader reads your draft.** Start each agent that reads a draft of the spec, a landing's, a finding's or a wish's, in the same message as
 `sh checks/round.sh step`. When both are back, say the step's lines, and for each `close <step>` run `sh checks/close.sh step <step>`, beside the next reader
 if there is one. Everything else the step calls for waits until the draft is asked or put back: `next`, a second draft, a plan change. A `walk <N>` or

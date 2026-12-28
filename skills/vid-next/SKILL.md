@@ -109,6 +109,8 @@ The call's order, nothing more: every tier, warning, count, check and every move
    call's listing made again from the new proposal: `sh "${CLAUDE_PLUGIN_ROOT}/checks/next-move.sh" call`, with no move, its
    lines said as step 5 says them. The listing printed before the analysis offers the moves as they stood without it; this one
    keeps the analysis's own move in the owner's queue, so `/vid next implement-replan "<their words>"` applies it next call.
+   **The overview's texts.** After the approval's last commit, or once the landing has reported `landed`, where the project
+   has an OVERVIEW.md and this is no spec folder: `${CLAUDE_PLUGIN_ROOT}/skills/vid-view/TEXTS.md`.
 7. **Sort,** in a call with moves or without, after the moves and the analysis's listing. Invoke the `vid-sort` skill (the Skill tool): it sorts what the call
    left open into the owner's panel. Say its one line, the last of the call's but the end's; a sort that could not be made stops nothing.
 8. **Save.** vid-connect's end: the records saved, the lock freed. Run it however the call ends once the start held the

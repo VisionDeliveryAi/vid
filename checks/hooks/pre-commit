@@ -514,6 +514,8 @@ if [ -f checks/inventory.sh ] || [ -f checks/census.sh ]; then
       done
       # FB-1 A1: .vid, untracked and not ignored, is linked in too, so the lane reads the mode the project is in
       if [ -d .vid ] && [ ! -e "$LANEDIR/.vid" ]; then ln -s "$PWD/.vid" "$LANEDIR/.vid"; fi
+      # INIT-LOOK-FIXES L3: courts installed and in no commit yet, nor staged, are linked in like it, so the lane finds them
+      if [ -d checks ] && [ -z "$(git ls-files -- checks | head -n 1)" ] && ! git rev-parse -q --verify HEAD:checks >/dev/null 2>&1; then ln -s "$PWD/checks" "$LANEDIR/checks"; fi
     else
       echo 'ViD pre-commit: rejected — the index could not be copied for the inventory and census lane.' >&2
       refuse index-copy; done_
@@ -525,7 +527,9 @@ if [ -f checks/inventory.sh ] || [ -f checks/census.sh ]; then
   if [ -f checks/inventory.sh ]; then : > "$TD/inventory.run"; fi
   if [ -f checks/census.sh ]; then : > "$TD/census.run"; fi
   ( set +e; _s=$(date +%s)
-    if [ -n "$LANEDIR" ]; then cd "$LANEDIR" || exit 1; GIT_DIR=$LANEGIT; GIT_WORK_TREE=$LANEDIR; export GIT_DIR GIT_WORK_TREE; fi
+    # INIT-LOOK-FIXES L3: git may name the index by a relative path, which from the copy points at nothing, and every file then reads as deleted; and no court refreshes the index from the copy
+    if [ -n "$LANEDIR" ]; then case ${GIT_INDEX_FILE:-} in ''|/*|[A-Za-z]:*) ;; *) GIT_INDEX_FILE=$PWD/$GIT_INDEX_FILE; export GIT_INDEX_FILE ;; esac; GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS
+      cd "$LANEDIR" || exit 1; GIT_DIR=$LANEGIT; GIT_WORK_TREE=$LANEDIR; export GIT_DIR GIT_WORK_TREE; fi
     if [ -f checks/inventory.sh ]; then sh checks/inventory.sh > "$TD/inventory.out" 2> "$TD/inventory.err"; echo $? > "$TD/inventory.st"; fi
     if [ -f checks/census.sh ]; then sh checks/census.sh > "$TD/census.out" 2> "$TD/census.err"; echo $? > "$TD/census.st"; fi
     echo $(( $(date +%s) - _s )) > "$TD/invcen.sec" ) & JOBS="$JOBS

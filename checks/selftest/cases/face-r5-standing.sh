@@ -41,5 +41,5 @@ ev 'stage-cut n=2 answer=A-020' 5; [ "$(cur)" = '10 vid' ] || fail "the stage cu
 fc_stand "[s['state'] for s in d['stops']]" | grep -q "'here'" && fail 'a stop is here when all nine are done'
 # next names the stop after the current
 rm -f BASELINE.md ARCHITECTURE.md .vid/metrics-events; sed -e '/ — gap answers — /d' -e '/ — final — /d' PRD.md > X && mv X PRD.md
-fc_run standing; [ "$(fc_stand "d['current'], d['next']" | tr -d "(),'")" = '4 The final wording' ] || fail "next is not the stop after the current: $(fc_stand "d['next']")"
+fc_run standing; [ "$(fc_stand "d['current'], d['next']" | tr -d "(),'")" = '4 Product features: the wording' ] || fail "next is not the stop after the current: $(fc_stand "d['next']")"
 exit 0

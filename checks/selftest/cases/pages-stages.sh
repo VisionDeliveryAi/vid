@@ -31,7 +31,7 @@ check() { (cd "$2" && sh checks/stages.sh counts) | grep '^stage ' > "$T/c"
   sec "$1" | grep '^| ' | grep -v '^| Stage |' > "$T/t"
   [ "$(grep -c . "$T/t")" = "$(( $(grep -c . "$T/c") + 1 ))" ] || fail "$1: the table does not hold every stage and the sum"
   rq=0; rw=0; big=''; bx=-1; i=0
-  while IFS= read -r l; do i=$((i + 1)); k=$(printf '%s' "$l" | sed 's/^stage \([0-9]*\) .*/\1/'); q=$(printf '%s' "$l" | sed 's/.* requirements=\([0-9]*\) .*/\1/'); w=$(printf '%s' "$l" | sed 's/.* rows=\([0-9]*\) .*/\1/'); nm=${l#*| }
+  while IFS= read -r l; do i=$((i + 1)); k=$(printf '%s' "$l" | sed 's/^stage \([0-9]*\) .*/\1/'); q=$(printf '%s' "$l" | sed 's/.* requirements=\([0-9]*\) .*/\1/'); w=$(printf '%s' "$l" | sed 's/.* tests=\([0-9]*\) .*/\1/'); nm=${l#*| }
     [ "$nm" = - ] && nm='One stage'
     [ "$(sed -n "${i}p" "$T/t")" = "| $k | $nm | $q | $w |" ] || fail "$1: stage $k's row is not '| $k | $nm | $q | $w |': $(sed -n "${i}p" "$T/t")"
     rq=$((rq + q)); rw=$((rw + w)); [ "$w" -gt "$bx" ] && { bx=$w; big=$nm; }; done < "$T/c"

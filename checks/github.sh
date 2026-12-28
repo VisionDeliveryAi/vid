@@ -718,7 +718,7 @@ dsplit() { for _r in p t s a; do : > "$W/k$_r"; done
 smerge() { awk -F'\t' -v K="$1" -v KS="$W/ks" 'BEGIN { while ((getline l < K) > 0) R[l] = 1
       while ((getline l < KS) > 0) { split(l, x, "\t"); if (x[1] == "sub" && (x[2] in R)) { KC[x[4]] = 1; print l } } close(KS)
       while ((getline l < KS) > 0) { split(l, x, "\t"); if (x[1] == "unread" && ((x[3] in R) || (x[3] in KC))) print l } }' > "$W/sk"
-  cat "$2" "$W/sk" | awk -F'\t' -v A="$W/pn" '{ nd = $3; B[nd] = (nd in B) ? B[nd] "\n" $0 : $0; if ($1 == "sub") CH[$3] = CH[$3] (CH[$3] == "" ? "" : " ") $4 }
+  cat "$2" "$W/sk" | awk -F'\t' -v A="$W/pn" '{ nd = $3; if (nd in B) B[nd] = B[nd] "\n" $0; else B[nd] = $0; if ($1 == "sub") CH[$3] = CH[$3] (CH[$3] == "" ? "" : " ") $4 }
     END { while ((getline l < A) > 0) Q[++q] = l; h = 1; while (h <= q) { p = Q[h++]; if (p in S) continue; S[p] = 1; if (p in B) print B[p]; m = split(CH[p], c, " "); for (i = 1; i <= m; i++) Q[++q] = c[i] } }'; }
 # READ-DELTA: the read of what changed since the read before. KD keeps that read: its lines as it printed them (`read`), `meta` (`key
 # <the read's form, kind, repository, login, prefix>`, `whole <epoch>` the start of the last whole read, `anchor <UTC>` GitHub's newest
@@ -734,7 +734,7 @@ smerge() { awk -F'\t' -v K="$1" -v KS="$W/ks" 'BEGIN { while ((getline l < K) > 
 # A pull request whose head moved (git ls-remote, the read's own) is read again whatever its update says. A ticket closed and accepted
 # (.vid/decide/merges, merged-tickets) that the read before holds closed is never read again, by either read: its lines, its sub-issues
 # among them, are the read before's
-KD=.vid/round/kept; DFORM=d1; DOVER=600; DWHOLE=${VID_READ_WHOLE_EVERY:-21600}; DKF=''
+KD=.vid/round/kept; DFORM=d2; DOVER=600; DWHOLE=${VID_READ_WHOLE_EVERY:-21600}; DKF=''
 jstr() { printf '"%s"' "$(printf '%s' "$1" | sed 's/[\\"]/\\&/g')"; }
 isoof() { date -u -r "$1" '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date -u -d "@$1" '+%Y-%m-%dT%H:%M:%SZ'; }
 dkey() { _dkk=p; [ -z "$BOD" ] || _dkk=b; printf '%s %s %s %s %s %s\n' "$DFORM" "$RFORM" "$_dkk" "$REPO" "$(lc "$ME")" "${PFX:--}"; }
@@ -834,10 +834,10 @@ dread() { [ "$RFM" = new ] && dok || return 1; _wa=$(sed -n 's/^whole //p' "$KD/
       while ((getline l < RL) > 0) { split(l, x, "\t"); if (x[1] == "issue") OI[x[2]] = 1 } while ((getline l < TC) > 0) TR[l] = 1
       while ((getline l < KT) > 0) { split(l, x, "\t"); if (x[1] == "ticket") { KH[x[2]] = 1; ST[x[2]] = x[3] } else if (x[1] == "unread") U[x[3]] = 1 }
       while ((getline l < KS) > 0) { split(l, x, "\t"); if (x[1] == "sub") SR[x[4]] = x[2]; else if (x[1] == "unread") US[x[3]] = 1 }
-      for (x in US) { r = (x in PN) ? x : SR[x]; if (r != "") U[r] = 1 }
+      for (n in US) { r = (n in PN) ? n : SR[n]; if (r != "") U[r] = 1 }
       while ((getline l < DI) > 0) { split(l, x, "\t"); if (x[1] != "M") continue; c = x[2]; p = x[4]; U[c] = 1; if (c in SR) U[SR[c]] = 1; if (p in SR) U[SR[p]] = 1; if (p in PN) U[p] = 1 }
       printf "" > PK; while ((getline n < P) > 0) { if (n in AC) { print n > PK; continue }
-        if ((n in U) || !(n in KH) || (ST[n] == "CLOSED" && !(n in MA) && !(n in OI) && !(n in TR))) print n; else print n > PK } }' > "$W/tt"
+        if ((n in U) || !(n in KH) || (ST[n] == "CLOSED" && !(n in MA) && !(n in OI) && !(n in TR))) print n; else print n > PK } }' > "$W/tt" || return 1
   prog now "reading $(grep -c . "$W/tt") tickets"
   tkn "$W/tt" "$W/p1" "$W/tk"; bfs "$W/tt" "$W/pk" "$W/sb" new; dtick "$W/tt" "$W/tk" "$W/p1" > "$W/dtk"; smerge "$W/pk" "$W/sb" > "$W/dsb"
   # the assigned issues: the kept but the changed, and each changed one open, the owner's and no watch issue, read again

@@ -13,6 +13,7 @@ fail() { echo "face-preset-kinds: $*" >&2; exit 1; }
 . "$CHECKS/selftest/fixtures/face.sh"
 pre() { fc_json "[(i['preset'] + ' ' + i['presetBy']).strip() for x in d['sections'] if x['id']=='$1' for i in x['items'] if i['id']=='$2'][0]"; }
 cat > L.interview <<'L'
+empty big | the description answers every one
 section questions
 item Q1 | Who is the digest for?
 recommend | Job seekers
