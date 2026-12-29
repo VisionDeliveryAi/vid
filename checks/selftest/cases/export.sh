@@ -17,7 +17,8 @@
 # per receipt, and the frozen tree checks out with its uncommitted
 # content; the removed worktree's transcript folder, the outside
 # transcript with its sibling folder, a template and a seed file of the
-# plugin version are included, and the decoy is not. Env: CHECKS.
+# plugin version are included, and the decoy and the helpers' scratch
+# files, .vid/tmp/, are not. Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 g() { git -c user.email=vid@selftest -c user.name=vid "$@"; }
@@ -39,6 +40,7 @@ printf '<report/>\n' > .vid/ledger-results/r2; printf 'tree=%s\nbase=x\n' "$(git
 # a live worktree with its own .vid/, and one removed
 g worktree add -q "$P/.claude/worktrees/live" -b live 2>/dev/null
 mkdir -p "$P/.claude/worktrees/live/.vid"; printf 'note\n' > "$P/.claude/worktrees/live/.vid/note"
+for d in "$P" "$P/.claude/worktrees/live"; do mkdir -p "$d/.vid/tmp/a1"; printf 'scratch\n' > "$d/.vid/tmp/a1/s.txt"; done   # INIT-FIXES-6: the helpers' scratch files
 g worktree add -q "$P/.claude/worktrees/gone" -b gone 2>/dev/null
 ( cd "$P/.claude/worktrees/gone" && mkdir -p .vid && printf '%s\n' "$P" > .vid/home && sh checks/event.sh 'stage name=develop state=start session=S2 records=4' )
 g worktree remove --force "$P/.claude/worktrees/gone"
@@ -88,6 +90,7 @@ mkdir "$T/co"; git --git-dir="$T/restored.git" archive refs/vid-export/tree/r1 |
 # what is included
 [ -f "$B/vid/home/RUN-STATE.md" ] && [ -f "$B/vid/home/run" ] && [ -f "$B/vid/worktrees/live/note" ] || fail 'the records are not all there'
 [ ! -d "$B/vid/home/exports" ] || fail 'exports/ was exported'
+[ ! -e "$B/vid/home/tmp" ] && [ ! -e "$B/vid/worktrees/live/tmp" ] || fail "a helper's scratch files were exported"
 [ -f "$B/transcripts/$E--claude-worktrees-gone/S2.jsonl" ] || fail "the removed worktree's transcript folder is missing"
 [ -f "$B/transcripts/$E/S0/subagents/agent-a1.jsonl" ] || fail 'a subagent transcript is missing'
 [ ! -d "$B/transcripts/$E-decoy" ] || fail 'a folder no event names was exported'

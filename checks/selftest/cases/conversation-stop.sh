@@ -82,6 +82,6 @@ sh "$DM" next > /dev/null 2>&1 || fail 'next with agents: command'; mkdir -p "$W
 [ "$(notes tickets/1.txt)" = three ] || fail 'with agents: command next or take saved the notes'
 # the skill runs it at the user's stop and at the time limit
 S=$RT/skills/vid-devagent/SKILL.md; CV=$(awk '/^## With `agents: conversation`/ { f = 1; next } /^## / { f = 0 } f' "$S")
-printf '%s\n' "$CV" | grep -F 'time-limit:' | grep -qE 'dm\.sh"? stopped "the time limit' || fail 'the skill does not say the stop at the time limit'
+printf '%s\n' "$CV" | grep -F 'stop the time limit: <seconds>s' | grep -q 'then as `stop <why>`' && printf '%s\n' "$CV" | grep -F '**`stop <why>`:**' | grep -qE 'dm\.sh"? stopped "<why>"' || fail 'the skill does not say the stop at the time limit'
 printf '%s\n' "$CV" | grep -F 'word "stop"' | grep -qE "dm\\.sh\"? stopped \"the user's stop\"" || fail "the skill does not say the user's stop"
 echo 'conversation-stop: ok'

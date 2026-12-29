@@ -1,8 +1,8 @@
 # Purpose: fixture — the stand-ins for ViD's look for a new version of itself (checks/update.sh): a plugin folder at each version with this checks/, a `claude`
 # that knows `plugin list`, `plugin marketplace list|update` and `plugin update`, a git whose `ls-remote` gives the tags of $T/tags, and a clock. Loaded after T, a
-# folder of the case's own given by its real path, and CHECKS are set. No network, no real configuration: XDG_CONFIG_HOME, CLAUDE_CONFIG_DIR and HOME are the case's.
+# folder of the case's own given by its real path, and CHECKS are set. No network, no real configuration: XDG_CONFIG_HOME, CLAUDE_CONFIG_DIR and HOME are the case's, and the real desktop app's own `claude` (CLAUDE_CODE_EXECPATH) is out of reach.
 VID_UPDATE_TEST=1 XDG_CONFIG_HOME=$T/config CLAUDE_CONFIG_DIR=$T/claude CODEX_HOME=$T/codex HOME=$T/home; export VID_UPDATE_TEST XDG_CONFIG_HOME CLAUDE_CONFIG_DIR CODEX_HOME HOME
-unset CODEX_THREAD_ID 2>/dev/null || :; CLAUDECODE=1; export CLAUDECODE
+unset CODEX_THREAD_ID CLAUDE_CODE_EXECPATH 2>/dev/null || :; CLAUDECODE=1; export CLAUDECODE
 UC=$T/claude/plugins/cache/vid/vid; UM=$T/claude/plugins/marketplaces/vid; UU=$T/config/vid/update; UB=$T/ubin; mkdir -p "$UC" "$UB" "$HOME" "$T/codex"
 UGIT=$(command -v git); UDATE=$(command -v date)
 # up_plugin <folder> <version> [<contract number>]: a plugin's folder: its version, this checks/' scripts, and DevAgent's where they are here
@@ -46,5 +46,7 @@ case "\$1 \$2 \${3:-}" in
 esac
 S
 chmod +x "$UB"/*; PATH=$UB:$PATH; export PATH
+# up_bare: BARE, a PATH of the stand-ins and the system's own programs with no `claude` on it; the stand-in of `claude` is then at $T/claude.away
+up_bare() { mkdir -p "$T/sys"; for f in /bin/* /usr/bin/*; do case ${f##*/} in claude) ;; *) [ -e "$T/sys/${f##*/}" ] || ln -s "$f" "$T/sys/${f##*/}" ;; esac; done; mv "$UB/claude" "$T/claude.away"; BARE=$UB:$T/sys; }
 # up <version of the plugin that runs> <what> [<words>]: update.sh of that plugin's folder, in the current folder; OUT, what it printed; RC
 up() { _f=$UC/$(up_v "$1"); shift; RC=0; OUT=$(sh "$_f/checks/update.sh" "$@" 2> "$T/err") || RC=$?; }

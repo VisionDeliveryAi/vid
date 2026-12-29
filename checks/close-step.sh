@@ -79,7 +79,7 @@ owed1() { WHY='closed already'; closed "$1" && return 1; k=$(nk "$1"); [ -z "$k"
 # repository) is pending: the applied commit does not hold it. LW, that landing. A closed-outside withdrawal waits on nothing
 lwait() { manual || return 1; LW=$(head -n 1 "$1" 2>/dev/null | cut -d' ' -f1); [ -n "$LW" ] && git cat-file -e "$LW^{commit}" 2>/dev/null || return 1
   _ap=$(applied); [ -z "$_ap" ] || ! git merge-base --is-ancestor "$LW" "$_ap" 2>/dev/null; }
-cmd_owed() { reclose; for x in $(steps); do [ -f "$C/$x/tickets" ] && closed "$x" && tclose "$x" > /dev/null; done   # GM-4 K3: a closed step's tickets left open, tried again, silent
+cmd_owed() { engretry; reclose; for x in $(steps); do [ -f "$C/$x/tickets" ] && closed "$x" && tclose "$x" > /dev/null; done   # GM-4 K3: a closed step's tickets left open, tried again, silent
   WOWED=$(sh "$HERE/walk.sh" owed 2>/dev/null || true)   # 0.26.10.28.6 (R1 (a)): first, so a walk recorded none frees staging and the close this round
   SDUE=''; for x in $(sstages); do ! sdue "$x" || { echo "stage $x"; SDUE="$SDUE $x"; }; done
   for s in $(ownsteps "$SDUE"); do owed1 "$s" && echo "close $s"; done
@@ -185,8 +185,11 @@ secs() { l=$(awk -F'\t' -v r="$1" '$4 == r { p = $2; h = $3 } END { if (p != "")
       t = $0; if (sub(/.*[ \t\n]time="/, "", t)) { sub(/".*/, "", t); s += (t + 0 > 0) ? t : 30 } else s += 30; c++ } END { print (c ? int(s + 0.999) : 30) }'; }
 # FB-3 A1.5: crep, how a chunk's report is made, in its ask: in GitHub manual by anyone, its results files of any name
 crep() { if manual; then printf 'its results.txt beginning by: and the name of whoever made it, its commit the one above, with one results file or more (.xml), of any name'; else printf 'by: TM, its commit the one above, a cases-<engine>.xml for each engine of the chunk'; fi; }
+# cmin (AUTO-START R5): the minutes of tests a part of a step's close holds when no close-chunk-minutes: is written: 20 times the smallest tests by clock of the newest three
+# took: lines with 10 minutes of tests or more (results.sh speedk keeps those alone), from 20 to 120; with none, 20. A stage's full run and the runs on staging keep 20
+cmin() { cat .vid/results/speed.txt 2>/dev/null | awk -F'\t' '$3 == "took" { r = $5 / ($4 < 1 ? 1 : $4); if (!n++ || r < m) m = r } END { v = n ? int(20 * m) : 20; print (v < 20 ? 20 : v > 120 ? 120 : v) }'; }
 cmd_ask() { s=$1; owed1 "$s" || die "no close is owed for $s"; E=$(sed -n 's/^engines \(.*\) | stand-in.*/\1/p' "$HAND" | tail -n 1); [ -n "$E" ] || die 'the handed record names no engines yet'
-  set -- $E; P1=$1; shift; P2=$*; M=$(skey close-chunk-minutes); M=${M:-20}; p=$(nk "$s"); k=$(( ${p:-0} + 1 )); K=$C/$s/$k
+  set -- $E; P1=$1; shift; P2=$*; M=$(skey close-chunk-minutes); M=${M:-$(cmin)}; p=$(nk "$s"); k=$(( ${p:-0} + 1 )); K=$C/$s/$k
   # the rows: its tickets' and the steps' it builds on, rows, regression rows and rows left to the closes, and every row an earlier ask covered; less
   # deploy-owed rows and known limits. docs/specs/STEP-TESTS-SPEC.md (R8): none is left out for being red at another close or in another open ticket: red, it waits (close-decide.sh)
   B=$(plan_block | awk -F' [|] ' -v s="step $s" '$1 == s { for (i = 2; i <= NF; i++) if ($i ~ /^builds-on: /) { sub(/^builds-on: /, "", $i); print $i } }' | tr ' ' '\n' | grep -v '^-$' | grep .)

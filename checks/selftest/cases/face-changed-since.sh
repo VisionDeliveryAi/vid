@@ -7,7 +7,8 @@
 # as it was as its detail; unless, with MECH-01 deleted as well, MECH-02 is still shown changed with its own wording as
 # agreed and MECH-01 is shown gone with its wording; and unless an edited thesis line, which has no id, is shown as one
 # line gone and one line new, never paired with another, and a new MECH-03 is shown new. Each write is made with no
-# sitting on disk, so a later pause's sitting never stands in the way (S1). Env: CHECKS.
+# sitting on disk, so a later pause's sitting never stands in the way (S1). And unless four changed plain sentences, of rules
+# that are not the first, each have their details once (INIT-FIXES-5 F8). Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"
 fail() { echo "face-changed-since: $*" >&2; exit 1; }
@@ -51,4 +52,11 @@ printf '%s\n' "$got" | grep -qF "'This line is gone', ['As you agreed it: $t0']"
 printf '%s\n' "$got" | grep -qF "'read email every morning.', ['Not there when you agreed it']" || fail "the edited thesis line is not shown new, unpaired: $got"
 printf '%s\n' "$got" | grep -qF "('MECH-03', 'MECH-03 | G1 | Digests are sent once a day. | stated: seed', ['Not there when you agreed it'])" || fail "the new mechanism is not shown new: $got"
 [ "$(count)" = 5 ] || fail "not five lines (MECH-01 gone, MECH-02 changed, MECH-03 new, the thesis line gone and new): $got"
+# the third pause's changed plain sentences: each detail once, whichever rules they are (INIT-FIXES-5 F8)
+sed 's/^plain-changed .*/plain-changed REQ-005 REQ-006 REQ-011 REQ-012/' lines.pause-3 > l4 && mv l4 lines.pause-3
+w pause-3 'four changed plain sentences'
+P4="[i for x in d['sections'] if x['id']=='plain' for i in x['items']]"
+[ "$(fc_json "' '.join(i['id'] for i in $P4)")" = 'REQ-005 REQ-006 REQ-011 REQ-012' ] || fail "the changed plain sentences: $(fc_json "[i['id'] for i in $P4]")"
+[ "$(fc_json "all(i['detail'] for i in $P4)")" = True ] || fail 'a changed plain sentence without its details'
+[ "$(fc_json "[(i['id'], len(i['detail'])) for x in d['sections'] for i in x['items'] if len(i['detail']) != len(set(i['detail']))]")" = '[]' ] || fail "a detail given more than once: $(fc_json "[(i['id'], i['detail']) for i in $P4]")"
 exit 0

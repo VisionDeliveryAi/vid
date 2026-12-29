@@ -30,7 +30,7 @@ rd next; ok '^published '; RN=$(sed -n 's/^registry \([0-9][0-9]*\) at=.*/\1/p' 
 ! grep -q "^published $RN " .vid/tw/log || fail 'the registry issue is logged published'
 grep -qx registry "$T/gh/issues/$RN/labels" || fail "the registry issue carries no registry label: $(cat "$T/gh/issues/$RN/labels" 2>/dev/null)"
 [ "$(cat "$T/gh/issues/$RN/title")" = 'ViD: the DevAgent registry' ] || fail "its title is $(cat "$T/gh/issues/$RN/title")"
-printf 'vid: registry\nlabels-prefix:\ndevagent-form: 2\ndevagent: Sys-A | token: sys-a | engineer: eng-a | stage | time-limit: 86400 | agent-time-limit: 10800 | agent-turn-limit: 500\n' > "$T/want"
+printf 'vid: registry\nlabels-prefix:\ndevagent-form: 2\ndevagent: Sys-A | token: sys-a | engineer: eng-a | stage | time-limit: 604800 | agent-time-limit: 10800 | agent-turn-limit: 500\n' > "$T/want"
 body > "$T/got"; cmp -s "$T/want" "$T/got" || { diff "$T/want" "$T/got" >&2 || :; fail 'the registry body is not as the spec writes it'; }
 N=$(sed -n 's/^published \([0-9]*\)$/\1/p' "$T/out" | head -n 1); [ "$N" != "$RN" ] || fail 'the skeleton has the registry issue number'
 # the round with it open: no stray stop, not an open ticket; no change, no edit
@@ -38,11 +38,12 @@ rd step; no '^stop stray'; ok '^progress: accepted=[0-9]* open=1 '; [ "$(edits)"
 rd step; [ "$(edits)" = 0 ] || fail 'a second round edited the body'; [ "$(grep -c 'issue create' "$T/gh/writes")" = 2 ] || fail "not one registry issue and one ticket made: $(grep 'issue create' "$T/gh/writes" | paste -sd ';' -)"
 # a changed registry rewrites the body
 sed 's/engineer: eng-a/engineer: eng-z | model: claude-opus-5-5/' .vid/tw/settings > "$T/s" && cat "$T/s" > .vid/tw/settings; rd step; [ "$(edits)" = 1 ] || fail 'a changed registry did not rewrite the body once'
-grep -qx 'devagent: Sys-A | token: sys-a | engineer: eng-z | stage | time-limit: 86400 | agent-time-limit: 10800 | agent-turn-limit: 500 | model: claude-opus-5-5' "$T/gh/issues/$RN/body" || fail "the rewritten body: $(body)"
+grep -qx 'devagent: Sys-A | token: sys-a | engineer: eng-z | stage | time-limit: 604800 | agent-time-limit: 10800 | agent-turn-limit: 500 | model: claude-opus-5-5' "$T/gh/issues/$RN/body" || fail "the rewritten body: $(body)"
 # a second name, then dropped: retiring until its own vid: retired, then dropped from the body
-printf 'devagent: sys b | lanes: - | engineer: eng-b\n' >> .vid/tw/settings; rd step; grep -q '^devagent: sys b | token: sys-b | engineer: eng-b | time-limit: 86400 ' "$T/gh/issues/$RN/body" || fail "sys b is not in the body: $(body)"
+printf 'devagent: sys b | lanes: - | engineer: eng-b\n' >> .vid/tw/settings; rd step; grep -q '^devagent: sys b | token: sys-b | engineer: eng-b | time-limit: 604800 ' "$T/gh/issues/$RN/body" || fail "sys b is not in the body: $(body)"
 grep -v '^devagent: sys b' .vid/tw/settings > "$T/s" && cat "$T/s" > .vid/tw/settings; printf 'sys b\tsys-b\n' >> .vid/tw/devagents-dropped; rd step
-grep -q '^devagent: sys b | token: sys-b | engineer: eng-b | retiring | time-limit: 86400 ' "$T/gh/issues/$RN/body" || fail "the dropped name is not retiring in the body: $(body)"
+grep -q '^devagent: sys b | token: sys-b | engineer: eng-b | retiring | time-limit: 604800 ' "$T/gh/issues/$RN/body" || fail "the dropped name is not retiring in the body: $(body)"
+rm .vid/tw/registry-body; rd step; grep -q '^devagent: sys b | token: sys-b | engineer: - | retiring | time-limit: 604800 ' "$T/gh/issues/$RN/body" || fail "a retiring line written afresh: $(body)"
 rd step; grep -q '| retiring |' "$T/gh/issues/$RN/body" || fail 'the retiring line left the body before its sign-off'
 printf 'vid: retired sys-b\nby: DM\n' > "$T/c"; gh issue comment "$RN" -R $R --body-file "$T/c" > /dev/null; rd step; ! grep -q 'sys-b' "$T/gh/issues/$RN/body" || fail "the retired name stayed in the body: $(body)"
 # the stage holder declares: routing recorded once, bare-marks: in the body

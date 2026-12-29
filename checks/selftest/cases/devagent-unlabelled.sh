@@ -14,7 +14,7 @@ fail() { echo "devagent-unlabelled: $*" >&2; cat "$T/out" >&2 2>/dev/null; exit 
 gh_fake; g() { gh "$@" > /dev/null; }
 cm() { printf '%s\n' "$2" > "$T/c"; g issue comment "$1" -R owner/code --body-file "$T/c"; }
 printf 'vid: registry\nlabels-prefix: vid:\ndevagent-form: 1\n' > "$T/reg"
-for l in 'toy-a | token: toy-a | engineer: ann' 'toy-b | token: toy-b | engineer: bo'; do printf 'devagent: %s | time-limit: 4 | agent-time-limit: 600 | agent-turn-limit: 40\n' "$l" >> "$T/reg"; done
+for l in 'toy-a | token: toy-a | engineer: ann' 'toy-b | token: toy-b | engineer: bo'; do printf 'devagent: %s | time-limit: 600 | agent-time-limit: 600 | agent-turn-limit: 40\n' "$l" >> "$T/reg"; done
 g issue create -R owner/code --title 'ViD: the DevAgent registry' --body-file "$T/reg" --label vid:registry
 W=$T/wa; mkdir -p "$W"; RC=0; (cd "$W" && sh "$DM" here owner/code toy-a) > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "here owner/code toy-a failed ($RC)"
 nx() { RC=0; (cd "$W" && DM_WORK=$W sh "$DM" next) > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "next failed ($RC)"; }
@@ -29,6 +29,7 @@ unlabelled 1' 'a marked ticket was counted'
 g issue edit 2 -R owner/code --add-label vid:dev-toy-b
 is none 'a ticket labelled for another DevAgent was counted'
 g issue edit 2 -R owner/code --remove-label vid:dev-toy-b
+sed 's/time-limit: 600 /time-limit: 4 /' "$T/reg" > "$T/reg4"; g issue edit 1 -R owner/code --body-file "$T/reg4"   # the loop's own short limit
 # the command line's loop: once in dm-report.txt while it stands, and follow shows it
 sed 's/^agents: .*/agents: command/' "$W/dm-note.txt" > "$T/n"; cat "$T/n" > "$W/dm-note.txt"
 M=$(cd "$W" && DM_WORK=$W sh "$DM" follow | sed -n 's/^mark: //p'); [ -n "$M" ] || fail 'follow gave no mark'

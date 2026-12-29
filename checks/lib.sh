@@ -14,11 +14,11 @@ vgt() { awk -v a="$1" -v b="$2" 'BEGIN { n = split(a, x, "."); m = split(b, y, "
 # put <file>: stdin into a dot file beside it, then renamed in through mvr, so a record is replaced whole and never emptied first (0.26.10.28.1, F3)
 put() { _p=$(dirname "$1")/.put.$$.$(basename "$1"); cat > "$_p" && mvr "$_p" "$1"; }
 # vid_scratch <dest> [<one more name pattern>] (FP-P2 F-052): .vid/ copied into <dest>/.vid for a dry run's or a re-plan check's scratch repository,
-# by the one list of what such a copy leaves out: code, spec.git, results, shares (every share bundle, which no dry run reads), landing (a
+# by the one list of what such a copy leaves out: code, spec.git, results, tmp (the helpers' scratch files), shares (every share bundle, which no dry run reads), landing (a
 # stopped landing's mark), replaced (the records a restore kept aside) and the live locks (*.lock, *.lock.steal). The pattern given leaves
 # out its names too (replan.sh's second copy, .proposal.*). Run at the project's top level
 vid_scratch() { mkdir -p "$1/.vid" || return 1; for _se in .vid/* .vid/.[!.]*; do [ -e "$_se" ] || continue
-  case ${_se#.vid/} in code|spec.git|results|shares|landing|replaced|*.lock|*.lock.steal) continue ;; esac
+  case ${_se#.vid/} in code|spec.git|results|tmp|shares|landing|replaced|*.lock|*.lock.steal) continue ;; esac
   if [ -n "${2:-}" ]; then case ${_se#.vid/} in $2) continue ;; esac; fi; cp -R "$_se" "$1/.vid/" || return 1; done; }
 # landing_recover (FP-P2 OW-5): one file test, .vid/landing/ in the folder it runs in; only when it exists, land.sh recover beside this file,
 # which rolls back a landing stopped from outside (or leaves a running one); a failed recovery ends the entry with its line. Called at the
@@ -458,14 +458,14 @@ LANEF='function ltrim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
 lanealias() { { cat .vid/tw/settings 2>/dev/null || :; } | awk -v x="$1" "$LANEF"'/^team:/ { lteam($0) } END { lend(); print lalias(x) }'; }
 # devagents (PD §2.1): the registry, the settings' devagent: lines, one tab-separated line a DevAgent in the owner's order: name, token,
 # lanes (space-separated, each as lanealias reads it, - for none), stage (1 or 0), engineer, model, time-limit, agent-time-limit,
-# agent-turn-limit, deploy; an empty field -, the limits 86400, 10800 and 500 when not given. Nothing with no registry
+# agent-turn-limit, deploy; an empty field -, the limits 604800 (seven days), 10800 and 500 when not given. Nothing with no registry
 devagents() { { cat .vid/tw/settings 2>/dev/null || :; } | awk -F'|' "$LANEF"'
     function d(v, x) { return v == "" ? (x == "" ? "-" : x) : v }
     /^team:/ { lteam($0); next } /^devagent:/ { D[++nd] = substr($0, 10) }
     END { lend(); for (i = 1; i <= nd; i++) { n = split(D[i], a, "|"); for (j in K) delete K[j]; st = 0
         for (j = 2; j <= n; j++) { f = ltrim(a[j]); if (f == "stage") st = 1; else if (match(f, /^[a-z-]+:/)) K[substr(f, 1, RLENGTH - 1)] = ltrim(substr(f, RLENGTH + 1)) }
         m = split(K["lanes"], b, /[ \t]+/); ls = ""; for (j = 1; j <= m; j++) if (b[j] != "" && b[j] != "-") ls = ls (ls == "" ? "" : " ") lalias(b[j])
-        printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", d(ltrim(a[1])), d(ls), st, d(K["engineer"]), d(K["model"]), d(K["time-limit"], 86400),
+        printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", d(ltrim(a[1])), d(ls), st, d(K["engineer"]), d(K["model"]), d(K["time-limit"], 604800),
           d(K["agent-time-limit"], 10800), d(K["agent-turn-limit"], 500), d(K["deploy"]) } }' |
   while IFS="$(printf '\t')" read -r _dn _dr; do printf '%s\t%s\t%s\n' "$_dn" "$(dtoken "$_dn" || echo -)" "$_dr"; done; }
 # steplane <step> (PD §5): the step's lane in the plan block, as lanealias reads it; a step that names none (or -) is in the setup's one lane
@@ -489,7 +489,7 @@ steplane() { { cat .vid/tw/settings 2>/dev/null || :; printf '\001\n'; plan_bloc
 # a record, a commit, a staged file, a spec file, the read merged after a post, drops them all, whoever writes it. The state: HEAD; the
 # index's entries; each tracked file the working tree changes and each untracked file outside .vid/ by its content (a symlink by its
 # target as text, never followed; a nested repository or linked worktree by its HEAD); every file under .vid/ by its content (a clone
-# there by its refs) but the panel's (.vid/face/), the pages (.vid/pages/) and the lock folders (*.lock, *.lock.steal), which a part's
+# there by its refs) but the panel's (.vid/face/), the pages (.vid/pages/), the helpers' scratch files (.vid/tmp/) and the lock folders (*.lock, *.lock.steal), which a part's
 # own run and the panel write while a call runs and whose content no part's lines depend on (next-page.sh's plan.cache under .vid/face/
 # is keyed by the content it holds). In GitHub auto's round (its folder, vround: part 8) the round's scratch is in no state either: the
 # files of .vid/round/ but GitHub's reads and what they keep there (DROUNDIN: every name of .vid/round/ a script other than round.sh
@@ -522,8 +522,8 @@ dstate() { _db=$(mktemp -d) || return 1; _dsr=''; case ${VID_CALL_DIR:-} in */vi
   { echo "head $(git rev-parse -q --verify HEAD 2>/dev/null || echo none)"
     GIT_OPTIONAL_LOCKS=0 git status --porcelain -z --no-renames --untracked-files=no > "$_db/s" || return 1
     GIT_OPTIONAL_LOCKS=0 git ls-files -s -z | tr '\000' '\n'; tr '\000' '\n' < "$_db/s" | awk 'substr($0, 2, 1) == "D" { print "gone " substr($0, 4) }'; } > "$_db/b" || { rm -rf "$_db"; return 1; }
-  find .vid -name objects -prune -o -type f -name HEAD -print 2>/dev/null | while IFS= read -r _dh; do _dh=${_dh%/HEAD}; [ ! -d "$_dh/objects" ] || [ ! -d "$_dh/refs" ] || printf '%s\n' "$_dh"; done > "$_db/g"
-  set -- .vid; while IFS= read -r _dh; do set -- "$@" -path "$_dh" -prune -o; done < "$_db/g"
+  find .vid -path .vid/tmp -prune -o -name objects -prune -o -type f -name HEAD -print 2>/dev/null | while IFS= read -r _dh; do _dh=${_dh%/HEAD}; [ ! -d "$_dh/objects" ] || [ ! -d "$_dh/refs" ] || printf '%s\n' "$_dh"; done > "$_db/g"
+  set -- .vid -path .vid/tmp -prune -o; while IFS= read -r _dh; do set -- "$@" -path "$_dh" -prune -o; done < "$_db/g"
   { tr '\000' '\n' < "$_db/s" | awk '{ y = substr($0, 2, 1) } y != " " && y != "D" { print substr($0, 4) }'
     GIT_OPTIONAL_LOCKS=0 git ls-files -o -z -- ':(exclude).vid' | tr '\000' '\n'
     if [ ! -d .vid ]; then :; elif [ -z "$_dsr" ]; then find "$@" -type f -print | LC_ALL=C grep -Ev '^\.vid/(face|pages)/|\.lock(\.steal)?(/|$)'
@@ -681,8 +681,9 @@ mkept() { _mkp=$1; _mkk=$2; _mkm=$3; shift 3; _mke=''
     mkdir -p "$VIDM_DIR/$_mkp" 2>/dev/null || _mke=''; fi
   [ -z "${VID_COUNT_D:-}" ] || printf 'model %s %.12s\n' "$_mkp" "${_mkk:-none}" >> "$VID_COUNT_D"
   _mko=$-; set +e
+  [ -z "$_mke" ] || _mkw=$(mktemp "$VIDM_DIR/$_mkp/.w.XXXXXX" 2>/dev/null) || _mke=''   # a keep that cannot be written is no keep (INIT-FIXES-5 F5)
   if [ -z "$_mke" ]; then ( set -e; VIDM_IN=$_mkp; export VIDM_IN; "$@" ); _mkr=$?
-  else _mkw=$(mktemp "$VIDM_DIR/$_mkp/.w.XXXXXX") || _mkw=$VIDM_DIR/$_mkp/.w.$$.$_mkk
+  else
     if [ "$_mkm" = out ]; then ( set -e; VIDM_IN=$_mkp; export VIDM_IN; "$@" ) > "$_mkw" 2> "$_mkw.e"; _mkr=$?; cat "$_mkw"; [ ! -s "$_mkw.e" ] || cat "$_mkw.e" >&2
       if [ "$_mkr" = 0 ] && [ ! -s "$_mkw.e" ]; then mv -f "$_mkw" "$_mke" 2>/dev/null; fi; rm -f "$_mkw" "$_mkw.e"
     else ( set -e; VIDM_IN=$_mkp; export VIDM_IN; "$@" ); _mkr=$?; if [ "$_mkr" = 0 ] && tar cf "$_mkw" -C "$MKF" . 2>/dev/null; then mv -f "$_mkw" "$_mke" 2>/dev/null; fi; rm -f "$_mkw"; fi

@@ -15,6 +15,8 @@ printf '%s' "$S4" | grep -qi 'consolidation' || fail "vid-init's §4 does not na
 printf '%s' "$S4" | grep -qF "$PC" || fail "vid-init's §4 does not run the plugin's copy of prd-consolidate.sh"
 L=$(awk '/^\*\*Init makes the spec only/ { on = 1 } on && /^$/ { exit } on' "$K/vid-init/SKILL.md" | flat)
 printf '%s' "$L" | grep -qi 'consolidation' || fail "the list of what init still does does not name consolidation"
+# the last sitting's counts are the page's, never a count made by hand in the chat
+flat < "$K/vid-init/SKILL.md" | grep -qF 'then ask in the chat; its counts stand on the page alone.' || fail 'the product sitting lets the chat count by hand'
 I=$(flat < "$K/vid-test-inventory/SKILL.md" | grep -o 'In init mode, consolidation[^§]*§*[^.]*\.[^.]*\.' | head -n 1)
 [ -n "$I" ] || fail "no init sentence on consolidation in vid-test-inventory"
 printf '%s' "$I" | grep -qi 'spec commit' || fail "vid-test-inventory's init sentence does not name the spec commit: $I"

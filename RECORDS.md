@@ -1,6 +1,6 @@
 # VID records — the contract a reader relies on
 
-records: 49
+records: 50
 
 This file lists every record a reader outside VID may rely on — a viewer,
 a script, a person — with its path, its writer, when it is written, its
@@ -492,6 +492,8 @@ Version 46 (0.26.12.17.0) adds to 45 and changes one event's fields, marked wher
 
 Version 47 (0.26.12.18.0) adds to 46. In a spec, only where PRD.md's header holds `detail:`: *(SPEC-DETAIL)* the header lines `detail: normal | cautious` and `users:`, an item's own `detail: <mode> — <why>`, in NOTES.md a line's `score:` and the ends for what is left out, accepted or shown by another test, and in INVENTORY.md a case's marks `[<n>] control:`, `-> own result`, `disable:` and `proved-red:`. A spec without that header is read as before. In a DevAgent's work folder: *(VID-98)* a run's `measure` and `times`, and the fields of `measure` after a `runs.txt` line; *(VID-97)* a run's `together`, `shares`, `rowable` and `unsorted`, and `again-seen`. Outside every project, for the person on this computer: *(VID-88)* `${XDG_CONFIG_HOME:-~/.config}/vid/update/`, whether ViD may update itself and what it last looked at (`checks/update.sh`).
 
+Version 50 (0.26.12.21.0) adds to 49 and changes the fields named here. It adds: *(AUTO-START R11)* `.vid/results/speed.txt`, what each DevAgent's reports say of its two speed features and of the time their runs took, seven columns, and `.vid/results/speed-said.txt`, what was said of each last; *(AUTO-START R10)* in a close's folder, `.vid/decide/close/<step>/<k>/`, `engines`, the names the owner gave, and `drop`, the ask to come until its issue is edited; *(R9)* the fifth field `auto` of a line of `.vid/decide/queue/own`, the one offer of automated mode; in a DevAgent's work folder, none saved to its notes but `dm-report.txt`: *(R1)* `speed`, `speed.kept` and `speed.tries`; *(R8)* `dm-tlim`, its start, its job note, its limit and whether its end was told; and `dm-report.txt`'s lines `stops-soon <minutes> — …`, `time-limit: …` and `#<n> is accepted and could not be merged beside other work: <why>`; *(INIT-FIXES-6)* `.vid/tmp/`, the passing files of helpers and the copies a stage plan is tried in, in no commit, export or share, and `design/CHANGES.md`, the changes to drawings the owner brought, committed with them. It changes: the event `accepted-outside` may carry `of=<n>` with `ticket=-`, for a ticket accepted already whose rows had none; a job note without `time-limit:` stops a DevAgent after 604800 seconds, not 86400; *(INIT-FIXES-6)* PRD.md's answers keep their `Q:` when the document is tidied, whose history file is now written at any change; the sitting `settings` is gone, one that waits is put away; and an `A:` that opens `As recommended:` is the owner's yes to ViD's own proposal. Outside every project, for the person on this computer: *(LOCAL-APP)* `${XDG_CONFIG_HOME:-~/.config}/vid/app/`, the app's own list of projects, settings and chats, which nothing of ViD's method reads. A reader of 49 keeps working.
+
 Version 49 (0.26.12.20.0) adds to 48 and changes no field. It adds: *(INIT-PHASES)* `OVERVIEW.md`, a committed file of the project with the texts for people that no other file holds, `.vid/pages/overview/`, the page made from it, and `OVERVIEW.md` in a draft's folder, `.vid/decide/drafts/<n>/`; *(TIDY-UP-LOSES)* the part `Base — Mechanisms as ratified` in `PRD-HISTORY-<date>.md`. An older ViD skips each of them.
 
 Version 48 (0.26.12.19.0) adds to 47 and changes no field. It adds: *(SPEC-ON-CODEX)* the header line `tool: other` in PRD.md, a spec made, all or partly, outside Claude Code; `tool` in a draft's folder, `.vid/decide/drafts/<n>/`; and, in a Codex conversation, `.vid/face/page.html`, never saved. SEED.md holds the person's own words from the interview's start, not only an imported file. *(DEV-UNSEEN)* the save's words `dev notes — the name claimed by a save` on a DevAgent's notes branch. An older ViD skips each of them.
@@ -807,10 +809,10 @@ the standing; a failure of that script leaves the sitting as written.
 `sh checks/face.sh waiting` prints the sitting that waits, for the book:
 `<name><TAB><stop><TAB><title>`, then `<item id><TAB><its words>` a line.
 
-*(0.26.10.29.6, the pauses)* face.sh's table also holds the twelve
+*(0.26.10.29.6, the pauses)* face.sh's table also holds the eleven
 sittings of stops 6 to 9 (`technical`, `design-gaps`,
 `design-lines`, `design-approval`, `architecture`, `tests`, `tests-review`,
-`consolidation`, `settings`, `product`, `stages`, `stages-own`), none closing its
+`consolidation`, `product`, `stages`, `stages-own`), none closing its
 stop. An item may also carry `look`, why ViD points to it (`An open
 finding`, `Shapes a rule that must never break` or `No recommendation`),
 or empty; the pointed items come first in their section. Pauses 2 and 3

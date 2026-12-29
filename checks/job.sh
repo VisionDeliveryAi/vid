@@ -107,6 +107,7 @@ case "$CMD" in
       "3. $(pwd -P)/$B — your brief." \
       "Then follow vid-build's order from your first command." \
       "Commits: run git commit in the foreground and wait for it; its hooks are the courts." \
+      "Your scratch files go in $WT/.vid/tmp/$TRY/ and nowhere else, unless your brief gives you a folder of your own. Delete nothing outside this worktree, that folder and one your brief gave you." \
       "Your hand-back: write your return file at $RET — write $RET.tmp, then rename it into place. Its brief line is, verbatim: brief: $B" \
       "One receipt per row line: a pass names the one receipt where every required case and shape passed; a row that needs two passes and passed in only one is not. When one request publishes an inline and a deployed receipt, name the one that credits the row: the deployed one for a row only a deployed run credits (a journey or a (process) row), else the inline one. The field holds one receipt file name; notes go in the report." \
       "After any compaction, read the same three files in full again before you continue.")

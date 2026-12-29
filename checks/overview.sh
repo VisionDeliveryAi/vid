@@ -152,9 +152,12 @@ for x in "$P/img"/*; do [ -f "$x" ] || continue; y=${x##*/}; grep -qxF -- "${y%.
 # where the work stands: the stops of the map, and the sitting that waits, in its own words
 cur=10; ASK=''; ASKN=0; s=''
 if [ -z "$ENDED" ]; then cur=$(sh "$HERE/face.sh" current 2>/dev/null || :); cur=${cur:-1}; sh "$HERE/face.sh" waiting > "$T/wait" 2>/dev/null || : > "$T/wait"
-  [ ! -s "$T/wait" ] || { s=$(sed -n '1s/	.*//p' "$T/wait"); cur=$(sed -n '1s/^[^	]*	\([0-9]*\)	.*/\1/p' "$T/wait"); ASK=$(sed -n '1s/^[^	]*	[0-9]*	//p' "$T/wait"); ASKN=$(($(grep -c . "$T/wait") - 1)); }; fi
-case $cur in 1|2|3) p=1 ;; 4|5) p=2 ;; 6|7) p=3 ;; 8) p=4 ;; 9) p=5; case $s in stages*) p=6 ;; '') [ -z "$CUT" ] || p=6 ;; esac ;; *) p=7 ;; esac
-ASKP=$p; i=0; PHASES=''; while [ $i -lt 6 ]; do i=$((i + 1)); if [ $i -lt $p ]; then x=done; elif [ $i -gt $p ]; then x=coming; elif [ -n "$ASK" ]; then x=asks; else x=work; fi; PHASES="$PHASES $x"; done
+  [ ! -s "$T/wait" ] || { s=$(sed -n '1s/	.*//p' "$T/wait"); at=$(sed -n '1s/^[^	]*	\([0-9]*\)	.*/\1/p' "$T/wait"); ASK=$(sed -n '1s/^[^	]*	[0-9]*	//p' "$T/wait"); ASKN=$(($(grep -c . "$T/wait") - 1)); }; fi
+# phase <stop> <sitting>: the phase it is in; the tidied requirements belong to the whole product, and so does the work after the yes to them
+phase() { case $1 in 1|2|3) echo 1 ;; 4|5) echo 2 ;; 6|7) echo 3 ;; 8) case $2 in consolidation) echo 5 ;; '') if grep -q '	What consolidation changed: ' .vid/face/agreed 2>/dev/null; then echo 5; else echo 4; fi ;; *) echo 4 ;; esac ;; 9) case $2 in stages*) echo 6 ;; '') [ -n "$CUT" ] && echo 6 || echo 5 ;; *) echo 5 ;; esac ;; *) echo 7 ;; esac; }
+# the work is at the later of the waiting sitting's phase and its own, so a corrected drawing asked at a later stop takes back no phase (INIT-FIXES-5 F3)
+if [ -z "$s" ]; then p=$(phase "$cur" ''); ASKP=0; else ASKP=$(phase "$at" "$s"); p=$ASKP; [ "$cur" -le "$at" ] || { p=$(phase "$cur" ''); [ "$p" -ge "$ASKP" ] || p=$ASKP; }; fi
+i=0; PHASES=''; while [ $i -lt 6 ]; do i=$((i + 1)); if [ $i = "$ASKP" ]; then x=asks; elif [ $i -lt $p ]; then x=done; elif [ $i -gt $p ]; then x=coming; else x=work; fi; PHASES="$PHASES $x"; done
 # a later cut is being chosen (R13): the page never calls it approved; no sitting is written for it, so there is no `ask`
 [ -z "$ENDED" ] || [ ! -d "$P/cuts/1" ] || PHASES="${PHASES% *} asks"
 echo PRD.md >> "$T/hist"

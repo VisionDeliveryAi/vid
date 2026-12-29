@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: selftest case — the places a run over several test environments takes on the machine (devagent/test-manager/run.sh), on the fixture project with
-# split: files. With one place it goes in one environment; a place that frees later is used. Another work folder that asked in the past 12 hours keeps
-# the last place free, and the result says so; one that asked before, or whose folder is gone, does not; one that waits is served before a helper takes a second unit. Too little memory: no helper. A
+# split: files. With one place it goes in one environment; a place that frees later is used. The last free place is a helper's too, also when
+# another work folder asked a moment ago; its ask leaves a mark, and the next ask removes the mark of a folder that is gone; one that waits is served before a helper takes a second unit. Too little memory: no helper. A
 # helper killed in the middle, or whose environment does not start: its environment is taken down, its unit runs again in the run, no helper takes another, the result says so and the
 # report is whole. A helper's failed stop: ends the run, nothing pushed. A stop, and a run killed outright with its helpers up: no product, no tests and no
 # place of any of them is left. dm.sh list names each helper a run. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
@@ -16,7 +16,8 @@ unset DEVAGENT_ENVIRONMENTS; HOME=$T/home; mkdir "$HOME"; export HOME
 . "$CHECKS/selftest/fixtures/devagent-project.sh"
 fail() { echo "run-split-places: $*" >&2; cat "$T/out" "$T/ran" "$T/envs" "$D"/log >&2 2>/dev/null || true; exit 1; }
 sp_project; sp_split; cd "$T"; S=$T/work/split.txt; O="git -C $T/origin.git"; H=$(printf %.12s "$SP_C"); Q='ROW-021|ROW-022|ROW-023'; D=''; K=0
-sp_times ROW-021-one=300 ROW-021-two=300 ROW-022-one=500 ROW-023-one=400
+# two and a half hours of tests, so a run is cut with no second place free too (AUTO-START R4)
+sp_times ROW-021-one=1800 ROW-021-two=1800 ROW-022-one=3000 ROW-023-one=2400
 until_() { i=0; until eval "$2"; do i=$((i + 1)); [ "$i" -le "$1" ] || fail "$3"; sleep 1; done; }
 ids() { grep '^up ' envs 2>/dev/null | cut -d' ' -f2 | sort -u | wc -l | tr -d ' '; }
 has() { $O rev-parse -q --verify "refs/heads/vid-results/$1" > /dev/null; }
@@ -31,16 +32,14 @@ echo 'i=0; until [ -f "$SP_T/free" ] || [ $i -ge 55 ]; do sleep 1; i=$((i + 1));
 cap() { grep -v -e '^max-environments:' -e '^free-memory:' -e '^measured:' "$S" > x; echo "max-environments: $1" >> x; cp x "$S"; }
 # one place, taken by the run; one frees later. The holder is a run of this work folder
 cap 2; holder "$T/work/runs/held"; sh "$R" slot take "$S" held run "$T/work/runs/held"; go; until_ 60 '[ "$(ids)" = 1 ]' 'the run did not come up'; sleep 14; [ "$(ids)" = 1 ] || fail 'a helper went over the limit of the machine'
-kill "$p"; until_ 40 '[ "$(ids)" = 2 ]' 'a place that freed was not used'; : > free; end; whole 'a place freed later'; calm 'a place freed later'; rm -rf work/runs/held
+echo "$T/nowhere" > slots/.asked/x; kill "$p"; until_ 40 '[ "$(ids)" = 2 ]' 'a place that freed was not used'; [ ! -f slots/.asked/x ] || fail "a helper's ask leaves the mark of a folder that is gone"; : > free; end; whole 'a place freed later'; calm 'a place freed later'; rm -rf work/runs/held
 sh "$RT/devagent/dev-manager/dm.sh" list > /dev/null 2>&1 || true
-# another work folder asked: the last place stays free; 12 hours ago: it is taken
-holder "$T/o/runs/x"; sh "$R" slot take "$S" other run "$T/o/runs/x"; sh "$R" slot free other "$T/o/runs/x"; go; until_ 60 '[ "$(ids)" = 1 ]' 'the run did not come up'; sleep 14; [ "$(ids)" = 1 ] || fail 'a helper took the last place, another work folder having asked'; : > free; end; whole 'the last place kept'
+# another work folder asked a moment ago: a helper takes the last place all the same
+holder "$T/o/runs/x"; sh "$R" slot take "$S" other run "$T/o/runs/x"; sh "$R" slot free other "$T/o/runs/x"; asked() { cat slots/.asked/* | sort | paste -sd ' ' -; }; [ "$(asked)" = "$(printf '%s\n' "$T/o" "$T/work" | sort | paste -sd ' ' -)" ] || fail "an ask left no mark: $(asked)"
+go; until_ 60 '[ "$(ids)" = 2 ]' 'the last place stays unused, another work folder having asked'; : > free; end; whole 'the last place taken'; ! grep -q '^not spread' out || fail 'a run that was spread says it was not'
 N='not spread: this run had one test environment and no second one of this machine: '; told() { [ "$(grep -c '^not spread: ' out)" = 1 ] && grep -qxF "$N$1" out && grep -qxF "$N$1" "$D/log" || fail "not told: $1"; }
-told 'another project asked for one in the past 12 hours, so the last one is kept free'
-# the mark of a work folder that is gone counts no more, and goes
-mv o gone; go; until_ 60 '[ "$(ids)" = 2 ]' 'the mark of a folder that is gone keeps the last place'; [ "$(cat slots/.asked/*)" = "$T/work" ] || fail 'the mark of a folder that is gone is still there'; : > free; end; whole 'a folder gone'; ! grep -q '^not spread' out || fail 'a run that was spread says it was not'; mv gone o
-sh "$R" slot take "$S" other run "$T/o/runs/x"; sh "$R" slot free other "$T/o/runs/x"
-for f in slots/.asked/*; do [ "$(cat "$f")" != "$T/o" ] || touch -t 202601010000 "$f"; done; go; until_ 60 '[ "$(ids)" = 2 ]' 'a work folder that asked long ago keeps the last place'
+# the mark of a work folder that is gone goes at the next ask
+mv o gone; go; until_ 60 '[ "$(ids)" = 2 ]' 'no helper'; [ "$(asked)" = "$T/work" ] || fail 'the mark of a folder that is gone is still there'; mv gone o
 # the waiter first: it asks while the helper is up, and has the place once that unit ends; the helper takes no other
 echo 'i=0; until [ -f "$SP_T/next" ] || [ $i -ge 55 ]; do sleep 1; i=$((i + 1)); done' > do-ROW-022-one; : > free; end; go; until_ 60 '[ "$(ids)" = 2 ]' 'no helper'
 got=''; i=0; until [ -n "$got" ]; do i=$((i + 1)); [ "$i" -le 40 ] || fail 'the one that waited was not served'; ! sh "$R" slot take "$S" other run "$T/o/runs/x" || got=1; [ "$i" != 2 ] || : > next; sleep 1; done

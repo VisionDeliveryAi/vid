@@ -1,2 +1,7 @@
 *.sh   text eol=lf
 checks/** text eol=lf
+app/mac/*.swift text eol=lf
+app/mac/*.html  text eol=lf
+app/mac/*.py    text eol=lf
+app/mac/*.zip   -text
+app/mac/*.png   -text

@@ -62,6 +62,6 @@ sleep 3; kill -0 "$P2" 2>/dev/null || { cp "$W/dm-loop.log" "$T/out"; fail 'up a
 (cd "$W" && sh "$DM" down) > "$T/out" 2>&1 || fail 'down, from the work folder'; grep -qx "the loop, pid $P2, ended" "$T/out" && ! kill -0 "$P2" 2>/dev/null || fail 'the second down'
 RC=0; (cd "$W" && sh "$DM" down) > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] && grep -q 'no loop dm.sh up recorded runs' "$T/out" || fail 'down with no loop'
 # 9.1.1's cap is the machine's: dm.sh neither sets nor passes one
-! grep -n -e 'DEVAGENT_ENVIRONMENTS' -e 'max-environments' "$DM" > "$T/out" || fail 'dm.sh touches the environment cap'
+! grep -nE 'DEVAGENT_ENVIRONMENTS=|max-environments: ?[0-9$]' "$DM" > "$T/out" || fail 'dm.sh sets the environment cap'   # it reads it, to judge a reason (AUTO-START R1)
 [ ! -s "$T/claude-runs" ] || { cp "$T/claude-runs" "$T/out"; fail 'a model was run'; }
 exit 0

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<!-- Purpose: the page "Getting ViD ready" in ViD's own window on a Mac (docs/specs/LOCAL-APP-INSTALLER-SPEC.md, I6, I8). It loads nothing, and tells the window only the name of the button that was pressed. -->
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>Getting ViD ready</title><style>
+:root{color-scheme:light;--paper:#f8f6ef;--tint:#edece2;--ink:#252b24;--muted:#5a6056;--rust:#a03f26;--olive:#48603a;--line:#d8d9cc;--rail:#252b24}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#1a1e19;--tint:#262b24;--ink:#efede3;--muted:#b3b8aa;--rust:#ee9276;--olive:#a9c294;--line:#3b4138;--rail:#11140f}}
+*{box-sizing:border-box;min-width:0;margin:0;padding:0}body{background:var(--paper);color:var(--ink);font:15px/1.5 Arial,Helvetica,sans-serif;-webkit-user-select:text}
+#top{height:44px;background:var(--rail);color:#f8f6ef;font:700 22px/44px Arial,Helvetica,sans-serif;letter-spacing:-.07em;padding:0 20px}#top i{color:#d9694b;font-style:normal}
+main{max-width:680px;margin:0 auto;padding:40px 24px 60px}h1{font:400 32px/1.2 Georgia,"Times New Roman",serif;margin-bottom:10px}h2{font:700 16px/1.5 Arial,Helvetica,sans-serif}p+p,.acts,.acts+*,code+p{margin-top:8px}.lede{margin-bottom:26px}.mut{color:var(--muted)}.hot{color:var(--rust)}
+ol{list-style:none;border-top:1px solid var(--line)}li{display:grid;grid-template-columns:28px 1fr;padding:16px 0;border-bottom:1px solid var(--line)}li>i{font-style:normal;font-weight:700;color:var(--olive)}li>i.no{color:var(--muted);font-weight:400}.way+.way{margin-top:16px}
+code{display:block;font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--tint);border-left:3px solid var(--line);padding:9px 12px;margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;gap:8px}button{font:700 15px/1.4 Arial,Helvetica,sans-serif;min-height:40px;padding:7px 14px;border:1px solid var(--ink);background:var(--ink);color:var(--paper);cursor:pointer}button.two{background:none;color:var(--ink);font-weight:400}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid var(--rust);outline-offset:2px}main>.acts{margin-top:26px}
+</style></head><body><header id="top" aria-label="ViD">ViD<i>.</i></header><main aria-live="polite"></main><script>
+{
+const main = document.querySelector('main'), tell = w => webkit.messageHandlers.vid.postMessage(w);
+const h = (t, a, ...k) => { const x = document.createElement(t); for (const [n, v] of Object.entries(a)) if (n === 'onclick') x.onclick = v; else if (v) x.setAttribute(n, v); x.append(...k.flat(9).filter(y => y)); return x; }, p = (...k) => h('p', {}, ...k), mut = (...k) => h('p', {class: 'mut'}, ...k);
+const FROM = 'VisionDeliveryAi/vid', L = {   // the lines a press runs, as setup.py has them
+  claude: {maker: 'Anthropic', verb: '/', on: '/plugin', add: `claude plugin marketplace add ${FROM}\nclaude plugin install vid@vid`, update: 'claude plugin marketplace update vid\nclaude plugin update vid@vid'},
+  codex: {maker: 'OpenAI', verb: '$', on: '/plugins', add: `codex plugin marketplace add ${FROM}\ncodex plugin add vid@vid`, update: 'codex plugin marketplace upgrade vid\ncodex plugin add vid@vid'}};
+let S = {};
+const b = (words, step, two) => h('button', {type: 'button', id: step, class: two && 'two', disabled: S.step && 'disabled', onclick: () => tell(step)}, words), acts = (...k) => h('div', {class: 'acts'}, ...k);
+// what came of the last press, below its button
+function said(...steps) { const r = S.said; if (steps.includes(S.step)) return mut('One moment. This can take a few minutes.'); if (!r || !steps.includes(r.step)) return;
+  if (r.ok) return r.terminal && p('A Terminal window is open. When it has finished, come back here.'); return h('div', {class: 'hot'}, p(r.offline ? 'There seems to be no connection to the internet.' : 'That did not work.'), r.last && [p('The last line it wrote:'), h('code', {}, r.last)]); }
+const none = n => [p(`${n} gave no answer, so this is not known.`), acts(b('Check again', 'again', 1))];
+const install = (l, two) => [mut('A Terminal window opens with the maker’s own installer: Anthropic’s for Claude Code, OpenAI’s for Codex.'), acts(l.map(x => b('Install ' + x.name, x.id + '-install', two))), said(...l.map(x => x.id + '-install'))];
+function signed(x, n) { return x.signed === null ? none(x.name) : [mut('A Terminal window opens, and the program signs you in with your browser. ViD never sees your password.', x.id === 'claude' && ' A Console account is paid by use.'), acts(b('Sign in' + (n ? ' to ' + x.name : ''), x.id + '-signin'), x.id === 'claude' && b('Sign in with a Console account', 'claude-console', 1)), said(x.id + '-signin', x.id + '-console')]; }
+function plugin(x) { const l = L[x.id], hook = x.id === 'codex' && mut('Codex asks you to trust a hook that ViD brings. Only DevAgent, the part of ViD that builds from GitHub tickets, needs it.');
+  if (x.plugin === null) return none(x.name); if (x.plugin === 'off') return p(`ViD is switched off in ${x.name}. Switch it on there: type ${l.on}.`);
+  if (x.plugin === 'held') return p(`ViD is kept at version ${x.version} here, and this window needs a newer one. To go back to the newest, type ${l.verb}vid:vid-update in ${x.name}: it gives you the lines.`);
+  const k = x.plugin === 'old' ? 'update' : 'add'; return [mut(k === 'add' ? `This adds ViD to ${x.name}, with ${x.name}’s own two lines:` : `Version ${x.version} is there, and this window needs a newer one. These two lines bring it:`), h('code', {}, l[k]), hook, acts(b(k === 'add' ? 'Add it' : 'Update it', `${x.id}-${k}`)), said(`${x.id}-${k}`)]; }
+function line(ok, title, ...k) { return h('li', {class: ok ? 'ok' : 'open'}, h('i', {class: !ok && 'no', role: 'img', 'aria-label': ok ? 'Done' : 'Missing'}, ok ? '✓' : '○'), h('div', {}, h('h2', {}, title), ...k)); }
+function lines() { const c = S.check || {}, all = c.programs || [], here = all.filter(x => x.here), gone = all.filter(x => x.here === false), one = here.length === 1 && here[0].name, two = here.length > 1;
+  const each = (f, good) => here.map(x => two ? h('div', {class: 'way'}, p(h('b', {}, x.name), good(x) && ' ✓'), !good(x) && f(x, two)) : !good(x) && f(x)), sig = x => x.signed === true, plug = x => x.plugin === 'ok', all_ = good => here.length && here.every(good), later = w => mut(w);
+  return h('ol', {}, line(S.tools, 'Apple’s tools', !S.tools && [mut('Two tools ViD needs, git and Python. Apple’s own window asks you, and loads them. It can take a while.'), acts(b('Get them from Apple', 'tools')), S.said && S.said.step === 'tools' && p('Apple’s window is open, perhaps behind this one. When it has finished, come back here.')]),
+    !S.tools ? line(0, 'Claude Code or Codex', later('ViD looks for them when Apple’s tools are there.')) : !all.length ? line(0, 'Claude Code or Codex', none('Your Mac')) : line(here.length, here.map(x => x.name).join(' and ') || 'Claude Code or Codex', !here.length && gone.length < 2 ? none('One of them') : (!here.length || S.mode === 'asked') && gone.length > 0 && install(gone, here.length)),
+    line(all_(sig), one ? 'Signed in to ' + one : 'Signed in', here.length ? each(signed, sig) : later('This comes after the program.')), line(all_(plug), one ? 'ViD’s plugin in ' + one : 'ViD’s plugin', here.length ? each(plugin, plug) : later('This comes after the program.'))); }
+function show(s) { const was = document.activeElement && document.activeElement.id; S = s; const m = s.mode, H = w => h('h1', {}, w);
+  main.replaceChildren(...(m === 'look' ? [H('One moment'), mut('ViD looks whether all is there.')]
+    : m === 'taken' ? [H('ViD is open in your browser'), p('Quit it there, under your initials. Then come back here.'), acts(b('Show it', 'show'))]
+    : m === 'ended' ? [H('ViD ended by itself'), p('What you wrote is kept.'), acts(b('Start it again', 'again'))]
+    : m === 'update' ? [H('A newer ViD is out'), p('Codex brings it with these two lines:'), h('code', {}, L.codex.update), p('If DevAgent runs on this computer, stop it first. Afterwards Codex asks you to trust ViD’s hook again; only DevAgent needs it.'), acts(b('Update it', 'codex-update'), !s.pressed && b('Go on without', 'goon', 1)), said('codex-update')]
+    : [H('Getting ViD ready'), h('p', {class: 'lede'}, 'ViD works through a program on your Mac: Claude Code or Codex. One of them is enough.'), lines(), acts(b('Check again', 'again', 1), s.back && b('Back to ViD', 'back'))]).flat(9).filter(x => x));
+  const f = was && document.getElementById(was); if (f) f.focus(); }
+tell('loaded');
+}
+</script></body></html>

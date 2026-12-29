@@ -13,7 +13,7 @@
 #                        `waiting-question OQ-<n> <rows,> — <its words>`, at each sync till one does: ViD makes that draft at once (the vid-answer skill)
 #                        A planned row that still waits on a question PRD.md holds RESOLVED: `answered-question OQ-<n> <rows,> — <the answer's id and the
 #                        question>`, at each sync till a draft that repairs the row is asked
-#   turn                 (round.sh wait) one question at a time, GitHub auto: the one that is out, named once more, or, with none out, the next of those that wait;
+#   turn                 (round.sh wait; the list first made again when an answer is newer than it) one question at a time, GitHub auto: the one that is out, named once more, or, with none out, the next of those that wait;
 #                        then `wait their turn (<k>): Q<n> …`; nothing when none is to be said
 #   said Q<n> …|all      these were said, so no wait names them again: the one that is out, once ViD's text has said it (vid-run runs it before the wait), or
 #                        with it two about one thing, or every one, at the owner's word
@@ -103,7 +103,9 @@
 #                                              `<UTC> TAB <key> TAB undone|correction TAB <their words> TAB <the line it was in answers>`
 #   control beside on <N> "<words>" | beside off "<words>"   (PD-22) the owner's word that stage N, the one after the stage in work, is built beside
 #                                              it, theirs alone (no --by); off starts nothing more of it. ask own … --for beside:<the stage in work>
-#                                              asks them, once a stage
+#                                              asks them, once a stage. ask own … --for auto (AUTO-START R9), round.sh's alone: may ViD run in automated mode; asked once a
+#                                              project, never in GitHub manual nor once the mode was ever switched, gating nothing, the owner's alone: answer Q<n> yes|no
+#                                              "<words>", a yes the code of control auto on; any switch closes it. Once named by a wait it gives up the place for a question
 #   control seed production|synthetic "<words>" (0.26.11.1.1, R6) the owner's word for staging's data, theirs alone (no --by), with who
 #                                              and when; production refused before a production deploy has passed
 # 0.26.11.1.1: a D1 refused twice for a duty not done is also answered known "<words>" (the owner's: .vid/decide/duties-known); a
@@ -148,7 +150,7 @@ D=.vid/decide; Q=$D/queue; RS=.vid/RUN-STATE.md; RD=.vid/round/read; HAND=.vid/t
 sfile() { if manual; then _sa=$(applied); [ -n "$_sa" ] && git show "$_sa:./$1" 2>/dev/null; else cat "$1" 2>/dev/null; fi; return 0; }
 shas() { if manual; then _sa=$(applied); [ -n "$_sa" ] && git cat-file -e "$_sa:./$1" 2>/dev/null; else [ -f "$1" ]; fi; }
 # GM-4 F3: one read in every mode, .vid/round/read; in GitHub manual it holds the ticket bodies, sub-issues and assignees too
-case ${1:-} in closes|waiting|changes) ;; *) mkdir -p "$Q" .vid/round; touch "$Q/ids" "$Q/answers" "$Q/questions" "$Q/recommend" "$Q/seen" ;; esac   # closes, waiting and changes read only
+case ${1:-} in closes|waiting|changes) ;; *) mkdir -p "$Q" .vid/round; for _f in ids answers questions recommend seen; do [ -e "$Q/$_f" ] || touch "$Q/$_f"; done ;; esac   # closes, waiting and changes read only; made once, never touched after: relist reads when answers changed
 # QW: the call's own folder for the files it rebuilds at each call (the rows' and the tickets' joins, the status's and the cost's
 # working files), removed on exit, so no save of .vid/decide carries them; a file read across calls stays a record in $Q. Their
 # copies an earlier version left in $Q are removed, so no save carries them either
@@ -204,12 +206,15 @@ q_items() { awk -F'\t' -v A="$Q/answers" -v QD="$Q" -v M="$(ownerq && echo 1)" -
 # ADR-1b: one on the architecture (ask decision), its fifth field `decision:<form>:<ids>`, is open until its newest form is answered (the answers'
 # seventh column) or every decision it asks about is read (architecture.sh read, which withdraws it). odec <key>: its form, exit 1 for another
 odec() { case $1 in own:*) awk -F'\t' -v i="${1#own:}" '$1 == i && $5 ~ /^decision:[0-9]+:/ { split($5, d, ":"); print d[2]; f = 1; exit } END { exit !f }' "$Q/own" 2>/dev/null ;; *) return 1 ;; esac; }
-o_items() { [ -f "$Q/own" ] || return 0; awk -F'\t' -v A="$Q/answers" -v EV=.vid/metrics-events -v RUN="$RS" -v HF="$HAND" 'BEGIN { while ((getline l < A) > 0) { n = split(l, x, "\t"); D[x[2]] = 1; f = (n >= 7) ? x[7] : "form 1"; D[x[2] " " f] = 1 }
+# isoffer <key>: ViD's one offer of automated mode (AUTO-START R9), its fifth field `auto`
+isoffer() { case $1 in own:*) awk -F'\t' -v i="${1#own:}" '$1 == i && $5 == "auto" { f = 1 } END { exit !f }' "$Q/own" 2>/dev/null ;; *) return 1 ;; esac; }
+o_items() { [ -f "$Q/own" ] || return 0; awk -F'\t' -v MN="$(manual && echo 1)" -v A="$Q/answers" -v EV=.vid/metrics-events -v RUN="$RS" -v HF="$HAND" 'BEGIN { while ((getline l < A) > 0) { n = split(l, x, "\t"); D[x[2]] = 1; f = (n >= 7) ? x[7] : "form 1"; D[x[2] " " f] = 1 }
       while ((getline l < EV) > 0) if (index(l, "architecture-read ids=") == 1) { split(l, x, " "); n = split(substr(x[2], 5), a, ","); for (i = 1; i <= n; i++) R[a[i]] = 1 } }
     $5 ~ /^decision:[0-9]+:/ { split($5, d, ":"); n = split(d[3], a, ","); r = 0; for (i = 1; i <= n; i++) if (a[i] in R) r++; if (r < n && !(("own:" $1 " form " d[2]) in D)) print "own:" $1 "\t" $3 "\tViD'"'"'s question: " $4 " (" d[3] ")"; next }
     # PD-22: the next stage beside the one in work, asked for stage N (`beside:<N>`): moot, and off the list, once N has its candidate, is not the stage in work, or its word is on record; so is one asked of a cut that is no more (`beside:cut`, land.sh)
     $5 ~ /^beside:/ && !b { b = 1; while ((getline l < RUN) > 0) { split(l, x, /[ \t]+/); if (x[1] == "stage:" && cu == "") cu = x[2]; if (x[1] == "beside:") bw = x[2] } if (bw == cu) cu = "-"; while ((getline l < HF) > 0) { split(l, x, " "); if (x[1] == "candidate") CN[x[2]] = 1 } }
     $5 ~ /^beside:/ && (substr($5, 8) != cu || (cu in CN)) { next }
+    $5 == "auto" && (MN || ("control:auto" in D)) { next }   # AUTO-START R9: the offer of automated mode, closed by any switch, and never in GitHub manual
     NF >= 4 && !(("own:" $1) in D) { print "own:" $1 "\t" $3 "\tViD'"'"'s question: " $4 }' "$Q/own"; }
 # a ticket's findings: its newest evidence file's `finding:` lines; a line for the ticket, and one for each high one. 0.26.11.1.3 (R3): a
 # `finding: real` line is none of them: its staging okay's `real:` answer settles it, never the owner's finding ruling
@@ -267,7 +272,7 @@ c_items() { { for s in $(ls "$D/close" 2>/dev/null); do k=$(nk "$s"); [ -n "$k" 
       if ($1 == "red") print k "\tstep " s "\tthe close of " s ", chunk " $2 ", failing: " w (NB == "" ? "" : " · " NB) " · " fxs(w) "; answer limit to rule them known limits" (LW == "" ? "" : LW lets(w))
       else if ($1 == "twice") print k "\tstep " s "\tthe close of " s ", " $2 " failed again after its fix: " w (NB == "" ? "" : " · " NB) " · answer again for another fix ticket, or limit" LW
       else if ($1 == "shrink") { sub(/ · before: /, " · red at the close before it: ", w); print k "\tstep " s "\tthe close of " s " did not shrink after its fix: red now: " w (NB == "" ? "" : " · " NB) " · answer again for a fix ticket, or limit to rule the rows red now known limits" LW }   # 0.26.10.29.2 (R7)
-      else if (sk ~ /\/w1$/) { sub(/^twice: /, "", w); sub(/^— /, "", w); print k "\t" s "\tthe walk W1 of " s ": " ($1 == "refused" ? "its return refused twice: " : "not done — ") w " · answer again: the walker starts again, at the same staged commit" ($1 != "refused" && w ~ /^(browser: none( |$)|nothing could be used: )/ ? "; or, yours alone, close without the walk: the stage closes with the walk a known limit" : "") }   # 0.26.10.28.6 (R1 (b))
+      else if (sk ~ /\/w1$/) { sub(/^twice: /, "", w); sub(/^— /, "", w); print k "\t" s "\tthe walk W1 of " s ": " ($1 == "refused" ? "its return refused twice: " : "not done — ") w " · answer again: the walker starts again, at the same staged commit" ($1 != "refused" && w ~ /^(browser: none( |$)|nothing could be used: |no signed-in claude command on this computer)/ ? "; or, yours alone, close without the walk: the stage closes with the walk a known limit" : "") }   # 0.26.10.28.6 (R1 (b))
       else if (sk ~ /\/d2$/) print k "\t" s "\tthe production deploy of " s ": " w ab " · answer again"
       else if ($1 == "notreal") print k "\t" s "\tthe staging deploy D1 of " s ": " w " · answer again once it is fixed, for " DEV " to report again; or, yours alone, known \"<words>\" for a known limit of this project, or row \"<words>\" for a new row"   # 0.26.11.1.3 (R3)
       else if ($1 == "notdone") print k "\t" s "\tthe staging deploy D1 of " s ": " w " · answer again; or, yours alone, known \"<words>\": the duty a known limit of this project"   # 0.26.11.1.1 (R3)
@@ -536,14 +541,14 @@ wqans() { wqs RESOLVED | while IFS=$TAB read -r _q _rs _w _st; do case $_st in a
 # says (FB-7 B3), GitHub auto: a question's words to say in the chat, under the command that bears it (`ask`, a step's sync --say), one question at a
 # time. A command's output is not seen by the owner, so each said so is named once more by the next wait before it blocks (turn, called by round.sh wait).
 # $Q/asking: the Q numbers that are out, a line each: one, or more where `said` recorded that they were said together. One holds the place while it is open
-# and neither set aside nor waiting on a person; a stage's hold (hold:<n>), which ends by itself, only until a wait has named it. $Q/unsaid: those a wait still has to name: the one out, once more, and each that waits its turn, which
+# and neither set aside nor waiting on a person; a stage's hold (hold:<n>), which ends by itself, and the offer of automated mode, only until a wait has named it. $Q/unsaid: those a wait still has to name: the one out, once more, and each that waits its turn, which
 # leaves it only once named. The next is the one that holds up the most (qopen), then the oldest. A finding or a held row is printed to be read at once,
 # and is said in its turn if it is still open then. In automated mode each new one is so, and no command but the wait gives one to say: ViD has looked by then
 # csays (FP-P4 §12): a `sync --say`'s closing words, each once, in both modes
 csays() { [ -s "$Q/closed-say" ] || return 0; while IFS=$TAB read -r n w; do echo "say to the owner now, as text: $w"; done < "$Q/closed-say"; : > "$Q/closed-say"; }
-# qopen: `<Q n> TAB <1 all the work, 2 a stage or production, 3 less, 4 nothing; 0 set aside or waiting on a person> TAB <key> TAB <words>` of each item of the last sync
-qopen() { awk -F'\t' -v OFS='\t' -v I="$Q/ids" -v B="$BL" 'BEGIN { while ((getline l < I) > 0) { split(l, x, "\t"); N[x[1]] = x[2] } while ((getline l < B) > 0) { split(l, x, "\t"); if (x[3] == "aside" || x[3] == "waiting") F[x[1]] = 1 } }
-    ($1 in N) { n = N[$1]; print n, ((n in F) ? 0 : $2 == "all remaining work" ? 1 : $2 ~ /^(stage |production$)/ ? 2 : $2 == "nothing" ? 4 : 3), $1, $3 }' "$Q/items" 2>/dev/null; }
+# qopen: `<Q n> TAB <1 all the work, 2 a stage or production, 3 less, 4 nothing, 5 the offer of automated mode; 0 set aside or waiting on a person> TAB <key> TAB <words>` of each item of the last sync
+qopen() { awk -F'\t' -v OFS='\t' -v I="$Q/ids" -v B="$BL" -v W="$Q/own" 'BEGIN { while ((getline l < W) > 0) { split(l, x, "\t"); if (x[5] == "auto") AO["own:" x[1]] = 1 } while ((getline l < I) > 0) { split(l, x, "\t"); N[x[1]] = x[2] } while ((getline l < B) > 0) { split(l, x, "\t"); if (x[3] == "aside" || x[3] == "waiting") F[x[1]] = 1 } }
+    ($1 in N) { n = N[$1]; print n, ((n in F) ? 0 : ($1 in AO) ? 5 : $2 == "all remaining work" ? 1 : $2 ~ /^(stage |production$)/ ? 2 : $2 == "nothing" ? 4 : 3), $1, $3 }' "$Q/items" 2>/dev/null; }
 # qturn <say|wait>: what is to be said now; the files are written after it, so a call that is cut off says one again and loses none. A project with no
 # `asking` yet was told all that `unsaid` holds: those are out, together. A change somebody handed in is named by a wait only while its words are those of the last sync (chok)
 # chok: `<n>` of each such change, the askings in $QW/chids; chshown: those on stdin are recorded as shown
@@ -554,7 +559,7 @@ qturn() { touch "$Q/unsaid" "$Q/say"; [ -e "$Q/asking" ] || put "$Q/asking" < "$
     function add(n) { if (!(n in U)) { U[n] = 1; UO[++nu] = n } } function now(n) { print "say to the owner now, as text: " n ": " ((n in SW) ? SW[n] : W[n]); if (K[n] ~ /^change:/) print substr(K[n], 8) > CF; said = 1 }
     BEGIN { printf "" > AN; printf "" > UN; while ((getline l < QO) > 0) { n = split(l, x, "\t"); E[x[1]] = 1; R[x[1]] = x[2]; K[x[1]] = x[3]; W[x[1]] = x[4] } while ((getline l < KF) > 0) CK["change:" l] = 1
       while ((getline l < AF) > 0) if ((l in E) && !(l in A)) { A[l] = 1; AO[++na] = l } while ((getline l < UF) > 0) if (l in E) add(l)
-      for (l in A) if (R[l] && (K[l] !~ /^hold:/ || (l in U))) out++   # a hold of a stage that ends by itself needs no answer: named, it gives up the place
+      for (l in A) if (R[l] && ((K[l] !~ /^hold:/ && R[l] != 5) || (l in U))) out++   # a hold of a stage that ends by itself, and the offer of automated mode, need no answer: named, each gives up the place
       if (M == "say") while ((getline l < SF) > 0) { n = l; sub(/\t.*/, "", n); if (!(n in E)) continue; w = substr(l, length(n) + 2)
         if ((n in A) && !AM) { SW[n] = w; if (R[n]) now(n); add(n) } else if (AM || K[n] ~ /^(findings?|stage):/ || K[n] ~ /^held:[^T]/) { print "read before asking: " n ": " w; RF[++nr] = n; delete A[n] } else { SW[n] = w; if (!(n in U)) kept = 1; add(n) } }
       if (!out && !AM) { b = ""; for (i = 1; i <= nu; i++) { n = UO[i]; if (R[n] && !(n in A) && (M == "say" || K[n] !~ /^change:/ || K[n] in CK) && (b == "" || R[n] < R[b])) b = n }
@@ -564,6 +569,9 @@ qturn() { touch "$Q/unsaid" "$Q/say"; [ -e "$Q/asking" ] || put "$Q/asking" < "$
       for (i = 1; i <= nr; i++) add(RF[i]); for (i = 1; i <= na; i++) if (AO[i] in A) print AO[i] > AN; for (i = 1; i <= nu; i++) if (!(UO[i] in G)) print UO[i] > UN }' < /dev/null || exit 1
   [ ! -s "$QW/qc" ] || { touch "$Q/shown"; chshown < "$QW/qc"; }
   put "$Q/asking" < "$QW/qa" && put "$Q/unsaid" < "$QW/qu" || exit 1; [ "$1" = wait ] || : > "$Q/say"; }
+# relist, before a wait's question: an answer newer than the list (or of its second), so the list is made again, and one settled is named no more.
+# What a sync says once goes unsaid here, and is kept to be said by the next step's
+relist() { [ -f "$Q/answers" ] && ! [ "$Q/items" -nt "$Q/answers" ] || return 0; touch "$Q/seen"; cp "$Q/seen" "$QW/sn0" || exit 1; cmd_sync > /dev/null 2>&1 || exit 1; put "$Q/seen" < "$QW/sn0" || exit 1; }
 says() { manual || { [ ! -s "$Q/say" ] && [ ! -s "$Q/unsaid" ]; } || qturn say; }
 # cmd_said Q<n> …|all: these were said now, the one out, or others beside it: two about one thing, or every one, at the owner's word. None is named as new after it
 cmd_said() { [ $# -gt 0 ] || die 'usage — said Q<n> …|all'; ! manual || die 'said is GitHub auto'"'"'s: GitHub manual keeps no question back'; qopen > "$QW/qo"
@@ -595,6 +603,7 @@ bl_put() { if [ -s "$1" ] && ! cmp -s "$1" "$BL"; then put "$BL" < "$1" || { loc
 # The DevAgent communication design, §3.4: in GitHub auto a message of ViD's not read in time, one read and not done, and a task held for its
 # DevAgent's form are items too (checks/tell.sh items: tell:<k>, tell-do:<k>, tell-form:<task>), waiting, the DevAgent's, closed once that is over.
 # They are shown under Waiting by themselves, and under My to do where one waits on the owner (cmd_sorted), so no sort judges them: cmd_open and the sort's checks leave them out (istl)
+# The offer of automated mode (isoffer's test) is no item: it stays a question, said in its turn in the script's own words; one an older list holds is closed
 # §4.7, in both modes: each open task ticket is such an item too, tell-task:<n>, closed at its merge with the note `merged`: then one line under
 # Changed until the next sort. taskitems: `tell TAB tell-task:<n> TAB <who> TAB <words>` an open task, `taskmerged TAB <n>` a merged one
 # okitems (§5.3): what a tooling fault leaves for the owner: a task written and not sent in GitHub manual, tell-post:<key>, till it is published,
@@ -624,14 +633,15 @@ bl_sync() { bl_on && bl_lock || return 0; cat "$BL" 2>/dev/null > "$Q/bo" || :; 
   { [ ! -f "$RD" ] || { echo read; awk -F'\t' '$1 == "unread" && $2 == "round" { print "part" } $1 == "open" { print "open\t" $2 }' "$RD"; pubwords "$RD" | awk '{ print "pub\t" $0 }'; }
     [ ! -s .vid/tell/log ] || sh "$HERE/tell.sh" items | sed "s/^/tell$TAB/"; taskitems; okitems; } > "$Q/bp"
   { cut -f1 "$Q/items"; awk -F'\t' '$1 ~ /^Q/ && $3 != "done" { print $2 }' "$Q/bo"; } | sort -u | while IFS= read -r k; do printf '%s\t' "$k"; ans "$k"; done > "$Q/ba"
-  awk -F'\t' -v OFS='\t' -v BM="$Q/bm" -v IT="$Q/items" -v ID="$Q/ids" -v AF="$Q/answers" -v BA="$Q/ba" -v RD="$(manual && [ -f "$RD" ] && echo "$RD")" -v PB="$Q/bp" -v NOW="$(stamp)" '
+  awk -F'\t' -v OFS='\t' -v BM="$Q/bm" -v IT="$Q/items" -v ID="$Q/ids" -v AF="$Q/answers" -v BA="$Q/ba" -v RD="$(manual && [ -f "$RD" ] && echo "$RD")" -v PB="$Q/bp" -v OW="$Q/own" -v NOW="$(stamp)" '
     function stab(k,   a) { if (k ~ /^trigger:/) { split(k, a, ":"); sub(/^[^:]*:[^:]*:[^:]*:[^:]*:/, "", k); sub(/@[0-9]+$/, "", k); return "trigger:" a[2] ":" k }
       if (k ~ /^move:/) { split(k, a, ":"); sub(/^[^:]*:[^:]*:[^:]*:/, "", k); sub(/@[0-9]+$/, "", k); return "move:" a[2] ":" k } return k }
     function why(k, since) { return (k in AW) && AA[k] >= since ? AW[k] : "no longer there" }
     BEGIN { while ((getline l < ID) > 0) { split(l, x, "\t"); I[x[1]] = x[2] } while ((getline l < BA) > 0) { split(l, x, "\t"); N[x[1]] = x[2] }
       while ((getline l < AF) > 0) { split(l, x, "\t"); k = x[2]; w = (x[4] != "" && x[4] != "-") ? x[4] : (x[3] != "" && x[3] != "-") ? x[3] : "answered"
         AW[k] = w; AA[k] = x[1]; if (k ~ /^finding:[0-9]+:/) { split(k, a, ":"); AW["findings:" a[2]] = w; AA["findings:" a[2]] = x[1] } }
-      while ((getline l < IT) > 0) { split(l, x, "\t"); k = x[1]; if (k ~ /^question:/) { split(k, a, ":"); QN[a[2]] = 1 } s = stab(k); if (s in K) continue
+      while ((getline l < OW) > 0) { split(l, x, "\t"); if (x[5] == "auto") OFR["own:" x[1]] = 1 }
+      while ((getline l < IT) > 0) { split(l, x, "\t"); k = x[1]; if (k in OFR) continue; if (k ~ /^question:/) { split(k, a, ":"); QN[a[2]] = 1 } s = stab(k); if (s in K) continue
         sub(/^[^\t]*\t[^\t]*\t/, "", l); gsub(/\t/, " ", l); K[s] = k; W[s] = l; O[++no] = s }
       if (RD != "") { whole = 1; while ((getline l < RD) > 0) { n = split(l, x, "\t"); if (x[1] == "unread") whole = 0; if (x[1] == "assigned" && !(x[2] in AS)) { AS[x[2]] = "#" x[2] " " x[5]; AO[++na] = x[2] }
           if (x[1] == "review" && !(x[2] in RV)) { v = tolower(x[4]); gsub(/_/, " ", v); RV[x[2]] = "#" x[2] " " x[5] ": " x[3] " asks your review" ((x[4] != "-" && x[4] != "") ? "; you last " v : ""); RO[++nr] = x[2] } } close(RD) }   # FP-P1 F-44
@@ -641,7 +651,7 @@ bl_sync() { bl_on && bl_lock || return 0; cat "$BL" 2>/dev/null > "$Q/bo" || :; 
       if ($3 != "done" && $1 ~ /^Q/) { s = stab($2)
         if (s in K) { if ($2 ~ /^own:/ && $6 ~ /yes[|]no[|]leave "<words>"$/) $6 = N[K[s]]   # ADR-1b: the form it is answered to now
           if (K[s] != $2) { if ($6 == N[$2]) $6 = N[K[s]]; $2 = K[s]; if ($1 != I[$2]) print $1, I[$2] > BM; $1 = I[$2] } $5 = W[s]; U[s] = 1 }
-        else { $3 = "done"; $7 = why($2, $8); $9 = NOW } }
+        else { if ($2 in OFR) print $1, "-" > BM; $3 = "done"; $7 = why($2, $8); $9 = NOW } }
       if ($2 ~ /^assigned:/) { n = substr($2, 10)
         if (n in AS) { U["assigned:" n] = 1; $5 = AS[n] } else if (whole) { $2 = "assigned-over:" n; if ($3 != "done") { $3 = "done"; $7 = "no longer assigned to you"; $9 = NOW } } }
       if ($2 ~ /^review:/) { n = substr($2, 8)   # FP-P1 F-44
@@ -702,9 +712,12 @@ SOA='function ck(w, s,   i, h, g, c) { gsub(/[0-9]+ days?( ago)?/, "", w); w = w
   BEGIN { for (i = 1; i < 256; i++) OD[sprintf("%c", i)] = i
     while ((getline l < BL) > 0) { n = split(l, x, "\t"); if (n >= 9 && x[3] == "done" && x[7] == "merged" && x[2] ~ /^tell-task:/) { MD[++nmd] = x[1]; MW[nmd] = x[5]; MA[nmd] = x[9] } if (n < 8 || x[3] == "done") continue; if (!(x[1] in ST)) OI[++no] = x[1]; KY[x[1]] = x[2]; ST[x[1]] = x[3]; WH[x[1]] = x[4]; WD[x[1]] = x[5]; NX[x[1]] = x[6]; NT[x[1]] = x[7]; CK[x[1]] = ck(x[5], x[8]) } }'
 NPW=''; SOD=''; so_list() { NPW=1; [ -z "$SOD" ] || return 0; sh "$HERE/next-page.sh" write > /dev/null 2>&1 || :; }   # the panel's list (.vid/face/list.json), never failing the queue; SOD, the raise's in a call: none (call-cost part 6)
-# so_ids: the ids bl_sync changed ($Q/bm, `<old> TAB <new>`), followed in the sort; under the backlog's lock
+# so_ids: the ids bl_sync changed ($Q/bm, `<old> TAB <new>`), followed in the sort; under the backlog's lock. `<old> TAB -`, the offer of automated mode, an item no more: the
+# line that held it keeps that id alone, so its number stays unused; its words, which may be the offer's, go, and what else stood in it is to sort again
 so_ids() { [ -s "$Q/bm" ] && [ -f "$SO" ] || return 0
   awk -v M="$Q/bm" 'BEGIN { while ((getline l < M) > 0) { split(l, x, "\t"); N[x[1]] = x[2] } }
+    $1 == "line" || $1 == "release" || $1 == "name" { off = 0 } off { next }
+    $1 == "line" { n = split($3, a, ","); for (i = 1; i <= n; i++) if ((a[i] in N) && N[a[i]] == "-") { print "line", $2, a[i]; print ""; off = 1; next } }
     $1 == "line" { n = split($3, a, ","); o = ""; for (i = 1; i <= n; i++) o = o (i > 1 ? "," : "") ((a[i] in N) ? N[a[i]] : a[i]); print "line", $2, o; next }
     $1 == "sum" && ($2 in N) { $2 = N[$2] } { print }' "$SO" > "$Q/so" || return 0; cmp -s "$Q/so" "$SO" || { put "$SO" < "$Q/so" && BLW=1; }; return 0; }
 # so_set <id>: a state set since the sort, the same one too: its `sum` line's state is `-` until the next sort; under the same lock
@@ -975,7 +988,7 @@ unblock() { unblk "$1" || true; }
 # production's known and its commit, every other kind's one); none refused. Only an answer --by delegate, RM or stand-in is not
 # the owner's (an answer in the owner's place is recorded as one)
 wcheck() { _k=$1; shift; case $_k in own:*) _n=0 ;; question:*) _n=0; [ "${1:-}" != there ] || _n=1; ! crq "$_k" || _n=$((_n + 1)) ;; held:*) _n=1; [ "${1:-}" != b ] || _n=2 ;;
-    findings:*|finding:*|production-lost:*) _n=2 ;; watch:*) case ${1:-} in fix|row|known|no|incorporate|keep) _n=1 ;; later) _n=2 ;; *) _n=0 ;; esac ;; stage:*) _n=1; case ${1:-} in later|act) _n=2 ;; esac ;; *) _n=1 ;; esac
+    findings:*|finding:*|production-lost:*) _n=2 ;; watch:*) case ${1:-} in fix|row|known|no|incorporate|keep) _n=1 ;; later) _n=2 ;; *) _n=0 ;; esac ;; stage:*) _n=1; case ${1:-} in later|act) _n=2 ;; esac ;; *) _n=1 ;; esac; ! isoffer "$_k" || _n=1
   [ $# -gt "$_n" ] || die "the answer to $QT needs the owner's words"; shift "$_n"
   [ -n "$(printf '%s' "$*" | tr -d ' \t\n')" ] || die "the answer to $QT needs the owner's words"; }
 # adec <key> [--form <n>] yes|no|leave "<words>" (ADR-1b): the answer to a question on the architecture, the owner's alone, to the
@@ -1118,7 +1131,7 @@ dsq_() { [ ! -f .vid/plan/ready ] || awk -v q="$1" '$1 == "finding" && $4 == "de
 took() { _tp=''; case $1 in finding:*|findings:*) _tp=${1#*:}; _tp="finding:${_tp%%:*}:" ;; stage:*:*) _tp=${1#stage:}; _tl=${_tp#*:}; _tp="stage:${_tp%%:*}:"
       case $_tl in *:lows) _tn=${_tp#stage:}; _tp="$_tp $(cut -f2 "$D/stage/${_tn%:}/${_tl%:lows}/lows" 2>/dev/null | sed -n 's/^\(finding:[^:]*:\).*/\1/p' | sort -u | tr '\n' ' ')" ;; esac ;; esac
   awk -F'\t' -v k="$1" -v p="$_tp" 'BEGIN { n = split(p, P, " ") } { x = $2; b = sub(/^back:/, "", x); h = (x == k); for (i = 1; i <= n; i++) if (index(x, P[i]) == 1) h = 1; if (h) S[x] = b } END { for (x in S) if (S[x]) f = 1; exit !f }' "$Q/answers"; }
-autoalone() { if took "$1"; then echo 'an answer taken back'; return 0; fi; case $1 in production:*|production-lost:*|pduty:*) echo production ;; hold:*) echo 'running two stages at once' ;; signoff:*) echo 'a signature' ;; close:*/cs:stand-in:*) echo 'a stand-in for a real service' ;;
+autoalone() { if took "$1"; then echo 'an answer taken back'; return 0; fi; ! isoffer "$1" || { echo 'the switch of automated mode'; return 0; }; case $1 in production:*|production-lost:*|pduty:*) echo production ;; hold:*) echo 'running two stages at once' ;; signoff:*) echo 'a signature' ;; close:*/cs:stand-in:*) echo 'a stand-in for a real service' ;;
     change:*) echo 'a change to the spec' ;; own:*) if odec "$1" > /dev/null; then echo 'a decision on the architecture'; elif awk -F'\t' -v i="${1#own:}" '$1 == i && $5 ~ /^beside:[0-9]+$/ { f = 1 } END { exit !f }' "$Q/own" 2>/dev/null; then echo 'running two stages at once'; elif [ -n "$(dsq_ "$1")" ]; then echo 'a technical design'; fi ;;
     question:*) if crq "$1"; then echo 'a disputed criterion'; else _qi=${1#question:}; ! cat "$D"/stage/*/*/d2/ask 2>/dev/null | grep -qxF "issue$TAB${_qi%%:*}" || echo 'a question on a production okay'; fi ;; esac; }
 autown() { _ok=$1; shift
@@ -1130,7 +1143,7 @@ autown() { _ok=$1; shift
     draft:*:yes) [ ! -f "$D/drafts/${_ok#draft:}/base" ] || autodr "$D/drafts/${_ok#draft:}" ;; esac; }
 autobrk() { printf '%s\n' "$1" | grep -Eq "$CLR" || { echo "a finding becomes work in the owner's place only where the product breaks a promise that stands, the words \"breaks <id>[ (<n>)]: <how> | no row: <the nearest row read, or none near> | no answer against\"; what would be new or stronger is the owner's"; return 0; }
   _bi=${1#breaks }; _bi=${_bi%%[: ]*}; prn | grep -qx "$_bi" || echo "$_bi is no item of the PRD in force now, so it is the owner's"; }
-cmd_answer() { [ $# -ge 2 ] || die 'usage — answer <Q<n>|<n>:<k>|<key>> [--by RM|delegate|stand-in] … "<words>"'; t=$1; QT=$1; shift; BY=owner; [ "$1" = --by ] && { BY=$2; shift 2; }
+cmd_answer() { [ $# -ge 2 ] || die 'usage — answer <Q<n>|<n>:<k>|<key>> [--by RM|delegate|stand-in] … "<words>"'; t=$1; QT=$1; shift; BY=owner; BYG=''; [ "$1" = --by ] && { BY=$2; BYG=1; shift 2; }
   case $BY in owner|RM|delegate|stand-in) ;; *) die "--by $BY: the owner (no --by), RM, delegate, or stand-in (the round's, for an absent answerer)" ;; esac
   # a Q line by its name, an item by its key (as the move runner names one), or a question by <n>:<k>
   qmig; case $t in Q[0-9]*) k=$(qn "$t"); [ -n "$k" ] || die "$t is no line of the queue" ;; draft:[0-9]*|change:[0-9]*) k=$t ;; *:*) if [ -n "$(num "$t")" ]; then k=$t; else k=question:$t; fi ;; *) die "no question $t" ;; esac
@@ -1149,6 +1162,10 @@ cmd_answer() { [ $# -ge 2 ] || die 'usage — answer <Q<n>|<n>:<k>|<key>> [--by 
       ! awk -F'\t' -v i="${k#own:}" '$1 == i && $5 == "beside:cut" { f = 1 } END { exit !f }' "$Q/own" || die "$QT is not answered: the stages were cut again since this was asked; nothing recorded"   # land.sh bsend
       bq=$(awk -F'\t' -v i="${k#own:}" '$1 == i && $5 ~ /^beside:[0-9]+$/ { print substr($5, 8); exit }' "$Q/own"); if [ -n "$bq" ]; then [ "$BY" = owner ] || die "two stages at once is the owner's word alone, never $BY's: nothing recorded"   # PD-22
         rec "$k" - "$*" owner answered; echo "answered: a yes starts stage $((bq + 1)) beside stage $bq with sh checks/queue.sh control beside on $((bq + 1)) \"<their words>\"; a no starts nothing, and it is not asked again"; echo "answered $QT"; return 0; fi
+      if isoffer "$k"; then [ -z "$BYG" ] || die "automated mode is the owner's alone to switch, in their own words: no --by; nothing recorded"   # AUTO-START R9
+        o_items | cut -f1 | grep -qxF "$k" || die "$QT asks nothing now: automated mode was switched since, or this is GitHub manual; nothing recorded"
+        bq=$1; _ofk=$k; shift; case $bq in yes) cmd_auto on "$*" ;; no) echo 'answered: I ask you each question, as today; this is not offered again' ;; *) die 'automated mode: yes or no, then their words' ;; esac
+        rec "$_ofk" "$bq" "$(printf '%s' "$*" | tr '\t\n\r' '   ')" owner answered; echo "answered $QT"; return 0; fi
       ds=$(dsq_ "$k"); [ -z "$ds" ] || case $BY in RM|stand-in) die "$QT is the question of a technical design: the owner's alone (no --by $BY); nothing recorded" ;; esac
       rec "$k" - "$*" "$BY" answered; if [ -n "$ds" ]; then echo "door: /vid:vid-tech-design $ds — $WHO: $*"; else echo "door: /vid fix — $WHO answered ViD's question $k: $* · draft with that answer"; fi
       # EW-4.6: a question raised for a watch finding (ask own --for watch:<n>): its answer an RM: comment on that issue
@@ -1350,17 +1367,17 @@ cmd_answer() { [ $# -ge 2 ] || die 'usage — answer <Q<n>|<n>:<k>|<key>> [--by 
             [ -z "$*" ] || printf '%s\t%s\n' "$ch" "$(printf '%s' "$*" | tr '\t\n' '  ')" >> "$CF/againwhy" ;; esac; echo "allow $ch" >> "$CF/again" ;;
           close:*:shrink:*) echo 'allow shrink' >> "$CF/again" ;;   # 0.26.10.29.2 (R7): the fix line, the rows red twice too; answered, its red items, held back, come again at the next decide
           *) die 'again is for a lost chunk or a row red again after its fix; a red one has its fix ticket, or a limit' ;; esac ;;
-        close) case $k in close:*/w1:*) ;; *) die 'close without the walk answers a walk that could not be made alone' ;; esac   # 0.26.10.28.6 (R1 (b)); FB-7 C1: no browser, or nothing the product let it use
+        close) case $k in close:*/w1:*) ;; *) die 'close without the walk answers a walk that could not be made alone' ;; esac   # 0.26.10.28.6 (R1 (b)); FB-7 C1: no browser, or nothing the product let it use; or no signed-in claude
           [ "$*" = 'without the walk' ] || die 'the answer is: close without the walk'
           [ "$BY" = owner ] || die "close without the walk is the owner's answer alone, never $BY's"
           for o in done withdrawn none limit; do [ ! -f "$CF/$o" ] || die "this walk has ended already ($o): nothing to close"; done   # one outcome alone, never a second
-          ws=$(ls "$CF" 2>/dev/null | grep -E '^[0-9]+$' | sort -n | tail -n 1); [ -n "$ws" ] && [ "$(cut -f1 "$CF/$ws/read" 2>/dev/null)" = not-done ] || ws=''; case ${ws:+$(cut -f2 "$CF/$ws/read")} in 'browser: none') wl='no browser on this machine' ;; 'nothing could be used: '*) wl=$(cut -f2 "$CF/$ws/read") ;;
-            *) die 'close without the walk answers a walk not done for want of a browser, or of which nothing could be used, alone: answer again' ;; esac
+          ws=$(ls "$CF" 2>/dev/null | grep -E '^[0-9]+$' | sort -n | tail -n 1); [ -n "$ws" ] && [ "$(cut -f1 "$CF/$ws/read" 2>/dev/null)" = not-done ] || ws=''; case ${ws:+$(cut -f2 "$CF/$ws/read")} in 'browser: none') wl='no browser on this machine' ;; 'nothing could be used: '*) wl=$(cut -f2 "$CF/$ws/read") ;; 'no signed-in claude command on this computer'*) wl='no signed-in claude command on this computer' ;;
+            *) die 'close without the walk answers a walk not done for want of a browser or of a signed-in claude command, or of which nothing could be used, alone: answer again' ;; esac
           printf 'walk not done: %s\nthe owner, %s\n' "$wl" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" > "$Q/wl" || exit 1; put "$CF/limit" < "$Q/wl" || exit 1
           sh "$HERE/walk.sh" pending > /dev/null 2>&1 || true; ev "walk-limit stage=$(printf %s "$s" | sed 's/^stage-//; s/\/.*//') candidate=$(printf %s "$s" | cut -d/ -f2) by=owner" ;;   # the CS issue kept open for the walk closes
         limit) LT=$(c_items | awk -F'\t' -v k="$k" '$1 == k { print $3; exit }' | sed -n 's/.* · \(after limit: .*\)$/\1/p')   # FB-7 A3: what it does, said with the answer too
           lw=$(printf '%s' "$*" | tr '\t\n' '  '); case $k in close:*/w1:*) die "a walk holds no row: answer again" ;; esac; case $ch in p1cx|s1|d1) die "the rest chunk, S1 and D1 hold no row: answer again" ;; esac; case $k in close:*:twice:*) rs=$ch ;; close:*:shrink:*) rs=$(sed -n "s/^shrink $ch \(.*\) · before: .*/\1/p" "$CF/items" | tail -n 1) ;; *) rs=$(sed -n "s/^[a-z]* $ch //p" "$CF/items" | sed 's/ · .*//' | tr ' ' '\n' | sed 's/^[^:]*://' | grep '^[A-Z]' | awk '!s[$0]++') ;; esac; for r in $rs; do sh "$HERE/decide.sh" rule "$r" limit ${lw:+"$lw"} --by "$BY" > /dev/null 2>&1 && continue
-            ts=$(awk -F'\t' -v r="$r" 'index($1, r "-T") == 1 { print $1 }' "$D/state"); [ -n "$ts" ] || die "the ruling on $r was refused"; for x in $ts; do sh "$HERE/decide.sh" rule "$x" limit ${lw:+"$lw"} --by "$BY" > /dev/null || die "the ruling on $x was refused"; done; done ;; *) die 'a close: again or limit (or, for a walk with no browser or of which nothing could be used, close without the walk)' ;; esac
+            ts=$(awk -F'\t' -v r="$r" 'index($1, r "-T") == 1 { print $1 }' "$D/state"); [ -n "$ts" ] || die "the ruling on $r was refused"; for x in $ts; do sh "$HERE/decide.sh" rule "$x" limit ${lw:+"$lw"} --by "$BY" > /dev/null || die "the ruling on $x was refused"; done; done ;; *) die 'a close: again or limit (or, for a walk with no browser, no signed-in claude command or of which nothing could be used, close without the walk)' ;; esac
       case $k in close:*:twice:*) grep -v "^twice $ch " "$CF/items" > "$Q/ci" || true ;; close:*:shrink:*) grep -v -e "^shrink $ch " -e '^red ' "$CF/items" > "$Q/ci" || true ;; *) grep -v " $ch\( \|$\)" "$CF/items" > "$Q/ci" || true ;; esac; put "$CF/items" < "$Q/ci" || exit 1; rec "$k" "$v" "$*" "$BY" ruled; [ -z "${LT:-}" ] || echo "$LT" ;;
   esac; echo "answered $QT"; }
 # --- v0.26.10.26.3 (stage 7.3; R1–R3): the table's lines, the cost of each ticket, the regression tripwire. ViD's records alone ---
@@ -1574,6 +1591,7 @@ cmd_status() { E=$(sed -n 's/^run-start //p' .vid/decide/queue/started 2>/dev/nu
   echo "flags: $(orn "$(awk '{ printf "%s%s %s", (n++ ? " · " : ""), $1, $2 }' "$D/flags" 2>/dev/null)" 'no flags')"; qdev; s=$(( $(date +%s) - E )); echo "elapsed: $((s / 3600)) h $(((s % 3600) / 60)) m"
   echo "grade asks: $(sh "$HERE/grade.sh" out 2>/dev/null | grep -c . || true) out · $(g_items | grep -v '^grade:[0-9]*:lost' | grep -c . || true) findings to rule"   # v0.26.10.27.2 (R4)
   wline   # EW-4.8 (ENGINEERS-WATCH): the watch's line, while a watcher: line stands
+  sh "$HERE/speed.sh" status   # AUTO-START R11: each DevAgent's speed features, and R5's written size of a close's parts
   # v0.26.10.27.4 (R7); 0.26.10.28.5 (R3): no count of unmet conditions before the final stage has a candidate
   fz=$(qfin); fc=$(snc "$fz"); if [ -z "$fc" ] || [ ! -f "$D/stage/$fz/$fc/named" ]; then echo "end: not yet, stage $(orn "$(sed -n 's/^stage:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$RS" | head -n 1)" 1) of $fz"
   else n=$(sh "$HERE/close.sh" endconds 2>/dev/null | grep -c . || true); if [ "${n:-0}" = 0 ]; then echo 'end: complete'; else echo "end: $n conditions unmet"; fi; fi
@@ -1783,7 +1801,7 @@ cmd_raise() { [ $# -eq 1 ] && [ -f "$1" ] || die 'usage — raise <the call'"'"'
   echo "raised $(grep -c . "$Q/raised" || true), $(awk -F'\t' -v g="$(cat "$Q/raises")" '$2 == g' "$Q/raised" | grep -c . || true) new"; }
 # GM-4 K6, I6: ans <key>, the answers a Q line takes, as answer takes them; a close's as its kind takes them (phase 8 part 8): a red chunk limit alone; a deploy D1, D2, the rehearsal,
 # the rest chunk or S1 lost again alone; a walk close without the walk only where its line offers it
-ans() { if _ao=$(odec "$1"); then echo "$([ "$_ao" = 1 ] || echo "--form $_ao ")yes|no|leave \"<words>\""; return 0; fi; case $1 in held:*) echo 'a | b <N> | c | d | e "<words>"' ;; question:*) if crq "$1"; then echo 'loosen|stands "<words>"'; else echo '"<words>" | there "<words>"'; fi ;; findings:*|finding:*) echo '<finding> fix|row|known|no "<words>"' ;;
+ans() { if _ao=$(odec "$1"); then echo "$([ "$_ao" = 1 ] || echo "--form $_ao ")yes|no|leave \"<words>\""; return 0; fi; ! isoffer "$1" || { echo 'yes|no "<words>"'; return 0; }; case $1 in held:*) echo 'a | b <N> | c | d | e "<words>"' ;; question:*) if crq "$1"; then echo 'loosen|stands "<words>"'; else echo '"<words>" | there "<words>"'; fi ;; findings:*|finding:*) echo '<finding> fix|row|known|no "<words>"' ;;
     production-lost:*) echo 'known <commit>|none "<words>"' ;; production:*) echo 'yes|no|grade "<words>"' ;; grade:*:lost) echo 'again|no "<words>"' ;; grade:*) echo 'row|fix|no|known "<words>"' ;;
     stage:*:*:lows) echo 'act <numbers>|none "<words>"' ;; stage:*) echo 'row|fix|no|known "<words>" | later <M> "<words>"' ;; context:window|draft:*|change:*) echo 'yes|no "<words>"' ;; hold:*) echo 'continue "<words>"' ;; pduty:*) echo 'known "<words>"' ;;
     unmet:*) echo 'test|limit "<words>"' ;;
@@ -1819,7 +1837,7 @@ case $CMD in
   backlog) cmd_backlog "$@" ;;   # FB-3 D1
   unblock) case ${1:-} in ''|*[!0-9]*) die 'usage — unblock <n>' ;; esac; unblk "$1"; exit $? ;;   # checks/tell.sh
   sent-back) cmd_sentback "$@" ;; graded) cmd_graded "$@" ;;   # part O
-  turn) manual || qturn wait ;; said) cmd_said "$@" ;;   # one question at a time
+  turn) manual || { relist; qturn wait; } ;; said) cmd_said "$@" ;;   # one question at a time
   open) cmd_open ;; sort) cmd_sort "$@" ;; sorted) case "$*" in '') cmd_sorted ;; --line) bl_on || die 'the sort is ticket mode'"'"'s: there is no .vid/tw/settings here'; so_line ;; *) die 'usage — sorted [--line]' ;; esac ;;   # FB-5 A1
   closes) c_items | awk -F'\t' '{ split($1, a, ":"); if (a[3] == "twice" || a[3] == "shrink") print "close-" a[3] "\t" $1 }' ;;
   keys) items > "$Q/ky" || exit 1; while IFS=$TAB read -r k g w; do printf '%s\t%s\t%s\n' "$k" "$(num "$k" | grep . || echo -)" "$w"; done < "$Q/ky" ;; cost) cmd_cost "$@" ;; answer) cmd_answer "$@" ;; back) cmd_back "$@" ;; status) cmd_status ;; waiting) wqsay; dspnew ;; addresses) case ${1:-} in ''|*[!0-9]*) die 'usage — addresses <stage>' ;; esac; c=$(snc "$1"); if [ -n "$c" ]; then addrs "$D/stage/$1/$c" "$1"; else echo 'test site: not known yet'; fi ;; control) cmd_control "$@" ;; blockers) cmd_blockers "$@" ;; defect) cmd_defect "$@" ;; lesson) cmd_lesson "$@" ;;
@@ -1830,10 +1848,12 @@ case $CMD in
   ask) if [ "${1:-}" = own ]; then shift; qw=$(printf '%s' "${1:-}" | tr '\t\n\r' '   '); [ $# -gt 0 ] && shift; gt='all remaining work'   # FB-1 B2
       if [ "${1:-}" = --gates ]; then gt=$(printf '%s' "${2:-}" | tr '\t\n\r' '   '); [ $# -ge 2 ] && shift 2 || shift; fi
       # EW-4.6 (ENGINEERS-WATCH): --for watch:<n>, a watch finding's hold through the owner's gate: its item leaves the list, replaced
-      wf_=''; if [ "${1:-}" = --for ]; then wf_=${2:-}; case $wf_ in watch:[0-9]*) ;; beside:[0-9]*) case ${wf_#beside:} in *[!0-9]*) die 'ask own --for takes watch:<n> or beside:<stage>' ;; esac
+      wf_=''; if [ "${1:-}" = --for ]; then wf_=${2:-}; case $wf_ in watch:[0-9]*) ;; beside:[0-9]*) case ${wf_#beside:} in *[!0-9]*) die 'ask own --for takes watch:<n>, beside:<stage> or auto' ;; esac
           ! cut -f5 "$Q/own" 2>/dev/null | grep -qx "$wf_" || die "asked already: the stage after ${wf_#beside:} is offered once; the owner may still start it in their own words" ;;   # PD-22
-        *) die 'ask own --for takes watch:<n> or beside:<stage>' ;; esac; [ $# -ge 2 ] && shift 2 || shift; fi
-      [ $# -eq 0 ] || die 'usage — ask own "<question>" [--gates "<rows or all remaining work>"] [--for watch:<n>|beside:<stage>]'
+        auto) gt=nothing; [ "$(ghmode)" = auto ] || die "automated mode is GitHub auto's alone: nothing is offered here"
+          ! cut -f2 "$Q/answers" 2>/dev/null | grep -qx 'control:auto' && ! cut -f5 "$Q/own" 2>/dev/null | grep -qx auto || die 'asked already: automated mode is offered once a project, and never once it was switched; the owner may still switch it in their own words' ;;   # AUTO-START R9
+        *) die 'ask own --for takes watch:<n>, beside:<stage> or auto' ;; esac; [ $# -ge 2 ] && shift 2 || shift; fi
+      [ $# -eq 0 ] || die 'usage — ask own "<question>" [--gates "<rows or all remaining work>"] [--for watch:<n>|beside:<stage>|auto]'
       [ -n "$(printf '%s' "$qw" | tr -d ' ')" ] || die 'ask own: the question has no words'; [ -n "$(printf '%s' "$gt" | tr -d ' ')" ] || die 'ask own: --gates names nothing'
       touch "$Q/own"; id=$(o_items | awk -F'\t' -v q="ViD's question: $qw" '$3 == q { sub(/^own:/, "", $1); print $1; exit }')   # the same question open: asked once
       if [ -z "$id" ]; then id=$(awk -F'\t' '$1 + 0 > m { m = $1 + 0 } END { print m + 1 }' "$Q/own"); printf '%s\t%s\t%s\t%s%s\n' "$id" "$(stamp)" "$gt" "$qw" "${wf_:+	$wf_}" >> "$Q/own"; fi   # its queue-asked event at the sync

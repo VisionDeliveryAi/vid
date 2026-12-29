@@ -4,8 +4,8 @@
 # local develop keeps a hint alone; the one message and, where a ticket is out, the one question, both before any work on the design; the stop message of each GitHub mode, the go
 # that follows and `go-owed`. Every caller names the part in one same sentence and holds nothing of its work; vid-plan's commits take the
 # kept line; vid-next says each go-owed with its move. The three messages, a step's name put in, pass the message's word check
-# (`writer.sh words`). Reads skills/: skipped in a project's layout. Env: CHECKS.
-# selftest-reads: the files skills/vid-tech-design/SKILL.md, skills/vid-init/SKILL.md, skills/vid-plan/SKILL.md, skills/vid-add/SKILL.md, skills/vid-incorporate/SKILL.md, skills/vid-stage/SKILL.md, skills/vid-next/SKILL.md — the skill texts it reads by name
+# (`writer.sh words`). And vid-design's own rules on the drawings an owner brings. Reads skills/: skipped in a project's layout. Env: CHECKS.
+# selftest-reads: the files skills/vid-tech-design/SKILL.md, skills/vid-init/SKILL.md, skills/vid-plan/SKILL.md, skills/vid-add/SKILL.md, skills/vid-incorporate/SKILL.md, skills/vid-stage/SKILL.md, skills/vid-next/SKILL.md, skills/vid-design/SKILL.md, skills/vid-design/passes/consistency.md — the skill texts it reads by name
 set -eu
 S=$CHECKS/../skills; [ -d "$S/vid-plan" ] || { echo 'design-owner-text: no skills/ beside checks/ (a project layout)'; exit 77; }
 fail() { echo "design-owner-text: $*" >&2; exit 1; }
@@ -34,4 +34,14 @@ grep -q 'Post one question here that asks whether the work may go on, with the b
 HOME=$T/home; export HOME; mkdir -p "$HOME"; . "$CHECKS/selftest/fixtures/tw-toy.sh"; tw_toy "$T/toy" > "$T/o" 2>&1 || { cat "$T/o" >&2; fail 'the toy could not be made'; }
 i=0; while IFS= read -r l; do i=$((i + 1)); printf '%s\n' "$l" | sed 's/<the part>/the import of the feeds, first part/g' > "$T/m$i"; ! grep -q '[<>]' "$T/m$i" || fail "message $i keeps a place to fill"
   sh "$CHECKS/writer.sh" words "$T/m$i" > "$T/o" 2>&1 || { cat "$T/m$i" "$T/o" >&2; fail "message $i is refused by the word check"; }; done < "$T/ms"
+# the owner's drawings (INIT-FIXES-6, part 3): what one can do there is asked about before it is left out, the list of changes is
+# committed with them, and an action whose result no row gives is a line, in the skill and in its reader's brief alike
+one "$S/vid-design/SKILL.md" > "$T/k"; for p in 'Where they ask ViD to adapt it, what a person can do in their drawings, given by no requirement and struck by no answer, is a `design-only` gap (§3) before it is left out; the list of changes is `design/CHANGES.md`, committed with the drawings.' \
+  'That line is an item of the `design-gaps` sitting'"'"'s `design-only`, not of `design-lines`' 'Adopt it is `design wins`, with a new requirement, Drop it `PRD wins`' 'an action no row explains, `design-gaps`)' 'and a number after it where a marker has more than one row'; do grep -qF -- "$p" "$T/k" || fail "vid-design lacks: $p"; done
+one "$S/vid-design/passes/consistency.md" > "$T/c"; for f in "$T/k" "$T/c"; do
+  grep -qF 'A canvas supplying a detail the PRD does not state is not a disagreement**, except an action whose result no row gives' "$f" && grep -qF 'all the effective rows' "$f" && grep -qF '`<marker> · none · canvas says … · no row`' "$f" || fail "an action no row explains is no line in $f"; done
+# the join lets the list of changes be, beside the screens and in a pack without the folder screens
+mkdir -p "$T/d/design/screens"; cd "$T/d"; printf '# brief\n```vid-design-manifest\nP01 | default | REQ-001\n```\n' > DESIGN-BRIEF.md; printf '<!-- @screen P01 state=default reqs=REQ-001 -->\n<section>{{ title }}</section>\n' > design/screens/p01.html
+printf '# What changed\n\n- <!-- @screen P09 state=x reqs=REQ-009 --> the button Reject is gone\n' > design/CHANGES.md
+sh "$CHECKS/design-join.sh" > "$T/o" 2>&1 || { cat "$T/o" >&2; fail 'the join stops at design/CHANGES.md'; }; mv design/screens/p01.html design/; rmdir design/screens; sh "$CHECKS/design-join.sh" > "$T/o" 2>&1 || { cat "$T/o" >&2; fail 'the join of a flat pack stops at design/CHANGES.md'; }
 echo 'design-owner-text: ok'

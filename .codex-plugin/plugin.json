@@ -1,6 +1,6 @@
 {
   "name": "vid",
-  "version": "0.26.12.20.0",
+  "version": "0.26.12.21.0",
   "description": "ViD on Codex: the spec part, which makes and changes a product's spec with you, and ViD's DevAgent, the dev side of a ViD project, which builds, tests and reports its tickets on GitHub.",
   "author": { "name": "AI Value Link", "url": "https://aivaluelink.com" },
   "homepage": "https://visiondelivery.ai",
@@ -18,7 +18,8 @@
     "./skills/vid-ecosystem/",
     "./skills/vid-help/",
     "./skills/vid-update/",
-    "./skills/vid-devagent/"
+    "./skills/vid-devagent/",
+    "./skills/vid-app/"
   ],
   "hooks": {
     "description": "DevAgent only: it keeps DevAgent's conversation going, and ends at once in any other folder.",

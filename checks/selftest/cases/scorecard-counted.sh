@@ -15,7 +15,11 @@
 # every demand item; --tally flags a lost rule, builder settings over 20% and
 # an unanswered candidate, and not a kept rule; a pause-1 PRD and a legacy
 # block-form PRD are not scored; and it
-# exits 0 on a PRD the court refuses. Env: CHECKS.
+# exits 0 on a PRD the court refuses. Convicts too unless a requirements block
+# with no row in it gives one line, exit 2 and no scorecard (INIT-FIXES-5 F5);
+# and unless a fail-if in numbered parts counts one case a part, and one with
+# "or" as before, under a grammar that numbers them, both as before under an
+# older one, in the scorecard and in the candidates (F6). Env: CHECKS.
 # selftest-reads: the files checks/selftest/fixtures/prd-094-good.md — the fixture it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -95,4 +99,23 @@ has vs1.txt 'ViD decisions=2 (new since the previous version=1)'
 printf '# PRD\n\n### REQ-001 A rule\n\nfail-if: it breaks\n' > legacy.md
 sh "$SC" legacy.md > lg.txt || fail 'the scorecard exited non-zero on a legacy PRD'
 has lg.txt 'not scored — a legacy block-form PRD'
+
+# INIT-FIXES-5 F5: a requirements block no row was read from is never a scorecard of zero
+awk '/^```vid-prd$/ { print; skip = 1; next } skip && /^```$/ { skip = 0 } !skip' prev.md > norow.md
+rc=0; sh "$SC" norow.md > nr.txt 2> nr.err || rc=$?
+[ "$rc" = 2 ] && [ ! -s nr.txt ] && [ "$(grep -c . nr.err)" = 1 ] || fail "no row was read, and the scorecard says (exit $rc): $(cat nr.txt nr.err)"
+
+# INIT-FIXES-5 F6: numbered failure cases
+awk '/^REQ-011 \|/ { sub(/ \| fail-if: [^|]*/, " | fail-if: (1) a day leaves no trace; (2) the count is wrong or missing; (3) nobody can read the log ") }
+  /^REQ-012 \|/ { sub(/ \| fail-if: [^|]*/, " | fail-if: (1) the footer has no address; see (3) and (2); (3) mail bounces ") } { print }' prev.md > old.md
+sed 's/^grammar: 0\.9\.5$/grammar: 0.26.11.1.2/' old.md > num.md
+cases() { sh "$SC" "$1" --candidates "$1.c" > "$1.o" || fail "the scorecard exited non-zero on $1"; sed -n 's/^  right-grained (fail-ifs with several clauses)://p' "$1.o"; }
+new=$(cases num.md); was=$(cases old.md)
+case "$new " in *' REQ-011(3) '*) ;; *) fail "three numbered cases are not counted as three:$new" ;; esac
+case "$new" in *REQ-012*) fail "a number out of sequence is counted:$new" ;; esac
+case "$new " in *' REQ-001(2) '*) ;; *) fail "a fail-if with \"or\" is counted otherwise than before:$new" ;; esac
+case "$was " in *' REQ-011(2) '*) ;; *) fail "an older grammar counts numbered cases otherwise than before:$was" ;; esac
+[ "$(echo "$new" | sed 's/ REQ-011([0-9]*)//')" = "$(echo "$was" | sed 's/ REQ-011([0-9]*)//')" ] || fail "other requirements are counted otherwise:$new, not$was"
+awk '/^REQ-006 \|/ { sub(/ \| fail-if: [^|]*/, " | fail-if: (1) an eleventh is accepted; (2) the cap is not stated ") } { print }' num.md > num2.md; cases num2.md > /dev/null
+grep -q '^[0-9]* | right-grained | REQ-006 | ' num2.md.c || fail 'a requirement of two numbered cases is no candidate for the reader'
 exit 0

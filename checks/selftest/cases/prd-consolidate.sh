@@ -2,8 +2,8 @@
 # Purpose: selftest case — checks/prd-consolidate.sh, the mechanical copy
 # (v0.9.1 spec 3.4, 7a). From the known-good fixture: two amendments of one
 # item and one amended answer consolidate to one effective row with the
-# latest text and one answer row without its Q: text (the question text in
-# the history file); the output is court-green, carries grammar: 0.9.1, four
+# latest text and one answer row with its question, every other question
+# kept too (INIT-FIXES-6); the output is court-green, carries grammar: 0.9.1, four
 # positional fields and phase: pilot, the Seed: pointer with SEED.md beside
 # it; a second run is byte-identical and writes no second archive; the
 # RESOLVED: (OQ-2) carrier survives with its F-05 … routed OQ-2 disposition;
@@ -55,8 +55,8 @@ grep '^REQ-002' PRD.md | grep -qE '^REQ-002 \| functional \| T1 \| Every' || exi
 grep '^REQ-002' PRD.md | grep -q '| phase: pilot' || exit 1
 [ "$(grep -c '^A-005' PRD.md)" -eq 1 ] || exit 1
 grep '^A-005' PRD.md | grep -q 'ten confirmed as the launch cap' || exit 1                  # the amended answer, once
-grep -q '| Q:' PRD.md && exit 1                                                             # no question text in the live file
-grep -q 'Q: how many saved searches per subscriber?' PRD-HISTORY-2026-09-21.md || exit 1   # the question text in history
+[ "$(grep -c '^A-005 .*| Q: how many saved searches per subscriber? | A: ' PRD.md)" -eq 1 ] || exit 1  # its question stays in the live file
+[ "$(grep -c '^A-[0-9]* | .*| Q: .*| A: ' PRD.md)" -eq "$(grep -c '^A-[0-9]* | ' PRD.md)" ] || exit 1     # and every other answer's
 grep -q '^RESOLVED: (OQ-2) A-005' PRD.md || exit 1                                          # a resolved carrier is law (R12-ii)
 grep -q 'F-05 | audit | advisory | REQ-006 | routed OQ-2' PRD.md || exit 1
 grep -q '^VID-QUESTION: (OQ-1)' PRD.md || exit 1                                            # the open carrier, one line

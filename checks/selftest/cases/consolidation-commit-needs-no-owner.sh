@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: selftest case — consolidation adds no ruling (0.26.10.29.3, R2).
 # HEAD holds the known-good PRD (its human answers, an amended answer in an
-# append); checks/prd-consolidate.sh drops every Q: text and folds the
+# append); checks/prd-consolidate.sh folds the
 # AMENDED answer into the base. The commit-msg hook passes the staged
 # consolidation with no Owner: trailer: no answer's id, tier or A: is new.
 # The exemption is read from the answers, not from the commit's kind: the
@@ -17,7 +17,6 @@ g() { git -c user.email=vid@selftest -c user.name=vid "$@"; }
 cp "$FIXTURES/prd-known-good.md" PRD.md
 g add PRD.md && g commit -qm 'root' --no-verify
 sh "$CHECKS/prd-consolidate.sh" PRD.md --date 2026-09-30 >c.txt 2>&1 || { cat c.txt >&2; fail 'the consolidation refused the fixture'; }
-grep -q '| Q:' PRD.md && fail 'the consolidation kept Q: text'
 grep -q '^A-005 | human |' PRD.md || fail 'the amended answer did not move into the base'
 g add -A
 printf 'Consolidation (7a)\n\nDecisions: none — the mechanical copy\n' > msg

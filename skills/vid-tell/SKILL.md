@@ -32,8 +32,13 @@ begin `> `. The script refuses the rest by name: write it again, never round the
      DevAgent may be stopped, or run an older ViD plugin. It is on their list under Waiting. Never post it again, and ask nobody
      to pass it on: it is there when the DevAgent starts.
    - `tell-undone <k> #<n> <minutes>`: the same, for something asked, read, and not done.
+   - `note #<n> <k> DM: done "vid: tell …`, once: the DevAgent has done what was asked; go on with what waited for it.
    - `tell-form <task> proved`: the DevAgent reads messages, so the task held for it goes: the same step publishes it, `published <n>`. Nothing more is yours.
    A question about a message comes as every `question <n> <k>` line does, and is answered so.
+
+**Its speed, again** (GitHub auto). When the owner says to try running test files side by side, or more test environments, again for a DevAgent, that is
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/speed.sh" again "<its name, or - for the unnamed one>" "side by side"`, or `"several environments"`: it writes the message, a `do` on that DevAgent's
+board, and posts it as above. Only on the owner's word, never by yourself on a `speed` line.
 
 **In GitHub manual** a message goes only on the owner's words. Show them the words, the kind and the issue first; on their yes, the
 move of /vid next `tell "#<n>" <go|do|note> <file> "<their words>"`, or `post … --words "<their words>"`. People answer as people do:

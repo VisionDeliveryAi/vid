@@ -3,6 +3,7 @@
 BACKUP1=claude-opus-5-5 BACKUP2=claude-sonnet-5-5   # who takes over what the model before did not do; agents/devagent-backup-1.md and -2.md name the same two
 MP=${CLAUDE_PID:-}; MS=${CLAUDE_CODE_SESSION_ID:--}   # this conversation's process and session
 WAKES=yes   # a wait left in the background begins the conversation's next turn at its end
+SV=/vid:vid-devagent   # what a person types to start DevAgent
 h_model() { case $1 in *[!a-z0-9.-]*) return 1 ;; claude-[a-z0-9]*) ;; *) return 1 ;; esac; }
 h_open() { echo "claude --model $1 --effort $2"; }
 h_loop() { return 0; }

@@ -205,10 +205,13 @@ up during the sitting and tried before it is shown), name the list again
 (`face.sh wait parts`, the same three parts) and then call `wait at <n>`
 for the step you start.
 
-**Each rung is tried before it is shown.** Write it into a scratch copy
-outside the repository — PRD.md, INVENTORY.md, `checks/` and the
-candidate STAGES.md — and there run `sh checks/stages.sh check` (it must
-pass) and `sh checks/stages.sh counts`: per stage its requirements (REQ
+**Each rung is tried before it is shown.** Write it into a scratch copy,
+`.vid/tmp/<rung>/`, a git repository of its own (`git init`, and `git add
+-A` after each writing: else the checks read the project's saved plan) —
+PRD.md, INVENTORY.md, `checks/` and the candidate STAGES.md. Each command
+there runs in a subshell, `( cd .vid/tmp/<rung> && … )`, because ViD's
+scripts take the copy for the project. There run `sh checks/stages.sh
+check` (it must pass) and `sh checks/stages.sh counts`: per stage its requirements (REQ
 ids: `scope --upto k --reqs` minus the same at k-1), rows (`scope
 --upto k` minus `--upto k-1`) and journeys (the journey rows among
 them), and the rung's `row-lines` — the rows placed by hand, judgement
@@ -441,7 +444,9 @@ Each card has:
 - what proves it done;
 - what to watch once live;
 - the effort, S/M/L, labelled an estimate;
-- counts: requirements, rows, journeys, new outside services.
+- counts: requirements, tests (`tests=`; where first parts of a test that
+  waits for a later stage are among them, say so, with no count of them by
+  hand), journeys, new outside services.
 
 Stage 1's card names its **walking skeleton**: one thin journey through
 the main modules and services, built first in stage 1 — unless the owner
@@ -621,7 +626,7 @@ a later stage, without one or the other.
 
 ## Hand back
 
-One line per stage — its name, its outcome, its requirements, rows and
+One line per stage — its name, its outcome, its requirements, tests and
 journeys, from `sh checks/stages.sh counts` run on the committed cut
 (0.26.10.29.4 phase 4 R7) — and, for each stage whose counts differ from
 what the sitting showed, one line with both numbers and why (a row added

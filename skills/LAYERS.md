@@ -14,7 +14,7 @@ skill gets its row here.
 | DevAgent's side | vid-devagent, vid-watch, vid-watch-act, vid-watch-trace |
 | Local develop | vid-develop, vid-build, vid-skeleton, vid-test-manager, vid-test-writing, vid-verify, vid-staging-setup |
 | Planner, and local develop | vid-deploy, vid-grade |
-| No layer | vid-help, vid-view, vid-share, vid-update |
+| No layer | vid-app, vid-help, vid-view, vid-share, vid-update |
 
 vid-fix, vid-add and vid-incorporate also build, in local develop. vid-spec-review and vid-contract write for the spec, but run from the
 delivery's folder, with its records and its lock.

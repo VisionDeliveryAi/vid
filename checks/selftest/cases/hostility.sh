@@ -2,7 +2,7 @@
 # Purpose: selftest case — inventory.sh must reject the four hostility
 # failures of §4 (and, v0.8.1b, treat an unprotected Tier-0 demand item as
 # debt): a probe cited but never observed red (no proved-red), a
-# row whose disable: toggle is absent or "none", a row with no protects:,
+# row whose disable: toggle is absent or "none", a row whose protects: is absent or "None",
 # and (--strict) a Tier-0 rule row with no hostility sibling. Polarity: a
 # fully-stamped probe passes, and a missing sibling does NOT block an
 # ordinary commit — it is debt, not a gate.
@@ -36,6 +36,13 @@ if sh "$CHECKS/inventory.sh" >/dev/null 2>&1; then exit 1; fi
 # 3. no protects: — a probe that is the sibling of nothing.
 inv "$RULE0" 'hostility | HOS-901 | replay the confirmation link twice | disable: remove the guard | tests/invariants/test_hos901.py | proved-red: cafe123'
 if sh "$CHECKS/inventory.sh" >/dev/null 2>&1; then exit 1; fi
+
+# 3b. protects: None, in any of the words that name nothing — no protection either.
+for w in None none n/a N/A; do
+  inv "$RULE0" "hostility | HOS-901 | replay the confirmation link twice | protects: $w | disable: remove the guard | tests/invariants/test_hos901.py | proved-red: cafe123"
+  if sh "$CHECKS/inventory.sh" > out 2>&1; then echo "hostility: protects: $w passes" >&2; exit 1; fi
+  grep -q "^GAP  HOS-901 has no usable 'protects:'" out || { cat out >&2; exit 1; }
+done
 
 # 4. Tier-0 rule with no sibling — debt: blocks --strict, not the commit.
 inv "$RULE0"

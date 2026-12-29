@@ -118,25 +118,25 @@ findhome() {
 # walk <root> <bundle prefix> <class> <records|logs>: every file under root into the list, the leave-outs listed.
 # Left out by name at any depth: .git, *.git, worktrees, node_modules, __pycache__, clones, blind, trees, checkout,
 # runs/*/c, and any folder holding a .git (a clone or a worktree); in .vid/ also code, code.*, spec.git, spec-out (FB-3 B1), exports,
-# shares and net.* (the plugin's marker), and next/people and next/slack-names (the owner's list of the people and the chat name
+# shares, tmp (the helpers' scratch files, INIT-FIXES-6; in a logs folder .vid/tmp and a DevAgent helper's agents/<id>/tmp) and net.* (the plugin's marker), and next/people and next/slack-names (the owner's list of the people and the chat name
 # list: names, never shared), and what holds or repeats chat (round/said, look, the look.new a look cut off leaves, and decide, next/slack, looked and slack-send), wherever they sit (a restore's backup copy under replaced/ too); in the named logs folder (class log), in the two GitHub modes, also each folder named *-store, cache, .cache or
 # *-cache, the dev side's package stores and caches (FB-8 E6), and in each DevAgent work folder the walk meets (a folder holding
 # dm-note.txt, the root or any below it: DevAgent's own share, or ViD's --logs naming one or a folder of several) its shares/, the
 # share's own output, and the deployer's data: under its production/, staging/ and rehearsal/, every file or folder named data,
 # backups or dump, or ending .dump (a store may be one file). Links and special files are left out and listed.
 walk() {
-  _r=$1; _p=$2; _c=$3; _gm=yes; [ "$MODE" != local-auto ] || _gm=no
+  _r=$1; _p=$2; _c=$3; case $_r in */.vid|*/.vid/) _tm=./tmp ;; *) _tm="*/.vid/tmp" ;; esac; _gm=yes; [ "$MODE" != local-auto ] || _gm=no
   # _pf <find's actions>: find over the root with the left-out names as one test
   if [ "$4" = records ]; then
-    _pf() { find . \( -path ./code -o -path './code.*' -o -path ./spec.git -o -path ./spec-out -o -path ./exports -o -path ./shares -o -name 'net.*' \
+    _pf() { find . \( -path ./code -o -path './code.*' -o -path ./spec.git -o -path ./spec-out -o -path ./exports -o -path ./shares -o -path ./tmp -o -name 'net.*' \
       -o -name .git -o -name '*.git' -o -name worktrees -o -name node_modules -o -name __pycache__ -o -name clones -o -name blind \
       -o -name trees -o -name checkout -o -path './runs/*/c' -o -path '*/next/people' -o -path '*/next/slack-names' -o -path '*/round/look' -o -path '*/round/look.new' -o -path '*/round/decide' -o -path '*/round/said' \
       -o -path '*/next/slack' -o -path '*/next/looked' -o -path '*/next/slack-send' \) "$@"; }
   elif [ "$_c:$_gm" = log:yes ]; then
-    _pf() { find . \( -type d \( -name '*-store' -o -name cache -o -name .cache -o -name '*-cache' \) -o -name .git -o -name '*.git' -o -name worktrees -o -name node_modules -o -name __pycache__ -o -name clones -o -name blind \
+    _pf() { find . \( -type d \( -name '*-store' -o -name cache -o -name .cache -o -name '*-cache' \) -o -path "$_tm" -o \( -path '*/agents/*/tmp' ! -path '*/agents/*/*/tmp' \) -o -name .git -o -name '*.git' -o -name worktrees -o -name node_modules -o -name __pycache__ -o -name clones -o -name blind \
       -o -name trees -o -name checkout -o -path './runs/*/c' \) "$@"; }
   else
-    _pf() { find . \( -name .git -o -name '*.git' -o -name worktrees -o -name node_modules -o -name __pycache__ -o -name clones -o -name blind \
+    _pf() { find . \( -path "$_tm" -o -name .git -o -name '*.git' -o -name worktrees -o -name node_modules -o -name __pycache__ -o -name clones -o -name blind \
       -o -name trees -o -name checkout -o -path './runs/*/c' \) "$@"; }
   fi
   # the names left out, then each folder holding a .git (from the .git found inside it, one find; the root itself never; a .git link
@@ -160,6 +160,7 @@ walk() {
       case "${x##*/}" in shares) lo "$_p/$x" 'the share'"'"'s own output' ;; *) lo "$_p/$x" "the deployer's data store or a dump of it: the product's data, never shared" ;; esac; continue; fi
     case "$_c:$_gm:$x" in log:yes:*-store|log:yes:cache|log:yes:*/cache|log:yes:.cache|log:yes:*/.cache|log:yes:*-cache) lo "$_p/$x" "the dev side's package store or a cache, not a record"; continue ;; esac   # FB-8 E6
     case "$x" in spec.git) why='the spec repository'"'"'s objects' ;; .git) why='a git folder, code' ;; *.git) why='a git object store, code' ;; code|code.*) why="DevAgent's code (a clone), its commits are in the code repository" ;;
+      tmp|.vid/tmp|*/.vid/tmp|agents/*/tmp|*/agents/*/tmp) why='the scratch files of helpers, not a record' ;;
       exports) why='earlier exports' ;; shares) why='the share'"'"'s own output' ;;
       next/people|*/next/people|next/slack-names|*/next/slack-names) why='the people list or the chat name list: names, never shared' ;;
       round/look|*/round/look|round/look.new|*/round/look.new|round/decide|*/round/decide|round/said|*/round/said) why='people'"'"'s own words, read for the owner: never shared' ;;

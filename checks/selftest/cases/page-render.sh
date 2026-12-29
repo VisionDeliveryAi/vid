@@ -9,6 +9,7 @@
 # second of the same words numbered, no two alike), links inside the page only (`[words](#address)` to a heading or an
 # `{at: <name>}`, a link to any other address left as its words alone), ids on request (`{id: …}` hidden, "Show ids" only on a page that holds
 # one), the viewer's theme (`data-theme="light"` and `"dark"` on the root), and the note box `!!!` and the mark `{!}`.
+# Without its script a page holds no control that is seen.
 # A page made in the earlier subset renders the same body as before, but for its headings' addresses (a fixed sum of the
 # earlier renderer's body). Env: CHECKS.
 set -eu
@@ -63,14 +64,14 @@ inside "$P" || fail 'the page names an address outside it'
 grep -q '<style>' "$P" && grep -q 'prefers-color-scheme: dark' "$P" || fail 'no inline style with a dark theme'
 grep -q '<table><thead><tr><th>ticket</th>' "$P" && grep -q '<td>#16</td>' "$P" || fail 'the table is not rendered'
 for x in 'data-id="Q4"' 'data-id="Q5"' 'to Dana (notes)' 'to Lee (sharing)' "May a note's title be blank?" 'Does a shared link expire?'; do grep -qF "$x" "$P" || fail "the page lacks $x"; done
-grep -q 'class="rec"><input type="radio" name="Q4" value="No, a title is required" checked>' "$P" || fail "Q4's recommended option is not marked"
-grep -q '<button id="copy" type="button">copy answers</button>' "$P" || fail 'no copy-answers button'
+grep -q 'class="rec"><input type="radio" name="Q4" value="No, a title is required" checked hidden>' "$P" || fail "Q4's recommended option is not marked"
+grep -q '<button id="copy" type="button" hidden>copy answers</button>' "$P" || fail 'no copy-answers button'
 # usability (B8): no fold, no id, so no fold buttons and no "Show ids" on this page
 grep -qE 'id="open-all"|id="close-all"|id="show-ids"' "$P" && fail 'a page with no fold or id draws their buttons'
 # usability (B8): a page in the earlier subset renders the same body as before, its headings' addresses aside
 L=$CHECKS/selftest/fixtures/pages-legacy.md
 sh "$CHECKS/page.sh" "$L" --out "$T/legacy.html" > /dev/null || fail 'the earlier page did not render'
-[ "$(sed -n '/<main>/,/<\/main>/p' "$T/legacy.html" | sed 's/ id="[^"]*"//g' | cksum)" = '3262601356 1142' ] || fail 'a page made in the earlier subset renders differently'
+[ "$(sed -n '/<main>/,/<\/main>/p' "$T/legacy.html" | sed 's/ id="[^"]*"//g; s/ hidden>/>/g' | cksum)" = '3262601356 1142' ] || fail 'a page made in the earlier subset renders differently'
 # usability (B8): the five additions
 cat > .vid/replans/N.md <<'MD'
 # New things
@@ -190,11 +191,17 @@ options:
 ```
 MD
 sh "$CHECKS/page.sh" .vid/replans/N4.md > /dev/null || fail 'the page with a fenced directive did not render'
-grep -qF '<button id="copy" type="button">copy answers</button>' .vid/pages/N4.html && grep -qF 'name="Q7"' .vid/pages/N4.html || fail 'a directive inside a code fence takes the copy button or the choices away'
+grep -qF '<button id="copy" type="button" hidden>copy answers</button>' .vid/pages/N4.html && grep -qF 'name="Q7"' .vid/pages/N4.html || fail 'a directive inside a code fence takes the copy button or the choices away'
 { printf '# A book\n\n{chapter: 1}\n'; sed 1d .vid/replans/N4.md | grep -v '^{chapter: 1}$'; } > .vid/replans/N5.md
 sh "$CHECKS/page.sh" .vid/replans/N5.md > /dev/null || fail 'the book with a card did not render'
 grep -qF 'why: ROW-019 says so' .vid/pages/N5.html && grep -qF 'Is the footer required?' .vid/pages/N5.html || fail "a card in a book loses its words"
 grep -qE '<input|<textarea|id="copy"' .vid/pages/N5.html && fail 'a card in a book can answer'
+# without the script no control is seen: each one is written hidden, by itself or in the hidden tools, and the script's first line shows them
+printf '# Tagged\n\n{tags: stage=1}\nOne.\n\n{tags: stage=2}\nTwo.\n' > .vid/replans/N6.md; sh "$CHECKS/page.sh" .vid/replans/N6.md > /dev/null || fail 'the tagged page did not render'
+for f in "$P" "$N" .vid/pages/N4.html .vid/pages/N6.html; do sed '/^<script>/,$d' "$f" | grep -oE '<(div class="tools"|button|input|textarea|select)[^>]*>' > "$T/c"; [ -s "$T/c" ] || fail "$f holds no control to look at"
+  awk '/^<div class="tools"/ { if ($0 !~ / hidden>$/) bad = 1; tools = 1; next } / hidden>$/ { next } /^<(input|textarea)/ || /id="copy"/ || !tools { bad = 1 } END { exit bad }' "$T/c" || { cat "$T/c" >&2; fail "$f: a control is seen without the script"; }
+  grep -qF "document.querySelectorAll('main [hidden]').forEach(function (e) { e.hidden = false; });" "$f" || fail "$f: its script shows no control"; done
+grep -qF '.tools[hidden] { display: none; }' "$N" || fail 'the hidden tools are drawn all the same'
 # the viewer's theme: the system's dark unless light is chosen, and dark when chosen
 grep -qF ':root:not([data-theme="light"])' "$N" && grep -qF ':root[data-theme="dark"]' "$N" || fail "the page does not follow the viewer's theme"
 exit 0

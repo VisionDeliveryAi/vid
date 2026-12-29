@@ -51,7 +51,7 @@ has 'the return contract restated word for word'
 # the round files and the hand-over
 has '`.vid/design/rounds/<n>/request.md`'
 has '`.vid/design/rounds/<n>/reply.md`'
-has "\`reconcile\` in ViD's conversation, \`redraw\` in the design conversation"
+has '`reconcile` for ViD, `redraw` for the design, and names no window or button'
 has 'they go into no commit and no export'
 # the canvas names and what travels
 has '`P03.dc.html`'

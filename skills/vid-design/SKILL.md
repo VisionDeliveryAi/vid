@@ -11,14 +11,13 @@ description: Turn an owner-approved design into the ratified visual half of a Vi
 
 The owner decides; this verb ratifies. It exists to take a design the
 owner approves and give it the same standing PRD.md has — the second half
-of the spec, enforced by the courts, graded for fidelity. ViD's own
-conversation is not a designer: a second conversation, the design
-conversation, draws (§2). Owner-facing and conversational like the init
+of the spec, enforced by the courts, graded for fidelity. ViD draws
+nothing itself: the design conversation does (§2). Owner-facing and conversational like the init
 interview, unlike develop.
 
 Two entries: `/vid:vid-design` in ViD's conversation (with
-`/vid:vid-design delta`, §6), and `/vid:vid-design draw`, which makes a
-new conversation in the project's folder the design conversation (§2).
+`/vid:vid-design delta`, §6), and `/vid:vid-design draw`, the design
+conversation (§2).
 
 **Stage events (v0.9.5 3.11, R11; RECORDS.md).** In a ViD project — after
 init, or inside it (`.vid/` exists) — record
@@ -255,8 +254,8 @@ and the requests, reconciles, holds the sittings and ratifies; ViD's conversatio
 canvas and takes the owner's requests. It reads the spec files and writes none of them (only the canvas, `.vid/design/canvas`,
 `.vid/design/draft/` and its replies); it makes no commit, rules no line, and runs no ViD call of the GitHub modes.
 
-**Opening it.** `/vid:vid-design draw` in a new conversation opened in the
-project's folder, as `/vid:vid-devagent` is. Its first act is `sh "${CLAUDE_PLUGIN_ROOT}/checks/design-work.sh" conversation`
+**Opening it.** The person types `/vid:vid-design draw`: in ViD's app in
+the same chat, elsewhere in a new conversation in the project's folder. Its first act is `sh "${CLAUDE_PLUGIN_ROOT}/checks/design-work.sh" conversation`
 (refused without a session id: say so and stop), which lists the session
 in `.vid/design/conversation` so ViD's hooks give it no re-entry page and
 no re-read debt; then it reads the newest request and draws. Where ViD's
@@ -281,7 +280,7 @@ version; per request item `done` or `not done — <why>`; the join's result
 words, each request of theirs that changed what a screen does, with its
 screens. Who writes a file tells the other in one line naming it, by
 message where ViD started the design conversation and the session can pass
-messages; else it says so and the owner types one word in the other: `reconcile` in ViD's conversation, `redraw` in the design conversation. A round's files are ViD's records, never spec: they go into no commit and no export.
+messages; else it gives the owner the word to type, `reconcile` for ViD, `redraw` for the design, and names no window or button. A round's files are ViD's records, never spec: they go into no commit and no export.
 
 **In the design conversation:**
 
@@ -298,8 +297,9 @@ messages; else it says so and the owner types one word in the other: `reconcile`
    of design/screens/ as this step left it, those off the canvas included.
 3. **Draw the request's screens** under the return contract (rules 1 to 6,
    "One file, two places") and the Design type's craft rules, in draft/,
-   each seen (the gate, below) before it is published; give the owner the
-   link and one line per screen drawn.
+   each seen (the gate, below) before it is published; give the owner
+   one line per screen drawn, beginning with its own link, or with no canvas its
+   full path, and say once that the product fills in what stands in `{{ }}`.
 4. **Each request is words, in the design conversation.** Change only what
    is asked, see it, publish, and say what changed with the artboard's
    link; until "done" nothing is recorded or committed. A hand edit on the
@@ -307,7 +307,7 @@ messages; else it says so and the owner types one word in the other: `reconcile`
    changes what a screen does against its rows is said at once, naming
    them, as a disagreement ViD will bring; then drawn as asked.
 5. **Before "done", the return contract is checked:** with a copy of the
-   request's brief in a scratch folder of its own,
+   request's brief in a folder of its own under `.vid/tmp/`, `<scratch>`,
    `sh checks/design-join.sh <scratch>/DESIGN-BRIEF.md .vid/design/draft`
    (the brief alone, so an unlanded amendment brief does not stand beside
    it; a delta checks as §6 says). Fix what it refuses (a state not drawn,
@@ -328,8 +328,7 @@ apply. When the session cannot render and see, say so once; the round still runs
 With no canvas (no Artifact tool, or publish refused), say so once and run
 the round from draft/, opening each file for the owner; when nothing can
 be shown, ViD hands over the brief. The files in draft/ are then the design
-until "done": give the owner each one's full path, and after each change one
-line per screen changed. With no canvas a file may have been changed by the
+until "done", each named by its full path. With no canvas a file may have been changed by the
 person's own hand: read it again before each change; what differs from your
 last writing is theirs and stays. Rejection on taste is a normal outcome.
 
@@ -343,7 +342,7 @@ last writing is theirs and stays. Rejection on taste is a normal outcome.
    ((d)); `project/canvas.json` is not copied. Then §3 and §4 as written. `DESIGN-AMENDMENT-BRIEF.md` lands in commit B, beside the PRD append (the
    hook lets only design/ and `DESIGN-BRIEF.md` beside a law change).
 8. **The owner rules every disagreement.** Every line of the consistency pass goes to the owner's sitting
-   (`design-lines`, §3) with ViD's recommendation, and beside it any
+   (`design-lines`, §3; an action no row explains, `design-gaps`) with ViD's recommendation, and beside it any
    request of the owner's (the reply's list) that changed that screen.
 9. **The redraw, without the owner carrying it.** The amendment brief's
    (a) half becomes ViD's next request: numbered, one item per ruled line,
@@ -361,7 +360,10 @@ order through the courts no skill gives: ViD says so, keeps its artboard in desi
 
 **A design the owner brings** (canvases and tokens from any tool, in a
 folder they name) is imported by §3 with no question first; step 2 puts it
-on the canvas for later changes.
+on the canvas for later changes. Where they ask ViD to adapt it, what a
+person can do in their drawings, given by no requirement and struck by no
+answer, is a `design-only` gap (§3) before it is left out; the list of
+changes is `design/CHANGES.md`, committed with the drawings.
 
 **In ticket mode** (`mode: tickets`, both GitHub modes; init's chain
 precedes it) the round records no stage event and ratification is a draft:
@@ -412,9 +414,7 @@ exists:
    question, asked after the first.
 
 Once its answers are recorded: `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh"
-end <sitting>`. Where the map has already passed the design's stop (a
-design repair the final review sends back after the test list, a later
-design round, ticket mode), the script writes nothing and says so in one
+end <sitting>`. After init the script writes nothing and says so in one
 line: ask in the chat all the same, item by item, with the page.
 
 **The wait's parts (0.26.10.29.6, S11).** Where `.vid/` exists, when the
@@ -450,7 +450,8 @@ in the manifest row:
 
 **The `design-gaps` sitting (0.26.10.29.6, S1, S2).** The delta table is
 put to the owner as this sitting, `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh"
-write design-gaps <file>`, every row an item (its id the row's marker,
+write design-gaps <file>`, every row an item (its id the row's marker, `-` for each `/`,
+and a number after it where a marker has more than one row,
 its words the surface or state in plain words), each with the resolution you would take as its `recommend`
 line, in the button's own words, or `recommend | none` where the
 evidence supports none:
@@ -478,7 +479,8 @@ court run on its own and never piped (vid-create-prd, "While a pass runs";
 0.26.10.29.4, phase 3 R6); the re-run that lands ruled corrections follows
 the landing rule below (`landed`). A fresh
 context receives each canvas section with its marker, the effective
-rows its marker serves (from the manifest's marker→REQ join), the
+rows its marker serves (from the manifest's marker→REQ join), all the
+effective rows for the one exception below, the
 `## Actors and journeys` section, and the rulings ledger. It reports
 DISAGREEMENTS only, defined narrowly: **(a)** a canvas contradicting an
 effective row or ruling — it draws what a row forbids, draws a product
@@ -486,8 +488,13 @@ rule differently from the row (a count, an ordering, a state's
 meaning, who may act), or omits a state or control a row demands;
 **(b)** the pack contradicting itself — one element drawn two ways on
 two canvases. **A canvas supplying a detail the PRD does not state is
-not a disagreement**: it routes to the "decisions embodied" read-back
-and lands as a DECISIONS entry, no ruling, unless the read-back finds
+not a disagreement**, except an action whose result no row gives, once
+all the effective rows are looked through: `<marker> · none · canvas
+says … · no row`. That line is an item of the `design-gaps` sitting's
+`design-only`, not of `design-lines`; in the amendment brief Adopt it is
+`design wins`, with a new requirement, Drop it `PRD wins`, and Fence it
+off `not a disagreement`. The detail routes to the "decisions embodied"
+read-back and lands as a DECISIONS entry, no ruling, unless the read-back finds
 it embodies a product rule (then a proposed item, as today). One line
 per disagreement: `marker · item id · canvas says · row says`. The
 finiteness mandate holds; a clean pack returns a clean verdict.
@@ -624,7 +631,8 @@ asked as this sitting, `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" write
 design-approval <file>`, after the review of the prepared append (below)
 has run:
 - `section decides`, the text of what the design decides: one item, its
-  `detail` lines the decisions embodied, in plain words;
+  `detail` lines the decisions embodied, in plain words; the message names each
+  drawing changed since the last yes by its link or full path;
 - `section findings`, the review's findings on the changes, each with
   your recommendation, Fix it or Leave it, in the button's own words, or
   `recommend | none`; a finding that proposes a looser bound is followed
@@ -866,7 +874,7 @@ says.
 staying as ratified on the canvas and in draft/; the owner iterates there.
 Before "done", in place of step 5, it copies the delta brief, and under
 `pack/` the draft files it changed or added and nothing else (rule 8),
-each under its design/ name ((c)), into a scratch folder named as the delta, `<scratch>/<name>/`
+each under its design/ name ((c)), into a folder named as the delta under `.vid/tmp/`, `<scratch>/<name>/`
 (the check reads the name), and runs `sh checks/design-delta.sh check <scratch>/<name>`,
 fixing what it refuses; it writes nothing under `.vid/design-delta/`. A
 screen drawn before the canvas rules ((e)) cannot change in a delta (rule

@@ -17,7 +17,7 @@
 # ```vid-prd-features block of the effective feature rows (base and appends,
 # latest per id, AMENDED stripped; v0.9.4 3.9) — the features fences found
 # in `## Items` are removed, so the base block is never copied twice; `## Answer
-# ledger` holding the effective rulings without their `Q:` text; `## Open
+# ledger` holding the effective rulings, each with its `Q:`; `## Open
 # decisions` holding every open carrier and every RESOLVED one-liner (a
 # resolved carrier is law, not history — R12-ii) whose text leaves PRD.md:
 # its own, the seed's, those of a `### ` part of Appends; any other stays
@@ -189,19 +189,16 @@ FEATS=$(blk vid-prd-features | awk -F'|' '
     row[id] = out; if (!(id in seen)) { order[++n] = id; seen[id] = 1 } }
   END { for (i = 1; i <= n; i++) print row[order[i]] }')
 
-# --- answers: the effective rulings without Q: -----------------------------
-# the answer to a serious risk keeps its Q:, which names the one risk it is about (docs/specs/SPEC-DETAIL-SPEC.md, R9): inventory.sh and the final review read it
-_iv=$(cd "$(dirname "$0")" && pwd)/inventory.sh; KEEPQ=$( [ -f "$_iv" ] && cd "$(dirname "$PRD")" && [ -f NOTES.md ] && { sh "$_iv" notes --risks 2> /dev/null || :; } | sed -n 's/.*| \(A-[0-9][0-9]*\) ([a-z]*)$/\1/p' | tr '\n' ' ' || :)
+# --- answers: the effective rulings, each with its question ----------------
 ANSWERS_RAW=$(blk vid-prd-answers)
 AEFF=$(printf '%s\n' "$ANSWERS_RAW" | awk -F'|' '{
   id=$1; gsub(/^[ \t]+|[ \t]+$/,"",id); sub(/[ \t]+AMENDED$/,"",id);
   rest=$0; sub(/^[^|]*\|/,"",rest); row[id]=id " |" rest;
   if (!(id in seen)) { order[++n]=id; seen[id]=1 }
 } END { for (i=1;i<=n;i++) print row[order[i]] }')
-NEWANSWERS=$(printf '%s\n' "$AEFF" | awk -F'|' -v keep=" $KEEPQ" '
+NEWANSWERS=$(printf '%s\n' "$AEFF" | awk -F'|' '
   function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
-  { out = ""; for (i = 1; i <= NF; i++) { f = trim($i); if (i > 3 && f ~ /^Q:/ && !index(keep, " " trim($1) " ")) continue; out = (out == "" ? f : out " | " f) } print out }')
-NQ=$(printf '%s\n' "$ANSWERS_RAW" | awk -F'|' -v keep=" $KEEPQ" '/[|] *Q:/ { a = $1; gsub(/^[ \t]+|[ \t]+$/, "", a); if (!index(keep, " " a " ")) n++ } END { print n + 0 }')   # a kept one is not archived
+  { out = ""; for (i = 1; i <= NF; i++) { f = trim($i); out = (out == "" ? f : out " | " f) } print out }')
 ANS_SECT=$(sect 'Answer ledger')
 ANS_PRE=$(printf '%s\n' "$ANS_SECT" | awk '/^```vid-prd-answers$/ { stop = 1 } !stop { print }')
 ANS_POST=$(printf '%s\n' "$ANS_SECT" | awk 'BEGIN{inb=0; done=0} done { print; next } /^```vid-prd-answers$/ { inb = 1; next } inb && /^```$/ { done = 1; next }')
@@ -282,11 +279,11 @@ fi
 
 # --- the archive and the arm ledger (only when there is something to keep) -
 ARCHIVE=no
-{ [ -n "$APP_CONTENT" ] || [ "$NAMENDED" -gt 0 ] || [ "$NQ" -gt 0 ] || [ -n "$OQ_PROSE" ]; } && ARCHIVE=yes
+{ [ -n "$APP_CONTENT" ] || [ "$NAMENDED" -gt 0 ] || [ -n "$OQ_PROSE" ] || ! cmp -s "$PRD" "$OUT"; } && ARCHIVE=yes   # any change of PRD.md is kept as it was: face.sh knows a tidied PRD by its history
 if [ "$ARCHIVE" = yes ]; then
   {
     printf '%s — history (consolidated %s)\n\n' "$TITLE" "$DATE"
-    printf '<!-- Written by checks/prd-consolidate.sh (v0.9.1 3.4). Verbatim and in\n     order: the base rows and rulings as first written (every superseded\n     row, every question text), the open-decisions prose, and every append\n     section. Invisible to the live-question census; the live law is\n     PRD.md. -->\n\n'
+    printf '<!-- Written by checks/prd-consolidate.sh (v0.9.1 3.4). Verbatim and in\n     order: the base rows and rulings as first written (every superseded\n     row), the open-decisions prose, and every append\n     section. Invisible to the live-question census; the live law is\n     PRD.md. -->\n\n'
     printf '## Base — Items as ratified\n\n'; printf '%s\n\n' "$(printf '%s\n' "$ITEMS_SECT" | sed '1d')"
     printf '## Base — Answer ledger as ratified\n\n'; printf '%s\n\n' "$(printf '%s\n' "$ANS_SECT" | sed '1d')"
     printf '## Base — Open decisions as ratified\n\n'; printf '%s\n\n' "$(printf '%s\n' "$OQ_SECT" | sed '1d')"
@@ -361,5 +358,5 @@ cp "$OUT" "$DIR/$BASE"
 [ "$ARCHIVE" = yes ] && [ "$HSAME" = no ] && cp "$T/HISTORY.md" "$HIST"
 if [ "$NAMENDED" -gt 0 ]; then mkdir -p "$DIR/.vid"; cp "$T/LEDGER.md" "$LEDGER"; fi
 NOPEN=$(printf '%s\n' "$CARRIERS" | grep -c '^.VID-QUESTION:' || true); NRES=$(printf '%s\n' "$CARRIERS" | grep -c '^.RESOLVED:' || true)
-echo "consolidate: items=$NEFF (amended-rows-folded=$NAMENDED) answers=$(printf '%s\n' "$AEFF" | grep -c . || true) (questions-archived=$NQ) carriers open=$NOPEN resolved=$NRES seed=$( [ "$WRITE_SEED" = yes ] && echo written || echo verified ) history=$( [ "$ARCHIVE" = yes ] && basename "$HIST" || echo none ) arm-ledger=$( [ "$NAMENDED" -gt 0 ] && echo "$NLEDGER items ($NLOSING arm-losing)" || echo none ) court=green"
+echo "consolidate: items=$NEFF (amended-rows-folded=$NAMENDED) answers=$(printf '%s\n' "$AEFF" | grep -c . || true) carriers open=$NOPEN resolved=$NRES seed=$( [ "$WRITE_SEED" = yes ] && echo written || echo verified ) history=$( [ "$ARCHIVE" = yes ] && basename "$HIST" || echo none ) arm-ledger=$( [ "$NAMENDED" -gt 0 ] && echo "$NLEDGER items ($NLOSING arm-losing)" || echo none ) court=green"
 exit 0

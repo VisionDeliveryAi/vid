@@ -10,7 +10,7 @@
 # off. Then on GitHub alone #N2's body, a pull request naming #N2, and #N3's comment and sub-issue, each read (next.sh read): the
 # read's write drops every part. Then next.sh differ with a branch that moves: the moved branch is compared again, as the parts off
 # compare it. Then an untracked nested repository and a dangling symlink: two runs print nothing of git's on standard error, and the
-# second reuses. Then planner.sh steps --block <file> --plan-md <file> beneath a read entry, the files outside the project at one
+# second reuses; a helper's scratch files under .vid/tmp/ drop nothing. Then planner.sh steps --block <file> --plan-md <file> beneath a read entry, the files outside the project at one
 # path each: run again with the same content it reuses; with the block's content changed at the same path it works the table out
 # again, equal to the parts off. Env: CHECKS.
 # selftest-limit: 1800 s
@@ -91,6 +91,9 @@ mkdir nested; git -C nested init -q; ln -s no-such-target dangling; mark
 for w in 1 2; do sh "$CHECKS/next.sh" triggers > "$T/out" 2> "$T/e$w" || fail "nested $w: next.sh triggers failed"
   ! grep -q 'fatal:' "$T/e$w" || { cp "$T/e$w" "$T/out"; fail "a nested repository and a dangling symlink: git's error on standard error, run $w (above)"; }; done
 since | grep -q '^reused lines ' || { since > "$T/out"; fail 'a nested repository and a dangling symlink: the second run reused nothing (the log since, above)'; }
+# the helpers' scratch files, .vid/tmp/, a repository of one's own among them (INIT-FIXES-6): in no state
+mkdir -p .vid/tmp/a1; git -C .vid/tmp/a1 init -q; echo scratch > .vid/tmp/a1/s.txt; mark; trig 'a scratch file' a
+! since | grep -qx dropped && since | grep -q '^reused lines ' || { since > "$T/out"; fail "a helper's scratch file dropped the parts (the log since, above)"; }
 # the content of a file a planner argument names: the plan block and PLAN.md copied outside the project, at one path each
 awk '/^## The plan/ { s = 1; next } s && /^```vid-plan[ \t]*$/ { b = 1; next } b && /^```[ \t]*$/ { exit } b' .vid/RUN-STATE.md > "$T/kb"; cp PLAN.md "$T/km"
 grep -q '^step S05 ' "$T/kb" || { cp "$T/kb" "$T/out"; fail 'the plan block holds no step S05 (above)'; }

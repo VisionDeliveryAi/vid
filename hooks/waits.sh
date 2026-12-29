@@ -14,29 +14,36 @@
 # `eval`, and a here-document fed to one of those shells. `while` or `until` counts only as a command's first
 # word: at the start, or after ; && || | & ! a newline ( { $( a backtick, do, then, elif or else. The sleep and
 # the probe checks read the same stripped text.
+# INIT-FIXES-6 (part 1): before that, any helper's call (`agent_id`) that holds a deletion word is read by hooks/deletes.sh, which
+# refuses a deletion outside the project, in the background too. A call with neither ends as early as before.
 # Fast exits first, the last of them (0.26.11.1.3, R1) a cwd outside any ViD project; malformed input, or any error,
 # allows the call. It always exits 0.
 IN=$(cat 2>/dev/null) || exit 0
-case "$IN" in *'"vid:builder"'*|*'"vid:fixer"'*) ;; *) exit 0 ;; esac
+LC_ALL=C; export LC_ALL   # by bytes: a character's place in a long command is found at once
+DEL=''; case "$IN" in *'"agent_id"'*) case "$IN" in *[!A-Za-z0-9_-]rm[!A-Za-z0-9_-]*|*'\nrm'[!A-Za-z0-9_-]*|*'\trm'[!A-Za-z0-9_-]*|*rmdir*|*unlink*|*-delete[!A-Za-z0-9_-]*) DEL=1 ;; esac ;; esac
+case "$DEL$IN" in 1*|*'"vid:builder"'*|*'"vid:fixer"'*) ;; *) exit 0 ;; esac
 case $0 in */*) HD=${0%/*} ;; *) HD=. ;; esac; [ -f "$HD/agent.sh" ] && [ -f "$HD/home.sh" ] || exit 0
 . "$HD/agent.sh"; . "$HD/home.sh"
 main() {
-  kread hook_event_name tool_name agent_type run_in_background command cwd || return 0   # 0.26.11.1.3 (R1): one reader pass
+  kread hook_event_name tool_name agent_type run_in_background cwd agent_id scratchpad_dir || return 0   # 0.26.11.1.3 (R1): one reader pass
   [ "${J_hook_event_name:-}" = PreToolUse ] && [ "${J_tool_name:-}" = Bash ] || return 0
-  case "${J_agent_type:-}" in vid:builder|vid:fixer) ;; *) return 0 ;; esac
-  [ "${J_run_in_background:-}" = true ] && return 0
+  BF=1; case "${J_run_in_background:-}:${J_agent_type:-}" in true:*) BF='' ;; *:vid:builder|*:vid:fixer) ;; *) BF='' ;; esac
+  [ -n "${J_agent_id:-}" ] && [ -n "${J_cwd:-}" ] && [ -f "$HD/deletes.sh" ] || DEL=''
   # 0.26.11.1.3 (R1): a call whose cwd has no .vid/ up to the root, and none at $CLAUDE_PROJECT_DIR, is no ViD
   # run's: allowed before the command is read (hooks/home.sh's vid_near, no process). An input with no cwd: as before.
-  [ -z "${J_cwd:-}" ] || vid_near "$J_cwd" || return 0
-  [ -n "${J_command:-}" ] || return 0
+  [ -z "${J_cwd:-}" ] || vid_near "$J_cwd" || BF=''
+  [ -z "$DEL" ] || { . "$HD/deletes.sh"; vid_guarded || DEL=''; }
+  [ -n "$BF$DEL" ] || return 0
   # the command with its newlines (keys reads them as spaces), then its shell syntax alone: S
   C=$(printf '%s' "$IN" | awk 'BEGIN { RS = "\001" } { if (!match($0, /[{,][ \t\r\n]*"command"[ \t\r\n]*:[ \t\r\n]*"/)) exit
       r = substr($0, RSTART + RLENGTH); v = ""; j = 1
       while (1) { ch = substr(r, j, 1); if (ch == "" || ch == "\"") break
         if (ch == "\\") { e = substr(r, j + 1, 1); if (e == "n") v = v "\n"; else if (e == "t") v = v "\t"; else if (e == "r") v = v ""; else v = v e; j += 2; continue }
-        v = v ch; j++ }
+        if (match(substr(r, j, 1024), /^[^"\\]+/)) { v = v substr(r, j, RLENGTH); j += RLENGTH } else { v = v ch; j++ } }
       printf "%s", v }')
   [ -n "$C" ] || return 0
+  [ -z "$DEL" ] || ! vid_deletes || return 0
+  [ -n "$BF" ] || return 0
   S=$(printf '%s' "$C" | awk "$STRIP")
   W=$(printf '%s\n' "$S" | tr ';|&()`{}\n' '         ' | tr -s ' \t' '  ')
   WHY=''

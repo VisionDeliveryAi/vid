@@ -40,6 +40,7 @@ WK=$(key work); case $WK in "$T/p"|"$T/p"/*|'') fail "work: inside the toy, or n
 d=$(dirname "$WK"); while :; do [ ! -e "$d/.vid" ] || fail "work: $WK lies in $d, a folder of ViD's records"; [ "$d" != / ] || break; d=$(dirname "$d"); done
 [ "$(key model)" = "$M0" ] || fail "model: $(key model), not MODEL0 $M0"
 for k in time-limit agent-time-limit agent-turn-limit; do case $(key $k) in ''|*[!0-9]*) fail "$k: not a whole number: $(key $k)" ;; esac; done
+[ "$(key time-limit)" = 604800 ] || fail "time-limit: $(key time-limit), not seven days (AUTO-START R8)"
 [ "$(key agent-time-limit)" -ge 7200 ] || fail "agent-time-limit: $(key agent-time-limit), below 7200"
 [ "$(grep -c . "$T/note")" = 7 ] || fail "the note holds $(grep -c . "$T/note") lines, not 7"
 grep -q 'stopped twice at its limit leaves its ticket until the owner reopens it' "$T/print" || fail 'no line on an agent stopped twice'   # FB-2 A3: no longer for good

@@ -149,6 +149,19 @@ test('R16 P4 a stop outside the sittings shows the map; stopped there, the panel
   await ui.unmount()
 })
 
+test('INIT-FIXES-5 F3 a corrected design asked at a later stop is drawn while the standing gives the person the turn', async ($, on) => {
+  const sitting = edited(PAUSE2, s => { s.sitting = 'design-approval'; s.stop = 7 })
+  const at9 = (turn: string) => edited(DESIGN_STANDING, s => { s.current = 9; s.turn = turn; s.sitting = turn === 'person' ? 'design-approval' : '' })
+  const log = await start($, on, { standing: at9('person'), sitting })
+  const ui = await $.ui.mount(PANE('desktop'))
+  expect(await ui.find({ type: 'Button', key: 'send' })).toBeDefined()
+  // the turn ViD's: a sitting of a passed stop is not drawn, as before
+  log.files[`${ROOT}/.vid/face/standing.json`] = at9('vid')
+  await $.command.run({ command: 'vid-panel', args: '' })
+  expect(await ui.find({ type: 'Button', key: 'send' })).toBeUndefined()
+  await ui.unmount()
+})
+
 test('R17 a format it does not know, a file it cannot read, another Claude Code: one plain line', async ($, on) => {
   await start($, on, { standing: PAUSE2_STANDING, sitting: PAUSE2.replace('"format":2', '"format":3') })
   const ui = await $.ui.mount(PANE('desktop'))

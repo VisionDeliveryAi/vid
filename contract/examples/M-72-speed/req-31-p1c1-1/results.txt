@@ -1,0 +1,6 @@
+by: TM
+commit: 4f1c0b7d2a9e6835c1d07be4f2a86939d5e01c7b
+covers: RULE-3 7
+speed: side by side | on | 5 at once
+speed: several environments | stuck | 3 tries, last 2026-12-28 — failed — two runs wrote the same file
+took: 1620 of 5880

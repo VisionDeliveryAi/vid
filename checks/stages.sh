@@ -56,9 +56,10 @@
 #                  to a later stage, transitively, or a cycle. v0.26.10.8 (R2): `technical` on a stage but
 #                  STAGE-0, or STAGE-0 without it; a feature in STAGE-0, or a split: line to it; a STAGE-0
 #                  no row: line places a row in; a STAGE-0 line added or removed by any commit but the one that
-#                  creates STAGES.md (init's cut only).
-#   check --work   FB-3 C2: the same court on the files on disk (a commit's, in GitHub manual's planner), less that last
-#                  rule, which compares a commit with the one before it. planner.sh makes each refusal a check flag.
+#                  creates STAGES.md (init's cut only); a row paid at a deploy (`owed: paid by /vid deploy gate <n>`)
+#                  in STAGE-0, unless HEAD held it so already.
+#   check --work   FB-3 C2: the same court on the files on disk (a commit's, in GitHub manual's planner), less the last
+#                  two rules, which compare a commit with the one before it. planner.sh makes each refusal a check flag.
 #   msg <message file>  commit-msg: a change to stage membership (the STAGE-,
 #                  split:, row:, screen: and rules: lines, STAGES.md created or deleted)
 #                  between HEAD and the index whose message cites no owner
@@ -346,6 +347,15 @@ case "$CMD" in
         noyes) echo 'err STAGE-0 is added to an existing STAGES.md: stage 0 is offered only at init'"'"'s cut, in the commit that creates STAGES.md' >> "$T/table" ;;
         yesno) echo 'err STAGE-0 is removed from STAGES.md: stage 0 stays once the cut holds it (init'"'"'s cut only)' >> "$T/table" ;;
       esac
+    fi
+    # AUTO-START F-002: a row paid at a deploy (planner.sh's owed- marks) is not one the skeleton can prove, and the planner refuses it there later. One that
+    # stood so at HEAD is refused no commit: only the commit that makes it so is
+    if [ "$_cw" = index ]; then
+      dowed() { awk -F'|' 'function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s } { d = tr($1); k = 8; if (d !~ /^ROW-/) { d = tr($2); k = 3 } for (; k <= NF; k++) if (tr($k) ~ /^owed:[ \t]*paid by \/vid deploy gate [123]/ || (d ~ /^DIF-/ && tr($k) ~ /^paying-step:[ \t]*[^ \t]/)) { print d; next } }' "$1"; }
+      dowed "$T/inv" > "$T/dow"; : > "$T/doh"
+      if [ -s "$T/dow" ] && src head STAGES.md "$T/STAGES.head" && has0 "$T/STAGES.head"; then src head INVENTORY.md "$T/INV.head" || true; block vid-inventory "$T/INV.head" > "$T/invh"; dowed "$T/invh" > "$T/dox"
+        block vid-stages "$T/STAGES.head" | sed -n 's/^[[:space:]]*row:[[:space:]]*\([A-Z]*-[0-9]*\)[[:space:]]*->[[:space:]]*STAGE-0*[[:space:]]*$/\1/p' | grep -xF -f "$T/dox" > "$T/doh" || :; fi
+      awk -v H="$T/doh" -v O="$T/dow" 'BEGIN { while ((getline l < H) > 0) S[l] = 1; while ((getline l < O) > 0) if (!(l in S)) W[l] = 1 } $1 == "obl" && $3 == "0" && $4 != "HOS" && ($2 in W) { print "err row " $2 " is proved at a deploy, so it cannot be in the skeleton: take its row: line to STAGE-0 out" }' "$T/table" > "$T/doe"; cat "$T/doe" >> "$T/table"
     fi
     if grep -q '^err ' "$T/table"; then
       echo 'ViD stages: rejected — STAGES.md does not hold (v0.26.10.5 R4):' >&2

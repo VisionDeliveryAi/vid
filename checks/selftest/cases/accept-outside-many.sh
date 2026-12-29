@@ -8,7 +8,8 @@
 # label ends `; evidence: none, accepted outside ViD`, and nothing a run writes is written: no results, no decision log, no review, no fault proof. After it none
 # of the four stands: the count is 0, nothing is told, each close is owed, the skeleton's in stage 0's run, and once that passed rule B
 # (GitHub auto's; GitHub manual holds no step) admits the step built on it. A ticket already recorded is refused. PH-9: one whose open pull request the
-# commit does not hold is refused alone, the other recorded. Env: CHECKS.
+# commit does not hold is refused alone, the other recorded. AUTO-START-FIXES 8: a ticket accepted already, in the same call form: of its rows whose acceptance is gone
+# one is recorded, one failing by the record, one failing by its newest decision alone and one held are left and named; again, refused, naming the three. Env: CHECKS.
 set -eu
 unset VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -68,4 +69,13 @@ tk2 S03 ROW-007; A=$_n; tk2 S03 ROW-010; B=$_n; ( cd "$T/dev" && git checkout -q
 P=$(gh pr create -R owner/code --head theirs --base main --title theirs --body "ticket: #$A" | sed 's#.*/##'); ac_round accept --tickets "$A@$(c12 "$AC_C") $B@$(c12 "$AC_C")" --outside "$W"
 grep -qxF "refused #$A its pull request #$P is open and $(c12 "$AC_C") does not hold its work: merge it, then accept at its merge; or close it, if the work came another way" "$T/out" && ! grep -q "^step-$A-" $D/merged-prs || fail 'the one whose work is not at the commit is not refused'
 grep -qx "accepted #$B $(c12 "$AC_C"), outside ViD, by the owner's words" "$T/out" || fail 'the one beside it is not recorded'
+# AUTO-START-FIXES 8: of a ticket on record, a row with no acceptance, and three that fail or are held
+reset_() { grep -v "^row $1 " .vid/tw/handed > "$T/rh"; cat "$T/rh" > .vid/tw/handed; awk -F'\t' -v r="$1" '$1 != r && index($1, r "-T") != 1' $D/state > "$T/rs"; cat "$T/rs" > $D/state; printf '2026-11-20T09:00:00Z\t%s\treset\tthe spec changed\tlanding\n' "$1" >> $D/rulings; }
+Z=$(gh_issue 'Step S03 once'); { mn_ticket "$Z" S03 step ROW-006 ROW-007 ROW-011 ROW-014; } > ".vid/tw/out/issue-$Z.md"; printf 'published %s kind=step step=S03 rows=ROW-006,ROW-007,ROW-011,ROW-014 at=2026-11-18T09:00:00Z\n' "$Z" >> .vid/tw/log
+printf 'step-%s-%s\t%s\t%s\t%s\n' "$Z" "$(c12 "$AC_RED")" "$Z" "$AC_RED" "$AC_RED" >> $D/merges; for r in ROW-006 ROW-007 ROW-011 ROW-014; do reset_ "$r"; done
+printf 'row ROW-007 failing | stand-in: decision\nrow ROW-014 held | stand-in: decision\n' >> .vid/tw/handed; printf 'ROW-011\tfailing\tfailing\t77\tabc\t2026-11-20T10:00:00Z\n' >> $D/state
+cat $D/merges $D/merged-prs $D/accepted-at $D/outside > "$T/f0"; ac_round accept --tickets "$Z@$(c12 "$AC_C")" --outside "$W"; grep -qx "recorded 1 rows accepted outside ViD, by the owner's words — ROW-006" "$T/out" || fail 'the row that lost its acceptance is not recorded alone'
+for r in 'ROW-007: failing' 'ROW-011: failing' 'ROW-014: held'; do grep -qx "left $r, and stays so" "$T/out" || fail "not named as left: $r"; done; ! grep -qE '^row ROW-(007|011|014) accepted' .vid/tw/handed || fail 'a failing or held row was accepted'
+cat $D/merges $D/merged-prs $D/accepted-at $D/outside | cmp -s - "$T/f0" || fail 'one of the four files changed'
+w0=$(w0_); ac_round accept --tickets "$Z@$(c12 "$AC_C")" --outside "$W"; grep -qx "refused #$Z accepted already, at $(c12 "$AC_RED"); ROW-007 is failing and stays so; ROW-011 is failing and stays so; ROW-014 is held and stays so" "$T/out" && [ "$(w0_)" = "$w0" ] || fail 'with no such row it is not refused with the three named'
 echo 'accept-outside-many: ok'

@@ -1,0 +1,6 @@
+by: TM
+commit: 4f1c0b7d2a9e6835c1d07be4f2a86939d5e01c7b
+covers: RULE-7 4
+speed: side by side | due | 7 test files could not be sorted
+speed: several environments | off | cap
+took: 1620 of 5880

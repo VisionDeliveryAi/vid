@@ -24,6 +24,17 @@ And no `leave-form:` that names words is written before step 10's proof has pass
 Before the first run of a project, ahead of the test author, whose harness contract the record is. Again when the
 environment or the machine changes, when a run's `setup:` errors name a part the environment lacks (SHARED-LISTS), after a run killed for memory or lost to the host's process limit, and when the product first starts (step 3);
 never only because the cases grew (v0.26.10.28.2, R5).
+And when `dm.sh next` prints `setup side by side …` or `setup several environments …` (AUTO-START R1): your job note then ends with those lines and a commit of main. *side by side* is steps 11 and 12, *several environments* is step 3; the words after the dash say what to
+look at. A file such a line names, or that keeps the feature off, you judge as it is at that commit; only where the product does not run there yet does step 12 choose its commit as it says. Always leave an answer in the record, in one of these forms:
+
+- a number, or `split: files`;
+- **a true reason,** which begins with one of three words: `needs <file>`, a file of the repository that must change first, its path as the checkout has it (where every test file shares one thing, or there is one test file, the file that sets that up); `cap`,
+  the owner's limit, `max-environments:`; `memory — <why>`, too little of it on this computer. The feature then stays off until that file, `run:` or the cap changes;
+- `failed — <what>`: a proof that failed. Any other words count as that too, and the feature is asked for again, three passes in all.
+
+**`· proved in <folder>`** at the end of such a line: another work folder on this computer, of the same repository, has the feature on. Take from its `dev-setup.txt` all the command lines and the files they run, only the folder's path changed, and its numbers
+(`environments:`, `together:`, `measured:`). Then one run in rows, `--whole --together <n>`, compared case by case as step 12's *Compare* says. The same in every case: that is the proof. A difference, or a command line of your own that you keep: the full proofs of steps 3, 11 and 12. Where either
+folder's record or notes, or an answer of ViD's, names a clash in another engine, `environments:` is not taken: step 3's proof for that clash comes first. Notes from another computer (`others/`) never give a number.
 
 ## The steps
 
@@ -65,6 +76,7 @@ never only because the cases grew (v0.26.10.28.2, R5).
      must write reports and both must equal the measured run's case results. A proof that did not overlap counts for
      nothing. A failed proof leaves one environment, and names what it found: a fixed port or name, a file two runs both
      write, a fixture that is not per run.
+   - **Under 3?** Write why in the record, `environments-held:`: `cap`, when `max-environments:` is that number; `memory — <why>`, when no more fit; `failed — <what>`, when the proof failed. "It gains nothing" is no reason: `run.sh` reckons that for each run. With 3 the line goes.
    - **A clash known in another engine:** when the record, the notes or an answer of ViD's names a test file, or a row of it, that failed beside another run in another engine, `environments:` goes up only once what that answer asks first is done and the file has passed there: an own run of that file alone
      (`--whole --engines <it>`, `--select` its rows), while the number about to be written, less one, of whole runs in the measured engine are at work beside it. Until then the number stays. With no such clash named, nothing. `together:` does not wait for it: a file that failed beside another file, in whatever engine, gets a name or `everything` in `shares:`.
    - **Record it** (v0.26.10.24.7 R8): the head's `measured: <cases> <peak MiB> <UTC>`, for the measured selection, and any `environments:` this pass proved. run.sh's memory admission
@@ -108,7 +120,7 @@ never only because the cases grew (v0.26.10.28.2, R5).
     Prove it once, in a throwaway clone, never pushed, whose tests are these alone, named as this project names its own: a file whose name holds another's (`a`, `data`), and
     one name in two folders. For each file, ONLY_FILES with it runs it alone, and NOT_FILES with it runs all the others; then the same with two files in the list; then once
     with a SELECTION too; and with nothing left to run, `run:` still writes its results report, with no case.
-    All of it held: write `split: files`. Else `split: none — <why>`: each run stays in one piece and repeats whole. A test file that loads the machine on purpose goes on an `alone:` line:
+    All of it held: write `split: files`. Else `split: none — needs <file>`, or `split: none — failed — <what>` (the forms: *When it runs*): each run stays in one piece and repeats whole. A test file that loads the machine on purpose goes on an `alone:` line:
     it runs last, once the run's other environments are down. When the project has scripts of its own that split a run, note in the record that they are no longer used.
 
 12. **Test files side by side,** when the record has `split: files` and no `together:` line, before the next long run, as step 11, and again when `run:` changes. In a head run, a close's chunk and an agent's own run `run.sh` calls `run:` up to five times at the same
@@ -123,14 +135,14 @@ never only because the cases grew (v0.26.10.28.2, R5).
       the code shows. Then read 20 files by hand against its answers, those marked `nothing` first, and put right what you find. It ends within two minutes.
     - **No trip.** Two calls of `run:` at once must not trip over each other: each keeps its reports, caches and temporary files in a folder of its own, by LANE. See to it in your own files, which `run:` calls, and hand LANE to the tests. Prove it before anything else: two
       calls at once in one environment, with two lists of files, each leave a whole report with their own files' cases and nobody else's, twice over; and a call to which nothing is left still writes its report, with no case (step 11). Where only a file of the product's repository could change
-      it, write `together: none — <that file>` and name it in your return, for a task of the dev side; you never edit the repository. A helper that can hand two tests the same port is named in the return, for the next test author's pass, to take it from a range of its LANE; until then its files share the name `port`.
+      it, write `together: none — needs <that file>` and name it in your return, for a task of the dev side; you never edit the repository. A helper that can hand two tests the same port is named in the return, for the next test author's pass, to take it from a range of its LANE; until then its files share the name `port`.
     - **Measure.** Every run of this step, Pick's proof too, goes in step 3's one engine alone. The measured selection (step 3) once more as an own run, `run.sh start --setup <the record> --here <a fresh clone of `repo:`, which holds the reports, at the commit of the last report that has this engine, or of the last report when none has; with no report made with the product running, at the head where it first starts, and before that this step waits and writes no `together:` line> --select "<…>" --whole --together 5`: the flag makes rows whatever the time and with no `measured:` line. This run
       comes first, on a new computer too: the times are read from the reports on GitHub. The result must say `rows: 5`, as many as you asked, with no `not whole`: a number that never ran proves nothing. Only when it made fewer, or none, and a file of the selection that `shares:` sorts and does not call
-      `everything` has no known time (the run folder's `shares` and `secs`) is it made once more, once: the first has then given the times. Fewer for any other reason: that number is the most there is, so go on with it; with no two rows, `together: none — <the result's why>`.
-      After `the record's shares: …`, mend the command, after `not whole` or `its rows gave no whole report`, mend and prove *No trip* again; then make the run once more, and a second time, `together: none — <why>`. `measured:` is written from the run in rows.
+      `everything` has no known time (the run folder's `shares` and `secs`) is it made once more, once: the first has then given the times. Fewer for any other reason: that number is the most there is, so go on with it; with no two rows, `together: none — failed — <the result's why>`, or `needs <file>` where one file is why.
+      After `the record's shares: …`, mend the command, after `not whole` or `its rows gave no whole report`, mend and prove *No trip* again; then make the run once more, and a second time, `together: none — failed — <why>`. `measured:` is written from the run in rows.
       **Compare** each case with the newest report that has it in this engine. Its file runs once more, all such files in one run one after another (`--whole --together 1`, `--select` their rows, or the whole selection when no report has this engine), when the case ended otherwise, is in no report, is missing in the new run, or did not pass: that result is then the one to compare with.
-      Where the first run made no rows, its results are the ones to compare with. For a case that ended otherwise in rows, its file gets a name or `everything`, and the run is made once more; a second difference, `together: none — <what differed>`.
-    - **Pick.** The number of environments stays, or, when this was step 3's measure too, is picked first, from this run's peak. The highest number, 5 down to 2, whose peak memory fits in all of them with 2 GB free; with `environments:` over 1, step 3's proof again, overlapping, at that number. Write `together: <n>`, and the new peak in `measured:`. When none fits, `together: none — <why>`.
+      Where the first run made no rows, its results are the ones to compare with. For a case that ended otherwise in rows, its file gets a name or `everything`, and the run is made once more; a second difference, `together: none — failed — <what differed>`.
+    - **Pick.** The number of environments stays, or, when this was step 3's measure too, is picked first, from this run's peak. The highest number, 5 down to 2, whose peak memory fits in all of them with 2 GB free; with `environments:` over 1, step 3's proof again, overlapping, at that number. Write `together: <n>`, and the new peak in `measured:`. When none fits, `together: none — memory — <why>`.
     - **Looked at again** for a result's `sort due:` or a `shares:` that failed: answer for each file the run folder's `unsorted` names, `everything` when you cannot tell, so the same files never call twice. For `not whole` or `its rows gave no whole report` in two long runs one after the other: prove *No trip* again, from what the run folder's `log` says of those rows. A file you mend that the work folder's `again-seen` names has its line taken out there.
 
 ## The record
@@ -158,10 +170,11 @@ run: <command>                             runs ENGINE and, in the runner's own 
 select-form: <the runner's words>          how to name cases, with <words> where the names go, quoted as the runner needs: a dev manager gives the names alone
 leave-form: <the runner's words>           how to leave cases out, with <words:JOIN> where the names go, JOIN what stands between two of them, so <words:|>
                                            gives ROW-1|ROW-2; or `none — <why>` when the runner has no such words (step 10)
-split: files                               or `none — <why>` (step 11): `run:` keeps to ONLY_FILES and NOT_FILES, and each case names its test file; so
+environments-held: <why>                   only with environments: under 3 (step 3): `cap`, `memory — <why>` or `failed — <what>`; read by dm.sh and run.sh, so that no pass is asked for in vain
+split: files                               or `none — <why>` (step 11), <why> in one of the forms of *When it runs*: `run:` keeps to ONLY_FILES and NOT_FILES, and each case names its test file; so
                                            run.sh may spread one run over up to 3 of `environments:`, and after a change to test files alone run those alone
 alone: <test file> …                       optional: files that load the machine on purpose, run last, beside no other environment of the run
-together: <n>                              or `none — <why>` (step 12): 2 to 5 rows of test files side by side in one environment, in head runs, close chunks and own runs
+together: <n>                              or `none — <why>` (step 12), <why> in the same forms, or `its own tool runs <n>`: 2 to 5 rows of test files side by side in one environment, in head runs, close chunks and own runs
 shares: <command>                          with together:, what each test file uses: `<test file>`, a tab, then `nothing`, names, or `everything`; a file with no line runs by itself
 entry: <file or command>                   the product's entry (step 8); the builder's own runs need it
 services: <command>                        optional: prints a line for each service that died, with its exit code, as

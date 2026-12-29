@@ -17,6 +17,7 @@ DCO
 SECURITY.md
 RECORDS.md
 agents
+app
 checks
 hooks
 seed

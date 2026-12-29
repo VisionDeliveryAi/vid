@@ -6,7 +6,7 @@
 # work folder's own session (and its helper), a session in a folder whose name only begins like the work folder's, and one
 # elsewhere. Convicts unless `share.sh build --devagent <work folder>`, run from another folder, writes the bundle under
 # <work folder>/shares/ alone (no .vid made, nothing else changed), named <yyyy-mm>-devagent-<project>, with the work folder in
-# logs/ and none of the clone, the checkout, the store, the data, the backup, the rehearsal's data and dump (each listed as left
+# logs/ and none of the clone, a helper's scratch files, the checkout, the store, the data, the backup, the rehearsal's data and dump (each listed as left
 # out, the data as the product's), no records/, the two named sessions and their folders in conversations/ and neither other;
 # the planted token, the committer's name and the .env value redacted, the scan clean, .known and the review page beside it; the
 # summary naming shares/<run>, GitHub auto and the project; FINDINGS.md naming the report and the known limits, the run card the
@@ -42,7 +42,7 @@ mkdir -p "$WK/clones/dm/vendor/widget"; ( cd "$WK/clones/dm/vendor/widget" && gi
 printf 'ask here\nstarted 2026-12-01T09:00:00Z\n' > "$WK/runs/r1/run.txt"; printf 'checkout\n' > "$WK/runs/r1/c/app.txt"
 printf 'customer row\n' > "$WK/production/data/store.txt"; printf 'INSERT INTO people VALUES (1);\n' > "$WK/production/backups/r3.dump"
 printf 'r3\n' > "$WK/production/live"; printf 'INSERT INTO people VALUES (3);\n' > "$WK/staging/s1/seed.dump"; printf 's1\n' > "$WK/staging/s1/commit"; printf 'copy row\n' > "$WK/rehearsal/h1/data/store.txt"; printf 'INSERT 2\n' > "$WK/rehearsal/h1/dump"
-printf 'package\n' > "$WK/pkg-store/v1/a.txt"
+printf 'package\n' > "$WK/pkg-store/v1/a.txt"; mkdir -p "$WK/agents/builder-1/tmp"; echo scratch > "$WK/agents/builder-1/tmp/s.txt"   # INIT-FIXES-6: a helper's scratch files
 # the Claude projects folder: the agent's session by its id, the work folder's own, and two neither names
 CA=$PR/$(enc "$WK/clones/dm"); CW=$PR/$(enc "$WK"); mkdir -p "$CA/S-agent-1/subagents" "$CW/C-conv/subagents" "$CW-other" "$PR/-elsewhere"
 printf '{"sessionId":"S-agent-1","type":"user","text":"the fix was made by Bramble Okonkwo-Vale, the widget by Quentin Marlowe-Ashby"}\n' > "$CA/S-agent-1.jsonl"; printf '{"sessionId":"S-agent-2"}\n' > "$CA/S-agent-2.jsonl"; printf '{"agent":"x"}\n' > "$CA/S-agent-1/subagents/agent-x.jsonl"
@@ -66,7 +66,7 @@ grep -q "^review	shares/$R.review	" "$S" || fail "the summary's review line: $(g
 for f in dm-note.txt dm-report.txt agents.txt live.txt known-limits.txt agents/builder-1/handback agents/builder-1/log.gz agents/builder-1/note production/live staging/s1/commit runs/r1/run.txt; do
   [ -f "$B/logs/$f" ] || fail "logs/$f is not in the bundle"; done
 [ ! -e "$B/records" ] || fail 'a records/ part on the DevAgent side'
-for x in clones runs/r1/c pkg-store production/data production/backups staging/s1/seed.dump rehearsal/h1/data rehearsal/h1/dump; do
+for x in clones agents/builder-1/tmp runs/r1/c pkg-store production/data production/backups staging/s1/seed.dump rehearsal/h1/data rehearsal/h1/dump; do
   [ ! -e "$B/logs/$x" ] || fail "logs/$x is in the bundle"; grep -q "\"logs/$x\"" "$B/MANIFEST.json" || fail "logs/$x is not listed as left out"; done
 grep -q '"logs/production/backups", "[^"]*the product'"'"'s data, never shared"' "$B/MANIFEST.json" || fail "the backups' reason: $(grep -o '"logs/production/backups", "[^"]*"' "$B/MANIFEST.json")"
 grep -q '"records/"' "$B/MANIFEST.json" || fail 'records/ is not listed as left out'

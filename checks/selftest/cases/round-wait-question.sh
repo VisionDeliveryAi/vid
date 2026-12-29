@@ -4,7 +4,7 @@
 # `new` before its limit; the environment's tick wins over a `wait-tick:` setting. Then with `wait-tick: 1` in .vid/tw/settings and no
 # tick in the environment, a new ask posted after the first read makes the wait print `new` before its limit; a setting longer than the
 # wait's limit still waits, its tick cut to the wait's end, and wakes on a question. A `DM: left:` comment on an open ticket and a DevAgent's
-# declaration on the registry issue wake it too; with neither new, it runs out. Env: CHECKS.
+# declaration on the registry issue wake it too, as a `DM: done "` does (F-006) and a `DM: taken "` does not; with none new, it runs out. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_WAIT_TICK VID_WAIT_MAX 2>/dev/null || true
 T=$(mktemp -d); WP=''; trap '[ -z "$WP" ] || kill "$WP" 2>/dev/null || true; rm -rf "$T"' EXIT
@@ -42,6 +42,9 @@ fin; grep -qx 'new' "$T/out" || fail "a tick longer than the wait ended it at it
 rd step; grep -v '^wait-tick:' .vid/tw/settings > "$T/st"; printf 'devagent: s | lanes: devagent | stage | engineer: eng-s\n' >> "$T/st"; cat "$T/st" > .vid/tw/settings
 bg VID_WAIT_TICK=1 VID_WAIT_MAX=50; printf 'DM: left: no report, twice\nby: DM\n' > "$T/c"; gh issue comment "$N" -R $R --body-file "$T/c" > /dev/null
 fin; grep -qx 'new' "$T/out" || fail "a ticket left did not wake the wait: $(cat "$T/out")"
+# a message the DevAgent says it has done wakes it (AUTO-START, F-006), one it says it has taken does not
+rd step; rd step; bg VID_WAIT_TICK=1 VID_WAIT_MAX=4; printf 'DM: taken "vid: tell 1 — do"\nby: DM\n' > "$T/c"; gh issue comment "$N" -R $R --body-file "$T/c" > /dev/null; fin; grep -qx 'timeout' "$T/out" || fail "a message taken woke the wait: $(cat "$T/out")"
+bg VID_WAIT_TICK=1 VID_WAIT_MAX=50; printf 'DM: done "vid: tell 1 — do"\nby: DM\n' > "$T/c"; gh issue comment "$N" -R $R --body-file "$T/c" > /dev/null; fin; grep -qx 'new' "$T/out" || fail "a message done did not wake the wait: $(cat "$T/out")"
 rd step; RN=$(sed -n 's/^registry \([0-9][0-9]*\) at=.*/\1/p' .vid/tw/log); [ -n "$RN" ] || fail 'no registry issue'; rd step
 bg VID_WAIT_TICK=1 VID_WAIT_MAX=4; fin; grep -qx 'timeout' "$T/out" || fail "nothing new, and the wait did not run out: $(cat "$T/out")"
 bg VID_WAIT_TICK=1 VID_WAIT_MAX=50; printf 'vid: devagent s | engineer: eng-s\nby: DM\n' > "$T/c"; gh issue comment "$RN" -R $R --body-file "$T/c" > /dev/null

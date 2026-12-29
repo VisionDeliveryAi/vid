@@ -25,7 +25,7 @@ noasof() { grep -v '^As of [0-9-]* [0-9:]* UTC$' "$1" || true; }
 same() { chap "$1" > "$T/c"; noasof "$T/c" | awk 1 > "$T/c1"; noasof "$2" | awk 1 > "$T/p1"; cmp -s "$T/c1" "$T/p1" || { diff "$T/p1" "$T/c1" | head -n 5 >&2; fail "chapter $1 is not its page $2"; }; }
 # hsame <n> <page.html>: the chapter's html is its page's, the book's own differences taken out (the chapter's number
 # in its addresses, the folds of its sections, the toolbar, the as-of line)
-hnorm() { sed -e 's/<\/\{0,1\}details[^>]*>//g' -e 's/<\/\{0,1\}summary>//g' -e "s/\"#c$1-/\"#/g; s/ id=\"c$1-/ id=\"/g" -e '/^<div class="tools">/d' -e '/^<p>As of /d' -e '/^[[:space:]]*$/d'; }
+hnorm() { sed -e 's/<\/\{0,1\}details[^>]*>//g' -e 's/<\/\{0,1\}summary>//g' -e "s/\"#c$1-/\"#/g; s/ id=\"c$1-/ id=\"/g" -e '/^<div class="tools"/d' -e '/^<p>As of /d' -e '/^[[:space:]]*$/d'; }
 hsame() { awk -v a="<span id=\"chapter-$1\" class=\"at\"></span>" 'index($0, a) == 1 { on = 1; next } on && /^<span id="chapter-[0-9]+" class="at"><\/span>$/ { exit } on && /^<\/main>$/ { exit } on' "$P/BOOK.html" | hnorm "$1" > "$T/hc"
   awk '/<body><main>$/ { on = 1; next } /^<\/main>$/ { on = 0 } on' "$2" | hnorm "$1" > "$T/hp"
   [ -s "$T/hp" ] && cmp -s "$T/hc" "$T/hp" || { diff "$T/hp" "$T/hc" | head -n 6 >&2; fail "chapter $1 renders other than its page $2"; }; }

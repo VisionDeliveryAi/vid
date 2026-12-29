@@ -200,6 +200,8 @@ M-72	auto	results.txt	may	^covers: [A-Z]+-[0-9][A-Za-z0-9-]* [0-9]+$
 M-72	auto	results.txt	may	^plant: .+ — .+$
 M-72	auto	results.txt	may	^none left$
 M-72	auto	results.txt	may	^again: [^ ]+ .+ — [0-9]+ failed beside other (environments|tests), ([0-9]+|no whole result) by itself$
+M-72	auto	results.txt	may	^speed: (side by side|several environments) \| (on|off|due|stuck) \| .+$
+M-72	auto	results.txt	may	^took: [0-9]+ of [0-9]+$
 M-76	auto	results.txt	must	^by: TM$
 M-76	auto	results.txt	must	^commit: [0-9a-f]{40}$
 M-76	auto	results.txt	may	^engines: .+$
@@ -217,6 +219,8 @@ M-77	auto	results.txt	may	^retested: [A-Z]+-[0-9][A-Za-z0-9-]*( [A-Z]+-[0-9][A-Z
 M-77	auto	results.txt	may	^stand-in: .+ — .* — .+$
 M-77	auto	results.txt	may	^again: [^ ]+ .+ — [0-9]+ failed beside other (environments|tests), ([0-9]+|no whole result) by itself$
 M-77	auto	results.txt	may	^kept: pr-[0-9]+-[0-9a-f]{12}-[0-9]+ — [0-9]+ cases of [0-9]+ test files that did not change; run here: .+$
+M-77	auto	results.txt	may	^speed: (side by side|several environments) \| (on|off|due|stuck) \| .+$
+M-77	auto	results.txt	may	^took: [0-9]+ of [0-9]+$
 M-75	auto	results.txt	must	^by: DM$
 M-75	auto	results.txt	must	^stopped: .+$
 M-75	auto	results.txt	must	^at: [0-9TZ:-]+$
@@ -397,6 +401,10 @@ rows: <row id> [<row id> …]
 - `kept:`, in a head report, DevAgent's alone: `kept: <earlier report id> — <n> cases of <m> test files that did not change; run here: <test file>, …`. Between that report's commit and this one test
   files alone changed. The files named ran at this commit; the other cases, with their `covers:` lines, are that report's, all of them passed. The report is whole. ViD repeats
   the line at the end of its decision, and no verdict changes by it. A close's and a stage's runs never keep a result.
+- `speed:`, in a head report or a chunk's, DevAgent's alone, at most one a feature: `speed: side by side | <state> | <why>` and `speed: several environments | <state> | <why>`, whether DevAgent runs test files
+  side by side, and in more than one test environment at once. The state is `on`; `off`, for a true reason; `due`, a setup pass is to look at it; or `stuck`, whose why begins `<n> tries, last <day> — `. As
+  `speed: side by side | on | 5 at once`, or `speed: several environments | off | cap`. It says how the run was done and is no evidence: no result, verdict or count comes from it.
+- `took:`, in the same reports, DevAgent's alone: `took: <seconds on the clock> of <seconds of tests>`, as `took: 1620 of 5880`. No evidence either. A reader needs neither line.
 
 A T2 report and a head report may also hold `cases.txt`, the test author's end for each numbered failure and case of the ticket's rows, a line each:
 `<row> [<n>] | tried: <case id>`, `same: [<m>] — <why>`, `later: <step or row>` or `question: <its first words>`, and `<row> (<n>) | fails: <case id>`.
@@ -972,6 +980,7 @@ The forms ViD writes that the text above does not give in full. "Nothing" means 
 
 - **A close run's ask** *(M-20 to M-22)*, an issue labelled `<prefix>run`: `close: <step>`, `close: stage-<N>`, or `close: staging-<N>`, `rehearsal-<N>` or `production-<N>`; then `commit: <commit>`; for the last three `against: <address>` and, never for production, a
   `signin: <role> <address>` line a role; `engines: <engine> …`; the instruction; then `- chunk p<phase>c<n>, <engines>: <rows>` a chunk. Run each chunk and report it.
+  ViD may take a chunk, or an engine of a chunk, out of a close that is out, by editing the issue's text: read the chunks from it each time; a chunk no longer there is not run, and its report is not read.
 - **A stage grade's ask** *(M-23, GitHub auto)*, an issue labelled `<prefix>grade`: `grade: stage-<N>`, `commit: <commit>`, `requirements: <REQ ids>`, then the instruction. One fresh grader grades each.
 - **A take-down** *(M-28)*, an issue labelled `<prefix>deploy`: `okay: down staging` or `okay: down production`, `commit: <commit>`, `address: <address>`, then the instruction. Take it down, and delete no data.
 - **Again** *(M-29)*, a comment: `vid: again <chunk>`, or `s1`, `d1`, `rh`, `d2`, `dn`; `by: RM`; and `why: <words>` when there is one. The same work once more, as its next attempt.

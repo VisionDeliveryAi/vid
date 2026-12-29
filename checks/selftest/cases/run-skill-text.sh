@@ -26,6 +26,7 @@
 # vid-grade as the GitHub modes'. Every row of the run's line table names one skill at most, and a row naming none is one K10 keeps as
 # the run's order; the stage's, the okays' and the grade ask's lines are each in one skill alone, none in the run skill. FB-2 A3: the
 # table's `flag ticket-left <n>: <why>` row tells the owner the left ticket and /vid:vid-tickets reopen, the way back.
+# AUTO-START-FIXES 4: its `started` row says that a DevAgent runs again, and its stopped row that a later start clears the stop.
 # FB-7 B3: the loop's first paragraph says that a round.sh call runs with the long timeout, that a command past its time is no
 # reason to stop, and that a question is text in the chat, what its line does not gate going on at once; its step
 # line says that what a row has the run tell, say or print is text in the chat before anything more is run, and each new question whole
@@ -223,7 +224,7 @@ awk '/^\| Line \| What you do \|/ { on = 1; next } on && !/^\|/ { exit } on && !
 while IFS= read -r l; do w=${l#| }; c1=${w%% | *}; c2=${w#* | }
   n=$(printf '%s\n' "$c2" | grep -oE '(^|[^:/])vid-[a-z-]+ skill' | sed 's/^[^v]*//' | sort -u | grep -c . || true)
   [ "$n" -le 1 ] || fail "a row of the run's table names two skills: $c1"
-  if [ "$n" = 0 ]; then case $c1 in '`main-changed`'*|'`update`'|'`flag devagent-quiet <items>: no sign since <UTC>`'*|'`flag devagent-stopped <id>: <why>`'*|'`flag ticket-left <n>: <why>`'*|'`registry #<n> made`'*|'`flag devagent-waiting <token>'*|'`flag devagent-retiring <token>'*|'`flag bare-mark <n>'*|'`flag open-tickets <n> <m>'*|'`flag rule-a <token>'*|'`flag devagent-stopped <token> <id>'*|'`flag <word> <what>`'|'`error <step> …`'|'`lock-lost`'|'`busy: round.sh <what>, since <UTC>, pid <p>`'*|'`stop <why>`'|'`idle`') ;;
+  if [ "$n" = 0 ]; then case $c1 in '`main-changed`'*|'`update`'|'`flag devagent-quiet <items>: no sign since <UTC>`'*|'`flag devagent-stopped <id>: <why>`'*|'`flag ticket-left <n>: <why>`'*|'`registry #<n> made`'*|'`flag devagent-waiting <token>'*|'`flag devagent-retiring <token>'*|'`flag bare-mark <n>'*|'`flag open-tickets <n> <m>'*|'`flag rule-a <token>'*|'`flag devagent-stopped <token> <id>'*|'`started <token>`'*|'`flag <word> <what>`'|'`error <step> …`'|'`lock-lost`'|'`busy: round.sh <what>, since <UTC>, pid <p>`'*|'`stop <why>`'|'`idle`') ;;
     '`watch unread — <why>`'*|'`board #<n> made`'*) ;;   # ENGINEERS-WATCH EW-4.1, EW-4.7: the watch read's and the board's lines, each told to the owner, the run's own
     '`to decide now: #<n>`'*|'`waits for its update: #<n>`') ;;   # WAITS-SPEC R8: which of the round's own two commands comes next, step or next, as `main-changed` says it; no skill's rule
     '`waiting-comment-failed <n>`'*) ;;   # phase 7 T3-4: the waiting notice not posted, posted again by the next sync, the run's own
@@ -236,6 +237,7 @@ KS=$(sed -n 's/^ *case \$K in \([a-z|-]*\)) ;; \*) die "setup \$K: no setup ques
 for k in $(printf '%s\n' "$x" | grep -oE 'planner\.sh setup [a-z-]+' | sed 's/.* //'); do case "|$KS|" in *"|$k|"*) ;; *) fail "the open-tickets row names planner.sh setup $k, which the setup refuses" ;; esac; done
 # FB-2 A3: the row that tells the owner a ticket DevAgent left, and its way back
 grep -q '^| `flag ticket-left <n>: <why>` (FB-2 A3) | Tell the owner once, in one line: `DevAgent left ticket #<n>: <why>\. When what it needs is in place, /vid:vid-tickets reopen #<n> "<your words>" has it taken up again\.` It stops nothing |' "$R" || fail "the run skill's table has no ticket-left row"
+grep -qF '| `started <token>`, `started` (AUTO-START R8) | Tell the owner once, in one line: `DevAgent <its name in the registry> is running again.`' "$R" && grep -qF 'a later start or report clears it; after a start the step prints `started`' "$R" || fail "the run skill's table has no started row, or says that a report alone clears a stop"
 # review fixes (4d): a nothing-left before the final close is the waiting stop, never the genuine block (the setup hold's bare
 # continue reads run: waiting); the summary is written in GitHub manual only through the owner's write-summary move
 grep -F -- '- **Everything left waits on the owner' "$R" | grep -qF 'a `nothing-left` before the final close' || fail "the run skill's waiting stop does not take a nothing-left before the final close"

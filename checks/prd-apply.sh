@@ -42,17 +42,18 @@ TD=$(date -u +%Y-%m-%d); [ -n "$DATE" ] || DATE=$TD
 HERE=$(cd "$(dirname "$0")" && pwd); COURT="$HERE/prd.sh"
 [ -f "$COURT" ] || { echo "ViD prd-apply: $COURT missing — the court gates every write." >&2; exit 1; }
 # the copy sits beside PRD.md, so that the court finds the files the PRD points at (its Seed: file)
-W="$(cd "$(dirname "$PRD")" && pwd)/.prd-apply.$$"; trap '_x=$? _c=${BASH_COMMAND-exit}; rm -f "$W" "$W.n" "$W.c" "$W.s"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "prd-apply.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
+W="$(cd "$(dirname "$PRD")" && pwd)/.prd-apply.$$"; trap '_x=$? _c=${BASH_COMMAND-exit}; rm -f "$W" "$W.n" "$W.c" "$W.s" "$W.a" "$W.b" "$W.t" "$W.e"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "prd-apply.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
 cp "$PRD" "$W"
-PA_OP=''; PA_A=''; PA_B=''; PA_C=''; PA_D=$DATE; PA_E=''; export PA_OP PA_A PA_B PA_C PA_D PA_E
-# The engine: one operation (PA_OP, its texts in PA_A to PA_D, read from the environment so no backslash is taken as an
-# escape) on the copy, printed whole; a refusal exits 2.
+PA_OP=''; PA_A=''; PA_B=''; PA_C=''; PA_D=$DATE; PA_E=''; PA_F=$W; export PA_OP PA_D PA_F
+# The engine: one operation (PA_OP, its texts in PA_A, PA_B, PA_C and PA_E, each read from a file beside the copy, so no backslash is taken
+# as an escape and no text is too long: the environment has a size limit) on the copy, printed whole; a refusal exits 2.
 ENG='function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
 function head1(r,   i) { i = index(r, "|"); if (i) r = substr(r, 1, i - 1); return trim(r) }
 function rid(r) { r = head1(r); sub(/[ \t]+AMENDED$/, "", r); return r }
 function kind(id) { if (id ~ /^A-/) return "vid-prd-answers"; if (id ~ /^DIM-/) return "vid-prd-contract"; if (id ~ /^MECH-/) return "vid-prd-mechanisms"
   if (id ~ /^FEAT-/) return "vid-prd-features"; if (id ~ /^F-/) return "vid-prd-findings"; return "vid-prd" }
 function die(m) { print "ViD prd-apply: " m " — nothing written." > "/dev/stderr"; exit 2 }
+function text(x,   f, l, s, k) { f = ENVIRON["PA_F"] "." x; while ((getline l < f) > 0) s = s (k++ ? "\n" : "") l; close(f); return s }
 function out(i) { return !K[i] && !FO[i] && !FC[i] }
 function isrow(i, k) { return K[i] == k && L[i] !~ /^[ \t]*(#|$)/ }
 function find(id, k,   i) { for (i = R1; i <= R2; i++) if (isrow(i, k) && rid(L[i]) == id) return i; return 0 }
@@ -71,7 +72,7 @@ function addrow(r,   k, j, p) { k = kind(rid(r)); j = lastfc(R1, R2, k)
   INSA[p] = INSA[p] "\n```" k "\n" r "\n```\n" }
 { L[++n] = $0 }
 END {
-  OP = ENVIRON["PA_OP"]; A = ENVIRON["PA_A"]; B = ENVIRON["PA_B"]; C = ENVIRON["PA_C"]; D = ENVIRON["PA_D"]; E = ENVIRON["PA_E"]; fen = ""; sec = ""
+  OP = ENVIRON["PA_OP"]; A = text("a"); B = text("b"); C = text("t"); D = ENVIRON["PA_D"]; E = text("e"); fen = ""; sec = ""
   for (i = 1; i <= n; i++) { l = L[i]
     if (fen != "") { if (l == "```") { FC[i] = fen; fen = "" } else K[i] = fen; continue }
     if (l ~ /^```/) { fen = substr(l, 4); FO[i] = (fen == "" ? "-" : fen); continue }
@@ -135,7 +136,7 @@ END {
   else die("unknown operation " OP)
   for (i = 1; i <= n; i++) { if (i in INSB) printf "%s", INSB[i]; if (!(i in DEL)) print ((i in REP) ? REP[i] : L[i]); if (i in INSA) printf "%s", INSA[i] }
 }'
-eng() { PA_OP=$1; if LC_ALL=C awk "$ENG" "$W" > "$W.n"; then mv "$W.n" "$W"; else exit 2; fi; }
+eng() { PA_OP=$1; { printf '%s\n' "$PA_A" > "$W.a" && printf '%s\n' "$PA_B" > "$W.b" && printf '%s\n' "$PA_C" > "$W.t" && printf '%s\n' "$PA_E" > "$W.e"; } || exit 2; if LC_ALL=C awk "$ENG" "$W" > "$W.n"; then mv "$W.n" "$W"; else exit 2; fi; }
 ln=0; mode=top; op=''; cbuf=''; NOPS=0
 bad() { echo "ViD prd-apply: $ED line $ln: $* — nothing written." >&2; exit 2; }
 quoted() { # $1 the rest of a line after its opening quote → Q1, and Q2, the optional second quoted text (a review: line)

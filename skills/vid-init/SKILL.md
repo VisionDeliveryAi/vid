@@ -52,8 +52,8 @@ This plugin ships everything you need:
   checklist lines, the extractor contract + class catalog (nothing installed
   verbatim; everything passes through ratification)
 
-Throughout: narrate position briefly before each step ("interview done;
-scaffolding the stack next") — visibility, never approval-seeking. Internal
+Throughout: narrate position briefly before each step ("your answers
+are in; the requirements come next") — visibility, never approval-seeking. Internal
 issues (doc consistency, template friction, naming) are yours to sort out
 autonomously; log the surprising ones to DECISIONS.md. Report "blocked" only
 for the genuinely impossible (no git, no network for toolchain install;
@@ -79,8 +79,8 @@ first ratification commit when create-prd runs inside init, else the
 adoption commit below, else (create-prd ran standalone and its file is
 already committed here) the spec commit, step 7. Every helper file ViD
 writes for itself on the way — a script, a scratch copy, a draft a court
-reads — is written as UTF-8 with Unix (LF) line endings, whatever the
-machine's default (0.26.10.29.3, R9).
+reads — is written under `.vid/tmp/`, never in `/tmp`, as UTF-8 with
+Unix (LF) line endings, whatever the machine's default (0.26.10.29.3, R9).
 Then the WSL notice (0.26.10.29.3, R6; 0.26.11.1.3, R2): run
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/lib/wsl.sh" notice` — the plugin's copy too.
 It prints nothing except once on a native Windows shell with no answer
@@ -110,8 +110,8 @@ output is missing, to the end event at step 8.
 **Init makes the spec only (v0.26.10.9 R1, VS-3).** What init still does:
 steps 1 to 4, with the inventory at call point 1 only, its consolidation included; from step 6 only the
 copy of `checks/` (the shipped courts, helpers and the self-test's runner and fixtures, less ViD's own cases), `git config
-core.longpaths true`, `git config core.hooksPath checks/hooks`, `.vid/budget` and the two host-settings
-questions; the final review (step 6b); the yes to the whole product (step 6c); the labelling pass; the spec
+core.longpaths true`, `git config core.hooksPath checks/hooks`, `.vid/budget`; the
+final review (step 6b); the yes to the whole product (step 6c); the labelling pass; the spec
 commit (step 7); step 7b, the stage cut, with its final review; the
 hand-back. Nothing is rewritten: the code
 skeleton's text moved to the internal `vid-skeleton` skill, which /vid
@@ -127,7 +127,7 @@ you use a workaround around one, append an entry to `.vid/VID-FINDINGS.md`
 in the form of `${CLAUDE_PLUGIN_ROOT}/templates/VID-FINDINGS.md` (the file
 is created from it at the first entry; entries are numbered in the file),
 record `sh checks/event.sh 'vid-finding n=<n> area=check|hook|skill|agent file=<ViD
-path>'`, and tell the owner in one line (before step 6 copies checks/, the plugin's
+path>'`, and tell the owner only what it changes for them (before step 6 copies checks/, the plugin's
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/event.sh"`). A defect in the product being
 built is not a ViD finding.
 
@@ -323,7 +323,7 @@ Fill every template; no placeholder survives. Specifics that matter:
     source additions. Pick tokens that will not legitimately occur otherwise
     (e.g. `sqlalchemy`, not `sql`). The court reads the project's own files,
     never ViD's installed `checks/` (0.26.10.29.3, R7) nor `.claude/settings.json`,
-    the host settings step 6 writes (FIX-BATCH-T3 B-15). Never narrow this block
+    the host settings building writes (FIX-BATCH-T3 B-15). Never narrow this block
     to get a commit through: a term the project's own files must use is the
     owner's ruling, asked in plain words.
 - **DECISIONS.md** — seed with the real decisions made so far: stack choice,
@@ -476,8 +476,7 @@ ratification 3. A row that would be materialised is written with the
 `test` field `owed: spec-only — first stage`; the deploy-gate form and the
 legitimate deferral classes keep theirs (that skill's §5, call point 1).
 Call point 1 ends with the consolidation that skill's §5 schedules
-(vid-create-prd's "Consolidation": 7a, 7b's review, its sitting, two commits;
-FIX-BATCH-T2 B-14), before its hand-back. The project has no `checks/` before
+(vid-create-prd's "Consolidation": 7a, 7b's review, its sitting, two commits), before its hand-back. The project has no `checks/` before
 step 6, so 7a runs the plugin's own copy, `sh "${CLAUDE_PLUGIN_ROOT}/checks/prd-consolidate.sh"`
 (it finds `prd.sh` beside itself), as init runs `event.sh`. When its
 hand-back arrives, continue at step 6. **Call point 2 — §6
@@ -535,33 +534,6 @@ ticket mode the skeleton is the dev team's first ticket (/vid plan).
 - **the observer** (v0.9.3 3.9; v0.9.7.0.9 3.8) — develop starts the
   watcher itself (`sh checks/observe.sh start`, a detached loop tied to the
   run); the owner installs nothing.
-- **the project's host settings** (v0.9.7.1 3.8, 3.12) — two plain
-  questions, each written only on the owner's yes, into this project's
-  `.claude/settings.json` (never the owner's own configuration):
-  - may ViD set this project's compaction point to 300,000 tokens, so the
-    build's session compacts before its context grows costly?
-    (`"autoCompactWindow": 300000`; record `sh checks/event.sh
-    'context-window requested=300000'`, or `requested=declined`);
-  - `sh checks/brief.sh plugins` names the enabled plugins that are not
-    ViD's: may ViD turn them off for this project only, since each one's
-    skills reach every session start? (`"enabledPlugins":
-    {"<name>@<marketplace>": false}` for each the owner names; a local
-    setting or the organisation can still override it). develop's start
-    says whether each still reads as enabled.
-
-  **The `settings` sitting (0.26.10.29.6, S1, S2).** These two are asked
-  after the test list's hand-back, each on its own: never in a list,
-  never covered by a yes to anything else. Where `.vid/` exists, write
-  them first: `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" write settings <file>`,
-  the file holding `section settings` with two items, the compaction
-  point in plain words ("May ViD have this project's sessions shorten
-  what they carry once they hold 300,000 tokens, so the build stays
-  lean?") and the other plugins (their names as `detail` lines), with no
-  `choice` line: their answers are Yes and No, fixed, and every item of
-  the section is asked on its own; give the owner the page it hands over
-  first; then ask the two in the chat, in that order, one message
-  each. Once both answers are recorded: `sh
-  "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end settings`.
 
 ## 6b. The final review (0.26.10.29.3 phase 2 R4)
 
@@ -620,9 +592,12 @@ it cannot judge, a drawing that lacks a later change among it
 
 Write the `product` sitting: `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh"
 write product <file>`, `section product` with the one item "This is the
-product. Shall ViD record it?", `detail` lines for what is still open and
-which serious risks were accepted, `recommend | Yes`, and no `choice`
-line. Give the page first, then ask in the chat.
+product. Shall ViD record it?", `detail` lines for what ViD settled in the
+final review, what is still open and which serious risks were accepted,
+`recommend | Yes`, and no `choice` line. What the review
+still asks is answered before it is written: its message asks nothing else.
+Give the page first, then ask in the chat; its counts stand on the page
+alone.
 
 A change goes through the door it belongs to, is read by the final
 review's next round, and comes back here once. Where the person's words

@@ -5,6 +5,7 @@ MODEL0=gpt-6.2-sol   # for a note with no model:
 BACKUP1=gpt-6.3-astra BACKUP2=gpt-6.1-terra   # who takes over what the model before did not do
 MP=''; [ -z "${CODEX_THREAD_ID:-}" ] || MP=codex; MS=${CODEX_THREAD_ID:--}   # Codex names the conversation and no process of it
 WAKES=''   # nothing begins a turn here: a wait is polled to its end inside one
+SV='$vid:vid-devagent'   # what a person types to start DevAgent
 h_model() { case $1 in *[!a-z0-9.-]*) return 1 ;; gpt-[a-z0-9]*) ;; *) return 1 ;; esac; }
 h_open() { echo "codex -m $1 -c model_reasoning_effort=$2 -s danger-full-access"; }
 # h_runs: a manager's own model is changed by opening the conversation on the next name alone: model: would move every helper too

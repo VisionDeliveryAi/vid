@@ -1070,8 +1070,9 @@ if [ "$PAUSE" = yes ] && [ -n "$AEFF" ]; then
 fi
 # The size note's items (testing strategy, G): all of them while the PRD is being created; after the final ratification
 # the ids of the appends' rows that HEAD's PRD does not hold. Read only when the file holds an eleventh part at all.
-SIZEALL=yes; SIZEIDS=''
-if [ "$GNUM" = yes ] && grep -q '; (11) ' "$PRD" && awk '/^## / { on = ($0 ~ /^## Ratifications[ \t]*$/) } on && /^- / && split($0, p, " — ") >= 3 && p[2] ~ /^[ \t]*final[ \t]*$/ { f = 1 } END { exit !f }' "$PRD"; then
+SIZEALL=yes; SIZEIDS=''; FIN=no   # FIN: the final wording is ratified (join 19 at a pause too, INIT-FIXES-5 F7)
+if awk '/^## / { on = ($0 ~ /^## Ratifications[ \t]*$/) } on && /^- / && !/\{\{/ && split($0, p, " — ") >= 3 && p[2] ~ /^[ \t]*final[ \t]*$/ { f = 1 } END { exit !f }' "$PRD"; then FIN=yes; fi
+if [ "$GNUM" = yes ] && [ "$FIN" = yes ] && grep -q '; (11) ' "$PRD"; then
   SIZEALL=no
   SIZEIDS=$( { git -C "$(dirname "$PRD")" show "HEAD:./$(basename "$PRD")" 2>/dev/null || true; printf '\n\001\n'; cat "$PRD"; } | LC_ALL=C awk -F'|' '
     $0 == "\001" { now = 1; inb = 0; app = 0; next }
@@ -1316,7 +1317,7 @@ END {
     # --- join 19: values traced — the statement only, of authoritative and
     # provisional owner-decision items; a door sitting reference is counted.
     if (au == "authoritative" || (au == "provisional" && kind == "owner-decision")) {
-      if (door != "") { UNCH++; if (G && P) gap("join 19 (" id "): cites the door sitting \047" door "\047 at a pause — create-prd rows cite no door sitting; cite the decision that states each value.") }
+      if (door != "") { UNCH++; if (G && P && fin != "yes") gap("join 19 (" id "): cites the door sitting \047" door "\047 at a pause — create-prd rows cite no door sitting; cite the decision that states each value.") }
       else if (G) {
         n = vals(unnum(full(id)), VV)
         for (k = 1; k <= n; k++) {
@@ -1443,7 +1444,7 @@ JOUT=$( {
   printf '\001SOURCES\n'; [ -z "$SOURCES" ] || printf '%s\n' "$SOURCES"
   printf '\001SUMS\n'; [ -z "$SUMS" ] || printf '%s\n' "$SUMS"
   printf '\001SIZE\n'; [ -z "$SIZEIDS" ] || printf '%s\n' "$SIZEIDS"
-} | LC_ALL=C awk -v g094="$G094" -v g095="$G095" -v g0981="$G0981" -v gnum="$GNUM" -v sizeall="$SIZEALL" -v pause="$PAUSE" -v npos="$NPOS" -v detail="$DETAIL" -v sect="$SECT" -v grammar="$GRAMMAR" "$CITE17$J094") \
+} | LC_ALL=C awk -v g094="$G094" -v g095="$G095" -v g0981="$G0981" -v gnum="$GNUM" -v sizeall="$SIZEALL" -v pause="$PAUSE" -v fin="$FIN" -v npos="$NPOS" -v detail="$DETAIL" -v sect="$SECT" -v grammar="$GRAMMAR" "$CITE17$J094") \
   || { echo 'ViD prd: the 0.9.4 pass (joins 16-20) did not run — failing closed.' >&2; exit 1; }
 JCOUNTS=$(printf '%s\n' "$JOUT" | sed -n '$p')
 JBODY=$(printf '%s\n' "$JOUT" | sed '$d')

@@ -1,8 +1,8 @@
 #!/bin/sh
 # Purpose: ViD's session and agent record (v0.9.6.2 spec 3.2, R2) — the
 # plugin's SessionStart, SubagentStart and SubagentStop hook, so Claude Code
-# itself reports sessions and agents and the model never has to. It only
-# records: it never changes the session and always exits 0. In order:
+# itself reports sessions and agents and the model never has to. It always
+# exits 0, and never stops a session or an agent. In order:
 #   1. find the run (v0.9.7.0.6: the code is hooks/home.sh's vid_home, which
 #      the re-entry page and the re-read hook share): from the input's `cwd`, the nearest directory holding
 #      .vid/, walking up no further than that directory's git toplevel
@@ -39,6 +39,8 @@
 #      cache write (a transcript once held a call whose totals were 0 and
 #      whose 1-hour part was not). Cumulative: a resumed agent's later record covers
 #      its earlier runs. A transcript not found writes no record.
+#   4. INIT-FIXES-6 (part 1): at SessionStart and SubagentStart, into the context (additionalContext), where scratch files go,
+#      <tree>/.vid/tmp/, for an agent <tree>/.vid/tmp/<agent_id>/ (hooks/home.sh's vid_tree), and what may be deleted.
 # Input without a session_id, an agent event without an agent_id, and input
 # that does not parse write nothing. From 0.26.11.1.3 (R1) the input is read in one
 # pass of hooks/agent.sh's reader (kread), and hooks/home.sh's vid_reach (no
@@ -97,6 +99,10 @@ main() {
           printf 'usage agent=%s session=%s tool=claude %s scope=agent at=%s\n' "$(v "$J_agent_id")" "$(v "$SID")" "$UK" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >> "$EV"   # fields: model= effort= calls= input= cache-read= cache-write= cache-write-1h= output=
       fi ;;
   esac
+  # 4. where scratch files go
+  [ "$EVN" != SubagentStop ] || return 0
+  vid_tree "$D"
+  printf '{"hookSpecificOutput":{"hookEventName":"%s","additionalContext":"%s"}}\n' "$EVN" "$(jesc "Your scratch files go in $VID_T/.vid/tmp/${J_agent_id:+$J_agent_id/} and nowhere else, unless your task gives you a folder of your own. Delete nothing outside the project or worktree you work in, that folder and one your task gave you.")"
 }
 main 2>/dev/null
 exit 0

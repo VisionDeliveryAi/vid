@@ -290,9 +290,9 @@ REQ-001 | {{TYPE}} | {{TIER}} | {{STATEMENT}} | fail-if: (1) {{FAILING_CASE}} | 
      model_proposed. A ViD decision the owner changes is restated human
      (in place before final ratification, A-NNN AMENDED after); one the
      owner lets stand stays ViD's.
-     A: restates the value decided, even under a blanket acceptance
-     ("accepted as recommended: 30 days") — values are traced against A:
-     texts only, and consolidation drops Q:.
+     A: the value decided, opening "As recommended:" where the owner only
+     took ViD's recommendation, a blanket one too ("As recommended: 30
+     days") — values are traced against A: texts only.
      importance: optional on human rows, one value, `priority` — the
      owner's big decisions; absent means normal. ViD sets it where a
      must-never-break rule rests on the answer (it settles a T0 item, a

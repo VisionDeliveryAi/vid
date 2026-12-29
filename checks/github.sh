@@ -257,7 +257,7 @@
 #   sh checks/github.sh decide-blocked <issue> <pr> | decide-post <pr> <file> | pr-body <pr> | ask-reads <folder> [body <pr>]… [blocked <issue> <pr>] | results-fetch | own-refs | pr-files <pr> [<path>] | closing-prs <issue>… | look-read <UTC time> | round-read [--bodies]
 #   sh checks/github.sh record-read <a blob link at a commit, or a pull request link>
 #   sh checks/github.sh rules-read [<path>…]
-#   sh checks/github.sh deploy-ask|grade-ask --stage <N> --commit <c> --title <t> --body-file <f> | run-ask --step <s> --commit <c> --title <t> --body-file <f>
+#   sh checks/github.sh deploy-ask|grade-ask --stage <N> --commit <c> --title <t> --body-file <f> | run-ask --step <s> --commit <c> --title <t> --body-file <f> | ask-text <n> [--body-file <f>]
 #   sh checks/github.sh state-move <owner/name> --words "<w>" | state-move [--start] | records-place | records-old | copy asked|no|push|held | copy set <owner/name> --words "<w>"
 #   sh checks/github.sh in-charge [--take "<words>" | --first | --settle] | hand-over <login> [--words "<w>"]
 #   sh checks/github.sh home-setup | home-save | home-place | home-open <owner/name> --words "<w>" [--take-over "<w>"]
@@ -2960,6 +2960,10 @@ $1"; shift ;; esac; done
     ! pron || { prfill ask "$TT" "$F"; TT=$PFT; cp "$W/pf/body" "$W/ab"; F=$W/ab; }   # BL2-3 §5: the team's form for an ask, ViD's text inside it
     askhold "$S"; N=$(PKIND=ask ghc issue create -R "$REPO" --title "$TT" --body-file "$F" --label "${PFX}run${HTK:+,${PFX}dev-$HTK}" | num_of_url) && [ -n "$N" ] || gref "the close ask for $S could not be made"; askheld "$N"; prparent ask "$N"
     twlog "asked $N close step=$S commit=$C at=$(now)"; ev "ticket issue=$N step=$S kind=close state=asked"; echo "$N"; exit 0 ;;
+  ask-text)   # AUTO-START R10: ask-text <n>, a close's ask as it is out: its state on the first line, then its text; ask-text <n> --body-file <f>, that text in its place
+    planner; [ $# -eq 1 ] || { [ $# -eq 3 ] && [ "$2" = --body-file ] && [ -s "$3" ]; } || usage; case $1 in ''|*[!0-9]*) usage ;; esac
+    [ $# -eq 1 ] || { ghc issue edit "$1" -R "$REPO" --body-file "$3" > /dev/null || gref "the text of #$1 could not be changed"; exit 0; }
+    ghc issue view "$1" -R "$REPO" --json state,labels --jq '.state + "\t" + ([.labels[].name] | join(","))' > "$W/ats" && ghc issue view "$1" -R "$REPO" --json body --jq .body > "$W/atb" || gref "#$1 could not be read"; cut -f1 "$W/ats"; cat "$W/atb"; exit 0 ;;
 
   state-save)   # v0.26.10.25.1 (R6): ViD's records and project on vid-state/records of the state repository, as files and a bundle; nothing to push when nothing changed
     # BL-B5: in GitHub auto, ViD's console's file first (next-page.sh console); its failure stops nothing, kept in .vid/console.failed. LIVE-PANELS §4: and, the records saved, the console posted (cpost)
@@ -3474,7 +3478,7 @@ $1"; shift ;; esac; done
       [ -z "$RL" ] || printf 'bare-marks: %s before #%s\n' "$(kv "$RL" stage)" "$(kv "$RL" before)"
       awk -F'\t' '{ printf "devagent: %s | token: %s | engineer: %s%s | time-limit: %s | agent-time-limit: %s | agent-turn-limit: %s%s%s\n", $1, $2, $5, ($4 == 1 ? " | stage" : ""), $7, $8, $9, ($6 == "-" ? "" : " | model: " $6), ($10 == "-" ? "" : " | deploy: " $10) }' "$W/da"
       awk -F'\t' -v PB=.vid/tw/registry-body 'BEGIN { while ((getline l < PB) > 0) if (l ~ /^devagent: /) { t = l; sub(/^.*\| token: /, "", t); sub(/ .*$/, "", t); P[t] = l } }
-        $2 == "retiring" { l = P[$1]; if (l == "") l = "devagent: " $3 " | token: " $1 " | engineer: - | time-limit: 86400 | agent-time-limit: 10800 | agent-turn-limit: 500"
+        $2 == "retiring" { l = P[$1]; if (l == "") l = "devagent: " $3 " | token: " $1 " | engineer: - | time-limit: 604800 | agent-time-limit: 10800 | agent-turn-limit: 500"
           gsub(/ \| (stage|retiring)( \||$)/, " |", l); sub(/ \|$/, "", l); sub(/ \| time-limit: /, " | retiring | time-limit: ", l); print l }' "$RF"; } > "$W/rb"
     if [ -z "$RN" ]; then ghc label create "${PFX}registry" -R "$REPO" --force --description 'ViD: the DevAgent registry' > /dev/null || gref "the label ${PFX}registry could not be made"
       RN=$(ghc issue create -R "$REPO" --title 'ViD: the DevAgent registry' --label "${PFX}registry" --body-file "$W/rb" | sed 's|.*/||') && [ -n "$RN" ] || gref 'the registry issue could not be made'

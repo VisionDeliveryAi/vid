@@ -25,7 +25,7 @@ run() { tidy "$1" || return 1
   cp "$1/PRD.md" first; sh "$S" "$1/PRD.md" --date 2026-09-22 > out 2>&1 || { cat out >&2; no "$1: the second run is refused"; return 1; }
   cmp -s first "$1/PRD.md" && [ ! -f "$1/PRD-HISTORY-2026-09-22.md" ] || no "$1: a second run changes its output"; }
 mkdir template; cp in.md template/PRD.md; run template || exit 1
-[ "$(cksum < template/PRD.md)" = '860460250 9558' ] || no "the template's order gives other bytes than before: $(cksum < template/PRD.md)"
+[ "$(cksum < template/PRD.md)" = '3466816486 9863' ] || no "the template's order gives other bytes: $(cksum < template/PRD.md)"
 for n in 'Answer ledger' 'Open decisions' Findings Ratifications Appends 'Answer ledger|Open decisions|Findings|Ratifications|Appends'; do
   d=$(printf '%s' "$n" | tr ' |' '-+'); mkdir "$d"; up "$n" > "$d/PRD.md"
   ! cmp -s in.md "$d/PRD.md" || no "$d: nothing was moved"

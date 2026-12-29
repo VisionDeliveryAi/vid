@@ -95,7 +95,8 @@
 #          acceptance's; or rows of no published ticket, with no commit. Nothing posted, but in GitHub auto the ticket's issue is closed
 #          with one comment once the records are saved (PH-8, oaclose_), at the next step when GitHub refuses it. PH-9: refused while the
 #          commit does not hold the work of a pull request naming the ticket (outopen_), or those could not be read. `left <row>: <why>`, `recorded <k> rows …`,
-#          `accepted #<n> <c12>, outside ViD, by the owner's words`, `refused [#<n>] <why>`
+#          `accepted #<n> <c12>, outside ViD, by the owner's words`, `refused [#<n>] <why>`;
+#          of a ticket accepted already, its rows with no acceptance alone, `recorded <k> rows …`, or refused, its failing and held rows named
 #   accept --tickets "<n>[@<commit>] …" --outside "<words>"   FB-3 E1: several tickets so, one lock, read and save; each at the commit named, else
 #          its accepting decision comment's (github.sh ticket-decided), when main's first-parent line holds it, else at main's newest, its
 #          line and its record saying so; one refused stops no other. FB-3 E2: after a record, with no engines on the handed record,
@@ -236,7 +237,7 @@ sig_() { hsig_; unsd_; { [ -z "$(man_)" ] || tasks_ "$L/read" | awk -F'\t' '{ pr
   $1 == "issue" && (index("," $3 ",", RUN) || index("," $3 ",", GRD) || index("," $3 ",", DPL)) { print "reported", $2, cnt($4, "^vid: reported ") }
   function cntq(h,   c, i, n, k) { n = split(h, c, "\001"); for (i = 1; i <= n; i++) if (isq(c[i])) k++; return k + 0 }   # FP-P3 R6: lib.sh isq
   $1 == "issue" { q = cntq($4); if (q) print "qs", $2, q } $1 == "open" { q = cntq($10); if (q) print "qs", $2, q }
-  !MA && ($1 == "issue" || $1 == "open" || $1 == "merged") { nc = split($1 == "issue" ? $4 : $1 == "open" ? $10 : $6, nt, "\001"); for (i = 1; i <= nc; i++) if (nt[i] ~ /^[A-Z][A-Z]: / && nt[i] !~ /^(RM: |EN: |DM: taken |DM: not taken |DM: decision from |DM: left: |DM: done ")/ && !isq(nt[i])) print "note #" $2, i, nt[i]; else if (nt[i] ~ /^fact:/) print "fact #" $2, i, nt[i] }   # DR-5: the EN: lines of an engineer and the replies to them are no notes; nor a message done, as one taken (checks/tell.sh)
+  !MA && ($1 == "issue" || $1 == "open" || $1 == "merged") { nc = split($1 == "issue" ? $4 : $1 == "open" ? $10 : $6, nt, "\001"); for (i = 1; i <= nc; i++) if (nt[i] ~ /^[A-Z][A-Z]: / && nt[i] !~ /^(RM: |EN: |DM: taken |DM: not taken |DM: decision from |DM: left: )/ && !isq(nt[i])) print "note #" $2, i, nt[i]; else if (nt[i] ~ /^fact:/) print "fact #" $2, i, nt[i] }   # DR-5: the EN: lines of an engineer and the replies to them are no notes; nor a message taken (checks/tell.sh); one done is (AUTO-START, F-006): it ends the wait
   # what the dev side says of itself, which only the step reads: a DevAgent declared or signed off on the registry issue, and a ticket left
   $1 == "issue" && index("," $3 ",", REG) { k = cnt($4, "^vid: (devagent|retired) "); if (k) print "registry", $2, k }
   !MA && $1 == "issue" { k = cnt($4, "^DM: left: "); if (k) print "left", $2, k }
@@ -451,6 +452,8 @@ qscan_() { sh "$HERE/queue.sh" scan > /dev/null 2> "$L/e" || fail queue "$(tail 
 # while a post waits to be read back or a label to come off. A failure stops nothing: the next step reads again
 tell_() { if manual; then [ -s .vid/tell/unblock ] || [ -s .vid/tell/pending ] || return 0; else [ -s .vid/tell/log ] || [ -s .vid/tell/pending ] || awk -F'\t' -v PX="$PX" "$BLKL"'$1 == "issue" && blkl($3, PX) != "" { f = 1; exit } END { exit !f }' "$L/read" || return 0; fi
   sh "$HERE/tell.sh" read > "$L/tl" 2> "$L/te" || echo "messages unread — $(tail -n 1 "$L/te")"; [ ! -s "$L/te" ] || cat "$L/te" >&2; [ ! -s "$L/tl" ] || { cat "$L/tl"; DID=1; }; }
+# AUTO-START R11 (GitHub auto): speed_, after the reports are read, what a DevAgent's speed feature is now, once a change (checks/speed.sh say)
+speed_() { ! manual && [ -s .vid/results/speed.txt ] || return 0; sh "$HERE/speed.sh" say > "$L/sp" || return 0; [ ! -s "$L/sp" ] || { cat "$L/sp"; DID=1; }; }
 # the DevAgent communication design §4.1 way 3 (GitHub auto): noticket_ <n>, a number an ask's first line names that is no ticket: none on ViD's
 # record, nor labelled one in this read. adopt_ <n> <p> <head>: when ViD made that issue (a run, a grade, an okay it asked, a board), one task
 # for the pull request's work (github.sh tw-task: its header `adopts: #<p>`, to the DevAgent that holds the issue, its why the pull request's own
@@ -662,13 +665,18 @@ qop() { awk -F'\t' -v p="$1" 'index($1, p) == 1 { f = 1 } END { exit !f }' "$D/q
 # last -<k> after stopped-, so stopped-a-1-2 is a-1's and never a's; a bare stopped-<k> the bare-mark token's
 NUMF='function num(x,   p, k, i) { k = split(x, p, "-"); for (i = 1; i <= k; i++) if (p[i] ~ /^[0-9]+$/) return p[i]; return x }
   function stok(x, bk,   y) { y = substr(x, 9); if (y ~ /^[0-9]+$/) return bk; if (match(y, /-[0-9]+$/)) return substr(y, 1, RSTART - 1); return "" }'
+# claimed_ <token>: that DevAgent's newest start, `<epoch> <UTC>`: the claim commit on its notes branch (contract M-116; the last fetch's, no call).
+# started_ <token> <stop id>: that start is later than that stop. stopt_: of each devagent-stopped flag read, whose stop it is (stok), nothing for the nameless one's
+claimed_() { TZ=UTC git --git-dir=.vid/code log -1 --format='%ct %cd' --date=format-local:%Y-%m-%dT%H:%M:%SZ --basic-regexp --grep='^dev notes — the name claimed$' "refs/heads/vid-dev/notes${1:+-$1}" -- 2>/dev/null || :; }
+started_() { _sa=$(claimed_ "$1"); _sb=$(git --git-dir=.vid/code log -1 --format=%ct "refs/heads/vid-results/$2" -- 2>/dev/null) || _sb=''; [ -n "$_sa" ] && [ -n "$_sb" ] && [ "${_sa% *}" -gt "$_sb" ]; }
+stopt_() { awk "$NUMF"'$1 == "devagent-stopped" { print ((NF > 2) ? $2 : stok($2, "")) }'; }
 # named_ (PD §4), while routing, the three alarms per DevAgent, each telling the owner alone. $L/nt, `<number> TAB <token>`: each issue's holder
 # by this step's label pass ($L/hn; one kept as it is by its one holder label), else, for one no longer open, its newest holder line; each
 # pull request its ticket's. ticket-hours: each open ticket from the later of its publish and its newest holder line, `ticket-hours <n>
 # <token>`; devagent-quiet <token> <items>: what each registered or retiring DevAgent owes (owes_, by holder) and its own sign
 # (.vid/round/dev-<token>, dev_); devagent-stopped <token> <id>: its newest report among its own stops (stok) and the reports on its work,
-# when that is a stop, so a later report on its work clears it and nobody else's does. Its newest start, $L/sa `<token> TAB <epoch>`, the claim commit
-# on its notes branch (contract M-116; the last fetch's, no call), clears a stop older than it, and is its sign when later than the last one
+# when that is a stop, so a later report on its work clears it and nobody else's does. Its newest start, $L/sa `<token> TAB <epoch>`
+# (claimed_), clears a stop older than it, and is its sign when later than the last one
 named_() { [ -s "$L/hn" ] || holders_
   awk -F'\t' -v OFS='\t' -v HF="$D/holders" -v MG="$D/merges" 'BEGIN { while ((getline l < HF) > 0) { split(l, x, " "); if (x[1] == "holder") { if (x[3] == "-") delete K[x[2]]; else K[x[2]] = x[3] } } }
     FILENAME == ARGV[1] { if ($2 != "-" && $2 != "=") K[$1] = $2; else if ($2 == "=" && $3 != "-" && $3 !~ /,/) K[$1] = $3; else delete K[$1]; next }
@@ -680,7 +688,7 @@ named_() { [ -s "$L/hn" ] || holders_
   owes_ | sort -n > "$L/ow0"; awk -F'\t' '$2 == "live" || $2 == "waiting" || $2 == "retiring" { print $1 }' "$L/devagents" 2>/dev/null > "$L/tk"
   : > "$L/sa"; while read -r t <&6; do q=$(t="$t" awk -F'\t' 'BEGIN { t = ENVIRON["t"] } FILENAME == ARGV[1] { K[$1] = $2; next } K[$1] == t { print "#" $1 }' "$L/nt" "$L/ow0" | paste -sd, -)
     dev_ "$q" "$t" || exit 1; s=$(cut -f1 "$L/dev-$t" | head -n 1)
-    a=$(TZ=UTC git --git-dir=.vid/code log -1 --format='%ct %cd' --date=format-local:%Y-%m-%dT%H:%M:%SZ --basic-regexp --grep='^dev notes — the name claimed$' "refs/heads/vid-dev/notes-$t" -- 2>/dev/null) || a=''
+    a=$(claimed_ "$t")
     if [ -n "$a" ]; then printf '%s\t%s\n' "$t" "${a% *}" >> "$L/sa"; [ "${a% *}" -le "$(epoch "$s")" ] || { s=${a#* }; sed "1s/^[^$TAB]*/$s/" "$L/dev-$t" > "$L/f" && put "$L/dev-$t" < "$L/f" || exit 1; }; fi
     [ -z "$q" ] || [ $((N - $(epoch "$s"))) -le "$Q1" ] || { qpost_ "devagent-quiet $t" "$q" "$s"; t="$t" awk -v q="$q" 'BEGIN { t = ENVIRON["t"] } !($1 == "devagent-quiet" && $2 == t) { print; next } !d++ { print "devagent-quiet", t, q }' "$D/flags" > "$L/f" && put "$D/flags" < "$L/f" || exit 1; flag devagent-quiet "$t $q" "no sign since $s"; }; done 6< "$L/tk"
   # a bare stopped-<k> committed at or before routing's at= is the nameless DevAgent's, said by the flag before routing: no one's here
@@ -728,8 +736,8 @@ alarms() { opn_; F=''; N=$(date +%s); H1=$(($(skey ticket-hours | grep . || echo
   # FB-7 B1: the one alarm: the dev side owes something and has given no sign for quiet-hours. Said once; a standing flag's items follow what is owed
   q=$(owes_ | sort -n | sed 's/^/#/' | paste -sd, -); dev_ "$q" || exit 1; s=$(cut -f1 "$L/dev" | head -n 1)
   [ -z "$q" ] || [ $((N - $(epoch "$s"))) -le "$Q1" ] || { qpost_ devagent-quiet "$q" "$s"; awk -v q="$q" '$1 != "devagent-quiet" { print; next } !d++ { print "devagent-quiet", q }' "$D/flags" > "$L/f" && put "$D/flags" < "$L/f" || exit 1; flag devagent-quiet "$q" "no sign since $s"; }
-  # v0.26.10.28.6 (R3): the dev side stopped, its newest report a stopped one; a later report of any kind clears it
-  s=$(stopped_); [ -z "$s" ] || flag devagent-stopped "${s%%	*}" "${s#*	}"
+  # v0.26.10.28.6 (R3): the dev side stopped, its newest report a stopped one; a later report of any kind clears it, and a later start of the DevAgent it names
+  s=$(stopped_); i=${s%%	*}; [ -z "$s" ] || started_ "$(echo "devagent-stopped $i" | stopt_)" "$i" || flag devagent-stopped "${s%%	*}" "${s#*	}"
   fi
   # FB-2 A3: a ticket DevAgent left, each open one whose newest `DM: left: <why>` comment has no reopen after it; a reopen clears it
   awk -F'\t' -v O=" $(open_ | tr '\n' ' ') " '$1 == "issue" && index(O, " " $2 " ") { m = split($4, c, "\001"); w = ""; for (i = 1; i <= m; i++) { if (c[i] ~ /^DM: left: /) w = substr(c[i], 11); else if (c[i] == "vid: reopened at the owner'"'"'s word") w = "" } if (w != "") print $2 "\t" w }' "$L/read" > "$L/lf"
@@ -744,6 +752,8 @@ alarms() { opn_; F=''; N=$(date +%s); H1=$(($(skey ticket-hours | grep . || echo
   printf '%s' "$F" > "$L/fk"; awk 'FILENAME == ARGV[1] { K[$0] = 1; next } !($0 in K)' "$L/fk" "$D/flags" > "$L/fc"
   if [ -s "$L/fc" ]; then awk 'FILENAME == ARGV[1] { K[$0] = 1; next } ($0 in K)' "$L/fk" "$D/flags" > "$L/f"; put "$D/flags" < "$L/f" || exit 1
     while IFS= read -r x; do ev "flag-cleared word=${x%% *} on=$(printf %s "${x#* }" | tr ' ' '-')"; done < "$L/fc"; fi
+  # a stop its DevAgent's later start cleared is said, `started <token>`, unless another stop of it stands; one a report alone cleared is not
+  grep '^devagent-stopped ' "$L/fc" | while IFS= read -r x; do t=$(printf '%s\n' "$x" | stopt_); ! started_ "$t" "${x##* }" || stopt_ < "$L/fk" | grep -qxF -e "$t" || echo "started${t:+ $t}"; done | sort -u
   I=$(grep -cE '^(died|round-error|round-stop) ' .vid/metrics-events 2>/dev/null); _ps=$(awk -F'\t' '$2 == "passing" && $1 !~ /^TASK-/ { c++ } END { print c + 0 }' "$D/state" 2>/dev/null)   # a task's line passes with no row accepted before
   echo "progress: accepted=$A open=$(open_ | notask | grep -c .) incidents=$I$([ "${_ps:-0}" = 0 ] || echo " passed-again=$_ps (accepted before, and passed again since)")"; }
 held_() { for p in $(awk -F'\t' '$1 == "open" { print $2 "|" substr($4, 1, 12) }' "$L/read"); do f=$D/pr-${p%|*}-${p#*|}.rows; [ -f "$f" ] && awk -F'\t' '$3 == "held" { print $1 }' "$f"; done
@@ -865,7 +875,13 @@ dsgn_() { hdsn_ || return 0
   sh "$HERE/plan.sh" designs due > "$L/dsd" 2> "$L/e" || { echo "error designs: $(tail -n 1 "$L/e")"; left=1; return 0; }
   ! grep '^design-due ' "$L/dsd" || { DID=1; left=1; }
   [ -n "$left" ] || ! sh "$HERE/plan.sh" designs 2> /dev/null | grep -qE '^design [^ ]+ [0-9]+ (waiting )?task:' || left=1; }
-cmd_step() { manual || vround start || :; TK0=$(tkn_); : > "$L/hd"; prog on "ViD's own work"; FT=''; renew; own_ --watch; hub_; sig_ > "$L/now"; { csig_ && ! grep -qE '^devagent-(stopped|quiet) [^ ]+ ' "$D/flags" 2> /dev/null; } || fetch_; wsay_
+# AUTO-START R9: offer_, in GitHub auto, after the step's sync, so any other new question goes first: ViD's one offer of automated mode a project, once the
+# plan is ratified, never where the mode was ever switched. queue.sh keeps it (ask own … --for auto) and says it in its turn. One that could not be asked
+# stops nothing: the next step asks it. OFFER: its words, the owner's
+OFFER='**May I run in automated mode?** Then I answer the questions that would be yours, go on, and keep a list you can take answers back from. I still leave to you: going live, taking a site down, publishing, money and accounts, new repositories, deleting data, running two stages at once, and any change that weakens a promise of your product or adds a new one. **Yes:** I switch it on now. **No:** I ask you each question, as today. You can say "automated mode on" or "automated mode off" at any time.'
+offer_() { [ -s .vid/plan/ratified ] && ! cut -f5 "$D/queue/own" 2>/dev/null | grep -qx auto && ! cut -f2 "$D/queue/answers" 2>/dev/null | grep -qx 'control:auto' && ! manual && [ "$(ghmode)" = auto ] || return 0
+  if sh "$HERE/queue.sh" ask own "$OFFER" --gates nothing --for auto > "$L/of" 2> "$L/e"; then grep -v '^asked ' "$L/of"; DID=1; else echo "ViD round: automated mode could not be offered now: $(tail -n 1 "$L/e")" >&2; fi; }
+cmd_step() { manual || vround start || :; TK0=$(tkn_); : > "$L/hd"; prog on "ViD's own work"; FT=''; renew; own_ --watch; hub_; sig_ > "$L/now"; { csig_ && ! grep -qE '^devagent-((stopped|quiet) [^ ]+ |stopped stopped-.*-[0-9]+$)' "$D/flags" 2> /dev/null; } || fetch_; wsay_
   manual || stray   # GM-4 E5: it guards the round's own publishing, which GitHub manual's call does not do
   regsync_; lpass_   # PD §2.2, §2.3: the registry issue first, then the label pass
   manual || bsync_   # EW-4.7: the watch board, after the registry's sync, in GitHub auto (in GitHub manual at the call's read)
@@ -889,7 +905,7 @@ cmd_step() { manual || vround start || :; TK0=$(tkn_); : > "$L/hd"; prog on "ViD
   tell_; tasks1_
   for r in $(held_ | sort -u); do echo "held $r"; done; sig_ | grep '^question '
   grep '^publish ' "$L/now" | while IFS= read -r l; do grep -qxF -- "$l" "$L/seen" 2>/dev/null || echo "$l"; done   # FB-5 C2: once a change
-  pnow_ 'the closes owed and read'; cl round "$L/ow2" "$L/cleft"; pnow_ 'the walk and the grade asks'; sh "$HERE/walk.sh" pending > "$L/wp" 2>/dev/null || true; cat "$L/wp"
+  pnow_ 'the closes owed and read'; cl round "$L/ow2" "$L/cleft"; speed_; pnow_ 'the walk and the grade asks'; sh "$HERE/walk.sh" pending > "$L/wp" 2>/dev/null || true; cat "$L/wp"
   sh "$HERE/grade.sh" step 2> "$L/e" || fail grade "$(tail -n 1 "$L/e")"   # v0.26.10.27.2: the owner's grade asks, read
   manual || { chr_; [ -z "$CHD" ] || DID=1; }   # SPEC-ON-GITHUB part 2: before the sync, so a question asked or ended is in it; GitHub manual's is the call's read
   ASD=''; ASL=''; [ ! -s .vid/tw/asks/log ] || manual || { reqs_; [ -z "$ASD" ] || DID=1; }
@@ -901,7 +917,7 @@ cmd_step() { manual || vround start || :; TK0=$(tkn_); : > "$L/hd"; prog on "ViD
   sed -n 's/^close-stage //p' "$L/ow2" | while read -r x; do c=$(ls ".vid/decide/stage/$x" | grep -E '^[0-9]+$' | sort -n | tail -n 1); [ -s ".vid/decide/stage/$x/$c/summary.md" ] || { manual || cl summary --stage "$x" > /dev/null; echo "summary $x"; }; done > "$L/sm"; cat "$L/sm"
   if manual; then mkdir -p .vid/next; { grep -E '^walk [0-9]+$' "$L/ow2"; grep -E '^walk-read [0-9]+$' "$L/wp"; grep -E '^summary [0-9]+$' "$L/sm"; } > "$L/smv" || true; put .vid/next/stage-moves < "$L/smv" || exit 1; fi
   PS=$(plan_stage); [ -z "$PS" ] || echo "plan-stage $PS"   # v0.26.10.26.4: walk-read <N>, the walker ended
-  sh "$HERE/queue.sh" sync --say > "$L/q" 2> "$L/e" || fail queue "$(tail -n 1 "$L/e")"; grep -v '^unreleased ' "$L/q"
+  sh "$HERE/queue.sh" sync --say > "$L/q" 2> "$L/e" || fail queue "$(tail -n 1 "$L/e")"; grep -v '^unreleased ' "$L/q"; offer_
   U=$(cat "$D/queue/update-at" 2>/dev/null); c=$(plan_block | cksum | tr -d ' '); case "$U" in '') u=1 ;; *) [ $(($(date +%s) - ${U%% *})) -ge 3600 ] || [ "${U#* }" != "$c" ] && u=1 || u='' ;; esac
   manual || [ -z "$u" ] || { echo "$(date +%s) $c" > "$L/ua" || exit 1; put "$D/queue/update-at" < "$L/ua" || exit 1; echo update; echo 'say to the owner now, as text: the status, whole (`sh checks/queue.sh status`, then the `next:` line of `sh checks/queue.sh backlog`)'; }   # GM-4 E5: the call shows its own lines
   pnow_ 'the alarms and the records'; alarms; state_; gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"; if [ -f OVERVIEW.md ] || [ -d .vid/pages/overview ]; then sh "$HERE/overview.sh" page --if-changed 2> /dev/null || :; fi; seen_; rm -f .vid/round-errors
@@ -1076,8 +1092,10 @@ OAC=''; oaclose_() { OAC=''; ! manual || return 0
       gh_ close "$_on" > /dev/null 2> "$L/e" || { _oq=$OAM; oaset_ "$_on" accepted; echo "ViD round: #$_on, accepted outside ViD, could not be closed on GitHub, and is tried again at the next step: $(tail -n 1 "$L/e")" >&2; continue; }
       printf '%s%s. Nothing more is asked of it.\n' "$OASAY" "$(printf %.12s "$_oc")" > "$L/oc"; gh_ comment "$_on" --body-file "$L/oc" > /dev/null 2>&1 || :; fi
     oaset_ "$_on" closed; OAC=1; done; }
-OD=''; NT=''; outs() { r=0; dec outside "$@" --words "$OW" > "$L/o" 2> "$L/e" || r=$?; case $r in 0) ;; 1) grep -q '^ViD decide: refused — ' "$L/e" || fail outside "$(tail -n 1 "$L/e")"; echo "refused ${n:+#$n }$(sed -n 's/^ViD decide: refused — //p' "$L/e" | head -n 1)"; return 0 ;; *) fail outside "$(tail -n 1 "$L/e")" ;; esac
-  cat "$L/o"; OD=1; if [ -n "$n" ]; then printf 'step-%s-%s\t%s\t%s\t%s\n' "$n" "$h" "$n" "$C" "$C" >> "$D/merges"; echo "step-$n-$h" >> "$D/merged-prs"; oaset_ "$n" accepted; echo "accepted #$n $h, outside ViD, by the owner's words${NT:+, $NT}"; fi; }
+# outs <decide.sh outside's words>: an acceptance outside ViD. A ticket on record already (M, its accepted commit) keeps its own: decide.sh
+# records only its rows with no acceptance, or refuses, and no merge line and no closing of its issue follow
+OD=''; NT=''; M=''; outs() { r=0; dec outside "$@" --words "$OW" > "$L/o" 2> "$L/e" || r=$?; case $r in 0) ;; 1) grep -q '^ViD decide: refused — ' "$L/e" || fail outside "$(tail -n 1 "$L/e")"; echo "refused ${n:+#$n }$(sed -n 's/^ViD decide: refused — //p' "$L/e" | head -n 1)"; return 0 ;; *) fail outside "$(tail -n 1 "$L/e")" ;; esac
+  cat "$L/o"; OD=1; if [ -n "$n" ] && [ -z "$M" ]; then printf 'step-%s-%s\t%s\t%s\t%s\n' "$n" "$h" "$n" "$C" "$C" >> "$D/merges"; echo "step-$n-$h" >> "$D/merged-prs"; oaset_ "$n" accepted; echo "accepted #$n $h, outside ViD, by the owner's words${NT:+, $NT}"; fi; }
 outf() { [ -n "$OD" ] || return 0
   dec queue > /dev/null 2>&1; sh "$HERE/queue.sh" sync > /dev/null 2> "$L/e" || fail queue "$(tail -n 1 "$L/e")"; gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"; DID=1; ! engnone || echo "$ENGASK"
   [ -n "$RS" ] || oaclose_; [ -z "$OAC" ] || gh_ state-save > /dev/null 2> "$L/e" || fail state-save "$(tail -n 1 "$L/e")"; }
@@ -1097,11 +1115,10 @@ cmd_accept() { OS=''; OW=''; RS=''; RW=''; TS=''; TL=''; n=''; c=''; k=0; while 
     ! grep -vqE '^[0-9]+(@[0-9a-f]{7,40})?$' "$L/tl" || acuse; renew; own_ - $(sed 's/@.*//' "$L/tl"); fetch_; if manual; then prasks_; umerged_; fi; outfp; : > "$L/td"
     while IFS= read -r x <&4; do n=${x%%@*}; c=''; case $x in *@*) c=${x#*@} ;; *) if outp "$n" && [ -z "$(accepted "$n")" ]; then gh_ ticket-decided "$n" > "$L/o" 2> "$L/e" || fail ticket-decided "$(tail -n 1 "$L/e")"; c=$(cut -f2 "$L/o"); [ "$c" != - ] || c=''; fi ;; esac; printf '%s\t%s\n' "$n" "$c" >> "$L/td"; done 4< "$L/tl"
     while IFS=$TAB read -r n c <&4; do outp "$n" || { echo "refused #$n no published ticket that is not withdrawn"; continue; }
-      M=$(accepted "$n"); [ -z "$M" ] || { echo "refused #$n accepted already, at $(printf %.12s "$M")"; continue; }
-      NT=''; C=''; [ -z "$c" ] || C=$(git --git-dir=.vid/code rev-parse -q --verify "$c^{commit}" 2>/dev/null || echo "$c")
+      M=$(accepted "$n"); NT=''; C=''; [ -z "$c" ] || C=$(git --git-dir=.vid/code rev-parse -q --verify "$c^{commit}" 2>/dev/null || echo "$c")
       if [ -z "$C" ] || ! grep -qxF -e "$C" "$L/fp"; then NT="at main's newest commit ($([ -n "$C" ] && echo "$(printf %.12s "$C") is not on main" || echo 'no commit was named'))"; C=$(head -n 1 "$L/fp"); fi
       [ -n "$C" ] || { echo "refused #$n main holds no commit"; continue; }
-      outopen_ "$n" "$C" || { echo "refused #$n $OPW"; continue; }
+      [ -n "$M" ] || outopen_ "$n" "$C" || { echo "refused #$n $OPW"; continue; }
       h=$(printf %.12s "$C"); if [ -n "$NT" ]; then outs --ticket "$n" --at "$C" --note "$NT"; else outs --ticket "$n" --at "$C"; fi; done 4< "$L/td"
     outf; return 0; fi
   case $n in ''|*[!0-9]*) acuse ;; esac; [ -z "$OS" ] || [ -n "$c" ] || acuse
@@ -1110,9 +1127,8 @@ cmd_accept() { OS=''; OW=''; RS=''; RW=''; TS=''; TL=''; n=''; c=''; k=0; while 
   outp "$n" || { echo "refused #$n no published ticket that is not withdrawn"; return 0; }
   # FB-3 A4: the ticket accepted outside ViD, at a commit of main, by the owner's words, in both modes; nothing is posted
   if [ -n "$OS" ]; then outfp
-    M=$(accepted "$n"); [ -z "$M" ] || { echo "refused #$n accepted already, at $(printf %.12s "$M")"; return 0; }
-    C=$(git --git-dir=.vid/code rev-parse -q --verify "$c^{commit}" 2>/dev/null || echo "$c"); h=$(printf %.12s "$C"); grep -qxF -e "$C" "$L/fp" || { echo "refused #$n $h is not on main"; return 0; }
-    outopen_ "$n" "$C" || { echo "refused #$n $OPW"; return 0; }
+    M=$(accepted "$n"); C=$(git --git-dir=.vid/code rev-parse -q --verify "$c^{commit}" 2>/dev/null || echo "$c"); h=$(printf %.12s "$C"); grep -qxF -e "$C" "$L/fp" || { echo "refused #$n $h is not on main"; return 0; }
+    [ -n "$M" ] || outopen_ "$n" "$C" || { echo "refused #$n $OPW"; return 0; }
     outs --ticket "$n" --at "$C"; outf; return 0; fi
   if ! manual; then   # GitHub auto: the open pull request naming the ticket, at its head, as step decides it
     awk -F'\t' -v n="$n" '$1 == "open" && $3 == n { print $2 "\t" $4 "\t" (($7 + 0 > $8 + 0) ? "ask" : "re"); exit }' "$L/read" > "$L/ap"; [ -s "$L/ap" ] || { echo "refused #$n no open pull request names it"; return 0; }

@@ -927,10 +927,11 @@ for h in $HOSTS; do
   prot=$(labeled "$h" protects)
   dis=$(labeled "$h" disable)
   t=$(lastfield "$h")
-  if [ -z "$prot" ]; then
-    echo "GAP  $id has no 'protects:' field — a hostility probe is the sibling of a ratified Tier-0 protection, never free-standing."
-    HGAPS=$((HGAPS + 1))
-  fi
+  case "$prot" in
+    ''|none|None|NONE|n/a|N/A|N/a)
+      echo "GAP  $id has no usable 'protects:' field (got '${prot:-<absent>}') — a hostility probe is the sibling of a ratified Tier-0 protection, never free-standing."
+      HGAPS=$((HGAPS + 1)) ;;
+  esac
   case "$dis" in
     ''|none|None|NONE|n/a|N/A|N/a)
       echo "GAP  $id ($prot) — no usable 'disable:' toggle (got '${dis:-<absent>}'). Name the reversible way the protection is turned off, or the probe can never be watched failing (§4.2)."

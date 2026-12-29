@@ -2,6 +2,20 @@
 
 The newest first. An entry gives the date, the release, whether the number rose, and why. An addition that keeps the number has its entry too.
 
+## 2026-12-28, a dropped engine leaves the closes already out
+
+Number: 2, kept
+
+A close run's ask (M-20 to M-22): ViD may take a chunk of phase 2, or an engine of one, out of the issue's text while the close is out, when the team no longer names that engine. The form of the text is as it was, and no
+other message goes with it. The number stays: a DevAgent that reads the chunks from the issue at each pass runs what is left; one that read them once runs a chunk too many, whose report ViD does not read. An older ViD never edits the text.
+
+## 2026-12-28, a report says how fast the tests ran
+
+Number: 2, kept
+
+A head report (M-77) and a chunk's report (M-72) may hold three lines more: `speed: side by side | <state> | <why>`, `speed: several environments | <state> | <why>` and `took: <seconds on the clock> of <seconds of tests>`. They
+are DevAgent's, optional, and no evidence. The number stays: an older ViD reads past them, and a DevAgent that does not write them yet is read as before; ViD then does not know the state of either, and says so where it shows them.
+
 ## 2026-12-27, DevAgent's start is read
 
 Number: 2, kept

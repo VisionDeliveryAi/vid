@@ -6,7 +6,7 @@
 # case ignored). Fails closed.
 # 0.26.10.29.3 (R7, F32): both read the project's own files only — checks/, ViD's installed courts, fixtures and self-test,
 # is skipped, as checks/placement.sh skips it; a forbidden term in ViD's own files is never a reason to narrow the block.
-# FIX-BATCH-T3 (B-15): so is .claude/settings.json, the host settings init writes on the owner's yes (other plugins' names),
+# FIX-BATCH-T3 (B-15): so is .claude/settings.json, the host settings building writes on the owner's yes (other plugins' names),
 # in the extension and forbidden-term scans; that one path alone, as checks/placement.sh skips it. Lockfiles are still read.
 # serves: both (0.26.10.28.4, M9)
 set -eu

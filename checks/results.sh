@@ -28,7 +28,8 @@
 #   declare --pr <p> --head <commit>             that head report's engines and environments, into .vid/tw/handed and .vid/budget
 #   declare --ticket <n> --at <commit>           GM-4 E4: the same from the reports at a ticket's commit, when given (the skeleton's acceptance; FB-3 A1.3)
 #   declare --engines "<primary> <other>…" --words "<w>"   GM-4 F16: the engines the owner names, their words kept, the one writer of
-#       .vid/tw/handed's engines line: `engines <them> | stand-in: owner at <now>, words "<w>"`; refused without words or names
+#       .vid/tw/handed's engines line: `engines <them> | stand-in: owner at <now>, words "<w>"`; refused without words or names. Then close.sh engines: a
+#       dropped engine leaves the closes that are out (AUTO-START R10), its lines printed after
 #       (0.26.10.29.2 R10: the budget's stacks= and unverified-rows= only when the count differs from stacks=, so a raise stands)
 #   close --step <s>                             the step close (v0.26.10.25.3 R9): each chunk of the step's newest ask, .vid/decide/close/<s>/<k>/ask
 #       (v0.26.10.25.4 R3), by its newest report req-<issue>-<chunk>-<k>; prints, and writes to the ask's read, tab-separated: chunk <name>
@@ -45,6 +46,7 @@
 #                                                lists, or with one not done the owner has not ruled; its read gains the real lines
 #   grade --ask <n> (v0.26.10.27.2)             an owner's grade ask's newest report, grade-<issue>-<k>, its commit the ask's own, into
 #                                                .vid/decide/grade/<n>/read; a `vs` ask's second word checked
+#   in <ask>                                     (AUTO-START R10) the chunks of a close ask, a step's or a stage's, with a well-formed report in, a name a line
 # FB-3 A1.4: cases <rev>:<path>                 one results file's cases, as the reader reads them: c, name, status, first line, forbidden effects;
 #   tab-separated, then whole 1 or 0 (checks/review.sh's brief)
 # v0.26.10.25.3 R11–R13: a head report's every cases file is read; once .vid/tw/handed has an engine-split line every declared engine is asked;
@@ -52,6 +54,7 @@
 #   another break of it, is of that row (folds_), and every break of a row counts; a folder of no known row adds none, refuses nothing and is only said
 # v0.26.10.25.5 R4: an id landed after a ticket was published (.vid/decide/landed) has no evidence from that ticket's reports, retested
 #   lines or fault folders (a disputed criterion the owner loosened, which stays there: none from before its amendment, lib.sh landf); a row's transitions and marks come from the newest ticket holding it, by .vid/tw/log
+# AUTO-START R11: read and close (GitHub auto) keep what each report says of speed, in .vid/results/speed.txt (speedk; checks/speed.sh says it, close-step.sh sizes a close's parts by it)
 # FB-3 A2: skipped [--ticket <n>]               the report branches github.sh results-fetch left out, with the owner's words for each (a flag's); a
 #   ticket's, a `report left out — vid-results/<id>: <why>` line each. `read` says each of the ticket's, `report skipped <id> <why>`
 # FB-6 A2.2: missing --ticket <n> --at <commit>  (GitHub manual) in one line what an ask at a commit with no result lacks, posted by round.sh accept
@@ -641,7 +644,7 @@ cmd_read() { N=''; P=''; HD=''; AT=''; RTO=''; : > "$T/pids"; while [ $# -ge 2 ]
   if [ -z "$k" ]; then printf 'hs\tnone\t\nline\treport head none\n' >> "$T/in"
   elif echo "$i" > "$T/pids"; ! form "$i" "$HD"; then printf 'hs\trefused\t%s\nline\treport head %s refused %s\n' "$WHY" "$i" "$WHY" >> "$T/in"
     R=refs/heads/vid-results/$i; for f in $(G ls-tree --name-only "$R:$i" 2>/dev/null | grep '^cases-[^ ]*\.xml$'); do push "$R:$i/$f" xc; done
-  else R=refs/heads/vid-results/$i; printf 'hs\tread\t\n' >> "$T/in"; E=$ENGS; [ "$KIND" != skeleton ] || E=$(sl "$i" engines | head -n 1)
+  else R=refs/heads/vid-results/$i; speedk "$i" "$N" || :; printf 'hs\tread\t\n' >> "$T/in"; E=$ENGS; [ "$KIND" != skeleton ] || E=$(sl "$i" engines | head -n 1)
     X=$(others_)
     printf 'line\treport head %s read:' "$i" >> "$T/in"; for e in $E $X; do printf ' %s %s;' "$e" "$(tally "$R:$i/cases-$e.xml")" >> "$T/in"; done; echo >> "$T/in"
     printf 'nid\t%s\n' "$i" >> "$T/in"; headin
@@ -707,6 +710,15 @@ umet_() { while IFS=$TAB read -r _l _r _f <&7; do [ -f "$_f" ] || continue
 own() { ls .vid/decide/review/ 2>/dev/null | grep "^$1-step-$N-" | while read -r x; do [ ! -f ".vid/decide/review/$x/$2" ] || { echo "$x"; break; }; done; }
 # GM-4 E3 (GitHub manual; in GitHub auto, a task's done-when lines, which no landing resets, and a loosened criterion that stays in its ticket, lib.sh landf): amends <n> <id>, the tests the newest `amended <n>` log line naming them in added= or restated= names, where that
 # line is as new as the report or newer (FB-3 A1.2: per report): $T/oldr, and an `of` line of the stream each, so the report is not read for them
+# speedk <report id> <its issue> (AUTO-START R11, GitHub auto): that report's speed: and took: lines, with the DevAgent that holds the issue, into .vid/results/speed.txt, tab-separated: <token, - the
+# unnamed one> <the report's time> <the feature, or took> <its state, or the seconds on the clock> <its why, or the seconds of tests> <the report> <its environments:>.
+# Of a DevAgent's feature the newest alone is kept, whatever order the reports are read in, and of took: the newest three with 10 minutes of tests or more. One that left the registry and finishes its work is known by its claim, and nothing is said of it. Whose report it is not known: took: alone. A line `-`, as an older version kept, is dropped
+speedk() { [ -z "$MAN" ] || return 0; _sf=.vid/results/speed.txt; [ -f "$_sf" ] || : > "$_sf"; ! grep -qF "$TAB$1$TAB" "$_sf" || return 0; { devagents; cat .vid/tw/devagents-dropped 2>/dev/null || :; } > "$T/da"; _sr=.vid/round/read; [ -f "$_sr" ] || _sr=/dev/null
+  _sk=$(awk -F'\t' -v n="$2" -v PX="$(skey labels-prefix)" -v DA="$T/da" "$HOLDF"'BEGIN { while ((getline l < DA) > 0) { split(l, x, "\t"); if (x[2] in NM) continue; NM[x[2]] = x[1]; if (l ~ /\t.*\t/) { o = x[2]; c++ } } } $1 == "issue" && $2 == n { t = hold($4, $3, PX, NM); exit } END { print (c == 0 ? "-" : t != "" ? t : c == 1 ? o : "?") }' "$_sr")
+  G show "refs/heads/vid-results/$1:$1/results.txt" 2>/dev/null | tr -d '\r' | tr '\t' ' ' > "$T/sp" || return 0
+  awk -v OFS='\t' -v k="$_sk" -v at="$(rtime "$1")" -v id="$1" '/^environments: [0-9]+$/ { e = $2 } /^speed: (side by side|several environments) [|] (on|off|due|stuck) [|] ./ { n = split($0, x, " [|] "); f = substr(x[1], 8); S[f] = x[2]; w = x[3]; for (i = 4; i <= n; i++) w = w " | " x[i]; W[f] = substr(w, 1, 300) }
+    /^took: [0-9]+ of [0-9]+$/ { c = $2; d = $4 } END { if (k != "?") { for (f in S) print k, at, f, S[f], W[f], id, e } if (d >= 600) print k, at, "took", c, d, id, e }' "$T/sp" > "$T/sn"
+  sort -t "$TAB" -k2,2nr "$T/sn" "$_sf" | awk -F'\t' '$3 == "took" { if (!t[$6]++ && ++m <= 3) print; next } $3 != "-" && !s[$1, $3]++' > "$T/so" && put "$_sf" < "$T/so"; }
 rtime() { G log -1 --format=%ct "refs/heads/vid-results/$1" 2>/dev/null || echo 0; }
 amlist() { : > "$T/am2"; [ -f .vid/tw/log ] || return 0
   if [ -z "$MAN" ] && [ "$KIND" != task ]; then awk -v n="$1" "$LANDF"'BEGIN { landf(n, ".vid/tw/log", S); for (r in S) if (S[r] != "gone") print r "\t" ((S[r] == "wait") ? "2999-01-01T00:00:00Z" : S[r]) }' > "$T/am"; else awk -v n="$1" '$1 == "amended" && $2 == n { a = ""; for (i = 3; i <= NF; i++) if ($i ~ /^at=/) a = substr($i, 4); for (i = 3; i <= NF; i++) if ($i ~ /^(added|restated)=/) { m = split(substr($i, index($i, "=") + 1), w, ","); for (j = 1; j <= m; j++) if (w[j] != "" && w[j] != "-") A[w[j]] = a } } END { for (r in A) print r "\t" A[r] }' .vid/tw/log > "$T/am"; fi
@@ -770,7 +782,7 @@ cmd_declare() { P=''; HD=''; K=''; EN=''; WD=''; WS=''; while [ $# -ge 2 ]; do c
     printf '%s' "$EN" | grep -Eq '^[A-Za-z0-9._+-]+( [A-Za-z0-9._+-]+)*$' || { echo "ViD results: refused — \"$EN\" is not the engines' names, the primary first, a space between" >&2; exit 1; }
     [ -n "$(printf '%s' "$WD" | tr -d '[:space:]')" ] || { echo "ViD results: refused — the engines go on record only in the owner's words" >&2; exit 1; }
     mkdir -p .vid/tw; { grep -v '^engines ' .vid/tw/handed 2>/dev/null || true; printf 'engines %s | stand-in: owner at %s, words "%s"\n' "$EN" "$(now)" "$(printf '%s' "$WD" | tr '\t\n' '  ' | tr '"' "'")"; } > "$T/h" || exit 1; put .vid/tw/handed < "$T/h" || exit 1
-    echo "declared engines=$EN by the owner's words"; return 0; fi
+    echo "declared engines=$EN by the owner's words"; [ ! -d .vid/decide ] || sh "$HERE/close.sh" engines; return 0; fi   # AUTO-START R10: the closes that are out
   [ -n "$K" ] && [ -n "$HD" ] || die 'usage — sh checks/results.sh declare --pr <p> --head <commit> | --ticket <n> --at <commit> | --engines "<primary> <other>…" --words "<w>"'
   HD=$(G rev-parse -q --verify "$HD^{commit}" 2>/dev/null || echo "$HD"); H=$(printf %s "$HD" | cut -c1-12); if [ -n "$MAN" ]; then mdeclare; return 0; fi; k=$(newest "$K-$H"); [ -n "$k" ] || { echo "no head report at $H"; return 0; }; i=$K-$H-$k; KIND=''
   form "$i" "$HD" || { echo "refused $WHY"; return 0; }; E=$(sl "$i" engines | head -n 1); M=$(sl "$i" environments | head -n 1); declared; }
@@ -863,7 +875,7 @@ cmd_close() { S=''; ST=''; CS=''; CCA=''; while [ $# -ge 2 ]; do case $1 in --st
         [ "$nc" -gt 0 ] || G show "refs/heads/vid-results/$i:$i/results.txt" 2>/dev/null | grep -qx 'none left' || WHY='no test case, and results.txt has no line none left'; fi
       if [ -n "$k" ] && [ -z "$WHY" ] && form "req-$I-$CH-$k" "$C"; then printf 'chunk\tp1cx\tgreen\t%s\n' "$k" >> "$T/co"; if [ -n "$MAN" ]; then cut -f4 "$T/cx/req-$I-$CH-$k/names" | while IFS= read -r f; do unmatched "refs/heads/vid-results/req-$I-$CH-$k:req-$I-$CH-$k/$f"; done >> "$T/co"; else for e in $CE; do unmatched "refs/heads/vid-results/req-$I-$CH-$k:req-$I-$CH-$k/cases-$e.xml"; done >> "$T/co"; fi
       else [ -z "$k" ] || printf 'refused\t%s\t%s\n' "req-$I-$CH-$k" "$WHY" >> "$T/co"; printf 'chunk\tp1cx\tabsent\t%s\n' "${k:--}" >> "$T/co"; fi; continue; fi
-    if [ -n "$k" ] && form "req-$I-$CH-$k" "$C"; then laterl > "$T/cc"
+    if [ -n "$k" ] && form "req-$I-$CH-$k" "$C"; then speedk "req-$I-$CH-$k" "$I" || :; laterl > "$T/cc"
       A="req-$I-$CH-$k $(older "req-$I-$CH-$k" "$C")"; for i in $A; do j=${i##*-}; printf 'a\t%s\n' "$j" >> "$T/cc"; if [ -n "$MAN" ]; then while IFS=$TAB read -r x w0 n0 f <&5; do awk -F'\t' -v e="$f" -v a="$j" -v w="$w0" '$1 == "c" && (w == 1 || $3 == "failed" || $3 == "errored") { print "c\t" e "\t" a "\t" $2 "\t" $3 "\t" $4 }' "$T/cx/$i/$x"; done 5< "$T/cx/$i/names" >> "$T/cc"; else for e in $CE; do cases "refs/heads/vid-results/$i:$i/cases-$e.xml" | awk -F'\t' -v e="$e" -v a="$j" '$1 == "c" { print "c\t" e "\t" a "\t" $2 "\t" $3 "\t" $4 }'; done >> "$T/cc"; fi; done
       for r in $RW; do printf 'u\t%s\t%s\n' "$r" "$(tcount "$r")"; acc "$r" "$CE"
         [ -n "$CS" ] && mark "$r" | grep -qE '(^|[ ;])rule($|[ ;])' && { printf 'q\t%s\n' "$r"; for i in $A; do R=refs/heads/vid-results/$i; sl "$i" covers | awk -v r="$r" -v a="${i##*-}" '$1 == r { print "v\t" $1 "\t" $2 "\t" a }'; done; }; done >> "$T/cc"; awk -v C="$CH" -v CE="$CE" -v K="$k" -v MAN="$MAN" "$CL" "$T/cc" >> "$T/co"
@@ -875,6 +887,9 @@ cmd_close() { S=''; ST=''; CS=''; CCA=''; while [ $# -ge 2 ]; do case $1 in --st
     awk -F'\t' '$1 == "row" { k = $4; if (!(k in o)) { o[k] = 1; id[++n] = k } if ($5 == "passed") p[k] = p[k] " " $3; else if ($5 == "failed") f[k] = f[k] " " $3 } END { for (i = 1; i <= n; i++) { k = id[i]; if (p[k] != "" && f[k] != "") print "split\t" k "\t" substr(p[k], 2) "\t" substr(f[k], 2) } }' "$T/co"
     awk -F'\t' '$1 == "x" && !s[$2, $3]++ { if (!($2 in n)) o[++m] = $2; n[$2]++ } END { for (i = 1; i <= m; i++) print "engine\t" o[i] "\t" n[o[i]] "\tcould not run" }' "$T/co"; } > "$T/rd" || exit 1
   mkdir -p "$CD"; put "$CD/read" < "$T/rd" || exit 1; cat "$T/rd"; }
+# in <ask> (AUTO-START R10): each chunk of the ask one of whose reports can be read
+cmd_in() { [ -f "${1:-}" ] || die 'usage — sh checks/results.sh in <ask>'; I=$(sed -n "s/^issue$TAB//p" "$1" | head -n 1); C=$(sed -n "s/^commit$TAB//p" "$1" | head -n 1); KIND=''; awk -F'\t' '$1 == "chunk"' "$1" > "$T/ch"
+  while IFS=$TAB read -r _w CH CE RW <&3; do k=$(newest "req-$I-$CH"); [ -n "$k" ] || continue; if form "req-$I-$CH-$k" "$C" || [ -n "$(older "req-$I-$CH-$k" "$C")" ]; then echo "$CH"; fi; done 3< "$T/ch"; }
 # grade --stage <N> (v0.26.10.26.1 R3): the newest S1 report of the stage's newest candidate, its form checked: `s1 read <k>`, then
 # `grade <REQ> <word> <reason>` a line and `finding <line>`; or `s1 refused <k> <why>`, or `s1 absent -`. Written to the folder's s1read
 # grade --ask <n> (v0.26.10.27.2 R1): an owner's grade ask's newest report, S1's form but its commit the ask's own, a finding's severity
@@ -1106,7 +1121,7 @@ CMD=${1:-}; [ $# -gt 0 ] && shift
 case $CMD in
   cases) cases "${1:?}" ;;   # FB-3 A1.4: one results file's cases, for checks/review.sh's brief
   grade) cmd_grade "$@" ;; deploy) cmd_deploy "$@" ;;
-  check) cmd_check "$@" ;; read) cmd_read "$@" ;; page) cmd_page "$@" ;; declare) cmd_declare "$@" ;; close) cmd_close "$@" ;; slow) cmd_slow "$@" ;; over) cmd_over ;; skipped) cmd_skipped "$@" ;; missing) cmd_missing "$@" ;; lacks) cmd_lacks "$@" ;; at) cmd_at "$@" ;; team) cmd_team "$@" ;;
+  check) cmd_check "$@" ;; read) cmd_read "$@" ;; page) cmd_page "$@" ;; declare) cmd_declare "$@" ;; close) cmd_close "$@" ;; in) cmd_in "$@" ;; slow) cmd_slow "$@" ;; over) cmd_over ;; skipped) cmd_skipped "$@" ;; missing) cmd_missing "$@" ;; lacks) cmd_lacks "$@" ;; at) cmd_at "$@" ;; team) cmd_team "$@" ;;
   *) die 'usage — sh checks/results.sh check|read|page|declare|close|slow|over|skipped|at|team …' ;;
 esac
 exit

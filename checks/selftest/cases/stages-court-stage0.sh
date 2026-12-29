@@ -5,7 +5,8 @@
 # by row: lines, and stages 1 and 2, lands in the commit that creates it (citing an answer). Then each refusal
 # convicts on its own fixture, by=stages: `technical` on STAGE-1; STAGE-0 without it; a feature in STAGE-0; a split:
 # to STAGE-0; a STAGE-0 no row: line places a row in; STAGE-0 removed from the existing STAGES.md; and, from a cut
-# without it, STAGE-0 added to an existing STAGES.md. commit-msg refuses a change to the STAGE-0 line with no answer.
+# without it, STAGE-0 added to an existing STAGES.md; a row paid at a deploy (AUTO-START, F-002), in the cut that
+# creates STAGE-0, but not in a commit after one that held it so already. commit-msg refuses a change to the STAGE-0 line with no answer.
 # Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -57,4 +58,17 @@ g rm -q STAGES.md; g commit -qm 'no cut' --no-verify
 st_stages "$S1" "$S2" "$B" "$R"; g add STAGES.md; hc "$T/m1" || fail 'the cut without STAGE-0 was refused'
 st_stages "$Z" "$S1" "$S2" "$B" "$R" "$R0" "$R0b"
 bad 'STAGE-0 added to an existing STAGES.md' 'STAGE-0 is added to an existing STAGES.md'
+# a row paid at a deploy is no row of the skeleton; the same row in a later stage passes
+g rm -q STAGES.md; g commit -qm 'no cut again' --no-verify
+awk -F' [|] ' -v OFS=' | ' '$1 == "ROW-002" { $8 = "owed: paid by /vid deploy gate 2 - the real mail" } { print }' INVENTORY.md > "$T/iv"; cat "$T/iv" > INVENTORY.md; grep -q 'deploy gate 2' INVENTORY.md || fail 'the toy has no row paid at a deploy'; g add -A; g commit -qm 'a row paid at a deploy' --no-verify
+st_stages "$Z" "$S1" "$S2" "$B" "$R" "$R0" "$R0b"
+bad 'a row paid at a deploy in STAGE-0' 'row ROW-002 is proved at a deploy, so it cannot be in the skeleton'
+# a difference paid at a deploy, by its paying-step:
+awk '{ print } index($0, "ROW-002 ") == 1 { print "difference | DIF-001 | the mail host | a stand-in | the real one | the same protocol | paying-step: staging" }' INVENTORY.md > "$T/iv"; cat "$T/iv" > INVENTORY.md
+st_stages "$Z" "$S1" "$S2" "$B" "$R" "$R0" 'row: DIF-001 -> STAGE-0'
+bad 'a difference paid at a deploy in STAGE-0' 'row DIF-001 is proved at a deploy, so it cannot be in the skeleton'
+rm -f STAGES.md; st_stages "$Z" "$S1" "$S2" "$B" "$R" "$R0"; g add STAGES.md; hc "$T/m1" || fail 'the row paid at a deploy was refused in stage 1'
+# one that stood so already holds up no commit
+st_stages "$Z" "$S1" "$S2" "$B" "$R" "$R0" "$R0b"; g add -A; g commit -qm 'a cut of before' --no-verify; echo >> INVENTORY.md; g add -A; sh checks/hooks/pre-commit > "$T/out" 2>&1 || fail 'a cut that held such a row already refuses every commit'
+g reset -q --hard
 exit 0

@@ -4,7 +4,7 @@
 # agents: line, as before) names claude's sign-in, and another word is named; up and loop refuse, starting nothing, no pid, no loop file;
 # here, on an empty work folder with the note outside it, copies the note to dm-note.txt and prints the DM_WORK line, and next then reads
 # the note's keys; here refuses a work folder in ViD's records and a dollar key. start makes the folder and the job note, writes `mode`,
-# prints the id, the prompt (the role file and the job note), the model and the hand-back path, and starts nothing; wait before done prints
+# (whose end says where the helper's scratch files go) prints the id, the prompt (the role file and the job note), the model and the hand-back path, and starts nothing; wait before done prints
 # `running` alone, list names it alive, take refuses it; done writes done/ and the agent's agents.txt line (role, ticket, the note's model,
 # the seconds, `-`); take prints the hand-back file alone; a second done is refused; stop on a folder not done writes done/ with an empty
 # hand-back. Reopened after a close with a helper not done, here again writes it up ended with no hand-back: list names it ended, wait says
@@ -63,6 +63,7 @@ s=$(date +%s); RC=0; sh "$DM" start test-author "$W/job" "$W/clones/test-author-
 [ $(($(date +%s) - s)) -le 5 ] || fail 'start waited, as for a process'
 ID=$(sed -n 1p "$T/out"); A=$W/agents/$ID; [ -d "$A" ] || fail "start's first line names no agent folder: $ID"
 [ -f "$A/note" ] && [ "$(head -n 3 "$A/note")" = "$(cat "$W/job")" ] && [ "$(cat "$A/mode")" = conversation ] || fail 'start made no job note or no mode file'
+grep -qxF "Your scratch files go in $A/tmp/ and nowhere else, unless your task gives you a folder of your own. Delete nothing outside the clone you work in, that folder and what your role file or this note names." "$A/note" || fail "the job note does not say where scratch files go: $(cat "$A/note")"   # INIT-FIXES-6, devagent-model.sh the command's way
 [ ! -e "$A/pid" ] && [ ! -s "$T/claude-runs" ] || fail 'start in conversation mode started a process'
 grep -q "^prompt: .*$RT/devagent/agents/test-author.md.*$A/note" "$T/out" || fail "start printed no prompt naming the role file and the job note: $(cat "$T/out")"
 grep -qx "model: $(sed -n 's/^MODEL0=\([^ ]*\).*/\1/p' "$DM")" "$T/out" || fail 'start printed no model'

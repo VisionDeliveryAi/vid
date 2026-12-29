@@ -32,7 +32,7 @@ What "accepted" stands on in each mode, and what each takes on trust: `${CLAUDE_
 ## The verbs — present this table
 
 Each verb is typed as Claude Code shows it, `/vid:vid-<verb>` (v0.26.10.26.7): the plugin is `vid`, and each verb is one of its skills.
-In a Codex conversation these work, typed `$vid:vid-<verb>`: init, create-prd, test-inventory, design, add, fix, stage, incorporate, ecosystem, update, help and devagent; every other verb is typed in Claude Code.
+In a Codex conversation these work, typed `$vid:vid-<verb>`: init, create-prd, test-inventory, design, add, fix, stage, incorporate, ecosystem, update, help, devagent and app; every other verb is typed in Claude Code.
 
 | Verb | One line |
 |---|---|
@@ -73,6 +73,7 @@ In a Codex conversation these work, typed `$vid:vid-<verb>`: init, create-prd, t
 | **/vid:vid-contract** | The GitHub modes, for a system in an ecosystem: the contract of an interface version it provides, `/vid:vid-contract [<id> v<n> …]` typed in a new conversation in the project's folder — its questions asked before writing, the block written from one checklist and one set of house conventions, then read by fresh readers until their count of serious problems is zero or stops falling; what is left is yours to rule on one page, with a recommendation, and nothing lands before you do. |
 | **/vid:vid-share** | Send one run's logs to someone you choose without making them public: a redacted bundle shown to you first, then, on your yes, a private repository in your own account (or an organisation you own) with the person you name invited, or no one; or one file you send by hand. |
 | **/vid:vid-update** | ViD's own updates on this computer: `on` or `off` (may it update itself, once a day), `now` (the newest stable version at once), nothing (what is installed, the answer, the last look), and the commands for a hotfix, an older version or the return to stable versions. |
+| **/vid:vid-app** | ViD as an app, in its own window on a Mac and else in your browser: your projects on this computer, the plan's page, and a chat beside it in which Claude Code or Codex works as in a terminal. Typed in a project's folder it opens that project. In Codex it gives you the line to type in a terminal. |
 | **/vid:vid-help** | This card. |
 
 **The spec with other people — present this under the table,** for the GitHub modes, where the spec has a repository of its own:

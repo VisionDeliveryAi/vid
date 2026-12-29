@@ -7,7 +7,7 @@
 # before the items block, holding the four effective rows (the rename
 # folded, AMENDED stripped), the labels riding their rows (feature:,
 # importance:, shown:); it acquits by default and under --pause (the
-# shown: sums survive — consolidation drops Q:, never A:); the appended
+# shown: sums survive — consolidation touches no Q: and no A:); the appended
 # features block is archived verbatim in PRD-HISTORY; a second run is
 # byte-identical; a 0.9.1 input writes `grammar: 0.9.1` and no features
 # fence. Env: CHECKS.
@@ -44,7 +44,7 @@ awk '/^```vid-prd-features$/ { f = NR } /^```vid-prd$/ { i = NR } END { exit !(f
 grep -q '^REQ-011 | nfr | T2 | .*| feature: FEAT-04 | arms: 1 strengthened$' a/PRD.md || fail 'the amended row did not keep its labels'
 grep -q '^A-005 | model_proposed | .* | shown: pause-1 2042538$' a/PRD.md || fail 'the shown: label did not ride its row'
 grep -q '^A-006 | human | .* | importance: priority$' a/PRD.md || fail 'the importance: label did not ride its row'
-grep -q '| Q:' a/PRD.md && fail 'a Q: text survived in the live file'
+[ "$(grep -c '^A-[0-9]* | .*| Q: ' a/PRD.md)" = "$(grep -c '^A-[0-9]* | ' a/PRD.md)" ] || fail 'an answer lost its question in the live file'
 sh "$COURT" a/PRD.md >/dev/null 2>&1 || { sh "$COURT" a/PRD.md --report 2>&1 | grep '^GAP' | head -3 >&2; fail 'the output does not acquit'; }
 sh "$COURT" a/PRD.md --pause >/dev/null 2>&1 || { sh "$COURT" a/PRD.md --report --pause 2>&1 | grep '^GAP' | head -3 >&2; fail 'the output does not acquit under --pause'; }
 grep -q '^FEAT-02 AMENDED | G2 | synonym-aware search and ranking$' a/PRD-HISTORY-2026-09-25.md || fail 'the appended features block is not archived'

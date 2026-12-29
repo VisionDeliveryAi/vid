@@ -1,6 +1,7 @@
 # {{PROJECT_NAME}} — GRADING CHECKLIST
 
-> Owner-curated, versioned, injected VERBATIM into every grading brief
+> Kept by ViD; no line goes without the owner. Versioned, injected
+> VERBATIM into every grading brief
 > (§7.2). This is the residue that stays human: absent guards leave no
 > artifact — no orphan, no site list, no divergent knob — so no census can
 > find them; only domain knowledge names them in advance. Every accepted

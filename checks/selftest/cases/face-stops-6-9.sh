@@ -1,15 +1,19 @@
 #!/bin/sh
-# Purpose: selftest case — usability 3 (0.26.10.29.6, S1, S2): the twelve sittings of stops 6 to 9 (INIT-PHASES R11, R12: with `architecture` and `product`; R13: the plan first, then its stages, then which). Each is written
+# Purpose: selftest case — usability 3 (0.26.10.29.6, S1, S2): the eleven sittings of stops 6 to 9 (INIT-PHASES R11, R12: with `architecture` and `product`; R13: the plan first, then its stages, then which). Each is written
 # from fixture lines, in the order of its stop, with no PRD needed; convicts unless each holds exactly the spec's
 # sections (id, kind, title), their buttons in order, its stop and the last line of the message (none where the spec
 # gives none), and its end closes no stop; unless what is asked on its own is so in the sitting written (every item
 # of an alone section; a gap recommended "Leave it out"; an entry of "Look here first" recommended "Remove it"), the
-# two host settings and stages-own answered Yes or No, the access item carrying its fixed line; unless a figure the
+# question of stages-own answered Yes or No, the access item carrying its fixed line; unless a figure the
 # session writes carries its value (`value |`), and a choice under an alone item is kept; and unless stages-own
 # takes one item at a writing; and unless, with stages-own on disk, a write of design-lines writes nothing. Convicts too
 # while a sitting asking who makes the design (design-who) is still taken: the design conversation draws, and no
 # one is asked, and while a section rule the header of face.sh lists is carried by no section of its table, or its parser
-# takes a rule the header does not list, or the reverse. Env: CHECKS.
+# takes a rule the header does not list, or the reverse. In an open init (INIT-FIXES-5 F1, F2) convicts unless the whole
+# product's sitting is refused, saying what to do, while the newest PRD-HISTORY file has had no yes (no agreed line of
+# the consolidation, no `Owner:` line in that file's last commit); and unless outside an init, and as a
+# draft, it is written as ever. A sitting `settings` of an older ViD that still waits is put away by `waiting`, its end or the
+# next write, exit 0, and no answer is recorded (INIT-FIXES-6). Env: CHECKS.
 # selftest-reads: the files checks/face.sh — the script it reads by name
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"
@@ -27,7 +31,6 @@ want() { case $1 in
   tests) echo '8|I approve the test list. I have not read it line by line.|counted:figures:The test list, counted:|look:list:Look here first:Keep it,Remove it,Change it|kinds:list:Kinds of failure ViD proposes to test for:Keep it,Drop it|alone:alone:Asked on their own:Choose,In my own words' ;;
   tests-review) echo '8|With these rulings, I approve the changes to the test list.|findings:objections:Findings on the changes:Fix it,Leave it|alone:alone:Asked on their own:Choose,In my own words' ;;
   consolidation) echo '8|I approve these changes.|changes:list:What consolidation changed in the PRD:Fine,Change|alone:alone:Asked on their own:Choose,In my own words' ;;
-  settings) echo '9|-|settings:alone:Two settings on this machine:Choose' ;;
   stages) echo '9|With these answers, I approve the stages.|cuts:figures:The recommended plan, counted:|stages:text:Its stages, and why in this order:|which:questions:Which plan:Choose|open:questions:Product choices left open:Choose,In my own words|findings:objections:Findings on the changes the cut needs:Fix it,Leave it' ;;
   stages-own) echo '9|-|alone:alone:Asked on its own:Choose' ;;
 esac; }
@@ -41,10 +44,9 @@ S=product; L 'section product' 'item P1 | This is the product. Shall ViD record 
 S=tests; L 'section counted' 'item rows | Tests in the list' 'value | 214' 'section look' 'item ROW-0007 | The unsubscribe test waits on your decision' 'recommend | Keep it' 'item ROW-0009 | An owed test with no class' 'recommend | Remove it: the rule it tested is gone' 'section kinds' 'item K1 | A digest sent twice' 'section alone' 'item W1 | Two failure clauses are narrowed' 'detail | REQ-003, clause 2: narrowed'
 S=tests-review; L 'section findings' 'item F-02 | A row has no fail-if' 'recommend | Fix it' 'empty alone | none this time'
 S=consolidation; L 'section changes' 'item C1 | Two requirements merged' 'section alone' 'item C2 | A clause dropped' 'detail | It was the second clause of the rule on digests'
-S=settings; L 'section settings' 'item set-1 | Let ViD run its checks without asking each time?' 'item set-2 | Keep the panel open at start?'
 S=stages; L 'section cuts' 'item rung-1 | Three stages' 'value | 3 stages, 41 tests in the first' 'section which' 'item which | Which cut?' 'choice | Three stages' 'choice | One stage' 'recommend | Three stages' 'section stages' 'item s1 | Stage 1' 'detail | Subscribe and get the digest.' 'empty open | none' 'empty findings | none'
 S=stages-own; L 'section alone' 'item stage-0 | Build stage 0, the walking skeleton, first?' 'recommend | Yes'
-for S in technical design-gaps design-lines design-approval architecture tests tests-review consolidation settings product stages stages-own; do
+for S in technical design-gaps design-lines design-approval architecture tests tests-review consolidation product stages stages-own; do
   fc_run write "$S" "lines.$S"; [ "$RC" = 0 ] || fail "$S refused its lines: $OUT"
   w=$(want "$S"); stop=${w%%|*}; rest=${w#*|}; close=${rest%%|*}; secs=${rest#*|}
   [ "$(fc_json "d['sitting'], d['stop'], d['state']" | tr -d "(),'")" = "$S $stop waiting" ] || fail "$S: $(fc_json "d['sitting'], d['stop'], d['state']")"
@@ -75,8 +77,8 @@ it() { echo "[i for x in d['sections'] if x['id']=='$1' for i in x['items'] if i
 [ "$(j tests "$(it look ROW-0009)['alone']")" = True ] || fail 'an entry of "Look here first" recommended "Remove it" is not asked on its own'
 [ "$(j tests "$(it look ROW-0007)['alone'], $(it look ROW-0007)['preset']" | tr -d "(),'")" = 'False keep' ] || fail "an entry recommended \"Keep it\": $(j tests "$(it look ROW-0007)")"
 [ "$(j tests "$(it kinds K1)['preset']")" = keep ] || fail 'a kind of failure does not start at Keep it'
-for s in settings stages-own; do
-  [ "$(j "$s" "[i['choices'] for x in d['sections'] for i in x['items']]")" = "$([ $s = settings ] && echo "[['Yes', 'No'], ['Yes', 'No']]" || echo "[['Yes', 'No']]")" ] || fail "$s is not answered Yes or No: $(j "$s" "[i['choices'] for x in d['sections'] for i in x['items']]")"
+for s in stages-own; do
+  [ "$(j "$s" "[i['choices'] for x in d['sections'] for i in x['items']]")" = "[['Yes', 'No']]" ] || fail "$s is not answered Yes or No: $(j "$s" "[i['choices'] for x in d['sections'] for i in x['items']]")"
 done
 [ "$(j technical "$(it access X1)['detail']")" = "['Name the way only. Never type a password, a key or a token here.']" ] || fail "the access item does not carry its fixed line: $(j technical "$(it access X1)['detail']")"
 # the two line forms
@@ -110,4 +112,37 @@ awk -F'\t' '/A section may carry an eighth column/ { h = 1; next } /^# An act/ {
     for (k in R) if (!(k in P)) print "listed, not parsed: " k
     for (k in P) if (!(k in R)) print "parsed, not listed: " k }' "$CHECKS/face.sh" > unused
 [ ! -s unused ] || fail "a section rule of face.sh: $(paste -sd ';' unused)"
+# --- the yes to the whole product comes alone and last (INIT-FIXES-5 F1, F2)
+rm -rf .vid/face .vid/metrics-events .claude; P=lines.product
+prod() { rm -f .vid/face/sitting.json; if [ "$1" = codex ]; then set +e; OUT=$(env -u CLAUDECODE -u CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID=th-A sh "$FC/face.sh" write product $P 2>&1); RC=$?; set -e; else fc_run write product $P; fi; }
+takes() { prod "$1"; [ "$RC" = 0 ] && [ -f .vid/face/sitting.json ] || fail "$2: the product's sitting is refused in $1: $OUT"; }
+no() { prod "$1"; [ "$RC" = 1 ] && [ ! -f .vid/face/sitting.json ] || fail "$2: the product's sitting is written in $1 (exit $RC)"
+  [ "$(printf '%s\n' "$OUT" | grep -c 'refused')" = "$3" ] || fail "$2: not $3 line(s) in $1: $OUT"
+  for x in $4; do printf '%s\n' "$OUT" | grep -q "write the $x sitting" || fail "$2: it does not say to write the $x sitting: $OUT"; done; }
+echo tidied > PRD-HISTORY-2026-12-27.md; takes claude 'outside an init'
+echo 'stage name=init state=start session=x at=2026-12-27T00:00:00Z' > .vid/metrics-events
+no claude 'the tidying unasked' 1 consolidation; no codex 'the tidying unasked' 1 consolidation
+fc_run draft product $P; [ "$RC" = 0 ] || fail "a draft of the product's sitting is refused: $OUT"
+h() { git add PRD-HISTORY-*; git commit -qm "$1"; }
+h 'the tidied requirements
+
+Ratified with the yes to the whole product'; no codex 'committed with no Owner line' 1 consolidation
+git commit -q --amend -m 'the tidied requirements
+
+Owner: "yes, these are right"'; takes codex 'the yes quoted in the commit'; takes claude 'the yes quoted in the commit'
+# the newest file of a day is the one with the highest number, whatever its name sorts like
+for n in 2 10; do echo "tidied $n" > PRD-HISTORY-2026-12-27-$n.md; done; no codex 'a second tidying, not committed' 1 consolidation
+git add PRD-HISTORY-2026-12-27-2.md; git commit -qm 'the second
+
+Owner: "yes"'; no codex 'the newest of three not committed' 1 consolidation
+mkdir -p .vid/face; printf '8\tWhat consolidation changed: 2 items, agreed 27 Dec\n' > .vid/face/agreed; takes codex 'agreed at its own sitting'; takes claude 'agreed at its own sitting'
+rm -f .vid/face/agreed; echo 'stage name=init state=end session=x at=2026-12-27T00:00:02Z' >> .vid/metrics-events
+fc_run write product $P; ! printf '%s\n' "$OUT" | grep -q refused || fail "after init's end the product's sitting is refused: $OUT"
+# --- a `settings` sitting that waited when ViD was updated (INIT-FIXES-6 part 9): put away by whatever comes first, its end exits 0, and no answer is recorded
+old() { rm -rf .vid/face; mkdir -p .vid/face; sed 's/"sitting":"stages-own"/"sitting":"settings"/; s/"state":"ended"/"state":"waiting"/' sit.stages-own > .vid/face/sitting.json; grep -q '"sitting":"settings"' .vid/face/sitting.json || fail 'the old sitting is not planted'; cp .vid/metrics-events ev; }
+gone() { [ "$RC" = 0 ] || fail "$1: exit $RC: $OUT"; [ ! -e .vid/face/agreed ] && cmp -s ev .vid/metrics-events || fail "$1: an answer nobody gave is recorded"; ! grep -q '"sitting":"settings"' .vid/face/*.json || fail "$1: the old sitting still waits"; }
+old; OUT=$(sh "$FC/face.sh" waiting 2>&1); RC=$?; [ -z "$OUT" ] || fail "waiting still names the old sitting: $OUT"; gone waiting
+old; fc_run end settings; gone 'end settings'; old; fc_run write settings lines.stages-own; gone 'write settings'
+sed -i.b '/state=end/d' .vid/metrics-events; old; fc_run write stages-own lines.stages-own; gone 'the next write'; [ "$(fc_json "d['sitting']")" = stages-own ] || fail 'the next sitting is not written'
+[ "$(fc_json "d['title']")" = 'A question about the stages' ] || fail "the one question on the stages is called '$(fc_json "d['title']")'"   # part 7
 exit 0

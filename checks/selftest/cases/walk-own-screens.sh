@@ -3,7 +3,7 @@
 # its staging run passed. A screen a later stage's row alone cites, its canvas drawn, and no journey in the stage: no walk, W1 recorded
 # none with today's words (owed, before). A row of stages up to 1 that cites a screen, or a journey of the stage's own: the walk is
 # owed. No row of the inventory cites a screen: the look at design/screens stays, a canvas owes the walk and none owes none. In GitHub
-# manual the same, read at the applied commit: a pending row that cites a screen owes nothing. In GitHub auto an uncommitted draft settles no walk and briefs none. Env: CHECKS.
+# manual the same, read at the applied commit: a pending row that cites a screen owes nothing. In GitHub auto an uncommitted draft settles no walk and briefs none. The brief's golden path (AUTO-START F-007): the skeleton's journeys and rows with a screen, and all of its rows when there are none. Env: CHECKS.
 # selftest-reads: the files skills/vid-run/SKILL.md — the paragraph it reads by name, where the plugin is present
 set -eu
 unset CLAUDE_CODE_SESSION_ID VID_CALLER 2>/dev/null || true
@@ -35,6 +35,10 @@ rm -rf design/screens; in_ 'no canvas'; none 'no canvas, and no row citing a scr
 cp "$T/inv0" INVENTORY.md; inv ROW-003=n/a; in_ 'the journey'; owes 'the journey, no screens'; nojourney; rm -rf "$K/w1"; sh "$WS" owed > "$T/out" 2>&1 || fail 'a draft: owed failed'; [ ! -f "$K/w1/none" ] || fail 'a draft: W1 is recorded none'
 printf 'staging\thttp://127.0.0.1:5001\n' > "$T/d1"; mkdir -p "$K/d1"; cp "$T/d1" "$K/d1/read"; ! sh "$WS" brief --stage 1 > "$T/out" 2>&1 && grep -q 'the spec has a change not committed' "$T/out" && [ ! -d "$K/w1/1" ] || fail 'a draft: a walk was briefed'
 cp INVENTORY.md "$T/i3"; g checkout -q INVENTORY.md; owes 'the draft put back'; cat "$T/i3" > INVENTORY.md; in_ 'the draft in'; none 'the draft in'
+# F-007: the skeleton with a row no user can see, ROW-008; then with such rows alone
+cp "$T/inv0" INVENTORY.md; in_ 'the journey and the screen back'; cp .vid/RUN-STATE.md "$T/rs0"; VID_WALK_TMP=$T/wk; export VID_WALK_TMP; mkdir -p "$T/wk"
+golden() { rm -rf "$K/w1"; sed "s/^\(step S01 .*\)rows: ROW-003 ROW-004 /\1rows: $1 /" "$T/rs0" > .vid/RUN-STATE.md; sh "$WS" brief --stage 1 > "$T/out" 2>&1 || fail "the golden path $1: no brief"; G=$(sed -n '/^## The golden path/,/^## The rows/s/^- \([A-Z]*-[0-9]*\):.*/\1/p' "$(tail -n 1 "$T/out")/brief.md" | paste -sd ' ' -); [ "$G" = "$2" ] || fail "the golden path of $1: $G"; ! sed -n '/^## The rows/,$p' "$(tail -n 1 "$T/out")/brief.md" | grep -q '^- ROW-008' || fail "a row no user can see is among the rows"; }
+golden 'ROW-003 ROW-008 ROW-004' 'ROW-003 ROW-004'; golden 'ROW-008 ROW-012' 'ROW-008 ROW-012'; cp "$T/rs0" .vid/RUN-STATE.md; rm -rf "$K/w1"
 SK=$CHECKS/../skills/vid-run/SKILL.md; [ ! -f "$SK" ] || { P=$(awk '/^\*\*While a reader reads your draft\.\*\*/ { p = 1 } p && /^$/ { exit } p' "$SK" | tr '\n' ' '); for w in 'sh checks/round.sh step' 'sh checks/close.sh step <step>' 'waits until the draft is asked or put back' 'is not acted on' 'Never while a landing runs' 'prints `out stage-<N>`'; do case $P in *"$w"*) ;; *) fail "vid-run's text beside a reader lacks: $w" ;; esac; done; }
 # GitHub manual: the applied commit's inventory is read, a pending row's screen owes nothing
 mkdir -p design/screens; echo '<html>results</html>' > 'design/screens/S05 results.dc.html'; inv ROW-003=n/a ROW-017=S05/results; nojourney; g add INVENTORY.md; g commit -qm 'the screen is a later stage'"'"'s'

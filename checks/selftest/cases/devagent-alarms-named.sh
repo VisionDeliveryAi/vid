@@ -7,7 +7,7 @@
 # 8, no flag at hour 9 and `ticket-hours <n> c` at hour 14; a bare stopped-7 committed before routing began not flagged as the stage holder's,
 # a bare stopped-8 committed after it flagged as a's. A start is seen (TRUST-FIXES A), from the claim commit on the DevAgent's notes branch: one older
 # than the stop, one of its second, a save's and plain notes leave the flag, a later one clears it at the next step with nothing else new on GitHub, for that
-# DevAgent alone, and a stop after it is flagged; one whose sign is old and which owes a ticket is quiet from its start on, not from before. Env: CHECKS.
+# DevAgent alone, and a stop after it is flagged; one whose sign is old and which owes a ticket is quiet from its start on, not from before. AUTO-START-FIXES 4: the start that clears a stop is said once, `started a`; a report alone, or a start with a newer stop standing, is not. Env: CHECKS.
 set -eu
 unset CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -41,14 +41,18 @@ rd step; ok '^flag devagent-stopped a stopped-a-5: the machine went down'; no '^
 send stopped-a-1-1 "$(printf 'by: DM\nstopped: out of turns\nat: 2026-11-20T10:06:00Z')" 2026-11-20T10:06:00Z; rd step; ok '^flag devagent-stopped a-1 stopped-a-1-1: out of turns'; no '^flag devagent-stopped a stopped-a-1-1'
 grep -qx 'devagent-stopped a stopped-a-5' .vid/decide/flags || fail "a's stop was cleared by a-1's"
 # a report on a's ticket clears a's stop, not a-1's
-send "req-$X-p1c1-1" "$(printf 'by: TM\ncommit: %s' "$M")" 2026-11-20T10:10:00Z; rd step; grep -q 'flag-cleared word=devagent-stopped on=a-stopped-a-5' .vid/metrics-events || fail "a's stop was not cleared by a report on its ticket"
+send "req-$X-p1c1-1" "$(printf 'by: TM\ncommit: %s' "$M")" 2026-11-20T10:10:00Z; rd step; grep -q 'flag-cleared word=devagent-stopped on=a-stopped-a-5' .vid/metrics-events || fail "a's stop was not cleared by a report on its ticket"; no '^started'
 grep -qx 'devagent-stopped a-1 stopped-a-1-1' .vid/decide/flags || fail "a-1's stop was cleared by a's report"
 # a's stop, and its starts: before it, in its second, by a save, or plain notes after it, and the flag stands; after it, and it clears, a-1's not
 CL='dev notes — the name claimed'; send stopped-a-6 "$(printf 'by: DM\nstopped: the user went home\nat: 2026-11-20T10:20:00Z')" 2026-11-20T10:20:00Z; note a "$CL" 2026-11-20T10:15:00Z; rd step; ok '^flag devagent-stopped a stopped-a-6: '
 st() { rd step; grep -qx "devagent-stopped a stopped-a-$1" .vid/decide/flags || fail "a's stop was cleared by $2"; }
 note a "$CL" 2026-11-20T10:20:00Z; st 6 'a start in its own second'; note a "$CL by a save" 2026-11-20T10:30:00Z; note a 'dev notes' 2026-11-20T10:31:00Z; st 6 'its saves'
 note a "$CL" 2026-11-20T10:40:00Z; note a 'dev notes' 2026-11-20T10:41:00Z; rd step; ! grep -q '^devagent-stopped a ' .vid/decide/flags || fail "a's later start did not clear its stop"; grep -qx 'devagent-stopped a-1 stopped-a-1-1' .vid/decide/flags || fail "a-1's stop was cleared by a's start"
-send stopped-a-7 "$(printf 'by: DM\nstopped: the machine went down again\nat: 2026-11-20T10:50:00Z')" 2026-11-20T10:50:00Z; rd step; ok '^flag devagent-stopped a stopped-a-7: '; note a "$CL" 2026-11-20T10:55:00Z; rd step; ! grep -q '^devagent-stopped a ' .vid/decide/flags || fail "a's second start did not clear its second stop"
+[ "$(grep -c '^started' "$T/out")" = 1 ] && grep -qx 'started a' "$T/out" || fail "a's start is not said once"; rd step; no '^started'
+send stopped-a-7 "$(printf 'by: DM\nstopped: the machine went down again\nat: 2026-11-20T10:50:00Z')" 2026-11-20T10:50:00Z; rd step; ok '^flag devagent-stopped a stopped-a-7: '
+# started and stopped again before the next step: the newer stop stands, and no start is said
+note a "$CL" 2026-11-20T10:51:00Z; send stopped-a-8 "$(printf 'by: DM\nstopped: once more\nat: 2026-11-20T10:52:00Z')" 2026-11-20T10:52:00Z; rd step; ok '^flag devagent-stopped a stopped-a-8: '; no '^started'
+note a "$CL" 2026-11-20T10:55:00Z; rd step; ok '^started a$'; ! grep -q '^devagent-stopped a ' .vid/decide/flags || fail "a's second start did not clear its second stop"
 # b owes and is silent past quiet-hours while a gives a sign: b alone is quiet
 for t in a b; do awk -F'\t' -v OFS='\t' 'NR == 1 { $1 = "2020-01-01T00:00:00Z" } { print }' ".vid/round/dev-$t" > "$T/dv" && cat "$T/dv" > ".vid/round/dev-$t" || fail "no sign file for $t"; done
 say "$X" 'DM: working on it'; rd step; ok "^flag devagent-quiet b #$Y: no sign since 2020-01-01T00:00:00Z"; no '^flag devagent-quiet a'

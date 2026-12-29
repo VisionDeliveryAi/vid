@@ -42,7 +42,7 @@
 #       needs, kept through every on and now until the next parts or done; with no parts too
 #   sh checks/face.sh waiting           usability (P9): the sitting that waits, for
 #       the book: `<name><TAB><stop><TAB><title>`, then `<item id><TAB><its words>`
-#       a line; nothing when none waits. A read: it writes and removes nothing
+#       a line; nothing when none waits. A read: it writes and removes nothing (but a former `settings`, below)
 #   write and end also write, in Codex alone, .vid/face/page.html, the sitting as a page, and print its path (SPEC-ON-CODEX R11)
 #   write and end also run `pages.sh for <the sitting's stop>` where pages.sh
 #       is beside this script, and the standing carries the pages' index
@@ -88,6 +88,14 @@
 # on disk counted), stands past a sitting's stop, write and draft write
 # nothing, say so in one line and exit 0; end of a sitting not on disk, or at a
 # stop the map has left (a later stop done), says so, changes nothing, exits 0.
+# Not so in an open init for the design's sittings and the consolidation's
+# (INIT-FIXES-5 F1, F3): a corrected drawing and the tidied requirements are
+# written, wait and end at stop 8 or 9 too, and the map stays where it is.
+# There `write product` is refused while the tidied requirements have had no yes
+# of their own (F1).
+# The former sitting `settings`, which init asks no more: a call to write, end or
+# read the sitting that waits puts one still on disk away; write and end of it
+# exit 0 and record no answer.
 # Session words holding one of ViD's own words or an id: one notice line, the
 # sitting still written.
 # Only where .vid/ exists (as for events): elsewhere it writes nothing and
@@ -192,8 +200,6 @@ section	alone	alone	session	Asked on their own	choose=Choose,own=In my own words
 sitting	consolidation	8	What consolidation changed	Send to ViD	I approve these changes.	no	The PRD's changes are ready
 section	changes	list	session	What consolidation changed in the PRD	ok=Fine,change=Change+	ok
 section	alone	alone	session	Asked on their own	choose=Choose,own=In my own words+	-
-sitting	settings	9	Two settings on this machine	Send to ViD	-	no	Two settings are ready for you
-section	settings	alone	session	Two settings on this machine	choose=Choose	-	choices=Yes|No
 sitting	product	9	The whole product	Send to ViD	-	no	The whole product is ready for your yes
 section	product	alone	session	The whole product	choose=Choose,own=What to change+	-	choices=Yes;one
 sitting	stages	9	The stages	Send to ViD	With these answers, I approve the stages.	no	The stages are ready
@@ -202,7 +208,7 @@ section	stages	text	session	Its stages, and why in this order	-	-
 section	which	questions	session	Which plan	choose=Choose	-
 section	open	questions	session	Product choices left open	choose=Choose,own=In my own words+	-
 section	findings	objections	session	Findings on the changes the cut needs	fix=Fix it,leave=Leave it+	-
-sitting	stages-own	9	Asked on its own	Send to ViD	-	no	A question asked on its own is ready
+sitting	stages-own	9	A question about the stages	Send to ViD	-	no	A question asked on its own is ready
 section	alone	alone	session	Asked on its own	choose=Choose	-	choices=Yes|No;one
 EOF
 }
@@ -231,9 +237,8 @@ after	tests	any	vid-test-inventory	## 5. |## 8.
 after	tests	init	vid-create-prd	## Consolidation
 after	tests-review	any	vid-test-inventory	## 8. 
 after	tests-review	init	vid-create-prd	## Consolidation
-after	consolidation	init	vid-init	## 6. |## 6b. 
-after	settings	init	vid-init	## 6b. |## 6c. 
-after	settings	init	vid-create-prd	### Reviews converge
+after	consolidation	init	vid-init	## 6. |## 6b. |## 6c. 
+after	consolidation	init	vid-create-prd	### Reviews converge
 after	product	init	vid-init	## 7. |## 7b. 
 after	product	init	vid-stage	*
 after	stages	any	vid-stage	## What it writes|## The doors the cut uses
@@ -255,19 +260,25 @@ own	architecture	any	vid-init	## 3b.
 own	tests	any	vid-test-inventory	## 5. 
 own	tests-review	any	vid-test-inventory	## 5. 
 own	consolidation	any	vid-create-prd	## Consolidation
-own	settings	any	vid-init	## 6. 
 own	product	any	vid-init	## 6c. 
 own	stages	any	vid-stage	## The sitting
 own	stages-own	any	vid-stage	## The sitting
 EOF
 }
+# in_init: an init is open, its start with no end after it
+in_init() { awk '/^stage name=init .*state=start( |$)/ { o = 1 } /^stage name=init .*state=end( |$)/ { o = 0 } END { exit !o }' "$TOP/.vid/metrics-events" 2>/dev/null; }
+# again <sitting> (INIT-FIXES-5 F1, F3): in an open init a corrected design and the tidied requirements are asked, wait and end at any later stop too
+again() { case $1 in design-*|consolidation) in_init ;; *) return 1 ;; esac; }
+# redrawn: the design approved in an open init is a corrected one: its stop is passed, or the design verb was started again after an end
+redrawn() { in_init && { [ "$(current_stop)" -gt 7 ] || awk '/^stage name=design .*state=end( |$)/ { e = 1 } /^stage name=design .*state=start( |$)/ && e { r = 1 } END { exit !r }' "$TOP/.vid/metrics-events"; }; }
+current_stop() { standing_json 2>/dev/null | sed -n 's/.*"current":\([0-9]*\).*/\1/p' | head -1; }
 # steps <sitting>|own:<sitting> [part]: at most 200 lines a call; ViD's own lines begin `steps: `, the rest is the skills' text
 steps() {
   _k=after; _s=$1; case $1 in own:*) _k=own; _s=${1#own:} ;; esac; _p=${2:-1}
   [ -n "$(stop_of "$_s")" ] || die "'$_s' is not a sitting ($(sittings))"
   case $_p in ''|*[!0-9]*|0*) die "'$_p' is not a part's number" ;; esac
   _r=$(cd "$D/.." && pwd -P); [ -f "$_r/skills/vid-create-prd/SKILL.md" ] || { [ "${3:-}" = quiet ] || say "the skills are not beside this script: run the plugin's own copy"; return 0; }
-  _m=else; awk '/^stage name=init .*state=start( |$)/ { o = 1 } /^stage name=init .*state=end( |$)/ { o = 0 } END { exit !o }' "$TOP/.vid/metrics-events" 2>/dev/null && _m=init
+  _m=else; in_init && _m=init
   [ "${vid_tool:-}" != codex ] || echo "steps: read $_r/skills/CODEX.md whole first, if you do not have it in full"
   if [ "$_k" = after ] && [ "$_p" = 1 ] && git -C "$TOP" cat-file -e HEAD:PRD.md 2>/dev/null && awk '/^## /{exit} /^Seed: SEED\.md /{f=1} END{exit !f}' "$PRD" 2>/dev/null && [ -n "$(git -C "$TOP" status --porcelain --ignored -- SEED.md)" ]; then
     echo "steps: SEED.md, the owner's own words, is not in the commit: commit it now, or the spec opens on no other computer"; fi
@@ -353,7 +364,8 @@ standing_json() {
   pf=''; [ -f "$TOP/.vid/pages/index" ] && pf=$TOP/.vid/pages/index
   # FB-3 D1: the backlog, in ticket mode alone (null elsewhere); a file not there yet is an empty one
   bf=''; [ ! -f "$TOP/.vid/tw/settings" ] || bf=$TOP/.vid/decide/queue/backlog
-  VID_BF="$bf" VID_PF="$pf" VID_AF="$af" VID_WF="$wf" awk -v marks="$marks" -v sst="${sst:-0}" -v scl="$scl" -v sit="$sit" -v sstate="$sstate" -v ses="$ses" -v stops="$STOPS" -v sitstops="$sitstops" -v fmt="$FORMAT" -v at="$(now)" "$JS"'
+  ag=0; ! again "$sit" || ag=1
+  VID_BF="$bf" VID_PF="$pf" VID_AF="$af" VID_WF="$wf" awk -v marks="$marks" -v sst="${sst:-0}" -v ag="$ag" -v scl="$scl" -v sit="$sit" -v sstate="$sstate" -v ses="$ses" -v stops="$STOPS" -v sitstops="$sitstops" -v fmt="$FORMAT" -v at="$(now)" "$JS"'
   function bit(b) { return "{\"id\":" js(b[1]) ",\"state\":" js(b[3]) ",\"who\":" js(b[4] == "-" ? "" : b[4]) ",\"words\":" js(b[5]) ",\"next\":" js(b[6] == "-" ? "" : b[6]) ",\"note\":" js(b[7] == "-" ? "" : b[7]) ",\"since\":" js(b[8]) ",\"ended\":" js(b[9] == "-" ? "" : b[9]) "}" }
   BEGIN {
     # usability (P9): the paths by the environment, so a backslash in the path of the checkout is kept as written
@@ -366,7 +378,7 @@ standing_json() {
     for (i = n; i >= 1; i--) if (done[i]) { for (j = 1; j < i; j++) done[j] = 1; break }
     if (sstate == "ended" && sst > 0 && scl == "yes") done[sst] = 1
     cur = n + 1; for (i = 1; i <= n; i++) if (!done[i]) { cur = i; break }
-    turn = (sstate == "waiting" && sst == cur) ? "person" : "vid"
+    turn = (sstate == "waiting" && (sst == cur || (ag && sst < cur))) ? "person" : "vid"
     np = 0; wat = 0; wnow = ""; wst = ""; wwh = ""
     if (wf != "") while ((getline l < wf) > 0) { t = index(l, "\t"); kk = substr(l, 1, t - 1); v = substr(l, t + 1); if (kk == "part") pn[++np] = v; else if (kk == "at") wat = v + 0; else if (kk == "now") wnow = v; else if (kk == "stop") wst = v; else if (kk == "when") wwh = v }
     if (wst != "") wnow = wst
@@ -504,6 +516,18 @@ overview_lines() {
   awk '/^owed choice / { print "R\t\t" $3 }' "$W/page"
 }
 
+# owed_yes (INIT-FIXES-5 F1): in an open init the yes to the whole product comes after the yes before it: 1, with a line, while the
+# tidied requirements have had none (no agreed line of it here, no `Owner:` line in the last commit of the newest PRD-HISTORY, named as
+# overview.sh orders them)
+owed_yes() {
+  in_init || return 0
+  _oh=$( (cd "$TOP" && ls PRD-HISTORY-*.md 2>/dev/null || :) | awk '{ n = $0; sub(/^PRD-HISTORY-/, "", n); sub(/\.md$/, "", n); print substr(n, 1, 10), substr(n, 12) + 0, $0 }' | sort -k1,1 -k2,2n | sed -n '$s/^[^ ]* [^ ]* //p')
+  if [ -n "$_oh" ] && ! grep -q '	What consolidation changed: ' "$F/agreed" 2>/dev/null && ! git -C "$TOP" log -1 --format=%B -- "$_oh" 2>/dev/null | grep -q '^Owner: '; then
+    say 'refused — the tidied requirements have had no yes of their own: write the consolidation sitting, ask, and commit them with those words; then write this one (no sitting written)'; return 1; fi
+}
+# aside: a sitting `settings` that waited when ViD was updated is put away; building asks what it asked
+aside() { grep -q '"sitting":"settings"' "$F/sitting.json" 2>/dev/null || return 0; rm -f "$F/sitting.json"; standing; }
+
 # --- writing a sitting ---------------------------------------------------
 # DRAFT=1 (usability, P13): only the session's sections given, state drafting, the wait kept
 DRAFT=0
@@ -514,11 +538,12 @@ write_sitting() {
   [ "$DRAFT" = 1 ] || [ "$STOP" -gt 8 ] || sh "$D/prd.sh" "$PRD" --mark || :
   # 0.26.10.29.6 (S1): a stop the map has passed gets no sitting — nothing written, the one on disk left as it is. The
   # map as the standing shows it, the sitting on disk counted; a re-write at the map's own stop is taken
-  pcur=$(standing_json 2>/dev/null | sed -n 's/.*"current":\([0-9]*\).*/\1/p' | head -1)
-  if [ -n "$pcur" ] && [ "$STOP" -lt "$pcur" ]; then
+  pcur=$(current_stop)
+  if [ -n "$pcur" ] && [ "$STOP" -lt "$pcur" ] && ! again "$S"; then
     say "$S is for stop $STOP, which the map has passed: no sitting is written and the one on disk stays; ask in the chat"
     exit 0
   fi
+  [ "$DRAFT" = 1 ] || [ "$S" != product ] || owed_yes || exit 1
   # SPEC-ON-CODEX R6: the first writing of this sitting, a draft apart, prints how it is presented
   FIRST=yes; [ "$DRAFT" = 0 ] || FIRST=''; ! grep -q "\"sitting\":\"$S\"" "$F/sitting.json" 2>/dev/null || grep -q '"state":"drafting"' "$F/sitting.json" || FIRST=''
   W=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$W"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "face.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
@@ -556,7 +581,7 @@ write_sitting() {
     for (i = 1; i <= n; i++) if (index(lw, " " vw[i] " ")) return vw[i]
     return ""
   }
-  function additem(sec, id, text) {
+  function additem(sec, id, text,   k) {
     if ((sec, id) in seen) { dup = 1; return }
     seen[sec, id] = 1; k = ++ni[sec]; iid[sec, k] = id; itx[sec, k] = text; nd[sec, k] = 0; nc[sec, k] = 0; irec[sec, k] = ""; ival[sec, k] = ""; norec[sec, k] = 0; alone[sec, k] = (skind[sec] == "alone"); iabout[sec, k] = ""; ilook[sec, k] = ""
     # 0.26.10.29.6 (S1): a section of fixed choices gives them to every item
@@ -913,10 +938,10 @@ sitting_page() {
 waiting() {
   [ -f "$F/sitting.json" ] && grep -q '"state":"waiting"' "$F/sitting.json" || return 0
   # a read: the current stop computed afresh and printed, nothing under .vid/ written or removed
-  cur=$(standing_json 2>/dev/null | sed -n 's/.*"current":\([0-9]*\).*/\1/p' | head -1)
+  cur=$(current_stop)
   sit=$(sed -n 's/.*"sitting":"\([a-z0-9-]*\)".*/\1/p' "$F/sitting.json" | head -1)
   sst=$(stop_of "$sit")
-  [ -n "$sst" ] && [ -n "$cur" ] && [ "$cur" -le "$sst" ] || return 0
+  [ -n "$sst" ] && [ -n "$cur" ] && { [ "$cur" -le "$sst" ] || again "$sit"; } || return 0
   printf '%s\t%s\t%s\n' "$sit" "$sst" "$(sed -n 's/.*"title":"\([^"]*\)","send".*/\1/p' "$F/sitting.json" | head -1)"
   grep -oE '"id":"[^"]*","text":"([^"\\]|\\.)*"' "$F/sitting.json" | awk '{
     id = $0; sub(/^"id":"/, "", id); sub(/",".*$/, "", id)
@@ -934,7 +959,7 @@ end_sitting() {
   fi
   # 0.26.10.29.6 (S1): at a stop the map has left (a later stop done) an end changes nothing: the sitting, the agreed
   # lines and the marks stay. A pause's own ratification marks only its own stop, so its end still ends it
-  if standing_json 2>/dev/null | awk -v st="$(stop_of "$S")" '{ while (match($0, /"n":[0-9]+,"name":"[^"]*","state":"done"/)) { x = substr($0, RSTART + 4, RLENGTH); sub(/,.*/, "", x); if (x + 0 > st + 0) f = 1; $0 = substr($0, RSTART + RLENGTH) } } END { exit !f }'; then
+  if ! again "$S" && standing_json 2>/dev/null | awk -v st="$(stop_of "$S")" '{ while (match($0, /"n":[0-9]+,"name":"[^"]*","state":"done"/)) { x = substr($0, RSTART + 4, RLENGTH); sub(/,.*/, "", x); if (x + 0 > st + 0) f = 1; $0 = substr($0, RSTART + RLENGTH) } } END { exit !f }'; then
     say "$S is for stop $(stop_of "$S"), which the map has passed: nothing ended, nothing changed"
     return 0
   fi
@@ -958,14 +983,18 @@ if [ "$1" = steps ]; then [ $# -ge 2 ] && [ $# -le 3 ] || usage; steps "$2" "${3
 if [ ! -d "$TOP/.vid" ]; then say "no .vid/ in $TOP: not a ViD project, so no sitting is written (the chat goes on as before)"; exit 0; fi
 # usability (P9): waiting is a read; FB-3 D2: on, now and stop make the folder only when they write
 case "$1 ${2:-}" in 'waiting '*|'current '*|'wait on'|'wait now'|'wait stop') ;; *) mkdir -p "$F" ;; esac
+case $1 in write|draft|end|waiting) aside 2> /dev/null || : ;; esac
+case "$1 ${2:-}" in 'write settings'|'draft settings'|'end settings') say 'init asks no settings of this computer any more: building asks them when it starts; nothing is written, go on'
+  [ "$1" != end ] || steps consolidation 1 quiet; exit 0 ;; esac
 case $1 in
   write) [ $# -ge 2 ] && [ $# -le 3 ] || usage; write_sitting "$2" "${3:--}" ;;
   draft) [ $# -ge 2 ] && [ $# -le 3 ] || usage; DRAFT=1; write_sitting "$2" "${3:--}" ;;
-  end) [ $# -eq 2 ] || usage; end_sitting "$2"; steps "$2" 1 quiet ;;   # SPEC-ON-CODEX R6: also where nothing was ended
+  end) [ $# -eq 2 ] || usage; end_sitting "$2"
+    if [ "$2" = design-approval ] && redrawn; then echo 'steps: the corrected design is approved: go on where the correction came from'; else steps "$2" 1 quiet; fi ;;   # SPEC-ON-CODEX R6: also where nothing was ended
   wait) shift; wait_parts "$@" ;;
   waiting) [ $# -eq 1 ] || usage; waiting ;;
   # INIT-PHASES R3: the stop the work is at, 1 to 9, or 10 with all of them done; a read, as waiting is
-  current) [ $# -eq 1 ] || usage; standing_json 2>/dev/null | sed -n 's/.*"current":\([0-9]*\).*/\1/p' | head -1 ;;
+  current) [ $# -eq 1 ] || usage; current_stop ;;
   standing) [ $# -eq 1 ] || usage; standing; cat "$F/standing.json" ;;
   *) usage ;;
 esac

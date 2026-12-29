@@ -36,7 +36,8 @@ for d in "$T"/work/runs/*/; do [ ! -e "$d/report" ] || fail "a report folder was
 # the same run with no stub: the same files, the same results
 sh "$R" run --setup "$S" --ask "$A" --commit "$SP_C" --select ROW-001 --engines alpha > "$T/out" 2>&1 || fail 'the run with no stub'
 [ "$(tree "$A-1")" = "$(tree "$A-2")" ] || fail 'the branch differs from the one a run with no stub pushes'
-[ "$($O show "vid-results/$A-1:$A-1/results.txt")" = "$($O show "vid-results/$A-2:$A-2/results.txt")" ] || fail 'the results differ from those a run with no stub pushes'
+# (but for the lines `took:` and `ran:`, which hold measured times)
+[ "$($O show "vid-results/$A-1:$A-1/results.txt" | grep -vE '^(ran|took): ')" = "$($O show "vid-results/$A-2:$A-2/results.txt" | grep -vE '^(ran|took): ')" ] || fail 'the results differ from those a run with no stub pushes'
 # a head's grade, init refused in the run folders
 printf 'by: GR\ncommit: %s\nROW-001 kept\n' "$SP_C" > g.txt; G=grade-pr-1-$H
 st "$T/work/runs" grade --setup "$S" --ask "$G" --file g.txt; [ "$RC" = 0 ] && grep -qx "pushed vid-results/$G-1" "$T/out" || fail "a grade with git init refused in the run folders was not pushed ($RC)"

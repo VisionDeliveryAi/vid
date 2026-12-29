@@ -18,7 +18,7 @@ GS=$CHECKS/github.sh; CS=$CHECKS/close.sh; WS=$CHECKS/walk.sh; R=owner/code; TAB
 cs() { RC=0; sh "$CS" "$@" > "$T/out" 2>&1 || RC=$?; }; ok() { grep -q -- "$1" "$T/out" || fail "$MO: no line: $1"; }
 nis() { ls "$T/gh/issues" 2>/dev/null | grep -c . || true; }
 # the walker: a fake command that writes, from the brief in its folder, a walk with every line done, once WALK_GO exists when it is set
-mkwalker() { printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$PWD" "$@" > "$WALK_ARGS"; i=0; while [ -n "${WALK_GO:-}" ] && [ ! -f "$WALK_GO" ] && [ "$i" -lt 120 ]; do sleep 1; i=$((i + 1)); done' \
+mkwalker() { printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$PWD" "$@" > "$WALK_ARGS"; sleep 5; i=0; while [ -n "${WALK_GO:-}" ] && [ ! -f "$WALK_GO" ] && [ "$i" -lt 120 ]; do sleep 1; i=$((i + 1)); done' \
   '{ echo "by: WA"; sed -n "s/^candidate: /candidate: /p" brief.md; echo "browser: chrome"; echo "golden path: done"; sed -n "s/^- screen \([^:]*\):.*/screen \1: matches/p" brief.md' \
   '  awk '"'"'/^## The rows/ { on = 1; next } /^## / { on = 0 } on && /^- / { x = substr($0, 3); sub(/:.*/, "", x); print x ": done" }'"'"' brief.md; echo "wander: done"; } > walk.txt' > "$1"; chmod +x "$1"; }
 # tk <n> <kind> <step> <rows,> <marks> <header stage>: a ticket published by hand; mg <n>: accepted (GitHub manual) or merged at a new main commit
@@ -100,6 +100,9 @@ ac_round step; [ "$RC" = 0 ] || fail "round.sh step exited $RC"; grep -qx 'walk 
 sh "$CHECKS/next.sh" triggers > "$T/L" 2> "$T/out" || fail 'next.sh triggers failed'; grep -q "^move${TAB}walk-stage${TAB}1${TAB}" "$T/L" || { cp "$T/L" "$T/out"; fail 'the call does not list the move walk-stage 1'; }
 ! ls "$F"/w1/*/pid > /dev/null 2>&1 || fail 'a walker started before the move was named'
 sh "$CHECKS/next-move.sh" call > "$T/out" 2>&1 || fail 'the call with no move failed'; ! ls "$F"/w1/*/pid > /dev/null 2>&1 || fail 'a walker started with no move named'
+# no signed-in `claude` (AUTO-START R7b): the move says that a helper walks, and in which folder; then as it was
+cp .vid/next/stage-moves "$T/sm0"; printf '#!/bin/sh\nexit 1\n' > "$T/bin/claude"; chmod +x "$T/bin/claude"; (unset VID_WALKER; sh "$CHECKS/next-move.sh" call walk-stage 1 'Yes, walk stage 1') > "$T/out" 2>&1 || true
+grep -qF "done walk-stage 1: walk-helper 1 $(cat "$F/w1/1/folder")" "$T/out" || fail 'the move does not say that a helper walks'; rm -rf "$F/w1" "$T/bin/claude"; cp "$T/sm0" .vid/next/stage-moves; sh "$CHECKS/next-move.sh" call > "$T/out" 2>&1 || fail 'the call with no move failed, after the helper'
 sh "$CHECKS/next-move.sh" call walk-stage 1 'Yes, walk stage 1' > "$T/out" 2>&1 || true
 grep -q '^done walk-stage 1: ' "$T/out" || fail 'the move walk-stage 1 was not done'; P=$(cat "$F"/w1/1/pid 2>/dev/null) || fail 'no walker pid recorded'
 kill -0 "$P" 2>/dev/null && [ ! -f "$(cat "$F/w1/1/folder")/walk.txt" ] || fail 'the call waited for the walker: it had ended when the call returned'

@@ -13,20 +13,25 @@
 #   start --stage <N>       runs the walker (checks/walker.md, its role) as a session of its own on claude-opus-5-5, its working
 #                           directory the brief's folder, its pid recorded in <c>/w1/<s>/pid; prints `started <pid>`. FB-7 C2: it asks the
 #                           brief's address once first; no answer is that start's read, `w1 not-done <address> does not answer`, no walker
-#                           started, exit 1
+#                           started, exit 1. AUTO-START R7: then `claude` is looked for on the PATH and asked `auth status`, with a time limit;
+#                           none, not signed in or no answer: no walker, but walker.md beside brief.md, `helper` for the pid, and `helper <folder>`
+#                           printed: ViD's conversation starts a helper that walks from the two. `started` only when the walker still lives after two seconds, else its error's first line, exit 1
 #   read --stage <N>        reads the newest start's walk.txt, copied into <c>/w1/<s>/: `w1 done`, `w1 not-done <why>` (an item for
 #                           the owner, answered again), or `w1 refused <why>` (a missing walk.txt too, with the walker's own last words,
 #                           FB-7 C2; the second an item, again). FB-7 C1: with items the product stopped, `w1 done: walk <u> of <n> items
 #                           used, <s> stopped by the product: <ids>`, its words kept in <c>/w1/done; with none used, `w1 not-done nothing
 #                           could be used: <what stopped it>`
+#                           A helper's walk (AUTO-START R7b) is over once walk.txt is whole and ends with the line `end`, or three hours after its
+#                           start, read then as it stands; done, its words say that a helper walked; refused the second time, `w1 not-done no
+#                           signed-in claude command on this computer; …`, whose question offers "close without the walk"
 #                           A differs screen and each finding: line go to <c>/w1/findings, `<s> TAB <line>`, a line once
 #   none <N>                (GM-4 K4) owed's no-walk check for one stage alone: W1 recorded none (no screens, no journey)
 #   ended <N>               (GM-4 K4) exit 0 when the newest start's walker ended and its return is unread; 3 while it runs; 1 else
-#   withdraw --stage <N> --below <c>   every older candidate's W1 of the stage withdrawn: due, out or not done (its walker stopped)
+#   withdraw --stage <N> --below <c>   every older candidate's W1 of the stage withdrawn: due, out or not done (its walker stopped; a helper still out, `walk-helper-stop <N> <folder>`: the conversation stops it)
 # 0.26.10.28.6 (R1, R-8): two more outcomes, each a record every reader of W1 takes as it takes done and withdrawn (wfin):
 #   none    no screens, no walk: no row of the stages up to this one cites a screen (FB-7 C1: with no row citing one at all, the design has
 #           none) and no row of the stage is a journey, so no screen walk is owed (written by owed, before any start; its line the summary's words)
-#   limit   screens, but no browser, or (FB-7 C1) nothing the product let it use: after a walk read so, the owner's answer "close without the walk" (queue.sh)
+#   limit   screens, but no browser, (FB-7 C1) nothing the product let it use, or (AUTO-START R7a) no signed-in `claude`: after a walk read so, the owner's answer "close without the walk" (queue.sh)
 #           records it as a known limit, its words and who answered when
 # Records: .vid/decide/stage/<N>/<c>/w1/ (<s>/ a start; done, withdrawn, none, limit, findings, items, again). Env: VID_WALKER (the claude
 # command, for the self-test), VID_WALK_TMP (where a brief's folder is made; default the system's temporary folder).
@@ -40,7 +45,10 @@ die() { echo "ViD walk: $*" >&2; exit 1; }
 snc() { c0=''; for d in $(ls "$SD/$1" 2>/dev/null | grep -E '^[0-9]+$' | sort -n); do [ -f "$SD/$1/$d/ask" ] && c0=$d; done; echo "$c0"; }
 ns() { n0=''; for d in $(ls "$1" 2>/dev/null | grep -E '^[0-9]+$' | sort -n); do n0=$d; done; echo "$n0"; }   # the newest start
 anc() { git --git-dir=.vid/code merge-base --is-ancestor "$1" "$2" 2>/dev/null; }
-alive() { [ -f "$1/pid" ] && kill -0 "$(cat "$1/pid")" 2>/dev/null && [ "$(ps -o lstart= -p "$(cat "$1/pid")" 2>/dev/null)" = "$(cat "$1/lstart" 2>/dev/null)" ]; }
+# AUTO-START R7b: a helper of ViD's conversation has `helper` for its pid and its start's time in lstart. hout <start's folder>: it is still waited for: its walk.txt is
+# not whole yet, or has no `end` as its last line, and its three hours are not over
+hout() { _h=$(cat "$1/folder")/walk.txt; ! { [ -f "$_h" ] && [ "$(awk 'NF { l = $0 } END { sub(/[ \t\r]+$/, "", l); print l }' "$_h")" = end ] && [ -z "$(wcheck "$1" "$_h")" ]; } && [ $(($(date +%s) - $(cat "$1/lstart"))) -lt 10800 ]; }
+alive() { if [ "$(cat "$1/pid" 2>/dev/null)" = helper ]; then hout "$1"; return; fi; [ -f "$1/pid" ] && kill -0 "$(cat "$1/pid")" 2>/dev/null && [ "$(ps -o lstart= -p "$(cat "$1/pid")" 2>/dev/null)" = "$(cat "$1/lstart" 2>/dev/null)" ]; }
 allow() { grep -qxF "allow $1" "$W/again" 2>/dev/null; }
 item() { grep -qxF "$1" "$W/items" 2>/dev/null || { echo "$1" >> "$W/items"; ev "close-item step=walk-$N what=$(printf %s "$1" | cut -d' ' -f1-2 | tr ' ' '-')"; echo "walk-item $N $1"; }; }
 # wfin <w1 folder> (0.26.10.28.6, R1): exit 0 when W1 has an outcome: done, withdrawn, none (no screens, no journey) or limit (no browser,
@@ -100,6 +108,7 @@ cmd_brief() { [ "${1:-}" = --stage ] && [ -n "${2:-}" ] || die 'usage — brief 
   s=$(( $(ns "$W" | grep . || echo 0) + 1 )); B=$(mktemp -d "${VID_WALK_TMP:-${TMPDIR:-/tmp}}/vid-walk.XXXXXX") || die 'no folder for the brief'; B=$(cd "$B" && pwd -P)
   case $B/ in "$(pwd -P)"/*) rmdir "$B"; die "the brief's folder would sit inside the project ($B): set VID_WALK_TMP outside it" ;; esac; mkdir -p "$W/$s"   # the walker never sits beside the records
   upto "$N"; golden > "$SX/g"; journeys > "$SX/j"; screened > "$SX/sc"; inv
+  cat "$SX/j" "$SX/sc" > "$SX/seen"; ! grep -xF -f "$SX/seen" "$SX/g" > "$SX/gs" || cp "$SX/gs" "$SX/g"   # the golden path a user can see: its journeys and rows with a screen; all of it when there are none
   # the last W1 done of the stage, an earlier candidate's
   L=''; for o in $(ls "$SD/$N" | grep -E '^[0-9]+$' | sort -n); do [ "$o" -lt "$c" ] && [ -f "$SD/$N/$o/w1/done" ] && L=$o; done
   if [ -n "$L" ]; then touched "$(cat "$SD/$N/$L/commit")" | grep -xF -f "$SX/up$N" > "$SX/t" || true; cat "$SX/j" "$SX/sc" | sort -u | grep -xF -f "$SX/t" > "$SX/scope" || true
@@ -130,34 +139,45 @@ cmd_brief() { [ "${1:-}" = --stage ] && [ -n "${2:-}" ] || die 'usage — brief 
 # by, are not asked. None: that start's read is `not-done <address> does not answer`, today's item, and exit 1
 looks() { A=$(sed -n 's/^staging: //p' "$W/$s/brief.md" 2>/dev/null | head -n 1 | tr -d '\r'); case $A in http://*|https://*) ;; *) return 0 ;; esac
   command -v curl > /dev/null 2>&1 || return 0; h=$(curl -ks -o /dev/null --max-time 60 -w '%{http_code}' "$A" 2>/dev/null) || true; case $h in ''|*000) ;; *) return 0 ;; esac
-  touch "$W/items"; printf 'not-done\t%s does not answer\n' "$A" > "$W/$s/read"; item "not done — $A does not answer #$s"; ev "walk-read stage=$N start=$s result=not-done"; echo "w1 not-done $A does not answer"; return 1; }
+  unwalked "$A does not answer"; }
+# unwalked <why>: the start $s recorded not done, no walker started: its read, the owner's item; exit 1
+unwalked() { touch "$W/items"; printf 'not-done\t%s\n' "$1" > "$W/$s/read"; item "not done — $1 #$s"; ev "walk-read stage=$N start=$s result=not-done"; echo "w1 not-done $1"; return 1; }
+# AUTO-START R7a: signedin, whether a signed-in `claude` is there to walk with: on the PATH, and `auth status` ends 0 within its time. A walker the self-test brings
+# is not asked. ViD never signs in. Without one a helper of ViD's own conversation walks (R7b)
+signedin() { [ -z "${VID_WALKER:-}" ] || return 0; command -v claude > /dev/null 2>&1 && ( NETN='ViD walk'; . "$HERE/net.sh"; net_say() { :; }; NET_R1=1; NET_D=$SX; DM_NET=${DM_NET:-60}; net_call 'claude auth status' short command claude auth status ) > /dev/null 2>&1; }
 # FB-7 C2: wlast, a walker's own last words, one line: its log's last result or text, else its error's last line, else its log's last plain line
 wlast() { { sed -nE 's/.*"(result|text)":"(([^"\\]|\\.)*)".*/\2/p' "$W/$s/log" 2>/dev/null | tail -n 1 | sed 's/\\[nrt]/ /g; s/\\\(.\)/\1/g'; } | grep . || { grep -v '^[[:space:]]*$' "$W/$s/err" 2>/dev/null | tail -n 1; } | grep . || { grep -v -e '^[[:space:]]*$' -e '^{' "$W/$s/log" 2>/dev/null | tail -n 1; }; }
 cmd_start() { [ "${1:-}" = --stage ] && [ -n "${2:-}" ] || die 'usage — start --stage <N>'; N=$2; c=$(snc "$N"); W=$SD/$N/$c/w1; s=$(ns "$W"); [ -n "$s" ] && [ -f "$W/$s/folder" ] || die "no brief for stage $N's walk"
   [ ! -f "$W/$s/pid" ] || die "the walk $s of stage $N is started already"; [ ! -f "$W/$s/read" ] || die "the walk $s of stage $N is read already: answer again, then a new brief"; B=$(cat "$W/$s/folder"); [ -f "$B/brief.md" ] || die "no brief at $B"
   WK=${VID_WALKER:-claude}; R=$(cat "$HERE/walker.md" 2>/dev/null) || die 'no checks/walker.md'; [ -n "$R" ] || die 'no checks/walker.md'; looks || return 1
+  if ! signedin; then printf '%s\n' "$R" > "$B/walker.md" && date +%s > "$W/$s/lstart" && echo helper > "$W/$s/pid" || die "the walker's instructions could not be written in $B"; ev "walk-start stage=$N candidate=$c start=$s"; echo "helper $B"; return 0; fi
   WA=$PWD/$W/$s; set -m; ( cd "$B" || exit 1; exec nohup sh -c 'echo $$ > "$1/pid"; ps -o lstart= -p $$ > "$1/lstart"; shift; exec "$@"' sh "$WA" "$WK" -p 'Read brief.md in this folder whole, and walk as your instructions and the brief say; write walk.txt here.' \
       --model "$MODEL" --append-system-prompt "$R" --tools Bash Read Write --allowedTools Bash Read Write --settings '{"enabledPlugins":{"vid@vid":false}}' --output-format stream-json --verbose ) > "$W/$s/log" 2> "$W/$s/err" < /dev/null &
   set +m; n=0; while [ ! -s "$W/$s/pid" ] && [ "$n" -lt 20 ]; do sleep 1; n=$((n + 1)); done; [ -s "$W/$s/pid" ] || die 'the walker did not start'
+  sleep 2; alive "$W/$s" || { l=$(grep -v '^[[:space:]]*$' "$W/$s/err" 2>/dev/null | head -n 1); [ -n "$l" ] || l=$(wlast) || true; echo "the walker ended at once: ${l:-it said nothing}"; return 1; }   # its walk is read next, and refused
   ev "walk-start stage=$N candidate=$c start=$s"; echo "started $(cat "$W/$s/pid")"; }
-cmd_read() { [ "${1:-}" = --stage ] && [ -n "${2:-}" ] || die 'usage — read --stage <N>'; N=$2; c=$(snc "$N"); F=$SD/$N/$c; W=$F/w1; s=$(ns "$W"); [ -n "$s" ] || die "no walk of stage $N"
-  [ ! -f "$W/withdrawn" ] || { echo "w1 withdrawn"; return 0; }; [ ! -f "$W/limit" ] || { echo "w1 limit"; return 0; }; [ ! -f "$W/$s/read" ] || { cat "$W/$s/read"; return 0; }; ! alive "$W/$s" || die "the walker of stage $N still runs"
-  B=$(cat "$W/$s/folder"); touch "$W/items" "$W/again" "$W/findings"; X=$(cat "$F/commit")
-  if [ -f "$B/walk.txt" ]; then put "$W/$s/walk.txt" < "$B/walk.txt" || exit 1; why=$(awk -v X="$X" -v BR="$W/$s/brief.md" 'BEGIN { while ((getline l < BR) > 0) { if (l ~ /^## The golden path/) sec = "g"; else if (l ~ /^## The rows/) sec = "r"; else if (l ~ /^## The screens/) sec = "s"
+# wcheck <start's folder> [<walk.txt>]: what is wrong with a walk's return, its own copy when none is named; nothing when it is whole
+wcheck() { awk -v X="$(cat "$1/../../commit")" -v BR="$1/brief.md" 'BEGIN { while ((getline l < BR) > 0) { if (l ~ /^## The golden path/) sec = "g"; else if (l ~ /^## The rows/) sec = "r"; else if (l ~ /^## The screens/) sec = "s"
           if (l ~ /^- / && sec == "r") { x = substr(l, 3); sub(/:.*/, "", x); need[x] = 1; nn++ } else if (l ~ /^- screen / && sec == "s") { x = substr(l, 10); sub(/:.*/, "", x); need["screen " x] = 1; nn++ } }
           need["golden path"] = 1; need["wander"] = 1 }
         NR == 1 && $0 != "by: WA" { bad = "the first line is not by: WA" } /^candidate:/ { cd = $2 } /^browser:[ \t]*[^ \t]/ { br = 1 }
         /^finding: (bug|rule) — / { next } /^(by|candidate|browser):/ { next } /^[ \t]*$/ { next }
         { k = $0; sub(/:.*/, "", k); if (k in need) { got[k] = 1; v = $0; sub(/^[^:]*:[ \t]*/, "", v); if (k ~ /^screen / ? v !~ /^(matches|differs — .+|not done( — .+)?)$/ : k == "wander" ? v !~ /^(done|not done( — .+)?)$/ : v !~ /^(done|stopped — .+|not done( — .+)?)$/) bad = bad (bad == "" ? "" : "; ") k (k ~ /^screen / ? " reads neither matches, differs nor not done" : k == "wander" ? " reads neither done nor not done" : " reads neither done, stopped nor not done") } }
         END { if (cd != X) bad = bad (bad == "" ? "" : "; ") "the candidate is not " X; if (!br) bad = bad (bad == "" ? "" : "; ") "no browser: line naming what drove it, or none"
-          for (k in need) if (!(k in got)) bad = bad (bad == "" ? "" : "; ") "no line for " k; print bad }' "$W/$s/walk.txt")
+          for (k in need) if (!(k in got)) bad = bad (bad == "" ? "" : "; ") "no line for " k; print bad }' "${2:-$1/walk.txt}"; }
+cmd_read() { [ "${1:-}" = --stage ] && [ -n "${2:-}" ] || die 'usage — read --stage <N>'; N=$2; c=$(snc "$N"); F=$SD/$N/$c; W=$F/w1; s=$(ns "$W"); [ -n "$s" ] || die "no walk of stage $N"
+  [ ! -f "$W/withdrawn" ] || { echo "w1 withdrawn"; return 0; }; [ ! -f "$W/limit" ] || { echo "w1 limit"; return 0; }; [ ! -f "$W/$s/read" ] || { cat "$W/$s/read"; return 0; }; ! alive "$W/$s" || die "the walker of stage $N still runs"
+  B=$(cat "$W/$s/folder"); touch "$W/items" "$W/again" "$W/findings"; X=$(cat "$F/commit")
+  if [ -f "$B/walk.txt" ]; then put "$W/$s/walk.txt" < "$B/walk.txt" || exit 1; why=$(wcheck "$W/$s")
   else why='no walk.txt'; l=$(wlast | tr '\t\r' '  ' | awk 'length($0) > 300 { $0 = substr($0, 1, 300); sub(/ [^ ]*$/, "") } { print }'); [ -z "$l" ] || why="$why: $l"; fi
+  if [ -n "$why" ] && [ "$(cat "$W/$s/pid" 2>/dev/null)" = helper ] && [ "$(refusals)" -ge 1 ]; then unwalked "no signed-in claude command on this computer; the walk was refused twice: $why" || return 0; fi   # AUTO-START R7a: the owner's question offers "close without the walk"
   if [ -n "$why" ]; then printf 'refused\t%s\n' "$why" > "$W/$s/read"; ev "walk-read stage=$N start=$s result=refused"
     [ "$(refusals)" -lt 2 ] || item "refused walk twice: $why #$s"; echo "w1 refused $why"; return 0; fi
   # the findings: a differs screen and each finding: line, keyed by the line, once
   { grep '^screen [^:]*: differs — ' "$W/$s/walk.txt" | sed 's/^/W1 /'; sed -n 's/^\(finding: .*\)/W1 \1/p' "$W/$s/walk.txt"; } | while IFS= read -r l; do cut -f2- "$W/findings" | grep -qxF "$l" || printf '%s\t%s\n' "$s" "$l" >> "$W/findings"; done
   u=$(used "$W/$s/walk.txt" "$W/$s/brief.md"); nd=$(printf '%s\n' "$u" | sed -n "s/^not-done$TAB//p"); u=$(printf '%s\n' "$u" | sed -n "s/^done$TAB//p")
   if [ -n "$nd" ]; then printf 'not-done\t%s\n' "$nd" > "$W/$s/read"; item "not done — $nd #$s"; ev "walk-read stage=$N start=$s result=not-done"; echo "w1 not-done $nd"; return 0; fi
+  [ "$(cat "$W/$s/pid" 2>/dev/null)" != helper ] || u="a helper of ViD's own conversation walked${u:+; $u}"
   printf 'done%s\n' "${u:+$TAB$u}" > "$W/$s/read"; { [ -z "$u" ] || printf '%s\n' "$u"; } | put "$W/done" || exit 1; csclose "$F"; ev "walk-read stage=$N start=$s result=done"; echo "w1 done${u:+: $u}"; }
 # used <walk.txt> <brief.md> (FB-7 C1), what a walk used, its items the golden path and the brief's rows, in their order: `not-done TAB <why>`
 # (no browser; what stopped the walker alone; or, with no item done and one stopped by the product, nothing could be used: the golden path's
@@ -176,7 +196,7 @@ csclose() { [ -f "$1/cs/passed" ] && [ -f "$1/cs/ask" ] && [ ! -f "$1/cs/issue-c
   sh "$HERE/github.sh" close "$j0" > /dev/null 2>&1 && : > "$1/cs/issue-closed" && echo "cs-closed #$j0"; return 0; }
 cmd_withdraw() { [ "${1:-}" = --stage ] && [ "${3:-}" = --below ] || die 'usage — withdraw --stage <N> --below <c>'; N=$2
   for o in $(ls "$SD/$N" 2>/dev/null | grep -E '^[0-9]+$'); do [ "$o" -lt "$4" ] || continue; W=$SD/$N/$o/w1; [ -f "$SD/$N/$o/cs/passed" ] || [ -d "$W" ] || continue
-    ! wfin "$W" || continue; mkdir -p "$W"; s=$(ns "$W"); [ -z "$s" ] || ! alive "$W/$s" || kill -s TERM -- "-$(cat "$W/$s/pid")" 2>/dev/null || kill "$(cat "$W/$s/pid")" 2>/dev/null || true
+    ! wfin "$W" || continue; mkdir -p "$W"; s=$(ns "$W"); [ -z "$s" ] || ! alive "$W/$s" || if [ "$(cat "$W/$s/pid")" = helper ]; then echo "walk-helper-stop $N $(cat "$W/$s/folder")"; else kill -s TERM -- "-$(cat "$W/$s/pid")" 2>/dev/null || kill "$(cat "$W/$s/pid")" 2>/dev/null || true; fi
     : > "$W/withdrawn"; : > "$W/items"; csclose "$SD/$N/$o"; ev "walk-withdrawn stage=$N candidate=$o"; echo "walk-withdrawn $N $o"; done; return 0; }
 CMD=${1:-}; [ $# -eq 0 ] || shift
 case $CMD in owed) cmd_owed ;; pending) cmd_pending ;; brief) cmd_brief "$@" ;; start) cmd_start "$@" ;; read) cmd_read "$@" ;; withdraw) cmd_withdraw "$@" ;;

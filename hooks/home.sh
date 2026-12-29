@@ -13,6 +13,7 @@
 #                    answer, when it prints one — so an agent's fresh worktree
 #                    resolves to the one live run; any failure, or a plan.sh
 #                    older than home-of, keeps the result above.
+#                    INIT-FIXES-6: a .vid/ holding helpers' scratch files alone (vid_bare: tmp/) is a home only when no other is found.
 #   vid_near <cwd>   exit 0 when a .vid/ directory exists walking up from
 #                    <cwd> to the root, or at $CLAUDE_PROJECT_DIR — the cheap
 #                    test before the resolver (3.8, fast exit 2). From 0.26.11.1.3
@@ -34,13 +35,16 @@
 #                    plan.sh home-of answers the same there (its steps 1 and
 #                    2), so no git and no nested plan.sh run. Anything else
 #                    exits 1, and the caller runs vid_home, as before.
+#   vid_tree <home>  (INIT-FIXES-6, part 1) after vid_near: VID_T, the folder whose .vid/tmp/ holds the caller's scratch
+#                    files: the git worktree VID_CW is in, else <home>. No process.
+vid_bare() { [ -d "$1/tmp" ] || return 1; for _bf in "$1"/*; do [ "${_bf##*/}" = tmp ] || return 1; done; }
 vid_home() {
-  _hc=$1; _hd=''; _ht=''
+  _hc=$1; _hd=''; _ht=''; _ho=''
   if [ -n "$_hc" ] && [ -d "$_hc" ]; then
     _ht=$(git -C "$_hc" rev-parse --show-toplevel 2>/dev/null || true)
     _hw=$(cd "$_hc" && pwd -P); [ -n "$_ht" ] && _ht=$(cd "$_ht" && pwd -P)
     while [ -n "$_hw" ]; do
-      if [ -d "$_hw/.vid" ]; then _hd=$_hw; break; fi
+      if [ -d "$_hw/.vid" ]; then vid_bare "$_hw/.vid" && _ho=$_hw || _hd=$_hw; break; fi
       { [ -z "$_ht" ] || [ "$_hw" = "$_ht" ] || [ "$_hw" = / ]; } && break
       _hw=${_hw%/*}; [ -n "$_hw" ] || _hw=/
     done
@@ -54,7 +58,7 @@ vid_home() {
   if [ -n "$_hbt" ] && [ -f "$_hbt/checks/plan.sh" ]; then
     _hh=$(cd "$_hbt" && sh checks/plan.sh home-of 2>/dev/null) && [ -n "$_hh" ] && [ -d "$_hh/.vid" ] && _hd=$_hh
   fi
-  [ -n "$_hd" ] && printf '%s\n' "$_hd"
+  _hd=${_hd:-$_ho}; [ -n "$_hd" ] && printf '%s\n' "$_hd"
   return 0
 }
 vid_near() {
@@ -72,6 +76,11 @@ vid_reach() {
   _rw=$VID_CW; [ -n "$_rw" ] || return 1
   while [ ! -e "$_rw/.git" ]; do [ "$_rw" = / ] && return 1; _rw=${_rw%/*}; [ -n "$_rw" ] || _rw=/; done
   [ -f "$_rw/checks/plan.sh" ]
+}
+vid_tree() {
+  VID_T=$1; _tw=$VID_CW; while [ -n "$_tw" ] && [ ! -e "$_tw/.git" ]; do _tw=${_tw%/*}; done
+  [ -n "$_tw" ] && [ -f "$_tw/.git" ] || return 0
+  _tg=''; IFS= read -r _tg < "$_tw/.git" || :; case $_tg in gitdir:*/worktrees/*) VID_T=$_tw ;; esac
 }
 vid_plain() {
   VID_H=''; _pw=$VID_CW; [ -n "$_pw" ] || return 1

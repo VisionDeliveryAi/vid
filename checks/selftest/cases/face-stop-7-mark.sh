@@ -8,7 +8,12 @@
 # start reopens stop 7; and after init's end a write of the test list's sitting leaves the waiting design sitting
 # as it was and exits 0, and its end leaves it, the agreed lines and the map as they were. Before all that, the map
 # counts the sitting on disk: with the interview ended and pause 1 waiting, a write of the interview writes nothing
-# and leaves pause 1 waiting at stop 3, while a write of pause 1 again (the map's own stop) is taken. Env: CHECKS.
+# and leaves pause 1 waiting at stop 3, while a write of pause 1 again (the map's own stop) is taken. And in an open init
+# (INIT-FIXES-5 F1, F3) with stops 7 and 8 passed, unless each of the design's three sittings and the consolidation's is
+# written, waits, gives the person the turn and is ended, the map staying at stop 9; unless the end of the corrected
+# design's approval says in one line to go on where the correction came from, also at stop 8 after a new start of the
+# design verb, while the first approval's end leads to the architecture; and unless after init's end none is written.
+# Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; cd "$T"
 fail() { echo "face-stop-7-mark: $*" >&2; exit 1; }
@@ -58,4 +63,41 @@ cp .vid/face/agreed agreed.before
 fc_run end design-lines; [ "$RC" = 0 ] || fail "an end at a passed stop did not exit 0: $OUT"
 cmp -s waiting .vid/face/sitting.json || fail 'an end at a passed stop ended the old sitting'
 cmp -s agreed.before .vid/face/agreed || fail 'an end at a passed stop added an agreed line'
+# --- in an open init a corrected design and the tidied requirements are asked at any later stop (INIT-FIXES-5 F1, F3)
+rm -rf .vid/face .vid/metrics-events design; touch BASELINE.md ARCHITECTURE.md
+ln -s "$CHECKS/../skills" "$PWD/skills" 2>/dev/null || :
+printf 'section decides\nitem P1 | The design decides\ndetail | Two screens.\nempty findings | none\nempty alone | none\n' > A
+printf 'section changes\nitem C1 | Two requirements merged\nempty alone | none\n' > K
+to_arch='the corrected design is approved: go on where the correction came from'
+ev 'stage name=init state=start session=sess-A records=1' 10
+ev 'stage name=design state=start session=sess-A records=1' 11
+fc_run write design-approval A; [ "$RC" = 0 ] || fail "the first design-approval refused: $OUT"
+fc_run end design-approval; ! printf '%s\n' "$OUT" | grep -qF "$to_arch" || fail "the first approval's end speaks of a correction"
+[ ! -f skills/vid-init/SKILL.md ] || printf '%s\n' "$OUT" | grep -q '^## 3b\. ' || fail "the first approval's end does not lead to the architecture"
+ev 'stage name=design state=end session=sess-A' 12
+# at stop 8, the design verb started again: the map is at its stop, the approval is a corrected one all the same
+ev 'stage name=design state=start session=sess-A records=1' 13
+fc_run write design-approval A; fc_run end design-approval
+printf '%s\n' "$OUT" | grep -qF "$to_arch" && ! printf '%s\n' "$OUT" | grep -q '^## 3b\. ' || fail "a corrected design at stop 8 leads to: $OUT"
+ev 'stage name=design state=end session=sess-A' 14
+ev 'stage name=test-inventory state=end session=sess-A' 15
+four() { for s in design-gaps:G design-lines:D design-approval:A consolidation:K; do "$1" "${s%%:*}" "${s#*:}"; done; }
+cur() { sh "$FC/face.sh" current; }
+[ "$(cur)" = 9 ] || fail "with the tests ratified the map is at $(cur)"
+asked() { n=$(grep -c . .vid/face/agreed || :)
+  fc_run write "$1" "$2"; [ "$RC" = 0 ] && [ "$(fc_json "d['sitting'], d['state']" | tr -d "(),'")" = "$1 waiting" ] || fail "in an open init past its stop $1 is not written: $OUT"
+  [ "$(fc_stand "d['current'], d['turn'], d['sitting'], d['session']" | tr -d "(),'")" = "9 person $1 sess-A" ] || fail "$1 waits, and the standing is $(fc_stand "d['current'], d['turn'], d['sitting'], d['session']")"
+  [ "$(sh "$FC/face.sh" waiting | sed -n '1s/	.*//p')" = "$1" ] || fail "waiting does not print $1: $(sh "$FC/face.sh" waiting)"
+  fc_run end "$1"; [ "$RC" = 0 ] && [ "$(fc_json "d['state']")" = ended ] || fail "$1 cannot be ended: $OUT"
+  [ "$(cur)" = 9 ] && [ "$(fc_stand "d['turn']")" = vid ] && [ -z "$(sh "$FC/face.sh" waiting)" ] || fail "after the end of $1: stop $(cur), turn $(fc_stand "d['turn']")"
+  [ "$(grep -c . .vid/face/agreed)" = $((n + 1)) ] || fail "the end of $1 added no agreed line"
+  if [ "$1" = design-approval ]; then [ "$(printf '%s\n' "$OUT" | grep -v '^ViD face: ' | grep -v '^standing: ')" = "steps: $to_arch" ] || fail "the end of the corrected design prints: $OUT"; fi; }
+four asked
+# any other sitting of a passed stop is still refused there
+fc_run write tests X; printf '%s\n' "$OUT" | grep -q 'passed' || fail "the test list's sitting is written at stop 9: $OUT"
+ev 'stage name=init state=end session=sess-A' 16; cp .vid/face/sitting.json ended; cp .vid/face/agreed agreed.before
+none() { fc_run write "$1" "$2"; [ "$RC" = 0 ] && cmp -s ended .vid/face/sitting.json && printf '%s\n' "$OUT" | grep -q 'passed' || fail "after init's end $1 is written: $OUT"
+  fc_run end "$1"; [ "$RC" = 0 ] && cmp -s ended .vid/face/sitting.json && cmp -s agreed.before .vid/face/agreed || fail "after init's end the end of $1 changes something: $OUT"
+  ! printf '%s\n' "$OUT" | grep -qF "$to_arch" || fail "after init's end, the end of $1 speaks of a correction"; }
+four none
 exit 0

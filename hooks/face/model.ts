@@ -156,9 +156,10 @@ export const waiting = (r: Run | null, nowMs: number): boolean => r !== null && 
 // What the panel shows: one of these, from the files and the marks.
 export type Mode = 'sitting' | 'sent' | 'drafting' | 'run' | 'working' | 'stopped' | 'idle' | 'done' | 'problem' | 'none'
 
-// usability (P4): a waiting sitting is drawn while the standing's current stop is its stop or an earlier one
+// usability (P4): a waiting sitting is drawn while the standing's current stop is its stop or an earlier one; INIT-FIXES-5 F3: or
+// while the standing gives the person the turn for it, as it does for a corrected design asked at a later stop
 export function waits(standing: Standing | null, sitting: Sitting | null): boolean {
-  return standing !== null && sitting !== null && sitting.state === 'waiting' && standing.current <= sitting.stop
+  return standing !== null && sitting !== null && sitting.state === 'waiting' && (standing.current <= sitting.stop || (standing.turn === 'person' && standing.sitting === sitting.sitting))
 }
 
 // FB-3 D1, D2: in ticket mode, the standing holds a backlog, or the parts or the stop of a call

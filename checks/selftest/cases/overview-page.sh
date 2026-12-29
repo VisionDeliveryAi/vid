@@ -2,7 +2,7 @@
 # Purpose: selftest case — the page's files (INIT-PHASES R4, R6, R7, R8, R14; checks/overview.sh page). The page, its data and its code hold no address of the network and
 # load nothing but the files beside them; `--if-changed` makes it only when something it shows changed, without a word; a page that cannot be made is one line with its path, said
 # once, exit 1, and the old page stays; a picture put where the `picture` line says is shown, asked for no more, and gone when its screen changed. The steps: not planned yet;
-# planned, but not known in this folder; the steps, from the plan block. The small sentences that were wrong at their moment, each drawn. While init runs a kept cut is the plan shown, until its folder goes. Env: CHECKS.
+# planned, but not known in this folder; the steps, from the plan block. The small sentences that were wrong at their moment, each drawn. While init runs a kept cut is the plan shown, until its folder goes. Two sentences are true for a product that exists already (INIT-FIXES-5 F9). Env: CHECKS.
 # selftest-reads: the files templates/overview-page/index.html, templates/overview-page/app.js, templates/overview-page/app.css — the page's files, compared by name; checks/ copied into its scratch folder
 set -eu
 T=$(cd "$(mktemp -d)" && pwd -P); trap 'rm -rf "$T"' EXIT
@@ -31,13 +31,21 @@ ov owed; grep -q '^owed version — no version says steps: planned' "$T/out" || 
 # the small sentences, each at its moment (INIT-TRY-FIXES T7): the phases are set in the page's data, and the page drawn
 if [ -n "$JS" ]; then cp $O/data.js "$T/data"; ph() { awk -v p="$1" -v a="${2:-}" '{ i = index($0, "\"phases\":["); s = substr($0, i); j = index(s, "]"); print substr($0, 1, i - 1) "\"phases\":[" p "]" a substr(s, j + 1) }' "$T/data" > $O/data.js; }
   no() { ! grep -q "$2" "$T/html" || fail "$1: the page says: $2"; }; yes() { grep -q "$2" "$T/html" || fail "$1: the page does not say: $2"; }
-  ph '"asks","coming","coming","coming","coming","coming"' ',"ask":{"title":"The interview","count":13,"phase":1}'; ov_draw ''; no 'while more is asked' 'everything else'; yes 'while more is asked' 'Two big decisions so far\.'; no 'the question' '13\|points'; yes 'the question' 'ViD asks you: The interview\.'; ov_draw decisions; no 'the question, on its phase' '13\|points'
+  ph '"asks","coming","coming","coming","coming","coming"' ',"ask":{"title":"The interview","count":4713,"phase":1}'; ov_draw ''; no 'while more is asked' 'everything else'; yes 'while more is asked' 'Two big decisions so far\.'; no 'the question' '4713\|points'; yes 'the question' 'ViD asks you: The interview\.'; ov_draw decisions; no 'the question, on its phase' '4713\|points'
   ph '"done","done","done","work","coming","coming"'; ov_draw ''; yes 'after the system' 'ViD is working on the architecture and the tests\.'; no 'after the system' 'ViD is drawing the architecture'; yes 'phase 1 is done' 'Two decisions shape everything else\.'
   sed 's/"walk":\[.*\],"screens"/"walk":[],"screens"/; s/"screen":{[^}]*},*//g' "$T/data" > "$T/data2"; mv "$T/data" "$T/data1"; cp "$T/data2" "$T/data"; ph '"done","done","asks","coming","coming","coming"'; ov_draw design; no 'the drawings are there' 'Whether there are screens'; ph '"done","asks","coming","coming","coming","coming"'; ov_draw design; yes 'the design is still coming' 'Whether there are screens'
   sed 's/"came":"a question of yours"/"came":"A question of yours."/' "$T/data1" > $O/data.js; ov_draw summary/versions; yes 'the versions' 'Came from: a question of yours\. '; no 'the versions' 'yours\.\.'; cp "$T/data1" $O/data.js; ov_draw summary/versions; yes 'the versions, no stop in the text' 'Came from: a question of yours\. '
+  # INIT-FIXES-6 part 7: before version 1 the summary is the plan so far, and says that the short summary asked about first is in the chat; versions that no answer led to are not said to follow from any
+  sed 's/"version":[0-9]*,/"version":null,/; s/"first":{[^}]*},//' "$T/data1" > $O/data.js; ov_draw ''; yes 'before version 1' 'The plan so far'; no 'before version 1' 'No version yet'; ov_draw summary; yes 'before version 1' 'The short summary that ViD asks you to approve first stands in the chat\. Version 1 exists once you have approved the final wording\.'; no 'before version 1' 'There is no version yet\.'
+  cp "$T/data1" $O/data.js; ov_draw summary/state; yes 'versions from answers' 'after it follow from [1-9]'; sed 's/"answers":\[{"id":[^]]*\]/"answers":[]/g' "$T/data1" > $O/data.js; ov_draw summary/state; no 'versions from no answer' 'answer'; yes 'versions from no answer' 'You approved version 1'; cp "$T/data1" $O/data.js
+  # a clear decision is ViD's reading, and the page says so
+  for p in features/0 features/1 features/2; do ov_draw $p; no 'a clear decision' 'sensibly'; cat "$T/html"; done > "$T/all"; grep -q 'ViD saw no trade-off that matters\.' "$T/all" || fail 'a clear decision is not said to be what ViD saw'
   # the small sentences of the second look (INIT-LOOK-FIXES)
   ov_draw final; yes L7 'ViD has also planned [0-9]* tests that check it\.'; no L7 'also written'
   ov_draw stages/0; yes L10 "Small, by ViD’s estimate\. [0-9]* requirement"; sed 's/"size":"S"/"size":"S to M"/' "$T/data1" > $O/data.js; ov_draw stages/0; yes 'L10, another text' 'S to M\. [0-9]* requirement'; cp "$T/data1" $O/data.js
+  # sentences true for a product that exists already too (INIT-FIXES-5 F9): the menu's page, and the design where no screen is drawn
+  for p in '' final summary; do ov_draw "$p"; no "F9 at '$p'" 'before it is built'; done
+  sed 's/"walk":\[.*\],"screens"/"walk":[],"screens"/; s/"screens":[0-9]*/"screens":0/; s/"screen":{[^}]*},*//g' "$T/data1" > "$T/data"; ph '"done","done","done","done","done","done"'; for p in '' design; do ov_draw "$p"; no "F9 at '$p'" 'has no screens'; no "F9 at '$p'" 'before it is built'; done; yes 'F9, no screen drawn' 'No screen is drawn\.'; cp "$T/data1" "$T/data"; cp "$T/data1" $O/data.js
   ov_draw features; yes L11 'changed along the way\. Open it to see when\.'; no L11 'Point at it'
   ph '"done","asks","coming","coming","coming","coming"' ',"ask":{"title":"The features","count":3,"phase":2}'; for p in '' features; do ov_draw "$p"; no "L14 at '$p'" 'the panel'; yes "L14 at '$p'" 'nswer in the chat\.'; done; cp "$T/data1" $O/data.js
 fi

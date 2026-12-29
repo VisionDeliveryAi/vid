@@ -67,7 +67,7 @@ EOF
   else echo; echo "Each DevAgent's start, in the registry's order: the default, its first line typed in a new Claude Code conversation (Codex where its lines say so) opened in its own work folder (an empty folder at its first start, its own old one at a restart); or, the other choice, the command line, for a run with no conversation to watch it, run its last line in that folder, which needs agents: command in that folder's dm-note.txt first. The one that does stage work keeps its folder: its deployment records are there."
     devagents | while IFS="$TB" read -r n tk ln st en md rest; do [ "$md" != - ] || md=$MODEL; echo; echo "$n ($([ "$st" = 1 ] && echo 'stage work, ')lanes: $ln):"; echo; starts "$n" "$md"; done; fi
   exit 0; fi
-TL=86400; AT=10800; AU=500   # the loop's seconds (a day), one agent's seconds (three hours, above the floor of 7200), one agent's turns
+TL=604800; AT=10800; AU=500   # the seconds from a start to its stop (seven days), one agent's seconds (three hours, above the floor of 7200), one agent's turns
 cat <<EOF
 DevAgent, ViD's own dev side, works this project's tickets (you answered GitHub auto). You start it, on this machine; ViD starts nothing and does not wait for it.
 
@@ -91,7 +91,7 @@ EOF
 if [ -n "$REPO" ]; then echo "- repo: and labels-prefix: are this project's, as ViD reads them."; else echo "- repo: is empty: the code repository is not recorded yet. Write it after repo:, as owner/name, before you start."; fi
 cat <<EOF
 - work: is the dev side's work folder, outside this project and outside ViD's records. Step 1 makes it, with DevAgent's model and effort and the point at which a conversation in it is made smaller, unless its settings are there already.
-- time-limit: $TL is a default you may change: the loop's seconds, one day. At it the loop stops and says so; up again picks up where it stopped.
+- time-limit: $TL is a default you may change: the seconds from a start to its stop, seven days. DevAgent says so an hour before, then stops and says how to start it again; it picks up where it stopped.
 - agent-time-limit: $AT is a default you may change: one agent's seconds, three hours. Keep it generous: an agent stopped twice at its limit leaves its ticket until the owner reopens it, so a low limit costs a ticket's wait, not a restart.
 - agent-turn-limit: $AU is a default you may change: one agent's turns, in the same spirit.
 - model: must be written in exactly this form, the full name an agent's first message shows. Every agent runs on it, at $EFFORT effort.

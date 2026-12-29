@@ -18,8 +18,8 @@ echo '<html>the saved search canvas</html>' > 'design/screens/S01 Subscribe.dc.h
 X=$(git --git-dir="$T/code.git" rev-parse main); K=.vid/decide/stage/1/1; mkdir -p "$K/cs" "$K/d1"
 printf 'issue\t9\ncommit\t%s\nasked\t2026-11-09T11:00:00Z\n' "$X" > "$K/ask"; echo "$X" > "$K/commit"; : > "$K/named"; : > "$K/passed"; printf 'issue\t50\ncommit\t%s\nasked\t2026-11-09T12:00:00Z\n' "$X" > "$K/cs/ask"; : > "$K/cs/passed"
 at() { printf 'd1\tpassed\t1\nstaging\t%s\n' "$1" > "$K/d1/read"; }
-# the walker: it says it ran, and what WSAY and WERR hold, and ends with no walk.txt
-printf '%s\n' '#!/bin/sh' ': > "$RAN"; [ -z "${WSAY:-}" ] || printf "%s\n" "$WSAY"; [ -z "${WERR:-}" ] || printf "%s\n" "$WERR" >&2; exit 0' > "$T/walker"; chmod +x "$T/walker"; VID_WALKER=$T/walker; RAN=$T/ran; export VID_WALKER RAN
+# the walker: it says it ran, and what WSAY and WERR hold, and ends with no walk.txt, later than the two seconds after which a start is one
+printf '%s\n' '#!/bin/sh' ': > "$RAN"; [ -z "${WSAY:-}" ] || printf "%s\n" "$WSAY"; [ -z "${WERR:-}" ] || printf "%s\n" "$WERR" >&2; sleep 5; exit 0' > "$T/walker"; chmod +x "$T/walker"; VID_WALKER=$T/walker; RAN=$T/ran; export VID_WALKER RAN
 # a fake tool to ask by, as the real one answers for a code: with -f (or --fail) a refusal is no answer; -w prints the code; CX its exit
 cat > "$T/fcurl" <<'W'
 #!/bin/sh

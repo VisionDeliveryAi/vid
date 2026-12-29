@@ -6,7 +6,8 @@
 # stage loads are 1 cold and 0 warm, its PRD reads 1 and 0, and stages.sh scope run for three stages loads the table once; a change to
 # a deriving script (a copy of checks/, a line added to stages.sh, then planner.sh, then prd.sh) works the parts it derives out again;
 # a refusal is never kept, and a CR LF STAGES.md is never served the table kept for its LF copy (the toy marks *.md eol=lf, which
-# git hash-object applies unless told not to). Env: CHECKS.
+# git hash-object applies unless told not to). A keep that is there and cannot be written changes nothing of what is printed, nor the exit
+# (INIT-FIXES-5 F5). Env: CHECKS.
 # selftest-reads: the files checks/lib.sh, checks/stages.sh, checks/planner.sh, checks/prd.sh — the scripts it copies and changes
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; HOME=$T/home; export HOME; mkdir -p "$HOME"
@@ -52,4 +53,14 @@ r1=0; sh "$C/stages.sh" scope --upto 1 > /dev/null 2> "$T/e1" || r1=$?; r2=0; sh
 [ "$r1" != 0 ] && [ "$r1" = "$r2" ] && cmp -s "$T/e1" "$T/e2" && [ -s "$T/e1" ] || fail "a CRLF STAGES.md was not refused alike twice ($r1, $r2)"
 [ "$(ents stages)" = "$e" ] || fail 'a refused stage table was kept'
 cp "$T/st" STAGES.md; sh "$C/stages.sh" scope --upto 1 > /dev/null || fail 'the fixed STAGES.md is still refused'
+# INIT-FIXES-5 F5: a keep that is there and cannot be written, as in a tool's sandbox: the same words, the same exit, and a scorecard that is true
+if [ "$(id -u)" != 0 ]; then
+  echo '<!-- not kept yet -->' >> PRD.md; VIDM_OFF=1 sh "$C/lib.sh" model prd > "$T/w1" 2>&1; [ -s "$T/w1" ] || fail 'the model prints nothing with no keep'
+  (cd "$T" && rm -rf bare && mkdir bare && cp toy/PRD.md bare/ && cd bare && sh "$C/scorecard.sh" PRD.md) > "$T/s1" 2>&1
+  chmod -R a-w "$K"; r=0; sh "$C/lib.sh" model prd > "$T/w2" 2>/dev/null || r=$?; r2=0; sh "$C/scorecard.sh" PRD.md > "$T/s2" 2>/dev/null || r2=$?
+  r3=0; sh "$C/stages.sh" table > "$T/t2" 2>/dev/null || r3=$?; chmod -R u+w "$K"; r4=0; sh "$C/stages.sh" table > "$T/t1" 2>/dev/null || r4=$?
+  [ "$r" = 0 ] && cmp -s "$T/w1" "$T/w2" || fail "a keep that cannot be written changes what the model prints (exit $r, $(wc -c < "$T/w2") bytes, not $(wc -c < "$T/w1"))"
+  [ "$r2" = 0 ] && cmp -s "$T/s1" "$T/s2" && ! grep -q 'requirements=0 ' "$T/s2" || fail "the scorecard beside such a keep (exit $r2): $(grep 'requirements=' "$T/s2")"
+  [ "$r3" = "$r4" ] && cmp -s "$T/t1" "$T/t2" || fail "the stage table beside such a keep: exit $r3, not $r4"
+fi
 echo 'spec-model-keep: ok'

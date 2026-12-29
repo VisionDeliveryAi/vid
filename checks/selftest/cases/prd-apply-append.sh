@@ -6,7 +6,8 @@
 # dated section holding both blocks and the line, and `checks/prd.sh --effective` gives the amended row. (2b) An `append` with a `carrier` line writes the carrier
 # into its section, and a second call resolves it there (`resolve`), the court green. (3) In a
 # repository with the commit hooks: an `append` alone is refused at its commit by the hook's append-review check; a second
-# call with a findings row and a `review` line leaves one section holding both, and the commit of PRD.md passes. Env: CHECKS.
+# call with a findings row and a `review` line leaves one section holding both, and the commit of PRD.md passes. (4) Answers longer than the environment
+# may hold (AUTO-START, F-001) are written whole. Env: CHECKS.
 # selftest-reads: the files checks/selftest/fixtures/prd-094-good.md — the fixture it reads by name
 set -eu
 fail() { echo "prd-apply-append: $*" >&2; exit 1; }
@@ -50,6 +51,13 @@ apply e7.txt 'the answer and the resolve'
 grep -qx 'RESOLVED: (OQ-4) A-010 — Does a digest held while the address is paused go out later?' PRD.md || fail 'the carrier in the append was not resolved'
 grep -q '^VID-QUESTION: (OQ-4)' PRD.md && fail 'the open carrier is still there'
 sh "$CHECKS/prd.sh" PRD.md >/dev/null 2>&1 || fail 'the court is not green after the resolve'
+# (4) answers longer together than the environment may hold, with a backslash in them: over Linux's limit for one text, and here, with what the
+# environment holds already, over the limit for all of it
+cp "$FX" PRD.md
+awk 'BEGIN { print "append \"long answers\" \"review: delta, round 1, 0 findings\""; for (k = 10; k < 60; k++) { printf "row A-0%d | human | 2026-08-30 | Q: what does page %d say? | A: a\\nb", k, k; for (i = 0; i < 670; i++) printf " word%d", i % 10; print " | settles: REQ-002" } print "end" }' > e8.txt
+X=$(awk 'BEGIN { for (i = 0; i < 12500; i++) printf "0123456789" }')
+( for i in 1 2 3 4 5 6 7; do export "FILL$i=$X"; done; apply e8.txt 'answers of 200,000 characters' )
+[ "$(sed -n 's/^row //p' e8.txt)" = "$(grep -E '^A-0[1-5][0-9] ' PRD.md)" ] || fail 'the long answers are not written whole'
 # (3) the append opened, then finished in a second call, through the commit hooks
 mkdir repo && cd repo && git init -q
 g() { git -c user.email=vid@selftest -c user.name=vid "$@"; }

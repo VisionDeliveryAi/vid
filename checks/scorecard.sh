@@ -82,6 +82,7 @@ trap 'rm -rf "$T"' EXIT INT TERM
 npos() { g=$(awk '/^## /{exit} /^grammar:[ \t]*[0-9.]+[ \t]*$/{print; exit}' "$1"); [ -n "$g" ] && echo 4 || echo 5; }
 answers() { sed -n '/^```vid-prd-answers$/,/^```$/p' "$1" | grep -v '^```' | grep -v '^[[:space:]]*#' | grep -v '^[[:space:]]*$' || true; }
 effp "$PRD" > "$T/cur.rows"
+[ -s "$T/cur.rows" ] || { echo "ViD scorecard: no requirement could be read from $PRD, so there is no scorecard." >&2; exit 2; }
 answers "$PRD" > "$T/cur.ans"
 NPC=$(npos "$PRD")
 if [ -n "$PREV" ] && grep -q '^```vid-prd' "$PREV"; then
@@ -95,19 +96,22 @@ FNOITEM=$(sed -n 's/^features with no demand item: \([0-9][0-9]*\)$/\1/p' "$T/pa
 NFEAT=$(sed -n 's/^features: \([0-9][0-9]*\)$/\1/p' "$T/pause.out" | head -n 1)
 G094=$(sed -n 's/.* grammar=\([0-9.a-z]*\) .*/\1/p' "$T/pause.out" | head -n 1 | awk -F. '$0=="legacy"{print "no";exit} {split("0.9.4",w,"."); for(i=1;i<=3;i++){a=$i+0; if(a>w[i]+0){print "yes";exit} if(a<w[i]+0){print "no";exit}} print "yes"}')
 G095=$(sed -n 's/.* grammar=\([0-9.a-z]*\) .*/\1/p' "$T/pause.out" | head -n 1 | awk -F. '$0=="legacy"{print "no";exit} {split("0.9.5",w,"."); for(i=1;i<=3;i++){a=$i+0; if(a>w[i]+0){print "yes";exit} if(a<w[i]+0){print "no";exit}} print "yes"}')
+# numbered failure cases, counted as prd.sh does (nparts), from the grammar that numbers them (INIT-FIXES-5 F6)
+GNUM=$(sed -n 's/.* grammar=\([0-9.a-z]*\) .*/\1/p' "$T/pause.out" | head -n 1 | awk -F. '$0=="legacy"{print "no";exit} {split("0.26.11.1.2",w,"."); for(i=1;i<=5;i++){a=$i+0; if(a>w[i]+0){print "yes";exit} if(a<w[i]+0){print "no";exit}} print "yes"}')
 UNTRACED=$(grep -c '^GAP  join 19' "$T/pause.out" || true)
 [ "$G094" = yes ] || UNTRACED='- (join 19 applies from grammar 0.9.4)'
 WORDS=$(wc -w < "$PRD" | tr -d ' ')
 
 awk -F'|' -v npc="$NPC" -v npp="$NPP" -v hasprev="$HASPREV" -v prev="$PREV" -v near="${NEAR:--}" \
-    -v fnoitem="${FNOITEM:--}" -v nfeat="${NFEAT:-0}" -v untraced="$UNTRACED" -v words="$WORDS" -v g095="$G095" '
+    -v fnoitem="${FNOITEM:--}" -v nfeat="${NFEAT:-0}" -v untraced="$UNTRACED" -v words="$WORDS" -v g095="$G095" -v gnum="$GNUM" '
   function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
   function lab(f, n, key,   i, x) { for (i = n + 1; i <= f; i++) { x = trim($i); if (index(x, key ":") == 1) return trim(substr(x, length(key) + 2)) } return "" }
   function has(f, n, key,   i, x) { for (i = n + 1; i <= f; i++) { x = trim($i); if (index(x, key ":") == 1) return 1 } return 0 }
   function isrule(t) { return t == "functional" || t == "nfr" || t == "ux_flow" || t == "data_entity" || t == "invariant" }
   function isdemand(t) { return t == "functional" || t == "nfr" || t == "ux_flow" || t == "data_entity" }
   function tnum(t) { return (t ~ /^T[0-9]$/) ? substr(t, 2) + 0 : 9 }
-  function arms(s,   d, i, c, L, n) { n = 1; d = 0; L = length(s)
+  function arms(s,   d, i, c, L, n, m) { n = 1; d = 0; L = length(s)
+    if (gnum == "yes" && substr(s, 1, 4) == "(1) ") { while ((i = index(s, m = "; (" (n + 1) ") ")) > 0) { s = substr(s, i + length(m)); n++ } return n }
     for (i = 1; i <= L; i++) { c = substr(s, i, 1)
       if (c == "(") d++; else if (c == ")" && d > 0) d--
       if (d == 0) { if (substr(s, i, 5) == "; or " || substr(s, i, 5) == ", or ") { n++; i += 4; continue }
@@ -176,13 +180,14 @@ awk -F'|' -v npc="$NPC" -v npp="$NPP" -v hasprev="$HASPREV" -v prev="$PREV" -v n
 sed -n '/^near-duplicates (/,/^[a-z]/p' "$T/pause.out" | sed '1d;$d' | sed 's/^/  coherent (near-duplicate pair): /'
 if [ -n "$CANDS" ]; then
   sed -n '/^near-duplicates (/,/^[a-z]/p' "$T/pause.out" | sed '1d;$d' | sed -n 's/^[[:space:]]*\([A-Z]*-[0-9]*\) ~ \([A-Z]*-[0-9]*\) .*/\1 \2/p' > "$T/pairs"
-  awk -F'|' -v npc="$NPC" -v npp="$NPP" -v hasprev="$HASPREV" '
+  awk -F'|' -v npc="$NPC" -v npp="$NPP" -v hasprev="$HASPREV" -v gnum="$GNUM" '
     function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
     function lab(f, n, key,   i, x) { for (i = n + 1; i <= f; i++) { x = trim($i); if (index(x, key ":") == 1) return trim(substr(x, length(key) + 2)) } return "" }
     function isrule(t) { return t == "functional" || t == "nfr" || t == "ux_flow" || t == "data_entity" || t == "invariant" }
     function isdemand(t) { return t == "functional" || t == "nfr" || t == "ux_flow" || t == "data_entity" }
     function tnum(t) { return (t ~ /^T[0-9]$/) ? substr(t, 2) + 0 : 9 }
-    function arms(s,   d, i, c, L, n) { n = 1; d = 0; L = length(s)
+    function arms(s,   d, i, c, L, n, m) { n = 1; d = 0; L = length(s)
+      if (gnum == "yes" && substr(s, 1, 4) == "(1) ") { while ((i = index(s, m = "; (" (n + 1) ") ")) > 0) { s = substr(s, i + length(m)); n++ } return n }
       for (i = 1; i <= L; i++) { c = substr(s, i, 1)
         if (c == "(") d++; else if (c == ")" && d > 0) d--
         if (d == 0) { if (substr(s, i, 5) == "; or " || substr(s, i, 5) == ", or ") { n++; i += 4; continue }

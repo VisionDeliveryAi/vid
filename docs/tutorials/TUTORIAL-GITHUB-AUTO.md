@@ -266,7 +266,7 @@ Its body begins `vid: registry`, and has one `devagent:` line for each DevAgent.
 vid: registry
 labels-prefix:
 devagent-form: 2
-devagent: jobdigest-search-a | token: jobdigest-search-a | engineer: <your account> | stage | time-limit: 86400 | agent-time-limit: 10800 | agent-turn-limit: 500
+devagent: jobdigest-search-a | token: jobdigest-search-a | engineer: <your account> | stage | time-limit: 604800 | agent-time-limit: 10800 | agent-turn-limit: 500
 ```
 
 | Part | What it is |
@@ -275,7 +275,7 @@ devagent: jobdigest-search-a | token: jobdigest-search-a | engineer: <your accou
 | `devagent:` and `token:` | The DevAgent's name, and the token ViD made from it, which its label and its marks on GitHub carry |
 | `engineer:` | Who keeps it running: you, by your answer at stop 4 |
 | `stage` | This DevAgent does the stage work: the stage runs, the reviews and the deploys |
-| `time-limit:` | The dev side stops itself after this many seconds. 86400 is one day |
+| `time-limit:` | The dev side stops itself this many seconds after its start, and warns an hour before. 604800 is seven days |
 | `agent-time-limit:` | One agent is stopped after this many seconds. 10800 is three hours |
 | `agent-turn-limit:` | One agent ends after this many turns |
 

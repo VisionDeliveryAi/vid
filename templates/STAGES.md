@@ -77,7 +77,7 @@ STAGE-2 | {{STAGE_NAME}} | features: {{FEAT_IDS}}
 - **What proves it done:** {{THE_ROWS_AND_JOURNEYS_THAT_MUST_PASS}}
 - **What to watch once live:** {{WHAT_TO_WATCH}}
 - **Effort (an estimate):** {{S_M_OR_L}}
-- **Counts:** {{N}} requirements, {{N}} rows, {{N}} journeys, {{N}} new outside services
+- **Counts:** {{N}} requirements, {{N}} tests{{, FIRST_PARTS_OF_A_LATER_TEST_AMONG_THEM_WHERE_THERE_ARE_SOME}}, {{N}} journeys, {{N}} new outside services
 
 ## Stage 2 — {{STAGE_NAME}}
 

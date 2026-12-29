@@ -30,7 +30,7 @@ At the plan's setup you name the DevAgents: for this lab, one, `jobdigest-search
 vid: registry
 labels-prefix:
 devagent-form: 2
-devagent: jobdigest-search-a | token: jobdigest-search-a | engineer: your-account | stage | time-limit: 86400 | agent-time-limit: 10800 | agent-turn-limit: 500
+devagent: jobdigest-search-a | token: jobdigest-search-a | engineer: your-account | stage | time-limit: 604800 | agent-time-limit: 10800 | agent-turn-limit: 500
 ```
 
 | Part | Its key | What it is | Where its value comes from |
@@ -42,7 +42,7 @@ devagent: jobdigest-search-a | token: jobdigest-search-a | engineer: your-accoun
 | 5 | `token:` | The name made safe for labels and marks: its label is `dev-<token>`, its claims `vid: claimed <token>` | ViD, from the name, shown to you at the setup |
 | 6 | `engineer:` | The GitHub account of the person who keeps it running | Your answer; you, by default |
 | 7 | `stage` | Present for the one DevAgent that does the stage work: the stage runs, the reviews and the deploys | Your answer |
-| 8 | `time-limit:` | The dev side stops itself after this many seconds. 86400 is one day | A default, which you may change at the setup |
+| 8 | `time-limit:` | The dev side stops itself this many seconds after its start, and warns an hour before. 604800 is seven days | A default, which you may change at the setup |
 | 9 | `agent-time-limit:` | One agent is stopped after this many seconds. 10800 is three hours | A default, generous on purpose |
 | 10 | `agent-turn-limit:` | One agent ends after this many turns | A default, which you may change at the setup |
 
@@ -56,7 +56,7 @@ When the plan's setup names no DevAgents, ViD prints a job note filled in for yo
 repo: your-account/jobdigest-search
 labels-prefix:
 work: /full/path/to/jobdigest-search-devagent
-time-limit: 86400
+time-limit: 604800
 agent-time-limit: 10800
 agent-turn-limit: 500
 model: claude-opus-5-6
@@ -67,7 +67,7 @@ model: claude-opus-5-6
 | 1 | `repo:` | The code repository the dev side works on, as account/name. The dev side needs write access to it | Your answer to the plan's setup |
 | 2 | `labels-prefix:` | A prefix for the labels ViD puts on its issues. The line must be present; it may be empty | The plan's setup. Empty unless you gave a prefix |
 | 3 | `work:` | The dev side's work folder, as a full path. It must not be inside the folder where ViD keeps the spec. You make it before the start | ViD proposes one, beside the project folder: the project's name with `-devagent` |
-| 4 | `time-limit:` | The loop stops itself after this many seconds. 86400 is one day | A default, which ViD says you may change |
+| 4 | `time-limit:` | The loop stops itself this many seconds after its start, and warns an hour before. 604800 is seven days | A default, which ViD says you may change |
 | 5 | `agent-time-limit:` | One agent is stopped after this many seconds. 10800 is three hours | A default, generous on purpose |
 | 6 | `agent-turn-limit:` | One agent ends after this many turns | A default, which ViD says you may change |
 | 7 | `model:` | The model every agent runs on, written exactly as an agent's first message shows it. A short name is refused | The dev side's own default |

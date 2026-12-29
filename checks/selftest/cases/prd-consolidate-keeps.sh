@@ -7,8 +7,8 @@
 # finds the one that stayed. R3: a source above with a heading of ViD's five is not copied, and `prd-apply.sh append`, `findings`
 # and `ratified` write into the real section below. R4: the remark "No open decisions" stands once, with the template's comment and
 # without, goes when a question is appended, and never stands beside an open one. R5: the history keeps an amended mechanism's first
-# words, the amendment being all there is to keep. Each run a second time changes nothing. Three PRDs with none of these give the
-# bytes they gave before, PRD.md, SEED.md, the history and the arm ledger. Env: CHECKS.
+# words, the amendment being all there is to keep. An answer amended in the base, with nothing else to keep: the history holds the row it replaces. Each run a second time changes nothing. Three PRDs with none of these give the
+# same bytes each time, PRD.md, SEED.md, the history and the arm ledger. Env: CHECKS.
 # selftest-reads: the files checks/prd-consolidate.sh, checks/prd-apply.sh, checks/prd.sh, checks/selftest/fixtures/prd-known-good.md, checks/selftest/fixtures/prd-094-good.md — the two writers, their court and the fixtures it reads by name
 set -eu
 S=$CHECKS/prd-consolidate.sh; FX=$CHECKS/selftest/fixtures; K=$FX/prd-known-good.md
@@ -49,7 +49,7 @@ put answer '## Ratifications' "## Late answers
 
 $A10"; stops answer '## Late answers'
 mkdir answer-up; { cat in.md; printf '\n### Late answers\n\n%s\n' "$A10"; } > answer-up/PRD.md
-run answer-up && { once answer-up 'A-010 | human | 2026-08-30 | A: roofers read first'; grep -q 'Q: who reads first?' answer-up/PRD-HISTORY-2026-09-21.md || no 'answer-up: the history lost the words'; }
+run answer-up && { once answer-up 'A-010 | human | 2026-08-30 | Q: who reads first? | A: roofers read first'; grep -q 'Q: who reads first?' answer-up/PRD-HISTORY-2026-09-21.md || no 'answer-up: the history lost the words'; }
 mkdir quote; { cat in.md; printf '\nThe brief says:\n\n## Thesis\n\nand no more.\n\n### 2026-08-29 (owner remark)\n\nThe last words.\n'; } > quote/PRD.md; stops quote '## Thesis'
 mkdir quote-in; sed '/^The brief says:$/,$s/^## Thesis$/    &/' quote/PRD.md > quote-in/PRD.md
 run quote-in && { sed -n '/^## Appends$/,$p' quote-in/PRD-HISTORY-2026-09-21.md | grep -qx 'The last words.' || no 'quote-in: the history lost what follows the quoted heading'; }
@@ -122,11 +122,20 @@ if run first-words; then
   again first-words
 fi
 
-# --- none of the five: the bytes it gave before
+# --- an answer amended in the base, no append: the replaced row is in the history (INIT-FIXES-6 part 6)
+mkdir amended; awk '/^## Appends$/ { print; exit } { print } /^A-001 \|/ { r = $0; sub(/^A-001/, "A-001 AMENDED", r); sub(/\| A: /, "| A: once more, ", r); print r }' "$K" > amended/PRD.md
+if run amended; then grep -q '^A-001 | .*| A: once more, ' amended/PRD.md || no 'amended: the later answer does not stand'
+  OLD=$(grep '^A-001 |' "$K"); grep -qF -- "$OLD" amended/PRD-HISTORY-2026-09-21.md 2>/dev/null || no 'amended: the replaced answer is in no file'; fi
+
+# --- nothing amended and no append, yet the tidying changes the document: it is kept as it was, since face.sh knows a tidied PRD by its history
+mkdir plain; awk '/^## Appends$/ { print; exit } { print }' "$FX/prd-094-good.md" > plain/PRD.md
+if run plain; then [ -f plain/PRD-HISTORY-2026-09-21.md ] || no 'plain: a tidied PRD has no history'; fi
+
+# --- none of the five: the same bytes each time
 awk '/^## Open decisions$/ { print; print "\n<!-- the open questions, VID-QUESTION: (OQ-n) each -->"; next }
   /^VID-QUESTION: \(OQ-1\)/ { print "VID-QUESTION: (OQ-1) Should the send hour be configurable,\n  and if so what is the default hour?\n\nThe owner reads this on Monday."; next } { print }' "$FX/prd-094-good.md" > third.md
 same() { mkdir "$1"; cp "$2" "$1/PRD.md"; run "$1" || return 0
   c=$(cat "$1/PRD.md" "$1/SEED.md" "$1/PRD-HISTORY-2026-09-21.md" "$1/.vid/consolidation-arms-2026-09-21.md" | cksum); [ "$c" = "$3" ] || no "$1: other bytes than before: $c"; }
-same known-good "$K" '1032270875 17530'; same good-094 "$FX/prd-094-good.md" '3060691572 19906'; same third third.md '2664459676 20023'
+same known-good "$K" '33624080 17814'; same good-094 "$FX/prd-094-good.md" '3705615837 20375'; same third third.md '1803822544 20492'
 [ "$bad" = 1 ] || echo 'prd-consolidate-keeps: ok'
 exit $bad

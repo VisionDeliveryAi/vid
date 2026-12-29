@@ -3,8 +3,8 @@
 # DevAgent's. The skills a person starts for a spec, their passes and vid-criteria are searched for the tools' own names; the ones there today,
 # which skills/CODEX.md says how to read on Codex, are listed below with their number, and may fall but not grow. A name planted in a copy is
 # found. Each of the eleven skills has the line that sends a Codex conversation to CODEX.md under its title, no other skill has it, and the Codex
-# manifest lists those eleven and vid-devagent, each a skill that is there. vid-help names the same twelve. CODEX.md
-# puts every open question into the message that ends the turn. Env: CHECKS.
+# manifest lists those eleven, vid-devagent and vid-app (which says itself what Codex does with it), each a skill that is there. vid-help names the same thirteen. CODEX.md
+# puts every open question into the message that ends the turn, and says what to type for the design, in ViD's app and elsewhere (INIT-FIXES-5 F4). Env: CHECKS.
 # selftest-reads: the whole tree — the texts of the spec's skills, every skill's head and the manifest
 set -eu
 R=$(cd "$CHECKS/.." && pwd -P); [ -d "$R/skills/vid-init" ] && [ -f "$R/.codex-plugin/plugin.json" ] || { echo 'needs skills/ and .codex-plugin/'; exit 77; }
@@ -57,9 +57,10 @@ mkdir -p "$T/c"; cp -R "$R/skills" "$T/c/skills"; for w in 'use the Grep tool' '
 L="**In a Codex conversation,** read \`../CODEX.md\` (from this file's folder) whole first."
 for s in $ELEVEN; do [ "$(awk '/^# / { getline; getline; print; exit }' "$R/skills/$s/SKILL.md")" = "$L" ] || fail "$s has no line for Codex under its title"; done
 [ "$(grep -lF "$L" "$R"/skills/*/SKILL.md | wc -l | tr -d ' ')" = 11 ] || fail 'a skill no person starts on Codex has the line'
-[ "$(grep -o '"\./skills/[a-z-]*/"' "$R/.codex-plugin/plugin.json" | sed 's|"./skills/||; s|/"||' | LC_ALL=C sort | tr '\n' ' ')" = "$(printf '%s\n' $ELEVEN vid-devagent | LC_ALL=C sort | tr '\n' ' ')" ] || fail 'the Codex manifest does not list exactly those eleven and vid-devagent'
-H=$(grep '^In a Codex conversation these work' "$R/skills/vid-help/SKILL.md") || fail 'vid-help does not say which verbs work on Codex'; for s in $ELEVEN vid-devagent; do case $H in *[\ ]"${s#vid-}"[,\ \;]*) ;; *) fail "vid-help does not name $s for Codex" ;; esac; done
+[ "$(grep -o '"\./skills/[a-z-]*/"' "$R/.codex-plugin/plugin.json" | sed 's|"./skills/||; s|/"||' | LC_ALL=C sort | tr '\n' ' ')" = "$(printf '%s\n' $ELEVEN vid-devagent vid-app | LC_ALL=C sort | tr '\n' ' ')" ] || fail 'the Codex manifest does not list exactly those eleven and vid-devagent'
+H=$(grep '^In a Codex conversation these work' "$R/skills/vid-help/SKILL.md") || fail 'vid-help does not say which verbs work on Codex'; for s in $ELEVEN vid-devagent vid-app; do case $H in *[\ ]"${s#vid-}"[,\ \;]*) ;; *) fail "vid-help does not name $s for Codex" ;; esac; done
 tr '\n' ' ' < "$R/skills/vid-criteria/SKILL.md" | grep -qF "Where there is no second model, a second fresh agent that does not see the first one's answer" || fail 'the second score of a harm has no way without a second model (R8)'
 grep '^- \*\*Questions\*\*' "$R/skills/CODEX.md" | grep -qF "Each question that is still open stands whole in the message that ends your turn, one you put in a question box or in the middle of the turn too." || fail "CODEX.md does not say that an open question stands in the message that ends the turn (CODEX-TRY-FIXES R1)"
 grep '^- \*\*Questions\*\*' "$R/skills/CODEX.md" | grep -qF "What a text says to show at an approval stands whole in that message too, however long it is: a page beside it is no substitute." || fail 'CODEX.md lets an approval be asked without what it is about (INIT-LOOK-FIXES L1)'
+grep '^- \*\*The design\*\*' "$R/skills/CODEX.md" | grep -qF "The person types \`\$vid:vid-design draw\`, in ViD's app in the same chat, elsewhere in a second conversation in the same folder, and \"done\" there; then \`reconcile\` to ViD." || fail 'CODEX.md does not say what to type for the design, and where (INIT-FIXES-5 F4)'
 echo 'spec-codex-names: ok'

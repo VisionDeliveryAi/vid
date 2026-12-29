@@ -260,6 +260,8 @@ cc_ga() {
   # would ask for each one's description again, every time; and GitHub auto the recorded mode, so each save makes and posts ViD's console
   awk -F'\t' '{ print "decisions-recorded pr=" $1 " n=none at=2026-11-09T10:00:00Z" }' .vid/decide/merges >> .vid/metrics-events
   printf 'setup-answered key=github-mode value="auto" words="DevAgent works them" at=2026-11-03T10:00:00Z\n' >> .vid/plan/setup
+  # and ViD's one offer of automated mode made and answered long since (AUTO-START R9): a step makes it once a project, so it is no part of what a step costs
+  mkdir -p .vid/decide/queue; printf '1\t2026-11-03T10:00:00Z\tnothing\tMay I run in automated mode?\tauto\n' > .vid/decide/queue/own; printf '2026-11-03T10:05:00Z\town:1\tno\task me\towner\tanswered\n' > .vid/decide/queue/answers
   ( cd "$T/dev" && git push -q origin main ) || { cc_fail 'the merges were not pushed'; return 1; }; sh "$GS" tw-sync > /dev/null 2>&1; fetch
   for _i in "$FAKEGH"/issues/*; do [ -f "$_i/updated" ] || echo 2026-12-01T00:00:00Z > "$_i/updated"; done
   sh "$CHECKS/event.sh" 'stage name=run state=start session=t records=29'; sh "$GS" lock-take t > "$T/cc-o" 2>&1 || { cc_fail 'no lock'; return 1; }; }

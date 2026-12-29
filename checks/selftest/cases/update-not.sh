@@ -28,9 +28,8 @@ yes_() { mkdir -p "$UU"; printf 'on\tx\tyes\n' > "$UU/answer"; }
 new; up_plugin "$T/local/vid" "$(up_v 16.0)"; yes_; RC=0; OUT=$(sh "$T/local/vid/checks/update.sh" look 2> "$T/err") || RC=$?; none 'a local folder'; case $OUT in *"this ViD comes from $T/local/vid, so it does not update itself"*) ;; *) fail 'a local folder' ;; esac
 new; X=$T/codex/plugins/cache/vid/vid/$(up_v 16.0); up_plugin "$X" "$(up_v 16.0)"; yes_; RC=0; OUT=$(sh "$X/checks/update.sh" look 2> "$T/err") || RC=$?; none Codex; case $OUT in *"$(up_v 18.0) is out; in Codex ViD does not update itself"*'trust the hook of ViD again'*'runs DevAgent'*) ;; *) fail Codex ;; esac
 OUT=$(sh "$X/checks/update.sh" newest); [ -z "$OUT" ] || fail 'newest in Codex'
-# no claude command: a PATH of links to the system's own programs, without one
-new; up_in user 16.0; mkdir -p "$T/sys"; for f in /bin/* /usr/bin/*; do case ${f##*/} in claude) ;; *) [ -e "$T/sys/${f##*/}" ] || ln -s "$f" "$T/sys/${f##*/}" ;; esac; done
-mv "$UB/claude" "$T/claude.away"; OP=$PATH; PATH=$UB:$T/sys; twice 16.0 'there is no claude command on this computer' 'no claude command'; PATH=$OP; mv "$T/claude.away" "$UB/claude"
+# no claude command, on the PATH or named by the app (update-app-copy.sh has more of it)
+new; up_in user 16.0; OP=$PATH; up_bare; PATH=$BARE; twice 16.0 "$(up_v 18.0) is out. ViD found no claude command here, so it cannot update itself." 'no claude command'; PATH=$OP; mv "$T/claude.away" "$UB/claude"
 # no network; the list unread; each once a day, tomorrow again
 new; up_in user 16.0; echo 'fatal: Could not resolve host' > "$T/net"; up 16.0 on yes; up 16.0 look; [ "$OUT" = 'update: could not look today: fatal: Could not resolve host' ] || fail 'no network'; none 'no network'; up 16.0 look; [ -z "$OUT" ] || fail 'no network: looked twice a day'
 next; mv "$T/net" "$T/net.away"; echo x > "$T/badlist"; up 16.0 look; case $OUT in 'update: could not look today: the list of installs could not be read'*) ;; *) fail 'the list unread' ;; esac; none 'the list unread'

@@ -8,7 +8,8 @@
 # posted. plan.sh warnings counts those rows no more; the ticket is not open; `close.sh owed` names its step; the team's unanswered ask
 # is answered `accepted at <c12>`, once. A restore brings the record back, and the next ask the same answer. A later failing run of a row
 # undoes it. A row held at its second failure, recorded: no count, no halt, no place on the queue page and no Q line of it stands. In GitHub auto, a ticket whose pull request merged with no decision is recorded at its merge commit,
-# and its issue closed with one comment (PH-8): no `closed-outside` at the next step, and no `claim` of such a ticket from DevAgent's next. Env: CHECKS.
+# and its issue closed with one comment (PH-8): no `closed-outside` at the next step, and no `claim` of such a ticket from DevAgent's next. AUTO-START-FIXES 8: a ticket on record
+# already, one of its rows with its acceptance taken away by a change of the spec: that row alone is recorded, with the words, and the ticket keeps its own acceptance. Env: CHECKS.
 set -eu
 unset VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -43,6 +44,21 @@ grep -qx "$(printf 'step-%s-%s\t%s\t%s\t%s' "$AC_N" "$c12" "$AC_N" "$AC_C" "$AC_
 [ "$(grep -c "^accepted-outside .*ticket=$AC_N .*rows=ROW-001,ROW-004,ROW-010 commit=$c12 words=\"$W\"" .vid/metrics-events)" = 1 ] || fail 'the event is not there, once'
 a=$(warn); [ "${a:-0}" -lt "$b" ] || fail "the warning still counts those rows: $b before, ${a:-0} after"
 sh "$CHECKS/close.sh" owed > "$T/out" 2>&1; grep -qx 'close S02' "$T/out" || fail "its step's close is not owed"
+w0=$(gh_w0); no 'accepted already' "$AC_N" "$AC_C" --outside "$W"
+# one of its rows, its acceptance taken away as a landing does: recorded alone, at main's commit named, the ticket's own four files as they were
+# (AUTO-START-FIXES 8)
+reset_() { grep -v "^row $1 " .vid/tw/handed > "$T/rh"; cat "$T/rh" > .vid/tw/handed; awk -F'\t' -v r="$1" '$1 != r && index($1, r "-T") != 1' $D/state > "$T/rs"; cat "$T/rs" > $D/state; printf '2026-11-20T09:00:00Z\t%s\treset\tthe spec changed\tlanding\n' "$1" >> $D/rulings; }
+four() { cat $D/merges $D/merged-prs $D/accepted-at $D/outside; }; reset_ ROW-001; four > "$T/f0"; grep '^row ROW-0\(04\|1[0-3]\) ' .vid/tw/handed > "$T/o0"; e0=$(grep -c '^accepted-outside ' .vid/metrics-events)
+ac_round accept "$AC_N" "$AC_C" --outside 'this one again'; [ "$RC" = 0 ] && grep -qx "recorded 1 rows accepted outside ViD, by the owner's words — ROW-001" "$T/out" && ! grep -qE '^(refused|accepted) ' "$T/out" || fail 'a row of an accepted ticket that lost its acceptance is not recorded'
+grep -q '^row ROW-001 accepted-by-ruling | stand-in: owner at [0-9TZ:-]*, words "this one again"' .vid/tw/handed && awk -F'\t' -v h="$c12" '$1 == "ROW-001" && $2 == "accepted by ruling" && $5 == h { f = 1 } END { exit !f }' $D/state || fail 'that row is not on the record at the commit named'
+four | cmp -s - "$T/f0" || fail 'one of the four files of the ticket changed'; grep '^row ROW-0\(04\|1[0-3]\) ' .vid/tw/handed | cmp -s - "$T/o0" || fail 'an accepted row was written again'
+[ "$(grep -c '^accepted-outside ' .vid/metrics-events)" = $((e0 + 1)) ] && grep -q "^accepted-outside ticket=- of=$AC_N rows=ROW-001 commit=$c12 " .vid/metrics-events || fail 'the event names the ticket as one to close, or is not there'
+[ "$(ac_comments)" = "$c0" ] || fail 'the record of one row posted'
+# its journey, one transition changed: that one alone is written again; a row the plan holds no more stays off the record
+awk -F'\t' '$1 == "ROW-004-T3"' $D/state > "$T/t3"; [ -s "$T/t3" ] || fail 'the toy: no line of ROW-004-T3'; r3=$(grep -c 'ROW-004-T3' $D/rulings); grep -v '^row ROW-004 ' .vid/tw/handed > "$T/rh"; cat "$T/rh" > .vid/tw/handed; grep -v '^ROW-004-T1' $D/state > "$T/rs"; cat "$T/rs" > $D/state
+sed "s/^\(published $AC_N .* rows=[^ ]*\)/\1,ROW-999/" .vid/tw/log > "$T/tl"; cp .vid/tw/log "$T/tl0"; cat "$T/tl" > .vid/tw/log; ac_round accept "$AC_N" "$AC_C" --outside 'the journey again'; cat "$T/tl0" > .vid/tw/log
+grep -qx "recorded 1 rows accepted outside ViD, by the owner's words — ROW-004" "$T/out" && ! grep -q 'ROW-999' .vid/tw/handed || fail 'the journey is not recorded alone, or a row the plan holds no more is'
+awk -F'\t' '$1 == "ROW-004-T3"' $D/state | cmp -s - "$T/t3" && [ "$(grep -c 'ROW-004-T3' $D/rulings)" = "$r3" ] && awk -F'\t' '$1 == "ROW-004-T1" && $2 == "accepted by ruling" { f = 1 } END { exit !f }' $D/state || fail 'an accepted transition was written again, or the changed one is not on record'
 w0=$(gh_w0); no 'accepted already' "$AC_N" "$AC_C" --outside "$W"
 # the team's unanswered ask: answered by the next accept, once
 ac_round step; grep -q "^decide #$AC_N $AC_C" "$T/out" || fail 'the unanswered ask is not told'; ac_round accept "$AC_N" "$AC_C"; grep -qx "accepted #$AC_N at $c12; its close runs there" "$T/out" && [ "$(ac_comments)" = $((c0 + 1)) ] || fail "the team's ask was not answered"

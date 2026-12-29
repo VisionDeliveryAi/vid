@@ -34,7 +34,7 @@ for x in web=web web-1=web WEB=web api=api-1 api-1=api-1 api-2=api-2 API=api-1 a
   printf 'devagent:  shop b  | engineer: eng-two | lanes: api-2 | model: claude-opus-5-5 | time-limit: 3600 | agent-time-limit: 600 | agent-turn-limit: 40 | deploy: local\n'
   printf 'devagent: shop c | lanes: - | engineer: eng-three\n'; } > "$T/st"; cp "$T/st" .vid/tw/settings
 devagents > "$T/d"
-printf 'Shop A\tshop-a\tweb api-1\t1\teng-one\t-\t86400\t10800\t500\t-\nshop b\tshop-b\tapi-2\t0\teng-two\tclaude-opus-5-5\t3600\t600\t40\tlocal\nshop c\tshop-c\t-\t0\teng-three\t-\t86400\t10800\t500\t-\n' > "$T/want"
+printf 'Shop A\tshop-a\tweb api-1\t1\teng-one\t-\t604800\t10800\t500\t-\nshop b\tshop-b\tapi-2\t0\teng-two\tclaude-opus-5-5\t3600\t600\t40\tlocal\nshop c\tshop-c\t-\t0\teng-three\t-\t604800\t10800\t500\t-\n' > "$T/want"
 cmp -s "$T/d" "$T/want" || { diff "$T/want" "$T/d" >&2 || :; fail 'devagents did not print the registry as the interface says'; }
 [ "$(awk -F"$TAB" '{ print NF }' "$T/d" | sort -u)" = 10 ] || fail 'a devagents line has not 10 fields'
 # a step's lane

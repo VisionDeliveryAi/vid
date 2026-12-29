@@ -69,7 +69,7 @@ grep -q '^## The wander' "$B/brief.md" || fail 'no wander'; [ "$(ls "$B" | sort 
 cs owed; ok '^walk 1$'   # briefed, never started: due again, so a restart loses nothing
 sh "$QS" status > "$T/out" 2>&1; ok ' · W1 due · '
 # the walker: a fake command that writes the walk.txt the case hands it
-printf '#!/bin/sh\nprintf "%%s\\n" "$PWD" "$@" > "$WALK_ARGS"\n[ ! -f "$WALK_SRC" ] || cp "$WALK_SRC" walk.txt\nsleep 1\n' > "$T/walker"; WALK_ARGS=$T/args; export WALK_ARGS; chmod +x "$T/walker"; VID_WALKER=$T/walker; export VID_WALKER
+printf '#!/bin/sh\nprintf "%%s\\n" "$PWD" "$@" > "$WALK_ARGS"\n[ ! -f "$WALK_SRC" ] || cp "$WALK_SRC" walk.txt\nsleep 5\n' > "$T/walker"; WALK_ARGS=$T/args; export WALK_ARGS; chmod +x "$T/walker"; VID_WALKER=$T/walker; export VID_WALKER
 w() { NB=$K/w1/$(ls $K/w1 | grep -E '^[0-9]+$' | sort -n | tail -n 1)/brief.md; printf 'by: WA\ncandidate: %s\nbrowser: %s\ngolden path: %s\nscreen S01/saved: %s\nwander: %s\n' "$X" "$1" "$2" "$3" "$4" > "$T/walk.txt"
   awk '/^## The rows/ { on = 1; next } /^## / { on = 0 } on && /^- / { x = substr($0, 3); sub(/:.*/, "", x); print x }' "$NB" | while read -r r; do echo "$r: $2" >> "$T/walk.txt"; done; [ -z "${5:-}" ] || printf '%s\n' "$5" >> "$T/walk.txt"; WALK_SRC=$T/walk.txt; export WALK_SRC; }
 waitw() { n=0; while [ "$n" -lt 20 ]; do wk pending; grep -q "^walk-read $1$" "$T/out" && return 0; sleep 1; n=$((n + 1)); done; fail 'the walker never ended'; }

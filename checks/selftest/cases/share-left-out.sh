@@ -7,7 +7,7 @@
 # a word the user's file names; a name of a file that holds secrets before the @; a name another file has. Text with Windows line ends, read through a
 # stand-in awk that drops the carriage return before each line end, is in the bundle with the secret in it redacted; a file that holds a NUL beside
 # such line ends is out. The number of files left out, by reason, is the same in the summary, MANIFEST.json, MANIFEST.md, the build's last line and
-# scan's; with none, they say so, in the two GitHub modes as in a project that works locally; a bundle with no number in its manifest scans as before. No planted value is anywhere in the bundles. Env: CHECKS.
+# scan's; with none, they say so, in the two GitHub modes as in a project that works locally; a bundle with no number in its manifest scans as before. The helpers' scratch files, .vid/tmp/ of the records and of a logs folder, are out, each folder named. No planted value is anywhere in the bundles. Env: CHECKS.
 set -eu
 T=$(cd "$(mktemp -d)" && pwd -P); trap 'rm -rf "$T"' EXIT
 fail() { echo "share-left-out: $*" >&2; exit 1; }
@@ -28,6 +28,7 @@ OUT="sign-in@$NC.ts sign-in@$NC.spec.ts sign-in@$TG.ts wren@$C.example.com.md wr
 wren@example.test.ts x@$C.spec.md wrenka@$C.ts WrenKa@$C.spec.ts log-wrenka@$C.ts wrenka_notes@$C.ts notesOfWrenka2@$C.ts morrow@$C.ts Ilse_marrow_list@$C.ts own_box-list@$C.ts adamorrow@$C.ts morrow_notes@$C.ts marrowilse2@$C.ts list-Ada@$C.ts ownbox@$C.ts ilse@$C.ts own.box@$C.ts wrenka/list@$C.ts planted-word@$C.ts
 credentials@$C.json credentials.old@$C.json .env@$C.ts id_rsa@$C.xml server.key@$C.json prod.env@$C.json b@c.com@$C.ts same@$C.ts"
 [ "$UPC" = "$C" ] || OUT="$OUT up@$UPC.ts"
+mkdir -p .vid/tmp/a1 "$L/p/.vid/tmp/a1"; echo scratch > .vid/tmp/a1/s.txt; echo scratch > "$L/p/.vid/tmp/a1/s.txt"   # INIT-FIXES-6: the helpers' scratch files
 for f in $OUT; do w "$f"; done; w "same-at-$C.ts"; printf 'planted-word@%s\n' "$C" > "$T/words"
 printf 'a\r\nb\000\r\n' > "$D/nul.txt"; printf 'one line\r\napi_key=%s\r\nlast\r\n' "$S" > "$D/win.txt"; printf 'one line\r\ntoken: %s\r\nno final end' "$S" > "$D/win2.txt"; printf 'a\rb\r\n' > "$D/lone.txt"
 NO=$(($(echo $OUT | wc -w) + 1))
@@ -36,6 +37,7 @@ b 2026-12-l
 for f in $IN; do n=$(echo "$f" | sed 's/@/-at-/'); [ "$(cat "$B/logs/cases/$n" 2>/dev/null)" = 'case text
 password=[REDACTED:secret-assignment]
 by the end' ] || fail "$f is not in the bundle as $n, redacted: $(cat "$B/logs/cases/$n" 2>&1 | head -n 3)"; done
+for x in records/.vid/tmp logs/p/.vid/tmp; do [ ! -e "$B/$x" ] && grep -q "^left-out	$x	the scratch files of helpers" "$B.summary" || fail "$x is in the bundle, or not named as left out: $(grep '/tmp' "$B.summary")"; done
 # what is there of cases/ is those, the file the second of one name met, and the texts
 ( cd "$B/logs/cases" && find . -type f | sed 's|^\./||' | LC_ALL=C sort ) > "$T/have"; { for f in $IN; do echo "$f" | sed 's/@/-at-/'; done; echo "same-at-$C.ts"; printf 'win.txt\nwin2.txt\nlone.txt\n'; } | LC_ALL=C sort > "$T/want"
 cmp -s "$T/have" "$T/want" || fail "the bundle's cases are not those that may go: $(diff "$T/want" "$T/have" | head -n 6)"
@@ -77,5 +79,6 @@ quizzqa-at-$C.ts" ] || fail "with a user name of two letters: $(ls "$B/logs/case
 grep -qx 'mode	github-manual' "$B.summary" || fail "not GitHub manual: $(grep '^mode' "$B.summary")"
 mkdir -p .vid/plan; printf 'setup-answered key=github-mode value="auto" at=2026-12-01T00:00:00Z\n' > .vid/plan/setup
 rm -f "$D"/*[zZ]q*; b 2026-12-n; grep -qx 'mode	github-auto' "$B.summary" && [ -f "$B/logs/cases/list-at-$C.ts" ] || fail 'in GitHub auto'; said 0 '' 'with none' '; no file left out'; printf 'x\000' > "$D/x.bin"; b 2026-12-o; said 1 '1 not text' 'with one' '; 1 file left out (1 not text), listed in MANIFEST.md'
+L=$P/.vid; b 2026-12-v; [ ! -e "$B/logs/tmp" ] && grep -q '^left-out	logs/tmp	the scratch files of helpers' "$B.summary" || fail 'a .vid/ named as the logs folder shares its tmp/'
 N=$(grep -rlF -e "$S" -e planted-word .vid/shares | grep -v '\.known$' | wc -l | tr -d ' '); [ "$N" = 0 ] || fail "a planted value is in $N files of the shares: $(grep -rlF -e "$S" -e planted-word .vid/shares | head -n 3)"
 echo "share-left-out: ok ($NO left out, all named)"

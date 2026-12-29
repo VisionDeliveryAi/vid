@@ -303,7 +303,7 @@ mv_drop() { MK=withdraw; hand withdraw "$MS" --words "$(arg 3)"; logged task-dro
   if [ "$HRC" = 0 ]; then echo "done withdraw $MS: dropped, never sent, in the owner's words"; else echo "done withdraw $MS: dropped and recorded; then refused: $(lastl)"; fi; }
 # GM-4 F16: the engines through results.sh declare, the one writer of the handed record's engines line, with the owner's words
 mv_engines() { E=$(arg 2); WD=$(arg 3)
-  step 'the engines' sh "$HERE/results.sh" declare --engines "$E" --words "$WD" || return 0; echo "done engines $E: on record, the owner its stand-in"; }
+  step 'the engines' sh "$HERE/results.sh" declare --engines "$E" --words "$WD" || return 0; echo "done engines $E: on record, the owner its stand-in"; grep '^close ' "$W/so" || :; }   # AUTO-START R10: each close that is out, changed or not
 # GM-4 K11 (L1): own work's switch, the owner's words recorded as a setup line
 mv_ownwork() { WD=$(arg 3); [ -n "$(printf '%s' "$WD" | tr -d '[:space:]')" ] || { no 'the words' "own work is switched only in the owner's words"; return 0; }
   mkdir -p .vid/plan; printf 'setup-answered key=own-work value="%s" words="%s" at=%s\n' "$MS" "$(one "$WD")" "$(now)" >> .vid/plan/setup
@@ -315,7 +315,7 @@ mv_stage() { WD=$(arg 3); [ -n "$(printf '%s' "$WD" | tr -d '[:space:]')" ] || {
   step "the stage's $_a" sh "$HERE/close.sh" "$_a" "$MS" || return 0; cp "$W/so" "$W/sto"
   { grep -vx "$_l $MS" .vid/next/stage-moves 2> /dev/null || true; } > "$W/smv"; put .vid/next/stage-moves < "$W/smv" || true
   ev "stage-move kind=$MK stage=$MS words=\"$(one "$WD")\""
-  case $MK in walk-stage) echo "done walk-stage $MS: the walker started (pid $(sed -n 's/^walk-started [0-9]* //p' "$W/sto")), a session of its own; no call waits for it" ;;
+  case $MK in walk-stage) if grep -q '^walk-helper ' "$W/sto"; then echo "done walk-stage $MS: $(grep '^walk-helper ' "$W/sto")"; else echo "done walk-stage $MS: the walker started (pid $(sed -n 's/^walk-started [0-9]* //p' "$W/sto")), a session of its own; no call waits for it"; fi ;;
     read-walk) echo "done read-walk $MS: $(grep -v '^[[:space:]]*$' "$W/sto" | tail -n 1)" ;;
     *) echo "done write-summary $MS: $(grep '^facts ' "$W/sto" | tail -n 1); its summary, in plain product words from those facts, is the vid-stage-close skill's" ;; esac; : > "$W/so"; }
 # GM-4 K6: the answer, the owner's queue's one entry (queue.sh answer), its arguments as named

@@ -25,6 +25,41 @@ New to ViD? The tutorials are in [docs/tutorials/](docs/tutorials/).
 
 ## Install
 
+ViD works inside Claude Code or Codex, with its page beside the chat: that is the
+plugin, the basis of everything. The app is one more way in, on a Mac; take
+either or both. Both are brought up to date with the plugin.
+
+### The ViD app, on a Mac
+
+Copy this line, paste it into Terminal and press Return:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/VisionDeliveryAi/vid/v0.26.12.21.0/app/mac/install.sh | sh
+```
+
+It puts ViD into your Applications and opens it. It needs macOS 13 or newer,
+asks for no password and changes no setting; you can
+[read the script](app/mac/install.sh) first. From then on a double-click opens
+ViD. It works through Claude Code or Codex, and shows what is still missing,
+with a button for each.
+
+**Terminal may warn you and not take the line.** macOS does this for any copied
+text when Terminal has not been used for a month and the Mac has no developer
+tools. If it warns you, stop there.
+
+**Without Terminal,** where you already have Claude Code or its desktop app, and
+Apple's developer tools (they bring git): add ViD's plugin there, as below, and
+type `/vid:vid-app` in a conversation on this Mac. It puts the same app into
+your Applications.
+
+**To remove it,** quit ViD and drag it to the bin. What stays: your projects, in
+`ViD` in your home folder; your chats and settings, in `~/.config/vid/app`; the
+plugin, until you type `claude plugin uninstall vid@vid` or
+`codex plugin remove vid@vid`; Claude Code, Codex and Apple's tools, which you
+remove as their makers say; and a small cache that macOS keeps for the window.
+
+### The plugin, in Claude Code
+
 ViD is a Claude Code plugin, distributed from this repository (which is
 its own plugin marketplace). Three commands. First, from a terminal,
 authenticate git for GitHub (once):
@@ -125,14 +160,14 @@ project, check that your install works, as below.
 
 ### Install
 
-The three commands in the Install section above.
+The three commands under "The plugin, in Claude Code" above.
 
 ### Check your install
 
 An install is checked the way ViD checks anything: the judges prove they
 convict, and one real init completes. Three steps, in order:
 
-1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.20.0**.
+1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.21.0**.
 2. **Court self-test.** Ask Claude: *"Run ViD's court self-test suite —
    `checks/selftest/run.sh` under the installed plugin root — and report
    the verdict line."* Expected: every case that ran convicts, `selftest:
@@ -172,7 +207,7 @@ claude plugin marketplace update vid
 claude plugin update vid@vid
 ```
 
-Versions are numbered 0.year.month.stable.hotfix: 0.26.12.20.0 is a stable
+Versions are numbered 0.year.month.stable.hotfix: 0.26.12.21.0 is a stable
 version, 0.26.12.18.1 a hotfix of it. A hotfix is never installed by itself:
 ViD says that it is out, and you decide. `/vid:vid-update` gives the commands
 to take one, to go back to an older version, and to return to the stable

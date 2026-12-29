@@ -107,8 +107,9 @@ echo 'dm.sh: the repository could not be read' >> "$W/dm-loop.log"; fo "$M" > "$
 grep -q '^stop: .*the stop file: enough for today$' "$T/out" && ! grep -q 'last words of its log' "$T/out" || fail "a stale log line beside the real stop: $(cat "$T/out")"
 # the mark taken before up (the skill's order) shows a stop written at the loop's very start
 grep -n 'follow`, in the work folder, before anything is started' "$S" > /dev/null || fail 'the skill does not take its mark before up'
-fo > "$T/out" 2>&1; M0=$(mk); sed 's/^time-limit: .*/time-limit: 0/' "$T/note.txt" > "$T/note0.txt"; sh "$DM" up "$T/note0.txt" > /dev/null 2>&1 || fail 'up refused the second time'
-DM_FOLLOW=240 fo "$M0" > "$T/out" 2>&1 || true; grep -q '^stop: .*the loop stopped: the time limit: 0s$' "$T/out" || fail "a stop at the loop's start is missed: $(cat "$T/out")"
+fo > "$T/out" 2>&1; M0=$(mk); sed 's/^time-limit: .*/time-limit: 0/' "$T/note.txt" > "$T/note0.txt"; DM_TICK=1 sh "$DM" up "$T/note0.txt" > /dev/null 2>&1 || fail 'up refused the second time'
+DM_FOLLOW=240 fo "$M0" > "$T/out" 2>&1 || true; grep -q '^stop: ' "$T/out" || { M0=$(mk); DM_FOLLOW=240 fo "$M0" > "$T/out" 2>&1 || true; }   # its warning first, a tick before (AUTO-START R8)
+grep -q '^stop: .*the loop stopped: the time limit: 0s$' "$T/out" || fail "a stop at the loop's start is missed: $(cat "$T/out")"
 ! grep -q '^pass dev-manager-3 ' "$T/out" || fail "the earlier loop's cut-off pass is shown again under the new loop's stop"
 # a planted work folder, no loop: six passes ended; a call shows five and holds the rest, saying so and not yet that the loop is gone;
 # the next shows the sixth, then that the loop is gone. A hand-back's ticket, not its pull request's number

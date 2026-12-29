@@ -5,7 +5,8 @@
 # manual is untouched; one whose recorded commit lacks its work stays open, said once. A close GitHub refuses: no comment, tried again at
 # the next step, one comment in all, and the acceptance is in the saved records before it. The folder lost and restored from the records saved
 # before the close: no second comment; the issue reopened by then: left open. A pull-request list that fails: nothing closed. Six
-# left by an older ViD: a close refused ends the call's closes and goes last, then five a step, each with its one comment. Env: CHECKS.
+# left by an older ViD: a close refused ends the call's closes and goes last, then five a step, each with its one comment.
+# AUTO-START-FIXES 8: one accepted the ordinary way, with a row of it recorded so later, is neither closed nor commented, then or at the next step. Env: CHECKS.
 set -eu
 unset VID_CALLER 2>/dev/null || true
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; HOME=$T/home; export HOME; mkdir -p "$HOME"
@@ -44,6 +45,10 @@ grep -qx "vid: accepted — the owner accepted this ticket outside ViD, at $c12.
 s="#$V stays open: its pull request #$VP is open and $c12 does not hold its work: merge it, then accept at its merge; or close it, if the work came another way"
 grep -qxF "$s" "$T/out" && [ "$(st "$V")" = OPEN ] && [ "$(said "$V")" = 0 ] && [ "$(rec "$V")" = left ] || fail 'one accepted without its work is closed, or not said'
 step 'the second in auto'; ! grep -q 'stays open' "$T/out" && [ "$(said "$E")" = 1 ] && ! grep -q '^closed-outside' "$T/out" || fail 'said or closed again'
+# a row of the one accepted the ordinary way, its acceptance taken away, recorded at the owner's word: the ticket stays untouched
+reset_() { grep -v "^row $1 " .vid/tw/handed > "$T/rh"; cat "$T/rh" > .vid/tw/handed; awk -F'\t' -v r="$1" '$1 != r && index($1, r "-T") != 1' $D/state > "$T/rs"; cat "$T/rs" > $D/state; printf '2026-11-20T09:00:00Z\t%s\treset\tthe spec changed\tlanding\n' "$1" >> $D/rulings; }
+reset_ ROW-001; ac_round accept "$O" "$AC_C" --outside "$W"; grep -qx "recorded 1 rows accepted outside ViD, by the owner's words — ROW-001" "$T/out" || fail 'the row of an accepted ticket is not recorded in GitHub auto'
+same() { [ "$(st "$O")" = OPEN ] && [ "$(said "$O")" = 0 ] && [ "$(AC_N=$O; ac_comments)" = "$c0" ] && [ -z "$(rec "$O")" ]; }; same || fail 'its ticket was closed or commented'; step 'after that row'; same || fail 'its ticket was closed or commented at the next step'
 # a close GitHub refuses: the acceptance on record and saved, no comment; tried again at each step, one comment in all
 tkt S04 ROW-009; F=$N; : > "$T/no-close"; out "$F"; grep -qx "$F accepted" "$T/at-close" || fail 'the close came before the acceptance was saved'
 [ "$(st "$F")" = OPEN ] && [ "$(said "$F")" = 0 ] && [ "$(rec "$F")" = accepted ] || fail 'a refused close left a comment, or no line to try again'

@@ -9,8 +9,10 @@
 # value is accepted and counted in values-unchecked=. The same file
 # consolidated twice acquits both times and the second run is
 # byte-identical — the exemption goes by entry kind and survives the move
-# into the base. Under --pause, the row citing `fix <date>` convicts: a
-# create-prd pause cites no door sitting. Env: CHECKS.
+# into the base. Under --pause, the row citing `fix <date>` convicts while
+# the PRD has no `final` ratification, a create-prd pause citing no door
+# sitting; once it has one the row is counted as unchecked, no gap
+# (INIT-FIXES-5 F7). Env: CHECKS.
 set -eu
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 cd "$T"
@@ -72,7 +74,12 @@ cp PRD.md PRD.first
 sh checks/prd-consolidate.sh PRD.md --date 2026-09-27 >c2.txt 2>&1 || { cat c2.txt >&2; fail 'the second consolidation refused'; }
 cmp -s PRD.md PRD.first || fail 'the second consolidation is not byte-identical'
 sh checks/prd.sh PRD.md >/dev/null 2>&1 || fail 'the twice-consolidated file convicts'
-# under --pause a door sitting reference convicts
-if sh checks/prd.sh PRD.md --pause >/dev/null 2>&1; then fail 'a door reference acquits under --pause'; fi
-sh checks/prd.sh PRD.md --pause --report 2>&1 | grep -qF "GAP  join 19 (REQ-012): cites the door sitting 'fix 2026-09-26' at a pause" || fail 'the --pause conviction does not name the door row'
+# under --pause a door sitting reference convicts until the final wording is ratified, and never after it
+grep -q '^- [0-9-]* — final — ' PRD.md || fail 'the fixture has no final line'
+sh checks/prd.sh PRD.md --pause --report > p1.txt 2>&1 || :
+! grep -q '^GAP  join 19' p1.txt || { grep '^GAP' p1.txt >&2; fail 'a door reference is a gap under --pause after the final wording'; }
+grep -q ' values-unchecked=1$' p1.txt || fail "the door row is not counted as unchecked under --pause: $(tail -n 1 p1.txt)"
+grep -v '^- [0-9-]* — final — ' PRD.md > PRD.open
+if sh checks/prd.sh PRD.open --pause >/dev/null 2>&1; then fail 'a door reference acquits under --pause before the final wording'; fi
+sh checks/prd.sh PRD.open --pause --report 2>&1 | grep -qF "GAP  join 19 (REQ-012): cites the door sitting 'fix 2026-09-26' at a pause" || fail 'the --pause conviction does not name the door row'
 exit 0

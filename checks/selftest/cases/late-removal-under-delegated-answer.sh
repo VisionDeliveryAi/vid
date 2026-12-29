@@ -38,5 +38,5 @@ grep -qE '^  arm [0-9]+ of .* withdrawn under ' cpause.txt && fail 'a removal un
 mkdir c && cp HEAD.md c/PRD.md
 sh "$CHECKS/prd-consolidate.sh" c/PRD.md --date 2026-10-07 >cons.txt 2>&1 || { cat cons.txt >&2; fail 'the consolidation refused the fixture'; }
 grep -qE '^A-007 \| human \| .*\| delegated: yes$' c/PRD.md || { grep '^A-007' c/PRD.md >&2; fail 'the consolidation dropped delegated: yes from the answer row'; }
-grep '^A-007' c/PRD.md | grep -q '| Q:' && fail 'the consolidation kept Q: on the delegated answer'
+grep '^A-007' c/PRD.md | grep -q '| Q: may mail' || fail 'the consolidation lost the question of the delegated answer'
 exit 0

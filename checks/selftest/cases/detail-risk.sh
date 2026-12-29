@@ -69,9 +69,9 @@ q; ! grep -q '^the list:\|^serious risks\|^answers under' "$T/out" || fail 'with
 awk 'NR <= 3 && /^grammar: / { print; print "detail: normal"; next } { print }' PRD.md > x; mv x PRD.md; q
 grep -qx 'the list: 2 lines, 1 cases without words, 1 left out' "$T/out" || fail 'the pause does not count the list'; grep -qx 'serious risks the owner accepted: 1' "$T/out" && grep -q '^  N-1 | REQ-001 | the machine stops' "$T/out" || fail 'the pause does not show the risk accepted'
 grep -qx "answers under the owner's delegation: 1" "$T/out" && grep -q '^  A-[0-9]* | A: ' "$T/out" || fail 'the pause does not show the delegated answer'
-# consolidation keeps the question of an accepted risk, and no other
+# consolidation keeps the question of an accepted risk, as every other
 A=$(sed -n 's/^\(A-[0-9]*\) | human .*| *Q: .*/\1/p' PRD.md | sed -n 2p); [ -n "$A" ] || fail 'the fixture has no second answer with its question'; sed "/^$A |/s/Q: /Q: (N-1) /" PRD.md > x; mv x PRD.md; sed -i.b "s/A-031/$A/" NOTES.md
-cp "$CHECKS/prd-consolidate.sh" ./c.sh; sh "$CHECKS/prd-consolidate.sh" PRD.md > "$T/out" 2>&1 || fail 'the consolidation fails'; [ "$(grep -c '^A-[0-9]* | .*| Q: ' PRD.md)" = 1 ] && grep -q "^$A | .*Q: (N-1) " PRD.md || fail 'the question of the accepted risk is gone, or another stayed'
+cp "$CHECKS/prd-consolidate.sh" ./c.sh; sh "$CHECKS/prd-consolidate.sh" PRD.md > "$T/out" 2>&1 || fail 'the consolidation fails'; [ "$(grep -c '^A-[0-9]* | .*| Q: ' PRD.md)" = "$(grep -c '^A-[0-9]* | ' PRD.md)" ] && grep -q "^$A | .*Q: (N-1) " PRD.md || fail 'the question of the accepted risk is gone, or another'
 sh "$CHECKS/prd-consolidate.sh" PRD.md > "$T/out" 2>&1 || fail 'the second consolidation fails'; grep -q 'history=none' "$T/out" || fail 'a kept question is archived again'
 # the pause's page: the risk, the delegated answer and the counts, at pause 2 and at pause 3
 mkdir "$T/f"; cd "$T/f"; . "$CHECKS/selftest/fixtures/face.sh"; awk '/^grammar: / && !g { print; print "detail: normal"; g = 1; next } /^A-[0-9]+ \| human/ && d < 2 { print $0 " | delegated: yes"; d++; next } { print }' PRD.md > x; mv x PRD.md

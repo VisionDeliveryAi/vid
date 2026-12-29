@@ -23,7 +23,8 @@
 # lower-case letters) opens an entry drawn with a data attribute a tag (`data-<key>="<value>"`), closed by the next such line,
 # a heading, a fold's start or end, or the page's end; a page that holds one gets a filter a key (each value it holds, and All),
 # which hides only the entries whose tag differs from a value chosen, and its `[[contents]]` as a side rail on wide screens. A
-# page with no such line renders as before, byte for byte.
+# page with no such line renders as before, byte for byte. What works only by the script (the copy button, a card's choices and its
+# note, the tools) is written `hidden` and shown by the script, so a page shown without scripts, as in ViD's app, holds no dead control.
 # Usage: sh checks/page.sh <markdown> [--out <file>]
 # serves: tickets (0.26.10.28.4, M9)
 set -eu
@@ -59,7 +60,7 @@ pre { background: var(--card); border: 1px solid var(--line); padding: .8em; ove
 .card label.rec { background: var(--rec); border-radius: 4px; padding: 0 .3em; } .card textarea { width: 100%; box-sizing: border-box; margin-top: .4em; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; }
 button#copy { position: sticky; top: 8px; float: right; background: var(--accent); color: var(--bg); border: 0; border-radius: 6px; padding: .5em .9em; font-weight: 600; cursor: pointer; }
 a { color: var(--accent); }
-.tools { position: sticky; top: 8px; float: right; display: flex; gap: .4em; } .tools button { background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: .3em .7em; cursor: pointer; }
+.tools { position: sticky; top: 8px; float: right; display: flex; gap: .4em; } .tools[hidden] { display: none; } .tools button { background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: .3em .7em; cursor: pointer; }
 details.fold { border: 1px solid var(--line); border-radius: 6px; padding: .2em .8em; margin: .6em 0; background: var(--card); } details.fold > summary { cursor: pointer; font-weight: 600; padding: .3em 0; }
 details.fold details.fold { background: var(--bg); }
 nav.contents ul { padding-left: 1.2em; } .note { border: 1px solid var(--accent); border-left-width: 4px; border-radius: 6px; padding: .6em 1em; margin: 1em 0; background: var(--rec); }
@@ -114,8 +115,8 @@ awk '
     if (C["why"] != "") o = o "<div class=\"meta\">why: " inl(C["why"]) "</div>"
     # usability (B13): in a book a card keeps its words; only what answers (the choices, the note) is left out
     for (i = 1; i <= no; i++) { r = (OPT[i] ~ /\(recommended\)[ \t]*$/); v = OPT[i]; sub(/[ \t]*\(recommended\)[ \t]*$/, "", v)
-      o = o "<label" (r ? " class=\"rec\"" : "") ">" (book ? "" : "<input type=\"radio\" name=\"" id "\" value=\"" esc(v) "\"" (r ? " checked" : "") "> ") inl(v) (r ? " <em>(recommended)</em>" : "") "</label>" }
-    print o (book ? "" : "<textarea rows=\"2\" placeholder=\"a note (optional)\"></textarea>") "</div>"; split("", C); split("", OPT); no = 0 }
+      o = o "<label" (r ? " class=\"rec\"" : "") ">" (book ? "" : "<input type=\"radio\" name=\"" id "\" value=\"" esc(v) "\"" (r ? " checked" : "") " hidden> ") inl(v) (r ? " <em>(recommended)</em>" : "") "</label>" }
+    print o (book ? "" : "<textarea rows=\"2\" placeholder=\"a note (optional)\" hidden></textarea>") "</div>"; split("", C); split("", OPT); no = 0 }
   # usability (B8): the first reading collects the addresses (every ## heading, numbered when its words repeat, and
   # each {at: <name>} not already taken) and whether the page has a fold or an id; the controls of the page hold
   # their names first, so a heading named like one takes the next number
@@ -132,8 +133,8 @@ awk '
     next }
   !started { started = 1
     # the copy button: a page with a card, never a book (known from the directive read, not from a text search)
-    if (hascard && !book) print "<button id=\"copy\" type=\"button\">copy answers</button>"
-    if (hasfold || hasid || NTK) { t = "<div class=\"tools\">"
+    if (hascard && !book) print "<button id=\"copy\" type=\"button\" hidden>copy answers</button>"
+    if (hasfold || hasid || NTK) { t = "<div class=\"tools\" hidden>"
       for (i = 1; i <= NTK; i++) { k = TKO[i]; t = t "<label>" toupper(substr(k, 1, 1)) substr(k, 2) "<select data-filter=\"" k "\"><option value=\"\">All</option>"
         for (j = 1; j <= TVN[k]; j++) t = t "<option value=\"" esc(TVO[k, j]) "\">" esc(TVO[k, j]) "</option>"; t = t "</select></label>" }
       if (hasfold) t = t "<button id=\"open-all\" type=\"button\">Open all</button><button id=\"close-all\" type=\"button\">Close all</button>"
@@ -170,6 +171,7 @@ awk '
 cat <<'TAIL'
 </main>
 <script>
+document.querySelectorAll('main [hidden]').forEach(function (e) { e.hidden = false; });
 (function () {
   var b = document.getElementById('copy'); if (!b) return;
   b.addEventListener('click', function () {

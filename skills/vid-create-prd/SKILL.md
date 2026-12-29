@@ -52,8 +52,9 @@ The owner appears **exactly four times**: the interview batch that opens
 the run, and three ratification pauses. Each pause ends in a commit.
 **No other approval point exists** — anything asking the owner for
 approval between pauses is a defect against this skill. Narration is
-position updates ("authoring items", "running the court"), never
-approval-seeking.
+position updates in the owner's words ("writing the requirements",
+"checking them"), never approval-seeking and never about ViD's own checks
+and records.
 
 Two channels, one carried here: this verb asks **product questions
 only**. Technical foundation — design direction, architecture, stack —
@@ -138,10 +139,8 @@ consolidation's sitting.
   lines and before the pause's own material; the sitting stays as
   written. Then present the pause in the chat, in the sitting's order,
   the same whether or not a panel is there.
-- **A stop the map has passed.** Where the map already stands past the
-  sitting's stop, `face.sh write` writes nothing, says so in one line and
-  exits 0, and `face.sh end` does the same: ask in the chat as below,
-  with the page, item by item.
+- **Where `face.sh write` says that it wrote nothing,** ask in the chat as
+  below, with the page, item by item.
 - **An answer is the owner's however it arrives:** sent from the panel,
   or typed in the chat after the same items were presented there. A
   message answers the items it names, one by one.
@@ -380,7 +379,7 @@ owner question under `--pause`, as under a draft, until the answer is
 confirmed. The commit-msg hook refuses a commit
 whose staged PRD holds a `human` answer HEAD does not — a new id, a
 changed `A:`, or a draft restated `human` — without one; consolidation
-(which drops `Q:` text) and rows left as they were add none. Nothing
+(which keeps each `Q:`) and rows left as they were add none. Nothing
 proves the words are real: the rule makes the honest record the easy
 one.
 
@@ -556,9 +555,9 @@ accepted recommendation, or in a blanket "all recommended" (which covers
 the items shown with a recommendation, and no item asked on its own, so
 never a big decision;
 § The court gate, "Every pause"): one ledger
-row per question, its `A:` restating the value decided ("accepted as
-recommended: 30 days"), because values are traced against `A:` texts and
-consolidation drops `Q:`. The materiality defaults — the questions the
+row per question, its `A:` the value decided, opening "As recommended:"
+where the owner only took ViD's recommendation, because values are traced
+against `A:` texts. The materiality defaults — the questions the
 test discarded — are ViD's decisions: `model_proposed` rows, `Q:` the
 decision, `A:` the default with its values stated, shown to the owner at
 pause 1 among the ranked ViD decisions (§5). Where an answer shapes a
@@ -685,11 +684,7 @@ mechanisms it depends on, one sentence each, typed grounding
 (`stated: seed "<excerpt>"` with the excerpt word-for-word in the Seed
 section, because the join is checked mechanically; `stated: answer
 A-NNN`; or `open: OQ-n`). The sweep targets the contract's
-**mechanism-category dimensions only** — never nfr or proof dimensions;
-this category scope is stated here and repeated in the red-team charter
-because one predicate must own it (evidence: register RUN-F1 — a critic
-demanding mechanisms for nfr/proof dimensions forced 3 waivers and a
-wasted repair call every run).
+**mechanism-category dimensions only** — never nfr or proof dimensions.
 
 > A goal with no mechanism and no open question is a wish and will be
 > refused.
@@ -707,7 +702,7 @@ journeys, never authored separately.
 They are the ```vid-prd-features block in `## Items`, before the items
 block — `FEAT-NN | G-label | name`, the goal `-` only for an outcome
 outside the thesis (the template's comment carries the law). The block
-is presented and ratified at pause 1. No count is mandated.
+is presented and ratified at pause 1. At most ten.
 
 ### 4. Thesis red-team — fresh context, finite, owner-bounded
 
@@ -718,8 +713,9 @@ Spawn `passes/thesis-red-team.md` on the drafted thesis.
 Run `--pause` (the court gate's sequence), then write the sitting,
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" write pause-1 <file>`, and
 give its page lines first (§ The court gate, "Every pause"); after the
-commit, `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end pause-1`. One sitting: the thesis, the
-contract and the features presented; the red-team's findings adjudicated
+commit, `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end pause-1`. One sitting: the thesis,
+with each exception a mechanism makes to it, the contract and the features
+presented; the red-team's findings adjudicated
 (fix, or the owner overrules with the ruling recorded as a ledger
 answer); the contract dimensions ratified — all 19 floor dimensions
 presented, both `case-by-case` entries explicitly ruled in or out, a
@@ -729,9 +725,7 @@ interview's materiality defaults presented as the ranked ViD decisions
 owner changes restated `human` in place, each one the owner lets stand
 staying ViD's, labelled `shown: pause-1 <sum>`; and the thesis
 ratified. **The sitting's contract rulings are attributed:** the strikes
-and the case-by-case in/out rulings land as one ledger answer (`human`),
-so ten struck dimensions are an owner decision the record can point to,
-not a comment's claim. Write the rulings as an edits file and apply it with `sh "${CLAUDE_PLUGIN_ROOT}/checks/prd-apply.sh" PRD.md <file>`; never edit the machine blocks by hand or with a script of your own. Write the sitting's findings rows with their
+and the case-by-case in/out rulings land as one ledger answer (`human`). Write the rulings as an edits file and apply it with `sh "${CLAUDE_PLUGIN_ROOT}/checks/prd-apply.sh" PRD.md <file>`; never edit the machine blocks by hand or with a script of your own. Write the sitting's findings rows with their
 dispositions into `## Findings`, the labels, re-run `--pause` green,
 write the Ratifications line, commit — staging `SEED.md` with PRD.md (§1),
 and `.gitattributes` when the file is present (0.26.10.28.1: vid-init writes its line-ending
@@ -997,7 +991,8 @@ fresh pass under the audit mandate: spawn `passes/completeness-audit.md`.
 requirements and the answers alone, and sorts and scores blind. What either
 of you calls critical is critical, `readers: one` where only one did. Then
 the same agent gets the finished texts and names every claim the spec does
-not hold. Correct each; it reads the corrected ones again, once. Where that
+not hold. Correct the text, or the requirement where the text says what the
+owner approved; it reads the corrected ones again, once. Where that
 agent cannot be asked again, a second fresh one takes the second part.
 
 ### 8. Pause 2 — gap answers
@@ -1147,7 +1142,8 @@ write what changed in OVERVIEW.md, and the reader of §7 reads it.
 **Reporting repairs (0.26.10.29.6, S4).** Wherever you report repairs to
 the owner, list them in two groups: first each repair that follows an
 answer of the owner's, each entry giving that answer (`A-NNN`, in the
-owner's words); then every other repair, under "On ViD's own judgement".
+owner's words); then every other repair, under "On ViD's own judgement",
+each with what it changes for the user, not the rule alone.
 A count you give for a group is the count of the entries you list.
 Never put both under "from what you've decided".
 
@@ -1245,7 +1241,8 @@ not:
 Every pass file opens with the same fixed header — the independence
 mechanism (a separate agent, no authoring- or build-session context, a
 re-run never told the previous verdict, a prompt carrying anything the
-calling session believes is VOID and re-spawned); `checks/selftest/cases/
+calling session believes is VOID and re-spawned; the owner's messages,
+which Claude Code itself hands to every agent, void nothing); `checks/selftest/cases/
 passes.sh` asserts it verbatim in every file under any `passes/`.
 
 Hard schemas are permitted — and used — **only inside a pass's model
@@ -1392,7 +1389,8 @@ ViD repairs nothing it says, and it stays one round, no loop.
   (no `| tail`, no `| head`): its exit code is the result, and a refusal
   stops the step — a pass whose brief a court refused is not started.
 - **The brief as written.** Start a pass with its brief file and its
-  inputs, and nothing else. A sentence of the caller's own in the prompt
+  inputs, and nothing else but the line on its scratch files, which voids
+  nothing. A sentence of the caller's own in the prompt
   — a steer, a hint, an expected answer, a count — makes the pass VOID,
   as its header says, and it is re-spawned clean.
 
@@ -1412,16 +1410,14 @@ appends, latest per id) before the effective rows (four positional
 fields, `phase: pilot` when absent), `## Mechanisms` as the effective
 mechanism rows (base and appends, latest per id, the `AMENDED` marker
 stripped, in first-appearance order — every owner-amended mechanism in
-its amended wording; 0.26.10.29.3, R1), the effective rulings (no `Q:` text
-but that of an answer to a serious risk;
-the labels ride their rows), every open
+its amended wording; 0.26.10.29.3, R1), the effective rulings (their questions
+and labels ride their rows), every open
 carrier and every RESOLVED one-liner kept, once — under `## Open decisions`
 when it stood there, in the seed or in a `### ` part of Appends, else where
 it is — Findings and Ratifications
 untouched, Appends emptied to its comment; `PRD-HISTORY-<date>.md` keeps
 verbatim and in order every append, every superseded row, an amended
-mechanism's first words, every question
-text and every sitting narrative; `.vid/consolidation-arms-<date>.md` is
+mechanism's first words and every sitting narrative; `.vid/consolidation-arms-<date>.md` is
 the arm ledger — per amended item, its fail-if arms at first ratified
 text and at consolidated text, side by side. It refuses to write unless
 its output's effective mechanism rows are its input's, row for row, and
@@ -1465,8 +1461,9 @@ What the record settles is repaired in 7b's append. A requirement that would be
 split, or a rule that would get a new home, after the final ratification is the
 owner's question, never a repair.
 
-**The sitting.** The owner ratifies 7a and 7b as two commits after one
-diff sitting in the row-set-diff shape: per effective item, NEW /
+**The sitting.** The owner ratifies 7a and 7b in one sitting of their own,
+and each of the two commits quotes that yes in its `Owner:` line. It is a
+diff in the row-set-diff shape: per effective item, NEW /
 CHANGED / DROPPED against the pre-consolidation effective set (7a can
 only produce UNCHANGED and CHANGED-by-field-removal; anything else is a
 script defect and refuses), and the arm ledger for every item whose arms
@@ -1484,9 +1481,8 @@ every other change only, one item each (it
 starts at Fine); a section with nothing in it is `empty <section> | <why>`.
 After the two commits,
 `copy push` as after a pause, and
-`sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end consolidation`. Run from
-vid-fix, after init, the map has passed the stop: the write writes
-nothing and you ask in the chat, item by item, with the page.
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end consolidation`. After init
+(vid-fix) the write writes nothing: ask in the chat, item by item, with the page.
 
 ## Standalone (no-repo) mode
 
@@ -1514,6 +1510,12 @@ carry the whole record** (the PRD alone when the seed sits in its
 ratification lines — and that OVERVIEW.md goes with them. Moving them into a project later carries everything,
 and the receiving repo's first commit of the file re-anchors the law — vid-init adopts
 such a file in place of delegation and re-interviews nothing it settles.
+
+**Where the folder has no `.vid/`,** make a new folder with `mktemp -d` for
+each reader you start, and say in its prompt: "Your scratch files go in
+<that folder>/ and nowhere else, unless your task gives you a folder of
+your own. Delete nothing outside the project or worktree you work in, that
+folder and one your task gave you."
 
 **Inside vid-init:** after the pause-3 hand-back, control returns to
 init, whose technical-foundation questions follow — ask none of them

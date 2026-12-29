@@ -3,7 +3,7 @@
 # short times. dm.sh merge <n>: the accepted head merged as it stands, its line in the ticket's record; the same call again says so; refused, with
 # its reason, while an agent or a run of the ticket works, over an engineer's decision not taken, for a head asked again, and for a known limit not in known-limits.txt yet. In a conversation, a helper at work on
 # ticket 1 and none reading GitHub: ticket 2, accepted meanwhile, is merged at its accepted head before the helper ends, the helper, its clone and its
-# branch as they were, nothing posted; ticket 3, whose merge GitHub refuses, is tried once and stays next's `merge` line; the reading ends with the helper, so
+# branch as they were, nothing posted; ticket 3, whose merge GitHub refuses, is tried once, its reason written once in dm-report.txt (AUTO-START F-012), and stays next's `merge` line; the reading ends with the helper, so
 # ticket 4, accepted after, waits for next. By the loop, the same while a dev manager's pass runs. A pull request still a draft is taken out of it by the merge itself,
 # beside a helper (2), beside a pass (6) and by the call (5); when GitHub refuses that, the merge is refused, with its reason. Skips where devagent/ is absent. Env: CHECKS.
 # selftest-reads: the files devagent/dev-manager/dm.sh — the script it reads by name
@@ -50,6 +50,7 @@ git -C "$T/code.git" log -1 --format=%B main | grep -qx 'Role: MR' && [ "$(git -
 till 'grep -q "^merged $(h 2), while $A worked$" "$W/tickets/2.txt" 2>/dev/null' "the record of ticket 2 does not hold the merge beside $A"
 till 'grep -q "^not merged $(h 3): " "$W/tickets/3.txt" 2>/dev/null' 'a merge GitHub refuses is not in its record'; sleep 5
 [ "$(grep -c "^owner/code pr merge $P3\$" "$T/gh/writes")" = 1 ] || fail "a merge GitHub refused is tried again beside the work: $(grep -c "pr merge $P3" "$T/gh/writes")"
+[ "$(grep -c ' #3 is accepted and could not be merged beside other work: .' "$W/dm-report.txt")" = 1 ] && ! grep -q '#3 .*GitHub refused' "$W/dm-report.txt" || fail 'the reason a merge was refused beside the work is not in dm-report.txt once'
 [ "$(cat "$W/clones/builder-1-1/wip")" = 'half a line' ] && [ "$(git -C "$W/clones/builder-1-1" symbolic-ref --short HEAD)" = ticket-1 ] && [ "$(git -C "$T/code.git" rev-parse refs/heads/ticket-1)" = "$B0" ] || fail "the helper's clone or branch was touched"
 [ "$(cat "$T/gh/issues/2/comments"/* "$T/gh/prs"/*/comments/* | cksum)" = "$k" ] || fail 'something was posted for the merge'
 [ -f "$W/agents/builder-3/taken" ] || fail "an ended agent of the merged ticket is left to be worked"
@@ -69,11 +70,16 @@ printf 'EN: decision blue\nby: ana\n' > "$d/102"; mg 4; [ "$RC" = 1 ] && grep -q
 printf 'DM: taken "EN: decision blue"\n' > "$d/103"; printf 'vid: decide %s\n' "$(h 4)" > "$d/104"; mg 4; [ "$RC" = 1 ] && grep -q 'asked again' "$T/out" && [ "$(st 4)" = OPEN ] || fail "a merge of a head asked again ($RC)"; printf 'vid: decision %s\nticket: accepted\n' "$(h 4)" > "$d/105"
 mg 4; [ "$RC" = 0 ] && [ "$(cat "$T/out")" = "merged $(h 4)" ] && [ "$(st 4)" = MERGED ] && [ "$(grep -v '^model: ' "$W/tickets/4.txt")" = "merged $(h 4)" ] || fail "merge ($RC)"
 mg 4; [ "$RC" = 0 ] && grep -q '^merged already' "$T/out" && [ "$(grep -vc '^model: ' "$W/tickets/4.txt")" = 1 ] || fail "merge, once merged ($RC)"
+# a note not taken goes with no merge: list says it until the record holds it taken; and a merge refused before the work beside it still gives its reason there
+printf 'vid: tell 9 — note\nKnow this.\n\nby: RM\n' > "$T/b"; g issue comment 5 -R owner/code --body-file "$T/b"
 ok 5 'ROW-7 known limit, ruled'; mg 5; [ "$RC" = 1 ] && grep -q 'known-limits.txt yet: ROW-7$' "$T/out" && [ "$(st 5)" = OPEN ] || fail "a known limit not in the list ($RC)"
 echo 'ROW-7 ruled' > "$W/known-limits.txt"; [ "$(cat "$T/gh/prs/$P5/draft")" = true ] || fail 'a refused merge took the pull request out of draft'
 mkdir "$T/nr"; printf '#!/bin/sh\n[ "$1 $2" != "pr ready" ] || { echo "no right to do that" >&2; exit 1; }\nexec "%s" "$@"\n' "$(command -v gh)" > "$T/nr/gh"; chmod +x "$T/nr/gh"
 RC=0; PATH="$T/nr:$PATH" sh "$DM" merge 5 > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] && grep -q '^not merged: .*draft' "$T/out" && grep -q "^not merged $(h 5): .*draft" "$W/tickets/5.txt" || fail "a draft GitHub does not let out ($RC)"
 mg 5; [ "$RC" = 0 ] && [ "$(st 5)" = MERGED ] || fail "merge with its known limit listed ($RC)"
+sh "$DM" list > "$T/out" 2>&1; grep -qx 'note 5 vid: tell 9 — note' "$T/out" || fail 'a note its merge went before is lost'; echo 'taken tell 9' >> "$W/tickets/5.txt"; sh "$DM" list > "$T/out" 2>&1; ! grep -q '^note ' "$T/out" || fail 'a note taken is still said'
+grep -v ' #3 is accepted' "$W/dm-report.txt" > "$T/x"; cp "$T/x" "$W/dm-report.txt"; echo 'no backup for fixer-3: the case only' >> "$W/tickets/1.txt"; printf 'ticket: 1\nrows: none\nthe job\n' > "$W/job"; sh "$DM" start fixer "$W/job" "$W/clones/builder-1-1" > "$T/out" 2>&1 || fail 'start'; A=$(head -n 1 "$T/out"); x=$(sed -n 's/^not merged [0-9a-f]*: //p' "$W/tickets/3.txt" | tail -n 1)
+till 'grep -qF " #3 is accepted and could not be merged beside other work: $x" "$W/dm-report.txt"' 'a merge refused before gives no reason'; sh "$DM" done "$A" 9 > /dev/null 2>&1; till '[ ! -d "$W/.beside" ]' 'the reading beside did not end'
 # the loop: a pass at work, its dev manager alive
 g issue edit 3 -R owner/code --add-label blocked; note cmd command; DM_AGENT_CLAUDE=$T/bin/claude; export DM_AGENT_CLAUDE; cp "$W/dm-note.txt" "$T/nl"
 sh "$DM" loop "$T/nl" > "$T/loop" 2>&1 < /dev/null & LP=$!

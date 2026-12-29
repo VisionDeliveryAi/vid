@@ -31,7 +31,11 @@
 #       `; evidence: none, accepted outside ViD`); a deploy-owed one `owed`, with no ruling;
 #       a known limit, a retired one, a record and one accepted already left, `left <row>: <why>`; each on the record; for a ticket its
 #       accepted-at line; one `accepted-outside` event. Refused, nothing written: no words, no row, a row not in the inventory, and, of --rows, one
-#       of a published ticket. It reads the plan's rows (planner.sh rows) and the log, and posts nothing; round.sh accept writes the merge lines
+#       of a published ticket. It reads the plan's rows (planner.sh rows) and the log, and posts nothing; round.sh accept writes the merge lines.
+#       A ticket on record already (merges): only its rows with no acceptance, neither failing nor held, by their word or their newest
+#       decision, and of a journey its transitions with none; a row the plan holds no more, and a task's line,
+#       passed over; each other left, and none such refused, the failing and held ones named. The ticket keeps its own acceptance: no
+#       accepted-at line, and its number in the event's of=, never in ticket=, which round.sh reads as a ticket to close
 #   outside --ticket <n> --already --test | outside --ticket <n> --at <commit> --already   (GitHub manual) a ticket accepted already: each of its rows
 #       (its newest rows=, and the ones it lists retired) one the sort above leaves (accepted already, owed already, a known limit, retired, a
 #       record, not a test), and at least one accepted or owed already; and the ticket owed no review of ViD's own (its writing a `- follows:`
@@ -534,6 +538,12 @@ cmd_outside() { N=''; AT=''; WD=''; IDS=''; RW=''; NT=''; AL=''; TS=''; HW=''; u
   awk -F'\t' -v HF=.vid/tw/handed -v UF="$D/rulings" -v RF="$T/rtd" -v PF="$T/pr" 'BEGIN { while ((getline l < HF) > 0) { split(l, w, " "); if (w[1] == "row") S[w[2]] = w[3] } while ((getline l < UF) > 0) { split(l, x, "\t"); U[x[2]] = x[3] } while ((getline l < RF) > 0) R[l] = 1
       while ((getline l < PF) > 0) { split(l, x, "\t"); if (x[2] == "tr") { if (U[x[1]] != "limit") T[x[3]] = T[x[3]] " " x[1] } else { K[x[1]] = x[2]; C[x[1]] = x[6]; M[x[1]] = x[7] } } }
     { r = $1; z = S[r]; v = "ok"; if (r in R) v = "retired"; else if (z == "known-limit" || C[r] == "limit" || U[r] == "limit") v = "a known limit"; else if (K[r] == "record") v = "a record, not a test"; else if (z ~ /^(accepted|accepted-by-ruling|paid)$/) v = "accepted already"; else if (z == "owed") v = "owed already"; else if (M[r] ~ /(^| )(owed-[a-z]+|seam)( |$)/) v = "owed"; print r "\t" v "\t" T[r] }' "$T/ids" > "$T/od" || exit 1
+  # a ticket on record already: the rows that lack an acceptance alone (the header)
+  OR=''; [ -z "$N" ] || [ -n "$AL" ] || OR=$(awk -F'\t' -v n="$N" '$2 == n { c = $4 } END { print substr(c, 1, 12) }' "$D/merges" 2>/dev/null) || OR=''
+  if [ -n "$OR" ]; then awk -F'\t' -v OFS='\t' -v SF="$D/state" -v HF=.vid/tw/handed -v PF="$T/pr" 'function bad(b, s) { if (s == "held" || s == "failing" && B[b] == "") B[b] = s }
+      BEGIN { while ((getline l < HF) > 0) { split(l, w, " "); if (w[1] == "row") bad(w[2], w[3]) } while ((getline l < SF) > 0) { split(l, x, "\t"); A[x[1]] = x[2] ~ /^accepted( by ruling)?$/; b = x[1]; sub(/-T[0-9]+$/, "", b); bad(b, x[2]) } while ((getline l < PF) > 0) { split(l, x, "\t"); if (x[2] != "tr") K[x[1]] = 1 } }
+      !($1 in K) { next } $2 == "ok" { m = split($3, x, " "); t = ""; for (i = 1; i <= m; i++) if (!A[x[i]]) t = t " " x[i]; if (t != "") $3 = t } ($2 == "ok" || $2 == "owed") && B[$1] != "" { $2 = B[$1] ", and stays so" } $2 == "owed" { $2 = "owed still" } { print }' "$T/od" > "$T/od2" && mv "$T/od2" "$T/od" || exit 1
+    awk -F'\t' '$2 == "ok" { f = 1 } END { exit !f }' "$T/od" || ref "accepted already, at $OR$(awk -F'\t' '$2 ~ /, and stays so$/ { sub(/, and/, " and", $2); printf "; %s is %s", $1, $2 }' "$T/od")"; fi
   # --already: accepted already, by this sort (the one test of round.sh's listing and of its acceptance), and only for a ticket
   # owed no review of ViD's own (a follow-up, a reached ticket) with no unit merged under it: any other goes through the decision
   if [ -n "$AL" ]; then awk -F'\t' '$2 == "accepted already" || $2 == "owed already" { a = 1; next } $2 != "a known limit" && $2 != "retired" && $2 != "a record, not a test" { b = 1 } END { exit !(a && !b) }' "$T/od" || {
@@ -556,9 +566,10 @@ cmd_outside() { N=''; AT=''; WD=''; IDS=''; RW=''; NT=''; AL=''; TS=''; HW=''; u
     for x in ${tr:-$r}; do printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$x" "$s" "$s" "$P" "$H" "$W"; done >> "$T/os"; for x in $r $tr; do echo "$x"; done >> "$T/ox"; onrec "$r" || echo "$r" >> "$D/record"; done 7< "$T/od"
   if [ -n "$DONE" ]; then awk -F'\t' 'FILENAME == ARGV[1] { n[$1] = 1; next } !($1 in n)' "$T/os" "$D/state" > "$T/s" && cat "$T/os" >> "$T/s" && put "$D/state" < "$T/s" || exit 1
     awk 'FILENAME == ARGV[1] { n[$1] = 1; next } !($1 in n)' "$T/ox" "$D/counts" > "$T/c" && put "$D/counts" < "$T/c" || exit 1; awk -F'\t' 'FILENAME == ARGV[1] { n[$1] = 1; next } !($2 in n)' "$T/ox" "$D/halted" > "$T/h2" && put "$D/halted" < "$T/h2" || exit 1; fi
-  [ -z "$N" ] || awk -v n="$N" '$2 == n { f = 1 } END { exit !f }' "$D/accepted-at" || printf '%s %s %s at=%s\n' "$P" "$N" "$H" "$W" >> "$D/accepted-at"
-  [ -z "$N" ] || unmet_ "$N" "$P" "$H" outside
-  ev "accepted-outside ticket=${N:--} rows=${DONE:--} commit=$H words=\"$WD\"${NT:+ note=\"$NT\"}"; n=$(printf '%s' "$DONE" | awk -F, '{ print NF }'); echo "recorded ${n:-0} rows accepted outside ViD, by the owner's words${DONE:+ — $DONE}"; }
+  [ -z "$N" ] || [ -n "$OR" ] || awk -v n="$N" '$2 == n { f = 1 } END { exit !f }' "$D/accepted-at" || printf '%s %s %s at=%s\n' "$P" "$N" "$H" "$W" >> "$D/accepted-at"
+  [ -z "$N" ] || [ -n "$OR" ] || unmet_ "$N" "$P" "$H" outside
+  if [ -n "$OR" ]; then _ot="- of=$N"; else _ot=${N:--}; fi
+  ev "accepted-outside ticket=$_ot rows=${DONE:--} commit=$H words=\"$WD\"${NT:+ note=\"$NT\"}"; n=$(printf '%s' "$DONE" | awk -F, '{ print NF }'); echo "recorded ${n:-0} rows accepted outside ViD, by the owner's words${DONE:+ — $DONE}"; }
 # stop-brief <ticket>: the brief of one fresh analyst for the ticket's newest stop, .vid/decide/stop/<ticket>-<head12>/brief.md: what to read,
 # where to write, then the pass (skills/vid-accept-step/passes/stop.md, found as review.sh finds its own). Refused, exit 1, with no stop
 cmd_stopbrief() { N=${1:-}; case $N in ''|*[!0-9]*) die 'usage — sh checks/decide.sh stop-brief <ticket>' ;; esac

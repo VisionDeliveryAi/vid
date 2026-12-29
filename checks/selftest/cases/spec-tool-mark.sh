@@ -23,7 +23,7 @@ cx sh "$CHECKS/prd.sh" PRD.md --pause || :; ! grep -q 'tool: other' "$T/out" || 
 mkdir "$T/s"; ( cd "$T/s"; echo 'I want a digest.' > "$T/w"; cx sh "$CHECKS/prd.sh" --seed "$T/w"; [ "$(n)" = 1 ] ) || fail '--seed does not mark in Codex'
 # a sitting after the last approval, its stop passed or not
 cp "$CHECKS/selftest/fixtures/prd-094-good.md" PRD.md; printf 'section hints\nitem H1 | Which host?\nempty where | said\nempty access | none\n' > "$T/hints"
-cx sh "$FC/face.sh" write settings "$T/hints" || :; [ "$(n)" = 0 ] || fail 'a sitting of the releases marks'
+printf 'section alone\nitem stage-0 | Build stage 0 first?\nrecommend | Yes\n' > "$T/own"; cx sh "$FC/face.sh" write stages-own "$T/own" || fail 'the sitting of the releases is refused'; rm .vid/face/sitting.json; [ "$(n)" = 0 ] || fail 'a sitting of the releases marks'
 fc_run write technical "$T/hints"; [ "$(n)" = 0 ] || fail 'a sitting in Claude Code marks'
 cx sh "$FC/face.sh" write technical "$T/hints" || fail 'the sitting is refused'; [ "$(n)" = 1 ] || fail 'a sitting after the last approval does not mark'
 grep -v '^tool: ' PRD.md > "$T/p"; cat "$T/p" > PRD.md; cx sh "$FC/face.sh" write pause-3 lines.pause-3 || :; [ "$(n)" = 1 ] || fail 'a sitting whose stop is passed does not mark'

@@ -55,7 +55,7 @@ prior() { if [ -n "$CSM" ]; then for j in $(ls "$SD/$STG" | grep -E '^[0-9]+$' |
 fixplan() { [ -z "$STG" ] || { psteps; EVS=$(awk -F'\t' -v r="$(echo $1 | cut -d' ' -f1)" '$2 == r { print $1; exit }' "$SX/ps"); }   # C3's fix: the step of its first red row
   sh "$HERE/plan.sh" change other "a red close of $s:$1" --trigger test-evidence --evidence "step:${EVS:-$s}" --expect 'a fix ticket, then the close again' < /dev/null > .vid/round/pc 2>&1 || echo "plan-refused $s: $(tail -n 1 .vid/round/pc)"
   printf '%s\n' $1 >> "$K/lined"; }
-decide_k() { K=$KD/$k; [ ! -f "$K/withdrawn" ] || return 0; n=$(akey issue); touch "$K/again" "$K/items" "$K/acted" "$K/lined" "$K/fixes"; : > "$SX/fo"
+decide_k() { K=$KD/$k; [ ! -f "$K/withdrawn" ] && [ ! -f "$K/drop" ] || return 0; n=$(akey issue); touch "$K/again" "$K/items" "$K/acted" "$K/lined" "$K/fixes"; : > "$SX/fo"
   prog now "reading the run report of $([ -z "$STG" ] && echo "step $s's close" || echo "stage $STG")"   # FB-3 D2
   sh "$HERE/results.sh" close $RA > /dev/null 2> .vid/round/ce || die "the close could not be read: $(tail -n 1 .vid/round/ce)"
   # a known limit leaves the close; a chunk's state is that of its other rows: a row not run makes it incomplete, red or not; but PH-2: beside a
@@ -169,6 +169,42 @@ cmd_dec() { case $1 in stage-*) cmd_decide_stage "${1#stage-}" ;; down-staging|d
 cmd_round() { cmd_owed > "$1" || exit 1; cat "$1"; { cmd_out; cmd_dnout; } > "$SX/rout" || exit 1; _dn=''
   for _x in $(cut -d' ' -f2 "$SX/rout"); do ( cmd_dec "$_x" ) || exit 1; _dn=1; cfresh; done
   if [ -n "$_dn" ]; then { cmd_owed; cmd_out; cmd_dnout; } > "$2" || exit 1; else cat "$1" "$SX/rout" > "$2"; fi; }
+# AUTO-START R10, engines: a browser engine the owner no longer names leaves every close that is out. In each phase 2 part with no report that can be read (results.sh in), it leaves the part's
+# line, and a part with no engine left goes, in the close's `ask` and in its issue's text alike, from which DevAgent reads the parts at every pass. The names the owner gave then stand in the close's
+# `engines`, so that a report's own engines: line cannot change what a later try takes out. A part whose report is in stays, and so
+# does phase 1: a close that is out keeps the primary engine it was asked with. An engine added joins the next close.
+# The two change together: the ask to come is kept in `drop` before the issue is edited, and takes the ask's place once it is. GitHub failing between, the ask stands, and the next `owed` or
+# `step` looks at the issue first (engretry): edited already, the ask follows, whatever reports came meanwhile; not edited, it is worked out afresh. Until then the close is not decided (decide_k). The issue is read before it is edited,
+# and one closed is left alone. epart <ask>: a text on stdin, its phase 2 lines as that ask has them
+epart() { awk -v A="$1" 'BEGIN { while ((getline l < A) > 0) { split(l, x, "\t"); if (x[1] == "chunk") E[x[2]] = x[3] } }
+    match($0, /^- chunk p2c[0-9]+, [^:]*: /) { c = $3; sub(/,$/, "", c); if (c in E) print "- chunk " c ", " E[c] ": " substr($0, RLENGTH + 1); next } { print }'; }
+esay() { echo "close $_es #$_en: $1"; }
+# etake: the ask to come takes the ask's place, and what was kept of the parts now gone goes with them, their question to the owner too. A part lost twice that keeps an engine is asked for once more, with what it has left: its question goes, and
+# the owner's word on the engines counts as their `again`
+etake() { awk -F'\t' 'FILENAME == ARGV[1] { if ($1 == "chunk") N[$2] = $3; next } $1 == "chunk" { if (!($2 in N)) print $2 "\t0"; else if (N[$2] != $3) print $2 "\t1" }' "$1/drop" "$1/ask" > "$SX/eg"; put "$1/ask" < "$1/drop" && rm -f "$1/drop" || exit 1
+  while IFS=$TAB read -r _ec _ek; do [ "$_ek" = 0 ] || grep -q "^lost $_ec " "$1/items" 2>/dev/null || continue; [ "$_ek" = 0 ] || echo "allow $_ec" >> "$1/again"; for _ef in waits-fix againwhy same; do drop "$_ec" "$1/$_ef" || exit 1; done; [ ! -f "$1/items" ] || { awk -v c="$_ec" '!($1 == "lost" && $2 == c)' "$1/items" > .vid/round/dr && put "$1/items" < .vid/round/dr; } || exit 1; done < "$SX/eg"
+  esay "changed on GitHub and here, for $(sed "s/${TAB}1\$/ (its other engines stay)/; s/${TAB}0\$/ (gone)/" "$SX/eg" | paste -sd ',' - | sed 's/,/, /g')"; }
+# eone <the ask's folder>: exit 1 when GitHub could not be read or written, or the reports not fetched
+eone() { K=$1; _eb=''; efetch || return 1; ! cmp -s "$K/drop" "$K/ask" || rm -f "$K/drop"
+  [ ! -f "$K/drop" ] || { eread || return 1; epart "$K/drop" < "$SX/eb" > "$SX/en"; ! cmp -s "$SX/eb" "$SX/en" || etake "$K"; }
+  sh "$HERE/results.sh" in "$K/ask" > "$SX/ei" 2> "$SX/ee" || return 1
+  awk -F'\t' -v OFS='\t' -v E=" $EN " -v IN="$SX/ei" 'BEGIN { while ((getline l < IN) > 0) R[l] = 1 } $1 == "chunk" && $2 ~ /^p2c/ && !($2 in R) { n = split($3, e, " "); o = ""; for (i = 1; i <= n; i++) if (index(E, " " e[i] " ")) o = o (o == "" ? "" : " ") e[i]; if (o == "") next; if (o != $3) $3 = o } { print }' "$K/ask" > "$SX/ek"
+  ! cmp -s "$SX/ek" "$K/ask" || { rm -f "$K/drop"; return 0; }; [ -n "$_eb" ] || eread || return 1; [ "$(head -n 1 "$SX/es")" = OPEN ] || { rm -f "$K/drop"; return 0; }
+  put "$K/drop" < "$SX/ek" || exit 1; epart "$K/drop" < "$SX/eb" > "$SX/en"; cmp -s "$SX/eb" "$SX/en" || gh_ ask-text "$_en" --body-file "$SX/en" > /dev/null 2> "$SX/ee" || return 1; etake "$K"; }
+efetch() { [ -n "${EFT:-}" ] || gh_ results-fetch > /dev/null 2> "$SX/ee" || return 1; EFT=1; }
+eread() { gh_ ask-text "$_en" > "$SX/es" 2> "$SX/ee" || return 1; sed 1d "$SX/es" > "$SX/eb"; _eb=1; }
+enames() { EN=$(sed -n 's/^engines \(.*\) | stand-in.*/\1/p' "$HAND" 2>/dev/null | tail -n 1); [ -n "$EN" ]; }
+# eof <folder>: _es, the close's name, _en, its issue. etry: eone, and `drop` left for the next try when it failed. eover: that close is over, withdrawn or read to its end
+eof() { case $1 in "$SD"/*) _es=stage-${1#"$SD"/} ;; *) _es=${1#"$C"/} ;; esac; _es=${_es%%/*}; _en=$(sed -n "s/^issue$TAB//p" "$1/ask" | head -n 1); }
+etry() { eof "$1"; eone "$1" || { [ -f "$1/drop" ] || cat "$1/ask" | put "$1/drop"; esay "not changed yet, as GitHub could not be read or written ($(tail -n 1 "$SX/ee" | sed 's/^ViD github: //; s/^refused — //')): the next round tries again"; }; }
+eover() { [ -f "$1/done" ] || [ -f "$1/withdrawn" ] || [ -f "$1/passed" ] || case $1 in "$SD"/*) false ;; *) eof "$1"; closed "$_es" ;; esac; }
+# estay <folder>: the parts that still name an engine dropped, their reports in, said
+estay() { _ep2=$(awk -F'\t' -v E=" $EN " '$1 == "chunk" && $2 ~ /^p2c/ { n = split($3, e, " "); for (i = 1; i <= n; i++) if (!index(E, " " e[i] " ")) { o = o (o == "" ? "" : ", ") $2; break } } END { print o }' "$1/ask"); [ -z "$_ep2" ] || esay "$_ep2 stay as asked, for their reports are in"; }
+engretry() { for _ed in "$C"/*/*/drop "$SD"/*/*/drop "$SD"/*/*/c[srp]/drop; do [ -f "$_ed" ] || continue; _ed=${_ed%/drop}; EN=$(cat "$_ed/engines"); if eover "$_ed"; then rm -f "$_ed/drop"; else etry "$_ed" > /dev/null; fi; done; }
+cmd_engines() { enames || return 0; for _ed in "$C"/*/*/ask "$SD"/*/*/ask "$SD"/*/*/c[srp]/ask; do [ -f "$_ed" ] || continue; _ed=${_ed%/ask}; ! eover "$_ed" || continue
+    awk -F'\t' -v E=" $EN " '$1 == "chunk" { n = split($3, e, " "); for (i = 1; i <= n; i++) if (!index(E, " " e[i] " ")) { if ($2 ~ /^p1c/) p = e[i]; else s = 1 } } END { print (s ? "y" : "-"), p }' "$_ed/ask" > "$SX/ew"; read -r _ey _ep < "$SX/ew"
+    if [ "$_ey" = y ] || [ -f "$_ed/drop" ]; then echo "$EN" | put "$_ed/engines" || exit 1; etry "$_ed"; [ -f "$_ed/drop" ] || estay "$_ed"; fi
+    [ -z "$_ep" ] || { eof "$_ed"; esay "$_ep, its first engine, stays in it: a close that is out keeps the first engine it was asked with"; }; done; return 0; }
 # The DevAgent communication design §4.6, §5.3: tooltasks <N>: each tooling task whose stage (the one it serves, or its ticket's header names) is N or an earlier one (a later stage's candidate, once named, is
 # what production takes next), or born of an okay of stage N's or an earlier one's (an okay's `task`, one ruled `again` too), not withdrawn, nor dropped while not posted (P9-12): `open <#n, or its key while not posted>`, or `merged <n> <its merge>`. toolnew <N> <folder>: one of them merged at a commit the candidate there
 # does not hold. toolheld <N> <folder>: no okay goes at that candidate, for such a merge, or one still open. twd <folder>: withdrawn by a tooling fault, not a re-cut: its grade and

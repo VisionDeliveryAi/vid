@@ -48,8 +48,8 @@ first", and approves the rest as a whole, on ViD's checks (0.26.10.29.6,
 S9). The owner approves ROWS, not test code, and never authors by
 default — every row, golden query, and checklist line is PROPOSED by the
 derivation or by a fresh-context lens. No other approval point exists.
-Narration is position updates ("deriving surfaces", "lens 3 of 6, round
-2"), never approval-seeking.
+Narration is position updates in the owner's words ("writing the tests",
+"checking them, round 2"), never approval-seeking.
 
 ## The entry contract and the three modes
 
@@ -715,7 +715,7 @@ GAP.
 `templates/GRADING-CHECKLIST.md`: the harness-attack standing line ships in
 the template; seed the domain lines from the interview and
 `seed/checklist.md` when the library carries any (the judgment-only genus
-proposals land here). It is owner-curated and injected verbatim into every
+proposals land here). It is injected verbatim into every
 grading brief. In append and re-derivation modes, add lines; never remove
 one without the owner striking it.
 
@@ -869,8 +869,7 @@ Fix it or Leave it, in the button's own words, or `recommend | none`, a
 finding that proposes a looser bound followed by `alone`; and `section
 alone`, the review's one question on the failure clauses it narrows or
 withdraws, as in `tests`, or `empty alone | <why>`. The consolidation
-writes its own sitting (vid-create-prd, "Consolidation"), and this skill
-adds none.
+has its own sitting (vid-create-prd).
 
 **Rows that cite an amended item (0.26.10.29.4 phase 3, R2).** At init,
 after each PRD amendment (a sitting ruling, an append from a design

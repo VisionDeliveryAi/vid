@@ -5,7 +5,7 @@
 # under it is stopped by its pid. 0.26.10.28.8 (R6): check refuses a model: no first message can show (a short name, no claude- prefix), naming
 # MODEL0's form. The default is claude-opus-5-6, and EFFORT0 beside it medium: every role's start passes both, an effort in the environment never outranking it; in
 # the conversation's way start prints both, and here prints them with the line that opens the conversation on them. At the loop's first dev manager on another model, one halt whose words, in dm-report.txt and the stopped report, name both
-# models and the line to write, and no second agent. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
+# models and the line to write, and no second agent. A started agent's job note says where its scratch files go. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
 # selftest-reads: the whole tree — every file of devagent/, for the default model's name
 set -eu
 [ -d "$CHECKS/../devagent" ] || { echo 'needs devagent/'; exit 77; }
@@ -32,6 +32,7 @@ C
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/gh"; chmod +x "$T/bin/gh"; PATH=$T/bin:$PATH; export PATH   # a GitHub with no comment there: start reads the ticket's (PT-20)
 chmod +x "$T/bin/claude"; FC_LOG=$T/fc; DM_AGENT_CLAUDE=$T/bin/claude; export FC_LOG DM_AGENT_CLAUDE; : > "$FC_LOG"; printf 'ticket: 3\nrows: none\nthe job\n' > "$W/job"
 A=$(FC_MODEL=$O sh "$DM" start builder "$W/job" "$W/c1" 2> "$T/out") || fail "an agent on the note's model did not start"
+grep -qxF "Your scratch files go in $W/agents/$A/tmp/ and nowhere else, unless your task gives you a folder of your own. Delete nothing outside the clone you work in, that folder and what your role file or this note names." "$W/agents/$A/note" || fail "the job note does not say where scratch files go: $(cat "$W/agents/$A/note")"   # INIT-FIXES-6
 grep -q -- "--model $O " "$FC_LOG" || { cp "$FC_LOG" "$T/out"; fail "the start did not pass the note's model"; }
 sh "$DM" wait "$A" > "$T/out" 2>&1 || fail "wait on an agent on the note's model"; [ "$(cut -f3 "$W/agents.txt")" = "$O" ] || fail "agents.txt: $(cat "$W/agents.txt")"; sh "$DM" take "$A" > /dev/null
 RC=0; FC_MODEL=$M FC_MODE=hang sh "$DM" start builder "$W/job" "$W/c1" > "$T/out" 2>&1 || RC=$?; [ "$RC" = 1 ] && grep -q "showed $M, not $O" "$T/out" || fail "the default model was not refused under the note's model"

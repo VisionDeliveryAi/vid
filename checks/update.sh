@@ -11,6 +11,8 @@
 #   newest          the folder of the installed version, when every install that applies here has it and it is newer than this one
 # The installs that apply here: the person's, and this project's own (local, project), all from this script's marketplace; the lowest is the installed version. A
 # conversation loads one of them by an order Claude Code documents nowhere, so all are brought to the new version, and only its list, read again, says that they are.
+# The tool's own commands run through CLD: `claude` on the PATH, else the file CLAUDE_CODE_EXECPATH names (the desktop app's own copy), else none: then each new
+# stable version is said once, with what a person types (docs/specs/AUTO-START-SPEC.md, R6). ViD never signs in.
 # Held, so nothing is installed by itself: a marketplace at a branch, tag or commit, or an install at a hotfix. In Codex and from a local folder nothing is installed.
 # The answer and what was said are kept in ${XDG_CONFIG_HOME:-$HOME/.config}/vid/update: answer, asked/<date>-<hour>/, put/, day/<date>/<project>/, said/, last.
 # Under the self-test (CHECKS set) it does nothing, unless the case brings its own stand-ins: VID_UPDATE_TEST.
@@ -60,7 +62,8 @@ js() { tr '\n' ' ' | awk '{ s = s $0 } END { n = length(s); for (i = 1; i <= n; 
     if (c == ",") { if (d == 2) { out(""); k = 0 } continue }
     if (c ~ /[ :]/) continue; if (d == 2 && k) w = w c; else if (d > 2) full = 1 } }
     function out(x) { if (x == "") x = w; if (k && x != "") print o "\t" key "\t" x; if (x != "") k = 0; w = "" }'; }
-cl() { NET_L=60; net_call "claude $1 $2" short command claude "$@" 2> "$W/err"; }
+CLD=''; if net_has claude; then CLD=claude; else case ${CLAUDE_CODE_EXECPATH:-} in /*|?:[\\/]*) [ ! -f "$CLAUDE_CODE_EXECPATH" ] || [ ! -x "$CLAUDE_CODE_EXECPATH" ] || CLD=$CLAUDE_CODE_EXECPATH ;; esac; fi
+cl() { [ -n "$CLD" ] || return 1; NET_L=60; net_call "claude $1 $2" short command "$CLD" "$@" 2> "$W/err"; }
 why() { _w=${NETW:-$(grep . "$W/err" 2>/dev/null | tail -n 1)}; printf '%s\n' "${_w:-it gave no reason}" | cut -c1-200; }
 # installs: into $W/in, `<scope> TAB <version> TAB <folder> TAB <its project's folder> TAB <error>` for each install that applies here; 1 when the list could not be read
 P2=$(cd "$P" && pwd -P); P3=$(command git -C "$P" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || :); P3=${P3%/.git}
@@ -74,21 +77,25 @@ whole() { BAD=''; while IFS=$TAB read -r s v f p e; do [ "$v" = "$1" ] && [ -z "
 # once <key> <line>: said once for an install and a version when ViD looks by itself, each time at `now`; kept as the last look's line each time, for status
 once() { _k=$U/said/$(printf %s "$R1 $1" | cksum | tr ' ' -); if [ "$CMD" = look ] && [ -d "$_k" ]; then keep "$2"; return 0; fi; mkdir -p "$_k" 2>/dev/null || :; said_ "$2"; }
 SAID=''; said_() { say "$1"; keep "$1"; }
+# notin <line>: an install that did not come about; the look, which tries again the next day, says what to do meanwhile
+notin() { if [ "$CMD" = look ]; then said_ "${1%.}. ViD tries again tomorrow. To try now: /vid:vid-update now. By hand: /plugin."; else said_ "$1"; fi; }
 keep() { SAID=1; { mkdir -p "$U" && printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$P" "$1" > "$U/last"; } 2>/dev/null || :; }
 stable() { case $1 in *.0) return 0 ;; *) return 1 ;; esac; }
 AH='on each computer that runs DevAgent, take it there first'
 # held: into HELD, why nothing is installed by itself; MKF, the marketplace's folder here
 held() { HELD=''; MKF=''; cl plugin marketplace list --json > "$W/l" || return 1; js < "$W/l" | awk -F'\t' -v m="$MP" '{ if ($1 != o) { p(); o = $1; split("", f) } f[$2] = $3 } function p() { if (f["name"] == m) print f["installLocation"] "\t" f["ref"] f["sha"] f["commit"] } END { p() }' > "$W/mk"
   IFS=$TAB read -r MKF _r < "$W/mk" || return 1; [ -n "$MKF" ] || return 1; _h=$(cut -f 2 "$W/in" | grep -v '\.0$' | head -n 1); [ -z "$_h$_r" ] || HELD=${_h:-$I}; }
+# pinned: whether the marketplace is held at a branch, tag or commit, read in Claude Code's own file, for where no command can be asked
+pinned() { tr '\n' ' ' < "${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}/plugins/known_marketplaces.json" 2>/dev/null | sed -n 's/.*"'"$MP"'"[[:space:]]*:[[:space:]]*{[^{}]*"source"[[:space:]]*:[[:space:]]*{\([^}]*\)}.*/\1/p' | grep -qE '"(ref|sha|commit)"[[:space:]]*:[[:space:]]*"[^"]'; }
 hotfix() { _x=$(sort -u "$W/tags" | while read -r t; do ! vgt "$t" "$1" || [ "${t%.*}" != "${1%.*}" ] || echo "$t"; done | vmax); [ -z "$_x" ] || once "hotfix $_x" "$_x is a hotfix of the version you have; it is taken by hand"; }
 vmax() { m=''; while read -r t; do [ -n "$m" ] && ! vgt "$t" "$m" || m=$t; done; [ -z "$m" ] || echo "$m"; }
 tags() { GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=true SSH_ASKPASS=true GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=15'; export GIT_TERMINAL_PROMPT GIT_ASKPASS SSH_ASKPASS GIT_SSH_COMMAND; NET_L=20
   git -c credential.helper= ls-remote --tags "$REPO" > "$W/t" 2> "$W/err" || return 1; sed -n 's|^.*refs/tags/v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$|\1|p' "$W/t" > "$W/tags"; }
 look_() { : > "$W/in"; I=$V; HELD=''
-  if [ "$KIND" = claude ]; then net_has claude || { once 'no claude' "there is no claude command on this computer, so ViD cannot update itself; by hand: type /plugin and open its Marketplaces tab"; return; }
-    installs || { said_ "could not look today: the list of installs could not be read: $(why)"; return; }
+  if [ "$KIND" = claude ] && [ -n "$CLD" ]; then installs || { said_ "could not look today: the list of installs could not be read: $(why)"; return; }
     if [ -s "$W/in" ]; then I=$(low); held || { said_ "could not look today: the marketplace could not be read: $(why)"; return; }; else KIND=folder; fi
-  elif [ "$KIND" = codex ]; then I=$({ echo "$V"; for d in "$R1"/*/; do d=${d%/}; echo "${d##*/}" | grep -E '^[0-9]+(\.[0-9]+){4}$'; done; } | vmax); fi   # an update by hand puts its own folder beside, or in place of, this one
+  elif [ "$KIND" = codex ]; then I=$({ echo "$V"; for d in "$R1"/*/; do d=${d%/}; echo "${d##*/}" | grep -E '^[0-9]+(\.[0-9]+){4}$'; done; } | vmax)   # an update by hand puts its own folder beside, or in place of, this one
+  elif [ "$KIND" = claude ]; then ! pinned && stable "$V" || HELD=$V; fi   # no command: this conversation's version alone is known; another folder of the cache may be another project's
   tags || { said_ "could not look today: $(why)"; return; }
   S=$(while read -r t; do ! stable "$t" || ! vgt "${t%.*}" "${I%.*}" || echo "$t"; done < "$W/tags" | vmax)
   if [ "$KIND" != claude ] || [ -n "$HELD" ]; then
@@ -96,8 +103,9 @@ look_() { : > "$W/in"; I=$V; HELD=''
     if [ -n "$S" ]; then once "held $S" "$S is out; $y; $AH"
     else H=$(while read -r t; do ! vgt "$t" "$I" || [ "${t%.*}" != "${I%.*}" ] || echo "$t"; done < "$W/tags" | vmax)
       if [ -n "$H" ]; then once "held $H" "$H, a hotfix of the version you have, is out; $y"; elif [ "$CMD" = now ]; then said_ "nothing newer is out than $I; $y"; fi; fi; return; fi
+  if [ -z "$CLD" ] && [ -n "$S" ]; then once "by hand $S" "$S is out. ViD found no claude command here, so it cannot update itself. Type /plugin, open Marketplaces, update ViD's, then type /reload-plugins. On each computer that runs DevAgent, take it there first."; return; fi
   if [ -z "$S" ]; then hotfix "$I"; [ "$CMD" != now ] || said_ "$I is the newest stable version$(! vgt "$I" "$V" || echo "; this conversation goes on with $V")"; return; fi
-  cl plugin marketplace update "$MP" > "$W/o" || { said_ "$S could not be installed: $(why)"; return; }
+  cl plugin marketplace update "$MP" > "$W/o" || { notin "$S could not be installed: $(why)"; return; }
   O=$(sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' "$MKF/.claude-plugin/plugin.json" 2>/dev/null | head -n 1); K=$(sed -n 's/^CONTRACT=\([0-9][0-9]*\).*/\1/p' "$MKF/checks/lib.sh" 2>/dev/null | head -n 1)
   _u=$(cut -f 2 "$W/in" | vmax)   # an install above what is offered would be taken down by the update
   if ! stable "${O:-none}" || ! vgt "$O" "$I" || vgt "$_u" "$O"; then once "offered $S ${O:-none}" "$S is out, but the marketplace offers ${O:-no version}, so nothing is installed"; return; fi
@@ -105,20 +113,20 @@ look_() { : > "$W/in"; I=$V; HELD=''
   : > "$W/fail"; cp "$W/in" "$W/todo"; while IFS=$TAB read -r s v f p e; do [ "$v" != "$O" ] || continue; case $s in user) q=$P2 ;; *) q=$p ;; esac
     ( cd "$q" && cl plugin update "vid@$MP" --scope "$s" > "$W/o" 2>&1 || why >> "$W/fail" ) < /dev/null; done < "$W/todo"
   # the list alone says what is installed: exit 0 also comes where nothing was updated
-  installs || { said_ "$O could not be installed: the list of installs could not be read again, so what is installed is not known"; return; }
-  whole "$O" || { said_ "$O could not be installed: ${BAD:-no install is listed}$(sed -n '1s/^/: /p' "$W/fail")"; return; }
+  installs || { notin "$O could not be installed: the list of installs could not be read again, so what is installed is not known"; return; }
+  whole "$O" || { notin "$O could not be installed: ${BAD:-no install is listed}$(sed -n '1s/^/: /p' "$W/fail")"; return; }
   if [ "$V" = "$O" ]; then said_ "$O is now in every install of ViD here"
   else said_ "$O is installed; this conversation goes on with $V. The new one is used from your next conversation, or here once no step is under way: type /reload-plugins, then the ViD command again."; fi
   hotfix "$O"; }
 case $CMD in
   look|now) look_; [ -n "$SAID" ] || keep 'nothing new' ;;
-  newest) [ "$KIND" = claude ] && net_has claude && installs && n=$(low) && [ -n "$n" ] && vgt "$n" "$V" && whole "$n" && cut -f 3 "$W/in" | head -n 1 ;;
+  newest) [ "$KIND" = claude ] && installs && n=$(low) && [ -n "$n" ] && vgt "$n" "$V" && whole "$n" && cut -f 3 "$W/in" | head -n 1 ;;
   status) say "this conversation runs $V"
     case $KIND in codex) say 'in Codex ViD does not update itself' ;; folder) say "this ViD comes from $ROOT, so it does not update itself" ;;
-      *) if net_has claude && installs && [ -s "$W/in" ]; then I=$(low); say "installed, from the marketplace $MP: $(awk -F'\t' '{ printf "%s%s (%s)", (NR > 1 ? ", " : ""), $2, ($1 == "user" ? "the person'"'"'s" : "this project'"'"'s own, " $1) }' "$W/in")"
+      *) if installs && [ -s "$W/in" ]; then I=$(low); say "installed, from the marketplace $MP: $(awk -F'\t' '{ printf "%s%s (%s)", (NR > 1 ? ", " : ""), $2, ($1 == "user" ? "the person'"'"'s" : "this project'"'"'s own, " $1) }' "$W/in")"
            if held && [ -n "$HELD" ]; then say "held at $HELD, so it does not update itself"; fi
            ! js < "${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}/plugins/known_marketplaces.json" 2>/dev/null | awk -F'\t' -v m="${MKF:-/-}" '$2 == "installLocation" && $3 == m { a[$1] = 1 } $2 == "autoUpdate" && $3 == "true" { b[$1] = 1 } END { for (o in a) if (o in b) f = 1; exit !f }' || say "Claude Code's own auto-update is on for this marketplace too; /plugin switches it"
-         else say 'the installs could not be read'; fi ;; esac
+         elif [ -z "$CLD" ]; then say 'the installs could not be read: ViD found no claude command here'; else say 'the installs could not be read'; fi ;; esac
     case $A in on|off) say "the answer is $A, since $(printf '%s\n' "$ANS" | cut -f 2 | cut -c1-10): \"$(printf '%s\n' "$ANS" | cut -f 3)\"" ;; *) say 'the question whether ViD may update itself on this computer is open' ;; esac
     if [ -s "$U/last" ]; then say "the last look, $(cut -f 1 "$U/last"), in $(cut -f 2 "$U/last"): $(cut -f 3 "$U/last")"; else say 'no look yet'; fi ;;
 esac

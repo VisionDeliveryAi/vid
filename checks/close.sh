@@ -18,6 +18,8 @@
 #                   `refused stage <N>: <what is missing>`, nothing posted, exit 1. walk <N>, read-walk <N> and summary <N>: one alone.
 #                   GM-4 E12: in GitHub manual PRD.md, INVENTORY.md, STAGES.md and ARCHITECTURE.md are read at the applied commit;
 #                   D4: a published step is of the stage its ticket's header names
+#   engines         (AUTO-START R10, both GitHub modes) after results.sh declare --engines: an engine no longer named leaves the phase 2 parts, no report
+#                   in yet, of every close that is out (close-decide.sh); `close <step> #<n>: <what>` a close; one GitHub failed on is tried again at owed and step
 #   drop <N> "<words>" | drop <N> off   (PD-6, both GitHub modes) the owner calls off the full run of stage N's newest candidate, in their
 #                   own words alone: its run, its grade ask and its staging okay, out, told `vid: withdrawn` and closed, a later report not
 #                   read, `dropped <N> <c>`; the stage stays open, and its next candidate comes at a merge of its rows, or once taken back
@@ -57,7 +59,7 @@
 #   (the DevAgent communication design §5) every reading that leaves an okay open is said on it, once; one the dev side's own tooling stopped makes one task: `<d1|rh|d2>-tooling <N>
 #                   <step> #<m>` or `held`, `dn-tooling <N> down …`; a staging or rehearsal okay closed, its candidate withdrawn, none named nor okayed till the task merges (tooltasks)
 #   held <N>        (FB-7 A1) `held <row>` when stage N's newest candidate is held (close-candidate.sh's bheld), else `free`; walk.sh asks it
-# Settings: close-chunk-minutes: (20), close-wait-minutes: (180), slow-files: (5 3 2 10; lib.sh slowlim). Records: .vid/decide/close/<step>/<k>/ (ask, again, items, read, chunks, failed,
+# Settings: close-chunk-minutes: (20; a step's close follows the clock when it is not written, close-step.sh cmin), close-wait-minutes: (180), slow-files: (5 3 2 10; lib.sh slowlim). Records: .vid/decide/close/<step>/<k>/ (ask, again, items, read, chunks, failed,
 # acted, lined, fixes, result, numbers, done), k the ask's number, the newest read.
 # serves: tickets (0.26.10.28.4, M9)
 set -u
@@ -94,7 +96,7 @@ tclose() { manual || return 0; TF=$C/$1/tickets; mkdir -p "$C/$1"; [ -z "${2:-}"
 # (reclose); out: the reports fetched (github.sh results-fetch) and the one read (round.sh read), then read as decide reads it, its
 # lines as decide prints them; then, owed (owed1, its stage's candidate not due and no full run to close it, fullrun), asked as ask asks it. Neither:
 # `refused <step>: <what is missing>`, nothing posted, exit 1. A closed step: its tickets' close finished (tclose), then refused
-cmd_step() { reclose "$1"; s=$1; D0=''
+cmd_step() { engretry; reclose "$1"; s=$1; D0=''
   if closed "$s"; then tclose "$s"; echo "refused $s: closed already"; exit 1; fi
   if cmd_out | grep -qx "out $s"; then sh "$HERE/github.sh" results-fetch > /dev/null 2> .vid/round/se || { echo "refused $s: the reports could not be fetched: $(tail -n 1 .vid/round/se)"; exit 1; }
     sh "$HERE/round.sh" read 2> .vid/round/se || { echo "refused $s: the read failed: $(grep -v '^[[:space:]]*$' .vid/round/se | head -n 1)"; exit 1; }
@@ -108,7 +110,7 @@ cmd_step() { reclose "$1"; s=$1; D0=''
 # GM-4 K4 (/vid:vid-stage-close): stage <N>, whichever is next as the top of this file says, by sdue (ask --stage's lines), walk.sh due
 # (walk's lines), walk.sh ended (walk.sh read's line) and cconds (summary's line, then `summary <N>`, its words the skill's, from the
 # facts; else close-stage's lines). A refusal writes nothing too. Each action alone: walk <N> (walk.sh brief, then walk.sh start, the
-# walker a session of its own that no call waits for: `walk-brief <N> <folder>`, `walk-started <N> <pid>`), read-walk <N>, summary <N>
+# walker a session of its own that no call waits for: `walk-brief <N> <folder>`, `walk-started <N> <pid>`, or, with no signed-in `claude`, `walk-helper <N> <folder>`), read-walk <N>, summary <N>
 sref() { echo "refused stage $1: $2"; exit 1; }
 num() { case ${1:-} in ''|*[!0-9]*) die "usage — $2 <N>: the stage by its number" ;; esac; }
 sccw() { sed 's/^[0-9]* //' "$SX/cc$1" | paste -sd ';' - | sed 's/;/; /g'; }   # cconds's reasons, their numbers left out
@@ -118,7 +120,7 @@ wwhy() { c=$(snc "$1"); F=$SD/$1/$c; if [ -z "$c" ] || [ ! -f "$F/named" ]; then
 cmd_walk() { num "$1" walk; N=$1; sh "$HERE/walk.sh" none "$N" > /dev/null 2>&1 || true; sh "$HERE/walk.sh" due "$N" 2>/dev/null || sref "$N" "no walk is due: $(wwhy "$N")"
   sh "$HERE/walk.sh" brief --stage "$N" > "$SX/wb" 2>&1 || sref "$N" "the walk's brief was not made: $(tail -n 1 "$SX/wb")"
   sh "$HERE/walk.sh" start --stage "$N" > "$SX/ws" 2>&1 || sref "$N" "the walker did not start: $(tail -n 1 "$SX/ws")"
-  echo "walk-brief $N $(tail -n 1 "$SX/wb")"; echo "walk-started $N $(sed -n 's/^started //p' "$SX/ws")"; }
+  echo "walk-brief $N $(tail -n 1 "$SX/wb")"; if grep -q '^helper ' "$SX/ws"; then echo "walk-helper $N $(sed -n 's/^helper //p' "$SX/ws")"; else echo "walk-started $N $(sed -n 's/^started //p' "$SX/ws")"; fi; }
 cmd_readwalk() { num "$1" read-walk; N=$1; sh "$HERE/walk.sh" ended "$N" 2>/dev/null || sref "$N" "no walk to read: $(wwhy "$N")"; sh "$HERE/walk.sh" read --stage "$N"; }
 cmd_sumfacts() { num "$1" summary; N=$1; cconds "$N" || sref "$N" "$(sccw "$N")"; cmd_summary x "$N"; echo "summary $N"; }
 cmd_stage() { num "$1" stage; N=$1
@@ -168,6 +170,7 @@ case $CMD in owed) cmd_owed ;; out) cmd_out; cmd_dnout ;; owned) cmd_owned ;; wh
   round) [ $# -eq 2 ] || die 'usage — round <owed file> <left file>'; cmd_round "$1" "$2" ;;   # call-cost part 8 (K15)
   ask) [ -n "${1:-}" ] || die 'usage — ask <step> | --stage <N> | --cs <N>'; case $1 in --stage) cmd_ask_stage "${2:?}" ;; --cs) cmd_ask_cs "${2:?}" ;; --cr) cmd_ask_cs "${2:?}" cr ;; --cp) cmd_ask_cs "${2:?}" cp ;; *) cmd_ask "$1" ;; esac ;;
   okay) case ${1:-} in --stage) cmd_okay "${2:?}" ;; --rehearsal) cmd_okay_p rh "${2:?}" ;; --production) cmd_okay_p d2 "${2:?}" ;; *) die 'usage — okay --stage|--rehearsal|--production <N>' ;; esac ;;
+  engines) cmd_engines ;;   # AUTO-START R10: results.sh declare --engines
   close-stage) [ "${1:-}" = --stage ] || die 'usage — close-stage --stage <N>'; cmd_close_stage "$@" ;;
   summary) if [ "${1:-}" = --stage ]; then cmd_summary "$@"; else [ $# -eq 1 ] || die 'usage — summary --stage <N> | summary <N>'; cmd_sumfacts "$1"; fi ;;
   stage) [ $# -eq 1 ] || die 'usage — stage <N>'; cmd_stage "$1" ;;   # GM-4 K4

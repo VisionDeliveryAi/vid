@@ -2,7 +2,8 @@
 # Purpose: selftest case — pause 2 with the overview (INIT-PHASES R10, R11, R12, section 7). Where the page can be made, the section `plain` holds the critical trade-offs in full, by feature, and each
 # requirement with no current choice; one line says how many more are on the page, and the closing line claims no more than was shown. Where it cannot be made, or there is no OVERVIEW.md, the sitting
 # holds every sentence and today's closing line. The interview asks the big decisions first; the sittings `architecture` and `product` are written, for the panel and, in Codex, as a page; and `steps`
-# prints after each the work that comes next, the holding text of the design before the system's step. Env: CHECKS.
+# prints after each the work that comes next, the holding text of the design before the system's step. The six phases on the page while a corrected drawing is asked at stop 9 and while the tidied requirements
+# are asked at stop 8: the phase asked is the sitting's, and no settled phase is taken back (INIT-FIXES-5 F3). Env: CHECKS.
 # selftest-reads: the files skills/vid-create-prd/SKILL.md — the item of pause 2 that says how the features stand in the chat
 set -eu
 T=$(cd "$(mktemp -d)" && pwd -P); trap 'rm -rf "$T"' EXIT; cd "$T"
@@ -40,6 +41,21 @@ for s in architecture product; do for h in panel codex; do set +e
     [ "$RC" = 0 ] && [ "$(fc_json 'd["sitting"]')" = $s ] || fail "$s is not written ($h)"
     [ $h = panel ] || [ ! -d "$CHECKS/../templates/overview-page" ] || grep -q 'Shall ViD record it\|Where are the pages made' .vid/face/page.html || fail "$s has no page in Codex"; done; done
 [ "$(fc_json 'len(d["sections"][0]["items"])')" = 1 ] || fail 'product: not one item'
+# the phases of the page: a corrected drawing at stop 9, the tidied requirements at stop 8 and 9, and the test list at its own stop (INIT-FIXES-5 F3)
+phases() { [ -d "$CHECKS/../templates/overview-page" ] || return 0; fc_run write "$2" l; [ "$RC" = 0 ] || fail "$1: $2 is not written"; sh "$CHECKS/overview.sh" page > pg 2>&1 || { cat pg >&2; fail "$1: no page"; }
+  got=$(sed -n 's/.*"phases":\[\([^]]*\)\].*"ask":{[^}]*"phase":\([0-9]*\)}.*/\1 \2/p' .vid/pages/overview/data.js | tr -d '"'); [ "$got" = "$3" ] || fail "$1: the phases are $got, not $3"; }
+mkdir -p design; touch BASELINE.md ARCHITECTURE.md; rm -f .vid/face/sitting.json
+printf 'stage name=init state=start session=x at=2026-01-01T00:00:00Z\nstage name=design state=end session=x at=2026-01-01T00:00:01Z\n' > .vid/metrics-events
+printf 'section changes\nitem C1 | Two requirements merged\nempty alone | none\n' > l; phases 'the tidying at stop 8' consolidation 'done,done,done,done,asks,coming 5'
+rm -f .vid/face/sitting.json; printf 'section counted\nitem rows | Tests\nvalue | 3\nempty look | none\nempty kinds | none\nempty alone | none\n' > l; phases 'the test list' tests 'done,done,done,asks,coming,coming 4'
+echo 'stage name=test-inventory state=end session=x at=2026-01-01T00:00:02Z' >> .vid/metrics-events
+printf 'section decides\nitem P1 | The design decides\nempty findings | none\nempty alone | none\n' > l; phases 'a corrected drawing at stop 9' design-approval 'done,done,asks,done,work,coming 3'
+printf 'section changes\nitem C1 | Two requirements merged\nempty alone | none\n' > l; phases 'the tidying at stop 9' consolidation 'done,done,done,done,asks,coming 5'
+# the yes to the tidying is in: what is worked on next is the whole product, never "coming" (INIT-FIXES-6 part 7)
+( sed -i.b '/^stage name=test-inventory/d' .vid/metrics-events; phases 'the tidying asked again' consolidation 'done,done,done,done,asks,coming 5'
+  fc_run end consolidation; printf '8\tWhat consolidation changed: 1 item, agreed 27 Dec\n' > .vid/face/agreed; sh "$CHECKS/overview.sh" page > pg 2>&1 || fail 'no page after the yes'
+  [ ! -d "$CHECKS/../templates/overview-page" ] || grep -q '"phases":\["done","done","done","done","work","coming"\]' .vid/pages/overview/data.js || fail 'after the yes to the tidying the whole product is not worked on' ) || exit 1
+rm -f .vid/face/sitting.json .vid/face/agreed; rm -rf design BASELINE.md ARCHITECTURE.md
 [ -d "$CHECKS/../skills" ] || exit 0
 # the chat says each critical trade-off whole, and ends with the closing words (INIT-TRY-FIXES T5): the skill names the parts that the sitting holds, above
 awk '/^6\. the features, exactly as/ { o = 1 } /^7\. the scorecard/ { o = 0 } o' "$CHECKS/../skills/vid-create-prd/SKILL.md" | tr '\n' ' ' | tr -s ' ' > st
@@ -48,5 +64,5 @@ order() { s=$1; shift; : > st; p=1; while sh "$CHECKS/face.sh" steps "$s" $p > s
 echo 'stage name=init state=start session=x at=2026-01-01T00:00:00Z' > .vid/metrics-events
 order technical '## 2. ' '## 3. ' '## 3b. ' '## 4. '
 order design-approval '## 3b. '; ! grep -q '^## 4. Phase C' st || fail 'after the design the test list comes before the system'
-order architecture '## 4. ' 'vid-test-inventory'; order settings '## 6b. ' '## 6c. '; ! grep -q '^## 7. ' st || fail 'the spec commit is printed before the yes to the product'
+order architecture '## 4. ' 'vid-test-inventory'; order consolidation '## 6. ' '## 6b. ' '## 6c. ' '### Reviews converge'; ! grep -q '^## 7. ' st || fail 'the spec commit is printed before the yes to the product'
 order product '## 7. ' 'vid-stage'

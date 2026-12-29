@@ -99,7 +99,8 @@ endconds() { U=$SX/end; : > "$U"; F=$(finals); [ "$F" -ge 1 ] || F=1; c=$(snc "$
     NF >= 3 && !($4 in S) { i = $3; gsub(/,/, ", ", i); print "4 " i ", changed in #" $2 " after its acceptance, has no task yet" }' "$D/changed-owed" 2>/dev/null >> "$U"   # P9-7
   sh "$HERE/queue.sh" keys 2>/dev/null > "$SX/qk" || : > "$SX/qk"
   # SPEC-ON-GITHUB part 2: nor does a change somebody handed in. EW-4.6 (ENGINEERS-WATCH): a watch item holds nothing; one ruled whose door draft has not landed is counted below, as any ruled draft is
-  awk -F'\t' '$1 !~ /^(production|production-lost|finding|findings|stage|grade|watch|signoff|change):/ { print "5 " $2 " open: " substr($3, 1, 80) } $1 ~ /^(finding|findings|stage|grade):/ { print "6 " $2 " not ruled: " substr($3, 1, 80) }' "$SX/qk" >> "$U"
+  # AUTO-START R9: nor does ViD's offer of automated mode
+  awk -F'\t' -v OW="$D/queue/own" 'BEGIN { while ((getline l < OW) > 0) { split(l, y, "\t"); if (y[5] == "auto") AU["own:" y[1]] = 1 } } ($1 in AU) { next } $1 !~ /^(production|production-lost|finding|findings|stage|grade|watch|signoff|change):/ { print "5 " $2 " open: " substr($3, 1, 80) } $1 ~ /^(finding|findings|stage|grade):/ { print "6 " $2 " not ruled: " substr($3, 1, 80) }' "$SX/qk" >> "$U"
   unsigned stage 'gate 2' | sed 's/^/6 /' >> "$U"   # P8-4
   # ADR-1b: what the team's decisions still owe the architecture, a yes not in yet and a no's task not sent among them; the open question is among the keys above
   if grep -q '^architecture-due ' .vid/metrics-events 2>/dev/null; then

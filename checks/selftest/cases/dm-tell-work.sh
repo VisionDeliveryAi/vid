@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: selftest case — ViD's messages to its DevAgents, DevAgent's side (docs/specs/DEVAGENT-COMMS-DESIGN.md §3, §6.1 item 1), on the
 # fake gh: a comment whose first line is `vid: tell <k> — go|do|note` makes next print `work` for its issue until a `DM: taken` quotes that line
-# whole, then its usual line: on a ticket whose head is asked, on an accepted one (work, then merge), on one labelled blocked, on one left, on a
+# whole, then its usual line: on a ticket whose head is asked, on an accepted one (work, then merge; a `note` alone holds no merge due, and is `work` once it is merged, AUTO-START F-012), on one labelled blocked, on one left, on a
 # close run, a stage grade and a deploy okay with nothing due and before its `quiet` line, and as an issue's 101st comment. Another form (a
 # plain dash, no number, an `RM:` comment in free words) is no message, and a `DM: taken` of another message takes nothing. A ticket ViD moved
 # is its old holder's `release` and its new holder's `work`. Skips where devagent/ is absent (a project's layout). Env: CHECKS.
@@ -30,7 +30,10 @@ took 1 4 note; is 'wait 1' 'the note taken'
 tell 1 5 go; tell 1 6 note; took 1 6 note; is 'work 1' 'one of two taken'
 took 1 5 go; cm 1 'vid: tell 7 - go'; cm 1 'vid: tell 7 — hint'; cm 1 'RM: the release can start'; is 'wait 1' 'no message: another form'
 # an accepted ticket: the message first, then the merge
-cm 2 "$(printf 'vid: decision %s\nticket: accepted' "$H")"; is 'merge 1' 'accepted'; tell 1 8 note; is 'work 1' 'a message at an accepted head'; took 1 8 note; is 'merge 1' 'the message taken at an accepted head'
+cm 2 "$(printf 'vid: decision %s\nticket: accepted' "$H")"; is 'merge 1' 'accepted'; tell 1 8 note; is 'merge 1' 'a note alone holds an accepted merge (AUTO-START F-012)'
+tell 1 11 go; is 'work 1' 'a go at an accepted head'; took 1 11 go; is 'merge 1' 'the go taken, the note not'; cm 1 "$(printf 'Question: ROW-001, how many?\nby: DM')"; cm 1 'RM: Question: ROW-001, how many?'; is 'work 1' "an answer not taken beside the note"; cm 1 'DM: taken "RM: Question: ROW-001, how many?"'
+g issue edit 1 -R owner/code --add-label vid:blocked; is 'work 1' 'a note on a blocked ticket, accepted'; g issue edit 1 -R owner/code --remove-label vid:blocked; echo MERGED > "$T/gh/prs/2/state"; is 'work 1' 'the note, once its ticket is merged'; echo OPEN > "$T/gh/prs/2/state"
+took 1 8 note; is 'merge 1' 'the message taken at an accepted head'
 # blocked, then left
 g issue edit 1 -R owner/code --add-label vid:blocked; is 'blocked 1' 'blocked'; tell 1 9 go; is 'work 1' 'a message on a blocked ticket'; took 1 9 go; is 'blocked 1' 'taken on a blocked ticket'
 g issue edit 1 -R owner/code --remove-label vid:blocked; echo 'left: stopped twice' > "$W/tickets/1.txt"; is 'left 1' 'left'; tell 1 10 note; is 'work 1' 'a message on a left ticket'; took 1 10 note; is 'left 1' 'taken on a left ticket'

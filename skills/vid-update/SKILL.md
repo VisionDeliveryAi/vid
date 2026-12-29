@@ -8,7 +8,7 @@ description: ViD's updates of itself — whether it may update itself on this co
 **In a Codex conversation,** read `../CODEX.md` (from this file's folder) whole first.
 
 One job: ViD's own version on this computer. The script does the work, `sh "${CLAUDE_PLUGIN_ROOT}/checks/update.sh" <what>`, always the plugin's own copy, with the Bash
-tool's timeout at 600000. It prints lines that begin `update:`; say each in plain words. It never fails a call, and nothing here stops the work that is under way.
+tool's timeout at 600000. Without `claude` on the PATH it uses the desktop app's own copy; it never signs in. It prints lines that begin `update:`; say each in plain words. It never fails a call, and nothing here stops the work that is under way.
 
 | Typed | Run |
 |---|---|
@@ -33,6 +33,8 @@ When they answer, now or later, write it with `on` or `off` and their own words.
 - `this ViD comes from <a folder>`: whoever keeps that folder updates it. There are no commands to show.
 - `in Codex ViD does not update itself`: the update by hand in Codex, below.
 - `<v> changes how ViD and DevAgent talk …`: say it as it stands. On one computer that runs both, `now`, then DevAgent is started again first.
+- `<v> is out. ViD found no claude command here …`: say it as it stands, once: a person updates by it. The commands below need that `claude` command too.
+- `<v> could not be installed: …`: say it with its last three sentences.
 - Any other line: say it. ViD looks again tomorrow.
 
 ## A hotfix, an older version, and the return to stable versions

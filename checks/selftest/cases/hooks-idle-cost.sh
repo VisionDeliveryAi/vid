@@ -6,7 +6,7 @@
 # and a fixer's Bash call among them); unless, in a ViD project whose home is plain (its .vid/ holds RUN-STATE.md)
 # with no re-read owed, hooks/reread.sh on a main-session PreToolUse call starts four or fewer, none of them git or
 # sh — from the home and from a folder inside it; and unless a builder's sleep 300 from inside that project is still
-# refused. A hook named in hooks.json with no sample, or a sample holding two inputs, convicts too. Gated on the plugin's hooks/. Env: CHECKS.
+# refused, and a helper's call there with no deletion word starts one. A hook named in hooks.json with no sample, or a sample holding two inputs, convicts too. Gated on the plugin's hooks/. Env: CHECKS.
 # selftest-reads: the files hooks/hooks.json — the file it reads by name
 set -eu
 unset GIT_INDEX_FILE GIT_DIR
@@ -41,7 +41,8 @@ samples() { # <hook>: one input a line, each event the hook is registered for, t
       s PostToolUse '"tool_name":"Read","tool_input":{"file_path":"/x"},"tool_response":{"type":"text","file":{"filePath":"/x","content":"a","numLines":1,"startLine":1,"totalLines":1}}' ;;
     waits.sh) s PreToolUse "\"tool_name\":\"Bash\",$TI"
       s PreToolUse "\"tool_name\":\"Bash\",$TI,\"agent_id\":\"a1\",\"agent_type\":\"vid:builder\""
-      s PreToolUse "\"tool_name\":\"Bash\",$TI,\"agent_id\":\"a2\",\"agent_type\":\"vid:fixer\"" ;;
+      s PreToolUse "\"tool_name\":\"Bash\",$TI,\"agent_id\":\"a2\",\"agent_type\":\"vid:fixer\""
+      s PreToolUse '"tool_name":"Bash","tool_input":{"command":"rm -f /x"},"agent_id":"a3","agent_type":"general-purpose"' ;;
     face-standing.sh) s UserPromptSubmit '"prompt":"hi"'; s Stop '"stop_hook_active":false'; s StopFailure '"error":"authentication_failed"'
       s PostToolUse '"tool_name":"Write","tool_input":{"file_path":"/x","content":"a"},"tool_response":{"type":"create"}'
       s PostToolUse "\"tool_name\":\"Bash\",$TI,\"tool_response\":{\"stdout\":\"x\"},\"agent_id\":\"a1\",\"agent_type\":\"general-purpose\"" ;;
@@ -80,6 +81,9 @@ for c in "$P" "$P/src/deep"; do
   grep -qxE 'git|sh|bash|dash' "$T/log" && fail "in a plain home with no debt reread.sh ran git or sh from $c: $(tr '\n' ' ' < "$T/log")"
   [ ! -s "$T/out" ] || fail "with no debt reread.sh printed something from $c: $(cat "$T/out")"
 done
+# the guard on deletions (INIT-FIXES-6): a helper's call in the project with no deletion word costs what it did, the reading of its input alone
+i=$(printf '{"session_id":"S1","cwd":"%s","permission_mode":"default","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"npm run format -- --rm\\nls"},"agent_id":"a1","agent_type":"general-purpose"}' "$P")
+n=$(count waits.sh "$P" "$i"); [ "$n" = 1 ] || fail "a helper's call with no deletion word started $n external commands (over 1): $(tr '\n' ' ' < "$T/log")"
 # the outside-project exit swallows no real call: a builder's long sleep from inside the project is still refused
 i=$(printf '{"session_id":"S1","cwd":"%s","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"sleep 300"},"agent_id":"a1","agent_type":"vid:builder"}' "$P/src/deep")
 count waits.sh "$P" "$i" > /dev/null
