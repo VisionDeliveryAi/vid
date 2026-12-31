@@ -43,8 +43,8 @@ seeded content — that an effective row makes tenant- or operator-entered,
 or that the PRD gives a placeholder default: the canvas draws the value
 as if the product fixed it. It is a disagreement line, `marker · item id
 · canvas asserts: <value> · row makes it: <whose input>`. A `{{
-placeholder }}` where the value would stand is not this class; a literal
-is. The class adds a consequence at the sitting, never a ruling value —
+placeholder }}` where the value would stand is not this class, nor is its
+example in `data-example`; a literal is. The class adds a consequence at the sitting, never a ruling value —
 the four rulings stand and the amendment brief's two halves carry what
 follows (vid-design §3).
 

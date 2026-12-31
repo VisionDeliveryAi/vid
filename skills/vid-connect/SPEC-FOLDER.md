@@ -22,7 +22,7 @@ Refused, the folder is left empty: say the reason as it is printed, and stop.
 
 At each start of the verb, in place of all the vid-connect skill says of a start, `sh "${CLAUDE_PLUGIN_ROOT}/checks/connect.sh" start`:
 
-- An `update:` line first: as the `vid-connect` skill says of it.
+- An `update:` line first: as the `vid-connect` skill says of it. `update: look again …` is for you, not for the person: `skills/CODEX.md`, "ViD's updates".
 - `connect spec-folder: <home> at <commit>; in charge: <login>`, then `connect: ready`: go on. The folder holds the spec as it is now.
 - `connect spec-folder: … so the folder stays at <commit>…` before it: say why in one line, and go on. Unfinished work stays as it is. Without GitHub the change can be made, and handed in later.
 - `connect hooks:` lines: ViD's own checks of the spec. One that refuses is the delivery's to mend; say so in one line, and go on.

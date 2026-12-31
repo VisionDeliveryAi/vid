@@ -50,7 +50,12 @@ those lines. Compare the two, line by line, and ask of each:
 A line that ends `none: left out, <why>` or `none: superseded by …` has
 its mark and is no loss: judge neither its score nor the mode.
 
-Return one line for each finding, and nothing else, or the one line
+**Your first line says what you compared:** `read: ` and the id of every
+line of NOTES.md you held against its row, each in full, no range, nothing
+else: `read: N-12 N-13`. Where your brief lists files, name those files instead.
+Leave out what you did not get to: ViD counts by this line alone.
+
+After it, return one line for each finding, and nothing else, or the one line
 `none`:
 
     loss N-<n> | <the row or case it ends at> | <what a wrong product could do and still pass> | <the case that would catch it>

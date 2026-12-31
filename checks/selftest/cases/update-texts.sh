@@ -27,6 +27,11 @@ claude plugin install vid@vid
 codex plugin marketplace remove vid
 codex plugin marketplace add VisionDeliveryAi/vid --ref v<version>
 codex plugin add vid@vid' ] || fail 'the commands are not the ones proved, in their order'
+# CODEX-REPAIRS R2: the look's line for the conversation is never said to the person, wherever `update:` lines are said to one
+X='`update: look again …` is for you, not for the person: `skills/CODEX.md`, "ViD'"'"'s updates"'
+for f in "$S/vid-connect/SKILL.md" "$S/vid-connect/SPEC-FOLDER.md" "$U" "$R/devagent/harness/codex.md"; do [ ! -e "$f" ] || has "$f" "$X"; done
+grep -qF 'update: look again' "$S/CODEX.md" && grep -qF 'say "look again — ' "$CHECKS/update.sh" || fail "the line of update.sh and CODEX.md's differ"
+[ ! -f "$R/README.md" ] || has "$R/README.md" 'it says that a new version is out, and Codex may ask you to allow the look'
 # the question's words stand in update.sh alone (UPDATE-QUESTION-SPEC R1)
 [ "$(grep -cF 'May it update itself on this computer? Once a day' "$CHECKS/update.sh")" = 1 ] || fail "update.sh does not hold the question's words once"
 for f in "$S" "$R/devagent" "$R/README.md" "$R/docs/tutorials"; do [ ! -e "$f" ] || ! grep -rqF 'May it update itself on this computer' "$f" || fail "the question's words stand in ${f#"$R"/} too"; done

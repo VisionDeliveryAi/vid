@@ -68,7 +68,7 @@ to `spec-home`, in the setup.
    covers, and record each answer only through `sh checks/planner.sh setup <key> <the answer> --words "<the owner's
    words>"` (v0.26.10.26.7, R11), never by writing the key yourself: a default you write is no answer, and `planner.sh
    check` flags each unanswered key until the first ratify. **A session that cannot ask** (headless, or no owner to
-   answer) puts the questions in its answer, in plain words, and plans nothing:
+   answer; in ViD's app, where `VID_APP` is `1`, a person can write, so this is no such run) puts the questions in its answer, in plain words, and plans nothing:
    - **Where the code lives and the specs go.** `layout: separate` (the default: the code repository and ViD's private
      spec repository) or `layout: one` (one repository: the team reads the specs in a folder of the code repository).
      With one repository, ViD's own publish into the folder comes with `vid-spec-publish`: each export mirrored into the
@@ -391,7 +391,9 @@ in `mode: plan`, one round, spawned the way vid-test-inventory §3, "How it is s
 or all of a list that never had one; nothing listed, no reader runs. They go in its per-row batches, each with its step from the plan block (its name, `builds-on:`
 and `modules:`) or the plan's reason it has none (a record, a later phase, a known limit; a checklist line, none). Save its
 return as every pass's is (`.vid/reviews/strength-<date>-<n>-r1-agent.md`, vid-create-prd's "Whole reports"), then run
-`sh "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" lens --read`, before anything is changed. A change after
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" lens --read <those reports>`, before anything is changed: it keeps what each
+report's first line says was read, and a report without that line counts for nothing (ask its reader for it, never write it).
+A changed checklist line goes to its reader with GRADING-CHECKLIST.md whole. A change after
 that run and before `planner.sh ratify` runs it again on the rows it touches, and only those: the rows added, moved or
 reworded since that run, the rows whose effective item changed (an amendment or an answer), and the rows of a step whose
 builds-on or modules changed. Its findings refuse nothing: write each in the plan's prose under the heading "How strong the
@@ -429,7 +431,7 @@ owner says yes to a page whose flags say none:
    R3). Say the line it prints, as `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/COPY.md` says; it says nothing without a copy.
 
 For a team of people (FB-1 C1: `github-mode` left unanswered, so `check` flags it and `ratify` refuses), steps 1 and 2 are
-the switch's: make step 3's commits, then on the owner's yes run `/vid mode manual --applied <the plan's commit> --words
+the switch's: make step 3's commits, then on the owner's yes (the question says of the branch `vid-plan` what the vid-mode skill says before it) run `/vid mode manual --applied <the plan's commit> --words
 "<the owner's yes>"`; the overview's texts wait for that ratification. It reads the plan block and PLAN.md it finds, takes that commit as the applied version, asks GitHub
 manual's setup (`state-repo` among it), ratifies in the owner's words and records the mode.
 

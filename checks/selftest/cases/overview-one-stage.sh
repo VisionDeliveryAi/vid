@@ -28,7 +28,7 @@ picked() { [ $when = later ] || CLAUDE_CODE_SESSION_ID=s sh "$CHECKS/face.sh" en
 texts() { awk '/^## (order|stage-group|stage-decision) / { o = 1; next } /^## / { o = 0 } !o' "$T/whole" > OVERVIEW.md
   { printf '\n## order 1\nname: %s\ngains: Something.\nloses: Something else.\nwhy: It is not as good.\n' "$1"; nums "$2" | sed 's/^/stage: /'; printf '\n## stage-decision one\nquestion: %s\nplanned: This one.\nother: The other.\nwhy: It is better.\nof: STAGE-1\n' "$3"; } >> OVERVIEW.md; }
 cuts() { sh "$S" cuts "$@" > "$T/out" 2>&1 || fail 'cuts'; h=$(sed -n 's/^owed stage-decision one .* | of: \(STAGE-1 [0-9a-f]*\)$/\1/p' "$T/out"); [ -n "$h" ] || fail 'owed gives no line for STAGE-1'
-  sed "s/^of: STAGE-1$/of: $h/" OVERVIEW.md > "$T/n"; cat "$T/n" > OVERVIEW.md; sh "$S" cuts "$@" > "$T/out" 2>&1 || fail 'cuts, again'; ! grep -q '^owed stage' "$T/out" || fail 'the decision is still owed'; ov_flat || fail 'the data'
+  sed "s/^of: STAGE-1$/of: $h/" OVERVIEW.md > "$T/n"; cat "$T/n" > OVERVIEW.md; sh "$S" cuts "$@" > "$T/out" 2>&1 || fail 'cuts, again'; ! grep -q '^owed stage-decision' "$T/out" || fail 'the decision is still owed'; ov_flat || fail 'the data'
   [ ! -e .vid/pages/CUTS.md ] || fail 'a page of the cuts beside the overview'; ov check; ! grep -q 'order\|stage' "$T/out" || fail 'the form'; }
 for when in init later; do T=$ROOT/$when; mkdir "$T"; way=''; ov_toy "$T/toy"; cp OVERVIEW.md "$T/whole"
   printf 'stage name=init state=start session=x at=2026-01-01T00:00:00Z\n' > .vid/metrics-events

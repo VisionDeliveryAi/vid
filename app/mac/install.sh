@@ -4,7 +4,7 @@
 # All of it is one function, called on the last line: a script that arrives cut short does nothing. The version and the checksum are written by build.sh.
 _vid_install() {
   set -eu
-  VERSION=0.26.12.21.0; SUM=da9e77d1163548737e92593f8b2b3a4d668810f8e5e7dee798c64146bac9a5ae
+  VERSION=0.26.12.22.0; SUM=bffeffcd6a69c7cf29b99c2dbb4bbbad1ee25a1bfb20f23a42cf99fc31e667c0
   FROM=https://raw.githubusercontent.com/VisionDeliveryAi/vid/v$VERSION/app/mac/ViD.zip
   WHERE=/Applications
   IN='your Applications'

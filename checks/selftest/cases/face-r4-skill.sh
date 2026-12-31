@@ -39,7 +39,10 @@ awk -v s="$A2S" 'BEGIN { c = 0 } { l = $0; out = ""; while ((i = index(l, s)) > 
 # TIDY-UP-LOSES: 7a's questions, once, an amended mechanism's first words, and what to do at its stop; INIT-PHASES R9, R10, R16, R17: the big decisions first, the features and their choices with their reader, pause 2 from the overview, its texts and their commit, one page handed over; then their commit said in vid-view's TEXTS.md; INIT-TRY-FIXES T5: each critical trade-off with its four parts, and the closing at the message's end;
 # INIT-FIXES-5 F1: the tidying's sitting of its own, both commits quoting its yes, and the chat only where `face.sh write` wrote nothing
 # INIT-FIXES-6: the readers' folder in a PRD made alone, an exception beside its rule, a text held against what was approved, a repair with its effect, each question kept, "As recommended:", the narration's words, at most ten features, what voids no reader
-[ "$(cksum < "$T/base2" | awk '{ print $1, $2 }')" = '240887324 93126' ] || { cksum < "$T/base2" >&2; fail 'the skill changed beyond its face paragraphs'; }
+# INIT-FIXES-UNASKED: the critic's findings sorted before the sitting, its questions at pause 2 behind the features, the mark `alone <OQ-id>`, no hash in a message and a page's address once
+# PA3-FIXES D1: a message that arrives while ViD works is a remark, no answer; R2, R9: pause 3 lists what is new after pause 2's commit by itself; the size sentence without batches; a judged number compared with a person's judgement
+# REQUIRED-STEPS: the script writes each reader's brief, the question put to every requirement, each approval asks for its readings; the critic's findings put off to the features; REVIEW-END: the strength pass ends as its own text says; RUN-FIXES-22: the owner's messages void no reader, said in "The brief as written" too; LAST-FIXES-22, 7: what a changed decision was is what the owner had said, never a draft of ViD's; FINISHED-22, 6: the genus statement written for the contract readers, said in "Pass mechanics" too
+[ "$(cksum < "$T/base2" | awk '{ print $1, $2 }')" = '731784908 93452' ] || { cksum < "$T/base2" >&2; fail 'the skill changed beyond its face paragraphs'; }
 awk '/^\*\*The face \(0\.26\.10\.29\)/ { on = 1 } on && /^$/ { on = 0 } on' "$F" > "$T/face"
 [ "$(grep -c '^\*\*The face (0\.26\.10\.29)' "$F")" = 2 ] || fail 'the face paragraphs are not two'
 for c in 'face.sh" write interview' 'face.sh" end interview' 'face.sh" write pause-N' 'face.sh" end pause-N'; do
@@ -72,7 +75,8 @@ says vid-init 'What the review still asks is answered before it is written: its 
 says vid-design 'After init the script writes nothing and says so in one line: ask in the chat all the same, item by item, with the page.'
 says vid-design 'the message names each drawing changed since the last yes by its link or full path'
 says vid-design 'give the owner one line per screen drawn, beginning with its own link, or with no canvas its full path, and say once that the product fills in what stands in `{{ }}`.'
-says vid-design "The person types \`/vid:vid-design draw\`: in ViD's app in the same chat, elsewhere in a new conversation in the project's folder."
+says vid-design "The person types \`/vid:vid-design draw\`: in ViD's app (\`VID_APP\` is \`1\`) in the same chat, elsewhere in a new conversation in the project's folder."
+says vid-test-inventory '2. give the owner the overview, and beside it the page of the tests: each its link, or its path;'; gone vid-test-inventory 'the one page the script hands over first'
 says vid-design 'else it gives the owner the word to type, `reconcile` for ViD, `redraw` for the design, and names no window or button.'
 says vid-design 'until "done", each named by its full path.'
 gone vid-design 'a design repair the final review sends back'; gone vid-design 'types one word in the other'; gone vid-design 'link and one line per screen drawn'

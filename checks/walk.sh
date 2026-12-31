@@ -27,6 +27,7 @@
 #                           A differs screen and each finding: line go to <c>/w1/findings, `<s> TAB <line>`, a line once
 #   none <N>                (GM-4 K4) owed's no-walk check for one stage alone: W1 recorded none (no screens, no journey)
 #   ended <N>               (GM-4 K4) exit 0 when the newest start's walker ended and its return is unread; 3 while it runs; 1 else
+#   ended                   (RUN-FIXES-22, 7) `<N> <c> <s>`, stage, candidate and start, for each such walk; no GitHub, nothing written: round.sh wait asks it at each tick
 #   withdraw --stage <N> --below <c>   every older candidate's W1 of the stage withdrawn: due, out or not done (its walker stopped; a helper still out, `walk-helper-stop <N> <folder>`: the conversation stops it)
 # 0.26.10.28.6 (R1, R-8): two more outcomes, each a record every reader of W1 takes as it takes done and withdrawn (wfin):
 #   none    no screens, no walk: no row of the stages up to this one cites a screen (FB-7 C1: with no row citing one at all, the design has
@@ -65,9 +66,11 @@ wdue() { N=$1; c=$(snc "$N"); [ -n "$c" ] || return 1; F=$SD/$N/$c; W=$F/w1; [ -
 # refusals: the refused returns since the owner's newest again (`again-at <s>` in again)
 refusals() { a=$(sed -n 's/^again-at //p' "$W/again" 2>/dev/null | tail -n 1); for d in $(ls "$W" | grep -E '^[0-9]+$'); do [ "$d" -gt "${a:-0}" ] && [ -f "$W/$d/read" ] && cut -f1 "$W/$d/read"; done | grep -c '^refused' || true; }
 cmd_owed() { for x in $(ls "$SD" 2>/dev/null | sort -n); do wnone "$x" || true; ! wdue "$x" || echo "walk $x"; done; return 0; }
+# pending [<file>]: the walks that ended unread, `walk-read <N>` each; with a file, that same reading into it, as ended lists it
 cmd_pending() { for F0 in $(ls -d "$SD"/*/* 2>/dev/null); do wfin "$F0/w1" || continue; csclose "$F0"; done   # v0.26.10.27.3 (8.1b R4): a failed close tried again
-  for x in $(ls "$SD" 2>/dev/null | sort -n); do c=$(snc "$x"); [ -n "$c" ] || continue; W=$SD/$x/$c/w1; [ ! -f "$W/withdrawn" ] || continue
-    s=$(ns "$W"); [ -n "$s" ] && [ -f "$W/$s/pid" ] && [ ! -f "$W/$s/read" ] || continue; alive "$W/$s" || echo "walk-read $x"; done; return 0; }
+  _we=${1:-$SX/we}; cmd_ended > "$_we"; while read -r x _c; do echo "walk-read $x"; done < "$_we"; }
+cmd_ended() { for x in $(ls "$SD" 2>/dev/null | sort -n); do c=$(snc "$x"); [ -n "$c" ] || continue; W=$SD/$x/$c/w1; [ ! -f "$W/withdrawn" ] || continue
+    s=$(ns "$W"); [ -n "$s" ] && [ -f "$W/$s/pid" ] && [ ! -f "$W/$s/read" ] || continue; alive "$W/$s" || echo "$x $c $s"; done; return 0; }
 # --- the brief's scope (R1) ---
 SX=$(mktemp -d "$PWD/.vid/round/walk.XXXXXX" 2>/dev/null || mktemp -d); trap 'rm -rf "$SX"' EXIT
 # GM-4 E12 (GM M3): in GitHub manual the brief reads INVENTORY.md and the stage scope (PRD.md, INVENTORY.md, STAGES.md) at the applied
@@ -199,13 +202,13 @@ cmd_withdraw() { [ "${1:-}" = --stage ] && [ "${3:-}" = --below ] || die 'usage 
     ! wfin "$W" || continue; mkdir -p "$W"; s=$(ns "$W"); [ -z "$s" ] || ! alive "$W/$s" || if [ "$(cat "$W/$s/pid")" = helper ]; then echo "walk-helper-stop $N $(cat "$W/$s/folder")"; else kill -s TERM -- "-$(cat "$W/$s/pid")" 2>/dev/null || kill "$(cat "$W/$s/pid")" 2>/dev/null || true; fi
     : > "$W/withdrawn"; : > "$W/items"; csclose "$SD/$N/$o"; ev "walk-withdrawn stage=$N candidate=$o"; echo "walk-withdrawn $N $o"; done; return 0; }
 CMD=${1:-}; [ $# -eq 0 ] || shift
-case $CMD in owed) cmd_owed ;; pending) cmd_pending ;; brief) cmd_brief "$@" ;; start) cmd_start "$@" ;; read) cmd_read "$@" ;; withdraw) cmd_withdraw "$@" ;;
+case $CMD in owed) cmd_owed ;; pending) cmd_pending "$@" ;; brief) cmd_brief "$@" ;; start) cmd_start "$@" ;; read) cmd_read "$@" ;; withdraw) cmd_withdraw "$@" ;;
   due) wdue "${1:?}" ;;
   # GM-4 K4: none <N>, the no-walk check for one stage (wnone, as owed runs it for every stage): W1 recorded none when the stage has
   # no screens and no journey; exit 0 when it recorded it, 1 otherwise. Every path that starts a walk runs it first
   none) wnone "${1:?}" ;;
   # GM-4 K4: ended <N>, exit 0 when the newest candidate's newest start has a pid that is gone and its return is unread (pending's
   # test for one stage, writing nothing); 3 while that walker runs; 1 with no such start
-  ended) c=$(snc "${1:?}"); [ -n "$c" ] || exit 1; W=$SD/$1/$c/w1; [ ! -f "$W/withdrawn" ] || exit 1; s=$(ns "$W"); [ -n "$s" ] && [ -f "$W/$s/pid" ] && [ ! -f "$W/$s/read" ] || exit 1; ! alive "$W/$s" || exit 3 ;;
+  ended) [ $# -gt 0 ] || { cmd_ended; exit 0; }; c=$(snc "$1"); [ -n "$c" ] || exit 1; W=$SD/$1/$c/w1; [ ! -f "$W/withdrawn" ] || exit 1; s=$(ns "$W"); [ -n "$s" ] && [ -f "$W/$s/pid" ] && [ ! -f "$W/$s/read" ] || exit 1; ! alive "$W/$s" || exit 3 ;;
   fin) c=$(snc "${1:?}"); [ -n "$c" ] && wfin "$SD/$1/$c/w1" ;;
-  *) echo 'usage: sh checks/walk.sh owed|pending|brief --stage <N>|start --stage <N>|read --stage <N>|withdraw --stage <N> --below <c>|due <N>|fin <N>|ended <N>|none <N>' >&2; exit 2 ;; esac
+  *) echo 'usage: sh checks/walk.sh owed|pending|brief --stage <N>|start --stage <N>|read --stage <N>|withdraw --stage <N> --below <c>|due <N>|fin <N>|ended [<N>]|none <N>' >&2; exit 2 ;; esac

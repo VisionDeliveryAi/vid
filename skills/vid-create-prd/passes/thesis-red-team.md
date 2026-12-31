@@ -41,7 +41,7 @@ phase imply). The seed itself is in scope: a contradiction *inside* the
 brief is a finding routed as a question — the seed is trusted as
 authority, not as consistency. Every finding this pass returns becomes a
 `vid-prd-findings` row (pass `red-team`) in the pause-1 sitting record,
-dispositioned at the sitting.
+dispositioned by the sitting.
 
 ## Precision (v0.9.1 3.10 — brief text only; stages, count, pauses and the finiteness mandate unchanged)
 

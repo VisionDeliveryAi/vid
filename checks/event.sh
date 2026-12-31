@@ -64,4 +64,10 @@ case "$L" in
     fi ;;
 esac
 if [ -n "$RUN" ]; then L="$L run=$RUN"; fi   # fields: stage run=
+# REQUIRED-STEPS: an init begun by this ViD says so in its start, and what its method requires is asked of it, at its end and at a cut of one stage too
+_rs=$_sd/readings.sh; _ro=''; case "$L" in 'stage name=init '*) case " $L " in *' state=start '*) _ro=start ;; *' state=end '*) _ro=end ;; esac ;; 'stage-cut '*) case " $L " in *' n=1 '*) _ro=one ;; esac ;; esac
+if [ -n "$_ro" ] && [ -f "$_rs" ]; then
+  if [ "$_ro" = start ]; then case " $L " in *' readings='*) ;; *) L="$L yeses=1 readings=1" ;; esac   # fields: stage readings= yeses=
+  elif ! (cd "$H" && sh "$_rs" step "$_ro") >&2; then echo 'ViD event: refused — nothing recorded' >&2; exit 1; fi
+fi
 printf '%s at=%s\n' "$L" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >> "$H/.vid/metrics-events"

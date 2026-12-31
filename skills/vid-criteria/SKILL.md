@@ -66,7 +66,7 @@ score; its brief is `skills/vid-create-prd/passes/harm-reader.md`. Where there
 is no second model, a second fresh agent that does not see the first one's
 answer, and the owner is told so in one line. The higher of the two counts;
 where that makes a line annoying, add how often. Lines a later review adds go
-to the same reader, once, those lines alone.
+to a second reader started anew, once, those lines alone.
 
 | Mode | Words in the requirement | Test |
 |---|---|---|
@@ -102,7 +102,8 @@ lacks its score, or the words or the test its mode asks for.
 
 1. For **every** item of this sitting or change, first: read it, its notes, and the lessons on the
    same subject (`.vid/test-lessons.md`, the `lesson` lines of the handed record), and add notes,
-   freely: how could this still be broken? Save them.
+   freely: how could this still be broken? Save them. In an init under `detail:` the script asks it: `sh
+   "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" notes --ask tests`, closed by `notes --asked tests <the ids where nothing new came>`.
 2. Only then open `templates/PATTERNS.md`, and follow for each item the recipe of every pattern it
    uses. A recipe is a checklist, never a quota: each line becomes a row, a case of one, or a note
    that ends `none: <why>`.
@@ -267,7 +268,11 @@ nothing, and one row stands for each thing that can break alone.
 4. **The second reader compares** the merged rows with what the mode asks for:
    `skills/vid-test-inventory/passes/merge-review.md`, by vid-create-prd's
    "The second reader"; where there is no second model, a second fresh agent,
-   blind to this session, and the owner is told so in one line. A loss comes
+   blind to this session, and the owner is told so in one line. Each report
+   begins with the reader's own line of the ids it compared, saved as
+   `.vid/reviews/merge-review-…` whichever model read; at init a line of the
+   list that ends at a row and stands in no report holds the sitting back
+   (vid-test-inventory §3), one added later too. A loss comes
    back, a wrong demand goes. The strength pass reads the result.
 
 **Nothing left out comes back unscored.** The strength pass and the grader are

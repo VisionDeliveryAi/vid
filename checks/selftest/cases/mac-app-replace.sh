@@ -5,7 +5,7 @@
 # selftest-reads: the files app/mac/main.swift, app/mac/setup.py, checks/selftest/fixtures/mac-app.py — the window, built and run
 set -eu
 NAME=mac-app-replace; . "$CHECKS/selftest/fixtures/app.sh"
-[ "$(uname -s)" = Darwin ] && command -v swiftc > /dev/null 2>&1 && xcode-select -p > /dev/null 2>&1 || { echo "$NAME: opens a window of macOS: needs a Mac with Apple's developer tools"; exit 77; }
+mac_tools
 { cat "$CHECKS/selftest/fixtures/mac-app.py"; cat <<'P'; } > "$T/more.py"
 tools(); program('claude'); APPS = T + '/Apps'; AT = APPS + '/ViD.app'; NEW = '99.0.0.0.0'; A = plugin(T + '/plug/' + NEW, NEW); os.mkdir(A + '/app/mac'); ZIP = A + '/app/mac/ViD.zip'; os.mkdir(APPS); n = [0]
 def zipped(version=NEW, change=None, sign=True):

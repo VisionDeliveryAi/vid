@@ -29,7 +29,7 @@
 # the courts that run side by side from the FAILED list (inventory and census apart),
 # every other refusal its own name (protected-paths,
 # law-dirty, law-standalone, purpose-header, decisions-enforced,
-# decisions-promissory, decisions-label (v0.9.7.3), hosting-access (v0.26.10.8), no-plan-step (v0.26.10.24), line-endings and decisions-ticket (0.26.10.28.1), index-copy, red-stamp, prd-grammar, append-review and final-review (0.26.10.29.3), arm-accepted (FB-4 C1), selftest) — and
+# decisions-promissory, decisions-label (v0.9.7.3), hosting-access (v0.26.10.8), no-plan-step (v0.26.10.24), line-endings and decisions-ticket (0.26.10.28.1), index-copy, red-stamp, prd-grammar, append-review and final-review (0.26.10.29.3), list-readings and yes-asked (0.26.12.22.0), arm-accepted (FB-4 C1), selftest) — and
 # the EXIT trap, on a refused exit, appends ` by=<names>` to its hook-times
 # line and writes `refused phase=pre-commit by=<names> attempt=<UTC time
 # plus 4 hex>` to the run's events (checks/event.sh, so at the run's home).
@@ -683,6 +683,28 @@ if ! git rev-parse -q --verify HEAD:checks >/dev/null 2>&1 \
     echo 'ViD pre-commit: rejected — this commit adds INVENTORY.md, and the staged PRD.md holds no new `review: final` line (0.26.10.29.3 phase 2 R4).' >&2
     echo 'Before the spec commit, run vid-create-prd'"'"'s passes/final-review.md over the whole spec (vid-init, "6b. The final review"), and write its record under a dated `## Findings` heading: `review: final, round <r>, <n> findings, read: <files>`, its rows in that heading'"'"'s one ```vid-prd-findings block.' >&2
     refuse final-review
+  fi
+fi
+
+# 6e. SPEC-DEPTH, REQUIRED-STEPS: with the spec commit, in an open init, the readings that come before it are done, by `inventory.sh lens --ready`, whatever the
+# PRD's grammar; and with the commit that brings STAGES.md, those of the cut's new tests, and the owner's answer on stage 0 is recorded
+_rp=''; if git cat-file -e HEAD:INVENTORY.md 2>/dev/null && git cat-file -e HEAD:checks/inventory.sh 2>/dev/null; then ! git cat-file -e :STAGES.md 2>/dev/null || git cat-file -e HEAD:STAGES.md 2>/dev/null || _rp=stages
+elif git cat-file -e :INVENTORY.md 2>/dev/null; then _rp=product; fi
+if [ "$_rp" = stages ] && [ -f checks/readings.sh ]; then
+  _ro=$(sh checks/readings.sh step cut 2>&1) || { printf 'ViD pre-commit: rejected — %s\n' "$_ro" >&2; refuse stage-0; }
+fi
+# YES-ASKED: and the owner's yes, to the whole product with the spec commit; to the stages with each commit that brings, changes or removes STAGES.md, or changes PRD.md beside it
+_ry=''; if [ "$_rp" = product ]; then _ry=product; elif git cat-file -e HEAD:INVENTORY.md 2>/dev/null; then
+  if ! git diff --cached --quiet HEAD -- STAGES.md || { git cat-file -e :STAGES.md 2>/dev/null && ! git diff --cached --quiet HEAD -- PRD.md; }; then _ry=stages; fi; fi
+if [ -n "$_ry" ] && [ -f checks/readings.sh ]; then
+  if _ro=$(sh checks/readings.sh yes "$_ry" 2>&1); then [ -z "$_ro" ] || printf '%s\n' "$_ro" >&2; else printf 'ViD pre-commit: rejected — %s\n' "$_ro" >&2; refuse yes-asked; fi
+fi
+if [ -n "$_rp" ] && [ -f checks/inventory.sh ]; then
+  _rd=0; _ro=$(sh checks/inventory.sh lens --ready "$_rp" 2>&1) || _rd=$?
+  if [ "$_rd" != 0 ]; then
+    echo 'ViD pre-commit: rejected — the test list goes in only once the readings that come before it are done (SPEC-DEPTH):' >&2
+    printf '%s\n' "$_ro" >&2
+    refuse list-readings
   fi
 fi
 

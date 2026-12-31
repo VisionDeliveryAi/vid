@@ -40,6 +40,8 @@ one "$S/vid-design/SKILL.md" > "$T/k"; for p in 'Where they ask ViD to adapt it,
   'That line is an item of the `design-gaps` sitting'"'"'s `design-only`, not of `design-lines`' 'Adopt it is `design wins`, with a new requirement, Drop it `PRD wins`' 'an action no row explains, `design-gaps`)' 'and a number after it where a marker has more than one row'; do grep -qF -- "$p" "$T/k" || fail "vid-design lacks: $p"; done
 one "$S/vid-design/passes/consistency.md" > "$T/c"; for f in "$T/k" "$T/c"; do
   grep -qF 'A canvas supplying a detail the PRD does not state is not a disagreement**, except an action whose result no row gives' "$f" && grep -qF 'all the effective rows' "$f" && grep -qF '`<marker> · none · canvas says … · no row`' "$f" || fail "an action no row explains is no line in $f"; done
+# where the design conversation is, vid-design alone says: ViD's app holds it in the same chat
+one "$S/vid-init/SKILL.md" > "$T/k"; [ "$(grep -oF 'the design conversation, opened as vid-design §2 says' "$T/k" | grep -c .)" = 2 ] && ! grep -qF 'second conversation' "$T/k" || fail 'vid-init still speaks of a second conversation'
 # the join lets the list of changes be, beside the screens and in a pack without the folder screens
 mkdir -p "$T/d/design/screens"; cd "$T/d"; printf '# brief\n```vid-design-manifest\nP01 | default | REQ-001\n```\n' > DESIGN-BRIEF.md; printf '<!-- @screen P01 state=default reqs=REQ-001 -->\n<section>{{ title }}</section>\n' > design/screens/p01.html
 printf '# What changed\n\n- <!-- @screen P09 state=x reqs=REQ-009 --> the button Reject is gone\n' > design/CHANGES.md

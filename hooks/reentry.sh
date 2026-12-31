@@ -12,7 +12,10 @@
 #      verb: the latest `stage name=<verb> state=start` with no `end` after
 #      it; develop and fix use vid-test-manager, vid-verify and, from
 #      v0.9.7.0.7 3.1, vid-build), then, from v0.26.10.10 (R3, F-71), how
-#      to read a long file in windows — never the debt file or deleting it;
+#      to read a long file in windows — never the debt file or deleting it. In
+#      ticket mode (RUN-STATE's `mode: tickets`) with no stage open it lists no
+#      file and says so in one line, writes no debt, and removes this session's,
+#      also while the run is paused, when no page is printed;
 #   3. `sh checks/observe.sh alive`'s lines — only when the project's
 #      checks/records-version is 9 or more (an older observe.sh takes an
 #      unknown mode for a tick, which writes); from records 12 (v0.9.7.0.9)
@@ -49,16 +52,19 @@ main() {
   H=$(vid_home "${J_cwd:-}"); [ -n "$H" ] && [ -f "$H/.vid/RUN-STATE.md" ] || return 0
   # a conversation of its own, the design's or a contract's (its id a `session <id>` line of .vid/design/conversation), is not the run's: no page, no debt
   grep -qxF "session $SID" "$H/.vid/design/conversation" 2>/dev/null && return 0
-  RUN=$(sed -n 's/^run:[[:space:]]*//p' "$H/.vid/RUN-STATE.md" | head -n 1 | awk '{ print $1 }')
-  case "$RUN" in active|waiting) ;; *) return 0 ;; esac
   # the open verb and its skills
   VERB=$( [ -f "$H/.vid/metrics-events" ] && awk '$1 == "stage" { n = ""; s = ""; for (i = 2; i <= NF; i++) { if (index($i, "name=") == 1) n = substr($i, 6); if (index($i, "state=") == 1) s = substr($i, 7) }
       if (s == "start") v = n; else if (s == "end" && n == v) v = "" } END { print v }' "$H/.vid/metrics-events")
+  OWED="$H/.vid/reread-owed.$SID"
+  # ticket mode with no stage open (between the plan's end and the run's start, after a GitHub manual call): no skill is owed, and an older debt goes, before the run's state is looked at
+  NONE=''; [ -n "$VERB" ] || ! grep -q '^mode:[[:space:]]*tickets' "$H/.vid/RUN-STATE.md" || { NONE=1; rm -f "$OWED"; }
+  RUN=$(sed -n 's/^run:[[:space:]]*//p' "$H/.vid/RUN-STATE.md" | head -n 1 | awk '{ print $1 }')
+  case "$RUN" in active|waiting) ;; *) return 0 ;; esac
   PR=$(cd "${CLAUDE_PLUGIN_ROOT:-$HD/..}" 2>/dev/null && pwd -P) || return 0
   case "$VERB" in ''|develop) SK='vid-develop vid-test-manager vid-verify vid-build' ;; fix) SK='vid-fix vid-test-manager vid-verify vid-build' ;; *) SK="vid-$VERB" ;; esac
+  [ -z "$NONE" ] || SK=''
   LIST=''; for k in $SK; do [ -f "$PR/skills/$k/SKILL.md" ] && LIST="$LIST$PR/skills/$k/SKILL.md
 "; done
-  OWED="$H/.vid/reread-owed.$SID"
   # v0.9.8.1 (R31, F-20): the debt is armed only for `compact`. A `resume` — in the desktop app every turn a
   # background hand-back, a task notification or another session's message starts, with nothing cut — writes no debt
   # and prints the page at most once per 30 minutes per session (<home>/.vid/reentry-shown.<session>, its UTC time)
@@ -71,7 +77,8 @@ main() {
     { printf 'since %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"; printf '%s' "$LIST" | sed 's/^/file /'; } > "$OWED.tmp.$$" && mv "$OWED.tmp.$$" "$OWED"
   fi
   P1="ViD re-entry — your memory of this run was compacted or resumed; continue from these records"
-  if [ -n "$LIST" ] && [ "$SRC" = resume ]; then
+  if [ -n "$NONE" ]; then P2='No ViD verb is open. Go on with the next step your summary names. Call the Skill tool only for a skill whose text is not in this conversation.'
+  elif [ -n "$LIST" ] && [ "$SRC" = resume ]; then
     P2="Re-read these in full, with the Read tool, if your memory of the run is thin (a resume, nothing cut: no re-read is enforced):
 $(printf '%s' "$LIST" | sed 's/^/- /')"
   elif [ -n "$LIST" ]; then

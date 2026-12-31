@@ -54,7 +54,9 @@ the run, and three ratification pauses. Each pause ends in a commit.
 approval between pauses is a defect against this skill. Narration is
 position updates in the owner's words ("writing the requirements",
 "checking them"), never approval-seeking and never about ViD's own checks
-and records.
+and records. No message holds a commit's hash. A page's address stands once,
+where the page is handed over; another file is named only where the person
+must open or edit it.
 
 Two channels, one carried here: this verb asks **product questions
 only**. Technical foundation — design direction, architecture, stack —
@@ -143,16 +145,20 @@ consolidation's sitting.
   below, with the page, item by item.
 - **An answer is the owner's however it arrives:** sent from the panel,
   or typed in the chat after the same items were presented there. A
-  message answers the items it names, one by one.
+  message answers the items it names, one by one. In ViD's app a message
+  can reach you while you work. It is a remark, never an answer or an
+  approval of what you ask in that turn.
 - **Asked on its own.** Mark `alone`, and ask in the chat as its own
   question, never in a list and never under a blanket yes, every item
   whose recommended answer would remove or weaken a test or a failure
   clause (a rewording that withdraws an arm, a finding that proposes a
   looser bound, a line of consolidation that drops an item or weakens a
   clause), and every setting or permission. A review's weakened clauses
-  are one such item for that review, its rows its details.
+  are one such item for that review, its rows its details. A question of
+  "What must never break", which the script writes, gets the mark by a line
+  of its own, `alone <OQ-id>`.
 - **A recommendation on every item that can have one,** in the button's
-  own words: each critic finding at pause 1 (`Fix it`, or `Leave it`);
+  own words: each critic finding asked at pause 1 (`Fix it`, or `Leave it`);
   each of the two qualities to rule in or out (`Needs it`, or `Doesn't
   need it`); each rewording at pause 3 whose arms are all kept or
   strengthened (`Accept`); each near-duplicate pair still shown (`Merge`,
@@ -245,8 +251,8 @@ sitting's order (0.26.10.29.6, S1; § The court gate, "Every pause"):
 4. **Show the whole scorecard, every time**, at its place in the
    pause's order, after the page lines, in plain
    words, one line per quality: its numbers as the two outputs print
-   them, each judged number with its agreement beside it ("12 of 17
-   agreed" or "not yet checked"), and the items behind every flag. Never
+   them, each judged number with its comparison beside it ("matched
+   a person's judgement in 12 of 17" or "not yet compared with a person's"), and the items behind every flag. Never
    restate a number the outputs did not print. Size is the project's own:
    no count is called too many or too few in the scorecard; the size
    sentence (§8, item 2) is the one place size is judged. The counted `coherent` line
@@ -293,8 +299,9 @@ sub-heading of its own at every round it runs. A review held only in
   `blocking`, its word kept at the start of the evidence
   (`evidence: critical — …`); only "minor" or "advisory" is recorded
   `advisory`. A severity is never folded down.
-- **Whole reports.** Save each pass's return verbatim, before reading
-  it, as `.vid/reviews/<pass>-<date>-<n>-r<round>-<reader>.md`: `<n>`
+- **Whole reports.** A reader with a brief of the script's writes its report
+  itself or, where it cannot, gives it as its last message: save that, and
+  any other return, word for word, before reading it, as `.vid/reviews/<pass>-<date>-<n>-r<round>-<reader>.md`: `<n>`
   counts that pass's runs that day, `<reader>` is `agent` or `codex`,
   so two readers, or two runs on one day, never share a name. Write the
   rows from that file, every finding one row; a condensed copy is never
@@ -428,7 +435,8 @@ or an agent's report raises, which ViD cannot settle from the record — a
 ruling, the seed, or an owner answer it can cite — becomes an open carrier
 at once, `VID-QUESTION: (OQ-n) <the question>`, its number continuing the
 sequence (under `## Open decisions` before the final ratification, in a
-dated append after it), and is raised with the owner at the next sitting.
+dated append after it), and is raised with the owner at the next sitting
+(one of the critic's put off to the features: at pause 2, §5).
 A question ViD settles from the record is no carrier: the message to the
 owner names the record line that settles it. **Every hand-back that
 states open questions quotes the court's count** — the `open-OQs=` field
@@ -462,16 +470,14 @@ number, or "none", of its own.
 
 > **One writer per step**. Every step that
 > writes PRD.md — item authoring, augment, repair, applying the owner's
-> rulings — and every fresh pass — the contract lenses excepted, which are
-> separate lenses by design — runs as ONE agent over the whole of its
+> rulings — runs as ONE agent over the whole of its
 > input, never partitioned by area, topic, dimension or batch. The one
 > writer spawns no agents. When the session must prove an author clean (it
 > has read material the run may not use), it hands the whole step to one
 > restricted writer and says so; a restriction is never a reason to split.
 > If the one agent cannot read its input whole, the step stops: the
 > session tells the owner at once — the PRD's size is the owner's product
-> question — and never splits the work or reads a subset silently. A pass
-> that could not read rows names them in its output.
+> question — and never splits the work or reads a subset silently.
 >
 > The one writer writes PRD.md in several appends, each in its own
 > response, never the whole set in one: a response has an output cap, and
@@ -479,8 +485,8 @@ number, or "none", of its own.
 > sequence, over the whole input it has read; they are not a split of the
 > work.
 
-The contract lenses (§2) are the one existing exception: several fresh
-lenses, each blind to the others, by design. They write no rows.
+A reader writes nothing in it, and is one agent over its whole input too, but for the
+contract lenses (§2) and a long list the script shares out (§ "Pass mechanics").
 
 **The wait's parts, and the drafts (0.26.10.29.6, S11).** Where `.vid/`
 exists, at the start of each wait below name its parts,
@@ -491,7 +497,7 @@ order, and as each step starts call `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" w
 |---|---|
 | the interview | Reading what you wrote (absorbing the seed) · Choosing the questions (the materiality test) |
 | the summary | The qualities (§2) · The summary and the features (§3) · The critic (§4) |
-| the gaps | Writing the requirements (§6) · Checking them (§7) · The features and their choices (§7) · The scorecard (§ The scorecard, computed here, shown with the pause) |
+| the features | Writing the requirements (§6) · Checking them (§7) · The features and their choices (§7) · The scorecard (§ The scorecard, computed here, shown with the pause) |
 | the final wording | Folding in your answers (§9) · The wording check (§9b) · The review (§10) · Repairs (§11) · The final pass (§11's reading again, and the scorecard) |
 
 Show what you have so far with `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" draft <sitting> <file>`,
@@ -511,7 +517,7 @@ that points there. More such words before the final ratification: the same
 call again. The drafts then go into that PRD.md: its header lines stay,
 the title gets the product's name, and it holds no `## Seed` section.
 **Every commit of PRD.md stages `SEED.md` beside it while the header
-points at it,** and the hand-back names both files.
+points at it.**
 Each message in which the owner answers, as typed: `--words <file>` of the
 same script, in place of `--seed`. It keeps them in the git folder,
 private, never committed, so that a conversation that goes on later can
@@ -540,8 +546,8 @@ answer is not asked. Before you ask, begin OVERVIEW.md with its `product`
 entry and a `decision` entry for each one answered that way (`from:
 description`); after the answers, one for each big decision asked.
 **An answer that changes a big decision later,** at any step, is said at
-once, by the decision's name; its entry keeps what it was (`was`,
-`was-by`).
+once, by the decision's name; its entry keeps what the owner had said or
+agreed, never a draft of ViD's (`was`, `was-by`).
 
 Ask ONE batched set at decision critical mass, a recommendation attached
 wherever the evidence supports one. Every answer lands in the ledger at
@@ -645,7 +651,9 @@ The floor each lens starts from, not the ceiling.
 
 **The extension — the fresh-lens panel:** derive 3–5 expert lenses
 **from the product's own genus statement** — the product names its own
-review board. Spawn each as `passes/contract-lens.md`.
+review board. In an init write that statement, and nothing beside it, to
+`.vid/readings/for-contract-lens.md` before you ask for the brief ("Pass
+mechanics"): each lens is handed it. Spawn each as `passes/contract-lens.md`.
 
 Dedup the union against the floor and within itself; present the merged
 list to the owner at recognition speed at pause 1. The owner strikes,
@@ -715,9 +723,7 @@ Run `--pause` (the court gate's sequence), then write the sitting,
 give its page lines first (§ The court gate, "Every pause"); after the
 commit, `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end pause-1`. One sitting: the thesis,
 with each exception a mechanism makes to it, the contract and the features
-presented; the red-team's findings adjudicated
-(fix, or the owner overrules with the ruling recorded as a ledger
-answer); the contract dimensions ratified — all 19 floor dimensions
+presented; the red-team's findings, sorted as below; the contract dimensions ratified — all 19 floor dimensions
 presented, both `case-by-case` entries explicitly ruled in or out, a
 struck floor dimension leaving no residue; the features ratified; the
 interview's materiality defaults presented as the ranked ViD decisions
@@ -730,6 +736,36 @@ dispositions into `## Findings`, the labels, re-run `--pause` green,
 write the Ratifications line, commit — staging `SEED.md` with PRD.md (§1),
 and `.gitattributes` when the file is present (0.26.10.28.1: vid-init writes its line-ending
 pins first, so this first commit carries them).
+
+**The critic's findings, sorted before the sitting.** *ViD repairs* one that
+the owner's words already settle, or that has one sensible answer. A repair
+never changes what the owner said, and never sets or changes a limit or
+another number, a price or a refund, a promise to somebody, who may do what,
+or the scope, nor gives the owner work. *All others are the owner's,* and so
+is one in doubt; one finding with both is two rows. Where the critic calls it
+a question and ViD repairs it, the row's evidence says why.
+
+- **Repaired:** `repaired`. What ViD decided in it is a `model_proposed` row,
+  new or restated, so it stands under "Decided for you". What the owner's
+  words settled is a line of the summary's item "Put right from your own
+  words". In the chat each says in one line what was wrong and what holds
+  now; one that a must-never-break rule will probably rest on says too that
+  it is confirmed with the features. One the owner takes back at this
+  sitting: their ruling as the `human` answer, the texts changed, and the
+  finding's one row written `overruled A-NNN` instead of `repaired`. Taken
+  back later, the row stays as the record of that sitting, and the answer
+  alone is restated.
+- **The owner's:** ViD's recommendation as a `model_proposed` row,
+  `VID-QUESTION: (OQ-n) A-NNN — <the question>`, the finding `routed OQ-n`.
+  The summary names each in one line, with what ViD assumes until then, and
+  asks nothing. It is asked at pause 2 and nowhere before, also after an
+  interruption. A must-never-break rule that comes to rest on it waits for
+  this same question; a second is never opened for one decision.
+- **Asked now, as an item of `findings`:** only one whose answer would change
+  a big decision or the list of features.
+
+With none asked now: `empty findings | what was put right, and what comes
+with the features, stands in the summary`; no count.
 
 > A lock that can be taken while the red team still objects is a
 > signature on an unread document.
@@ -970,6 +1006,12 @@ rulings. The authoring mandates:
 
 ### 7. Court + completeness audit
 
+Under `detail:`, once the requirements are written: `sh
+"${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" notes --ask requirements` puts "How
+could this still be broken?" to each. Think of each one, add the new ideas to
+NOTES.md, and close it with `notes --asked requirements <the ids where nothing
+new came>`: such an id is as good as an idea. Pause 2 needs it.
+
 The court runs first — the countable half. Then the judgment half, a
 fresh pass under the audit mandate: spawn `passes/completeness-audit.md`.
 
@@ -1003,22 +1045,29 @@ row — `F-NN | review | advisory | REQ-a, REQ-b | noted | evidence:
 near-duplicate kept — <why>` — and that row is the record, so the pair
 is not shown again. Then write the sitting,
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" write pause-2 <file>`, give
-its page lines first (§ The court gate, "Every pause"), and present, in
-this order, with what changed since pause 1 (its section "Changed since
+its page lines first (§ The court gate, "Every pause"), and present, the
+features (6) first, then in this order, with what changed since pause 1 (its section "Changed since
 you agreed it"); after the commit, `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end pause-2`:
 
-1. the questions: the audit's gaps, then the must-never-break questions
+1. the questions: the critic's that `--pause` lists, each under its `OQ-n`,
+   the audit's gaps, then the must-never-break questions
    (`--pause` lists each with ViD's recommendation and the T0 items
-   waiting on it). Each gives one example on which the answers differ; a
-   gap is asked only when two reasonable products would differ for the user;
+   waiting on it), each naming its feature. Each gives one example on which
+   the answers differ; a gap is asked only when two reasonable products would
+   differ for the user. A gap on a point that waits there is that question,
+   under its id. **Who may do or see what in the product is a permission:**
+   such a question, and one that makes a check weaker, is asked on its own,
+   with no answer chosen beforehand: `alone` under it in `gaps`,
+   `alone <OQ-id>` where the script writes it; "all recommended" leaves it
+   out, and the message says so;
 2. **the size sentence** (0.26.10.29.4, phase 4 R4), in plain words, its
    numbers from the `size:` line this pause's `--pause` prints, never
    estimated — N its `demand=`, P its `pilot=`, X and Y with n and m its
    `largest=`, and S the minimum number of stages so that none holds more
    than 60 requirements: P ÷ 60, rounded up:
 
-   > This PRD holds N requirements — about N/30 grading batches, where ViD
-   > grades comfortably up to two. Past that, rules that span features are the
+   > This PRD holds N requirements. ViD reviews up to about 60 well at a time.
+   > Past that, rules that span features are the
    > first to slip. The P not marked "later" need at least S stages so that
    > no stage holds more than 60. The largest features are X (n) and Y (m).
    > You choose, at this pause and each later one: keep everything and stage
@@ -1052,8 +1101,13 @@ you agreed it"); after the commit, `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" en
 The owner answers the gap questions and rules the proposed NAs — the
 only actor who may. Answers land in the ledger (`human`, one row per
 question, the value restated in `A:`); rulings land in the contract rows
-(`na owner <date> <ref>`). An answered must-never-break question restates
-its ViD decision `human` with `importance: priority` under the same id,
+(`na owner <date> <ref>`). An answer other than ViD's recommendation: the
+`human` row and the closed question as below; the requirements that rest on
+it change in this pause's commit, named at pause 3 under `plain-changed`; what changes after that commit pause 3 lists by itself; the
+lines of the thesis and the mechanisms right after that commit, before §9, so
+that pause 3 shows them under "Changed since you agreed it". An answered must-never-break question, and an
+answered one of the critic's, also one answered as recommended, restates
+its ViD decision `human` under the same id, the first with `importance: priority`,
 its carrier is rewritten `RESOLVED: (OQ-n) A-NNN — …`, and each item
 citing the decision stays provisional while any decision it cites is
 still ViD's, then is amended `authoritative`. A ViD decision the owner
@@ -1198,45 +1252,28 @@ report line carries the counts (`provisional=N (owner-decision=M)`,
 
 ## Pass mechanics — what each fresh context receives
 
-Fresh-context passes are spawned exactly where the chain marks them
-(the contract lenses, the thesis red-team, the completeness judgment,
-the choice reader, the wording lens, the case reader, the whole-set review, the scorecard reader) and
-where vid-init marks its final review, under the chain's rule, repeated
-here:
+Fresh-context passes are spawned exactly where the chain marks them and
+where vid-init marks its final review.
 
-> **One writer per step**. Every step that
-> writes PRD.md — item authoring, augment, repair, applying the owner's
-> rulings — and every fresh pass — the contract lenses excepted, which are
-> separate lenses by design — runs as ONE agent over the whole of its
-> input, never partitioned by area, topic, dimension or batch. The one
-> writer spawns no agents. When the session must prove an author clean (it
-> has read material the run may not use), it hands the whole step to one
-> restricted writer and says so; a restriction is never a reason to split.
-> If the one agent cannot read its input whole, the step stops: the
-> session tells the owner at once — the PRD's size is the owner's product
-> question — and never splits the work or reads a subset silently. A pass
-> that could not read rows names them in its output.
->
-> The one writer writes PRD.md in several appends, each in its own
-> response, never the whole set in one: a response has an output cap, and
-> its thinking counts against it. The appends are one agent's writes in
-> sequence, over the whole input it has read; they are not a split of the
-> work.
+**In an init the script writes the brief.** `sh "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh"
+lens --brief <pass>` writes one for each reader, with the pass's text, its
+documents, its part of a long list and its report's path, and prints each
+reader's whole prompt. Start exactly those, one fresh agent a line, and the
+second reader where a line gives its command. `contract-lens` and
+`genus-lens` take the experts after the name, one a reader. After a repair
+the round is `--round <r>`; a plan in a scratch copy is `--in <folder>`; a
+whole list derived again outside init is `--whole`. What only you hold goes in
+`.vid/readings/for-<pass>.md`, written anew before each call: from round 2 on your
+recommended answers; for `contract-lens` the genus statement; for `genus-lens` the accepted candidates and the seams proposed
+as `shared:`. A report on a brief of
+your own counts for nothing, and you never write or complete one.
 
-Each pass brief names what the sub-session receives — and what it must
-not:
+Each approval asks for every reading due by then, at its own place or an
+earlier one, and is refused while one is missing: do what the refusal says,
+then go on. `… lens --ready <the sitting's name>` asks the same.
 
-| Pass | File | Receives | Must not receive |
-|---|---|---|---|
-| Contract lens (§2) | `passes/contract-lens.md` | the genus statement, the catalog floor, the one-question brief | the other lenses' output (blind to the other lenses); the calling session's reasoning |
-| Thesis red-team (§4) | `passes/thesis-red-team.md` | seed, sources, ledger, the drafted thesis | the authoring session's reasoning — it judges the artifact, not the intent; any previous verdict |
-| Completeness judgment (§7) | `passes/completeness-audit.md` | the ratified thesis, the effective item set, the ledger, the ratified contract with the catalog prompts | the authoring session's reasoning; any previous verdict |
-| Wording lens (§9b) | `passes/wording-lens.md` | every demand item's id, statement and fail-if (the effective set), the seed, the ratified thesis | the authoring session's reasoning; any previous verdict; the derived inventory; other passes' findings |
-| Harm reader, the second reader (§6, under `detail:`) | `passes/harm-reader.md` | the lines as `inventory.sh notes --blind` prints them; one sentence on the product | any score; NOTES.md; the mode |
-| Choice reader (§7, §11) | `passes/choice-reader.md` | first the effective requirements and the answers; then, in the same conversation, OVERVIEW.md | the writer's sorting or scores before its own; NOTES.md; the authoring session's reasoning |
-| Case reader (§6, a rewriting; 7a) | `passes/case-reader.md` | the requirements read, whole, with what they point to; the situations of their cases, `sh checks/inventory.sh notes --cases <id> …` | any result of a case; NOTES.md; INVENTORY.md; the text before the rewriting; the authoring session's reasoning; any previous verdict |
-| Whole-set review (§10) | `passes/whole-set-review.md` | `mode: whole` — the entire effective set with seed, sources, ledger, contract (at consolidation, 7b: the consolidated file plus the arm ledger); `mode: delta` (the append doors, and every re-read round of § "Reviews converge") — the effective set, the one append's rows and answers verbatim (a re-read: the rows the repair changed, their affected set, ViD's recommended answer to every open `needs_owner` finding), the open entries `sh checks/prd.sh --arms` lists for the delta's own rows, the seed, the contract; in both, `${CLAUDE_PLUGIN_ROOT}/templates/PATTERNS.md` and, where the header holds `detail:`, what `sh checks/inventory.sh notes --no-words` prints; of a rewritten requirement, its old text and the account of its sentences | the authoring session's reasoning, NOTES.md itself among it; any previous verdict |
-| Final review (vid-init; and the door run, § "Reviews converge") | `final-review.md`, in this skill's passes folder | the PRD without its `## Findings` section, its append sections' `vid-prd-findings` blocks and its `review:` lines; the design when there is one (`DESIGN-BRIEF.md`, `design/screens/` with its `index.json`, `design/tokens.css`); ARCHITECTURE.md, DECISIONS.md, BASELINE.md, INVENTORY.md, GRADING-CHECKLIST.md; after the cut, STAGES.md and the output of `sh checks/stages.sh check` and `counts`; at the door run, those documents as the change leaves them and each spec file's difference from the newest commit that added or changed a `review: final` line in PRD.md, less every `## Findings` section, `vid-prd-findings` block and `review:` line | the session's reasoning; any previous verdict; at the door run, the whole-set review's output for the same change |
+Elsewhere (the append doors, the door run, a later cut) you write the brief:
+the pass file's `receives:` and `must not receive:` lines say what it holds.
 
 Every pass file opens with the same fixed header — the independence
 mechanism (a separate agent, no authoring- or build-session context, a
@@ -1264,13 +1301,13 @@ handoff), a replay bench (the fixture self-tests serve this role).
 The one rule for every fresh review whose findings ViD repairs: the
 whole-set review (§10, and 7b), the append doors' delta reviews (vid-add
 §2, vid-fix (a), vid-develop's two-channel rule, vid-design §4,
-vid-test-inventory §5, vid-stage's answer; 0.26.10.29.3 R3) and the
+vid-test-inventory §5, vid-stage's answer) and the
 final passes (vid-init's, and the one after init's cut), the
 promise-against-mechanism door run (below), and the inventory's strength
 pass (vid-test-inventory §3). The design
-door's consistency pass is not one: it already loops until the design is
+door's consistency pass is not one: it loops until the design is
 re-imported and the pass re-run empty. Nor is the contract panel (§2):
-ViD repairs nothing it says, and it stays one round, no loop.
+ViD repairs nothing it says; it stays one round.
 
 - **Round 1 is the pass as written, with no count limit.** A caller
   never caps how many findings a pass returns — not in the brief, the
@@ -1286,8 +1323,8 @@ ViD repairs nothing it says, and it stays one round, no loop.
 - **Stopping.** These tests apply to the re-read rounds. The loop stops
   at the first of: a re-read round with no blocking finding; a round
   whose blocking count is not lower than the round before; the end of
-  round 3. With two readers the count is the merged one (§ "The second
-  reader").
+  round 3 (the strength pass: as §3 there says). With two readers the
+  count is the merged one (§ "The second reader").
 - **What remains is still open, and the owner never fixes anything.**
   ViD gives the owner one list, each entry with ViD's recommended
   answer: the product decisions only the owner can make (`needs_owner`),
@@ -1299,7 +1336,7 @@ ViD repairs nothing it says, and it stays one round, no loop.
   rulings is a repair like any other: the same pass reads what changed,
   ViD repairs what it finds itself, and the stop tests and the cap of
   three rounds apply. Only new product decisions, and what this loop
-  could not close, go back to the owner, in the same one list. A new loop
+  could not close, go back to the owner, in the same list. A new loop
   starts only from the owner's own answers, never by itself; each ends
   within three rounds, so the sitting ends when the owner has nothing
   more to rule.
@@ -1355,10 +1392,9 @@ ViD repairs nothing it says, and it stays one round, no loop.
   (it may be the first review on the machine), then Codex beside the fresh agent when `reviewers` prints `yes`.
   Each reader reads the whole input: two readers are not a split of the
   work (the one-writer rule).
-- **How.** Write the pass's brief to `.vid/briefs/<pass>-<n>.md`: the
-  pass file and every input as a path, never their contents (an input
-  that is not yet a file, such as a re-read round's rows, is written to
-  a file beside the brief and named).
+- **How.** Write the pass's brief to `.vid/briefs/<pass>-<n>.md`, except in an
+  init, where `lens --brief` has done it (above): the pass file and every input as a
+  path, never their contents (one that is not yet a file is written beside it).
   Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
   Start the fresh agent on that
   brief and, in the same message, in the background:
@@ -1378,7 +1414,8 @@ ViD repairs nothing it says, and it stays one round, no loop.
 ### While a pass runs (0.26.10.29.3 phase 2, R8)
 
 - **Side by side.** Readers that do not need each other's output start
-  at the same time, in one message — the two readers of a round. The
+  at the same time, in one message, as many as the program lets run,
+  the next as one returns; the round is worked on after the last. The
   scorecard reader is not one of them: it reads the text after the
   reviews have converged (§ "The scorecard").
 - **Say what is running.** While a reader runs and no question is
@@ -1388,11 +1425,12 @@ ViD repairs nothing it says, and it stays one round, no loop.
 - **Unpiped courts.** Run a court or check on its own, never piped
   (no `| tail`, no `| head`): its exit code is the result, and a refusal
   stops the step — a pass whose brief a court refused is not started.
-- **The brief as written.** Start a pass with its brief file and its
-  inputs, and nothing else but the line on its scratch files, which voids
-  nothing. A sentence of the caller's own in the prompt
-  — a steer, a hint, an expected answer, a count — makes the pass VOID,
-  as its header says, and it is re-spawned clean.
+- **The brief as written.** Start a pass with its brief and nothing else
+  but the line on its scratch files, which voids nothing. A sentence of
+  the caller's own — a steer, a hint, an expected answer, a count — makes
+  the pass VOID, and it is re-spawned clean. What the program itself adds
+  (memory, Git status, a list of tools, the owner's messages) voids
+  nothing.
 
 ## Consolidation — the scheduled event (v0.9.1 3.4: 7a, then 7b)
 

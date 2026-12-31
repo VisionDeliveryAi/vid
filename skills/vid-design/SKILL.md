@@ -116,6 +116,10 @@ section, for ordering and off-screen phases:
   marked in the brief as awaiting `OQ-n`; a drawing never resolves an
   open decision.
 
+How the product is tested while it is built (imitations, test log-ins,
+live checks, what testing may cost) is never drawn and never goes into
+the brief; what the product itself does is.
+
 Every screen; empty, loading, error, confirmation, and the unhappy
 branches. Write it as DESIGN-BRIEF.md at the repo root, its first line
 after the title `grammar: 0.9.2` (the courts read the line: from 0.9.1 on
@@ -137,8 +141,16 @@ itself so the design conversation sees them:
 
        <!-- @screen P03 state=expired reqs=REQ-016,REQ-038 -->
 
-   Dynamic content as `{{ placeholders }}`; canvas chrome — annotations,
-   token swatches, headings — outside the marked blocks.
+   Dynamic content as `{{ placeholders }}`, each with an example of what
+   may stand there, so that the screen reads as in use:
+
+       <span data-example="Blue bicycle"><i hidden>{{ title }}</i></span>
+
+   shown by one line in the canvas's own style,
+   `[data-example]::before{content:attr(data-example)}`, with no script.
+   The example is for the eye: made up, never a promise, and it never
+   reaches the product. Canvas chrome — annotations, token swatches,
+   headings — outside the marked blocks.
 3. **The screen markers are the index**: marker → REQ IDs → states drawn,
    read from the canvases themselves, so the pack need not return one.
    Under the join court a pack without markers fails the import at once,
@@ -254,8 +266,8 @@ and the requests, reconciles, holds the sittings and ratifies; ViD's conversatio
 canvas and takes the owner's requests. It reads the spec files and writes none of them (only the canvas, `.vid/design/canvas`,
 `.vid/design/draft/` and its replies); it makes no commit, rules no line, and runs no ViD call of the GitHub modes.
 
-**Opening it.** The person types `/vid:vid-design draw`: in ViD's app in
-the same chat, elsewhere in a new conversation in the project's folder. Its first act is `sh "${CLAUDE_PLUGIN_ROOT}/checks/design-work.sh" conversation`
+**Opening it.** The person types `/vid:vid-design draw`: in ViD's app
+(`VID_APP` is `1`) in the same chat, elsewhere in a new conversation in the project's folder. Its first act is `sh "${CLAUDE_PLUGIN_ROOT}/checks/design-work.sh" conversation`
 (refused without a session id: say so and stop), which lists the session
 in `.vid/design/conversation` so ViD's hooks give it no re-entry page and
 no re-read debt; then it reads the newest request and draws. Where ViD's
@@ -394,8 +406,21 @@ precedes it) the round records no stage event and ratification is a draft:
 
 **The design's sittings (0.26.10.29.6, S1).** Each of the three pauses of
 this verb (the gaps, the disagreements and the approval), all in ViD's
-conversation, is written for the panel before it is asked. Where `.vid/`
-exists:
+conversation, is written for the panel before it is asked.
+
+**The page first,** inside init and with an OVERVIEW.md: before the
+first of these sittings, and before each later one what `overview.sh
+owed` names again, and each screen or state drawn since, write its `walk`
+entries, the way through the product from beginning to end (screen,
+state, one sentence, what is pressed), and each feature's `screen` and
+`note` (the form: the head of `checks/overview.sh`; `overview.sh owed`
+gives each `of:` line). Run `sh
+"${CLAUDE_PLUGIN_ROOT}/checks/overview.sh" page`, make each `picture` it
+names (the vid-view skill, "The overview", 2), and give the owner that
+page. After init it shows only what is committed: do this with the texts
+after the approval.
+
+Where `.vid/` exists:
 1. write it: `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" write <sitting> <file>`,
    the file in `face.sh`'s line form (its head); a refused line is
    rewritten and the call made again, and a line the script names as
@@ -411,7 +436,8 @@ exists:
    what it did not. Never offer one yes for items of different kinds.
    One question settles one thing: when answering it would change
    something else (a rule, a name used elsewhere), that is a second
-   question, asked after the first.
+   question, asked after the first. A question about a drawing names it
+   by its link, `[<name>](<design/screens/<file>>)`.
 
 Once its answers are recorded: `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh"
 end <sitting>`. After init the script writes nothing and says so in one
@@ -500,7 +526,9 @@ per disagreement: `marker · item id · canvas says · row says`. The
 finiteness mandate holds; a clean pack returns a clean verdict.
 
 Spawn `passes/consistency.md` with exactly that — a separate agent, no
-session context; the brief's header is the mechanism. It runs at every
+session context; the brief's header is the mechanism. In an init `sh
+"${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" lens --brief consistency` writes the brief
+(vid-create-prd, "Pass mechanics"). It runs at every
 import: init's design chain (vid-init §3) and every standalone round. A
 standalone round hands it the DELTA canvases plus every existing canvas
 section that shares a component or a state with the delta, and C00
@@ -518,8 +546,9 @@ never a count — and the owner rules each: `design wins` · `PRD wins` ·
 sitting's `section lines`, `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh"
 write design-lines <file>`, every line an item (its id the line's `D-NN`,
 its words what the canvas says and what the PRD says, in plain words),
-each with your recommended ruling as its `recommend` line (Design wins,
-PRD wins, Both change or Not a disagreement), or `recommend | none`
+each with your recommended ruling as its `recommend` line (As drawn,
+`design wins`; As the requirement says, `PRD wins`; Both change or Not a
+disagreement), or `recommend | none`
 where the evidence supports none, and one `detail` line of why. The
 owner rules each line, one by one:
 - **A theme** typed in the chat ("the design wins on spacing") rules
@@ -614,17 +643,6 @@ ticket mode §2's ticket-mode part takes the place of the two commits.
 
 **Who is in charge of the spec (SPEC-ON-GITHUB R4).** When this sitting starts, a design delta's (§6) too, and again right before commit A, `sh "${CLAUDE_PLUGIN_ROOT}/checks/github.sh" copy held`; after the last of
 those commits, the same with `copy push`. Anything either prints, or a failure: `${CLAUDE_PLUGIN_ROOT}/skills/vid-connect/COPY.md`.
-
-**The page first,** inside init and with an OVERVIEW.md: now that the
-drawings are reconciled, and not after each round, write its `walk`
-entries, the way through the product from beginning to end (screen,
-state, one sentence, what is pressed), and each feature's `screen` and
-`note` (the form: the head of `checks/overview.sh`; `overview.sh owed`
-gives each `of:` line). Run `sh
-"${CLAUDE_PLUGIN_ROOT}/checks/overview.sh" page`, make each `picture` it
-names (the vid-view skill, "The overview", 2), and give the owner that
-page. After init it shows only what is committed: do this with the texts
-after the approval.
 
 **The `design-approval` sitting (0.26.10.29.6, S1, S2).** The approval is
 asked as this sitting, `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" write

@@ -27,6 +27,8 @@ function owe(what, why, of) { print "owed " what " — " why (of == "" ? "" : " 
 function isreq(id) { return id in inq }
 
 K == "words" { if ($1 == "NAME") NAME = $2; else if ($1 == "ASK") ASK = $2; next }
+K == "points" { POINTS = $0; next }
+K == "own" { OK[++nown] = $1; OQ[nown] = $2; OA[nown] = $3; next }
 K == "hash" { H[$1] = $2; next }
 K == "mod" { mod[++nmod] = $1; next }
 K == "items" { type[$1] = $2; tier[$1] = $3; st[$1] = $4; fi[$1] = $5; ta[$1] = $6; pl[$1] = $7; fe[$1] = $8; lat[$1] = $9
@@ -42,8 +44,8 @@ K == "man" { nm = split($0, m, "|"); if (nm > 2) { s = ws(m[1]) " / " ws(m[2]); 
 K == "pic" { pi[$1] = $2; pp[$1] = $3; pz[$1] = $4; next }
 K == "counts" { if (/^stage /) { x = index($0, " | "); l = substr($0, 1, x - 1); split(l, c, /[ =]/); k = c[2] + 0; if (!(k in cr)) so[++nk] = k; cr[k] = c[4]; ct[k] = tests($0); cj[k] = c[8]; cn[k] = substr($0, x + 3); tot += ct[k] } next }
 K == "table" { split($0, c, " "); if (c[1] == "obl") { os[c[2]] = c[3]; if (c[3] ~ /^[0-9]+$/ && c[4] ~ /^(ROW|RULE|HOS)$/) { if (!(c[4] in kd)) ko[++nkd] = c[4]; kd[c[4]]++ } } next }
-K == "cards" { if (/^## Stage [0-9]+/) { cs = num($0); lb = ""; next } if (/^## /) { cs = -1; next } if (cs == "" || cs < 0) next
-  if (match($0, /^- \*\*[^*]+:\*\*/)) { lb = substr($0, 5, RLENGTH - 7); card[cs, lb] = ws(substr($0, RLENGTH + 1)) } else if (/^[ \t]+[^ \t]/ && lb != "") card[cs, lb] = card[cs, lb] " " ws($0); else lb = ""; next }
+K == "cards" { if (/^```/) { lb = ""; inc = /^```vid-stages[ \t]*$/; next } if (inc) { if (/^[ \t]*STAGE-[0-9]+[ \t]*\|/) cut[++ncut] = num($0); next } if (/^## Stage [0-9]+/) { cs = num($0); lb = ""; next } if (/^## /) { cs = -1; next } if (cs == "" || cs < 0) next
+  if (match($0, /^- \*\*[^*]+[:.]\*\*/)) { lb = substr($0, 5, RLENGTH - 7); card[cs, lb] = ws(substr($0, RLENGTH + 1)) } else if (/^[ \t]+[^ \t]/ && lb != "") card[cs, lb] = card[cs, lb] " " ws($0); else lb = ""; next }
 K == "plan" { if (!/^[ \t]*step[ \t]/) next; n = split($0, m, "|"); x = ws(m[1]); sub(/^step /, "", x); np++; pid[np] = x; pno[x] = np
   for (i = 2; i <= n; i++) { v = ws(m[i]); if (v ~ /^name:/) pn[np] = ws(substr(v, 6)); else if (v ~ /^builds-on:/) pb[np] = ws(substr(v, 11)); else if (v ~ /^rows:/) prw[np] = ws(substr(v, 6)) } next }
 K == "dif" { split($0, m, "|"); if (ws(m[3]) == "knob" && ws(m[4]) == "test-value") next; nd++; dw[nd] = ws(m[3]); da[nd] = ws(m[4]); db[nd] = ws(m[5]); next }
@@ -128,6 +130,8 @@ function owed(   n, i, id, k, p, x, m, r, y) {
     for (y = 1; y <= 2; y++) for (i = 1; i <= C[n, y == 1 ? "box" : "outside"]; i++) { m = split(rowsof(val(n, y == 1 ? "box" : "outside", i)), r, ";"); for (p = 1; p <= m; p++) { k = ws(r[p]); inbox[k] = 1; if (k != "" && !(k in sof)) { sof[k] = 1; if (H[k] == "") owe("system", "ARCHITECTURE.md has no row " k); else owe("system", "it names " k " and not its source", k) } } }
     for (i = 1; i <= nmod; i++) if (!(mod[i] in inbox)) owe("system", "the module " mod[i] " stands in no box", mod[i]) }
   for (k = 1; k <= na; k++) if (!(k in owner) && anr[k]) owe("version", "no version names the append: " ref[k])
+  # a plan being chosen: what its cards do not say for the person (PA3-FIXES R10)
+  if (ASKED && ncut > 1) for (i = 1; i <= ncut; i++) { k = cut[i]; x = k ? "Outcome" : "The thin journey"; if (card[k, x] == "") owe("stage " k, "its card in the recommended plan\047s STAGES.md has no line `- **" x ":** …`, so its page says nothing of it: write it there, and make the page again") }
   if (nd && !has("gap")) owe("gap", "none yet, and the tests use something else in " nd (nd == 1 ? " place" : " places"))
   if (np) { x = 0; for (i = 1; i <= nv; i++) if (C[vs[i], "steps"]) x = 1; if (!x) owe("version", "no version says steps: planned, and the plan has " np " steps") } }
 function rowsof(v,   m, a, i) { a = split(v, m, "|"); for (i = 2; i <= a; i++) if (ws(m[i]) ~ /^rows:/) return substr(ws(m[i]), 6); return "" }
@@ -155,6 +159,7 @@ function check(   n, i, k, x, m, id, r, y, lay, bx, seen, a, w, want) {
         for (x = 3; x <= m; x++) if (ws(w[x]) ~ /^T[0-9]/) { r = split(ws(w[x]), Z, /[ ,]+/); for (r = r; r > 0; r--) if (!hasid("technical", Z[r])) bad(n, a " " ws(w[1]) ": there is no technical " Z[r]) } } } }
     if (k == "gap") { if (C[n, "says"] > 1) bad(n, "says: stands " C[n, "says"] " times; it takes one sentence"); for (i = 1; i <= C[n, "of"]; i++) if (src(val(n, "of", i)) !~ /^(DIF|D|A|REQ|INV)-[0-9]+$/) bad(n, "of: " src(val(n, "of", i)) " is no DIF- row, decision, answer or requirement") }
     if (k == "walk") for (i = 1; i <= C[n, "of"]; i++) if (src(val(n, "of", i)) != val(n, "screen")) bad(n, "of: " src(val(n, "of", i)) " is not its screen:")
+    if (k == "stage-decision" && plainly(val(n, "why")) == plainly(val(n, "planned")) && C[n, "why"]) bad(n, "why: says what planned: says; it gives the reason")
     if (k == "stage-decision") for (i = 1; i <= C[n, "of"]; i++) if (src(val(n, "of", i)) !~ /^STAGE-[0-9]+$/) bad(n, "of: " src(val(n, "of", i)) " is no STAGE- line")
     if (k == "version") { if (num(EI[n]) < 2) bad(n, "version 1 is the final wording and has no entry"); if (val(n, "date") !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) bad(n, "date: is not a day (YYYY-MM-DD)")
       if (C[n, "says"] > 4) bad(n, "says: stands " C[n, "says"] " times; it takes one to four"); if (!index("|you|for you|by the spec|", "|" val(n, "yes") "|")) bad(n, "yes: '" val(n, "yes") "' is none of you, for you, by the spec")
@@ -165,6 +170,7 @@ function check(   n, i, k, x, m, id, r, y, lay, bx, seen, a, w, want) {
   if (nfe > 10) bad(0, nfe " features; it takes at most ten")
   for (i = 1; i <= nq; i++) { id = fe[q[i]]; if (id == "") bad(0, q[i] " has no feature: in PRD.md"); else if (!(id in inf2)) { inf2[id] = 0; bad(0, id " (" fn[id] ") is in no feature") } }
   for (i = 1; i <= nq; i++) if (!((("choice " q[i])) in seen)) bad(0, q[i] " has no choice") }
+function plainly(s) { s = tolower(ws(s)); sub(/[ .]+$/, "", s); return s }
 function hasid(k, id,   n) { for (n = 1; n <= ne; n++) if (EK[n] == k && EI[n] == id) return 1; return 0 }
 
 # --- the page's object (R6) -----------------------------------------------------------------------------------------------------------
@@ -178,7 +184,7 @@ function data(   n, i, k, x, y, m, w, p, id, g, all, b, r, o) {
   op("made", "{"); kv("at", AT); kn("stamp", STAMP); kv("from", FROM); if (COMMIT != "") { kv("commit", COMMIT); kv("date", CDATE) } if (TEAM != "") { kv("team", TEAM); kv("teamDate", TDATE) } cl("}")
   op("parts", "["); op("", "{"); kv("kind", "spec"); kn("version", FINAL ? nv + 1 : 0)
   op("phases", "["); m = split(PHASES, w, " "); for (i = 1; i <= m; i++) { put((COM ? "," : "") j(w[i])); COM = 1 } cl("]")
-  if (ASK != "") { op("ask", "{"); kv("title", ASK); kn("count", ASKN); kn("phase", ASKP); cl("}") }
+  if (ASK != "") { op("ask", "{"); kv("title", ASK); kn("count", ASKN); kn("phase", ASKP); if (POINTS != "") put(",\"points\":" POINTS); cl("}") }
   op("decisions", "["); for (n = 1; n <= ne; n++) if (EK[n] == "decision") { op("", "{"); kv("id", EI[n])
     if (C[n, "of"] && !fit(n)) kn("again", 1); else { kv("q", val(n, "question")); opt(n, "short"); opt(n, "planned", "now"); opt(n, "gives"); opt(n, "other"); opt(n, "better"); opt(n, "shapes"); if (C[n, "was"]) { op("was", "{"); kv("text", val(n, "was")); x = val(n, "was-by"); if (x in aw) { kv("date", ad[x]); kv("by", whose(x)) } cl("}") } }
     if (val(n, "from") != "") kv("from", val(n, "from")); op("answers", "["); for (i = 1; i <= C[n, "of"]; i++) { x = src(val(n, "of", i)); if (x in aw) answer(x) } cl("]"); cl("}") } cl("]")
@@ -217,5 +223,6 @@ function data(   n, i, k, x, y, m, w, p, id, g, all, b, r, o) {
   op("sure", "{"); if (y) { if (rp[y] == "-") { k = 0; for (i = 1; i <= na; i++) if (adt[i] != "" && adt[i] < substr(rh[y], 1, 10)) k = i } else k = rp[y]
       b = 0; for (x = 1; x <= nL; x++) { n = L[x]; i = n < 0 ? -n : vhi[n]; if (i <= k && (i || b == x - 1)) b = x; else break }
       op("read", "{"); kv("date", match(rh[y], /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/) ? substr(rh[y], RSTART, 10) : ""); if (rc[y] != "-") kn("found", rc[y]); kn("after", b); if (rp[y] == "-" && rh[y] ~ /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/) kn("day", 1); cl("}") }
-  op("open", "["); for (i = 1; i <= no; i++) { put((COM ? "," : "") j(oq[i])); COM = 1 } cl("]"); op("gaps", "["); for (n = 1; n <= ne; n++) if (EK[n] == "gap") { op("", "{"); if (fit(n)) kv("text", val(n, "says")); else kn("again", 1); cl("}") } cl("]"); op("replaced", "["); for (i = 1; i <= nd; i++) { op("", "{"); kv("what", dw[i]); kv("test", da[i]); kv("real", db[i]); cl("}") } cl("]"); cl("}")
+  op("open", "["); for (i = 1; i <= no; i++) { put((COM ? "," : "") j(oq[i])); COM = 1 } cl("]"); op("gaps", "["); for (n = 1; n <= ne; n++) if (EK[n] == "gap") { op("", "{"); if (fit(n)) kv("text", val(n, "says")); else kn("again", 1); cl("}") } cl("]"); op("replaced", "["); for (i = 1; i <= nd; i++) { op("", "{"); kv("what", dw[i]); kv("test", da[i]); kv("real", db[i]); cl("}") } cl("]")
+  op("own", "["); for (i = 1; i <= nown; i++) { op("", "{"); if (OK[i] == "t") kv("test", OQ[i]); else { if (OQ[i] != "") kv("q", OQ[i]); kv("a", OA[i]) } cl("}") } cl("]"); cl("}")
   cl("}"); cl("]"); cl("}"); print "" }

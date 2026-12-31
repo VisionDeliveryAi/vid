@@ -1,7 +1,8 @@
 #!/bin/sh
 # Purpose: /vid mode's steps (GitHub manual, GM-1 S2; GM M2, M3, M15; GM-4 F13): the switch to GitHub manual, and, run in GitHub
 # manual, the re-take of stock; the switch back to GitHub auto, and, run in GitHub auto, its take-stock. It writes ViD's own records alone, in the project's folder and in state-repo: (the lock and the saved
-# records); it posts nothing to the code repository or the spec repository. Every call it makes is marked as /vid mode's
+# records); it changes neither the main branch nor a ticket nor a pull request of the team's repositories: in GitHub manual its end
+# alone writes there, the plan by team, to ViD's own branch vid-plan of the code repository (done_, below). Every call it makes is marked as /vid mode's
 # (VID_CALLER=mode), so the planner and the GitHub adapter read under GitHub manual's rules before the mode is recorded.
 #   manual [--register <file>] [--plan <file>] [--plan-md <file>] [--applied <commit>] [--devagent "<words>"] [--to-place "<words>"]
 #          [--review <file>] [--words "<words>"] [--from <folder>] [--take-over "<words>"]
@@ -365,7 +366,7 @@ if [ -n "$SWA" ]; then : > "$W/no"; WA='the switch to GitHub auto'
   { awk -F'\t' 'NF { print $1 }' .vid/tw/to-place 2>/dev/null; pl check 2>/dev/null | awk '$1 == "place" { print $2 }'; } | awk '!s[$0]++' > "$W/tpa"
   [ ! -s "$W/tpa" ] || echo "no-auto to-place — $WA is refused while any row is to place: $(paste -sd ' ' - < "$W/tpa") (place each in a step: /vid next's re-plan)" >> "$W/no"
   [ ! -s "$W/no" ] || { cat "$W/no"; ref "$WA is refused (the lines above): the mode stays GitHub manual"; }
-  # FB-3 C3: the switch posts nothing, so a ticket on record without the label is one DevAgent will not see: said, one line each
+  # FB-3 C3: the switch changes no ticket, so one on record without the label is one DevAgent will not see: said, one line each
   for n in $(onrec); do gclosed "$n" || awk -F'\t' -v n="$n" -v T=",${PX}ticket," -v L="${PX}ticket" '$1 == "issue" && $2 == n && !index("," $3 ",", T) { print "unlabelled #" n " — an open ticket on record without the label " L ": DevAgent works only issues labelled " L }' .vid/round/read; done
   VID_CALLER=mode-auto; export VID_CALLER; fi
 

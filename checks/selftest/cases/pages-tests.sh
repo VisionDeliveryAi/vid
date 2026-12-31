@@ -86,6 +86,17 @@ printf '%s\n' "$L" | grep -F 'let a late digest through' | grep -F '](#row-003)'
 printf '%s\n' "$W" | grep -F 'no finite test can measure' | grep -qF 'the grading checklist' || fail 'a finding about the grading checklist does not name it'
 printf '%s\n' "$W" | grep -F 'no finite test can measure' | grep -qF 'a part of the PRD' && fail 'a finding about another document is called a part of the PRD'
 printf '%s\n%s\n' "$L" "$W" | sed 's/{id: [^}]*}//g' | grep -E 'disagree on when|late digest|finite test' | grep -qE '(^|[^A-Za-z])[A-Z]{1,6}-[0-9]+|\.md' && fail 'a finding with a listed target shows an id or a file name bare'
+# PA3-FIXES R9: during init what is not committed is not said; the checklist without its quoted head; a counterpart named by the title of its test
+sed 's/| A digest'"'"'s unsubscribe link opens/| control of ROW-002: a tenth saved search is kept; a digest'"'"'s unsubscribe link opens/' INVENTORY.md > I.x && mv I.x INVENTORY.md
+awk '{ print } /^# / { print "\n> Kept by ViD, for its graders\n> (§7.2)." } /^## Domain/ { print "\n> a quoted line of its own" }' GRADING-CHECKLIST.md > G.x && mv G.x GRADING-CHECKLIST.md
+sh "$CHECKS/pages.sh" tests > "$T/out" 2>&1 || fail 'tests with a counterpart failed'; grep -qxF -- '- `INVENTORY.md`: not committed yet' "$M" || fail 'after init, what is not committed is not said'
+grep -qF '**the allowed counterpart of "A subscriber can keep up to ten saved searches, and an eleventh is refused with a message that states the limit of ten.": a tenth saved search is kept; a digest' "$M" || fail 'a counterpart does not name the title of its test'; grep -q 'control of ROW' "$M" && fail 'a counterpart names the number of its test'
+G=$(sec 'The grading checklist'); printf '%s\n' "$G" | grep -qF 'for its graders' && fail 'the checklist has its quoted head'; printf '%s\n' "$G" | grep -qxF '> a quoted line of its own' || fail 'a quoted line of the checklist itself is gone'
+cp .vid/metrics-events ev 2>/dev/null || : > ev; echo 'stage name=init state=start session=x at=2026-01-01T00:00:00Z' >> .vid/metrics-events
+# SPEC-DEPTH: during init the page waits for the readings before it; here they are done
+mkdir -p .vid/reviews; { printf 'read: '; awk '/^```vid-inventory/ { b = 1; next } /^```/ { b = 0 } b' INVENTORY.md | grep -oE '^((rule|hostility) [|] )?(ROW|HOS|RULE)-[0-9]+' | sed 's/.* //' | paste -sd ' ' - | sed 's/$/ checklist/'; } > .vid/reviews/strength-1.md; echo 'read: table' > .vid/reviews/strength-t.md; sh "$CHECKS/inventory.sh" lens --read .vid/reviews/strength-1.md .vid/reviews/strength-t.md > /dev/null || fail 'the readings are not kept'
+sh "$CHECKS/pages.sh" tests > "$T/out" 2>&1 || fail 'tests during init failed'
+grep -q 'not committed yet' "$M" && fail 'during init the page says what is not committed'; grep -qE '^- `PRD.md`: ' "$M" && [ -n "$(git status --porcelain PRD.md)" ] && fail 'a changed document stands with an old commit'; grep -q '^As of ' "$M" || fail 'during init the page has no time'; mv ev .vid/metrics-events
 # before the strength check: no finding of its pass
 awk '!/\| strength \|/' PRD.md > P.x && mv P.x PRD.md
 sh "$CHECKS/pages.sh" tests > "$T/out" 2>&1 || fail 'tests with no strength finding failed'

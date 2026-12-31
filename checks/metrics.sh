@@ -248,7 +248,7 @@ materialised_rows() { # ROW rows citing a test: `id<TAB>path<TAB>derived-from`
 #     reached the allowance). `allow` and the counter are the last columns.
 #   Buckets: kept · unverdicted (no verdict, or latest BREACHED class test or
 #     harness and not held) · breached (latest BREACHED class product, or
-#     held) · red · owed · deploy-owed.
+#     held) · red · owed · deploy-owed · signed (signed93, below).
 #   The receipt (3.10, R15): the newest `<S>.full.xml` for which `git diff
 #     --name-only S HEAD` lists only paths under .vid/, and `<S>.deployed.xml`
 #     with it. When docker-compose.test.yml's x-vid-harness declares
@@ -379,8 +379,8 @@ rows93() { # $1=full report or '' $2=deployed report or '' $3=out file — one l
   read_report "${1:-/nonexistent}" > "$TMP93/rc"
   read_report "${2:-/nonexistent}" > "$TMP93/dc"
   printf '%s\n' "$IBLOCK" | grep -E '^[[:space:]]*ROW-' > "$TMP93/rows" || true
-  _dd=no; ddeclared && _dd=yes
-  awk -F'\t' -v rcf="$TMP93/rc" -v dcf="$TMP93/dc" -v vsf="$TMP93/vstate" -v rrep="${1:-}" -v drep="${2:-}" -v dd="$_dd" '
+  _dd=no; ddeclared && _dd=yes; signed93
+  awk -F'\t' -v rcf="$TMP93/rc" -v dcf="$TMP93/dc" -v vsf="$TMP93/vstate" -v sgf="$TMP93/signed" -v rrep="${1:-}" -v drep="${2:-}" -v dd="$_dd" '
     function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
     function load(f, pre,   line, a, p) { while ((getline line < f) > 0) { split(line, a, " "); if (a[1]!="case") continue; p=a[2]; sub(/::.*/, "", p); n[pre, p]++; cid[pre, p, n[pre, p]]=a[2]; cst[pre, p, n[pre, p]]=a[3] } close(f) }
     function pick(pre, p, tok,   i, out, alt) { out=""; alt=tok; gsub(/-/, "_", alt); for (i=1;i<=n[pre, p]+0;i++) if (index(cid[pre, p, i], tok) || index(cid[pre, p, i], alt)) out=out i " "; return out }
@@ -394,7 +394,7 @@ rows93() { # $1=full report or '' $2=deployed report or '' $3=out file — one l
       sub(/; $/, "", bad); return "not green: " bad
     }
     BEGIN {
-      load(rcf, "f"); load(dcf, "d")
+      load(rcf, "f"); load(dcf, "d"); while ((getline line < sgf) > 0) SG[line]=1
       FS="\t"; while ((getline line < vsf) > 0) { split(line, v, "\t"); VL[v[1]]=v[2]; VC[v[1]]=v[3]; VA[v[1]]=v[4]; VS[v[1]]=v[8]; VH[v[1]]=v[9]; VW[v[1]]=v[10]; VR[v[1]]=v[11]; VX[v[1]]=v[12] "\t" v[13] "\t" v[14] "\t" v[15] } close(vsf)
       FS="|"
     }
@@ -402,6 +402,7 @@ rows93() { # $1=full report or '' $2=deployed report or '' $3=out file — one l
       id=trim($1); kind=trim($2); actor=trim($4); der=trim($7); t=trim($8)
       L=(id in VL) ? VL[id] : "NONE"; C=(id in VC) ? VC[id] : "-"; H=(id in VH) ? VH[id] : "-"; S=(id in VS) ? VS[id] : "-"; A=(id in VA) ? VA[id] : 0
       if (t ~ /^owed: paid by \/vid deploy/) { b="deploy-owed"; d=t }
+      else if (id in SG) { b="signed"; d=t; H="-" }
       else if (t ~ /^owed:/) { b="owed"; d=t }
       else if (t ~ /^tests\//) {
         p=t; sub(/ .*/, "", p)
@@ -423,6 +424,11 @@ rows93() { # $1=full report or '' $2=deployed report or '' $3=out file — one l
       printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%d\t%s\n", id, b, L, C, H, S, A, kind, der, d, VW[id]+0, VR[id]+0, ((id in VX) ? VX[id] : "0\t0\t-\t0")
     }' "$TMP93/rows" > "$3"
 }
+# signed93: the rows a named person has signed (`owed: sign-off — … · signed <date>`), by inventory.sh's one reading of them, into $TMP93/signed: paid outside the
+# tests, so never unmet, red or to be graded, and not kept either. Read once a call, and only where a row looks signed. issigned <row>, after it
+signed93() { [ ! -f "$TMP93/signed" ] || return 0; : > "$TMP93/signed"
+  case "$IBLOCK" in *sign-off*'· signed '*) sh checks/inventory.sh signoffs < /dev/null 2> /dev/null | awk -F'\t' '$5 == "signed" { print $1 }' > "$TMP93/signed" ;; esac; }
+issigned() { grep -qxF -- "$1" "$TMP93/signed"; }
 # v0.9.8.1 (R30, F-19): holdflags93 <table> — information only, after the closure lines: `hold FLAG unqueued row=<id>
 # reason=<r>` for a computed hold no open question names (a `question n= state=asked gates=` listing the row, or
 # `all`, with no later `state=answered`), and `hold FLAG unreleased row=<id> q=<n>` for a held row whose gating
@@ -458,10 +464,11 @@ laters93() { # the effective `later` demand items (v0.9.1 3.6)
     if (id ~ /^REQ-[0-9]+$/ && (t=="functional"||t=="nfr"||t=="ux_flow"||t=="data_entity")) last[id]=ph; if (!(id in s)) { o[++n]=id; s[id]=1 }
   } END { for (i=1;i<=n;i++) if (last[o[i]]=="later") print o[i] }'
 }
-closure93() { # $1=table → the five closure lines (3.13), first match wins
+closure93() { # $1=table → the five closure lines (3.13), first match wins; a sixth, `signed`, where a person has signed a row
   awk -F'\t' -v nl="$(laters93 | grep -c . || true)" '
     { id=$1; b=$2; C=$4; H=$5; d=$10 }
     b=="deploy-owed" { D=D " " id; nd++; next }
+    b=="signed" { S=S " " id; ns++; next }
     b=="kept" { next }
     (b=="owed" && d ~ /^owed:[ \t]*owner-decision/) || H!="-" { A=A " " id; na++; next }
     (b=="unverdicted" && (C=="test" || C=="harness")) { I=I " " id; ni++; next }
@@ -472,6 +479,7 @@ closure93() { # $1=table → the five closure lines (3.13), first match wins
       print "closure unfinished-implementation n=" nu+0 U
       print "closure deploy-owed n=" nd+0 D
       print "closure later n=" nl+0
+      if (ns) print "closure signed n=" ns S
     }' "$1"
 }
 
@@ -588,7 +596,8 @@ toconfirm93() { # $1=out file → `<row><TAB><L><TAB><items>` per row to confirm
           if (cov) continue
           if (since == "") since = LS[r, i]
           n = split(LI[r, i], it, ","); for (k = 1; k <= n; k++) if (it[k] != "" && !((r, it[k]) in SEEN)) { SEEN[r, it[k]] = 1; items = items (items == "" ? "" : ",") it[k] } }
-        if (since != "") print r "\t" since "\t" (items == "" ? "-" : items) } }' "$_tw/inhead" "$_tw/covers" "$_tw/ev3" | sort > "$1"
+        if (since != "") print r "\t" since "\t" (items == "" ? "-" : items) } }' "$_tw/inhead" "$_tw/covers" "$_tw/ev3" | sort > "$_tw/tc"
+  signed93; awk -F'\t' -v sgf="$TMP93/signed" 'BEGIN { while ((getline l < sgf) > 0) SG[l] = 1 } !($1 in SG)' "$_tw/tc" > "$1"
   rm -rf "$_tw"
 }
 if [ "${1:-}" = to-confirm ]; then
@@ -635,7 +644,7 @@ sc_ci() {
       if (c == "hostility") { for (i = 3; i <= NF; i++) { x = tr($i); if (x ~ /^(tests\/|owed:)/) t = x } }
       else { n = NF; while (n > 3 && $n ~ /^[ \t]*(origin|proved-red|paid-at|cases|added):/) n--; t = tr($n) }
       print (c == "rule" ? "RULE" : "HOS") "\t" id "\t" t }' > "$TMP93/cirows"
-  SCI_w=$(mktemp -d)
+  SCI_w=$(mktemp -d); SCI_sg=0; signed93
   while IFS='	' read -r SCI_k SCI_id SCI_t; do
     case "$SCI_k" in
       RULE) echo "$SCI_id: rule row — the census is not run in ticket mode ($SCI_t)" >> "$TMP93/debt"; continue ;;
@@ -643,7 +652,7 @@ sc_ci() {
     esac
     case "$SCI_t" in
       'owed: paid by /vid deploy'*) SCI_g=$(printf '%s\n' "$SCI_t" | sed 's/^owed: paid by \/vid deploy gate[[:space:]]*//'); echo "$SCI_id gate $SCI_g — the dev team's evidence, on their environment" >> "$TMP93/debt"; continue ;;
-      owed*) echo "$SCI_id: owed ($SCI_t)" >> "$TMP93/unmet"; continue ;;
+      owed*) if issigned "$SCI_id"; then SCI_sg=$((SCI_sg + 1)); else echo "$SCI_id: owed ($SCI_t)" >> "$TMP93/unmet"; fi; continue ;;
       tests/*) ;;
       *) echo "$SCI_id: unrecognized test field '$SCI_t'" >> "$TMP93/unmet"; continue ;;
     esac
@@ -675,7 +684,7 @@ sc_ci() {
   NST=$(sed -n '/^```vid-stages$/,/^```$/p' STAGES.md 2>/dev/null | sed -n 's/^[[:space:]]*STAGE-\([0-9][0-9]*\)[[:space:]]*|.*/\1/p' | sort -n | tail -n 1)
   FIN=no; [ "$SCN" -ge "${NST:-0}" ] && FIN=yes; NX=$((SCN + 1))
   { printf '\n## stage %s %s\n\n' "$SCN" "$NOW"
-    printf -- '- closed from the dev team'"'"'s CI: run %s at %s (%s) — %s rows passing and graded KEPT\n' "$SCI_run" "$SCI_cm" "$SCI_rn" "$NR"
+    printf -- '- closed from the dev team'"'"'s CI: run %s at %s (%s) — %s rows passing and graded KEPT%s\n' "$SCI_run" "$SCI_cm" "$SCI_rn" "$((NR - SCI_sg))" "$([ "$SCI_sg" = 0 ] || echo ", $SCI_sg signed")"
     printf -- '- ticket-mode debt: %s\n' "$ND"; sed 's/^/  - /' "$TMP93/debt"
     printf -- '- not checked in ticket mode: the census; coverage'"'"'s REQ-citation and design-marker joins\n'
     if [ "$FIN" = yes ]; then printf -- '- next: none — stage %s is the final stage\n' "$SCN"; else printf -- '- next: stage %s\n' "$NX"; fi
@@ -733,6 +742,7 @@ if [ "${1:-}" = stage-close ]; then
   # the ROW rows
   awk -F'\t' -v of="$TMP93/obl" -v tf="$TMP93/tc" -v ib="$TMP93/ib" 'BEGIN { while ((getline l < of) > 0) S[l] = 1; while ((getline l < tf) > 0) { split(l, a, "\t"); TC[a[1]] = 1 } }
     ($1 in S) { if ($2 == "deploy-owed") { d = $10; g = d; sub(/^owed: paid by \/vid deploy gate[ \t]*/, "", g); w = g; sub(/[^0-9].*$/, "", g); sub(/^[0-9]+[ \t]*(—|--)?[ \t]*/, "", w); print "D\t" $1 " gate " g " — " w; next }
+      if ($2 == "signed") { print "S"; next }
       if ($2 != "kept") print "U\t" $1 ": " $2 " (" $10 ")"
       else if ($1 in TC) print "U\t" $1 ": to confirm — its law changed and no resolution covers it" }' "$TMP93/table" > "$TMP93/rr"
   awk -F'\t' '$1 == "U" { print $2 }' "$TMP93/rr" >> "$TMP93/unmet"; awk -F'\t' '$1 == "D" { print $2 }' "$TMP93/rr" >> "$TMP93/debt"
@@ -781,6 +791,7 @@ if [ "${1:-}" = stage-close ]; then
         n = split(g, a, ","); for (k = 1; k <= n; k++) if (a[k] in S) { print "open question Q" q " gates " a[k]; break } } }' "$EV" >> "$TMP93/unmet"
   fi
   NU=$(grep -c . "$TMP93/unmet" || true); ND=$(grep -c . "$TMP93/debt" || true); NR=$(grep -c '^ROW-' "$TMP93/obl" || true)
+  NSG=$(grep -cx S "$TMP93/rr" || true)
   sed 's/^/unmet /' "$TMP93/unmet"; sed 's/^/debt /' "$TMP93/debt"
   if [ "$NU" -gt 0 ]; then echo "stage-close $SCN unmet=$NU"; exit 0; fi
   echo "stage-close $SCN ready rows=$NR debt=$ND"
@@ -813,7 +824,7 @@ if [ "${1:-}" = stage-close ]; then
   NXN=$(sed -n '/^```vid-stages$/,/^```$/p' STAGES.md | awk -F'|' -v n="STAGE-$NX" '{ id = $1; gsub(/^[ \t]+|[ \t]+$/, "", id) } id == n { x = $2; gsub(/^[ \t]+|[ \t]+$/, "", x); print x; exit }')
   { printf '\n## stage %s %s\n\n' "$SCN" "$NOW"
     printf -- '- holds (stage %s): %s requirements, %s rows, %s hostility probes, %s rule rows\n' "$SCN" "$(cnt "$TMP93/scope0" REQ "$TMP93/scope")" "$(cnt "$TMP93/scope0" ROW "$TMP93/scope")" "$(cnt "$TMP93/scope0" HOS "$TMP93/scope")" "$(cnt "$TMP93/scope0" RULE "$TMP93/scope")"
-    printf -- '- the full run, stages %s to %s: %s at %s — %s; %s rows kept\n' "$SLO" "$SCN" "${RECEIPT##*/}" "$HS" "${RC:-no cases}" "$((NR - ND))"
+    printf -- '- the full run, stages %s to %s: %s at %s — %s; %s rows kept%s\n' "$SLO" "$SCN" "${RECEIPT##*/}" "$HS" "${RC:-no cases}" "$((NR - ND - NSG))" "$([ "$NSG" = 0 ] || echo ", $NSG signed")"
     printf -- '- deploy debt: %s\n' "$ND"; sed 's/^/  - /' "$TMP93/debt"
     printf -- '- pull-forwards: %s\n' "$(printf '%s\n' "$PF" | grep -c . || true)"; printf '%s\n' "$PF" | grep -v '^$' | sed 's/^/  - /'
     printf -- '- open questions: %s\n' "$NQ"
@@ -1035,6 +1046,13 @@ touched93() {
 # quoted93 <row id>: the quoted-at of the row's newest verdict event, or nothing
 quoted93() { [ -f "$EV" ] && awk -v id="$1" '$1 == "verdict" { r = ""; q = ""; for (i = 2; i <= NF; i++) { if (index($i, "row=") == 1) r = substr($i, 5); if (index($i, "quoted-at=") == 1) q = substr($i, 11) } if (r == id) l = q } END { print l }' "$EV" || true; }
 
+# mend93: an old close of several steps wrote one line, `step-closed step=S1 S2 report=…`, which every reader takes for S1's alone. The line each later step lacks is
+# written here, with the same report, batch and time, unless a later line of that step (start, resumed, closed) stands; so once
+mend93() { grep -qE '^step-closed step=[^ =]+ [^ =]+( |$)' "$EV" 2> /dev/null || return 0
+  awk '$1 !~ /^step-(start|resumed|closed)$/ || $2 !~ /^step=/ { next } { t = $0; sub(/^[^=]*=/, "", t); rest = ""; if (match(t, / [a-z][a-z-]*=/)) { rest = substr(t, RSTART); t = substr(t, 1, RSTART - 1) }
+      n = split(t, a, /[ ,]+/); for (i = 1; i <= n; i++) { if (a[i] == "") continue; delete M[a[i]]; if (i > 1 && $1 == "step-closed") { M[a[i]] = rest; if (!(a[i] in S)) { S[a[i]] = 1; O[++no] = a[i] } } } }
+    END { for (i = 1; i <= no; i++) if (O[i] in M) print "step-closed step=" O[i] M[O[i]] }' "$EV" > "$TMP93/mend" && cat "$TMP93/mend" >> "$EV"; }
+
 # --- v0.9.3 early-exit subcommands (3.5, 3.6, 3.10, 3.13) — the engine above ---
 case "${1:-}" in receipt|row-state|closure|completion|fix-population|change-set|deploy-check)
   SUB=$1; shift
@@ -1060,7 +1078,7 @@ case "${1:-}" in receipt|row-state|closure|completion|fix-population|change-set|
           ROW-*)
             awk -F'\t' -v id="$id" '$1==id { f=1
               if ($2=="kept") print id ": kept"
-              else if ($2=="owed") print id ": " $10
+              else if ($2=="owed" || $2=="signed") print id ": " $10
               else if ($2=="breached" && $5!="-") print id ": " $10
               else print id ": " $2 " (" $10 ")" }
               END { if (!f) print id ": no such row" }' "$TMP93/table" ;;
@@ -1071,6 +1089,7 @@ case "${1:-}" in receipt|row-state|closure|completion|fix-population|change-set|
                 if (c["unverdicted"]) s=s " · unverdicted " c["unverdicted"]
                 if (c["breached"]) s=s " · breached " c["breached"]
                 if (c["deploy-owed"]) s=s " · deploy-owed " c["deploy-owed"]
+                if (c["signed"]) s=s " · signed " c["signed"]
                 print id ": " s }' "$TMP93/table" ;;
           RULE-*)
             RROW=$(printf '%s\n' "$IBLOCK" | grep -E "^[[:space:]]*rule[[:space:]]*\|[[:space:]]*$id[[:space:]]*\|" | head -n 1 || true)
@@ -1096,6 +1115,7 @@ case "${1:-}" in receipt|row-state|closure|completion|fix-population|change-set|
       exit 0 ;;
     completion)
       REC=no; [ "${1:-}" = --record ] && REC=yes
+      mend93
       CL=$(closure93 "$TMP93/table")
       U=$(printf '%s\n' "$CL" | awk '$2=="contract-ambiguity"||$2=="invalid-test-evidence"||$2=="unfinished-implementation" { sub(/^n=/,"",$3); u+=$3 } END { print u+0 }')
       ND=$(printf '%s\n' "$CL" | awk '$2=="deploy-owed" { sub(/^n=/,"",$3); print $3+0 }')
@@ -1200,11 +1220,11 @@ case "${1:-}" in receipt|row-state|closure|completion|fix-population|change-set|
           if [ -z "$SRCPT" ]; then echo "no staging receipt current for $DS — request one: sh checks/test.sh request --type staging --role orchestrator --rows-file <the change set> --why \"<one line>\" -- <selection> (sh checks/metrics.sh change-set --base $BASE93)" >> "$TMP93/du"
           else RCPTN=$SRCPT; rcases93 "$SRCPT" "$TMP93/sc"; : > "$TMP93/sdc"; [ -n "$SDREP" ] && rcases93 "$SDREP" "$TMP93/sdc"; fi
         fi
-        _dd=no; ddeclared && _dd=yes
+        _dd=no; ddeclared && _dd=yes; signed93
         while IFS='	' read -r _id _cl _ln _ci _t _der _kind _actor; do
           case "$_t" in
             'owed: paid by /vid deploy'*) printf '%s gate %s\n' "$_id" "$(printf '%s\n' "$_t" | sed 's/^owed: paid by \/vid deploy gate[[:space:]]*//;s/[^0-9].*$//')" >> "$TMP93/do" ;;
-            owed*) echo "$_id: owed ($_t)" >> "$TMP93/du" ;;
+            owed*) issigned "$_id" || echo "$_id: owed ($_t)" >> "$TMP93/du" ;;
             tests/*)
               [ -n "$SRCPT" ] || continue
               if [ -f ".vid/ledger-results/$SRCPT.rows" ] && ! grep -qxF -- "$_id" ".vid/ledger-results/$SRCPT.rows"; then echo "$_id: not in $SRCPT's rows (its request ran another change set)" >> "$TMP93/du"; continue; fi
@@ -1237,7 +1257,7 @@ case "${1:-}" in receipt|row-state|closure|completion|fix-population|change-set|
         # the re-grade (with no last full pass, every ROW of the scope)
         if [ -n "$BASE93" ]; then cset93 "$BASE93" "$TMP93/cs" || echo "the change set cannot be read — $(head -n 1 "$TMP93/cs.err")" >> "$TMP93/du"
         else cp "$TMP93/dscope" "$TMP93/cs"; fi
-        awk -F'\t' 'NR == FNR { W[$1] = 1; next } ($1 in W) && $2 == "ROW" && $5 !~ /^owed: paid by \/vid deploy/ { print $1 }' "$TMP93/cs" "$TMP93/ir.d" > "$TMP93/rg"
+        signed93; awk -F'\t' -v sgf="$TMP93/signed" 'BEGIN { while ((getline l < sgf) > 0) SG[l] = 1 } NR == FNR { W[$1] = 1; next } ($1 in W) && !($1 in SG) && $2 == "ROW" && $5 !~ /^owed: paid by \/vid deploy/ { print $1 }' "$TMP93/cs" "$TMP93/ir.d" > "$TMP93/rg"
         : > "$TMP93/tw"; [ -n "$BASE93" ] && [ -s "$TMP93/rg" ] && touched93 "$BASE93" "$DC" "$TMP93/rg" "$TMP93/tw"
         while IFS= read -r _id; do
           _l=$(awk -F'\t' -v id="$_id" '$1 == id { print $3; exit }' "$TMP93/table")
@@ -1363,7 +1383,7 @@ cl_prepare() {
   # v0.9.7.1 (3.10, R10): the progress update reads the states at HEAD once, on the same map, and hands them here
   if [ -n "${VID_EVIDENCE_STATES:-}" ] && [ -s "${VID_EVIDENCE_STATES:-}" ]; then cp "$VID_EVIDENCE_STATES" "$TMP93/states"
   else sh checks/evidence.sh rows --at HEAD --map "$TMP93/map" > "$TMP93/states" || { echo 'ViD metrics: checks/evidence.sh could not read the evidence.' >&2; return 1; }; fi
-  : > "$TMP93/closed"; [ -f "$EV" ] && awk "$AWKAT"' $1 == "step-closed" && kv("step") != "" { print kv("step") }' "$EV" | sort -u > "$TMP93/closed"
+  mend93; : > "$TMP93/closed"; [ -f "$EV" ] && awk "$AWKAT"' $1 == "step-closed" && kv("step") != "" { print kv("step") }' "$EV" | sort -u > "$TMP93/closed"
   printf '%s\n' "$1" | tr ' ,' '\n\n' | grep -v '^$' > "$TMP93/closing" || true
   for _s in $(cat "$TMP93/closing"); do
     grep -q "^step	$_s	" "$TMP93/parsed" || { echo "ViD metrics: refused — no step $_s in the plan." >&2; return 1; }
@@ -1634,7 +1654,7 @@ if [ "${1:-}" = claim ] && [ "$IG93" = yes ] && printf '%s\n' "$@" | grep -qx --
     END { printf "claim rows=%d held=%d provisional=%d", n + 0, nh + 0, np + 0 }' "$FZ/required"
   echo " from=${FROM:-none} batch=$BID steps=$STEPS"
   LAST=$(awk -F'\t' '{ print $2 "\t" $1 }' "$TMP93/cons" | sort | tail -n 1 | cut -f2)
-  for _s in $(printf '%s\n' "$STEPS" | tr ',' ' '); do printf 'step-closed step=%s report=%s batch=%s at=%s\n' "$_s" "$LAST" "$BID" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >> "$EV"; done
+  for _s in $(printf '%s\n' "$STEPS" | tr ' ,' '\n\n'); do printf 'step-closed step=%s report=%s batch=%s at=%s\n' "$_s" "$LAST" "$BID" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >> "$EV"; done
   exit 0
 fi
 if [ "${1:-}" = claim ] && [ "$IG93" = yes ] && CH=$(gate_home); then
@@ -2239,9 +2259,9 @@ if [ -f INVENTORY.md ] && [ "$IG93" = yes ]; then
   DDESC='deployed: none declared'; ddeclared && DDESC="deployed ${DREPORT:-none — no <S>.deployed.xml beside the receipt}"
   if [ -z "$RECEIPT" ]; then
     HEADSHA=$(git rev-parse --short=12 HEAD 2>/dev/null || echo nohead)
-    awk -F'\t' -v nr="$NR" -v hs="$HEADSHA" '{ c[$2]++; if ($2=="red" || $2=="kept" || $2=="unverdicted" || $2=="breached") m++ } END { printf "rows: receipt: none — materialised rows unverified · materialised %d · owed %d · deploy-owed %d (rows %d; no current export-backed full report for HEAD %s — current means every change since it lies under .vid/ — or no results reader)\n", m+0, c["owed"]+0, c["deploy-owed"]+0, nr, hs }' "$TMP93/table"
+    awk -F'\t' -v nr="$NR" -v hs="$HEADSHA" '{ c[$2]++; if ($2=="red" || $2=="kept" || $2=="unverdicted" || $2=="breached") m++ } END { printf "rows: receipt: none — materialised rows unverified · materialised %d · owed %d · deploy-owed %d%s (rows %d; no current export-backed full report for HEAD %s — current means every change since it lies under .vid/ — or no results reader)\n", m+0, c["owed"]+0, c["deploy-owed"]+0, (c["signed"] ? " · signed " c["signed"] : ""), nr, hs }' "$TMP93/table"
   else
-    awk -F'\t' -v nr="$NR" -v rec="$RECEIPT" -v dd="$DDESC" '{ c[$2]++; if ($5!="-") h++ } END { u=c["unverdicted"]+c["breached"]+c["red"]+c["owed"]; printf "rows: kept %d · unverdicted %d · breached %d · red %d · owed %d · deploy-owed %d (unmet %d; held %d; rows %d; receipt %s; %s)\n", c["kept"]+0, c["unverdicted"]+0, c["breached"]+0, c["red"]+0, c["owed"]+0, c["deploy-owed"]+0, u, h+0, nr, rec, dd }' "$TMP93/table"
+    awk -F'\t' -v nr="$NR" -v rec="$RECEIPT" -v dd="$DDESC" '{ c[$2]++; if ($5!="-") h++ } END { u=c["unverdicted"]+c["breached"]+c["red"]+c["owed"]; printf "rows: kept %d · unverdicted %d · breached %d · red %d · owed %d · deploy-owed %d%s (unmet %d; held %d; rows %d; receipt %s; %s)\n", c["kept"]+0, c["unverdicted"]+0, c["breached"]+0, c["red"]+0, c["owed"]+0, c["deploy-owed"]+0, (c["signed"] ? " · signed " c["signed"] : ""), u, h+0, nr, rec, dd }' "$TMP93/table"
   fi
 elif [ -f INVENTORY.md ]; then
   NR=$(printf '%s\n' "$IBLOCK" | grep -cE '^[[:space:]]*ROW-' || true)

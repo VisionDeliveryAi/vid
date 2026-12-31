@@ -5,7 +5,7 @@
 # selftest-reads: the files app/mac/main.swift, app/mac/setup.py, app/mac/setup.html, app/vid-app.py, checks/selftest/fixtures/mac-app.py — the window, built and run
 set -eu
 NAME=mac-app-ready; . "$CHECKS/selftest/fixtures/app.sh"
-[ "$(uname -s)" = Darwin ] && command -v swiftc > /dev/null 2>&1 && xcode-select -p > /dev/null 2>&1 || { echo "$NAME: opens a window of macOS: needs a Mac with Apple's developer tools"; exit 77; }
+mac_tools
 { cat "$CHECKS/selftest/fixtures/mac-app.py"; cat <<'P'; } > "$T/more.py"
 NEW = '99.0.0.0.0'; A, C = plugin(T + '/plug/' + NEW, NEW), plugin(H + '/.codex/plugins/cache/vid/vid/' + NEW, NEW); APP = window(T + '/ViD.app')
 CL = {'signed': True, 'plugin': NEW, 'path': A, 'to': A, 'brings': NEW}; CX = {'signed': True, 'plugin': NEW, 'brings': NEW}
@@ -75,6 +75,8 @@ P.call('/api/quit'); W.see('when it is gone and the window comes to the front', 
 W.p.kill(); W.p.wait(); until('the app ended with its window', lambda: not [l for l in do('ps', '-axww', '-o', 'command=').split('\n') if A + '/app/vid-app.py' in l]); W.p = None
 plan(slow=[['wait', 60]]); a = subprocess.Popen([PY, A + '/app/vid-app.py', '--shell'], env=ENV2, stdin=subprocess.PIPE, stdout=subprocess.PIPE); say = lambda l: (a.stdin.write((l + '\n').encode()), a.stdin.flush()); say('{}'); u = a.stdout.readline().decode()
 ok('its address, by the pipe', u.startswith('open http://127.0.0.1:')); write(T + '/opened', u[5:]); P.n = 0; P.enter(); id = P.call('/api/new', words='slow')['id']; P.open(id); P.see('it works', lambda: P.st['busy']); eq('the page asks', P.call('/api/quit', update=True), {'ask': True}); say('quit'); eq('the window is to ask', a.stdout.readline(), b'busy\n'); say('quit sure'); eq('then it ends', (a.stdout.readline(), a.wait(30)), (b'quit\n', 0))
+# while it builds, the app's own words, to a window that can show them (DELIVERY-RUN-SPEC E6)
+plan(**{'vid-develop': [['text', 'On.'], ['wait', 60]]}); a = subprocess.Popen([PY, A + '/app/vid-app.py', '--shell'], env=ENV2, stdin=subprocess.PIPE, stdout=subprocess.PIPE); say = lambda l: (a.stdin.write((l + '\n').encode()), a.stdin.flush()); say('{"ends": true}'); write(T + '/opened', a.stdout.readline().decode()[5:]); P.n = 0; P.enter(); id = P.call('/api/new', words='x')['id']; P.open(id); P.idle(); eq('it starts', P.call('/api/build', id=P.id, do='start', way='develop'), {}); P.see('it builds', lambda: P.st['busy']); say('quit'); l = a.stdout.readline(); ok('its words and the two buttons: %s' % l, l[:5] == b'busy ' and json.loads(l[5:]) == {'words': 'ViD is building. Closed, it waits. It goes on when you open the app.', 'yes': 'Close', 'no': 'Keep open'}); say('quit sure'); eq('then it ends', (a.stdout.readline(), a.wait(30)), (b'quit\n', 0))
 P
 app_case < "$T/more.py"
 echo 'mac-app-ready: ok'

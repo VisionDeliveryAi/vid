@@ -40,7 +40,7 @@ fc_run end design-gaps; [ "$RC" = 0 ] || fail "end design-gaps refused: $OUT"
 ev 'stage name=design state=end session=sess-A' 2
 [ "$(st7)" = '8 done' ] || fail "after the design verb's end stop 7 is $(st7)"
 cp .vid/face/sitting.json before
-printf 'section lines\nitem L1 | Spacing\nrecommend | Design wins\n' > D
+printf 'section lines\nitem L1 | Spacing\nrecommend | As drawn\n' > D
 fc_run write design-lines D; [ "$RC" = 0 ] || fail "a write at a passed stop did not exit 0: $OUT"
 cmp -s before .vid/face/sitting.json || fail 'a write at a passed stop changed the sitting on disk'
 [ "$(printf '%s\n' "$OUT" | grep -c 'passed')" = 1 ] || fail "a write at a passed stop does not say so in one line: $OUT"

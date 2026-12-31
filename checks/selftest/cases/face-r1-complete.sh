@@ -1,6 +1,6 @@
 #!/bin/sh
 # Purpose: selftest case — ViD's face R1 (0.26.10.29): at each of the four sittings the sitting holds every section the
-# skill lists for it, in the skill's order (CP 191-233, 323-333, 470-488, 575-578), each pause ending with the check
+# skill lists for it, in the skill's order (CP 191-233, 323-333, 470-488, 575-578; at pause 2 the features before the questions), each pause ending with the check
 # its draft would remove (usability, P7), pauses 2 and 3 holding what changed since a ratification after Decided for
 # you (0.26.10.29.6, S4), and every line prd.sh --pause
 # prints in those sections. Convicts unless: each sitting's section ids are exactly the skill's list, in order; every
@@ -14,7 +14,7 @@ fail() { echo "face-r1-complete: $*" >&2; exit 1; }
 . "$CHECKS/selftest/fixtures/face.sh"
 want() { case $1 in
   interview) echo 'big questions challenge' ;; pause-1) echo 'thesis contract features findings decisions withdrawn' ;;
-  pause-2) echo 'gaps never size decisions changed sensitive duplicates plain scorecard withdrawn' ;;
+  pause-2) echo 'plain gaps never size decisions changed sensitive duplicates scorecard withdrawn' ;;
   pause-3) echo 'decisions changed rewordings findings duplicates plain scorecard withdrawn' ;; esac; }
 # 0.26.10.29.6 (S1): a sitting of a later stop on disk makes an earlier stop a passed one; each step back starts fresh
 fresh() { rm -f .vid/face/sitting.json; }
@@ -48,7 +48,7 @@ for sec in sensitive plain; do fc_json "'REQ-006' in [i['id'] for x in d['sectio
 # the scorecard is the one presented: against .vid/scorecard-previous.md where it is there, with its flags line
 cp PRD.md .vid/scorecard-previous.md
 sed 's/^\(REQ-003 | [^|]*| \)T1 /\1T2 /' PRD.md > X && mv X PRD.md
-want=$(sh "$CHECKS/scorecard.sh" PRD.md --previous .vid/scorecard-previous.md 2>/dev/null | sed -n 's/^complete *| counted *| //p')
+want=$(sh "$CHECKS/scorecard.sh" PRD.md --previous .vid/scorecard-previous.md 2>/dev/null | sed -n 's/^complete *| counted *| //p' | sed 's/no demand item/no requirement/; s/=/ /g')   # in words, as the person reads it
 fc_run write pause-2 lines.pause-2
 [ "$(fc_json "[i['value'] for x in d['sections'] if x['id']=='scorecard' for i in x['items'] if i['id']=='complete'][0]")" = "$want" ] || fail "the sitting's scorecard is not the one against the previous pause: $(fc_json "[i['value'] for x in d['sections'] if x['id']=='scorecard' for i in x['items'] if i['id']=='complete']")"
 fc_json "[i['id'] for x in d['sections'] if x['id']=='scorecard' for i in x['items']]" | grep -q "'flags'" || fail 'the scorecard leaves out its flags line'

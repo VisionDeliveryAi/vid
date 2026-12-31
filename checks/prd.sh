@@ -74,6 +74,8 @@
 # or `SRC-` and a letter; each as a whole token), and every digit value in
 # it found in the item's own statement or fail-if (join 19's tokenizer; a
 # spelled-out number is not checked). `plain:` is legal on every grammar.
+# --pause lists `questions of the critic`: each open question a red-team finding is routed to, with ViD's recommendation;
+# one a must-never-break rule waits for stands in that rule's list alone. checks/face.sh holds pause 2 to them.
 # --pause adds `plain sentences`: every demand item and invariant's
 # sentence beside its statement, which the owner approves together.
 # 0.26.10.29.3 (R1): --before <file>, the pre-consolidation PRD — the effective mechanism rows (base and appends,
@@ -1136,6 +1138,7 @@ function before(x, y) {   # the ranked list: T0, then T1, then total grounded, t
   if (GTOT[x] + 0 != GTOT[y] + 0) return GTOT[x] + 0 > GTOT[y] + 0
   return num(x) < num(y)
 }
+function putoff(q) { return (q in PUTOFF) && (q in CARR) && !(q in T0WAIT) }
 function item(r,    n, f, i, id, k, lab) {
   n = split(r, f, "|"); for (i = 1; i <= n; i++) f[i] = trim(f[i])
   id = f[1]; if (id == "" || (id in IT)) return
@@ -1174,15 +1177,18 @@ sec == "GOALS" { if ($0 != "" && !($0 in GOAL)) { GOAL[$0] = 1; GORD[++NGOAL] = 
 sec == "FIND" {
   n = split($0, f, "|"); nt = split(f[4], tg, ",")
   for (i = 1; i <= nt; i++) for (j = 1; j <= nt; j++) if (i != j) FPAIR[trim(tg[i]), trim(tg[j])] = 1
+  if (trim(f[2]) == "red-team" && f[5] ~ /^[ \t]*routed /) { x = f[5]; while (match(x, /OQ-[0-9]+/)) { PUTOFF[substr(x, RSTART, RLENGTH)] = 1; x = substr(x, RSTART + RLENGTH) } }
   next }
 sec == "OPEN" {
   if (!match($0, /VID-QUESTION: \(OQ-[0-9]+\)/)) next
   q = substr($0, RSTART + 15, RLENGTH - 16); if (RSTART == 1) { QID[++NQL] = q; QTX[NQL] = $0 }   # a carrier line, never an example in a comment (join 22)
-  if (q in OPEN) next
+  car = (RSTART == 1 && !(q in CARR)); if (car) CARR[q] = 1   # the carrier line is read before any mention of its id
+  if ((q in OPEN) && !car) next
   rest = trim(substr($0, RSTART + RLENGTH)); d = ""
   if (match(rest, /^A-[0-9]+/)) { d = substr(rest, 1, RLENGTH); rest = trim(substr(rest, RLENGTH + 1)) }
   sub(/^(—|-+)[ \t]*/, "", rest)
-  OPEN[q] = 1; OORD[++NOQ] = q; ODEC[q] = d; OTXT[q] = rest
+  if (!(q in OPEN)) OORD[++NOQ] = q
+  OPEN[q] = 1; ODEC[q] = d; OTXT[q] = rest
   if (d != "") OBY[d] = OBY[d] (OBY[d] == "" ? "" : " ") q
   next }
 sec == "RES" {
@@ -1254,7 +1260,7 @@ END {
     if (gnum == "yes" && (dem || ty == "invariant") && (sizeall == "yes" || (id in SIZE)) && IL[id, "together"] == "") {
       np22 = nparts(dem ? IL[id, "fail-if"] : ISTMT[id])
       if (np22 > 10) note(id " — " np22 " numbered failures, over 10: " (detail == "" ? "split it where the owner could decide the parts differently, or end it `| together: <why it is one decision>`" : "the whole-set review asks whether it is one subject; it splits it, or itself writes `| together: <the closest split, and why not>`")) }
-    if (undecided(IL[id, "table"]) && !asked(id, cv)) gap("join 22 (" id "): table: holds a `?`, a cell nobody decided, and no open question names the item — ask it, VID-QUESTION: (OQ-n) <the question, naming " id ">, or fill the cell with what was decided.")
+    if (undecided(IL[id, "table"] "") && !asked(id, cv)) gap("join 22 (" id "): table: holds a `?`, a cell nobody decided, and no open question names the item — ask it, VID-QUESTION: (OQ-n) <the question, naming " id ">, or fill the cell with what was decided.")
     # --- source entries, matched by prefix (3.4): `A-NNN…`, `seed…`,
     # `thesis…`, `SRC-…`, the door sittings `fix `/`grade `/`design `.
     src = IL[id, "source"]; ne = split(src, E, ",")
@@ -1395,6 +1401,13 @@ END {
     for (k = 1; k <= NOQ; k++) {
       q = OORD[k]; if (!(q in T0WAIT)) continue; d = ODEC[q]
       print "  " q (d != "" ? " " d : "") " — " OTXT[q] ((d in AT) ? " | recommended: " AL[d, "A"] : "") " | waiting: " T0WAIT[q]
+    }
+    # each open question a finding of the critic is routed to; one in the list above stands there alone
+    nq = 0; for (k = 1; k <= NOQ; k++) if (putoff(OORD[k])) nq++
+    print "questions of the critic (put off to the features): " nq
+    for (k = 1; k <= NOQ; k++) {
+      q = OORD[k]; if (!putoff(q)) continue; d = ODEC[q]
+      print "  " q (d != "" ? " " d : "") " — " OTXT[q] ((d in AT) ? " | recommended: " AL[d, "A"] : "")
     }
     for (i = 1; i <= nd; i++) for (j = i + 1; j <= nd; j++) if (before(D[j], D[i])) { x = D[i]; D[i] = D[j]; D[j] = x }
     print "new ViD decisions (not yet shown; ranked by T0, T1, total grounded, id): " nd

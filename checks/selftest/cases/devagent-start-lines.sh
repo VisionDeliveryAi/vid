@@ -33,4 +33,12 @@ printf 'routing stage=toy-a before=0 at=2026-11-28T09:00:00Z\n' >> .vid/tw/log
 pr; has "/vid:vid-devagent owner/code 'Toy A'"; has "/vid:vid-devagent owner/code 'toy b'"; has "sh '$DM' up owner/code 'toy b'"; has "claude --model $M0 --effort medium"; has 'claude --model claude-other-1 --effort medium'
 [ "$(grep -n "/vid:vid-devagent owner/code 'Toy A'" "$T/out" | cut -d: -f1)" -lt "$(grep -n "/vid:vid-devagent owner/code 'toy b'" "$T/out" | cut -d: -f1)" ] || fail 'the lines are not in the registry order'
 hasnt "sh '$DM' down '$NT'"; hasnt 'agent-turn-limit: 500'
+# CODEX-REPAIRS R3: one on a gpt- model beside one on Claude: its own line, and the command line in the Claude block alone. The stub has no Codex file
+[ -f "$PL/devagent/harness/codex.sh" ] || { echo 'devagent-start-lines: ok, but for Codex: no devagent/'; exit 0; }
+sed 's/claude-other-1/gpt-6.2-sol/' .vid/tw/settings > "$T/s" && cat "$T/s" > .vid/tw/settings; pr; has "/vid:vid-devagent owner/code 'Toy A'"; grep -qxF "\$vid:vid-devagent owner/code 'toy b'" "$T/out" || fail "toy b's line is not Codex's"
+b=$(grep -n '^toy b (' "$T/out" | cut -d: -f1); a=$(grep -n '^Toy A (' "$T/out" | cut -d: -f1); [ "$a" -lt "$b" ] || fail 'the blocks are not in order'
+[ -z "$({ sed -n "1,${a}p" "$T/out"; sed -n "$b,\$p" "$T/out"; } | grep -E 'agents: command|command line|dm\.sh' || true)" ] || fail 'the command line is offered outside the Claude block'
+sed -n "$a,${b}p" "$T/out" | grep -qF 'agents: command' || fail 'the Claude block lost the command line'
+# two names that are one number are two DevAgents
+printf 'devagent: 01 | lanes: - | engineer: e\ndevagent: 1 | lanes: - | engineer: e | model: gpt-6.2-sol\n' >> .vid/tw/settings; pr; grep -qxF "/vid:vid-devagent owner/code '01'" "$T/out" && grep -qxF "\$vid:vid-devagent owner/code '1'" "$T/out" || fail '01 and 1 are read as one DevAgent'
 echo 'devagent-start-lines: ok'

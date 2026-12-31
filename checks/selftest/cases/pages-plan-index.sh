@@ -74,8 +74,11 @@ P=$K/vid-plan/SKILL.md
 # CODEX-TRY-FIXES R2: that reading comes before step 4, changed on purpose on the same lines
 # INIT-PHASES R16: the overview's texts after the ratification's commits, added after it on purpose, the sentence where it was;
 # for a team of people they wait for the switch's ratification
-[ "$(sed -n '1,404p' "$P" | cksum)" = '296685726 41101' ] && [ "$(sed -n '410,$p' "$P" | cksum)" = '1798417667 2606' ] || fail "vid-plan changed outside its sentence on the page"
-sed -n '403,407p' "$P" | tr '\n' ' ' > "$T/s"
+# DELIVERY-RUN E3: in ViD's app a person can write; REQUIRED-STEPS: the strength reading's reports are named and count by what they say was read;
+# both on purpose, so the sentence moved down two lines, its own words the same
+# FINISHED-22, 5: what the question of the switch says of the branch `vid-plan`, after the sentence, on purpose
+[ "$(sed -n '1,406p' "$P" | cksum)" = '2923776044 41421' ] && [ "$(sed -n '412,$p' "$P" | cksum)" = '1619344795 2690' ] || fail "vid-plan changed outside its sentence on the page"
+sed -n '405,409p' "$P" | tr '\n' ' ' > "$T/s"
 grep -qF 'sh "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh" plan' "$T/s" && grep -qF 'do what its lines say' "$T/s" || fail "vid-plan's sentence does not send the page through pages.sh plan"
 grep -qiE 'publish it|private artifact' "$T/s" && fail 'vid-plan still tells the session to publish by itself'
 V=$K/vid-view/SKILL.md

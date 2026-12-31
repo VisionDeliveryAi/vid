@@ -46,6 +46,8 @@ rd() { printf 'gql2 %s 1 2026-12-01T09:00:00Z\n' "$1" > .vid/tw/read-form; : > "
 # mask <file>: each unread line's words set aside (gh's own words differ between a view and a query)
 mask() { awk -F'\t' -v OFS='\t' '$1 == "unread" { $4 = "-" } { print }' "$1"; }
 rd differs "$T/old"; rd same "$T/new"
+# LAST-FIXES-22, 9: with every awk a ticket's first comment is number 1 (one awk made the entry before it asked whether it was there)
+awk -F'\t' '$1 == "issue" && $2 == 115 { split($4, c, "\001"); print c[1] }' "$T/new" | grep -qx 'Comment 1 of 105' || fail "the closed ticket's first comment is not number 1"
 mask "$T/old" > "$T/o"; mask "$T/new" > "$T/n"
 cmp -s "$T/o" "$T/n" || { diff "$T/o" "$T/n" > "$T/out" || :; fail 'the batched read gives other lines than today'"'"'s'; }
 # the fixture's own parts are in it, so an empty read does not pass

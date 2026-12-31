@@ -11,7 +11,7 @@ for s in interview pause-1 pause-2 pause-3; do
   fc_run write "$s" "lines.$s"; [ "$RC" = 0 ] || fail "$s refused: $OUT"
   [ "$(fc_json "d['session'], d['format']" | tr -d "(),'")" = 'sess-A 2' ] || fail "$s carries $(fc_json "d['session'], d['format']")"
   [ "$(fc_stand "d['format']")" = 2 ] || fail 'the standing carries no format 2'
-  case $s in interview) r='Your questions are ready' ;; pause-1) r='Your summary is ready' ;; pause-2) r='The gaps are ready for you' ;; pause-3) r='The final wording is ready' ;; esac
+  case $s in interview) r='Your questions are ready' ;; pause-1) r='Your summary is ready' ;; pause-2) r='Your features are ready' ;; pause-3) r='The final wording is ready' ;; esac
   [ "$(fc_json "d['ready']")" = "$r" ] || fail "$s carries the phrase '$(fc_json "d.get('ready')")', not '$r'"
 done
 rm -f .vid/face/sitting.json; fc_run write interview lines.interview

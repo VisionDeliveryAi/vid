@@ -86,6 +86,7 @@ awk -F'|' '{ n = $1 + 0; q = $2; gsub(/ /, "", q); c = "distinct"
   if (n > 1) print n " | " c " | - | a reason" }' cands.txt > reader.txt
 sh "$SC" --tally cands.txt reader.txt > tally.txt || fail 'the tally exited non-zero'
 has tally.txt 'complete/lost 1: INV-002'
+has tally.txt "not yet compared with a person's"; [ ! -f "$CHECKS/../skills/vid-create-prd/scorecard-reader.md" ] || has tally.txt "matched a person's judgement in 31 of 33"
 has tally.txt 'builder settings 2 of 2 ViD decisions, over 20% (0.9.4 bar 4)'
 has tally.txt 'candidates the reader did not answer 1: 1'
 grep -q 'complete/kept' tally.txt && grep 'judged flags' tally.txt | grep -q 'kept' && fail 'a kept rule flagged'

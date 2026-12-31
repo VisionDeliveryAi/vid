@@ -28,7 +28,7 @@ up 16.0 question; is "$Q \`/vid:vid-update\` changes your answer at any time." '
 up 16.0 question; is "$Q \`/vid:vid-update\` changes your answer at any time." 'question typed again'
 # in Codex; and asked/ is there for the version before, which then stays silent
 rm -rf "$UU"; RC=0; OUT=$(unset CLAUDECODE; CODEX_THREAD_ID=x sh "$UC/$(up_v 16.0)/checks/update.sh" question 2> "$T/err") || RC=$?
-is "$Q In Codex it only tells you that a new version is out, and what to type. \`\$vid:vid-update\`, or a word to this conversation, changes your answer at any time." 'question in Codex'; [ -d "$UU/put" ] || fail 'question in Codex made no mark'; [ -d "$UU/asked" ] || fail 'question left no asked/ for the version before'
+is "$Q In Codex it only tells you that a new version is out, and what to type; Codex may ask you to allow a look. \`\$vid:vid-update\`, or a word to this conversation, changes your answer at any time." 'question in Codex'; [ -d "$UU/put" ] || fail 'question in Codex made no mark'; [ -d "$UU/asked" ] || fail 'question left no asked/ for the version before'
 up_at 2026-12-25T12:00
 up 16.0 status; printf '%s\n' "$OUT" | grep -qx 'update: the question whether ViD may update itself on this computer is open' || fail 'status does not say that the question is open'
 : > "$T/calls"; up 16.0 look; [ "$(calls)" = 0 ] || fail 'with no answer something was read'

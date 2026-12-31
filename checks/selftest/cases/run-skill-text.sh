@@ -227,6 +227,7 @@ while IFS= read -r l; do w=${l#| }; c1=${w%% | *}; c2=${w#* | }
   if [ "$n" = 0 ]; then case $c1 in '`main-changed`'*|'`update`'|'`flag devagent-quiet <items>: no sign since <UTC>`'*|'`flag devagent-stopped <id>: <why>`'*|'`flag ticket-left <n>: <why>`'*|'`registry #<n> made`'*|'`flag devagent-waiting <token>'*|'`flag devagent-retiring <token>'*|'`flag bare-mark <n>'*|'`flag open-tickets <n> <m>'*|'`flag rule-a <token>'*|'`flag devagent-stopped <token> <id>'*|'`started <token>`'*|'`flag <word> <what>`'|'`error <step> …`'|'`lock-lost`'|'`busy: round.sh <what>, since <UTC>, pid <p>`'*|'`stop <why>`'|'`idle`') ;;
     '`watch unread — <why>`'*|'`board #<n> made`'*) ;;   # ENGINEERS-WATCH EW-4.1, EW-4.7: the watch read's and the board's lines, each told to the owner, the run's own
     '`to decide now: #<n>`'*|'`waits for its update: #<n>`') ;;   # WAITS-SPEC R8: which of the round's own two commands comes next, step or next, as `main-changed` says it; no skill's rule
+    '`paused: nothing is out: …`') ;;   # PLANNER-BUGS-SPEC P3: the end of the owner's pause, the run's own stop
     '`waiting-comment-failed <n>`'*) ;;   # phase 7 T3-4: the waiting notice not posted, posted again by the next sync, the run's own
     *) fail "a row of the run's table names no skill and is not one the run keeps: $c1" ;; esac; fi; done < "$T0"
 # PD §5: the open-tickets row says the `open-tickets:` line of .vid/tw/settings is the owner's to change, and names no command
@@ -271,4 +272,11 @@ grep -F '| `door: /vid:vid-tech-design <step> <k> — …` |' "$R" | grep -qF 'T
 awk '/^\*\*After any owner message/ { on = 1 } on && !NF { exit } on' "$R" | tr '\n' ' ' | grep -qF "that a part needs a technical design, is to be worked out before it is built or is not working out, or takes one back: the vid-tech-design skill, \"The owner's word\"" || fail "the run skill does not send the owner's word on a design to the vid-tech-design skill"
 grep -qF '| `not decided: pull request #<p> has a newer head than <c12>` | Nothing: the next read decides the new head' "$R" || fail "the run skill's table has no row for a head replaced since the read"
 grep '^1\. `.*sh checks/round.sh wait --long`' "$R" | grep -qF 'When the message that ends this turn will hold the question that is out, begin that same command with `sh checks/queue.sh said Q<n>;`' || fail 'the run skill does not record a question its text has said before the wait, which then names it again'
+# the owner's pause (PLANNER-BUGS-SPEC P3): a step before every wait, the end when nothing is out, `run:` kept, and how the run goes on
+W=$(awk '/^\*\*While paused\.\*\*/ { on = 1 } on && /^When the owner asks where things stand/ { exit } on' "$R"); for w in 'Run `sh checks/round.sh step` before every wait, also after the wait'"'"'s end, a message, a compaction or a takeover' 'then the `vid-sort` skill, `sh checks/github.sh state-save`, `sh checks/github.sh lock-free`' 'end with no wait' 'never `run: waiting`' \
+  'An answer ends no pause; only "continue" does, or the answer to the question this very pause was made for' '1. `sh "${CLAUDE_PLUGIN_ROOT}/checks/connect.sh" start --run`, which takes the lock and keeps the pause' '`sh checks/queue.sh control continue "<their words>"`, then `sh checks/round.sh step` and `sh checks/round.sh next`' '3. At any other answer: record it'; do
+  printf '%s\n' "$W" | grep -qF -- "$w" || fail "the run skill's pause does not say: $w"; done
+grep -qF '| `paused: nothing is out: …` |' "$R" || fail "the run skill's table has no row for a pause with nothing out"
+awk '/^## The only stops/ { on = 1 } on' "$R" | grep -qF "**The owner's pause, with nothing out,**" || fail "the run skill's stops lack the pause with nothing out"
+grep -F 'A recorded pause, `run: stopped owner asked to pause`, stays' "$C" | grep -qF 'the session keeps reading and deciding while something is out' || fail 'the vid-connect skill lets a pause read on with nothing out'
 echo 'run-skill-text: ok'

@@ -25,6 +25,7 @@ one() { all "$1"; : > want; [ "$2" = after ] || sec vid-create-prd '**Every paus
 S=$(sed -n 's/^sitting	\([^	]*\)	.*/\1/p' "$F")
 for si in $S; do one "$si" after else; one "own:$si" own else; done; [ ! -e .vid ] || fail 'steps made .vid/'
 . "$CHECKS/selftest/fixtures/face.sh"
+all design-gaps; grep -q '^## 3\. ' got && grep -q '^## 4\. ' got || fail "after the design's gaps, the approval's own section does not come (PA3-FIXES R6)"
 echo 'stage name=init state=start session=x at=2026-01-01T00:00:00Z' > .vid/metrics-events; for si in $S; do one "$si" after init; done
 cp got g1; CODEX_THREAD_ID=th1 sh "$F" steps pause-1 > cx; sh "$F" steps pause-1 > cc; [ "$(sed -n 1p cx)" = "steps: read $R/skills/CODEX.md whole first, if you do not have it in full" ] && sed 1d cx | cmp -s - cc || fail 'in Codex the text is another, or the first line does not name CODEX.md'
 if sh "$F" steps pause-1 9 > out 2>&1 || sh "$F" steps nonesuch > out 2>&1; then fail 'a part or a sitting that is not there'; fi

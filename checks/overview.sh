@@ -12,8 +12,10 @@
 #            cuts/, and the first is shown as the plan until that folder is gone; after init Stages then waits for an answer, given in the chat
 #   owed     a line for each text of OVERVIEW.md missing or out of date, with the `of:` line it needs: `owed choice REQ-041 — the
 #            requirement changed | of: REQ-041 <hash>`; `owed version — no version names the append: <its reference>`. An `of:` line
-#            without a hash is answered with it. Nothing when all fit
+#            without a hash is answered with it. While a cut of two stages or more is chosen, also `owed stage <n>` for each card with no
+#            outcome, or no thin journey for stage 0: it is written in that cut's own STAGES.md. Nothing when all fit
 #   check    a line for each fault in OVERVIEW.md's form, exit 1; nothing and exit 0 when there is none
+#   same     exit 0 where the page reads the PRD.md and INVENTORY.md that stand in the working tree, else, or with no page to make, 1; nothing is printed
 # OVERVIEW.md: entries `## <kind> <id>`, each of `key: value` lines; `of: <id> <the first 12 of a hash>` says what an entry was written from:
 #   product            name, line
 #   decision D<n>      question, short, planned, gives, other, better, shapes; of: each answer behind it, or from: description; was and was-by
@@ -34,17 +36,17 @@
 #   gap <n>            says: one plain sentence on what the tests will not prove; of: each DIF- row, D-, A- or requirement it comes from
 # A hash is git's of: a requirement's wording (statement, fail-if and table, spaces made one); an answer's question and words (the question
 # from a history file, once a tidying took it out of the PRD); any other row or line with its spaces made one; a view's is that of its drawing's file.
-# Usage: sh checks/overview.sh page [--if-changed] [<folder of a cut>…] | owed | check
+# Usage: sh checks/overview.sh page [--if-changed] [<folder of a cut>…] | owed | check | same
 # serves: both
 set -eu
 LC_ALL=C; export LC_ALL; GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS; unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE 2>/dev/null || :
 HERE=$(cd "$(dirname "$0")" && pwd -P)
-usage() { echo 'ViD overview: usage — sh checks/overview.sh page [--if-changed] [<folder of a cut>…] | owed | check' >&2; exit 2; }
+usage() { echo 'ViD overview: usage — sh checks/overview.sh page [--if-changed] [<folder of a cut>…] | owed | check | same' >&2; exit 2; }
 CMD=${1:-}; [ $# -eq 0 ] || shift; IFC=''
-case $CMD in page) [ "${1:-}" != --if-changed ] || { IFC=1; shift; } ;; owed|check) [ $# -eq 0 ] || usage ;; *) usage ;; esac
+case $CMD in page) [ "${1:-}" != --if-changed ] || { IFC=1; shift; } ;; owed|check|same) [ $# -eq 0 ] || usage ;; *) usage ;; esac
 n=$#; while [ "$n" -gt 0 ]; do d=$1; shift; [ -d "$d" ] || { echo "ViD overview: no folder $d, so no cut is read" >&2; exit 2; }; set -- "$@" "$(cd "$d" && pwd -P)"; n=$((n - 1)); done
 TOP=$(git rev-parse --show-toplevel 2>/dev/null || pwd -P); cd "$TOP"
-[ -f OVERVIEW.md ] || git cat-file -e HEAD:OVERVIEW.md 2>/dev/null || exit 0
+[ -f OVERVIEW.md ] || git cat-file -e HEAD:OVERVIEW.md 2>/dev/null || { [ "$CMD" != same ] || exit 1; exit 0; }
 [ "$CMD" != page ] || [ -d .vid ] || { echo "ViD overview: no .vid/ in $TOP: not a ViD project, so no page is made"; exit 0; }
 P=.vid/pages/overview; EV=.vid/metrics-events; TPL=$HERE/../templates/overview-page
 T=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "${T:?}"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "overview.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
@@ -78,6 +80,9 @@ else
   { [ ! -d design/screens ] || find design/screens -name '*.html' -type f; } | sort > "$T/sf"
   [ ! -s "$T/sf" ] || git hash-object --no-filters --stdin-paths < "$T/sf" | cut -c1-12 | paste - "$T/sf" > "$T/scr"
 fi
+# same (APP-SAYS 6): exit 0 where there is a page to make and it reads the PRD.md and INVENTORY.md that stand in the working tree, else 1; nothing is printed or written
+if [ "$CMD" = same ]; then [ -d .vid ] && [ -f "$W/OVERVIEW.md" ] && { [ -f "$TPL/index.html" ] || [ -f "$P/index.html" ]; } || exit 1
+  for f in PRD.md INVENTORY.md; do if [ -f "$f" ]; then cmp -s "$f" "$W/$f" || exit 1; else [ ! -f "$W/$f" ] || exit 1; fi; done; exit 0; fi
 [ -f "$W/PRD.md" ] || printf '# %s — PRD\n' "$(basename "$TOP")" > "$W/PRD.md"
 [ -f "$W/OVERVIEW.md" ] || exit 0
 
@@ -93,10 +98,12 @@ awk -v MODE=items -v NP="$NP" -f "$HERE/lib/overview-read.awk" "$T/eff" > "$T/it
 { [ ! -f "$W/DESIGN-BRIEF.md" ] || awk '/^```vid-design-manifest/ { b = 1; next } b && /^```/ { b = 0 } b && !/^#/' "$W/DESIGN-BRIEF.md"; } > "$T/man"
 { [ ! -f "$W/INVENTORY.md" ] || grep '^ *difference *|' "$W/INVENTORY.md" || :; } > "$T/dif"
 { [ ! -f "$W/STAGES.md" ] || cat "$W/STAGES.md"; } > "$T/cards"
+# the choices ViD made and marked as its own, by the rule that counts them beside the owner's approvals (readings.sh)
+: > "$T/own"; [ "$CMD" != page ] || [ ! -f "$HERE/readings.sh" ] || ( cd "$W" && sh "$HERE/readings.sh" own ) > "$T/own" 2>/dev/null || :
 # the cuts to choose from: kept here, the recommended one read as the plan until their folder is gone
 if [ "$CMD" = page ] && [ $# -gt 0 ]; then mkdir -p "$P"; rm -rf "${P:?}/cuts"; i=0; for d; do i=$((i + 1)); mkdir -p "$P/cuts/$i"
   for f in STAGES.md PRD.md INVENTORY.md; do [ ! -f "$d/$f" ] || cp "$d/$f" "$P/cuts/$i/$f"; done; done; fi
-CW=$W; [ ! -d "$P/cuts/1" ] || { CW=$T/cut; mkdir -p "$CW"; for f in STAGES.md PRD.md INVENTORY.md; do [ ! -f "$P/cuts/1/$f" ] || cp "$P/cuts/1/$f" "$CW/$f"; done; { [ ! -f "$CW/STAGES.md" ] || cat "$CW/STAGES.md"; } > "$T/cards"; }
+CW=$W; ASKED=''; [ ! -d "$P/cuts/1" ] || { CW=$T/cut; ASKED=1; mkdir -p "$CW"; for f in STAGES.md PRD.md INVENTORY.md; do [ ! -f "$P/cuts/1/$f" ] || cp "$P/cuts/1/$f" "$CW/$f"; done; { [ ! -f "$CW/STAGES.md" ] || cat "$CW/STAGES.md"; } > "$T/cards"; }
 : > "$T/counts"; : > "$T/table"; CUT=''; [ ! -f "$CW/STAGES.md" ] || CUT=1
 # ONE: the plan is one stage, so there is no STAGES.md (R13): recommended in a cut, or picked (its event), or the spec's as it stands after init
 ONE=''; if [ -z "$CUT" ] && [ -f "$CW/INVENTORY.md" ]; then if [ -n "$ENDED" ] || [ -d "$P/cuts/1" ] || grep -q '^stage-cut ' "$EV" 2>/dev/null; then ONE=1; CUT=1; fi; fi
@@ -130,10 +137,10 @@ while IFS= read -r s; do
   [ -z "$f" ] || printf '%s\t%s\t%s\n' "$s" "$h" "$f" >> "$T/files"; done < "$T/ask"
 awk -F'\t' '{ print $1 "\t" $2 }' "$T/files" >> "$T/hash"
 AR=''; [ "$A" = /dev/null ] || AR=1
-over() { awk -v DO="$1" -v ENDED="$ENDED" -v ARCH="$AR" -v CUT="$CUT" -v STAMP="${STAMP:-0}" -v ASKN="${ASKN:-0}" -v ASKP="${ASKP:-0}" -v PHASES="${PHASES:-}" -v FINAL="${FINAL:-}" \
+over() { awk -v DO="$1" -v ENDED="$ENDED" -v ARCH="$AR" -v CUT="$CUT" -v ASKED="$ASKED" -v STAMP="${STAMP:-0}" -v ASKN="${ASKN:-0}" -v ASKP="${ASKP:-0}" -v PHASES="${PHASES:-}" -v FINAL="${FINAL:-}" \
   -v AT="${AT:-}" -v FROM="${FROM:-}" -v COMMIT="${COMMIT:-}" -v CDATE="${CDATE:-}" -v TEAM="${TEAM:-}" -v TDATE="${TDATE:-}" -v PLANNED="${PLANNED:-}" -v PLANAT="${PLANAT:-}" -f "$HERE/lib/overview.awk" \
-  K=words "$T/words" K=hash "$T/hash" K=mod "$T/mods" K=items "$T/items" K=ans "$T/ans" K=feat "$T/feat" K=oq "$T/oq" K=seq "$T/seq" K=dec "$T/dec" K=man "$T/man" K=pic "$T/pics" K=counts "$T/counts" K=table "$T/table" K=cards "$T/cards" K=plan "$T/plan" K=dif "$T/dif" K=ov "$W/OVERVIEW.md"; }
-: > "$T/pics"; : > "$T/words"
+  K=words "$T/words" K=points "$T/points" K=hash "$T/hash" K=mod "$T/mods" K=items "$T/items" K=ans "$T/ans" K=feat "$T/feat" K=oq "$T/oq" K=seq "$T/seq" K=dec "$T/dec" K=man "$T/man" K=pic "$T/pics" K=counts "$T/counts" K=table "$T/table" K=cards "$T/cards" K=plan "$T/plan" K=dif "$T/dif" K=own "$T/own" K=ov "$W/OVERVIEW.md"; }
+: > "$T/pics"; : > "$T/words"; : > "$T/points"
 case $CMD in owed) over owed; exit 0 ;; check) over check > "$T/bad"; cat "$T/bad"; [ ! -s "$T/bad" ] || exit 1; exit 0 ;; esac
 
 # --- the page (R4 to R8) -------------------------------------------------------------------------------------------------------------------
@@ -150,9 +157,11 @@ while IFS='	' read -r s h f; do sc=${s%% / *}; sa=${s#* / }
   printf '%s\t%s\t%s\t%s\n' "$s" "$i" "$f" "$a" >> "$T/pics"; [ -n "$i" ] || echo "picture $s | $TOP/$f | $TOP/$P/img/$b.png" >> "$T/todo"; done < "$T/files"
 for x in "$P/img"/*; do [ -f "$x" ] || continue; y=${x##*/}; grep -qxF -- "${y%.*}" "$T/want" || rm -f "${P:?}/img/${y:?}"; done
 # where the work stands: the stops of the map, and the sitting that waits, in its own words
-cur=10; ASK=''; ASKN=0; s=''
+cur=10; ASK=''; ASKN=0; s=''; : > "$T/points"
 if [ -z "$ENDED" ]; then cur=$(sh "$HERE/face.sh" current 2>/dev/null || :); cur=${cur:-1}; sh "$HERE/face.sh" waiting > "$T/wait" 2>/dev/null || : > "$T/wait"
-  [ ! -s "$T/wait" ] || { s=$(sed -n '1s/	.*//p' "$T/wait"); at=$(sed -n '1s/^[^	]*	\([0-9]*\)	.*/\1/p' "$T/wait"); ASK=$(sed -n '1s/^[^	]*	[0-9]*	//p' "$T/wait"); ASKN=$(($(grep -c . "$T/wait") - 1)); }; fi
+  [ ! -s "$T/wait" ] || { s=$(sed -n '1s/	.*//p' "$T/wait"); at=$(sed -n '1s/^[^	]*	\([0-9]*\)	.*/\1/p' "$T/wait"); ASK=$(sed -n '1s/^[^	]*	[0-9]*	//p' "$T/wait"); ASKN=$(($(grep -c . "$T/wait") - 1)); }
+  # the design's two rulings stand on no other page: their points go in as sitting.json has them (APP-SAYS 4); in a text a quote has its backslash, so the key is found once
+  case $s in design-gaps|design-lines) sed -n 's/.*[^\\]"sections":\(\[.*\]\)}$/\1/p' .vid/face/sitting.json > "$T/points" ;; esac; fi
 # phase <stop> <sitting>: the phase it is in; the tidied requirements belong to the whole product, and so does the work after the yes to them
 phase() { case $1 in 1|2|3) echo 1 ;; 4|5) echo 2 ;; 6|7) echo 3 ;; 8) case $2 in consolidation) echo 5 ;; '') if grep -q '	What consolidation changed: ' .vid/face/agreed 2>/dev/null; then echo 5; else echo 4; fi ;; *) echo 4 ;; esac ;; 9) case $2 in stages*) echo 6 ;; '') [ -n "$CUT" ] && echo 6 || echo 5 ;; *) echo 5 ;; esac ;; *) echo 7 ;; esac; }
 # the work is at the later of the waiting sitting's phase and its own, so a corrected drawing asked at a later stop takes back no phase (INIT-FIXES-5 F3)

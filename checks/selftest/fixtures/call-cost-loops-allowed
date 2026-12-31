@@ -151,6 +151,8 @@ checks/next.sh	changes0_	for n in $(awk -v RD="$RD" -v UB="$T/ubody" 'BEGIN { wh
 checks/observe.sh	-	for b in $BRIEFS; do [ -f "$b" ] || continue; sh checks/brief.sh "$b" --at HEAD >/dev/null 2>&1 || FLAGS="${FLAGS}FLAG s	the briefs of the builders at work, one a step in flight, at a tick of develop's observer
 checks/observe.sh	-	for op in $OPS; do	the operations a develop run declares, a few, at a tick of its observer, one probe each overdue
 checks/pages.sh	stagemap	for k in $_ks; do	unbounded: one stages.sh scope a stage each time the pages are made; stages.sh gives every stage in one load
+checks/pages.sh	cuts_tests	for d in "$1" "$T/list"; do ( cd "$d" && GIT_CEILING_DIRECTORIES=$(cd .. && pwd -P) && export GIT_CEILING_DIRECTORIES &&	the recommended plan and the approved list, two folders
+checks/pages.sh	cuts_tests	for d; do l=$(sh "$HERE/readings.sh" plan "$d" 2>/dev/null) || l=''; [ -z "$l" ] || printf 'plan %s\t%s\n' "$d" "$l" >>	the plans shown at one sitting, two to four folders, in an open init alone
 checks/pages.sh	page_cuts	for d; do rung "$(basename "$d")" "$d" >> "$T/rungs"; done	the cuts offered at one sitting, two to four folders
 checks/pages.sh	page_book	for n in 1 2 3 4 5 6 7 8; do chapter "$n"; f=$T/ch-$n.md; if [ -s "$f" ] && [ -n "$(tail -c 1 "$f")" ]; then echo >> "$f	the eight chapters of one book, each page made once
 checks/pages.sh	-	for p in overview prd foundation findings tests stages plan; do make_one "$p" quiet; done; page_book ;;	the seven pages named in the line
@@ -180,6 +182,8 @@ checks/queue.sh	cmd_answer	while IFS=$TAB read -r n lk lw; do if grep -qx "$n" "
 checks/queue.sh	cmd_blockers	while IFS=$TAB read -r p t; do grep -qx "$t" "$TF" || continue; fnd "$p" > "$QW/fl"	the stage's own tickets: close.sh step-stages once a call alone, its output kept in the call's folder (sstg), and only when one has a low finding
 checks/queue.sh	cmd_dispute	for _w in "new $_b" ${_p:+"other $_p"}; do _id=${_w#* }; _w=${_w%% *}; _was=$(crline "$_id"); if [ "$_w" = other ]; then	two turns at most, the disputed row and the one item its proof names: prd.sh only for an item that is no row
 checks/queue.sh	cmd_answer	for p in $(printf '%s\n' "$up" | tr ',' ' '); do [ "$p" != - ] && awk -F'\t' -v r="$r" -v p="$p" '$1 == r && $2 == p &&	the later items one ruling of the owner's gives up, as a rule one
+checks/readings.sh	ready	for a in requirements:pause-2 tests:tests; do w=${a%:*}; n=$(_n "${a#*:}"); [ "$PN" -ge "$n" ] || continue; [ "$w$AD" !=	the two askings, of the requirements and of the tests
+checks/readings.sh	due	for f in "$@"; do (cd "$f" && tests_now) > "$W/plan" || { echo "ViD readings: the plan in $f could not be read; it needs	the folders of plans one stage sitting tries: the plans shown, a handful
 checks/replan.sh	judge	while IFS="$TAB" read -r n k t s; do	unbounded: writer.sh started for each ticket a candidate tops up (up to the open tickets, 38), only to judge two numbers by one rule
 checks/replan.sh	needs_	for _k in pend:pending chg:changes tg:triggers; do nx_ "${_k%:*}" "${_k#*:}" || grep -q '^unread' "$T/${_k%:*}" || echo	the three listings named in the line
 checks/replan.sh	needs_	for _tp in 'trailer pr' 'trailer commit' 'first-line pr'; do sh "$HERE/post-rules.sh" "${_tp% *}" "${_tp#* }" '{issue}'	the three rules that can name the ticket: a trailer on the pull request, one on the commit, the pull request's first line

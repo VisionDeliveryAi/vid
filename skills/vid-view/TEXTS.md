@@ -20,7 +20,7 @@ Nothing waits for these texts. What the approval or the landing calls for comes 
    Then look at what `owed` cannot judge, a text that something new overtook while its own source stands word for word: each big
    decision, technical trade-off and gap, the system picture and the walk. What this change made untrue or incomplete is written anew;
    the rest stays. Where a drawing stays as it was and lacks what the change brings, the walk step's `text:` and the feature's `note:`
-   say what it does not show yet. A big decision that a later answer changed gets its new text, `was:`, `was-by:` and `of:` the new answer; an `of:`
+   say what it does not show yet. A big decision that a later answer changed gets its new text, `was:`, `was-by:` and `of:` the new answer (`was:` is what the owner had said or agreed, never a draft of ViD's); an `of:`
    line without its hash is answered by `owed` with the whole line.
 3. Write a `version` entry for each approval after the final wording, which is version 1 and has none, that changed what the page
    shows: `appends:` as `owed` names them, `none` where it brought none; an append an earlier approval left undescribed gets an entry of

@@ -13,7 +13,7 @@ const sec = (s: any, id: string) => s.sections.find((x: any) => x.id === id)
 test('R8 the map: done, here, to come, and the next stop', async ($, on) => {
   await start($, on, { standing: PAUSE2_STANDING, sitting: PAUSE2 })
   const ui = await $.ui.mount(PANE('desktop'))
-  expect((await ui.find({ type: 'Text', text: 'Product features: the gaps' }))?.text).toBe('Product features: the gaps')
+  expect((await ui.find({ type: 'Text', text: 'Product features: the proposal' }))?.text).toBe('Product features: the proposal')
   expect((await ui.find({ type: 'Text', text: /^Step 4 of 9/ }))?.text).toBe('Step 4 of 9 · Your turn · Next: Product features: the wording')
   const svg = await ui.find({ type: 'Svg' })
   expect(svg).toBeDefined()

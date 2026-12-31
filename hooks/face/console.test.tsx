@@ -1298,6 +1298,11 @@ test('BL2-1 D3.6 DevAgents: above the chosen view, when DevAgent last posted it 
   await reread($)
   s = await seen($)
   expect([s.has('DevAgent s has posted nothing yet · read 06:09'), s.has('last posted it on GitHub'), s.has('lanes notify and jobs')]).toEqual([true, false, true])
+  // nothing posted, and nothing read either: it is not said to have posted nothing
+  log.files[`${ROOT}/.vid/face/console.json`] = VID_FILE(f => (f.devagents = [{ ...VDEVS[1], posted: '', read: '' }]))
+  await reread($)
+  s = await seen($)
+  expect([s.has('ViD has not looked yet at what is on GitHub for DevAgent s'), s.has('has posted nothing yet')]).toEqual([true, false])
 })
 
 test('BL2-1 D3.6 the DevAgent console draws no such line: the line is ViD’s DevAgents tab’s alone', async ($, on) => {

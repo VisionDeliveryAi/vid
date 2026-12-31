@@ -14,7 +14,7 @@ Independence is a mechanism here, not a property.
 
 mode: whole | delta | plan
 batch: rows <REQ domain> × <axis> | table
-receives: the derived table — in a rows batch, that batch's rows verbatim with the effective items they derive from; in the table pass, the whole table (rows, rules, hostility rows, checklist lines) — the effective PRD; ARCHITECTURE.md, BASELINE.md and DECISIONS.md, whole, in every mode: what they settled is no finding, and they hold BASELINE.md's test environment, ARCHITECTURE.md's seam rows (the stand-in question) and its `## What the tests need` (the design question); in the table pass, `seed/mistakes.md` and the open entries `sh checks/prd.sh --arms` lists (in mode delta, those for the delta's own rows); the two-question brief; where PRD.md's header holds `detail:`, what `sh checks/inventory.sh notes --left-out <their items>` prints. Mode delta (append mode): the delta's rows and the rows sharing a subject with them, in place of the whole table; a later round: the rows the last round's repairs and every later write changed, in place of the whole table. Mode plan: a rows batch alone, each row, rule, hostility row and checklist line with its step from the plan block, or the plan's reason it has none.
+receives: the derived table — in a rows batch, that batch's rows verbatim with the effective items they derive from, and in one batch, where the checklist is new or a line of it changed, GRADING-CHECKLIST.md whole; in the table pass, the whole table (rows, rules, hostility rows, checklist lines) — the effective PRD; ARCHITECTURE.md, BASELINE.md and DECISIONS.md, whole, in every mode: what they settled is no finding, and they hold BASELINE.md's test environment, ARCHITECTURE.md's seam rows (the stand-in question) and its `## What the tests need` (the design question); in the table pass, `seed/mistakes.md` and the open entries `sh checks/prd.sh --arms` lists (in mode delta, those for the delta's own rows); the two-question brief; where PRD.md's header holds `detail:`, what `sh checks/inventory.sh notes --left-out <their items>` prints. Mode delta (append mode): the delta's rows and the rows sharing a subject with them, in place of the whole table; a later round: the rows the last round's repairs and every later write changed, in place of the whole table. Mode plan: a rows batch alone, each row, rule, hostility row and checklist line with its step from the plan block, or the plan's reason it has none.
 must not receive: the build or tuning context (which is also why it — and never the calling session — proposes golden queries); `templates/PATTERNS.md` and NOTES.md (so the pass can find what they miss); the calling session's reasoning; any previous verdict.
 
 The strength pass (0.26.10.29.4, phase 3 R1): one more fresh-context
@@ -195,7 +195,16 @@ a known limit; a checklist line, none). The closed questions and
 the open question run as above; with the step in view, the open
 question also asks what the step can show of the row.
 
-**Your output is finding rows** (modes whole and delta), in the whole-set review's shape: each
+**Your first line says what you read,** in every mode, before anything else,
+a heading too: `read: ` and the id of every line of the list you judged (a
+row, a rule, a hostility row, any other kind), each in full, no range, nothing else there, and
+`checklist` only where you judged every line of GRADING-CHECKLIST.md:
+`read: ROW-012 HOS-003 checklist`. In the table pass it is
+`read: table` and nothing more. Where your brief lists files, name those files instead.
+Leave out what you did not get to: another
+reader takes it, and ViD counts by this line alone.
+
+**Your output is finding rows** after that line (modes whole and delta), in the whole-set review's shape: each
 carries severity (`blocking` | `advisory`), a target (an inventory row
 as `INVENTORY.md:ROW-12`, a rule or checklist line by its id, an item;
 a disagreement or a repeat lists every row in it, comma-separated),
@@ -216,7 +225,7 @@ not yet committed, and `needs_owner` otherwise; in mode `plan` it goes
 to the caller as that mode's findings do (below), the question named
 "What the design gives it", refusing nothing.
 
-**In mode `plan`, your output** is one line a finding: the row, the
+**In mode `plan`, your output** is, after that line, one line a finding: the row, the
 question (one of the closed questions by its name, the right product it
 would refuse, or the open one) and the wrong product it lets pass or the
 right one it refuses; with no finding, the line `none`. The caller

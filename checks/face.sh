@@ -20,6 +20,9 @@
 #   sh checks/face.sh end <sitting>     the sitting ended (a pause at its
 #       commit, the interview when its answers are taken); usability (P11):
 #       its line of what was agreed is kept in .vid/face/agreed
+#       (YES-ASKED) in an open init whose start has `yeses=1`, a sitting that is a yes and was never put to the owner is refused, exit 1, no steps
+#   sh checks/face.sh end stages <the picked plan's folder> ["<the owner's words>"]   there: the yes covers that plan as pages.sh cuts showed it, which goes
+#       into agreed in the place of the one before; with the owner's words, as the folder holds it now, also after the end. No folder: any plan shown. Else as `end stages`
 #   sh checks/face.sh steps <sitting> [<part>]   (SPEC-ON-CODEX R6) the skills' own
 #       text of what follows that sitting's approval, up to the next one; own:<sitting>,
 #       how it is presented. At most 200 lines a call, the next part's command at the end.
@@ -43,7 +46,8 @@
 #   sh checks/face.sh waiting           usability (P9): the sitting that waits, for
 #       the book: `<name><TAB><stop><TAB><title>`, then `<item id><TAB><its words>`
 #       a line; nothing when none waits. A read: it writes and removes nothing (but a former `settings`, below)
-#   write and end also write, in Codex alone, .vid/face/page.html, the sitting as a page, and print its path (SPEC-ON-CODEX R11)
+#   write and end also write, in Codex alone, .vid/face/page.html, the sitting as a page, and print its path (SPEC-ON-CODEX R11);
+#       in an open init the project's copy, which has no skills beside it, takes an old one away and names the plugin's calls (PA3-FIXES R5)
 #   write and end also run `pages.sh for <the sitting's stop>` where pages.sh
 #       is beside this script, and the standing carries the pages' index
 #   sh checks/face.sh standing          recompute the standing, print it
@@ -67,6 +71,9 @@
 #                            for a pair prd.sh --pause prints; nothing else
 #                            of a script's section is the session's
 #   alone                    the item above is asked on its own (below)
+#   alone <OQ-id>            the same for a question of the section "What must never break", which the script writes
+# pause 2 is refused while a question of the critic that prd.sh --pause lists as put off to the features is no item of `gaps`,
+#   and while a question of "What must never break" is one: each is asked once.
 # 0.26.10.29.6 (S2): a recommendation or none is required, the write refused
 #   naming the item, on each finding of pause 1, each rewording of pause 3,
 #   each near-duplicate pair (every pair prd.sh --pause prints must be named
@@ -78,8 +85,10 @@
 #                            beside it (usability, P10)
 #   says <item id> | <words> the words of a withdrawn check's clause
 #   judged <quality> | <words>  a judged scorecard line, as presented
-#   plain-changed <id> … | none  pause 3: the items whose plain sentences
-#                            are shown (changed since pause 2)
+#   plain-changed <id> … | none  pause 3: items whose plain sentences are
+#                            shown besides those whose statement is new since
+#                            the last approval, which are listed by themselves,
+#                            each with what it rests on (PA3-FIXES R2)
 # For the session that writes the lines (usability, P1 to P3, P7):
 #   - every item starts at ViD's recommendation. A recommendation in a list or a findings section starts with the button's own words ("Cut", "Fix it: within one day", "Answer: 30 days"), then the end, a colon, a full stop, a comma, a semicolon or a dash; after a colon, the words of a button that takes them. Where a section has a standing act (the features, the qualities, the plain sentences) an item ViD gives nothing starts there.
 #   - for each of the two qualities the skill wants ruled in or out, write `recommend | Needs it`, `recommend | Doesn't need it`, or `recommend | none`.
@@ -113,7 +122,7 @@ say() { echo "ViD face: $*" >&2; }
 die() { say "refused — $*"; exit 1; }
 now() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
 sittings() { table | awk -F'\t' '$1 == "sitting" { s = s (s ? ", " : "") $2 } END { print s }'; }
-usage() { echo "ViD face: usage — sh checks/face.sh write <$(sittings | sed 's/, /|/g')> [<lines file>|-] | draft <sitting> [<lines file>|-] | end <sitting> | steps <sitting> [<part>] | wait parts <name>… | wait at <n> [<words>] | wait on <part> | wait now <words> | wait stop <words> | wait done | waiting | current | standing" >&2; exit 2; }
+usage() { echo "ViD face: usage — sh checks/face.sh write <$(sittings | sed 's/, /|/g')> [<lines file>|-] | draft <sitting> [<lines file>|-] | end <sitting> | end stages <folder> [<the owner's words>] | steps <sitting> [<part>] | wait parts <name>… | wait at <n> [<words>] | wait on <part> | wait now <words> | wait stop <words> | wait done | waiting | current | standing" >&2; exit 2; }
 
 # The sittings: id, the stop it is, its title, the send button's words, the
 # closing line the person's message ends with (from the panel's design),
@@ -134,6 +143,8 @@ usage() { echo "ViD face: usage — sh checks/face.sh write <$(sittings | sed 's
 #   detail=<words> a fixed line under every item (S1, the access item: O7)
 #   one            one item at a writing (stages-own, product)
 #   nolook         no `look` line (S10: the test list's sitting)
+#   then           every item has a line `detail | Then: <what the product does>` (PA3-FIXES R1; a draft is not held to it)
+#   why=<words>    what an empty section says, whatever the session gave (PA3-FIXES R1)
 # An act's label ending `!` (S2): an item ViD recommends it for is asked on its
 # own, since that answer removes a requirement or a test.
 # 0.26.10.29.6 (S4): pauses 2 and 3 carry `changed`, filled here from git.
@@ -152,15 +163,15 @@ section	features	list	features	The features	ok=Fine,change=Change+	ok
 section	findings	objections	session	The critic's findings	fix=Fix it,overrule=Leave it+	-	rec
 section	decisions	decided	decisions	Decided for you	change=Change+	-
 section	withdrawn	alone	withdrawn	A check ViD's draft would remove	choose=Choose,own=In my own words+	-
-sitting	pause-2	4	Answer the gaps	Send to ViD	With these rulings, I approve the plain sentences.	yes	The gaps are ready for you
-section	gaps	questions	session	Gaps to answer	choose=Choose,own=In my own words+,pick=You pick,skip=Skip	-
+sitting	pause-2	4	The features, and your questions	Send to ViD	With these rulings, I approve the plain sentences.	yes	Your features are ready
+section	plain	list	plain	Each rule in plain words	ok=Agree,change=Change+	ok
+section	gaps	questions	session	Questions for you	choose=Choose,own=In my own words+,pick=You pick,skip=Skip	-
 section	never	questions	questions	What must never break	choose=Choose,own=In my own words+	-
 section	size	figures	size	The size	-	-
 section	decisions	decided	decisions	Decided for you	change=Change+	-
 section	changed	decided	changed	Changed since you agreed it	change=Change+	-
 section	sensitive	list	sensitive	Sensitive, resting on a ViD decision	ok=Fine,change=Change+	ok
 section	duplicates	list	duplicates	Possibly one rule written twice	merge=Merge,apart=Keep apart	-	rec
-section	plain	list	plain	Each rule in plain words	ok=Agree,change=Change+	ok
 section	scorecard	figures	scorecard	The scorecard	-	-
 section	withdrawn	alone	withdrawn	A check ViD's draft would remove	choose=Choose,own=In my own words+	-
 sitting	pause-3	5	The final wording	Approve the final wording	I approve the final wording.	yes	The final wording is ready
@@ -180,8 +191,8 @@ sitting	design-gaps	7	The design's gaps	Send to ViD	With these rulings, the desi
 section	brief-only	list	session	In the brief, not in the design	draw=Draw it,out=Leave it out!,owe=Owe it+	-	rec
 section	design-only	list	session	In the design, not in the brief	adopt=Adopt it,drop=Drop it,fence=Fence it off	-	rec
 section	unknown	list	session	ViD cannot tell what this is	right=ViD's guess is right,name=Name it+	-	rec
-sitting	design-lines	7	Where the design and the PRD disagree	Send to ViD	I have ruled every line.	no	The design's disagreements are ready
-section	lines	objections	session	Where the design and the PRD disagree	design=Design wins,prd=PRD wins,both=Both change,not=Not a disagreement	-	rec
+sitting	design-lines	7	Where the drawings and the requirements disagree	Send to ViD	I have ruled every line.	no	The points where the drawings and the requirements disagree are ready
+section	lines	objections	session	Where the drawings and the requirements disagree	design=As drawn,prd=As the requirement says,both=Both change,not=Not a disagreement	-	rec
 sitting	design-approval	7	Approve the design	Approve the design	I approve the design.	no	The design is ready for your approval
 section	decides	text	session	What the design decides	-	-
 section	findings	objections	session	Findings on the changes	fix=Fix it,leave=Leave it+	-
@@ -191,13 +202,13 @@ section	choices	questions	session	The technical trade-offs	choose=Choose,own=In 
 section	findings	objections	session	Findings on the changes	fix=Fix it,leave=Leave it+	-
 sitting	tests	8	Approve the test list	Approve the test list	I approve the test list. I have not read it line by line.	no	The test list is ready for your approval
 section	counted	figures	session	The test list, counted	-	-	nolook
-section	look	list	session	Look here first	keep=Keep it,remove=Remove it+!,change=Change it+	-	rec;nolook
-section	kinds	list	session	Kinds of failure ViD proposes to test for	keep=Keep it,drop=Drop it	keep	nolook
+section	look	list	session	Look here first	keep=Keep it,remove=Remove it+!,change=Change it+	-	rec;nolook;why=ViD has listed no test that waits for a decision of yours. Where it chose for you, the kinds of failure below say so.
+section	kinds	list	session	Kinds of failure ViD proposes to test for	keep=Keep it,drop=Drop it	keep	nolook;then
 section	alone	alone	session	Asked on their own	choose=Choose,own=In my own words+	-	nolook
 sitting	tests-review	8	The changes to the test list	Send to ViD	With these rulings, I approve the changes to the test list.	no	The changes to the test list are ready
 section	findings	objections	session	Findings on the changes	fix=Fix it,leave=Leave it+	-
 section	alone	alone	session	Asked on their own	choose=Choose,own=In my own words+	-
-sitting	consolidation	8	What consolidation changed	Send to ViD	I approve these changes.	no	The PRD's changes are ready
+sitting	consolidation	8	What consolidation changed	Send to ViD	I approve these changes.	no	The changes to the requirements are ready
 section	changes	list	session	What consolidation changed in the PRD	ok=Fine,change=Change+	ok
 section	alone	alone	session	Asked on their own	choose=Choose,own=In my own words+	-
 sitting	product	9	The whole product	Send to ViD	-	no	The whole product is ready for your yes
@@ -208,7 +219,7 @@ section	stages	text	session	Its stages, and why in this order	-	-
 section	which	questions	session	Which plan	choose=Choose	-
 section	open	questions	session	Product choices left open	choose=Choose,own=In my own words+	-
 section	findings	objections	session	Findings on the changes the cut needs	fix=Fix it,leave=Leave it+	-
-sitting	stages-own	9	A question about the stages	Send to ViD	-	no	A question asked on its own is ready
+sitting	stages-own	9	A question about the stages	Send to ViD	-	no	A question about the stages is ready
 section	alone	alone	session	Asked on its own	choose=Choose	-	choices=Yes|No;one
 EOF
 }
@@ -227,7 +238,7 @@ after	pause-3	else	vid-create-prd	## Standalone
 after	technical	init	vid-init	## 2. |## 3. |## 3b. |## 4. 
 after	technical	init	vid-design	*
 after	technical	init	vid-test-inventory	*
-after	design-gaps	any	vid-design	## 3. 
+after	design-gaps	any	vid-design	## 3. |## 4. 
 after	design-lines	any	vid-design	## 4. 
 after	design-approval	any	vid-design	## 5. 
 after	design-approval	init	vid-init	## 3b. 
@@ -268,7 +279,12 @@ EOF
 # in_init: an init is open, its start with no end after it
 in_init() { awk '/^stage name=init .*state=start( |$)/ { o = 1 } /^stage name=init .*state=end( |$)/ { o = 0 } END { exit !o }' "$TOP/.vid/metrics-events" 2>/dev/null; }
 # again <sitting> (INIT-FIXES-5 F1, F3): in an open init a corrected design and the tidied requirements are asked, wait and end at any later stop too
-again() { case $1 in design-*|consolidation) in_init ;; *) return 1 ;; esac; }
+again() { case $1 in design-*|consolidation) in_init ;; stages) is_yes stages ;; *) is_yes "$1" && ! has_yes "$1" ;; esac; }
+# YES-ASKED: is_yes: a sitting that is a yes, in an open init whose start has `yeses=1`; has_yes: agreed holds it; late_yes: again, but a pause between its own commit and its `end` waits for nobody (F/late
+# names the one written after its stop was passed). F/put names every such sitting put to the owner, since the next one written takes its place on disk
+is_yes() { case $1 in pause-[123]|design-approval|architecture|tests|tests-review|consolidation|product|stages) awk '/^stage name=init .*state=start( |$)/ { o = / yeses=1( |$)/ } /^stage name=init .*state=end( |$)/ { o = 0 } END { exit !o }' "$TOP/.vid/metrics-events" 2>/dev/null ;; *) return 1 ;; esac; }
+has_yes() { _hy=$(table | awk -F'\t' -v s="$1" '$1 == "sitting" && $2 == s { print $3 "\t" $4 ": " }'); grep -qF "$_hy" "$F/agreed" 2>/dev/null; }
+late_yes() { again "$1" || return 1; case $1 in pause-*) grep -qx "$1" "$F/late" 2>/dev/null ;; esac; }
 # redrawn: the design approved in an open init is a corrected one: its stop is passed, or the design verb was started again after an end
 redrawn() { in_init && { [ "$(current_stop)" -gt 7 ] || awk '/^stage name=design .*state=end( |$)/ { e = 1 } /^stage name=design .*state=start( |$)/ && e { r = 1 } END { exit !r }' "$TOP/.vid/metrics-events"; }; }
 current_stop() { standing_json 2>/dev/null | sed -n 's/.*"current":\([0-9]*\).*/\1/p' | head -1; }
@@ -299,7 +315,7 @@ steps() {
   rm -rf "$_w"; }
 
 # INIT-PHASES section 7: each name begins with its phase, as the page of the overview names it
-STOPS='Big decisions: describe the product|Big decisions: the questions|Big decisions: the summary|Product features: the gaps|Product features: the wording|Design: your wishes|Design: the screens|Architecture, and the tests|Final product, and the stages'
+STOPS='Big decisions: describe the product|Big decisions: the questions|Big decisions: the summary|Product features: the proposal|Product features: the wording|Design: your wishes|Design: the screens|Architecture, and the tests|Final product, and the stages'
 
 # A JSON string from one line of text.
 JS='function js(s) { gsub(/\\/, "&&", s); gsub(/"/, "\\\"", s); gsub(/\t/, "\\t", s); gsub(/\r/, "", s); gsub(/[\001-\037]/, "", s); return "\"" s "\"" }'
@@ -364,7 +380,7 @@ standing_json() {
   pf=''; [ -f "$TOP/.vid/pages/index" ] && pf=$TOP/.vid/pages/index
   # FB-3 D1: the backlog, in ticket mode alone (null elsewhere); a file not there yet is an empty one
   bf=''; [ ! -f "$TOP/.vid/tw/settings" ] || bf=$TOP/.vid/decide/queue/backlog
-  ag=0; ! again "$sit" || ag=1
+  ag=0; ! late_yes "$sit" || ag=1
   VID_BF="$bf" VID_PF="$pf" VID_AF="$af" VID_WF="$wf" awk -v marks="$marks" -v sst="${sst:-0}" -v ag="$ag" -v scl="$scl" -v sit="$sit" -v sstate="$sstate" -v ses="$ses" -v stops="$STOPS" -v sitstops="$sitstops" -v fmt="$FORMAT" -v at="$(now)" "$JS"'
   function bit(b) { return "{\"id\":" js(b[1]) ",\"state\":" js(b[3]) ",\"who\":" js(b[4] == "-" ? "" : b[4]) ",\"words\":" js(b[5]) ",\"next\":" js(b[6] == "-" ? "" : b[6]) ",\"note\":" js(b[7] == "-" ? "" : b[7]) ",\"since\":" js(b[8]) ",\"ended\":" js(b[9] == "-" ? "" : b[9]) "}" }
   BEGIN {
@@ -470,8 +486,9 @@ wait_parts() {
 # differs (either may be empty: a new line, a line gone); or one `?<why>` line where nothing can be compared. A
 # line's id is its first field (`MECH-02 | …`, `- G1: …`) where it holds a digit
 prd_region() { awk '/^## (Thesis|Mechanisms)[[:space:]]*$/ { on = 1; next } /^## / { on = 0 } on && /[^[:space:]]/ && !/^```/' "$1"; }
+last_yes() { awk '/^## Ratifications/ { on = 1; next } on && /^## / { exit } on && /^- / && !/\{\{/ { l = $0 } END { print l }' "$PRD" | grep -oE '[0-9a-f]{7,40}' | tail -1 || true; }
 changed_since() {
-  c=$(awk '/^## Ratifications/ { on = 1; next } on && /^## / { exit } on && /^- / && !/\{\{/ { l = $0 } END { print l }' "$PRD" | grep -oE '[0-9a-f]{7,40}' | tail -1 || true)
+  c=$(last_yes)
   [ -n "$c" ] || { echo '?no ratification is recorded yet'; return 0; }
   C=$(mktemp -d)
   if ! (cd "$TOP" && git show "$c:PRD.md") > "$C/full" 2>/dev/null; then echo "?the last ratification's commit $c is not in this repository"; rm -rf "$C"; return 0; fi
@@ -490,6 +507,34 @@ changed_since() {
     }'
   rm -rf "$C"
 }
+
+# --- what is new since the last approval (PA3-FIXES R2) ----------------------
+# each item of the PRD whose statement is new, or not the one it had at the commit of the last line under ## Ratifications, in the effective
+# set of both: `<id> TAB New|Changed TAB vid|you TAB <what it rests on>`, the last as pause 3 says it: the words of the person's own answers
+# its source: cites (human, not delegated), those since that commit first, two and how many more; or `?<why>`, as changed_since
+rules_since() {
+  c=$(last_yes); [ -n "$c" ] || { echo '?no ratification is recorded yet'; return 0; }
+  (cd "$TOP" && git show "$c:PRD.md") > "$W/then" 2>/dev/null || { echo "?the last ratification's commit $c is not in this repository"; return 0; }
+  awk 'function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
+    function lab(n, l,   i) { for (i = 4; i <= n; i++) if (index(trim(F[i]), l ":") == 1) return trim(substr(trim(F[i]), length(l) + 2)); return "" }
+    FNR == 1 { file++; b = ""; p = 5; head = 1 }
+    /^## / { head = 0 }
+    head && /^grammar:[ \t]*[0-9.]+[ \t]*$/ { p = 4 }
+    /^```/ { b = ($0 == "```vid-prd") ? "I" : ($0 == "```vid-prd-answers") ? "A" : ""; next }
+    b == "" || /^[ \t]*(#|$)/ { next }
+    { n = split($0, F, "|"); id = trim(F[1]); sub(/[ \t]+AMENDED$/, "", id) }
+    b == "A" { if (file == 1) old[id] = 1; else { yours[id] = (trim(F[2]) == "human" && lab(n, "delegated") != "yes"); said[id] = lab(n, "A") }; next }
+    { t = trim(F[p]) " " lab(n, "table"); gsub(/[ \t]+/, " ", t); if (file == 1) { was[id] = t; next } if (!(id in now)) ord[++no] = id; now[id] = t; src[id] = lab(n, "source") }
+    END { for (k = 1; k <= no; k++) { id = ord[k]; isnew = !(id in was); if (!isnew && was[id] == now[id]) continue
+        m = split(src[id], E, ","); split("", seen); q = 0; seed = 0
+        for (i = 1; i <= m; i++) { e = trim(E[i]); if (e ~ /^seed/) seed = 1
+          if (match(e, /^A-[0-9]+/)) e = substr(e, 1, RLENGTH); gsub(/[^A-Za-z0-9_-]+/, " ", e); h = split(e, X, " ")
+          for (j = 1; j <= h; j++) if (X[j] ~ /^A-[0-9]+$/ && yours[X[j]] && !seen[X[j]]++) C[++q] = X[j] }
+        o = ""; g = 0
+        for (r = 0; r < 2; r++) for (i = 1; i <= q; i++) if (((C[i] in old) ? 1 : 0) == r && ++g <= 2) o = o (g > 1 ? "; " : "") said[C[i]]
+        if (q > 2) o = o "; and " (q - 2) " more"
+        o = q ? "ViD wrote it from your answer" (q > 1 ? "s" : "") ", here in ViD\047s words: " o : seed ? "ViD wrote it from your own description." : "ViD\047s own judgement: no answer of yours says this."
+        gsub(/\t/, " ", o); print id "\t" (isnew ? "New" : "Changed") "\t" (q || seed ? "you" : "vid") "\t" o } }' "$W/then" "$PRD"; }
 
 # --- the features at pause 2 (INIT-PHASES R10) ------------------------------
 # the overview made first, and read (its data.js, templates/overview-page/DATA.md): `T` a critical trade-off, in the page's order, its feature
@@ -525,6 +570,16 @@ owed_yes() {
   if [ -n "$_oh" ] && ! grep -q '	What consolidation changed: ' "$F/agreed" 2>/dev/null && ! git -C "$TOP" log -1 --format=%B -- "$_oh" 2>/dev/null | grep -q '^Owner: '; then
     say 'refused — the tidied requirements have had no yes of their own: write the consolidation sitting, ask, and commit them with those words; then write this one (no sitting written)'; return 1; fi
 }
+# late <what --ready printed> (REVIEW-END): the tests it names as changed after their last reading, counted in the owner's words; nothing where it names none
+late() { printf '%s\n' "$1" | awk '/^Changed after the last reading / { n = gsub(/(ROW|HOS|RULE)-[0-9]/, "") } END { if (n) print n (n == 1 ? " test changed after its" : " tests changed after their") " last check, and not checked again" }'; }
+# unread <sitting> (SPEC-DEPTH, REQUIRED-STEPS): no yes is asked, here or in the chat, while a reading that comes before it is missing (in an init begun by an older ViD: the yes to the
+# test list, its changes or the whole product alone): 1, with what inventory.sh says to do; a sitting that waits and has one missing too is taken away, with its page. Asked before the stops, so that a passed one lets nothing by. RD keeps what that says
+unread() {
+  RD=''; [ -f "$D/inventory.sh" ] || return 0; _ur=0; RD=$(cd "$TOP" && sh "$D/inventory.sh" lens --ready "$1") || _ur=$?; [ -z "$RD" ] || printf '%s\n' "$RD" >&2; [ "$_ur" != 0 ] || return 0
+  _ws=$(sed -n 's/.*"sitting":"\([a-z0-9-]*\)".*/\1/p' "$F/sitting.json" 2>/dev/null | head -1)
+  if [ -n "$_ws" ] && grep -q '"state":"waiting"' "$F/sitting.json" && ! (cd "$TOP" && sh "$D/inventory.sh" lens --ready "$_ws") > /dev/null 2>&1; then rm -f "$F/sitting.json" "$F/page.html"; standing; fi
+  say 'refused — no sitting is written, and nothing is asked in the chat, until that is done'; return 1
+}
 # aside: a sitting `settings` that waited when ViD was updated is put away; building asks what it asked
 aside() { grep -q '"sitting":"settings"' "$F/sitting.json" 2>/dev/null || return 0; rm -f "$F/sitting.json"; standing; }
 
@@ -534,20 +589,31 @@ DRAFT=0
 write_sitting() {
   S=$1; IN=${2:--}
   STOP=$(stop_of "$S"); [ -n "$STOP" ] || die "'$S' is not a sitting ($(sittings))"
+  [ "$DRAFT" = 1 ] || unread "$S" || exit 1
   # SPEC-ON-CODEX R9: in Codex every sitting up to the tests' marks the spec, also one whose stop the map has passed
   [ "$DRAFT" = 1 ] || [ "$STOP" -gt 8 ] || sh "$D/prd.sh" "$PRD" --mark || :
   # 0.26.10.29.6 (S1): a stop the map has passed gets no sitting — nothing written, the one on disk left as it is. The
   # map as the standing shows it, the sitting on disk counted; a re-write at the map's own stop is taken
   pcur=$(current_stop)
-  if [ -n "$pcur" ] && [ "$STOP" -lt "$pcur" ] && ! again "$S"; then
+  LATE=''
+  if [ -n "$pcur" ] && [ "$STOP" -lt "$pcur" ]; then LATE=$S; again "$S" || {
     say "$S is for stop $STOP, which the map has passed: no sitting is written and the one on disk stays; ask in the chat"
-    exit 0
+    exit 0; }
   fi
   [ "$DRAFT" = 1 ] || [ "$S" != product ] || owed_yes || exit 1
   # SPEC-ON-CODEX R6: the first writing of this sitting, a draft apart, prints how it is presented
   FIRST=yes; [ "$DRAFT" = 0 ] || FIRST=''; ! grep -q "\"sitting\":\"$S\"" "$F/sitting.json" 2>/dev/null || grep -q '"state":"drafting"' "$F/sitting.json" || FIRST=''
   W=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "$W"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "face.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT
   if [ "$IN" = - ]; then cat > "$W/lines"; else [ -f "$IN" ] || die "no lines file '$IN'"; cp "$IN" "$W/lines"; fi
+  # REQUIRED-STEPS rule 5: what is still open, counted by the script, stands beside the question
+  case $S in tests|product|stages) _so=''; [ "$DRAFT" = 1 ] || [ ! -f "$D/readings.sh" ] || _so=$(cd "$TOP" && sh "$D/readings.sh" open); if [ -n "$_so" ]; then
+    _la=''; [ "$S" = stages ] || _la=$(late "$RD"); _so=$_so${_la:+, $_la}
+    SO=$_so awk 'function put() { if (o) { print "item vid-still-open | Still open"; print "value | " ENVIRON["SO"]; o = 0 } } /^[ \t]*(section|empty)[ \t]/ { put(); p = ($2 == "product"); if ($1 == "section" && ($2 == "counted" || $2 == "cuts")) o = 1 }
+      { print } p && /^[ \t]*item[ \t]/ { print "detail | Still open: " ENVIRON["SO"]; p = 0 } END { put() }' "$W/lines" > "$W/l2"; cat "$W/l2" > "$W/lines"; fi ;; esac
+  # APP-SAYS 6: the plan of stages recommended has more tests than the approved list, or fewer: said with the sum, from pages.sh's count at this commit
+  if [ "$S" = stages ] && [ "$DRAFT" = 0 ] && [ -f "$TOP/.vid/pages/cuts-tests" ]; then
+    _ts=$(awk -v h="$(git -C "$TOP" rev-parse HEAD 2>/dev/null)" 'h != "" && $1 == h && $2 != $3 { d = $2 - $3; m = d > 0; if (!m) d = -d; o = d == 1 ? "it" : "them"; print $2 ", " d (m ? " more" : " fewer") " than in the list you approved: this plan of stages " (m ? "added " o : "took " o " out") }' "$TOP/.vid/pages/cuts-tests")
+    [ -z "$_ts" ] || { SO=$_ts awk 'function put() { if (o) { print "item vid-tests-in-all | Tests in all"; print "value | " ENVIRON["SO"]; o = 0 } } /^[ \t]*(section|empty)[ \t]/ { put(); if ($1 == "section" && $2 == "cuts") o = 1 } { print } END { put() }' "$W/lines" > "$W/l2"; cat "$W/l2" > "$W/lines"; }; fi
   : > "$W/pause"; : > "$W/score"
   # usability (P8): PRD.md and its pause material only where a section is filled by a script
   if [ "$DRAFT" = 0 ] && sources_of "$S" | grep -qvx session; then
@@ -564,6 +630,8 @@ write_sitting() {
   : > "$W/ov"; [ "$DRAFT" = 1 ] || [ "$S" != pause-2 ] || overview_lines > "$W/ov"
   : > "$W/changed"
   if [ "$DRAFT" = 0 ] && sources_of "$S" | grep -qx changed; then changed_since > "$W/changed"; fi
+  : > "$W/since"; if [ "$DRAFT" = 0 ] && sources_of "$S" | grep -qx plain-changed; then rules_since > "$W/since"
+    ! grep -q '^?' "$W/since" || { say "what is new since the last approval is not listed: $(sed -n 's/^?//p' "$W/since")"; : > "$W/since"; }; fi
   table > "$W/table"
   sess=${CLAUDE_CODE_SESSION_ID:-}   # in Codex, lib/tool.sh's
   [ -n "$sess" ] || die 'no CLAUDE_CODE_SESSION_ID: a sitting carries the session that wrote it'
@@ -601,8 +669,18 @@ write_sitting() {
     return best
   }
   # an item of the plain sentences: the sentence, its rule beside it
-  function plainitem(s, id, iid2,   f, ps, rl, c) { split(pl["plain", pk2[id]], f, " \\| "); ps = f[2]; sub(/^plain: /, "", ps); rl = f[3]; sub(/^rule: /, "", rl)
+  function plainitem(s, id, iid2,   f, ps, rl, c) { split(pl["plain", pk2[id]], f, " \\| "); ps = f[2]; sub(/^plain: /, "", ps); rl = f[3] (f[4] ~ /^table: / ? " | " f[4] : ""); sub(/^rule: /, "", rl)
     if (ps == "(none)" || ps == "") { additem(s, iid2, rl); c = ni[s]; det[s, c, ++nd[s, c]] = "No plain sentence yet: this is the rule as written" } else { additem(s, iid2, ps); c = ni[s]; det[s, c, ++nd[s, c]] = "The rule: " rl } }
+  # PA3-FIXES: a counted line of the scorecard as the person reads it: in words, without the figures that are empty (`=-`)
+  function said(v,   a, n, i, o, x) { n = split(v, a, " · "); o = ""
+    for (i = 1; i <= n; i++) { x = a[i]; sub(/ \([^()]*=-\)/, "", x); if (x ~ /=-( |$)/) continue
+      sub(/owner-record changes since the previous version \([^)]*\):/, "your answers since the previous version:", x); sub(/ promoted=/, ", confirmed=", x); sub(/ changed=/, ", changed=", x); sub(/untraced values/, "numbers with no source", x)
+      sub(/demand items whose fail-if has more than one clause/, "requirements that can fail in more than one way", x); sub(/demand items with no fail-if/, "requirements that name no failure", x); sub(/no demand item/, "no requirement", x)
+      sub(/authoritative resting only on seed or thesis/, "resting only on your description or the summary", x); gsub(/=/, " ", x); o = o (o == "" ? "" : " · ") x }
+    return o }
+  # what rests on a choice, from the counts of prd.sh --pause ("grounds T0 0 · T1 2 · T2 0 (items …)"), in plain words
+  function resting(t,   g, n) { split(trim(t), g, " "); n = g[3] + g[6] + g[9]; if (!n) return ""
+    return n (n == 1 ? " requirement rests on it" : " requirements rest on it") (g[3] + 0 == 0 ? "" : n == 1 ? ", and it must never break" : ", " g[3] " of them must never break") }
   # INIT-PHASES R10: the features at pause 2: the critical trade-offs in full, then each requirement with no current choice, then how many more
   # are on the page; and the closing line, which claims no more than was shown
   function features(s,   k, f, id, x, c, n) {
@@ -611,7 +689,7 @@ write_sitting() {
       if (f[2] != "") det[s, c, ++nd[s, c]] = "Feature: " f[2]
       det[s, c, ++nd[s, c]] = "ViD plans: " f[5]; det[s, c, ++nd[s, c]] = "Gives up: " f[6]; det[s, c, ++nd[s, c]] = "Another way: " f[7]; det[s, c, ++nd[s, c]] = "Better at: " f[8]
       det[s, c, ++nd[s, c]] = "If the plan is wrong for you: " f[9]
-      det[s, c, ++nd[s, c]] = "Critical" (f[10] == "no" ? ", cannot be undone" : f[10] == "hard" ? ", hard to undo" : f[10] == "easy" ? ", easy to undo" : "") (f[11] == "" ? "" : ", comes up " (f[11] == "yearly" ? "about yearly" : f[11])) (f[12] == "one" ? "; the two readers differ on this" : "")
+      det[s, c, ++nd[s, c]] = "Critical" (f[10] == "no" ? ", cannot be undone" : f[10] == "hard" ? ", hard to undo" : f[10] == "easy" ? ", easy to undo" : "") (f[11] == "" ? "" : ", comes up " (f[11] == "yearly" ? "about yearly" : f[11])) (f[12] == "one" ? "; one of two readers calls it critical" : "")
       if (id in plainof) det[s, c, ++nd[s, c]] = "The requirement: " plainof[id] }
     for (k = 1; k <= novr; k++) { id = ovr[k]; if (!(id in pk2) || shownp[id]++) continue; plainitem(s, id, (id in ntr) ? id "~plain" : id); if (ovf[id] != "") det[s, ni[s], ++nd[s, ni[s]]] = "Feature: " ovf[id] }
     for (k = 1; k <= pn["plain"]; k++) { id = po2[k]; if ((id in ovc) || shownp[id]++) continue; plainitem(s, id, id) }
@@ -645,7 +723,7 @@ write_sitting() {
     # 0.26.10.29.6 (S1, S2, S10): the section'"'"'s own rules, the eighth column
     nfx = split($8, tfx, ";")
     for (j = 1; j <= nfx; j++) { p = index(tfx[j], "="); fk = p ? substr(tfx[j], 1, p - 1) : tfx[j]; fv = p ? substr(tfx[j], p + 1) : ""
-      if (fk == "rec") srec[$2] = 1; else if (fk == "one") sone[$2] = 1; else if (fk == "nolook") snolook[$2] = 1
+      if (fk == "rec") srec[$2] = 1; else if (fk == "one") sone[$2] = 1; else if (fk == "nolook") snolook[$2] = 1; else if (fk == "then") sthen[$2] = 1; else if (fk == "why") swhy[$2] = fv
       else if (fk == "choices") sfch[$2] = fv; else if (fk == "detail") sfdet[$2] = fv }
     next
   }
@@ -658,9 +736,12 @@ write_sitting() {
     if ($0 ~ /^W/) { chw[nch] = substr($0, 2) }
     next
   }
+  # PA3-FIXES R2: what is new since the last approval, and what it rests on
+  FILENAME == W "/since" { snote[$1] = $2 " since your last approval. " $4; srank[$1] = ($3 == "vid" ? 1 : 3) + ($2 != "New"); next }
   FILENAME == W "/pause" {
     if ($0 ~ /^size: /) { psec = ""; line = substr($0, 7); nsz = split(line, kv, " "); for (i = 1; i <= nsz; i++) { sep = index(kv[i], "="); abt = 0; if (!sep) { sep = index(kv[i], "≈"); abt = sep > 0 } if (!sep) { szv[last] = szv[last] " " kv[i]; continue } last = substr(kv[i], 1, sep - 1); szk[++nk] = last; szv[last] = (abt ? "about " : "") substr(kv[i], sep + (abt ? length("≈") : 1)) } next }
     if ($0 ~ /^questions \(must-never-break/) { psec = "questions"; pcount["questions"] = $0; next }
+    if ($0 ~ /^questions of the critic /) { psec = "putoff"; next }
     if ($0 ~ /^new ViD decisions /) { psec = "decisions"; next }
     if ($0 ~ /^sensitive /) { psec = "sensitive"; next }
     if ($0 ~ /^near-duplicates /) { psec = "duplicates"; next }
@@ -734,6 +815,8 @@ write_sitting() {
       t = rest(line); if (t == "") bad(kw " with no words")
       if (kw == "detail") det[csec, citem, ++nd[csec, citem]] = t
       if (kw == "recommend") { if (skind[csec] == "text" || skind[csec] == "figures") bad("a recommendation in a " skind[csec] " section")
+        # LAST-FIXES-22, 8: the two old button words are not taken as words beside a button; a sitting saved with them stays as it is
+        if (S == "design-lines" && match(t, /^(Design|PRD) wins/)) bad("the recommendation \"" t "\" begins with a button'"'"'s old words, \"" substr(t, 1, RLENGTH) "\": write \"" (t ~ /^D/ ? "As drawn" : "As the requirement says") "\"")
         if (t == "none") { norec[csec, citem] = 1; irec[csec, citem] = "" } else { irec[csec, citem] = t; norec[csec, citem] = 0 }
         # 0.26.10.29.6 (S1): a question offers what it can be answered with: its fixed choices, or choices at all
         if (t != "" && t != "none" && (skind[csec] == "questions" || skind[csec] == "alone")) {
@@ -757,6 +840,7 @@ write_sitting() {
       for (j = 1; j < citem; j++) if (ilook[csec, j] == "") bad("item " iid[csec, citem] " points where to look but follows " iid[csec, j] ", which does not: the pointed items come first")
       ilook[csec, citem] = t; next
     }
+    if (kw == "alone" && okid(arg)) { solo[arg] = FNR; next }
     if (kw == "alone") {
       if (!citem) bad("alone with no item above it")
       if (skind[csec] != "questions" && skind[csec] != "list" && skind[csec] != "objections" && skind[csec] != "alone") bad("alone on an item of a " skind[csec] " section, which takes no answer")
@@ -791,7 +875,7 @@ write_sitting() {
     for (i = 1; i <= ns; i++) { s = sid[i]; if (!draft && ssrc[s] == "session" && !(s in given)) { FNR = 0; printf "ViD face: refused — section \"%s\" (%s) is neither given nor declared empty (no sitting written)\n", s, stitle[s] > "/dev/stderr"; exit 1 } }
     for (i = 1; i <= ns; i++) { s = sid[i]; if (ssrc[s] == "session" && (s in given) && !(s in isempty) && ni[s] == 0) { printf "ViD face: refused — section \"%s\" has no item; declare it empty instead (no sitting written)\n", s > "/dev/stderr"; exit 1 } }
     if (!draft && ("plain" in skind) && ssrc["plain"] == "plain-changed" && !havepc) { printf "ViD face: refused — pause 3 names the items whose plain sentences it shows: plain-changed <ids> or plain-changed none (no sitting written)\n" > "/dev/stderr"; exit 1 }
-    szname["demand"] = "Requirements"; szname["pilot"] = "In the first version"; szname["grader-batches"] = "Grading batches"; szname["features"] = "Features"; szname["largest"] = "The largest features"
+    szname["demand"] = "Requirements"; szname["pilot"] = "In the first version"; szname["features"] = "Features"; szname["largest"] = "The largest features"
     # the plain sentence of each item, for near-duplicate pairs; the plain sentence alone, for a withdrawn clause
     for (k = 1; k <= pn["plain"]; k++) { split(pl["plain", k], f, " \\| "); pid = trim(f[1]); ps = f[2]; sub(/^plain: /, "", ps); rl = f[3]; sub(/^rule: /, "", rl); plainof[pid] = (ps == "(none)" || ps == "") ? rl : ps; if (ps != "(none)" && ps != "") plainonly[pid] = ps }
     # the script sections, from prd.sh --pause and scorecard.sh
@@ -800,9 +884,10 @@ write_sitting() {
       if (src == "session" || draft) continue
       if (src == "size") {
         for (k = 1; k <= pn["features"]; k++) { split(pl["features", k], f, " \\| "); fname[trim(f[1])] = trim(f[3]) }
-        for (k = 1; k <= nk; k++) { q = szk[k]; v = szv[q]; if (q == "largest") for (fx in fname) gsub(fx, fname[fx], v); additem(s, q, (q in szname) ? szname[q] : q); ival[s, ni[s]] = v }
+        for (k = 1; k <= nk; k++) { q = szk[k]; v = szv[q]; if (q == "grader-batches") continue   # PA3-FIXES R9: no figure for the person
+          if (q == "largest") for (fx in fname) gsub(fx, fname[fx], v); additem(s, q, (q in szname) ? szname[q] : q); ival[s, ni[s]] = v }
       }
-      if (src == "scorecard") { for (k = 1; k <= nsc; k++) { q = scq[k]; additem(s, q, q); ival[s, ni[s]] = (q in jq) ? jq[q] : scv[q] }
+      if (src == "scorecard") { for (k = 1; k <= nsc; k++) { q = scq[k]; v = (q in jq) ? jq[q] : said(scv[q]); if (v == "") continue; additem(s, q, q); ival[s, ni[s]] = v }
         if (hlist) { additem(s, "no-words", "Cases without words in a requirement"); ival[s, ni[s]] = lnw; additem(s, "left-out", "Cases left out on purpose"); ival[s, ni[s]] = llo } }
       # where a pause has a sensitive section they stand there, else under Decided for you
       if (src == "sensitive" || (src == "decisions" && !("sensitive" in skind))) late = 1; else late = 0
@@ -811,18 +896,18 @@ write_sitting() {
         split(hd, h, " "); n3 = split(x, f, " \\| ")
         additem(s, h[1], trim(f[1])); c = ni[s]
         for (j = 2; j <= n3; j++) { if (f[j] ~ /^recommended: /) { r = f[j]; sub(/^recommended: /, "", r); irec[s, c] = trim(r); ch[s, c, ++nc[s, c]] = trim(r) } else det[s, c, ++nd[s, c]] = trim(f[j]) }
-        det[s, c, ++nd[s, c]] = "asks " h[2]
+        det[s, c, ++nd[s, c]] = "asks " h[2]; if (h[1] in solo) { alone[s, c] = 1; delete solo[h[1]] }
       }
       if (src == "decisions") for (k = 1; k <= pn["decisions"]; k++) {
         n3 = split(pl["decisions", k], f, " \\| "); id = trim(f[1]); sub(/ \(revised\)$/, "", id); a = f[n3]; sub(/^A: /, "", a)
-        additem(s, id, trim(a)); c = ni[s]; det[s, c, ++nd[s, c]] = trim(f[3]); if (pl["decisions", k] ~ /^[^|]*\(revised\)/) det[s, c, ++nd[s, c]] = "revised since it was shown"
+        additem(s, id, trim(a)); c = ni[s]; x = resting(f[3]); if (x != "") det[s, c, ++nd[s, c]] = x; if (pl["decisions", k] ~ /^[^|]*\(revised\)/) det[s, c, ++nd[s, c]] = "revised since it was shown"
       }
       if (src == "sensitive") for (k = 1; k <= pn["sensitive"]; k++) {
         split(pl["sensitive", k], f, " \\| "); id = trim(f[1]); t = (id in plainof) ? plainof[id] : id
-        additem(s, id, t); c = ni[s]; det[s, c, ++nd[s, c]] = trim(f[4]); det[s, c, ++nd[s, c]] = trim(f[2]) " · " trim(f[3])
+        additem(s, id, t); c = ni[s]; det[s, c, ++nd[s, c]] = "Rests on a choice of ViD\047s, not on an answer of yours"
       }
       if (late) {   # q: additem sets k
-        for (q = 1; q <= pn["risks"]; q++) { n3 = split(pl["risks", q], f, " \\| "); additem(s, trim(f[1]), trim(f[3])); c = ni[s]; det[s, c, ++nd[s, c]] = "A serious risk you accepted, " trim(f[n3]) " · " trim(f[2]) }
+        for (q = 1; q <= pn["risks"]; q++) { n3 = split(pl["risks", q], f, " \\| "); additem(s, trim(f[1]), trim(f[3])); c = ni[s]; det[s, c, ++nd[s, c]] = "A serious risk you accepted" }
         for (q = 1; q <= pn["delegated"]; q++) { x = pl["delegated", q]; p = index(x, " | "); r = substr(x, p + 3); sub(/^A: /, "", r); additem(s, trim(substr(x, 1, p - 1)), r); c = ni[s]; det[s, c, ++nd[s, c]] = "Answered for you, under your delegation" }
       }
       # 0.26.10.29.6 (S2, S10): the pairs the session named first, in its order, with its recommendation and look; then any
@@ -848,9 +933,11 @@ write_sitting() {
         det[s, c, ++nd[s, c]] = pd " in the first version · " t0 " must never break"
       }
       if (src == "plain" && ovm) features(s)
-      if ((src == "plain" && !ovm) || src == "plain-changed") for (k = 1; k <= pn["plain"]; k++) {
-        split(pl["plain", k], f, " \\| "); id = trim(f[1]); if (src == "plain-changed" && !(id in pc)) continue
-        pk2[id] = k; plainitem(s, id, id)
+      if (src == "plain" && !ovm) for (k = 1; k <= pn["plain"]; k++) { split(pl["plain", k], f, " \\| "); id = trim(f[1]); pk2[id] = k; plainitem(s, id, id) }
+      # PA3-FIXES R2: what no answer of the person says, the new, the changed, each with what it rests on; then what the session named besides
+      if (src == "plain-changed") for (r = 1; r <= 5; r++) for (q = 1; q <= pn["plain"]; q++) {
+        split(pl["plain", q], f, " \\| "); id = trim(f[1]); if (((id in srank) ? srank[id] : (id in pc) ? 5 : 0) != r) continue
+        pk2[id] = q; plainitem(s, id, id); c = ni[s]; if (r < 5) { det[s, c, 2] = det[s, c, 1]; det[s, c, 1] = snote[id]; nd[s, c] = 2 }
       }
       # usability (P7): one item a withdrawn clause, <requirement>~<clause>; the words a says line gives first
       if (src == "withdrawn") for (k = 1; k <= pn["withdrawn"]; k++) {
@@ -871,6 +958,9 @@ write_sitting() {
       }
       if (ni[s] == 0) { isempty[s] = 1; why[s] = (src == "changed") ? (chwhy != "" ? chwhy : "nothing in the summary or the mechanisms differs since you agreed it") : "none at this pause" }
     }
+    if (!draft) for (x in solo) { printf "ViD face: refused — line %d: alone names %s, which is no must-never-break question of this sitting (no sitting written)\n", solo[x], x > "/dev/stderr"; exit 1 }
+    if (!draft && ("gaps" in skind)) for (k = 1; k <= pn["putoff"]; k++) { split(pl["putoff", k], f, " "); if (!(("gaps", f[1]) in seen)) { printf "ViD face: refused — %s, a question of the critic put off to the features, is no item of section \"gaps\" (no sitting written)\n", f[1] > "/dev/stderr"; exit 1 } }
+    if (!draft && ("gaps" in skind)) for (k = 1; k <= pn["questions"]; k++) { split(pl["questions", k], f, " "); if (("gaps", f[1]) in seen) { printf "ViD face: refused — %s stands under \"What must never break\" already: it is asked there, not in section \"gaps\" (no sitting written)\n", f[1] > "/dev/stderr"; exit 1 } }
     for (x in says) if (!(x in used)) { printf "ViD face: refused — line %d: says names %s, which is no check this sitting shows ViD'"'"'s draft would remove (no sitting written)\n", saysat[x], x > "/dev/stderr"; exit 1 }
     # a recommendation is one of the choices of its question: one given alone becomes one
     for (i = 1; i <= ns; i++) { s = sid[i]; if (skind[s] != "questions" && skind[s] != "alone") continue
@@ -879,6 +969,8 @@ write_sitting() {
     for (i = 1; i <= ns; i++) { s = sid[i]
       for (k = 1; k <= ni[s]; k++) {
         if (!draft && srec[s] && !alone[s, k] && irec[s, k] == "" && !norec[s, k]) { printf "ViD face: refused — item %s of section \"%s\" has neither a recommendation nor recommend | none (no sitting written)\n", iid[s, k], s > "/dev/stderr"; exit 1 }
+        if (!draft && sthen[s]) { hit = 0; for (j = 1; j <= nd[s, k]; j++) if (det[s, k, j] ~ /^Then: *[^ ]/) hit = 1
+          if (!hit) { printf "ViD face: refused — item %s of section \"%s\" has no line `detail | Then: <what the tests make the product do>` (no sitting written)\n", iid[s, k], s > "/dev/stderr"; exit 1 } }
         if ((skind[s] == "list" || skind[s] == "objections") && !norec[s, k] && irec[s, k] != "") { j = matchact(s, k); if (j && acbang[s, j]) alone[s, k] = 1 }
         if (sfdet[s] != "") det[s, k, ++nd[s, k]] = sfdet[s]
       } }
@@ -886,7 +978,7 @@ write_sitting() {
     no = 0
     for (i = 1; i <= ns; i++) {
       s = sid[i]; if (draft && !(s in given)) continue
-      o = o (no++ ? "," : "") "{\"id\":" js(s) ",\"kind\":" js(skind[s]) ",\"title\":" js(stitle[s]) ",\"source\":" js(ssrc[s] == "session" ? "session" : "vid") ",\"empty\":" ((s in isempty) ? "true" : "false") ",\"why\":" js((s in isempty) ? why[s] : "") ",\"acts\":["
+      o = o (no++ ? "," : "") "{\"id\":" js(s) ",\"kind\":" js(skind[s]) ",\"title\":" js(stitle[s]) ",\"source\":" js(ssrc[s] == "session" ? "session" : "vid") ",\"empty\":" ((s in isempty) ? "true" : "false") ",\"why\":" js((s in isempty) ? (swhy[s] != "" ? swhy[s] : why[s]) : "") ",\"acts\":["
       for (j = 1; j <= nac[s]; j++) o = o (j > 1 ? "," : "") "{\"id\":" js(acid[s, j]) ",\"label\":" js(aclab[s, j]) ",\"words\":" (acwd[s, j] ? "true" : "false") "}"
       o = o "],\"items\":["
       for (k = 1; k <= ni[s]; k++) {
@@ -901,16 +993,20 @@ write_sitting() {
     }
     print o "]}"
     if (notice != "") print notice > (W "/notice")
-  }' "$W/table" "$W/pause" "$W/score" "$W/changed" "$W/ov" "$W/lines" > "$W/sitting.json" || exit 1
+  }' "$W/table" "$W/since" "$W/pause" "$W/score" "$W/changed" "$W/ov" "$W/lines" > "$W/sitting.json" || exit 1
   mkdir -p "$F"
   mv -f "$W/sitting.json" "$F/.sitting.$$"
   mv -f "$F/.sitting.$$" "$F/sitting.json"
+  if [ "$DRAFT" = 0 ] && is_yes "$S"; then echo "$S" >> "$F/put"; [ -z "$LATE" ] || echo "$LATE" >> "$F/late"
+    [ "$S" != stages ] || grep '^plan ' "$TOP/.vid/pages/cuts-tests" > "$F/plans" 2>/dev/null || :; fi   # the plans as they are shown now: a page made anew changes nothing in what the yes covers
   echo "ViD face: $S $([ "$DRAFT" = 1 ] && echo drafted || echo written) ($(grep -o '"id":"[^"]*","text"' "$F/sitting.json" | wc -l | tr -d ' ') items)" >&2
   # 0.26.10.29.6 (S7): one line, which lines hold an id or one of ViD's own words; the sitting stands
   [ ! -s "$W/notice" ] || say "plain words — $(cat "$W/notice") hold an id or one of ViD's own words: rewrite them in plain words before you ask (the sitting is written)"
+  case ${_so:-} in *[1-9]*) say "give this line in the chat too, word for word: Still open: $_so" ;; esac   # REVIEW-END: a panel or a page alone is not always seen
   [ "$DRAFT" = 1 ] || rm -f "$F/wait"   # usability (P6): a sitting written ends the wait; a draft does not
   standing
   [ "$DRAFT" = 1 ] || { pages_for "$STOP"; sitting_page; }
+  [ "$DRAFT" = 1 ] || copy_says write "$S" "$IN"
   [ -z "$FIRST" ] || steps "own:$S" 1 quiet
 }
 
@@ -933,6 +1029,13 @@ sitting_page() {
     $0 == "@SITTING@" { put(a); next } $0 == "@STANDING@" { put(b); next } { print }' "$_h" > "$F/.page.$$" && mv -f "$F/.page.$$" "$F/page.html" || { rm -f "$F/.page.$$"; return 0; }
   echo "the sitting's page: $F/page.html"; }
 
+# PA3-FIXES R5: in an open init the project's own copy has neither the page's template nor the skills beside it: an old page goes, since it
+# shows another sitting, and the plugin's calls are named: copy_says write|end <sitting> [<lines file>]
+copy_says() { [ ! -f "$D/../skills/vid-create-prd/SKILL.md" ] && in_init || return 0
+  rm -f "$F/page.html"; _i=${3:--}; [ "$_i" != - ] || _i='<file>'
+  _n="\`face.sh steps $2\`"; [ "$1" = end ] || _n="\`face.sh write $2 $_i\`, then \`face.sh steps own:$2\`"
+  say "this is the project's copy, which makes no page and prints no steps. Run the plugin's: $_n"; }
+
 # usability (P9): the sitting that waits (P4's rule: at the current stop or a later one), for the book: its name, stop
 # and title, then one line an item, its id and its words; nothing when none waits
 waiting() {
@@ -940,8 +1043,11 @@ waiting() {
   # a read: the current stop computed afresh and printed, nothing under .vid/ written or removed
   cur=$(current_stop)
   sit=$(sed -n 's/.*"sitting":"\([a-z0-9-]*\)".*/\1/p' "$F/sitting.json" | head -1)
+  [ -z "$sit" ] || [ ! -f "$D/inventory.sh" ] || RD=$(cd "$TOP" && sh "$D/inventory.sh" lens --ready "$sit" 2> /dev/null) || return 0   # SPEC-DEPTH
+  # REVIEW-END: nor one whose count of the tests changed after their last reading is not today's
+  case $sit in tests|product) [ "$(grep -oE '[0-9]+ tests? changed after (its|their) last check, and not checked again' "$F/sitting.json" | sed -n 1p)" = "$(late "${RD:-}")" ] || return 0 ;; esac
   sst=$(stop_of "$sit")
-  [ -n "$sst" ] && [ -n "$cur" ] && { [ "$cur" -le "$sst" ] || again "$sit"; } || return 0
+  [ -n "$sst" ] && [ -n "$cur" ] && { [ "$cur" -le "$sst" ] || late_yes "$sit"; } || return 0
   printf '%s\t%s\t%s\n' "$sit" "$sst" "$(sed -n 's/.*"title":"\([^"]*\)","send".*/\1/p' "$F/sitting.json" | head -1)"
   grep -oE '"id":"[^"]*","text":"([^"\\]|\\.)*"' "$F/sitting.json" | awk '{
     id = $0; sub(/^"id":"/, "", id); sub(/",".*$/, "", id)
@@ -950,8 +1056,35 @@ waiting() {
     print id "\t" o t }'
 }
 
+agree() { printf '%s\t%s, agreed %s\n' "$(stop_of "$S")" "$1" "$(LC_ALL=C date -u '+%d %b' | sed 's/^0//')" >> "$F/agreed"; }
+# _hd: the yes stands already; _st: how the sitting stands on disk
+# pick [<folder> ["<the owner's words>"]] (YES-ASKED): the plan the yes covers, or with no folder all that were shown, into agreed in the place of the one before; refused where the folder holds another than was shown
+pick() {
+  [ -f "$D/readings.sh" ] || return 0
+  _on=''; [ "$_st" != waiting ] || _on=1; [ -n "$_on" ] || [ -z "$_hd" ] || [ $# -gt 0 ] || return 0
+  _sh=$({ [ -n "$_on" ] || grep '^plan ' "$F/agreed"; cat "$F/plans"; } 2>/dev/null || :); _pl=$_sh
+  _nx='Next: pages.sh cuts again, write stages, ask, end your turn'
+  if [ $# -gt 0 ]; then
+    _fo=$(cd "$1" 2>/dev/null && pwd -P) || die "there is no folder $1. Next: this call with the folder of the plan the owner picked, one of those shown: $(printf '%s\n' "$_sh" | sed 's/^plan //; s/	.*//' | paste -s -d ' ' -)"
+    if [ $# -gt 1 ]; then _pl=$(cd "$TOP" && sh "$D/readings.sh" plan "$_fo") || die "no plan of stages can be read in $1"; _pl="plan $_fo	$_pl"
+      [ -n "$_on" ] || [ -z "$_hd" ] || agree 'The stages: changed as you asked'
+    elif [ -n "$_sh" ]; then
+      _pl=$(printf '%s\n' "$_sh" | FO="plan $_fo" awk -F'\t' '$1 == ENVIRON["FO"] { print; exit }'); _by="Where the owner's own words asked for exactly this: face.sh end stages $1 \"<those words>\""
+      [ -n "$_pl" ] || die "the plan in $1 is none of those you showed: $(printf '%s\n' "$_sh" | sed 's/^plan //; s/	.*//' | paste -s -d ' ' -). $_nx. $_by"
+      _pr=0; _mv=$(cd "$TOP" && printf '%s\n' "$_pl" | sh "$D/readings.sh" plan "$_fo" against 2>/dev/null) || _pr=$?; [ "$_pr" != 1 ] || die "this is not the plan you showed: $_mv. $_nx. $_by"
+    fi; fi
+  { grep -v '^plan ' "$F/agreed" 2>/dev/null || :; [ -z "$_pl" ] || printf '%s\n' "$_pl"; } > "$F/.agreed.$$"; mv -f "$F/.agreed.$$" "$F/agreed"
+}
 end_sitting() {
-  S=$1; [ -n "$(stop_of "$S")" ] || die "'$S' is not a sitting ($(sittings))"
+  S=$1; shift; [ -n "$(stop_of "$S")" ] || die "'$S' is not a sitting ($(sittings))"
+  if is_yes "$S"; then _hd=''; ! has_yes "$S" || _hd=1
+    _st=$(sed -n "s/.*\"sitting\":\"$S\".*\"state\":\"\([a-z]*\)\",\"ended.*/\1/p" "$F/sitting.json" 2>/dev/null || :)
+    if [ -z "$_hd" ] && { [ "$_st" = drafting ] || { [ -z "$_st" ] && ! grep -qx "$S" "$F/put" 2>/dev/null; }; }; then
+      die "$S was never put to the owner, so there is no yes to it. Next: face.sh write $S <file>, ask in the chat, end your turn; after the answer, this call again"; fi
+    [ "$S" != stages ] || pick "$@"
+    if [ -n "$_hd" ] && [ $# -gt 1 ] && [ "$_st" != waiting ]; then say "the plan agreed is now the one in $1"; standing; return 0; fi
+    # put to the owner, and another sitting written before this end: the yes is kept all the same
+    if [ -z "$_hd$_st" ]; then agree "$(table | awk -F'\t' -v s="$S" '$1 == "sitting" && $2 == s { print $4 }'): your yes"; say "$S ended"; standing; return 0; fi; fi
   # 0.26.10.29.6 (S1): a sitting not written (its stop passed, or another on disk) has nothing to end: said, nothing changed
   if [ ! -f "$F/sitting.json" ] || ! grep -q "\"sitting\":\"$S\"" "$F/sitting.json"; then
     say "$S was not written (no sitting, or another one, is on disk): nothing to end, nothing changed"
@@ -970,7 +1103,7 @@ end_sitting() {
     # usability (P11): what was agreed, from the sitting itself: its title, its items, the day it ended
     n=$(grep -o '"id":"[^"]*","text"' "$F/sitting.json" | wc -l | tr -d ' ')
     t=$(sed -n 's/.*"title":"\([^"]*\)","send".*/\1/p' "$F/sitting.json" | head -1)
-    printf '%s\t%s: %s %s, agreed %s\n' "$(stop_of "$S")" "$t" "$n" "$([ "$n" = 1 ] && echo item || echo items)" "$(LC_ALL=C date -u '+%d %b' | sed 's/^0//')" >> "$F/agreed"
+    agree "$t: $n $([ "$n" = 1 ] && echo item || echo items)"
   fi
   rm -f "$F/wait"   # usability (P6): a sitting ended ends the wait
   standing
@@ -989,8 +1122,9 @@ case "$1 ${2:-}" in 'write settings'|'draft settings'|'end settings') say 'init 
 case $1 in
   write) [ $# -ge 2 ] && [ $# -le 3 ] || usage; write_sitting "$2" "${3:--}" ;;
   draft) [ $# -ge 2 ] && [ $# -le 3 ] || usage; DRAFT=1; write_sitting "$2" "${3:--}" ;;
-  end) [ $# -eq 2 ] || usage; end_sitting "$2"
-    if [ "$2" = design-approval ] && redrawn; then echo 'steps: the corrected design is approved: go on where the correction came from'; else steps "$2" 1 quiet; fi ;;   # SPEC-ON-CODEX R6: also where nothing was ended
+  end) [ $# -eq 2 ] || { [ $# -ge 3 ] && [ $# -le 4 ] && [ "$2" = stages ] && [ -n "$3" ] && [ "${4-x}" != '' ]; } || usage; shift; end_sitting "$@"; set -- end "$@"
+    if [ "$2" = design-approval ] && redrawn; then echo 'steps: the corrected design is approved: go on where the correction came from'; else steps "$2" 1 quiet; fi
+    copy_says end "$2" ;;   # SPEC-ON-CODEX R6: also where nothing was ended
   wait) shift; wait_parts "$@" ;;
   waiting) [ $# -eq 1 ] || usage; waiting ;;
   # INIT-PHASES R3: the stop the work is at, 1 to 9, or 10 with all of them done; a read, as waiting is

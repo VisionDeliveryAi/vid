@@ -324,6 +324,7 @@ function vidOf(x: any): VidParts | null {
     messages: messages(x.messages),
     pace: paceOf(x.pace),
     completion: co ? { md: str(co.md), outcome: str(co.outcome) || 'unknown', path: str(co.path) } : null,
+    ...(Array.isArray(x.where) ? { where: x.where.map(str) } : {}),
     // each registered DevAgent's view from GitHub, read by the same reader as a DevAgent's file; one of kind vid, or unreadable, is none;
     // BL2-1 D3.5: when DevAgent last posted it and when ViD read it
     devagents: arr(x.devagents).map(g => {
@@ -346,6 +347,7 @@ export const stageNo = (s: ConsStage): string => (s.n === null ? 'not known' : S
 // BL2-1 D3.6: the line above a DevAgent's view in ViD's DevAgents tab: when DevAgent last posted it on GitHub and when ViD read it, each
 // as the notes chip says a time (savedAt, against the console's own written)
 export function postedLine(g: { name: string; posted: string; read: string }, written: string): string {
+  if (!g.posted && !g.read) return `ViD has not looked yet at what is on GitHub for DevAgent ${g.name}`
   const read = g.read ? ` · read ${savedAt(g.read, written)}` : ''
   return g.posted ? `As DevAgent ${g.name} last posted it on GitHub, ${savedAt(g.posted, written)}${read}` : `DevAgent ${g.name} has posted nothing yet${read}`
 }

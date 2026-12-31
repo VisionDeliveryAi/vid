@@ -4,7 +4,7 @@
 # which skills/CODEX.md says how to read on Codex, are listed below with their number, and may fall but not grow. A name planted in a copy is
 # found. Each of the eleven skills has the line that sends a Codex conversation to CODEX.md under its title, no other skill has it, and the Codex
 # manifest lists those eleven, vid-devagent and vid-app (which says itself what Codex does with it), each a skill that is there. vid-help names the same thirteen. CODEX.md
-# puts every open question into the message that ends the turn, and says what to type for the design, in ViD's app and elsewhere (INIT-FIXES-5 F4). Env: CHECKS.
+# puts every open question into the message that ends the turn, and says what to type for the design, in ViD's app and elsewhere (INIT-FIXES-5 F4), and what the sandbox refuses of ViD's updates (CODEX-REPAIRS R2). Env: CHECKS.
 # selftest-reads: the whole tree — the texts of the spec's skills, every skill's head and the manifest
 set -eu
 R=$(cd "$CHECKS/.." && pwd -P); [ -d "$R/skills/vid-init" ] && [ -f "$R/.codex-plugin/plugin.json" ] || { echo 'needs skills/ and .codex-plugin/'; exit 77; }
@@ -62,5 +62,7 @@ H=$(grep '^In a Codex conversation these work' "$R/skills/vid-help/SKILL.md") ||
 tr '\n' ' ' < "$R/skills/vid-criteria/SKILL.md" | grep -qF "Where there is no second model, a second fresh agent that does not see the first one's answer" || fail 'the second score of a harm has no way without a second model (R8)'
 grep '^- \*\*Questions\*\*' "$R/skills/CODEX.md" | grep -qF "Each question that is still open stands whole in the message that ends your turn, one you put in a question box or in the middle of the turn too." || fail "CODEX.md does not say that an open question stands in the message that ends the turn (CODEX-TRY-FIXES R1)"
 grep '^- \*\*Questions\*\*' "$R/skills/CODEX.md" | grep -qF "What a text says to show at an approval stands whole in that message too, however long it is: a page beside it is no substitute." || fail 'CODEX.md lets an approval be asked without what it is about (INIT-LOOK-FIXES L1)'
-grep '^- \*\*The design\*\*' "$R/skills/CODEX.md" | grep -qF "The person types \`\$vid:vid-design draw\`, in ViD's app in the same chat, elsewhere in a second conversation in the same folder, and \"done\" there; then \`reconcile\` to ViD." || fail 'CODEX.md does not say what to type for the design, and where (INIT-FIXES-5 F4)'
+grep '^- \*\*The design\*\*' "$R/skills/CODEX.md" | grep -qF "The person types \`\$vid:vid-design draw\`, in ViD's app (\`VID_APP\` is \`1\`) in the same chat, elsewhere in a second conversation in the same folder, and \"done\" there; then \`reconcile\` to ViD." || fail 'CODEX.md does not say what to type for the design, and where (INIT-FIXES-5 F4)'
+U=$(grep "^- \*\*ViD's updates\.\*\*" "$R/skills/CODEX.md") || fail "CODEX.md has no point on ViD's updates (CODEX-REPAIRS R2)"
+for w in '`update: look again — …`' "outside its sandbox" 'With nothing printed, say nothing.' "ViD could not look for a new version of itself today: Codex did not let it. \`\$vid:vid-update off\` ends these looks." '`question` is run as it is' '`on` and `off` are run outside the sandbox at once' "with the script's full path, to type in a terminal" '"In Codex", and give the person the new version with the commands there, whole' 'stand in the message that ends your turn'; do case $U in *"$w"*) ;; *) fail "CODEX.md, ViD's updates, does not say: $w" ;; esac; done
 echo 'spec-codex-names: ok'

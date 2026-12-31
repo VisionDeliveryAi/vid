@@ -468,6 +468,14 @@ devagents() { { cat .vid/tw/settings 2>/dev/null || :; } | awk -F'|' "$LANEF"'
         printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", d(ltrim(a[1])), d(ls), st, d(K["engineer"]), d(K["model"]), d(K["time-limit"], 604800),
           d(K["agent-time-limit"], 10800), d(K["agent-turn-limit"], 500), d(K["deploy"]) } }' |
   while IFS="$(printf '\t')" read -r _dn _dr; do printf '%s\t%s\t%s\n' "$_dn" "$(dtoken "$_dn" || echo -)" "$_dr"; done; }
+# devstart [<token>] [<repository>] (CODEX-REPAIRS R3): the whole start line of that DevAgent, or, with none named, of the one that does stage work, by its registered
+# model: the typed line, then `, in a new <program> conversation …`. One no longer in the settings is read from its line in the registry's body as last
+# written; with no line there, or one with `engineer: -`, made where nothing was known of it, nothing is printed
+devstart() { _ds=$(devagents | awk -F'\t' -v t="${1:-}" '(t == "" ? ($4 == 1) : ("t" $2 == "t" t)) { print $6 "\t" $1; exit }')
+  [ -n "$_ds" ] || [ -z "${1:-}" ] || _ds=$({ cat .vid/tw/registry-body 2>/dev/null || :; } | awk -v t="$1" '/^devagent: / { n = split(substr($0, 11), a, / [|] /); k = e = ""; m = "-"
+    for (i = 2; i <= n; i++) { if (a[i] ~ /^token: /) k = substr(a[i], 8); if (a[i] ~ /^engineer: /) e = substr(a[i], 11); if (a[i] ~ /^model: /) m = substr(a[i], 8) } if ("t" k == "t" t && e != "" && e != "-") { print m "\t" a[1]; exit } }')
+  [ -n "$_ds" ] || return 0; _dl=${2:-$(skey repo)}; _dl="vid:vid-devagent ${_dl:-<owner/repo>} '$(printf %s "${_ds#*"$(printf '\t')"}" | sed "s/'/'\\\\''/g")'"
+  case $_ds in gpt-*) echo "\$$_dl, in a new Codex conversation on ${_ds%%"$(printf '\t')"*}, with full access" ;; *) echo "/$_dl, in a new Claude Code conversation" ;; esac; }
 # steplane <step> (PD §5): the step's lane in the plan block, as lanealias reads it; a step that names none (or -) is in the setup's one lane
 # when it has one, else -; nothing for a step the block does not hold
 steplane() { { cat .vid/tw/settings 2>/dev/null || :; printf '\001\n'; plan_block; } | awk -v s="$1" "$LANEF"'

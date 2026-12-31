@@ -166,12 +166,20 @@ RC=0; sh "$C/end.sh" complete > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "t
 save 'complete'; [ "$(q .completion.outcome)" = met ] || fail "the file's outcome is not met: $(q .completion)"
 jq -j .completion.md "$J" > "$T/cm"; cmp -s "$T/cm" .vid/decide/completion.md || fail 'completion.md is not the report byte for byte'
 [ "$(q .completion.path)" = .vid/decide/completion.md ] || fail "the completion's path is not the report's from the project's folder: $(q .completion.path)"
+# APP-SAYS-22, 2: beside `met`, where the last closed stage stands, queue.sh addresses' lines as they are: not known, a test site that stays up, one taken down, stage 1 live and stage 2 closed at another commit and declined, and a live copy
+wh() { save "where: $1"; [ "$(q '.where // [] | join("|")')" = "$2" ] || fail "where, $1: $(q .where), not $2"; }; S2=.vid/decide/stage/2/1
+wh 'nothing known' 'test site: not known yet'; [ "$(q 'keys_unsorted | (index("where") - index("completion"))')" = 1 ] || fail 'where is not beside the completion'
+mkdir -p $S2/d1 $S2/cs $S2/d2; : > $S2/d1/passed; printf 'staging\thttp://127.0.0.1:4100/\nstays\tup\n' > $S2/d1/read; wh 'a test site that stays up' 'test site: http://127.0.0.1:4100/, up'
+printf 'staging\thttp://127.0.0.1:4100/\n' > $S2/d1/read; : > $S2/cs/issue-closed; wh 'taken down' 'test site: http://127.0.0.1:4100/, taken down after its run'
+cp .vid/tw/handed "$T/handed"; tw_hand 'production 1 | stand-in: PM at 0123456789ab'; printf '0123456789abcdef0123456789abcdef01234567\t1\t2026-11-09T10:00:00Z\n' > .vid/decide/production; wh 'an earlier stage is live' 'test site: http://127.0.0.1:4100/, taken down after its run'
+printf '%s\t2\t2026-11-11T10:00:00Z\n' "$X" > .vid/decide/production; tw_hand "production 2 | stand-in: PM at $(printf %.12s "$X")"; printf 'production\thttps://pack.example/\n' > $S2/d2/read; wh 'a live copy' 'test site: http://127.0.0.1:4100/, taken down after its run|live copy: https://pack.example/'
+cp "$T/handed" .vid/tw/handed; rm -f .vid/decide/production $S2/d1/* $S2/cs/issue-closed $S2/d2/read
 # LIVE-PANELS §4: with all three records in it, no word of the file names the folder ViD runs in (the run's machine is not for GitHub)
 ! grep -qF "$P" "$J" && ! grep -qF "$T" "$J" || fail "the file names the run's own folder: $(grep -oF "$T" "$J" | head -n 1)"
 r=$(head -n 1 "$T/rows"); tw_hand "row $r failing"; RC=0; sh "$C/end.sh" complete > "$T/out" 2>&1 || RC=$?; [ "$RC" != 0 ] || fail 'a failing row left the run complete'
 grep -q '^run: complete$' .vid/RUN-STATE.md || fail 'run: complete did not stand from before'
 n=$(sed -n 's/^unmet \([0-9]*\)$/\1/p' "$T/out"); [ -n "$n" ] && [ "$(cat .vid/decide/completion.outcome)" = "unmet $n" ] || fail "completion.outcome is not end.sh's unmet line: $(cat .vid/decide/completion.outcome 2>/dev/null)"
-save 'unmet'; [ "$(q .completion.outcome)" = "unmet $n" ] || fail "the file's outcome does not follow the report: $(q .completion.outcome)"
+save 'unmet'; [ "$(q .completion.outcome)" = "unmet $n" ] || fail "the file's outcome does not follow the report: $(q .completion.outcome)"; [ "$(q 'has("where")')" = false ] || fail 'an unmet outcome says where the product is'
 # a report with no outcome beside it (one written before this release) is drawn with outcome unknown, and the write succeeds
 rm -f .vid/decide/completion.outcome; RC=0; sh "$NP" console > "$T/out" 2>&1 || RC=$?; [ "$RC" = 0 ] || fail "a report with no outcome stopped the write ($RC)"
 [ "$(q .completion.outcome)" = unknown ] && [ ! -e "$F" ] || fail "a report with no outcome is not drawn unknown: $(q .completion.outcome)"

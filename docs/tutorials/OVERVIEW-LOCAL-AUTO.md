@@ -48,7 +48,7 @@ You are asked at fixed points. In order:
 |---|---|---|
 | **The interview** | One batch of questions, each with ViD's recommendation where it has one. Among them, one challenge to your scope: what this first version could ship without | Answer in your own words, accept a recommendation, or say "all recommended" |
 | **First approval** | The product in summary, its features, the list of qualities the spec must cover, the objections a critical reader raised, and the decisions ViD took for you, most consequential first | Fix or overrule each objection. Change any decision ViD took, or let it stand |
-| **Second approval** | The gaps ViD found, as questions. One sentence on how big the spec has become. Every requirement as one plain sentence beside its rule | Answer the gaps. Cut, if it has grown |
+| **Second approval** | The product features first, every requirement as one plain sentence beside its rule. Then ViD's questions about them. One sentence on how big the spec has become | Answer the questions. Cut, if it has grown |
 | **Third approval** | The final wording, and anything still open | Approve. From here the spec's base does not change |
 | **Two optional hints** | "Any directional hints on design?" and "Any directional hints on architecture and technical stack?" | Say what you care about, or "you pick" |
 | **Where it will run** | Where the finished product will be hosted: the platform, the addresses, a spend cap, how ViD would get access | Answer what you know; say what is not decided yet |

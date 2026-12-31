@@ -696,7 +696,7 @@ breadth_checks() {
   _bad=$(awk -F'\t' '$1 == "step" { K[$2] = $7; B[$2] = $5; O[++n] = $2 } END { for (i = 1; i <= n; i++) { s = O[i]; m = split(B[s], a, /[ \t]+/); for (k = 1; k <= m; k++) if ((a[k] in K) && K[a[k]] == "hardening") print "    step " s " builds on " a[k] ", a hardening step" } }' "$TMPD/parsed")
   if [ -n "$_bad" ]; then echo 'ViD plan: refused — under breadth first nothing builds on a hardening step:' >&2; printf '%s\n' "$_bad" >&2; return 1; fi
   prot_set || return 1
-  _bad=$(awk -F'\t' 'FILENAME == ARGV[1] { P[$1] = (($1 in P) ? P[$1] "," : "") $2; next } $1 == "step" && $7 == "hardening" { K[$2] = 1; next } $1 == "row" && ($3 in K) && ($2 in P) { print "    " $2 " in hardening step " $3 " (protected: " P[$2] ")" }' "$TMPD/prot" "$TMPD/parsed")
+  _bad=$(awk -F'\t' 'FILENAME == ARGV[1] { if ($1 in P) P[$1] = P[$1] "," $2; else P[$1] = $2; next } $1 == "step" && $7 == "hardening" { K[$2] = 1; next } $1 == "row" && ($3 in K) && ($2 in P) { print "    " $2 " in hardening step " $3 " (protected: " P[$2] ")" }' "$TMPD/prot" "$TMPD/parsed")
   if [ -n "$_bad" ]; then echo 'ViD plan: refused — a protected row never sits in a hardening step, whatever the reason:' >&2; printf '%s\n' "$_bad" >&2; return 1; fi
   return 0
 }
@@ -1601,7 +1601,7 @@ rd_dstage() { ( cd "$H" && sh "${LIBF%/lib.sh}/planner.sh" steps ) > "$TMPD/dst"
   awk -F'\t' -v OFS='\t' -v N="$1" -v V="$H/.vid" -v RP="$TMPD/rp" 'FILENAME == ARGV[1] { G[$1] = $3; NM[$1] = $2; next }
     function say(r,   o) { o = (r in T) ? T[r] : "not decided yet"; if (o == "accepted-by-ruling") o = "accepted by ruling"; if (o == "known-limit") o = "a known limit"; return r " " o ((r in L) ? ", " L[r] : "") }
     BEGIN { while ((getline l < RP) > 0) { split(l, x, "\t"); if (x[1] == "row") RWS[x[2]] = x[3] } while ((getline l < (V "/tw/handed")) > 0) { split(l, x, " "); if (x[1] == "row") T[x[2]] = x[3] }
-      while ((getline l < (V "/plan/later")) > 0) { split(l, x, "\t"); if (x[4] ~ /^(open|carried)$/) L[x[1]] = ((x[1] in L) ? L[x[1]] ", " : "") x[2] " to be shown by " x[3] } }
+      while ((getline l < (V "/plan/later")) > 0) { split(l, x, "\t"); if (x[4] ~ /^(open|carried)$/) { if (x[1] in L) L[x[1]] = L[x[1]] ", " x[2] " to be shown by " x[3]; else L[x[1]] = x[2] " to be shown by " x[3] } } }
     $4 !~ /^(held|not-shown|not-held)$/ { next }
     { w = $12; sub(/^shown by /, "", w); sub(/ — .*/, "", w); n = split(w, a, /[ ,]+/); f = (($1 in G) && G[$1] == N); o = ""; for (i = 1; i <= n; i++) { if (a[i] == "") continue; if ((a[i] in RWS) && G[RWS[a[i]]] == N) f = 1; o = o (o == "" ? "" : "; ") say(a[i]) }
       if (f) print "design", $1 ":" $2, (($1 in NM) ? NM[$1] : "a part the plan no longer has") ": " $5, ($4 == "held" ? "held" : $4 == "not-held" ? "did not hold" : "not yet shown"), o }' "$TMPD/dst" "$TMPD/dso"; }

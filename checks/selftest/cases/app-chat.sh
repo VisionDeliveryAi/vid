@@ -41,5 +41,10 @@ for who in ('claude', 'codex'):
         else: eq(who + ': closed', (P.items[i]['open'], P.items[i]['done'], P.st['open'], 'a text begun' in P.st['fields']['']), (False, 'Closed when the app was closed: nothing was run.', None, True))
         time.sleep(.5); ok(who + ': nothing is sent again', len([m for m in got('message') if words in str(m)] + [c for c in got('call') if c['raw']['method'] == 'turn/start' and words in str(c)]) == 1); P.call('/api/field', id=P.id, to='', text='', n=P.st['n'])
     P.say('still there?'); P.idle(); eq(who + ': it goes on', P.last()['t'], 'Fine.')
+    # LAST-FIXES-22, 3: the person quits in the middle of an answer: no failure, also where the program calls the broken answer an error; an answer that ends whole while the app closes is kept; an error with no quit is still told
+    def quits(): P.say('long, then the end'); P.see('it began', lambda: P.last()['t'].startswith('I begin and')); id = P.id; P.call('/api/quit', sure=True); until('the app has ended', lambda: not pid()); start(); P.open(id); P.look(); return (P.st['state'] or {}).get('k'), P.st['now']['title'], P.st['now']['words']
+    eq(who + ': the person quit', quits(), (None, 'Stopped', 'ViD was closed. Your next message goes on.')); eq(who + ': where it broke off', P.last()['cut'], 'The app was closed here. This is how far the answer had come.')
+    if who == 'claude': src = open(BIN + '/claude').read(); new = src.replace("'is_error': True, 'errors': ['aborted']", "'is_error': False, 'num_turns': 1"); ok('the stand-in ends whole', new != src); write(BIN + '/claude', new, 0o755); P.say('and on'); P.idle(); eq('it ended whole while the app closed', quits(), (None, 'Your turn', 'ViD has answered and waits for you.')); write(BIN + '/claude', src, 0o755)
+    plan(wrong=[['fail', 'API Error: 529 overloaded']]); P.say('wrong'); P.idle(); eq(who + ': an error is still told', (P.st['state']['k'], P.st['now']['title']), ('failed', 'Something went wrong'))
 P
 echo 'app-chat: ok'

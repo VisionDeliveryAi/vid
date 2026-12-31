@@ -25,9 +25,9 @@ printf '#!/bin/sh\nprintf "%%s\\n" "$1" >> "%s/opened"\n' "$T" > "$BIN/open"; ch
 put() { : > "$T/opened"; rc=0; cat "${1:-$T/s}" | HOME=$T/home TMPDIR=$T/tmp PATH=$BIN:/usr/bin:/bin:/usr/sbin:/sbin sh > "$T/o" 2>&1 || rc=$?; }
 # tree <folder>: all that is in it, hidden or not
 tree() { (cd "$1" && find . -type f -exec shasum {} + | sort; find . | sort); }
-V=$(sed -n 's/^  VERSION=\([^;]*\);.*/\1/p' "$S")
+V=$(unzip -p "$A/ViD.zip" ViD.app/Contents/Info.plist | sed -n 's|.*<key>ViDVersion</key><string>\([^<]*\).*|\1|p')
 put; [ $rc = 0 ] && [ "$(cat "$T/o")" = 'ViD is in your Applications. Opening it.' ] && [ "$(cat "$T/opened")" = "$T/apps/ViD.app" ] || fail "it did not put it there: $(cat "$T/o")"
-[ "$(ls -A "$T/apps")" = ViD.app ] && [ "$("$T/apps/ViD.app/Contents/MacOS/ViD" --version)" = "$V" ] || fail 'not the version of the script, or more than the app'
+[ "$(ls -A "$T/apps")" = ViD.app ] && [ "$("$T/apps/ViD.app/Contents/MacOS/ViD" --version)" = "$V" ] || fail 'not the window of that release, or more than the app'
 [ -z "$(xattr -r "$T/apps/ViD.app" | grep quarantine || :)" ] || fail 'the mark of a download is on it'
 # one that is there is replaced whole
 echo old > "$T/apps/ViD.app/Contents/old"; put; [ $rc = 0 ] && [ ! -e "$T/apps/ViD.app/Contents/old" ] && [ "$(ls -A "$T/apps")" = ViD.app ] || fail 'one that was there is not replaced'

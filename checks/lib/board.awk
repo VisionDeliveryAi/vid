@@ -4,7 +4,8 @@
 # its own program text; neither defines these functions again. bdparse(<body, its lines joined by \036>) sets the board's globals, line
 # for line (watcher, team-lead, run, as-of, counts, now, next, item, stage, step — its DevAgent and its wait at its end —, question, done), which watch.sh's own cards read too;
 # bdjson(<title>) gives the board's object, its title the caller's; a stage whose name is no number has "n":null. Helpers here too, the same in both programs: tr, hasw, addw, js
-# (a value on one line), jb, jarr, mon, dayof, timeof.
+# (a value on one line), jb, jarr, mon, dayof, timeof; staysopen(<ViD's words of a question>), whether it was answered and stays open on purpose (queue.sh's own
+# words, p_items: a production yes declined), so that it waits for nobody: not among the words of what waits, nor the first of it, though the board has it open.
 # serves: both
 function tr(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
 function hasw(l, x) { return index(" " l " ", " " x " ") > 0 }
@@ -14,6 +15,7 @@ function jb(x) { return x ? "true" : "false" }
 function jarr(s, sep,   a, n, i, o) { if (s == "") return "[]"; n = split(s, a, sep); o = ""; for (i = 1; i <= n; i++) o = o (i > 1 ? "," : "") js(a[i]); return "[" o "]" }
 function mon(m) { return substr("JanFebMarAprMayJunJulAugSepOctNovDec", (m - 1) * 3 + 1, 3) }
 function dayof(t) { return (t == "") ? "" : ((substr(t, 9, 2) + 0) " " mon(substr(t, 6, 2) + 0)) }
+function staysopen(w) { return index(w, "declined: the owner may still say yes") > 0 }
 function timeof(t) { return substr(t, 12, 5) }
 # the board (EW-4.7): its lines, line for line
 function bdparse(body,   n, a, i, x, k, v, m, g, lg, j, id) {
@@ -36,12 +38,12 @@ function bdjson(title,   i, j, k, n, a, g, s, y, o, w, ws, ow, wf, R) {
     else if (y ~ /^stages closed /) { split(y, g, " "); BC["stagesClosed"] = g[3]; BC["stages"] = g[5] } else if (y ~ /^steps closed /) { split(y, g, " "); BC["stepsClosed"] = g[3]; BC["steps"] = g[5] }
     else if (y ~ /^tickets /) { split(y, g, /[ ()]+/); BC["tickets"] = g[2]; BC["ticketsOpen"] = g[3] } else if (y ~ /^merged /) BC["merged"] = substr(y, 8); else if (y ~ /^rows accepted /) BC["rowsAccepted"] = substr(y, 15)
     else if (y ~ /^waiting /) BC["waiting"] = substr(y, 9); else if (y ~ /^devagents /) BC["devagents"] = substr(y, 11) }
-  wf = ""; for (i = 1; i <= NBQ; i++) if (BQR[i] == "waiting" && wf == "") wf = BQ[i]
+  wf = ""; for (i = 1; i <= NBQ; i++) if (BQR[i] == "waiting" && wf == "" && !staysopen(BQA[i])) wf = BQ[i]
   R = "{\"title\":" js(title) ",\"run\":" js(BRUN) ",\"asOf\":" js(BASOF) ",\"counts\":{\"stage\":" js(BC["stage"]) ",\"stageOf\":" js(BC["stageOf"])
   for (k = 1; k <= 8; k++) { split("stagesClosed stages stepsClosed steps tickets ticketsOpen merged rowsAccepted waiting", g, " "); R = R ",\"" g[k] "\":" (BC[g[k]] + 0) }
   R = R ",\"waiting\":" (BC["waiting"] + 0) ",\"waitingFirst\":" js(wf) ",\"devagents\":" jarr(BC["devagents"], " ") "}"
   o = ""; for (i = 1; i <= NBN; i++) o = o (i > 1 ? "\001" : "") BNOW[i]; R = R ",\"now\":" jarr(o, "\001"); o = ""; for (i = 1; i <= NBX; i++) o = o (i > 1 ? "\001" : "") BNX[i]; R = R ",\"next\":" jarr(o, "\001")
-  o = ""; for (i = 1; i <= NBQ; i++) if (BQR[i] == "waiting") o = o (o == "" ? "" : "\001") BQ[i] " " BQA[i]; for (i = 1; i <= NBI; i++) { split(BIT[i], g, / [|] /); o = o (o == "" ? "" : "\001") tr(g[3]) } R = R ",\"waitingWords\":" jarr(o, "\001")
+  o = ""; for (i = 1; i <= NBQ; i++) if (BQR[i] == "waiting" && !staysopen(BQA[i])) o = o (o == "" ? "" : "\001") BQ[i] " " BQA[i]; for (i = 1; i <= NBI; i++) { split(BIT[i], g, / [|] /); o = o (o == "" ? "" : "\001") tr(g[3]) } R = R ",\"waitingWords\":" jarr(o, "\001")
   R = R ",\"stages\":["; for (i = 1; i <= NBST; i++) { s = BSN[i]; k = 0; for (j = 1; j <= NBS; j++) if (BSTG[BSI[j]] == s) k++
     w = BSS[i]; R = R (i > 1 ? "," : "") "{\"n\":" (s ~ /^[0-9]+$/ ? s + 0 : "null") ",\"name\":" js(BSNM[i]) ",\"state\":" js(w) ",\"steps\":" k ",\"rung\":" (BSR[i] + 0) ",\"facts\":" jarr(BSF[i], "; ") ",\"waves\":["
     ws = ""; for (j = 1; j <= NBS; j++) if (BSTG[BSI[j]] == s && !hasw(ws, BSW[BSI[j]])) ws = addw(ws, BSW[BSI[j]]); n = split(ws, a, " ")

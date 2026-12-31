@@ -92,8 +92,9 @@ vid-create-prd/SKILL.md	3. a decision without a test: `sh "${CLAUDE_PLUGIN_ROOT}
 vid-create-prd/SKILL.md	4. a text and a test that disagree: at init the final review (vid-init); at a later consolidation its lens "Across documents" alone
 vid-create-prd/SKILL.md	after the final ratification is the owner's question, never a repair
 vid-create-prd/passes/final-review.md	a decision on it, not a yes to everything recommended?
+vid-criteria/SKILL.md	Lines a later review adds go to a second reader started anew, once, those lines alone.
 vid-criteria/SKILL.md	only by the owner's own answer to a question about this one risk
 W
 for p in vid-test-inventory vid-fix vid-add vid-develop; do printf '%s/SKILL.md\tnever a serious case: that is a question of its own\n' "$p"; done >> want
-n=0; while IFS='	' read -r f w; do n=$((n + 1)); tr '\n' ' ' < "$R/skills/$f" | tr -s ' ' > flat; grep -qF -- "$w" flat || fail "$f lacks: $w"; done < want; [ "$n" = 16 ] || fail 'the list of texts was cut'
+n=0; while IFS='	' read -r f w; do n=$((n + 1)); tr '\n' ' ' < "$R/skills/$f" | tr -s ' ' > flat; grep -qF -- "$w" flat || fail "$f lacks: $w"; done < want; [ "$n" = 17 ] || fail 'the list of texts was cut'
 echo 'detail-risk: ok'

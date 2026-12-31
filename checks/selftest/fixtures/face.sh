@@ -1,7 +1,7 @@
 # Purpose: selftest fixture — ViD's face (0.26.10.29): a scratch ViD project for checks/face.sh. Sourced by a case
 # after it has made and entered $T (Env: CHECKS, T). It copies the 0.9.4 known-good PRD (its Ratifications emptied, so
 # no pause is recorded), makes .vid/, and writes one good lines file per sitting: lines.interview, lines.pause-1,
-# lines.pause-2, lines.pause-3; 0.26.10.29.6 (S2): every quality, finding and rewording in them with a recommendation. fc_run <args…>: runs face.sh (no pages.sh beside it), its output in OUT, its exit in RC, the session sess-A.
+# lines.pause-2, lines.pause-3; 0.26.10.29.6 (S2): every quality, finding and rewording in them with a recommendation; pause 2 holds the question its PRD's critic finding is routed to. fc_run <args…>: runs face.sh (no pages.sh beside it), its output in OUT, its exit in RC, the session sess-A.
 # fc_json <python expression over d>: prints it, d the sitting (python3; a case without it exits 77).
 command -v python3 >/dev/null 2>&1 || { echo 'needs python3 to read the JSON'; exit 77; }
 git init -q . && git config user.email t@example.com && git config user.name t
@@ -37,6 +37,9 @@ recommend | Fix it: within one day
 L
 cat > lines.pause-2 <<'L'
 section gaps
+item OQ-1 | May each subscriber choose the hour of the digest?
+choice | Yes
+choice | No
 item G1 | Who may see the digest archive?
 recommend | Only the subscriber
 choice | Only the subscriber

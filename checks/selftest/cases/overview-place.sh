@@ -1,7 +1,7 @@
 #!/bin/sh
 # Purpose: selftest case — the place an answer led to (LOCAL-APP-SPEC R7, case 13). Each kind of change is made in the spec's files and turned into the page's data by ViD's own script;
 # the page, inside the app, compares the plan before and after the answer and tells the window around it one place: a requirement its feature, an answer its decision, a drawing its place in the walk, a module or
-# a technical decision the architecture, the tests alone the final product, the stages and their steps the stages; several of one part that part; several parts none, or the page of what ViD asks. Nothing, a text written again, numbers
+# a technical decision the architecture, the tests alone the architecture while the final product is still coming, and the final product after, the stages and their steps the stages; several of one part that part; several parts none, or the page of what ViD asks. Nothing, a text written again, numbers
 # that follow from another change, and two answers before one comparison: none. Without the app it tells nothing. Env: CHECKS.
 # selftest-reads: the files templates/overview-page/app.js — the page's own script, run on a stand-in for a browser
 set -eu
@@ -26,6 +26,7 @@ sub OVERVIEW.md 's/^text: You type your password\.$/text: You type it once./'; s
 sub ARCHITECTURE.md 's/| who may |/| who may read |/'; step module architecture Architecture true; again 'module described'
 sub DECISIONS.md 's/why: speed/why: it is faster/'; step technical architecture Architecture true; again 'technical described'
 sub INVENTORY.md '/^ROW-002 /{p;s/ROW-002/ROW-007/;}'; step tests final 'Final product' true
+sub INVENTORY.md '/^ROW-002 /{p;s/ROW-002/ROW-009/;}'; step 'tests, the final product still coming' architecture Architecture true; sub "$T/s/tests, the final product still coming/data.js" 's/"phases":\["done","done","done","done","done","done"\]/"phases":["done","done","done","asks","coming","coming"]/'
 sub STAGES.md 's/^STAGE-2 | sharing/STAGE-2 | sharing with a friend/'; step stage stages Stages true; again 'stage described'
 cat "$T/block" > .vid/RUN-STATE.md; step steps stages Stages true
 sub PRD.md '/^REQ-003 /s/four tags/five tags/;/^REQ-001 /s/twelve/ten/'; step 'two features' features 'Product features' true; again 'both described'

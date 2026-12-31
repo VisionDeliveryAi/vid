@@ -4,6 +4,7 @@
 # folder; question: its words), and never fails its caller: exit 0 whatever happens, but for wrong use, 2.
 #   look            with no answer, `update: ask`, once in each clock hour until `question` was run, and only in a conversation, which then puts the question; with a yes, from 10:00 Central European time, once a day for a project, the look: the tags
 #                   published at plugin.json's repository:, a new stable version (its last number 0) installed by the tool's own commands, a hotfix said once
+#   look again      the look a Codex sandbox refused, run outside it with the person's permission: past the day's mark, once a day, on a yes alone
 #   question        the question's words, as they are said, and the mark that they were fetched, put/ (docs/specs/UPDATE-QUESTION-SPEC.md); with an answer on record, that
 #   on|off "<words>"   the person's answer, for this computer, with their words
 #   now             the look and the install at once, whatever the hour or the answer
@@ -15,31 +16,41 @@
 # stable version is said once, with what a person types (docs/specs/AUTO-START-SPEC.md, R6). ViD never signs in.
 # Held, so nothing is installed by itself: a marketplace at a branch, tag or commit, or an install at a hotfix. In Codex and from a local folder nothing is installed.
 # The answer and what was said are kept in ${XDG_CONFIG_HOME:-$HOME/.config}/vid/update: answer, asked/<date>-<hour>/, put/, day/<date>/<project>/, said/, last.
+# In a Codex whose sandbox closes that folder, all but the answer goes to ${TMPDIR:-/tmp}/vid-update-<user id>/ instead (docs/specs/CODEX-REPAIRS-SPEC.md, R1): put/, asked/
+# and said/ count from either folder, for every run; day/ only in the one this run writes in, in the temporary one a mark for the computer.
 # Under the self-test (CHECKS set) it does nothing, unless the case brings its own stand-ins: VID_UPDATE_TEST.
-# Usage: sh update.sh look | question | now | status | newest | on "<words>" | off "<words>"
+# Usage: sh update.sh look [again] | question | now | status | newest | on "<words>" | off "<words>"
 # serves: both
 set -u
 usage() { sed -n 's/^# Usage: /usage: /p' "$0" >&2; exit 2; }
-CMD=${1:-}; case $CMD in look|question|now|status|newest) [ $# = 1 ] || usage ;; on|off) [ $# = 2 ] && [ -n "$(printf %s "$2" | tr -d '[:space:]')" ] || usage ;; *) usage ;; esac
+CMD=${1:-}; AGAIN=''; [ "$*" != 'look again' ] || { AGAIN=1; set -- look; }
+case $CMD in look|question|now|status|newest) [ $# = 1 ] || usage ;; on|off) [ $# = 2 ] && [ -n "$(printf %s "$2" | tr -d '[:space:]')" ] || usage ;; *) usage ;; esac
 HERE=$(cd "$(dirname "$0")" && pwd -P); ROOT=${HERE%/*}; TAB=$(printf '\t')
 [ -f "$ROOT/.claude-plugin/plugin.json" ] || { echo "update: this is a project's copy: run the plugin's own, sh \"\${CLAUDE_PLUGIN_ROOT}/checks/update.sh\"" >&2; exit 2; }
 [ -z "${CHECKS:-}" ] || [ -n "${VID_UPDATE_TEST:-}" ] || exit 0
 say() { echo "update: $*"; }
 U=${XDG_CONFIG_HOME:-${HOME:-}/.config}/vid/update; ANS=$(head -n 1 "$U/answer" 2>/dev/null || :); A=${ANS%%"$TAB"*}
-# the project: the nearest folder at or above this one that holds .git, else this one; found with no process, so a look that is not due costs a file test and a date
+# UT, the temporary folder; M, where this run's marks go: U, or UT where Codex's sandbox closes U, tried, as its rights need not show it (SHUT); another user's UT is no place
+UT=${TMPDIR:-/tmp}; UT=${UT%/}/vid-update-$(id -u); M=$U; SHUT=''
+place() { [ -n "${CODEX_THREAD_ID:-}" ] && [ -z "${CLAUDECODE:-}" ] || return 0; if mkdir -p "$U" 2>/dev/null && mkdir "$U/try.$$" 2>/dev/null; then rmdir "$U/try.$$"; return 0; fi
+  SHUT=1; M=/dev/null; mkdir -m 700 "$UT" 2>/dev/null || :; [ ! -d "$UT" ] || [ -L "$UT" ] || [ ! -O "$UT" ] || M=$UT; }
+# the project: the nearest folder at or above this one that holds .git, else this one; found with no process, so a look that is not due costs a file test, an id and a date
 P=$PWD; while [ ! -e "$P/.git" ] && [ -n "$P" ]; do P=${P%/*}; done; [ -n "$P" ] || P=$PWD
 if [ "$CMD" = look ]; then
   N=$(TZ=CET-1CEST,M3.5.0,M10.5.0/3 date '+%Y-%m-%d %H'); D=${N% *}
   if [ -z "$A" ]; then [ -n "${CLAUDECODE:-}${CODEX_THREAD_ID:-}" ] || exit 0   # typed in a terminal, no conversation is there to put the question: it stays open
-    C=$U/asked/$D-${N#* }; [ ! -d "$U/put" ] && [ ! -d "$C" ] && mkdir -p "$U/asked" 2>/dev/null && mkdir "$C" 2>/dev/null || exit 0   # the hour claimed: of several here, one says it
-    for d in "$U"/asked/*; do [ "$d" = "$C" ] || rmdir "$d" 2>/dev/null || :; done
+    [ -z "$AGAIN" ] || exit 0; H=asked/$D-${N#* }; for d in "$U" "$UT"; do [ ! -d "$d/put" ] && [ ! -d "$d/$H" ] || exit 0; done; place; C=$M/$H
+    mkdir -p "$M/asked" 2>/dev/null && mkdir "$C" 2>/dev/null || exit 0   # the hour claimed: of several here, one says it
+    for d in "$M"/asked/*; do [ "$d" = "$C" ] || rmdir "$d" 2>/dev/null || :; done
     say 'ask — run the vid-update skill now: ViD has not yet asked whether it may update itself on this computer'; exit 0; fi
   [ "$A" = on ] || exit 0
   case ${N#* } in 0*) exit 0 ;; esac
-  C=$U/day/$D${ROOT%/*}$P; [ ! -d "$C/looked" ] || exit 0
-  mkdir -p "$C" 2>/dev/null && mkdir "$C/looked" 2>/dev/null || exit 0   # claimed: of several here, one looks
-  for d in "$U"/day/*; do [ "$d" = "$U/day/$D" ] || rm -rf "$d"; done
+  C=$U/day/$D${ROOT%/*}$P; K=looked; [ -n "$AGAIN" ] || [ ! -d "$C/looked" ] || [ -n "${CODEX_THREAD_ID:-}" ] || exit 0
+  place; [ -z "$AGAIN$SHUT" ] || C=$M/day/$D; [ -z "$AGAIN" ] || K=again
+  mkdir -p "$C" 2>/dev/null && mkdir "$C/$K" 2>/dev/null || exit 0   # claimed: of several here, one looks
+  for d in "$M"/day/*; do [ "$d" = "$M/day/$D" ] || rm -rf "$d"; done
 fi
+case $CMD in question|now) place ;; esac
 case $CMD in on|off) { mkdir -p "$U" && printf '%s\t%s\t%s\n' "$CMD" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(printf %s "$2" | tr '\n\t' '  ')" > "$U/answer.$$" && mv -f "$U/answer.$$" "$U/answer"; } 2>/dev/null || { say "the answer could not be written in $U"; exit 0; }
   if [ "$CMD" = on ]; then say 'on: ViD updates itself on this computer'; else say 'off: ViD does not update itself on this computer'; fi; exit 0 ;; esac
 W=$(mktemp -d) || exit 0; trap 'rm -rf "$W"' EXIT
@@ -51,8 +62,8 @@ R1=${ROOT%/*}; R2=${R1%/*}; R3=${R2%/*}; KIND=folder; MP=vid; if [ "${R3##*/}" =
 case $ROOT/ in "$(cd "${CODEX_HOME:-${HOME:-}/.codex}" 2>/dev/null && pwd -P || echo /-)"/*) KIND=codex ;; *) [ -n "${CLAUDECODE:-}" ] || [ -z "${CODEX_THREAD_ID:-}" ] || KIND=codex ;; esac
 if [ "$CMD" = question ]; then case $A in on|off) say "answered already: $A"; exit 0 ;; esac
   # the words stand here alone; the mark only once they are printed, asked/ with it for a version that knows no put/
-  c='`/vid:vid-update` changes'; [ "$KIND" != codex ] || c='In Codex it only tells you that a new version is out, and what to type. `$vid:vid-update`, or a word to this conversation, changes'
-  echo "ViD gets frequent updates, often several a week. May it update itself on this computer? Once a day, from 10:00 Central European time, it looks for a new stable version and installs it; you use it from your next conversation on. This covers DevAgent on this computer too. $c your answer at any time." && mkdir -p "$U/put" "$U/asked" 2>/dev/null; exit 0; fi
+  c='`/vid:vid-update` changes'; [ "$KIND" != codex ] || c='In Codex it only tells you that a new version is out, and what to type; Codex may ask you to allow a look. `$vid:vid-update`, or a word to this conversation, changes'
+  echo "ViD gets frequent updates, often several a week. May it update itself on this computer? Once a day, from 10:00 Central European time, it looks for a new stable version and installs it; you use it from your next conversation on. This covers DevAgent on this computer too. $c your answer at any time." && mkdir -p "$M/put" "$M/asked" 2>/dev/null; exit 0; fi
 # js: a JSON list of objects on standard input as `<object> TAB <key> TAB <value>` lines, a list or an object in one that is not empty as the value `{}`
 js() { tr '\n' ' ' | awk '{ s = s $0 } END { n = length(s); for (i = 1; i <= n; i++) { c = substr(s, i, 1)
     if (c == "\"") { v = ""; for (i++; i <= n; i++) { c = substr(s, i, 1); if (c == "\\") { i++; c = substr(s, i, 1); v = v (c == "t" || c == "n" ? " " : c) } else if (c == "\"") break; else v = v c }
@@ -75,11 +86,11 @@ low() { cut -f 2 "$W/in" | { m=''; while read -r v; do [ -n "$m" ] && ! vgt "$m"
 # whole <version>: every install that applies has it, with no error and its folder there; else BAD names the first that has not
 whole() { BAD=''; while IFS=$TAB read -r s v f p e; do [ "$v" = "$1" ] && [ -z "$e" ] && [ -d "$f" ] || { case $s in user) BAD="the person's install" ;; *) BAD="this project's own install ($s)" ;; esac; BAD="$BAD is at $v${e:+, with an error}"; [ -d "$f" ] || BAD="$BAD, its folder missing"; return 1; }; done < "$W/in"; [ -s "$W/in" ]; }
 # once <key> <line>: said once for an install and a version when ViD looks by itself, each time at `now`; kept as the last look's line each time, for status
-once() { _k=$U/said/$(printf %s "$R1 $1" | cksum | tr ' ' -); if [ "$CMD" = look ] && [ -d "$_k" ]; then keep "$2"; return 0; fi; mkdir -p "$_k" 2>/dev/null || :; said_ "$2"; }
+once() { _k=said/$(printf %s "$R1 $1" | cksum | tr ' ' -); if [ "$CMD" = look ] && { [ -d "$U/$_k" ] || [ -d "$UT/$_k" ]; }; then keep "$2"; return 0; fi; mkdir -p "$M/$_k" 2>/dev/null || :; said_ "$2"; }
 SAID=''; said_() { say "$1"; keep "$1"; }
 # notin <line>: an install that did not come about; the look, which tries again the next day, says what to do meanwhile
 notin() { if [ "$CMD" = look ]; then said_ "${1%.}. ViD tries again tomorrow. To try now: /vid:vid-update now. By hand: /plugin."; else said_ "$1"; fi; }
-keep() { SAID=1; { mkdir -p "$U" && printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$P" "$1" > "$U/last"; } 2>/dev/null || :; }
+keep() { SAID=1; { mkdir -p "$M" && printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$P" "$1" > "$M/last"; } 2>/dev/null || :; }
 stable() { case $1 in *.0) return 0 ;; *) return 1 ;; esac; }
 AH='on each computer that runs DevAgent, take it there first'
 # held: into HELD, why nothing is installed by itself; MKF, the marketplace's folder here
@@ -96,7 +107,7 @@ look_() { : > "$W/in"; I=$V; HELD=''
     if [ -s "$W/in" ]; then I=$(low); held || { said_ "could not look today: the marketplace could not be read: $(why)"; return; }; else KIND=folder; fi
   elif [ "$KIND" = codex ]; then I=$({ echo "$V"; for d in "$R1"/*/; do d=${d%/}; echo "${d##*/}" | grep -E '^[0-9]+(\.[0-9]+){4}$'; done; } | vmax)   # an update by hand puts its own folder beside, or in place of, this one
   elif [ "$KIND" = claude ]; then ! pinned && stable "$V" || HELD=$V; fi   # no command: this conversation's version alone is known; another folder of the cache may be another project's
-  tags || { said_ "could not look today: $(why)"; return; }
+  tags || { _y="could not look today: $(why)"; if [ "$CMD" = look ] && [ -n "$SHUT" ] && [ -z "$AGAIN" ]; then say "look again — ask Codex's permission and run outside its sandbox: sh \"$HERE/update.sh\" look again"; keep "$_y"; else said_ "$_y"; fi; return; }
   S=$(while read -r t; do ! stable "$t" || ! vgt "${t%.*}" "${I%.*}" || echo "$t"; done < "$W/tags" | vmax)
   if [ "$KIND" != claude ] || [ -n "$HELD" ]; then
     case $KIND in codex) y='in Codex ViD does not update itself: it is taken by hand, and Codex then asks you to trust the hook of ViD again' ;; folder) y="this ViD comes from $ROOT, so it does not update itself" ;; *) y="this ViD is held at $HELD, so it does not update itself" ;; esac
@@ -128,6 +139,6 @@ case $CMD in
            ! js < "${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}/plugins/known_marketplaces.json" 2>/dev/null | awk -F'\t' -v m="${MKF:-/-}" '$2 == "installLocation" && $3 == m { a[$1] = 1 } $2 == "autoUpdate" && $3 == "true" { b[$1] = 1 } END { for (o in a) if (o in b) f = 1; exit !f }' || say "Claude Code's own auto-update is on for this marketplace too; /plugin switches it"
          elif [ -z "$CLD" ]; then say 'the installs could not be read: ViD found no claude command here'; else say 'the installs could not be read'; fi ;; esac
     case $A in on|off) say "the answer is $A, since $(printf '%s\n' "$ANS" | cut -f 2 | cut -c1-10): \"$(printf '%s\n' "$ANS" | cut -f 3)\"" ;; *) say 'the question whether ViD may update itself on this computer is open' ;; esac
-    if [ -s "$U/last" ]; then say "the last look, $(cut -f 1 "$U/last"), in $(cut -f 2 "$U/last"): $(cut -f 3 "$U/last")"; else say 'no look yet'; fi ;;
+    cat "$UT/last" "$U/last" 2>/dev/null | LC_ALL=C sort -s -k 1,1 | tail -n 1 > "$W/last"; if [ -s "$W/last" ]; then say "the last look, $(cut -f 1 "$W/last"), in $(cut -f 2 "$W/last"): $(cut -f 3 "$W/last")"; else say 'no look yet'; fi ;;
 esac
 exit 0

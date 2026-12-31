@@ -35,6 +35,7 @@ When they answer, now or later, write it with `on` or `off` and their own words.
 - `<v> changes how ViD and DevAgent talk …`: say it as it stands. On one computer that runs both, `now`, then DevAgent is started again first.
 - `<v> is out. ViD found no claude command here …`: say it as it stands, once: a person updates by it. The commands below need that `claude` command too.
 - `<v> could not be installed: …`: say it with its last three sentences.
+- `update: look again …` is for you, not for the person: `skills/CODEX.md`, "ViD's updates".
 - Any other line: say it. ViD looks again tomorrow.
 
 ## A hotfix, an older version, and the return to stable versions

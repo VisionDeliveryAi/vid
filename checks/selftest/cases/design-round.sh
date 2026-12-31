@@ -84,7 +84,7 @@ sed -n '3p' "$D" | grep -qiE 'who makes the design|own tool' && fail "vid-design
 K=$(flat "$I")
 printf '%s\n' "$K" | grep -qF 'in your own tool' && fail "vid-init's hint still offers the owner's own tool"
 printf '%s\n' "$K" | grep -qF 'While the owner designs in their own tool' && fail 'vid-init still waits while the owner designs in their own tool'
-printf '%s\n' "$K" | grep -qF 'a second conversation draws on a canvas' || fail "vid-init's hint does not say a second conversation draws"
+printf '%s\n' "$K" | grep -qF 'the design conversation, opened as vid-design §2 says, draws on a canvas' || fail "vid-init's hint does not say the design conversation draws"
 printf '%s\n' "$K" | grep -qF '**While the design round runs,**' || fail 'vid-init lacks "While the design round runs"'
 grep -F '/vid:vid-design**' "$H" | grep -qiE 'own tool|who makes the design' && fail 'the help card still names the owner'"'"'s own tool'
 grep -F '/vid:vid-design**' "$H" | grep -qF '/vid:vid-design draw' || fail 'the help card lacks the draw entry'

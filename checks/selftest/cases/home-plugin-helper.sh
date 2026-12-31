@@ -14,7 +14,7 @@ local_stage() { # <dir> <event.sh>: the stage event and the run id land in <dir>
   ( cd "$1" && sh "$2" 'stage name=init state=start session=S1' ) 2> "$T/err" || fail "event.sh failed in $1"
   [ ! -s "$T/err" ] || fail "event.sh printed in $1: $(cat "$T/err")"
   _p=$(cd "$1" && pwd -P)
-  grep -qE '^stage name=init state=start session=S1 run=[0-9TZ]+-[0-9a-f]{6} at=' "$1/.vid/metrics-events" || fail "no local stage event with its run id in $1"
+  grep -qE '^stage name=init state=start session=S1 run=[0-9TZ]+-[0-9a-f]{6}( [a-z]+=1)* at=' "$1/.vid/metrics-events" || fail "no local stage event with its run id in $1"
   [ "$(sed -n 's/^path=//p' "$1/.vid/run")" = "$_p" ] || fail "the run id is not local to $1"
   [ "$(cd "$1" && sh "${2%event.sh}run.sh" id)" = "$(sed -n 's/^id=//p' "$1/.vid/run")" ] || fail "run.sh id does not read the local run in $1"
 }

@@ -20,10 +20,13 @@
 #   tests        INVENTORY.md (B5): the head (N tests, to approve, not to read line by line; the counts by kind), what
 #                needs the owner first (tests waiting on the owner's decision, owed ones with no class, the strength
 #                check's open findings), the ways the product could be wrong, each test once in full by feature, the
-#                rules, attacks and outside services, what is deliberately not tested, the grading checklist
+#                rules, attacks and outside services, what is deliberately not tested, the grading checklist. In an open init
+#                it is made only once `inventory.sh lens --ready` says the readings before it are done
 #   cuts <folder>…   the plans to choose from, the recommended one first: on the overview, where the project has one (INIT-PHASES R13; not in a spec folder),
 #                until `stages` is called by name; else the page of the cuts (B6): in each rung's scratch copy, what `stages.sh counts` prints, a
-#                table a rung with "All stages" its sum, the largest stage in words, the ladder, the cards
+#                table a rung with "All stages" its sum, the largest stage in words, the ladder, the cards. Either way the tests of the
+#                recommended plan and of the committed list go into .vid/pages/cuts-tests, for the sitting `stages` (cuts_tests), and in init each
+#                plan shown, `plan <folder> TAB <its line, readings.sh plan>` (YES-ASKED), for the yes to them
 #   stages       the committed cut (B6), the same table from the project's STAGES.md; the cuts leave the index
 #   plan         the plan's page, made by `planner.sh page`, put into the index; rendered again from
 #                .vid/plan/PLAN-PAGE.md when its html is gone (B7). It never runs planner.sh
@@ -127,6 +130,8 @@ fresh() { echo "As of $(date -u '+%Y-%m-%d %H:%M') UTC"; echo
     h=$(git log -1 --format='%h %cd' --date=short -- "$f" 2>/dev/null || true)
     if [ -n "$h" ] && git diff --quiet HEAD -- "$f" 2>/dev/null; then echo "- \`$f\`: commit ${h% *} of ${h#* }"
     else echo "- \`$f\`: not committed yet"; fi; done; echo; }
+
+in_init() { awk '/^stage name=init .*state=start( |$)/ { o = 1 } /^stage name=init .*state=end( |$)/ { o = 0 } END { exit !o }' .vid/metrics-events 2>/dev/null; }   # as face.sh has it
 
 # --- the PRD and its findings (B2, B4): one reading of PRD.md and prd.sh's own output -----------------------------
 PRD_AWK='
@@ -418,8 +423,11 @@ FILENAME == IV {
     else if (k == "suppression") { TX[id] = a[3]; X[id] = "Not yet checked by: " ref(a[4]) "\n\nWhy: " a[5] "\n\nUntil: " a[6] "\n\n"; P[id] = 6 }
     else { TX[id] = $0; P[id] = 6 } }
   IO[++NI] = id; next }
-FILENAME == GC { if ($0 ~ /^# /) next; if ($0 ~ /^###? /) $0 = "#" $0; GCT = GCT $0 "\n"; next }
+FILENAME == GC { if ($0 ~ /^##/) gch = 1; if ($0 ~ /^# / || (!gch && $0 ~ /^>/)) next; if ($0 ~ /^###? /) $0 = "#" $0; GCT = GCT $0 "\n"; next }
 END {
+  # PA3-FIXES R9: the counterpart of a test that forbids names it by its title, not by its number
+  for (i = 1; i <= NI; i++) { id = IO[i]; if (match(TX[id], /^control of ROW-[0-9]+/)) { x = substr(TX[id], 12, RLENGTH - 11); CT[id] = "the allowed counterpart of " ((x in K) ? "\"" TX[x] "\"" : "a test no longer here") substr(TX[id], RLENGTH + 1) } }
+  for (id in CT) TX[id] = CT[id]
   # where each test of part 4 goes: the feature of the first requirement it names
   for (i = 1; i <= NI; i++) { id = IO[i]; if (P[id] != 4) continue; F[id] = ""
     n = split(DR[id], dd, ","); for (j = 1; j <= n; j++) { x = trim(dd[j]); if (x ~ /^(REQ|INV)-/) { if ((x in FE) && (FE[x] in FN)) F[id] = FE[x]; break } } }
@@ -479,9 +487,11 @@ END {
   print "## The grading checklist\n"; printf "%s\n", (GCT == "" ? "No grading checklist yet.\n" : GCT) }'
 page_tests() {
   [ -f INVENTORY.md ] || { say "no INVENTORY.md yet, so no page of the tests"; return 0; }
+  # SPEC-DEPTH: the page asks for the owner's yes, so there is none, and one made before goes, while a reading that comes first is missing
+  [ ! -f "$HERE/inventory.sh" ] || sh "$HERE/inventory.sh" lens --ready > "$T/ready" 2>&1 || { cat "$T/ready"; say 'so no page of the tests, and nothing about approving them in the chat'; rm -f "$P/TESTS.md" "$P/TESTS.html"; index_put; return 0; }
   : > "$T/teff"; [ -f PRD.md ] && { effp PRD.md > "$T/teff" 2>/dev/null || true; }
   PRF=PRD.md; [ -f PRD.md ] || PRF="$T/teff"; GCF=GRADING-CHECKLIST.md; [ -f "$GCF" ] || { : > "$T/gc"; GCF="$T/gc"; }
-  { printf '# %s\n\n' "$NAME: the tests"; fresh INVENTORY.md GRADING-CHECKLIST.md PRD.md
+  { printf '# %s\n\n' "$NAME: the tests"; fresh INVENTORY.md GRADING-CHECKLIST.md PRD.md | if in_init; then grep -v ': not committed yet$' || :; else cat; fi   # PA3-FIXES R9: in init that is no news
     awk -v EF="$T/teff" -v PR="$PRF" -v IV=INVENTORY.md -v GC="$GCF" "$TESTS_AWK" "$T/teff" "$PRF" INVENTORY.md "$GCF"; } > "$T/TESTS.md"
   mk tests TESTS "$NAME: the tests"; }
 
@@ -502,7 +512,17 @@ rung() { counts_in "$2" > "$T/cn"
       printf "| %s | %d | %s | %d of %d |\n", sec, n, bn, bx, sw >> lad }' "$T/cn"
   if [ -f "$2/STAGES.md" ]; then awk '/^## Stage / { if (on) print ":::\n"; on = 1; print "::: fold " substr($0, 4) "\n"; next }
     /^## / { if (on) print ":::\n"; on = 0; next } on { print } END { if (on) print ":::\n" }' "$2/STAGES.md"; fi; }
+# cuts_tests <the recommended plan's folder> (APP-SAYS 6): `<HEAD> <tests of that plan> <tests of the committed list>`, both counted by stages.sh of this folder, for the sitting `stages`; the plan
+# may have added tests, or taken some out, since the owner approved the list. Not counted: no file
+cuts_tests() { rm -f "${P:?}/cuts-tests"; [ ! -L "$P" ] && git cat-file -e HEAD:INVENTORY.md 2>/dev/null || return 0; mkdir -p "$P" "$T/list"; for f in PRD.md INVENTORY.md; do git show "HEAD:$f" > "$T/list/$f" 2>/dev/null || return 0; done
+  for d in "$1" "$T/list"; do ( cd "$d" && GIT_CEILING_DIRECTORIES=$(cd .. && pwd -P) && export GIT_CEILING_DIRECTORIES && sh "$HERE/stages.sh" counts 2>/dev/null ) | awk '/^stage / && match($0, / tests=[0-9]+/) { n += substr($0, RSTART + 7, RLENGTH - 7); y = 1 } END { print y ? n : "-" }'; done > "$T/ct"
+  grep -qx -- - "$T/ct" || echo "$(git rev-parse HEAD) $(paste -s -d ' ' "$T/ct")" > "$P/cuts-tests"
+  [ ! -f "$HERE/readings.sh" ] || for d; do l=$(sh "$HERE/readings.sh" plan "$d" 2>/dev/null) || l=''; [ -z "$l" ] || printf 'plan %s\t%s\n' "$d" "$l" >> "$P/cuts-tests"; done; }
 page_cuts() {   # INIT-PHASES R13: shown on the overview, in init and after it; a page of their own where the project has none, where it cannot be made, and in a spec folder, which writes no texts
+  # REQUIRED-STEPS: in init the plans' new tests are read before the plans are shown
+  if [ -f "$HERE/inventory.sh" ] && ! (n=$#; i=0; while [ $i -lt $n ]; do d=$1; shift; [ ! -f "$d/INVENTORY.md" ] || set -- "$@" "$d"; i=$((i + 1)); done; sh "$HERE/inventory.sh" lens --ready stages "$@"); then
+    say 'so no page of the plans, and nothing about choosing one in the chat'; return 0; fi
+  cuts_tests "$@"
   [ -f .vid/spec-folder ] || page_overview quiet "$@"; if grep -qx overview "$T/made"; then DROP=cuts; index_put; DROP=''; return 0; fi
   for d; do [ -d "$d" ] || refuse "no folder $d, so no page of the cuts"; done
   : > "$T/ladder"; : > "$T/rungs"
@@ -517,7 +537,7 @@ page_cuts() {   # INIT-PHASES R13: shown on the overview, in init and after it; 
 cuts_open() { [ -f "$IDX" ] && awk -F"\t" '$1 == "cuts"' "$IDX" | grep -q . && [ -f "$P/CUTS.md" ]; }
 page_stages() {   # page_stages [byname]
   # the pick is made: the overview shows the plan of STAGES.md again
-  if [ "${1:-}" = byname ]; then [ -L "$P" ] || [ -L "$P/overview" ] || rm -rf "${P:?}/overview/cuts"; page_overview quiet; fi
+  if [ "${1:-}" = byname ]; then [ -L "$P" ] || [ -L "$P/overview" ] || rm -rf "${P:?}/overview/cuts"; [ -L "$P" ] || rm -f "${P:?}/cuts-tests"; page_overview quiet; fi
   if [ ! -f STAGES.md ]; then
     if [ "${1:-}" = byname ]; then say 'no STAGES.md: the project keeps one stage, so the cuts to choose from are closed'; DROP=cuts; index_put; DROP=''
     else say "no STAGES.md yet, so no page of the stages"; fi; return 0; fi
@@ -595,7 +615,9 @@ page_book() {
 page_overview() { [ -f OVERVIEW.md ] || git cat-file -e HEAD:OVERVIEW.md 2>/dev/null || { [ -n "${1:-}" ] || say 'no page of the overview: there is no OVERVIEW.md yet'; return 0; }
   [ $# -eq 0 ] || shift; sh "$HERE/overview.sh" page "$@" > "$T/ov" 2>&1 || { cat "$T/ov" >> "$T/after"; return 0; }
   _oh=$TOP/$P/overview/index.html; [ -f "$_oh" ] || return 0
-  echo overview >> "$T/made"; index_put overview "$NAME: the overview" "$_oh"; line "$NAME: the overview" "$_oh" overview; grep -v '^overview: .* | version [0-9]*$' "$T/ov" >> "$T/after" || :; }
+  echo overview >> "$T/made"; index_put overview "$NAME: the overview" "$_oh"; line "$NAME: the overview" "$_oh" overview; grep -v '^overview: .* | version [0-9]*$' "$T/ov" >> "$T/after" || :
+  # PA3-FIXES R10: while the stages are asked, their own address on that page, which ViD's app opens
+  if [ "${VID_APP:-}" = 1 ] && [ -d "$P/overview/cuts/1" ]; then echo "the stages, for a link in ViD's app: $_oh#stages" >> "$T/after"; fi; }
 make_one() { case $1 in overview) page_overview "${2:-}" ;; prd) page_prd ;; spec) page_spec ;; foundation) page_foundation ;; findings) page_findings ;; plan) page_plan ;; tests) page_tests ;; stages) page_stages ;; book) page_book ;; esac; }
 # from_index <id>: a page this call cannot make again, printed from its index line
 from_index() { if [ -f "$IDX" ]; then awk -F'\t' -v p="$1" '$1 == p' "$IDX" | while IFS="$TAB" read -r id ti ht _l _s; do line "$ti" "$ht" "$id"; done; fi; }

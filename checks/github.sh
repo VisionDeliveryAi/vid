@@ -572,7 +572,7 @@ tkn() { : > "$W/nA"; gqall t "$1" "$W/nA"; cp "$W/gqf" "$W/nF"; grep '^T	' "$W/n
     BEGIN { while ((getline l < T) > 0) { split(l, x, "\t"); t[x[2]] = l } while ((getline l < NC) > 0) nc[l] = 1
       while ((getline l < F) > 0) { split(l, x, "\t"); if (x[1] == "t") f[x[2]] = substr(l, length(x[1] x[2]) + 3) }
       while ((getline l < CF) > 0) { i = index(l, "\t"); cf[substr(l, 1, i - 1)] = substr(l, i + 1) }
-      while ((getline l < C) > 0) { split(l, x, "\t"); if (x[1] == "C") { h[x[2]] = (x[2] in h ? h[x[2]] "\001" x[3] : x[3]) } }
+      while ((getline l < C) > 0) { split(l, x, "\t"); if (x[1] == "C") { if (x[2] in h) h[x[2]] = h[x[2]] "\001" x[3]; else h[x[2]] = x[3] } }
       while ((getline l < B) > 0) { split(l, x, "\t"); b[x[2], ++nb[x[2]]] = substr(l, length(x[1] x[2]) + 3) }
       while ((getline n < L) > 0) {
         if (n in f) { print "unread", "ticket", n, f[n]; continue }

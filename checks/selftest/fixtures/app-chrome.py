@@ -26,7 +26,8 @@ class Browser:
     def sees(s, name, e, sec=10, origin=None):
         end = time.time() + sec
         while time.time() < end:
-            if s.js('!!(%s)' % e, origin): return
+            if origin and origin not in s.frames: s.js('1')   # the page within has not begun: what the browser says of it is read with an answer
+            elif s.js('!!(%s)' % e, origin): return
             time.sleep(.05)
         fail('waited in vain on the page: %s: %s | %s' % (name, e, s.js('document.body.innerText')[-1200:]))
     def at(s, q, words=''): return s.js('(() => { const x = [...document.querySelectorAll(%s)].filter(x => x.offsetParent && x.textContent.includes(%s)).at(-1); if (!x) return null; const r = x.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()' % (json.dumps(q), json.dumps(words))) or fail('not on the page: %s %s' % (q, words))

@@ -4,7 +4,7 @@
 # to the two files, and words with markup in them stay data; it fetches nothing. Where node is there (else the last line says that it was not) its script is run on a small stand-in
 # for a browser: the answer names each item by id with the choice, ViD's recommendation marked, an item asked on its own never, what is not
 # answered listed so and the closing sentence held back until all is answered; after the end nothing is asked. Env: CHECKS.
-# selftest-reads: the files checks/face.sh, templates/SITTING.html — the script and the page it reads by name
+# selftest-reads: the whole tree — copies checks/ into its scratch folder; reads checks/face.sh and templates/SITTING.html by name
 set -eu
 unset CODEX_THREAD_ID CLAUDECODE CLAUDE_CODE_SESSION_ID 2>/dev/null || true
 H=$(cd "$CHECKS/.." && pwd -P)/templates/SITTING.html; [ -f "$H" ] || { echo 'needs templates/SITTING.html'; exit 77; }
@@ -96,4 +96,14 @@ W
 else cx end interview; N=' (no node here: the script of the page was not run)'; fi
 data; grep -q '"state":"ended"' $P || fail 'after the end the page still asks'
 [ ! -f got ] || { node dom.js > got; grep -qx 'Nothing is asked now' got || fail 'after the end the page does not say that nothing is asked'; }
+# PA3-FIXES R5: in an open init the project's copy, with no skills beside it, takes the old page away and names the plugin's calls; those bring the page and the steps
+mkdir -p proj/checks/lib; cp "$CHECKS"/*.sh proj/checks/; cp "$CHECKS"/lib/* proj/checks/lib/
+own() { CODEX_THREAD_ID=th1 sh proj/checks/face.sh "$@" > out 2>&1 || fail "the copy: $1 $2 failed"; }
+C="this is the project's copy, which makes no page and prints no steps. Run the plugin's: "
+rm -rf .vid; mkdir .vid; cx write interview l; own write interview l; [ -f $P ] && ! grep -qF "$C" out || fail 'outside init the copy takes the page away, or speaks'
+echo 'stage name=init state=start session=x at=2026-01-01T00:00:00Z' > .vid/metrics-events; own draft interview l; [ -f $P ] && ! grep -qF "$C" out || fail 'a draft takes the page away'
+own write interview l; [ ! -e $P ] && grep -qF "$C\`face.sh write interview l\`, then \`face.sh steps own:interview\`" out || fail 'the copy leaves the old page, or does not name the two calls'
+cx write interview l; [ -f $P ] || fail 'the plugin makes no page after it'; data; CODEX_THREAD_ID=th1 sh "$CHECKS/face.sh" steps own:interview > out 2>&1; grep -qF '**Every pause, ' out || fail 'and no steps'
+own end interview; [ ! -e $P ] && grep -qF "$C\`face.sh steps interview\`" out || fail 'after the end the copy does not name the call for what follows'
+echo 'stage name=init state=end session=x at=2026-01-02T00:00:00Z' >> .vid/metrics-events; cx end interview; own end interview; ! grep -qF "$C" out || fail 'after init the copy speaks'
 echo "sitting-page: ok${N:-}"

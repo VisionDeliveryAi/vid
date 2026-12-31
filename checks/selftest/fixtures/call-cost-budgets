@@ -55,7 +55,7 @@ ga:step H 10 0
 ga:wait-tick G 10 0
 ga:wait-tick W 10 0
 ga:wait-tick X 10 0
-ga:wait-tick N 490 30
+ga:wait-tick N 500 30
 ga:wait-tick D 0 0
 ga:wait-tick H 0 0
 ga:next G 30 0

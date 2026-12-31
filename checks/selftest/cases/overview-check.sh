@@ -2,7 +2,7 @@
 # Purpose: selftest case — the form of OVERVIEW.md (INIT-PHASES R1, R3; checks/overview.sh check): the whole file passes with not a word; each fault of form is refused, named with
 # its entry: a requirement with no choice, a choice twice, one of a requirement not in force, a FEAT- in two features and in none, more than ten features, an id that
 # does not exist, a word outside its list, a missing key, an unknown key, five sentences of a version, versions out of number, an append the spec has not, one append in two
-# versions, a box with no row of the architecture, a mark with no technical entry, and a text that repeats a requirement's wording. It writes nothing. Env: CHECKS.
+# versions, a decision about the order whose why repeats its plan, a box with no row of the architecture, a mark with no technical entry, and a text that repeats a requirement's wording. It writes nothing. Env: CHECKS.
 set -eu
 T=$(cd "$(mktemp -d)" && pwd -P); trap 'rm -rf "$T"' EXIT
 fail() { echo "overview-check: $*" >&2; cat "$T/out" "$T/err" >&2 2>/dev/null; exit 1; }
@@ -30,6 +30,7 @@ bad "is version 2's already" 's/^appends: 2026-03-05.*/appends: 2026-03-02 (the 
 bad 'box Rules: no rows: of ARCHITECTURE.md' 's/^box: Rules | Who may read .*/box: Rules | Who may read/'
 bad 'there is no technical T7' 's/| T1 |/| T7 |/'
 bad 'repeats the wording of REQ-002' 's/^planned: A few\./planned: here a person writes a note, and the older text stays/'
+bad 'why: says what planned: says' 's/^why: Nobody shares an empty page\.$/why: they stand  alone/'
 bad 'layers; it takes three to five' '/^layer: What is kept$/,/^box: People/d'
 bad 'line 5: not a `key: value` line' 's/^line: You keep.*/a stray line/'
 { cat "$T/good"; for i in 3 4 5 6 7 8 9 10 11; do printf '\n## feature F%s\nname: n\nsays: s\nof: FEAT-01\n' $i; done; } > OVERVIEW.md; ov check; [ "$RC" = 1 ] && grep -q '11 features; it takes at most ten' "$T/out" || fail 'eleven features pass'; cp "$T/good" OVERVIEW.md

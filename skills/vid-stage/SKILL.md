@@ -181,7 +181,10 @@ owner sees why the cut is not finer.
 **Coarser rungs** are made only by merging neighbouring stages of the
 finest cut, which keeps the five constraints and the court's rules. At
 most four rungs: the finest; one or two in between, merging at the cut
-lines whose separation buys the least; and a single stage. A merge
+lines whose separation buys the least; and a single stage. One of them
+always has smaller stages than the recommended one, tried and counted;
+where no stage can be split, the recommended card names the constraint
+that stops it. A merge
 renumbers the stages in `row:`, `split:` and `screen:` lines and drops the `row:`
 lines and `split:` entries it makes redundant. On a re-cut a merge never takes in a stage already
 closed or deployed.
@@ -358,7 +361,10 @@ before you ask:
    where neighbouring stages share a name. Then make the page, one folder
    a rung, each the rung's scratch copy, the recommended one first: `sh
    "${CLAUDE_PLUGIN_ROOT}/checks/pages.sh" cuts <folder> [<folder> …]`;
-   its `owed` lines give the `of:` lines: copy them, and make it again.
+   its `owed` lines give the `of:` lines: copy them, write what an `owed
+   stage` line misses on that card, and make it again. A `why:` gives the
+   reason, never `planned:` again. Where the call gives an address of the
+   stages, link that one.
    Without an OVERVIEW.md the call makes a page of the cuts by itself.
    Commit no entry before the answer;
 2. write the sitting: `sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" write stages <file>`,
@@ -397,7 +403,10 @@ recommendations covers only the items shown with one, and no item asked
 on its own: say what it covered, as counts by section, and ask what it
 did not; never offer one yes for items of different kinds. One question
 settles one thing. Once the pick and the rulings are written: `sh
-"${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end stages`. Where the owner picked
+"${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end stages <the picked plan's folder>`.
+A change the owner asked for with the yes, or later, is made in that folder
+first, and the call then ends with their words, `… end stages <folder>
+"<the owner's words>"`: no second question. Where the owner picked
 another plan, its `order` entry goes, and the plan you recommended gets
 one.
 
@@ -410,7 +419,9 @@ write stages-own <file>`, the file holding `section alone` with that one
 item and no `choice` line (its answers are Yes and No, fixed; a
 `recommend` line, where you give one, is Yes or No), give the page
 first, ask it in the chat in a
-message of its own, and once its answer is recorded, `sh
+message of its own, record it (stage 0: `sh checks/stages.sh stage-0 yes|no
+--words "<the owner's words>"`, also where no cut or one stage is picked; the commit
+of STAGES.md needs it), and then `sh
 "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" end stages-own`. When neither
 applies, `stages-own` is not written.
 
@@ -575,13 +586,9 @@ cut commits nothing: every changed file goes in its one draft through
 
 Once, in vid-init's run only, with two or more stages, after STAGES.md is
 committed (so `sh checks/stages.sh check` reads the real file): spawn
-`${CLAUDE_PLUGIN_ROOT}/skills/vid-create-prd/passes/final-review.md` in
-`mode: whole`, with the inputs its `receives:` line lists for after the
-cut — init's documents as committed, STAGES.md, and the output of `sh
-checks/stages.sh check` and `sh checks/stages.sh counts`, each run on its
-own, never piped. Its rounds, its second reader and its record follow
-vid-create-prd, "Reviews converge", "The second reader" and "The findings
-record", as at init (vid-init, "6b. The final review").
+the final review again, `sh "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" lens --brief
+final-review`, with STAGES.md and the stage court's output in it. All else as
+at init (vid-init, "6b. The final review").
 Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
 
 ViD repairs by the same rule as at init, but everything is committed by
@@ -607,8 +614,8 @@ own, after the loop ends, so it holds every round's rows; the PRD's
 repair append, when there is one, rides in that commit, so its `see`
 names a heading that exists. No hook asks for this record: pre-commit
 asks for a final review only on the commit that adds INVENTORY.md (the
-spec commit), and by the cut INVENTORY.md already exists, so this text
-holds it.
+spec commit). Init's end does (`event.sh stage name=init state=end`), and for the
+test site's answer.
 
 With one stage there is no STAGES.md and no second run. A later re-cut
 (`/vid stage` on request, or ticket mode's draft) keeps its delta review

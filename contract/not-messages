@@ -19,3 +19,5 @@ vid: no	a message of contract/spec
 vid: in	a message of contract/spec
 vid: wanted	a message of contract/spec
 vid: answer	a message of contract/spec
+vid: strs	a field of the panel, in the file made from it, no message
+vid: vidOf	a field of the panel, in the file made from it, no message

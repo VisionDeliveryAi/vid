@@ -34,7 +34,7 @@ either or both. Both are brought up to date with the plugin.
 Copy this line, paste it into Terminal and press Return:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/VisionDeliveryAi/vid/v0.26.12.21.0/app/mac/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/VisionDeliveryAi/vid/v0.26.12.22.0/app/mac/install.sh | sh
 ```
 
 It puts ViD into your Applications and opens it. It needs macOS 13 or newer,
@@ -42,6 +42,15 @@ asks for no password and changes no setting; you can
 [read the script](app/mac/install.sh) first. From then on a double-click opens
 ViD. It works through Claude Code or Codex, and shows what is still missing,
 with a button for each.
+
+**On macOS 26 you can speak instead of typing:** press "Speak" beside the field.
+macOS asks for the microphone the first time. What you say is turned into text
+on your Mac, in English, and nothing is sent until you press "Send". On an older
+macOS and in the browser, use the Mac's own dictation.
+
+**Once you allow ViD the microphone,** commands that Claude Code runs in the app,
+and Codex outside its sandbox, may use it too, without a question from macOS.
+macOS shows its orange dot whenever the microphone is on.
 
 **Terminal may warn you and not take the line.** macOS does this for any copied
 text when Terminal has not been used for a month and the Mac has no developer
@@ -167,7 +176,7 @@ The three commands under "The plugin, in Claude Code" above.
 An install is checked the way ViD checks anything: the judges prove they
 convict, and one real init completes. Three steps, in order:
 
-1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.21.0**.
+1. **Version.** Type `/vid:vid-help`. It shows the installed version, which must be **0.26.12.22.0**.
 2. **Court self-test.** Ask Claude: *"Run ViD's court self-test suite —
    `checks/selftest/run.sh` under the installed plugin root — and report
    the verdict line."* Expected: every case that ran convicts, `selftest:
@@ -207,16 +216,17 @@ claude plugin marketplace update vid
 claude plugin update vid@vid
 ```
 
-Versions are numbered 0.year.month.stable.hotfix: 0.26.12.21.0 is a stable
+Versions are numbered 0.year.month.stable.hotfix: 0.26.12.22.0 is a stable
 version, 0.26.12.18.1 a hotfix of it. A hotfix is never installed by itself:
 ViD says that it is out, and you decide. `/vid:vid-update` gives the commands
 to take one, to go back to an older version, and to return to the stable
 versions after either; until you return, that computer stays where it is. An
 older version is not promised to read the records a newer one has written.
 
-In Codex ViD does not update itself; it says that a new version is out. Stop
-DevAgent first, then `codex plugin marketplace upgrade vid` and `codex plugin
-add vid@vid`, and trust ViD's hook again.
+In Codex ViD does not update itself; it says that a new version is out, and
+Codex may ask you to allow the look. Stop DevAgent first, then `codex plugin
+marketplace upgrade vid` and `codex plugin add vid@vid`, and trust ViD's hook
+again.
 
 ### Reporting issues — one GitHub issue per finding
 

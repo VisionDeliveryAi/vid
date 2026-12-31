@@ -188,8 +188,8 @@ cmd_check() {
   : > "$T/pl"
   for f in DECISIONS.md INVENTORY.md PRD.md; do
     keyed "$T/b/$f" "$f" > "$T/k.b"; keyed "$T/w/$f" "$f" > "$T/k.w"
-    awk -F'\t' -v OFS='\t' -v f="$f" 'FILENAME == ARGV[1] { l = substr($0, index($0, "\t") + 1); gsub(/\t/, "\002", l); B[$1] = ($1 in B) ? B[$1] "\001" l : l; next }
-      { l = substr($0, index($0, "\t") + 1); gsub(/\t/, "\002", l); if (!($1 in W)) o[++n] = $1; W[$1] = ($1 in W) ? W[$1] "\001" l : l }
+    awk -F'\t' -v OFS='\t' -v f="$f" 'FILENAME == ARGV[1] { l = substr($0, index($0, "\t") + 1); gsub(/\t/, "\002", l); if ($1 in B) B[$1] = B[$1] "\001" l; else B[$1] = l; next }
+      { l = substr($0, index($0, "\t") + 1); gsub(/\t/, "\002", l); if (!($1 in W)) o[++n] = $1; if ($1 in W) W[$1] = W[$1] "\001" l; else W[$1] = l }
       END { for (i = 1; i <= n; i++) { k = o[i]; if (!(k in B)) print "new", f, k, "", W[k]; else if (B[k] != W[k]) print "changed", f, k, B[k], W[k] }
         for (k in B) if (!(k in W)) print "removed", f, k, B[k], "" }' "$T/k.b" "$T/k.w" >> "$T/pl"
   done

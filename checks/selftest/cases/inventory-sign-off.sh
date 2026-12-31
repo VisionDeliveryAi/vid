@@ -8,8 +8,8 @@
 # sign-off=0, the par holds and --strict passes. (4) On the ticket writer's toy, a sign-off row the plan holds in no step gives
 # `planner.sh check` no flag; it is classed a record whose class text names the sign-off; in a step it is flagged; the plan page
 # lists it beside the rows waiting on an open question, and not among the records; the tests page lists an unsigned one, and one
-# out of form or on a line that is no ROW row, under "Look here first", not tested yet, and shows a signed one signed off. (5) metrics.sh's completion and stages.sh
-# read the signed row's test field as any owed row's: the row is unfinished, as an `owed: prerequisite` row is, and stays in
+# out of form or on a line that is no ROW row, under "Look here first", not tested yet, and shows a signed one signed off. (5) metrics.sh's completion
+# names the signed row apart and not unfinished, as an `owed: prerequisite` row and an unsigned one are (docs/specs/FINISHED-22-SPEC.md), and stages.sh keeps each in
 # its stage. (6) Where ViD's own skills and templates sit beside checks/, the class table, vid-test-inventory, vid-deploy (its
 # GitHub modes too) and vid-fix name it. Env: CHECKS.
 # selftest-reads: the files templates/INVENTORY.md, skills/vid-test-inventory/SKILL.md, skills/vid-deploy/SKILL.md, skills/vid-fix/SKILL.md — the texts it reads by name
@@ -88,17 +88,17 @@ sh "$CHECKS/pages.sh" tests > "$T/out" 2>&1 || fail 'pages.sh tests failed on a 
 awk '/^## Look here first/ { on = 1; next } on && /^## / { exit } on' .vid/pages/TESTS.md | grep -qi 'hos-091' || fail 'the tests page does not list first a sign-off on a hostility line'
 grep -q 'Signed off: ' .vid/pages/TESTS.md && fail 'the tests page shows a sign-off on a hostility line signed off'
 git checkout -q INVENTORY.md
-# 5. the other readers: the signed row's test field is an owed row's
+# 5. the other readers: signed it is paid, unsigned it is owed
 . "$CHECKS/selftest/fixtures/stages.sh"
 st_close_repo "$T/st" > /dev/null 2>&1; cd "$T/st"; st_rcpt; st_keep ROW-001 ROW-002 ROW-003 ROW-004 ROW-005 ROW-006 RULE-001 HOS-001 HOS-002
 cp INVENTORY.md "$T/st.inv"
 for f in 'owed: prerequisite — a capture; paid at slice 2' 'owed: sign-off — the records owner · signed release form · stage 2 · signed 2026-12-10'; do
   sed "/^ROW-004 |/ s#| tests/invariants/test_d.py | proved-red: [0-9a-f]*#| $f#" "$T/st.inv" > INVENTORY.md
   grep -q "^ROW-004 .*| $f\$" INVENTORY.md || fail "the stage toy did not take $f"
-  sh checks/metrics.sh completion 2>&1 | grep '^closure unfinished-implementation' > "$T/c.$(printf %s "$f" | cut -c7-10)" || true
+  sh checks/metrics.sh completion 2>&1 | grep -E '^closure (unfinished-implementation|signed)' > "$T/c.$(printf %s "$f" | cut -c7-10)" || true
   sh checks/stages.sh scope --upto 2 > "$T/s" 2>&1 || fail "stages.sh scope failed on $f"; grep -qx 'ROW-004' "$T/s" || fail "stages.sh lost ROW-004 with $f"; done
 grep -qx 'closure unfinished-implementation n=1 ROW-004' "$T/c.prer" || { cp "$T/c.prer" "$T/out"; fail 'the prerequisite row is not the one unfinished row'; }
-cmp -s "$T/c.prer" "$T/c.sign" || { cat "$T/c.sign" > "$T/out"; fail 'metrics.sh reads the signed sign-off row differently from an owed row'; }
+printf 'closure unfinished-implementation n=0\nclosure signed n=1 ROW-004\n' | cmp -s - "$T/c.sign" || { cat "$T/c.sign" > "$T/out"; fail 'metrics.sh does not name the signed sign-off row apart, or calls it unfinished'; }
 # 6. the texts
 R="$CHECKS/.."
 if [ -f "$R/templates/INVENTORY.md" ] && [ -d "$R/skills" ]; then

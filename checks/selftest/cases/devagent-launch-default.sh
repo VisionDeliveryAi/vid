@@ -75,12 +75,19 @@ pr; holds "the start's print, by name" "$(cat "$T/out")" 'a Claude Code conversa
 order "the start's print, by name" "/vid:vid-devagent owner/code 'Toy A'" "sh '$DM' up owner/code 'Toy A'"
 holds "the start's print, by name" "$(sed -n "${o}p" "$T/out")" 'dm-note.txt'
 printf 'routing stage=toy-a before=0 at=2026-11-28T09:00:00Z\n' >> .vid/tw/log
-pr; holds "the start's print, routed" "$(grep -F "Each DevAgent's start" "$T/out")" 'the default' 'the command line' 'agents: command'
+pr; holds "the start's print, routed" "$(grep -F "Each DevAgent's start" "$T/out")" 'the default'; lacks "the start's print, routed" "$(grep -F "Each DevAgent's start" "$T/out")" 'the command line'
 order "the start's print, routed" "/vid:vid-devagent owner/code 'toy b'" "sh '$DM' up owner/code 'toy b'"
 # vid-run: the stop and quiet lines, and the named ones, the conversation first as the default, the command line second with its need
-for k in '| `flag devagent-quiet <items>' '| `flag devagent-stopped <id>' '| `flag devagent-waiting <token>' '| `flag devagent-stopped <token> <id>'; do
+for k in '| `flag devagent-quiet <items>' '| `flag devagent-stopped <id>'; do
   x=$(grep -F -- "$k" "$RN" | head -n 1); [ -n "$x" ] || fail "vid-run has no line $k"
   holds "vid-run's line $k" "$x" 'the default' 'the command line' 'agents: command'; first "vid-run's line $k" "$x" '/vid:vid-devagent' ' up <'; done
+# CODEX-REPAIRS R3: for a named DevAgent the start line is the flag's, of its own program: no row writes one, and the command line goes with Claude's alone
+SL='its start line, as the flag gives it, in its work folder'
+for k in '| `flag devagent-quiet <items>' '| `flag devagent-stopped <id>' '| `flag devagent-waiting <token>' '| `flag devagent-stopped <token> <id>' '| `flag devagent-retiring <token>'; do
+  x=$(grep -F -- "$k" "$RN" | head -n 1); [ -n "$x" ] || fail "vid-run has no line $k"; holds "vid-run's line $k" "$x" "$SL" 'none where it gives none'; done
+for k in '| `flag devagent-quiet <items>' '| `flag devagent-stopped <id>' '| `flag devagent-waiting <token>' '| `flag devagent-stopped <token> <id>'; do x=$(grep -F -- "$k" "$RN" | head -n 1); for w in 'only when that line begins with `/vid:`' 'agents: command'; do holds "vid-run's line $k" "$x" "$w"; done; done
+lacks 'vid-run' "$(cat "$RN")" 'vid:vid-devagent <owner/repo> <name>'
+holds "vid-connect's start of the dev side" "$(grep -F -- "- The dev side's start" "$P/skills/vid-connect/SKILL.md")" '`/vid:vid-devagent <owner/repo> <name>`' '`$vid:vid-devagent <owner/repo> <name>`'
 # vid-help: the start, and what closing the conversation does
 x=$(grep -F -- '- **GitHub auto**' "$HL" | head -n 1); holds "vid-help's GitHub auto line" "$x" 'by default' 'the command line' 'agents: command'
 first "vid-help's GitHub auto line" "$x" '/vid:vid-devagent <job note>' 'dm.sh up <job note>'

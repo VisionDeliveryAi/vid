@@ -163,6 +163,16 @@ if [ "$STRICT" -eq 1 ] && [ "$IGRAMMAR" = 0.9.3 ]; then
   fi
 fi
 
+# docs/specs/FINISHED-22-SPEC.md: the rows a person has signed (inventory.sh's reading, here or in the table), paid as a deploy-owed one is accounted for
+SIGNED=''; case "$IBLOCK" in *sign-off*'· signed '*) SIGNED=" $(if [ -n "$TABLE" ]; then printf '%s\n' "$TABLE" | awk -F'\t' '$2 == "signed" { print $1 }'; else sh checks/inventory.sh signoffs 2> /dev/null | awk -F'\t' '$5 == "signed" { print $1 }'; fi | tr '\n' ' ') " ;; esac
+# and guarded <REQ>: a requirement no ROW row derives from is tested by its attack rows. Prints one line for each, empty where it is green as the stage close judges it
+# (metrics.sh: every case with the row's own name in its cited file passed; the name in the file's own name is none), else the row and why; one of a later stage than the scope's is left out, so a requirement with none but such is still untested
+NOROW=''; GUARDS=''; if [ "$STRICT" -eq 1 ] && [ "$IGRAMMAR" = 0.9.3 ]; then
+  NOROW=$(printf '%s\n' "$TABLE" | awk -F'\t' -v rq=" $(printf '%s\n' "$REQS" | tr '\n' ' ')" '{ n = split($9, t, /[ ,]+/); for (k = 1; k <= n; k++) R[t[k]] = 1 } END { n = split(rq, q, " "); for (k = 1; k <= n; k++) if (!(q[k] in R)) printf " %s ", q[k] }')
+  [ -z "$NOROW" ] || GUARDS=$(sh checks/inventory.sh guards 2> /dev/null || true); fi
+guarded() { printf '%s\n' "$GUARDS" | grep -F " $1 " | while IFS='	' read -r _h _t _q; do inscope "$_h" || continue; case "$_t" in tests/*) ;; *) echo "$_h $_t"; continue ;; esac
+    printf '%s\n' "$CASES" | awk -v p="${_t%% *}::" -v id="$_h" 'BEGIN { alt = id; gsub(/-/, "_", alt) } { c = substr($2, length(p) + 1) } index($2, p) == 1 && (index(c, id) || index(c, alt)) { n++; if ($3 != "passed") bad = bad "; " $2 " " $3 }
+      END { print (n ? (bad == "" ? "" : id " not green: " substr(bad, 3)) : id " absent: no collected case in " substr(p, 1, length(p) - 2) " names it") }'; done; }
 printf '%-10s  %-6s  %-5s  %s\n' 'REQ' 'cited' 'test' 'status'
 for r in $REQS; do
   C=no
@@ -188,12 +198,14 @@ for r in $REQS; do
       done
     fi
   fi
-  RF=''
+  RF=''; HF=''
   if [ "$STRICT" -eq 1 ] && [ "$IGRAMMAR" = 0.9.3 ]; then
     # the ROW pass decides: every materialised row of this REQ passed it
     MR=$(printf '%s\n' "$TABLE" | awk -F'\t' -v id="$r" '($2=="kept"||$2=="unverdicted"||$2=="breached"||$2=="red") && $10 !~ /^unrecognized test field/ { n=split($9, t, /[ ,]+/); for (k=1;k<=n;k++) if (t[k]==id) { print $1; break } }')
     T=no; [ -n "$MR" ] && T=yes
     for mr in $MR; do case "$FAILROWS" in *" $mr "*) RF="$RF $mr"; T=no ;; esac; done
+    case "$NOROW" in *" $r "*)
+      HF=$(guarded "$r"; echo .); [ "$HF" = . ] || T=yes; HF=$(printf '%s\n' "${HF%.}" | grep . | paste -sd ';' - | sed 's/;/; /g' || true); [ -z "$HF" ] || T=no ;; esac
   fi
   S=OK
   if [ -n "$RF" ] && [ "$C" = yes ]; then
@@ -203,11 +215,14 @@ for r in $REQS; do
     DROWS=$(printf '%s\n' "$IBLOCK" | awk -F'|' -v id="$r" '$1 ~ /^[[:space:]]*ROW-/ { d=$7; gsub(/^[ \t]+|[ \t]+$/,"",d); n=split(d, parts, /[ ,]+/); for (k=1;k<=n;k++) if (parts[k]==id) { print; break } }' || true)
     NALL=$(printf '%s\n' "$DROWS" | grep -c . || true)
     NDEP=$(printf '%s\n' "$DROWS" | awk -F'|' '{ t=$8; gsub(/^[ \t]+|[ \t]+$/,"",t); if (t ~ /^owed: paid by \/vid deploy/) c++ } END { print c+0 }')
-    if [ "$NALL" -gt 0 ] && [ "$NALL" -eq "$NDEP" ]; then
+    SG=''; for _i in $(printf '%s\n' "$DROWS" | sed 's/^[[:space:]]*//;s/[[:space:]|].*//'); do case "$SIGNED" in *" $_i "*) SG="$SG $_i" ;; esac; done
+    if [ -n "$SG" ] && [ "$NALL" -eq $((NDEP + $(printf '%s' "$SG" | tr -cd ' ' | wc -c))) ]; then
+      S="SIGNED (${SG# })"; [ "$NDEP" = 0 ] || { S="$S · the rest DEPLOY-OWED"; DEPLOYOWED=$((DEPLOYOWED + 1)); }
+    elif [ "$NALL" -gt 0 ] && [ "$NALL" -eq "$NDEP" ]; then
       S="DEPLOY-OWED ($(printf '%s\n' "$DROWS" | awk -F'|' '{ id=$1; gsub(/^[ \t]+|[ \t]+$/,"",id); printf "%s%s", (c++ ? " " : ""), id }'))"
       DEPLOYOWED=$((DEPLOYOWED + 1))
     else
-      S=GAP
+      S="GAP${HF:+ — $HF}"
       GAPS=$((GAPS + 1))
     fi
   fi

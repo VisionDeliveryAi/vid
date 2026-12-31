@@ -66,6 +66,6 @@ fc_run write pause-3 A3; [ "$RC" = 0 ] || fail "a rewording asked on its own wit
 rm -f .vid/face/sitting.json
 { cat lines.pause-1; printf 'item F-02 | A looser bound on delivery\nalone\n'; } > A1
 fc_run write pause-1 A1; [ "$RC" = 0 ] || fail "a finding asked on its own with no recommendation was refused: $OUT"
-printf 'section lines\nitem L1 | Spacing\nrecommend | Design wins\nitem L2 | The date in the subject\nalone\n' > A7
+printf 'section lines\nitem L1 | Spacing\nrecommend | As drawn\nitem L2 | The date in the subject\nalone\n' > A7
 fc_run write design-lines A7; [ "$RC" = 0 ] || fail "a design line asked on its own with no recommendation was refused: $OUT"
 exit 0

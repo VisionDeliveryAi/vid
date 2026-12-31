@@ -66,9 +66,11 @@ done
 # source), checks/ (courts, not app source), *.md, *.svg, and — v0.9.7.3
 # (3.9, R9) — the ledger tests (tests/invariants/): a test's expected colour
 # value is data, not app source. Hex lengths 3/4/6/8 with a boundary; anchors
-# whose names are hex-shaped can rarely false-positive.
+# whose names are hex-shaped can rarely false-positive. A line that is one of design/tokens.css as staged, the spaces at its ends
+# apart, is the design's own, copied: a product of one file has nowhere else to hold it (docs/specs/FINISHED-22-SPEC.md).
 if [ -f design/tokens.css ]; then
-  HEX=$(git diff --cached -U0 -- . ':(exclude)*.md' ':(exclude)*.svg' ':(exclude)design/' ':(exclude)checks/' ':(exclude)tests/invariants/' | grep '^+' | grep -v '^+++' | grep -E '#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})($|[^0-9a-zA-Z])' || true)
+  HEX=$({ git show :./design/tokens.css 2> /dev/null | awk '{ print "=" $0 }'; git diff --cached -U0 -- . ':(exclude)*.md' ':(exclude)*.svg' ':(exclude)design/' ':(exclude)checks/' ':(exclude)tests/invariants/' | grep '^+' | grep -v '^+++' | grep -E '#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})($|[^0-9a-zA-Z])'; } |
+    LC_ALL=C awk '{ t = substr($0, 2); gsub(/^[ \t\r]+|[ \t\r]+$/, "", t) } /^=/ { K[t] = 1; next } !(t in K)' || true)
   if [ -n "$HEX" ]; then
     echo 'ViD conformance: rejected — raw hex color in staged additions outside design/:' >&2
     printf '%s\n' "$HEX" | head -n 5 | sed 's/^/    /' >&2

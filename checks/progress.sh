@@ -21,7 +21,7 @@
 #           of the rate), never run (no case in any valid
 #           receipt), not in the plan (in no step) — and blocked rows (owed
 #           now, or held for the owner), counted as completion counts them
-#           but never estimated. Deploy-owed and `later` rows are apart.
+#           but never estimated. Deploy-owed, `later` and signed rows are apart.
 #   Tests   environments busy (live run folders) of .vid/budget stacks, and
 #           the newest receipt's red by where it stops (evidence.sh red);
 #           v0.9.6.1 (3.8): `checkpoint due n=<1|2> built=<b> plan=<p>` when
@@ -160,12 +160,14 @@ utc_of() { awk -v e="$1" 'BEGIN { d = int(e / 86400); s = e - d * 86400; z = d +
   mp = int((5 * doy + 2) / 153); dd = doy - int((153 * mp + 2) / 5) + 1; m = mp + (mp < 10 ? 3 : -9); if (m <= 2) y++
   printf "%04d-%02d-%02dT%02d:%02d:%02dZ\n", y, m, dd, int(s / 3600), int((s % 3600) / 60), s % 60 }'; }
 # the numbers
-eval "$(awk -F'\t' -v pf="$T/parsed" -v sf="$T/started" '
-  BEGIN { while ((getline l < pf) > 0) { split(l, a, "\t"); if (a[1] == "step") { ns++; S[ns] = a[2]; NM[a[2]] = a[3]; LN[a[2]] = a[6] } if (a[1] == "row") RSTEP[a[2]] = a[3] }
+eval "$(awk -F'\t' -v pf="$T/parsed" -v sf="$T/started" -v tf="$T/table93" '
+  BEGIN { while ((getline l < tf) > 0) { split(l, a, "\t"); if (a[2] == "signed") SG[a[1]] = 1 }
+    while ((getline l < pf) > 0) { split(l, a, "\t"); if (a[1] == "step") { ns++; S[ns] = a[2]; NM[a[2]] = a[3]; LN[a[2]] = a[6] } if (a[1] == "row") RSTEP[a[2]] = a[3] }
     while ((getline l < sf) > 0) ST[l] = 1 }
   FILENAME == ARGV[1] { MSTEP[$1] = $2; next }
   { st = $2; id = $1; inplan = (id in RSTEP)
     if (st == "deploy-owed") { dep++; next } if (st == "later") { lat++; next }
+    if (id in SG) { sg++; next }   # signed by a person outside the tests: paid, apart like these
     tot++
     if (st == "pass") P++
     if (st == "owed") { blk++; bo++ } else if (st == "held") { blk++; bh++ }
@@ -177,7 +179,7 @@ eval "$(awk -F'\t' -v pf="$T/parsed" -v sf="$T/started" '
       if (s in ST) now = now (now == "" ? "" : " · ") NM[s] " (" (LN[s] == "-" ? "unassigned" : LN[s]) "): " SP[s] + 0 " of " SR[s] + 0 " rows passing"
       else { nns++; notst = notst (notst == "" ? "" : "; ") NM[s] } }
     q = "\047"
-    printf "NSTEPS=%d NPASS=%d P=%d TOT=%d RED=%d STL=%d NEV=%d NIP=%d BLK=%d BO=%d BH=%d DEP=%d LAT=%d NNS=%d\n", ns, np, P, tot, red, stl, nev, nip, blk, bo, bh, dep, lat, nns
+    printf "NSTEPS=%d NPASS=%d P=%d TOT=%d RED=%d STL=%d NEV=%d NIP=%d BLK=%d BO=%d BH=%d DEP=%d LAT=%d SGN=%d NNS=%d\n", ns, np, P, tot, red, stl, nev, nip, blk, bo, bh, dep, lat, sg, nns
     gsub(q, q "\\" q q, done); gsub(q, q "\\" q q, now); gsub(q, q "\\" q q, notst)
     printf "DONE=%s%s%s\nNOWS=%s%s%s\nNOTST=%s%s%s\n", q, done, q, q, now, q, q, notst, q }' "$T/map" "$T/states")"
 LEFT=$((RED + STL + NEV + NIP + BLK)); EST=$((RED + NEV + NIP))   # v0.26.10.3 (R7): stale rows are re-runs, not build work
@@ -204,7 +206,7 @@ if [ "$BLK" -gt 0 ]; then
   [ "$BH" -gt 0 ] && _bl="${_bl:+$_bl, }$BH held for your answer"
   LEFTL="$LEFTL$_bl)"
 fi
-[ "$DEP$LAT" != 00 ] && LEFTL="$LEFTL. Apart: $DEP checked at deploy, $LAT later"
+[ "$DEP$LAT$SGN" != 000 ] && LEFTL="$LEFTL. Apart: $DEP checked at deploy, $LAT later$([ "$SGN" = 0 ] || echo ", $SGN signed")"
 # Tests
 STK=$(sed -n 's/^stacks=\([0-9][0-9]*\).*/\1/p' .vid/budget 2>/dev/null | head -n 1); STK=${STK:-1}
 # v0.9.8.1 (R35, F-25): busy counts only runs holding a stack (their holder names its slot= or a ctx is frozen), the
@@ -313,13 +315,13 @@ DEBT=$(awk -v st="$STRAT" -v T="$T" "$AWKAT"'
     while ((getline l < (T "/parsed")) > 0) { split(l, a, "\t"); if (a[1] == "row") RS_[a[2]] = a[3] }
     while ((getline l < (T "/ss")) > 0) { if (l ~ /^step-state /) { K[sk(l, "step")] = sk(l, "kind"); DN[sk(l, "step")] = sk(l, "done") } }
     while ((getline l < (T "/states")) > 0) { split(l, a, "\t"); S[a[1]] = a[2] }
-    while ((getline l < (T "/table93")) > 0) { split(l, a, "\t"); L[a[1]] = a[3]; GK[a[1]] = a[13] + 0; GN[a[1]] = a[14] + 0; BC[a[1]] = a[15]; PR[a[1]] = a[16] + 0 }
+    while ((getline l < (T "/table93")) > 0) { split(l, a, "\t"); if (a[2] == "signed") SG[a[1]] = 1; L[a[1]] = a[3]; GK[a[1]] = a[13] + 0; GN[a[1]] = a[14] + 0; BC[a[1]] = a[15]; PR[a[1]] = a[16] + 0 }
     while ((getline l < (T "/qs")) > 0) Q[++nq] = l
     FS = " " }
   { r = kv("row") } $1 == "deferred" && r != "" { DF[r] = 1 } $1 == "deferred-resolved" && r != "" { delete DF[r] }
   function whole(s, id,   p, q, b, c) { q = s; while ((p = index(q, id)) > 0) { b = (p > 1) ? substr(q, p - 1, 1) : ""; c = substr(q, p + length(id), 1); if (b !~ /[A-Za-z0-9_-]/ && c !~ /[A-Za-z0-9_-]/) return 1; q = substr(q, p + 1) } return 0 }
   END {
-    for (r in S) {
+    for (r in S) { if (r in SG) continue
       if (st == "breadth-first" && (r in RS_) && K[RS_[r]] == "hardening" && DN[RS_[r]] != "yes") { U[r] = 1; na++ }
       if (S[r] == "pass" && (L[r] != "KEPT" || (GN[r] > 0 && GK[r] < GN[r]))) { U[r] = 1; nb++
         if (L[r] != "KEPT" && L[r] != "BREACHED" && GK[r] == 0) { if (PR[r]) b5++; else b1++ }
@@ -336,9 +338,10 @@ if [ "$STRAT" = breadth-first ]; then
   CNG=$(awk 'function sk(k,   i) { for (i = 2; i <= NF; i++) if (index($i, k "=") == 1) return substr($i, length(k) + 2); return "" }
     $1 == "step-state" && sk("closed") == "yes" && sk("graded") == "no" { O[++n] = sk("step") } $1 == "ungraded" { U[sk("step")]++ }
     END { for (i = 1; i <= n; i++) printf "%s%s (%d rows)", (i > 1 ? ", " : ""), O[i], U[O[i]] }' "$T/ss")
-  HARD=$(awk -F'\t' -v sf="$T/ss" 'function sk(l, k,   n, a, i) { n = split(l, a, " "); for (i = 2; i <= n; i++) if (index(a[i], k "=") == 1) return substr(a[i], length(k) + 2); return "" }
-    BEGIN { while ((getline l < sf) > 0) if (l ~ /^step-state /) { s = sk(l, "step"); K[s] = sk(l, "kind"); D[s] = sk(l, "done"); if (K[s] == "feature" && D[s] != "yes") fo++ } }
-    $1 == "row" && K[$3] == "hardening" && D[$3] != "yes" { n++; if (!($3 in H)) { H[$3] = 1; k++ } }
+  HARD=$(awk -F'\t' -v sf="$T/ss" -v tf="$T/table93" 'function sk(l, k,   n, a, i) { n = split(l, a, " "); for (i = 2; i <= n; i++) if (index(a[i], k "=") == 1) return substr(a[i], length(k) + 2); return "" }
+    BEGIN { while ((getline l < tf) > 0) { split(l, t, "\t"); if (t[2] == "signed") SG[t[1]] = 1 }
+      while ((getline l < sf) > 0) if (l ~ /^step-state /) { s = sk(l, "step"); K[s] = sk(l, "kind"); D[s] = sk(l, "done"); if (K[s] == "feature" && D[s] != "yes") fo++ } }
+    $1 == "row" && K[$3] == "hardening" && D[$3] != "yes" && !($2 in SG) { n++; if (!($3 in H)) { H[$3] = 1; k++ } }
     END { if (!fo && k) printf "%d rows in %d steps", n, k }' "$T/parsed")
 fi
 # rows first seen passing: closed, the gap to its next step-closed; open, the wait so far

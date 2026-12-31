@@ -383,6 +383,7 @@ export type VidParts = {
   replans: { at: string; what: string; why: string }[]
   stages: { n: number; name: string; candidate: number; md: string; path: string }[]
   completion: { md: string; outcome: string; path: string } | null
+  where?: string[]   // beside an outcome `met`: queue.sh addresses' lines for the last closed stage, as they are
   // ViD's messages to the dev side (the DevAgent communication design §3.8), as the owner's list holds them; null while none was sent
   messages: ListMessages | null
   // PACE-TAB: the history of accepted tests (checks/lib/pace.awk), null in a file without it, or with one this panel does not read

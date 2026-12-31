@@ -53,7 +53,9 @@ This plugin ships everything you need:
   verbatim; everything passes through ratification)
 
 Throughout: narrate position briefly before each step ("your answers
-are in; the requirements come next") — visibility, never approval-seeking. Internal
+are in; the requirements come next") — visibility, never approval-seeking. No
+message holds a commit's hash. A page's address stands once, where the page is
+handed over; another file is named only where the person must open or edit it. Internal
 issues (doc consistency, template friction, naming) are yours to sort out
 autonomously; log the surprising ones to DECISIONS.md. Report "blocked" only
 for the genuinely impossible (no git, no network for toolchain install;
@@ -105,7 +107,8 @@ DECISIONS.md, CLAUDE.md, the design, INVENTORY.md, OVERVIEW.md) and asks only wh
 they leave open; lands the owner's correction that brought them here as
 the typed append it already makes (step 2, through `prd-apply.sh`), with
 its rows as step 4 derives them; and goes on from the first step whose
-output is missing, to the end event at step 8.
+output is missing, to the end event at step 8. A `checks/` that is not
+committed yet is copied again, as at step 6: an older ViD may have made it.
 
 **Init makes the spec only (v0.26.10.9 R1, VS-3).** What init still does:
 steps 1 to 4, with the inventory at call point 1 only, its consolidation included; from step 6 only the
@@ -227,8 +230,8 @@ Always ask the two optional hint questions, verbatim:
 1. **"Any directional hints on design?"** — prose is recorded verbatim in
    BASELINE.md's Owner hints. An ask for a real design pass → run
    /vid design (see the vid-design skill) after the artifacts exist: it
-   derives the brief with its manifest, a second conversation draws on a canvas and
-   the owner tells it what to change, in words, there; on "done" the import
+   derives the brief with its manifest, the design conversation, opened as vid-design §2
+   says, draws on a canvas and the owner tells it what to change, in words, there; on "done" the import
    court reconciles what comes back and the owner rules every
    disagreement. Promise nothing beyond that.
 2. **"Any directional hints on architecture and technical stack?"** — accept
@@ -382,8 +385,8 @@ Fill every template; no placeholder survives. Specifics that matter:
 If the product has a visual surface and the owner wants it designed (the
 hint question, or their own ask), run /vid design now — the PRD exists, so
 the brief can be derived. That verb owns the whole chain: brief + manifest →
-the design round (a second conversation draws, the owner iterates there in
-words) → `sh checks/design-join.sh` fail-closed reconciliation →
+the design round (the design conversation, opened as vid-design §2 says, draws, the
+owner iterates there in words) → `sh checks/design-join.sh` fail-closed reconciliation →
 ratification into design/.
 
 **The order (0.26.10.29.4, phase 3 R6).**
@@ -538,15 +541,10 @@ ticket mode the skeleton is the dev team's first ticket (/vid plan).
 ## 6b. The final review (0.26.10.29.3 phase 2 R4)
 
 After step 6 has written its budget lines and before step 7's labelling
-pass, spawn `${CLAUDE_PLUGIN_ROOT}/skills/vid-create-prd/passes/final-review.md`
-in `mode: whole`: one fresh pass over the whole spec, with exactly the
-inputs its `receives:` line lists — the PRD without its `## Findings`
-section, its append sections' findings blocks and its `review:` lines;
-the design when there is one; ARCHITECTURE.md, DECISIONS.md, BASELINE.md,
-INVENTORY.md and GRADING-CHECKLIST.md. Its rounds, its second reader and
-its record follow vid-create-prd: "Reviews converge", "The second
-reader" and "While a pass runs" (in "Pass mechanics"), and "The findings
-record" — never a rule of this skill's own.
+pass, spawn the final review, `sh "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" lens
+--brief final-review`: the whole spec, its long list shared out by the script. Its
+rounds, its second reader and its record follow vid-create-prd: "Pass mechanics" and
+"The findings record".
 Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
 
 **ViD repairs what it wrote, the test list included.** Every repair is
@@ -557,7 +555,8 @@ read again by the pass's next round in `mode: delta`, so none goes unread:
 - **INVENTORY.md and GRADING-CHECKLIST.md**: strengthen a row, add a
   missing one, or rewrite words a test cannot measure, by the inventory's
   own rule — new rows continue the id sequence, and every existing row
-  keeps its id and its test;
+  keeps its id and its test. A row or a checklist line added here was read
+  by no strength reader: 6c's sitting asks for it;
 - **ARCHITECTURE.md, DECISIONS.md and BASELINE.md**: init's own drafts.
 
 All of these are still uncommitted: they are edited in the working tree
@@ -691,7 +690,10 @@ Then the next step, by what the owner wants to happen (0.26.10.29.6, S8),
 in these words:
 - "To have ViD's own agents build it on this machine, say `/vid develop`."
 - "To build it through GitHub tickets, by ViD's agents or by your
-  developers, say `/vid plan`." With a private copy (`copy asked` says
+  developers, say `/vid plan`."
+- In ViD's app (`VID_APP` is `1`), in place of these two: "To have it built,
+  open [Delivery](<.vid/pages/overview/index.html#delivery>) and choose how."
+- With a private copy (`copy asked` says
   `yes <the copy>`), add: "To plan it on another computer, type
   `/vid:vid-plan <the copy>` there, in an empty folder. From then on the
   spec is changed from an empty folder too, and no longer in this one."

@@ -33,7 +33,8 @@
 #                      null with boardWhy; findings, .vid/decide/queue.md as it stands with queue.html's path; replans, the
 #                      plan-change events after the plan's first, newest first; stages, each stage's summary.md of its newest
 #                      candidate (the one close.sh uses), newest stage first; completion, .vid/decide/completion.md with its outcome
-#                      (.vid/decide/completion.outcome, unknown with none); pace (PACE-TAB, pace_ below),
+#                      (.vid/decide/completion.outcome, unknown with none), and beside `met` alone where, queue.sh addresses' lines for
+#                      the last closed stage; pace (PACE-TAB, pace_ below),
 #                      only once a ticket is published; messages, the owner's list's own (tell.sh json), no
 #                      such field while none was sent. Made whole at every call (the board's steps from the
 #                      keyed plan cache, .vid/face/plan.cache), and written only when it differs from the file in place but for
@@ -46,6 +47,12 @@
 #                      (when ViD last read GitHub for the views); with no view, file null and why: the failed read's line
 #                      (.vid/face/devagents/why), else `DevAgent has posted nothing to GitHub yet` once a read stands, else `ViD has not
 #                      read the DevAgents' views from GitHub yet`. Never a file of a DevAgent's or an engineer's folder
+#                      Beside it, when it differs but for `written`, .vid/face/asked.json, for the pages of ViD's app alone (DELIVERY-PAGES-SPEC D5):
+#                      format 1, written, and asked, an entry for each number of the owner's queue in its order: q, key, open, asked (when),
+#                      title and ask as they stood when it was answered (.vid/decide/queue/titles, "" for none), words (ViD's), and once
+#                      answered choice, answer, result, who (`You`, `ViD, in your place`, `A stand-in` or `ViD, by the spec`) and when; all
+#                      five "" where no answer is recorded. A question an answer leaves open on purpose (a production yes declined; lib/board.awk
+#                      staysopen) has them too, `open` still true; the board has it open, its ruling `waiting`, and does not count it as waiting
 #   devagents              (BL2-1 D3.4) the DevAgents' views from GitHub, GitHub auto alone with a DevAgent registered (else refused in
 #                      one line): .vid/face/devagents/watch-note.txt (`repo:`, the code repository), then watch.sh views --every 300
 #                      run in that folder, which reads GitHub and posts nothing; prints its last line and exits with its exit. Started
@@ -428,14 +435,15 @@ board() { bsteps || ref 'the plan could not be read'; PXB=$(skey labels-prefix);
   { printf 'vid: watch board\nlabels-prefix: %s\nmode: %s\nas-of: %s\nspec: %s %s\n' "$PXB" "$MD" "$(now)" "${SR:--}" "${SP:--}"
   grep '^watcher:' .vid/tw/settings 2>/dev/null || :; grep '^team-lead:' .vid/tw/settings 2>/dev/null | head -n 1 || :
   if [ "$MD" = auto ]; then echo 'run: ViD decides each ask and records each merge at its round; the DevAgents build the tickets'; else echo 'run: ViD reads at each call the owner makes; the team builds the tickets'; fi
-  awk -F'\t' -v CS="$(sed -n 's/^stage:[[:space:]]*\([0-9][0-9]*\).*/\1/p' .vid/RUN-STATE.md 2>/dev/null | head -n 1)" -v DV="$(cat "$T/dv")" -v SD="$D/stage" -v TB="$T" '
+  awk -F'\t' -v CS="$(sed -n 's/^stage:[[:space:]]*\([0-9][0-9]*\).*/\1/p' .vid/RUN-STATE.md 2>/dev/null | head -n 1)" -v DV="$(cat "$T/dv")" -v SD="$D/stage" -v TB="$T" "$(cat "$HERE/lib/board.awk")"'
     function rd(f, a,   l, k) { k = 0; while ((getline l < f) > 0) a[++k] = l; close(f); return k }
     function ex(f) { if ((getline _x < f) >= 0) { close(f); return 1 } return 0 }
+    function notw(F) { return !ex(F "/w1/done") && (ex(F "/w1/none") || ex(F "/w1/limit") || ex(F "/w1/withdrawn")) }
     function cut1(s) { gsub(/[|\t\r\n]/, " ", s); return s }
     BEGIN { ns = rd(TB "/bs", S); for (i = 1; i <= ns; i++) { split(S[i], x, "\t"); id[i] = x[1]; nm[x[1]] = x[2]; n2 = split(x[4], y, " "); for (j = 1; j <= n2; j++) IP[y[j]] = 1; sg[x[1]] = x[3]; bo[x[1]] = x[5]; mo[x[1]] = x[7]; if (!(x[3] in SN)) { SN[x[3]] = 1; SO[++nst] = x[3] } }
       nh = rd(TB "/hd", H); for (i = 1; i <= nh; i++) { split(H[i], x, " "); if (x[1] == "closed") CL[x[2]] = 1; else if (x[1] == "stage-closed") { l = H[i]; if (sub(/^stage-closed [0-9]+ [|] stand-in: RM at [0-9a-f]* candidate /, "", l) && match(l, /^[0-9]+/)) LC[x[2]] = substr(l, 1, RLENGTH) } else if (x[1] == "candidate") CA[x[2]] = 1; else if (x[1] == "row") RW[x[2]] = x[3] }
-      # BL2-1 D4: rung 5 from the grade read at the newest candidate (its s1done), never the stage-level s1 an older candidate left; at
-      # rung 4 a candidate with no s1ask owes no stage grade (close-staging.sh afirst) and is at rung 5 too
+      # RUN-FIXES-22, 6: rung 5 where rung 4 holds and the walk of the newest candidate has its end (walk.sh wfin); the grade gives no rung.
+      # An end that is no walk done is said, `; not walked`, at rung 5 and once the stage is closed, there of its newest candidate with an ask
       # BL2-1 D4: closed when the newest stage-closed line with a candidate part names the newest candidate with an ask (close-end.sh
       # sclosed, snc); one that names an older candidate is a reopened stage, drawn closing; a line with no candidate part closes nothing
       nc = rd(TB "/snc", NC0); for (i = 1; i <= nc; i++) { split(NC0[i], x, " "); NC[x[1]] = x[2] }
@@ -450,16 +458,16 @@ board() { bsteps || ref 'the plan could not be read'; PXB=$(skey labels-prefix);
     END { first = ""; last = ""; for (i = 1; i <= nst; i++) { s = SO[i]; if (s !~ /^[0-9]+$/) continue; if (first == "" || s + 0 < first + 0) first = s; if (last == "" || s + 0 > last + 0) last = s }
       sc = 0; for (i = 1; i <= nst; i++) if (SO[i] in SC) sc++; cs = 0; for (i = 1; i <= ns; i++) if (id[i] in CL) cs++
       tk = 0; to = 0; for (t in PB) if (!(t in WD)) { tk++; if (!(t in MG)) to++; if (t in TS) UP[TS[t]] = 1 } mk = 0; for (t in MG) mk++; ra = 0; for (r in RW) if ((r in IP) && RW[r] ~ /^(accepted|accepted-by-ruling|paid|known-limit)$/) ra++
-      wt = 0; while ((getline l < (TB "/qk")) > 0) wt++; close(TB "/qk")
+      wt = 0; while ((getline l < (TB "/qk")) > 0) { split(l, x, "\t"); if (!staysopen(x[3])) wt++ } close(TB "/qk")
       printf "counts: stage %s of %s-%s | stages closed %d of %d | steps closed %d of %d | tickets %d (%d open) | merged %d | rows accepted %d | waiting %d | devagents %s\n", (CS == "" ? "-" : CS), first, last, sc, nst, cs, ns, tk, to, mk, ra, wt, (DV == "" ? "-" : DV)
       k = 0; for (i = 1; i <= ns && k < 5; i++) { s = id[i]; t = TK[s]; if (t == "" || (t in WD) || (t in MG) || (s in CL)) continue; k++; print "now: " s " " cut1(nm[s]) ", ticket #" t ((t in AS) ? ", its head asked" : (t in PR) ? ", pull request #" PR[t] " open" : ", being built") }
       k = 0; for (i = 1; i <= ns && k < 5; i++) { s = id[i]; if ((s in TK) || (s in STA) || (s in CL)) continue; k++; print "next: " s " " cut1(nm[s]) }
       # LIVE-PANELS §8: building is the stage RUN-STATE names, and any other with a step closed or a step with a ticket not withdrawn (ub)
       for (i = 1; i <= nst; i++) { s = SO[i]; n0 = 0; c0 = 0; ub = 0; for (j = 1; j <= ns; j++) if (sg[id[j]] == s) { n0++; if (id[j] in CL) c0++; if ((id[j] in CL) || (id[j] in UP)) ub = 1 }
         st = (s in SC) ? "closed" : (s in CA) || (s in RO) ? "closing" : (s == CS || ub) ? "building" : "later"
-        rg = 0; dr = 0; if (s in SC) rg = 6; else { c = ""; for (j = 1; j <= 99; j++) if (ex(SD "/" s "/" j "/named")) c = j; if (c != "") { rg = 1; F = SD "/" s "/" c; if (ex(F "/passed")) rg = 2; if (ex(F "/d1/passed")) rg = 3; if (ex(F "/cs/passed")) rg = 4; if (ex(F "/s1done") || (rg == 4 && !ex(F "/s1ask"))) rg = 5
-            nw = rd(F "/withdrawn", WL); if (nw && WL[1] ~ /^dropped /) { dr = 1; for (j = 2; j <= nw; j++) if (WL[j] ~ /^off /) dr = 0 }; if (dr) rg = 0 } }   # PD-6: the owner dropped its run
-        print "stage: " s " | " cut1(SNM[s] == "" ? "Stage " s : SNM[s]) " | " st " | " rg " | steps " c0 " of " n0 " closed" (dr ? "; its full run dropped on the owner'"'"'s word, not closed" : "") }
+        rg = 0; dr = 0; nk = 0; if (s in SC) { rg = 6; nk = notw(SD "/" s "/" NC[s]) } else { c = ""; for (j = 1; j <= 99; j++) if (ex(SD "/" s "/" j "/named")) c = j; if (c != "") { rg = 1; F = SD "/" s "/" c; if (ex(F "/passed")) rg = 2; if (ex(F "/d1/passed")) rg = 3; if (ex(F "/cs/passed")) { rg = 4; nk = notw(F); if (nk || ex(F "/w1/done")) rg = 5 }
+            nw = rd(F "/withdrawn", WL); if (nw && WL[1] ~ /^dropped /) { dr = 1; for (j = 2; j <= nw; j++) if (WL[j] ~ /^off /) dr = 0 }; if (dr) rg = nk = 0 } }   # PD-6: the owner dropped its run
+        print "stage: " s " | " cut1(SNM[s] == "" ? "Stage " s : SNM[s]) " | " st " | " rg " | steps " c0 " of " n0 " closed" (dr ? "; its full run dropped on the owner'"'"'s word, not closed" : "") (nk ? "; not walked" : "") }
       for (i = 1; i <= ns; i++) { s = id[i]; w = 1; n2 = split(bo[s], b, /[ ,]+/); for (j = 1; j <= n2; j++) if ((b[j] in WV) && sg[b[j]] == sg[s] && WV[b[j]] + 1 > w) w = WV[b[j]] + 1; WV[s] = w; t = TK[s]
         st = (s in CL) ? "closed" : (t != "" && (t in MG)) ? "merged" : (t != "" && (t in AS)) ? "asking" : (t != "" && !(t in WD)) ? "building" : "after"
         # at its end, its DevAgent (a step not done) and why it waits (a step not started): the steps it builds on not yet closed, its
@@ -475,10 +483,12 @@ board() { bsteps || ref 'the plan could not be read'; PXB=$(skey labels-prefix);
   # question: each line of the owner's queue, by its Q number: what it asked, and the ruling in ViD's words (the answer's result), or waiting
   awk -F'\t' -v QK="$T/qk" -v AN="$T/an" -v QQ="$T/qq" -v OW="$T/ow" 'BEGIN { while ((getline l < QK) > 0) { split(l, x, "\t"); W[x[1]] = x[3] } while ((getline l < AN) > 0) { split(l, x, "\t"); R[x[2]] = x[6] } while ((getline l < QQ) > 0) { split(l, x, "\t"); QW["question:" x[1]] = x[3] } while ((getline l < OW) > 0) { split(l, x, "\t"); QW["own:" x[1]] = x[4] } }
     { k = $1; q = $2; a = (k in W) ? W[k] : (k in QW) ? QW[k] : k; gsub(/[|\r\n]/, " ", a); r = (k in W) ? "waiting" : (k in R) ? R[k] : "closed"; gsub(/[|\r\n]/, " ", r); n = q; sub(/^Q/, "", n); print n "\t" ((k in W) ? 1 : 0) "\tquestion: " q " | " a " | " r }' "$T/ids" | sort -t"$TAB" -k1,1n > "$T/bq"
-  # done: each publish, withdrawal and (PD-10) acceptance (accepted-at, a line a ticket), oldest first
-  { awk -v AF="$D/accepted-at" 'function put(t, w, i) { for (i = n++; i > 0 && A[i] > t; i--) { A[i + 1] = A[i]; W[i + 1] = W[i] } A[i + 1] = t; W[i + 1] = w }
+  # done: each publish, withdrawal, (PD-10) acceptance (accepted-at, a line a ticket) and (RUN-FIXES-22, 9) close of a stage (its event), oldest first
+  { awk -v AF="$D/accepted-at" -v EF=.vid/metrics-events 'function put(t, w, i) { for (i = n++; i > 0 && A[i] > t; i--) { A[i + 1] = A[i]; W[i + 1] = W[i] } A[i + 1] = t; W[i + 1] = w }
     $1 == "published" || $1 == "withdrawn" { at = ""; st = ""; for (j = 3; j <= NF; j++) { if ($j ~ /^at=/) at = substr($j, 4); if ($j ~ /^step=/) st = substr($j, 6) } if (st != "") ST[$2] = st; put(at, "ticket #" $2 " " $1 (st != "" && $1 == "published" ? " for " st : "")) }
-    END { while ((getline l < AF) > 0) { k = split(l, x, " "); if (x[k] ~ /^at=/) put(substr(x[k], 4), "ticket #" x[2] " accepted" ((x[2] in ST) ? " for " ST[x[2]] : "")) } for (i = 1; i <= n; i++) print "done: " A[i] " | " W[i] }' "$T/lg"; } > "$T/bd"
+    END { while ((getline l < AF) > 0) { k = split(l, x, " "); if (x[k] ~ /^at=/) put(substr(x[k], 4), "ticket #" x[2] " accepted" ((x[2] in ST) ? " for " ST[x[2]] : "")) }
+      while ((getline l < EF) > 0) if (l ~ /^stage-closed n=[0-9]+ .* at=[^ ]+$/) { split(l, x, /[ =]/); at = l; sub(/^.* at=/, "", at); put(at, "stage " x[3] " closed") }
+      for (i = 1; i <= n; i++) print "done: " A[i] " | " W[i] }' "$T/lg"; } > "$T/bd"
   # the limit: the oldest answered questions go first, then the oldest done lines
   while [ $(( $(cat "$T/b1" "$T/bi" | wc -c) + $(cut -f3- "$T/bq" | wc -c) + $(wc -c < "$T/bd") )) -gt 65536 ]; do
     if grep -q "^[0-9]*${TAB}0${TAB}" "$T/bq"; then awk -F'\t' '$2 == 0 && !d { d = 1; next } { print }' "$T/bq" > "$T/bq2"; mv "$T/bq2" "$T/bq"
@@ -545,8 +555,9 @@ console_() { _gm=$(ghmode); [ "$_gm" = auto ] || ref "ViD's console is GitHub au
   { devagents 2>/dev/null || :; } | cut -f1,2 > "$T/dn"
   msgs; _ra=$(cut -f2 "$DVF/readat" 2>/dev/null || :); _wy=$(sed -n 1p "$DVF/why" 2>/dev/null || :)
   _o=''; [ ! -f "$D/completion.md" ] || _o=$(sed -n '1s/[[:space:]]*$//p' "$D/completion.outcome" 2>/dev/null || :); [ -n "$_o" ] || _o=unknown
+  : > "$T/wh"; [ "$_o" != met ] || { _n=$(sed -n 's/^stage-closed \([0-9][0-9]*\) .*/\1/p' .vid/tw/handed 2>/dev/null | sort -n | tail -n 1); [ -z "$_n" ] || sh "$HERE/queue.sh" addresses "$_n" > "$T/wh" 2>/dev/null || : > "$T/wh"; }
   VC_BF="$T/bb" VC_BW="$BW" VC_TI="${title:-ViD project}" VC_NOW="$(now)" VC_PC="$T/pc" VC_ST="$T/st" VC_QM="$D/queue.md" VC_QH="$D/queue.html" \
-    VC_CM="$D/completion.md" VC_CP="$D/completion.md" VC_CO="$_o" VC_CA="$T/cards" VC_DN="$T/dn" VC_MS="$T/msg" VC_PL="$T/pace" \
+    VC_CM="$D/completion.md" VC_CP="$D/completion.md" VC_CO="$_o" VC_CA="$T/cards" VC_DN="$T/dn" VC_MS="$T/msg" VC_PL="$T/pace" VC_WH="$T/wh" \
     VC_DV="$DVF" VC_RA="$_ra" VC_WY="$_wy" VC_RP="$(crepo)" awk "$(cat "$HERE/lib/board.awk")"'
     # a record whole, as a JSON string: every byte as it stands, its newlines and the line ending it kept
     function jsm(s,   i, c, o) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); gsub(/\n/, "\\n", s); gsub(/\r/, "\\r", s); gsub(/\t/, "\\t", s)
@@ -578,6 +589,7 @@ console_() { _gm=$(ghmode); [ "$_gm" = auto ] || ref "ViD's console is GitHub au
       o = o "],\"stages\":["; k = 0; while ((getline l < ST) > 0) { split(l, x, "\t"); nm = ""; for (j = 1; j <= NBST; j++) if (BSN[j] == x[1]) nm = BSNM[j]
         o = o (k++ ? "," : "") "{\"n\":" (x[1] + 0) ",\"name\":" js(nm) ",\"candidate\":" (x[2] + 0) ",\"md\":" jfile(x[3]) ",\"path\":" js(x[3]) "}" } close(ST)
       o = o "],\"completion\":" (has(CM) ? "{\"md\":" jfile(CM) ",\"outcome\":" js(CO) ",\"path\":" js(CP) "}" : "null")
+      k = 0; while ((getline l < ENVIRON["VC_WH"]) > 0) o = o (k++ ? "," : ",\"where\":[") js(l); if (k) o = o "]"
       if ((getline l < ENVIRON["VC_PL"]) > 0) { sub(/,$/, "", l); o = o "," l }   # PACE-TAB
       if ((getline l < ENVIRON["VC_MS"]) > 0) { sub(/,$/, "", l); o = o "," l }
       # BL2-1 D3.5: the view file of each DevAgent whole, its lines joined (a view is one JSON object, format 1, as watch.sh writes it),
@@ -593,7 +605,29 @@ console_() { _gm=$(ghmode); [ "$_gm" = auto ] || ref "ViD's console is GitHub au
   _s() { sed -e 's/^{"format":1,"kind":"vid","written":"[^"]*"//' -e 's/"asOf":"[^"]*"//' "$1"; }
   if [ ! -f "$CJ" ] || [ "$(_s "$CJ" | cksum)" != "$(_s "$T/cj" | cksum)" ]; then
     { mkdir -p .vid/face && put "$CJ" < "$T/cj"; } 2> "$T/pe" || cfail "$CJ could not be written: $(sed -n 1p "$T/pe" | sed 's/^[^:]*: //')"; fi
-  rm -f "$CFL"; echo "console $CJ"; }
+  asked_; rm -f "$CFL"; echo "console $CJ"; }
+
+# asked_: every question ViD put to the owner, for the pages of ViD's app (the header, at console), from the records alone. An answer is joined to its question as the
+# backlog joins them (queue.sh bl_sync): the newest line of its key, and a ticket's findings, one item, by the answer to any of them, all who gave one named; an answer
+# taken back stands under another key and joins none. The title is the one kept at the answer (titles, queue.sh tkeep); the words are ViD's: the open item's, else the
+# backlog's, else the question's own record; both empty where ViD kept none. The board's own copies of the records are read where it made them
+AJ=.vid/face/asked.json
+asked_() { for _a in ids:ids an:answers qq:questions ow:own; do [ -f "$T/${_a%%:*}" ] || cat "$QD/${_a#*:}" > "$T/${_a%%:*}" 2> /dev/null || :; done; [ -f "$T/qk" ] || sh "$HERE/queue.sh" keys > "$T/qk" 2> /dev/null || :
+  AK_NOW="$(now)" AK_AN="$T/an" AK_QK="$T/qk" AK_QQ="$T/qq" AK_OW="$T/ow" AK_BL="$QD/backlog" AK_TL="$QD/titles" awk -F'\t' "$(cat "$HERE/lib/board.awk")"'
+    function dash(s) { return s == "-" ? "" : s }
+    function put_(k, by, a) { if ((k in BS) && $1 < BS[k]) return; AT[k] = $1; AC[k] = dash($3); AW[k] = dash($4); AR[k] = dash($6); if (index(" " AB[k] " ", " " by " ") == 0) AB[k] = AB[k] (AB[k] == "" ? "" : " ") by }
+    function who(b,   n, a, i, o) { n = split(b, a, " "); o = ""; for (i = 1; i <= n; i++) o = o (i > 1 ? ", and " : "") (a[i] == "owner" ? "You" : a[i] == "delegate" ? "ViD, in your place" : a[i] == "stand-in" ? "A stand-in" : a[i] == "RM" ? "ViD, by the spec" : "ViD"); return o }
+    BEGIN { f = ENVIRON["AK_BL"]; while ((getline < f) > 0) if ($1 ~ /^Q/) { BW[$1] = dash($5); BS[$2] = dash($8) } close(f)
+      f = ENVIRON["AK_AN"]; while ((getline < f) > 0) { if (NF < 6) continue; if ($2 !~ /^finding:[0-9]+:/) AB[$2] = ""; put_($2, $5); if ($2 ~ /^finding:[0-9]+:/) { split($2, x, ":"); AB[$2] = $5; put_("findings:" x[2], $5) } } close(f)
+      f = ENVIRON["AK_QK"]; while ((getline < f) > 0) { OP[$1] = 1; W[$1] = $3 } close(f)
+      f = ENVIRON["AK_QQ"]; while ((getline < f) > 0) QW["question:" $1] = $3; close(f); f = ENVIRON["AK_OW"]; while ((getline < f) > 0) QW["own:" $1] = $4; close(f)
+      f = ENVIRON["AK_TL"]; while ((getline < f) > 0) { TI[$1] = $2; TA[$1] = $3 } close(f)
+      printf "{\"format\":1,\"written\":%s,\"asked\":[", js(ENVIRON["AK_NOW"]) }
+    NF >= 2 { k = $1; q = $2; o = (k in OP); w = o ? W[k] : (q in BW) && BW[q] != "" ? BW[q] : (k in QW) ? dash(QW[k]) : ""; h = (k in AT) && (!o || staysopen(w)); c = h ? AC[k] : ""
+      printf "%s{\"q\":%s,\"key\":%s,\"open\":%s,\"asked\":%s,\"title\":%s,\"ask\":%s,\"words\":%s,\"choice\":%s,\"answer\":%s,\"result\":%s,\"who\":%s,\"when\":%s}", (m++ ? "," : ""), js(q), js(k), (o ? "true" : "false"), js($3), js((q in TI) ? TI[q] : ""), js((q in TA) ? TA[q] : ""), js(w), js(c), js(h ? AW[k] : ""), js(h ? AR[k] : ""), js(h ? who(AB[k]) : ""), js(h ? AT[k] : "") }
+    END { print "]}" }' "$T/ids" > "$T/aj" 2> "$T/ae" || cfail "the questions could not be read: $(head -n 1 "$T/ae")"
+  _a() { sed 's/^{"format":1,"written":"[^"]*"//' "$1" | cksum; }
+  if [ ! -f "$AJ" ] || [ "$(_a "$AJ")" != "$(_a "$T/aj")" ]; then { mkdir -p .vid/face && put "$AJ" < "$T/aj"; } 2> "$T/pe" || cfail "$AJ could not be written: $(sed -n 1p "$T/pe" | sed 's/^[^:]*: //')"; fi; }
 
 # BL2-1 D3.4: devagents_, the DevAgents' views read from GitHub by watch.sh views, in .vid/face/devagents/ (no .vid and no PRD.md there,
 # so watch.sh's own refusal stands); its note holds repo: alone (ARCHITECTURE.md's vid-code block, else the settings'). Its end in ended,
@@ -630,6 +664,7 @@ case "${1:-}" in
     msgs; : > "$T/pace"; if [ -n "$NOP" ]; then pace_ none; elif [ -f "$T/tp" ]; then pace_ "$T/psteps"; fi || :   # PACE-TAB: GitHub manual's (NOP, and the team's copy, are its alone), before the plan's line
     if [ -s "$T/msg" ]; then { sed -n 1p "$T/head"; cat "$T/msg"; sed 1d "$T/head"; cat "$T/pace" "$T/board"; }; else cat "$T/head" "$T/pace" "$T/board"; fi | put "$LJ" || ref "$LJ could not be written"
     if [ -f "$T/tp" ]; then { put .vid/face/team-plan.md < "$T/tp" && mkdir -p .vid/pages && put .vid/pages/team-plan.html < "$T/tp.html"; } || ref 'the team'"'"'s copy could not be written'; fi
+    [ "$(ghmode)" != auto ] || ( asked_ ) > /dev/null 2>&1 || :   # beside the list: a question just answered is not shown as open until the next round
     echo "list $LJ"; [ -z "$NOP" ] || exit 1
     [ -z "$_lk" ] || { mkdir -p "${_lk%/*}" && lhash > "$_lk" && echo 'worked list -' >> "${DPD%/parts}/plog"; } 2>/dev/null || : ;;
   text) [ $# -le 2 ] || die 'usage — sh checks/next-page.sh write|text [<lines file>]'; [ $# -lt 2 ] || [ -f "$2" ] || ref "no lines file at $2"

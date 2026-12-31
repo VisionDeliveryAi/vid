@@ -4,8 +4,8 @@
 # after `divergences` (that row unchanged): one row per `Test-only door:` line, deploy-owed at gate 3, judged by what the door
 # controls, derived from the security floor item, with its control sibling, and the rule that a door line no row names derives
 # its row and control at every sitting, one added during a sitting in the same write; vid-fix's "Per correction" writes a door's
-# row and control by that category. The strength lens receives `## What the tests need`, and so do vid-test-inventory §3's and
-# "Pass mechanics"' lists of what it is handed; it asks a seventh closed question, "What the design gives it", after the six and
+# row and control by that category. The strength lens receives `## What the tests need`, and so does the list in vid-test-inventory's
+# "Pass mechanics" of what it is handed; it asks a seventh closed question, "What the design gives it", after the six and
 # before the open question (the four needs by the section's five openers, `design:` evidence, the host-side split, the known
 # limit, the far side the table pass's but asked in plan mode, not asked with no section); the stand-in table question gains the
 # split as its repair; the output paragraph routes a `design:` finding (`fix_from_record` or `needs_owner`); §3 "The repairs"
@@ -51,10 +51,9 @@ P5=$(printf '%s\n' "$P" | awk '/^5\. / { on = 1 } on && /^$/ { exit } on' | flat
 for t in 'adds a `Test-only door:` line' 'writes that door'"'"'s row and its control' 'vid-test-inventory'"'"'s `test-only doors` category' \
   'in the same draft (ticket mode) or the same correction (develop)'; do has "$P5" "$t" 'vid-fix'"'"'s "Per correction" item 5'; done
 
-# §3.2 the lens receives the section, and both lists of what it is handed name it
+# §3.2 the lens receives the section, and the list of what it is handed names it
 R=$(grep '^receives:' "$L" || true)
 has "$R" "ARCHITECTURE.md's seam rows (the stand-in question) and its $NEED (the design question)" 'the lens brief'"'"'s `receives:`'
-has "$(para "$I" '**How it is spawned.**')" "ARCHITECTURE.md's seam rows and its $NEED" 'vid-test-inventory §3, "How it is spawned"'
 has "$(grep '^| Counterexample lens, the strength pass' "$I" || true)" "ARCHITECTURE.md's seam rows and its $NEED" 'the strength pass'"'"'s row of "Pass mechanics"'
 # the seventh closed question: after the six, before the open question
 B=$(flat < "$L")

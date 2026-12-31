@@ -1,6 +1,6 @@
 ---
 name: vid-mode
-description: GitHub manual and GitHub auto, both ways — `/vid mode manual` switches a ticket-mode project to GitHub manual and `/vid mode auto` switches it back to GitHub auto, each taking stock of the tickets already published; run again in the mode it is in (in GitHub manual after any hand publish, amendment or spec application), it takes stock again. The switch to auto is refused while an open ticket has sub-issues, a change is pending or a row is to place, and until the plan is ratified again in GitHub auto in the owner's words. It posts nothing to the team's repositories. `/vid mode in-charge <login> "<words>"` hands the delivery to another person, in both GitHub modes. Use when the owner says "vid mode manual" or "vid mode auto", hands the delivery over, or wants ViD to take stock of the published tickets.
+description: GitHub manual and GitHub auto, both ways — `/vid mode manual` switches a ticket-mode project to GitHub manual and `/vid mode auto` switches it back to GitHub auto, each taking stock of the tickets already published; run again in the mode it is in (in GitHub manual after any hand publish, amendment or spec application), it takes stock again. The switch to auto is refused while an open ticket has sub-issues, a change is pending or a row is to place, and until the plan is ratified again in GitHub auto in the owner's words. The switch changes neither the main branch nor a ticket nor a pull request of the team's repositories; in GitHub manual ViD keeps the plan by team on a branch of its own, `vid-plan`, in the code repository. `/vid mode in-charge <login> "<words>"` hands the delivery to another person, in both GitHub modes. Use when the owner says "vid mode manual" or "vid mode auto", hands the delivery over, or wants ViD to take stock of the published tickets.
 ---
 
 # /vid:vid-mode
@@ -44,7 +44,9 @@ Whatever it asks the owner has the vid-answer skill's form ("The form of a quest
      (`.vid/pages/PLAN-PAGE.html`) and tell them what it holds, counts only. Rows to place need their words accepting
      them (`--to-place "<their words>"`; on a take-stock only the rows not accepted before, or changed since, are listed and
      asked); the ratification needs their yes (`--words "<their words>"`; on a take-stock only when the spec or the plan is not
-     as last ratified). Rows to take over
+     as last ratified). Before the yes to a switch to GitHub manual the question says, in plain words: ViD changes neither the
+     main branch nor a ticket nor a pull request of the team's by it, and keeps the plan by team on a branch of its own,
+     `vid-plan`, in the code repository. Rows to take over
      (`take-over-row` lines) need their yes to write those rows into the spec, on the commit the tickets were written from
      and at HEAD (`--take-over "<their words>"`); a `take-over-refused` row has no line in the copy matching the ticket's
      quote: say which and why, and write none. Run the switch again with them, the same flags kept; a take-over already

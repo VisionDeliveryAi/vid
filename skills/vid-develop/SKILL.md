@@ -1346,7 +1346,8 @@ Present to the owner, in this order:
   prints the closure — five lines, every unmet row once: contract
   ambiguity (owner-decision rows and held rows), invalid test evidence (a
   latest `test` or `harness` breach), unfinished implementation (the
-  rest), then deploy-owed (named) and `later` (counted) — and `completion
+  rest), then deploy-owed (named) and `later` (counted), and a sixth where a
+  person has signed a row: `signed`, paid and neither unmet nor kept — and `completion
   unmet=U strict-gaps=G`, the strict gaps being coverage --strict's gaps
   and open questions. This is the report's second line — U and G, right after the rows headline:
   any non-zero → **"not complete"**, with the closure's lines; under
@@ -1356,6 +1357,8 @@ Present to the owner, in this order:
   complete`. The heartbeat never says complete otherwise — the observer
   flags a completion claim the record contradicts. Every slice report
   carries the closure too (`sh checks/metrics.sh closure`).
+- where the product is and how to open it, in one line: the file, or the
+  command that starts it and the address
 - what shipped, by REQ, briefly — with the ledger arc stated in the
   headline's terms ("rows: kept 41 · unverdicted 0 · breached 0 · red 0 ·
   owed 0 · deploy-owed 2; was kept 0 · red 41" — never a proportion), the

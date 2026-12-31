@@ -149,7 +149,7 @@ function what(f, v,   k, g, j, w, A, m, z, s) { k = substr(v, 1, 1); v = substr(
   if (k == "s") return v "\n"
   if (k == "v") return ((f, v) in SV ? SV[f, v] "\n" : "")
   if (k == "w") { j = index(v, "\001"); w = substr(v, 1, j - 1); m = split(homes(f, w), A, " "); for (z = 1; z <= m; z++) if ((A[z], w) in WRAP) return what(f, substr(v, j + 1)); return "" }
-  m = split(homes(f, v), A, " "); s = ""; for (z = 1; z <= m; z++) s = add(s, CL[A[z], v]); return s }
+  m = split(homes(f, v), A, " "); s = ""; for (z = 1; z <= m; z++) s = add(s, CL[A[z], v] ""); return s }
 function via(v) { sub(/.*\001/, "", v); return substr(v, 1, 1) == "c" ? substr(v, 3) : "" }
 END { eof()
   for (f in NAME) { s = " " f " "; n = split(SRC[f], A, " "); for (i = 1; i <= n; i++) if (!index(s, " " A[i] " ")) { s = s A[i] " "; SL[f] = SL[f] " " A[i]; m = split(SRC[A[i]], B, " "); for (j = 1; j <= m; j++) A[++n] = B[j] } }

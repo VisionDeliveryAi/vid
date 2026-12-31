@@ -5,6 +5,7 @@
 # had; posted again it is `building`, and so is a stage whose one step is closed with no ticket on record. A stage whose name is no
 # number (`later`, the name a misread plan gave: put in the plan cache, whose key still holds) has `"n":null` in the console's file with
 # its steps, never 0, while stage 0 keeps its 0; the engineers' console (`watch.sh refresh`, the same parse) gives null for it too.
+# The board's `done:` lines hold each stage's close (RUN-FIXES-22, 9), at its own time and in its place among the others, in both modes.
 # Needs jq (skips without it). Env: CHECKS.
 # selftest-reads: its fixtures alone — TW's toy and the watch fixture, built in a scratch folder
 set -eu
@@ -33,6 +34,10 @@ for M in auto manual; do mode "$M"; cp "$T/log" .vid/tw/log; cp "$T/handed" .vid
   are 'closing building building' 'a ticket posted after a withdrawn one'
   # a step closed, its ticket on no record
   cp "$T/log" .vid/tw/log; tw_hand 'closed S05'; are 'closing building building' 'a closed step with no ticket'
+  # a stage's close is among what was done, each time it closed, in the order of time (RUN-FIXES-22, 9)
+  cp .vid/metrics-events "$T/ev" 2>/dev/null || : > "$T/ev"; printf 'published 95 kind=step step=S05 at=2026-12-03T10:00:00Z\n' >> .vid/tw/log; printf 'stage-closed n=0 sha=0123456789ab ready rows=4 debt=0 at=2026-12-03T09:00:00Z\nstage-closed n=0 sha=1123456789ab ready rows=4 debt=0 at=2026-12-03T11:00:00Z\n' >> .vid/metrics-events; bd
+  [ "$(grep '^done: 2026-12-03' "$T/b" | tr '\n' '+')" = 'done: 2026-12-03T09:00:00Z | stage 0 closed+done: 2026-12-03T10:00:00Z | ticket #95 published for S05+done: 2026-12-03T11:00:00Z | stage 0 closed+' ] || fail "($M) the stage's close is not among what was done: $(grep '^done:' "$T/b" | tail -n 4)"
+  cp "$T/ev" .vid/metrics-events; cp "$T/log" .vid/tw/log
   # rows accepted: the plan's tests alone, as the Progress tab counts them; one that left the plan is not among them
   n=$(pf_done); tw_hand 'row ROW-999 accepted'; tw_hand 'row ROW-017 paid'; bd; [ "$(pf_done)" = $((n + 1)) ] || fail 'the toy has no such test: nothing is proved'
   grep -q "^counts: .* | rows accepted $((n + 1)) | " "$T/b" || fail "($M) the board counts other than the plan's $((n + 1)) accepted tests"; done

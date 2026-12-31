@@ -73,9 +73,9 @@ rd next; ok b3 '^refused start, not ready: .* S01 '; no b3 '^published'
 own 11 "$(rowof S01)"; sh "$P" ready S01 settle "$K" question own:11 asked > "$T/out" 2>&1 || fail 'c: the mark was not settled to its question'
 rd step; no c1 '^design-due'; ok c1 '^nothing-left$'
 ans 11; rd step; ok c2 "^design-due S01 $K answer own:11\$"; no c2 '^nothing-left'
-# (d) paused: nothing is said, and the work is still left
+# (d) paused: nothing is said, and with nothing out the run ends there
 sh "$CK/queue.sh" control pause 'wait a little' > "$T/out" 2>&1 || fail 'd: no pause'
-rd step; no d1 '^design-due'; no d1 '^nothing-left'; ok d1 '^idle$'
+rd step; no d1 '^design-due'; no d1 '^nothing-left'; ok d1 '^paused: nothing is out: '
 sh "$CK/queue.sh" control continue 'go on' > "$T/out" 2>&1 || fail 'd: no continue'
 rd step; ok d2 "^design-due S01 $K answer own:11\$"
 # (e) a list that could not be read

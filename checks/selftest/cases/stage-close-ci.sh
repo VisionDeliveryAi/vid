@@ -43,6 +43,10 @@ grep -q "^stage-close 1 ready rows=3 debt=3 source=ci run=400 commit=$C12$" "$T/
 grep -q '^debt RULE-001: rule row' "$T/out" && grep -q '^debt HOS-002: hostility probe' "$T/out" && grep -q '^debt ROW-007 gate 1' "$T/out" || fail 'the debt is not listed by name'
 grep -qx 'not checked in ticket mode: the census' "$T/out" && grep -qx "not checked in ticket mode: coverage's REQ-citation and design-marker joins" "$T/out" || fail 'what is not checked is not said'
 grep -q 'REQ-002' "$T/out" && fail 'the uncited requirement was judged'
+# a row a person signs off (docs/specs/FINISHED-22-SPEC.md, 1): unsigned it holds the close, signed it asks for no run and no verdict
+cp "$CHECKS/inventory.sh" checks/; cp INVENTORY.md "$T/inv"; for w in '' ' · signed 2026-12-10'; do awk -v w="$w" '{ print } /^ROW-007 / { print "ROW-008 | behavior | REQ-001 | anonymous | n/a | the release form | REQ-001 | owed: sign-off — the records owner · the signed form · stage 1" w }' "$T/inv" > INVENTORY.md; g commit -qam 'a row signed off'
+  sh checks/metrics.sh stage-close --stage 1 --ci "$R" > "$T/out" 2>&1; if [ -z "$w" ]; then grep -q '^unmet ROW-008: owed' "$T/out"; else grep -q '^stage-close 1 ready' "$T/out" && ! grep -q ROW-008 "$T/out"; fi || fail "the sign-off row, signed: ${w:-no}"; done
+cp "$T/inv" INVENTORY.md; g commit -qam 'as before'
 sh checks/metrics.sh stage-close --stage 1 --ci "$R" --record > "$T/out" 2>&1
 grep -q "^stage-closed n=1 sha=$C12 source=ci run=400 rows=3 debt=3 at=" .vid/metrics-events || fail 'no stage-closed source=ci'
 grep -q '^stage-closed .* ready' .vid/metrics-events && fail "the ticket-mode close carries develop's ready token"

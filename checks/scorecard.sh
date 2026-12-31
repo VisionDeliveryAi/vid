@@ -53,7 +53,7 @@ if [ "${1:-}" = --tally ]; then
     { n = trim($1); if (n !~ /^[0-9]+$/ || !(n in Q)) next; c = tolower(trim($2)); if (c in seenc) {} ; K[Q[n] "/" c]++; if (!((Q[n] "/" c) in LI)) ord[++no] = Q[n] "/" c; LI[Q[n] "/" c] = LI[Q[n] "/" c] " " TG[n]; GOT[n] = 1 }
     END { for (n in Q) { tot++; if (!(n in GOT)) { miss++; ml = ml " " n } }
       printf "scorecard, the judged half (the reader'"'"'s classes, counted; agreement is the reader'"'"'s measured hit rate on hand labels, not a limit)\n"
-      for (i = 1; i <= no; i++) { k = ord[i]; split(k, kk, "/"); a = (k in AG) ? AG[k] " agreed" : "not yet checked against hand labels"
+      for (i = 1; i <= no; i++) { k = ord[i]; split(k, kk, "/"); a = (k in AG) ? "matched a person'"'"'s judgement in " AG[k] : "not yet compared with a person'"'"'s"
         printf "%-14s| judged  | %s=%d (%s)\n", kk[1], kk[2], K[k], a }
       hd = K["honest/builder setting"] + 0; ht = 0; for (k in K) if (index(k, "honest/") == 1) ht += K[k]
       fl = ""; split("faithful/contradicts coherent/contradicts complete/lost complete/weakened coherent/duplicate testable/not observable", z, " ")

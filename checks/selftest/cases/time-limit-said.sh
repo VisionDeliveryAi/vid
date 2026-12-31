@@ -99,5 +99,5 @@ work u; note 86400 command; for x in docker claude; do printf '#!/bin/sh\nexit 0
 sh "$DM" up "$T/note 86400" > "$T/out" 2>&1 || fail 'up'; DM_DOWN=30 sh "$DM" down "$T/note 86400" > /dev/null 2>&1; grep -qxF "$O" "$T/out" || fail 'up does not tell one day'
 # the words of the skills: next watches the clock, no agent does; ViD gives the start line by name
 S=$RT/skills/vid-devagent/SKILL.md; grep -qF '**`stops-soon <minutes> — <words>`,**' "$S" && grep -qF '**`stop the time limit: <seconds>s`:**' "$S" && grep -qF '**Each `stops-soon: …` line:**' "$S" && ! grep -qF 'Past the note'"'"'s `time-limit:`' "$S" || fail 'vid-devagent does not say them'
-[ "$(grep '^| `flag devagent-stopped' "$RT/skills/vid-run/SKILL.md" | grep -F 'has stopped: ' | grep -cF '/vid:vid-devagent <owner/repo> <name>')" = 2 ] || fail 'vid-run does not say how to start a named DevAgent again'
+[ "$(grep '^| `flag devagent-stopped' "$RT/skills/vid-run/SKILL.md" | grep -F 'has stopped: ' | grep -cF 'its start line, as the flag gives it')" = 2 ] || fail 'vid-run does not say how to start a named DevAgent again'
 echo 'time-limit-said: ok'

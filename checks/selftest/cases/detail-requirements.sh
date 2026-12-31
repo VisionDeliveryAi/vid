@@ -98,7 +98,6 @@ vid-create-prd/SKILL.md	**Where a new answer goes.** Wherever a requirement chan
 vid-create-prd/SKILL.md	An answer on a new subject never lands inside another requirement.
 vid-create-prd/SKILL.md	**Every old sentence is accounted for,**
 vid-create-prd/SKILL.md	is read by a fresh agent and the second reader, both,
-vid-create-prd/SKILL.md	| Case reader (§6, a rewriting; 7a) | `passes/case-reader.md` |
 vid-create-prd/passes/case-reader.md	must not receive: any result of a case, in any words; NOTES.md; INVENTORY.md;
 vid-create-prd/passes/case-reader.md	Write the result the TEXT gives, never the one you find sensible.
 vid-create-prd/passes/case-reader.md	A condition of the situation counts as it stands ("right after it ran out", "only where allowed")
@@ -110,5 +109,5 @@ vid-add/SKILL.md	placed by vid-create-prd §6's "Where a new answer goes"
 vid-fix/SKILL.md	"Where a new answer goes" there
 vid-develop/SKILL.md	the answer goes where "Where a new answer goes" there puts it
 W
-n=0; while IFS='	' read -r f w; do n=$((n + 1)); flat "$R/skills/$f" > flat; grep -qF -- "$w" flat || fail "$f lacks: $w"; done < want; [ "$n" = 20 ] || fail 'the list of texts was cut'
+n=0; while IFS='	' read -r f w; do n=$((n + 1)); flat "$R/skills/$f" > flat; grep -qF -- "$w" flat || fail "$f lacks: $w"; done < want; [ "$n" = 19 ] || fail 'the list of texts was cut'
 echo 'detail-requirements: ok'

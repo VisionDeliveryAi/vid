@@ -59,7 +59,7 @@ vid-test-inventory/passes/merge-review	A condition that is gone or wider is a lo
 vid-test-inventory/passes/merge-review	A case that sets two conditions at once, while no case tries each alone, is a loss
 vid-test-inventory/passes/merge-review	is no loss: judge neither its score nor the mode
 vid-test-inventory/passes/merge-review	None is merged, shortened or rewritten.
-vid-test-inventory	what `sh "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" notes --left-out <the items of its rows>` prints
+vid-test-inventory/passes/counterexample-lens	what `sh checks/inventory.sh notes --left-out <their items>` prints
 vid-test-inventory	failures, their `cases:` with each result, and their `disable:`: two rows that differ in one of these are not the same
 vid-test-inventory/passes/counterexample-lens	the caller scores its harm first, and it becomes a test only where the project's mode asks for one
 vid-criteria	and parts built apart that do the same, such as two engines or two providers

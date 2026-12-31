@@ -51,7 +51,7 @@ case ${1:-} in
       [ "$W" = - ] || { echo "$(cat "$L/say") — still to read: ${W:-none, sh checks/look.sh done $X takes the answers}; what came since is for the next look"; exit 0; }; fi
     mkdir -p "$L" "$S"; echo 0 > "$L/cn"; [ ! -f "$L/chat" ] || wc -l < "$L/chat" | tr -d ' ' > "$L/cn"
     N=$(($(ls "$S" | sed -n 's/^\([0-9][0-9]*\)\.md$/\1/p' | sort -n | tail -n 1) + 1)); UN=''; FIRST=''
-    read -r SN HA 2>/dev/null < "$MK" || SN=''; HA=${HA:-$SN}; [ -n "$SN" ] || { FIRST=1; SN=$(date -u -r $(($(date +%s) - 1209600)) '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date -u -d '14 days ago' '+%Y-%m-%dT%H:%M:%SZ'); }
+    read -r SN HA 2>/dev/null < "$MK" || SN=''; HA=${HA:-$SN}; [ -n "$SN" ] || { FIRST=1; SN=$(($(date +%s) - 1209600)); SN=$(date -u -r "$SN" '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date -u -d "@$SN" '+%Y-%m-%dT%H:%M:%SZ'); }
     BE=$(($(date +%s) - 120)); BE=$(date -u -r "$BE" '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date -u -d "@$BE" '+%Y-%m-%dT%H:%M:%SZ')
     : > "$L/raw"; if [ "$2" = - ] || [ "$2" \> "$HA" ]; then if ! VID_CALLER=look sh "$HERE/github.sh" look-read "$SN" > "$L/raw" 2> "$L/e"; then UN=$(tail -n 1 "$L/e"); echo "look unread — $UN"; : > "$L/raw"; [ -s "$L/chat" ] || exit 0; fi; fi
     ME=$(sed -n "s/^me$TAB//p" "$L/raw"); grep -v "^me$TAB" "$L/raw" | sort -t "$TAB" -s -k1,1 -k5,5 > "$L/r1" || :   # each item before what is said on it, that by its time

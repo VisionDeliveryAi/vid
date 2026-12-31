@@ -1,0 +1,18 @@
+#!/bin/sh
+# Purpose: selftest case — the pages of delivery with a large project, in a real browser without a window (DELIVERY-PAGES-SPEC D10; section 5, 7): 3,047 decisions and 711 findings, 2.4 MB, all made. The first page is drawn within a second of the
+# press and a search answers within 0.3 seconds, 25 at a time. On a busy or slow computer the limits are three times as wide. Env: CHECKS, and what app-chrome.py names; VID_APP_TIMES=1 prints the times.
+# selftest-reads: the files app/vid-app.py, app/delivery.py, templates/overview-page/app.js, templates/overview-page/delivery-pages.js, templates/overview-page/panel.js, checks/selftest/fixtures/delivery.py — the app itself, run
+set -eu
+NAME=delivery-large; . "$CHECKS/selftest/fixtures/app.sh"
+{ cat "$CHECKS/selftest/fixtures/delivery.py"; cat <<'P'; } | app_page
+d = again(MADE['vid']); k0 = [k for k in d['cards'] if k['id'] == 'D-112'][0]; words = 'mail search list job page report filter account company link letter price payment inbox sign stage limit order choice table'.split(); pick = lambda i, n: ' '.join(words[(i * 7 + j * j * 3 + j) % len(words)] for j in range(n))
+d['cards'] = [{**k0, 'id': 'D-%d' % i, 'what': 'The %s %d' % (pick(i, 14), i), 'why': pick(i + 3, 34), 'binds': pick(i + 5, 14), 'held': pick(i + 9, 10), 'module': words[i % 12], 'family': 'PBTAO'[i % 5], 'when': '2026-11-%02dT10:00:00Z' % (i % 28 + 1)} for i in range(3047)]
+d['findings']['md'] = '# What waits\n\n## Findings\n\n| How bad | Kind | What |\n|---|---|---|\n' + ''.join('| %s | %s | %s |\n' % (('high', 'medium', 'low', '-')[i % 4], words[i % 9], pick(i, 60)) for i in range(711)); n = len(json.dumps(d)); ok('as large as the sample: %d' % n, n > 2300000)
+page(F, phases=['done'] * 6); delivery_(F, 'auto', console=d); start_(F); app2 = 'http://127.0.0.1:%d' % json.load(open(KEEP + '/ports.json'))[1]; c.sees('its page', "document.querySelector('#plan')"); time.sleep(.5); c.sees('its page', "document.querySelector('[data-part=delivery]')", 20, app2)
+drawn = "new Promise(f => requestAnimationFrame(() => setTimeout(f, 0)))"; slack = 1000 if os.getloadavg()[0] < (os.cpu_count() or 1) else 3000
+c.js("document.querySelector('[data-part=delivery]').click()", app2); first = min(c.js("(async () => { location.hash = ''; await new Promise(f => setTimeout(f, 200)); const t = performance.now(); document.querySelector('.menu [data-go=\"%s\"]').click(); await %s; return performance.now() - t; })()" % (g, drawn), app2) for g in ('delivery', 'delivery'))
+find_ = lambda place, id, n: (c.js("location.hash = %s" % json.dumps(place), app2), c.sees(place, "document.getElementById(%s)" % json.dumps(id), 5, app2), max(c.js("(async () => { const x = document.getElementById(%s), was = document.querySelector('.cntl').textContent; x.value = %s; const t = performance.now(); x.dispatchEvent(new Event('input', {bubbles: true})); while (document.querySelector('.cntl').textContent === was && performance.now() - t < 5000) await new Promise(f => setTimeout(f, 4)); await %s; return performance.now() - t; })()" % (json.dumps(id), json.dumps(w), drawn), app2) for w in n))[2]
+s1, s2 = find_('delivery/decisions', 'f-search', ('mail', 'mail price', '3041', '')), find_('delivery/findings', 'f-fq', ('mail', 'zz', '')); eq('25 at a time', c.js("(location.hash = 'delivery/decisions', new Promise(f => setTimeout(() => f(document.querySelectorAll('.dr').length), 300)))", app2), 25)
+os.environ.get('VID_APP_TIMES') and print('first page %d ms; a search in the decisions %d ms, in the findings %d ms' % (first, s1, s2)); ok('the first page takes %d ms' % first, first < slack); ok('a search takes %d and %d ms' % (s1, s2), max(s1, s2) < slack * .3)
+P
+echo 'delivery-large: ok'

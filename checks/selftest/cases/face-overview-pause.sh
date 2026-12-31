@@ -28,11 +28,25 @@ awk -F'\t' 'NR == FNR { h[$1] = $2; next } /^of: / && (substr($0, 5) in h) { pri
 # REQ-005 and INV-002 have no choice; REQ-020 waits on an open question
 fc_run write pause-2 lines.pause-2; [ "$RC" = 0 ] || fail 'the sitting is not written with an overview'
 [ "$(fc_json "' '.join(i['id'] for i in $ITEMS)")" = 'REQ-001 REQ-003 REQ-005 INV-002 REQ-020 on-the-page' ] || fail "the items: $(fc_json "' '.join(i['id'] for i in $ITEMS)")"
-fc_json "json.dumps($ITEMS)" > items; for w in 'Feature: The daily mail' 'ViD plans: P1' 'Gives up: G1' 'Another way: O1' 'Better at: B1' 'If the plan is wrong for you: W1' 'cannot be undone' 'the two readers differ'; do grep -qF "$w" items || fail "a critical trade-off without: $w"; done
+fc_json "json.dumps($ITEMS)" > items; for w in 'Feature: The daily mail' 'ViD plans: P1' 'Gives up: G1' 'Another way: O1' 'Better at: B1' 'If the plan is wrong for you: W1' 'cannot be undone' 'one of two readers calls it critical'; do grep -qF "$w" items || fail "a critical trade-off without: $w"; done
 [ "$(fc_json "$ITEMS[-1]['text']")" = '2 more trade-offs, 5 clear decisions, on the page' ] || fail "how many more: $(fc_json "$ITEMS[-1]['text']")"
 [ "$(fc_json 'd["closing"]')" = 'I approve the features as shown. 2 choices were put in front of me; the other 7 are on the page.' ] || fail "the closing line: $(fc_json 'd["closing"]')"
 # a page that cannot be made: every sentence
 rm -rf .vid/pages/overview; mkdir -p .vid/pages; echo x > .vid/pages/overview; fc_run write pause-2 lines.pause-2; every 'a page that cannot be made'; printf '%s\n' "$OUT" | grep -q 'the overview was not made' || fail 'the failure is not said'; rm -f .vid/pages/overview
+# what the script itself says under a choice and under a sensitive requirement, with no name of ViD's (RUN-FIXES-22, repair 4). A choice under two items that must never break and one more, one
+# under one that must never break alone, one under two others, one under nothing; a sensitive requirement that rests on a choice; a risk accepted
+( mkdir n; cp PRD.md n/; cp lines.pause-2 n/; cp -R .face-checks n/; cd n; git init -q .; mkdir -p .vid; FC=$PWD/.face-checks
+  printf '%s\n' '#!/bin/sh' 'case " $* " in *" --pause "*) sh "'"$CHECKS"'/prd.sh" "$@" | awk '"'"'/^new ViD decisions/ { print "new ViD decisions (not yet shown): 4"' \
+    'print "  A-101 | s | grounds T0 2 · T1 1 · T2 0 (items INV-001 INV-002 REQ-001) | A: first"; print "  A-102 (revised) | s | grounds T0 1 · T1 0 · T2 0 (items INV-001) | A: second"' \
+    'print "  A-103 | s | grounds T0 0 · T1 2 · T2 0 (items REQ-001 REQ-002) | A: third"; print "  A-104 | s | grounds T0 0 · T1 0 · T2 0 (items none) | A: fourth"; skip = 1; next }' \
+    '/^sensitive / { print "sensitive (x): 1"; print "  REQ-006 | T2 | DIM-consent, DIM-data-integrity | rests on A-101, A-102"; skip = 1; next } /^[^ ]/ { skip = 0 } !skip { print }' \
+    'END { print "serious risks the owner accepted: 1"; print "  N-1 | REQ-001 | the machine stops -> a mail is lost | A-120 (both)" }'"'"' ;; *) exec sh "'"$CHECKS"'/prd.sh" "$@" ;; esac' > prd-named; rm -f .face-checks/prd.sh; cp prd-named .face-checks/prd.sh
+  fc_run write pause-2 lines.pause-2; [ "$RC" = 0 ] || fail 'the sitting with the four choices is not written'
+  dt() { fc_json "' / '.join([i for s in d['sections'] if s['id']=='$1' for i in s['items'] if i['id']=='$2'][0]['detail'])"; }
+  eqd() { [ "$(dt "$1" "$2")" = "$3" ] || fail "$2: $(dt "$1" "$2")"; }
+  eqd decisions A-101 '3 requirements rest on it, 2 of them must never break'; eqd decisions A-102 '1 requirement rests on it, and it must never break / revised since it was shown'
+  eqd decisions A-103 '2 requirements rest on it'; eqd decisions A-104 ''; eqd sensitive REQ-006 "Rests on a choice of ViD's, not on an answer of yours"; eqd sensitive N-1 'A serious risk you accepted'
+  ! fc_json "'\n'.join(l for s in d['sections'] if s['id'] in ('decisions','sensitive') for i in s['items'] for l in i['detail'])" | grep -E '(^|[^A-Za-z])(A-|T[0-2]|DIM-|REQ-|INV-)' >&2 || fail 'a name of ViD in a detail line' ) || exit 1
 # the two new sittings, for the panel and as a page
 printf 'section choices\nitem T1 | Where are the pages made?\ndetail | ViD plans: on the server\nrecommend | On the server\nchoice | On the server\nchoice | In the browser\nempty findings | nothing changed\n' > lines.architecture
 printf 'section product\nitem P1 | This is the product. Shall ViD record it?\nrecommend | Yes\n' > lines.product

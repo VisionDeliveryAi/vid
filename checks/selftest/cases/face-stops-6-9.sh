@@ -24,7 +24,7 @@ mv PRD.md PRD.away   # none of these sittings reads the PRD
 want() { case $1 in
   technical) echo '6|-|hints:questions:Your hints on design and technology:In my own words,You pick,Skip|where:questions:Where it runs:Choose,In my own words|access:alone:Asked on its own:In my own words' ;;
   design-gaps) echo "7|With these rulings, the design's gaps are settled.|brief-only:list:In the brief, not in the design:Draw it,Leave it out,Owe it|design-only:list:In the design, not in the brief:Adopt it,Drop it,Fence it off|unknown:list:ViD cannot tell what this is:ViD's guess is right,Name it" ;;
-  design-lines) echo '7|I have ruled every line.|lines:objections:Where the design and the PRD disagree:Design wins,PRD wins,Both change,Not a disagreement' ;;
+  design-lines) echo '7|I have ruled every line.|lines:objections:Where the drawings and the requirements disagree:As drawn,As the requirement says,Both change,Not a disagreement' ;;
   design-approval) echo '7|I approve the design.|decides:text:What the design decides:|findings:objections:Findings on the changes:Fix it,Leave it|alone:alone:Asked on their own:Choose,In my own words' ;;
   architecture) echo '8|I approve the system.|choices:questions:The technical trade-offs:Choose,In my own words,You pick|findings:objections:Findings on the changes:Fix it,Leave it' ;;
   product) echo '9|-|product:alone:The whole product:Choose,What to change' ;;
@@ -37,11 +37,11 @@ esac; }
 L() { printf '%s\n' "$@" > "lines.$S"; }
 S=technical; L 'section hints' 'item H1 | Any hint on how it should look?' 'section where' 'item W1 | Where should it run?' 'choice | A small rented server' 'choice | Your own machine' 'recommend | A small rented server' 'section access' 'item X1 | How does ViD get access to the server?'
 S=design-gaps; L 'section brief-only' 'item S-04 | The empty inbox screen' 'recommend | Leave it out' 'item S-05 | The error banner' 'recommend | Draw it' 'section design-only' 'item E-01 | A help corner' 'recommend | Fence it off' 'section unknown' 'item U-01 | A grey box on the settings screen' 'recommend | none'
-S=design-lines; L 'section lines' 'item L1 | Button spacing: 8 in the design, 12 in the PRD' 'detail | The design is newer.' 'recommend | Design wins'
+S=design-lines; L 'section lines' 'item L1 | Button spacing: 8 in the design, 12 in the PRD' 'detail | The design is newer.' 'recommend | As drawn'
 S=design-approval; L 'section decides' 'item P1 | The design decides' 'detail | Two screens and their states.' 'section findings' 'item F-01 | The empty state has no words' 'recommend | Fix it' 'section alone' 'item A1 | Fence off the help corner?' 'choice | Yes' 'choice | No'
 S=architecture; L 'section choices' 'item T1 | Where are the pages made?' 'detail | On the server, so they open fast.' 'choice | On the server' 'choice | In the browser' 'recommend | On the server' 'empty findings | nothing changed'
 S=product; L 'section product' 'item P1 | This is the product. Shall ViD record it?' 'recommend | Yes'
-S=tests; L 'section counted' 'item rows | Tests in the list' 'value | 214' 'section look' 'item ROW-0007 | The unsubscribe test waits on your decision' 'recommend | Keep it' 'item ROW-0009 | An owed test with no class' 'recommend | Remove it: the rule it tested is gone' 'section kinds' 'item K1 | A digest sent twice' 'section alone' 'item W1 | Two failure clauses are narrowed' 'detail | REQ-003, clause 2: narrowed'
+S=tests; L 'section counted' 'item rows | Tests in the list' 'value | 214' 'section look' 'item ROW-0007 | The unsubscribe test waits on your decision' 'recommend | Keep it' 'item ROW-0009 | An owed test with no class' 'recommend | Remove it: the rule it tested is gone' 'section kinds' 'item K1 | A digest sent twice' 'detail | Then: the second one is not sent' 'section alone' 'item W1 | Two failure clauses are narrowed' 'detail | REQ-003, clause 2: narrowed'
 S=tests-review; L 'section findings' 'item F-02 | A row has no fail-if' 'recommend | Fix it' 'empty alone | none this time'
 S=consolidation; L 'section changes' 'item C1 | Two requirements merged' 'section alone' 'item C2 | A clause dropped' 'detail | It was the second clause of the rule on digests'
 S=stages; L 'section cuts' 'item rung-1 | Three stages' 'value | 3 stages, 41 tests in the first' 'section which' 'item which | Which cut?' 'choice | Three stages' 'choice | One stage' 'recommend | Three stages' 'section stages' 'item s1 | Stage 1' 'detail | Subscribe and get the digest.' 'empty open | none' 'empty findings | none'
@@ -58,6 +58,7 @@ for S in technical design-gaps design-lines design-approval architecture tests t
 not the spec's
   $secs"
   [ -n "$(fc_json "d['ready']")" ] || fail "$S has no ready phrase"
+  case $S in design-lines) r='The points where the drawings and the requirements disagree are ready' ;; consolidation) r='The changes to the requirements are ready' ;; stages-own) r='A question about the stages is ready' ;; *) r='' ;; esac; [ -z "$r" ] || [ "$(fc_json "d['ready']")" = "$r" ] || fail "$S is ready as: $(fc_json "d['ready']")"
   nalone=$(fc_json "sum(1 for x in d['sections'] if x['kind']=='alone' for i in x['items'] if not i['alone'])"); [ "$nalone" = 0 ] || fail "$S: $nalone items of an alone section not asked on their own"
   fc_run end "$S"; [ "$RC" = 0 ] || fail "end $S refused: $OUT"
   [ "$(fc_stand "d['stops'][$stop - 1]['state']")" = here ] || fail "ending $S closed stop $stop"

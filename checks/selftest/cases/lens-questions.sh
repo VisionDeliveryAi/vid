@@ -33,7 +33,7 @@ shape() {
     one < "$S/$p" > "$T/p"; for q in 'its per-row questions of each of these rows, then its table pass'"'"'s question of each feature they belong to' 'and the known mistakes of `seed/mistakes.md` last' 'whether it can be shown in its step' 'Ten or more rows in steps go to the placement review'; do grep -qF -- "$q" "$T/p" || v "$p lacks: $q"; done; done
   r=$(grep 'Spawn a fresh agent' "$S/$K"); for q in 'ARCHITECTURE.md, BASELINE.md and DECISIONS.md whole' 'passes/counterexample-lens.md' 'seed/mistakes.md' 'fewer than ten'; do case "$r" in *"$q"*) ;; *) v "$K does not hand over: $q" ;; esac; done
   one < "$S/$F" | grep -qF 'with what the brief hands over for such rows (ARCHITECTURE.md, BASELINE.md and DECISIONS.md whole, the strength questions, the known mistakes, the steps of fewer than ten)' || v 'the door does not hand the delta review those files'
-  one < "$S/$I" > "$T/i"; for q in 'ARCHITECTURE.md, BASELINE.md and DECISIONS.md whole' 'never `templates/PATTERNS.md` or NOTES.md' 'Each finding becomes a row, a case, a question or `none: <why>`, with a note'; do grep -qF -- "$q" "$T/i" || v "vid-test-inventory lacks: $q"; done
+  one < "$S/$I" > "$T/i"; for q in 'ARCHITECTURE.md, BASELINE.md and DECISIONS.md whole' '`templates/PATTERNS.md`; NOTES.md; this session' 'Each finding becomes a row, a case, a question or `none: <why>`, with a note'; do grep -qF -- "$q" "$T/i" || v "vid-test-inventory lacks: $q"; done
   return $bad
 }
 shape "$R" > "$T/out" || fail "$(cat "$T/out")"

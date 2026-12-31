@@ -1,4 +1,4 @@
-# Purpose: selftest fixture — ViD's window on a Mac, for the cases mac-app-ready and mac-app-replace (docs/specs/LOCAL-APP-INSTALLER-SPEC.md, section 6). Read in after app.py, whose home, login shell and
+# Purpose: selftest fixture — ViD's window on a Mac, for the cases mac-app-ready, mac-app-replace and mac-app-voice (docs/specs/LOCAL-APP-INSTALLER-SPEC.md, section 6). Read in after app.py, whose home, login shell and
 # stand-in programs it uses. It builds the window of app/mac/ with fixtures/mac-app.swift in it, off the screen, and speaks to it line by line. W is the window.
 import plistlib, zipfile
 TOOLS = T + '/tools'; ENV2 = {**ENV, 'PATH': BIN + ':/usr/bin:/bin:/usr/sbin:/sbin', 'CFFIXED_USER_HOME': H, 'TMPDIR': T + '/tmp'}; os.mkdir(T + '/tmp')

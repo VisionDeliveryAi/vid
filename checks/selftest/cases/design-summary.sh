@@ -41,10 +41,10 @@ d() { mkdir -p ".vid/decide/drafts/$3"; git rev-parse HEAD > ".vid/decide/drafts
   printf 'settled %s %s door %s at=2026-11-10T10:00:00Z | shown by %s — yes, do it so\n' "$1" "$2" "$3" "$4"; }
 { m S02 1 ROW-001 'how each job is listed once'; d S02 1 1 ROW-001; m S04 1 DIF-001 'how the difference is shown'; d S04 1 2 'ROW-009, DIF-001'; m S03 1 ROW-006 'how the header is kept'; d S03 1 3 ROW-006
   m S04 2 ROW-002 'how the limit is kept'; d S04 2 4 ROW-002; m S03 2 ROW-010 'how the mail is sent'; printf 'settled S03 2 none - at=2026-11-10T10:00:00Z | build it without\n'; } >> .vid/plan/ready
-printf 'ROW-006\t(1)\tS05\topen\ta step later shows it\t\n' > .vid/plan/later
+printf 'ROW-006\t(%s)\tS05\topen\ta step later shows it\t\n' 1 2 > .vid/plan/later   # LAST-FIXES-22, 9: a row owed twice, both parts said, with every awk
 cs summary --stage 1; [ "$RC" = 0 ] || fail "the summary failed ($RC)"; grep '^design' $K/facts.txt > "$T/df" || fail 'the facts hold no design line'
 is() { awk -F'\t' -v k="$1" -v q="$2" -v s="$3" -v r="$4" '$2 == k { n++; if (index($3, q) && $4 == s && index($5, r)) ok = 1 } END { exit !(n == 1 && ok) }' "$T/df" || fail "$1 is not said $3: $(cat "$T/df")"; }
-is S02:1 'how each job is listed once' held ROW-001; is S04:1 'how the difference is shown' 'not yet shown' DIF-001; is S03:1 'how the header is kept' 'not yet shown' ROW-006; is S04:2 'how the limit is kept' 'did not hold' ROW-002
+is S02:1 'how each job is listed once' held ROW-001; is S04:1 'how the difference is shown' 'not yet shown' DIF-001; is S03:1 'how the header is kept' 'not yet shown' ROW-006; is S04:2 'how the limit is kept' 'did not hold' ROW-002; is S03:1 'how the header is kept' 'not yet shown' 'ROW-006 accepted, (1) to be shown by S05, (2) to be shown by S05'
 ! grep -q "^design${TAB}S03:2" "$T/df" || fail 'a dropped mark is a fact'
 # plan.sh failing: said, and the summary still made
 : > "$DSG_LOG.fail"; cs summary --stage 1; rm "$DSG_LOG.fail"; [ "$RC" = 0 ] && grep -q 'the designs of stage 1 could not be read' "$T/out" && ! grep -q '^design' $K/facts.txt || fail "a plan.sh that fails is not said, or stopped the summary ($RC)"

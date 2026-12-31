@@ -1,4 +1,4 @@
-"""Purpose: ViD's app, the adapter for Codex (docs/specs/LOCAL-APP-SPEC.md, R16), through its app server: five calls, seven kinds of event, nothing else passes.
+"""Purpose: ViD's app, the adapter for Codex (docs/specs/LOCAL-APP-SPEC.md, R16), through its app server: six calls, seven kinds of event, nothing else passes.
 serves: both"""
 import json, os, re, signal, subprocess, threading
 
@@ -15,6 +15,10 @@ MAY = [{'key': 'own', 'label': '', 'options': [['', 'As set in Codex', 'ViD pass
        {'key': 'sandbox', 'label': 'Where it may write', 'if': OWN, 'options': [['workspace-write', 'Workspace', 'The project’s files, and no internet. Codex then notes the project’s folder as trusted in your own Codex settings.', ''], ['read-only', 'Read only', 'It changes nothing without asking.', ''], ['danger-full-access', 'Full access', 'Everything on this computer, and the internet.', 'Codex can then change any file on this computer and use the internet, and nothing holds it back.']]},
        {'key': 'approvalPolicy', 'label': 'When it asks', 'if': OWN, 'options': [['on-request', 'On request', 'It asks when it needs more than that.', ''], ['never', 'Never', 'What it would have to ask for is not done.', '']]},
        {'key': 'approvalsReviewer', 'label': 'Who answers', 'if': OWN, 'options': [['user', 'You', '', ''], ['auto_review', 'Its own reviewer', 'It answers most requests for you.', '']]}]
+# what the person is asked once, before it first starts, where nothing is chosen or set (APP-FIRST-START-SPEC): the button, what it means, and what a press stands for
+FIRST = [['Auto (recommended)', 'It works in the project’s folder without asking, and asks when it needs more. Codex then notes the folder as trusted in your own Codex settings.', {'own': 'yes', 'sandbox': 'workspace-write', 'approvalPolicy': 'on-request', 'approvalsReviewer': 'user'}],
+         ['Read only', 'It asks before it changes files.', {'own': 'yes', 'sandbox': 'read-only', 'approvalPolicy': 'on-request', 'approvalsReviewer': 'user'}]]
+UNSAYS = False  # a message is taken into the running answer at once: one that waited goes in only when a step is over, and with it what that step might have asked
 AGAIN = False   # when helpers that went on are done, it does not write again by itself
 CLIENT = {'name': 'vid_app', 'title': 'ViD', 'version': '1'}
 
@@ -46,6 +50,15 @@ def check(env, folder, run):
     return r
 
 
+def look(env, folder, run):
+    """Whether Codex itself has this set for this folder, asked without a message; '' for no, None where it is not known."""
+    t = Talk(folder, None, {}, env, None, lambda *a, **k: None); late_ = threading.Timer(10, lambda: t.p and end(t.p)); late_.start()
+    try: t.open(); c = (t.call('config/read', cwd=folder).get('result') or {}).get('config')
+    except OSError: c = None
+    finally: late_.cancel(); t.close()
+    return None if not isinstance(c, dict) else 'set' if any(c.get(k) is not None for k in ('approval_policy', 'sandbox_mode', 'approvals_reviewer', 'default_permissions', 'profile')) else ''
+
+
 def late(env, root, run):
     """The newer version of ViD that is out, when this one came from Codex, where ViD does not update itself; '' where it is held at a version, or does not come from a repository."""
     own = env.get('CODEX_HOME') or os.path.join(env['HOME'], '.codex')
@@ -58,7 +71,7 @@ def late(env, root, run):
 class Talk:
     def __init__(s, folder, name, may, env, keep, emit):
         s.folder, s.name, s.env, s.emit = folder, name, env, emit; s.may = {k: v for k, v in may.items() if k != 'own'} if may.get('own') else {}
-        s.p = s.turn = s.last = s.full = None; s.i = s.stops = s.mine = 0; s.wait = {}; s.got = {}; s.theirs = {}; s.asks = {}; s.files = {}; s.closing = False; s.lock, s.one = threading.Lock(), threading.Lock()
+        s.p = s.turn = s.last = s.full = None; s.i = s.stops = s.mine = 0; s.wait = {}; s.got = {}; s.theirs = {}; s.asks = {}; s.into_ = {}; s.files = {}; s.closing = False; s.lock, s.one = threading.Lock(), threading.Lock()
     stopped = property(lambda s: s.stops != s.mine)   # Stop was pressed after the message that goes out now
 
     # --- the calls ---
@@ -77,6 +90,16 @@ class Talk:
     def fail(s, r, lost=False):
         e = r.get('error'); p = s.p; p.left = True; end(p)   # its end is told here, and not once more by who reads it
         s.emit('end', how='failed', why=(e.get('message') if isinstance(e, dict) else str(e)) or '', lost=lost)
+
+    def into(s, text, id):
+        """A message into the running answer. False: it does not go out. Else a step tells one of two: `arrived`, it was taken in, or `back`, it was not."""
+        t = s.turn
+        if not t: return False
+        with s.lock: s.i += 1; n = s.i; s.into_[n] = id
+        if s.put({'id': n, 'method': 'turn/steer', 'params': {'threadId': s.name, 'expectedTurnId': t, 'input': [{'type': 'text', 'text': text}]}}): return True
+        return s.into_.pop(n, None) is None
+
+    def unsay(s, id): pass   # it is taken in at once, or not at all
 
     def stop(s):
         s.stops += 1; t = s.turn
@@ -108,8 +131,8 @@ class Talk:
     # --- the process ---
     def open(s):
         s.p = subprocess.Popen(['codex', 'app-server'], cwd=s.folder, env=s.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding='utf-8', errors='replace', start_new_session=True)
-        s.err = []; s.turn = None; s.theirs = {}; threading.Thread(target=lambda e=s.p.stderr, k=s.err: [k.append(l.strip()) for l in e if l.strip()], daemon=True).start()
-        threading.Thread(target=s.read, args=(s.p,), daemon=True).start(); s.call('initialize', clientInfo=CLIENT); s.put({'method': 'initialized'})
+        s.err = []; s.turn = None; s.theirs = {}; t = threading.Thread(target=lambda e=s.p.stderr, k=s.err: [k.append(l.strip()) for l in e if l.strip()], daemon=True); t.start()
+        threading.Thread(target=s.read, args=(s.p, t), daemon=True).start(); s.call('initialize', clientInfo=CLIENT); s.put({'method': 'initialized'})
 
     def put(s, m):
         try:
@@ -124,7 +147,7 @@ class Talk:
 
     def steer(s, words, turn): return bool(turn) and turn == s.turn and 'result' in s.call('turn/steer', threadId=s.name, expectedTurnId=turn, input=[{'type': 'text', 'text': words}])
 
-    def read(s, p):
+    def read(s, p, errs):
         with_ = set()   # the helpers that are at work; s.theirs: the answers they are at, by which it is known who goes on when the main answer has ended
         def helpers(): s.emit('step', words='', helpers=len(with_))
         for line in p.stdout:
@@ -132,6 +155,8 @@ class Talk:
             except ValueError: continue
             k, q = m.get('method'), m.get('params') or {}; s.emit('step', words='')
             if k is None:
+                w = s.into_.pop(m.get('id'), None)
+                if w: s.emit('step', words='', **{'arrived' if 'result' in m else 'back': w})
                 if m.get('id') in s.wait: s.got[m['id']] = m; s.wait[m['id']].set()
                 continue
             if 'id' in m: s.request(m, k, q); continue
@@ -158,10 +183,12 @@ class Talk:
                 t = q['turn']; e = t.get('error') or (s.last if t['status'] == 'failed' else None) or {}; s.turn = None
                 if e.get('codexErrorInfo') == 'usageLimitExceeded': s.emit('limit', until=s.full)
                 with_.intersection_update(s.theirs); helpers(); s.over(s.theirs); s.emit('end', how={'completed': 'done', 'interrupted': 'stopped'}.get(t['status'], 'failed'), why=e.get('message') or '', lost=False)
-        p.wait(); busy, s.turn = s.turn, None; with_.clear(); helpers()
+        err = s.err; p.wait(); busy, s.turn = s.turn, None; with_.clear(); helpers()
         s.over()
         for w in list(s.wait.values()): w.set()
-        if not s.closing and not getattr(p, 'left', False): s.emit('end', how='stopped' if s.stopped else 'gone', why=(s.err or ['it said nothing'])[-1], lost=False, idle=not busy)
+        for n in list(s.into_): w = s.into_.pop(n, None); w and s.emit('step', words='', back=w)
+        errs.join(2)   # its last line may still be on the way; if a new one was started meanwhile, this end is no longer of any concern
+        if s.p is p and not s.closing and not getattr(p, 'left', False): s.emit('end', how='stopped' if s.stopped else 'gone', why=(err or ['it said nothing'])[-1], lost=False, idle=not busy)
 
     # --- what it asks ---
     def over(s, but=()):

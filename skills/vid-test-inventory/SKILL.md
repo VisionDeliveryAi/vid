@@ -170,7 +170,7 @@ Three modes, chosen by what exists and who called:
  hand-back — counts, never scores                            §8
 ```
 
-**The wait's parts (0.26.10.29.6, S11).** Where `.vid/` exists, at the
+**The wait's parts.** Where `.vid/` exists, at the
 start of the chain, before §1, name the wait's parts: `sh
 "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" wait parts "Deriving the tests"
 "The expert reviews" "What is not tested" "The strength check"`. Then
@@ -372,7 +372,7 @@ user, their data or a release); it records two counts, candidates
 returned and candidates kept. A lens stops at the first of: a round that
 keeps no candidate (DRY); a round that keeps no fewer than the round
 before; the end of round 3 — the stop tests of vid-create-prd's
-"Reviews converge" (0.26.10.29.4 phase 3, R5). No caller caps a round's
+"Reviews converge". No caller caps a round's
 count, in the brief, the prompt or the reading of its return. A round's
 lenses start together, in one message (vid-create-prd, "While a pass
 runs"). A later round
@@ -395,7 +395,7 @@ pinning one remembered site. Tag every proposal `origin: domain`. The
 owner vetoes or confirms at recognition speed — expertise capture as
 multiple choice, not essay. A vetoed proposal leaves no residue.
 
-**Every guard is written with its partner (0.26.10.29.3, R5).** A genus
+**Every guard is written with its partner.** A genus
 row that guards or forbids — a guard row, a never row — is written
 together with its control sibling, by §4.4's step: the allowed case shown
 working. Never leave it to the derivation to add later.
@@ -424,7 +424,7 @@ Recognition speed, never an essay, never veto-only.
 
 ## 3. The counterexample-challenge lens — the strength pass
 
-The strength pass (0.26.10.29.4, phase 3 R1) is `passes/counterexample-lens.md`.
+The strength pass is `passes/counterexample-lens.md`.
 It reads every row, and it runs **last, before every ratification, in all
 three modes**: after the genus lenses (§2), after the governance rows
 (§4, the control siblings included) and after the design rows (the surface
@@ -435,39 +435,36 @@ skill, "Merging the tests"). While the owner designs elsewhere at init, it waits
 rows and the sitting until the pack is imported and `design-join.sh` exits
 clean (vid-init §3).
 
-**How it is spawned.** The per-row question runs in batches by REQ domain
-and axis, one fresh reader each, as §6 batches its test-author passes, so
-each reader holds its batch whole; one table pass runs beside the batches
-with the questions its brief lists for it. Each gets
-what the brief's `receives:` lists, as files: ARCHITECTURE.md, BASELINE.md
-and DECISIONS.md whole (BASELINE.md's test
-environment, ARCHITECTURE.md's seam rows and its `## What the tests need`
-among them), never `templates/PATTERNS.md` or NOTES.md,
-and, for the table pass, `${CLAUDE_PLUGIN_ROOT}/seed/mistakes.md` and the
-open entries `sh "${CLAUDE_PLUGIN_ROOT}/checks/prd.sh" --arms` lists (in
-append mode, those for the delta's own rows), run on its own,
-never piped. Where PRD.md's header holds `detail:`, each also gets, as a file, what
-`sh "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" notes --left-out <the items of its rows>` prints. All of a round's readers start together (vid-create-prd,
-"While a pass runs"). The pass is `mode: whole` in init and re-derivation
-modes; in append mode it is `mode: delta`, and its round 1 reads the
-delta's rows and the rows sharing a subject with them.
-Once every reader of a round has returned, and before anything is changed, run
-`sh "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" lens --read`, with the ids of the rows read where the round did not read
-them all: the planner then does not read them again.
-The planner runs it at each of its sittings in `mode: plan`
+**How it is spawned.** In an init, and with `--whole` in a re-derivation, `sh
+"${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" lens --brief counterexample-lens` shares the
+rows out and writes every reader's brief, one of them the table pass, and `lens --brief
+merge-review` the comparison's (vid-create-prd, "Pass mechanics"). In append mode it is
+`mode: delta`, its round 1 reads the delta's rows and the rows sharing a subject with
+them, and you write the briefs: what the pass file's `receives:` lists, as files, each
+script's output there from a run on its own, never piped. Start as many of a round's readers
+as the program lets run, the next as one returns, and work on the round after the last (vid-create-prd, "While a pass runs").
+A report counts as its brief says; you never write or complete one.
+Once the last has returned, and before anything is changed, run
+`sh "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" lens --read <the round's saved reports>`, the table pass's among them: the
+rows those reports count for are kept as read, no others, and the planner does not read them again. A row or a checklist line
+added since, by a repair, an answer or the final review, is one nobody has read.
+The planner runs the pass at each of its sittings in `mode: plan`
 (skills/vid-plan/SKILL.md, "How strong the tests are"): the rows changed
 since, or all of a list never read, in the per-row batches alone, each with its step or the plan's reason it has
 none, no table pass, its findings in the plan's prose.
 Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
 
 **Its rounds.** They follow vid-create-prd, "Reviews converge": round 1
-reads the whole table (in append mode, the delta and its neighbours), with
-no count limit; each later round reads what the repairs changed; the same
-stop tests end the loop, and what remains goes to the owner as one list at
-the sitting. Anything written after round 1 is a change for the next round
-to read: the design delta rows, the rows from the owner's rulings at the
-sitting, fix rows, and the lines rewritten after an amendment (§5, "Rows that
-cite an amended item"). In
+reads the whole table (in append mode, the delta and its neighbours); each
+later round reads what the repairs changed; the same stop tests end the
+loop, and what remains goes to the owner as one list at the sitting. After
+round 3, in the comparison too, ViD repairs by changing tests that exist, and
+nothing else: what needs a new test or a changed line of the checklist, and
+what ViD cannot repair, goes into that list. Anything written after
+round 1 is a change for the next round to read: the design delta rows,
+the rows from the owner's rulings at the sitting, fix rows, and the
+lines rewritten after an amendment (§5, "Rows that cite an amended
+item"). In
 `mode: whole`, the table pass has the second reader beside the fresh agent
 (vid-create-prd, "The second reader"); the row batches keep one reader.
 
@@ -758,8 +755,8 @@ before you ask (the script makes the test list's page as it writes):
    rewritten and the call made again, and a line the script names as
    holding an id or one of ViD's own words is rewritten in plain words and
    written again before you ask;
-2. give the owner the one page the script hands over first: its link, or
-   its path;
+2. give the owner the overview, and beside it the page of the tests: each
+   its link, or its path;
 3. present the same sections in the chat, in the same order, whether or
    not a panel is there.
 
@@ -776,10 +773,18 @@ Its sections:
   `look` line (this sitting takes none). A row whose recommendation is
   "Remove it" is asked on its own by `face.sh` itself. A row that
   is only not written yet (`owed: spec-only — first stage`, say) is not
-  here: it is part of the list approved as a whole;
+  here: it is part of the list approved as a whole. What the tests make
+  the product do, which ViD chose because neither the spec nor an answer
+  of the owner's says it, comes here only where it does serious harm if it
+  is wrong, or where you cannot recommend it; every other such choice
+  shows under its kind of failure (below). With nothing here, `empty
+  look`: the script writes the sentence;
 - `section kinds`, the kinds of failure the genus lenses propose to test
   for, one item each, the genus-domain interrogation's candidate answers
-  among them, a line a cell (§2);
+  among them, a line a cell (§2). Each item has two `detail` lines: the
+  harm, then `Then: <what the tests make the product do>`, ended by
+  "(ViD's choice: your spec does not say)" where that is so; `face.sh`
+  refuses an item without `Then:`;
 - `section alone`, what is asked on its own: the review's one question on
   the failure clauses it would narrow or withdraw, one item, its `detail`
   lines each row, its clause and the answer it follows (every item of the
@@ -832,6 +837,10 @@ row's source; the row's test deletion rides the same commit. Rows are
 otherwise never deleted or weakened — a row that seems wrong is a product
 question.
 
+A NEW or CHANGED row that makes the product do what neither the spec nor
+an answer of the owner's says ends with the same mark: "(ViD's choice:
+your spec does not say)".
+
 A NEW row that guards or forbids is presented with its control sibling
 beside it (§4.4), and a row the owner adds at the sitting that guards or
 forbids gets its sibling before the table is ratified (0.26.10.29.3, R5).
@@ -861,7 +870,7 @@ precedes init's spec commit (vid-init step 7): the scheduled event of vid-create
 the project has no `checks/` yet), 7b's review, one row-set-diff sitting, two commits.
 Run every helper in the foreground (`run_in_background: false` on the Agent call), wait for its result, and never end a turn, nor schedule a wake-up, while one, or a command you started in the background, is running; where the Agent tool has no such option and reports each helper when it ends, the turn may end to wait for that report, but do nothing that needs a helper's result before the report comes.
 
-**The `tests-review` sitting (0.26.10.29.6, S1, S2),** the append's
+**The `tests-review` sitting,** the append's
 review, written (`sh "${CLAUDE_PLUGIN_ROOT}/checks/face.sh" write
 tests-review <file>`), given with its page lines first and ended as the `tests`
 sitting is: `section findings`, each finding with your recommendation,
@@ -871,7 +880,7 @@ alone`, the review's one question on the failure clauses it narrows or
 withdraws, as in `tests`, or `empty alone | <why>`. The consolidation
 has its own sitting (vid-create-prd).
 
-**Rows that cite an amended item (0.26.10.29.4 phase 3, R2).** At init,
+**Rows that cite an amended item.** At init,
 after each PRD amendment (a sitting ruling, an append from a design
 round, a review repair), run
 `sh "${CLAUDE_PLUGIN_ROOT}/checks/inventory.sh" cites <id> …` on the
@@ -884,7 +893,7 @@ lines against the new wording; they are changes, handed to the strength
 pass's next round (§3). Append and re-derivation modes keep
 `checks/inventory.sh impact` and the row-set diff above.
 
-**Raised questions (0.26.10.29.3 R4).** In this skill's passes and sittings
+**Raised questions.** In this skill's passes and sittings
 alike, a question an agent's report raises that ViD cannot settle from the record (a ruling, the seed, or an owner answer it can cite) becomes an open carrier at once, `VID-QUESTION: (OQ-n) <the question>` in a dated append, raised with the owner at the next sitting; one ViD settles from the record is answered in the message to the owner with the record line that settles it (vid-create-prd, "The owner's words, and the questions raised").
 
 ## 6. Materialise — two tiers, one rhythm
@@ -1122,7 +1131,7 @@ Each brief names what the sub-session receives — and what it must not:
 | Genus lens (§2) | `passes/genus-lens.md` | the effective PRD; the derived rows as ids and obligations; the universal floor; the seed proposals; the one-question brief; when a seam row carries `shared:` or the sitting proposes it (§4.2), the seam rows carrying `shared:` or proposed to carry it at this sitting (at init, before the rows are written, the seams the sitting proposes to mark), and the shared-store shapes; a later round additionally the accepted candidate list so far | the other lenses' output (blind to them); the rejected candidates; the verdicts; this session's reasoning; any previous verdict |
 | Counterexample lens, the strength pass (§3, §6's round) | `passes/counterexample-lens.md` | a row batch's rows verbatim with the items they derive from, or (the table pass) the whole derived table — in mode delta the delta's rows and the rows sharing a subject with them, a later round the rows that changed; the effective PRD; ARCHITECTURE.md, BASELINE.md and DECISIONS.md whole (BASELINE.md's test environment, ARCHITECTURE.md's seam rows and its `## What the tests need` among them); the table pass, `seed/mistakes.md` and the open entries of `prd.sh --arms`; the two-question brief | the build or tuning context — which is also why it, and never this session, proposes golden queries; `templates/PATTERNS.md`; NOTES.md; this session's reasoning; any previous verdict |
 | Merge review, by the second reader (§3, under PRD.md's `detail:`) | `passes/merge-review.md` | the merged rows verbatim, those they stand beside of the same items, ratified ones marked; those items' effective text; their lines of NOTES.md, and what `inventory.sh notes --needs` prints for them | this session's reasoning; any previous verdict |
-| Delta coherence review (§5) | `skills/vid-create-prd/passes/whole-set-review.md` in `mode: delta` | the effective PRD; the sitting's append verbatim; the seed; the contract; the open entries `sh checks/prd.sh --arms` lists for the append's own rows (0.26.10.29.4, phase 3 R4) | this session's reasoning; any previous verdict |
+| Delta coherence review (§5) | `skills/vid-create-prd/passes/whole-set-review.md` in `mode: delta` | the effective PRD; the sitting's append verbatim; the seed; the contract; the open entries `sh checks/prd.sh --arms` lists for the append's own rows | this session's reasoning; any previous verdict |
 | Test author — behavior, journeys, shell/reachability batches (§6; v0.9.2 3.1, 3.5) | `passes/test-author.md` | the batch's rows verbatim (for journeys the `transitions:` list); the effective items they derive from; the harness client contract (its public surface, the actor kinds, the fixture law, the Provenance rule); every existing file under tests/; the route table; the boundary rule | any application source, template, stylesheet or migration; the build session's plan, slice decomposition or reasoning; another batch's output; a previous author's verdict |
 | Test author, surface batch (§6; v0.9.2 3.4) | `passes/test-author.md` | the surface rows with their `pins:`; the effective items they derive from; the harness client contract; every existing file under tests/; the route table; the canvases and the manifest; the shell rows' markers; the measure module's contract; the boundary rule | any application source, template, stylesheet or migration; the build session's plan or reasoning; another batch's output; a previous author's verdict |
 

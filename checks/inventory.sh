@@ -94,9 +94,9 @@
 # of the ids (a ROW's derived-from, protects:, origin:, an exception's or suppression's RULE-NNN), following the chain
 # until nothing new is added; read-only, exit 0, no repository needed (init's reading after each PRD amendment).
 # `notes` says which note of NOTES.md has no end, or an end that is not there (its own comment, below); read-only, silent with no NOTES.md.
-# `lens` says which rows the strength pass has still to read in the plan, and keeps them once read (its own comment, below).
+# `lens` says which rows the strength pass has still to read in the plan, keeps what its reports say was read, and answers whether the readings before the owner's yes are done (its own comment, below).
 # docs/specs/R12-SMALL-SPEC.md (P8-4): `signoffs [<file>]` prints each row a named person signs, its gate and whether it is signed; read-only.
-# Usage: sh checks/inventory.sh [--strict|--report|protected] | sh checks/inventory.sh impact [--base <commit>] [--prd <file>] [--inventory <file>] [--detail] | sh checks/inventory.sh lens [--read [<id> …]] | sh checks/inventory.sh cites <id> … | sh checks/inventory.sh signoffs [<file>] | sh checks/inventory.sh notes [--needs|--blind|--cases|--no-words|--left-out [<id> …]]
+# Usage: sh checks/inventory.sh [--strict|--report|protected] | sh checks/inventory.sh impact [--base <commit>] [--prd <file>] [--inventory <file>] [--detail] | sh checks/inventory.sh lens [--read <report> … | --ready [<place>] | --brief <pass> …] | sh checks/inventory.sh cites <id> … | sh checks/inventory.sh signoffs [<file>] | sh checks/inventory.sh guards | sh checks/inventory.sh notes [--needs|--blind|--cases|--no-words|--left-out [<id> …]]
 # serves: both (0.26.10.28.4, M9)
 set -eu
 _vidwsl=${0%/*}/lib/wsl.sh; [ ! -f "$_vidwsl" ] || . "$_vidwsl"   # 0.26.10.29.3 (R6): on native Windows, with the owner's yes, this court re-runs under WSL
@@ -158,26 +158,107 @@ imlooks() { mkdir -p "$1/db"; { git archive "$2" design 2> /dev/null | tar -xf -
       for (f in M) { a = !(f in H) || H[f] != NH[f]; n = split(U[f], x, "\t"); for (i = 2; i <= n; i++) if (x[i] in C) a = 1
         if (a) { n = split(M[f], x, "\t"); for (i = 2; i <= n; i++) print x[i] } } }' "$1/dpb" "$1/dpa" | sort -u > "$1/dz"; }
 
-# lens [--read [<id> …]] (the testing strategy, part L): the rows the strength pass has still to read in the plan, one id a line, in the list's
-# order, then `checklist: <line>` for a line of GRADING-CHECKLIST.md: each whose words, or an item of PRD.md it names, are not as .vid/reviews/strength-read
-# keeps them from its last reading; with no such record, every one. Its test field (a path, an `owed:`), `proved-red:` and `evidence:` are no words of it.
-# `--read`, once every reader has returned and before anything is changed, keeps them all as they stand now, or the ids named alone
+# lens [--read <report> … | --ready [<place>] | --brief <pass> …] (the testing strategy, part L; docs/specs/SPEC-DEPTH-SPEC.md): the rows the strength pass has still to read in the plan,
+# one id a line, in the list's order, then `checklist: <line>` for a line of GRADING-CHECKLIST.md: each whose words, or an item of PRD.md it names, are not as
+# .vid/reviews/strength-read keeps them from its last reading; with no such record, every one. Its test field (a path, an `owed:`), `proved-red:` and `evidence:`
+# are no words of it.
+# A report says what its reader read on its first line with words, written by that reader, each id in full: `read: ROW-1 HOS-2 RULE-3 checklist` (a batch of the
+# strength pass; `checklist` for the whole checklist), `read: table` (its table pass), `read: N-1 N-2` (the comparison of the merged rows, passes/merge-review.md).
+# One without that line, or with anything else on it (a range, words), counts for nothing. A report whose brief `--brief` wrote names its files instead and is counted by that brief alone,
+# by the one look readings.sh takes (`said`, `kept`): its tests are kept as they were handed out.
+# `--read <report> …`, once every reader has returned and before anything is changed, keeps the rows, attacks and rules those reports name, the checklist where one
+# names it, and a line of another kind (a difference, an exception, a seam) that one names or, with the table pass, each, as they stand now, and each report's line as `read-by TAB <its file name> TAB <the line>`; a
+# report kept once is not taken again. Exit 1 when a report counts for nothing; the others are kept all the same.
+# `--ready`, in an open init until the commit that holds both INVENTORY.md and checks/ (else silent, exit 0): is every reading that comes before the owner's yes
+# to the list done? Under PRD.md's `detail:` every line of NOTES.md that ends at a row, an attack or a rule stands in a comparison report; each row, attack and
+# rule of today is named by a report that is kept; each line of the checklist is kept from a reading of it; the table pass ran. Worked out from the reports and the
+# record at each call. In an init whose start event has `readings=1`, `--ready <place>` asks for every reading due by that place, and `--brief <pass>` writes its readers' briefs:
+# readings.sh, its own comment. `--lines` prints today's tests for it, `<id> TAB <own and its items' words> TAB <own words> TAB <its items' words> TAB <the line>`. Exit 1 with what to do; asked by face.sh (the sittings `tests`, `tests-review` and `product`), pages.sh (the list's page) and hooks/pre-commit
 if [ "${1:-}" = lens ]; then
-  shift; LR=.vid/reviews/strength-read; LM=list; if [ "${1:-}" = --read ]; then LM=all; shift; [ $# -eq 0 ] || LM=$(printf ' %s' "$@")' '; elif [ $# -gt 0 ]; then echo 'ViD inventory lens: usage — sh checks/inventory.sh lens [--read [<id> …]]' >&2; exit 2; fi
+  shift; LR=.vid/reviews/strength-read; LM=list; LP=''; LRD=$(dirname "$0")/readings.sh
+  case "${1:-}" in --read) LM=read; shift ;; --lines) LM=lines; shift ;; --brief) shift; exec sh "$LRD" brief "$@" ;;
+    --ready) LM=ready; shift; LP=${1:-}; [ $# = 0 ] || shift; [ ! -f "$LRD" ] || sh "$LRD" ready "${LP:-tests-review}" "$@" || exit $?
+      awk '/^stage name=init .*state=start( |$)/ { n = / readings=1( |$)/ } END { exit !n }' .vid/metrics-events 2> /dev/null && exit 0   # readings.sh has answered
+      case $LP in ''|tests|tests-review|product) ;; *) exit 0 ;; esac; set -- ;; esac
+  if [ "$LM" = read ]; then [ $# -gt 0 ] || { echo 'ViD inventory lens: refused — --read takes the reports of the readers, `lens --read .vid/reviews/strength-<…>.md …`: what was read comes from them' >&2; exit 2; }
+    for f in "$@"; do [ -f "$f" ] || { echo "ViD inventory lens: refused — no report '$f': --read takes the files the readers' returns were saved in, never ids" >&2; exit 2; }; done
+  elif [ $# -gt 0 ]; then echo 'ViD inventory lens: usage — sh checks/inventory.sh lens [--read <report> … | --ready [<place>] | --brief <pass>]' >&2; exit 2; fi
+  # says(f): 1 when the report's first line with words says what was read; then LINE it, IDS its ids (no leading zeros), LAW rows, CHK the checklist, TBL the table, CMP notes
+  LSAYS='function norm(x) { sub(/-0+/, "-", x); return x } function base(x) { sub(/^.*\//, "", x); return x }
+    function says(f,   l, n, a, i) { IDS = LINE = l = ""; LAW = CHK = TBL = CMP = 0
+      if (!SD) { SD = 1; if (ENVIRON["LK"] != "") while ((getline l < (ENVIRON["LK"] "/said")) > 0) { i = index(l, "\t"); SAID[substr(l, 1, i - 1)] = substr(l, i + 1) } } l = ""
+      if (ISS = (base(f) in SAID)) l = SAID[base(f)]; else { while ((getline l < f) > 0) { gsub(/[ \t\r*`]+/, " ", l); sub(/^ /, "", l); sub(/[ .]+$/, "", l); if (l != "") break } close(f) }
+      if (l !~ /^read:/) return 0; LINE = l; sub(/^read:/, "", l); n = split(l, a, /[ ,;]+/)
+      for (i = 1; i <= n; i++) { if (a[i] == "" || a[i] == "and") continue
+        if (a[i] == "checklist") CHK = 1; else if (a[i] == "table") TBL = 1; else if (a[i] ~ /^N-[0-9]+$/) { CMP = 1; IDS = IDS " " norm(a[i]) } else if (a[i] ~ /^[A-Z]+-[0-9]+$/) { LAW = 1; IDS = IDS " " norm(a[i]) } else return 0 }
+      return (LAW || CHK) + TBL + CMP == 1 }'
+  LK=''; [ ! -s .vid/readings/issued ] || [ "$LM" = lines ] || { LK=$(mktemp -d); trap '_x=$? _c=${BASH_COMMAND-exit}; rm -rf "${LK:?}"; case "$_x:$_c" in 0:exit*|[1-9]*) ;; *) echo "inventory.sh: could not run: its own script failed (the error above)" >&2; exit 2 ;; esac' EXIT; : > "$LK/kept"; [ "$LM" = list ] || sh "$LRD" said > "$LK/said"; }; export LK   # through files: a long list is more than an environment holds
+  if [ "$LM" = ready ]; then
+    [ -f INVENTORY.md ] && awk '/^stage name=init .*state=start( |$)/ { o = 1 } /^stage name=init .*state=end( |$)/ { o = 0 } END { exit !o }' .vid/metrics-events 2> /dev/null || exit 0
+    if git cat-file -e HEAD:./INVENTORY.md 2> /dev/null && git cat-file -e HEAD:./checks/inventory.sh 2> /dev/null; then exit 0; fi
+    LDET=$([ ! -f PRD.md ] || awk '/^## /{ exit } /^detail:/{ print 1; exit }' PRD.md); set --; for f in .vid/reviews/*; do [ ! -f "$f" ] || [ "$f" = "$LR" ] || set -- "$@" "$f"; done
+    DET=$LDET LR=$LR awk "$LSAYS"'
+      function tr(x) { gsub(/^[ \t\r]+|[ \t\r]+$/, "", x); return x }
+      # miss(id), spans(): the ids still to read, each kind in the order of its numbers, consecutive ones as one span
+      function miss(id,   p, n) { p = n = id; sub(/-.*/, "", p); sub(/^.*-/, "", n); n += 0; if ((p, n) in MI) return; MI[p, n] = id; M++; if (!(p in MX)) { MP[++np] = p; MX[p] = 0 }
+        if (n > 99999) MO = MO ", " id; else if (n > MX[p]) MX[p] = n }
+      function spans(   o, q, p, n, a) { o = ""; for (q = 1; q <= np; q++) { p = MP[q]; for (n = 1; n <= MX[p] + 1; n++) if ((p, n) in MI) { if (!a) a = n } else if (a) { o = o ", " MI[p, a] (a == n - 1 ? "" : " to " MI[p, n - 1]); a = 0 } delete MX[p] }
+        o = substr(o MO, 3); MO = ""; M = np = 0; return o }
+      function part(m, n, w) { return (m == n ? "none" : "only " (n - m)) " of the " n " " w }
+      function also(l) { OUT = OUT l "\n" } function own(l) { OWN = OWN (OWN == "" ? "" : "; ") l }
+      BEGIN { DET = ENVIRON["DET"]; LR = ENVIRON["LR"]
+        while ((getline l < LR) > 0) { split(l, a, "\t"); if (a[1] == "read-by") { KEPT[a[2] "\t" a[3]] = 1; if (a[3] ~ /checklist/) CK = 1; if (a[3] ~ /table/) TB = 1; n = split(a[3], w, /[ ,;]+/); for (i = 1; i <= n; i++) R[norm(w[i])] = 1 } else if (l ~ /^checklist: /) C[a[1]] = 1 }
+        for (k = 1; k < ARGC; k++) { f = ARGV[k]; b = base(f); if (!says(f)) { if (b ~ /^merge-review/) MU = MU " " b; else if (b ~ /^strength-/) SU = SU " " b; continue }
+          if (CMP) { n = split(IDS, w, " "); for (i = 1; i <= n; i++) R[w[i]] = 1 } else if (!((b "\t" LINE) in KEPT)) UK = UK " " f }
+        if (DET != "") { while ((getline l < "NOTES.md") > 0) if (l ~ /^[ \t]*N-[0-9]+[ \t]*\|/) { e = ""; for (r = l; (i = index(r, "|")) > 0; ) { r = substr(r, i + 1); if (tr(r) ~ /^end:/) e = tr(r) }
+            sub(/^end:[ \t]*/, "", e); sub(/none:.*/, "", e); if (e !~ /(^|,[ \t]*)(ROW|HOS|RULE)-[0-9]/) continue; nn++; k = tr(substr(l, 1, index(l, "|") - 1)); if (!(norm(k) in R)) miss(k) }
+          if (M) { own("a second reader has compared " part(M, nn, "ideas the tests came from with the tests made from them")); c = 1; m = M
+            also("- The comparison of the merged tests with the ideas they came from, " m " of " nn " lines of NOTES.md in no report: " spans() ". Start the second reader on them, skills/vid-test-inventory/passes/merge-review.md; save its return as .vid/reviews/merge-review-<date>-<n>-r<round>-<reader>.md.")
+            if (MU != "") also("  These count for nothing, for their first line does not say what was read (`read: N-1 N-2 …`):" MU ".") } }
+        while ((getline l < "INVENTORY.md") > 0) { if (l ~ /^```vid-inventory/) { b = 1; continue } if (l ~ /^```/) b = 0; if (b != 1 || l ~ /^[ \t]*(#|$)/) continue
+          split(l, a, "|"); id = tr(a[1]); if (id !~ /^[A-Z]+-[0-9]+$/) id = tr(a[2]); if (id !~ /^(ROW|HOS|RULE)-[0-9]+$/) continue; nr++; if (!(norm(id) in R)) miss(id) }
+        if (M) { own(part(M, nr, "tests and rules have been read for faults that would still get past them")); s = 1
+          also("- The strength pass, " M " of " nr " rows, attacks and rules no reader has read: " spans() ". Start fresh readers on them in batches, skills/vid-test-inventory/passes/counterexample-lens.md.") }
+        while ((getline l < "GRADING-CHECKLIST.md") > 0) if (l ~ /^- /) { nc++; l = "checklist: " substr(l, 3); gsub(/\t/, " ", l); if (!CK || !(l in C)) { mc++; if (mc < 4) cl = cl (cl == "" ? "" : "; ") "\"" substr(l, 12, 60) "\"" } }
+        if (mc) { s = 1; own(part(mc, nc, "lines of the grading checklist have been read")); also("- The strength pass, " mc " of " nc " lines of the grading checklist no reader has read: " cl (mc > 3 ? ", …" : "") ". Give one of its readers GRADING-CHECKLIST.md whole.") }
+        if (!TB) { s = 1; own("nobody has read the list as a whole"); also("- The strength pass has not read the list as a whole: start its batch `table`, the same pass file.") }
+        if (s) { if (UK != "") also("  These say what was read and are not kept yet. Where the list has not changed since: `inventory.sh lens --read" UK "`.")
+          if (SU != "") also("  These count for nothing, for their first line does not say what was read (`read: <each id> checklist`, or `read: table`):" SU ".")
+          also("  Save each return as .vid/reviews/strength-<date>-<n>-r<round>-<reader>.md, and before anything is changed run `inventory.sh lens --read <those files>`.") }
+        if (OUT == "") exit 0
+        if (MU SU != "") also("- A report that does not say it: ask that reader for the line, each id it judged in full. If it can no longer answer, have the batch read again. Never write the line yourself.")
+        print "ViD: the test list is not ready to be shown or recorded. A reading that comes first is missing:"; printf "%s", OUT
+        print "Do this now, " (c && s ? "the comparison first, since what it finds changes the rows, then the readers of the strength pass side by side" : "all readers side by side") ", then go on where you were. Say to the owner, in their language: \"The test list is not ready for you yet: " OWN ". I am having that done now, and then I show you the list.\""
+        exit 1 }' "$@"; exit $?
+  fi
   [ -f INVENTORY.md ] || { echo 'ViD inventory lens: no INVENTORY.md here' >&2; exit 2; }
   LE=$([ -f PRD.md ] && sh "$(dirname "$0")/prd.sh" --effective PRD.md 2> /dev/null) && [ -n "$LE" ] || { echo 'ViD inventory lens: refused — PRD.md could not be read (sh checks/prd.sh --effective)' >&2; exit 1; }
-  LN=$({ printf '%s\n' "$LE"; echo '```items-end'; cat INVENTORY.md; echo '```list-end'; cat GRADING-CHECKLIST.md 2> /dev/null || :; } | awk 'function tr(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
+  LN=$({ printf '%s\n' "$LE"; echo '```items-end'; cat INVENTORY.md; echo '```list-end'; cat GRADING-CHECKLIST.md 2> /dev/null || :; } | awk -v Z="$([ "$LM" != lines ] || echo 1)" 'function tr(x) { gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
     /^```items-end$/ { z = 1; next } /^```list-end$/ { z = 2; next }
     z == 0 { k = $1; sub(/[|].*/, "", k); if (k ~ /^(REQ|INV)-[0-9]+$/) I[k] = $0; next }
-    z == 2 { if ($0 ~ /^- /) print "checklist: " substr($0, 3) "\t-"; next }
+    z == 2 { if ($0 ~ /^- /) { x = substr($0, 3); gsub(/\t/, " ", x); print "checklist: " x "\t-" }; next }
     /^```vid-inventory/ { b = 1; next } /^```/ { b = 0 } !b || /^[ \t]*(#|$)/ || /^[ \t]*grammar:/ { next }
     { n = split($0, a, "|"); id = tr(a[1]); if (id !~ /^[A-Z]+-[0-9]+$/) id = tr(a[2]); if (id !~ /^[A-Z]+-[0-9]+$/) next; o = ""
       for (i = 1; i <= n; i++) { x = tr(a[i]); if (i >= (id ~ /^ROW-/ ? 8 : 6) && (x ~ /^(owed|proved-red|evidence):/ || x ~ /^[^ \t]*\/[^ \t]*$/)) continue; gsub(/[ \t]+/, " ", x); o = o x " | " }
       r = $0; t = ""; while (match(r, /(REQ|INV)-[0-9]+/)) { k = substr(r, RSTART, RLENGTH); r = substr(r, RSTART + RLENGTH); if ((k in I) && !index(t, I[k])) t = t " | " I[k] }
-      gsub(/\t/, " ", t); print id "\t" o t }')
-  if [ "$LM" = list ]; then printf '%s\n' "$LN" | awk -F'\t' -v R="$LR" 'BEGIN { while ((getline l < R) > 0) D[l] = 1 } $0 != "" && !($0 in D) { print $1 }'; exit 0; fi
-  mkdir -p .vid/reviews; printf '%s\n' "$LN" | LM=$LM awk -F'\t' -v R="$LR" 'BEGIN { m = ENVIRON["LM"]; while ((getline l < R) > 0) { split(l, a, "\t"); O[a[1]] = l } }
-    $0 == "" { next } m == "all" || index(m, " " $1 " ") { print; next } ($1 in O) { print O[$1] }' > "$LR.tmp" && mv "$LR.tmp" "$LR"; echo "strength: $(grep -c . "$LR") kept as read"; exit 0
+      gsub(/\t/, " ", t); gsub(/\t/, " ", $0); print id "\t" o t (Z == "" ? "" : "\t" o "\t" t "\t" $0) }')
+  if [ "$LM" = lines ]; then printf '%s\n' "$LN"; exit 0; fi
+  [ "$LM" != list ] || [ -z "$LK" ] || sh "$LRD" kept > "$LK/kept"   # what the readers of a brief have read counts here too
+  LST='BEGIN { while ((getline l < R) > 0) D[l] = 1; if (ENVIRON["LK"] != "") while ((getline l < (ENVIRON["LK"] "/kept")) > 0) D[l] = 1 } $0 != "" && !($0 in D) { print $1 }'
+  if [ "$LM" = list ]; then printf '%s\n' "$LN" | awk -F'\t' -v R="$LR" "$LST"; exit 0; fi
+  [ -z "$LK" ] || sh "$LRD" kept "$@" > "$LK/kept"
+  mkdir -p .vid/reviews; LX=0; printf '%s\n' "$LN" | awk -F'\t' -v R="$LR" "$LSAYS"'
+    BEGIN { while ((getline l < R) > 0) { split(l, a, "\t"); if (a[1] == "read-by") { BY[a[2] "\t" a[3]] = 1; print l } else O[a[1]] = l }
+      for (k = 1; k < ARGC; k++) { f = ARGV[k]; ARGV[k] = ""; b = base(f)
+        if (!says(f)) { bad = 1; if (ISS) { print "ViD inventory lens: " b " counts for nothing here: its first line does not name the files its brief lists, or it is of another pass than the strength pass" > "/dev/stderr"; continue } print "ViD inventory lens: " b " counts for nothing: its first line does not say what was read (`read: <each id> checklist`, or `read: table`). Ask that reader for the line, each id it judged in full; if it can no longer answer, have the batch read again. Never write the line yourself." > "/dev/stderr"; continue }
+        if (CMP) { print "ViD inventory lens: " b " is a comparison of the merged rows, no reading of the strength pass: nothing of it is kept here" > "/dev/stderr"; continue }
+        if ((b "\t" LINE) in BY) { print "ViD inventory lens: " b " was kept before and is not taken again; a second reading is a report of its own" > "/dev/stderr"; continue }
+        BY[b "\t" LINE] = 1; print "read-by\t" b "\t" LINE; if (ISS) continue; if (TBL) { tb = 1; continue } if (CHK) ck = 1; n = split(IDS, w, " "); for (i = 1; i <= n; i++) G[w[i]] = 1 }
+      if (ENVIRON["LK"] != "") while ((getline l < (ENVIRON["LK"] "/kept")) > 0) { K[l] = 1; split(l, w, "\t"); KI[w[1]] = l }   # as their brief handed them out
+      ARGV[1] = "-" }
+    $0 == "" { next } ($1 ~ /^checklist: / ? ck : (norm($1) in G) || (tb && $1 !~ /^(ROW|HOS|RULE)-/)) { print; next } ($0 in K) { print; next } ($1 in O) && O[$1] == $0 { print; next } ($1 in KI) { print KI[$1]; next } ($1 in O) { print O[$1] } END { exit bad + 0 }' "$@" > "$LR.tmp" || LX=$?
+  [ "$LX" -le 1 ] || { rm -f "$LR.tmp"; exit 2; }; mv "$LR.tmp" "$LR"
+  LL=$(printf '%s\n' "$LN" | awk -F'\t' -v R="$LR" "$LST" | grep -c . || :); echo "strength: $(grep -vc '^read-by	' "$LR" || :) kept as read$([ "$LL" = 0 ] || echo ", $LL not read as they stand now (\`inventory.sh lens\` lists them)")"; exit "$LX"
 fi
 
 # looks [--base <commit>] [--design <folder> [--deleted <file>]]: the markers whose look changed, by imlooks above (impact --tickets's reading), one
@@ -416,6 +497,7 @@ fi
 # `notes --whole` judges, where the inventory is finished, the lines of an item with no row there too (one of phase: later aside). `notes --risks` prints each such acceptance, `N-<n> | <id> | <case> | A-NNN (<what>)`; none
 # of them is one of `--left-out`. A serious line that an answer replaces by withdrawing a failure is such a risk and says so, `none: superseded by A-NNN, risk accepted A-NNN (both)`. `notes --needs | --blind | --cases | --no-words | --left-out | --risks [<REQ-/INV- id> …]` prints lines alone, exit 0: what each needs; each without score and end
 # (the second reader); each case's situation without its result (the case reader); each case without words, and each left out, with its result and no end
+# `notes --ask requirements|tests` and `notes --asked <which> [<ids with nothing new>]`: "How could this still be broken?", put to every requirement (readings.sh, its comment on ask).
 # `notes --faults [<ROW-/HOS- id> …]` (R8): what each case of a merged row was before the merge, a test of its own, `<row> [<n>] | N-<n> | serious | protected | other`,
 # with `, control` for the row's control: a planted fault is chosen on these lines, one for each serious or protected (its item or one its row derives from is T0, or its row is an attack or named by one), then
 # grouped by row. Only a line that ends at a numbered case is one, never a known limit; without `detail:` nothing is printed
@@ -423,6 +505,7 @@ fi
 # the first serious one that is no control, else the first protected, else a control; its others read `other`, and each says the line that began the test. In an attack row each way in was a test of its own. `-<row>[<n>]` among the ids: a case
 # nobody will show (given up, or left to a deploy), so another of its test stands for it
 if [ "${1:-}" = notes ]; then
+  case ${2:-} in --ask|--asked) VIEW=${2#--}; shift 2; exec sh "$(dirname "$0")/readings.sh" "$VIEW" "$@" ;; esac   # the question put to every requirement
   VIEW=''; ALL=''; case ${2:-} in '') ;; --whole) ALL=1 ;; --needs|--blind|--cases|--no-words|--left-out|--risks|--faults) VIEW=${2#--} ;; *) echo "ViD notes: unknown word '$2' — --whole | --needs | --blind | --cases | --no-words | --left-out | --risks | --faults." >&2; exit 2 ;; esac
   VIDS=''; if [ -n "$VIEW" ]; then shift 2; for _a in "$@"; do VIDS="$VIDS $_a"; done; fi
   # under detail: no line of the list disappears: HEAD's lines (=N=), and, committed away since, every line that ever had a score (=S=)
@@ -671,6 +754,10 @@ t0invs() {
     if (id ~ /^INV-[0-9]+$/) { row[id] = (tier == "T0" && ph == "pilot") ? "y" : "n"; if (!(id in seen)) { order[++n] = id; seen[id] = 1 } }
   } END { for (i = 1; i <= n; i++) if (row[order[i]] == "y") print order[i] }'
 }
+# guards (docs/specs/FINISHED-22-SPEC.md): each attack row, `<HOS id> TAB <its test field> TAB <the requirements it protects, by prot_reqs>`; read-only, for coverage.sh
+if [ "${1:-}" = guards ]; then
+  for h in $HOSTS; do printf '%s\t%s\t %s\n' "$(field "$h" 2)" "$(lastfield "$h")" "$(prot_reqs "$(labeled "$h" protects | tr ' ,' '\n\n' | grep -v '^$' || true)" | grep '^REQ-' | sort -u | tr '\n' ' ')"; done; exit 0
+fi
 # SPEC-DETAIL-SPEC.md (R8), the attack row of several former tests: numbered, `<n> <words>` of each part of a `[1] …; [2] …` field, nothing of any other;
 # unseen, the cases whose fault was never seen red: each `[n]` of its disable:, and each that owes a toggle and has none, with no `[n] <sha>` in its proved-red:; of a row with one toggle, `-` with no stamp
 # Both without PRD.md's `detail:` say what they did before: an old project's numbers in these fields are words. HFAULTS, the cases of the attack rows that each owe one; owing

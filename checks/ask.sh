@@ -20,10 +20,12 @@
 #   list [--left]   a line for each thing to do, nothing while the run is paused: ask-due, ask-ready, ask-question, ask-nothing, ask-review, ask-place, ask-stale <K> <n>; of one in the home ask-back <K> — <why>
 #       too, and in GitHub manual `ask-out <K> #<n> since <time> — <want>`, nothing to do. --left: `<K> — <want>` for each
 #       that is work left, one that is out among them, paused or not. One whose draft landed or was declined is over: its folder and its kept draft go
+#   list --out      the K of each that is sent and not answered: its writer is at work; not one that waits to be sent, whose answer or change is
+#       there, or a helper's of over an hour, which may have ended with none (round.sh's out_, which sees one still at work)
 # Records: .vid/tw/asks/log, `<state> <K> at=<UTC> …`, the newest of a K counting: open out question nothing review place back draft done; .vid/tw/asks/<K>/: request, more, draft/ (the
 # writer's, in land.sh's form, with `moved`, what changed of the spec since it was made and was not read), place/ (plan, plan-md, and `at`, what they were given for), reviewed (`whole`,
 # `step <row> <step> <8 hex>`), to-read; .vid/tw/asks/laid, what take laid in the tree, only while it does
-# Usage: sh checks/ask.sh new <file> | open <K> | run <K> | take <K> [--plan <file>] [--plan-md <file>] | reviewed <K> <file> | waits <K> own:<id> | again <K> "<words>" | here <K> | end <K> "<why>" | list [--left]
+# Usage: sh checks/ask.sh new <file> | open <K> | run <K> | take <K> [--plan <file>] [--plan-md <file>] | reviewed <K> <file> | waits <K> own:<id> | again <K> "<words>" | here <K> | end <K> "<why>" | list [--left | --out]
 # serves: tickets
 set -u
 LC_ALL=C; export LC_ALL
@@ -212,10 +214,14 @@ cmd_reviewed() { [ $# -eq 2 ] && [ -s "$2" ] || usage; held; req "$1"; K=$1; [ "
   rm -f "${A:?}/${K:?}/place/plan"; w=$(sed 's/ *|.*//' "$T/fi" | tr -d ' ' | tr ',' '\n' | awk '!s[$0]++' | paste -sd ' ' -); p=$(sed 's/^[^|]*| *//; s/^step: *//' "$T/fi" | paste -sd ';' - | sed 's/;/; /g' | one | cut -c1-700); lg place "$K" "ids=\"$w\" why=\"$p\""; echo "ask-place $K $w — $p"; exit 4; }
 
 # --- list -------------------------------------------------------------------------------------------------------------------------------
-cmd_list() { LF=''; case ${1:-} in '') [ $# -eq 0 ] || usage ;; --left) LF=1 ;; *) usage ;; esac; [ -s "$AL" ] || return 0; [ -n "$LF" ] || ! paused || return 0; if hold 0; then settle; heard; lock_free .vid/ask.lock; fi; OUT=''; DUE=''; WH=''; [ "$(writer)" != home ] || WH=1; for K in $(ks); do newest "$K"; [ "$NS" != out ] || home_ "$K" || OUT=$K; done
+# old_: the newest line, NL, is over an hour old
+old_() { { printf 'a\t%s\n' "$(fv at)"; printf 'b\t%s\n' "$(now)"; } | epochs | awk -F'\t' '$1 == "a" { a = $NF } $1 == "b" { b = $NF } END { exit !(b - a > 3600) }'; }
+cmd_list() { LF=''; case ${1:-} in '') [ $# -eq 0 ] || usage ;; --left) LF=1 ;; --out) LF=out ;; *) usage ;; esac; [ -s "$AL" ] || return 0; [ -n "$LF" ] || ! paused || return 0; if hold 0; then settle; heard; lock_free .vid/ask.lock; fi; OUT=''; DUE=''; WH=''; [ "$(writer)" != home ] || WH=1; for K in $(ks); do newest "$K"; [ "$NS" != out ] || home_ "$K" || OUT=$K; done
+  if [ "$LF" = out ]; then for K in $(ks); do newest "$K"; [ "$NS" = out ] || continue
+      if home_ "$K"; then [ -z "$(standsfor "$HI")" ] || continue; else fold "$K" && [ ! -s "$FD/.vid/asked/answer" ] && [ "$(fv session)" = "${CLAUDE_CODE_SESSION_ID:-none}" ] && { [ "$(fv writer)" = 'command' ] || ! old_; } || continue; fi; echo "$K"; done; return 0; fi
   for K in $(ks); do newest "$K"; w=$(f_ "$K" want); l=''; case $NS in open|back) if [ "$NS" = back ] && home_ "$K"; then l=left; [ -n "$(standsfor "$HI")" ] || l="ask-back $K — $(qv why)"; elif [ -n "$WH" ]; then l="ask-due $K — $w"; elif [ -z "$OUT$DUE" ]; then DUE=$K; l="ask-due $K — $w"; else l=left; fi ;;
       out) l=left; if home_ "$K"; then if manual && [ -z "$(standsfor "$HI")" ]; then l="ask-out $K #$HI since $(fv at) — $w"; fi; elif fold "$K" && [ -s "$FD/.vid/asked/answer" ]; then l="ask-ready $K"; elif [ -z "$FD" ] || [ "$(fv session)" != "${CLAUDE_CODE_SESSION_ID:-none}" ]; then l="ask-due $K — $w"
-        elif { printf 'a\t%s\n' "$(fv at)"; printf 'b\t%s\n' "$(now)"; } | epochs | awk -F'\t' '$1 == "a" { a = $NF } $1 == "b" { b = $NF } END { exit !(b - a > 3600) }'; then l="ask-due $K — $w · since $(fv at)"; fi ;;
+        elif old_; then l="ask-due $K — $w · since $(fv at)"; fi ;;
       question|nothing) if home_ "$K" && [ -n "$(standsfor "$HI")" ]; then l=left; elif [ "$NS" = nothing ]; then l="ask-nothing $K — $(qv words)"; else i=$(fv own); if [ -z "$i" ]; then l="ask-question $K — $(qv words)"; else x=$(awk -F'\t' -v k="own:$i" '$2 == k { f = 1; w = $4 } END { if (f) print "=" w }' "$Q/answers" 2>/dev/null); [ -z "$x" ] || l="ask-due $K — $w · own:$i is answered: ${x#=}"; fi; fi ;;
       review) if [ -n "$(fv read)" ]; then l="ask-ready $K"; else l="ask-review $K $A/$K"; fi ;; place) l="ask-place $K $(qv ids)"; x=$(qv why); [ -z "$x" ] || l="$l — $x" ;;
       draft) if stale "$(fv n)"; then l="ask-stale $K $(fv n)"; elif [ ! -f "$DR/$(fv n)/asked" ]; then l="ask-ready $K"; fi ;; esac; [ -n "$l" ] || continue; if [ -n "$LF" ]; then echo "$K — $w"; elif [ "$l" != left ]; then printf '%s\n' "$l"; fi; done; }

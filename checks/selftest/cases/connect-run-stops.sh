@@ -46,6 +46,9 @@ check() { # <run line> <stage 1 closed: 1 or empty> <kept: 1 or empty> <what>
   fi
   end_run; }
 check 'run: stopped owner asked to pause' '' 1 'a pause the owner asked for'
+# from there "continue" goes on (PLANNER-BUGS-SPEC P3): the start holds the lock, then the run is active
+start_run; [ "$RC" = 0 ] || fail 'the start at a pause'; grep -qx 'run: stopped owner asked to pause' .vid/RUN-STATE.md || fail 'the start ended the pause'; sh "$CHECKS/queue.sh" control continue 'go on' > "$T/out" 2>&1 || fail 'continue was refused after the start'
+grep -qx 'run: active' .vid/RUN-STATE.md || fail 'continue left the run paused'; CLAUDE_CODE_SESSION_ID=sess-stop sh "$CHECKS/github.sh" lock-renew > "$T/out" 2>&1 || fail 'the lock is not held after the start and continue'; end_run
 # a question said in the conversation before is said in this one, once, before those that wait their turn
 QD=.vid/decide/queue; mkdir -p "$QD"; echo Q12 > "$QD/asking"; echo Q13 > "$QD/unsaid"
 for i in first second; do start_run; [ "$RC" = 0 ] || fail "the $i start with a question out exited $RC"; end_run

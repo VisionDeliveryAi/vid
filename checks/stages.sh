@@ -99,6 +99,7 @@
 #   hold --after N --words "<…>" | hold --off [--setup]   v0.26.10.7 (R12, R14): the owner's hold after stage N;
 #                  v0.26.10.8 (R3): the setup hold (`--words "staging setup"`) and its release by develop.
 #   staging-auth on|off --words "<the owner's words>"   v0.26.10.8 (R6): the standing staging authorization.
+#   stage-0 yes|no --words "<the owner's words>"        REQUIRED-STEPS rule 5: the owner's answer on the technical first stage, at init's cut.
 # The working tree is read for every subcommand but the court and msg.
 set -eu
 _vidwsl=${0%/*}/lib/wsl.sh; [ ! -f "$_vidwsl" ] || . "$_vidwsl"   # 0.26.10.29.3 (R6): on native Windows, with the owner's yes, this court re-runs under WSL
@@ -409,8 +410,8 @@ case "$CMD" in
       $1 == "nstages" { K = $2 + 0 } $1 == "item" && $2 ~ /^REQ-/ && $3 ~ /^[0-9]+$/ { R[$3 + 0]++ } $1 == "obl" && $3 ~ /^[0-9]+$/ { O[$3 + 0]++; if ($4 ~ /^(ROW|RULE|HOS)$/) E[$3 + 0]++; if ($4 == "ROW" && $6 == "journey") J[$3 + 0]++ }
       END { if (K == 0) K = 1; for (k = ((0 in NM) ? 0 : 1); k <= K; k++) printf "stage %d requirements=%d rows=%d journeys=%d tests=%d | %s\n", k, R[k], O[k], J[k], E[k], (k in NM ? NM[k] : "-"); printf "row-lines=%d\n", rl + 0 }' "$T/table"
     fin ;;
-  deploy|candidate|debt|hold|staging-auth) ;;   # below
-  *) echo 'ViD stages: usage — sh checks/stages.sh [check] | msg <file> | scope [--upto N | --each "<N>…"] [--reqs] | table | stage-of <id> | current | counts | deploy [--target staging|production] [--by develop] [--platform none|present] [--tree <dir>] | candidate --target staging|production [--by develop] | debt --target production | hold --after N --words "<the owner'"'"'s words>" | hold --off [--setup] | staging-auth on|off --words "<the owner'"'"'s words>"' >&2; exit 2 ;;
+  deploy|candidate|debt|hold|staging-auth|stage-0) ;;   # below
+  *) echo 'ViD stages: usage — sh checks/stages.sh [check] | msg <file> | scope [--upto N | --each "<N>…"] [--reqs] | table | stage-of <id> | current | counts | deploy [--target staging|production] [--by develop] [--platform none|present] [--tree <dir>] | candidate --target staging|production [--by develop] | debt --target production | stage-0 yes|no --words "<the owner'"'"'s words>" | hold --after N --words "<the owner'"'"'s words>" | hold --off [--setup] | staging-auth on|off --words "<the owner'"'"'s words>"' >&2; exit 2 ;;
 esac
 
 
@@ -577,6 +578,12 @@ if [ "$CMD" = staging-auth ]; then
   if [ "$1" = on ]; then echo 'staging-auth: recorded on — develop sets staging up and puts each closed stage on it on its own; going live still waits for the owner'
   else echo 'staging-auth: recorded off — staging is deployed only when the owner says so'; fi
   fin
+fi
+
+if [ "$CMD" = stage-0 ]; then   # REQUIRED-STEPS rule 5: the owner's answer on the technical first stage, once at init's cut
+  case "${1:-}:${2:-}:${3:+w}" in yes:--words:w|no:--words:w) ;; *) echo 'ViD stages: usage — stage-0 yes|no --words "<the owner'"'"'s words>"' >&2; exit 2 ;; esac
+  sh "$HERE/event.sh" "stage-0 answer=$1 words=\"$(printf '%s' "$3" | tr '"\n' "' ")\"" >/dev/null || exit 1
+  echo "stage-0: recorded $1$([ "$1" = no ] || echo " — STAGES.md holds STAGE-0 and its rows")"; fin
 fi
 
 if [ "$CMD" = hold ]; then

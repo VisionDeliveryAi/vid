@@ -92,7 +92,7 @@
 #   sorted [--line]                            (FB-5 A1) the sort as it stands now, read only, for next-page.sh; cmd_sorted's form; --line,
 #                                              the call's one line alone
 #   closes                                     (GM-4 F10) read only: each open close item of kind twice or shrink, `close-<kind> TAB <key>`
-#   control pause|continue "<words>"           `run: stopped owner asked to pause` or `run: active`, recorded
+#   control pause|continue "<words>"           `run: stopped owner asked to pause` or `run: active`, recorded; in GitHub auto a pause prints the step that looks whether anything is out
 #   control auto on|off "<the owner's words>" | control auto list   automated mode, in GitHub auto alone: while `answers: auto <UTC>` stands in RUN-STATE,
 #                                              answer --by delegate is taken, but for what is the owner's alone (autown); on says what waits, off and
 #                                              list what was decided for them since, numbered, each with its key and what rests on it, and what is left
@@ -134,7 +134,7 @@
 # answered again (another fix ticket) or limit; the status's fix line. 0.26.10.29.2 (R7): a close asked again after its fix whose red
 # rows did not shrink, `shrink <the close before it>@<rows now,> <rows now> · before: <rows then>` (keyed by its rows, so a later one is
 # its own question), answered the same way.
-# Records: .vid/decide/queue/ (ids, answers, questions, asking, own, recommend, seen, updated, backlog, sorted, sorted.prev), .vid/tw/known-findings.
+# Records: .vid/decide/queue/ (ids, answers, titles, questions, asking, own, recommend, seen, updated, backlog, sorted, sorted.prev), .vid/tw/known-findings.
 # FP-P2 OW-5: answer first rolls back a landing stopped from outside (lib.sh landing_recover), before reading anything, and again at once
 # after a land.sh <n> it runs that did not end 0, before its sync: a landing child stopped while the answer lives is recovered there.
 # serves: tickets (0.26.10.28.4, M9)
@@ -969,7 +969,13 @@ wsame() { WA=$1 WB=$2 awk "$WORDF"'BEGIN { exit wkey(ENVIRON["WA"]) != wkey(ENVI
 qn() { awk -F'\t' -v q="$1" '$2 == q { print $1; exit }' "$Q/ids"; }
 # kn <line>: a finding's line among the known ones; KT, for the answer's last field, says whether this answer put it there (cmd_back reads it)
 KT=''; kn() { if grep -qxF -- "$1" .vid/tw/known-findings 2>/dev/null; then KT="known before: $1"; else echo "$1" >> .vid/tw/known-findings; KT="known: $1"; fi; }
+# tkeep <key>: the line `<Q<n>> TAB <title> TAB <its asks>` of the item as the sort shows it now, into $QW/tl: rec adds it to $Q/titles with the answer (DELIVERY-PAGES-SPEC D5), since
+# the sort drops an item once it closes. A finding of a ticket is its group's item. Nothing here fails an answer: an item the sort does not show has no line, and one that cannot be written is left out
+tkeep() { [ -f "$SO" ] || return 0; _tq=$(num "$1"); [ -n "$_tq" ] || case $1 in finding:*) _tq=${1#finding:}; _tq=$(num "findings:${_tq%%:*}") ;; esac; [ -n "$_tq" ] || return 0
+  ( cmd_sorted ) 2>/dev/null | awk -v I="$_tq" '$1 == "line" { on = 0; n = split($4, a, ","); for (i = 1; i <= n; i++) if (a[i] == I) on = 1; next } on { v = substr($0, length($1) + 2); gsub(/\t/, " ", v) }
+    on && ($1 == "title" || ($1 == "what" && t == "")) { t = v } on && $1 == "ask" { q = q (q == "" ? "" : " ") v } END { if (t != "") print I "\t" t "\t" q }' > "$QW/tl" 2>/dev/null || :; return 0; }
 rec() { printf '%s\t%s\t%s\t%s\t%s\t%s%s\n' "$(stamp)" "$1" "$2" "$3" "$4" "$5" "${6:+$TAB$6}" >> "$Q/answers"; ev "queue-answered what=${1%%:*} by=$4"
+  [ ! -s "$QW/tl" ] || { { cat "$QW/tl" >> "$Q/titles"; } 2>/dev/null || :; rm -f "$QW/tl"; }
   for _qf in "$Q/unsaid" "$Q/asking"; do [ ! -s "$_qf" ] || { grep -vxF -e "$(num "$1")" "$_qf" > "$QW/us" || :; put "$_qf" < "$QW/us" || :; }; done; }   # PT-14: answered, it is named at no wait and frees the place; one that could not be written fails no answer: the wait names only what is still open
 # unblk <n>: the blocked label off when no question of <n> is unanswered, a ticket and its pull requests judged as one (lib.sh QTKF): off <n>, and off the
 # others of them the read shows it on. 0 taken off, 1 a question stands, 2 it could not be taken off (the verb `unblock <n>`, checks/tell.sh's); unblock,
@@ -1146,7 +1152,7 @@ autobrk() { printf '%s\n' "$1" | grep -Eq "$CLR" || { echo "a finding becomes wo
 cmd_answer() { [ $# -ge 2 ] || die 'usage — answer <Q<n>|<n>:<k>|<key>> [--by RM|delegate|stand-in] … "<words>"'; t=$1; QT=$1; shift; BY=owner; BYG=''; [ "$1" = --by ] && { BY=$2; BYG=1; shift 2; }
   case $BY in owner|RM|delegate|stand-in) ;; *) die "--by $BY: the owner (no --by), RM, delegate, or stand-in (the round's, for an absent answerer)" ;; esac
   # a Q line by its name, an item by its key (as the move runner names one), or a question by <n>:<k>
-  qmig; case $t in Q[0-9]*) k=$(qn "$t"); [ -n "$k" ] || die "$t is no line of the queue" ;; draft:[0-9]*|change:[0-9]*) k=$t ;; *:*) if [ -n "$(num "$t")" ]; then k=$t; else k=question:$t; fi ;; *) die "no question $t" ;; esac
+  qmig; case $t in Q[0-9]*) k=$(qn "$t"); [ -n "$k" ] || die "$t is no line of the queue" ;; draft:[0-9]*|change:[0-9]*) k=$t ;; *:*) if [ -n "$(num "$t")" ]; then k=$t; else k=question:$t; fi ;; *) die "no question $t" ;; esac; tkeep "$k"
   [ "$BY" = owner ] || ! took "$k" || die "$QT is not answered: the owner took an answer back here, so it is theirs alone; nothing recorded"
   [ "$BY" != delegate ] || { w=$(autoalone "$k"); [ -z "$w" ] || w="$w is the owner's alone"; [ -n "$w" ] || w=$(autono); [ -n "$w" ] || w=$(autown "$k" "$@"); [ -z "$w" ] || die "$QT is not answered: $w; nothing recorded"; }   # automated mode
   # a choice of ViD's own is on the owner's list while the mode is on, so never RM's, whose answers a text of the spec gives
@@ -1778,7 +1784,7 @@ cmd_control() { v=${1:-}; shift; case $v in pause) w='stopped owner asked to pau
     echo "hold after stage $hn: off · staging runs $n merges past the held stage's closed candidate that no production deploy covers"; echo "run: active"; return 0; fi
   # a continue that ends no pause, while the hold holds, ends the hold; it never sets the run's state otherwise
   if [ "$v" = continue ] && ! grep -q '^run: *stopped' "$RS" && holding; then hold_off "$*"; k=hold:$(sed -n 's/^candidate \([0-9][0-9]*\) .*/\1/p' "$HAND" | sort -n | head -n 1); rec "$k" continue "$*" owner 'hold off'; return 0; fi
-  rs_edit sed "s/^run:.*/run: $w/" || exit 1; rec "control:$v" "$v" "$*" "${BY:-owner}" done; ev "run state=$( [ "$v" = pause ] && echo stopped || echo active ) by=${BY:-owner}"; echo "run: $w"; }
+  rs_edit sed "s/^run:.*/run: $w/" || exit 1; rec "control:$v" "$v" "$*" "${BY:-owner}" done; ev "run state=$( [ "$v" = pause ] && echo stopped || echo active ) by=${BY:-owner}"; echo "run: $w"; [ "$v" != pause ] || manual || echo 'next: sh checks/round.sh step, before any wait'; }
 cmd_defect() { s=$1; shift; F=.vid/VID-FINDINGS.md; [ -f "$F" ] || printf '# ViD findings\n\nViD'"'"'s own defects, as the round met them.\n' > "$F"; k="$s: $(printf %s "$*" | cut -c1-80)"
   if grep -qF "## $k" "$F"; then awk -v k="## $k" '$0 == k { print; getline; n = $3 + 1; print "- seen: " n; next } { print }' "$F" > "$Q/vf" || exit 1; put "$F" < "$Q/vf" || exit 1; else printf '\n## %s\n- seen: 1\n- first: %s\n- words: %s\n' "$k" "$(stamp)" "$*" >> "$F"; fi
   ev "vid-defect step=$s"; echo "defect $k"; }
